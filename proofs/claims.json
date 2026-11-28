@@ -18,7 +18,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:core-edge-swapped": "fnv1a64:38c9c8860b0b4106",
         "exact:kernel-ranks-as-core": "fnv1a64:38c9c8860b0b4106",
@@ -165,7 +165,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:core-edge-swapped": "fnv1a64:38c9c8860b0b4106",
         "exact:kernel-ranks-as-core": "fnv1a64:38c9c8860b0b4106",
@@ -328,7 +328,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:warn-blocks": "fnv1a64:38c9c8860b0b4106",
         "lean:contracts.OpError": "fnv1a64:8f5997720f293e86",
@@ -440,7 +440,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:no-level-is-error": "fnv1a64:38c9c8860b0b4106",
         "exact:warn-blocks": "fnv1a64:38c9c8860b0b4106",
@@ -528,18 +528,18 @@
       },
       "mutant_results": [
         {
+          "mutant": "no-level-is-error",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.severity_spec"
+          ]
+        },
+        {
           "mutant": "warn-blocks",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.exception_spec",
             "Tauten.Kernel.is_blocking_spec",
-            "Tauten.Kernel.severity_spec"
-          ]
-        },
-        {
-          "mutant": "no-level-is-error",
-          "status": "killed",
-          "broken": [
             "Tauten.Kernel.severity_spec"
           ]
         }
@@ -561,7 +561,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:kernel-excuses": "fnv1a64:38c9c8860b0b4106",
         "exact:rule-flag-ignored": "fnv1a64:38c9c8860b0b4106",
@@ -685,7 +685,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:crate-wide-any": "fnv1a64:38c9c8860b0b4106",
         "exact:kernel-excuses": "fnv1a64:38c9c8860b0b4106",
@@ -824,7 +824,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:group-allowed": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -1070,7 +1070,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:conditional-allowed": "fnv1a64:38c9c8860b0b4106",
         "exact:group-allowed": "fnv1a64:38c9c8860b0b4106",
@@ -1327,7 +1327,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:expect-not-weakening": "fnv1a64:38c9c8860b0b4106",
         "exact:loosens-ignores-level": "fnv1a64:38c9c8860b0b4106",
@@ -1589,7 +1589,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:cover-not-consumed": "fnv1a64:38c9c8860b0b4106",
         "exact:covered-flag-dropped": "fnv1a64:38c9c8860b0b4106",
@@ -1736,7 +1736,7 @@
       },
       "mutant_results": [
         {
-          "mutant": "warnings-covered",
+          "mutant": "headroom-ignored",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.apply_cover_count",
@@ -1750,7 +1750,7 @@
           ]
         },
         {
-          "mutant": "headroom-ignored",
+          "mutant": "warnings-covered",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.apply_cover_count",
@@ -1837,7 +1837,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:cover-not-consumed": "fnv1a64:38c9c8860b0b4106",
         "exact:covered-flag-dropped": "fnv1a64:38c9c8860b0b4106",
@@ -1984,7 +1984,7 @@
       },
       "mutant_results": [
         {
-          "mutant": "warnings-covered",
+          "mutant": "headroom-ignored",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.apply_cover_count",
@@ -1998,7 +1998,7 @@
           ]
         },
         {
-          "mutant": "headroom-ignored",
+          "mutant": "warnings-covered",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.apply_cover_count",
@@ -2079,7 +2079,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:warnings-counted": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -2245,7 +2245,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:equal-is-growth": "fnv1a64:38c9c8860b0b4106",
         "exact:missing-key-accepts-one": "fnv1a64:38c9c8860b0b4106",
@@ -2438,7 +2438,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:duplicate-ids-accepted": "fnv1a64:38c9c8860b0b4106",
         "exact:duplicate-lints-accepted": "fnv1a64:38c9c8860b0b4106",
@@ -2632,7 +2632,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:any-finding-subsumed": "fnv1a64:38c9c8860b0b4106",
         "exact:core-subsumed": "fnv1a64:38c9c8860b0b4106",
@@ -2783,7 +2783,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:dir-not-write": "fnv1a64:38c9c8860b0b4106",
         "exact:fail-ignored": "fnv1a64:38c9c8860b0b4106",
@@ -2986,7 +2986,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:missing-net-swapped": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -3175,7 +3175,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:missing-net-swapped": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -3367,7 +3367,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:agrees-ignores-extra": "fnv1a64:38c9c8860b0b4106",
         "exact:missing-net-swapped": "fnv1a64:38c9c8860b0b4106",
@@ -3528,6 +3528,18 @@
       },
       "mutant_results": [
         {
+          "mutant": "agrees-ignores-extra",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.agrees_spec",
+            "Tauten.Kernel.f001_decision",
+            "Tauten.Kernel.f001_error_iff",
+            "Tauten.Kernel.f001_examples",
+            "Tauten.Kernel.f001_silent_iff",
+            "Tauten.Kernel.verdict_spec"
+          ]
+        },
+        {
           "mutant": "missing-net-swapped",
           "status": "killed",
           "broken": [
@@ -3538,18 +3550,6 @@
             "Tauten.Kernel.f001_examples",
             "Tauten.Kernel.f001_silent_iff",
             "Tauten.Kernel.missing_spec",
-            "Tauten.Kernel.verdict_spec"
-          ]
-        },
-        {
-          "mutant": "agrees-ignores-extra",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.agrees_spec",
-            "Tauten.Kernel.f001_decision",
-            "Tauten.Kernel.f001_error_iff",
-            "Tauten.Kernel.f001_examples",
-            "Tauten.Kernel.f001_silent_iff",
             "Tauten.Kernel.verdict_spec"
           ]
         }
@@ -3573,7 +3573,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:undeclared-always-blocks": "fnv1a64:38c9c8860b0b4106",
         "exact:unresolved-blocks": "fnv1a64:38c9c8860b0b4106",
@@ -3734,7 +3734,7 @@
       },
       "mutant_results": [
         {
-          "mutant": "undeclared-always-blocks",
+          "mutant": "unresolved-blocks",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.f001_error_iff",
@@ -3743,7 +3743,7 @@
           ]
         },
         {
-          "mutant": "unresolved-blocks",
+          "mutant": "undeclared-always-blocks",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.f001_error_iff",
@@ -3773,7 +3773,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:absent-passes": "fnv1a64:38c9c8860b0b4106",
         "exact:changed-ignored": "fnv1a64:38c9c8860b0b4106",
@@ -3968,7 +3968,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:covers-ignores-end": "fnv1a64:38c9c8860b0b4106",
         "exact:skips-first-span": "fnv1a64:38c9c8860b0b4106",
@@ -4170,7 +4170,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:9be27ab30c405891",
+      "fingerprint": "fnv1a64:310fd79f9c0a6792",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:38c9c8860b0b4106",
         "exact:refined-check-inverted": "fnv1a64:38c9c8860b0b4106",
@@ -4484,7 +4484,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:9be27ab30c405891",
+      "fingerprint": "fnv1a64:310fd79f9c0a6792",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:38c9c8860b0b4106",
         "exact:refined-check-inverted": "fnv1a64:38c9c8860b0b4106",
@@ -4798,7 +4798,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:9be27ab30c405891",
+      "fingerprint": "fnv1a64:310fd79f9c0a6792",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:38c9c8860b0b4106",
         "exact:refined-check-inverted": "fnv1a64:38c9c8860b0b4106",
@@ -5112,7 +5112,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:9be27ab30c405891",
+      "fingerprint": "fnv1a64:310fd79f9c0a6792",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:38c9c8860b0b4106",
         "exact:refined-check-inverted": "fnv1a64:38c9c8860b0b4106",
@@ -5426,7 +5426,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:9be27ab30c405891",
+      "fingerprint": "fnv1a64:310fd79f9c0a6792",
       "inputs": {
         "exact:ensures-reported-as-requires": "fnv1a64:38c9c8860b0b4106",
         "exact:ensures-skipped": "fnv1a64:38c9c8860b0b4106",
@@ -5774,7 +5774,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:9be27ab30c405891",
+      "fingerprint": "fnv1a64:310fd79f9c0a6792",
       "inputs": {
         "exact:ensures-reported-as-requires": "fnv1a64:38c9c8860b0b4106",
         "exact:ensures-skipped": "fnv1a64:38c9c8860b0b4106",
@@ -6135,7 +6135,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:9be27ab30c405891",
+      "fingerprint": "fnv1a64:310fd79f9c0a6792",
       "inputs": {
         "exact:ensures-reported-as-requires": "fnv1a64:38c9c8860b0b4106",
         "exact:ensures-skipped": "fnv1a64:38c9c8860b0b4106",
@@ -6478,7 +6478,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:9be27ab30c405891",
+      "fingerprint": "fnv1a64:310fd79f9c0a6792",
       "inputs": {
         "exact:requires-after-body": "fnv1a64:38c9c8860b0b4106",
         "exact:requires-dropped": "fnv1a64:38c9c8860b0b4106",
@@ -6774,7 +6774,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:duplicate-accepted": "fnv1a64:38c9c8860b0b4106",
         "exact:empty-inventory-accepted": "fnv1a64:38c9c8860b0b4106",
@@ -7074,7 +7074,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:timeout-counts-as-kill": "fnv1a64:38c9c8860b0b4106",
         "exact:unnamed-failure-accepted": "fnv1a64:38c9c8860b0b4106",
@@ -7324,7 +7324,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:named-any-broken": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -7557,7 +7557,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:of-run-mutants-ignored": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -7797,7 +7797,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:changed-accepted": "fnv1a64:38c9c8860b0b4106",
         "exact:extra-key-accepted": "fnv1a64:38c9c8860b0b4106",
@@ -8089,7 +8089,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:last-byte-ignored": "fnv1a64:38c9c8860b0b4106",
         "exact:length-ignored": "fnv1a64:38c9c8860b0b4106",
@@ -8344,7 +8344,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:contains-last-only": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -8581,7 +8581,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:charge-saturates": "fnv1a64:38c9c8860b0b4106",
         "lean:badge.Badge": "fnv1a64:c9e59517420c5e9b",
@@ -8721,7 +8721,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:repeat-charged-once": "fnv1a64:38c9c8860b0b4106",
         "lean:badge.Badge": "fnv1a64:c9e59517420c5e9b",
@@ -8864,7 +8864,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:absent-admitted": "fnv1a64:38c9c8860b0b4106",
         "exact:newer-admitted": "fnv1a64:38c9c8860b0b4106",
@@ -9024,7 +9024,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:assumptions-ignored": "fnv1a64:38c9c8860b0b4106",
         "exact:bounded-shows-proved": "fnv1a64:38c9c8860b0b4106",
@@ -9242,7 +9242,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:amendment-not-required": "fnv1a64:38c9c8860b0b4106",
         "exact:lowering-accepted": "fnv1a64:38c9c8860b0b4106",
@@ -9509,7 +9509,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:lowering-accepted": "fnv1a64:38c9c8860b0b4106",
         "exact:removal-accepted": "fnv1a64:38c9c8860b0b4106",
@@ -9768,7 +9768,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:undeclared-accepted": "fnv1a64:38c9c8860b0b4106",
         "exact:unused-accepted": "fnv1a64:38c9c8860b0b4106",
@@ -10036,7 +10036,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:not-required-still-fires": "fnv1a64:38c9c8860b0b4106",
         "exact:unparsed-is-clean": "fnv1a64:38c9c8860b0b4106",
@@ -10284,7 +10284,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:incomplete-can-block": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -10525,7 +10525,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:unparsed-input-is-clean": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -10766,7 +10766,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:fixtureless-rule-valid": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -11013,7 +11013,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:9be27ab30c405891",
+      "fingerprint": "fnv1a64:310fd79f9c0a6792",
       "inputs": {
         "exact:cleanup-skipped": "fnv1a64:38c9c8860b0b4106",
         "exact:failure-ignored": "fnv1a64:38c9c8860b0b4106",
@@ -11246,7 +11246,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:unknown-tier-accepted": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -11485,7 +11485,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:allowlist-inverted": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -11727,7 +11727,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:conditional-counts-as-no-std": "fnv1a64:38c9c8860b0b4106",
         "exact:unparsed-root-clean": "fnv1a64:38c9c8860b0b4106",
@@ -11978,7 +11978,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:summary-kept": "fnv1a64:38c9c8860b0b4106",
         "exact:untiered-warning-kept": "fnv1a64:38c9c8860b0b4106",
@@ -12230,7 +12230,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:test-flag-inverted": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -12475,7 +12475,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:warning-fails": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -12733,7 +12733,7 @@
       ],
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:98fb8219613eaf78",
+      "fingerprint": "fnv1a64:989681a894fd3ec7",
       "inputs": {
         "exact:failure-ignored": "fnv1a64:38c9c8860b0b4106",
         "exact:rename-before-sync": "fnv1a64:38c9c8860b0b4106",
@@ -12979,7 +12979,7 @@
       ],
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:98fb8219613eaf78",
+      "fingerprint": "fnv1a64:989681a894fd3ec7",
       "inputs": {
         "exact:durable-too-early": "fnv1a64:38c9c8860b0b4106",
         "exact:skip-dir-sync": "fnv1a64:38c9c8860b0b4106",
@@ -13200,7 +13200,7 @@
       "witness": "Tauten.Durable.posix_satisfies",
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:98fb8219613eaf78",
+      "fingerprint": "fnv1a64:989681a894fd3ec7",
       "inputs": {
         "exact:replace-under-create-new": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -13360,7 +13360,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:9be27ab30c405891",
+      "fingerprint": "fnv1a64:310fd79f9c0a6792",
       "inputs": {
         "exact:stale-accepted": "fnv1a64:38c9c8860b0b4106",
         "exact:stamp-ignored": "fnv1a64:38c9c8860b0b4106",
@@ -13479,7 +13479,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:layer-strict": "fnv1a64:38c9c8860b0b4106",
         "lean:contracts.OpError": "fnv1a64:8f5997720f293e86",
@@ -13596,7 +13596,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:layer-inverted": "fnv1a64:38c9c8860b0b4106",
         "exact:unknown-layer-clean": "fnv1a64:38c9c8860b0b4106",
@@ -13721,7 +13721,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:3a5ba2ffdac831e6",
+      "fingerprint": "fnv1a64:51ef9e5f1845f72c",
       "inputs": {
         "exact:inherit-ignores-version": "fnv1a64:38c9c8860b0b4106",
         "exact:inherit-strengthens": "fnv1a64:38c9c8860b0b4106",
@@ -13898,5 +13898,5 @@
       ]
     }
   ],
-  "commit": "f010bb9fce440da74d81d6be9f3cc80f6ab25217"
+  "commit": "489b425da2de0218eb5f77d67865d9c6de0277e4"
 }
