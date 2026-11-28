@@ -25,6 +25,15 @@ early refusals (#77, #81).
   by reporting a `preflight` stage; the template `gate.py` does, and
   `gate.py --preflight` runs only that check.
 - Ship prints which mutants it ran and which it reused.
+- **The proof gate is bounded** (#82; RFC
+  `2026-11-28-bounded-build-resources`). The proofs container gets a CPU,
+  memory (no swap) and task limit, by default 8 CPUs and 12 GiB
+  (`TAUTEN_PROOFS_CPUS`, `TAUTEN_PROOFS_MEMORY`), and the gate keeps mutant
+  jobs × Lean threads within the CPUs it was given rather than the host's
+  count. A timeout kills the whole process group, and a build cut short
+  (exit status other than 1, or `Lean exited with code N`, N ≠ 1) is
+  reported as a failure, never as a kill. The `init --proofs` template gets
+  the same limits.
 
 ### Fixed
 

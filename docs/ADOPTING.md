@@ -19,7 +19,7 @@ toolchain it is built for (`rust-version` in the workspace `Cargo.toml`).
 
 ```console
 $ rustup toolchain install 1.98.0 --profile minimal --component clippy
-$ cargo +1.98.0 install --locked --version 0.2.0 cargo-tauten
+$ cargo +1.98.0 install --locked --version 0.2.1 cargo-tauten
 $ git clone --quiet . ../tauten-trial && cd ../tauten-trial   # disposable checkout
 $ cargo +1.98.0 tauten init                                   # preview the tier plan; writes nothing
 $ cargo +1.98.0 tauten check --structure-only --no-baseline \
