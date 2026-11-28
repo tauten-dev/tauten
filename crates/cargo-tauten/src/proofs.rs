@@ -538,7 +538,12 @@ fn run_in(
         let target = live_root.join(CLAIMS_JSON);
         fs::write(&target, json).with_context(|| format!("writing {}", target.display()))?;
         // The run completed and its record is in place: nothing is left to
-        // resume.
+        // resume. A side file that survives is still admitted only under
+        // the same bindings, so a failed removal costs nothing.
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "best-effort cleanup; a leftover side file is re-admitted only under unchanged bindings"
+        )]
         let _ = fs::remove_file(&partial_path);
     }
     let proved = records
@@ -724,6 +729,10 @@ fn read_partial(path: &Path) -> Partial {
 /// Best effort: losing the side file only loses progress.
 fn write_partial(path: &Path, partial: &Partial) {
     if partial.claims.iter().all(|c| c.mutant_results.is_empty()) {
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "best-effort cleanup: losing the side file only loses progress"
+        )]
         let _ = fs::remove_file(path);
         return;
     }
@@ -860,17 +869,15 @@ fn record_partial(
         direct: direct.clone(),
         dependent: dependent.clone(),
     };
-    let at = partial.claims.iter().position(|p| p.claim == *claim);
-    let entry = match at {
-        Some(i) => &mut partial.claims[i],
-        None => {
-            partial.claims.push(PartialClaim {
-                claim: claim.clone(),
-                inputs: proofs::inputs::recordable(now),
-                mutant_results: Vec::new(),
-            });
-            partial.claims.last_mut().expect("just pushed")
-        }
+    if !partial.claims.iter().any(|p| p.claim == *claim) {
+        partial.claims.push(PartialClaim {
+            claim: claim.clone(),
+            inputs: proofs::inputs::recordable(now),
+            mutant_results: Vec::new(),
+        });
+    }
+    let Some(entry) = partial.claims.iter_mut().find(|p| p.claim == *claim) else {
+        return false;
     };
     entry.mutant_results.retain(|r| r.mutant != *mutant);
     entry.mutant_results.push(result);
