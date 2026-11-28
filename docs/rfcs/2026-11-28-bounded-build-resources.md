@@ -2,7 +2,7 @@
 rfc: "2026-11-28-bounded-build-resources"
 title: "Bounded resources for the proof gate"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - fable
 created: 2026-11-28
@@ -451,6 +451,11 @@ swap=8GB
   patch is applied as is; #82 stays open until the qualification pair
   (`TAUTEN_MUTANT_JOBS=1` and the default budget at one commit) shows equal
   records.
+- 2026-11-28: implementation complete. The qualification pair ran at
+  564f223 on an 8-CPU budget: the default (2 jobs x 4 Lean threads) took
+  37 minutes with a 3.5 GiB peak, serial (1 job x 8 threads) 47 minutes
+  with a 7.2 GiB peak, and the two records agree on all 62 claims and 156
+  (claim, mutant) pairs. #82 is closed.
 
 ## Appendix: proposed patch
 
