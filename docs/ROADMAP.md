@@ -6,7 +6,7 @@ Designs behind items, and any new proposal that is costly to reverse or changes 
 
 Order within a milestone is by return on investment: projects helped × strength of the guarantee ÷ cost. Sizes are estimates in agent-days.
 
-**Released:** [0.2.0](https://github.com/tauten-dev/tauten/issues/70#issuecomment-7074180614). Bounded reads, result/world induction and the rustdoc gate shipped; onboarding (#66/#68) is complete. The custom-inventory comparison (#61) closed as **no fit**, not parity. The real merge exercise (#62) is still open.
+**Released:** [0.2.0](https://github.com/tauten-dev/tauten/issues/70#issuecomment-7074180614). Bounded reads, result/world induction and the rustdoc gate shipped; onboarding (#66/#68) is complete. The custom-inventory comparison (#61) closed as **no fit**, not parity. The real merge exercise (#62) was exercised on 2026-11-28 ([STATUS](STATUS.md)).
 
 ## 0.2.1 (next)
 
@@ -46,7 +46,7 @@ Groomed 2026-11-28 (Fable plan, for the owner to confirm). Every open issue is i
 2. [#90](https://github.com/tauten-dev/tauten/issues/90) **The total-shape audit as its own Lean module**, vendorable like `Tauten.Machine`. The template gate's output must be byte-identical before and after. Two adopters accept conditional claims without knowing it because they have no such audit.
 3. [#97](https://github.com/tauten-dev/tauten/issues/97) **MAPPING.md says what ships.** Include the limits of the contract macros recorded in the [contracts draft](rfcs/2026-11-27-component-contract-testing.md#existing-tauten-abstractions): `ensures` checks only `Ok`, a violation does not roll back effects, `old` takes `Copy` values.
 4. [#98](https://github.com/tauten-dev/tauten/issues/98) **An interrupted gate run keeps its finished calibrations.** A side file outside the record; reuse decided by the proved `binding::fresh` under the bindings ship reuse already uses; never promoted into `claims.json` without a completed run. If the implementation needs anything beyond that, stop and write an RFC. This pays for itself in every later release qualification.
-5. [#62](https://github.com/tauten-dev/tauten/issues/62) **Real two-parent reconcile.** Evidence for a shipped command; stretch, carried from 0.2 and 0.2.1, never holds the tag.
+5. [#62](https://github.com/tauten-dev/tauten/issues/62) **Real two-parent reconcile.** Exercised 2026-11-28: byte-identical regenerated translation, pending refused as evidence, promotion on the merge gate, ship equal to full on two later commits.
 
 ## 0.3.0
 

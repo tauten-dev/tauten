@@ -59,3 +59,29 @@ Choosing `ours`/`theirs` loses obligations or imports stale evidence. Deleting t
 - 2026-11-21: proposed for review; no implementation or owner acceptance.
 - 2026-11-21: accepted by the owner as proposed, including the explicit provisional `pending-merge` record format and the first-merge recalibration cost. The single-branch retry (#52) is implemented first; the two-parent reconcile (#50) follows.
 - 2026-11-21: implemented. #52: an attempt that never reached a proof stage is reported but not recorded (`Report::started`); tested with and without a previous record and from a clean Git clone. #50: `cargo tauten proofs reconcile` and the `pending-merge` record (`RecordFile`, `Pending`); both parents decided by `proofs::parents_conserved` over the proved `control::admit`, no new kernel verdict. Tested on an adopter-shaped two-parent fixture (`crates/cargo-tauten/tests/reconcile.rs`): conflicting translation regenerated to match a fresh one, pending never subsumes or exports, a dropped parent obligation and unresolved human conflicts are refused, a pending record naming other parents is not promoted, and the merge commit's gate replaces it. Git reading, regeneration and file replacement are tested, not proved. Not exercised: a real Charon/Aeneas translation in the merge fixture (a stand-in generator) and comparing the ship run with a full run on a real merge.
+- 2026-11-28: exercised with real tools (#62) on a scratch workspace (one kernel crate `arith`, the stock
+`init --proofs` template) and the pinned image
+`ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd`,
+with `cargo-tauten` built from b2c695d. Base 2b71166 (`min_u32`, proved);
+parent A 1295ab5 adds `max_u32`, parent B 0f6e687 adds `dist_u32`, each with
+a theorem, claim and mutant and each gated (2 of 2 proved). Merging B into A
+conflicts in `lib.rs`, `Proofs/Arith.lean`, `claims.toml`,
+`Extracted/Arith.lean` and `claims.json`. Only the first three were resolved
+by hand; `proofs reconcile` regenerated the translation (17 s) and wrote a
+`pending-merge` record for exactly those two parents with a three-claim
+registry and no verdicts. At the merge commit 679cb29 that tree, file list
+included, is byte-identical (sha256 957680a5…) to a clean extraction of a
+fresh clone with `Extracted/` deleted. While pending, `proofs export`
+refused ("a pending merge record, not evidence") and `check` subsumed
+nothing. `--level ship` on the merge reported no evidence to reuse, ran the
+full gate and promoted the record (version 1, commit 679cb29, 3 of 3
+proved). Ship against full, each from its own clean clone of one later
+commit: a75f174 (one function changed, all proofs in one file) re-ran all
+three mutants on ship, because the shared proof file binds every claim to
+every definition it names (#94); ce477e4 (proofs split one file per
+function, then the same kind of change) ran only `dist-swapped` and reused
+the other two. Both pairs agree on every claim and (claim, mutant) pair
+(outcome, badge, assumptions, status, broken theorems, direct set). With a
+fresh record `check` reported both TAU-N001 findings in `dist_u32` as
+subsumed; with a record made stale by an uncommitted `Cargo.toml` edit it
+reported them as plain errors with no staleness finding (#100, #101).

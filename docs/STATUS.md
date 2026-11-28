@@ -7,6 +7,35 @@ real input in this repository, and the evidence is named. Versions 0.0.1
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
 
+## 0.2.2 (unreleased)
+
+- **Real two-parent reconcile: exercised** (#62). On a scratch two-crate-free workspace (one kernel crate `arith`, the stock
+`init --proofs` template) and the pinned image
+`ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd`,
+with `cargo-tauten` built from b2c695d. Base 2b71166 (`min_u32`, proved);
+parent A 1295ab5 adds `max_u32`, parent B 0f6e687 adds `dist_u32`, each with
+a theorem, claim and mutant and each gated (2 of 2 proved). Merging B into A
+conflicts in `lib.rs`, `Proofs/Arith.lean`, `claims.toml`,
+`Extracted/Arith.lean` and `claims.json`. Only the first three were resolved
+by hand; `proofs reconcile` regenerated the translation (17 s) and wrote a
+`pending-merge` record for exactly those two parents with a three-claim
+registry and no verdicts. At the merge commit 679cb29 that tree, file list
+included, is byte-identical (sha256 957680a5…) to a clean extraction of a
+fresh clone with `Extracted/` deleted. While pending, `proofs export`
+refused ("a pending merge record, not evidence") and `check` subsumed
+nothing. `--level ship` on the merge reported no evidence to reuse, ran the
+full gate and promoted the record (version 1, commit 679cb29, 3 of 3
+proved). Ship against full, each from its own clean clone of one later
+commit: a75f174 (one function changed, all proofs in one file) re-ran all
+three mutants on ship, because the shared proof file binds every claim to
+every definition it names (#94); ce477e4 (proofs split one file per
+function, then the same kind of change) ran only `dist-swapped` and reused
+the other two. Both pairs agree on every claim and (claim, mutant) pair
+(outcome, badge, assumptions, status, broken theorems, direct set). With a
+fresh record `check` reported both TAU-N001 findings in `dist_u32` as
+subsumed; with a record made stale by an uncommitted `Cargo.toml` edit it
+reported them as plain errors with no staleness finding (#100, #101).
+
 ## 0.2.1 (2026-11-28)
 
 Milestone 0.2.1 fixes closed: #79, #80, #77, #81, #75, #78 (PR #95, on
