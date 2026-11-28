@@ -33,6 +33,17 @@
   `init --proofs` writes it; the template audit uses it and prints the same
   lines as before. ADOPTING lists it with its checksum.
 
+### Fixed
+
+- `cargo tauten generated` no longer leaves a Docker network behind on each
+  run. A generator ran from a scratch copy named per process, so Compose
+  created a new project and network every time until the daemon ran out of
+  address pools ("all predefined address pools have been fully subnetted").
+  It now uses one project name, `tauten-generated`, unless
+  `COMPOSE_PROJECT_NAME` is set, as the proof gate already did. Leftover
+  `tauten-generated-<pid>_default` networks can be removed with
+  `docker network rm`.
+
 ## 0.2.1 (2026-11-28)
 
 Milestone 0.2.1: when proof results may be reused (#79, #80, #83) and

@@ -229,12 +229,20 @@ pub fn produce(
             fs::remove_file(&target)?;
         }
     }
-    let status = Command::new(program)
+    let mut command = Command::new(program);
+    command
         .args(args)
         .current_dir(&scratch.0)
         .stdout(Stdio::null())
-        .stderr(Stdio::inherit())
-        .status();
+        .stderr(Stdio::inherit());
+    // The scratch copy is named per process; Compose would name a new
+    // project after it (and leave a new network behind) on every run, until
+    // the daemon runs out of address pools. One stable project name reuses
+    // one network, as the proof gate does.
+    if std::env::var_os("COMPOSE_PROJECT_NAME").is_none() {
+        command.env("COMPOSE_PROJECT_NAME", "tauten-generated");
+    }
+    let status = command.status();
     match status {
         Ok(s) if s.success() => {}
         Ok(s) => {
