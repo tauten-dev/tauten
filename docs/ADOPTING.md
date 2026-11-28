@@ -131,3 +131,43 @@ bb23cea06c1a4f205b5f6e2d4ecc5ff1c1ebf15829706f1fe366424d0919e9be  Proofs/TautenM
 - **Updating.** Change `TAUTEN` and the checksums together, in one reviewed
   change; run `sha256sum -c TAUTEN.sha256` in the gate if it should refuse
   an edited copy.
+
+### Total-shape audit
+
+The second reusable file is `Tauten.Total`: the check that says, per
+extracted function, whether some theorem states it never fails for every
+input (`TOTAL`) or the function is covered only under hypotheses (`SPEC`).
+It is what the template's `Audit.lean` uses for its `TOTAL` lines, split out
+so a project with its own gate can use it. Vendor it like `TautenMachine`
+(the `TAUTEN` pin and `TAUTEN.sha256` are the same ones; add the file):
+
+```console
+$ curl -fsSLo Proofs/TautenTotal.lean $RAW/crates/cargo-tauten/templates/proofs/Proofs/TautenTotal.lean
+$ sha256sum -c TAUTEN.sha256
+Proofs/TautenTotal.lean: OK
+```
+
+```text
+752d7b61f56d1097ae19b245d979fc94cdd78570f071cafc8d065a7a3b1d0c1c  Proofs/TautenTotal.lean
+```
+
+- **Pin.** The file exists from tauten 0.2.2. Until a release carries it,
+  set `TAUTEN` to the commit on `main` that added it (to be filled in when
+  #90 lands; the checksum above is of the file as committed).
+- **Requirements.** Imports `Lean` and `Aeneas` and nothing else (versions
+  as for `Tauten.Machine`). Its declarations live in `Tauten.Total`.
+- **The audited namespace is a parameter.** A library name, not an edit to
+  the file: in any Lean file the gate builds,
+
+  ```lean
+  import <Library>.TautenTotal
+  run_cmd Tauten.Total.report `<Library>
+  ```
+
+  prints one line per function that is the subject of a theorem of a module
+  under `<Library>`: `TOTAL <f> (<theorem>)` when a theorem has the shape
+  `forall x1 .. xn, f x1 .. xn ⦃ _ ⦄` with no proposition among the `xi`,
+  otherwise `SPEC <f>`. It decides nothing; the gate reads the lines, for
+  example to refuse a public function printed as `SPEC`. For a custom walk
+  use `Tauten.Total.theoremsIn env <Library>`, `totalOver` and `subjectOf`
+  on a theorem's type (what the template's `Audit.lean` does).

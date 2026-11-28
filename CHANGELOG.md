@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased (0.2.2)
+
+### Added
+
+- **The total-shape audit is a reusable module** (#90). `totalOver` and
+  `subjectOf` move out of the proofs template's `Audit.lean` into
+  `Proofs/TautenTotal.lean` (`Tauten.Total`, imports `Lean` and `Aeneas`
+  only), with the audited library as a parameter and
+  `Tauten.Total.report` printing `TOTAL`/`SPEC` per function.
+  `init --proofs` writes it; the template audit uses it and prints the same
+  lines as before. ADOPTING lists it with its checksum.
+
 ## Unreleased (0.2.1)
 
 Milestone 0.2.1: when proof results may be reused (#79, #80, #83) and
