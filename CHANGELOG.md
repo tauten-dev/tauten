@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased (0.2.2)
+
+### Changed
+
+- **An interrupted proof gate run keeps its finished mutant calibrations**
+  (#98). Each mutant result is saved to `target/tauten-proofs-partial.json`
+  as the gate reports it; the next run reuses it only under the bindings
+  ship reuse uses (same commit and claim, claim-wide and mutant inputs
+  unchanged, decided by `binding::fresh`) and runs the rest through
+  `[gate] try`. The side file is never promoted into `proofs/claims.json`
+  (whose format is unchanged) and is deleted when a run records.
+
 ## Unreleased (0.2.1)
 
 Milestone 0.2.1: when proof results may be reused (#79, #80, #83) and

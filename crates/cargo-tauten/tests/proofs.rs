@@ -418,6 +418,8 @@ open({lib:?}, "a").write("// edited during the run\n")
             &format!("command = [\"sh\", \"-c\", {gate:?}]"),
         );
         fs::write(&claims, text).expect("write");
+        // A Cargo project ignores `target/`, where the gate keeps progress.
+        fs::write(root.join(".gitignore"), "target/\n").expect("write");
         git(&["init", "-q"]);
         git(&["add", "-A"]);
         git(&["commit", "-q", "-m", "fixture"]);

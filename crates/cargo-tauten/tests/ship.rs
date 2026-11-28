@@ -36,10 +36,10 @@ mod ship {
     /// mutant's result comes from `proofs/kills.json` (mutant -> {status,
     /// broken, direct}); absent, it is killed breaking the first theorem of
     /// the claim listing it. Every run appends its selection to `ran.log`.
-    const GATE: &str = r#"import json, sys, tomllib, os
+    const GATE: &str = r#"import json, sys, tomllib, os, time
 c = tomllib.load(open("proofs/claims.toml", "rb"))
 table = json.load(open("proofs/kills.json")) if os.path.exists("proofs/kills.json") else {}
-def e(**f): print("TAUTEN-PROOFS " + json.dumps(f))
+def e(**f): print("TAUTEN-PROOFS " + json.dumps(f), flush=True)
 for s in ("tools", "extract", "drift", "build"): e(stage=s, status="ok")
 for k in c["claim"]:
     for t in k["theorems"] + ([k["witness"]] if "witness" in k else []):
@@ -55,7 +55,12 @@ else:
     chosen = list(owner)
 with open(LOG, "a") as log:
     log.write(",".join(sorted(chosen)) + "\n")
-for m in chosen:
+die = int(open("proofs/die_after").read()) if os.path.exists("proofs/die_after") else None
+for i, m in enumerate(chosen):
+    if die is not None and i >= die:
+        time.sleep(1)  # let the host record what it was told
+        os.kill(os.getppid(), 9)
+        os._exit(1)
     r = table.get(m, {"status": "killed", "broken": [owner[m]["theorems"][0]]})
     e(mutant=m, status=r["status"], broken=r.get("broken", []), direct=r.get("direct", []))
 e(stage="mutants", status="ok")
@@ -219,6 +224,82 @@ e(stage="mutants", status="ok")
     }
 
     const ALL: [&str; 4] = ["guard-dropped", "quadruple", "second-value", "stored-wins"];
+
+    /// Kill the host (cargo-tauten itself) after the gate's first `k` mutant
+    /// events (`proofs/die_after`).
+    fn interrupt(p: &Project, k: usize) {
+        p.write("proofs/die_after", &k.to_string());
+        let out = p.tauten(&["proofs"]);
+        assert!(out.status.code().is_none(), "was not killed: {out:?}");
+        let _ = fs::remove_file(p.path("proofs/die_after"));
+    }
+
+    /// #98: a run killed after k mutant events loses no finished
+    /// calibration; the next run at the same inputs runs the rest, and its
+    /// record equals an uninterrupted run's.
+    #[test]
+    fn an_interrupted_run_is_resumed_at_the_same_bindings() {
+        let whole = Project::new("resume-whole");
+        whole.tauten(&["proofs"]);
+        whole.ran();
+
+        let p = Project::new("resume");
+        interrupt(&p, 2);
+        assert_eq!(p.ran(), vec![set(&ALL)]);
+        assert!(
+            !p.path("proofs/claims.json").exists(),
+            "a partial run was recorded"
+        );
+        let out = p.tauten(&["proofs"]);
+        assert!(out.status.success(), "{out:?}");
+        let ran = p.ran();
+        assert_eq!(ran.len(), 1, "{ran:?}");
+        assert_eq!(ran[0].len(), 2, "only the unfinished mutants: {ran:?}");
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("resuming an interrupted run"),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(project(&p.record()), project(&whole.record()));
+        assert!(
+            !p.path("target/tauten-proofs-partial.json").exists(),
+            "the side file outlives the completed run"
+        );
+        // Nothing left to resume: the next run is a full one.
+        p.tauten(&["proofs"]);
+        assert_eq!(p.ran(), vec![set(&ALL)]);
+    }
+
+    /// #98: with a bound input changed between the runs, nothing it binds
+    /// is reused: a toolchain change (bound by every claim) redoes all, a
+    /// function change redoes at least that claim's mutant.
+    #[test]
+    fn an_interrupted_run_is_not_resumed_when_an_input_changed() {
+        let p = Project::new("resume-toolchain");
+        interrupt(&p, 2);
+        p.ran();
+        let text = p.read("proofs/lean-toolchain");
+        p.write("proofs/lean-toolchain", &format!("{text}\n# bumped\n"));
+        let out = p.tauten(&["proofs"]);
+        assert!(out.status.code().is_some(), "{out:?}");
+        assert_eq!(p.ran(), vec![set(&ALL)]);
+
+        let p = Project::new("resume-function");
+        interrupt(&p, 3);
+        p.ran();
+        p.edit(
+            "proofs/Extracted/SubKernel.lean",
+            "then ok 0#u32",
+            "then ok 1#u32",
+        );
+        let out = p.tauten(&["proofs"]);
+        assert!(out.status.code().is_some(), "{out:?}");
+        let ran = p.ran();
+        assert!(
+            ran.iter().all(|r| r.contains("second-value")),
+            "the changed claim's mutant was reused: {ran:?}"
+        );
+    }
 
     #[test]
     fn harness_records_full_then_reuses_everything_unchanged() {
@@ -618,8 +699,8 @@ def main():
         let before = p.record();
         p.edit(
             "fake_gate.py",
-            "def e(**f): print(\"TAUTEN-PROOFS \" + json.dumps(f))\n",
-            "def e(**f): print(\"TAUTEN-PROOFS \" + json.dumps(f))\ne(stage=\"preflight\", status=\"fail\", detail=\"site of m gone\"); sys.exit(2)\n",
+            "def e(**f): print(\"TAUTEN-PROOFS \" + json.dumps(f), flush=True)\n",
+            "def e(**f): print(\"TAUTEN-PROOFS \" + json.dumps(f), flush=True)\ne(stage=\"preflight\", status=\"fail\", detail=\"site of m gone\"); sys.exit(2)\n",
         );
         let out = p.tauten(&["proofs"]);
         let err = String::from_utf8_lossy(&out.stderr);
