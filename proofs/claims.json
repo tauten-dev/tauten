@@ -3528,18 +3528,6 @@
       },
       "mutant_results": [
         {
-          "mutant": "agrees-ignores-extra",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.agrees_spec",
-            "Tauten.Kernel.f001_decision",
-            "Tauten.Kernel.f001_error_iff",
-            "Tauten.Kernel.f001_examples",
-            "Tauten.Kernel.f001_silent_iff",
-            "Tauten.Kernel.verdict_spec"
-          ]
-        },
-        {
           "mutant": "missing-net-swapped",
           "status": "killed",
           "broken": [
@@ -3550,6 +3538,18 @@
             "Tauten.Kernel.f001_examples",
             "Tauten.Kernel.f001_silent_iff",
             "Tauten.Kernel.missing_spec",
+            "Tauten.Kernel.verdict_spec"
+          ]
+        },
+        {
+          "mutant": "agrees-ignores-extra",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.agrees_spec",
+            "Tauten.Kernel.f001_decision",
+            "Tauten.Kernel.f001_error_iff",
+            "Tauten.Kernel.f001_examples",
+            "Tauten.Kernel.f001_silent_iff",
             "Tauten.Kernel.verdict_spec"
           ]
         }
@@ -3734,7 +3734,7 @@
       },
       "mutant_results": [
         {
-          "mutant": "unresolved-blocks",
+          "mutant": "undeclared-always-blocks",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.f001_error_iff",
@@ -3743,7 +3743,7 @@
           ]
         },
         {
-          "mutant": "undeclared-always-blocks",
+          "mutant": "unresolved-blocks",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.f001_error_iff",
@@ -4170,7 +4170,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:025f0ae547214007",
+      "fingerprint": "fnv1a64:9be27ab30c405891",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:38c9c8860b0b4106",
         "exact:refined-check-inverted": "fnv1a64:38c9c8860b0b4106",
@@ -4484,7 +4484,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:025f0ae547214007",
+      "fingerprint": "fnv1a64:9be27ab30c405891",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:38c9c8860b0b4106",
         "exact:refined-check-inverted": "fnv1a64:38c9c8860b0b4106",
@@ -4798,7 +4798,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:025f0ae547214007",
+      "fingerprint": "fnv1a64:9be27ab30c405891",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:38c9c8860b0b4106",
         "exact:refined-check-inverted": "fnv1a64:38c9c8860b0b4106",
@@ -5112,7 +5112,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:025f0ae547214007",
+      "fingerprint": "fnv1a64:9be27ab30c405891",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:38c9c8860b0b4106",
         "exact:refined-check-inverted": "fnv1a64:38c9c8860b0b4106",
@@ -5426,7 +5426,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:025f0ae547214007",
+      "fingerprint": "fnv1a64:9be27ab30c405891",
       "inputs": {
         "exact:ensures-reported-as-requires": "fnv1a64:38c9c8860b0b4106",
         "exact:ensures-skipped": "fnv1a64:38c9c8860b0b4106",
@@ -5774,7 +5774,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:025f0ae547214007",
+      "fingerprint": "fnv1a64:9be27ab30c405891",
       "inputs": {
         "exact:ensures-reported-as-requires": "fnv1a64:38c9c8860b0b4106",
         "exact:ensures-skipped": "fnv1a64:38c9c8860b0b4106",
@@ -6135,7 +6135,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:025f0ae547214007",
+      "fingerprint": "fnv1a64:9be27ab30c405891",
       "inputs": {
         "exact:ensures-reported-as-requires": "fnv1a64:38c9c8860b0b4106",
         "exact:ensures-skipped": "fnv1a64:38c9c8860b0b4106",
@@ -6478,7 +6478,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:025f0ae547214007",
+      "fingerprint": "fnv1a64:9be27ab30c405891",
       "inputs": {
         "exact:requires-after-body": "fnv1a64:38c9c8860b0b4106",
         "exact:requires-dropped": "fnv1a64:38c9c8860b0b4106",
@@ -11013,7 +11013,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:025f0ae547214007",
+      "fingerprint": "fnv1a64:9be27ab30c405891",
       "inputs": {
         "exact:cleanup-skipped": "fnv1a64:38c9c8860b0b4106",
         "exact:failure-ignored": "fnv1a64:38c9c8860b0b4106",
@@ -12733,7 +12733,7 @@
       ],
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:3d15f3c1c7bea67a",
+      "fingerprint": "fnv1a64:98fb8219613eaf78",
       "inputs": {
         "exact:failure-ignored": "fnv1a64:38c9c8860b0b4106",
         "exact:rename-before-sync": "fnv1a64:38c9c8860b0b4106",
@@ -12979,7 +12979,7 @@
       ],
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:3d15f3c1c7bea67a",
+      "fingerprint": "fnv1a64:98fb8219613eaf78",
       "inputs": {
         "exact:durable-too-early": "fnv1a64:38c9c8860b0b4106",
         "exact:skip-dir-sync": "fnv1a64:38c9c8860b0b4106",
@@ -13200,7 +13200,7 @@
       "witness": "Tauten.Durable.posix_satisfies",
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:3d15f3c1c7bea67a",
+      "fingerprint": "fnv1a64:98fb8219613eaf78",
       "inputs": {
         "exact:replace-under-create-new": "fnv1a64:38c9c8860b0b4106",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -13360,7 +13360,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:025f0ae547214007",
+      "fingerprint": "fnv1a64:9be27ab30c405891",
       "inputs": {
         "exact:stale-accepted": "fnv1a64:38c9c8860b0b4106",
         "exact:stamp-ignored": "fnv1a64:38c9c8860b0b4106",
@@ -13898,5 +13898,5 @@
       ]
     }
   ],
-  "commit": "f4c40a40bb36fad55ef367401d5f3e598c9744d5"
+  "commit": "f010bb9fce440da74d81d6be9f3cc80f6ab25217"
 }
