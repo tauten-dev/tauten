@@ -130,7 +130,52 @@ fn clippy_driver(root: &Path) -> Result<PathBuf> {
             driver.display()
         );
     }
+    note_toolchain(&driver);
     Ok(driver)
+}
+
+/// The Rust release this build's Clippy profile was qualified with: the
+/// workspace `rust-version` (#102).
+const QUALIFIED_RUST: &str = env!("CARGO_PKG_RUST_VERSION");
+
+/// A note on stderr when the active `clippy-driver` is from another Rust
+/// release than the one tauten was qualified with: another toolchain can
+/// change which findings appear. Informational only; it is not a finding
+/// and changes no verdict.
+fn note_toolchain(driver: &Path) {
+    let Ok(output) = Command::new(driver).arg("--version").output() else {
+        return;
+    };
+    let found = String::from_utf8_lossy(&output.stdout);
+    if let Some(note) = toolchain_note(found.trim(), QUALIFIED_RUST) {
+        eprintln!("tauten: note: {note}");
+    }
+}
+
+/// `clippy-driver --version` prints `clippy 0.1.N (...)` for Rust `1.N`.
+/// None when the minor releases agree or either version is unreadable.
+fn toolchain_note(found: &str, qualified: &str) -> Option<String> {
+    let clippy_minor = found
+        .split_whitespace()
+        .nth(1)?
+        .strip_prefix("0.1.")?
+        .split(['.', '-'])
+        .next()?
+        .parse::<u32>()
+        .ok()?;
+    let rust_minor = qualified
+        .strip_prefix("1.")?
+        .split('.')
+        .next()?
+        .parse::<u32>()
+        .ok()?;
+    (clippy_minor != rust_minor).then(|| {
+        format!(
+            "the active clippy-driver is `{found}` (Rust 1.{clippy_minor}); this cargo-tauten \
+             was qualified with Rust {qualified}, and another toolchain can change which \
+             findings appear"
+        )
+    })
 }
 
 fn convert(d: &cargo_metadata::diagnostic::Diagnostic) -> CompilerMessage {
@@ -221,5 +266,33 @@ mod golden {
         }
         let expected = fs::read_to_string(&expected_path).expect("expected findings");
         assert_eq!(got, expected, "re-record with scripts/record-golden");
+    }
+}
+
+#[cfg(test)]
+mod toolchain_tests {
+    use super::toolchain_note;
+
+    #[test]
+    fn same_minor_release_is_silent() {
+        assert_eq!(
+            toolchain_note("clippy 0.1.98 (abc1234 2026-10-30)", "1.98"),
+            None
+        );
+        assert_eq!(toolchain_note("clippy 0.1.98", "1.98.0"), None);
+    }
+
+    #[test]
+    fn another_release_is_named() {
+        let note =
+            toolchain_note("clippy 0.1.99-nightly (abc 2026-11-01)", "1.98").expect("a note");
+        assert!(note.contains("Rust 1.99") && note.contains("qualified with Rust 1.98"));
+    }
+
+    #[test]
+    fn unreadable_versions_are_silent() {
+        assert_eq!(toolchain_note("", "1.98"), None);
+        assert_eq!(toolchain_note("clippy 2.0.0", "1.98"), None);
+        assert_eq!(toolchain_note("clippy 0.1.98", "unknown"), None);
     }
 }

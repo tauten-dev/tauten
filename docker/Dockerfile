@@ -12,7 +12,8 @@ RUN --mount=type=cache,id=tauten-apt,target=/var/cache/apt,sharing=locked \
     && apt-get install -y --no-install-recommends git ca-certificates python3 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN rustup component add clippy rustfmt
+# The musl target builds the static release binary (#102).
+RUN rustup component add clippy rustfmt && rustup target add x86_64-unknown-linux-musl
 
 RUN --mount=type=cache,id=tauten-tool-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=tauten-tool-target,target=/tmp/tool-target \

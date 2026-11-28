@@ -28,8 +28,15 @@ enum Cargo {
     Tauten(Cli),
 }
 
+/// What `--version` prints: the crate version, or, for a binary the release
+/// workflow built, the version and commit it was built from (#102).
+const VERSION: &str = match option_env!("TAUTEN_BUILD_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 #[derive(clap::Args)]
-#[command(version, about)]
+#[command(version = VERSION, about)]
 struct Cli {
     #[command(subcommand)]
     command: Command,

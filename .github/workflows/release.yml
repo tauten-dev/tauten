@@ -76,10 +76,88 @@ jobs:
             -v "$PWD:/work/tauten" -w /work/tauten tauten-tools:local \
             cargo publish --workspace --locked
 
+  # A static cargo-tauten for x86_64 Linux and its SHA256SUMS (#102), built
+  # in the pinned tools image from the commit both gates passed on. A tag
+  # attaches them to the GitHub release (`github-release`); a rehearsal
+  # keeps them as a workflow artifact.
+  binary:
+    needs: [gate, proofs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Building the commit both gates passed on
+        run: test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+      - name: Build the pinned toolchain image
+        run: docker compose --profile build build tools
+      - name: Build the static binary
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          mkdir -p dist
+          docker run --rm \
+            -e CARGO_TARGET_DIR=/tmp/target \
+            -e TAUTEN_BUILD_VERSION="${version} (commit ${GITHUB_SHA}, Rust ${toolchain})" \
+            -v "$PWD:/work/tauten:ro" -v "$PWD/dist:/dist" -w /work/tauten \
+            --entrypoint sh tauten-tools:local -c \
+            'cargo build --release --locked -p cargo-tauten --target x86_64-unknown-linux-musl &&
+             install -m 0755 /tmp/target/x86_64-unknown-linux-musl/release/cargo-tauten /dist/cargo-tauten'
+          asset="cargo-tauten-${version}-x86_64-unknown-linux-musl"
+          tar -C dist -czf "dist/${asset}.tar.gz" cargo-tauten
+          dist/cargo-tauten tauten --version | tee dist/version.txt
+          grep -q "^cargo-tauten ${version} (commit ${GITHUB_SHA}, Rust ${toolchain})$" dist/version.txt
+          (cd dist && sha256sum "${asset}.tar.gz" cargo-tauten > SHA256SUMS && cat SHA256SUMS)
+          printf '%s\n' "$toolchain" > dist/toolchain.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cargo-tauten-release
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+            dist/toolchain.txt
+          if-no-files-found: error
+
+  # After crates.io publishing: the GitHub release for the tag, with the
+  # binary, SHA256SUMS and the Rust toolchain the Clippy profile was
+  # qualified with.
+  github-release:
+    needs: [publish, binary]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cargo-tauten-release
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          toolchain=$(cat dist/toolchain.txt)
+          {
+            echo "cargo-tauten ${GITHUB_REF_NAME}, built from ${GITHUB_SHA} after the gate and the full proofs gate passed on it."
+            echo
+            echo "Qualified with Rust ${toolchain}: run \`cargo tauten check\` with that toolchain's clippy-driver (another toolchain can change which findings appear; tauten prints a note when they differ)."
+            echo
+            echo "    curl -fsSLO https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/SHA256SUMS"
+            echo "    curl -fsSLO https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$(cd dist && ls *.tar.gz)"
+            echo "    sha256sum -c --ignore-missing SHA256SUMS"
+            echo
+            echo "See CHANGELOG.md for what changed."
+          } > notes.md
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
+            --verify-tag --title "${GITHUB_REF_NAME}" --notes-file notes.md \
+            dist/*.tar.gz dist/SHA256SUMS
+
   # Rehearsal only: reached under exactly the conditions `publish` is, and
   # publishes nothing (no OIDC permission, no token).
   rehearse:
-    needs: [gate, proofs]
+    needs: [gate, proofs, binary]
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

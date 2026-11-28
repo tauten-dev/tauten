@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased (0.2.2)
+
+### Added
+
+- **A checksummed prebuilt binary per release** (#102). The release workflow
+  builds a static `cargo-tauten` for `x86_64-unknown-linux-musl` in the
+  pinned tools image from the commit both gates passed on, and attaches it
+  with `SHA256SUMS` to the tag's GitHub release, whose notes name the Rust
+  toolchain the Clippy profile was qualified with. A rehearsal keeps the
+  same files as a workflow artifact. `--version` of such a binary prints
+  the version, commit and toolchain.
+- `cargo tauten check` prints a note when the active `clippy-driver` is
+  from another Rust release than the one tauten was qualified with
+  (informational; not a finding, no verdict changes).
+
 ## Unreleased (0.2.1)
 
 Milestone 0.2.1: when proof results may be reused (#79, #80, #83) and

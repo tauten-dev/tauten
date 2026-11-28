@@ -72,6 +72,22 @@ $ git commit -m "tauten: tiers and reviewed baseline"
 $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against the committed baseline
 ```
 
+- **Prebuilt binary (from 0.2.1).** For a tools image that pins every tool
+  as release bytes plus a SHA-256, each release tag carries a static
+  `cargo-tauten` for x86_64 Linux and a `SHA256SUMS` file, built by the
+  release workflow from the commit both gates passed on. Pin both digests
+  and keep the matching Rust toolchain for Clippy; `cargo tauten --version`
+  prints the version, commit and toolchain, and `check` prints a note when
+  the active `clippy-driver` is from another Rust release.
+
+  ```console
+  $ V=0.2.1; URL=https://github.com/tauten-dev/tauten/releases/download/v$V
+  $ curl -fsSLO $URL/SHA256SUMS
+  $ curl -fsSLO $URL/cargo-tauten-$V-x86_64-unknown-linux-musl.tar.gz
+  $ sha256sum -c --ignore-missing SHA256SUMS
+  $ tar -xzf cargo-tauten-$V-x86_64-unknown-linux-musl.tar.gz && ./cargo-tauten tauten --version
+  ```
+
 - **Tiers.** `init --write` adds `[package.metadata.tauten] tier = ...` to
   each crate. Review each one; change any by hand.
 - **Overflow checks.** `init --write` also adds `overflow-checks = true`
