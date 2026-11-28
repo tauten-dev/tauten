@@ -19,7 +19,7 @@ toolchain it is built for (`rust-version` in the workspace `Cargo.toml`).
 
 ```console
 $ rustup toolchain install 1.98.0 --profile minimal --component clippy
-$ cargo +1.98.0 install --locked --version 0.2.1 cargo-tauten
+$ cargo +1.98.0 install --locked --version 0.2.2 cargo-tauten
 $ git clone --quiet . ../tauten-trial && cd ../tauten-trial   # disposable checkout
 $ cargo +1.98.0 tauten init                                   # preview the tier plan; writes nothing
 $ cargo +1.98.0 tauten check --structure-only --no-baseline \
@@ -72,7 +72,7 @@ $ git commit -m "tauten: tiers and reviewed baseline"
 $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against the committed baseline
 ```
 
-- **Prebuilt binary (from 0.2.1).** For a tools image that pins every tool
+- **Prebuilt binary (from 0.2.2).** For a tools image that pins every tool
   as release bytes plus a SHA-256, each release tag carries a static
   `cargo-tauten` for x86_64 Linux and a `SHA256SUMS` file, built by the
   release workflow from the commit both gates passed on. Pin both digests
@@ -81,7 +81,7 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   the active `clippy-driver` is from another Rust release.
 
   ```console
-  $ V=0.2.1; URL=https://github.com/tauten-dev/tauten/releases/download/v$V
+  $ V=0.2.2; URL=https://github.com/tauten-dev/tauten/releases/download/v$V
   $ curl -fsSLO $URL/SHA256SUMS
   $ curl -fsSLO $URL/cargo-tauten-$V-x86_64-unknown-linux-musl.tar.gz
   $ sha256sum -c --ignore-missing SHA256SUMS
