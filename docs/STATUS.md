@@ -7,7 +7,7 @@ real input in this repository, and the evidence is named. Versions 0.0.1
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
 
-## 0.2.1 (unreleased)
+## 0.2.1 (2026-11-28)
 
 Milestone 0.2.1 fixes closed: #79, #80, #77, #81, #75, #78 (PR #95, on
 `main` at a611328), plus the bounded proof gate (#82, open until the serial
