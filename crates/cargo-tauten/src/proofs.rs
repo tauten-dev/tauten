@@ -355,10 +355,35 @@ fn run_in(
         }
         return Ok(ExitCode::FAILURE);
     }
+    // Calibrations an interrupted run finished at the same bindings (#98).
+    let partial_path = live_root.join(PARTIAL);
+    let mut partial = Partial {
+        commit: commit.clone(),
+        claims: Vec::new(),
+    };
+    let mut plan = plan;
+    if own {
+        let earlier = read_partial(&partial_path);
+        partial.claims = admitted_partial(&file, &inputs, &earlier, commit.as_deref());
+        let resumed = resume(&file, &partial, &mut plan, file.gate.try_.as_deref());
+        if resumed > 0 {
+            eprintln!(
+                "tauten: resuming an interrupted run: {resumed} finished mutant calibration(s) reused from {PARTIAL}"
+            );
+        }
+        write_partial(&partial_path, &partial);
+    }
     let command = plan.as_ref().map_or(&file.gate.command, |p| &p.command);
     // Inherited claims need no gate run of their own.
     let mut report = if own {
-        run_gate(root, command)?
+        let mut keep = |event: &Event| {
+            if let Event::Mutant { .. } = event
+                && record_partial(&mut partial, &file, &inputs, event)
+            {
+                write_partial(&partial_path, &partial);
+            }
+        };
+        run_gate_with(root, command, &mut keep)?
     } else {
         proofs::Report::default()
     };
@@ -375,39 +400,41 @@ fn run_in(
     report.changed_during_run = !proofs::unchanged(&before, &fingerprints(ws, &file)?);
     report.expected_direct = proofs::expected_direct(&file);
     if let Some(plan) = &plan {
-        eprintln!(
-            "tauten: ship level: {} of {} claim(s) re-calibrated ({} mutant(s) run), {} reused",
-            plan.stale,
-            file.claim.len(),
-            plan.run.len(),
-            file.claim.len().saturating_sub(plan.stale)
-        );
-        // Which mutants ran and which were reused: for the reader, not a
-        // format (#83).
-        let names = |v: Vec<&str>| {
-            if v.is_empty() {
-                "none".to_owned()
-            } else {
-                v.join(", ")
-            }
-        };
-        eprintln!(
-            "tauten: ship level: run: {}",
-            names(plan.run.iter().map(String::as_str).collect())
-        );
-        eprintln!(
-            "tauten: ship level: reused: {}",
-            names(plan.carried.iter().map(|c| c.mutant.as_str()).collect())
-        );
-        for (claim, now) in file.claim.iter().zip(&inputs) {
-            for key in now
-                .keys()
-                .filter(|k| k.starts_with(proofs::inputs::UNBOUND))
-            {
-                eprintln!(
-                    "tauten: ship level: {} `{}` is never reused: {} ({})",
-                    claim.file, claim.function, key, now[key]
-                );
+        if level == Level::Ship {
+            eprintln!(
+                "tauten: ship level: {} of {} claim(s) re-calibrated ({} mutant(s) run), {} reused",
+                plan.stale,
+                file.claim.len(),
+                plan.run.len(),
+                file.claim.len().saturating_sub(plan.stale)
+            );
+            // Which mutants ran and which were reused: for the reader, not a
+            // format (#83).
+            let names = |v: Vec<&str>| {
+                if v.is_empty() {
+                    "none".to_owned()
+                } else {
+                    v.join(", ")
+                }
+            };
+            eprintln!(
+                "tauten: ship level: run: {}",
+                names(plan.run.iter().map(String::as_str).collect())
+            );
+            eprintln!(
+                "tauten: ship level: reused: {}",
+                names(plan.carried.iter().map(|c| c.mutant.as_str()).collect())
+            );
+            for (claim, now) in file.claim.iter().zip(&inputs) {
+                for key in now
+                    .keys()
+                    .filter(|k| k.starts_with(proofs::inputs::UNBOUND))
+                {
+                    eprintln!(
+                        "tauten: ship level: {} `{}` is never reused: {} ({})",
+                        claim.file, claim.function, key, now[key]
+                    );
+                }
             }
         }
         report
@@ -510,6 +537,9 @@ fn run_in(
         json.push('\n');
         let target = live_root.join(CLAIMS_JSON);
         fs::write(&target, json).with_context(|| format!("writing {}", target.display()))?;
+        // The run completed and its record is in place: nothing is left to
+        // resume.
+        let _ = fs::remove_file(&partial_path);
     }
     let proved = records
         .iter()
@@ -544,6 +574,15 @@ fn run_in(
 /// (progress); result lines are collected. A command that cannot start is
 /// reported, never treated as a pass.
 pub(crate) fn run_gate(root: &Path, command: &[String]) -> Result<Report> {
+    run_gate_with(root, command, &mut |_| {})
+}
+
+/// [`run_gate`], calling `on_event` for each event as the gate prints it.
+fn run_gate_with(
+    root: &Path,
+    command: &[String],
+    on_event: &mut dyn FnMut(&Event),
+) -> Result<Report> {
     let mut report = Report::default();
     let Some((program, args)) = command.split_first() else {
         report.not_started = Some("[gate] command is empty".to_owned());
@@ -576,6 +615,7 @@ pub(crate) fn run_gate(root: &Path, command: &[String]) -> Result<Report> {
             let line = line.context("reading the gate's output")?;
             writeln!(stderr.lock(), "{line}")?;
             if let Some(event) = Event::parse(&line) {
+                on_event(&event);
                 report.events.push(event);
             }
         }
@@ -651,6 +691,190 @@ struct ShipPlan {
     stale: usize,
     /// Mutants run.
     run: BTreeSet<String>,
+}
+
+/// Where the calibrations of a run in progress are kept (#98), under
+/// `target/` of the live tree: a side file, never part of `claims.json`.
+const PARTIAL: &str = "target/tauten-proofs-partial.json";
+
+/// What a gate run had finished when it stopped: per claim, the claim, its
+/// recorded inputs and the mutant results seen. Evidence only for a run
+/// whose bindings still hold ([`admitted_partial`]); never a result.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+struct Partial {
+    commit: Option<String>,
+    claims: Vec<PartialClaim>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+struct PartialClaim {
+    claim: tauten_check::proofs::Claim,
+    inputs: BTreeMap<String, String>,
+    mutant_results: Vec<proofs::MutantResult>,
+}
+
+/// The side file, or nothing when it is absent or unreadable.
+fn read_partial(path: &Path) -> Partial {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+/// Best effort: losing the side file only loses progress.
+fn write_partial(path: &Path, partial: &Partial) {
+    if partial.claims.iter().all(|c| c.mutant_results.is_empty()) {
+        let _ = fs::remove_file(path);
+        return;
+    }
+    let written = path
+        .parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| {
+            let json = serde_json::to_string(partial).map_err(io::Error::other)?;
+            fs::write(path, json)
+        });
+    if let Err(error) = written {
+        eprintln!(
+            "tauten: could not save progress to {}: {error}",
+            path.display()
+        );
+    }
+}
+
+/// The recorded mutant results of `earlier` that may be reused now, under
+/// the bindings ship reuse uses: the same snapshot commit, the same claim,
+/// its claim-wide inputs and the mutant's own inputs holding as decided by
+/// the proved `binding::fresh` ([`holds`]). Everything else is dropped.
+fn admitted_partial(
+    file: &ClaimsFile,
+    inputs: &[BTreeMap<String, String>],
+    earlier: &Partial,
+    commit: Option<&str>,
+) -> Vec<PartialClaim> {
+    if earlier.commit.as_deref() != commit {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for (claim, now) in file.claim.iter().zip(inputs) {
+        let Some(prior) = earlier.claims.iter().find(|p| p.claim == *claim) else {
+            continue;
+        };
+        if prior.inputs.is_empty() || !holds(&part(&prior.inputs, None), &part(now, None)) {
+            continue;
+        }
+        let kept: Vec<proofs::MutantResult> = prior
+            .mutant_results
+            .iter()
+            .filter(|r| {
+                claim.mutants.contains(&r.mutant)
+                    && holds(
+                        &part(&prior.inputs, Some(&r.mutant)),
+                        &part(now, Some(&r.mutant)),
+                    )
+            })
+            .cloned()
+            .collect();
+        if !kept.is_empty() {
+            out.push(PartialClaim {
+                claim: claim.clone(),
+                inputs: prior.inputs.clone(),
+                mutant_results: kept,
+            });
+        }
+    }
+    out
+}
+
+/// Move the mutants `partial` holds out of what the run executes, into the
+/// results it carries. Returns how many. Needs the `try` command to run the
+/// rest; without it nothing is reused.
+fn resume(
+    file: &ClaimsFile,
+    partial: &Partial,
+    plan: &mut Option<ShipPlan>,
+    try_: Option<&[String]>,
+) -> usize {
+    let Some(try_) = try_ else {
+        return 0;
+    };
+    let had = plan.is_some();
+    let mut base = plan.take().unwrap_or_else(|| ShipPlan {
+        command: Vec::new(),
+        carried: Vec::new(),
+        stale: file.claim.len(),
+        run: file
+            .claim
+            .iter()
+            .flat_map(|c| c.mutants.iter().cloned())
+            .collect(),
+    });
+    let mut moved = 0;
+    for claim in &partial.claims {
+        for result in &claim.mutant_results {
+            if base.run.remove(&result.mutant) {
+                base.carried.push(result.clone());
+                moved += 1;
+            }
+        }
+    }
+    base.command = try_.to_vec();
+    base.command
+        .push(base.run.iter().cloned().collect::<Vec<_>>().join(","));
+    if moved > 0 || had {
+        *plan = Some(base);
+    }
+    moved
+}
+
+/// Note a mutant result the gate just reported, with its claim's inputs.
+/// Whether the side file changed.
+fn record_partial(
+    partial: &mut Partial,
+    file: &ClaimsFile,
+    inputs: &[BTreeMap<String, String>],
+    event: &Event,
+) -> bool {
+    let Event::Mutant {
+        mutant,
+        status,
+        broken,
+        direct,
+        dependent,
+    } = event
+    else {
+        return false;
+    };
+    let Some((claim, now)) = file
+        .claim
+        .iter()
+        .zip(inputs)
+        .find(|(c, _)| c.mutants.contains(mutant))
+    else {
+        return false;
+    };
+    let result = proofs::MutantResult {
+        mutant: mutant.clone(),
+        status: status.clone(),
+        broken: broken.clone(),
+        direct: direct.clone(),
+        dependent: dependent.clone(),
+    };
+    let at = partial.claims.iter().position(|p| p.claim == *claim);
+    let entry = match at {
+        Some(i) => &mut partial.claims[i],
+        None => {
+            partial.claims.push(PartialClaim {
+                claim: claim.clone(),
+                inputs: proofs::inputs::recordable(now),
+                mutant_results: Vec::new(),
+            });
+            partial.claims.last_mut().expect("just pushed")
+        }
+    };
+    entry.mutant_results.retain(|r| r.mutant != *mutant);
+    entry.mutant_results.push(result);
+    true
 }
 
 /// Inputs `of` (the whole claim's with `None`, else one mutant's).

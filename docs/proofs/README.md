@@ -359,6 +359,17 @@ whose mutants are defined elsewhere refuses the same way by reporting a
 `preflight` stage that is not `ok` before any other: that run never counts
 as started, and the record is kept byte-identical.
 
+A run that is interrupted (the host restarts, the process is killed) does
+not lose the mutant calibrations it finished (#98). As the gate reports
+each mutant, the run saves it in `target/tauten-proofs-partial.json` (a side
+file: never `proofs/claims.json`, and never a result). The next run reuses
+a saved calibration only under the bindings ship reuse uses: the same
+snapshot commit, the same claim, and the claim's own and the mutant's own
+inputs unchanged, decided by the proved `binding::fresh`; anything else is
+discarded. It then runs only the remaining mutants through `[gate] try`
+(without one, nothing is reused), and its record equals an uninterrupted
+run's. A run that records `proofs/claims.json` deletes the side file.
+
 ### Lint subsumption, bound to a fresh proof
 
 `cargo tauten check` (and `baseline`) reads `proofs/claims.json` if it
