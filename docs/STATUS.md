@@ -1,11 +1,32 @@
 # Status
 
-Updated 2026-11-22. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
+Updated 2026-11-28. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
 0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0 and 0.2.0 are on crates.io; the site is at tauten.dev. Benchmark: no
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
+
+## 0.2.1 (unreleased)
+
+Milestone 0.2.1 fixes closed: #79, #80, #77, #81, #75, #78 (PR #95, on
+`main` at a611328), plus the bounded proof gate (#82, open until the serial
+qualification run). Exercised: the full proof gate on 430fbd2 proved 62 of
+62 claims (3 under named assumptions) and calibrated 109 mutants under the
+bounded gate (8 CPUs, 2 jobs × 4 Lean threads; 3281 s, 3822 MiB peak). Ship
+against full with the real tools (#83 parity: per claim outcome, badge and
+assumptions; per (claim, mutant) status, broken ∩ theorems and exact
+`direct`): on a changed commit (a comment in a bound proof file, 49a37bf)
+ship re-ran 108 mutants, reused none, and agreed with full on 62 claims and
+156 (claim, mutant) pairs; on an unchanged commit (a611328) ship ran no
+mutant, reused all 62 claims, and agreed with the full record. Reuse on
+tauten's own proofs is therefore all-or-nothing today: mutants with an exact
+`direct` set are bound to every Lean file (the sound-first fallback; finer
+reuse is #92). Input discovery and timings are **tested/measured**, not
+Lean-proved. Known non-guarantees: the gate scripts and the image pin are
+not bound (#91), and a record does not say which level produced it (#85).
+Not exercised: a real-tool split-translation run (non-blocking follow-up);
+the serial #82 qualification run.
 
 ## 0.2.0 (2026-11-22)
 
