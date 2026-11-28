@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.2.1)
+## 0.2.1 (2026-11-28)
 
 Milestone 0.2.1: when proof results may be reused (#79, #80, #83) and
 early refusals (#77, #81).
