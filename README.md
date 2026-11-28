@@ -66,6 +66,17 @@ see; only a rule that misses nothing among the inputs it sees is called
 enforced, and a heuristic never blocks (`docs/RULES.md`). The full table, including what Rust **cannot** enforce, is in
 [docs/MAPPING.md](docs/MAPPING.md).
 
+For checks that travel between a check and an action, `tauten::origin`
+offers four separate carriers: `Evidence` (borrows the checked state;
+compiler-enforced), `Permit` (an exclusive borrow, check and act in one
+chain; compiler-enforced), `Stamped` (a runtime version comparison, not yet
+bound to a subject: [#96](https://github.com/tauten-dev/tauten/issues/96))
+and `#[derive(Bindings)]` (a generated field comparison; tested).
+`#[effects(..)]` declares a function's effect row and TAU-F001 compares it
+with what the signature grants (a proved comparison over facts read by
+name; no transitive inference, polymorphism or capability boundary). Their
+strengths and limits are one row each in MAPPING.
+
 Three ways to adopt it, each complete on its own: an advisory trial that
 changes nothing in the repository, an opt-in CI check against a reviewed
 baseline, or one Lean module reused without the CLI:
