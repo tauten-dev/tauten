@@ -220,6 +220,10 @@ const PROOFS_TEMPLATE: &[(&str, &str)] = &[
         include_str!("../templates/proofs/Proofs/TautenMachine.lean"),
     ),
     (
+        "proofs/Proofs/TautenTotal.lean",
+        include_str!("../templates/proofs/Proofs/TautenTotal.lean"),
+    ),
+    (
         "proofs/Proofs/TautenAssumption.lean",
         include_str!("../templates/proofs/Proofs/TautenAssumption.lean"),
     ),

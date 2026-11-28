@@ -2,4 +2,5 @@
 -- theorems of all modules imported here.
 import Proofs.TautenAssumption
 import Proofs.TautenMachine
+import Proofs.TautenTotal
 import Proofs.{{MODULE}}

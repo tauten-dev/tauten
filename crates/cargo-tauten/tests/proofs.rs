@@ -265,6 +265,7 @@ mod proofs {
             "run.sh",
             "Audit.lean",
             "Proofs/SubKernel.lean",
+            "Proofs/TautenTotal.lean",
             "TRUST.md",
         ] {
             let text = fs::read_to_string(root.join("proofs").join(file)).expect(file);

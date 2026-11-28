@@ -1,5 +1,6 @@
 import Lean
 import Proofs
+import Proofs.TautenTotal
 
 /-!
 # Axiom audit and total-theorem check (tauten proofs template)
@@ -35,40 +36,12 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- Theorems declared in a module of the `Proofs` library. -/
 def proofTheorems (env : Environment) : Array Name :=
-  (env.constants.fold (init := (#[] : Array Name)) fun acc decl info =>
-    match env.getModuleIdxFor? decl with
-    | some idx =>
-      let module := env.header.moduleNames[idx.toNat]!
-      if (`Proofs).isPrefixOf module && info.isThm && !decl.isInternal then acc.push decl
-      else acc
-    | none => acc).qsort (fun a b => a.toString < b.toString)
+  Tauten.Total.theoremsIn env `Proofs
 
-/-- The function a theorem states never fails for every input, if it has
-that shape. -/
-def totalOver (type : Expr) : MetaM (Option Name) :=
-  forallTelescope type fun xs body => do
-    for x in xs do
-      if ← isProp (← inferType x) then return none
-    unless body.isAppOfArity ``Aeneas.Std.WP.spec 3 do return none
-    let program := body.getAppArgs[1]!
-    let fn := program.getAppFn
-    unless fn.isConst do return none
-    let args := program.getAppArgs
-    unless args.size == xs.size do return none
-    for (arg, x) in args.zip xs do
-      unless arg == x do return none
-    return some fn.constName!
-
-/-- The extracted function a theorem's conclusion is a triple about (`… ⦃ _ ⦄`
-over an application of a constant), whatever its hypotheses. Read only by
-`cargo tauten proofs draft` to join a theorem to its function by its fully
-qualified name; it decides nothing. -/
-def subjectOf (type : Expr) : MetaM (Option Name) :=
-  forallTelescope type fun _ body => do
-    unless body.isAppOfArity ``Aeneas.Std.WP.spec 3 do return none
-    let fn := body.getAppArgs[1]!.getAppFn
-    unless fn.isConst do return none
-    return some fn.constName!
+-- `totalOver` (the TOTAL shape) and `subjectOf` (the SUBJECT shape) live in
+-- `Proofs/TautenTotal.lean`, reusable on their own with any theorem
+-- namespace; this audit applies them to the `Proofs` library.
+open Tauten.Total (totalOver subjectOf)
 
 /-! ## Named assumptions (A8)
 
