@@ -537,7 +537,7 @@ fn collect(profile: &Profile, target: &Target, select: &Select) -> Result<Collec
     });
     diags.dedup();
     let selection = names.map(|names| Selection {
-        not_run: tauten_check::structure::not_run_under_selection(profile),
+        not_run: tauten_check::structure::coverage(profile).not_run,
         crates_not_run: ws.model.members.len().saturating_sub(names.len()),
         names,
     });
