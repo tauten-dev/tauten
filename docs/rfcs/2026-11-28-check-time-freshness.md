@@ -2,7 +2,7 @@
 rfc: "2026-11-28-check-time-freshness"
 title: "Check-time freshness per claim, and a stale proof record as its own finding"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - fable
 created: 2026-11-28
@@ -227,3 +227,9 @@ and a missing record are as today: no subsumption, no `TAU-R003`.
 
 - 2026-11-28: drafted from the adoption review of Writfold and Gripsack.
 - 2026-11-29: accepted by the owner, who delegated the open questions to the defaults: (1) record version 2 in 0.3.0; (2) no, `TAU-R003` is an error and owed sites stay errors; (3) yes, `baseline` refuses to record owed sites. Step 2 (translated files only) stays outside acceptance, behind its differential evidence.
+- 2026-11-29: implementation started (branch `impl/0.3.0-freshness`). Choices the RFC left open, recorded here:
+  - **Versioning.** The record's `version` stays the single format number, and `Record::VERSION` becomes 2, admitted by the kernel's `version::admit` over `1..=2` (a version 1 file carrying `check_inputs` is refused: no version wrote it). Version 2 was already the number of the pending-merge record (`state: "pending-merge"`, #50). Both are version 2 and are not ambiguous because the two shapes are told apart by the `state` key before the version is read for meaning: a pending record has `state` and `registry` and no `claims` (and `deny_unknown_fields`), a result has `claims` and no `state`; `RecordFile::parse` dispatches on `state`, a result with `state`, or a pending record with `claims`, is refused, and a test pins both. The alternative, version 3 for results, was rejected: it would skip a number for no reader that needs it, and an older binary already refuses version 2 by name in either shape. `cargo tauten proofs export` keeps writing version 1 without `check_inputs`, so a shipped record is read by consumers on older versions.
+  - `check_inputs` is `claim`, `gate`, `rust:<path>`, `manifest:<path>`, the ship inputs (`lean:`, `proof:`, `mutant:`, `exact:`, `toolchain`; the ship `toolchain` input already includes the toolchain files and the gate table) and `proofs:<path>`. `proofs:` files exclude Markdown files (documentation that no gate step reads; editing `proofs/TRUST.md` should not stale every claim) as well as Lean files, `claims.toml` and `claims.json`. This is a narrowing of the RFC's table; `proofs/TRUST.md` names it among the scanner conditions. `proofs/mutants.py` is a `proofs:` input as written (a gate script), so any edit to it stales every claim until the next recording run, as the table says.
+  - An inherited claim (`inherit`) has no `check_inputs` and is not counted in TAU-R003: it is a dependency's, and its record is never fresh for this workspace.
+  - Whether a site is owed judges `proved` as if the record were fresh (a stale record has the badge `pending`); freshness is the separate argument of `subsume::standing`.
+  - `standing` is written as calls to `subsumes` (Subsumed when it holds, Owed when it holds with `fresh = true`), so the existing mutants of `subsumes` also break `standing_spec` and `owed_iff` (and `unproved_never_owed` for `unlisted-rule-subsumed`); their expected sets in `proofs/mutants.py` say so. Measured broken sets differ from the RFC's list in three places (`proofs try`): `owed-when-fresh` also breaks `standing_subsumed_iff_subsumes` and `owed_never_subsumed` (an owed-while-fresh site is subsumable); `owed-is-subsumed` breaks `standing_spec`, `owed_iff` and `standing_subsumed_iff_subsumes` but not `owed_never_subsumed`, which holds vacuously when no site is ever owed; `owed-outside-kernel`, `owed-without-proved`, `owed-without-listed` and `stale-needs-all` break exactly the RFC's sets.

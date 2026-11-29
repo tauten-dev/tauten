@@ -41,6 +41,8 @@ start_from = [
     "tauten_check_kernel::ratchet::grows_at",
     "tauten_check_kernel::ratchet::increases",
     "tauten_check_kernel::subsume::subsumes",
+    "tauten_check_kernel::subsume::standing",
+    "tauten_check_kernel::subsume::any_stale",
     "tauten_check_kernel::table::is_at",
     "tauten_check_kernel::table::find_before",
     "tauten_check_kernel::table::contains",

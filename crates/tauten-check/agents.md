@@ -28,6 +28,14 @@ reason), *tested*, or *not checked*. Links are to
      A `total` theorem lets `check` treat TAU-N001/P003 findings in that
      function as subsumed: *proved*
      ([`subsume::subsumes`](https://github.com/tauten-dev/tauten/blob/main/crates/tauten-check-kernel/src/subsume.rs)).
+   - A record that is stale for a claim (its crate's source, its entry, the
+     gate or its proofs changed since `cargo tauten proofs`) subsumes
+     nothing: `check` says so once as TAU-R003 and marks the sites it keeps
+     as errors `owed_to: TAU-R003`. Run `cargo tauten proofs` on a clean
+     commit and commit `proofs/claims.json`; do not baseline owed sites. The
+     verdict is *proved* ([`subsume::standing`](https://github.com/tauten-dev/tauten/blob/main/crates/tauten-check-kernel/src/subsume.rs),
+     [`binding::fresh`](https://github.com/tauten-dev/tauten/blob/main/crates/tauten-check-kernel/src/binding.rs))
+     over inputs a *tested* scanner lists.
    - That a decision has a claim at all: *not checked*. Add one.
 2. **Protocols are machines.** Write a protocol as
    [`tauten::machine::Machine`](https://github.com/tauten-dev/tauten/blob/main/crates/tauten/src/machine.rs):

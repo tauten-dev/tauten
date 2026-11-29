@@ -157,27 +157,78 @@ TABLE_MUTANTS = (
            TABLE),
 )
 
+# `standing` calls `subsumes`, so a mutant of `subsumes` also breaks these.
+STANDING = (T + "standing_spec", T + "owed_iff")
+
 SUBSUME_MUTANTS = (
     # subsume: a proof recorded for another source still silences the lint
     Mutant("stale-proof-subsumes", "subsume.rs",
            "    kernel && kind && listed && proved && fresh",
            "    kernel && kind && listed && proved",
-           (T + "subsumes_spec", T + "stale_proof_never_subsumes")),
+           (T + "subsumes_spec", T + "stale_proof_never_subsumes") + STANDING),
     # subsume: core crates are subsumed too
     Mutant("core-subsumed", "subsume.rs",
            "        Tier::Core | Tier::Edge => false,\n    };\n    kernel",
            "        Tier::Core => true,\n        Tier::Edge => false,\n    };\n    kernel",
-           (T + "subsumes_spec", T + "subsumes_only_in_kernel")),
+           (T + "subsumes_spec", T + "subsumes_only_in_kernel") + STANDING),
     # subsume: every rule is subsumed, not only arithmetic and indexing
     Mutant("any-finding-subsumed", "subsume.rs",
            "        Finding::Other => false,",
            "        Finding::Other => true,",
-           (T + "subsumes_spec", T + "subsumes_only_arithmetic_and_indexing")),
+           (T + "subsumes_spec", T + "subsumes_only_arithmetic_and_indexing") + STANDING),
     # subsume: an unlisted rule is subsumed
     Mutant("unlisted-rule-subsumed", "subsume.rs",
            "    kernel && kind && listed && proved && fresh",
            "    kernel && kind && proved && fresh",
-           (T + "subsumes_spec",)),
+           (T + "subsumes_spec", T + "unproved_never_owed") + STANDING),
+)
+
+STANDING_MUTANTS = (
+    # standing: a site whose claim is not proved is owed
+    Mutant("owed-without-proved", "subsume.rs",
+           "    } else if subsumes(tier, finding, listed, proved, true) {",
+           "    } else if subsumes(tier, finding, listed, true, true) {",
+           STANDING + (T + "unproved_never_owed",)),
+    # standing: a site whose claim does not list the rule is owed
+    Mutant("owed-without-listed", "subsume.rs",
+           "    } else if subsumes(tier, finding, listed, proved, true) {",
+           "    } else if subsumes(tier, finding, true, proved, true) {",
+           STANDING + (T + "unproved_never_owed",)),
+    # standing: a site outside a kernel crate is owed
+    Mutant("owed-outside-kernel", "subsume.rs",
+           "    } else if subsumes(tier, finding, listed, proved, true) {",
+           "    } else if subsumes(Tier::Kernel, finding, listed, proved, true) {",
+           STANDING),
+    # standing: a site with a fresh record is owed (checked before subsumed)
+    Mutant("owed-when-fresh", "subsume.rs",
+           "    if subsumes(tier, finding, listed, proved, fresh) {\n"
+           "        Standing::Subsumed\n"
+           "    } else if subsumes(tier, finding, listed, proved, true) {\n"
+           "        Standing::Owed\n",
+           "    if subsumes(tier, finding, listed, proved, true) {\n"
+           "        Standing::Owed\n"
+           "    } else if subsumes(tier, finding, listed, proved, fresh) {\n"
+           "        Standing::Subsumed\n",
+           STANDING + (T + "standing_subsumed_iff_subsumes", T + "owed_never_subsumed")),
+    # standing: an owed site is reported as subsumed
+    Mutant("owed-is-subsumed", "subsume.rs",
+           "        Standing::Owed\n",
+           "        Standing::Subsumed\n",
+           # `owed_never_subsumed` holds vacuously: no site is owed any more.
+           STANDING + (T + "standing_subsumed_iff_subsumes",)),
+    # any_stale: a stale record is reported only when every claim is stale
+    Mutant("stale-needs-all", "subsume.rs",
+           "    let mut stale = false;\n"
+           "    let mut i: usize = 0;\n"
+           "    while i < fresh.len() {\n"
+           "        if let Some(f) = fresh.get(i) {\n"
+           "            stale = stale || !*f;",
+           "    let mut stale = true;\n"
+           "    let mut i: usize = 0;\n"
+           "    while i < fresh.len() {\n"
+           "        if let Some(f) = fresh.get(i) {\n"
+           "            stale = stale && !*f;",
+           (T + "any_stale_iff",)),
 )
 
 EFFECTS_MUTANTS = (
@@ -604,7 +655,7 @@ MUTANTS = (
            "        (Layer::Unknown | Layer::Missing, _) | (_, Layer::Unknown | Layer::Missing) => true,",
            "        (Layer::Unknown | Layer::Missing, _) | (_, Layer::Unknown | Layer::Missing) => false,",
            (T + "layer_finding_iff", T + "unknown_layer_is_finding")),
-) + RATCHET_MUTANTS + TABLE_MUTANTS + SUBSUME_MUTANTS + EFFECTS_MUTANTS + OUTCOME_MUTANTS + SPAN_MUTANTS + CONTROL_MUTANTS + BINDING_MUTANTS + BADGE_MUTANTS + REGISTRY_MUTANTS + ASSUMPTION_MUTANTS + HARDENING_MUTANTS + RULE_MUTANTS
+) + RATCHET_MUTANTS + TABLE_MUTANTS + SUBSUME_MUTANTS + STANDING_MUTANTS + EFFECTS_MUTANTS + OUTCOME_MUTANTS + SPAN_MUTANTS + CONTROL_MUTANTS + BINDING_MUTANTS + BADGE_MUTANTS + REGISTRY_MUTANTS + ASSUMPTION_MUTANTS + HARDENING_MUTANTS + RULE_MUTANTS
 
 I = "Tauten.Instances."
 REFINED_TYPES = ("percent", "port", "offset", "count")

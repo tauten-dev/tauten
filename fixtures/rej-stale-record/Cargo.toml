@@ -1,0 +1,17 @@
+# Reject fixture of TAU-R003: `fixtures/proofs-subsume` after its proved
+# crate was edited (a changed `add_capped`), without recording again. The
+# record in proofs/claims.json is for the earlier source, so it subsumes
+# nothing: `check` reports it once, and the sites it would have subsumed are
+# errors owed to TAU-R003. Tested by crates/cargo-tauten/tests/proofs.rs.
+[workspace]
+resolver = "3"
+members = ["sub-kernel"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# TAU-H001: release builds check integer overflow.
+[profile.release]
+overflow-checks = true

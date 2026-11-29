@@ -301,6 +301,8 @@ fn finding(id: &str, tier: Tier, line: u32) -> Diagnostic {
         enforced_by: EnforcedBy::Clippy,
         source: "clippy::arithmetic_side_effects".to_owned(),
         subsumed_by: None,
+        owed_to: None,
+        stale: None,
     }
 }
 
@@ -312,6 +314,7 @@ fn record(outcome: Outcome) -> ClaimRecord {
         detail: None,
         fingerprint: "fnv1a64:0".to_owned(),
         inputs: BTreeMap::new(),
+        check_inputs: BTreeMap::new(),
         mutant_results: Vec::new(),
     }
 }
@@ -618,6 +621,7 @@ fn assumptions_lower_the_badge() {
         detail: None,
         fingerprint: "fnv1a64:0".to_owned(),
         inputs: BTreeMap::new(),
+        check_inputs: BTreeMap::new(),
         mutant_results: Vec::new(),
     };
     let d = run(finding("TAU-N001", Tier::Kernel, 2), &rec, true);
@@ -735,6 +739,7 @@ fn committed(claims: &ClaimsFile) -> Record {
                 detail: None,
                 fingerprint: String::new(),
                 inputs: BTreeMap::new(),
+                check_inputs: BTreeMap::new(),
                 mutant_results: Vec::new(),
             })
             .collect(),
@@ -970,6 +975,7 @@ fn inheriting_never_strengthens_a_claim() {
             detail: None,
             fingerprint: String::new(),
             inputs: BTreeMap::new(),
+            check_inputs: BTreeMap::new(),
             mutant_results: Vec::new(),
         }],
         commit: None,
@@ -1066,9 +1072,13 @@ fn newer_or_missing_versions_are_refused() {
     let error = ClaimsFile::parse(&none).expect_err("no version");
     assert!(error.to_string().contains("no format version"), "{error}");
 
+    // Version 2 is the newest result format (`check_inputs`); 3 is newer.
     let v2 = r#"{"version":2,"generated_by":"cargo tauten proofs","claims":[]}"#;
-    assert!(Record::parse(v2).expect_err("newer").contains("newer"));
-    assert!(RecordFile::parse(v2).expect_err("newer").contains("newer"));
+    assert!(Record::parse(v2).is_ok());
+    assert!(RecordFile::parse(v2).expect("v2").result().is_some());
+    let v3 = r#"{"version":3,"generated_by":"cargo tauten proofs","claims":[]}"#;
+    assert!(Record::parse(v3).expect_err("newer").contains("newer"));
+    assert!(RecordFile::parse(v3).expect_err("newer").contains("newer"));
     let v0 = r#"{"version":0,"generated_by":"cargo tauten proofs","claims":[]}"#;
     assert!(Record::parse(v0).expect_err("older").contains("older"));
     let missing = r#"{"generated_by":"cargo tauten proofs","claims":[]}"#;
@@ -1138,5 +1148,164 @@ fn mutant_sites_need_one_site_each_and_unique_names() {
     assert!(
         !super::mutant_sites(&toml(&entry("m", "z")), &read).is_empty(),
         "before == after"
+    );
+}
+
+/// Version 2 names two shapes, told apart by `state`: a pending merge record
+/// has it and no `claims`, a result has `claims` and no `state`; version 1
+/// has no `check_inputs`.
+#[test]
+fn version_2_results_and_pending_records_are_never_confused() {
+    let pending = r#"{"version":2,"state":"pending-merge","parents":["a","b"],"registry":[]}"#;
+    assert!(
+        RecordFile::parse(pending)
+            .expect("pending")
+            .result()
+            .is_none()
+    );
+    // A pending record is not a result, and a result is not pending.
+    assert!(Record::parse(pending).is_err());
+    let result = r#"{"version":2,"generated_by":"cargo tauten proofs","claims":[]}"#;
+    assert!(matches!(
+        RecordFile::parse(result),
+        Ok(RecordFile::Result(_))
+    ));
+    // Neither shape passes for the other: a `state` with `claims` is not
+    // a pending record, and a pending record needs two distinct parents.
+    let mixed = r#"{"version":2,"state":"pending-merge","generated_by":"x","claims":[]}"#;
+    assert!(RecordFile::parse(mixed).is_err());
+
+    let with_inputs = |version: u32| {
+        let mut rec = record(Outcome::Proved);
+        rec.check_inputs = BTreeMap::from([("claim".to_owned(), "fnv1a64:1".to_owned())]);
+        serde_json::to_string(&Record {
+            version,
+            generated_by: "cargo tauten proofs".to_owned(),
+            claims: vec![rec],
+            commit: None,
+        })
+        .expect("json")
+    };
+    assert!(Record::parse(&with_inputs(2)).is_ok());
+    let error = Record::parse(&with_inputs(1)).expect_err("v1 cannot carry check_inputs");
+    assert!(error.contains("check_inputs"), "{error}");
+}
+
+/// A record with `check_inputs` is decided by them; one without, by the
+/// crate-level fingerprint.
+#[test]
+fn check_fresh_decides_by_the_inputs_a_record_has() {
+    let inputs = |v: &str| BTreeMap::from([("rust:a.rs".to_owned(), v.to_owned())]);
+    let fingerprints = BTreeMap::from([("k".to_owned(), "fnv1a64:0".to_owned())]);
+    // Version 1: the fingerprint.
+    let v1 = record(Outcome::Proved);
+    assert!(check_fresh(&v1, None, &fingerprints));
+    assert!(!check_fresh(
+        &v1,
+        None,
+        &BTreeMap::from([("k".to_owned(), "fnv1a64:1".to_owned())])
+    ));
+    // Version 2: the inputs, whatever the fingerprint says.
+    let mut v2 = record(Outcome::Proved);
+    v2.check_inputs = inputs("a");
+    v2.fingerprint = "fnv1a64:stale".to_owned();
+    assert!(check_fresh(&v2, Some(&inputs("a")), &fingerprints));
+    assert!(!check_fresh(&v2, Some(&inputs("b")), &fingerprints));
+    assert!(
+        !check_fresh(&v2, None, &fingerprints),
+        "no claim to compare"
+    );
+    let mut more = inputs("a");
+    more.insert("rust:b.rs".to_owned(), "x".to_owned());
+    assert!(!check_fresh(&v2, Some(&more), &fingerprints), "a new input");
+    assert_eq!(
+        first_moved(&v2.check_inputs, Some(&more)).as_deref(),
+        Some("rust:b.rs")
+    );
+    assert_eq!(
+        first_moved(&v2.check_inputs, Some(&inputs("b"))).as_deref(),
+        Some("rust:a.rs")
+    );
+    assert_eq!(first_moved(&v2.check_inputs, Some(&inputs("a"))), None);
+    assert_eq!(
+        first_moved(&v2.check_inputs, None).as_deref(),
+        Some("claim")
+    );
+}
+
+fn verdict(function: &str, fresh: bool) -> Verdict {
+    Verdict {
+        function: function.to_owned(),
+        fresh,
+        moved: (!fresh).then(|| format!("rust:{function}.rs")),
+    }
+}
+
+/// TAU-R003 is one finding for any number of stale claims, none when every
+/// claim is fresh and none for no claims; it lists at most [`MOVED_SHOWN`].
+#[test]
+fn a_stale_record_is_reported_once() {
+    let profile = crate::profile::Profile::embedded().expect("profile");
+    assert!(stale_record(&profile, &[], Some("abc")).is_none());
+    assert!(stale_record(&profile, &[verdict("a", true), verdict("b", true)], None).is_none());
+    let d = stale_record(
+        &profile,
+        &[verdict("a", true), verdict("b", false), verdict("c", false)],
+        Some("0123456789abcdef"),
+    )
+    .expect("stale");
+    assert_eq!(d.id, "TAU-R003");
+    assert_eq!(d.severity, Severity::Error);
+    assert_eq!(
+        d.message,
+        "proofs/claims.json is stale for 2 of 3 claims (recorded at 01234567)"
+    );
+    let stale = d.stale.expect("details");
+    assert_eq!((stale.stale_claims, stale.claims), (2, 3));
+    assert_eq!(stale.moved[0].claim, "b");
+    assert_eq!(stale.moved[0].input, "rust:b.rs");
+    let many: Vec<Verdict> = (0..30).map(|i| verdict(&format!("f{i}"), false)).collect();
+    let d = stale_record(&profile, &many, None).expect("stale");
+    assert_eq!(d.stale.expect("details").moved.len(), MOVED_SHOWN);
+    let json =
+        serde_json::to_value(stale_record(&profile, &many, None).expect("stale")).expect("json");
+    assert_eq!(json["stale_claims"], 30);
+    assert_eq!(json["claims"], 30);
+}
+
+/// A site a stale record keeps an error is owed to TAU-R003 and stays an
+/// error; an unproved or unlisted one is not owed; a fresh one is subsumed.
+#[test]
+fn a_stale_record_owes_only_what_it_would_subsume() {
+    let proved = record(Outcome::Proved);
+    let stale = run(finding("TAU-N001", Tier::Kernel, 2), &proved, false);
+    assert_eq!(stale.severity, Severity::Error);
+    assert_eq!(stale.owed_to.as_deref(), Some("TAU-R003"));
+    assert!(stale.subsumed_by.is_none());
+    let fresh = run(finding("TAU-N001", Tier::Kernel, 2), &proved, true);
+    assert_eq!(fresh.severity, Severity::Warning);
+    assert!(fresh.owed_to.is_none());
+    // Not proved, not listed, not a kernel crate, not a subsumable rule:
+    // a stale record is not what keeps them errors.
+    let unproved = record(Outcome::AuditFailed);
+    assert!(
+        run(finding("TAU-N001", Tier::Kernel, 2), &unproved, false)
+            .owed_to
+            .is_none()
+    );
+    assert!(
+        run(finding("TAU-P003", Tier::Kernel, 2), &proved, false)
+            .owed_to
+            .is_none()
+    );
+    assert!(
+        run(finding("TAU-N001", Tier::Core, 2), &proved, false)
+            .owed_to
+            .is_none()
+    );
+    assert!(
+        run(finding("TAU-P001", Tier::Kernel, 2), &proved, false)
+            .owed_to
+            .is_none()
     );
 }

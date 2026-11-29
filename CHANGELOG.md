@@ -31,6 +31,35 @@
   A baseline is matched only for the named crates, and `baseline --package`
   writes only their entries. `docs/ADOPTING.md` gains the route "one kernel
   crate". Without the flag nothing changes.
+- **Check-time freshness per claim, and a stale proof record as its own
+  finding** (#101, #99, #100; RFC `2026-11-28-check-time-freshness`).
+  `cargo tauten check` decides whether a recorded claim still discharges a
+  finding from named inputs per claim (its own entry in `claims.toml`, the
+  gate, the Rust source of its crate and of the workspace crates it depends
+  on, their manifests, the translation and proofs it reaches, and the
+  non-Lean, non-Markdown files under `proofs/`) with the proved
+  `binding::fresh`, instead of one fingerprint per crate. An edit to a file
+  under `tests/`, `benches/` or `examples/`, a comment, another claim's
+  entry or a retired `[[amend]]` no longer withdraws a subsumption.
+  New proved kernel functions `subsume::standing` (a site is `Subsumed`,
+  `Owed` to a stale record, or `Open`) and `subsume::any_stale`.
+- **TAU-R003**, one finding when some claim's record is stale, with the
+  claim and first moved input; a site that is an error only for that reason
+  is marked `owed_to: "TAU-R003"` in JSON and `(owed to TAU-R003)` in the
+  human output, and counted in the summary. It stays an error: the exit code
+  is unchanged. `cargo tauten baseline` refuses to record owed sites.
+
+### Changed
+
+- **`proofs/claims.json` format version 2** carries `check_inputs` per claim;
+  `cargo tauten proofs` writes it. 0.3.0 reads versions 1 and 2; a version 1
+  record (no `check_inputs`) is decided by the crate-level fingerprint as
+  before, so nothing is recalibrated at upgrade. An older `cargo-tauten`
+  refuses a version 2 record by name. Version 2 is also the version of a
+  pending merge record; the two shapes are told apart by the `state` key (a
+  pending record has it and no `claims`). Ship-level reuse ignores
+  `check_inputs`. `cargo tauten proofs export` still writes version 1
+  without them, so a shipped record is read by older consumers.
 
 ## Unreleased (0.2.2)
 

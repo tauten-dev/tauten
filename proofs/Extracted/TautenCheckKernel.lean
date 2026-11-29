@@ -2398,6 +2398,72 @@ def subsume.subsumes
     else ok false
   else ok false
 
+/-- [tauten_check_kernel::subsume::Standing]
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 51:0-59:1
+    Visibility: public -/
+@[discriminant isize]
+inductive subsume.Standing where
+| Subsumed : subsume.Standing
+| Owed : subsume.Standing
+| Open : subsume.Standing
+
+/-- [tauten_check_kernel::subsume::standing]:
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 67:0-81:1
+    Visibility: public -/
+def subsume.standing
+  (tier : tiers.Tier) (finding : subsume.Finding) (listed : Bool)
+  (proved : Bool) (fresh : Bool) :
+  Result subsume.Standing
+  := do
+  let b ← subsume.subsumes tier finding listed proved fresh
+  if b
+  then ok subsume.Standing.Subsumed
+  else
+    let b1 ← subsume.subsumes tier finding listed proved true
+    if b1
+    then ok subsume.Standing.Owed
+    else ok subsume.Standing.Open
+
+/-- [tauten_check_kernel::subsume::any_stale]: loop body 0:
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 89:4-94:5
+    Visibility: public -/
+@[rust_loop_body]
+def subsume.any_stale_loop.body
+  (fresh : Slice Bool) (stale : Bool) (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len fresh
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Bool) fresh i
+    let stale1 ←
+      match o with
+      | none => ok stale
+      | some f => if stale
+                  then ok true
+                  else ok (¬ f)
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (stale1, i2))
+  else ok (done stale)
+
+/-- [tauten_check_kernel::subsume::any_stale]: loop 0:
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 89:4-94:5
+    Visibility: public -/
+@[rust_loop]
+def subsume.any_stale_loop
+  (fresh : Slice Bool) (stale : Bool) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun (stale1, i1) => subsume.any_stale_loop.body fresh stale1 i1)
+    (stale, i)
+
+/-- [tauten_check_kernel::subsume::any_stale]:
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 86:0-96:1
+    Visibility: public -/
+@[reducible]
+def subsume.any_stale (fresh : Slice Bool) : Result Bool := do
+  subsume.any_stale_loop fresh false 0#usize
+
 /-- [tauten_check_kernel::table::Invalid]
     Source: 'crates/tauten-check-kernel/src/table.rs', lines 16:0-26:1
     Visibility: public -/

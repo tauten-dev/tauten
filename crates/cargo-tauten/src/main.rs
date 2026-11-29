@@ -357,6 +357,23 @@ fn run(cli: Cli) -> Result<ExitCode> {
             allow_increase,
         } => {
             let collected = collect(&profile, &target, &select)?;
+            // Owed sites are errors only because the proof record is stale;
+            // recording them would create slots that go stale (TAU-R001) at
+            // the next recording run.
+            let owed = collected
+                .diags
+                .iter()
+                .filter(|d| d.owed_to.is_some())
+                .count();
+            if owed > 0 {
+                let why = collected.stale.as_ref().map_or_else(
+                    || "proofs/claims.json is stale".to_owned(),
+                    |d| d.message.clone(),
+                );
+                bail!(
+                    "TAU-R003: {owed} finding(s) are owed to a stale proof record and are not recorded in the baseline: {why}; run `cargo tauten proofs` on a clean commit, commit proofs/claims.json, then run `cargo tauten baseline` again"
+                );
+            }
             let path = output.unwrap_or_else(|| collected.root.join(baseline_file::DEFAULT_NAME));
             let found = Baseline::from_findings(&collected.diags);
             let previous = if path.is_file() {
@@ -509,6 +526,8 @@ struct Collected {
     diags: Vec<Diagnostic>,
     tiers: BTreeMap<String, Tier>,
     selection: Option<Selection>,
+    /// The TAU-R003 finding when the proof record is stale for some claim.
+    stale: Option<Diagnostic>,
 }
 
 /// The `--package` names, checked against the workspace: each must be a
@@ -555,6 +574,10 @@ fn collect(profile: &Profile, target: &Target, select: &Select) -> Result<Collec
     // source (proofs/claims.json) is marked as subsumed by that proof.
     let recorded = proofs::load(&ws)?;
     let mut diags = proofs::subsume(diags, recorded.as_ref());
+    // A record that is stale for some claim says so once (TAU-R003); a
+    // baseline never absorbs it (it is added after `collect`'s callers
+    // apply theirs, and `baseline` refuses owed sites).
+    let stale = recorded.as_ref().and_then(|r| r.stale(profile));
     diags.sort_by(|a, b| {
         (&a.file, a.line, a.column, &a.id, &a.message)
             .cmp(&(&b.file, b.line, b.column, &b.id, &b.message))
@@ -570,6 +593,7 @@ fn collect(profile: &Profile, target: &Target, select: &Select) -> Result<Collec
         diags,
         tiers,
         selection,
+        stale,
     })
 }
 
@@ -600,6 +624,7 @@ fn check(
         diags,
         tiers,
         selection,
+        stale,
     } = collect(profile, target, select)?;
     let baseline_path = baseline.unwrap_or_else(|| root.join(baseline_file::DEFAULT_NAME));
     let (diags, baselined) = if no_baseline || !baseline_path.is_file() {
@@ -621,6 +646,8 @@ fn check(
     let mut diags = diags;
     diags.extend(proofs::conservation(&root, profile)?);
     diags.extend(init::stale_profile_at(&root, profile)?);
+    // After the baseline, so it can never absorb it.
+    diags.extend(stale);
     if extract {
         diags.extend(proofs::extract_diagnostics(&root, profile)?);
     }

@@ -45,3 +45,52 @@ pub const fn subsumes(
     };
     kernel && kind && listed && proved && fresh
 }
+
+/// What `check` does with a finding that a proof could subsume.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Standing {
+    /// Subsumed by a fresh, proved claim (as [`subsumes`]).
+    Subsumed,
+    /// Would be subsumed if the claim's record were fresh: the site is an
+    /// error only because the proof record is stale (TAU-R003).
+    Owed,
+    /// Neither: reported as before.
+    Open,
+}
+
+/// The standing of a finding: [`Standing::Subsumed`] exactly when
+/// [`subsumes`] holds; [`Standing::Owed`] when it would hold with a fresh
+/// record, and the record is not fresh; [`Standing::Open`] otherwise. A
+/// site whose claim is unlisted, unproved or outside a kernel crate is never
+/// owed: a stale record is not what keeps it an error.
+#[must_use]
+pub const fn standing(
+    tier: Tier,
+    finding: Finding,
+    listed: bool,
+    proved: bool,
+    fresh: bool,
+) -> Standing {
+    if subsumes(tier, finding, listed, proved, fresh) {
+        Standing::Subsumed
+    } else if subsumes(tier, finding, listed, proved, true) {
+        Standing::Owed
+    } else {
+        Standing::Open
+    }
+}
+
+/// Whether some recorded claim is stale: `fresh` holds one verdict per
+/// claim. False for no claims (no record, no finding).
+#[must_use]
+pub fn any_stale(fresh: &[bool]) -> bool {
+    let mut stale = false;
+    let mut i: usize = 0;
+    while i < fresh.len() {
+        if let Some(f) = fresh.get(i) {
+            stale = stale || !*f;
+        }
+        i = i.saturating_add(1);
+    }
+    stale
+}
