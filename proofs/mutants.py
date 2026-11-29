@@ -157,30 +157,32 @@ TABLE_MUTANTS = (
            TABLE),
 )
 
+# `standing` calls `subsumes`, so a mutant of `subsumes` also breaks these.
+STANDING = (T + "standing_spec", T + "owed_iff")
+
 SUBSUME_MUTANTS = (
     # subsume: a proof recorded for another source still silences the lint
     Mutant("stale-proof-subsumes", "subsume.rs",
            "    kernel && kind && listed && proved && fresh",
            "    kernel && kind && listed && proved",
-           (T + "subsumes_spec", T + "stale_proof_never_subsumes")),
+           (T + "subsumes_spec", T + "stale_proof_never_subsumes") + STANDING),
     # subsume: core crates are subsumed too
     Mutant("core-subsumed", "subsume.rs",
            "        Tier::Core | Tier::Edge => false,\n    };\n    kernel",
            "        Tier::Core => true,\n        Tier::Edge => false,\n    };\n    kernel",
-           (T + "subsumes_spec", T + "subsumes_only_in_kernel")),
+           (T + "subsumes_spec", T + "subsumes_only_in_kernel") + STANDING),
     # subsume: every rule is subsumed, not only arithmetic and indexing
     Mutant("any-finding-subsumed", "subsume.rs",
            "        Finding::Other => false,",
            "        Finding::Other => true,",
-           (T + "subsumes_spec", T + "subsumes_only_arithmetic_and_indexing")),
+           (T + "subsumes_spec", T + "subsumes_only_arithmetic_and_indexing") + STANDING),
     # subsume: an unlisted rule is subsumed
     Mutant("unlisted-rule-subsumed", "subsume.rs",
            "    kernel && kind && listed && proved && fresh",
            "    kernel && kind && proved && fresh",
-           (T + "subsumes_spec",)),
+           (T + "subsumes_spec", T + "unproved_never_owed") + STANDING),
 )
 
-STANDING = (T + "standing_spec", T + "owed_iff")
 STANDING_MUTANTS = (
     # standing: a site whose claim is not proved is owed
     Mutant("owed-without-proved", "subsume.rs",
@@ -207,7 +209,8 @@ STANDING_MUTANTS = (
            "        Standing::Owed\n"
            "    } else if subsumes(tier, finding, listed, proved, fresh) {\n"
            "        Standing::Subsumed\n",
-           STANDING + (T + "standing_subsumed_iff_subsumes", T + "owed_never_subsumed")),
+           # `owed_never_subsumed` holds vacuously: no site is owed any more.
+           STANDING + (T + "standing_subsumed_iff_subsumes",)),
     # standing: an owed site is reported as subsumed
     Mutant("owed-is-subsumed", "subsume.rs",
            "        Standing::Owed\n",

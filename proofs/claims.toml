@@ -141,7 +141,7 @@ file = "crates/tauten-check-kernel/src/subsume.rs"
 function = "standing"
 lean = "tauten_check_kernel.subsume.standing"
 theorems = ["Tauten.Kernel.standing_spec", "Tauten.Kernel.standing_subsumed_iff_subsumes", "Tauten.Kernel.owed_iff", "Tauten.Kernel.unproved_never_owed", "Tauten.Kernel.owed_never_subsumed"]
-mutants = ["owed-without-proved", "owed-without-listed", "owed-when-fresh", "owed-outside-kernel", "owed-is-subsumed"]
+mutants = ["owed-without-proved", "owed-without-listed", "owed-when-fresh", "owed-outside-kernel", "owed-is-subsumed", "stale-proof-subsumes", "core-subsumed", "any-finding-subsumed", "unlisted-rule-subsumed"]
 
 [[claim]]
 crate = "tauten-check-kernel"
