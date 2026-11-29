@@ -104,8 +104,7 @@ stays open, whatever the record. -/
 theorem unproved_never_owed (t : tiers.Tier) (f : subsume.Finding) (listed proved fresh : Bool)
     (h : proved = false ∨ listed = false) :
     subsume.standing t f listed proved fresh = ok subsume.Standing.Open := by
-  rcases h with rfl | rfl <;>
-    cases t <;> cases f <;> cases listed <;> cases proved <;> cases fresh <;>
+  cases t <;> cases f <;> cases listed <;> cases proved <;> cases fresh <;>
     simp_all [subsume.standing, subsume.subsumes]
 
 /-- An owed site is not subsumed. -/
