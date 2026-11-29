@@ -137,4 +137,59 @@ mod init {
         );
         assert!(!root.join("AGENTS.tauten.md").exists());
     }
+
+    /// #86: TAU-R004. An absent profile is no finding; the current one is
+    /// none either; a stale copy warns (exit code unchanged); `init
+    /// --refresh-profile` rewrites that file and nothing else.
+    #[test]
+    fn a_stale_agent_profile_warns_and_refresh_fixes_it() {
+        let root = crate_with("profile", "");
+        let manifest = fs::read_to_string(root.join("Cargo.toml")).expect("read");
+        assert!(tauten(&["init", "--write"], &root).status.success());
+        let tiered = fs::read_to_string(root.join("Cargo.toml")).expect("read");
+        assert_ne!(manifest, tiered);
+        let profile = fs::read_to_string(root.join("AGENTS.tauten.md")).expect("profile");
+        let first = profile.lines().next().expect("first line");
+        assert!(
+            first.starts_with("<!-- tauten agent profile, cargo-tauten ")
+                && first.ends_with(". Generated: do not edit; project rules go in AGENTS.md. -->"),
+            "{first}"
+        );
+        let check = |root: &Path| {
+            let out = tauten(&["check", "--structure-only", "--format", "json"], root);
+            (
+                out.status.code(),
+                String::from_utf8_lossy(&out.stdout).contains("TAU-R004"),
+            )
+        };
+        // Current: no finding. Absent: no finding.
+        assert_eq!(check(&root), (Some(0), false));
+        fs::remove_file(root.join("AGENTS.tauten.md")).expect("rm");
+        assert_eq!(check(&root), (Some(0), false));
+        // Stale (an older text): a warning, still exit 0.
+        fs::write(root.join("AGENTS.tauten.md"), "<!-- old -->\n").expect("write");
+        assert_eq!(check(&root), (Some(0), true));
+        // `init --write` leaves it alone and says how to refresh it.
+        let out = tauten(&["init", "--write"], &root);
+        assert!(String::from_utf8_lossy(&out.stdout).contains("--refresh-profile"));
+        assert_eq!(
+            fs::read_to_string(root.join("AGENTS.tauten.md")).expect("read"),
+            "<!-- old -->\n"
+        );
+        // Refresh rewrites that file and nothing else.
+        assert!(
+            tauten(&["init", "--refresh-profile"], &root)
+                .status
+                .success()
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("AGENTS.tauten.md")).expect("read"),
+            profile
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("Cargo.toml")).expect("read"),
+            tiered
+        );
+        assert_eq!(check(&root), (Some(0), false));
+    }
 }

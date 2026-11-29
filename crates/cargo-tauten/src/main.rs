@@ -124,6 +124,10 @@ enum Command {
         /// Set up `proofs/` (Charon/Aeneas/Lean template) for this kernel crate.
         #[arg(long, value_name = "CRATE")]
         proofs: Option<String>,
+        /// Rewrite `AGENTS.tauten.md` with this CLI's agent profile and
+        /// change nothing else.
+        #[arg(long, conflicts_with_all = ["write", "proofs"])]
+        refresh_profile: bool,
     },
     /// Write a fresh workspace laid out as the agent profile describes: a
     /// kernel crate with one proved claim, a core crate with a capability,
@@ -154,6 +158,12 @@ enum Command {
         /// claims whose recorded inputs changed and reuses the others.
         #[arg(long, value_enum, default_value_t = proofs::Level::Full)]
         level: proofs::Level,
+        /// With `--level ship`: print what a ship run would re-run and why,
+        /// and what it would be refused for, then stop. Starts no gate and
+        /// writes nothing. Exit 0 a plan was computed, 1 a real run would be
+        /// refused, 2 tauten could not run.
+        #[arg(long)]
+        plan: bool,
         /// Only translate (`extract`): tools and extract stages, the first
         /// located translation error per crate.
         #[command(subcommand)]
@@ -357,6 +367,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             manifest_path,
             write,
             proofs: Some(krate),
+            refresh_profile: _,
         } => {
             let ws = workspace::load(manifest_path.as_deref(), &[])?;
             init::proofs(&ws, &krate, write)?;
@@ -366,8 +377,13 @@ fn run(cli: Cli) -> Result<ExitCode> {
             manifest_path,
             write,
             proofs: None,
+            refresh_profile,
         } => {
             let ws = workspace::load(manifest_path.as_deref(), &[])?;
+            if refresh_profile {
+                init::refresh_profile(&ws)?;
+                return Ok(ExitCode::SUCCESS);
+            }
             init::run(&ws, write)?;
             Ok(ExitCode::SUCCESS)
         }
@@ -380,9 +396,17 @@ fn run(cli: Cli) -> Result<ExitCode> {
             no_write,
             live,
             level,
+            plan,
             action,
         } => {
             let ws = workspace::load(manifest_path.as_deref(), &[])?;
+            if plan {
+                anyhow::ensure!(
+                    action.is_none() && level == proofs::Level::Ship,
+                    "--plan is `cargo tauten proofs --level ship --plan`"
+                );
+                return proofs::plan(&ws);
+            }
             match action {
                 Some(ProofsAction::Extract { krate }) => proofs::extract(&ws, krate.as_deref()),
                 Some(ProofsAction::Export { krate }) => proofs::export(&ws, &krate),
@@ -481,6 +505,7 @@ fn check(
     };
     let mut diags = diags;
     diags.extend(proofs::conservation(&root, profile)?);
+    diags.extend(init::stale_profile_at(&root, profile)?);
     if extract {
         diags.extend(proofs::extract_diagnostics(&root, profile)?);
     }

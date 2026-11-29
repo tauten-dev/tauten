@@ -74,7 +74,7 @@ pub fn run(ws: &Loaded, write: bool) -> Result<()> {
     hardening(ws, write)?;
     let agents = ws.root().join(AGENTS_FILE);
     let note = if agents.is_file() {
-        "exists; left unchanged"
+        "exists; left unchanged (`init --refresh-profile` rewrites it)"
     } else {
         "agent instructions"
     };
@@ -92,6 +92,36 @@ pub fn run(ws: &Loaded, write: bool) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// `cargo tauten init --refresh-profile` (#86): rewrite `AGENTS.tauten.md`
+/// with the running CLI's agent profile, and nothing else.
+pub fn refresh_profile(ws: &Loaded) -> Result<()> {
+    let path = ws.root().join(AGENTS_FILE);
+    let existed = path.is_file();
+    fs::write(&path, agent_profile()).with_context(|| format!("writing {}", path.display()))?;
+    println!(
+        "{AGENTS_FILE} {} with the agent profile of cargo-tauten {}",
+        if existed { "rewritten" } else { "written" },
+        env!("CARGO_PKG_VERSION")
+    );
+    Ok(())
+}
+
+/// TAU-R004: a committed `AGENTS.tauten.md` that is not the running CLI's
+/// profile. Nothing when the file is absent.
+pub fn stale_profile_at(
+    root: &std::path::Path,
+    profile: &tauten_check::Profile,
+) -> Result<Vec<tauten_check::Diagnostic>> {
+    let path = root.join(AGENTS_FILE);
+    if !path.is_file() {
+        return Ok(Vec::new());
+    }
+    let bytes = fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+    Ok(tauten_check::profile::stale_profile(profile, &bytes)
+        .into_iter()
+        .collect())
 }
 
 /// `manifest` with `package.metadata.tauten.tier = tier` added, keeping

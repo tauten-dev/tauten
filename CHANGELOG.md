@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased (0.3.0)
+
+### Added
+
+- `cargo tauten proofs --level ship --plan` (#93): print what a ship run
+  would re-run and why (per claim fresh or stale with the first input that
+  moved, per mutant run or reuse, unbound inputs, and the refusals a real
+  run would hit before the gate). It uses the planner a real run uses,
+  starts no gate and writes nothing. Exit 0 plan computed, 1 a real run
+  would be refused, 2 tauten could not run.
+- The agent profile (`AGENTS.tauten.md`) starts with a line naming the
+  cargo-tauten version that wrote it (#86). `cargo tauten init
+  --refresh-profile` rewrites that file and nothing else; `init --write`
+  still leaves an existing file alone and says how to refresh it.
+- **TAU-R004** (warning in every tier): `check` warns when
+  `AGENTS.tauten.md` exists and is not the running CLI's profile (byte
+  comparison with the proved `binding::same_bytes`); no finding when the
+  file is absent.
+
 ## Unreleased (0.2.2)
 
 ### Added

@@ -12,7 +12,7 @@ use crate::tier::{Level, Tier};
 /// profile must define them, or those checks would silently report nothing.
 pub const EMITTED_BY_CODE: &[&str] = &[
     "TAU-A002", "TAU-K003", "TAU-X001", "TAU-R001", "TAU-S002", "TAU-T001", "TAU-T002", "TAU-T003",
-    "TAU-X002", "TAU-X003", "TAU-X004", "TAU-R002", "TAU-H001", "TAU-K004", "TAU-T004",
+    "TAU-X002", "TAU-X003", "TAU-X004", "TAU-R002", "TAU-H001", "TAU-K004", "TAU-T004", "TAU-R004",
 ];
 
 /// The profile shipped with this version of tauten.
@@ -42,6 +42,37 @@ struct ShapeNote {
     note: String,
 }
 
+/// The first line of a generated agent profile (#86).
+#[must_use]
+pub fn profile_header() -> String {
+    format!(
+        "<!-- tauten agent profile, cargo-tauten {}. Generated: do not edit; project rules go in AGENTS.md. -->",
+        env!("CARGO_PKG_VERSION")
+    )
+}
+
+/// TAU-R004: the committed `AGENTS.tauten.md` is not the running CLI's
+/// profile. The comparison is the proved `binding::same_bytes`. A warning in
+/// every tier; `None` when the bytes agree.
+#[must_use]
+pub fn stale_profile(profile: &Profile, committed: &[u8]) -> Option<crate::Diagnostic> {
+    let rule = profile.rule("TAU-R004")?;
+    if tauten_check_kernel::binding::same_bytes(committed, agent_profile().as_bytes()) {
+        return None;
+    }
+    let message = format!(
+        "AGENTS.tauten.md is not the agent profile of cargo-tauten {}",
+        env!("CARGO_PKG_VERSION")
+    );
+    Some(
+        crate::Diagnostic::for_rule(rule, crate::diag::Severity::Warning, "", None, message).at(
+            Some("AGENTS.tauten.md".to_owned()),
+            None,
+            None,
+        ),
+    )
+}
+
 /// The agent profile: [`AGENT_PROFILE`] plus the kernel section generated
 /// from [`SHAPES`].
 ///
@@ -49,7 +80,13 @@ struct ShapeNote {
 /// profile would lack the kernel section rather than fail.
 #[must_use]
 pub fn agent_profile() -> String {
-    let mut out = AGENT_PROFILE.to_owned();
+    // The embedded file's own first line is a paste note; the generated
+    // profile carries the version of the CLI that wrote it instead (#86).
+    let body = match AGENT_PROFILE.split_once('\n') {
+        Some((first, rest)) if first.starts_with("<!--") => rest,
+        _ => AGENT_PROFILE,
+    };
+    let mut out = format!("{}\n{body}", profile_header());
     let Ok(shapes) = toml::from_str::<Shapes>(SHAPES) else {
         return out;
     };

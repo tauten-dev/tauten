@@ -88,6 +88,12 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   $ tar -xzf cargo-tauten-$V-x86_64-unknown-linux-musl.tar.gz && ./cargo-tauten tauten --version
   ```
 
+- **Agent profile (from 0.3.0).** `AGENTS.tauten.md` starts with a line
+  naming the cargo-tauten version that wrote it. `init --write` never
+  overwrites an existing copy; `cargo tauten init --refresh-profile`
+  rewrites that one file (and nothing else) after a version move. `check`
+  warns with TAU-R004 when the committed copy is not the running CLI's
+  profile, and says nothing when the file is absent.
 - **Tiers.** `init --write` adds `[package.metadata.tauten] tier = ...` to
   each crate. Review each one; change any by hand.
 - **Overflow checks.** `init --write` also adds `overflow-checks = true`
@@ -106,6 +112,14 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   A project with a proof gate keeps it as a separate step
   (`cargo tauten proofs`, or its own); passing the check says nothing about
   proofs.
+- **What would a ship run do? (from 0.3.0).** `cargo tauten proofs --level
+  ship --plan` prints, per claim, fresh or stale with the first input that
+  moved; per mutant, run or reuse; the inputs that are never reused; and
+  the refusals a real run would hit before the gate (TAU-R002, a pending
+  merge record, a mutant site that no longer applies). It starts no gate
+  and writes nothing, and reads the working tree (a real run gates a
+  snapshot of `HEAD`). Exit 0: a plan was computed; 1: a real run would be
+  refused; 2: tauten could not run.
 
 ## Lean module only
 

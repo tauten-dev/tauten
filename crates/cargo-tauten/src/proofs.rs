@@ -281,14 +281,8 @@ impl Drop for Snapshot {
     }
 }
 
-fn run_in(
-    ws: &Loaded,
-    live_root: &Path,
-    write: bool,
-    commit: Option<String>,
-    level: Level,
-) -> Result<ExitCode> {
-    let root = ws.root();
+/// `proofs/claims.toml` under `root`, with its assumptions checked.
+fn read_claims(root: &Path) -> Result<ClaimsFile> {
     let path = root.join(CLAIMS_TOML);
     let text = fs::read_to_string(&path).with_context(|| {
         format!(
@@ -306,14 +300,31 @@ fn run_in(
         AssumptionsFile::default()
     };
     file.check_assumptions(&assumptions)?;
-    let before = fingerprints(ws, &file)?;
-    let sources = read_sources(root, &file)?;
+    Ok(file)
+}
+
+/// Each claim's current inputs, in the order of the claims.
+fn current_inputs(root: &Path, file: &ClaimsFile) -> Result<Vec<BTreeMap<String, String>>> {
+    let sources = read_sources(root, file)?;
     let index = proofs::inputs::Index::new(&sources.borrow());
-    let inputs: Vec<BTreeMap<String, String>> = file
+    Ok(file
         .claim
         .iter()
         .map(|claim| proofs::inputs::claim_inputs(claim, &sources.borrow(), &index))
-        .collect();
+        .collect())
+}
+
+fn run_in(
+    ws: &Loaded,
+    live_root: &Path,
+    write: bool,
+    commit: Option<String>,
+    level: Level,
+) -> Result<ExitCode> {
+    let root = ws.root();
+    let file = read_claims(root)?;
+    let before = fingerprints(ws, &file)?;
+    let inputs = current_inputs(root, &file)?;
     let previous = committed_record(live_root)?;
     // What would refuse the record is known before the gate starts (#77):
     // refuse now instead of after a full run. A run that records nothing
@@ -696,6 +707,17 @@ struct ShipPlan {
     stale: usize,
     /// Mutants run.
     run: BTreeSet<String>,
+    /// Why, for `--plan` (#93): what was decided is above.
+    why: PlanWhy,
+}
+
+/// The reasons behind a [`ShipPlan`], for reading only.
+#[derive(Default)]
+struct PlanWhy {
+    /// Per claim (file, function): `None` if fresh, else the first reason.
+    claims: Vec<(String, String, Option<String>)>,
+    /// Per mutant that runs: why.
+    run: BTreeMap<String, String>,
 }
 
 /// Where the calibrations of a run in progress are kept (#98), under
@@ -817,6 +839,7 @@ fn resume(
             .iter()
             .flat_map(|c| c.mutants.iter().cloned())
             .collect(),
+        why: PlanWhy::default(),
     });
     let mut moved = 0;
     for claim in &partial.claims {
@@ -900,6 +923,140 @@ fn holds(recorded: &BTreeMap<String, String>, now: &BTreeMap<String, String>) ->
     !now.keys().any(|k| k.starts_with(proofs::inputs::UNBOUND)) && proofs::unchanged(recorded, now)
 }
 
+/// `cargo tauten proofs --level ship --plan` (#93): what a ship run would
+/// re-run and why, and what it would be refused for before the gate. Starts
+/// no process of the gate, writes nothing, and reads the working tree (a
+/// real run gates a snapshot of `HEAD`). It prints the result of the
+/// planner a real run uses ([`ship_plan`]); it decides nothing itself.
+///
+/// Exit 0: a plan was computed. 1: a real run would be refused.
+pub fn plan(ws: &Loaded) -> Result<ExitCode> {
+    let root = ws.root();
+    let file = read_claims(root)?;
+    let inputs = current_inputs(root, &file)?;
+    let previous = committed_record(root)?;
+    println!(
+        "ship plan for {} (working tree; nothing is started or written)",
+        root.display()
+    );
+    let mut refusals: Vec<String> = Vec::new();
+    if let Some(committed) = &previous {
+        let head = git(root, &["rev-parse", "--verify", "-q", "HEAD"]);
+        if let Some(why) = recording_refused(root, &file, committed, head.as_deref())? {
+            refusals.push(why);
+        }
+    }
+    if file.claim.iter().any(|c| c.inherit.is_none()) && !sites_admitted(root, &file) {
+        refusals.push(
+            "a `[[mutant]]` site does not apply to the bytes the gate would mutate".to_owned(),
+        );
+    }
+    let reusable = previous.as_ref().and_then(RecordFile::result);
+    match (reusable, &file.gate.try_) {
+        (Some(previous), Some(try_)) => {
+            let plan = ship_plan(&file, &inputs, previous, try_);
+            println!(
+                "\nclaims: {} stale, {} fresh",
+                plan.stale,
+                file.claim.len().saturating_sub(plan.stale)
+            );
+            for (f, function, why) in &plan.why.claims {
+                match why {
+                    None => println!("  fresh  {f} `{function}`"),
+                    Some(why) => println!("  stale  {f} `{function}`: {why}"),
+                }
+            }
+            println!(
+                "\nmutants: {} to run, {} reused",
+                plan.run.len(),
+                plan.carried.len()
+            );
+            for name in &plan.run {
+                let why = plan.why.run.get(name).map_or("", String::as_str);
+                println!("  run    {name} ({why})");
+            }
+            for result in &plan.carried {
+                println!("  reuse  {}", result.mutant);
+            }
+            print_unbound(&file, &inputs);
+        }
+        (_, try_) => {
+            let why = match (&previous, try_) {
+                (Some(RecordFile::Pending(_)), _) => {
+                    format!("{CLAIMS_JSON} is a pending merge record: no evidence to reuse")
+                }
+                (_, None) => "no `[gate] try` command".to_owned(),
+                (_, Some(_)) => format!("no recorded {CLAIMS_JSON} with inputs"),
+            };
+            let all: BTreeSet<&str> = file
+                .claim
+                .iter()
+                .flat_map(|c| c.mutants.iter().map(String::as_str))
+                .collect();
+            println!(
+                "\na real ship run would run the full gate ({why}): {} claim(s), {} mutant(s)",
+                file.claim.len(),
+                all.len()
+            );
+            for name in &all {
+                println!("  run    {name} (full gate)");
+            }
+            print_unbound(&file, &inputs);
+        }
+    }
+    if refusals.is_empty() {
+        println!("\nrefusals: none");
+        Ok(ExitCode::SUCCESS)
+    } else {
+        println!("\nrefusals: a real run would be refused:");
+        for why in &refusals {
+            println!("  {why}");
+        }
+        Ok(ExitCode::FAILURE)
+    }
+}
+
+/// The inputs a claim is never reused with ([`proofs::inputs::UNBOUND`]).
+fn print_unbound(file: &ClaimsFile, inputs: &[BTreeMap<String, String>]) {
+    let mut any = false;
+    for (claim, now) in file.claim.iter().zip(inputs) {
+        for key in now
+            .keys()
+            .filter(|k| k.starts_with(proofs::inputs::UNBOUND))
+        {
+            if !any {
+                println!("\nunbound inputs (never reused):");
+                any = true;
+            }
+            println!(
+                "  {} `{}`: {} ({})",
+                claim.file, claim.function, key, now[key]
+            );
+        }
+    }
+}
+
+/// Why `recorded` no longer holds for `now`, or `None` if it holds: an
+/// unbound input, else the first input (in key order) whose value moved,
+/// appeared or vanished. Only names a cause; [`holds`] decides.
+fn moved_input(
+    recorded: &BTreeMap<String, String>,
+    now: &BTreeMap<String, String>,
+) -> Option<String> {
+    if holds(recorded, now) {
+        return None;
+    }
+    if let Some(key) = now.keys().find(|k| k.starts_with(proofs::inputs::UNBOUND)) {
+        return Some(format!("unbound input `{key}`"));
+    }
+    let keys: BTreeSet<&String> = recorded.keys().chain(now.keys()).collect();
+    let first = keys.into_iter().find(|k| recorded.get(*k) != now.get(*k));
+    Some(first.map_or_else(
+        || "inputs changed".to_owned(),
+        |k| format!("input `{k}` moved"),
+    ))
+}
+
 /// A claim is re-calibrated unless it was recorded proved with its
 /// claim-wide inputs (translation reached, proof files, toolchain) still
 /// holding; then each of its mutants runs again only if its own inputs
@@ -914,6 +1071,7 @@ fn ship_plan(
     let mut run: BTreeSet<String> = BTreeSet::new();
     let mut reusable: Vec<&proofs::MutantResult> = Vec::new();
     let mut stale: usize = 0;
+    let mut why = PlanWhy::default();
     for (claim, now) in file.claim.iter().zip(inputs) {
         let recorded = previous
             .claims
@@ -928,8 +1086,26 @@ fn ship_plan(
         let Some(r) = fresh else {
             stale = stale.saturating_add(1);
             run.extend(claim.mutants.iter().cloned());
+            let reason = match recorded {
+                None => "not in the record".to_owned(),
+                Some(r) if r.outcome != Outcome::Proved => {
+                    format!("recorded {:?}, not proved", r.outcome)
+                }
+                Some(r) if r.inputs.is_empty() => "recorded without inputs".to_owned(),
+                Some(r) if r.claim != *claim => "the claim's declaration changed".to_owned(),
+                Some(r) => moved_input(&part(&r.inputs, None), &part(now, None))
+                    .unwrap_or_else(|| "inputs changed".to_owned()),
+            };
+            for mutant in &claim.mutants {
+                why.run
+                    .insert(mutant.clone(), "its claim is stale".to_owned());
+            }
+            why.claims
+                .push((claim.file.clone(), claim.function.clone(), Some(reason)));
             continue;
         };
+        why.claims
+            .push((claim.file.clone(), claim.function.clone(), None));
         for mutant in &claim.mutants {
             let result = r.mutant_results.iter().find(|m| m.mutant == *mutant);
             match result {
@@ -937,6 +1113,14 @@ fn ship_plan(
                     reusable.push(result);
                 }
                 _ => {
+                    let reason = result.map_or_else(
+                        || "no recorded result".to_owned(),
+                        |_| {
+                            moved_input(&part(&r.inputs, Some(mutant)), &part(now, Some(mutant)))
+                                .unwrap_or_else(|| "inputs changed".to_owned())
+                        },
+                    );
+                    why.run.insert(mutant.clone(), reason);
                     run.insert(mutant.clone());
                 }
             }
@@ -955,6 +1139,7 @@ fn ship_plan(
         carried,
         stale,
         run,
+        why,
     }
 }
 

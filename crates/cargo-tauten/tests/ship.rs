@@ -202,6 +202,11 @@ e(stage="mutants", status="ok")
     pub fn ship_agrees_with_full(p: &Project) -> BTreeSet<String> {
         let start = p.record();
         p.ran();
+        // #93: `--plan` first. It starts no gate and writes nothing, and the
+        // mutants it lists to run are exactly the ones the real run runs.
+        let planned = plan_run(p);
+        assert!(p.ran().is_empty(), "--plan started the gate");
+        assert_eq!(p.record(), start, "--plan wrote the record");
         let ship = p.tauten(&["proofs", "--level", "ship"]);
         let ship_err = String::from_utf8_lossy(&ship.stderr).into_owned();
         assert!(
@@ -210,6 +215,11 @@ e(stage="mutants", status="ok")
         );
         let ran = p.ran();
         assert_eq!(ran.len(), 1, "one gate run: {ran:?}");
+        assert_eq!(
+            planned,
+            ran.first().cloned().unwrap_or_default(),
+            "--plan and the real ship run disagree\n{ship_err}"
+        );
         let shipped = project(&p.record());
         p.restore_record(&start);
         p.tauten(&["proofs"]);
@@ -217,6 +227,24 @@ e(stage="mutants", status="ok")
         let full = project(&p.record());
         assert_eq!(shipped, full, "ship and full disagree\n{ship_err}");
         ran.into_iter().next().unwrap_or_default()
+    }
+
+    /// The mutants `proofs --level ship --plan` lists to run (its `  run`
+    /// lines); the plan must have succeeded.
+    fn plan_run(p: &Project) -> BTreeSet<String> {
+        let out = p.tauten(&["proofs", "--level", "ship", "--plan"]);
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert_eq!(out.status.code(), Some(0), "{text}{:?}", out.stderr);
+        plan_lines(&text, "run")
+    }
+
+    fn plan_lines(text: &str, verb: &str) -> BTreeSet<String> {
+        let prefix = format!("  {verb} ");
+        text.lines()
+            .filter_map(|l| l.strip_prefix(prefix.as_str()))
+            .filter_map(|l| l.split_whitespace().next())
+            .map(str::to_owned)
+            .collect()
     }
 
     fn set(names: &[&str]) -> BTreeSet<String> {
@@ -644,6 +672,67 @@ def main():
         p.tauten(&["proofs"]);
         assert_eq!(p.ran().len(), 1);
         assert_ne!(p.record(), before);
+    }
+
+    /// #93: the plan names the stale claim and the first input that moved,
+    /// lists reused and run mutants, and starts and writes nothing.
+    #[test]
+    fn plan_reports_the_stale_claim_and_what_moved() {
+        let p = recorded("plan-report");
+        p.edit(
+            "proofs/Extracted/SubKernel.lean",
+            "then ok 0#u32",
+            "then ok 1#u32",
+        );
+        let before = p.record();
+        let out = p.tauten(&["proofs", "--level", "ship", "--plan"]);
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert_eq!(out.status.code(), Some(0), "{text}");
+        assert!(text.contains("1 stale, 3 fresh"), "{text}");
+        assert!(
+            text.contains("  stale  ") && text.contains("input `"),
+            "{text}"
+        );
+        assert_eq!(plan_lines(&text, "run"), set(&["second-value"]), "{text}");
+        assert_eq!(
+            plan_lines(&text, "reuse"),
+            set(&["guard-dropped", "quadruple", "stored-wins"]),
+            "{text}"
+        );
+        assert!(text.contains("refusals: none"), "{text}");
+        assert!(p.ran().is_empty(), "the gate ran");
+        assert_eq!(p.record(), before);
+    }
+
+    /// #93: a run that would be refused before the gate is a plan with exit
+    /// 1; a missing record is a plan of the full gate; a bad flag mix is 2.
+    #[test]
+    fn plan_reports_refusals_and_the_full_gate_fallback() {
+        let p = recorded("plan-refused");
+        let before = p.record();
+        p.edit(
+            "proofs/claims.toml",
+            r#"mutants = ["guard-dropped"]"#,
+            r#"mutants = ["guard-weakened"]"#,
+        );
+        let out = p.tauten(&["proofs", "--level", "ship", "--plan"]);
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert_eq!(out.status.code(), Some(1), "{text}");
+        assert!(text.contains("a real run would be refused"), "{text}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("TAU-R002"));
+        assert!(p.ran().is_empty());
+        assert_eq!(p.record(), before);
+
+        let bare = Project::new("plan-norecord");
+        let out = bare.tauten(&["proofs", "--level", "ship", "--plan"]);
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert_eq!(out.status.code(), Some(0), "{text}");
+        assert!(text.contains("would run the full gate"), "{text}");
+        assert_eq!(plan_lines(&text, "run"), set(&ALL), "{text}");
+        assert!(bare.ran().is_empty());
+
+        let wrong = bare.tauten(&["proofs", "--plan"]);
+        assert_eq!(wrong.status.code(), Some(2));
     }
 
     /// #77: a pending merge record is replaced only by a gate on a snapshot
