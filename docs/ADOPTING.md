@@ -146,7 +146,7 @@ file. Fetching happens once, when the pin changes; the proof build itself
 needs no network.
 
 ```console
-$ TAUTEN=370e7050f2adaba1e0a1c7351ab686d5f1238c47   # tauten 0.2.0
+$ TAUTEN=01aad0334654a94eb1260f51df9f7792bea4fc53   # tauten 0.2.2
 $ RAW=https://raw.githubusercontent.com/tauten-dev/tauten/$TAUTEN
 $ curl -fsSLo Proofs/TautenMachine.lean $RAW/crates/cargo-tauten/templates/proofs/Proofs/TautenMachine.lean
 $ curl -fsSLo Proofs/TautenMachine.LICENSE $RAW/LICENSE
@@ -196,9 +196,8 @@ Proofs/TautenTotal.lean: OK
 752d7b61f56d1097ae19b245d979fc94cdd78570f071cafc8d065a7a3b1d0c1c  Proofs/TautenTotal.lean
 ```
 
-- **Pin.** The file exists from tauten 0.2.2. Until a release carries it,
-  set `TAUTEN` to the commit on `main` that added it (to be filled in when
-  #90 lands; the checksum above is of the file as committed).
+- **Pin.** The file exists from tauten 0.2.2; the `TAUTEN` pin above
+  (the 0.2.2 release commit) carries both modules.
 - **Requirements.** Imports `Lean` and `Aeneas` and nothing else (versions
   as for `Tauten.Machine`). Its declarations live in `Tauten.Total`.
 - **The audited namespace is a parameter.** A library name, not an edit to
