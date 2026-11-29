@@ -428,6 +428,21 @@ RULE_MUTANTS = (
            "ok = ok && (!r.complete || !r.blocks || r.fixture);",
            "ok = ok && (!r.complete || !r.blocks || r.fixture || r.blocks);",
            (T + "fixtures_ok_spec", T + "fixtures_ok_iff")),
+    # rule: a workspace-scope rule runs under a package selection
+    Mutant("workspace-rule-runs-under-selection", "rule.rs",
+           "            Scope::Workspace => Ran::NotRun,",
+           "            Scope::Workspace => Ran::Ran,",
+           (T + "ran_spec", T + "workspace_rule_not_run_under_selection")),
+    # rule: a crate that was not selected still runs
+    Mutant("unselected-runs", "rule.rs",
+           "                if selected {\n                    Ran::Ran",
+           "                if selected || true {\n                    Ran::Ran",
+           (T + "ran_spec", T + "unselected_crate_not_run")),
+    # rule: the whole-workspace flag is ignored
+    Mutant("selection-default", "rule.rs",
+           "    if whole_workspace {\n        Ran::Ran",
+           "    if false {\n        Ran::Ran",
+           (T + "ran_spec", T + "whole_workspace_runs_all")),
 )
 
 BADGE_MUTANTS = (

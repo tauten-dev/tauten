@@ -2179,16 +2179,50 @@ def rule.clean (input : rule.Input) (violated : Bool) : Result Bool := do
   | rule.Input.Read => ok (¬ violated)
   | rule.Input.Unparsed => ok false
 
-/-- [tauten_check_kernel::rule::RuleFacts]
+/-- [tauten_check_kernel::rule::Scope]
     Source: 'crates/tauten-check-kernel/src/rule.rs', lines 51:0-58:1
     Visibility: public -/
+@[discriminant isize]
+inductive rule.Scope where
+| Crate : rule.Scope
+| Workspace : rule.Scope
+
+/-- [tauten_check_kernel::rule::Ran]
+    Source: 'crates/tauten-check-kernel/src/rule.rs', lines 62:0-67:1
+    Visibility: public -/
+@[discriminant isize]
+inductive rule.Ran where
+| Ran : rule.Ran
+| NotRun : rule.Ran
+
+/-- [tauten_check_kernel::rule::ran]:
+    Source: 'crates/tauten-check-kernel/src/rule.rs', lines 74:0-89:1
+    Visibility: public -/
+def rule.ran
+  (scope : rule.Scope) (selected : Bool) (whole_workspace : Bool) :
+  Result rule.Ran
+  := do
+  if whole_workspace
+  then ok rule.Ran.Ran
+  else
+    match scope with
+    | rule.Scope.Crate =>
+      if selected
+      then ok rule.Ran.Ran
+      else ok rule.Ran.NotRun
+    | rule.Scope.Workspace => ok rule.Ran.NotRun
+
+/-- [tauten_check_kernel::rule::RuleFacts]
+    Source: 'crates/tauten-check-kernel/src/rule.rs', lines 93:0-102:1
+    Visibility: public -/
 structure rule.RuleFacts where
+  scope : rule.Scope
   complete : Bool
   blocks : Bool
   fixture : Bool
 
 /-- [tauten_check_kernel::rule::fixtures_ok]: loop body 0:
-    Source: 'crates/tauten-check-kernel/src/rule.rs', lines 65:4-70:5
+    Source: 'crates/tauten-check-kernel/src/rule.rs', lines 109:4-114:5
     Visibility: public -/
 @[rust_loop_body]
 def rule.fixtures_ok_loop.body
@@ -2218,7 +2252,7 @@ def rule.fixtures_ok_loop.body
   else ok (done ok1)
 
 /-- [tauten_check_kernel::rule::fixtures_ok]: loop 0:
-    Source: 'crates/tauten-check-kernel/src/rule.rs', lines 65:4-70:5
+    Source: 'crates/tauten-check-kernel/src/rule.rs', lines 109:4-114:5
     Visibility: public -/
 @[rust_loop]
 def rule.fixtures_ok_loop
@@ -2230,7 +2264,7 @@ def rule.fixtures_ok_loop
     (ok1, i)
 
 /-- [tauten_check_kernel::rule::fixtures_ok]:
-    Source: 'crates/tauten-check-kernel/src/rule.rs', lines 62:0-72:1
+    Source: 'crates/tauten-check-kernel/src/rule.rs', lines 106:0-116:1
     Visibility: public -/
 @[reducible]
 def rule.fixtures_ok (rules : Slice rule.RuleFacts) : Result Bool := do
