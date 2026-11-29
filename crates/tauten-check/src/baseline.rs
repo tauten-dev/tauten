@@ -141,6 +141,38 @@ impl Baseline {
         }
     }
 
+    /// The entries of the named crates only.
+    #[must_use]
+    pub fn restricted_to(&self, crates: &[String]) -> Self {
+        Self {
+            version: self.version,
+            entries: self
+                .entries
+                .iter()
+                .filter(|e| crates.contains(&e.key.krate))
+                .cloned()
+                .collect(),
+        }
+    }
+
+    /// This baseline with the entries of the named crates replaced by those
+    /// of `found`: every other crate's entries are kept as they are.
+    #[must_use]
+    pub fn replacing_crates(&self, crates: &[String], found: Self) -> Self {
+        let mut entries: Vec<Entry> = self
+            .entries
+            .iter()
+            .filter(|e| !crates.contains(&e.key.krate))
+            .cloned()
+            .chain(found.entries)
+            .collect();
+        entries.sort_by(|a, b| a.key.cmp(&b.key));
+        Self {
+            version: self.version,
+            entries,
+        }
+    }
+
     /// Total accepted findings.
     #[must_use]
     pub fn total(&self) -> u64 {

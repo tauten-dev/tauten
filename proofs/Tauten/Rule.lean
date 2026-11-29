@@ -12,6 +12,13 @@ Proved here, over the extracted functions:
   level).
 * `unparsed_not_clean`: an input the rule could not read is never clean;
   `clean_spec`: a read input is clean exactly when nothing was violated.
+* `ran_spec`: under a selection a rule runs exactly when it is crate-scope
+  and its crate is selected; without one every rule runs.
+  `workspace_rule_not_run_under_selection`, `unselected_crate_not_run` and
+  `whole_workspace_runs_all` are its three readings: a selection never
+  reports a workspace rule or an unselected crate as having run, and no
+  selection changes nothing. The shell reads `NotRun` as `Seen::NotRun`,
+  which `control.admit` never accepts, so "not run" is never "clean".
 * `fixtures_ok_iff`: the table check passes exactly when every complete
   rule that blocks in some tier names a reject fixture.
 
@@ -47,6 +54,32 @@ theorem unparsed_not_clean (violated : Bool) :
 theorem clean_spec (input : rule.Input) (violated : Bool) :
     rule.clean input violated ⦃ r => (r = true ↔ input = .Read ∧ violated = false) ⦄ := by
   cases input <;> cases violated <;> simp [rule.clean]
+
+/-- What a selection lets a rule do, as a pure function. -/
+def ranN (scope : rule.Scope) (selected whole : Bool) : rule.Ran :=
+  if whole = true then .Ran
+  else match scope with
+    | .Workspace => .NotRun
+    | .Crate => if selected = true then .Ran else .NotRun
+
+theorem ran_spec (scope : rule.Scope) (selected whole : Bool) :
+    rule.ran scope selected whole ⦃ r => r = ranN scope selected whole ⦄ := by
+  cases whole <;> cases selected <;> cases scope <;> simp [rule.ran, ranN]
+
+/-- Under a selection a workspace-scope rule did not run. -/
+theorem workspace_rule_not_run_under_selection (selected : Bool) :
+    rule.ran rule.Scope.Workspace selected false = ok rule.Ran.NotRun := by
+  simp [rule.ran]
+
+/-- Under a selection an unselected crate's rules did not run. -/
+theorem unselected_crate_not_run :
+    rule.ran rule.Scope.Crate false false = ok rule.Ran.NotRun := by
+  simp [rule.ran]
+
+/-- Without a selection every rule runs: today's behaviour. -/
+theorem whole_workspace_runs_all (scope : rule.Scope) (selected : Bool) :
+    rule.ran scope selected true = ok rule.Ran.Ran := by
+  simp [rule.ran]
 
 def fixturesOkN (l : List rule.RuleFacts) : Bool :=
   l.all (fun r => !r.complete || !r.blocks || r.fixture)

@@ -117,6 +117,88 @@ pub struct Workspace {
 /// Run every structural check.
 #[must_use]
 pub fn check(profile: &Profile, workspace: &Workspace) -> Vec<Diagnostic> {
+    check_selected(profile, workspace, None)
+}
+
+/// Whether a rule runs for a crate under a `--package` selection: the proved
+/// [`tauten_check_kernel::rule::ran`] decides. `selection` is `None` for a
+/// whole-workspace run, where every rule runs.
+fn runs(profile: &Profile, id: &str, name: &str, selection: Option<&[String]>) -> bool {
+    use tauten_check_kernel::rule::{Ran, Scope, ran};
+    let scope = profile
+        .rule(id)
+        .map_or(Scope::Crate, |rule| rule.scope.kernel());
+    let selected = selection.is_none_or(|names| names.iter().any(|n| n == name));
+    matches!(ran(scope, selected, selection.is_none()), Ran::Ran)
+}
+
+/// Whether the crate-scope rules run for a crate under a selection.
+fn runs_for_crate(name: &str, selection: Option<&[String]>) -> bool {
+    use tauten_check_kernel::rule::{Ran, Scope, ran};
+    let selected = selection.is_none_or(|names| names.iter().any(|n| n == name));
+    matches!(ran(Scope::Crate, selected, selection.is_none()), Ran::Ran)
+}
+
+/// What a `--package` run covered, read through the proved
+/// [`tauten_check_kernel::control::admit`]: every rule is a control that must
+/// `Pass`, and a rule that did not run is observed as `Seen::NotRun`, which
+/// never satisfies a control. So a selection is never `complete` while a rule
+/// is not run, and a rule that was not run is never read as clean.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Coverage {
+    /// Whether every rule ran (the run is a whole-workspace verdict).
+    pub complete: bool,
+    /// The rules that did not run, sorted by id.
+    pub not_run: Vec<String>,
+}
+
+/// The coverage of a selection run: the workspace-scope rules are `NotRun`
+/// ([`tauten_check_kernel::rule::ran`]).
+#[must_use]
+pub fn coverage(profile: &Profile) -> Coverage {
+    use tauten_check_kernel::control::{Control, Expect, Observation, Seen, admit};
+    use tauten_check_kernel::rule::{Ran, ran};
+    let mut rules: Vec<&crate::profile::Rule> = profile.rules().iter().collect();
+    rules.sort_by(|a, b| a.id.cmp(&b.id));
+    let controls: Vec<Control> = (0..rules.len())
+        .map(|id| Control {
+            id,
+            expect: Expect::Pass,
+        })
+        .collect();
+    let observed: Vec<Observation> = rules
+        .iter()
+        .enumerate()
+        .map(|(id, rule)| Observation {
+            id,
+            seen: match ran(rule.scope.kernel(), true, false) {
+                Ran::Ran => Seen::Pass,
+                Ran::NotRun => Seen::NotRun,
+            },
+        })
+        .collect();
+    let not_run = rules
+        .iter()
+        .zip(&observed)
+        .filter(|(_, o)| matches!(o.seen, Seen::NotRun))
+        .map(|(rule, _)| rule.id.clone())
+        .collect();
+    Coverage {
+        complete: admit(&controls, &observed),
+        not_run,
+    }
+}
+
+/// Run the structural checks. With `selection` (`--package`), only the named
+/// crates are visited and a rule that needs the whole workspace does not run
+/// (see [`coverage`]); the workspace model is still the whole
+/// workspace, so tiers, lint tables and dependency edges are read as ever.
+#[must_use]
+pub fn check_selected(
+    profile: &Profile,
+    workspace: &Workspace,
+    selection: Option<&[String]>,
+) -> Vec<Diagnostic> {
     let tiers: BTreeMap<&str, Option<Tier>> = workspace
         .members
         .iter()
@@ -124,23 +206,33 @@ pub fn check(profile: &Profile, workspace: &Workspace) -> Vec<Diagnostic> {
         .collect();
     let mut out = Vec::new();
     for member in &workspace.members {
+        let at = |id: &str| runs(profile, id, &member.name, selection);
+        if !runs_for_crate(&member.name, selection) {
+            continue;
+        }
         let mut ctx = Ctx {
             profile,
             member,
             out: &mut out,
         };
-        ctx.tier_declared();
+        if at("TAU-T001") {
+            ctx.tier_declared();
+        }
         let Some(tier) = member.tier() else {
             continue;
         };
-        ctx.dependency_direction(tier, &tiers);
+        if at("TAU-T002") {
+            ctx.dependency_direction(tier, &tiers);
+        }
         ctx.kernel_deps(tier);
         ctx.manifest_lints(tier);
         ctx.sources(tier);
         ctx.effects(tier);
     }
-    out.extend(hardening(profile, workspace));
-    out.extend(layers(profile, workspace));
+    if runs(profile, "TAU-H001", "", selection) {
+        out.extend(hardening(profile, workspace));
+    }
+    out.extend(layers(profile, workspace, selection));
     out
 }
 
@@ -148,7 +240,11 @@ pub fn check(profile: &Profile, workspace: &Workspace) -> Vec<Diagnostic> {
 /// [`tauten_check_kernel::layer::finding`]. A crate's own declaration is
 /// checked as an edge to itself (unknown or missing is a finding; a known
 /// layer may use itself); every dependency between members is an edge.
-fn layers(profile: &Profile, workspace: &Workspace) -> Vec<Diagnostic> {
+fn layers(
+    profile: &Profile,
+    workspace: &Workspace,
+    selection: Option<&[String]>,
+) -> Vec<Diagnostic> {
     use tauten_check_kernel::layer::{self, Layer};
     let Some(order) = &workspace.layers else {
         return Vec::new();
@@ -165,6 +261,9 @@ fn layers(profile: &Profile, workspace: &Workspace) -> Vec<Diagnostic> {
     };
     let mut out = Vec::new();
     for member in &workspace.members {
+        if !runs(profile, "TAU-T004", &member.name, selection) {
+            continue;
+        }
         let tier = member.tier();
         let mine = of(member);
         let emit = |message: String| {
@@ -1058,5 +1157,18 @@ mod unparsed_tests {
         // A blocking rule reports it as an error; F001 at its level (warn).
         assert!(found.contains(&("TAU-K003".to_owned(), Severity::Error)));
         assert!(found.contains(&("TAU-F001".to_owned(), Severity::Warning)));
+    }
+}
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+
+    #[test]
+    fn a_selection_is_never_complete_while_a_rule_is_not_run() {
+        let profile = Profile::embedded().expect("profile");
+        let coverage = coverage(&profile);
+        assert!(!coverage.complete);
+        assert_eq!(coverage.not_run, ["TAU-H001", "TAU-T001", "TAU-T002"]);
     }
 }

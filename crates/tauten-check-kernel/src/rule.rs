@@ -46,9 +46,53 @@ pub const fn clean(input: Input, violated: bool) -> bool {
     }
 }
 
+/// What a rule needs in order to give a verdict.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    /// It judges one crate from that crate's own inputs.
+    Crate,
+    /// It judges the whole workspace (every crate's tier, the dependency
+    /// graph, the root manifest), so a part of the workspace cannot give it
+    /// a verdict.
+    Workspace,
+}
+
+/// Whether a rule ran in a run, as far as the selection allows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ran {
+    /// It ran: its absence of findings means clean.
+    Ran,
+    /// It did not run: never to be reported as clean.
+    NotRun,
+}
+
+/// Whether a rule of `scope` ran for a crate that was `selected` by
+/// `--package`, in a run over the `whole_workspace` (no selection). Without
+/// a selection every rule runs; under one a workspace-scope rule never does,
+/// and a crate-scope rule runs for the selected crates only.
+#[must_use]
+pub const fn ran(scope: Scope, selected: bool, whole_workspace: bool) -> Ran {
+    if whole_workspace {
+        Ran::Ran
+    } else {
+        match scope {
+            Scope::Workspace => Ran::NotRun,
+            Scope::Crate => {
+                if selected {
+                    Ran::Ran
+                } else {
+                    Ran::NotRun
+                }
+            }
+        }
+    }
+}
+
 /// One rule as the table check sees it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RuleFacts {
+    /// What the rule needs to give a verdict.
+    pub scope: Scope,
     /// The rule is complete.
     pub complete: bool,
     /// Some tier gives it a blocking level.
@@ -85,10 +129,15 @@ mod tests {
             finding_severity(Some(Level::Deny), Severity::Warning, true),
             Severity::Error
         );
+        assert_eq!(ran(Scope::Workspace, true, false), Ran::NotRun);
+        assert_eq!(ran(Scope::Crate, false, false), Ran::NotRun);
+        assert_eq!(ran(Scope::Crate, true, false), Ran::Ran);
+        assert_eq!(ran(Scope::Workspace, false, true), Ran::Ran);
         assert!(!clean(Input::Unparsed, false));
         assert!(clean(Input::Read, false));
         assert!(!clean(Input::Read, true));
         let r = |complete, blocks, fixture| RuleFacts {
+            scope: Scope::Crate,
             complete,
             blocks,
             fixture,

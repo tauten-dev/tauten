@@ -521,6 +521,7 @@ sees = "manifest"
 dominion = "Settings outside the workspace manifests (environment variables, Cargo configs outside the workspace). Downstream builds of a library crate."
 complete = true
 fixtures = ["fixtures/rej-overflow"]
+scope = "workspace"
 
 [[rule]]
 id = "TAU-K001"
@@ -600,6 +601,7 @@ sees = "manifest"
 dominion = "Nothing: `cargo metadata` lists every member."
 complete = true
 fixtures = ["rej-no-tier"]
+scope = "workspace"
 
 [[rule]]
 id = "TAU-T002"
@@ -615,6 +617,7 @@ sees = "manifest"
 dominion = "Dev- and build-dependencies."
 complete = true
 fixtures = ["rej-kernel-up"]
+scope = "workspace"
 
 [[rule]]
 id = "TAU-T003"

@@ -18,11 +18,17 @@ use tauten_check::{Diagnostic, Profile, Tier};
 use crate::workspace::Loaded;
 use crate::wrapper;
 
-pub fn run(profile: &Profile, ws: &Loaded) -> Result<Vec<Diagnostic>> {
+pub fn run(
+    profile: &Profile,
+    ws: &Loaded,
+    selection: Option<&[String]>,
+) -> Result<Vec<Diagnostic>> {
+    let chosen = |name: &str| selection.is_none_or(|names| names.iter().any(|n| n == name));
     let tiers: BTreeMap<String, Tier> = ws
         .model
         .members
         .iter()
+        .filter(|m| chosen(&m.name))
         .filter_map(|m| m.tier().map(|t| (m.name.clone(), t)))
         .collect();
     let tier_spec = tiers
@@ -63,8 +69,14 @@ pub fn run(profile: &Profile, ws: &Loaded) -> Result<Vec<Diagnostic>> {
         .arg("check")
         .arg("--manifest-path")
         .arg(ws.root().join("Cargo.toml"))
+        .args(match selection {
+            None => vec!["--workspace".to_owned()],
+            Some(names) => names
+                .iter()
+                .flat_map(|name| ["-p".to_owned(), name.clone()])
+                .collect(),
+        })
         .args([
-            "--workspace",
             "--all-targets",
             "--keep-going",
             "--message-format=json",
@@ -100,6 +112,9 @@ pub fn run(profile: &Profile, ws: &Loaded) -> Result<Vec<Diagnostic>> {
         let Some(krate) = ws.package_name(&m.package_id) else {
             continue;
         };
+        if !chosen(krate) {
+            continue;
+        }
         let tier = tiers.get(krate).copied();
         diags.extend(from_compiler(profile, krate, tier, &convert(&m.message)));
     }

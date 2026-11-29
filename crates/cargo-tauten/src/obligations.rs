@@ -49,7 +49,13 @@ impl Counts {
 
 /// Print the obligations of every kernel crate. Fails when an obligation
 /// is open and not baselined, exactly as `check` does for it.
-pub fn run(profile: &Profile, root: &Path, diags: Vec<Diagnostic>, list: bool) -> Result<ExitCode> {
+pub fn run(
+    profile: &Profile,
+    root: &Path,
+    diags: Vec<Diagnostic>,
+    list: bool,
+    selection: Option<&[String]>,
+) -> Result<ExitCode> {
     let obligations: Vec<Diagnostic> = diags
         .into_iter()
         .filter(|d| d.tier == Some(Tier::Kernel) && RULES.contains(&d.id.as_str()))
@@ -65,6 +71,11 @@ pub fn run(profile: &Profile, root: &Path, diags: Vec<Diagnostic>, list: bool) -
     let path = root.join(baseline_file::DEFAULT_NAME);
     let open: Vec<Diagnostic> = if path.is_file() {
         let accepted = baseline_file::read(&path)?;
+        // Under `--package` only the named crates' entries are matched.
+        let accepted = match selection {
+            Some(names) => accepted.restricted_to(names),
+            None => accepted,
+        };
         let applied = baseline::apply(profile, &accepted, unproved.clone());
         // Entries for other findings are not this command's business.
         let open: Vec<Diagnostic> = applied

@@ -195,6 +195,33 @@ pub struct Rule {
     /// path to a fixture or test. A complete rule that blocks needs one.
     #[serde(default)]
     pub fixtures: Vec<String>,
+    /// `crate` (default) or `workspace`: whether the rule needs the whole
+    /// workspace for its verdict. A `--package` run does not run a
+    /// workspace-scope rule (`tauten_check_kernel::rule::ran`).
+    #[serde(default)]
+    pub scope: Scope,
+}
+
+/// What a rule needs in order to give a verdict.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Scope {
+    /// One crate's own inputs.
+    #[default]
+    Crate,
+    /// The whole workspace.
+    Workspace,
+}
+
+impl Scope {
+    /// The kernel's reading of the scope.
+    #[must_use]
+    pub const fn kernel(self) -> tauten_check_kernel::rule::Scope {
+        match self {
+            Self::Crate => tauten_check_kernel::rule::Scope::Crate,
+            Self::Workspace => tauten_check_kernel::rule::Scope::Workspace,
+        }
+    }
 }
 
 /// What kind of guarantee a rule gives.
@@ -333,6 +360,7 @@ fn fixtures(rules: &[Rule]) -> Result<(), ProfileError> {
     let facts: Vec<RuleFacts> = rules
         .iter()
         .map(|r| RuleFacts {
+            scope: r.scope.kernel(),
             complete: r.complete,
             blocks: r.levels.values().any(|l| l.is_blocking()),
             fixture: !r.fixtures.is_empty(),

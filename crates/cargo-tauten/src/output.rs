@@ -5,23 +5,54 @@ use std::io::{self, Write};
 use anyhow::Result;
 use tauten_check::{Diagnostic, Profile, Severity, Tier};
 
-pub struct Options {
+pub struct Options<'a> {
     pub json: bool,
     pub all_warnings: bool,
     pub baselined: u64,
+    /// Under `--package`: what the run did not do.
+    pub not_run: Option<NotRun<'a>>,
 }
 
-pub fn print(diags: &[Diagnostic], options: &Options) -> Result<()> {
+/// What a package selection left out of a run.
+#[derive(Clone, Copy)]
+pub struct NotRun<'a> {
+    /// The rules that did not run (workspace scope).
+    pub rules: &'a [String],
+    /// Workspace crates that were not visited.
+    pub crates: usize,
+}
+
+const NOT_RUN_REASON: &str = "package selection";
+
+pub fn print(diags: &[Diagnostic], options: &Options<'_>) -> Result<()> {
     let Options {
         json,
         all_warnings,
         baselined,
+        not_run,
     } = *options;
     let stdout = io::stdout();
     let mut out = stdout.lock();
     if json {
         for d in diags {
             serde_json::to_writer(&mut out, d)?;
+            writeln!(out)?;
+        }
+        if let Some(not_run) = not_run {
+            #[derive(serde::Serialize)]
+            struct Line<'a> {
+                not_run: &'a [String],
+                reason: &'static str,
+                crates_not_run: usize,
+            }
+            serde_json::to_writer(
+                &mut out,
+                &Line {
+                    not_run: not_run.rules,
+                    reason: NOT_RUN_REASON,
+                    crates_not_run: not_run.crates,
+                },
+            )?;
             writeln!(out)?;
         }
         return Ok(());
@@ -97,6 +128,14 @@ pub fn print(diags: &[Diagnostic], options: &Options) -> Result<()> {
         summary.push_str(&format!(", {baselined} accepted by the baseline"));
     }
     writeln!(out, "{summary}")?;
+    if let Some(not_run) = not_run {
+        writeln!(
+            out,
+            "not run ({NOT_RUN_REASON}): {}; {} other crate(s)",
+            not_run.rules.join(", "),
+            not_run.crates
+        )?;
+    }
     Ok(())
 }
 

@@ -399,6 +399,14 @@ lean = "tauten_check_kernel.rule.fixtures_ok"
 theorems = ["Tauten.Kernel.fixtures_ok_iff"]
 mutants = ["fixtureless-rule-valid"]
 
+[[claim]]
+crate = "tauten-check-kernel"
+file = "crates/tauten-check-kernel/src/rule.rs"
+function = "ran"
+lean = "tauten_check_kernel.rule.ran"
+theorems = ["Tauten.Kernel.ran_spec", "Tauten.Kernel.workspace_rule_not_run_under_selection", "Tauten.Kernel.unselected_crate_not_run", "Tauten.Kernel.whole_workspace_runs_all"]
+mutants = ["workspace-rule-runs-under-selection", "unselected-runs", "selection-default"]
+
 # The machine library's worked instance (A6): the extracted publish step
 # equals its model, and against a world where any command may fail and the
 # temporary file may vanish, no reachable terminal phase leaves one behind.
