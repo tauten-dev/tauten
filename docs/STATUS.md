@@ -1,11 +1,37 @@
 # Status
 
-Updated 2026-11-28. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
+Updated 2026-11-29. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
-0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0 and 0.2.0 are on crates.io; the site is at tauten.dev. Benchmark: no
+0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1 and 0.2.2 are on crates.io; the site is at tauten.dev. Benchmark: no
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
+
+## 0.3.0
+
+- **Check-time freshness per claim: exercised** (#101, #99). Claims record
+`check_inputs` (record version 2) and `check` decides each claim's freshness
+with the proved `binding::fresh`. On tauten itself, the 0.3.0 version bump
+(manifests only) made `check` report the record stale for 65 of 65 claims,
+with first moved input `manifest:Cargo.toml`. On the same tree,
+`proofs --level ship --plan` reported all 65 claims fresh for ship reuse,
+because the translation did not move. Narrower inputs (tests, comments,
+other claims, retired amendments) are covered by the freshness tests and
+fixtures/rej-stale-record.
+- **TAU-R003, a stale record as one finding: exercised** (#100). The finding
+above is one error naming the claim and the moved input, not one kernel
+error per site. Owed sites are marked `owed_to`, and `baseline` refuses
+them (tests in `tests/proofs.rs`). Kernel `subsume::standing` and
+`any_stale` are proved in Subsume.lean, with measured mutants.
+- **`check --package`: exercised** (#87). `check --package
+tauten-check-kernel` on tauten checked one crate and printed `not run
+(package selection): TAU-H001, TAU-T001, TAU-T002; 5 other crate(s)`. Which
+rules do not run is decided by the proved `rule::ran`. Gripsack's
+kernel-only gate (gripsack#419) is the adopter trial.
+- **`proofs --level ship --plan`: exercised** (#93). Shown above: it
+starts nothing and writes nothing.
+- **Versioned agent profile, `init --refresh-profile`, TAU-R004:
+implemented and tested** (#86, tests in `tests/init.rs`).
 
 ## 0.2.2 (2026-11-29)
 

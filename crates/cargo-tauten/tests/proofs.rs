@@ -129,9 +129,12 @@ mod proofs {
         );
     }
 
+    /// A finding's `(line, id, owed_to)`.
+    type Site = (u64, String, Option<String>);
+
     /// The JSON lines of a check: `(line, id, owed_to)` for every finding
     /// of a TAU rule, and the `TAU-R003` finding itself.
-    fn owed(output: &Output) -> (Vec<(u64, String, Option<String>)>, Vec<serde_json::Value>) {
+    fn owed(output: &Output) -> (Vec<Site>, Vec<serde_json::Value>) {
         let lines: Vec<serde_json::Value> = String::from_utf8_lossy(&output.stdout)
             .lines()
             .map(|line| serde_json::from_str(line).expect("json"))

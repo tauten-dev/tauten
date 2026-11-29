@@ -2,7 +2,7 @@
 rfc: "2026-11-28-check-time-freshness"
 title: "Check-time freshness per claim, and a stale proof record as its own finding"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - fable
 created: 2026-11-28
@@ -233,3 +233,4 @@ and a missing record are as today: no subsumption, no `TAU-R003`.
   - An inherited claim (`inherit`) has no `check_inputs` and is not counted in TAU-R003: it is a dependency's, and its record is never fresh for this workspace.
   - Whether a site is owed judges `proved` as if the record were fresh (a stale record has the badge `pending`); freshness is the separate argument of `subsume::standing`.
   - `standing` is written as calls to `subsumes` (Subsumed when it holds, Owed when it holds with `fresh = true`), so the existing mutants of `subsumes` also break `standing_spec` and `owed_iff` (and `unproved_never_owed` for `unlisted-rule-subsumed`); their expected sets in `proofs/mutants.py` say so. Measured broken sets differ from the RFC's list in three places (`proofs try`): `owed-when-fresh` also breaks `standing_subsumed_iff_subsumes` and `owed_never_subsumed` (an owed-while-fresh site is subsumable); `owed-is-subsumed` breaks `standing_spec`, `owed_iff` and `standing_subsumed_iff_subsumes` but not `owed_never_subsumed`, which holds vacuously when no site is ever owed; `owed-outside-kernel`, `owed-without-proved`, `owed-without-listed` and `stale-needs-all` break exactly the RFC's sets.
+- 2026-11-29: implementation complete on `main` (integration 0c0dc93, proof record dd8df85: 65/65 claims, record version 2; gate and proofs CI green). Issues #101, #99, #100 closed. Ships in 0.3.0.

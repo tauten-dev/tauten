@@ -59,6 +59,8 @@ Groomed 2026-11-28 (Fable plan, for the owner to confirm). Every open issue is i
 5. [#93](https://github.com/tauten-dev/tauten/issues/93) **Show the ship plan without starting the gate.** Read-only. It also makes the planner testable without Lean, which [#112](https://github.com/tauten-dev/tauten/issues/112) uses.
 6. [#86](https://github.com/tauten-dev/tauten/issues/86) **A versioned agent profile that can be refreshed**, and a finding when the committed copy is stale.
 
+**State (2026-11-29):** done. Both RFCs were accepted with their defaults and implemented; all six issues are closed on `main` (integration 0c0dc93, proof record 65/65 claims, record version 2), released as 0.3.0.
+
 **RFCs to have accepted first (both drafted 2026-11-28):** [check-time freshness](rfcs/2026-11-28-check-time-freshness.md) for (a) and [read-only adoption additions](rfcs/2026-11-28-read-only-adoption-additions.md) for (b). Adopter asks that did not pass, with what a project does instead, are in [#30](https://github.com/tauten-dev/tauten/issues/30) (adoption review, 2026-11-28). The groups: (a) check-time freshness and the stale-record finding ([#99](https://github.com/tauten-dev/tauten/issues/99) to [#101](https://github.com/tauten-dev/tauten/issues/101)); (b) the three read-only additions ([#93](https://github.com/tauten-dev/tauten/issues/93), [#87](https://github.com/tauten-dev/tauten/issues/87), [#86](https://github.com/tauten-dev/tauten/issues/86)), which by [the RFC rules](rfcs/README.md#when-an-rfc-is-required) need one because each adds a flag, a finding or an output line. One short RFC can cover all three, or the owner can waive it per item.
 
 ## 0.4.0

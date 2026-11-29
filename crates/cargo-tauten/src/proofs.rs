@@ -1467,7 +1467,13 @@ fn current_fingerprints(ws: &Loaded, crates: &[&str]) -> Result<BTreeMap<String,
 }
 
 /// A claim's identity in the record and in `claims.toml`.
-fn claim_key(claim: &proofs::Claim) -> (String, String, String) {
+/// A claim's identity in `claims.toml`: crate, file and function.
+type ClaimKey = (String, String, String);
+
+/// One input map per claim, by claim.
+type InputsByClaim = BTreeMap<ClaimKey, BTreeMap<String, String>>;
+
+fn claim_key(claim: &proofs::Claim) -> ClaimKey {
     (
         claim.krate.clone(),
         claim.file.clone(),
@@ -1613,9 +1619,7 @@ fn check_inputs(
 /// The current `check_inputs` of every claim of the working tree's
 /// `proofs/claims.toml`, by claim; empty when it is missing or unreadable
 /// (then no version 2 record is fresh).
-fn current_check_inputs(
-    ws: &Loaded,
-) -> Result<BTreeMap<(String, String, String), BTreeMap<String, String>>> {
+fn current_check_inputs(ws: &Loaded) -> Result<InputsByClaim> {
     let root = ws.root();
     let Ok(text) = fs::read_to_string(root.join(CLAIMS_TOML)) else {
         return Ok(BTreeMap::new());

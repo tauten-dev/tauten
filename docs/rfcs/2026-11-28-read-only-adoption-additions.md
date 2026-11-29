@@ -2,7 +2,7 @@
 rfc: "2026-11-28-read-only-adoption-additions"
 title: "Three read-only additions: check one package, show the ship plan, a versioned agent profile"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - fable
 created: 2026-11-28
@@ -178,3 +178,4 @@ warning: exit code unchanged). Reverting removes flags and one rule.
 
 - 2026-11-28: drafted from the adoption review of Writfold and Gripsack.
 - 2026-11-29: accepted by the owner, all three parts, who delegated the open questions to the defaults: (1) `baseline` also takes `--package` and writes only the named crates' entries; (2) `TAU-R004` is a warning in every tier.
+- 2026-11-29: implementation complete on `main` (integration 0c0dc93, proof record dd8df85: 65/65 claims, record version 2; gate and proofs CI green). Issues #87, #93, #86 closed. Ships in 0.3.0.
