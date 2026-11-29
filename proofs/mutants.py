@@ -209,13 +209,13 @@ STANDING_MUTANTS = (
            "        Standing::Owed\n"
            "    } else if subsumes(tier, finding, listed, proved, fresh) {\n"
            "        Standing::Subsumed\n",
-           # `owed_never_subsumed` holds vacuously: no site is owed any more.
-           STANDING + (T + "standing_subsumed_iff_subsumes",)),
+           STANDING + (T + "standing_subsumed_iff_subsumes", T + "owed_never_subsumed")),
     # standing: an owed site is reported as subsumed
     Mutant("owed-is-subsumed", "subsume.rs",
            "        Standing::Owed\n",
            "        Standing::Subsumed\n",
-           STANDING + (T + "standing_subsumed_iff_subsumes", T + "owed_never_subsumed")),
+           # `owed_never_subsumed` holds vacuously: no site is owed any more.
+           STANDING + (T + "standing_subsumed_iff_subsumes",)),
     # any_stale: a stale record is reported only when every claim is stale
     Mutant("stale-needs-all", "subsume.rs",
            "    let mut stale = false;\n"
