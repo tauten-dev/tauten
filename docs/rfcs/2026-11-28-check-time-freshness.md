@@ -1,18 +1,17 @@
 ---
 rfc: "2026-11-28-check-time-freshness"
 title: "Check-time freshness per claim, and a stale proof record as its own finding"
-status: draft
+status: accepted
 implementation: not-started
 authors:
   - fable
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 issue: https://github.com/tauten-dev/tauten/issues/101
 milestone: "0.3.0"
 supersedes: []
 superseded_by: []
-blocked_on:
-  - "owner: questions 1 to 3 below"
+blocked_on: []
 ---
 
 # RFC: Check-time freshness per claim, and a stale proof record as its own finding
@@ -227,3 +226,4 @@ and a missing record are as today: no subsumption, no `TAU-R003`.
 ## Decision log
 
 - 2026-11-28: drafted from the adoption review of Writfold and Gripsack.
+- 2026-11-29: accepted by the owner, who delegated the open questions to the defaults: (1) record version 2 in 0.3.0; (2) no, `TAU-R003` is an error and owed sites stay errors; (3) yes, `baseline` refuses to record owed sites. Step 2 (translated files only) stays outside acceptance, behind its differential evidence.

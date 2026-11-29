@@ -1,18 +1,17 @@
 ---
 rfc: "2026-11-28-read-only-adoption-additions"
 title: "Three read-only additions: check one package, show the ship plan, a versioned agent profile"
-status: draft
+status: accepted
 implementation: not-started
 authors:
   - fable
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 issue: https://github.com/tauten-dev/tauten/issues/87
 milestone: "0.3.0"
 supersedes: []
 superseded_by: []
-blocked_on:
-  - "owner: questions 1 and 2 below"
+blocked_on: []
 ---
 
 # RFC: Three read-only additions for adopters
@@ -178,3 +177,4 @@ warning: exit code unchanged). Reverting removes flags and one rule.
 ## Decision log
 
 - 2026-11-28: drafted from the adoption review of Writfold and Gripsack.
+- 2026-11-29: accepted by the owner, all three parts, who delegated the open questions to the defaults: (1) `baseline` also takes `--package` and writes only the named crates' entries; (2) `TAU-R004` is a warning in every tier.
