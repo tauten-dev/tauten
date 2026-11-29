@@ -148,6 +148,10 @@ def claims : List Name := [
   ``Tauten.Kernel.clean_spec,
   ``Tauten.Kernel.fixtures_ok_spec,
   ``Tauten.Kernel.fixtures_ok_iff,
+  ``Tauten.Kernel.ran_spec,
+  ``Tauten.Kernel.workspace_rule_not_run_under_selection,
+  ``Tauten.Kernel.unselected_crate_not_run,
+  ``Tauten.Kernel.whole_workspace_runs_all,
   -- exception groups, conditions and manifest tables (T4)
   ``Tauten.Kernel.worst_spec,
   ``Tauten.Kernel.decide_spec,
