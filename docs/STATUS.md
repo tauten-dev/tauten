@@ -7,7 +7,7 @@ real input in this repository, and the evidence is named. Versions 0.0.1
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
 
-## 0.3.0
+## 0.3.0 (2026-11-29)
 
 - **Check-time freshness per claim: exercised** (#101, #99). Claims record
 `check_inputs` (record version 2) and `check` decides each claim's freshness
