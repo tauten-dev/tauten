@@ -117,6 +117,53 @@ pub struct Workspace {
 /// Run every structural check.
 #[must_use]
 pub fn check(profile: &Profile, workspace: &Workspace) -> Vec<Diagnostic> {
+    check_selected(profile, workspace, None)
+}
+
+/// Whether a rule runs for a crate under a `--package` selection: the proved
+/// [`tauten_check_kernel::rule::ran`] decides. `selection` is `None` for a
+/// whole-workspace run, where every rule runs.
+fn runs(profile: &Profile, id: &str, name: &str, selection: Option<&[String]>) -> bool {
+    use tauten_check_kernel::rule::{Ran, Scope, ran};
+    let scope = profile
+        .rule(id)
+        .map_or(Scope::Crate, |rule| rule.scope.kernel());
+    let selected = selection.is_none_or(|names| names.iter().any(|n| n == name));
+    matches!(ran(scope, selected, selection.is_none()), Ran::Ran)
+}
+
+/// Whether the crate-scope rules run for a crate under a selection.
+fn runs_for_crate(name: &str, selection: Option<&[String]>) -> bool {
+    use tauten_check_kernel::rule::{Ran, Scope, ran};
+    let selected = selection.is_none_or(|names| names.iter().any(|n| n == name));
+    matches!(ran(Scope::Crate, selected, selection.is_none()), Ran::Ran)
+}
+
+/// The rules a selection leaves unrun whatever the crate: the workspace-scope
+/// ones, decided by the proved [`tauten_check_kernel::rule::ran`].
+#[must_use]
+pub fn not_run_under_selection(profile: &Profile) -> Vec<String> {
+    use tauten_check_kernel::rule::{Ran, ran};
+    let mut ids: Vec<String> = profile
+        .rules()
+        .iter()
+        .filter(|rule| matches!(ran(rule.scope.kernel(), true, false), Ran::NotRun))
+        .map(|rule| rule.id.clone())
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// Run the structural checks. With `selection` (`--package`), only the named
+/// crates are visited and a rule that needs the whole workspace does not run
+/// (see [`not_run_under_selection`]); the workspace model is still the whole
+/// workspace, so tiers, lint tables and dependency edges are read as ever.
+#[must_use]
+pub fn check_selected(
+    profile: &Profile,
+    workspace: &Workspace,
+    selection: Option<&[String]>,
+) -> Vec<Diagnostic> {
     let tiers: BTreeMap<&str, Option<Tier>> = workspace
         .members
         .iter()
@@ -124,23 +171,33 @@ pub fn check(profile: &Profile, workspace: &Workspace) -> Vec<Diagnostic> {
         .collect();
     let mut out = Vec::new();
     for member in &workspace.members {
+        let at = |id: &str| runs(profile, id, &member.name, selection);
+        if !runs_for_crate(&member.name, selection) {
+            continue;
+        }
         let mut ctx = Ctx {
             profile,
             member,
             out: &mut out,
         };
-        ctx.tier_declared();
+        if at("TAU-T001") {
+            ctx.tier_declared();
+        }
         let Some(tier) = member.tier() else {
             continue;
         };
-        ctx.dependency_direction(tier, &tiers);
+        if at("TAU-T002") {
+            ctx.dependency_direction(tier, &tiers);
+        }
         ctx.kernel_deps(tier);
         ctx.manifest_lints(tier);
         ctx.sources(tier);
         ctx.effects(tier);
     }
-    out.extend(hardening(profile, workspace));
-    out.extend(layers(profile, workspace));
+    if runs(profile, "TAU-H001", "", selection) {
+        out.extend(hardening(profile, workspace));
+    }
+    out.extend(layers(profile, workspace, selection));
     out
 }
 
@@ -148,7 +205,11 @@ pub fn check(profile: &Profile, workspace: &Workspace) -> Vec<Diagnostic> {
 /// [`tauten_check_kernel::layer::finding`]. A crate's own declaration is
 /// checked as an edge to itself (unknown or missing is a finding; a known
 /// layer may use itself); every dependency between members is an edge.
-fn layers(profile: &Profile, workspace: &Workspace) -> Vec<Diagnostic> {
+fn layers(
+    profile: &Profile,
+    workspace: &Workspace,
+    selection: Option<&[String]>,
+) -> Vec<Diagnostic> {
     use tauten_check_kernel::layer::{self, Layer};
     let Some(order) = &workspace.layers else {
         return Vec::new();
@@ -165,6 +226,9 @@ fn layers(profile: &Profile, workspace: &Workspace) -> Vec<Diagnostic> {
     };
     let mut out = Vec::new();
     for member in &workspace.members {
+        if !runs(profile, "TAU-T004", &member.name, selection) {
+            continue;
+        }
         let tier = member.tier();
         let mine = of(member);
         let emit = |message: String| {

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased (0.3.0)
+
+### Added
+
+- **`cargo tauten check --package <crate>`** (repeatable; also `obligations`
+  and `baseline`) checks the named crates only (#87): the structural scan
+  visits them and Clippy runs with `-p`, under the workspace's own lint
+  tables and profiles. A tier is needed only for the named crates. Rules
+  that need the whole workspace (TAU-T001, TAU-T002, TAU-H001) are reported
+  as not run (`not run (package selection): ...; <n> other crate(s)`, and a
+  closing JSON line with `--format json`), never as clean; which rules do
+  not run is decided by the new proved `rule::ran` (rule scope joins the
+  rule facts; `ran_spec`, `workspace_rule_not_run_under_selection`,
+  `unselected_crate_not_run`, `whole_workspace_runs_all`, three mutants).
+  A baseline is matched only for the named crates, and `baseline --package`
+  writes only their entries. `docs/ADOPTING.md` gains the route "one kernel
+  crate". Without the flag nothing changes.
+
 ## Unreleased (0.2.2)
 
 ### Added

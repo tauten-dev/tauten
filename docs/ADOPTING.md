@@ -1,6 +1,6 @@
 # Adopting tauten
 
-Three routes. Each stands on its own: an advisory trial is a complete
+Four routes. Each stands on its own: an advisory trial is a complete
 outcome, not an unfinished migration, and reusing one Lean module does not
 require the CLI or any Rust crate. None of them replaces a check a project
 already runs.
@@ -10,6 +10,7 @@ already runs.
 | [Advisory trial](#advisory-trial) | nothing | a person reading the result |
 | [Opt-in CI check](#opt-in-ci-check) | tiers and a reviewed baseline, committed | CI, as a required check |
 | [Lean module only](#lean-module-only) | one vendored `.lean` file, its license and a checksum file | the project's own proof gate |
+| [One kernel crate](#one-kernel-crate) | a tier for that crate, and a baseline for it if it has findings | a person, or a CI step scoped to that crate |
 
 ## Advisory trial
 
@@ -187,3 +188,35 @@ Proofs/TautenTotal.lean: OK
   example to refuse a public function printed as `SPEC`. For a custom walk
   use `Tauten.Total.theoremsIn env <Library>`, `totalOver` and `subjectOf`
   on a theorem's type (what the template's `Audit.lean` does).
+
+## One kernel crate
+
+For a workspace with one proved `no_std` kernel crate and a large remainder
+that is not ready for tiers: check that crate, with the workspace's own lint
+tables and profiles, and nothing else.
+
+```console
+$ cargo tauten check --package my-kernel --assume-tier my-kernel=kernel
+...
+3 error(s), 0 warning(s)
+not run (package selection): TAU-H001, TAU-T001, TAU-T002; 7 other crate(s)
+```
+
+- **Only the named crates** are scanned and linted (`-p` is passed to
+  Clippy); the flag repeats. A tier is needed only for them (the manifest's
+  `[package.metadata.tauten]`, or `--assume-tier`). `obligations` and
+  `baseline` take the same flag.
+- **What did not run is said so.** Rules that need the whole workspace
+  (every crate's tier, the dependency direction, the root manifest's
+  overflow setting) are reported as not run, never as clean; the last line
+  of `check` names them and the number of crates left out
+  (`--format json` ends with `{"not_run":[...],"reason":"package selection","crates_not_run":N}`).
+  Which rules these are is decided by the proved kernel
+  (`tauten_check_kernel::rule::ran`).
+- **Baselines** are matched only for the named crates; other crates'
+  entries are neither used nor reported stale, and `baseline --package`
+  writes only the named crates' entries and leaves the others untouched.
+- **A gate built on it checks that crate, not the workspace.** A passing
+  `cargo tauten check --package my-kernel` says nothing about the other
+  crates, the tier of any crate it does not name, or the workspace rules
+  above; say so wherever the gate is named.

@@ -57,12 +57,25 @@ struct Target {
     assume_tier: Vec<String>,
 }
 
+/// Which crates to check (`--package`).
+#[derive(clap::Args, Default)]
+struct Select {
+    /// Check only this crate (repeatable). Rules that need the whole
+    /// workspace are reported as not run, never as clean; other crates are
+    /// neither scanned nor linted. A tier is needed only for the named
+    /// crates (manifest or `--assume-tier`).
+    #[arg(long = "package", value_name = "CRATE")]
+    package: Vec<String>,
+}
+
 #[derive(Subcommand)]
 enum Command {
     /// Run structural checks and clippy with the profile for each crate's tier.
     Check {
         #[command(flatten)]
         target: Target,
+        #[command(flatten)]
+        select: Select,
         /// Output format.
         #[arg(long, value_enum, default_value_t = Format::Human)]
         format: Format,
@@ -105,6 +118,8 @@ enum Command {
     Baseline {
         #[command(flatten)]
         target: Target,
+        #[command(flatten)]
+        select: Select,
         /// Baseline file (default: `tauten-baseline.json` in the workspace root).
         #[arg(long)]
         output: Option<PathBuf>,
@@ -166,6 +181,8 @@ enum Command {
     Obligations {
         #[command(flatten)]
         target: Target,
+        #[command(flatten)]
+        select: Select,
         /// List every obligation, not only the counts.
         #[arg(long)]
         list: bool,
@@ -299,6 +316,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
     match cli.command {
         Command::Check {
             target,
+            select,
             format,
             baseline,
             no_baseline,
@@ -307,11 +325,14 @@ fn run(cli: Cli) -> Result<ExitCode> {
         } => check(
             &profile,
             &target,
-            matches!(format, Format::Json),
-            baseline,
-            no_baseline,
-            warnings,
-            extract,
+            &select,
+            CheckFlags {
+                json: matches!(format, Format::Json),
+                baseline,
+                no_baseline,
+                warnings,
+                extract,
+            },
         ),
         Command::Ship { target, live } => verify(&profile, &target, VerifyLevel::Ship, live),
         Command::Verify {
@@ -321,15 +342,31 @@ fn run(cli: Cli) -> Result<ExitCode> {
         } => verify(&profile, &target, level, live),
         Command::Baseline {
             target,
+            select,
             output,
             allow_increase,
         } => {
-            let (root, diags, _) = collect(&profile, &target)?;
-            let path = output.unwrap_or_else(|| root.join(baseline_file::DEFAULT_NAME));
-            let next = Baseline::from_findings(&diags);
-            if path.is_file() && !allow_increase {
-                let previous = baseline_file::read(&path)?;
-                let increases = previous.increases(&next);
+            let collected = collect(&profile, &target, &select)?;
+            let path = output.unwrap_or_else(|| collected.root.join(baseline_file::DEFAULT_NAME));
+            let found = Baseline::from_findings(&collected.diags);
+            let previous = if path.is_file() {
+                Some(baseline_file::read(&path)?)
+            } else {
+                None
+            };
+            // Under a selection only the named crates' entries are
+            // rewritten, and compared; every other entry stays as it is.
+            let names = collected.selection.as_ref().map(|s| s.names.as_slice());
+            let (next, old) = match (&previous, names) {
+                (Some(old), Some(names)) => (
+                    old.replacing_crates(names, found),
+                    Some(old.restricted_to(names)),
+                ),
+                (old, _) => (found, old.clone()),
+            };
+            let new = names.map_or_else(|| next.clone(), |names| next.restricted_to(names));
+            if let Some(old) = old.filter(|_| !allow_increase) {
+                let increases = old.increases(&new);
                 if !increases.is_empty() {
                     for entry in &increases {
                         eprintln!(
@@ -398,9 +435,14 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 None => proofs::run(&ws, !no_write, live, level),
             }
         }
-        Command::Obligations { target, list } => {
-            let (root, diags, _) = collect(&profile, &target)?;
-            obligations::run(&profile, &root, diags, list)
+        Command::Obligations {
+            target,
+            select,
+            list,
+        } => {
+            let collected = collect(&profile, &target, &select)?;
+            let accepted = collected.selection.as_ref().map(|s| s.names.as_slice());
+            obligations::run(&profile, &collected.root, collected.diags, list, accepted)
         }
         Command::Generated {
             manifest_path,
@@ -424,23 +466,66 @@ fn run(cli: Cli) -> Result<ExitCode> {
     }
 }
 
-/// Load the workspace and run every check. Returns the workspace root and
-/// the sorted, de-duplicated findings.
-/// Findings plus each member's declared tier, so diagnostics created after
-/// the scan (the ratchet's TAU-R001) can name the crate's tier.
-type Collected = (PathBuf, Vec<Diagnostic>, BTreeMap<String, Tier>);
+/// What `--package` left out of a run.
+struct Selection {
+    /// The crates that were checked.
+    names: Vec<String>,
+    /// The rules that did not run (workspace scope), by id.
+    not_run: Vec<String>,
+    /// Workspace crates that were not visited.
+    crates_not_run: usize,
+}
 
-fn collect(profile: &Profile, target: &Target) -> Result<Collected> {
+/// The findings of a run, with what it needs afterwards: the workspace root,
+/// the sorted, de-duplicated findings, each member's declared tier (so
+/// diagnostics created after the scan, like the ratchet's TAU-R001, can name
+/// the crate's tier) and, under `--package`, what was not run.
+struct Collected {
+    root: PathBuf,
+    diags: Vec<Diagnostic>,
+    tiers: BTreeMap<String, Tier>,
+    selection: Option<Selection>,
+}
+
+/// The `--package` names, checked against the workspace: each must be a
+/// member with a tier (a manifest declaration or `--assume-tier`).
+fn selected(ws: &workspace::Loaded, select: &Select) -> Result<Option<Vec<String>>> {
+    if select.package.is_empty() {
+        return Ok(None);
+    }
+    let mut names = Vec::new();
+    for name in &select.package {
+        let Some(member) = ws.model.members.iter().find(|m| &m.name == name) else {
+            let known: Vec<&str> = ws.model.members.iter().map(|m| m.name.as_str()).collect();
+            bail!(
+                "`--package {name}` is not a workspace member (members: {})",
+                known.join(", ")
+            );
+        };
+        if member.tier().is_none() {
+            bail!(
+                "crate `{name}` declares no tier: add `[package.metadata.tauten] tier = \"kernel\"` (or core, edge) to its Cargo.toml, or pass `--assume-tier {name}=<tier>`"
+            );
+        }
+        if !names.contains(name) {
+            names.push(name.clone());
+        }
+    }
+    Ok(Some(names))
+}
+
+fn collect(profile: &Profile, target: &Target, select: &Select) -> Result<Collected> {
     let ws = workspace::load(target.manifest_path.as_deref(), &target.assume_tier)?;
+    let names = selected(&ws, select)?;
     let tiers = ws
         .model
         .members
         .iter()
         .filter_map(|m| m.tier().map(|t| (m.name.clone(), t)))
         .collect();
-    let mut diags = tauten_check::structure::check(profile, &ws.model);
+    let mut diags = tauten_check::structure::check_selected(profile, &ws.model, names.as_deref());
     if !target.structure_only {
-        diags.extend(clippy::run(profile, &ws)?);
+        diags.extend(clippy::run(profile, &ws, names.as_deref())?);
     }
     // A finding inside a function whose proof is recorded for the current
     // source (proofs/claims.json) is marked as subsumed by that proof.
@@ -451,28 +536,58 @@ fn collect(profile: &Profile, target: &Target) -> Result<Collected> {
             .cmp(&(&b.file, b.line, b.column, &b.id, &b.message))
     });
     diags.dedup();
-    Ok((ws.root().to_path_buf(), diags, tiers))
+    let selection = names.map(|names| Selection {
+        not_run: tauten_check::structure::not_run_under_selection(profile),
+        crates_not_run: ws.model.members.len().saturating_sub(names.len()),
+        names,
+    });
+    Ok(Collected {
+        root: ws.root().to_path_buf(),
+        diags,
+        tiers,
+        selection,
+    })
 }
 
-#[expect(
-    clippy::fn_params_excessive_bools,
-    reason = "the flags of `cargo tauten check`, passed through"
-)]
-fn check(
-    profile: &Profile,
-    target: &Target,
+/// The flags of `cargo tauten check` that shape its output.
+struct CheckFlags {
     json: bool,
     baseline: Option<PathBuf>,
     no_baseline: bool,
     warnings: bool,
     extract: bool,
+}
+
+fn check(
+    profile: &Profile,
+    target: &Target,
+    select: &Select,
+    flags: CheckFlags,
 ) -> Result<ExitCode> {
-    let (root, diags, tiers) = collect(profile, target)?;
+    let CheckFlags {
+        json,
+        baseline,
+        no_baseline,
+        warnings,
+        extract,
+    } = flags;
+    let Collected {
+        root,
+        diags,
+        tiers,
+        selection,
+    } = collect(profile, target, select)?;
     let baseline_path = baseline.unwrap_or_else(|| root.join(baseline_file::DEFAULT_NAME));
     let (diags, baselined) = if no_baseline || !baseline_path.is_file() {
         (diags, 0)
     } else {
         let accepted = baseline_file::read(&baseline_path)?;
+        // Under a selection only the named crates' entries are matched; the
+        // others are neither used nor reported stale.
+        let accepted = match &selection {
+            Some(chosen) => accepted.restricted_to(&chosen.names),
+            None => accepted,
+        };
         let mut applied = baseline::apply(profile, &accepted, diags);
         for d in applied.diagnostics.iter_mut().filter(|d| d.tier.is_none()) {
             d.tier = tiers.get(&d.krate).copied();
@@ -488,6 +603,10 @@ fn check(
         json,
         all_warnings: warnings,
         baselined,
+        not_run: selection.as_ref().map(|s| output::NotRun {
+            rules: &s.not_run,
+            crates: s.crates_not_run,
+        }),
     };
     output::print(&diags, &options)?;
     Ok(exit_code(&diags))
@@ -495,7 +614,18 @@ fn check(
 
 /// `verify --level` and `ship`: `check`, then the proof gate at the level.
 fn verify(profile: &Profile, target: &Target, level: VerifyLevel, live: bool) -> Result<ExitCode> {
-    let checked = check(profile, target, false, None, false, false, false)?;
+    let checked = check(
+        profile,
+        target,
+        &Select::default(),
+        CheckFlags {
+            json: false,
+            baseline: None,
+            no_baseline: false,
+            warnings: false,
+            extract: false,
+        },
+    )?;
     let gate = match level {
         VerifyLevel::Fast => return Ok(checked),
         VerifyLevel::Ship => proofs::Level::Ship,

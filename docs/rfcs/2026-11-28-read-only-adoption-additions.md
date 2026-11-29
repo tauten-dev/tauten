@@ -2,7 +2,7 @@
 rfc: "2026-11-28-read-only-adoption-additions"
 title: "Three read-only additions: check one package, show the ship plan, a versioned agent profile"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - fable
 created: 2026-11-28
