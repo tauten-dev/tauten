@@ -46,6 +46,7 @@
 | [TAU-D001](#tau-d001) | Documented public API | warn | warn | - | no | `#[expect]` + reason | Rustc | yes |
 | [TAU-R001](#tau-r001) | Baseline must be tight | deny | deny | deny | yes | never | Tauten | yes |
 | [TAU-R002](#tau-r002) | Recorded proof claims are not weakened | deny | deny | deny | yes | never | Tauten | yes |
+| [TAU-R003](#tau-r003) | The proof record is stale | deny | deny | deny | yes | never | Tauten | yes |
 
 In `kernel` crates no profile rule admits exceptions (TAU-X004). "Tests: no" means the rule is not applied to test targets. A rule is *complete* when it misses no violation among the inputs it sees; each rule below states exactly what it decides, what it reads and what it does not see. An incomplete rule is a heuristic and never blocks, and an input a rule could not read is never reported clean (both proved: `tauten_check_kernel::rule`). Only complete rules are called enforced.
 
@@ -788,3 +789,19 @@ Family: obligation. Sees: record. Complete: yes.
 **Does not see:** The committed `proofs/claims.json` itself (its diff is reviewed).
 
 Reject fixtures: `crates/cargo-tauten/tests/proofs.rs`
+
+## TAU-R003
+
+**The proof record is stale**
+
+A claim in proofs/claims.json was recorded for named inputs: its entry in claims.toml, the gate, the Rust source of its crate and of the workspace crates it depends on, their manifests, the toolchain, the translation and proof files it reaches, and the non-Lean files of proofs/. When one of them has changed since, the record no longer says anything about the code, so the findings it would have subsumed (TAU-N001, TAU-P003) are errors again. This rule says so once, instead of leaving the reader to find a record that is seven commits old behind hundreds of errors; each such site is marked `owed_to: TAU-R003` and stays an error. Edits to files under tests/, benches/ and examples/, comments and other claims' entries in claims.toml, and `[[amend]]` entries are not inputs and stale nothing. Which claims are stale is decided by the proved binding::fresh and the standing of each site by the proved subsume::standing (tauten_check_kernel::subsume); the list of inputs is produced by a tested scanner, trusted not to omit a file the translation and proofs are produced from (proofs/TRUST.md).
+
+**Fix:** Run `cargo tauten proofs` (or `cargo tauten ship`) on a clean commit and commit the new proofs/claims.json.
+
+**Decides:** Every claim of the committed proof record is about the current source and proofs, or the finding says which are not.
+
+Family: obligation. Sees: record. Complete: yes.
+
+**Does not see:** Rust files that no bound input names (reached through a mechanism other than a path the scanner recognises), and whether the translation reaches a file; the committed proofs/claims.json itself (its diff is reviewed).
+
+Reject fixtures: `fixtures/rej-stale-record`, `fixtures/proofs-subsume`

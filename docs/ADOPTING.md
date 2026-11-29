@@ -106,6 +106,20 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   A project with a proof gate keeps it as a separate step
   (`cargo tauten proofs`, or its own); passing the check says nothing about
   proofs.
+- **A stale proof record (TAU-R003).** With a recorded `proofs/claims.json`,
+  `check` decides per claim whether the record is still about the current
+  source, from named inputs (the claim's entry, the gate, the Rust source of
+  its crate and the workspace crates it uses, the proofs it reaches, the
+  gate's scripts), and not from one fingerprint of the crate. Editing a
+  file under `tests/`, a comment in `claims.toml` or an `[[amend]]` stales
+  nothing. When a claim is stale it says so once, as `TAU-R003` (an error),
+  and the sites that are errors only for that reason are marked
+  `owed_to: TAU-R003` in JSON output; they stay errors and the exit code is
+  1. Run `cargo tauten proofs` on a clean commit and commit the record.
+  `cargo tauten baseline` refuses to record owed sites. A record written
+  before 0.3.0 (format version 1) is decided by one fingerprint per crate,
+  as before; the next recording run writes version 2, which an older
+  `cargo-tauten` refuses by name.
 
 ## Lean module only
 

@@ -40,11 +40,41 @@ production calls. Everything below is trusted, not proved.
   That file is reviewed and committed like a baseline; editing it by hand
   is as visible as editing a baseline.
 - `cargo tauten check`, proof subsumption: finds the function enclosing a
-  finding with `syn` (innermost `fn` by line span), compares fingerprints,
-  and calls the proved `subsume::subsumes`. A finding is subsumed only for
+  finding with `syn` (innermost `fn` by line span), decides whether the
+  claim's record is fresh, and calls the proved `subsume::standing` (which
+  contains `subsume::subsumes`). A finding is subsumed only for
   a claim whose recorded outcome is `proved`, whose `total` theorem the
   audit confirmed has the shape `∀ args, f args ⦃ _ ⦄` with no hypotheses,
-  which lists the rule under `subsumes`, and whose fingerprint matches.
+  which lists the rule under `subsumes`, and whose record is fresh. A site
+  that would be subsumed if the record were fresh is an error labelled
+  `owed_to: TAU-R003` (`Standing::Owed`); it is never hidden, and only a
+  claim that is listed, proved and in a kernel crate can owe.
+- TAU-R003, a stale record, and check-time freshness (RFC
+  `2026-11-28-check-time-freshness`). A record of format version 2 carries,
+  per claim, `check_inputs`: fingerprints of the claim's own entry in
+  `claims.toml`, the gate table, every `.rs` file of the claimed crate and of
+  the workspace crates it depends on (except under `tests/`, `benches/` and
+  `examples/`; the whole crate directory when a bound file names a path with
+  `#[path]`, `include!`, `include_str!` or `include_bytes!`), their
+  manifests (versions removed) and the workspace manifest, the claim's ship
+  inputs (translation declarations, proof files, mutant definitions,
+  toolchain) and the non-Lean, non-Markdown files of `proofs/` other than
+  `claims.toml` and `claims.json`. `check` recomputes the map from the
+  working tree and calls the proved `binding::fresh`; any difference makes
+  the claim stale, and the proved `subsume::any_stale` decides whether to
+  report TAU-R003. A record without `check_inputs` (version 1) is decided by
+  the crate-level fingerprint. **Scanner condition (tested, not proved):**
+  the listed inputs include every file the translation and proofs of the
+  claim are produced from. A file the translation reads that the scanner
+  does not list (a Rust file reached by a mechanism other than a module
+  path, `#[path]`, `include!`, `include_str!` or `include_bytes!`; a non-Rust
+  file a build script reads; a Markdown file under `proofs/` that a gate
+  step reads) is an unbound input: its edit does not stale the claim until
+  the next recording run. The proof gate itself still checks the translation
+  against the committed `proofs/Extracted/` (the drift stage), which is what
+  ties the committed translation to the source at recording time. One
+  fixture per input class (`cargo-tauten` unit tests, `freshness`) shows an
+  edit that must stale and one that must not.
 - TAU-R002, claim conservation: `cargo tauten check` and `cargo tauten
   proofs` compare `proofs/claims.toml` with the committed
   `proofs/claims.json`, intern each (file, function, kind, name) entry and
