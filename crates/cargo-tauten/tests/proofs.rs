@@ -116,12 +116,116 @@ mod proofs {
     fn assert_nothing_subsumed(root: &Path) {
         let output = tauten(&["check", "--format", "json"], root);
         let all = findings(&output);
-        assert_eq!(all.len(), 5, "{all:?}");
+        // A stale record also says so, once (TAU-R003); with no record there
+        // is nothing to say.
+        let (stale, rest): (Vec<_>, Vec<_>) =
+            all.iter().partition(|(_, id, _, _)| id == "TAU-R003");
+        assert!(stale.len() <= 1, "{all:?}");
+        assert_eq!(rest.len(), 5, "{all:?}");
         assert!(
-            all.iter()
+            rest.iter()
                 .all(|(_, _, severity, by)| severity == "error" && by.is_none()),
             "{all:?}"
         );
+    }
+
+    /// The JSON lines of a check: `(line, id, owed_to)` for every finding
+    /// of a TAU rule, and the `TAU-R003` finding itself.
+    fn owed(output: &Output) -> (Vec<(u64, String, Option<String>)>, Vec<serde_json::Value>) {
+        let lines: Vec<serde_json::Value> = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("json"))
+            .filter(|d: &serde_json::Value| {
+                d["id"].as_str().is_some_and(|id| id.starts_with("TAU-")) && d["id"] != "TAU-D001"
+            })
+            .collect();
+        let stale = lines
+            .iter()
+            .filter(|d| d["id"] == "TAU-R003")
+            .cloned()
+            .collect();
+        let sites = lines
+            .iter()
+            .filter(|d| d["id"] != "TAU-R003")
+            .map(|d| {
+                (
+                    d["line"].as_u64().unwrap_or(0),
+                    d["id"].as_str().unwrap_or("").to_owned(),
+                    d["owed_to"].as_str().map(str::to_owned),
+                )
+            })
+            .collect();
+        (sites, stale)
+    }
+
+    /// TAU-R003: a record for an earlier source is reported once, the sites
+    /// it would have subsumed are errors owed to it, the others are not.
+    #[test]
+    fn a_stale_record_is_one_finding_and_owes_its_sites() {
+        let root = fixture().join("../rej-stale-record");
+        let output = tauten(&["check", "--format", "json"], &root);
+        assert_eq!(output.status.code(), Some(1));
+        let (sites, stale) = owed(&output);
+        assert_eq!(stale.len(), 1, "{stale:?}");
+        let r003 = &stale[0];
+        assert_eq!(r003["severity"], "error");
+        assert_eq!(r003["file"], "proofs/claims.json");
+        assert_eq!(r003["claims"], 4);
+        assert_eq!(r003["stale_claims"], 4);
+        assert_eq!(r003["moved"][0]["input"], "fingerprint");
+        let owed_to = |by: &str| Some(by.to_owned());
+        assert_eq!(
+            sites,
+            [
+                (8, "TAU-N001".to_owned(), owed_to("TAU-R003")),
+                (8, "TAU-N001".to_owned(), owed_to("TAU-R003")),
+                (14, "TAU-P003".to_owned(), owed_to("TAU-R003")),
+                // `double`: not proved; `triple`: no claim
+                (21, "TAU-N001".to_owned(), None),
+                (27, "TAU-N001".to_owned(), None),
+            ]
+        );
+        let human = tauten(&["check"], &root);
+        let text = String::from_utf8_lossy(&human.stdout);
+        assert!(
+            text.contains("error[TAU-R003]: proofs/claims.json is stale for 4 of 4 claims"),
+            "{text}"
+        );
+        assert!(
+            text.contains("error[TAU-N001] (owed to TAU-R003)"),
+            "{text}"
+        );
+        assert!(text.contains("(3 owed to a stale proof record)"), "{text}");
+        // The accept fixture: the same crate with its record fresh.
+        let output = tauten(&["check", "--format", "json"], &fixture());
+        let (sites, stale) = owed(&output);
+        assert!(stale.is_empty(), "{stale:?}");
+        assert!(sites.iter().all(|(_, _, by)| by.is_none()), "{sites:?}");
+    }
+
+    /// `baseline` refuses owed sites; a fresh record's sites are recorded.
+    #[test]
+    fn the_baseline_refuses_owed_sites() {
+        let stale = scratch("baseline-stale");
+        copy(&fixture().join("../rej-stale-record"), &stale);
+        let path = stale.join("tauten-baseline.json");
+        let output = tauten(&["baseline"], &stale);
+        assert!(!output.status.success(), "refused");
+        let err = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            err.contains("TAU-R003") && err.contains("3 finding(s)"),
+            "{err}"
+        );
+        assert!(!path.exists(), "nothing was recorded");
+        let fresh = scratch("baseline-fresh");
+        let output = tauten(&["baseline"], &fresh);
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(fresh.join("tauten-baseline.json").exists());
     }
 
     #[test]

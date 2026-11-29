@@ -128,6 +128,13 @@ pub struct Diagnostic {
     /// see [`crate::proofs`]); such a finding never fails the check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subsumed_by: Option<String>,
+    /// The rule this error is owed to: its only reason to be an error is
+    /// that the proof record is stale (TAU-R003); it stays an error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owed_to: Option<String>,
+    /// For TAU-R003: how stale the record is.
+    #[serde(default, flatten, skip_serializing_if = "Option::is_none")]
+    pub stale: Option<crate::proofs::Staleness>,
 }
 
 impl Diagnostic {
@@ -155,6 +162,8 @@ impl Diagnostic {
             enforced_by: rule.enforced_by,
             source: "tauten".to_owned(),
             subsumed_by: None,
+            owed_to: None,
+            stale: None,
         }
     }
 
@@ -236,6 +245,8 @@ pub fn from_compiler(
             enforced_by: EnforcedBy::Rustc,
             source: code.unwrap_or_else(|| "rustc".to_owned()),
             subsumed_by: None,
+            owed_to: None,
+            stale: None,
         },
     };
     // Kept or dropped by the proved kernel: errors and warnings, not the

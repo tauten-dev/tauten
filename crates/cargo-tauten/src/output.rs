@@ -38,7 +38,11 @@ pub fn print(diags: &[Diagnostic], options: &Options) -> Result<()> {
         let tier = d
             .tier
             .map_or_else(|| "untiered".to_owned(), |t| t.to_string());
-        writeln!(out, "{label}[{}]: {}", d.id, d.message)?;
+        let owed = d
+            .owed_to
+            .as_ref()
+            .map_or_else(String::new, |rule| format!(" (owed to {rule})"));
+        writeln!(out, "{label}[{}]{owed}: {}", d.id, d.message)?;
         let location = match (&d.file, d.line, d.column) {
             (Some(f), Some(l), Some(c)) => format!("{f}:{l}:{c}"),
             (Some(f), _, _) => f.clone(),
@@ -47,6 +51,13 @@ pub fn print(diags: &[Diagnostic], options: &Options) -> Result<()> {
         writeln!(out, "  --> {location} ({} crate `{}`)", tier, d.krate)?;
         if let Some(rule) = &d.rule {
             writeln!(out, "  = rule: {rule} (decided by {:?})", d.enforced_by)?;
+        }
+        if let Some(first) = d.stale.as_ref().and_then(|s| s.moved.first()) {
+            writeln!(
+                out,
+                "  = first moved input: {} (claim `{}`)",
+                first.input, first.claim
+            )?;
         }
         if let Some(theorem) = &d.subsumed_by {
             writeln!(
@@ -89,7 +100,12 @@ pub fn print(diags: &[Diagnostic], options: &Options) -> Result<()> {
             crate::proofs::CLAIMS_JSON
         )?;
     }
-    let mut summary = format!("tauten: {errors} error(s), {warnings} warning(s)");
+    let owed = diags.iter().filter(|d| d.owed_to.is_some()).count();
+    let mut summary = format!("tauten: {errors} error(s)");
+    if owed > 0 {
+        summary.push_str(&format!(" ({owed} owed to a stale proof record)"));
+    }
+    summary.push_str(&format!(", {warnings} warning(s)"));
     if subsumed > 0 {
         summary.push_str(&format!(", {subsumed} subsumed by proofs"));
     }

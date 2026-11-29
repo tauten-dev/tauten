@@ -112,6 +112,15 @@ why = "w"
 fix = "f"
 
 [[rule]]
+id = "TAU-R003"
+title = "t"
+lints = []
+levels = { core = "deny" }
+enforced_by = "tauten"
+why = "w"
+fix = "f"
+
+[[rule]]
 id = "TAU-H001"
 title = "t"
 lints = []

@@ -314,6 +314,7 @@ fn run_in(
         .iter()
         .map(|claim| proofs::inputs::claim_inputs(claim, &sources.borrow(), &index))
         .collect();
+    let check_inputs = check_inputs(ws, &file, &inputs)?;
     let previous = committed_record(live_root)?;
     // What would refuse the record is known before the gate starts (#77):
     // refuse now instead of after a full run. A run that records nothing
@@ -444,7 +445,7 @@ fn run_in(
 
     let mut records = Vec::new();
     let mut resolved: BTreeMap<String, (Option<String>, Option<Record>)> = BTreeMap::new();
-    for (claim, inputs) in file.claim.iter().zip(inputs) {
+    for ((claim, inputs), check_inputs) in file.claim.iter().zip(inputs).zip(check_inputs) {
         if let Some(inherit) = claim.inherit.as_deref().and_then(proofs::Inherit::parse) {
             let (locked, shipped) = match resolved.get(&inherit.krate) {
                 Some(found) => found.clone(),
@@ -463,6 +464,7 @@ fn run_in(
                 detail,
                 fingerprint: String::new(),
                 inputs: BTreeMap::new(),
+                check_inputs: BTreeMap::new(),
                 mutant_results: Vec::new(),
             });
             continue;
@@ -476,6 +478,7 @@ fn run_in(
             detail,
             fingerprint,
             inputs: proofs::inputs::recordable(&inputs),
+            check_inputs,
             mutant_results: report.mutant_results(&claim.mutants),
         });
     }
@@ -528,7 +531,7 @@ fn run_in(
     }
     if write {
         let record = Record {
-            version: 1,
+            version: Record::VERSION,
             generated_by: "cargo tauten proofs".to_owned(),
             claims: records.clone(),
             commit,
@@ -664,8 +667,10 @@ pub fn export(ws: &Loaded, krate: &str) -> Result<ExitCode> {
         ),
         Some(RecordFile::Result(record)) => record,
     };
+    // A shipped record is read by consumers on other tauten versions: it
+    // keeps the format that has no `check_inputs`.
     let shipped = Record {
-        version: record.version,
+        version: 1,
         generated_by: "cargo tauten proofs export".to_owned(),
         claims: record
             .claims
@@ -674,6 +679,7 @@ pub fn export(ws: &Loaded, krate: &str) -> Result<ExitCode> {
             .map(|mut c| {
                 // What a consumer needs: the claim, its outcome and badge.
                 c.inputs.clear();
+                c.check_inputs.clear();
                 c.mutant_results.clear();
                 c
             })
@@ -1275,6 +1281,174 @@ fn current_fingerprints(ws: &Loaded, crates: &[&str]) -> Result<BTreeMap<String,
     Ok(out)
 }
 
+/// A claim's identity in the record and in `claims.toml`.
+fn claim_key(claim: &proofs::Claim) -> (String, String, String) {
+    (
+        claim.krate.clone(),
+        claim.file.clone(),
+        claim.function.clone(),
+    )
+}
+
+/// The fingerprint of one named input's bytes.
+fn print(key: &str, bytes: &[u8]) -> String {
+    proofs::fingerprint(&[(key.to_owned(), bytes.to_vec())])
+}
+
+/// Top-level directories of a crate that the translation does not read.
+const NOT_TRANSLATED: &[&str] = &["tests", "benches", "examples"];
+
+/// Whether Rust source names a file outside the module tree it can be
+/// scanned from: `#[path]`, `include!`, `include_str!`, `include_bytes!`.
+/// Over-approximates (a comment or string matches too), which only widens
+/// the bound set.
+fn escapes(text: &str) -> bool {
+    ["#[path", "include!", "include_str!", "include_bytes!"]
+        .iter()
+        .any(|needle| text.contains(needle))
+}
+
+/// `rust:` and `manifest:` inputs of `krate` and the workspace members it
+/// depends on: every `.rs` file except under `tests/`, `benches/` and
+/// `examples/`, unless one of them escapes the scan, then every file of the
+/// crate directory (as the crate-level fingerprint binds it).
+fn rust_inputs(ws: &Loaded, krate: &str) -> Result<BTreeMap<String, String>> {
+    let root = ws.root();
+    let mut out = BTreeMap::new();
+    for member in with_workspace_deps(ws, krate) {
+        let Some(dir) = crate_dir(ws, member) else {
+            continue;
+        };
+        let mut files = Vec::new();
+        files_under(root, &dir, &[], &mut files)?;
+        let prefix = if dir.as_os_str().is_empty() {
+            String::new()
+        } else {
+            format!("{}/", dir.to_string_lossy().replace('\\', "/"))
+        };
+        let below = |key: &str| key.strip_prefix(prefix.as_str()).unwrap_or(key).to_owned();
+        let translated = |key: &str| {
+            let rel = below(key);
+            let first = rel.split('/').next().unwrap_or("");
+            !(rel.contains('/') && NOT_TRANSLATED.contains(&first))
+        };
+        let rust: Vec<&(String, Vec<u8>)> = files
+            .iter()
+            .filter(|(key, _)| key.ends_with(".rs") && translated(key))
+            .collect();
+        let whole = rust
+            .iter()
+            .any(|(_, bytes)| escapes(&String::from_utf8_lossy(bytes)));
+        for (key, bytes) in &files {
+            if below(key) == "Cargo.toml" {
+                let text = String::from_utf8_lossy(bytes);
+                out.insert(
+                    format!("manifest:{key}"),
+                    print(key, without_versions(&text).as_bytes()),
+                );
+            } else if whole || (key.ends_with(".rs") && translated(key)) {
+                out.insert(format!("rust:{key}"), print(key, bytes));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The inputs every claim shares: the gate, the workspace manifest, the
+/// non-Lean, non-Markdown files of `proofs/` other than the registry and its
+/// record (gate scripts, image pin, lakefile).
+fn shared_check_inputs(ws: &Loaded, file: &ClaimsFile) -> Result<BTreeMap<String, String>> {
+    let root = ws.root();
+    let mut out = BTreeMap::new();
+    out.insert(
+        "gate".to_owned(),
+        print("gate", format!("{:?}", file.gate).as_bytes()),
+    );
+    for name in WORKSPACE_FILES {
+        if let Ok(text) = fs::read_to_string(root.join(name)) {
+            out.insert(
+                format!("manifest:{name}"),
+                print(name, without_versions(&text).as_bytes()),
+            );
+        }
+    }
+    let mut files = Vec::new();
+    files_under(
+        root,
+        Path::new("proofs"),
+        &[CLAIMS_JSON, CLAIMS_TOML],
+        &mut files,
+    )?;
+    for (key, bytes) in files {
+        let rel = key.strip_prefix("proofs/").unwrap_or(&key);
+        if rel.starts_with(".lake/")
+            || std::path::Path::new(rel)
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("lean") || e.eq_ignore_ascii_case("md"))
+        {
+            continue;
+        }
+        out.insert(format!("proofs:{key}"), print(&key, &bytes));
+    }
+    Ok(out)
+}
+
+/// The `check_inputs` of every claim of `file`, in its order: what `check`
+/// binds a claim's subsumption to (RFC check-time-freshness). `inputs` are
+/// the claims' ship inputs ([`proofs::inputs::claim_inputs`]). An inherited
+/// claim has none.
+fn check_inputs(
+    ws: &Loaded,
+    file: &ClaimsFile,
+    inputs: &[BTreeMap<String, String>],
+) -> Result<Vec<BTreeMap<String, String>>> {
+    let shared = shared_check_inputs(ws, file)?;
+    let mut by_crate: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    let mut out = Vec::new();
+    for (claim, ship) in file.claim.iter().zip(inputs) {
+        if claim.inherit.is_some() {
+            out.push(BTreeMap::new());
+            continue;
+        }
+        if !by_crate.contains_key(&claim.krate) {
+            by_crate.insert(claim.krate.clone(), rust_inputs(ws, &claim.krate)?);
+        }
+        let mut map = shared.clone();
+        if let Some(rust) = by_crate.get(&claim.krate) {
+            map.extend(rust.iter().map(|(k, v)| (k.clone(), v.clone())));
+        }
+        map.extend(proofs::inputs::recordable(ship));
+        let canonical = serde_json::to_string(claim)?;
+        map.insert("claim".to_owned(), print("claim", canonical.as_bytes()));
+        out.push(map);
+    }
+    Ok(out)
+}
+
+/// The current `check_inputs` of every claim of the working tree's
+/// `proofs/claims.toml`, by claim; empty when it is missing or unreadable
+/// (then no version 2 record is fresh).
+fn current_check_inputs(
+    ws: &Loaded,
+) -> Result<BTreeMap<(String, String, String), BTreeMap<String, String>>> {
+    let root = ws.root();
+    let Ok(text) = fs::read_to_string(root.join(CLAIMS_TOML)) else {
+        return Ok(BTreeMap::new());
+    };
+    let Ok(file) = ClaimsFile::parse(&text) else {
+        return Ok(BTreeMap::new());
+    };
+    let sources = read_sources(root, &file)?;
+    let index = proofs::inputs::Index::new(&sources.borrow());
+    let inputs: Vec<BTreeMap<String, String>> = file
+        .claim
+        .iter()
+        .map(|claim| proofs::inputs::claim_inputs(claim, &sources.borrow(), &index))
+        .collect();
+    let maps = check_inputs(ws, &file, &inputs)?;
+    Ok(file.claim.iter().map(claim_key).zip(maps).collect())
+}
+
 /// The committed `proofs/claims.json`, if present: a gate result or a
 /// pending merge record (#50).
 fn committed_record(root: &Path) -> Result<Option<RecordFile>> {
@@ -1442,11 +1616,16 @@ pub fn conservation(root: &Path, profile: &tauten_check::Profile) -> Result<Vec<
 pub struct RecordedProofs {
     record: Record,
     fresh: Vec<bool>,
+    /// One verdict per claim the record holds for this workspace (an
+    /// inherited claim is the dependency's, not this record's to keep fresh).
+    verdicts: Vec<proofs::Verdict>,
     functions: BTreeMap<String, Vec<FunctionSpan>>,
 }
 
-/// Read `proofs/claims.json`, if present, and compare its fingerprints
-/// with the current sources.
+/// Read `proofs/claims.json`, if present, and decide for each claim whether
+/// it is still about the current sources: by its `check_inputs` (format
+/// version 2), recomputed from the working tree, or by the crate-level
+/// fingerprint (version 1).
 pub fn load(ws: &Loaded) -> Result<Option<RecordedProofs>> {
     let path = ws.root().join(CLAIMS_JSON);
     if !path.is_file() {
@@ -1465,11 +1644,29 @@ pub fn load(ws: &Loaded) -> Result<Option<RecordedProofs>> {
         .map(|c| c.claim.krate.as_str())
         .collect();
     let current = current_fingerprints(ws, &crates)?;
-    let fresh = record
-        .claims
-        .iter()
-        .map(|c| proofs::claim_fresh(&c.claim.krate, &c.fingerprint, &current))
-        .collect();
+    let now = if record.claims.iter().any(|c| !c.check_inputs.is_empty()) {
+        current_check_inputs(ws)?
+    } else {
+        BTreeMap::new()
+    };
+    let mut fresh = Vec::new();
+    let mut verdicts = Vec::new();
+    for c in &record.claims {
+        let key = claim_key(&c.claim);
+        let inputs = now.get(&key);
+        let is_fresh = proofs::check_fresh(c, inputs, &current);
+        fresh.push(is_fresh);
+        if c.claim.inherit.is_some() {
+            continue;
+        }
+        verdicts.push(proofs::Verdict {
+            function: c.claim.function.clone(),
+            fresh: is_fresh,
+            moved: (!is_fresh && !c.check_inputs.is_empty())
+                .then(|| proofs::first_moved(&c.check_inputs, inputs))
+                .flatten(),
+        });
+    }
     let mut functions = BTreeMap::new();
     for claim in &record.claims {
         let file = &claim.claim.file;
@@ -1489,8 +1686,17 @@ pub fn load(ws: &Loaded) -> Result<Option<RecordedProofs>> {
     Ok(Some(RecordedProofs {
         record,
         fresh,
+        verdicts,
         functions,
     }))
+}
+
+impl RecordedProofs {
+    /// TAU-R003, when some claim's record is stale.
+    #[must_use]
+    pub fn stale(&self, profile: &tauten_check::Profile) -> Option<Diagnostic> {
+        proofs::stale_record(profile, &self.verdicts, self.record.commit.as_deref())
+    }
 }
 
 /// Mark the findings a fresh proof subsumes.
@@ -1661,4 +1867,305 @@ pub fn reconcile(ws: &Loaded, entry_name: Option<&str>) -> Result<ExitCode> {
         "tauten: {CLAIMS_JSON} is pending, not proved: stage the paths above, commit the merge, then run `cargo tauten proofs --level ship` on the merge commit"
     );
     Ok(ExitCode::SUCCESS)
+}
+
+/// Check-time freshness per claim (RFC 2026-11-28-check-time-freshness): one
+/// scratch copy of `fixtures/proofs-subsume` per edit, whose record is
+/// upgraded to version 2 with the same scanner the recorder uses, then the
+/// edit, then the verdicts `check` would reach.
+#[cfg(test)]
+mod freshness {
+    use super::*;
+
+    fn fixture() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/proofs-subsume")
+    }
+
+    fn copy(from: &Path, to: &Path) {
+        fs::create_dir_all(to).expect("mkdir");
+        for entry in fs::read_dir(from).expect("read dir") {
+            let entry = entry.expect("entry");
+            let name = entry.file_name();
+            if name == "target" || name == ".lake" {
+                continue;
+            }
+            if entry.file_type().expect("type").is_dir() {
+                copy(&entry.path(), &to.join(&name));
+            } else {
+                fs::copy(entry.path(), to.join(&name)).expect("copy");
+            }
+        }
+    }
+
+    /// A scratch copy, removed on drop.
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir()
+                .join(format!("tauten-freshness-{}-{name}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            copy(&fixture(), &dir);
+            Self(dir)
+        }
+
+        fn path(&self, rel: &str) -> PathBuf {
+            self.0.join(rel)
+        }
+
+        fn edit(&self, rel: &str, f: impl FnOnce(String) -> String) {
+            let path = self.path(rel);
+            let text = fs::read_to_string(&path).expect("read");
+            fs::write(&path, f(text)).expect("write");
+        }
+
+        fn write(&self, rel: &str, text: &str) {
+            let path = self.path(rel);
+            fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+            fs::write(path, text).expect("write");
+        }
+
+        fn ws(&self) -> Loaded {
+            crate::workspace::load(Some(&self.0.join("Cargo.toml")), &[]).expect("load")
+        }
+
+        /// Rewrite the record as a version 2 record for the tree as it is.
+        fn record(&self) {
+            let ws = self.ws();
+            let path = self.path("proofs/claims.json");
+            let mut record =
+                Record::parse(&fs::read_to_string(&path).expect("read")).expect("record");
+            let now = current_check_inputs(&ws).expect("inputs");
+            for c in &mut record.claims {
+                c.check_inputs = now.get(&claim_key(&c.claim)).cloned().unwrap_or_default();
+            }
+            record.version = 2;
+            fs::write(&path, serde_json::to_string_pretty(&record).expect("json")).expect("write");
+        }
+
+        /// function -> whether its record is fresh now.
+        fn fresh(&self) -> BTreeMap<String, bool> {
+            let loaded = load(&self.ws()).expect("load").expect("a record");
+            loaded
+                .verdicts
+                .into_iter()
+                .map(|v| (v.function, v.fresh))
+                .collect()
+        }
+
+        /// The crate-level fingerprint, as before version 2.
+        fn crate_fingerprint(&self) -> String {
+            current_fingerprints(&self.ws(), &["sub-kernel"])
+                .expect("fingerprints")
+                .remove("sub-kernel")
+                .expect("sub-kernel")
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    const FUNCTIONS: [&str; 4] = ["add_capped", "first_or_zero", "double", "latest"];
+
+    fn all(fresh: bool) -> BTreeMap<String, bool> {
+        FUNCTIONS.iter().map(|f| ((*f).to_owned(), fresh)).collect()
+    }
+
+    /// An edit and what it must do: `Some(true)` leaves every claim fresh,
+    /// `Some(false)` stales every claim, `None` is decided by the test.
+    struct Case {
+        name: &'static str,
+        /// Applied after the version 2 record was written.
+        edit: fn(&Scratch),
+        fresh: bool,
+        /// Input classes the old crate-level fingerprint binds and the new
+        /// rule does not: only these may make "fresh" differ from it.
+        excluded: bool,
+    }
+
+    const CASES: &[Case] = &[
+        Case {
+            name: "a test file is added under tests/",
+            edit: |s| s.write("sub-kernel/tests/extra.rs", "#[test]\nfn t() {}\n"),
+            fresh: true,
+            excluded: true,
+        },
+        Case {
+            name: "a comment in claims.toml",
+            edit: |s| s.edit("proofs/claims.toml", |t| format!("{t}\n# a note\n")),
+            fresh: true,
+            excluded: true,
+        },
+        Case {
+            name: "documentation under proofs/",
+            edit: |s| s.write("proofs/NOTES.md", "notes\n"),
+            fresh: true,
+            excluded: true,
+        },
+        Case {
+            name: "a version bump in a manifest",
+            edit: |s| {
+                s.edit("Cargo.toml", |t| {
+                    t.replace("version = \"0.0.0\"", "version = \"0.0.1\"")
+                })
+            },
+            fresh: true,
+            excluded: false,
+        },
+        Case {
+            name: "a source edit",
+            edit: |s| {
+                s.edit("sub-kernel/src/lib.rs", |t| {
+                    t.replace("u32::MAX } else", "u32::MAX - 0 } else")
+                });
+            },
+            fresh: false,
+            excluded: false,
+        },
+        Case {
+            name: "a new source file",
+            edit: |s| s.write("sub-kernel/src/extra.rs", "pub fn f() {}\n"),
+            fresh: false,
+            excluded: false,
+        },
+        Case {
+            name: "a gate script",
+            edit: |s| s.edit("proofs/gate.py", |t| format!("{t}\n# changed\n")),
+            fresh: false,
+            excluded: false,
+        },
+        Case {
+            name: "the gate table",
+            edit: |s| {
+                s.edit("proofs/claims.toml", |t| {
+                    t.replace("sh\", \"proofs/run.sh", "sh\", \"proofs/other.sh")
+                })
+            },
+            fresh: false,
+            excluded: false,
+        },
+        Case {
+            name: "a proof file",
+            edit: |s| {
+                s.edit("proofs/Proofs/SubKernel.lean", |t| {
+                    format!("{t}\n-- edited\n")
+                })
+            },
+            fresh: false,
+            excluded: false,
+        },
+        Case {
+            name: "the toolchain pin",
+            edit: |s| s.edit("proofs/lean-toolchain", |t| format!("{t}# pin\n")),
+            fresh: false,
+            excluded: false,
+        },
+        Case {
+            name: "a manifest dependency",
+            edit: |s| {
+                s.edit("sub-kernel/Cargo.toml", |t| {
+                    format!("{t}\n[package.metadata.charon]\nstart_from = [\"x\"]\n")
+                });
+            },
+            fresh: false,
+            excluded: false,
+        },
+    ];
+
+    #[test]
+    fn each_input_class_stales_or_not() {
+        for case in CASES {
+            let scratch = Scratch::new("class");
+            scratch.record();
+            assert_eq!(
+                scratch.fresh(),
+                all(true),
+                "{}: fresh before the edit",
+                case.name
+            );
+            let before = scratch.crate_fingerprint();
+            (case.edit)(&scratch);
+            assert_eq!(scratch.fresh(), all(case.fresh), "{}", case.name);
+            // The property: whenever the new rule says fresh and the old
+            // crate-level fingerprint moved, the edit was to an excluded
+            // input.
+            let moved = scratch.crate_fingerprint() != before;
+            if case.fresh && moved {
+                assert!(
+                    case.excluded,
+                    "{}: fresh but the old fingerprint moved",
+                    case.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_retired_amend_stales_nothing() {
+        let scratch = Scratch::new("amend");
+        scratch.edit("proofs/claims.toml", |t| {
+            format!(
+                "{t}\n[[amend]]\nfile = \"sub-kernel/src/lib.rs\"\nfunction = \"double\"\nkind = \"mutant\"\nname = \"quadruple\"\nreason = \"temporary\"\n"
+            )
+        });
+        scratch.record();
+        // The amendment is spent: the next recording run removes it.
+        scratch.edit("proofs/claims.toml", |t| {
+            let at = t.find("\n[[amend]]").expect("amend");
+            t[..at].to_owned()
+        });
+        assert_eq!(scratch.fresh(), all(true));
+    }
+
+    #[test]
+    fn another_claims_entry_stales_only_itself() {
+        let scratch = Scratch::new("entry");
+        scratch.record();
+        scratch.edit("proofs/claims.toml", |t| {
+            t.replace(
+                "subsumes = [\"TAU-P003\"]",
+                "subsumes = [\"TAU-P003\", \"TAU-N001\"]",
+            )
+        });
+        let mut want = all(true);
+        want.insert("first_or_zero".to_owned(), false);
+        assert_eq!(scratch.fresh(), want);
+    }
+
+    #[test]
+    fn a_path_escape_binds_the_whole_crate_directory() {
+        let scratch = Scratch::new("escape");
+        scratch.edit("sub-kernel/src/lib.rs", |t| {
+            format!("{t}\n#[path = \"../tests/extra.rs\"]\nmod extra;\n")
+        });
+        scratch.write("sub-kernel/tests/extra.rs", "pub fn f() {}\n");
+        scratch.record();
+        assert_eq!(scratch.fresh(), all(true));
+        scratch.write("sub-kernel/tests/extra.rs", "pub fn f() { /* edited */ }\n");
+        assert_eq!(scratch.fresh(), all(false), "the included file is an input");
+    }
+
+    #[test]
+    fn a_version_1_record_is_decided_by_the_crate_fingerprint() {
+        let scratch = Scratch::new("v1");
+        // The committed record is version 1 with a fingerprint of its own
+        // tree: an edit anywhere in the crate directory makes it stale,
+        // including a test file the new rule would ignore.
+        let before = scratch.fresh();
+        scratch.write("sub-kernel/tests/extra.rs", "#[test]\nfn t() {}\n");
+        let after = scratch.fresh();
+        assert!(before.values().all(|f| *f), "{before:?}");
+        assert!(after.values().all(|f| !*f), "{after:?}");
+    }
+
+    #[test]
+    fn no_claims_toml_stales_a_version_2_record() {
+        let scratch = Scratch::new("no-toml");
+        scratch.record();
+        fs::remove_file(scratch.path("proofs/claims.toml")).expect("remove");
+        assert_eq!(scratch.fresh(), all(false));
+    }
 }

@@ -324,7 +324,18 @@ fn run(cli: Cli) -> Result<ExitCode> {
             output,
             allow_increase,
         } => {
-            let (root, diags, _) = collect(&profile, &target)?;
+            let (root, diags, _, stale) = collect(&profile, &target)?;
+            // Owed sites are errors only because the proof record is stale;
+            // recording them would create slots that go stale (TAU-R001) at
+            // the next recording run.
+            let owed = diags.iter().filter(|d| d.owed_to.is_some()).count();
+            if owed > 0 {
+                let why =
+                    stale.map_or_else(|| "proofs/claims.json is stale".to_owned(), |d| d.message);
+                bail!(
+                    "TAU-R003: {owed} finding(s) are owed to a stale proof record and are not recorded in the baseline: {why}; run `cargo tauten proofs` on a clean commit, commit proofs/claims.json, then run `cargo tauten baseline` again"
+                );
+            }
             let path = output.unwrap_or_else(|| root.join(baseline_file::DEFAULT_NAME));
             let next = Baseline::from_findings(&diags);
             if path.is_file() && !allow_increase {
@@ -399,7 +410,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             }
         }
         Command::Obligations { target, list } => {
-            let (root, diags, _) = collect(&profile, &target)?;
+            let (root, diags, _, _) = collect(&profile, &target)?;
             obligations::run(&profile, &root, diags, list)
         }
         Command::Generated {
@@ -428,7 +439,12 @@ fn run(cli: Cli) -> Result<ExitCode> {
 /// the sorted, de-duplicated findings.
 /// Findings plus each member's declared tier, so diagnostics created after
 /// the scan (the ratchet's TAU-R001) can name the crate's tier.
-type Collected = (PathBuf, Vec<Diagnostic>, BTreeMap<String, Tier>);
+type Collected = (
+    PathBuf,
+    Vec<Diagnostic>,
+    BTreeMap<String, Tier>,
+    Option<Diagnostic>,
+);
 
 fn collect(profile: &Profile, target: &Target) -> Result<Collected> {
     let ws = workspace::load(target.manifest_path.as_deref(), &target.assume_tier)?;
@@ -446,12 +462,16 @@ fn collect(profile: &Profile, target: &Target) -> Result<Collected> {
     // source (proofs/claims.json) is marked as subsumed by that proof.
     let recorded = proofs::load(&ws)?;
     let mut diags = proofs::subsume(diags, recorded.as_ref());
+    // A record that is stale for some claim says so once (TAU-R003); a
+    // baseline never absorbs it (it is added after `collect`'s callers
+    // apply theirs, and `baseline` refuses owed sites).
+    let stale = recorded.as_ref().and_then(|r| r.stale(profile));
     diags.sort_by(|a, b| {
         (&a.file, a.line, a.column, &a.id, &a.message)
             .cmp(&(&b.file, b.line, b.column, &b.id, &b.message))
     });
     diags.dedup();
-    Ok((ws.root().to_path_buf(), diags, tiers))
+    Ok((ws.root().to_path_buf(), diags, tiers, stale))
 }
 
 #[expect(
@@ -467,7 +487,7 @@ fn check(
     warnings: bool,
     extract: bool,
 ) -> Result<ExitCode> {
-    let (root, diags, tiers) = collect(profile, target)?;
+    let (root, diags, tiers, stale) = collect(profile, target)?;
     let baseline_path = baseline.unwrap_or_else(|| root.join(baseline_file::DEFAULT_NAME));
     let (diags, baselined) = if no_baseline || !baseline_path.is_file() {
         (diags, 0)
@@ -481,6 +501,8 @@ fn check(
     };
     let mut diags = diags;
     diags.extend(proofs::conservation(&root, profile)?);
+    // After the baseline, so it can never absorb it.
+    diags.extend(stale);
     if extract {
         diags.extend(proofs::extract_diagnostics(&root, profile)?);
     }

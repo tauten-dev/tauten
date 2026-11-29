@@ -31,6 +31,10 @@ use tauten_check_kernel::subsume as kernel;
 
 use crate::diag::{Diagnostic, Severity};
 
+/// The rule that reports a stale proof record, and that sites it keeps as
+/// errors are owed to.
+pub const STALE_RECORD: &str = "TAU-R003";
+
 /// The rules a proof may subsume.
 pub const SUBSUMABLE: &[&str] = &["TAU-N001", "TAU-P003"];
 
@@ -1259,6 +1263,15 @@ pub struct ClaimRecord {
     /// whether its mutants must run again.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub inputs: BTreeMap<String, String>,
+    /// What `cargo tauten check` binds the claim's subsumption to
+    /// ([`check_fresh`]): the claim's own entry, the gate, the Rust source
+    /// of the claimed crate and its workspace dependencies (not `tests/`,
+    /// `benches/`, `examples/`), their manifests, the toolchain, the ship
+    /// inputs and the non-Lean files of `proofs/`, each with a
+    /// fingerprint. Format version 2 only; a record without it (version 1)
+    /// is decided by `fingerprint`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub check_inputs: BTreeMap<String, String>,
     /// Its mutants' results on the run that recorded it, reused by a
     /// ship-level gate while the inputs are unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1376,7 +1389,7 @@ impl Report {
 /// `proofs/claims.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
-    /// Format version (1).
+    /// Format version: 1 (no `check_inputs`) or 2.
     pub version: u32,
     /// Always `cargo tauten proofs`: the file is generated, not written.
     pub generated_by: String,
@@ -1390,7 +1403,7 @@ pub struct Record {
 
 impl Record {
     /// The newest result format this tauten reads and writes.
-    pub const VERSION: u32 = 1;
+    pub const VERSION: u32 = 2;
 
     /// Parse a recorded or shipped `claims.json` result, refusing a format
     /// version this tauten does not read (A10).
@@ -1410,7 +1423,18 @@ impl Record {
             1,
             Self::VERSION,
         )?;
-        serde_json::from_value(value).map_err(|e| e.to_string())
+        let version = crate::format::json_version(&value);
+        let record: Self = serde_json::from_value(value).map_err(|e| e.to_string())?;
+        // Version 1 had no `check_inputs`: a file that claims it and has them
+        // is not a record any version wrote.
+        if version == Some(1) && record.claims.iter().any(|c| !c.check_inputs.is_empty()) {
+            return Err(
+                "claims.json has format version 1 but carries `check_inputs`, \
+                        which only version 2 has"
+                    .to_owned(),
+            );
+        }
+        Ok(record)
     }
 }
 
@@ -1440,16 +1464,20 @@ pub const PENDING_MERGE: &str = "pending-merge";
 /// What `proofs/claims.json` holds: a gate result, or a pending merge.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RecordFile {
-    /// A v1 gate result.
+    /// A gate result (version 1 or 2).
     Result(Record),
-    /// A v2 provisional registry after a merge; never evidence.
+    /// A provisional registry after a merge (also version 2, told apart by
+    /// its `state` key); never evidence.
     Pending(Pending),
 }
 
 impl RecordFile {
     /// Parse `proofs/claims.json`. A file with a `state` key must be a
     /// well-formed pending merge record (version 2, two distinct parents);
-    /// anything else must be a v1 result.
+    /// anything else must be a gate result (version 1, or 2 with
+    /// `check_inputs`). Version 2 names two shapes, never confused: the
+    /// pending record has `state` and no `claims`; a result has `claims`
+    /// and no `state`.
     ///
     /// # Errors
     ///
@@ -1717,6 +1745,133 @@ pub fn claim_fresh(krate: &str, fingerprint: &str, current: &BTreeMap<String, St
     unchanged(&recorded, &now)
 }
 
+/// Whether `record` is still about the current source, for `cargo tauten
+/// check`. A record with `check_inputs` (format version 2) is fresh when the
+/// proved `binding::fresh` says every named input is unchanged
+/// (`current_inputs`: the same map recomputed from the working tree, or
+/// `None` when it cannot be, for instance because `claims.toml` no longer
+/// has the claim). A record without them is decided by its crate-level
+/// fingerprint, as before version 2.
+#[must_use]
+pub fn check_fresh(
+    record: &ClaimRecord,
+    current_inputs: Option<&BTreeMap<String, String>>,
+    current_fingerprints: &BTreeMap<String, String>,
+) -> bool {
+    if record.check_inputs.is_empty() {
+        return claim_fresh(
+            &record.claim.krate,
+            &record.fingerprint,
+            current_fingerprints,
+        );
+    }
+    current_inputs.is_some_and(|now| unchanged(&record.check_inputs, now))
+}
+
+/// The first input (in key order) that differs between a record's
+/// `check_inputs` and the current ones: moved, added or removed. A reading
+/// aid for the TAU-R003 message; the verdict is [`check_fresh`]'s.
+#[must_use]
+pub fn first_moved(
+    recorded: &BTreeMap<String, String>,
+    current: Option<&BTreeMap<String, String>>,
+) -> Option<String> {
+    let Some(current) = current else {
+        return Some("claim".to_owned());
+    };
+    recorded
+        .keys()
+        .chain(current.keys())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .find(|key| recorded.get(*key) != current.get(*key))
+        .cloned()
+}
+
+/// One stale claim: its function and the first input that moved (or
+/// `fingerprint` for a version 1 record).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Moved {
+    /// The claim's function.
+    pub claim: String,
+    /// The first moved input.
+    pub input: String,
+}
+
+/// How stale a proof record is (TAU-R003); flattened into the finding.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Staleness {
+    /// Claims whose record is not about the current source.
+    pub stale_claims: usize,
+    /// Claims of the record that were checked.
+    pub claims: usize,
+    /// The commit the record was gated at, when it says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+    /// Stale claims with their first moved input, at most [`MOVED_SHOWN`].
+    pub moved: Vec<Moved>,
+}
+
+/// How many stale claims TAU-R003 names.
+pub const MOVED_SHOWN: usize = 20;
+
+/// A claim whose freshness `check` decided: the record, whether it is
+/// fresh, and when it is not, the first input that moved.
+#[derive(Debug, Clone)]
+pub struct Verdict {
+    /// The claim's function.
+    pub function: String,
+    /// Whether the record is about the current source.
+    pub fresh: bool,
+    /// The first moved input, for a stale claim.
+    pub moved: Option<String>,
+}
+
+/// TAU-R003: one finding when some checked claim's record is stale, decided
+/// by the proved [`kernel::any_stale`]. `None` when every claim is fresh and
+/// for no claims at all (no record, no finding).
+#[must_use]
+pub fn stale_record(
+    profile: &crate::profile::Profile,
+    verdicts: &[Verdict],
+    commit: Option<&str>,
+) -> Option<Diagnostic> {
+    let fresh: Vec<bool> = verdicts.iter().map(|v| v.fresh).collect();
+    if !kernel::any_stale(&fresh) {
+        return None;
+    }
+    let rule = profile.rule(STALE_RECORD)?;
+    let stale: Vec<&Verdict> = verdicts.iter().filter(|v| !v.fresh).collect();
+    let moved: Vec<Moved> = stale
+        .iter()
+        .take(MOVED_SHOWN)
+        .map(|v| Moved {
+            claim: v.function.clone(),
+            input: v.moved.clone().unwrap_or_else(|| "fingerprint".to_owned()),
+        })
+        .collect();
+    let at = commit.map_or(String::new(), |c| {
+        format!(" (recorded at {})", c.get(..8).unwrap_or(c))
+    });
+    let message = format!(
+        "proofs/claims.json is stale for {} of {} claims{at}",
+        stale.len(),
+        verdicts.len()
+    );
+    let mut diag = Diagnostic::for_rule(rule, Severity::Error, "workspace", None, message).at(
+        Some("proofs/claims.json".to_owned()),
+        None,
+        None,
+    );
+    diag.stale = Some(Staleness {
+        stale_claims: stale.len(),
+        claims: verdicts.len(),
+        commit: commit.map(str::to_owned),
+        moved,
+    });
+    Some(diag)
+}
+
 /// A recorded claim and whether its fingerprint matches the current source.
 #[derive(Debug, Clone, Copy)]
 pub struct Recorded<'a> {
@@ -1764,12 +1919,21 @@ pub fn subsume(
         };
         let listed = record.claim.subsumes.contains(&diag.id);
         // Only an unconditional proof subsumes: a claim proved under
-        // assumptions does not excuse a panic path.
-        let proved = badge(&record.claim, record.outcome, entry.fresh) == Badge::Proved
+        // assumptions does not excuse a panic path. Judged as if the record
+        // were fresh (a stale one has the badge `pending`): freshness is
+        // `standing`'s own argument, and what a stale record owes is what a
+        // fresh one would have subsumed.
+        let proved = badge(&record.claim, record.outcome, true) == Badge::Proved
             && record.claim.total.is_some();
-        if kernel::subsumes(tier.kernel(), finding, listed, proved, entry.fresh) {
-            diag.severity = Severity::Warning;
-            diag.subsumed_by.clone_from(&record.claim.total);
+        match kernel::standing(tier.kernel(), finding, listed, proved, entry.fresh) {
+            kernel::Standing::Subsumed => {
+                diag.severity = Severity::Warning;
+                diag.subsumed_by.clone_from(&record.claim.total);
+            }
+            // An error only because its record is stale: still an error,
+            // and labelled as owed to TAU-R003.
+            kernel::Standing::Owed => diag.owed_to = Some(STALE_RECORD.to_owned()),
+            kernel::Standing::Open => {}
         }
     }
     diags
