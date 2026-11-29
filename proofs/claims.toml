@@ -133,6 +133,24 @@ lean = "tauten_check_kernel.subsume.subsumes"
 theorems = ["Tauten.Kernel.subsumes_spec", "Tauten.Kernel.stale_proof_never_subsumes", "Tauten.Kernel.subsumes_only_in_kernel", "Tauten.Kernel.subsumes_only_arithmetic_and_indexing"]
 mutants = ["stale-proof-subsumes", "core-subsumed", "any-finding-subsumed", "unlisted-rule-subsumed"]
 
+# Check-time freshness (RFC 2026-11-28): a site that a stale record keeps an
+# error is owed to TAU-R003, never hidden when its claim is unproved.
+[[claim]]
+crate = "tauten-check-kernel"
+file = "crates/tauten-check-kernel/src/subsume.rs"
+function = "standing"
+lean = "tauten_check_kernel.subsume.standing"
+theorems = ["Tauten.Kernel.standing_spec", "Tauten.Kernel.standing_subsumed_iff_subsumes", "Tauten.Kernel.owed_iff", "Tauten.Kernel.unproved_never_owed", "Tauten.Kernel.owed_never_subsumed"]
+mutants = ["owed-without-proved", "owed-without-listed", "owed-when-fresh", "owed-outside-kernel", "owed-is-subsumed"]
+
+[[claim]]
+crate = "tauten-check-kernel"
+file = "crates/tauten-check-kernel/src/subsume.rs"
+function = "any_stale"
+lean = "tauten_check_kernel.subsume.any_stale"
+theorems = ["Tauten.Kernel.any_stale_iff"]
+mutants = ["stale-needs-all"]
+
 [[claim]]
 crate = "tauten-check-kernel"
 file = "crates/tauten-check-kernel/src/effects.rs"

@@ -180,6 +180,54 @@ SUBSUME_MUTANTS = (
            (T + "subsumes_spec",)),
 )
 
+STANDING = (T + "standing_spec", T + "owed_iff")
+STANDING_MUTANTS = (
+    # standing: a site whose claim is not proved is owed
+    Mutant("owed-without-proved", "subsume.rs",
+           "    } else if subsumes(tier, finding, listed, proved, true) {",
+           "    } else if subsumes(tier, finding, listed, true, true) {",
+           STANDING + (T + "unproved_never_owed",)),
+    # standing: a site whose claim does not list the rule is owed
+    Mutant("owed-without-listed", "subsume.rs",
+           "    } else if subsumes(tier, finding, listed, proved, true) {",
+           "    } else if subsumes(tier, finding, true, proved, true) {",
+           STANDING + (T + "unproved_never_owed",)),
+    # standing: a site outside a kernel crate is owed
+    Mutant("owed-outside-kernel", "subsume.rs",
+           "    } else if subsumes(tier, finding, listed, proved, true) {",
+           "    } else if subsumes(Tier::Kernel, finding, listed, proved, true) {",
+           STANDING),
+    # standing: a site with a fresh record is owed (checked before subsumed)
+    Mutant("owed-when-fresh", "subsume.rs",
+           "    if subsumes(tier, finding, listed, proved, fresh) {\n"
+           "        Standing::Subsumed\n"
+           "    } else if subsumes(tier, finding, listed, proved, true) {\n"
+           "        Standing::Owed\n",
+           "    if subsumes(tier, finding, listed, proved, true) {\n"
+           "        Standing::Owed\n"
+           "    } else if subsumes(tier, finding, listed, proved, fresh) {\n"
+           "        Standing::Subsumed\n",
+           STANDING + (T + "standing_subsumed_iff_subsumes", T + "owed_never_subsumed")),
+    # standing: an owed site is reported as subsumed
+    Mutant("owed-is-subsumed", "subsume.rs",
+           "        Standing::Owed\n",
+           "        Standing::Subsumed\n",
+           STANDING + (T + "standing_subsumed_iff_subsumes", T + "owed_never_subsumed")),
+    # any_stale: a stale record is reported only when every claim is stale
+    Mutant("stale-needs-all", "subsume.rs",
+           "    let mut stale = false;\n"
+           "    let mut i: usize = 0;\n"
+           "    while i < fresh.len() {\n"
+           "        if let Some(f) = fresh.get(i) {\n"
+           "            stale = stale || !*f;",
+           "    let mut stale = true;\n"
+           "    let mut i: usize = 0;\n"
+           "    while i < fresh.len() {\n"
+           "        if let Some(f) = fresh.get(i) {\n"
+           "            stale = stale && !*f;",
+           (T + "any_stale_iff",)),
+)
+
 EFFECTS_MUTANTS = (
     # effects: a writable directory no longer grants writing
     Mutant("dir-not-write", "effects.rs",
@@ -589,7 +637,7 @@ MUTANTS = (
            "        (Layer::Unknown | Layer::Missing, _) | (_, Layer::Unknown | Layer::Missing) => true,",
            "        (Layer::Unknown | Layer::Missing, _) | (_, Layer::Unknown | Layer::Missing) => false,",
            (T + "layer_finding_iff", T + "unknown_layer_is_finding")),
-) + RATCHET_MUTANTS + TABLE_MUTANTS + SUBSUME_MUTANTS + EFFECTS_MUTANTS + OUTCOME_MUTANTS + SPAN_MUTANTS + CONTROL_MUTANTS + BINDING_MUTANTS + BADGE_MUTANTS + REGISTRY_MUTANTS + ASSUMPTION_MUTANTS + HARDENING_MUTANTS + RULE_MUTANTS
+) + RATCHET_MUTANTS + TABLE_MUTANTS + SUBSUME_MUTANTS + STANDING_MUTANTS + EFFECTS_MUTANTS + OUTCOME_MUTANTS + SPAN_MUTANTS + CONTROL_MUTANTS + BINDING_MUTANTS + BADGE_MUTANTS + REGISTRY_MUTANTS + ASSUMPTION_MUTANTS + HARDENING_MUTANTS + RULE_MUTANTS
 
 I = "Tauten.Instances."
 REFINED_TYPES = ("percent", "port", "offset", "count")
