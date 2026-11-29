@@ -417,6 +417,7 @@ def reviewedFunctions : List Name := [
   ``tauten_check_kernel.rule.fixtures_ok_loop.body,
   ``tauten_check_kernel.rule.fixtures_ok_loop,
   ``tauten_check_kernel.rule.fixtures_ok,
+  ``tauten_check_kernel.rule.ran,
   ``tauten_check_kernel.table.is_at,
   ``tauten_check_kernel.table.find_before,
   ``tauten_check_kernel.table.find_before_loop,
