@@ -7,7 +7,7 @@ real input in this repository, and the evidence is named. Versions 0.0.1
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
 
-## 0.2.2 (unreleased)
+## 0.2.2 (2026-11-29)
 
 - **Real two-parent reconcile: exercised** (#62). On a scratch two-crate-free workspace (one kernel crate `arith`, the stock
 `init --proofs` template) and the pinned image

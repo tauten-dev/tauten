@@ -61,7 +61,7 @@
   `check_inputs`. `cargo tauten proofs export` still writes version 1
   without them, so a shipped record is read by older consumers.
 
-## Unreleased (0.2.2)
+## 0.2.2 (2026-11-29)
 
 ### Added
 
