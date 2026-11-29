@@ -18,7 +18,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:core-edge-swapped": "fnv1a64:824c998101304d9a",
         "exact:kernel-ranks-as-core": "fnv1a64:824c998101304d9a",
@@ -220,7 +220,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:tiers.may_depend_on": "fnv1a64:65ce64445e3a06f1",
         "lean:tiers.rank": "fnv1a64:c38e3761a3f05342",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:core-edge-swapped": "fnv1a64:dcf8fed60377581b",
@@ -306,7 +306,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:core-edge-swapped": "fnv1a64:824c998101304d9a",
         "exact:kernel-ranks-as-core": "fnv1a64:824c998101304d9a",
@@ -514,7 +514,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:tiers.may_depend_on": "fnv1a64:65ce64445e3a06f1",
         "lean:tiers.rank": "fnv1a64:c38e3761a3f05342",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:core-edge-swapped": "fnv1a64:dcf8fed60377581b",
@@ -560,6 +560,24 @@
       },
       "mutant_results": [
         {
+          "mutant": "core-edge-swapped",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.may_depend_on_spec",
+            "Tauten.Kernel.rank_spec"
+          ]
+        },
+        {
+          "mutant": "kernel-ranks-as-core",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.kernel_depends_only_on_kernel",
+            "Tauten.Kernel.may_depend_on_antisymm",
+            "Tauten.Kernel.may_depend_on_spec",
+            "Tauten.Kernel.rank_spec"
+          ]
+        },
+        {
           "mutant": "same-tier-refused",
           "status": "killed",
           "broken": [
@@ -577,24 +595,6 @@
             "Tauten.Kernel.may_depend_on_antisymm",
             "Tauten.Kernel.may_depend_on_spec",
             "Tauten.Kernel.may_depend_on_trans"
-          ]
-        },
-        {
-          "mutant": "core-edge-swapped",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.may_depend_on_spec",
-            "Tauten.Kernel.rank_spec"
-          ]
-        },
-        {
-          "mutant": "kernel-ranks-as-core",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.kernel_depends_only_on_kernel",
-            "Tauten.Kernel.may_depend_on_antisymm",
-            "Tauten.Kernel.may_depend_on_spec",
-            "Tauten.Kernel.rank_spec"
           ]
         }
       ]
@@ -614,7 +614,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:warn-blocks": "fnv1a64:824c998101304d9a",
         "lean:contracts.OpError": "fnv1a64:8f5997720f293e86",
@@ -779,7 +779,7 @@
         "lean:tauten.error.RefineError.new": "fnv1a64:7f7a5539d6ff4f6c",
         "lean:tauten.origin.Proposition": "fnv1a64:0827d90cdfa2da4e",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:warn-blocks": "fnv1a64:e5fbaf5f467dc4bf",
@@ -848,7 +848,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:no-level-is-error": "fnv1a64:824c998101304d9a",
         "exact:warn-blocks": "fnv1a64:824c998101304d9a",
@@ -1016,7 +1016,7 @@
         "lean:tauten.error.RefineError.new": "fnv1a64:7f7a5539d6ff4f6c",
         "lean:tauten.origin.Proposition": "fnv1a64:0827d90cdfa2da4e",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:no-level-is-error": "fnv1a64:5d3f70d32a5d84fc",
@@ -1093,7 +1093,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:kernel-excuses": "fnv1a64:824c998101304d9a",
         "exact:rule-flag-ignored": "fnv1a64:824c998101304d9a",
@@ -1255,7 +1255,7 @@
         "lean:tauten.error.RefineError.new": "fnv1a64:7f7a5539d6ff4f6c",
         "lean:tauten.origin.Proposition": "fnv1a64:0827d90cdfa2da4e",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:kernel-excuses": "fnv1a64:611bcf7cda2e3a61",
@@ -1338,7 +1338,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:crate-wide-any": "fnv1a64:824c998101304d9a",
         "exact:kernel-excuses": "fnv1a64:824c998101304d9a",
@@ -1506,7 +1506,7 @@
         "lean:tauten.error.RefineError.new": "fnv1a64:7f7a5539d6ff4f6c",
         "lean:tauten.origin.Proposition": "fnv1a64:0827d90cdfa2da4e",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:crate-wide-any": "fnv1a64:af5c570b80a16649",
@@ -1602,7 +1602,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:group-allowed": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -2038,7 +2038,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:group-allowed": "fnv1a64:459800ac9553e075",
@@ -2116,7 +2116,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:conditional-allowed": "fnv1a64:824c998101304d9a",
         "exact:group-allowed": "fnv1a64:824c998101304d9a",
@@ -2555,7 +2555,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:conditional-allowed": "fnv1a64:d88b615de38facd8",
@@ -2604,16 +2604,6 @@
       },
       "mutant_results": [
         {
-          "mutant": "conditional-allowed",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.conditional_never_allowed_in_kernel",
-            "Tauten.Kernel.decide_single",
-            "Tauten.Kernel.decide_spec",
-            "Tauten.Kernel.group_never_weaker"
-          ]
-        },
-        {
           "mutant": "group-allowed",
           "status": "killed",
           "broken": [
@@ -2621,6 +2611,16 @@
             "Tauten.Kernel.decide_spec",
             "Tauten.Kernel.group_never_weaker",
             "Tauten.Kernel.worst_spec"
+          ]
+        },
+        {
+          "mutant": "conditional-allowed",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.conditional_never_allowed_in_kernel",
+            "Tauten.Kernel.decide_single",
+            "Tauten.Kernel.decide_spec",
+            "Tauten.Kernel.group_never_weaker"
           ]
         }
       ]
@@ -2643,7 +2643,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:expect-not-weakening": "fnv1a64:824c998101304d9a",
         "exact:loosens-ignores-level": "fnv1a64:824c998101304d9a",
@@ -3082,7 +3082,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:expect-not-weakening": "fnv1a64:b8ff50fdf4ed58d6",
@@ -3175,7 +3175,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:cover-not-consumed": "fnv1a64:824c998101304d9a",
         "exact:covered-flag-dropped": "fnv1a64:824c998101304d9a",
@@ -3462,7 +3462,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:cover-not-consumed": "fnv1a64:3f1024361c90e728",
@@ -3612,7 +3612,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:cover-not-consumed": "fnv1a64:824c998101304d9a",
         "exact:covered-flag-dropped": "fnv1a64:824c998101304d9a",
@@ -3899,7 +3899,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:cover-not-consumed": "fnv1a64:3f1024361c90e728",
@@ -4043,7 +4043,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:warnings-counted": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -4315,7 +4315,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:warnings-counted": "fnv1a64:b1c34a1cc207938d",
@@ -4388,7 +4388,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:equal-is-growth": "fnv1a64:824c998101304d9a",
         "exact:missing-key-accepts-one": "fnv1a64:824c998101304d9a",
@@ -4666,7 +4666,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:equal-is-growth": "fnv1a64:4eaca0a9396e8d11",
@@ -4712,6 +4712,19 @@
       },
       "mutant_results": [
         {
+          "mutant": "missing-key-accepts-one",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.increase_example",
+            "Tauten.Kernel.increases_flags",
+            "Tauten.Kernel.increases_none_iff",
+            "Tauten.Kernel.ratchet_example",
+            "Tauten.Kernel.ratchet_passes_iff",
+            "Tauten.Kernel.ratchet_stale_iff",
+            "Tauten.Kernel.regenerated_baseline_never_grows"
+          ]
+        },
+        {
           "mutant": "warnings-counted",
           "status": "killed",
           "broken": [
@@ -4726,19 +4739,6 @@
             "Tauten.Kernel.increase_example",
             "Tauten.Kernel.increases_flags",
             "Tauten.Kernel.increases_none_iff",
-            "Tauten.Kernel.regenerated_baseline_never_grows"
-          ]
-        },
-        {
-          "mutant": "missing-key-accepts-one",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.increase_example",
-            "Tauten.Kernel.increases_flags",
-            "Tauten.Kernel.increases_none_iff",
-            "Tauten.Kernel.ratchet_example",
-            "Tauten.Kernel.ratchet_passes_iff",
-            "Tauten.Kernel.ratchet_stale_iff",
             "Tauten.Kernel.regenerated_baseline_never_grows"
           ]
         }
@@ -4764,7 +4764,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:duplicate-ids-accepted": "fnv1a64:824c998101304d9a",
         "exact:duplicate-lints-accepted": "fnv1a64:824c998101304d9a",
@@ -5017,7 +5017,7 @@
         "lean:tauten.error.RefineError.new": "fnv1a64:7f7a5539d6ff4f6c",
         "lean:tauten.origin.Proposition": "fnv1a64:0827d90cdfa2da4e",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:duplicate-ids-accepted": "fnv1a64:cedc57c98a67383a",
@@ -5080,7 +5080,7 @@
           ]
         },
         {
-          "mutant": "required-id-missing-accepted",
+          "mutant": "unknown-api-rule-accepted",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.validate_examples",
@@ -5088,7 +5088,7 @@
           ]
         },
         {
-          "mutant": "unknown-api-rule-accepted",
+          "mutant": "required-id-missing-accepted",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.validate_examples",
@@ -5126,7 +5126,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:any-finding-subsumed": "fnv1a64:824c998101304d9a",
         "exact:core-subsumed": "fnv1a64:824c998101304d9a",
@@ -5576,7 +5576,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:any-finding-subsumed": "fnv1a64:0e21386a81eb93c9",
@@ -5694,7 +5694,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:any-finding-subsumed": "fnv1a64:824c998101304d9a",
         "exact:core-subsumed": "fnv1a64:824c998101304d9a",
@@ -6159,7 +6159,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:any-finding-subsumed": "fnv1a64:0e21386a81eb93c9",
@@ -6244,15 +6244,6 @@
           ]
         },
         {
-          "mutant": "owed-without-proved",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.owed_iff",
-            "Tauten.Kernel.standing_spec",
-            "Tauten.Kernel.unproved_never_owed"
-          ]
-        },
-        {
           "mutant": "unlisted-rule-subsumed",
           "status": "killed",
           "broken": [
@@ -6263,12 +6254,31 @@
           ]
         },
         {
+          "mutant": "owed-without-proved",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.owed_iff",
+            "Tauten.Kernel.standing_spec",
+            "Tauten.Kernel.unproved_never_owed"
+          ]
+        },
+        {
           "mutant": "owed-without-listed",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.owed_iff",
             "Tauten.Kernel.standing_spec",
             "Tauten.Kernel.unproved_never_owed"
+          ]
+        },
+        {
+          "mutant": "owed-when-fresh",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.owed_iff",
+            "Tauten.Kernel.owed_never_subsumed",
+            "Tauten.Kernel.standing_spec",
+            "Tauten.Kernel.standing_subsumed_iff_subsumes"
           ]
         },
         {
@@ -6284,16 +6294,6 @@
           "status": "killed",
           "broken": [
             "Tauten.Kernel.owed_iff",
-            "Tauten.Kernel.standing_spec",
-            "Tauten.Kernel.standing_subsumed_iff_subsumes"
-          ]
-        },
-        {
-          "mutant": "owed-when-fresh",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.owed_iff",
-            "Tauten.Kernel.owed_never_subsumed",
             "Tauten.Kernel.standing_spec",
             "Tauten.Kernel.standing_subsumed_iff_subsumes"
           ]
@@ -6315,7 +6315,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:stale-needs-all": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -6756,7 +6756,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:stale-needs-all": "fnv1a64:da6725e2c99baef7",
@@ -6829,7 +6829,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:dir-not-write": "fnv1a64:824c998101304d9a",
         "exact:fail-ignored": "fnv1a64:824c998101304d9a",
@@ -7150,7 +7150,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:dir-not-write": "fnv1a64:ac38ed0bf8b90e40",
@@ -7205,7 +7205,7 @@
           ]
         },
         {
-          "mutant": "fail-ignored",
+          "mutant": "readdir-writes",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.derive_spec",
@@ -7213,7 +7213,7 @@
           ]
         },
         {
-          "mutant": "readdir-writes",
+          "mutant": "fail-ignored",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.derive_spec",
@@ -7237,7 +7237,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:missing-net-swapped": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -7552,7 +7552,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:missing-net-swapped": "fnv1a64:7a73d9b5e529df07",
@@ -7627,7 +7627,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:missing-net-swapped": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -7942,7 +7942,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:missing-net-swapped": "fnv1a64:7a73d9b5e529df07",
@@ -8020,7 +8020,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:agrees-ignores-extra": "fnv1a64:824c998101304d9a",
         "exact:missing-net-swapped": "fnv1a64:824c998101304d9a",
@@ -8338,7 +8338,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:agrees-ignores-extra": "fnv1a64:94fbc32f0bea8271",
@@ -8384,18 +8384,6 @@
       },
       "mutant_results": [
         {
-          "mutant": "agrees-ignores-extra",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.agrees_spec",
-            "Tauten.Kernel.f001_decision",
-            "Tauten.Kernel.f001_error_iff",
-            "Tauten.Kernel.f001_examples",
-            "Tauten.Kernel.f001_silent_iff",
-            "Tauten.Kernel.verdict_spec"
-          ]
-        },
-        {
           "mutant": "missing-net-swapped",
           "status": "killed",
           "broken": [
@@ -8406,6 +8394,18 @@
             "Tauten.Kernel.f001_examples",
             "Tauten.Kernel.f001_silent_iff",
             "Tauten.Kernel.missing_spec",
+            "Tauten.Kernel.verdict_spec"
+          ]
+        },
+        {
+          "mutant": "agrees-ignores-extra",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.agrees_spec",
+            "Tauten.Kernel.f001_decision",
+            "Tauten.Kernel.f001_error_iff",
+            "Tauten.Kernel.f001_examples",
+            "Tauten.Kernel.f001_silent_iff",
             "Tauten.Kernel.verdict_spec"
           ]
         }
@@ -8429,7 +8429,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:undeclared-always-blocks": "fnv1a64:824c998101304d9a",
         "exact:unresolved-blocks": "fnv1a64:824c998101304d9a",
@@ -8747,7 +8747,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:undeclared-always-blocks": "fnv1a64:4036388336295374",
@@ -8793,7 +8793,7 @@
       },
       "mutant_results": [
         {
-          "mutant": "undeclared-always-blocks",
+          "mutant": "unresolved-blocks",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.f001_error_iff",
@@ -8802,7 +8802,7 @@
           ]
         },
         {
-          "mutant": "unresolved-blocks",
+          "mutant": "undeclared-always-blocks",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.f001_error_iff",
@@ -8832,7 +8832,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:absent-passes": "fnv1a64:824c998101304d9a",
         "exact:changed-ignored": "fnv1a64:824c998101304d9a",
@@ -9131,7 +9131,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:absent-passes": "fnv1a64:60a125cb2e8fd1e5",
@@ -9224,7 +9224,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:covers-ignores-end": "fnv1a64:824c998101304d9a",
         "exact:skips-first-span": "fnv1a64:824c998101304d9a",
@@ -9516,7 +9516,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:covers-ignores-end": "fnv1a64:86bb1e14d944e0d7",
@@ -9578,14 +9578,14 @@
           ]
         },
         {
-          "mutant": "skips-first-span",
+          "mutant": "covers-ignores-end",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.innermost_spec"
           ]
         },
         {
-          "mutant": "covers-ignores-end",
+          "mutant": "skips-first-span",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.innermost_spec"
@@ -9616,7 +9616,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:f53cb244eb3918bb",
+      "fingerprint": "fnv1a64:d6b1f28875f6fe88",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:824c998101304d9a",
         "exact:refined-check-inverted": "fnv1a64:824c998101304d9a",
@@ -10098,11 +10098,11 @@
         "lean:tauten.refine.Refined": "fnv1a64:31b7b77d38fbf40c",
         "lean:tauten.refine.sealed.Sealed": "fnv1a64:7053da9d015a8d1d",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
         "manifest:crates/tauten-proof-instances/Cargo.toml": "fnv1a64:a67d52f0b1da5ac9",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:attributes-dropped": "fnv1a64:cd77aa3c85fb6572",
         "mutant:refined-check-inverted": "fnv1a64:ef3e8f44d53d2409",
@@ -10232,7 +10232,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:f53cb244eb3918bb",
+      "fingerprint": "fnv1a64:d6b1f28875f6fe88",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:824c998101304d9a",
         "exact:refined-check-inverted": "fnv1a64:824c998101304d9a",
@@ -10714,11 +10714,11 @@
         "lean:tauten.refine.Refined": "fnv1a64:31b7b77d38fbf40c",
         "lean:tauten.refine.sealed.Sealed": "fnv1a64:7053da9d015a8d1d",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
         "manifest:crates/tauten-proof-instances/Cargo.toml": "fnv1a64:a67d52f0b1da5ac9",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:attributes-dropped": "fnv1a64:cd77aa3c85fb6572",
         "mutant:refined-check-inverted": "fnv1a64:ef3e8f44d53d2409",
@@ -10848,7 +10848,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:f53cb244eb3918bb",
+      "fingerprint": "fnv1a64:d6b1f28875f6fe88",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:824c998101304d9a",
         "exact:refined-check-inverted": "fnv1a64:824c998101304d9a",
@@ -11330,11 +11330,11 @@
         "lean:tauten.refine.Refined": "fnv1a64:31b7b77d38fbf40c",
         "lean:tauten.refine.sealed.Sealed": "fnv1a64:7053da9d015a8d1d",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
         "manifest:crates/tauten-proof-instances/Cargo.toml": "fnv1a64:a67d52f0b1da5ac9",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:attributes-dropped": "fnv1a64:cd77aa3c85fb6572",
         "mutant:refined-check-inverted": "fnv1a64:ef3e8f44d53d2409",
@@ -11464,7 +11464,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:f53cb244eb3918bb",
+      "fingerprint": "fnv1a64:d6b1f28875f6fe88",
       "inputs": {
         "exact:attributes-dropped": "fnv1a64:824c998101304d9a",
         "exact:refined-check-inverted": "fnv1a64:824c998101304d9a",
@@ -11946,11 +11946,11 @@
         "lean:tauten.refine.Refined": "fnv1a64:31b7b77d38fbf40c",
         "lean:tauten.refine.sealed.Sealed": "fnv1a64:7053da9d015a8d1d",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
         "manifest:crates/tauten-proof-instances/Cargo.toml": "fnv1a64:a67d52f0b1da5ac9",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:attributes-dropped": "fnv1a64:cd77aa3c85fb6572",
         "mutant:refined-check-inverted": "fnv1a64:ef3e8f44d53d2409",
@@ -12080,7 +12080,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:f53cb244eb3918bb",
+      "fingerprint": "fnv1a64:d6b1f28875f6fe88",
       "inputs": {
         "exact:ensures-reported-as-requires": "fnv1a64:824c998101304d9a",
         "exact:ensures-skipped": "fnv1a64:824c998101304d9a",
@@ -12464,11 +12464,11 @@
         "lean:tauten.refine.Refined": "fnv1a64:31b7b77d38fbf40c",
         "lean:tauten.refine.sealed.Sealed": "fnv1a64:7053da9d015a8d1d",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
         "manifest:crates/tauten-proof-instances/Cargo.toml": "fnv1a64:a67d52f0b1da5ac9",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:ensures-reported-as-requires": "fnv1a64:6f244de5a54d6338",
         "mutant:ensures-skipped": "fnv1a64:89896003b4a6bb71",
@@ -12682,7 +12682,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:f53cb244eb3918bb",
+      "fingerprint": "fnv1a64:d6b1f28875f6fe88",
       "inputs": {
         "exact:ensures-reported-as-requires": "fnv1a64:824c998101304d9a",
         "exact:ensures-skipped": "fnv1a64:824c998101304d9a",
@@ -13069,11 +13069,11 @@
         "lean:tauten.refine.Refined": "fnv1a64:31b7b77d38fbf40c",
         "lean:tauten.refine.sealed.Sealed": "fnv1a64:7053da9d015a8d1d",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
         "manifest:crates/tauten-proof-instances/Cargo.toml": "fnv1a64:a67d52f0b1da5ac9",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:ensures-reported-as-requires": "fnv1a64:6f244de5a54d6338",
         "mutant:ensures-skipped": "fnv1a64:89896003b4a6bb71",
@@ -13216,19 +13216,6 @@
           ]
         },
         {
-          "mutant": "snapshot-after-body",
-          "status": "killed",
-          "broken": [
-            "Tauten.Instances.contract_examples",
-            "Tauten.Instances.withdraw_insufficient",
-            "Tauten.Instances.withdraw_never_ensures",
-            "Tauten.Instances.withdraw_ok",
-            "Tauten.Instances.withdraw_requires_iff",
-            "Tauten.Instances.withdraw_requires_keeps_balance",
-            "Tauten.Instances.withdraw_shape"
-          ]
-        },
-        {
           "mutant": "ensures-skipped",
           "status": "killed",
           "broken": [
@@ -13273,6 +13260,19 @@
             "Tauten.Instances.withdraw_requires_keeps_balance",
             "Tauten.Instances.withdraw_shape"
           ]
+        },
+        {
+          "mutant": "snapshot-after-body",
+          "status": "killed",
+          "broken": [
+            "Tauten.Instances.contract_examples",
+            "Tauten.Instances.withdraw_insufficient",
+            "Tauten.Instances.withdraw_never_ensures",
+            "Tauten.Instances.withdraw_ok",
+            "Tauten.Instances.withdraw_requires_iff",
+            "Tauten.Instances.withdraw_requires_keeps_balance",
+            "Tauten.Instances.withdraw_shape"
+          ]
         }
       ]
     },
@@ -13299,7 +13299,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:f53cb244eb3918bb",
+      "fingerprint": "fnv1a64:d6b1f28875f6fe88",
       "inputs": {
         "exact:ensures-reported-as-requires": "fnv1a64:824c998101304d9a",
         "exact:ensures-skipped": "fnv1a64:824c998101304d9a",
@@ -13683,11 +13683,11 @@
         "lean:tauten.refine.Refined": "fnv1a64:31b7b77d38fbf40c",
         "lean:tauten.refine.sealed.Sealed": "fnv1a64:7053da9d015a8d1d",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
         "manifest:crates/tauten-proof-instances/Cargo.toml": "fnv1a64:a67d52f0b1da5ac9",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:ensures-reported-as-requires": "fnv1a64:6f244de5a54d6338",
         "mutant:ensures-skipped": "fnv1a64:89896003b4a6bb71",
@@ -13896,7 +13896,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:f53cb244eb3918bb",
+      "fingerprint": "fnv1a64:d6b1f28875f6fe88",
       "inputs": {
         "exact:requires-after-body": "fnv1a64:824c998101304d9a",
         "exact:requires-dropped": "fnv1a64:824c998101304d9a",
@@ -14274,11 +14274,11 @@
         "lean:tauten.refine.Refined": "fnv1a64:31b7b77d38fbf40c",
         "lean:tauten.refine.sealed.Sealed": "fnv1a64:7053da9d015a8d1d",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
         "manifest:crates/tauten-proof-instances/Cargo.toml": "fnv1a64:a67d52f0b1da5ac9",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:requires-after-body": "fnv1a64:7391637ea5ea7a7f",
         "mutant:requires-dropped": "fnv1a64:d9e433d1f16c774b",
@@ -14442,7 +14442,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:duplicate-accepted": "fnv1a64:824c998101304d9a",
         "exact:empty-inventory-accepted": "fnv1a64:824c998101304d9a",
@@ -14883,7 +14883,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:duplicate-accepted": "fnv1a64:2be3e586741c3476",
@@ -14934,34 +14934,12 @@
       },
       "mutant_results": [
         {
-          "mutant": "timeout-counts-as-kill",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.admit_infrastructure_refused",
-            "Tauten.Kernel.admit_ok_iff",
-            "Tauten.Kernel.admit_spec",
-            "Tauten.Kernel.control_ok_spec",
-            "Tauten.Kernel.of_run_proved_iff"
-          ]
-        },
-        {
           "mutant": "duplicate-accepted",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.admit_infrastructure_refused",
             "Tauten.Kernel.admit_ok_iff",
             "Tauten.Kernel.admit_spec",
-            "Tauten.Kernel.of_run_proved_iff"
-          ]
-        },
-        {
-          "mutant": "unnamed-failure-accepted",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.admit_infrastructure_refused",
-            "Tauten.Kernel.admit_ok_iff",
-            "Tauten.Kernel.admit_spec",
-            "Tauten.Kernel.control_ok_spec",
             "Tauten.Kernel.of_run_proved_iff"
           ]
         },
@@ -14994,6 +14972,28 @@
             "Tauten.Kernel.admit_spec",
             "Tauten.Kernel.of_run_proved_iff"
           ]
+        },
+        {
+          "mutant": "timeout-counts-as-kill",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.admit_infrastructure_refused",
+            "Tauten.Kernel.admit_ok_iff",
+            "Tauten.Kernel.admit_spec",
+            "Tauten.Kernel.control_ok_spec",
+            "Tauten.Kernel.of_run_proved_iff"
+          ]
+        },
+        {
+          "mutant": "unnamed-failure-accepted",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.admit_infrastructure_refused",
+            "Tauten.Kernel.admit_ok_iff",
+            "Tauten.Kernel.admit_spec",
+            "Tauten.Kernel.control_ok_spec",
+            "Tauten.Kernel.of_run_proved_iff"
+          ]
         }
       ]
     },
@@ -15014,7 +15014,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:timeout-counts-as-kill": "fnv1a64:824c998101304d9a",
         "exact:unnamed-failure-accepted": "fnv1a64:824c998101304d9a",
@@ -15443,7 +15443,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:timeout-counts-as-kill": "fnv1a64:19dc57256310f754",
@@ -15528,7 +15528,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:named-any-broken": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -15954,7 +15954,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:named-any-broken": "fnv1a64:20312f70231a0340",
@@ -16023,7 +16023,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:of-run-mutants-ignored": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -16449,7 +16449,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:of-run-mutants-ignored": "fnv1a64:2ccc8145735f10a8",
@@ -16525,7 +16525,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:changed-accepted": "fnv1a64:824c998101304d9a",
         "exact:extra-key-accepted": "fnv1a64:824c998101304d9a",
@@ -16968,7 +16968,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:changed-accepted": "fnv1a64:7c6d95f7a8575b2f",
@@ -17019,30 +17019,6 @@
       },
       "mutant_results": [
         {
-          "mutant": "last-byte-ignored",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.changed_never_fresh",
-            "Tauten.Kernel.contains_bytes_spec",
-            "Tauten.Kernel.extra_key_never_fresh",
-            "Tauten.Kernel.fresh_iff",
-            "Tauten.Kernel.missing_key_never_fresh",
-            "Tauten.Kernel.same_bytes_spec"
-          ]
-        },
-        {
-          "mutant": "length-ignored",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.changed_never_fresh",
-            "Tauten.Kernel.contains_bytes_spec",
-            "Tauten.Kernel.extra_key_never_fresh",
-            "Tauten.Kernel.fresh_iff",
-            "Tauten.Kernel.missing_key_never_fresh",
-            "Tauten.Kernel.same_bytes_spec"
-          ]
-        },
-        {
           "mutant": "missing-key-accepted",
           "status": "killed",
           "broken": [
@@ -17071,6 +17047,30 @@
             "Tauten.Kernel.fresh_iff",
             "Tauten.Kernel.missing_key_never_fresh"
           ]
+        },
+        {
+          "mutant": "last-byte-ignored",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.changed_never_fresh",
+            "Tauten.Kernel.contains_bytes_spec",
+            "Tauten.Kernel.extra_key_never_fresh",
+            "Tauten.Kernel.fresh_iff",
+            "Tauten.Kernel.missing_key_never_fresh",
+            "Tauten.Kernel.same_bytes_spec"
+          ]
+        },
+        {
+          "mutant": "length-ignored",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.changed_never_fresh",
+            "Tauten.Kernel.contains_bytes_spec",
+            "Tauten.Kernel.extra_key_never_fresh",
+            "Tauten.Kernel.fresh_iff",
+            "Tauten.Kernel.missing_key_never_fresh",
+            "Tauten.Kernel.same_bytes_spec"
+          ]
         }
       ]
     },
@@ -17090,7 +17090,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:last-byte-ignored": "fnv1a64:824c998101304d9a",
         "exact:length-ignored": "fnv1a64:824c998101304d9a",
@@ -17524,7 +17524,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:last-byte-ignored": "fnv1a64:df265a447b2279e5",
@@ -17612,7 +17612,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:contains-last-only": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -18043,7 +18043,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:contains-last-only": "fnv1a64:9440a791c56c8860",
@@ -18114,7 +18114,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:charge-saturates": "fnv1a64:824c998101304d9a",
         "lean:badge.Badge": "fnv1a64:c9e59517420c5e9b",
@@ -18339,7 +18339,7 @@
         "lean:tauten.origin.Versioned": "fnv1a64:e96ac8d557342a88",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:charge-saturates": "fnv1a64:af9433671c30ed20",
@@ -18406,7 +18406,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:repeat-charged-once": "fnv1a64:824c998101304d9a",
         "lean:badge.Badge": "fnv1a64:c9e59517420c5e9b",
@@ -18631,7 +18631,7 @@
         "lean:tauten.origin.Versioned": "fnv1a64:e96ac8d557342a88",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:repeat-charged-once": "fnv1a64:c557e26988b112c3",
@@ -18701,7 +18701,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:absent-admitted": "fnv1a64:824c998101304d9a",
         "exact:newer-admitted": "fnv1a64:824c998101304d9a",
@@ -18929,7 +18929,7 @@
         "lean:tauten.origin.Versioned": "fnv1a64:e96ac8d557342a88",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:absent-admitted": "fnv1a64:a43b9f62205e77b9",
@@ -19015,7 +19015,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:assumptions-ignored": "fnv1a64:824c998101304d9a",
         "exact:bounded-shows-proved": "fnv1a64:824c998101304d9a",
@@ -19333,7 +19333,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:assumptions-ignored": "fnv1a64:06b7b5b1cb746763",
@@ -19437,7 +19437,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:amendment-not-required": "fnv1a64:824c998101304d9a",
         "exact:lowering-accepted": "fnv1a64:824c998101304d9a",
@@ -19876,7 +19876,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:amendment-not-required": "fnv1a64:fc5686ae8b531680",
@@ -19974,7 +19974,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:lowering-accepted": "fnv1a64:824c998101304d9a",
         "exact:removal-accepted": "fnv1a64:824c998101304d9a",
@@ -20410,7 +20410,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:lowering-accepted": "fnv1a64:b92a6c0c668496ff",
@@ -20501,7 +20501,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:undeclared-accepted": "fnv1a64:824c998101304d9a",
         "exact:unused-accepted": "fnv1a64:824c998101304d9a",
@@ -20943,7 +20943,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:undeclared-accepted": "fnv1a64:1425a553acde856c",
@@ -21041,7 +21041,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:not-required-still-fires": "fnv1a64:824c998101304d9a",
         "exact:unparsed-is-clean": "fnv1a64:824c998101304d9a",
@@ -21475,7 +21475,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:not-required-still-fires": "fnv1a64:e3c7b98fb2b8344d",
@@ -21556,7 +21556,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:incomplete-can-block": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -21994,7 +21994,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:incomplete-can-block": "fnv1a64:1ffc45056fc69e18",
@@ -22066,7 +22066,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:unparsed-input-is-clean": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -22504,7 +22504,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:unparsed-input-is-clean": "fnv1a64:3fa5ac89edf2b6e7",
@@ -22576,7 +22576,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:fixtureless-rule-valid": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -23014,7 +23014,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:fixtureless-rule-valid": "fnv1a64:b092dacf0a283cd8",
@@ -23091,7 +23091,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:selection-default": "fnv1a64:824c998101304d9a",
         "exact:unselected-runs": "fnv1a64:824c998101304d9a",
@@ -23535,7 +23535,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:selection-default": "fnv1a64:f817b94a64b0332b",
@@ -23585,19 +23585,19 @@
       },
       "mutant_results": [
         {
-          "mutant": "unselected-runs",
-          "status": "killed",
-          "broken": [
-            "Tauten.Kernel.ran_spec",
-            "Tauten.Kernel.unselected_crate_not_run"
-          ]
-        },
-        {
           "mutant": "workspace-rule-runs-under-selection",
           "status": "killed",
           "broken": [
             "Tauten.Kernel.ran_spec",
             "Tauten.Kernel.workspace_rule_not_run_under_selection"
+          ]
+        },
+        {
+          "mutant": "unselected-runs",
+          "status": "killed",
+          "broken": [
+            "Tauten.Kernel.ran_spec",
+            "Tauten.Kernel.unselected_crate_not_run"
           ]
         },
         {
@@ -23631,7 +23631,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:f53cb244eb3918bb",
+      "fingerprint": "fnv1a64:d6b1f28875f6fe88",
       "inputs": {
         "exact:cleanup-skipped": "fnv1a64:824c998101304d9a",
         "exact:failure-ignored": "fnv1a64:824c998101304d9a",
@@ -23903,11 +23903,11 @@
         "lean:tauten.publish.holds_temp": "fnv1a64:af3026d60fb6f36f",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tauten.publish.terminal": "fnv1a64:274e37b4892bf2cb",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
         "manifest:crates/tauten-proof-instances/Cargo.toml": "fnv1a64:a67d52f0b1da5ac9",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:cleanup-skipped": "fnv1a64:766ee2483ff3a7c6",
         "mutant:failure-ignored": "fnv1a64:a465df71a5a51958",
@@ -24059,7 +24059,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:unknown-tier-accepted": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -24496,7 +24496,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:unknown-tier-accepted": "fnv1a64:2035a47c8f656ba1",
@@ -24566,7 +24566,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:allowlist-inverted": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -25003,7 +25003,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:allowlist-inverted": "fnv1a64:aebbd12025f7dfe0",
@@ -25076,7 +25076,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:conditional-counts-as-no-std": "fnv1a64:824c998101304d9a",
         "exact:unparsed-root-clean": "fnv1a64:824c998101304d9a",
@@ -25516,7 +25516,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:conditional-counts-as-no-std": "fnv1a64:b272d33a22a6d617",
@@ -25597,7 +25597,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:summary-kept": "fnv1a64:824c998101304d9a",
         "exact:untiered-warning-kept": "fnv1a64:824c998101304d9a",
@@ -26045,7 +26045,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:summary-kept": "fnv1a64:50f15c8e68041a40",
@@ -26123,7 +26123,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:test-flag-inverted": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -26568,7 +26568,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:test-flag-inverted": "fnv1a64:09332b52addf9953",
@@ -26640,7 +26640,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:warning-fails": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -27085,7 +27085,7 @@
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
         "lean:version.Admission": "fnv1a64:7e83b9b04853e6c5",
         "lean:version.admit": "fnv1a64:203dab9a06e0f442",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:warning-fails": "fnv1a64:62fd47d49dc116f8",
@@ -27170,7 +27170,7 @@
       ],
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:17358a246733d550",
+      "fingerprint": "fnv1a64:a7f514fae1bb0647",
       "inputs": {
         "exact:failure-ignored": "fnv1a64:824c998101304d9a",
         "exact:rename-before-sync": "fnv1a64:824c998101304d9a",
@@ -27435,10 +27435,10 @@
         "lean:tauten.publish.durable": "fnv1a64:bc1a089ebffc99a8",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tauten.publish.terminal": "fnv1a64:274e37b4892bf2cb",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:failure-ignored": "fnv1a64:a465df71a5a51958",
         "mutant:rename-before-sync": "fnv1a64:a23ec06716565bb8",
@@ -27518,7 +27518,7 @@
           ]
         },
         {
-          "mutant": "skip-sync",
+          "mutant": "failure-ignored",
           "status": "killed",
           "broken": [
             "Tauten.Durable.absent_durable_needs_rename_atomic",
@@ -27543,7 +27543,7 @@
           ]
         },
         {
-          "mutant": "failure-ignored",
+          "mutant": "skip-sync",
           "status": "killed",
           "broken": [
             "Tauten.Durable.absent_durable_needs_rename_atomic",
@@ -27601,7 +27601,7 @@
       ],
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:17358a246733d550",
+      "fingerprint": "fnv1a64:a7f514fae1bb0647",
       "inputs": {
         "exact:durable-too-early": "fnv1a64:824c998101304d9a",
         "exact:skip-dir-sync": "fnv1a64:824c998101304d9a",
@@ -27866,10 +27866,10 @@
         "lean:tauten.publish.durable": "fnv1a64:bc1a089ebffc99a8",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tauten.publish.terminal": "fnv1a64:274e37b4892bf2cb",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:durable-too-early": "fnv1a64:49f13ba47c110f5c",
         "mutant:skip-dir-sync": "fnv1a64:7d8de2386404b7af",
@@ -28007,7 +28007,7 @@
       "witness": "Tauten.Durable.posix_satisfies",
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:17358a246733d550",
+      "fingerprint": "fnv1a64:a7f514fae1bb0647",
       "inputs": {
         "exact:replace-under-create-new": "fnv1a64:824c998101304d9a",
         "lean:binding.Binding": "fnv1a64:2a91811d3cca45b4",
@@ -28266,10 +28266,10 @@
         "lean:tauten.publish.durable": "fnv1a64:bc1a089ebffc99a8",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tauten.publish.terminal": "fnv1a64:274e37b4892bf2cb",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:replace-under-create-new": "fnv1a64:57ef18d2dde00af1",
         "proof:Tauten/Durable.lean": "fnv1a64:f684e031844c3788",
@@ -28348,7 +28348,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:f53cb244eb3918bb",
+      "fingerprint": "fnv1a64:d6b1f28875f6fe88",
       "inputs": {
         "exact:stale-accepted": "fnv1a64:824c998101304d9a",
         "exact:stamp-ignored": "fnv1a64:824c998101304d9a",
@@ -28508,11 +28508,11 @@
         "lean:tauten.origin.Stamped": "fnv1a64:0e62b7d058beb4ef",
         "lean:tauten.origin.Stamped.verify": "fnv1a64:0aad9b7c77577770",
         "lean:tauten.origin.Versioned": "fnv1a64:e96ac8d557342a88",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:crates/tauten-macros/Cargo.toml": "fnv1a64:c0a5993c2666d44a",
         "manifest:crates/tauten-proof-instances/Cargo.toml": "fnv1a64:a67d52f0b1da5ac9",
-        "manifest:crates/tauten/Cargo.toml": "fnv1a64:d9cd157234c90df7",
+        "manifest:crates/tauten/Cargo.toml": "fnv1a64:fd315ad1acf3903f",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:stale-accepted": "fnv1a64:503912637a69f941",
         "mutant:stamp-ignored": "fnv1a64:0334d8fb9997dda3",
@@ -28604,7 +28604,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:layer-strict": "fnv1a64:824c998101304d9a",
         "lean:contracts.OpError": "fnv1a64:8f5997720f293e86",
@@ -28775,7 +28775,7 @@
         "lean:tauten.error.RefineError.new": "fnv1a64:7f7a5539d6ff4f6c",
         "lean:tauten.origin.Proposition": "fnv1a64:0827d90cdfa2da4e",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:layer-strict": "fnv1a64:f0d076e1f326d426",
@@ -28846,7 +28846,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:layer-inverted": "fnv1a64:824c998101304d9a",
         "exact:unknown-layer-clean": "fnv1a64:824c998101304d9a",
@@ -29020,7 +29020,7 @@
         "lean:tauten.error.RefineError.new": "fnv1a64:7f7a5539d6ff4f6c",
         "lean:tauten.origin.Proposition": "fnv1a64:0827d90cdfa2da4e",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:layer-inverted": "fnv1a64:40257a298c67d021",
@@ -29098,7 +29098,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:d843d1d1f36a6e79",
+      "fingerprint": "fnv1a64:053e79b37ac3e10b",
       "inputs": {
         "exact:inherit-ignores-version": "fnv1a64:824c998101304d9a",
         "exact:inherit-strengthens": "fnv1a64:824c998101304d9a",
@@ -29410,7 +29410,7 @@
         "lean:tauten.publish.Phase": "fnv1a64:215496e080bfee67",
         "lean:tauten.publish.step": "fnv1a64:bd84cb3bec3eb3db",
         "lean:tiers.Tier": "fnv1a64:53087a40e6ca99b4",
-        "manifest:Cargo.toml": "fnv1a64:0209d15e92f5605d",
+        "manifest:Cargo.toml": "fnv1a64:b5a79ca72636c277",
         "manifest:crates/tauten-check-kernel/Cargo.toml": "fnv1a64:9be8876ac27a9fff",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:inherit-ignores-version": "fnv1a64:586aee8656bf95ef",
@@ -29475,5 +29475,5 @@
       ]
     }
   ],
-  "commit": "7999b3f8806983e52be9b7cf4720c2cd4b46b31c"
+  "commit": "a4d5e20ed0beb97ef4290538f4e00793379bdc1f"
 }
