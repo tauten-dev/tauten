@@ -38,6 +38,34 @@
 
 ### Added
 
+- **A lock on the shape of persisted types, with recorded dispositions**
+  (#113; RFC `2026-11-30-persisted-shape-lock`; the lock half of #25). A
+  project declares the items written to a store that outlives one run
+  (`[[workspace.metadata.tauten.persisted]]`: `name`, `items` as
+  `path.rs::Item` or a whole file, `codec` packages). tauten fingerprints
+  each item as written (attributes except doc comments, generics, fields
+  and variants in order with their attributes, names and types; not
+  visibility, comments or formatting) and each codec package's version in
+  `Cargo.lock`, and commits them in `tauten-persisted.lock`. A declared
+  shape that no longer matches is **TAU-R005** (deny in every tier, workspace
+  scope, so `--package` lists it as not run) until
+  `cargo tauten persisted --accept <name> --disposition
+  <identical|rewritten|migrated> --reason "..."` records what happens to the
+  bytes already written (`--disposition retired` for a removed declaration;
+  `--record` locks new entries and is refused while one changed;
+  `cargo tauten persisted` alone prints the status and exits 1 unless
+  current). A project that declares nothing sees no change. No new kernel
+  function: "the lock is current" is `binding::fresh`, "the last step is the
+  shape the lock holds" is `binding::same_bytes`, "the lock may be rewritten"
+  is `registry::conserves` with the disposition as the amendment
+  (`registry::kept` refuses one for an entry that did not change), an entry
+  tauten could not read is never clean (`rule::clean`) and the lock's format
+  version is `version::admit`. The scanner is tested, not proved, and is the
+  named condition `SHAPE.source-determines-bytes` (`proofs/TRUST.md`); it
+  does not see the definition of a field's type unless declared, macro
+  output, hand-written `Serialize` impls unless their file is declared, or
+  active `cfg` branches. The agent profile gains a paragraph, so TAU-R004
+  asks for `cargo tauten init --refresh-profile`.
 - **Subsumption under the allocation bound** (#89, RFC
   2026-11-30-subsumption-under-allocation-bound). A function that grows a
   `Vec` can never have an unconditional `total` theorem (the Aeneas model of

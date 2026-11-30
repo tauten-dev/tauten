@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "generated_by": "cargo tauten persisted",
+  "entries": [
+    {
+      "name": "receipt",
+      "inputs": {
+        "item:store/src/lib.rs::Kind": "3138c22ab7fe805f",
+        "item:store/src/lib.rs::Receipt": "44461ff1b78f74a8"
+      },
+      "history": [
+        {
+          "disposition": "initial",
+          "to": "5221cff8423fd99e"
+        }
+      ]
+    }
+  ]
+}

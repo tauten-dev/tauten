@@ -107,8 +107,9 @@ mod package {
         let text = stdout(&human);
         let last = text.lines().last().expect("a last line");
         assert!(
-            last.starts_with("not run (package selection): TAU-H001, TAU-T001, TAU-T002; ")
-                && last.ends_with(" other crate(s)"),
+            last.starts_with(
+                "not run (package selection): TAU-H001, TAU-R005, TAU-T001, TAU-T002; "
+            ) && last.ends_with(" other crate(s)"),
             "{text}"
         );
 
@@ -127,7 +128,7 @@ mod package {
         let last = json.last().expect("a last line");
         assert_eq!(
             last["not_run"],
-            serde_json::json!(["TAU-H001", "TAU-T001", "TAU-T002"])
+            serde_json::json!(["TAU-H001", "TAU-R005", "TAU-T001", "TAU-T002"])
         );
         assert_eq!(last["reason"], "package selection");
         assert!(last["crates_not_run"].as_u64().expect("count") > 0);

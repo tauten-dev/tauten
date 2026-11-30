@@ -1,0 +1,15 @@
+# TAU-R005 accept case: one persisted entry, locked, and unchanged since.
+# (`fixtures/rej-persisted` is the same workspace after a field was added.)
+[workspace]
+resolver = "3"
+members = ["store"]
+
+[profile.release]
+overflow-checks = true
+
+[[workspace.metadata.tauten.persisted]]
+name = "receipt"
+items = [
+  "store/src/lib.rs::Receipt",
+  "store/src/lib.rs::Kind",
+]

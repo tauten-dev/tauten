@@ -160,6 +160,27 @@ contract, trusted and documented on `Marked`, not checked. Tested, not
 proved: every scanner that turns
 source or manifests into those facts, and the rendering.
 
+## Persisted shapes (TAU-R005)
+
+The lock on persisted types (`tauten-persisted.lock`, #113) adds no kernel
+function. "The lock is current" is `binding::fresh` over the declared inputs,
+"its last step is the shape it holds" is `binding::same_bytes`, "it may be
+rewritten" is `registry::conserves` with the disposition as the amendment
+(`registry::kept` refuses a disposition for an unchanged entry), an entry
+that could not be read is never clean (`rule::clean`) and the file's format
+version is `version::admit`. Named condition, `SHAPE.source-determines-bytes`:
+the bytes a declared type is written as are a function of the declared items
+as written (their attributes except doc comments, generics, and fields or
+variants in order with attributes, names and types) and of the listed codec
+packages at their `Cargo.lock` versions. It breaks for: a field whose type is
+defined elsewhere and not declared, items or fields a macro generates, a
+hand-written `Serialize`/`Deserialize` whose file is not declared whole,
+`cfg` branches (all are read, none is selected), and anything not declared.
+The scanner (`syn`, `tauten_check::persisted`), the reader of `Cargo.lock`
+and the writer of the lock are tested, not proved. A disposition is a
+statement by whoever recorded it, reviewed in the lock's diff; tauten does
+not check that it is true. Conservation is relative to the committed lock.
+
 ## What tauten's own proofs additionally trust
 
 - Interning in the shell (`baseline::Interned`, `profile::validate`):

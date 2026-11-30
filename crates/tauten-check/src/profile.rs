@@ -13,7 +13,7 @@ use crate::tier::{Level, Tier};
 pub const EMITTED_BY_CODE: &[&str] = &[
     "TAU-A002", "TAU-K003", "TAU-X001", "TAU-R001", "TAU-S002", "TAU-T001", "TAU-T002", "TAU-T003",
     "TAU-X002", "TAU-X003", "TAU-X004", "TAU-R002", "TAU-H001", "TAU-K004", "TAU-T004", "TAU-R003",
-    "TAU-R004",
+    "TAU-R004", "TAU-R005",
 ];
 
 /// The profile shipped with this version of tauten.

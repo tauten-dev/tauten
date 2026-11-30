@@ -1,0 +1,15 @@
+# TAU-R005 reject case: a persisted shape gained a field after it was locked,
+# with no disposition recorded. (`fixtures/persisted` is the accept case.)
+[workspace]
+resolver = "3"
+members = ["store"]
+
+[profile.release]
+overflow-checks = true
+
+[[workspace.metadata.tauten.persisted]]
+name = "receipt"
+items = [
+  "store/src/lib.rs::Receipt",
+  "store/src/lib.rs::Kind",
+]

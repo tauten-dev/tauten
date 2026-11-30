@@ -48,6 +48,7 @@
 | [TAU-R002](#tau-r002) | Recorded proof claims are not weakened | deny | deny | deny | yes | never | Tauten | yes |
 | [TAU-R003](#tau-r003) | The proof record is stale | deny | deny | deny | yes | never | Tauten | yes |
 | [TAU-R004](#tau-r004) | The committed agent profile is the running CLI's | warn | warn | warn | yes | never | Tauten | yes |
+| [TAU-R005](#tau-r005) | A persisted shape changed without a recorded disposition | deny | deny | deny | yes | never | Tauten | yes |
 
 In `kernel` crates no profile rule admits exceptions (TAU-X004). "Tests: no" means the rule is not applied to test targets. A rule is *complete* when it misses no violation among the inputs it sees; each rule below states exactly what it decides, what it reads and what it does not see. An incomplete rule is a heuristic and never blocks, and an input a rule could not read is never reported clean (both proved: `tauten_check_kernel::rule`). Only complete rules are called enforced.
 
@@ -822,3 +823,19 @@ Family: obligation. Sees: record. Complete: yes.
 **Does not see:** Only the file `AGENTS.tauten.md` at the workspace root; copies of the profile under other names are not read.
 
 Reject fixtures: `crates/cargo-tauten/tests/init.rs`
+
+## TAU-R005
+
+**A persisted shape changed without a recorded disposition**
+
+A project declares the Rust items that are written to a store that outlives one run (`[[workspace.metadata.tauten.persisted]]`: `name`, `items`, `codec`). tauten fingerprints each item as written (its attributes except doc comments, generics, and each field or variant in order with its attributes, name and type; not visibility, comments or formatting; a whole file means every item in it) and the version of each listed codec package in Cargo.lock, and commits them in tauten-persisted.lock. When a declared shape no longer matches its lock entry, old data was written under a shape the code no longer has, and nothing has said what becomes of it. The lock is current when the proved binding::fresh says the declared inputs are exactly the locked ones, and its last recorded step is the shape it holds (the proved binding::same_bytes). It is rewritten only by `cargo tauten persisted`, whose decision is the proved registry::conserves with the disposition as the amendment (registry::kept refuses a disposition for an entry that did not change); an entry or a declared item tauten could not read is never clean (the proved rule::clean). A disposition (identical, rewritten, migrated, retired) is a dated statement by whoever recorded it, reviewed in the lock's diff; tauten does not check that it is true. The fingerprints come from a tested scanner, trusted as the condition `SHAPE.source-determines-bytes` (proofs/TRUST.md).
+
+**Fix:** Decide what happens to the bytes already written, then record it: `cargo tauten persisted --accept <name> --disposition <identical|rewritten|migrated> --reason "..."` (`--record` locks a new entry; `--disposition retired` for a removed declaration), and commit tauten-persisted.lock.
+
+**Decides:** Every declared persisted shape equals its locked shape, or its change is recorded with a disposition.
+
+Family: obligation. Sees: record. Complete: yes.
+
+**Does not see:** The definition of a type a field mentions, unless that type is itself declared; items or fields that a macro generates; a hand-written Serialize or Deserialize implementation unless its file is declared as a whole; which cfg branches are active; anything not declared; the committed lock itself (its diff, and each disposition, is reviewed).
+
+Reject fixtures: `fixtures/rej-persisted`, `fixtures/persisted`
