@@ -128,6 +128,11 @@ pub struct Diagnostic {
     /// see [`crate::proofs`]); such a finding never fails the check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subsumed_by: Option<String>,
+    /// The assumptions a subsumed finding rests on, when its proof is stated
+    /// under them (`ALLOC.object-size`): the finding is subsumed *under*
+    /// them, counted apart from an unconditional subsumption.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subsumed_under: Vec<String>,
     /// The rule this error is owed to: its only reason to be an error is
     /// that the proof record is stale (TAU-R003); it stays an error.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -162,6 +167,7 @@ impl Diagnostic {
             enforced_by: rule.enforced_by,
             source: "tauten".to_owned(),
             subsumed_by: None,
+            subsumed_under: Vec::new(),
             owed_to: None,
             stale: None,
         }
@@ -245,6 +251,7 @@ pub fn from_compiler(
             enforced_by: EnforcedBy::Rustc,
             source: code.unwrap_or_else(|| "rustc".to_owned()),
             subsumed_by: None,
+            subsumed_under: Vec::new(),
             owed_to: None,
             stale: None,
         },

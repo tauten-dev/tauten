@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased (0.4.0)
+
+### Added
+
+- **Subsumption under the allocation bound** (#89, RFC
+  2026-11-30-subsumption-under-allocation-bound). A function that grows a
+  `Vec` can never have an unconditional `total` theorem (the Aeneas model of
+  `Vec::push` fails at `usize::MAX` elements). A `total` theorem whose only
+  hypotheses are instances of tauten's one admitted assumption,
+  `ALLOC.object-size` (`Tauten.Alloc.SliceFits` / `VecFits`, with a numeral
+  element size, over the function's own input collections, from the
+  vendored `Proofs/TautenAlloc.lean`), now credits the findings inside the
+  function as **subsumed under** that assumption: a warning, counted apart
+  (`subsumed_under` in JSON, `N subsumed under named assumptions` in the
+  summary, `proved under named assumptions` in `obligations`), never
+  called proved. A theorem with any other hypothesis grants no credit; an
+  unconditional total theorem is credited exactly as before; a project that
+  declares no assumption sees the same output. The decisions are the
+  proved kernel's: `outcome::total_ok` (nine theorems of the RFC's table,
+  `total_ok_spec`, `unnamed_hypothesis_never_total`, `under_needs_admitted`,
+  `total_ok_undeclared_and_total`), `subsume::ground` and `subsume::credit`
+  (`ground_spec`, `unconditional_iff`, `assumed_iff`,
+  `unadmitted_never_grounds`, `credit_spec`, `credit_agrees_with_standing`,
+  `assumed_never_plain`, `none_never_credits`, `credit_examples`), with
+  mutants. A claim opts in with `assumes = ["ALLOC.object-size"]`, the
+  witness `Tauten.Alloc.satisfiable` and `total` naming the theorem; it
+  gets no credit when it declares any other assumption or when its
+  `TautenAlloc.lean` is not byte-identical to the running CLI's. The element
+  size literal is reviewed text (the file says how to make the compiler
+  decide it). `init --proofs` writes `Proofs/TautenAlloc.lean`; the
+  template `Audit.lean` prints `TOTAL-UNDER <theorem> <f> [IDs]` and the
+  gate passes it on as the `total` event with an `under` key.
+
 ## 0.3.0 (2026-11-29)
 
 ### Added

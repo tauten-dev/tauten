@@ -73,6 +73,39 @@ pub const fn passed(stage: Stage) -> bool {
     }
 }
 
+/// What the audit found about the theorem a claim names as `total`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shape {
+    /// `∀ args, f args ⦃ _ ⦄`, no hypothesis.
+    Total,
+    /// The same, where every hypothesis is an instance of a named
+    /// assumption over one of the function's own input collections.
+    TotalUnder,
+    /// Anything else: absent, another hypothesis, not a triple about `f`
+    /// applied to exactly its arguments.
+    Other,
+}
+
+/// Whether a claim's `total` is accepted (the `total` fact of [`Facts`]).
+///
+/// `declared`: the claim names a `total` theorem. `assumes`: it declares at
+/// least one named assumption. `admitted`: every assumption it declares is
+/// one tauten admits for subsumption, in tauten's own definition. A claim
+/// with no `total` is fine; a theorem with any other hypothesis is never
+/// accepted.
+#[must_use]
+pub const fn total_ok(declared: bool, shape: Shape, assumes: bool, admitted: bool) -> bool {
+    if !declared {
+        true
+    } else {
+        match shape {
+            Shape::Total => true,
+            Shape::TotalUnder => assumes && admitted,
+            Shape::Other => false,
+        }
+    }
+}
+
 /// The outcome: the first failure in gate order, or [`Outcome::Proved`].
 #[must_use]
 pub const fn outcome(f: Facts) -> Outcome {
@@ -170,5 +203,20 @@ mod tests {
             }),
             Outcome::Drift
         );
+    }
+
+    #[test]
+    fn total_is_accepted_by_shape() {
+        use Shape::{Other, Total, TotalUnder};
+        // No `total` theorem: nothing to refuse.
+        assert!(total_ok(false, Other, false, false));
+        // An unconditional theorem is accepted whatever the claim declares.
+        assert!(total_ok(true, Total, false, false));
+        // Over assumption instances: only with declared, admitted assumptions.
+        assert!(total_ok(true, TotalUnder, true, true));
+        assert!(!total_ok(true, TotalUnder, true, false));
+        assert!(!total_ok(true, TotalUnder, false, true));
+        // Any other hypothesis: never.
+        assert!(!total_ok(true, Other, true, true));
     }
 }

@@ -16,6 +16,13 @@ out-of-bounds access, terminates) for every input: `totalOver` returns `f`.
 A theorem whose conclusion is a triple about `f`, with or without
 hypotheses, has `f` as its `subjectOf`.
 
+A theorem `∀ x₁ … xₙ, H₁ → … → Hₖ → f x₁ … xₙ ⦃ _ ⦄` (k ≥ 1) whose every
+hypothesis is an allocation-bound instance (`Tauten.Alloc.SliceFits` or
+`VecFits`, from the vendored `TautenAlloc.lean`, with a numeral element size,
+over one of the `xᵢ` or a chain of structure projections of one) states that
+`f` never fails for every input whose collections obey the allocation bound
+Rust guarantees: `totalUnder` returns `f` and the assumption IDs.
+
 `Tauten.Total.report` prints, per extracted function that is the subject of
 some theorem of the library, `TOTAL <f> (<theorem>)` when some theorem is
 total over it, else `SPEC <f>` (covered only under hypotheses). It decides
@@ -55,6 +62,73 @@ def totalOver (type : Expr) : MetaM (Option Name) :=
     for (arg, x) in args.zip xs do
       unless arg == x do return none
     return some fn.constName!
+
+/-- Whether `e` is one of the theorem's bound variables or a chain of
+structure projections of one: an input of the function, never a computed
+term (so the bound cannot be used to state an arithmetic precondition). -/
+partial def isInput (env : Environment) (xs : Array Expr) (e : Expr) : Bool :=
+  match e with
+  | .fvar _ => xs.contains e
+  | .proj _ _ s => isInput env xs s
+  | _ =>
+    let fn := e.getAppFn
+    if fn.isConst then
+      match env.getProjectionFnInfo? fn.constName! with
+      | some info => e.getAppNumArgs == info.numParams + 1 && isInput env xs e.appArg!
+      | none => false
+    else false
+
+/-- The assumption ID of an allocation-bound hypothesis: its head is
+`Tauten.Alloc.SliceFits` or `Tauten.Alloc.VecFits` as declared in the
+vendored module `TautenAlloc`, its element size is a numeral and its
+collection is an input of the function (`isInput`). -/
+def allocHypothesis (env : Environment) (xs : Array Expr) (h : Expr) : MetaM (Option String) := do
+  let fn := h.getAppFn
+  unless fn.isConst do return none
+  let head := fn.constName!
+  let known := ["Tauten.Alloc.SliceFits", "Tauten.Alloc.VecFits"]
+  unless known.contains head.toString do return none
+  match env.getModuleIdxFor? head with
+  | some idx =>
+    match env.header.moduleNames[idx.toNat]! with
+    | .str _ last => unless last == "TautenAlloc" do return none
+    | _ => return none
+  | none => return none
+  let args := h.getAppArgs
+  unless args.size == 3 do return none
+  unless (← getNatValue? args[1]!).isSome do return none
+  unless isInput env xs args[2]! do return none
+  return some "ALLOC.object-size"
+
+/-- The function a theorem states never fails for every input that obeys the
+allocation bound, if it has that shape: every hypothesis is an allocation
+instance over an input (`allocHypothesis`), at least one, and `f` is applied
+to exactly the non-proposition variables. Returns `f` and the assumption IDs.
+Any other hypothesis gives `none`. -/
+def totalUnder (env : Environment) (type : Expr) : MetaM (Option (Name × Array String)) :=
+  forallTelescope type fun xs body => do
+    let mut vars : Array Expr := #[]
+    let mut ids : Array String := #[]
+    let mut hyps := 0
+    for x in xs do
+      let t ← inferType x
+      if ← isProp t then
+        match ← allocHypothesis env xs t with
+        | some id =>
+          hyps := hyps + 1
+          unless ids.contains id do ids := ids.push id
+        | none => return none
+      else vars := vars.push x
+    if hyps == 0 then return none
+    unless body.isAppOfArity ``Aeneas.Std.WP.spec 3 do return none
+    let program := body.getAppArgs[1]!
+    let fn := program.getAppFn
+    unless fn.isConst do return none
+    let args := program.getAppArgs
+    unless args.size == vars.size do return none
+    for (arg, x) in args.zip vars do
+      unless arg == x do return none
+    return some (fn.constName!, ids)
 
 /-- The extracted function a theorem's conclusion is a triple about (`… ⦃ _ ⦄`
 over an application of a constant), whatever its hypotheses. -/

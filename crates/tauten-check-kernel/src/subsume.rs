@@ -7,6 +7,7 @@
 //! as subsumed by the proof instead of as errors. Everything else is
 //! reported as before.
 
+use crate::badge::Badge;
 use crate::tiers::Tier;
 
 /// What a finding is about, as far as a proof can subsume it.
@@ -80,6 +81,86 @@ pub const fn standing(
     }
 }
 
+/// What a recorded claim may ground a subsumption on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ground {
+    /// Proved with no assumption, with a `total` theorem.
+    Unconditional,
+    /// Proved under only the assumptions tauten admits for subsumption,
+    /// with a `total` theorem over them.
+    Assumed,
+    /// Nothing.
+    None,
+}
+
+/// What a recorded claim grounds: `Unconditional` for `(Proved, total)`,
+/// `Assumed` for `(ProvedUnder, total, admitted)`, `None` otherwise.
+/// `earned` is the claim's badge, judged as if the record were fresh;
+/// `total`: the claim names a `total` theorem; `admitted`: every assumption
+/// it declares is admitted.
+#[must_use]
+pub const fn ground(earned: Badge, total: bool, admitted: bool) -> Ground {
+    match earned {
+        Badge::Proved => {
+            if total {
+                Ground::Unconditional
+            } else {
+                Ground::None
+            }
+        }
+        Badge::ProvedUnder => {
+            if total && admitted {
+                Ground::Assumed
+            } else {
+                Ground::None
+            }
+        }
+        Badge::ModelProved
+        | Badge::Bounded
+        | Badge::Tested
+        | Badge::Reviewed
+        | Badge::Pending
+        | Badge::NotEstablished => Ground::None,
+    }
+}
+
+/// What `check` does with a finding, with the ground kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Credit {
+    /// Subsumed unconditionally (as [`Standing::Subsumed`]).
+    Subsumed,
+    /// Subsumed under the admitted assumption: never reported as plain.
+    SubsumedUnder,
+    /// As [`Standing::Owed`].
+    Owed,
+    /// As [`Standing::Open`].
+    Open,
+}
+
+/// The credit of a finding: [`standing`] with `proved` true exactly when
+/// `ground` is not `None`, with `Subsumed` split by the ground.
+#[must_use]
+pub const fn credit(
+    tier: Tier,
+    finding: Finding,
+    listed: bool,
+    ground: Ground,
+    fresh: bool,
+) -> Credit {
+    let proved = match ground {
+        Ground::Unconditional | Ground::Assumed => true,
+        Ground::None => false,
+    };
+    match standing(tier, finding, listed, proved, fresh) {
+        Standing::Subsumed => match ground {
+            Ground::Assumed => Credit::SubsumedUnder,
+            Ground::Unconditional | Ground::None => Credit::Subsumed,
+        },
+        Standing::Owed => Credit::Owed,
+        Standing::Open => Credit::Open,
+    }
+}
+
 /// Whether some recorded claim is stale: `fresh` holds one verdict per
 /// claim. False for no claims (no record, no finding).
 #[must_use]
@@ -93,4 +174,39 @@ pub fn any_stale(fresh: &[bool]) -> bool {
         i = i.saturating_add(1);
     }
     stale
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grounds() {
+        assert_eq!(ground(Badge::Proved, true, false), Ground::Unconditional);
+        assert_eq!(ground(Badge::Proved, false, true), Ground::None);
+        assert_eq!(ground(Badge::ProvedUnder, true, true), Ground::Assumed);
+        assert_eq!(ground(Badge::ProvedUnder, true, false), Ground::None);
+        assert_eq!(ground(Badge::ProvedUnder, false, true), Ground::None);
+        assert_eq!(ground(Badge::ModelProved, true, true), Ground::None);
+    }
+
+    #[test]
+    fn credits_keep_the_ground() {
+        let k = Tier::Kernel;
+        let a = Finding::Arithmetic;
+        assert_eq!(
+            credit(k, a, true, Ground::Unconditional, true),
+            Credit::Subsumed
+        );
+        assert_eq!(
+            credit(k, a, true, Ground::Assumed, true),
+            Credit::SubsumedUnder
+        );
+        assert_eq!(credit(k, a, true, Ground::Assumed, false), Credit::Owed);
+        assert_eq!(credit(k, a, true, Ground::None, false), Credit::Open);
+        assert_eq!(
+            credit(Tier::Core, a, true, Ground::Assumed, true),
+            Credit::Open
+        );
+    }
 }

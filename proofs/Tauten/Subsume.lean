@@ -14,6 +14,13 @@ subsumed into `Owed` (it would be subsumed if its claim's record were fresh:
 the site is an error only for TAU-R003) and `Open`. `any_stale` says whether
 some claim's record is stale.
 
+`ground` and `credit` (RFC 2026-11-30 subsumption under the allocation
+bound) say what a recorded claim may ground: `Unconditional` for a proved
+claim with a `total` theorem (today's rule), `Assumed` for a claim proved
+under only admitted assumptions with a `total` theorem over them, `None`
+otherwise; `credit` is `standing` with the ground kept, so a site subsumed
+under an assumption is never reported as plainly subsumed.
+
 Trusted, not proved (`docs/proofs/README.md`, `proofs/TRUST.md`): that the
 shell finds the enclosing function correctly, computes `fresh` from the
 fingerprint recorded by `cargo tauten proofs`, and sets `proved` only for
@@ -130,5 +137,96 @@ theorem any_stale_iff (fresh : Slice Bool) :
   · intro s i h
     have hlt : ¬ i < Slice.len fresh := by scalar_tac
     simp only [subsume.any_stale_loop.body, hlt, ite_false, WP.spec_ok]
+
+/-! ## What a recorded claim grounds, and the credit (RFC 2026-11-30) -/
+
+/-- The specification of `ground`. -/
+def groundN (b : badge.Badge) (total admitted : Bool) : subsume.Ground :=
+  match b with
+  | .Proved => if total then .Unconditional else .None
+  | .ProvedUnder => if total && admitted then .Assumed else .None
+  | _ => .None
+
+/-- The full case table. Never fails. -/
+theorem ground_spec (b : badge.Badge) (t m : Bool) :
+    subsume.ground b t m = ok (groundN b t m) := by
+  cases b <;> cases t <;> cases m <;> simp [subsume.ground, groundN]
+
+/-- `Unconditional` is today's rule: a proved claim with a `total` theorem. -/
+theorem unconditional_iff (b : badge.Badge) (t m : Bool) :
+    subsume.ground b t m = ok .Unconditional ↔ b = .Proved ∧ t = true := by
+  cases b <;> cases t <;> cases m <;> simp [subsume.ground]
+
+/-- `Assumed`: proved under assumptions, with a `total` theorem, all admitted. -/
+theorem assumed_iff (b : badge.Badge) (t m : Bool) :
+    subsume.ground b t m = ok .Assumed ↔ b = .ProvedUnder ∧ t = true ∧ m = true := by
+  cases b <;> cases t <;> cases m <;> simp [subsume.ground]
+
+/-- A claim that declares an assumption that is not admitted never grounds
+an assumed credit: it grounds what it would without the assumption (nothing,
+for a `proved-under` claim) or is unconditional. -/
+theorem unadmitted_never_grounds (b : badge.Badge) (t : Bool) :
+    subsume.ground b t false = ok .Unconditional ∨ subsume.ground b t false = ok .None := by
+  cases b <;> cases t <;> simp [subsume.ground]
+
+/-- The ground as the `proved` argument of `standing`. -/
+def provedOf : subsume.Ground → Bool
+  | .Unconditional => true
+  | .Assumed => true
+  | .None => false
+
+/-- The credit a standing gives, for a ground. -/
+def creditN (t : tiers.Tier) (f : subsume.Finding) (listed : Bool) (g : subsume.Ground)
+    (fresh : Bool) : subsume.Credit :=
+  if eligible t f listed (provedOf g) then
+    (if fresh then
+      (match g with | .Assumed => .SubsumedUnder | _ => .Subsumed)
+     else .Owed)
+  else .Open
+
+/-- The full case table. Never fails. -/
+theorem credit_spec (t : tiers.Tier) (f : subsume.Finding) (listed : Bool) (g : subsume.Ground)
+    (fresh : Bool) :
+    subsume.credit t f listed g fresh = ok (creditN t f listed g fresh) := by
+  cases t <;> cases f <;> cases listed <;> cases g <;> cases fresh <;>
+    simp [subsume.credit, subsume.standing, subsume.subsumes, creditN, eligible, provedOf,
+      isKernelTier, isPanicFinding]
+
+/-- The standing as a credit. -/
+def creditOf : subsume.Standing → subsume.Credit
+  | .Subsumed => .Subsumed
+  | .Owed => .Owed
+  | .Open => .Open
+
+/-- Without an assumed ground, `credit` is `standing` with `proved` true for
+an unconditional ground: today's verdicts are unchanged for every claim
+without an admitted assumption. -/
+theorem credit_agrees_with_standing (t : tiers.Tier) (f : subsume.Finding) (listed : Bool)
+    (g : subsume.Ground) (fresh : Bool) (h : g ≠ .Assumed) :
+    ∃ s, subsume.standing t f listed (provedOf g) fresh = ok s ∧
+      subsume.credit t f listed g fresh = ok (creditOf s) := by
+  cases t <;> cases f <;> cases listed <;> cases g <;> cases fresh <;>
+    simp_all [subsume.credit, subsume.standing, subsume.subsumes, provedOf, creditOf]
+
+/-- The weaker label is never dropped: an assumed ground is never credited
+as plainly subsumed. -/
+theorem assumed_never_plain (t : tiers.Tier) (f : subsume.Finding) (listed fresh : Bool) :
+    subsume.credit t f listed .Assumed fresh ≠ ok .Subsumed := by
+  cases t <;> cases f <;> cases listed <;> cases fresh <;>
+    simp [subsume.credit, subsume.standing, subsume.subsumes]
+
+/-- No ground, no credit: the site stays open, whatever the record. -/
+theorem none_never_credits (t : tiers.Tier) (f : subsume.Finding) (listed fresh : Bool) :
+    subsume.credit t f listed .None fresh = ok .Open := by
+  cases t <;> cases f <;> cases listed <;> cases fresh <;>
+    simp [subsume.credit, subsume.standing, subsume.subsumes]
+
+/-- Non-vacuity: both grounds credit a fresh listed arithmetic site in a
+kernel crate, with their own labels. -/
+theorem credit_examples :
+    subsume.credit .Kernel .Arithmetic true .Unconditional true = ok .Subsumed ∧
+    subsume.credit .Kernel .Arithmetic true .Assumed true = ok .SubsumedUnder ∧
+    subsume.credit .Kernel .Indexing true .Assumed false = ok .Owed := by
+  simp [subsume.credit, subsume.standing, subsume.subsumes]
 
 end Tauten.Kernel

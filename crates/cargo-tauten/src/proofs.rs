@@ -411,6 +411,7 @@ fn run_in(
     let attempt_only = own && !report.started();
     report.changed_during_run = !proofs::unchanged(&before, &fingerprints(ws, &file)?);
     report.expected_direct = proofs::expected_direct(&file);
+    report.alloc_module = alloc_module(root);
     if let Some(plan) = &plan {
         if level == Level::Ship {
             eprintln!(
@@ -1208,6 +1209,7 @@ pub fn try_run(ws: &Loaded, theorems: &[String], mutants: &[String]) -> Result<E
         return Ok(ExitCode::FAILURE);
     }
     report.expected_direct = proofs::expected_direct(&file);
+    report.alloc_module = alloc_module(root);
     let mut all = true;
     for claim in &affected {
         let (outcome, detail) = proofs::outcome(claim, &report);
@@ -1809,6 +1811,39 @@ pub struct RecordedProofs {
     /// inherited claim is the dependency's, not this record's to keep fresh).
     verdicts: Vec<proofs::Verdict>,
     functions: BTreeMap<String, Vec<FunctionSpan>>,
+    /// The working tree's vendored `TautenAlloc.lean` ([`alloc_module`]).
+    alloc_module: Option<Vec<u8>>,
+}
+
+/// The project's vendored `TautenAlloc.lean`: the contents of the one file of
+/// that name under `proofs/` (not in `.lake`, `Extracted` or `target`), or
+/// `None` when there is none or more than one. Whether it is tauten's own is
+/// decided by [`proofs::admitted`].
+#[must_use]
+pub fn alloc_module(root: &Path) -> Option<Vec<u8>> {
+    fn walk(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if kind.is_dir() && depth < 4 && !matches!(&*name, ".lake" | "Extracted" | "target") {
+                walk(&entry.path(), depth.saturating_add(1), found);
+            } else if kind.is_file() && name == proofs::ALLOC_MODULE_FILE {
+                found.push(entry.path());
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(&root.join("proofs"), 0, &mut found);
+    match found.as_slice() {
+        [only] => fs::read(only).ok(),
+        _ => None,
+    }
 }
 
 /// Read `proofs/claims.json`, if present, and decide for each claim whether
@@ -1877,6 +1912,7 @@ pub fn load(ws: &Loaded) -> Result<Option<RecordedProofs>> {
         fresh,
         verdicts,
         functions,
+        alloc_module: alloc_module(ws.root()),
     }))
 }
 
@@ -1898,7 +1934,11 @@ pub fn subsume(diags: Vec<Diagnostic>, loaded: Option<&RecordedProofs>) -> Vec<D
         .claims
         .iter()
         .zip(&loaded.fresh)
-        .map(|(record, &fresh)| Recorded { record, fresh })
+        .map(|(record, &fresh)| Recorded {
+            record,
+            fresh,
+            admitted: proofs::admitted(&record.claim, loaded.alloc_module.as_deref()),
+        })
         .collect();
     proofs::subsume(diags, &recorded, &loaded.functions)
 }

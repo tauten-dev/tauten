@@ -94,6 +94,29 @@ production calls. Everything below is trusted, not proved.
   `proofs/Tauten/Durable.lean` (two names, durable and pending entries,
   crashes keeping either) is trusted to describe one.
 
+- Subsumption under the allocation bound (RFC 2026-11-30): `ALLOC.object-size`
+  ("no allocated object, and so no slice or `Vec` of a type whose size is at
+  least 1, occupies more than `isize::MAX` bytes") is a statement about
+  Rust and its allocator. It is trusted, listed in
+  `proofs/assumptions.toml`, and never a Lean axiom. The proved kernel
+  decides what it may credit (`outcome::total_ok`, `subsume::ground`,
+  `subsume::credit`; the list of admitted assumptions, `registry::conserves`;
+  the vendored module, `binding::same_bytes`). Trusted, not proved: the
+  audit that derives the shape of the `total` theorem (`TOTAL-UNDER`: each
+  hypothesis is `Tauten.Alloc.SliceFits` or `VecFits`, declared in a module
+  named `TautenAlloc`, with a numeral element size and a collection that is
+  a bound variable or a chain of projections of one; Lean meta code in
+  `TautenTotal.lean`, tested by one theorem per shape in
+  `fixtures/proofs-subsume`); the shell that reads the audit lines, finds
+  the one vendored `TautenAlloc.lean` under `proofs/` and compares it; that
+  the element-size literal is at most `size_of::<T>()` on every target the
+  project builds for (reviewed text; keep a `const _: () = assert!(...)`
+  next to the function); and that the model and the real execution agree
+  until a `push` the real allocator refuses. A `push` may still panic with a
+  capacity overflow or abort on allocation failure: the Aeneas model does
+  not include either, for this claim or any other, and neither is a TAU-N001
+  or TAU-P003 finding.
+
 ## What each scanner does not see (A2)
 
 Every rule in `crates/tauten-check/rules.toml` states what it reads

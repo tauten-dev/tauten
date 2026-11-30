@@ -1,5 +1,6 @@
 import Lean
 import Proofs
+import Proofs.TautenTotal
 
 /-!
 # Axiom audit and total-theorem check (tauten proofs template)
@@ -20,7 +21,16 @@ outcome per claim of `proofs/claims.toml`.
    `TOTAL <theorem> <f>`. A claim's `total` theorem must be one of these
    before `cargo tauten check` lets it subsume arithmetic and indexing
    findings.
-3. Named assumptions (`@[tauten_assumption "ID"]`, see
+3. A theorem whose only hypotheses are allocation-bound instances over the
+   function's own inputs (`Tauten.Alloc`, see `Proofs/TautenAlloc.lean`) is
+   printed as `TOTAL-UNDER <theorem> <f> [IDs]`: `f` never fails for every
+   input that obeys the bound Rust guarantees. `cargo tauten check` credits
+   it only as subsumed under that assumption.
+4. Every theorem whose conclusion is a triple `f x₁ … ⦃ _ ⦄` over an
+   extracted function, with or without hypotheses, is printed as
+   `SUBJECT <theorem> <f>`, so `cargo tauten proofs draft` can join it to its
+   function by name (it decides nothing).
+5. Named assumptions (`@[tauten_assumption "ID"]`, see
    `Proofs/TautenAssumption.lean` and the section below): each theorem's
    `PREMISES` and, for a witness, what it `ESTABLISHES`.
 -/
@@ -31,29 +41,12 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- Theorems declared in a module of the `Proofs` library. -/
 def proofTheorems (env : Environment) : Array Name :=
-  (env.constants.fold (init := (#[] : Array Name)) fun acc decl info =>
-    match env.getModuleIdxFor? decl with
-    | some idx =>
-      let module := env.header.moduleNames[idx.toNat]!
-      if (`Proofs).isPrefixOf module && info.isThm && !decl.isInternal then acc.push decl
-      else acc
-    | none => acc).qsort (fun a b => a.toString < b.toString)
+  Tauten.Total.theoremsIn env `Proofs
 
-/-- The function a theorem states never fails for every input, if it has
-that shape. -/
-def totalOver (type : Expr) : MetaM (Option Name) :=
-  forallTelescope type fun xs body => do
-    for x in xs do
-      if ← isProp (← inferType x) then return none
-    unless body.isAppOfArity ``Aeneas.Std.WP.spec 3 do return none
-    let program := body.getAppArgs[1]!
-    let fn := program.getAppFn
-    unless fn.isConst do return none
-    let args := program.getAppArgs
-    unless args.size == xs.size do return none
-    for (arg, x) in args.zip xs do
-      unless arg == x do return none
-    return some fn.constName!
+-- `totalOver` (the TOTAL shape) and `subjectOf` (the SUBJECT shape) live in
+-- `Proofs/TautenTotal.lean`, reusable on their own with any theorem
+-- namespace; this audit applies them to the `Proofs` library.
+open Tauten.Total (totalOver totalUnder subjectOf)
 
 /-! ## Named assumptions (A8)
 
@@ -136,6 +129,10 @@ def audit : CommandElabM Unit := do
     if let some info := env.find? decl then
       if let some fn ← liftTermElabM (totalOver info.type) then
         logInfo m!"TOTAL {decl} {fn}"
+      if let some (fn, ids) ← liftTermElabM (totalUnder env info.type) then
+        logInfo m!"TOTAL-UNDER {decl} {fn} {ids.toList}"
+      if let some fn ← liftTermElabM (subjectOf info.type) then
+        logInfo m!"SUBJECT {decl} {fn}"
       let (premises, established) ← liftTermElabM (assumptionFacts env info.type)
       logInfo m!"PREMISES {decl}: {premises.toList}"
       unless established.isEmpty do

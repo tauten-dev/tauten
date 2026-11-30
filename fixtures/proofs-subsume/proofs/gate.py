@@ -96,6 +96,7 @@ DECLARATION = re.compile(
 NAMESPACE = re.compile(r"^namespace\s+(?P<name>\S+)", re.M)
 AXIOMS = re.compile(r"AXIOMS (?P<name>\S+): \[(?P<axioms>[^\]]*)\]", re.S)
 TOTAL = re.compile(r"TOTAL (?P<theorem>\S+) (?P<function>\S+)")
+TOTAL_UNDER = re.compile(r"TOTAL-UNDER (?P<theorem>\S+) (?P<function>\S+) \[(?P<ids>[^\]]*)\]")
 PREMISES = re.compile(r"(?P<kind>PREMISES|ESTABLISHES) (?P<name>\S+): \[(?P<ids>[^\]]*)\]", re.S)
 SORRY_DEPENDENT = re.compile(r"SORRY_DEPENDENT (?P<name>\S+)")
 REPORTER = """
@@ -248,6 +249,11 @@ def gate() -> int:
         emit(theorem=name, status="ok" if axioms <= ALLOWED else "fail")
     for match in TOTAL.finditer(audit.stdout):
         emit(total=match.group("theorem"), function=match.group("function"))
+    for match in TOTAL_UNDER.finditer(audit.stdout):
+        # Total for every input whose collections obey the allocation bound
+        # (`Tauten.Alloc`): `under` names the assumptions.
+        ids = [i.strip() for i in match.group("ids").split(",") if i.strip()]
+        emit(total=match.group("theorem"), function=match.group("function"), under=ids)
     for match in PREMISES.finditer(audit.stdout):
         ids = [i.strip() for i in match.group("ids").split(",") if i.strip()]
         key = "premises" if match.group("kind") == "PREMISES" else "establishes"

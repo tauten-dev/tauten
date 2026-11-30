@@ -216,6 +216,60 @@ Proofs/TautenTotal.lean: OK
   use `Tauten.Total.theoremsIn env <Library>`, `totalOver` and `subjectOf`
   on a theorem's type (what the template's `Audit.lean` does).
 
+### Subsumption under the allocation bound
+
+A function that grows a `Vec` cannot have a `total` theorem with no
+hypothesis: the Aeneas model of `Vec::push` fails at `usize::MAX` elements.
+`cargo tauten init --proofs` writes a third vendored file,
+`Proofs/TautenAlloc.lean` (`Tauten.Alloc.SliceFits` and `VecFits`, tagged
+`ALLOC.object-size`), imported by `Proofs.lean`. A `total` theorem whose
+**only** hypotheses are instances of it, over the function's own input
+collections, is credited as *subsumed under* that assumption:
+
+```lean
+theorem copy_all_total (values : Slice U32) (h : SliceFits 4 values) :
+    copy_all values ⦃ _ => True ⦄
+```
+
+with `h.length_lt : values.length < Usize.max` to discharge the `push`
+room (`SliceFits.length_lt`, `VecFits.length_lt`), and in `claims.toml`
+
+```toml
+assumes = ["ALLOC.object-size"]
+witness = "Tauten.Alloc.satisfiable"
+total = "Proofs.copy_all_total"
+```
+
+- **What it means.** For inputs that obey the bound, which Rust guarantees
+  for every slice and `Vec` it can hand to the function, the translated
+  function never fails: no arithmetic or indexing site panics. The findings
+  are warnings, reported as `subsumed-under`, listed in JSON with
+  `subsumed_under`, counted apart in the summary and in `cargo tauten
+  obligations`, and never called proved.
+- **What gets no credit.** A theorem with any other hypothesis (sortedness, a
+  caller bound, a project's own assumption); a collection that is not one of
+  the function's inputs (`SliceFits 4 (f x)`); a claim that declares another
+  assumption beside `ALLOC.object-size`; a `TautenAlloc.lean` that is not
+  byte-identical to the running CLI's (the library must be named `Proofs`,
+  as in the template, since the file imports `Proofs.TautenAssumption`);
+  a record that is stale (the sites are owed to TAU-R003).
+- **The element size.** The numeral must be at most `size_of::<T>()` for the
+  Rust element type on every target the project builds for. tauten does not
+  check it; keep the compiler's check next to the function:
+
+  ```rust
+  const _: () = assert!(core::mem::size_of::<Interval>() >= 16);
+  ```
+
+- **Still possible.** A `push` can panic with a capacity overflow or abort on
+  allocation failure; the Aeneas model includes neither, for this claim or
+  any other.
+- **Vendoring by hand.** The canonical file is
+  `crates/tauten-check/lean/TautenAlloc.lean`; the audit shape (`TOTAL-UNDER`)
+  is in `Proofs/TautenTotal.lean` (`Tauten.Total.totalUnder`) and the
+  template `Audit.lean`. A gate that reads the audit lines passes `TOTAL-UNDER
+  <theorem> <f> [IDs]` on as the `total` event with `"under": [IDs]`.
+
 ## One kernel crate
 
 For a workspace with one proved `no_std` kernel crate and a large remainder

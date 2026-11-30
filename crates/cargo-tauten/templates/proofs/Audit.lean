@@ -21,11 +21,16 @@ outcome per claim of `proofs/claims.toml`.
    `TOTAL <theorem> <f>`. A claim's `total` theorem must be one of these
    before `cargo tauten check` lets it subsume arithmetic and indexing
    findings.
-3. Every theorem whose conclusion is a triple `f x₁ … ⦃ _ ⦄` over an
+3. A theorem whose only hypotheses are allocation-bound instances over the
+   function's own inputs (`Tauten.Alloc`, see `Proofs/TautenAlloc.lean`) is
+   printed as `TOTAL-UNDER <theorem> <f> [IDs]`: `f` never fails for every
+   input that obeys the bound Rust guarantees. `cargo tauten check` credits
+   it only as subsumed under that assumption.
+4. Every theorem whose conclusion is a triple `f x₁ … ⦃ _ ⦄` over an
    extracted function, with or without hypotheses, is printed as
    `SUBJECT <theorem> <f>`, so `cargo tauten proofs draft` can join it to its
    function by name (it decides nothing).
-4. Named assumptions (`@[tauten_assumption "ID"]`, see
+5. Named assumptions (`@[tauten_assumption "ID"]`, see
    `Proofs/TautenAssumption.lean` and the section below): each theorem's
    `PREMISES` and, for a witness, what it `ESTABLISHES`.
 -/
@@ -41,7 +46,7 @@ def proofTheorems (env : Environment) : Array Name :=
 -- `totalOver` (the TOTAL shape) and `subjectOf` (the SUBJECT shape) live in
 -- `Proofs/TautenTotal.lean`, reusable on their own with any theorem
 -- namespace; this audit applies them to the `Proofs` library.
-open Tauten.Total (totalOver subjectOf)
+open Tauten.Total (totalOver totalUnder subjectOf)
 
 /-! ## Named assumptions (A8)
 
@@ -124,6 +129,8 @@ def audit : CommandElabM Unit := do
     if let some info := env.find? decl then
       if let some fn ← liftTermElabM (totalOver info.type) then
         logInfo m!"TOTAL {decl} {fn}"
+      if let some (fn, ids) ← liftTermElabM (totalUnder env info.type) then
+        logInfo m!"TOTAL-UNDER {decl} {fn} {ids.toList}"
       if let some fn ← liftTermElabM (subjectOf info.type) then
         logInfo m!"SUBJECT {decl} {fn}"
       let (premises, established) ← liftTermElabM (assumptionFacts env info.type)

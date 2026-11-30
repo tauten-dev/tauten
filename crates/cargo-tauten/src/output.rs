@@ -62,6 +62,7 @@ pub fn print(diags: &[Diagnostic], options: &Options<'_>) -> Result<()> {
         .filter(|d| all_warnings || d.severity == Severity::Error);
     for d in shown {
         let label = match (d.severity, &d.subsumed_by) {
+            (_, Some(_)) if !d.subsumed_under.is_empty() => "subsumed-under",
             (_, Some(_)) => "subsumed",
             (Severity::Error, None) => "error",
             (Severity::Warning, None) => "warning",
@@ -91,11 +92,20 @@ pub fn print(diags: &[Diagnostic], options: &Options<'_>) -> Result<()> {
             )?;
         }
         if let Some(theorem) = &d.subsumed_by {
-            writeln!(
-                out,
-                "  = subsumed by proof {theorem} ({}; not an error)",
-                crate::proofs::CLAIMS_JSON
-            )?;
+            if d.subsumed_under.is_empty() {
+                writeln!(
+                    out,
+                    "  = subsumed by proof {theorem} ({}; not an error)",
+                    crate::proofs::CLAIMS_JSON
+                )?;
+            } else {
+                writeln!(
+                    out,
+                    "  = subsumed by proof {theorem} under {} ({}; not an error, and not proved: the proof rests on that assumption)",
+                    d.subsumed_under.join(", "),
+                    crate::proofs::CLAIMS_JSON
+                )?;
+            }
         } else if let Some(fix) = &d.fix {
             writeln!(out, "  = fix: {fix}")?;
         }
@@ -105,8 +115,16 @@ pub fn print(diags: &[Diagnostic], options: &Options<'_>) -> Result<()> {
         .iter()
         .filter(|d| d.severity == Severity::Error)
         .count();
-    let subsumed = diags.iter().filter(|d| d.subsumed_by.is_some()).count();
-    let warnings = diags.len().saturating_sub(errors).saturating_sub(subsumed);
+    let subsumed_all = diags.iter().filter(|d| d.subsumed_by.is_some()).count();
+    let assumed = diags
+        .iter()
+        .filter(|d| d.subsumed_by.is_some() && !d.subsumed_under.is_empty())
+        .count();
+    let subsumed = subsumed_all.saturating_sub(assumed);
+    let warnings = diags
+        .len()
+        .saturating_sub(errors)
+        .saturating_sub(subsumed_all);
     if !all_warnings && warnings > 0 {
         let mut by_rule: std::collections::BTreeMap<(&str, &str), usize> =
             std::collections::BTreeMap::new();
@@ -131,6 +149,13 @@ pub fn print(diags: &[Diagnostic], options: &Options<'_>) -> Result<()> {
             crate::proofs::CLAIMS_JSON
         )?;
     }
+    if !all_warnings && assumed > 0 {
+        writeln!(
+            out,
+            "{assumed} finding(s) subsumed under named assumptions ({}; run with --warnings to list them)",
+            crate::proofs::CLAIMS_JSON
+        )?;
+    }
     let owed = diags.iter().filter(|d| d.owed_to.is_some()).count();
     let mut summary = format!("tauten: {errors} error(s)");
     if owed > 0 {
@@ -139,6 +164,9 @@ pub fn print(diags: &[Diagnostic], options: &Options<'_>) -> Result<()> {
     summary.push_str(&format!(", {warnings} warning(s)"));
     if subsumed > 0 {
         summary.push_str(&format!(", {subsumed} subsumed by proofs"));
+    }
+    if assumed > 0 {
+        summary.push_str(&format!(", {assumed} subsumed under named assumptions"));
     }
     if baselined > 0 {
         summary.push_str(&format!(", {baselined} accepted by the baseline"));

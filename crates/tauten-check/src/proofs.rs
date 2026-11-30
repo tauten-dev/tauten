@@ -546,12 +546,18 @@ pub enum Event {
         /// `ok` or `fail`.
         status: String,
     },
-    /// The audit found that `total` states `function` never fails.
+    /// The audit found that `total` states `function` never fails: for
+    /// every input (`under` empty), or for every input whose collections obey
+    /// the named allocation-bound assumptions (`under`, the IDs of the
+    /// hypotheses it is stated over; `TOTAL-UNDER` in the audit).
     Total {
         /// Theorem name.
         total: String,
         /// Extracted Lean function.
         function: String,
+        /// The assumption IDs of the theorem's hypotheses, when it has any.
+        #[serde(default)]
+        under: Vec<String>,
     },
     /// The audit found that `theorem` concludes a triple about `subject`
     /// (`… ⦃ _ ⦄` over an application of that constant), whatever its
@@ -604,6 +610,51 @@ pub struct Report {
     /// Mutant name -> its exact expected direct failures, for the mutants
     /// of `proofs/claims.toml` that declare `direct` (#39).
     pub expected_direct: BTreeMap<String, Vec<String>>,
+    /// The project's vendored `TautenAlloc.lean`, if it has exactly one
+    /// (see [`admitted`]); without it no claim is credited under an
+    /// assumption.
+    pub alloc_module: Option<Vec<u8>>,
+}
+
+/// The assumptions tauten admits for subsumption (RFC 2026-11-30). Closed:
+/// a project cannot add to it, and a new entry is an RFC in tauten with the
+/// argument that it holds for every call whatever the caller does.
+pub const ADMITTED_ASSUMPTIONS: &[&str] = &["ALLOC.object-size"];
+
+/// The vendored module that states the admitted assumptions: tauten's own,
+/// which a project's copy must equal byte for byte.
+pub const ALLOC_MODULE: &str = include_str!("../lean/TautenAlloc.lean");
+
+/// The file name of the vendored module, wherever it is vendored.
+pub const ALLOC_MODULE_FILE: &str = "TautenAlloc.lean";
+
+/// Whether a claim's assumptions may ground a subsumption: every assumption
+/// it declares is on the admitted list ([`ADMITTED_ASSUMPTIONS`], decided by
+/// the proved [`tauten_check_kernel::registry::conserves`]) and the project's
+/// vendored module `module` is tauten's ([`ALLOC_MODULE`], decided by the
+/// proved [`tauten_check_kernel::binding::same_bytes`]).
+#[must_use]
+pub fn admitted(claim: &Claim, module: Option<&[u8]>) -> bool {
+    use tauten_check_kernel::registry::{Entry, conserves};
+    let list: Vec<Entry> = (0..ADMITTED_ASSUMPTIONS.len())
+        .map(|id| Entry { id, strength: 0 })
+        .collect();
+    let declared: Vec<Entry> = claim
+        .assumes
+        .iter()
+        .enumerate()
+        .map(|(i, a)| Entry {
+            // An ID that is not admitted gets an identifier no list entry has.
+            id: ADMITTED_ASSUMPTIONS
+                .iter()
+                .position(|x| x == a)
+                .unwrap_or_else(|| ADMITTED_ASSUMPTIONS.len().saturating_add(i)),
+            strength: 0,
+        })
+        .collect();
+    conserves(&declared, &list, &[])
+        && module
+            .is_some_and(|m| tauten_check_kernel::binding::same_bytes(m, ALLOC_MODULE.as_bytes()))
 }
 
 /// Mutant name -> `direct`, for every mutant that declares one.
@@ -676,10 +727,29 @@ impl Report {
         ok
     }
 
-    fn total_ok(&self, theorem: &str, lean: &str) -> bool {
-        self.events.iter().any(|event| {
-            matches!(event, Event::Total { total, function } if total == theorem && function == lean)
-        })
+    /// What the audit found about the claim's `total` theorem.
+    fn total_shape(&self, theorem: &str, lean: &str) -> kernel_outcome::Shape {
+        self.events
+            .iter()
+            .find_map(|event| match event {
+                Event::Total {
+                    total,
+                    function,
+                    under,
+                } if total == theorem && function == lean => Some(if under.is_empty() {
+                    kernel_outcome::Shape::Total
+                } else {
+                    kernel_outcome::Shape::TotalUnder
+                }),
+                Event::Total { .. }
+                | Event::Stage { .. }
+                | Event::Theorem { .. }
+                | Event::Subject { .. }
+                | Event::Premises { .. }
+                | Event::Establishes { .. }
+                | Event::Mutant { .. } => None,
+            })
+            .unwrap_or(kernel_outcome::Shape::Other)
     }
 
     /// The audit's derived assumption IDs: (premises of the claim's
@@ -1079,10 +1149,19 @@ pub fn outcome(claim: &Claim, report: &Report) -> (Outcome, Option<String>) {
         .into_iter()
         .find(|t| !report.theorem_ok(t));
     let assumptions_ok = report.assumptions_ok(claim);
-    let total_ok = claim
+    let shape = claim
         .total
         .as_ref()
-        .is_none_or(|total| report.total_ok(total, &claim.lean));
+        .map_or(kernel_outcome::Shape::Other, |total| {
+            report.total_shape(total, &claim.lean)
+        });
+    let is_admitted = admitted(claim, report.alloc_module.as_deref());
+    let total_ok = kernel_outcome::total_ok(
+        claim.total.is_some(),
+        shape,
+        !claim.assumes.is_empty(),
+        is_admitted,
+    );
     let survivor = claim
         .mutants
         .iter()
@@ -1159,11 +1238,21 @@ pub fn outcome(claim: &Claim, report: &Report) -> (Outcome, Option<String>) {
             } else if !kernel_control::admit(&theorems, &theorem_results) {
                 Some("a theorem was reported more than once".to_owned())
             } else {
-                claim.total.as_ref().map(|total| {
-                    format!(
-                        "{total} does not state that {} never fails for every input",
-                        claim.lean
-                    )
+                claim.total.as_ref().map(|total| match shape {
+                    kernel_outcome::Shape::TotalUnder if claim.assumes.is_empty() => format!(
+                        "{total} is stated over allocation-bound hypotheses, so the claim must declare `assumes = [\"{}\"]` (with its witness)",
+                        ADMITTED_ASSUMPTIONS.join("\", \"")
+                    ),
+                    kernel_outcome::Shape::TotalUnder => format!(
+                        "{total} is stated under {}, which is credited only when the claim declares nothing but {} and the project's {ALLOC_MODULE_FILE} is tauten's own, byte for byte",
+                        claim.assumes.join(", "),
+                        ADMITTED_ASSUMPTIONS.join(", ")
+                    ),
+                    kernel_outcome::Shape::Total | kernel_outcome::Shape::Other => format!(
+                        "{total} does not state that {} never fails for every input: it is not a triple about that function applied to exactly its arguments, or it has a hypothesis that is not an instance of an admitted assumption ({}) over one of the function's own input collections",
+                        claim.lean,
+                        ADMITTED_ASSUMPTIONS.join(", ")
+                    ),
                 })
             }
         }
@@ -1231,14 +1320,19 @@ impl Badge {
 /// it, `fresh` when its inputs are unchanged since.
 #[must_use]
 pub fn badge(claim: &Claim, outcome: Outcome, fresh: bool) -> Badge {
+    badge_of(earned(claim, outcome, fresh))
+}
+
+/// The kernel's badge of a claim ([`badge`] before it is named).
+fn earned(claim: &Claim, outcome: Outcome, fresh: bool) -> kernel_badge::Badge {
     use kernel_badge::{Method, Relation};
-    badge_of(kernel_badge::badge(
+    kernel_badge::badge(
         outcome == Outcome::Proved,
         fresh,
         Method::Lean,
         Relation::Extracted,
         !claim.assumes.is_empty(),
-    ))
+    )
 }
 
 /// One claim as recorded in `proofs/claims.json` (also the badge data).
@@ -1879,6 +1973,9 @@ pub struct Recorded<'a> {
     pub record: &'a ClaimRecord,
     /// Whether it was recorded for the current source.
     pub fresh: bool,
+    /// Whether the claim's assumptions may ground a subsumption
+    /// ([`admitted`], against the working tree's vendored module).
+    pub admitted: bool,
 }
 
 /// Marks every finding a proof subsumes: severity `warning` and
@@ -1918,22 +2015,32 @@ pub fn subsume(
             _ => kernel::Finding::Other,
         };
         let listed = record.claim.subsumes.contains(&diag.id);
-        // Only an unconditional proof subsumes: a claim proved under
-        // assumptions does not excuse a panic path. Judged as if the record
-        // were fresh (a stale one has the badge `pending`): freshness is
-        // `standing`'s own argument, and what a stale record owes is what a
-        // fresh one would have subsumed.
-        let proved = badge(&record.claim, record.outcome, true) == Badge::Proved
-            && record.claim.total.is_some();
-        match kernel::standing(tier.kernel(), finding, listed, proved, entry.fresh) {
-            kernel::Standing::Subsumed => {
+        // An unconditional proof subsumes; a claim proved under assumptions
+        // only when every one of them is admitted (`ALLOC.object-size`) and
+        // its `total` theorem is over them, and then it is subsumed *under*
+        // them, never plainly. Judged as if the record were fresh (a stale
+        // one has the badge `pending`): freshness is `credit`'s own
+        // argument, and what a stale record owes is what a fresh one would
+        // have subsumed.
+        let ground = kernel::ground(
+            earned(&record.claim, record.outcome, true),
+            record.claim.total.is_some(),
+            entry.admitted,
+        );
+        match kernel::credit(tier.kernel(), finding, listed, ground, entry.fresh) {
+            kernel::Credit::Subsumed => {
                 diag.severity = Severity::Warning;
                 diag.subsumed_by.clone_from(&record.claim.total);
             }
+            kernel::Credit::SubsumedUnder => {
+                diag.severity = Severity::Warning;
+                diag.subsumed_by.clone_from(&record.claim.total);
+                diag.subsumed_under.clone_from(&record.claim.assumes);
+            }
             // An error only because its record is stale: still an error,
             // and labelled as owed to TAU-R003.
-            kernel::Standing::Owed => diag.owed_to = Some(STALE_RECORD.to_owned()),
-            kernel::Standing::Open => {}
+            kernel::Credit::Owed => diag.owed_to = Some(STALE_RECORD.to_owned()),
+            kernel::Credit::Open => {}
         }
     }
     diags

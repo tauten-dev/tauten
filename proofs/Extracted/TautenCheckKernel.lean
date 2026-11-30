@@ -1764,8 +1764,35 @@ def outcome.passed (stage : outcome.Stage) : Result Bool := do
   | outcome.Stage.Failed => ok false
   | outcome.Stage.Absent => ok false
 
+/-- [tauten_check_kernel::outcome::Shape]
+    Source: 'crates/tauten-check-kernel/src/outcome.rs', lines 78:0-87:1
+    Visibility: public -/
+@[discriminant isize]
+inductive outcome.Shape where
+| Total : outcome.Shape
+| TotalUnder : outcome.Shape
+| Other : outcome.Shape
+
+/-- [tauten_check_kernel::outcome::total_ok]:
+    Source: 'crates/tauten-check-kernel/src/outcome.rs', lines 97:0-107:1
+    Visibility: public -/
+def outcome.total_ok
+  (declared : Bool) (shape : outcome.Shape) (assumes : Bool) (admitted : Bool)
+  :
+  Result Bool
+  := do
+  if declared
+  then
+    match shape with
+    | outcome.Shape.Total => ok true
+    | outcome.Shape.TotalUnder => if assumes
+                                  then ok admitted
+                                  else ok false
+    | outcome.Shape.Other => ok false
+  else ok true
+
 /-- [tauten_check_kernel::outcome::outcome]:
-    Source: 'crates/tauten-check-kernel/src/outcome.rs', lines 78:0-96:1
+    Source: 'crates/tauten-check-kernel/src/outcome.rs', lines 111:0-129:1
     Visibility: public -/
 def outcome.outcome (f : outcome.Facts) : Result outcome.Outcome := do
   if f.ran
@@ -1805,7 +1832,7 @@ def outcome.outcome (f : outcome.Facts) : Result outcome.Outcome := do
   else ok outcome.Outcome.ToolMissing
 
 /-- [tauten_check_kernel::outcome::of_run]:
-    Source: 'crates/tauten-check-kernel/src/outcome.rs', lines 102:0-114:1
+    Source: 'crates/tauten-check-kernel/src/outcome.rs', lines 135:0-147:1
     Visibility: public -/
 def outcome.of_run
   (stages : outcome.Facts) (theorems : Slice control.Control)
@@ -2361,7 +2388,7 @@ def span.innermost
   span.innermost_loop spans line none 0#usize
 
 /-- [tauten_check_kernel::subsume::Finding]
-    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 14:0-21:1
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 15:0-22:1
     Visibility: public -/
 @[discriminant isize]
 inductive subsume.Finding where
@@ -2370,7 +2397,7 @@ inductive subsume.Finding where
 | Other : subsume.Finding
 
 /-- [tauten_check_kernel::subsume::subsumes]:
-    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 31:0-47:1
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 32:0-48:1
     Visibility: public -/
 def subsume.subsumes
   (tier : tiers.Tier) (finding : subsume.Finding) (listed : Bool)
@@ -2399,7 +2426,7 @@ def subsume.subsumes
   else ok false
 
 /-- [tauten_check_kernel::subsume::Standing]
-    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 51:0-59:1
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 52:0-60:1
     Visibility: public -/
 @[discriminant isize]
 inductive subsume.Standing where
@@ -2408,7 +2435,7 @@ inductive subsume.Standing where
 | Open : subsume.Standing
 
 /-- [tauten_check_kernel::subsume::standing]:
-    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 67:0-81:1
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 68:0-82:1
     Visibility: public -/
 def subsume.standing
   (tier : tiers.Tier) (finding : subsume.Finding) (listed : Bool)
@@ -2424,8 +2451,75 @@ def subsume.standing
     then ok subsume.Standing.Owed
     else ok subsume.Standing.Open
 
+/-- [tauten_check_kernel::subsume::Ground]
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 86:0-94:1
+    Visibility: public -/
+@[discriminant isize]
+inductive subsume.Ground where
+| Unconditional : subsume.Ground
+| Assumed : subsume.Ground
+| None : subsume.Ground
+
+/-- [tauten_check_kernel::subsume::ground]:
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 102:0-125:1
+    Visibility: public -/
+def subsume.ground
+  (earned : badge.Badge) (total : Bool) (admitted : Bool) :
+  Result subsume.Ground
+  := do
+  match earned with
+  | badge.Badge.Proved =>
+    if total
+    then ok subsume.Ground.Unconditional
+    else ok subsume.Ground.None
+  | badge.Badge.ProvedUnder =>
+    if total
+    then if admitted
+         then ok subsume.Ground.Assumed
+         else ok subsume.Ground.None
+    else ok subsume.Ground.None
+  | badge.Badge.ModelProved => ok subsume.Ground.None
+  | badge.Badge.Bounded => ok subsume.Ground.None
+  | badge.Badge.Tested => ok subsume.Ground.None
+  | badge.Badge.Reviewed => ok subsume.Ground.None
+  | badge.Badge.Pending => ok subsume.Ground.None
+  | badge.Badge.NotEstablished => ok subsume.Ground.None
+
+/-- [tauten_check_kernel::subsume::Credit]
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 129:0-138:1
+    Visibility: public -/
+@[discriminant isize]
+inductive subsume.Credit where
+| Subsumed : subsume.Credit
+| SubsumedUnder : subsume.Credit
+| Owed : subsume.Credit
+| Open : subsume.Credit
+
+/-- [tauten_check_kernel::subsume::credit]:
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 143:0-162:1
+    Visibility: public -/
+def subsume.credit
+  (tier : tiers.Tier) (finding : subsume.Finding) (listed : Bool)
+  (ground : subsume.Ground) (fresh : Bool) :
+  Result subsume.Credit
+  := do
+  let proved ←
+    match ground with
+    | subsume.Ground.Unconditional => ok true
+    | subsume.Ground.Assumed => ok true
+    | subsume.Ground.None => ok false
+  let s ← subsume.standing tier finding listed proved fresh
+  match s with
+  | subsume.Standing.Subsumed =>
+    match ground with
+    | subsume.Ground.Unconditional => ok subsume.Credit.Subsumed
+    | subsume.Ground.Assumed => ok subsume.Credit.SubsumedUnder
+    | subsume.Ground.None => ok subsume.Credit.Subsumed
+  | subsume.Standing.Owed => ok subsume.Credit.Owed
+  | subsume.Standing.Open => ok subsume.Credit.Open
+
 /-- [tauten_check_kernel::subsume::any_stale]: loop body 0:
-    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 89:4-94:5
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 170:4-175:5
     Visibility: public -/
 @[rust_loop_body]
 def subsume.any_stale_loop.body
@@ -2448,7 +2542,7 @@ def subsume.any_stale_loop.body
   else ok (done stale)
 
 /-- [tauten_check_kernel::subsume::any_stale]: loop 0:
-    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 89:4-94:5
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 170:4-175:5
     Visibility: public -/
 @[rust_loop]
 def subsume.any_stale_loop
@@ -2458,7 +2552,7 @@ def subsume.any_stale_loop
     (stale, i)
 
 /-- [tauten_check_kernel::subsume::any_stale]:
-    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 86:0-96:1
+    Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 167:0-177:1
     Visibility: public -/
 @[reducible]
 def subsume.any_stale (fresh : Slice Bool) : Result Bool := do

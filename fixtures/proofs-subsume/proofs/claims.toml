@@ -80,3 +80,61 @@ name = "stored-wins"
 file = "sub-kernel/src/lib.rs"
 before = "if seen >= stored { seen } else { stored }"
 after = "stored"
+
+# Proved total under the allocation bound: `push` fails in the model only at
+# usize::MAX elements. Subsumed under ALLOC.object-size, never plainly.
+[[claim]]
+crate = "sub-kernel"
+file = "sub-kernel/src/lib.rs"
+function = "copy_all"
+lean = "sub_kernel.copy_all"
+theorems = ["Proofs.SubKernel.copy_all_total"]
+total = "Proofs.SubKernel.copy_all_total"
+subsumes = ["TAU-N001", "TAU-P003"]
+assumes = ["ALLOC.object-size"]
+witness = "Tauten.Alloc.satisfiable"
+mutants = ["skip-two"]
+
+# The theorem has an extra hypothesis (`x < 100`): not an admitted shape.
+[[claim]]
+crate = "sub-kernel"
+file = "sub-kernel/src/lib.rs"
+function = "bump_all"
+lean = "sub_kernel.bump_all"
+theorems = ["Proofs.SubKernel.bump_all_spec"]
+total = "Proofs.SubKernel.bump_all_spec"
+subsumes = ["TAU-N001"]
+assumes = ["ALLOC.object-size"]
+witness = "Tauten.Alloc.satisfiable"
+mutants = ["pushes-twice"]
+
+# The bound is stated over `Vec.deref v`, not over an input.
+[[claim]]
+crate = "sub-kernel"
+file = "sub-kernel/src/lib.rs"
+function = "append_deref"
+lean = "sub_kernel.append_deref"
+theorems = ["Proofs.SubKernel.append_deref_spec"]
+total = "Proofs.SubKernel.append_deref_spec"
+subsumes = ["TAU-N001"]
+assumes = ["ALLOC.object-size"]
+witness = "Tauten.Alloc.satisfiable"
+mutants = ["drops-value"]
+
+[[mutant]]
+name = "skip-two"
+file = "sub-kernel/src/lib.rs"
+before = "        i += 1;"
+after = "        i += 2;"
+
+[[mutant]]
+name = "pushes-twice"
+file = "sub-kernel/src/lib.rs"
+before = "    v.push(x + 1);"
+after = "    v.push(x + 1);\n    v.push(x + 1);"
+
+[[mutant]]
+name = "drops-value"
+file = "sub-kernel/src/lib.rs"
+before = "    v.push(x);\n    v\n"
+after = "    v.push(0);\n    v\n"

@@ -426,8 +426,17 @@ fn evidence(report: &Report) -> Result<Evidence, Vec<String>> {
                 let entry = found.audited.entry(theorem.clone()).or_insert(ok);
                 *entry = *entry && ok;
             }
-            Event::Total { total, function } => {
-                found.totals.insert((total.clone(), function.clone()));
+            // Only an unconditional total theorem is proposed as `total`: one
+            // over allocation-bound hypotheses needs `assumes` and a witness
+            // too, which a draft does not guess.
+            Event::Total {
+                total,
+                function,
+                under,
+            } => {
+                if under.is_empty() {
+                    found.totals.insert((total.clone(), function.clone()));
+                }
             }
             Event::Premises { theorem, premises } => {
                 found

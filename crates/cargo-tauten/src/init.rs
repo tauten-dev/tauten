@@ -254,6 +254,10 @@ const PROOFS_TEMPLATE: &[(&str, &str)] = &[
         include_str!("../templates/proofs/Proofs/TautenTotal.lean"),
     ),
     (
+        "proofs/Proofs/TautenAlloc.lean",
+        tauten_check::proofs::ALLOC_MODULE,
+    ),
+    (
         "proofs/Proofs/TautenAssumption.lean",
         include_str!("../templates/proofs/Proofs/TautenAssumption.lean"),
     ),

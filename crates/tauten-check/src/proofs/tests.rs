@@ -301,6 +301,7 @@ fn finding(id: &str, tier: Tier, line: u32) -> Diagnostic {
         enforced_by: EnforcedBy::Clippy,
         source: "clippy::arithmetic_side_effects".to_owned(),
         subsumed_by: None,
+        subsumed_under: Vec::new(),
         owed_to: None,
         stale: None,
     }
@@ -321,7 +322,11 @@ fn record(outcome: Outcome) -> ClaimRecord {
 
 fn run(diag: Diagnostic, record: &ClaimRecord, fresh: bool) -> Diagnostic {
     let spans = BTreeMap::from([("crates/k/src/lib.rs".to_owned(), functions(SOURCE))]);
-    let recorded = [Recorded { record, fresh }];
+    let recorded = [Recorded {
+        record,
+        fresh,
+        admitted: false,
+    }];
     subsume(vec![diag], &recorded, &spans)
         .pop()
         .expect("one diagnostic")
@@ -454,6 +459,7 @@ impl G<u16> {
         let recorded = [Recorded {
             record: claimed,
             fresh: true,
+            admitted: false,
         }];
         subsume(
             vec![finding("TAU-N001", Tier::Kernel, line)],
@@ -1308,4 +1314,203 @@ fn a_stale_record_owes_only_what_it_would_subsume() {
             .owed_to
             .is_none()
     );
+}
+
+/// Subsumption under the allocation bound (RFC 2026-11-30).
+mod alloc {
+    use super::*;
+
+    const ALLOC: &str = "ALLOC.object-size";
+
+    /// The claim of `CLAIMS`, declaring `assumes` and a witness.
+    fn under(assumes: &[&str]) -> Claim {
+        let list = assumes
+            .iter()
+            .map(|a| format!("\"{a}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let text = CLAIMS.replace("version = 1", "version = 2").replace(
+            "mutants = [\"add-wraps\"]",
+            &format!(
+                "mutants = [\"add-wraps\"]\nassumes = [{list}]\nwitness = \"K.example_holds\""
+            ),
+        );
+        ClaimsFile::parse(&text).expect("valid claims").claim[0].clone()
+    }
+
+    /// A passing report whose `total` theorem is `shape` (`under` IDs, or
+    /// none for an unconditional one), assuming `premises`.
+    fn report(under: &[&str], premises: &[&str], established: &[&str]) -> Report {
+        let mut r = assumed(premises, established);
+        r.events.retain(|e| !matches!(e, Event::Total { .. }));
+        let ids = under
+            .iter()
+            .map(|i| format!("\"{i}\""))
+            .collect::<Vec<_>>()
+            .join(",");
+        with(
+            &r,
+            &format!(r#"{{"total":"K.add_total","function":"k.add","under":[{ids}]}}"#),
+        )
+    }
+
+    fn module(bytes: &[u8]) -> Option<Vec<u8>> {
+        Some(bytes.to_vec())
+    }
+
+    #[test]
+    fn the_shipped_module_states_the_admitted_assumption() {
+        // The module's attribute strings are the admitted IDs.
+        for id in ADMITTED_ASSUMPTIONS {
+            assert!(ALLOC_MODULE.contains(&format!("@[tauten_assumption \"{id}\"]")));
+        }
+        assert!(ALLOC_MODULE.contains("def SliceFits") && ALLOC_MODULE.contains("def VecFits"));
+    }
+
+    #[test]
+    fn admission_needs_the_list_and_the_modules_bytes() {
+        let own = ALLOC_MODULE.as_bytes();
+        assert!(admitted(&under(&[ALLOC]), Some(own)));
+        // Another assumption beside it, or instead of it: not admitted.
+        assert!(!admitted(&under(&[ALLOC, "FS.rename-atomic"]), Some(own)));
+        assert!(!admitted(&under(&["FS.rename-atomic"]), Some(own)));
+        // No module, or an edited one: not admitted.
+        assert!(!admitted(&under(&[ALLOC]), None));
+        let mut edited = own.to_vec();
+        edited.extend_from_slice(b"\n-- edited\n");
+        assert!(!admitted(&under(&[ALLOC]), Some(&edited)));
+    }
+
+    #[test]
+    fn a_total_theorem_over_allocation_hypotheses_needs_an_admitted_claim() {
+        let own = ALLOC_MODULE.as_bytes();
+        let ok = |claim: &Claim, report: &Report| outcome(claim, report).0;
+        let mut r = report(&[ALLOC], &[ALLOC], &[ALLOC]);
+        r.alloc_module = module(own);
+        assert_eq!(ok(&under(&[ALLOC]), &r), Outcome::Proved);
+        // Without the module, or with an edited one: audit-failed, with a reason.
+        r.alloc_module = None;
+        let (o, why) = outcome(&under(&[ALLOC]), &r);
+        assert_eq!(o, Outcome::AuditFailed);
+        assert!(why.expect("reason").contains("byte for byte"));
+        // A claim that declares nothing cannot rest its total theorem on a hypothesis.
+        let mut bare = report(&[ALLOC], &[], &[]);
+        bare.alloc_module = module(own);
+        let (o, why) = outcome(&claim(), &bare);
+        assert_eq!(o, Outcome::AuditFailed);
+        assert!(why.expect("reason").contains("must declare"));
+        // Another assumption beside the admitted one: no credit for the total theorem.
+        let mut mixed = report(
+            &[ALLOC],
+            &[ALLOC, "FS.rename-atomic"],
+            &[ALLOC, "FS.rename-atomic"],
+        );
+        mixed.alloc_module = module(own);
+        assert_eq!(
+            ok(&under(&[ALLOC, "FS.rename-atomic"]), &mixed),
+            Outcome::AuditFailed
+        );
+    }
+
+    #[test]
+    fn an_unconditional_total_theorem_is_unchanged() {
+        let own = ALLOC_MODULE.as_bytes();
+        let mut plain = passing();
+        plain.alloc_module = module(own);
+        assert_eq!(outcome(&claim(), &plain).0, Outcome::Proved);
+        plain.alloc_module = None;
+        assert_eq!(outcome(&claim(), &plain).0, Outcome::Proved);
+        // A hypothesis that is not an admitted instance never audits as total:
+        // the audit prints no TOTAL line, and the claim fails.
+        let other = without(&passing(), "total:");
+        assert_eq!(outcome(&claim(), &other).0, Outcome::AuditFailed);
+    }
+
+    fn recorded_under(admitted: bool, fresh: bool) -> Diagnostic {
+        let claim = under(&[ALLOC]);
+        let record = ClaimRecord {
+            claim: claim.clone(),
+            outcome: Outcome::Proved,
+            badge: badge(&claim, Outcome::Proved, true),
+            detail: None,
+            fingerprint: "fnv1a64:0".to_owned(),
+            inputs: BTreeMap::new(),
+            check_inputs: BTreeMap::new(),
+            mutant_results: Vec::new(),
+        };
+        let spans = BTreeMap::from([("crates/k/src/lib.rs".to_owned(), functions(SOURCE))]);
+        let recorded = [Recorded {
+            record: &record,
+            fresh,
+            admitted,
+        }];
+        subsume(
+            vec![finding("TAU-N001", Tier::Kernel, 2)],
+            &recorded,
+            &spans,
+        )
+        .pop()
+        .expect("one diagnostic")
+    }
+
+    #[test]
+    fn a_site_is_subsumed_under_the_assumption_and_labelled_so() {
+        let d = recorded_under(true, true);
+        assert_eq!(d.severity, Severity::Warning);
+        assert_eq!(d.subsumed_by.as_deref(), Some("K.add_total"));
+        assert_eq!(d.subsumed_under, [ALLOC]);
+        // The unconditional case carries no `subsumed_under`.
+        let plain = run(
+            finding("TAU-N001", Tier::Kernel, 2),
+            &record(Outcome::Proved),
+            true,
+        );
+        assert!(plain.subsumed_under.is_empty());
+        assert!(plain.subsumed_by.is_some());
+    }
+
+    #[test]
+    fn nothing_is_credited_without_admission_and_a_stale_record_owes() {
+        let unadmitted = recorded_under(false, true);
+        assert_eq!(unadmitted.severity, Severity::Error);
+        assert!(unadmitted.subsumed_by.is_none() && unadmitted.subsumed_under.is_empty());
+        assert!(unadmitted.owed_to.is_none());
+        // A stale record: owed, not subsumed under anything.
+        let stale = recorded_under(true, false);
+        assert_eq!(stale.severity, Severity::Error);
+        assert!(stale.subsumed_by.is_none() && stale.subsumed_under.is_empty());
+        assert_eq!(stale.owed_to.as_deref(), Some(STALE_RECORD));
+    }
+
+    #[test]
+    fn a_claim_under_another_assumption_gets_no_credit() {
+        let claim = under(&["FS.rename-atomic"]);
+        let record = ClaimRecord {
+            claim: claim.clone(),
+            outcome: Outcome::Proved,
+            badge: badge(&claim, Outcome::Proved, true),
+            detail: None,
+            fingerprint: "fnv1a64:0".to_owned(),
+            inputs: BTreeMap::new(),
+            check_inputs: BTreeMap::new(),
+            mutant_results: Vec::new(),
+        };
+        let spans = BTreeMap::from([("crates/k/src/lib.rs".to_owned(), functions(SOURCE))]);
+        let admitted = admitted(&claim, Some(ALLOC_MODULE.as_bytes()));
+        assert!(!admitted);
+        let recorded = [Recorded {
+            record: &record,
+            fresh: true,
+            admitted,
+        }];
+        let d = subsume(
+            vec![finding("TAU-N001", Tier::Kernel, 2)],
+            &recorded,
+            &spans,
+        )
+        .pop()
+        .expect("one diagnostic");
+        assert_eq!(d.severity, Severity::Error);
+        assert!(d.subsumed_by.is_none());
+    }
 }

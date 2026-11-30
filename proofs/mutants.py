@@ -158,14 +158,14 @@ TABLE_MUTANTS = (
 )
 
 # `standing` calls `subsumes`, so a mutant of `subsumes` also breaks these.
-STANDING = (T + "standing_spec", T + "owed_iff")
+STANDING = (T + "standing_spec", T + "owed_iff", T + "credit_spec")
 
 SUBSUME_MUTANTS = (
     # subsume: a proof recorded for another source still silences the lint
     Mutant("stale-proof-subsumes", "subsume.rs",
            "    kernel && kind && listed && proved && fresh",
            "    kernel && kind && listed && proved",
-           (T + "subsumes_spec", T + "stale_proof_never_subsumes") + STANDING),
+           (T + "subsumes_spec", T + "stale_proof_never_subsumes", T + "credit_examples") + STANDING),
     # subsume: core crates are subsumed too
     Mutant("core-subsumed", "subsume.rs",
            "        Tier::Core | Tier::Edge => false,\n    };\n    kernel",
@@ -188,7 +188,7 @@ STANDING_MUTANTS = (
     Mutant("owed-without-proved", "subsume.rs",
            "    } else if subsumes(tier, finding, listed, proved, true) {",
            "    } else if subsumes(tier, finding, listed, true, true) {",
-           STANDING + (T + "unproved_never_owed",)),
+           STANDING + (T + "unproved_never_owed", T + "none_never_credits")),
     # standing: a site whose claim does not list the rule is owed
     Mutant("owed-without-listed", "subsume.rs",
            "    } else if subsumes(tier, finding, listed, proved, true) {",
@@ -209,13 +209,13 @@ STANDING_MUTANTS = (
            "        Standing::Owed\n"
            "    } else if subsumes(tier, finding, listed, proved, fresh) {\n"
            "        Standing::Subsumed\n",
-           STANDING + (T + "standing_subsumed_iff_subsumes", T + "owed_never_subsumed")),
+           STANDING + (T + "standing_subsumed_iff_subsumes", T + "owed_never_subsumed", T + "credit_examples")),
     # standing: an owed site is reported as subsumed
     Mutant("owed-is-subsumed", "subsume.rs",
            "        Standing::Owed\n",
            "        Standing::Subsumed\n",
            # `owed_never_subsumed` holds vacuously: no site is owed any more.
-           STANDING + (T + "standing_subsumed_iff_subsumes",)),
+           STANDING + (T + "standing_subsumed_iff_subsumes", T + "credit_examples")),
     # any_stale: a stale record is reported only when every claim is stale
     Mutant("stale-needs-all", "subsume.rs",
            "    let mut stale = false;\n"
@@ -229,6 +229,68 @@ STANDING_MUTANTS = (
            "        if let Some(f) = fresh.get(i) {\n"
            "            stale = stale && !*f;",
            (T + "any_stale_iff",)),
+)
+
+# RFC 2026-11-30 (subsumption under the allocation bound). The expected
+# sets are measured with `cargo tauten proofs try`; where they differ from
+# the RFC's predictions the RFC's decision log says why.
+ALLOC_MUTANTS = (
+    # total_ok: a theorem with another hypothesis is accepted as `total`
+    Mutant("other-shape-is-total", "outcome.rs",
+           "            Shape::Other => false,",
+           "            Shape::Other => assumes && admitted,",
+           (T + "total_ok_spec", T + "unnamed_hypothesis_never_total")),
+    # total_ok: assumption instances are accepted on the claim's say-so alone
+    Mutant("under-without-admitted", "outcome.rs",
+           "            Shape::TotalUnder => assumes && admitted,",
+           "            Shape::TotalUnder => assumes,",
+           (T + "total_ok_spec", T + "under_needs_admitted")),
+    # total_ok: assumption instances are accepted without a declared assumption
+    Mutant("under-without-assumes", "outcome.rs",
+           "            Shape::TotalUnder => assumes && admitted,",
+           "            Shape::TotalUnder => admitted,",
+           (T + "total_ok_spec", T + "under_needs_admitted")),
+    # total_ok: an unconditional total theorem is refused
+    Mutant("total-shape-refused", "outcome.rs",
+           "            Shape::Total => true,",
+           "            Shape::Total => false,",
+           (T + "total_ok_spec", T + "total_ok_undeclared_and_total")),
+    # total_ok: a claim without a `total` theorem is refused
+    Mutant("declared-undeclared-refused", "outcome.rs",
+           "    if !declared {\n        true\n",
+           "    if !declared {\n        false\n",
+           (T + "total_ok_spec", T + "total_ok_undeclared_and_total")),
+    # ground: an assumption that is not admitted still grounds
+    Mutant("unadmitted-grounds", "subsume.rs",
+           "            if total && admitted {",
+           "            if total {",
+           (T + "ground_spec", T + "assumed_iff", T + "unadmitted_never_grounds")),
+    # ground: a claim proved under assumptions grounds unconditionally
+    Mutant("assumed-is-unconditional", "subsume.rs",
+           "            if total && admitted {\n                Ground::Assumed",
+           "            if total && admitted {\n                Ground::Unconditional",
+           (T + "ground_spec", T + "unconditional_iff", T + "assumed_iff")),
+    # ground: a claim proved about a model grounds like a proved one
+    Mutant("model-proved-grounds", "subsume.rs",
+           "        Badge::Proved => {\n            if total {",
+           "        Badge::Proved | Badge::ModelProved => {\n            if total {",
+           (T + "ground_spec", T + "unconditional_iff")),
+    # credit: a site subsumed under an assumption is reported as plain
+    Mutant("under-reported-plain", "subsume.rs",
+           "            Ground::Assumed => Credit::SubsumedUnder,",
+           "            Ground::Assumed => Credit::Subsumed,",
+           (T + "credit_spec", T + "assumed_never_plain", T + "credit_examples")),
+    # credit: a site with no ground is credited as proved
+    Mutant("none-credited", "subsume.rs",
+           "        Ground::None => false,\n    };",
+           "        Ground::None => true,\n    };",
+           (T + "credit_spec", T + "none_never_credits", T + "credit_agrees_with_standing")),
+    # credit: an assumed ground is not treated as proved (nothing is ever
+    # credited under an assumption)
+    Mutant("assumed-never-credited", "subsume.rs",
+           "        Ground::Unconditional | Ground::Assumed => true,",
+           "        Ground::Unconditional => true,\n        Ground::Assumed => false,",
+           (T + "credit_spec", T + "credit_examples")),
 )
 
 EFFECTS_MUTANTS = (
@@ -655,7 +717,7 @@ MUTANTS = (
            "        (Layer::Unknown | Layer::Missing, _) | (_, Layer::Unknown | Layer::Missing) => true,",
            "        (Layer::Unknown | Layer::Missing, _) | (_, Layer::Unknown | Layer::Missing) => false,",
            (T + "layer_finding_iff", T + "unknown_layer_is_finding")),
-) + RATCHET_MUTANTS + TABLE_MUTANTS + SUBSUME_MUTANTS + STANDING_MUTANTS + EFFECTS_MUTANTS + OUTCOME_MUTANTS + SPAN_MUTANTS + CONTROL_MUTANTS + BINDING_MUTANTS + BADGE_MUTANTS + REGISTRY_MUTANTS + ASSUMPTION_MUTANTS + HARDENING_MUTANTS + RULE_MUTANTS
+) + RATCHET_MUTANTS + TABLE_MUTANTS + SUBSUME_MUTANTS + STANDING_MUTANTS + ALLOC_MUTANTS + EFFECTS_MUTANTS + OUTCOME_MUTANTS + SPAN_MUTANTS + CONTROL_MUTANTS + BINDING_MUTANTS + BADGE_MUTANTS + REGISTRY_MUTANTS + ASSUMPTION_MUTANTS + HARDENING_MUTANTS + RULE_MUTANTS
 
 I = "Tauten.Instances."
 REFINED_TYPES = ("percent", "port", "offset", "count")

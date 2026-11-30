@@ -1,4 +1,5 @@
 import Extracted.SubKernel
+import Proofs.TautenAlloc
 import Proofs.TautenAssumption
 
 /-!
@@ -82,5 +83,71 @@ theorem latest_is_later_reading (read : Nat → U32) (h : CounterMonotone read)
 theorem constant_counter_is_monotone : CounterMonotone (fun _ => 0#u32) := by
   intro i j _
   simp
+
+/-! ## Totality under the allocation bound (`ALLOC.object-size`)
+
+`copy_all` pushes to a vector it grows, and the Aeneas model of `Vec::push`
+fails when the vector already holds `usize::MAX` elements, so no theorem
+`∀ values, copy_all values ⦃ _ ⦄` can hold. Rust guarantees no slice is
+that large (a `u32` takes 4 bytes, so `SliceFits 4 values` is true of every
+slice the function can be given): the theorem is total under that
+assumption, and `cargo tauten check` reports the findings inside as
+subsumed under it. -/
+
+open Tauten.Alloc
+
+/-- The loop never fails: the vector holds as many values as were copied. -/
+theorem copy_all_loop_total (values : Slice U32) (hf : values.length < Usize.max)
+    (out : alloc.vec.Vec U32) (i : Usize) (hi : i.val ≤ values.length)
+    (hout : out.length = i.val) :
+    copy_all_loop values out i ⦃ _ => True ⦄ := by
+  unfold copy_all_loop
+  apply loop.spec_decr_nat
+    (fun p : alloc.vec.Vec U32 × Usize => values.length - p.2.val)
+    (fun p : alloc.vec.Vec U32 × Usize => p.2.val ≤ values.length ∧ p.1.length = p.2.val)
+  · rintro ⟨o, k⟩ ⟨hk, ho⟩
+    unfold copy_all_loop.body
+    dsimp only at hk ho ⊢
+    step*
+    have hlt : k.val < values.length := by scalar_tac
+    refine ⟨by scalar_tac, ?_, by scalar_tac⟩
+    simp only [alloc.vec.Vec.length] at ho ⊢
+    rw [out1_post, List.length_append, ho, i3_post]
+    simp
+  · exact ⟨hi, hout⟩
+
+/-- `copy_all` never fails for a slice that obeys the allocation bound. Its
+only hypothesis is an instance of the admitted assumption over its own
+input, so the audit reads it as total under `ALLOC.object-size`. -/
+theorem copy_all_total (values : Slice U32) (h : SliceFits 4 values) :
+    copy_all values ⦃ _ => True ⦄ := by
+  unfold copy_all
+  apply WP.spec_mono (copy_all_loop_total values h.length_lt (alloc.vec.Vec.new U32) 0#usize
+    (by simp) (by simp [alloc.vec.Vec.length, alloc.vec.Vec.new]))
+  intro r _
+  trivial
+
+/-- `bump_all` appends one more than `x`. The theorem needs a caller bound
+(`x < 100`) besides the allocation bound, so it is not total under the
+allocation bound alone: the audit does not accept it. -/
+theorem bump_all_spec (v : alloc.vec.Vec U32) (x : U32) (h : VecFits 4 v) (hx : x.val < 100) :
+    bump_all v x ⦃ r => r.length = v.length + 1 ⦄ := by
+  unfold bump_all
+  have h1 : v.val.length < Usize.max := h.length_lt
+  step as ⟨ i, hi ⟩
+  step as ⟨ r, hr ⟩
+  simp only [alloc.vec.Vec.length, hr, List.length_append]
+  simp
+
+/-- The allocation bound is stated over `Vec.deref v`, a computed term and
+not an input of the function, so the audit does not accept it either. -/
+theorem append_deref_spec (v : alloc.vec.Vec U32) (x : U32)
+    (h : SliceFits 4 (alloc.vec.Vec.deref v)) :
+    append_deref v x ⦃ r => r.val = v.val ++ [x] ⦄ := by
+  unfold append_deref
+  have h1 : v.val.length < Usize.max := by
+    have := h.length_lt
+    simpa [Slice.length, alloc.vec.Vec.deref] using this
+  step*
 
 end Proofs.SubKernel

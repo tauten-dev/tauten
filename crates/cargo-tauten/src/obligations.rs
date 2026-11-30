@@ -28,6 +28,9 @@ pub const RULES: [&str; 3] = ["TAU-N001", "TAU-N002", "TAU-P003"];
 #[derive(Default)]
 struct Counts {
     proved: u64,
+    /// Subsumed under a named assumption (`ALLOC.object-size`): counted
+    /// apart from `proved`, never called proved.
+    assumed: u64,
     baselined: u64,
     open: u64,
 }
@@ -36,12 +39,31 @@ impl Counts {
     /// Counts saturate: a workspace cannot hold `u64::MAX` findings.
     const fn total(&self) -> u64 {
         self.proved
+            .saturating_add(self.assumed)
             .saturating_add(self.baselined)
             .saturating_add(self.open)
     }
 
+    /// The counts as printed: the assumed ones only when there are any, so a
+    /// project that uses no assumption sees the same line as before.
+    fn line(&self) -> String {
+        let assumed = if self.assumed > 0 {
+            format!(", {} proved under named assumptions", self.assumed)
+        } else {
+            String::new()
+        };
+        format!(
+            "{} obligation(s): {} proved{assumed}, {} open and baselined, {} open",
+            self.total(),
+            self.proved,
+            self.baselined,
+            self.open
+        )
+    }
+
     const fn add(&mut self, other: &Self) {
         self.proved = self.proved.saturating_add(other.proved);
+        self.assumed = self.assumed.saturating_add(other.assumed);
         self.baselined = self.baselined.saturating_add(other.baselined);
         self.open = self.open.saturating_add(other.open);
     }
@@ -66,7 +88,11 @@ pub fn run(
         .partition(|d| d.subsumed_by.is_some());
     for d in &proved {
         let c = counts.entry(d.krate.clone()).or_default();
-        c.proved = c.proved.saturating_add(1);
+        if d.subsumed_under.is_empty() {
+            c.proved = c.proved.saturating_add(1);
+        } else {
+            c.assumed = c.assumed.saturating_add(1);
+        }
     }
     let path = root.join(baseline_file::DEFAULT_NAME);
     let open: Vec<Diagnostic> = if path.is_file() {
@@ -106,7 +132,14 @@ pub fn run(
     if list {
         for d in &proved {
             let by = d.subsumed_by.as_deref().unwrap_or("");
-            print_one(d, &format!("proved by {by}"));
+            if d.subsumed_under.is_empty() {
+                print_one(d, &format!("proved by {by}"));
+            } else {
+                print_one(
+                    d,
+                    &format!("proved by {by} under {}", d.subsumed_under.join(", ")),
+                );
+            }
         }
         for d in &open {
             print_one(d, "open");
@@ -114,21 +147,14 @@ pub fn run(
     }
     let mut total = Counts::default();
     for (krate, c) in &counts {
-        println!(
-            "{krate}: {} obligation(s): {} proved, {} open and baselined, {} open",
-            c.total(),
-            c.proved,
-            c.baselined,
-            c.open
-        );
+        println!("{krate}: {}", c.line());
         total.add(c);
     }
     println!(
-        "tauten: {} obligation(s) in kernel crates: {} proved, {} open and baselined, {} open",
-        total.total(),
-        total.proved,
-        total.baselined,
-        total.open
+        "tauten: {}",
+        total
+            .line()
+            .replacen("obligation(s)", "obligation(s) in kernel crates", 1)
     );
     Ok(if total.open == 0 {
         ExitCode::SUCCESS

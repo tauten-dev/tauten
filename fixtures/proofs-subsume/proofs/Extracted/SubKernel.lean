@@ -58,4 +58,60 @@ def latest (stored : Std.U32) (seen : Std.U32) : Result Std.U32 := do
   then ok seen
   else ok stored
 
+/-- [sub_kernel::copy_all]: loop body 0:
+    Source: 'sub-kernel/src/lib.rs', lines 49:4-52:5
+    Visibility: public -/
+@[rust_loop_body]
+def copy_all_loop.body
+  (values : Slice Std.U32) (out : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize) (alloc.vec.Vec
+    Std.U32))
+  := do
+  let i1 := Slice.len values
+  if i < i1
+  then
+    let i2 ← Slice.index_usize values i
+    let out1 ← alloc.vec.Vec.push out i2
+    let i3 ← i + 1#usize
+    ok (cont (out1, i3))
+  else ok (done out)
+
+/-- [sub_kernel::copy_all]: loop 0:
+    Source: 'sub-kernel/src/lib.rs', lines 49:4-52:5
+    Visibility: public -/
+@[rust_loop]
+def copy_all_loop
+  (values : Slice Std.U32) (out : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (out1, i1) => copy_all_loop.body values out1 i1)
+    (out, i)
+
+/-- [sub_kernel::copy_all]:
+    Source: 'sub-kernel/src/lib.rs', lines 46:0-54:1
+    Visibility: public -/
+@[reducible]
+def copy_all (values : Slice Std.U32) : Result (alloc.vec.Vec Std.U32) := do
+  copy_all_loop values (alloc.vec.Vec.new Std.U32) 0#usize
+
+/-- [sub_kernel::bump_all]:
+    Source: 'sub-kernel/src/lib.rs', lines 60:0-63:1
+    Visibility: public -/
+def bump_all
+  (v : alloc.vec.Vec Std.U32) (x : Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let i ← x + 1#u32
+  alloc.vec.Vec.push v i
+
+/-- [sub_kernel::append_deref]:
+    Source: 'sub-kernel/src/lib.rs', lines 68:0-71:1
+    Visibility: public -/
+def append_deref
+  (v : alloc.vec.Vec Std.U32) (x : Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  alloc.vec.Vec.push v x
+
 end sub_kernel

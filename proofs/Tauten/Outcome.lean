@@ -16,6 +16,14 @@ Proved here, over the extracted function:
   names the first failure in gate order; a later failure never masks an
   earlier one.
 
+* `total_ok_spec`, `unnamed_hypothesis_never_total`, `under_needs_admitted`
+  (RFC 2026-11-30 subsumption under the allocation bound): `total_ok` decides
+  the `total` fact from what the audit found about the theorem. A theorem with
+  a hypothesis that is not an admitted assumption instance (`Shape.Other`)
+  never satisfies a declared `total`; one over admitted assumption instances
+  (`Shape.TotalUnder`) does only when the claim declares assumptions and all
+  of them are admitted.
+
 Trusted, not proved: the shell's reading of the gate's output into facts
 (`crates/tauten-check/src/proofs.rs`, tested against recorded gate output).
 -/
@@ -80,5 +88,39 @@ theorem outcome_examples :
     outcome.outcome ⟨true, .Ok, .Ok, .Ok, .Ok, .Ok, true, true, true, true⟩ = ok .Drift ∧
     outcome.outcome ⟨true, .Ok, .Ok, .Failed, .Ok, .Ok, true, true, false, false⟩ = ok .Drift := by
   simp [outcome.outcome, passed_spec, passedN]
+
+/-! ## The `total` fact (`total_ok`) -/
+
+/-- The specification of `total_ok`. -/
+def totalOkN (declared : Bool) (shape : outcome.Shape) (assumes admitted : Bool) : Bool :=
+  !declared ||
+    (match shape with
+      | .Total => true
+      | .TotalUnder => assumes && admitted
+      | .Other => false)
+
+/-- The full case table. Never fails. -/
+theorem total_ok_spec (d : Bool) (s : outcome.Shape) (a m : Bool) :
+    outcome.total_ok d s a m = ok (totalOkN d s a m) := by
+  cases d <;> cases s <;> cases a <;> cases m <;> simp [outcome.total_ok, totalOkN]
+
+/-- A theorem with a hypothesis that is not an admitted assumption instance
+never satisfies a declared `total`, whatever the claim declares. -/
+theorem unnamed_hypothesis_never_total (a m : Bool) :
+    outcome.total_ok true .Other a m = ok false := by
+  simp [outcome.total_ok]
+
+/-- A theorem over assumption instances satisfies a declared `total` exactly
+when the claim declares assumptions and every one is admitted. -/
+theorem under_needs_admitted (a m : Bool) :
+    outcome.total_ok true .TotalUnder a m = ok true ↔ a = true ∧ m = true := by
+  cases a <;> cases m <;> simp [outcome.total_ok]
+
+/-- A claim without a `total` theorem is not refused by this fact, and an
+unconditional total theorem is accepted whatever the claim declares
+(today's rule, unchanged). -/
+theorem total_ok_undeclared_and_total (s : outcome.Shape) (a m : Bool) :
+    outcome.total_ok false s a m = ok true ∧ outcome.total_ok true .Total a m = ok true := by
+  cases s <;> simp [outcome.total_ok]
 
 end Tauten.Kernel
