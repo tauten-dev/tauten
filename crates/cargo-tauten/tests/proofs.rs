@@ -83,6 +83,7 @@ mod proofs {
 
     const ADD: &str = "Proofs.SubKernel.add_capped_spec";
     const FIRST: &str = "Proofs.SubKernel.first_or_zero_spec";
+    const COPY: &str = "Proofs.SubKernel.copy_all_total";
 
     #[test]
     fn fresh_proofs_subsume_the_findings_of_their_functions_only() {
@@ -102,6 +103,11 @@ mod proofs {
                 row(21, "TAU-N001", "error", None),
                 // `triple`: no claim
                 row(27, "TAU-N001", "error", None),
+                // `copy_all`: total under the allocation bound
+                row(50, "TAU-P003", "warning", Some(COPY)),
+                row(51, "TAU-N001", "warning", Some(COPY)),
+                // `bump_all`: an extra hypothesis (audit-failed)
+                row(61, "TAU-N001", "error", None),
             ]
         );
         let human = tauten(&["check", "--warnings"], &fixture());
@@ -111,6 +117,67 @@ mod proofs {
             "{text}"
         );
         assert!(text.contains("3 subsumed by proofs"), "{text}");
+        assert!(
+            text.contains("2 subsumed under named assumptions"),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!(
+                "= subsumed by proof {COPY} under ALLOC.object-size"
+            )),
+            "{text}"
+        );
+    }
+
+    /// Subsumed under the allocation bound: the JSON names the assumption,
+    /// the unconditional sites carry no `subsumed_under`, and `obligations`
+    /// counts the two apart.
+    #[test]
+    fn subsumption_under_the_allocation_bound_is_counted_apart() {
+        let output = tauten(&["check", "--format", "json"], &fixture());
+        let lines: Vec<serde_json::Value> = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("json"))
+            .filter(|d: &serde_json::Value| {
+                d["id"]
+                    .as_str()
+                    .is_some_and(|i| i.starts_with("TAU-N") || i == "TAU-P003")
+            })
+            .collect();
+        for d in &lines {
+            let under = d["line"] == 50 || d["line"] == 51;
+            assert_eq!(d.get("subsumed_under").is_some(), under, "{d}");
+            if under {
+                assert_eq!(
+                    d["subsumed_under"],
+                    serde_json::json!(["ALLOC.object-size"])
+                );
+                assert_eq!(d["severity"], "warning");
+            }
+        }
+        let obligations = tauten(&["obligations"], &fixture());
+        let text = String::from_utf8_lossy(&obligations.stdout);
+        assert!(
+            text.contains("8 obligation(s): 3 proved, 2 proved under named assumptions, 0 open and baselined, 3 open"),
+            "{text}"
+        );
+    }
+
+    /// An edited vendored module, or another assumption declared beside the
+    /// admitted one, withdraws the credit; the rest of the record is intact.
+    #[test]
+    fn an_edited_allocation_module_withdraws_the_credit() {
+        let edited = scratch("alloc-edited");
+        let module = edited.join("proofs/Proofs/TautenAlloc.lean");
+        let text = fs::read_to_string(&module).expect("read");
+        fs::write(&module, text.replace("0 < elemBytes ∧ ", "")).expect("write");
+        let output = tauten(&["check", "--format", "json"], &edited);
+        let sites = findings(&output);
+        for line in [50, 51] {
+            let site = sites.iter().find(|s| s.0 == line).expect("site");
+            assert_eq!(site.2, "error", "{sites:?}");
+            assert!(site.3.is_none(), "{sites:?}");
+        }
     }
 
     fn assert_nothing_subsumed(root: &Path) {
@@ -121,7 +188,7 @@ mod proofs {
         let (stale, rest): (Vec<_>, Vec<_>) =
             all.iter().partition(|(_, id, _, _)| id == "TAU-R003");
         assert!(stale.len() <= 1, "{all:?}");
-        assert_eq!(rest.len(), 5, "{all:?}");
+        assert_eq!(rest.len(), 8, "{all:?}");
         assert!(
             rest.iter()
                 .all(|(_, _, severity, by)| severity == "error" && by.is_none()),
@@ -300,7 +367,7 @@ mod proofs {
             let before = fs::read_to_string(&record).expect("recorded");
             let output = tauten(&["proofs", "--live"], &root);
             assert_eq!(output.status.code(), Some(1), "{name}");
-            assert_eq!(outcomes(&output), ["tool-missing"; 4], "{name}");
+            assert_eq!(outcomes(&output), ["tool-missing"; 7], "{name}");
             // #52: an attempt is not a result; the record is untouched.
             assert_eq!(fs::read_to_string(&record).expect("kept"), before, "{name}");
             assert!(String::from_utf8_lossy(&output.stderr).contains("not recording"));
@@ -308,7 +375,7 @@ mod proofs {
             fs::remove_file(&record).expect("remove");
             let output = tauten(&["proofs", "--live"], &root);
             assert_eq!(output.status.code(), Some(1), "{name}");
-            assert_eq!(outcomes(&output), ["tool-missing"; 4], "{name}");
+            assert_eq!(outcomes(&output), ["tool-missing"; 7], "{name}");
             assert!(!record.exists(), "{name}: an attempt wrote a record");
             // and with no record the check subsumes nothing
             assert_nothing_subsumed(&root);
@@ -343,7 +410,7 @@ mod proofs {
             let err = String::from_utf8_lossy(&out.stderr);
             assert_eq!(out.status.code(), Some(1), "{attempt}: {err}");
             assert!(!err.contains("uncommitted changes"), "{attempt}: {err}");
-            assert_eq!(outcomes(&out), ["tool-missing"; 4], "{attempt}");
+            assert_eq!(outcomes(&out), ["tool-missing"; 7], "{attempt}");
             let status = git(&["status", "--porcelain"]);
             assert!(
                 status.stdout.is_empty(),
@@ -504,8 +571,11 @@ mod proofs {
 c = tomllib.load(open("proofs/claims.toml", "rb"))
 def e(**f): print("TAUTEN-PROOFS " + json.dumps(f))
 for s in ("tools", "extract", "drift", "build"): e(stage=s, status="ok")
+seen = set()
 for k in c["claim"]:
     for t in k["theorems"] + ([k["witness"]] if "witness" in k else []):
+        if t in seen: continue
+        seen.add(t)
         e(theorem=t, status="ok")
         e(theorem=t, premises=k.get("assumes", []))
     if "witness" in k: e(theorem=k["witness"], establishes=k["assumes"])
@@ -601,7 +671,7 @@ open({lib:?}, "a").write("// edited during the run\n")
         let text = String::from_utf8_lossy(&out.stdout);
         assert!(!out.status.success());
         assert!(
-            text.contains("sub-kernel: 5 obligation(s): 3 proved, 0 open and baselined, 2 open"),
+            text.contains("sub-kernel: 8 obligation(s): 3 proved, 2 proved under named assumptions, 0 open and baselined, 3 open"),
             "{text}"
         );
         let base = tauten(&["baseline"], &root);
@@ -614,7 +684,7 @@ open({lib:?}, "a").write("// edited during the run\n")
         let text = String::from_utf8_lossy(&out.stdout);
         assert!(out.status.success(), "{text}");
         assert!(
-            text.contains("sub-kernel: 5 obligation(s): 3 proved, 2 open and baselined, 0 open"),
+            text.contains("sub-kernel: 8 obligation(s): 3 proved, 2 proved under named assumptions, 3 open and baselined, 0 open"),
             "{text}"
         );
     }

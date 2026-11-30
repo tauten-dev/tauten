@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "generated_by": "cargo tauten proofs",
   "claims": [
     {
@@ -19,7 +19,63 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:fc542e1ad5edeeda"
+      "fingerprint": "fnv1a64:b081583c7e0f65e6",
+      "inputs": {
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "mutant:guard-dropped": "fnv1a64:75bc64ffecbafe6e",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:942cf562c2da20e1",
+        "gate": "fnv1a64:3e71fa5968566082",
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "manifest:Cargo.toml": "fnv1a64:036fa4f63637cbc1",
+        "manifest:sub-kernel/Cargo.toml": "fnv1a64:33053185980fea82",
+        "mutant:guard-dropped": "fnv1a64:75bc64ffecbafe6e",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "proofs:proofs/assumptions.toml": "fnv1a64:832c0665cec39027",
+        "proofs:proofs/compose.yaml": "fnv1a64:16970de1ad640532",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:021e70a394c77cb8",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:da7655e27e7bb94b",
+        "rust:sub-kernel/src/lib.rs": "fnv1a64:0463d21fc37eeea6",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "mutant_results": [
+        {
+          "mutant": "guard-dropped",
+          "status": "killed",
+          "broken": [
+            "Proofs.SubKernel.add_capped_spec"
+          ]
+        }
+      ]
     },
     {
       "crate": "sub-kernel",
@@ -38,7 +94,63 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:fc542e1ad5edeeda"
+      "fingerprint": "fnv1a64:b081583c7e0f65e6",
+      "inputs": {
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "mutant:second-value": "fnv1a64:1b1ee0da5fd50816",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:e7ed66a12c24658d",
+        "gate": "fnv1a64:3e71fa5968566082",
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "manifest:Cargo.toml": "fnv1a64:036fa4f63637cbc1",
+        "manifest:sub-kernel/Cargo.toml": "fnv1a64:33053185980fea82",
+        "mutant:second-value": "fnv1a64:1b1ee0da5fd50816",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "proofs:proofs/assumptions.toml": "fnv1a64:832c0665cec39027",
+        "proofs:proofs/compose.yaml": "fnv1a64:16970de1ad640532",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:021e70a394c77cb8",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:da7655e27e7bb94b",
+        "rust:sub-kernel/src/lib.rs": "fnv1a64:0463d21fc37eeea6",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "mutant_results": [
+        {
+          "mutant": "second-value",
+          "status": "killed",
+          "broken": [
+            "Proofs.SubKernel.first_or_zero_spec"
+          ]
+        }
+      ]
     },
     {
       "crate": "sub-kernel",
@@ -57,8 +169,64 @@
       ],
       "outcome": "audit-failed",
       "badge": "not-established",
-      "detail": "Proofs.SubKernel.double_spec does not state that sub_kernel.double never fails for every input",
-      "fingerprint": "fnv1a64:fc542e1ad5edeeda"
+      "detail": "Proofs.SubKernel.double_spec does not state that sub_kernel.double never fails for every input: it is not a triple about that function applied to exactly its arguments, or it has a hypothesis that is not an instance of an admitted assumption (ALLOC.object-size) over one of the function's own input collections",
+      "fingerprint": "fnv1a64:b081583c7e0f65e6",
+      "inputs": {
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "mutant:quadruple": "fnv1a64:ab1a0ef235577475",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:add7d512597ebc3c",
+        "gate": "fnv1a64:3e71fa5968566082",
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "manifest:Cargo.toml": "fnv1a64:036fa4f63637cbc1",
+        "manifest:sub-kernel/Cargo.toml": "fnv1a64:33053185980fea82",
+        "mutant:quadruple": "fnv1a64:ab1a0ef235577475",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "proofs:proofs/assumptions.toml": "fnv1a64:832c0665cec39027",
+        "proofs:proofs/compose.yaml": "fnv1a64:16970de1ad640532",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:021e70a394c77cb8",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:da7655e27e7bb94b",
+        "rust:sub-kernel/src/lib.rs": "fnv1a64:0463d21fc37eeea6",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "mutant_results": [
+        {
+          "mutant": "quadruple",
+          "status": "killed",
+          "broken": [
+            "Proofs.SubKernel.double_spec"
+          ]
+        }
+      ]
     },
     {
       "crate": "sub-kernel",
@@ -79,7 +247,304 @@
       "witness": "Proofs.SubKernel.constant_counter_is_monotone",
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:fc542e1ad5edeeda"
+      "fingerprint": "fnv1a64:b081583c7e0f65e6",
+      "inputs": {
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "mutant:stored-wins": "fnv1a64:1b94753db4762546",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:ceeeb9ae23f502e4",
+        "gate": "fnv1a64:3e71fa5968566082",
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "manifest:Cargo.toml": "fnv1a64:036fa4f63637cbc1",
+        "manifest:sub-kernel/Cargo.toml": "fnv1a64:33053185980fea82",
+        "mutant:stored-wins": "fnv1a64:1b94753db4762546",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "proofs:proofs/assumptions.toml": "fnv1a64:832c0665cec39027",
+        "proofs:proofs/compose.yaml": "fnv1a64:16970de1ad640532",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:021e70a394c77cb8",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:da7655e27e7bb94b",
+        "rust:sub-kernel/src/lib.rs": "fnv1a64:0463d21fc37eeea6",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "mutant_results": [
+        {
+          "mutant": "stored-wins",
+          "status": "killed",
+          "broken": [
+            "Proofs.SubKernel.latest_is_later_reading"
+          ]
+        }
+      ]
+    },
+    {
+      "crate": "sub-kernel",
+      "file": "sub-kernel/src/lib.rs",
+      "function": "copy_all",
+      "lean": "sub_kernel.copy_all",
+      "theorems": [
+        "Proofs.SubKernel.copy_all_total"
+      ],
+      "total": "Proofs.SubKernel.copy_all_total",
+      "subsumes": [
+        "TAU-N001",
+        "TAU-P003"
+      ],
+      "mutants": [
+        "skip-two"
+      ],
+      "assumes": [
+        "ALLOC.object-size"
+      ],
+      "witness": "Tauten.Alloc.satisfiable",
+      "outcome": "proved",
+      "badge": "proved-under",
+      "fingerprint": "fnv1a64:b081583c7e0f65e6",
+      "inputs": {
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "mutant:skip-two": "fnv1a64:1b08e8c41bcf7cd0",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:c3a4b40de28a40ba",
+        "gate": "fnv1a64:3e71fa5968566082",
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "manifest:Cargo.toml": "fnv1a64:036fa4f63637cbc1",
+        "manifest:sub-kernel/Cargo.toml": "fnv1a64:33053185980fea82",
+        "mutant:skip-two": "fnv1a64:1b08e8c41bcf7cd0",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "proofs:proofs/assumptions.toml": "fnv1a64:832c0665cec39027",
+        "proofs:proofs/compose.yaml": "fnv1a64:16970de1ad640532",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:021e70a394c77cb8",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:da7655e27e7bb94b",
+        "rust:sub-kernel/src/lib.rs": "fnv1a64:0463d21fc37eeea6",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "mutant_results": [
+        {
+          "mutant": "skip-two",
+          "status": "killed",
+          "broken": [
+            "Proofs.SubKernel.copy_all_total"
+          ]
+        }
+      ]
+    },
+    {
+      "crate": "sub-kernel",
+      "file": "sub-kernel/src/lib.rs",
+      "function": "bump_all",
+      "lean": "sub_kernel.bump_all",
+      "theorems": [
+        "Proofs.SubKernel.bump_all_spec"
+      ],
+      "total": "Proofs.SubKernel.bump_all_spec",
+      "subsumes": [
+        "TAU-N001"
+      ],
+      "mutants": [
+        "pushes-twice"
+      ],
+      "assumes": [
+        "ALLOC.object-size"
+      ],
+      "witness": "Tauten.Alloc.satisfiable",
+      "outcome": "audit-failed",
+      "badge": "not-established",
+      "detail": "Proofs.SubKernel.bump_all_spec does not state that sub_kernel.bump_all never fails for every input: it is not a triple about that function applied to exactly its arguments, or it has a hypothesis that is not an instance of an admitted assumption (ALLOC.object-size) over one of the function's own input collections",
+      "fingerprint": "fnv1a64:b081583c7e0f65e6",
+      "inputs": {
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "mutant:pushes-twice": "fnv1a64:a78d7fccf82611d3",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:24b3f2b8861be608",
+        "gate": "fnv1a64:3e71fa5968566082",
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "manifest:Cargo.toml": "fnv1a64:036fa4f63637cbc1",
+        "manifest:sub-kernel/Cargo.toml": "fnv1a64:33053185980fea82",
+        "mutant:pushes-twice": "fnv1a64:a78d7fccf82611d3",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "proofs:proofs/assumptions.toml": "fnv1a64:832c0665cec39027",
+        "proofs:proofs/compose.yaml": "fnv1a64:16970de1ad640532",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:021e70a394c77cb8",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:da7655e27e7bb94b",
+        "rust:sub-kernel/src/lib.rs": "fnv1a64:0463d21fc37eeea6",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "mutant_results": [
+        {
+          "mutant": "pushes-twice",
+          "status": "killed",
+          "broken": [
+            "Proofs.SubKernel.bump_all_spec"
+          ]
+        }
+      ]
+    },
+    {
+      "crate": "sub-kernel",
+      "file": "sub-kernel/src/lib.rs",
+      "function": "append_deref",
+      "lean": "sub_kernel.append_deref",
+      "theorems": [
+        "Proofs.SubKernel.append_deref_spec"
+      ],
+      "total": "Proofs.SubKernel.append_deref_spec",
+      "subsumes": [
+        "TAU-N001"
+      ],
+      "mutants": [
+        "drops-value"
+      ],
+      "assumes": [
+        "ALLOC.object-size"
+      ],
+      "witness": "Tauten.Alloc.satisfiable",
+      "outcome": "audit-failed",
+      "badge": "not-established",
+      "detail": "Proofs.SubKernel.append_deref_spec does not state that sub_kernel.append_deref never fails for every input: it is not a triple about that function applied to exactly its arguments, or it has a hypothesis that is not an instance of an admitted assumption (ALLOC.object-size) over one of the function's own input collections",
+      "fingerprint": "fnv1a64:b081583c7e0f65e6",
+      "inputs": {
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "mutant:drops-value": "fnv1a64:ac06b9edb699734b",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:d760599d9f6d1744",
+        "gate": "fnv1a64:3e71fa5968566082",
+        "lean:add_capped": "fnv1a64:69611dd8025351d5",
+        "lean:append_deref": "fnv1a64:83b3fa3b4a5fd3a1",
+        "lean:bump_all": "fnv1a64:8ef3b5983fc63427",
+        "lean:copy_all": "fnv1a64:3a42f5265a2412e4",
+        "lean:copy_all_loop": "fnv1a64:d5704d0c48fb7994",
+        "lean:copy_all_loop.body": "fnv1a64:b206fc418859061a",
+        "lean:double": "fnv1a64:51ef0f4e2ff812fd",
+        "lean:first_or_zero": "fnv1a64:504dab4adacd474e",
+        "lean:latest": "fnv1a64:4b4004d2bd2e4738",
+        "manifest:Cargo.toml": "fnv1a64:036fa4f63637cbc1",
+        "manifest:sub-kernel/Cargo.toml": "fnv1a64:33053185980fea82",
+        "mutant:drops-value": "fnv1a64:ac06b9edb699734b",
+        "proof:Proofs/SubKernel.lean": "fnv1a64:94e34708ec1fb470",
+        "proof:Proofs/TautenAlloc.lean": "fnv1a64:479aa3778bc3b5eb",
+        "proof:Proofs/TautenAssumption.lean": "fnv1a64:6c34f1f9c158c1de",
+        "proofs:proofs/assumptions.toml": "fnv1a64:832c0665cec39027",
+        "proofs:proofs/compose.yaml": "fnv1a64:16970de1ad640532",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:021e70a394c77cb8",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:da7655e27e7bb94b",
+        "rust:sub-kernel/src/lib.rs": "fnv1a64:0463d21fc37eeea6",
+        "toolchain": "fnv1a64:644125b561bbc55c"
+      },
+      "mutant_results": [
+        {
+          "mutant": "drops-value",
+          "status": "killed",
+          "broken": [
+            "Proofs.SubKernel.append_deref_spec"
+          ]
+        }
+      ]
     }
-  ]
+  ],
+  "commit": "690bc571d5faccb49d1c4201a3a77ca773f3c084"
 }
