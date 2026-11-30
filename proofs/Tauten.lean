@@ -31,3 +31,4 @@ import Tauten.Stamped
 import Tauten.Layer
 import Tauten.Stamp
 import Tauten.Campaign
+import Tauten.Provenance

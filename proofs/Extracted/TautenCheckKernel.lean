@@ -2220,6 +2220,150 @@ def outcome.of_run
   let b1 ← control.admit mutants mutant_results
   outcome.outcome { stages with theorems := b, mutants := b1 }
 
+/-- [tauten_check_kernel::provenance::Level]
+    Source: 'crates/tauten-check-kernel/src/provenance.rs', lines 21:0-26:1
+    Visibility: public -/
+@[discriminant isize]
+inductive provenance.Level where
+| Full : provenance.Level
+| Ship : provenance.Level
+
+/-- [tauten_check_kernel::provenance::Recorded]
+    Source: 'crates/tauten-check-kernel/src/provenance.rs', lines 30:0-37:1
+    Visibility: public -/
+@[discriminant isize]
+inductive provenance.Recorded where
+| Full : provenance.Recorded
+| Ship : provenance.Recorded
+| Unknown : provenance.Recorded
+
+/-- [tauten_check_kernel::provenance::Source]
+    Source: 'crates/tauten-check-kernel/src/provenance.rs', lines 41:0-48:1
+    Visibility: public -/
+@[discriminant isize]
+inductive provenance.Source where
+| Observed : provenance.Source
+| Carried : provenance.Source
+| Unknown : provenance.Source
+
+/-- [tauten_check_kernel::provenance::all_observed]: loop body 0:
+    Source: 'crates/tauten-check-kernel/src/provenance.rs', lines 55:4-64:5
+    Visibility: public -/
+@[rust_loop_body]
+def provenance.all_observed_loop.body
+  (sources : Slice provenance.Source) (found : Bool) (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len sources
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        provenance.Source) sources i
+    let found1 ←
+      match o with
+      | none => ok found
+      | some s =>
+        if found
+        then
+          match s with
+          | provenance.Source.Observed => ok true
+          | provenance.Source.Carried => ok false
+          | provenance.Source.Unknown => ok false
+        else ok false
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [tauten_check_kernel::provenance::all_observed]: loop 0:
+    Source: 'crates/tauten-check-kernel/src/provenance.rs', lines 55:4-64:5
+    Visibility: public -/
+@[rust_loop]
+def provenance.all_observed_loop
+  (sources : Slice provenance.Source) (found : Bool) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => provenance.all_observed_loop.body sources found1 i1)
+    (found, i)
+
+/-- [tauten_check_kernel::provenance::all_observed]:
+    Source: 'crates/tauten-check-kernel/src/provenance.rs', lines 52:0-66:1
+    Visibility: public -/
+@[reducible]
+def provenance.all_observed
+  (sources : Slice provenance.Source) : Result Bool := do
+  provenance.all_observed_loop sources true 0#usize
+
+/-- [tauten_check_kernel::provenance::none_unknown]: loop body 0:
+    Source: 'crates/tauten-check-kernel/src/provenance.rs', lines 73:4-82:5
+    Visibility: public -/
+@[rust_loop_body]
+def provenance.none_unknown_loop.body
+  (sources : Slice provenance.Source) (found : Bool) (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len sources
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        provenance.Source) sources i
+    let found1 ←
+      match o with
+      | none => ok found
+      | some s =>
+        if found
+        then
+          match s with
+          | provenance.Source.Observed => ok true
+          | provenance.Source.Carried => ok true
+          | provenance.Source.Unknown => ok false
+        else ok false
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [tauten_check_kernel::provenance::none_unknown]: loop 0:
+    Source: 'crates/tauten-check-kernel/src/provenance.rs', lines 73:4-82:5
+    Visibility: public -/
+@[rust_loop]
+def provenance.none_unknown_loop
+  (sources : Slice provenance.Source) (found : Bool) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => provenance.none_unknown_loop.body sources found1 i1)
+    (found, i)
+
+/-- [tauten_check_kernel::provenance::none_unknown]:
+    Source: 'crates/tauten-check-kernel/src/provenance.rs', lines 70:0-84:1
+    Visibility: public -/
+@[reducible]
+def provenance.none_unknown
+  (sources : Slice provenance.Source) : Result Bool := do
+  provenance.none_unknown_loop sources true 0#usize
+
+/-- [tauten_check_kernel::provenance::meets]:
+    Source: 'crates/tauten-check-kernel/src/provenance.rs', lines 89:0-100:1
+    Visibility: public -/
+def provenance.meets
+  (required : provenance.Level) (recorded : provenance.Recorded)
+  (sources : Slice provenance.Source) :
+  Result Bool
+  := do
+  match required with
+  | provenance.Level.Full =>
+    match recorded with
+    | provenance.Recorded.Full => provenance.all_observed sources
+    | provenance.Recorded.Ship => ok false
+    | provenance.Recorded.Unknown => ok false
+  | provenance.Level.Ship =>
+    match recorded with
+    | provenance.Recorded.Full => provenance.none_unknown sources
+    | provenance.Recorded.Ship => provenance.none_unknown sources
+    | provenance.Recorded.Unknown => ok false
+
 /-- [tauten_check_kernel::ratchet::Finding]
     Source: 'crates/tauten-check-kernel/src/ratchet.rs', lines 16:0-21:1
     Visibility: public -/
