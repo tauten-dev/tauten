@@ -417,8 +417,8 @@ Each has the default the owner accepted on 2026-11-30.
 - 2026-11-30: Delivery steps 1 and 2 implemented on branch `feat/103-campaign`
   (`implementation: in-progress`; #103 closes when it is on `main` and gated;
   step 3 is #112 and is not started). Step 1: `campaign.rs` as specified
-  (`Case`, `Shrink`, `seen`, `keep`, `calibrated`), plus five private-by-use
-  helpers (`has_timeout`, `has_missing`, `has_other`, `has_named`,
+  (`Case`, `Shrink`, `seen`, `keep`, `calibrated`), plus five public helper functions
+  (`has_timeout`, `has_missing`, `has_other`, `has_named`,
   `has_pass`, each one fold loop, so that `seen` stays a chain of five
   decisions and each is proved by the shared `fold_loop` lemma of
   `Control.lean`). Seven theorems as stated, plus `seen_spec`,
