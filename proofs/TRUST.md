@@ -136,6 +136,34 @@ rule marked incomplete (today only S002, a text heuristic) never blocks, and
 an input a rule could not read is never clean. The labels themselves are
 reviewed text, not derived.
 
+## Record provenance and ship bindings (#85, #91)
+
+- **Proved:** whether a record meets a level (`provenance::meets`): full
+  needs a full-level record and every mutant result observed; ship needs a
+  known level and no result of unknown origin; an unknown level never meets;
+  a carried result never meets full. The record check composes five
+  controls (record present, conserved, fresh, proved, level met) with the
+  proved `control::admit`; the version is admitted by `version::admit`
+  (versions 1 to 3 are read, a newer one is refused).
+- **Tested, not proved:** the provenance writer (which results the run
+  observed, which it carried, and the commit it records); the reading of
+  `level` and `source` strings into the kernel's terms (an unrecognised
+  value is unknown); gate-code listing (`proofs:` and `[gate] code` files).
+  A record's provenance says what the writer said: a hand-edited record is
+  as trusted as any committed file, like a baseline.
+- **Trusted:** the gate's reports. The tool identities a gate prints (the
+  image ID, the versions of Lean, Charon and Aeneas) are what the gate says
+  it ran; tauten compares them with the recorded ones (the proved
+  `binding::fresh`) and cannot observe a tool a gate does not report. A gate
+  that reports none is not reused across at ship level.
+- **Check-time freshness does not see tool identities.** `check` runs no
+  gate, so it cannot observe them: it sees a changed image pin in a script
+  (a bound file) and never a re-pushed tag. Only a ship-level run, whose
+  gate reports the identities, stops on a moved tool. Neither is a
+  substitute for a full run before a release.
+- **An interrupted run's results** are reused only under the tools the run
+  reported, and count as `carried`.
+
 ## Which decisions are proved
 
 The decision every rule ends in is a proved kernel function; the facts it
@@ -147,7 +175,8 @@ dependency allowlist (T003), `no_std` (K003), overflow checks (H001),
 which compiler messages are findings, rule applicability to test targets
 and the exit verdict (`compiler::kept`, `applies`, `passes`), the baseline
 ratchet (R001), claim conservation (R002), proof subsumption, outcomes,
-badges, admission of a set of checks and (experimental, #103) what a
+badges, admission of a set of checks, whether a record meets a level
+(`provenance::meets`) and (experimental, #103) what a
 campaign of generated cases showed (`campaign::seen`, `keep`,
 `calibrated`). Compiler-enforced: the
 capability, evidence, permit and refinement types (compile-fail tests in

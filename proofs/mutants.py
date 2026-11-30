@@ -370,6 +370,36 @@ CAMPAIGN_MUTANTS = (
            (T + "calibrated_spec", T + "calibrated_iff_some_negative")),
 )
 
+PROVENANCE_ALL = (T + "meets_spec", T + "meets_full_iff", T + "meets_ship_iff",
+                  T + "unknown_level_never_meets", T + "carried_never_full", T + "full_implies_ship")
+PROVENANCE_MUTANTS = (
+    # provenance: a carried result counts as observed
+    Mutant("carried-meets-full", "provenance.rs",
+           "                    Source::Observed => true,\n                    Source::Carried | Source::Unknown => false,",
+           "                    Source::Observed | Source::Carried => true,\n                    Source::Unknown => false,",
+           PROVENANCE_ALL),
+    # provenance: a ship-level record meets full
+    Mutant("ship-record-meets-full", "provenance.rs",
+           "            Recorded::Full => all_observed(sources),\n            Recorded::Ship | Recorded::Unknown => false,",
+           "            Recorded::Full | Recorded::Ship => all_observed(sources),\n            Recorded::Unknown => false,",
+           PROVENANCE_ALL),
+    # provenance: a record of unknown level meets ship
+    Mutant("unknown-level-meets-ship", "provenance.rs",
+           "            Recorded::Unknown => false,\n        },\n    }",
+           "            Recorded::Unknown => none_unknown(sources),\n        },\n    }",
+           PROVENANCE_ALL),
+    # provenance: a result of unknown origin meets ship
+    Mutant("unknown-result-meets-ship", "provenance.rs",
+           "                    Source::Observed | Source::Carried => true,\n                    Source::Unknown => false,",
+           "                    Source::Observed | Source::Carried | Source::Unknown => true,",
+           PROVENANCE_ALL),
+    # provenance: one observed result is enough for full
+    Mutant("full-needs-any", "provenance.rs",
+           "    let mut found = true;\n    let mut i: usize = 0;\n    while i < sources.len() {\n        if let Some(s) = sources.get(i) {\n            found = found\n                && match s {\n                    Source::Observed => true,",
+           "    let mut found = false;\n    let mut i: usize = 0;\n    while i < sources.len() {\n        if let Some(s) = sources.get(i) {\n            found = found\n                || match s {\n                    Source::Observed => true,",
+           PROVENANCE_ALL),
+)
+
 EFFECTS_MUTANTS = (
     # effects: a writable directory no longer grants writing
     Mutant("dir-not-write", "effects.rs",
@@ -794,7 +824,7 @@ MUTANTS = (
            "        (Layer::Unknown | Layer::Missing, _) | (_, Layer::Unknown | Layer::Missing) => true,",
            "        (Layer::Unknown | Layer::Missing, _) | (_, Layer::Unknown | Layer::Missing) => false,",
            (T + "layer_finding_iff", T + "unknown_layer_is_finding")),
-) + RATCHET_MUTANTS + TABLE_MUTANTS + SUBSUME_MUTANTS + STANDING_MUTANTS + ALLOC_MUTANTS + STAMP_MUTANTS + CAMPAIGN_MUTANTS + EFFECTS_MUTANTS + OUTCOME_MUTANTS + SPAN_MUTANTS + CONTROL_MUTANTS + BINDING_MUTANTS + BADGE_MUTANTS + REGISTRY_MUTANTS + ASSUMPTION_MUTANTS + HARDENING_MUTANTS + RULE_MUTANTS
+) + RATCHET_MUTANTS + TABLE_MUTANTS + SUBSUME_MUTANTS + STANDING_MUTANTS + ALLOC_MUTANTS + STAMP_MUTANTS + CAMPAIGN_MUTANTS + PROVENANCE_MUTANTS + EFFECTS_MUTANTS + OUTCOME_MUTANTS + SPAN_MUTANTS + CONTROL_MUTANTS + BINDING_MUTANTS + BADGE_MUTANTS + REGISTRY_MUTANTS + ASSUMPTION_MUTANTS + HARDENING_MUTANTS + RULE_MUTANTS
 
 I = "Tauten.Instances."
 REFINED_TYPES = ("percent", "port", "offset", "count")

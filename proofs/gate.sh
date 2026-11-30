@@ -23,6 +23,17 @@ for tool in charon aeneas lake python3; do
         exit 3
     fi
 done
+# What the gate runs on (#91), as `tool` lines before the stage: the image ID
+# proofs/run.sh resolved (when it ran us) and the tools' own versions. A
+# ship-level run reuses recorded kills only while these are the recorded ones.
+tool() {
+    printf 'TAUTEN-PROOFS {"tool":"%s","identity":"%s"}\n' "$1" \
+        "$(printf '%s' "$2" | tr -d '"\\\n')"
+}
+if [ -n "${TAUTEN_PROOFS_IMAGE_ID:-}" ]; then tool proofs-image "$TAUTEN_PROOFS_IMAGE_ID"; fi
+tool lean "$(lean --version 2>/dev/null | head -n 1)"
+tool charon "$(charon version 2>/dev/null | head -n 1)"
+tool aeneas "$(aeneas -version 2>/dev/null | head -n 1)"
 report tools ok
 
 # The CPU budget (#82). `nproc` is this process's affinity; under a CPU

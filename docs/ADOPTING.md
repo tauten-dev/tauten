@@ -121,6 +121,17 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   and writes nothing, and reads the working tree (a real run gates a
   snapshot of `HEAD`). Exit 0: a plan was computed; 1: a real run would be
   refused; 2: tauten could not run.
+- **Is the committed record good enough to release? (from 0.6.0).**
+  `cargo tauten proofs --check-record --require-level full` reads
+  `proofs/claims.json` without running the gate: is it present, conserved,
+  fresh, proved, and made by a full-level run in which every mutant result
+  was observed (none carried from an earlier run)? Exit 0 yes, 1 no (the
+  output says which control and why), 2 tauten could not run. A record
+  written before 0.6.0 does not say how it was made and fails
+  `--require-level`; run `cargo tauten proofs` once to write a version 3
+  record. At ship level, a gate that reports no tool identity is not reused
+  across: have the gate print `TAUTEN-PROOFS {"tool": "<name>", "identity":
+  "<id>"}` lines before its `tools` stage (the stock template does).
 - **A stale proof record (TAU-R003).** With a recorded `proofs/claims.json`,
   `check` decides per claim whether the record is still about the current
   source, from named inputs (the claim's entry, the gate, the Rust source of

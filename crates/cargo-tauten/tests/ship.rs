@@ -33,13 +33,15 @@ mod ship {
     /// The stand-in gate. It reports every stage and every claim's theorems
     /// as passing, then one result per selected mutant: all of them for the
     /// full command, the comma list in its last argument for `try`. Each
-    /// mutant's result comes from `proofs/kills.json` (mutant -> {status,
+    /// mutant's result comes from `kills.json` (mutant -> {status,
     /// broken, direct}); absent, it is killed breaking the first theorem of
     /// the claim listing it. Every run appends its selection to `ran.log`.
     const GATE: &str = r#"import json, sys, tomllib, os, time
 c = tomllib.load(open("proofs/claims.toml", "rb"))
-table = json.load(open("proofs/kills.json")) if os.path.exists("proofs/kills.json") else {}
+table = json.load(open("kills.json")) if os.path.exists("kills.json") else {}
 def e(**f): print("TAUTEN-PROOFS " + json.dumps(f), flush=True)
+if not os.path.exists("no_tools"):
+    e(tool="gate-image", identity=open("tool_id").read().strip() if os.path.exists("tool_id") else "sha256:aaa")
 for s in ("tools", "extract", "drift", "build"): e(stage=s, status="ok")
 seen = set()
 for k in c["claim"]:
@@ -58,7 +60,7 @@ else:
     chosen = list(owner)
 with open(LOG, "a") as log:
     log.write(",".join(sorted(chosen)) + "\n")
-die = int(open("proofs/die_after").read()) if os.path.exists("proofs/die_after") else None
+die = int(open("die_after").read()) if os.path.exists("die_after") else None
 for i, m in enumerate(chosen):
     if die is not None and i >= die:
         time.sleep(1)  # let the host record what it was told
@@ -265,12 +267,12 @@ e(stage="mutants", status="ok")
     ];
 
     /// Kill the host (cargo-tauten itself) after the gate's first `k` mutant
-    /// events (`proofs/die_after`).
+    /// events (`die_after`).
     fn interrupt(p: &Project, k: usize) {
-        p.write("proofs/die_after", &k.to_string());
+        p.write("die_after", &k.to_string());
         let out = p.tauten(&["proofs"]);
         assert!(out.status.code().is_none(), "was not killed: {out:?}");
-        let _ = fs::remove_file(p.path("proofs/die_after"));
+        let _ = fs::remove_file(p.path("die_after"));
     }
 
     /// #98: a run killed after k mutant events loses no finished
@@ -556,7 +558,7 @@ def main():
     }
 
     fn kills(p: &Project, json: &str) {
-        p.write("proofs/kills.json", json);
+        p.write("kills.json", json);
     }
 
     /// Gap A: a mutant with an exact `direct` set is killed only if no other
@@ -908,5 +910,345 @@ def main():
             fs::write(&golden, &got).expect("bless");
         }
         assert_eq!(got, fs::read_to_string(&golden).unwrap_or_default());
+    }
+
+    /// `proofs --check-record` (no `--live`: it never gates).
+    fn check_record(p: &Project, extra: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_cargo-tauten"))
+            .args(["tauten", "proofs", "--check-record"])
+            .args(extra)
+            .arg("--manifest-path")
+            .arg(p.root.join("Cargo.toml"))
+            .output()
+            .expect("run cargo-tauten")
+    }
+
+    fn results(record: &str) -> Vec<serde_json::Value> {
+        let v: serde_json::Value = serde_json::from_str(record).expect("json");
+        v["claims"]
+            .as_array()
+            .expect("claims")
+            .iter()
+            .flat_map(|c| c["mutant_results"].as_array().cloned().unwrap_or_default())
+            .collect()
+    }
+
+    /// #85: a full run records version 3 with the tool, its level and
+    /// every result observed; a ship run on top carries what it reuses.
+    #[test]
+    fn a_record_says_how_it_was_made() {
+        let p = recorded("provenance");
+        let v: serde_json::Value = serde_json::from_str(&p.record()).expect("json");
+        assert_eq!(v["version"], 3);
+        assert_eq!(v["level"], "full");
+        assert_eq!(v["tool"]["name"], "cargo-tauten");
+        assert!(v["tool"]["version"].as_str().is_some_and(|s| !s.is_empty()));
+        let all = results(&p.record());
+        assert_eq!(all.len(), ALL.len());
+        assert!(all.iter().all(|r| r["source"] == "observed"), "{all:?}");
+
+        let full = check_record(&p, &["--require-level", "full"]);
+        assert_eq!(full.status.code(), Some(0), "{full:?}");
+
+        // Nothing changed: ship reuses everything, and says so.
+        let shipped = p.tauten(&["proofs", "--level", "ship"]);
+        assert!(shipped.status.success(), "{shipped:?}");
+        let v: serde_json::Value = serde_json::from_str(&p.record()).expect("json");
+        assert_eq!(v["level"], "ship");
+        let all = results(&p.record());
+        assert!(all.iter().all(|r| r["source"] == "carried"), "{all:?}");
+        let out = check_record(&p, &["--require-level", "full"]);
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(
+            text.contains("level: NOT MET") && text.contains("carried"),
+            "{text}"
+        );
+        assert!(
+            check_record(&p, &["--require-level", "ship"])
+                .status
+                .success()
+        );
+        assert!(check_record(&p, &[]).status.success());
+    }
+
+    /// A ship run that re-calibrates one claim observes its mutant and
+    /// carries the rest; a full run afterwards observes everything again.
+    #[test]
+    fn a_ship_run_mixes_observed_and_carried_results() {
+        let p = recorded("provenance-mixed");
+        p.edit(
+            "proofs/Extracted/SubKernel.lean",
+            "then ok 0#u32",
+            "then ok 1#u32",
+        );
+        let shipped = p.tauten(&["proofs", "--level", "ship"]);
+        assert!(shipped.status.success(), "{shipped:?}");
+        let all = results(&p.record());
+        let observed: BTreeSet<&str> = all
+            .iter()
+            .filter(|r| r["source"] == "observed")
+            .filter_map(|r| r["mutant"].as_str())
+            .collect();
+        assert_eq!(observed, BTreeSet::from(["second-value"]));
+        assert_eq!(
+            all.iter().filter(|r| r["source"] == "carried").count(),
+            ALL.len() - 1
+        );
+        p.tauten(&["proofs"]);
+        assert!(
+            results(&p.record())
+                .iter()
+                .all(|r| r["source"] == "observed")
+        );
+    }
+
+    /// `--check-record` is read-only: it starts no gate and leaves the
+    /// record byte-identical, also when the check fails.
+    #[test]
+    fn check_record_starts_nothing_and_writes_nothing() {
+        let p = recorded("provenance-readonly");
+        p.write(
+            "tripwire.py",
+            "import sys\nopen('tripped', 'w').write('x')\nsys.exit(1)\n",
+        );
+        p.edit(
+            "proofs/claims.toml",
+            "command = [\"python3\", \"fake_gate.py\"]",
+            "command = [\"python3\", \"tripwire.py\"]",
+        );
+        p.edit(
+            "proofs/claims.toml",
+            "try = [\"python3\", \"fake_gate.py\", \"only\"]",
+            "try = [\"python3\", \"tripwire.py\"]",
+        );
+        let before = p.record();
+        let ok = check_record(&p, &[]);
+        let level = check_record(&p, &["--require-level", "full"]);
+        assert!(!p.path("tripped").exists(), "the gate command was started");
+        assert_eq!(p.record(), before, "the record was touched");
+        // The gate section moved, so the record is stale: also not a pass.
+        assert_eq!(ok.status.code(), Some(1), "{ok:?}");
+        assert_eq!(level.status.code(), Some(1), "{level:?}");
+    }
+
+    /// A record that is not there, and one from before version 3.
+    #[test]
+    fn an_old_or_missing_record_fails_the_level_not_the_read() {
+        let p = Project::new("provenance-old");
+        let none = check_record(&p, &[]);
+        assert_eq!(none.status.code(), Some(1), "{none:?}");
+        assert!(String::from_utf8_lossy(&none.stdout).contains("does not exist"));
+
+        p.tauten(&["proofs"]);
+        // Rewrite it as version 2 would have: no provenance anywhere.
+        let mut v: serde_json::Value = serde_json::from_str(&p.record()).expect("json");
+        v["version"] = 2.into();
+        v.as_object_mut().expect("object").remove("tool");
+        v.as_object_mut().expect("object").remove("level");
+        for c in v["claims"].as_array_mut().expect("claims") {
+            for m in c["mutant_results"].as_array_mut().into_iter().flatten() {
+                let m = m.as_object_mut().expect("result");
+                m.remove("source");
+                m.remove("observed_at");
+            }
+        }
+        p.restore_record(&(serde_json::to_string_pretty(&v).expect("json") + "\n"));
+        assert!(check_record(&p, &[]).status.success());
+        for level in ["full", "ship"] {
+            let out = check_record(&p, &["--require-level", level]);
+            assert_eq!(out.status.code(), Some(1), "{level}: {out:?}");
+            assert!(
+                String::from_utf8_lossy(&out.stdout).contains("format version 3"),
+                "{out:?}"
+            );
+        }
+        // A version 2 record is still read by a ship run; what it carries
+        // has no known origin, and it is written as version 3.
+        let shipped = p.tauten(&["proofs", "--level", "ship"]);
+        assert!(shipped.status.success(), "{shipped:?}");
+        let v: serde_json::Value = serde_json::from_str(&p.record()).expect("json");
+        assert_eq!(v["version"], 3);
+    }
+
+    /// A record of a newer format is refused by name, not misread.
+    #[test]
+    fn a_newer_record_is_refused() {
+        let p = recorded("provenance-newer");
+        let text = p.record().replacen("\"version\": 3", "\"version\": 4", 1);
+        p.restore_record(&text);
+        let out = check_record(&p, &[]);
+        assert_eq!(out.status.code(), Some(2), "{out:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("newer"));
+    }
+
+    /// #91: the gate's own files are inputs of every claim. A script edit
+    /// re-runs what a full run would, an unrelated file under `proofs/`
+    /// that is Lean or Markdown does not.
+    #[test]
+    fn an_edited_gate_script_is_material() {
+        let p = recorded("gate-script");
+        let script = p.read("proofs/run.sh");
+        p.write("proofs/run.sh", &format!("{script}\n# a new image pin\n"));
+        assert_eq!(ship_agrees_with_full(&p), set(&ALL));
+        assert_eq!(ship_agrees_with_full(&p), set(&[]), "recorded again");
+        p.write("proofs/NOTES.md", "prose\n");
+        assert_eq!(
+            ship_agrees_with_full(&p),
+            set(&[]),
+            "Markdown is not gate code"
+        );
+        // The mutant definitions are bound per mutant, not as gate code.
+        if p.path("proofs/mutants.py").exists() {
+            p.write("proofs/mutants.py", "# unrelated\n");
+            assert_eq!(ship_agrees_with_full(&p), set(&[]));
+        }
+    }
+
+    /// #91: a `[gate] code` entry outside `proofs/` is bound the same way,
+    /// a file or a directory; one that names nothing is never reused.
+    #[test]
+    fn gate_code_outside_proofs_is_bound() {
+        let p = recorded("gate-code");
+        p.write("compose.extra.yaml", "image: one\n");
+        p.write("scripts/a.sh", "echo a\n");
+        p.edit(
+            "proofs/claims.toml",
+            "[gate]\n",
+            "[gate]\ncode = [\"compose.extra.yaml\", \"scripts\"]\n",
+        );
+        // The entry itself changes the gate section: one recalibration.
+        assert_eq!(ship_agrees_with_full(&p), set(&ALL));
+        assert_eq!(ship_agrees_with_full(&p), set(&[]));
+        p.write("compose.extra.yaml", "image: two\n");
+        assert_eq!(ship_agrees_with_full(&p), set(&ALL));
+        p.write("scripts/a.sh", "echo b\n");
+        assert_eq!(ship_agrees_with_full(&p), set(&ALL));
+        p.write("scripts/new.sh", "echo c\n");
+        assert_eq!(
+            ship_agrees_with_full(&p),
+            set(&ALL),
+            "a new file is new input"
+        );
+        fs::remove_file(p.path("compose.extra.yaml")).expect("rm");
+        let plan = p.tauten(&["proofs", "--level", "ship", "--plan"]);
+        let text = String::from_utf8_lossy(&plan.stdout).into_owned();
+        assert!(
+            text.contains("unbound:gate:compose.extra.yaml"),
+            "an entry that names nothing is unbound\n{text}"
+        );
+    }
+
+    /// #91: a gate that reports tools is reused across only while they are
+    /// the recorded ones. When they moved, the gate is stopped and the
+    /// record is untouched; a full run records the new ones.
+    #[test]
+    fn moved_tools_stop_the_gate_and_keep_the_record() {
+        let p = recorded("tools-moved");
+        let before = p.record();
+        assert!(
+            before.contains("\"tool:gate-image\": \"sha256:aaa\""),
+            "{before}"
+        );
+        p.write("tool_id", "sha256:bbb");
+        let out = p.tauten(&["proofs", "--level", "ship"]);
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(
+            err.contains("tools moved")
+                && err.contains("gate-image: sha256:aaa \u{2192} sha256:bbb"),
+            "{err}"
+        );
+        assert!(err.contains("run `cargo tauten proofs` (full)"), "{err}");
+        assert_eq!(p.record(), before, "the record changed");
+        // The full run is the way forward.
+        let full = p.tauten(&["proofs"]);
+        assert!(full.status.success(), "{full:?}");
+        assert!(p.record().contains("sha256:bbb"));
+        let ship = p.tauten(&["proofs", "--level", "ship"]);
+        assert!(ship.status.success(), "{ship:?}");
+        assert!(
+            String::from_utf8_lossy(&ship.stderr)
+                .contains("tools: gate-image sha256:bbb (as recorded)"),
+            "{}",
+            String::from_utf8_lossy(&ship.stderr)
+        );
+    }
+
+    /// Moved tools stop nothing when nothing would be reused: every claim
+    /// is stale anyway, so the run proceeds and records the new tools.
+    #[test]
+    fn moved_tools_do_not_stop_a_run_that_reuses_nothing() {
+        let p = recorded("tools-moved-stale");
+        p.write("tool_id", "sha256:bbb");
+        let pin = p.read("proofs/lean-toolchain");
+        p.write(
+            "proofs/lean-toolchain",
+            &format!("{}-changed\n", pin.trim()),
+        );
+        let out = p.tauten(&["proofs", "--level", "ship"]);
+        assert!(out.status.success(), "{out:?}");
+        assert!(p.record().contains("sha256:bbb"));
+    }
+
+    /// #91: a gate that reports no tool identity is not reused across at
+    /// ship level, and says which line to print; one that stops reporting
+    /// is a moved tool.
+    #[test]
+    fn a_gate_with_no_tool_identity_is_never_reused() {
+        let p = Project::new("tools-none");
+        split_proofs(&p);
+        p.write("no_tools", "");
+        p.tauten(&["proofs"]);
+        p.ran();
+        let plan = p.tauten(&["proofs", "--level", "ship", "--plan"]);
+        let text = String::from_utf8_lossy(&plan.stdout).into_owned();
+        assert!(
+            text.contains("unbound input `unbound:tools`") && text.contains("\"tool\""),
+            "{text}"
+        );
+        assert_eq!(ship_agrees_with_full(&p), set(&ALL));
+        assert_eq!(ship_agrees_with_full(&p), set(&ALL), "still never reused");
+
+        // Reporting tools from now on: recorded by a full run, then reused.
+        fs::remove_file(p.path("no_tools")).expect("rm");
+        p.tauten(&["proofs"]);
+        p.ran();
+        assert_eq!(ship_agrees_with_full(&p), set(&[]));
+        // And a gate that stops reporting them has moved.
+        p.write("no_tools", "");
+        let before = p.record();
+        let out = p.tauten(&["proofs", "--level", "ship"]);
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("not reported"),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(p.record(), before);
+    }
+
+    /// #98 with #91: what an interrupted run finished is reused only under
+    /// the tools it was made with; otherwise it is discarded, and the next
+    /// run starts clean.
+    #[test]
+    fn an_interrupted_run_is_not_resumed_under_other_tools() {
+        let p = Project::new("resume-tools");
+        interrupt(&p, 2);
+        p.ran();
+        p.write("tool_id", "sha256:bbb");
+        let out = p.tauten(&["proofs"]);
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("tools moved"),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(!p.path("proofs/claims.json").exists());
+        assert!(!p.path("target/tauten-proofs-partial.json").exists());
+        p.ran();
+        let out = p.tauten(&["proofs"]);
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(p.ran(), vec![set(&ALL)]);
     }
 }

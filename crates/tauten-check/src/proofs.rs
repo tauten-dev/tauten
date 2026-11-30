@@ -91,7 +91,7 @@ pub struct Amend {
 }
 
 /// The `[gate]` table.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GateConfig {
     /// The command `cargo tauten proofs` runs from the workspace root.
@@ -108,6 +108,28 @@ pub struct GateConfig {
     /// mutants named in the argument appended to it (comma-separated).
     #[serde(default, rename = "try")]
     pub try_: Option<Vec<String>>,
+    /// Gate files outside `proofs/` (workspace-relative files or
+    /// directories), such as a Compose file: bound by a ship run like the
+    /// files under `proofs/`, as `gate:<path>` inputs (#91).
+    #[serde(default)]
+    pub code: Vec<String>,
+}
+
+/// Printed as the derive would, with `code` only when it is set: the text is
+/// an input of every claim (`toolchain`, and `gate` for `check`), so a table
+/// that lists no code keeps the inputs it had before `code` existed.
+impl std::fmt::Debug for GateConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut out = f.debug_struct("GateConfig");
+        out.field("command", &self.command)
+            .field("crates", &self.crates)
+            .field("extract", &self.extract)
+            .field("try_", &self.try_);
+        if !self.code.is_empty() {
+            out.field("code", &self.code);
+        }
+        out.finish()
+    }
 }
 
 /// One `[[claim]]`: a Rust function and what is proved about it.
@@ -569,6 +591,16 @@ pub enum Event {
         /// The extracted Lean declaration the triple is about.
         subject: String,
     },
+    /// A tool the gate ran and what identifies it: `{"tool":
+    /// "proofs-image", "identity": "sha256:..."}`, printed before the
+    /// `tools` stage line. A ship run binds each to every claim and stops
+    /// when one is not the recorded one (#91).
+    Tool {
+        /// The tool's name.
+        tool: String,
+        /// What identifies the tool the gate ran: an image ID, a version.
+        identity: String,
+    },
     /// A mutant's result: the claims' theorems it broke.
     Mutant {
         /// Mutant name.
@@ -708,7 +740,8 @@ impl Report {
             | Event::Subject { .. }
             | Event::Premises { .. }
             | Event::Establishes { .. }
-            | Event::Mutant { .. } => None,
+            | Event::Mutant { .. }
+            | Event::Tool { .. } => None,
         })
     }
 
@@ -747,7 +780,8 @@ impl Report {
                 | Event::Subject { .. }
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
-                | Event::Mutant { .. } => None,
+                | Event::Mutant { .. }
+                | Event::Tool { .. } => None,
             })
             .unwrap_or(kernel_outcome::Shape::Other)
     }
@@ -777,7 +811,8 @@ impl Report {
                 | Event::Theorem { .. }
                 | Event::Total { .. }
                 | Event::Subject { .. }
-                | Event::Mutant { .. } => {}
+                | Event::Mutant { .. }
+                | Event::Tool { .. } => {}
             }
         }
         (premises, established)
@@ -844,7 +879,8 @@ impl Report {
                 | Event::Subject { .. }
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
-                | Event::Mutant { .. } => None,
+                | Event::Mutant { .. }
+                | Event::Tool { .. } => None,
             })
             .collect();
         observed.push(Observation {
@@ -911,7 +947,8 @@ impl Report {
                 | Event::Total { .. }
                 | Event::Subject { .. }
                 | Event::Premises { .. }
-                | Event::Establishes { .. } => None,
+                | Event::Establishes { .. }
+                | Event::Tool { .. } => None,
             })
             .collect();
         (controls, observed)
@@ -938,7 +975,8 @@ impl Report {
             | Event::Total { .. }
             | Event::Subject { .. }
             | Event::Premises { .. }
-            | Event::Establishes { .. } => false,
+            | Event::Establishes { .. }
+            | Event::Tool { .. } => false,
         })
     }
 }
@@ -1214,7 +1252,8 @@ pub fn outcome(claim: &Claim, report: &Report) -> (Outcome, Option<String>) {
                     | Event::Subject { .. }
                     | Event::Premises { .. }
                     | Event::Establishes { .. }
-                    | Event::Mutant { .. } => None,
+                    | Event::Mutant { .. }
+                    | Event::Tool { .. } => None,
                 })
                 .unwrap_or_else(|| "proof toolchain missing".to_owned())
         }),
@@ -1388,6 +1427,15 @@ pub struct MutantResult {
     /// Declarations that failed only through those.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dependent: Vec<String>,
+    /// Whether the recording run `observed` the result or `carried` it
+    /// from an earlier run (format version 3; [`provenance`]). Absent in
+    /// older records and in the side file of an interrupted run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// The commit of the run that observed the result, when known. Not an
+    /// input: it enters no fingerprint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_at: Option<String>,
 }
 
 impl MutantResult {
@@ -1426,7 +1474,29 @@ impl Report {
                 | Event::Establishes { .. }
                 | Event::Subject { .. }
                 | Event::Mutant { .. } => true,
+                // An identity is printed before the toolchain is known to
+                // be there.
+                Event::Tool { .. } => false,
             })
+    }
+
+    /// The tools the gate reported (`tool` lines): name -> identity. A
+    /// tool reported twice keeps its last identity.
+    #[must_use]
+    pub fn tools(&self) -> BTreeMap<String, String> {
+        self.events
+            .iter()
+            .filter_map(|event| match event {
+                Event::Tool { tool, identity } => Some((tool.clone(), identity.clone())),
+                Event::Stage { .. }
+                | Event::Theorem { .. }
+                | Event::Total { .. }
+                | Event::Premises { .. }
+                | Event::Establishes { .. }
+                | Event::Subject { .. }
+                | Event::Mutant { .. } => None,
+            })
+            .collect()
     }
 
     /// Why the gate refused before any proof stage (#81): a `preflight`
@@ -1467,6 +1537,8 @@ impl Report {
                     broken: broken.clone(),
                     direct: direct.clone(),
                     dependent: dependent.clone(),
+                    source: None,
+                    observed_at: None,
                 }),
                 Event::Mutant { .. }
                 | Event::Stage { .. }
@@ -1474,7 +1546,8 @@ impl Report {
                 | Event::Total { .. }
                 | Event::Subject { .. }
                 | Event::Premises { .. }
-                | Event::Establishes { .. } => None,
+                | Event::Establishes { .. }
+                | Event::Tool { .. } => None,
             })
             .collect()
     }
@@ -1483,10 +1556,17 @@ impl Report {
 /// `proofs/claims.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
-    /// Format version: 1 (no `check_inputs`) or 2.
+    /// Format version: 1 (no `check_inputs`), 2, or 3 (provenance:
+    /// `tool`, `level`, and `source` on mutant results).
     pub version: u32,
     /// Always `cargo tauten proofs`: the file is generated, not written.
     pub generated_by: String,
+    /// The `cargo-tauten` that wrote the record (version 3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool: Option<provenance::Tool>,
+    /// The level the run was made at, `full` or `ship` (version 3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<String>,
     /// One record per claim of `proofs/claims.toml`, in its order.
     pub claims: Vec<ClaimRecord>,
     /// The commit whose snapshot the gate checked, when it ran on one
@@ -1497,7 +1577,7 @@ pub struct Record {
 
 impl Record {
     /// The newest result format this tauten reads and writes.
-    pub const VERSION: u32 = 2;
+    pub const VERSION: u32 = 3;
 
     /// Parse a recorded or shipped `claims.json` result, refusing a format
     /// version this tauten does not read (A10).
@@ -1525,6 +1605,15 @@ impl Record {
             return Err(
                 "claims.json has format version 1 but carries `check_inputs`, \
                         which only version 2 has"
+                    .to_owned(),
+            );
+        }
+        // Provenance is version 3's: a file that claims an older version and
+        // carries it is not a record any version wrote.
+        if version.is_some_and(|v| v < 3) && provenance::carries(&record) {
+            return Err(
+                "claims.json has an older format version but carries provenance \
+                        (`tool`, `level` or `source`), which only version 3 has"
                     .to_owned(),
             );
         }
@@ -1908,6 +1997,14 @@ pub struct Staleness {
 
 /// How many stale claims TAU-R003 names.
 pub const MOVED_SHOWN: usize = 20;
+
+/// Whether every checked claim is fresh: the negation of the proved
+/// [`kernel::any_stale`], the decision TAU-R003 is raised by.
+#[must_use]
+pub fn all_fresh(verdicts: &[Verdict]) -> bool {
+    let fresh: Vec<bool> = verdicts.iter().map(|v| v.fresh).collect();
+    !kernel::any_stale(&fresh)
+}
 
 /// A claim whose freshness `check` decided: the record, whether it is
 /// fresh, and when it is not, the first input that moved.
@@ -2321,6 +2418,7 @@ pub fn conservation_diagnostics(
 
 pub mod draft;
 pub mod inputs;
+pub mod provenance;
 
 #[cfg(test)]
 mod tests;

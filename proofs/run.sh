@@ -16,6 +16,11 @@ docker info >/dev/null 2>&1 || missing "the docker daemon is not reachable"
 docker compose version >/dev/null 2>&1 || missing "docker compose is not available"
 docker image inspect "$image" >/dev/null 2>&1 \
     || missing "the proofs image $image is not present; pull it first (about 20 GB)"
+# What identifies the image the gate runs in (#91): its ID, which a re-pushed
+# tag changes. The gate prints it as a `tool` line, and a ship-level run
+# reuses recorded kills only while it is the recorded one.
+TAUTEN_PROOFS_IMAGE_ID="$(docker image inspect --format '{''{.Id}}' "$image" 2>/dev/null)"
+export TAUTEN_PROOFS_IMAGE_ID
 # The container's CPU allowance (compose `cpus`). Docker refuses one above
 # the daemon's CPU count, so the default of 8 is cut down to it.
 if [ -z "${TAUTEN_PROOFS_CPUS:-}" ]; then

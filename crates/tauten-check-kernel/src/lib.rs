@@ -32,6 +32,7 @@ pub mod layer;
 pub mod layout;
 pub mod manifest;
 pub mod outcome;
+pub mod provenance;
 pub mod ratchet;
 pub mod registry;
 pub mod rule;

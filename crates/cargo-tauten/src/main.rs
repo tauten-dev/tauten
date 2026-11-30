@@ -181,6 +181,19 @@ enum Command {
         /// refused, 2 tauten could not run.
         #[arg(long)]
         plan: bool,
+        /// Whether the committed `proofs/claims.json` is present, conserved
+        /// (TAU-R002), fresh (TAU-R003), proved and, with `--require-level`,
+        /// of that level. Read-only: no gate, no Docker, the record is not
+        /// touched. Exit 0 every control passed, 1 one did not, 2 tauten
+        /// could not run.
+        #[arg(long, conflicts_with_all = ["plan", "no_write", "live"])]
+        check_record: bool,
+        /// With `--check-record`: the level the record must meet. `full`: a
+        /// full-level record whose mutant results were all observed by it;
+        /// `ship`: a record whose results all have a known origin. A record
+        /// written before format version 3 meets neither.
+        #[arg(long, value_enum, requires = "check_record")]
+        require_level: Option<proofs::Required>,
         /// Only translate (`extract`): tools and extract stages, the first
         /// located translation error per crate.
         #[command(subcommand)]
@@ -485,9 +498,18 @@ fn run(cli: Cli) -> Result<ExitCode> {
             live,
             level,
             plan,
+            check_record,
+            require_level,
             action,
         } => {
             let ws = workspace::load(manifest_path.as_deref(), &[])?;
+            if check_record {
+                anyhow::ensure!(
+                    action.is_none(),
+                    "--check-record is `cargo tauten proofs --check-record`"
+                );
+                return proofs::check_record(&ws, require_level);
+            }
             if plan {
                 anyhow::ensure!(
                     action.is_none() && level == proofs::Level::Ship,
