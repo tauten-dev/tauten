@@ -55,10 +55,13 @@ file imports everything). No import in the
 built files was unresolved. Not measured: the `rebuilt` control against a
 real Lake build of that copy (it needs the Lean toolchain with Mathlib and
 the Aeneas support library, absent here), the completeness control on
-Writfold's proofs (the `USES` report needs the same build), and the
-completeness control on tauten's own 65 claims (needs the full proofs
-gate); the binding of those is therefore **tested** and checked by the
-`uses` control on the next full gate, not shown complete.
+Writfold's proofs (the `USES` report needs the same build). On tauten's
+own 75 claims the completeness control is **measured**: the full gate at
+8f4ae51 reports zero `uses` misses (the first run reported 78, all through
+Lean auxiliaries such as `match_1` and `_proof_1` that Lean shares between
+identical definitions; the audit now follows them without reporting them).
+Writfold's binding is therefore **tested**, checked by the `uses` control
+on its next full gate, not shown complete.
 
 ## 0.4.0 (2026-11-30)
 
