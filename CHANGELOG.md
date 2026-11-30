@@ -33,6 +33,10 @@
   template `Audit.lean` prints `TOTAL-UNDER <theorem> <f> [IDs]` and the
   gate passes it on as the `total` event with an `under` key.
 
+### Changed
+
+- TAU-H001 explanation documents the package override `[profile.release.package.<crate>] overflow-checks = true` as an adopter-side option tauten does not check, with its measured limit (#88): generic and `#[inline]` code takes the instantiating crate's setting, so the proposed kernel-scoped rule TAU-H002 was not built (RFC `2026-11-30-kernel-overflow-checks`, decision log).
+
 ## 0.3.0 (2026-11-29)
 
 ### Added
