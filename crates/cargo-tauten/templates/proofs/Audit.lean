@@ -80,7 +80,12 @@ def inExtracted (env : Environment) (decl : Name) : Bool :=
 `Extracted` constants in the transitive closure of the constants of its type
 and value, followed through definitions and theorems of the `Extracted` and
 `Proofs` libraries only. `cargo tauten proofs` checks that the declarations
-it binds as inputs of the claim include them (#94). -/
+it binds as inputs of the claim include them (#94). 
+Auxiliary declarations (internal names such as `f._proof_1`, and matchers
+such as `f.match_1`) are followed but not reported: Lean shares a structurally
+identical auxiliary between definitions, so `g` may use `f.match_1` although
+its meaning is fixed by its own type, not by `f`'s source. What an auxiliary
+reaches is still reported. -/
 def usedExtracted (env : Environment) (decl : Name) : Array String := Id.run do
   let mut seen : NameSet := {}
   let mut todo : Array Name := #[decl]
@@ -92,7 +97,8 @@ def usedExtracted (env : Environment) (decl : Name) : Array String := Id.run do
     seen := seen.insert c
     let some info := env.find? c | continue
     let extracted := inExtracted env c
-    if extracted then out := out.push (c.toString (escape := false))
+    if extracted && !c.isInternal && !Lean.Meta.isMatcherCore env c then
+      out := out.push (c.toString (escape := false))
     if extracted || inProofs env c || c == decl then
       todo := todo ++ info.type.getUsedConstants
       if let some v := info.value? then todo := todo ++ v.getUsedConstants
