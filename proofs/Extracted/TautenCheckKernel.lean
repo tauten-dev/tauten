@@ -639,6 +639,409 @@ def budget.charge_repeated
   | none => ok none
   | some total => ok (U64.checked_sub left total)
 
+/-- [tauten_check_kernel::campaign::Case]
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 26:0-39:1
+    Visibility: public -/
+@[discriminant isize]
+inductive campaign.Case where
+| Pass : campaign.Case
+| Reject : campaign.Case
+| Fail : Std.Usize → campaign.Case
+| Timeout : campaign.Case
+| ToolMissing : campaign.Case
+| Broken : campaign.Case
+
+/-- [tauten_check_kernel::campaign::Shrink]
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 43:0-50:1
+    Visibility: public -/
+@[discriminant isize]
+inductive campaign.Shrink where
+| Keep : campaign.Shrink
+| Discard : campaign.Shrink
+| Abort : campaign.Shrink
+
+/-- [tauten_check_kernel::campaign::has_timeout]: loop body 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 57:4-70:5
+    Visibility: public -/
+@[rust_loop_body]
+def campaign.has_timeout_loop.body
+  (cases : Slice campaign.Case) (found : Bool) (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len cases
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        campaign.Case) cases i
+    let found1 ←
+      match o with
+      | none => ok found
+      | some c =>
+        if found
+        then ok true
+        else
+          match c with
+          | campaign.Case.Pass => ok false
+          | campaign.Case.Reject => ok false
+          | campaign.Case.Fail _ => ok false
+          | campaign.Case.Timeout => ok true
+          | campaign.Case.ToolMissing => ok false
+          | campaign.Case.Broken => ok false
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [tauten_check_kernel::campaign::has_timeout]: loop 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 57:4-70:5
+    Visibility: public -/
+@[rust_loop]
+def campaign.has_timeout_loop
+  (cases : Slice campaign.Case) (found : Bool) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => campaign.has_timeout_loop.body cases found1 i1)
+    (found, i)
+
+/-- [tauten_check_kernel::campaign::has_timeout]:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 54:0-72:1
+    Visibility: public -/
+@[reducible]
+def campaign.has_timeout (cases : Slice campaign.Case) : Result Bool := do
+  campaign.has_timeout_loop cases false 0#usize
+
+/-- [tauten_check_kernel::campaign::has_missing]: loop body 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 79:4-90:5
+    Visibility: public -/
+@[rust_loop_body]
+def campaign.has_missing_loop.body
+  (cases : Slice campaign.Case) (found : Bool) (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len cases
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        campaign.Case) cases i
+    let found1 ←
+      match o with
+      | none => ok found
+      | some c =>
+        if found
+        then ok true
+        else
+          match c with
+          | campaign.Case.Pass => ok false
+          | campaign.Case.Reject => ok false
+          | campaign.Case.Fail _ => ok false
+          | campaign.Case.Timeout => ok false
+          | campaign.Case.ToolMissing => ok true
+          | campaign.Case.Broken => ok false
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [tauten_check_kernel::campaign::has_missing]: loop 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 79:4-90:5
+    Visibility: public -/
+@[rust_loop]
+def campaign.has_missing_loop
+  (cases : Slice campaign.Case) (found : Bool) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => campaign.has_missing_loop.body cases found1 i1)
+    (found, i)
+
+/-- [tauten_check_kernel::campaign::has_missing]:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 76:0-92:1
+    Visibility: public -/
+@[reducible]
+def campaign.has_missing (cases : Slice campaign.Case) : Result Bool := do
+  campaign.has_missing_loop cases false 0#usize
+
+/-- [tauten_check_kernel::campaign::has_other]: loop body 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 99:4-109:5
+    Visibility: public -/
+@[rust_loop_body]
+def campaign.has_other_loop.body
+  (cases : Slice campaign.Case) (property : Std.Usize) (found : Bool)
+  (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len cases
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        campaign.Case) cases i
+    let found1 ←
+      match o with
+      | none => ok found
+      | some c =>
+        if found
+        then ok true
+        else
+          match c with
+          | campaign.Case.Pass => ok false
+          | campaign.Case.Reject => ok false
+          | campaign.Case.Fail q => ok (q != property)
+          | campaign.Case.Timeout => ok false
+          | campaign.Case.ToolMissing => ok false
+          | campaign.Case.Broken => ok true
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [tauten_check_kernel::campaign::has_other]: loop 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 99:4-109:5
+    Visibility: public -/
+@[rust_loop]
+def campaign.has_other_loop
+  (cases : Slice campaign.Case) (property : Std.Usize) (found : Bool)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => campaign.has_other_loop.body cases property found1 i1)
+    (found, i)
+
+/-- [tauten_check_kernel::campaign::has_other]:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 96:0-111:1
+    Visibility: public -/
+@[reducible]
+def campaign.has_other
+  (cases : Slice campaign.Case) (property : Std.Usize) : Result Bool := do
+  campaign.has_other_loop cases property false 0#usize
+
+/-- [tauten_check_kernel::campaign::has_named]: loop body 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 118:4-131:5
+    Visibility: public -/
+@[rust_loop_body]
+def campaign.has_named_loop.body
+  (cases : Slice campaign.Case) (property : Std.Usize) (found : Bool)
+  (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len cases
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        campaign.Case) cases i
+    let found1 ←
+      match o with
+      | none => ok found
+      | some c =>
+        if found
+        then ok true
+        else
+          match c with
+          | campaign.Case.Pass => ok false
+          | campaign.Case.Reject => ok false
+          | campaign.Case.Fail q => ok (q = property)
+          | campaign.Case.Timeout => ok false
+          | campaign.Case.ToolMissing => ok false
+          | campaign.Case.Broken => ok false
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [tauten_check_kernel::campaign::has_named]: loop 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 118:4-131:5
+    Visibility: public -/
+@[rust_loop]
+def campaign.has_named_loop
+  (cases : Slice campaign.Case) (property : Std.Usize) (found : Bool)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => campaign.has_named_loop.body cases property found1 i1)
+    (found, i)
+
+/-- [tauten_check_kernel::campaign::has_named]:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 115:0-133:1
+    Visibility: public -/
+@[reducible]
+def campaign.has_named
+  (cases : Slice campaign.Case) (property : Std.Usize) : Result Bool := do
+  campaign.has_named_loop cases property false 0#usize
+
+/-- [tauten_check_kernel::campaign::has_pass]: loop body 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 140:4-153:5
+    Visibility: public -/
+@[rust_loop_body]
+def campaign.has_pass_loop.body
+  (cases : Slice campaign.Case) (found : Bool) (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len cases
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        campaign.Case) cases i
+    let found1 ←
+      match o with
+      | none => ok found
+      | some c =>
+        if found
+        then ok true
+        else
+          match c with
+          | campaign.Case.Pass => ok true
+          | campaign.Case.Reject => ok false
+          | campaign.Case.Fail _ => ok false
+          | campaign.Case.Timeout => ok false
+          | campaign.Case.ToolMissing => ok false
+          | campaign.Case.Broken => ok false
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [tauten_check_kernel::campaign::has_pass]: loop 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 140:4-153:5
+    Visibility: public -/
+@[rust_loop]
+def campaign.has_pass_loop
+  (cases : Slice campaign.Case) (found : Bool) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => campaign.has_pass_loop.body cases found1 i1)
+    (found, i)
+
+/-- [tauten_check_kernel::campaign::has_pass]:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 137:0-155:1
+    Visibility: public -/
+@[reducible]
+def campaign.has_pass (cases : Slice campaign.Case) : Result Bool := do
+  campaign.has_pass_loop cases false 0#usize
+
+/-- [tauten_check_kernel::control::Seen]
+    Source: 'crates/tauten-check-kernel/src/control.rs', lines 26:0-41:1
+    Visibility: public -/
+@[discriminant isize]
+inductive control.Seen where
+| Pass : control.Seen
+| FailNamed : control.Seen
+| FailOther : control.Seen
+| Timeout : control.Seen
+| ToolMissing : control.Seen
+| Empty : control.Seen
+| NotRun : control.Seen
+
+/-- [tauten_check_kernel::campaign::seen]:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 161:0-175:1
+    Visibility: public -/
+def campaign.seen
+  (cases : Slice campaign.Case) (property : Std.Usize) :
+  Result control.Seen
+  := do
+  let b ← campaign.has_timeout cases
+  if b
+  then ok control.Seen.Timeout
+  else
+    let b1 ← campaign.has_missing cases
+    if b1
+    then ok control.Seen.ToolMissing
+    else
+      let b2 ← campaign.has_other cases property
+      if b2
+      then ok control.Seen.FailOther
+      else
+        let b3 ← campaign.has_named cases property
+        if b3
+        then ok control.Seen.FailNamed
+        else
+          let b4 ← campaign.has_pass cases
+          if b4
+          then ok control.Seen.Pass
+          else ok control.Seen.Empty
+
+/-- [tauten_check_kernel::campaign::keep]:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 180:0-192:1
+    Visibility: public -/
+def campaign.keep
+  (property : Std.Usize) (candidate : campaign.Case) :
+  Result campaign.Shrink
+  := do
+  match candidate with
+  | campaign.Case.Pass => ok campaign.Shrink.Discard
+  | campaign.Case.Reject => ok campaign.Shrink.Discard
+  | campaign.Case.Fail q =>
+    if q = property
+    then ok campaign.Shrink.Keep
+    else ok campaign.Shrink.Discard
+  | campaign.Case.Timeout => ok campaign.Shrink.Abort
+  | campaign.Case.ToolMissing => ok campaign.Shrink.Abort
+  | campaign.Case.Broken => ok campaign.Shrink.Abort
+
+/-- [tauten_check_kernel::control::Expect]
+    Source: 'crates/tauten-check-kernel/src/control.rs', lines 17:0-22:1
+    Visibility: public -/
+@[discriminant isize]
+inductive control.Expect where
+| Pass : control.Expect
+| Fail : control.Expect
+
+/-- [tauten_check_kernel::control::Control]
+    Source: 'crates/tauten-check-kernel/src/control.rs', lines 45:0-50:1
+    Visibility: public -/
+structure control.Control where
+  id : Std.Usize
+  expect : control.Expect
+
+/-- [tauten_check_kernel::campaign::calibrated]: loop body 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 199:4-208:5
+    Visibility: public -/
+@[rust_loop_body]
+def campaign.calibrated_loop.body
+  (required : Slice control.Control) (found : Bool) (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len required
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        control.Control) required i
+    let found1 ←
+      match o with
+      | none => ok found
+      | some c =>
+        if found
+        then ok true
+        else
+          match c.expect with
+          | control.Expect.Pass => ok false
+          | control.Expect.Fail => ok true
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [tauten_check_kernel::campaign::calibrated]: loop 0:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 199:4-208:5
+    Visibility: public -/
+@[rust_loop]
+def campaign.calibrated_loop
+  (required : Slice control.Control) (found : Bool) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => campaign.calibrated_loop.body required found1 i1)
+    (found, i)
+
+/-- [tauten_check_kernel::campaign::calibrated]:
+    Source: 'crates/tauten-check-kernel/src/campaign.rs', lines 196:0-210:1
+    Visibility: public -/
+@[reducible]
+def campaign.calibrated (required : Slice control.Control) : Result Bool := do
+  campaign.calibrated_loop required false 0#usize
+
 /-- [tauten_check_kernel::compiler::MsgLevel]
     Source: 'crates/tauten-check-kernel/src/compiler.rs', lines 20:0-27:1
     Visibility: public -/
@@ -748,34 +1151,6 @@ def compiler.passes_loop
 @[reducible]
 def compiler.passes (findings : Slice severity.Severity) : Result Bool := do
   compiler.passes_loop findings true 0#usize
-
-/-- [tauten_check_kernel::control::Expect]
-    Source: 'crates/tauten-check-kernel/src/control.rs', lines 17:0-22:1
-    Visibility: public -/
-@[discriminant isize]
-inductive control.Expect where
-| Pass : control.Expect
-| Fail : control.Expect
-
-/-- [tauten_check_kernel::control::Seen]
-    Source: 'crates/tauten-check-kernel/src/control.rs', lines 26:0-41:1
-    Visibility: public -/
-@[discriminant isize]
-inductive control.Seen where
-| Pass : control.Seen
-| FailNamed : control.Seen
-| FailOther : control.Seen
-| Timeout : control.Seen
-| ToolMissing : control.Seen
-| Empty : control.Seen
-| NotRun : control.Seen
-
-/-- [tauten_check_kernel::control::Control]
-    Source: 'crates/tauten-check-kernel/src/control.rs', lines 45:0-50:1
-    Visibility: public -/
-structure control.Control where
-  id : Std.Usize
-  expect : control.Expect
 
 /-- [tauten_check_kernel::control::Observation]
     Source: 'crates/tauten-check-kernel/src/control.rs', lines 54:0-59:1

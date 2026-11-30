@@ -23,6 +23,7 @@ pub mod assumption;
 pub mod badge;
 pub mod binding;
 pub mod budget;
+pub mod campaign;
 pub mod compiler;
 pub mod control;
 pub mod effects;

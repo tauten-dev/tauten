@@ -343,6 +343,31 @@ lean = "tauten_check_kernel.control.named"
 theorems = ["Tauten.Kernel.named_iff"]
 mutants = ["named-any-broken"]
 
+# What a campaign of generated cases showed (RFC 2026-11-27-executable-property-playground, #103; experimental).
+[[claim]]
+crate = "tauten-check-kernel"
+file = "crates/tauten-check-kernel/src/campaign.rs"
+function = "seen"
+lean = "tauten_check_kernel.campaign.seen"
+theorems = ["Tauten.Kernel.seen_spec", "Tauten.Kernel.seen_pass_iff", "Tauten.Kernel.seen_named_iff", "Tauten.Kernel.rejects_never_pass", "Tauten.Kernel.infrastructure_never_decides", "Tauten.Kernel.seen_examples"]
+mutants = ["campaign-reject-counts-as-pass", "campaign-zero-cases-pass", "campaign-timeout-ignored", "campaign-other-property-named"]
+
+[[claim]]
+crate = "tauten-check-kernel"
+file = "crates/tauten-check-kernel/src/campaign.rs"
+function = "keep"
+lean = "tauten_check_kernel.campaign.keep"
+theorems = ["Tauten.Kernel.keep_iff_same_property", "Tauten.Kernel.infrastructure_aborts"]
+mutants = ["campaign-shrink-keeps-other-property", "campaign-shrink-keeps-infrastructure"]
+
+[[claim]]
+crate = "tauten-check-kernel"
+file = "crates/tauten-check-kernel/src/campaign.rs"
+function = "calibrated"
+lean = "tauten_check_kernel.campaign.calibrated"
+theorems = ["Tauten.Kernel.calibrated_spec", "Tauten.Kernel.calibrated_iff_some_negative"]
+mutants = ["campaign-no-negative-calibrated"]
+
 [[claim]]
 crate = "tauten-check-kernel"
 file = "crates/tauten-check-kernel/src/outcome.rs"

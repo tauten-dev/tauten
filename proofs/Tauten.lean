@@ -30,3 +30,4 @@ import Tauten.Durable
 import Tauten.Stamped
 import Tauten.Layer
 import Tauten.Stamp
+import Tauten.Campaign
