@@ -132,6 +132,17 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   record. At ship level, a gate that reports no tool identity is not reused
   across: have the gate print `TAUTEN-PROOFS {"tool": "<name>", "identity":
   "<id>"}` lines before its `tools` stage (the stock template does).
+- **Finer ship reuse (from 0.6.0, #94, #92).** A bare name in a proof file
+  binds a declaration only when its namespace is open there; a mutant whose
+  kill needs an exact `direct` set is bound to the import cone of the files
+  it changes instead of every Lean file, when the gate reports `changed`
+  (the stock gate does) and `[gate] mutant_roots` names what the mutant stage
+  builds. A split translation (one Lean module per Rust module, proofs that
+  import only what they use) gains from it; a single translation file
+  imported by every proof file does not. The ship output
+  says how many Lean files each such mutant is bound to. If a proof depends
+  on a declaration the scanner did not bind, the audit's `USES` report names
+  it and the claim is re-run on every ship run: report it.
 - **A stale proof record (TAU-R003).** With a recorded `proofs/claims.json`,
   `check` decides per claim whether the record is still about the current
   source, from named inputs (the claim's entry, the gate, the Rust source of

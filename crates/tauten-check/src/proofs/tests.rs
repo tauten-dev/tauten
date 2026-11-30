@@ -208,6 +208,55 @@ fn ordinary_output_is_not_an_event() {
     ));
 }
 
+/// #92, #94: a `uses` line, and the `changed` and `rebuilt` keys of a mutant
+/// result, are read; a gate that prints none of them is read as before.
+#[test]
+fn uses_changed_and_rebuilt_are_read() {
+    assert_eq!(
+        event(r#"{"theorem": "T.t", "uses": ["k.f", "k.g.h"]}"#),
+        Event::Uses {
+            theorem: "T.t".to_owned(),
+            uses: vec!["k.f".to_owned(), "k.g.h".to_owned()],
+        }
+    );
+    let Event::Mutant {
+        changed, rebuilt, ..
+    } = event(
+        r#"{"mutant": "m", "status": "killed", "changed": ["Extracted/A.lean"], "rebuilt": ["Proofs/T.lean"]}"#,
+    )
+    else {
+        panic!("a mutant");
+    };
+    assert_eq!(changed, Some(vec!["Extracted/A.lean".to_owned()]));
+    assert_eq!(rebuilt, Some(vec!["Proofs/T.lean".to_owned()]));
+    let Event::Mutant {
+        changed, rebuilt, ..
+    } = event(r#"{"mutant": "m", "status": "killed"}"#)
+    else {
+        panic!("a mutant");
+    };
+    assert_eq!((changed, rebuilt), (None, None));
+    let report = Report {
+        events: vec![
+            event(r#"{"theorem": "T.t", "uses": ["k.f"]}"#),
+            event(r#"{"theorem": "T.t", "uses": ["k.g"]}"#),
+        ],
+        ..Report::default()
+    };
+    assert_eq!(report.uses()["T.t"].len(), 2);
+}
+
+#[test]
+fn the_new_gate_keys_are_read_and_change_inputs_only_when_set() {
+    let text = "version = 2\n[gate]\ncommand = [\"x\"]\nmutants = [\"m\"]\nmutant_roots = [\"Proofs.lean\"]\n";
+    let file = ClaimsFile::parse(text).expect("parses");
+    assert_eq!(file.gate.mutants, vec!["m"]);
+    assert_eq!(file.gate.mutant_roots, vec!["Proofs.lean"]);
+    let plain = ClaimsFile::parse("version = 2\n[gate]\ncommand = [\"x\"]\n").expect("parses");
+    assert!(!format!("{:?}", plain.gate).contains("mutant"));
+    assert!(format!("{:?}", file.gate).contains("mutant_roots"));
+}
+
 #[test]
 fn fingerprint_changes_with_any_byte_or_path() {
     let files = vec![
@@ -1537,6 +1586,7 @@ mod provenance_tests {
             broken: Vec::new(),
             direct: Vec::new(),
             dependent: Vec::new(),
+            changed: None,
             source: source.map(str::to_owned),
             observed_at: None,
         }

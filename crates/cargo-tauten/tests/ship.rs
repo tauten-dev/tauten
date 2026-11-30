@@ -34,11 +34,13 @@ mod ship {
     /// as passing, then one result per selected mutant: all of them for the
     /// full command, the comma list in its last argument for `try`. Each
     /// mutant's result comes from `kills.json` (mutant -> {status,
-    /// broken, direct}); absent, it is killed breaking the first theorem of
-    /// the claim listing it. Every run appends its selection to `ran.log`.
+    /// broken, direct, changed, rebuilt}); absent, it is killed breaking the
+    /// first theorem of the claim listing it. `uses.json` (theorem -> the
+    /// extracted constants its proof uses) is reported with the audit. Every run appends its selection to `ran.log`.
     const GATE: &str = r#"import json, sys, tomllib, os, time
 c = tomllib.load(open("proofs/claims.toml", "rb"))
 table = json.load(open("kills.json")) if os.path.exists("kills.json") else {}
+uses = json.load(open("uses.json")) if os.path.exists("uses.json") else {}
 def e(**f): print("TAUTEN-PROOFS " + json.dumps(f), flush=True)
 if not os.path.exists("no_tools"):
     e(tool="gate-image", identity=open("tool_id").read().strip() if os.path.exists("tool_id") else "sha256:aaa")
@@ -50,6 +52,7 @@ for k in c["claim"]:
         seen.add(t)
         e(theorem=t, status="ok")
         e(theorem=t, premises=k.get("assumes", []))
+        if t in uses: e(theorem=t, uses=uses[t])
     if "witness" in k: e(theorem=k["witness"], establishes=k["assumes"])
     if "total" in k: e(total=k["total"], function=k["lean"])
 e(stage="audit", status="ok")
@@ -67,7 +70,8 @@ for i, m in enumerate(chosen):
         os.kill(os.getppid(), 9)
         os._exit(1)
     r = table.get(m, {"status": "killed", "broken": [owner[m]["theorems"][0]]})
-    e(mutant=m, status=r["status"], broken=r.get("broken", []), direct=r.get("direct", []))
+    extra = {k: r[k] for k in ("changed", "rebuilt") if k in r}
+    e(mutant=m, status=r["status"], broken=r.get("broken", []), direct=r.get("direct", []), **extra)
 e(stage="mutants", status="ok")
 "#;
 
@@ -210,6 +214,10 @@ e(stage="mutants", status="ok")
         // #93: `--plan` first. It starts no gate and writes nothing, and the
         // mutants it lists to run are exactly the ones the real run runs.
         let planned = plan_run(p);
+        if std::env::var_os("SHIP_DEBUG").is_some() {
+            let out = p.tauten(&["proofs", "--level", "ship", "--plan"]);
+            eprintln!("{}", String::from_utf8_lossy(&out.stdout));
+        }
         assert!(p.ran().is_empty(), "--plan started the gate");
         assert_eq!(p.record(), start, "--plan wrote the record");
         let ship = p.tauten(&["proofs", "--level", "ship"]);
@@ -648,6 +656,365 @@ def main():
         p.ran();
         p.edit("proofs/Proofs/Lemma.lean", "trivial", "by trivial");
         assert_eq!(ship_agrees_with_full(&p), set(&["second-value"]));
+    }
+
+    // ---- #94 and #92 (0.6.0): the narrowed mention rule and the import cone ----
+
+    /// A bare name binds a longer declaration only when its namespace is in
+    /// scope; a name after a `.` is field notation and binds every suffix.
+    #[test]
+    fn a_bare_name_binds_only_in_a_namespace_in_scope() {
+        let edit = |p: &Project| {
+            p.edit(
+                "proofs/Extracted/SubKernel/Helpers.lean",
+                "  ok x\n",
+                "  ok (x - 1#u32)\n",
+            );
+        };
+        let record = |name: &str, mention: &str, open: &str| {
+            let p = Project::new(name);
+            split_proofs(&p);
+            split_translation(&p);
+            p.edit(
+                "proofs/Proofs/Latest.lean",
+                "open sub_kernel\n",
+                &format!("open sub_kernel\n{open}"),
+            );
+            p.edit(
+                "proofs/Proofs/Latest.lean",
+                "  rfl\n",
+                &format!("  {mention}\n"),
+            );
+            p.tauten(&["proofs"]);
+            p.ran();
+            edit(&p);
+            p
+        };
+        // `cap` is `sub_kernel.helpers.cap`, but `helpers` is not open: no input.
+        let p = record("scope-none", "simp [cap]", "");
+        // `add_capped` calls `helpers.cap`, so its claim is stale regardless.
+        assert_eq!(ship_agrees_with_full(&p), set(&["guard-dropped"]));
+        // Open: `latest`'s proofs bind it.
+        let p = record("scope-open", "simp [cap]", "open sub_kernel.helpers\n");
+        assert_eq!(
+            ship_agrees_with_full(&p),
+            set(&["guard-dropped", "stored-wins"])
+        );
+        // Field notation.
+        let p = record("scope-field", "simp [(e).cap]", "");
+        assert_eq!(
+            ship_agrees_with_full(&p),
+            set(&["guard-dropped", "stored-wins"])
+        );
+        // A comment and a string bind nothing, even with the namespace open.
+        let p = record(
+            "scope-comment",
+            "simp -- cap\n  /- cap -/",
+            "open sub_kernel.helpers\n",
+        );
+        assert_eq!(ship_agrees_with_full(&p), set(&["guard-dropped"]));
+    }
+
+    /// #94: what the audit says a proof uses is checked against what the
+    /// scanner bound; a miss is reported, recorded, and the claim is never
+    /// reused afterwards.
+    #[test]
+    fn a_declaration_a_proof_uses_that_was_not_bound_is_never_reused() {
+        let p = Project::new("uses-missed");
+        split_proofs(&p);
+        // `triple` is not reachable from `double`, nor mentioned by its proof.
+        p.write(
+            "uses.json",
+            r#"{"Proofs.SubKernel.double_spec": ["sub_kernel.double", "sub_kernel.triple"],
+                "Proofs.SubKernel.add_capped_spec": ["sub_kernel.add_capped"]}"#,
+        );
+        let out = p.tauten(&["proofs"]);
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(
+            err.contains("its proof uses `triple`") && err.contains("`double`"),
+            "{err}"
+        );
+        assert!(
+            !err.contains("its proof uses `add_capped`"),
+            "a bound declaration is no miss\n{err}"
+        );
+        assert!(
+            p.record().contains("unbound:uses:triple"),
+            "the miss is recorded"
+        );
+        p.ran();
+        let ship = p.tauten(&["proofs", "--level", "ship"]);
+        let err = String::from_utf8_lossy(&ship.stderr).into_owned();
+        assert!(
+            err.contains("1 of") || err.contains("re-calibrated"),
+            "{err}"
+        );
+        assert_eq!(p.ran(), vec![set(&["quadruple"])]);
+        let plan = p.tauten(&["proofs", "--level", "ship", "--plan"]);
+        let text = String::from_utf8_lossy(&plan.stdout).into_owned();
+        assert!(text.contains("unbound:uses:triple"), "{text}");
+        // Fixing the binding (the proof now mentions it) makes the claim reusable.
+        p.edit("proofs/Proofs/Double.lean", "  rfl\n", "  simp [triple]\n");
+        p.tauten(&["proofs"]);
+        p.ran();
+        assert!(!p.record().contains("unbound:uses"), "{}", p.record());
+        assert_eq!(ship_agrees_with_full(&p), set(&[]));
+    }
+
+    /// #94: the `USES` report of the stock audit, printed by the real Lean
+    /// toolchain (Lean 4.35.0, Aeneas c5eb4a2, in the proofs image) for this
+    /// fixture's theorems, is fully bound by the scanner. It includes
+    /// auxiliary constants (`_proof_1`, `match_1`) and one theorem that uses
+    /// another function's auxiliary proof.
+    #[test]
+    fn the_real_audit_report_of_the_fixture_is_fully_bound() {
+        let p = Project::new("real-uses");
+        p.write(
+            "uses.json",
+            r#"{
+ "Proofs.SubKernel.add_capped_spec": [
+  "sub_kernel.add_capped"
+ ],
+ "Proofs.SubKernel.append_deref_spec": [
+  "sub_kernel.append_deref"
+ ],
+ "Proofs.SubKernel.bump_all_spec": [
+  "sub_kernel.bump_all",
+  "sub_kernel.bump_all._proof_1"
+ ],
+ "Proofs.SubKernel.constant_counter_is_monotone": [],
+ "Proofs.SubKernel.copy_all_loop_total": [
+  "sub_kernel.copy_all_loop",
+  "sub_kernel.copy_all_loop.body",
+  "sub_kernel.copy_all_loop.body._proof_1",
+  "sub_kernel.copy_all_loop.match_1"
+ ],
+ "Proofs.SubKernel.copy_all_total": [
+  "sub_kernel.copy_all",
+  "sub_kernel.copy_all_loop",
+  "sub_kernel.copy_all_loop.body",
+  "sub_kernel.copy_all_loop.body._proof_1",
+  "sub_kernel.copy_all_loop.match_1",
+  "sub_kernel.first_or_zero._proof_1"
+ ],
+ "Proofs.SubKernel.double_spec": [
+  "sub_kernel.double",
+  "sub_kernel.double._proof_1"
+ ],
+ "Proofs.SubKernel.first_or_zero_spec": [
+  "sub_kernel.first_or_zero",
+  "sub_kernel.first_or_zero._proof_1",
+  "sub_kernel.first_or_zero._proof_2"
+ ],
+ "Proofs.SubKernel.latest_is_later_reading": [
+  "sub_kernel.latest"
+ ]
+}"#,
+        );
+        let out = p.tauten(&["proofs"]);
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(!err.contains("its proof uses"), "{err}");
+        assert!(!p.record().contains("unbound:uses"), "{}", p.record());
+        // The same report, with a declaration of another function added,
+        // is a miss.
+        p.write(
+            "uses.json",
+            r#"{"Proofs.SubKernel.latest_is_later_reading": ["sub_kernel.latest", "sub_kernel.triple"]}"#,
+        );
+        // No proof of the fixture mentions `triple`, and no claim reaches it.
+        let out = p.tauten(&["proofs"]);
+        assert!(String::from_utf8_lossy(&out.stderr).contains("its proof uses `triple`"));
+    }
+
+    /// An exact-mutant project: the proofs split per claim, the translation
+    /// as one file, `guard-dropped` exact, and a gate that reports the file
+    /// it changed (`Extracted/SubKernel.lean`), which `Add`, `First`,
+    /// `Double` and `Latest` import; `Witness` imports nothing.
+    fn cone_project(name: &str, roots: bool) -> Project {
+        let p = Project::new(name);
+        split_proofs(&p);
+        p.write(
+            "proofs/Proofs.lean",
+            "import Proofs.TautenAlloc\nimport Proofs.TautenAssumption\nimport Proofs.TautenTotal\nimport Proofs.Add\nimport Proofs.First\nimport Proofs.Double\nimport Proofs.Latest\nimport Proofs.Witness\n",
+        );
+        if roots {
+            p.edit(
+                "proofs/claims.toml",
+                "crates = [\"sub-kernel\"]\n",
+                "crates = [\"sub-kernel\"]\nmutant_roots = [\"Proofs.lean\"]\n",
+            );
+        }
+        set_direct(&p, "guard-dropped", "\"Proofs.SubKernel.add_capped_spec\"");
+        kills(
+            &p,
+            r#"{"guard-dropped": {"status": "killed", "broken": ["Proofs.SubKernel.add_capped_spec"], "direct": ["Proofs.SubKernel.add_capped_spec"], "changed": ["Extracted/SubKernel.lean"]}}"#,
+        );
+        p.tauten(&["proofs"]);
+        p.ran();
+        p
+    }
+
+    /// #92: a proof file that does not import what the mutant changed is
+    /// outside its cone; one that does is inside it.
+    #[test]
+    fn an_exact_mutant_is_bound_to_its_import_cone() {
+        let p = cone_project("cone", true);
+        let v: serde_json::Value = serde_json::from_str(&p.record()).expect("json");
+        let changed = &v["claims"][0]["mutant_results"][0]["changed"];
+        assert_eq!(changed, &serde_json::json!(["Extracted/SubKernel.lean"]));
+        // `Witness` imports nothing: only its own claim re-runs.
+        p.edit("proofs/Proofs/Witness.lean", "trivial", "by trivial");
+        assert_eq!(ship_agrees_with_full(&p), set(&["stored-wins"]));
+        // `Double` imports the changed file: the exact mutant re-runs too.
+        p.edit("proofs/Proofs/Double.lean", "  rfl\n", "  simp\n");
+        assert_eq!(
+            ship_agrees_with_full(&p),
+            set(&["guard-dropped", "quadruple"])
+        );
+    }
+
+    /// #92: a new proof file is outside the cone until it imports a changed
+    /// file.
+    #[test]
+    fn a_proof_file_that_newly_imports_a_changed_file_enters_the_cone() {
+        let p = cone_project("cone-new", true);
+        p.write(
+            "proofs/Proofs/Elsewhere.lean",
+            "namespace Proofs.Elsewhere\ntheorem other : True := trivial\nend Proofs.Elsewhere\n",
+        );
+        p.edit(
+            "proofs/Proofs.lean",
+            "import Proofs.Witness\n",
+            "import Proofs.Witness\nimport Proofs.Elsewhere\n",
+        );
+        assert_eq!(ship_agrees_with_full(&p), set(&[]));
+        p.write(
+            "proofs/Proofs/Elsewhere.lean",
+            "import Extracted.SubKernel\nnamespace Proofs.Elsewhere\ntheorem other : True := trivial\nend Proofs.Elsewhere\n",
+        );
+        kills(
+            &p,
+            r#"{"guard-dropped": {"status": "killed", "broken": ["Proofs.SubKernel.add_capped_spec"], "direct": ["Proofs.SubKernel.add_capped_spec", "Proofs.Elsewhere.other"], "changed": ["Extracted/SubKernel.lean"]}}"#,
+        );
+        assert_eq!(ship_agrees_with_full(&p), set(&["guard-dropped"]));
+    }
+
+    /// #92: the audit file imports every proof module; with `mutant_roots`
+    /// it is not built by the mutant stage, without it it joins every cone.
+    #[test]
+    fn mutant_roots_keep_the_audit_file_out_of_the_cone() {
+        let with = cone_project("cone-roots", true);
+        with.edit(
+            "proofs/Audit.lean",
+            "import Lean\n",
+            "import Lean\n-- edited\n",
+        );
+        assert_eq!(ship_agrees_with_full(&with), set(&[]));
+        let without = cone_project("cone-no-roots", false);
+        without.edit(
+            "proofs/Audit.lean",
+            "import Lean\n",
+            "import Lean\n-- edited\n",
+        );
+        assert_eq!(ship_agrees_with_full(&without), set(&["guard-dropped"]));
+    }
+
+    /// #92: an import that resolves to neither a project file nor a package,
+    /// and a changed file that is gone, keep the every-file binding.
+    #[test]
+    fn a_cone_that_cannot_be_shown_falls_back_to_every_file() {
+        let p = cone_project("cone-unresolved", true);
+        p.edit(
+            "proofs/Proofs/Witness.lean",
+            "namespace Proofs.SubKernel\n",
+            "import Nowhere.Else\nnamespace Proofs.SubKernel\n",
+        );
+        p.tauten(&["proofs"]);
+        p.ran();
+        p.edit("proofs/Proofs/Witness.lean", "trivial", "by trivial");
+        assert_eq!(
+            ship_agrees_with_full(&p),
+            set(&["guard-dropped", "stored-wins"])
+        );
+        let p = cone_project("cone-gone", true);
+        kills(
+            &p,
+            r#"{"guard-dropped": {"status": "killed", "broken": ["Proofs.SubKernel.add_capped_spec"], "direct": ["Proofs.SubKernel.add_capped_spec"], "changed": ["Extracted/Gone.lean"]}}"#,
+        );
+        p.tauten(&["proofs"]);
+        p.ran();
+        p.edit("proofs/Proofs/Witness.lean", "trivial", "by trivial");
+        assert_eq!(
+            ship_agrees_with_full(&p),
+            set(&["guard-dropped", "stored-wins"])
+        );
+    }
+
+    /// #92: the gate's report of what it rebuilt is a control: a file
+    /// outside the cone (holding more than imports) is a warning, and the
+    /// mutant is never reused.
+    #[test]
+    fn a_rebuilt_file_outside_the_cone_makes_the_mutant_unreusable() {
+        let p = cone_project("cone-rebuilt", true);
+        // Inside the cone, and an aggregator that only imports: fine.
+        kills(
+            &p,
+            r#"{"guard-dropped": {"status": "killed", "broken": ["Proofs.SubKernel.add_capped_spec"], "direct": ["Proofs.SubKernel.add_capped_spec"], "changed": ["Extracted/SubKernel.lean"], "rebuilt": ["Extracted/SubKernel.lean", "Proofs/Add.lean", "Proofs.lean"]}}"#,
+        );
+        let out = p.tauten(&["proofs"]);
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(!err.contains("outside its import cone"), "{err}");
+        p.ran();
+        kills(
+            &p,
+            r#"{"guard-dropped": {"status": "killed", "broken": ["Proofs.SubKernel.add_capped_spec"], "direct": ["Proofs.SubKernel.add_capped_spec"], "changed": ["Extracted/SubKernel.lean"], "rebuilt": ["Extracted/SubKernel.lean", "Proofs/Witness.lean"]}}"#,
+        );
+        let out = p.tauten(&["proofs"]);
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(
+            err.contains("mutant `guard-dropped` rebuilt 1 file(s) outside its import cone")
+                && err.contains("Proofs/Witness.lean"),
+            "{err}"
+        );
+        p.ran();
+        // Never reused: it runs again on an unchanged tree.
+        p.tauten(&["proofs", "--level", "ship"]);
+        assert_eq!(p.ran(), vec![set(&["guard-dropped"])]);
+        assert_eq!(ship_agrees_with_full(&p), set(&["guard-dropped"]));
+    }
+
+    /// #92: a mutant that neither `claims.toml` nor `mutants.py` defines is
+    /// bound to the files under `[gate] mutants`, when the key is set.
+    #[test]
+    fn a_custom_mutant_is_bound_to_the_files_under_the_mutants_key() {
+        let p = Project::new("custom-mutants");
+        split_proofs(&p);
+        drop_mutant_entry(&p, "stored-wins");
+        p.edit(
+            "proofs/claims.toml",
+            "crates = [\"sub-kernel\"]\n",
+            "crates = [\"sub-kernel\"]\nmutants = [\"custom\"]\n",
+        );
+        p.write("custom/stored_wins.txt", "stored wins: a\n");
+        p.tauten(&["proofs"]);
+        p.ran();
+        assert_eq!(ship_agrees_with_full(&p), set(&[]));
+        p.write("custom/stored_wins.txt", "stored wins: b\n");
+        assert_eq!(ship_agrees_with_full(&p), set(&["stored-wins"]));
+        // A file that is not there binds nothing: unbound again.
+        let q = Project::new("custom-mutants-missing");
+        split_proofs(&q);
+        drop_mutant_entry(&q, "stored-wins");
+        q.edit(
+            "proofs/claims.toml",
+            "crates = [\"sub-kernel\"]\n",
+            "crates = [\"sub-kernel\"]\nmutants = [\"custom\"]\n",
+        );
+        q.tauten(&["proofs"]);
+        q.ran();
+        let ship = q.tauten(&["proofs", "--level", "ship"]);
+        let err = String::from_utf8_lossy(&ship.stderr);
+        assert!(err.contains("unbound:mutant:stored-wins"), "{err}");
     }
 
     /// #77: a result that could not be recorded is refused before the gate

@@ -113,9 +113,20 @@ pub struct GateConfig {
     /// files under `proofs/`, as `gate:<path>` inputs (#91).
     #[serde(default)]
     pub code: Vec<String>,
+    /// Files or directories (workspace-relative) with the definitions of
+    /// mutants that neither `[[mutant]]` nor `proofs/mutants.py` defines:
+    /// a mutant found nowhere else is bound to the bytes of every file
+    /// under them (#92).
+    #[serde(default)]
+    pub mutants: Vec<String>,
+    /// The Lean files (relative to `proofs/`, such as `Proofs.lean`) the
+    /// gate's mutant stage builds. An exact mutant's import cone is taken
+    /// over what they import; without the key, over every Lean file (#92).
+    #[serde(default)]
+    pub mutant_roots: Vec<String>,
 }
 
-/// Printed as the derive would, with `code` only when it is set: the text is
+/// Printed as the derive would, with `code`, `mutants` and `mutant_roots` only when set: the text is
 /// an input of every claim (`toolchain`, and `gate` for `check`), so a table
 /// that lists no code keeps the inputs it had before `code` existed.
 impl std::fmt::Debug for GateConfig {
@@ -127,6 +138,12 @@ impl std::fmt::Debug for GateConfig {
             .field("try_", &self.try_);
         if !self.code.is_empty() {
             out.field("code", &self.code);
+        }
+        if !self.mutants.is_empty() {
+            out.field("mutants", &self.mutants);
+        }
+        if !self.mutant_roots.is_empty() {
+            out.field("mutant_roots", &self.mutant_roots);
         }
         out.finish()
     }
@@ -591,6 +608,16 @@ pub enum Event {
         /// The extracted Lean declaration the triple is about.
         subject: String,
     },
+    /// The extracted declarations in the transitive closure of a theorem's
+    /// checked proof term, printed by the audit: `{"theorem": "...",
+    /// "uses": ["sub_kernel.helpers.h3", ...]}`. Each recording run checks
+    /// them against what the scanner bound (#94).
+    Uses {
+        /// Fully qualified theorem name.
+        theorem: String,
+        /// Extracted Lean constants its proof uses.
+        uses: Vec<String>,
+    },
     /// A tool the gate ran and what identifies it: `{"tool":
     /// "proofs-image", "identity": "sha256:..."}`, printed before the
     /// `tools` stage line. A ship run binds each to every claim and stops
@@ -617,6 +644,15 @@ pub enum Event {
         /// Declarations that failed only through one that did.
         #[serde(default)]
         dependent: Vec<String>,
+        /// The translation files (relative to `proofs/`) that differ
+        /// under the mutant (#92). Absent when the gate does not report
+        /// them.
+        #[serde(default)]
+        changed: Option<Vec<String>>,
+        /// The Lean files the build rebuilt under the mutant (#92): a
+        /// check on `changed` and `[gate] mutant_roots`, never recorded.
+        #[serde(default)]
+        rebuilt: Option<Vec<String>>,
     },
 }
 
@@ -741,7 +777,8 @@ impl Report {
             | Event::Premises { .. }
             | Event::Establishes { .. }
             | Event::Mutant { .. }
-            | Event::Tool { .. } => None,
+            | Event::Tool { .. }
+            | Event::Uses { .. } => None,
         })
     }
 
@@ -781,7 +818,8 @@ impl Report {
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
                 | Event::Mutant { .. }
-                | Event::Tool { .. } => None,
+                | Event::Tool { .. }
+                | Event::Uses { .. } => None,
             })
             .unwrap_or(kernel_outcome::Shape::Other)
     }
@@ -812,7 +850,8 @@ impl Report {
                 | Event::Total { .. }
                 | Event::Subject { .. }
                 | Event::Mutant { .. }
-                | Event::Tool { .. } => {}
+                | Event::Tool { .. }
+                | Event::Uses { .. } => {}
             }
         }
         (premises, established)
@@ -880,7 +919,8 @@ impl Report {
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
                 | Event::Mutant { .. }
-                | Event::Tool { .. } => None,
+                | Event::Tool { .. }
+                | Event::Uses { .. } => None,
             })
             .collect();
         observed.push(Observation {
@@ -948,7 +988,8 @@ impl Report {
                 | Event::Subject { .. }
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
-                | Event::Tool { .. } => None,
+                | Event::Tool { .. }
+                | Event::Uses { .. } => None,
             })
             .collect();
         (controls, observed)
@@ -974,6 +1015,7 @@ impl Report {
             | Event::Theorem { .. }
             | Event::Total { .. }
             | Event::Subject { .. }
+            | Event::Uses { .. }
             | Event::Premises { .. }
             | Event::Establishes { .. }
             | Event::Tool { .. } => false,
@@ -1253,7 +1295,8 @@ pub fn outcome(claim: &Claim, report: &Report) -> (Outcome, Option<String>) {
                     | Event::Premises { .. }
                     | Event::Establishes { .. }
                     | Event::Mutant { .. }
-                    | Event::Tool { .. } => None,
+                    | Event::Tool { .. }
+                    | Event::Uses { .. } => None,
                 })
                 .unwrap_or_else(|| "proof toolchain missing".to_owned())
         }),
@@ -1427,6 +1470,11 @@ pub struct MutantResult {
     /// Declarations that failed only through those.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dependent: Vec<String>,
+    /// The translation files (relative to `proofs/`) that differed under
+    /// the mutant, as the gate reported them (#92); what an exact mutant's
+    /// import cone is computed from. Absent when the gate reports none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed: Option<Vec<String>>,
     /// Whether the recording run `observed` the result or `carried` it
     /// from an earlier run (format version 3; [`provenance`]). Absent in
     /// older records and in the side file of an interrupted run.
@@ -1448,6 +1496,8 @@ impl MutantResult {
             broken: self.broken.clone(),
             direct: self.direct.clone(),
             dependent: self.dependent.clone(),
+            changed: self.changed.clone(),
+            rebuilt: None,
         }
     }
 }
@@ -1473,11 +1523,27 @@ impl Report {
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
                 | Event::Subject { .. }
+                | Event::Uses { .. }
                 | Event::Mutant { .. } => true,
                 // An identity is printed before the toolchain is known to
                 // be there.
                 Event::Tool { .. } => false,
             })
+    }
+
+    /// What each theorem's proof uses (`uses` lines): theorem -> the
+    /// extracted constants. A theorem reported twice keeps the union.
+    #[must_use]
+    pub fn uses(&self) -> BTreeMap<String, BTreeSet<String>> {
+        let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for event in &self.events {
+            if let Event::Uses { theorem, uses } = event {
+                out.entry(theorem.clone())
+                    .or_default()
+                    .extend(uses.iter().cloned());
+            }
+        }
+        out
     }
 
     /// The tools the gate reported (`tool` lines): name -> identity. A
@@ -1494,6 +1560,7 @@ impl Report {
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
                 | Event::Subject { .. }
+                | Event::Uses { .. }
                 | Event::Mutant { .. } => None,
             })
             .collect()
@@ -1531,12 +1598,15 @@ impl Report {
                     broken,
                     direct,
                     dependent,
+                    changed,
+                    ..
                 } if names.contains(mutant) => Some(MutantResult {
                     mutant: mutant.clone(),
                     status: status.clone(),
                     broken: broken.clone(),
                     direct: direct.clone(),
                     dependent: dependent.clone(),
+                    changed: changed.clone(),
                     source: None,
                     observed_at: None,
                 }),
@@ -1547,7 +1617,8 @@ impl Report {
                 | Event::Subject { .. }
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
-                | Event::Tool { .. } => None,
+                | Event::Tool { .. }
+                | Event::Uses { .. } => None,
             })
             .collect()
     }
@@ -2418,6 +2489,7 @@ pub fn conservation_diagnostics(
 
 pub mod draft;
 pub mod inputs;
+mod mention;
 pub mod provenance;
 
 #[cfg(test)]

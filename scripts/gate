@@ -64,6 +64,13 @@ step "scanner mutation gate: every mutant of the fact extraction is killed (T7)"
 scripts/mutants --file crates/tauten-check/src/scan.rs \
   --file crates/tauten-check/src/effects.rs \
   --file crates/tauten-check/src/manifest.rs \
+  --file crates/tauten-check/src/proofs/mention.rs \
+  --jobs "${TAUTEN_MUTANT_JOBS:-4}" --timeout 180
+# The proof binding's scanners (RFC record-provenance-and-ship-bindings, #94,
+# #92): the import graph and cone, the narrowed mention rule and the checks
+# on what a proof uses and what a mutant rebuilt.
+scripts/mutants --file crates/tauten-check/src/proofs/inputs.rs \
+  --re 'only_imports|import_modules|module_file|edges|cone|exact|mentioned_in|declaration_of|unbound_uses|broad_import|Graph|outside_cone' \
   --jobs "${TAUTEN_MUTANT_JOBS:-4}" --timeout 180
 
 step "packages: every published crate packages and builds from its tarball"

@@ -2,7 +2,7 @@
 //! step 3, #112): `cargo tauten proofs --level ship` from the previous
 //! record equals `--level full` on the same tree, under generated projects
 //! and edit sequences, with the two historical defects (#79, #80) planted as
-//! negative controls. Every verdict is the kernel's.
+//! negative controls, and two wrong narrowings (#94, #92) planted beside them. Every verdict is the kernel's.
 //!
 //! Tested evidence only: this trial adds no claim and no badge.
 
@@ -140,10 +140,11 @@ fn reproducers_replay_against_the_planted_tools_only() {
             .decode(&r.text)
             .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(again, r.input, "encode/decode roundtrip");
-        let plant = if c.id == 1 {
-            Planted::PerFileClosure
-        } else {
-            Planted::EmptyMutantFingerprint
+        let plant = match c.id {
+            1 => Planted::PerFileClosure,
+            2 => Planted::EmptyMutantFingerprint,
+            3 => Planted::FieldNotationUnbound,
+            _ => Planted::ConeWithoutImports,
         };
         let mut trace = Vec::new();
         let planted = run_one(
@@ -279,4 +280,40 @@ impl Adapter for NoopOnly {
     ) -> Case {
         ShipAdapter.execute(target, env, input, limits, trace)
     }
+}
+
+/// A fixed example for the wrong narrowing of #94 (no field-notation rule):
+/// a proof file mentions a helper only as `x.h2`, and the helper's body
+/// changes. The shipped planner re-runs the claim and agrees with full; the
+/// planted copy reuses the old result and does not. A campaign that finds it
+/// is a bonus; this example does not depend on one.
+#[test]
+fn a_field_mention_is_what_the_planted_narrowing_misses() {
+    let text = "files 1\nextra 0\ntoolchain 0\nextra-file imports=0 built=0\naudit 0\n\
+decl 0 file=0 tag=0 calls=\ndecl 1 file=0 tag=0 calls=\ndecl 2 file=0 tag=0 calls=\ndecl 3 file=0 tag=0 calls=\n\
+claim 0 proof=0 imports=0 uses=0\nmention decl=2 style=2\nmutant defined=1 exact=0 def=0 private=0\n\
+edit body-of-mention 0\nedit body-of-mention 0\n";
+    let scenario = ShipAdapter.decode(text).unwrap_or_else(|e| panic!("{e}"));
+    assert!(ShipAdapter.valid(&scenario));
+    let s = settings("field-example", 1);
+    let b = binaries();
+    let mut trace = Vec::new();
+    let real = run_one(
+        &ShipAdapter,
+        &target("shipped", &b.shipped, None),
+        &s,
+        &scenario,
+        &mut trace,
+    );
+    assert_eq!(real, Case::Pass, "{trace:?}");
+    let mut trace = Vec::new();
+    let planted = run_one(
+        &ShipAdapter,
+        &target("planted", &b.planted, Some(Planted::FieldNotationUnbound)),
+        &s,
+        &scenario,
+        &mut trace,
+    );
+    assert_eq!(planted, Case::Fail(PROP_AGREE), "{trace:?}");
+    let _cleaned = fs::remove_dir_all(&s.base);
 }

@@ -164,6 +164,43 @@ reviewed text, not derived.
 - **An interrupted run's results** are reused only under the tools the run
   reported, and count as `carried`.
 
+## Narrower mention binding and the import cone (#94, #92)
+
+- **Proved (already):** every reuse decision is `binding::fresh`; "every
+  declaration a theorem's proof uses is among the claim's `lean:` inputs" and
+  "every file a mutant's build rebuilt is in its cone" are decided by
+  `registry::conserves` (`conserves_iff`). No new decision logic.
+- **Tested, not proved, and trusted to be complete only as far as stated:**
+  the mention scanner (`tauten_check::proofs::mention`: comments, strings,
+  `open`/`namespace` scope, field notation, and the files it declines to read
+  and leaves on the broad rule), the import-graph reader and the cone
+  (`inputs.rs`: modules a Lean file imports, files that hold only imports,
+  what the mutant stage builds from `[gate] mutant_roots`, what falls back to
+  every Lean file). Fixture tests cover each rule and each fallback; the
+  ship-versus-full trial (`playground/scenarios`) generates the shapes and
+  plants a mention rule without field notation and a cone without downward
+  imports, and finds both. A local variable named like a namespace of the
+  translation (`helpers.val` where `helpers` is a variable) is read as the
+  namespace: the narrowed rule can under-bind it, and the `uses` control is
+  what catches it.
+- **Checked on every recording run, when the gate prints it:** the audit's
+  `USES` lines (the extracted declarations in the closure of a theorem's
+  checked proof term) against the claim's bound declarations. It covers the
+  proofs as they are, not as they would elaborate under a mutant (the bar the
+  0.2.1 design set). A gate that prints none has no such control.
+- **Named conditions the cone rests on** (never Lean axioms; a claim that
+  uses them is proved under them, not "proved"): `LEAN.module-isolation`, a
+  Lean module is elaborated from its own text and the modules it imports,
+  transitively, and from nothing else in the project; `EXTRACT.item-local`, a
+  source mutation inside one Rust item changes only the extracted
+  declarations of that item (so every file that differs under the mutant is
+  in the `changed` the gate reports, and a mutant cannot change a translation
+  file outside it while every file of it is byte-identical).
+- **Trusted:** what the gate reports as `changed`, `rebuilt` and `uses`, as
+  every gate result. The `rebuilt` report is the check on `changed` and
+  `mutant_roots`; the stock template gate does not report it (its mutant
+  stage builds every module of its scratch copy, so every file is rebuilt).
+
 ## Which decisions are proved
 
 The decision every rule ends in is a proved kernel function; the facts it

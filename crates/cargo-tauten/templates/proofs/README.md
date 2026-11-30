@@ -104,15 +104,28 @@ A recorded kill is reused only while all of its inputs are unchanged:
   file under `Extracted/` (one file, Aeneas `-split-files` or a per-module
   split are the same; a declaration kept in two files is bound to both
   texts), the extracted instances, and every extracted declaration that a
-  bound proof file mentions;
+  bound proof file mentions. A bare name in a proof file (`val` for
+  `helpers.val`) counts only when its namespace is open in that file, and a
+  name after a `.` (`x.val`) counts for every declaration ending in it;
+  comments and strings count for nothing. A file the scanner cannot read
+  with confidence (notation, macros, `export`, `open ... renaming`,
+  interpolated strings) keeps the broad rule. The audit also prints what
+  each theorem's proof really uses (`USES` lines): a declaration it uses
+  that was not bound is reported, and the claim is re-calibrated on every
+  ship run until it is;
 - the Lean files declaring its theorems and the local files they import
   (`import`, `public import`, `meta import`, `import all`);
 - the mutant's definition: its `[[mutant]]` entry, or its
   `Mutant("name", ...)` call in `proofs/mutants.py` together with the rest
   of that file (constants it uses, the runner), but not the other entries;
 - for a mutant whose kill requires that nothing else fails (a `direct`
-  set, or any mutant a custom gate defines), every Lean file of the
-  project, so any proof edit re-runs it;
+  set, or any mutant a custom gate defines), the files that import what the
+  mutant changed (the gate reports them as `changed`) and are built by the
+  mutant stage (`[gate] mutant_roots`), the changed files, and everything
+  these import: the import cone. Every Lean file when the cone cannot be
+  shown (no `changed` reported, an import that is neither a project file nor
+  a Lake package). A mutant that neither `claims.toml` nor `mutants.py`
+  defines is bound to the files under `[gate] mutants`, when set;
 - `proofs/lean-toolchain`, `proofs/lake-manifest.json`,
   `proofs/lakefile.toml`, the Rust toolchain file and the `[gate]` table.
 

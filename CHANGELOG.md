@@ -2,9 +2,8 @@
 
 ## Unreleased (0.6.0)
 
-RFC `2026-11-30-record-provenance-and-ship-bindings`, steps 1 to 3 (#85, #91);
-the narrower mention binding (#94) and the import cone for exact-set mutants
-(#92) follow in the same release.
+RFC `2026-11-30-record-provenance-and-ship-bindings`, steps 1 to 5 (#85,
+#91, #94, #92).
 
 ### Added
 
@@ -50,8 +49,69 @@ the narrower mention binding (#94) and the import cone for exact-set mutants
   Aeneas; `proofs/run.sh` resolves the image ID and passes it through
   Compose as `TAUTEN_PROOFS_IMAGE_ID`.
 
+- **The audit says what each proof uses** (#94). The stock template's
+  `Audit.lean` and tauten's own print `USES <theorem>: [...]`: the extracted
+  declarations in the transitive closure of the constants of the theorem's
+  checked proof term (followed through definitions and theorems of the
+  extracted and proof libraries). A gate may report them as `{"theorem":
+  "...", "uses": [...]}` lines (the stock `gate.py` and `proofs/report.py`
+  do). On every recording run `cargo tauten proofs` checks them against the
+  claim's bound `lean:` inputs, with the proved `registry::conserves`; a
+  declaration the scanner did not bind is a warning (a defect of the scanner:
+  please report it), is recorded as `unbound:uses:<declaration>`, and the
+  claim is re-calibrated on every ship run until the binding is fixed. A gate
+  that prints no `uses` line has no such control, as before.
+- **A mutant result may say which translation files it changed** (#92):
+  `"changed": ["Extracted/Core/Plan.lean"]` on a mutant line, recorded with
+  the result. The stock template gate reports it. A gate may also report
+  `"rebuilt": [...]` (the Lean files its build rebuilt under the mutant); it
+  is a control, not recorded: a rebuilt file that holds more than imports
+  and is outside the mutant's import cone makes the mutant `unbound` (a
+  warning; it is re-run on every ship run).
+- **`[gate] mutant_roots = ["Proofs.lean"]`** (#92): the Lean files the
+  gate's mutant stage builds (paths relative to `proofs/`). The stock
+  template sets it (it builds `lake build Proofs`). Without the key the
+  mutant stage is taken to build every Lean file.
+- **`[gate] mutants = [...]`** (#92): files or directories holding the
+  definitions of mutants that neither `[[mutant]]` nor `proofs/mutants.py`
+  defines; such a mutant is bound to the bytes of every file under them
+  (before: unbound, never reused). Without the key nothing changes.
+- **`cargo tauten proofs --level ship`** prints, for each exact-set mutant
+  bound to an import cone, how many Lean files it is bound to and the files
+  it changed.
+
 ### Changed
 
+- **A proof file's mention binding is narrower** (#94). A bare name binds a
+  longer declaration (`f` for `ns.f`) only when the namespace dropped from it
+  is in scope in that file (an `open` of it, or a `namespace` block); a
+  name written after a `.` whose first part is not a namespace of the
+  translation (`x.f`, `(e).f`, `|>.f`) is field notation and binds every
+  declaration it is a suffix of, which today's scanner missed for `x.method`;
+  comments and plain strings bind nothing. A file that exports names, renames
+  on `open`, declares notation, macros or syntax (except an `attr` syntax),
+  interpolates strings, leaves a comment or string open, continues an `open`
+  on the next line, or imports a proof file that does any of these, keeps
+  the broad rule of 0.2.1. Every claim's `lean:` inputs may change: one
+  recalibration (the same as the one above).
+- **Exact-set mutants are bound to an import cone** (#92). A mutant whose
+  kill requires that nothing else fails (an exact `direct` set, or a custom
+  gate's) and whose result reports `changed` is bound to the paths and bytes
+  of the files that import a changed file (and are built by the mutant
+  stage, and hold more than imports), the changed files, and everything these
+  import, instead of every Lean file. It falls back to every Lean file when
+  the gate reported no `changed`, a listed file is gone, or an import
+  resolves to neither a project file nor a package of `lake-manifest.json`
+  or `lakefile.toml`. Conditions it rests on, named in `proofs/TRUST.md`:
+  `LEAN.module-isolation` and `EXTRACT.item-local`. `check`'s freshness
+  reads the committed record's `changed` the same way.
+- **The ship-versus-full trial** (#112) generates the shapes the narrowing
+  depends on (translation files importing each other, proof files importing
+  a subset of them and each other, bare, qualified, field and decoy
+  mentions, an audit file importing everything, an unrelated file imported or
+  not by the build) and plants two wrong narrowings beside the historical
+  defects: the mention rule without field notation, and an import cone
+  without downward imports. Both are found.
 - **One recalibration for every adopter.** The first ship run after
   upgrading finds no recorded tool identity and runs the full gate; the
   record it writes is version 3. A gate that prints no `tool` line keeps
