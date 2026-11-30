@@ -137,8 +137,13 @@ fn lean_packages(root: &Path) -> BTreeSet<String> {
         .ok()
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
     {
-        for package in manifest["packages"].as_array().into_iter().flatten() {
-            if let Some(name) = package["name"].as_str() {
+        for package in manifest
+            .get("packages")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(name) = package.get("name").and_then(serde_json::Value::as_str) {
                 out.insert(name.to_lowercase());
             }
         }
@@ -802,13 +807,16 @@ fn run_in(
     let rebuilt: BTreeMap<String, Vec<String>> = report
         .events
         .iter()
-        .filter_map(|event| match event {
-            Event::Mutant {
+        .filter_map(|event| {
+            let Event::Mutant {
                 mutant,
                 rebuilt: Some(rebuilt),
                 ..
-            } => Some((mutant.clone(), rebuilt.clone())),
-            _ => None,
+            } = event
+            else {
+                return None;
+            };
+            Some((mutant.clone(), rebuilt.clone()))
         })
         .collect();
     let changed_now: BTreeMap<String, Vec<String>> = results
