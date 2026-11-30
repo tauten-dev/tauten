@@ -1,5 +1,64 @@
 # Changelog
 
+## Unreleased (0.6.0)
+
+RFC `2026-11-30-record-provenance-and-ship-bindings`, steps 1 to 3 (#85, #91);
+the narrower mention binding (#94) and the import cone for exact-set mutants
+(#92) follow in the same release.
+
+### Added
+
+- **`tauten_check_kernel::provenance`** (#85): `meets(required, recorded,
+  sources)` decides whether a proof record meets a level. Full needs a
+  full-level record whose every mutant result was observed by it; ship needs
+  a record of either level with no result of unknown origin; a record whose
+  level is unknown, such as one written before version 3, meets nothing.
+  Proved in `proofs/Tauten/Provenance.lean` (`meets_full_iff`,
+  `meets_ship_iff`, `unknown_level_never_meets`, `carried_never_full`,
+  `full_implies_ship`, `meets_examples`) with five mutants.
+- **Record format version 3** (#85). `proofs/claims.json` records the
+  `cargo-tauten` that wrote it (`tool`: name, version, and the revision when
+  built from a checkout), the `level` of the run (`full` or `ship`) and, for
+  every mutant result, its `source` (`observed` by this run, or `carried`
+  from an earlier one) and `observed_at`, the commit of the run that observed
+  it (absent when not known). A result resumed from an interrupted run is
+  `carried`. Provenance is not an input: adding it stales nothing.
+  Versions 1 and 2 are still read (their level and sources are unknown);
+  an older `cargo-tauten` refuses a version 3 record by name. `proofs
+  export` still writes version 1.
+- **`cargo tauten proofs --check-record [--require-level full|ship]`**
+  (#85): is the committed record present, conserved (TAU-R002), fresh
+  (TAU-R003), proved and, when asked, of the required level? Read-only: no
+  gate, no Docker, the record is untouched. Exit 0 when every control
+  passes, 1 when one does not, 2 when tauten could not run. The controls
+  are decided by the proved `control::admit`, the level by `provenance::meets`.
+- **Gate code is bound at ship level** (#91). Every file under `proofs/`
+  that is neither Lean, Markdown, `claims.toml`, `claims.json` nor
+  `mutants.py` (scripts, Compose files, configuration), and every file under
+  a new `[gate] code = [...]` entry (files or directories outside `proofs/`,
+  such as a Compose file), is an input of every claim. Changing the image
+  pin in a script re-calibrates every claim.
+- **Tool identity is bound at ship level** (#91). A gate may print
+  `{"tool": "<name>", "identity": "<id>"}` lines before its `tools` stage;
+  they are recorded as `tool:<name>` inputs of every claim. A ship (or
+  resumed) run whose gate reports other tools than the recorded ones stops
+  the gate, exits 1 and leaves the record untouched; the message names the
+  tool and both identities and says to run `cargo tauten proofs` (full). A
+  record with no tool identity is never reused across at ship level
+  (`unbound:tools`, one line says what to print). The stock template and
+  tauten's own gate print the image ID and the versions of Lean, Charon and
+  Aeneas; `proofs/run.sh` resolves the image ID and passes it through
+  Compose as `TAUTEN_PROOFS_IMAGE_ID`.
+
+### Changed
+
+- **One recalibration for every adopter.** The first ship run after
+  upgrading finds no recorded tool identity and runs the full gate; the
+  record it writes is version 3. A gate that prints no `tool` line keeps
+  working at full level and is not reused across at ship level until it does.
+  `check` does not judge the level (the record's freshness is unchanged by
+  this release); use `proofs --check-record`.
+
 ## Unreleased (0.5.0)
 
 ### Added

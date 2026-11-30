@@ -109,8 +109,9 @@ mutant, reused all 62 claims, and agreed with the full record. Reuse on
 tauten's own proofs is therefore all-or-nothing today: mutants with an exact
 `direct` set are bound to every Lean file (the sound-first fallback; finer
 reuse is #92). Input discovery and timings are **tested/measured**, not
-Lean-proved. Known non-guarantees: the gate scripts and the image pin are
-not bound (#91), and a record does not say which level produced it (#85).
+Lean-proved. From 0.6.0 the gate scripts, `[gate] code` files and the
+reported tool identities are bound (#91), and the record says which level
+produced it and whether each result was observed or carried (#85).
 Not exercised: a real-tool split-translation run (non-blocking follow-up);
 the serial #82 qualification run.
 
@@ -243,9 +244,10 @@ tarball in a fresh target directory.
 
 ## Known gaps
 
-- Ship-level reuse does not bind the gate scripts, the proofs image pin or
-  files `proofs/mutants.py` imports; after changing them, run full (#78).
-  The record does not say which level produced it (#85).
+- Ship-level reuse does not bind files `proofs/mutants.py` imports; after
+  changing them, run full (#78). Check-time freshness (`check`) sees an
+  edited image pin but not a re-pushed tag: only a ship-level run, whose
+  gate reports tool identities, stops on a moved tool (#91).
 - The capability rule is discipline, not confinement (see MAPPING.md).
 - `Stamped` compares a mark (subject, incarnation, revision) with the
   proved `stamp::verify`; whether a project's `Marked` impl gives distinct

@@ -331,8 +331,10 @@ stderr, and reads the lines that start with `TAUTEN-PROOFS ` followed by
 JSON: stages (`{"stage": "drift", "status": "ok"}`; stages `preflight`,
 `tools`, `extract`, `drift`, `build`, `audit`, `mutants`; status `ok`,
 `fail` or, for tools, `missing`), audited theorems (`{"theorem": …, "status": "ok"}`),
-total theorems (`{"total": …, "function": …}`) and mutants
-(`{"mutant": …, "status": "killed", "broken": [theorems]}`). It prints one
+total theorems (`{"total": …, "function": …}`), mutants
+(`{"mutant": …, "status": "killed", "broken": [theorems]}`) and the tools
+the gate ran (`{"tool": "proofs-image", "identity": "sha256:…"}`, printed
+before the `tools` stage; see below). It prints one
 JSON line per claim (the claim's fields plus `outcome`, `detail` and
 `fingerprint`), writes them to `proofs/claims.json` (unless `--no-write`)
 and exits 0 only if every claim is proved. The outcome
@@ -358,6 +360,32 @@ differing from `after`, decided by the proved `control::admit`. A gate
 whose mutants are defined elsewhere refuses the same way by reporting a
 `preflight` stage that is not `ok` before any other: that run never counts
 as started, and the record is kept byte-identical.
+
+**Tools and gate code (from 0.6.0, #91).** A gate may print one `tool` line
+per tool it runs, with what identifies it: an image ID, a version. They are
+recorded in `proofs/claims.json` as `tool:<name>` inputs of every claim. A
+ship-level run compares what its gate reports, when the `tools` stage
+finishes, with what the record holds; if they differ and the plan would
+reuse any result, it stops the gate, exits 1 and leaves the record
+untouched, and says to run `cargo tauten proofs` (full). A gate that prints
+no `tool` line works at full level, and is not reused across at ship level
+(the claim has the unbound input `unbound:tools`). The stock `run.sh`
+resolves the image ID (a re-pushed tag changes it) and the gate prints it
+with the versions of Lean, Charon and Aeneas. Gate files are inputs too:
+every file under `proofs/` that is not Lean, Markdown, `claims.toml`,
+`claims.json` or `mutants.py`, and every file under `[gate] code = [...]`
+(workspace-relative files or directories, for a Compose file kept outside
+`proofs/`).
+
+**The record's provenance (from 0.6.0, #85).** `proofs/claims.json` version 3
+records `tool` (the `cargo-tauten` that wrote it), `level` (`full` or
+`ship`) and, per mutant result, `source` (`observed` or `carried`) and
+`observed_at`. `cargo tauten proofs --check-record [--require-level
+full|ship]` reads it without running the gate: record present, conserved,
+fresh, proved, and the level met (full: a full-level run, every result
+observed by it; ship: every result of known origin). A record of version 1
+or 2 has level unknown and meets neither. Exit 0, 1 (a control failed) or 2
+(tauten could not run).
 
 A run that is interrupted (the host restarts, the process is killed) does
 not lose the mutant calibrations it finished (#98). As the gate reports
