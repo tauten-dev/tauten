@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased (0.5.0)
+
+### Added
+
+- **`tauten_check_kernel::campaign`** (experimental; #103; RFC
+  `2026-11-27-executable-property-playground`): what a campaign of generated
+  cases showed. `seen` folds the cases into the `control::Seen` a control is
+  judged by (an empty or all-rejected campaign never passes; a timeout, a
+  missing tool or a broken case decides neither a pass nor a named failure),
+  `keep` decides whether a shrink candidate replaces the reproducer (only a
+  failure of the same property does; infrastructure aborts) and `calibrated`
+  says whether the required set has a negative control. Seven theorems in
+  `proofs/Tauten/Campaign.lean` and seven mutants; the module may be removed
+  in a later 0.x release if the experiment ends.
+- **`playground/scenarios`** (unpublished, outside the workspace, own
+  lockfile, tier `edge`): a Proptest-based runner for executable properties,
+  with a queue example (a planted FIFO defect, a no-op control and an
+  independent list model). Each case runs in a fresh directory with empty
+  HOME, XDG and TMP, argv arrays, a deadline, an output limit and a
+  process-group kill. Every verdict is the kernel's (`campaign`, `control`,
+  `binding`, `badge`); the result is `Tested`. Its tests run in the gate.
+
 ## 0.4.0 (2026-11-30)
 
 ### Breaking

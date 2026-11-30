@@ -1,0 +1,34 @@
+[package]
+name = "tauten-scenarios"
+description = "Executable property-testing playground (RFC 2026-11-27-executable-property-playground, #103). Experimental, unpublished."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+publish = false
+default-run = "queue"
+
+# Not a member of the root workspace: it has its own lockfile and nothing
+# depends on it; removing the directory removes it.
+[workspace]
+
+[package.metadata.tauten]
+tier = "edge"
+
+[dependencies]
+# Verdicts are decided by the proved kernel; this runner only gathers facts.
+tauten-check-kernel = { path = "../../crates/tauten-check-kernel" }
+# Generation and shrink trees. No fork, timeout or persistence features.
+proptest = { version = "1.11", default-features = false, features = ["std"] }
+# Process-group kill without `unsafe`.
+rustix = { version = "1.1", default-features = false, features = ["std", "process"] }
+
+[[bin]]
+name = "queue"
+path = "src/bin/queue.rs"
+
+[profile.release]
+overflow-checks = true
+
+[lints.rust]
+unsafe_code = "forbid"

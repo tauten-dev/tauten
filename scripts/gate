@@ -30,6 +30,18 @@ cargo build --locked --workspace --all-targets
 step "tests (unit + fixture suite)"
 cargo test --locked --workspace
 
+step "playground: scenario runner tests (executable property playground, #103)"
+# An unpublished package outside the workspace with its own lockfile. Its
+# verdicts are the proved kernel's; its tests exercise the control matrix and
+# every infrastructure result. The tests of steps 1 and 2 may take at most
+# two minutes (RFC 2026-11-27-executable-property-playground).
+cargo fmt --manifest-path playground/scenarios/Cargo.toml --check
+cargo test --locked --manifest-path playground/scenarios/Cargo.toml
+cargo deny --locked --manifest-path playground/scenarios/Cargo.toml check
+# tauten's own profile on the playground (tier edge).
+cargo build --locked --quiet -p cargo-tauten
+(cd playground/scenarios && "${CARGO_TARGET_DIR:-$OLDPWD/target}/debug/cargo-tauten" tauten check)
+
 step "api docs: rustdoc builds every crate without warnings (#65)"
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --workspace --all-features
 

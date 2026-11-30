@@ -2,7 +2,7 @@
 rfc: "2026-11-27-executable-property-playground"
 title: "Executable property-testing playground"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - codex
   - fable
@@ -414,3 +414,49 @@ Each has the default the owner accepted on 2026-11-30.
   trial needs it. Hypothesis and fast-check adapters, a campaign settings file
   and a DSL recorded in #30.
 - 2026-11-30: accepted by the owner, who delegated the open questions to the defaults stated below: (1) kernel first: `campaign` goes through the proofs gate before the runner uses it; (2) tauten's own CLI (#112) is the first real trial; (3) at most two minutes of gate time for steps 1 and 2 and five for step 3; (4) reproducers of planted defects are not committed; (5) results are cited only as `Tested`, from gated code on `main`. The native environment contract was restated here from the environment RFC, which stays a draft for the per-case Docker backend. Behaviour and compatibility sections added. `blocked_on` cleared.
+- 2026-11-30: Delivery steps 1 and 2 implemented on branch `feat/103-campaign`
+  (`implementation: in-progress`; #103 closes when it is on `main` and gated;
+  step 3 is #112 and is not started). Step 1: `campaign.rs` as specified
+  (`Case`, `Shrink`, `seen`, `keep`, `calibrated`), plus five public helper functions
+  (`has_timeout`, `has_missing`, `has_other`, `has_named`,
+  `has_pass`, each one fold loop, so that `seen` stays a chain of five
+  decisions and each is proved by the shared `fold_loop` lemma of
+  `Control.lean`). Seven theorems as stated, plus `seen_spec`,
+  `calibrated_spec` and the non-vacuity examples `seen_examples`. Measured
+  mutant sets (`proofs/mutants.py`, calibrated with the proofs image on this
+  branch), which differ from the predictions in the proof obligations as
+  follows: the four mutants of `seen` (`campaign-reject-counts-as-pass`,
+  `-zero-cases-pass`, `-timeout-ignored`, `-other-property-named`) each break
+  the same five theorems, `seen_spec`, `seen_pass_iff`, `seen_named_iff`,
+  `rejects_never_pass` and `infrastructure_never_decides`. The prediction
+  named one or two theorems per mutant; the measured set is larger because
+  the four iff theorems are derived from `seen_spec` (the extracted function
+  equals its model), so any change of `seen` or of a helper it calls breaks
+  all of them. The shrink and calibration mutants broke exactly what was
+  predicted (`campaign-shrink-keeps-other-property`: `keep_iff_same_property`;
+  `campaign-shrink-keeps-infrastructure`: that and `infrastructure_aborts`;
+  `campaign-no-negative-calibrated`: `calibrated_iff_some_negative`, and
+  `calibrated_spec`, the extracted-equals-model theorem). A first calibration
+  showed `infrastructure_aborts` also breaking under
+  `campaign-shrink-keeps-other-property`: its proof depended on the shape of
+  the `if` that mutant removes, not on its statement; it was made robust
+  (`all_goals (try ...)`) and the mutant then broke only
+  `keep_iff_same_property`. Step 2: `playground/scenarios` as specified:
+  unpublished, outside the workspace (`exclude` in the root manifest), own
+  lockfile, tier `edge`, path dependency on `tauten-check-kernel`, Proptest
+  (default features off) and `rustix` (process groups without `unsafe`).
+  Deviations and choices the RFC left open: a case failing a property other
+  than the one asked about is reported `other-property`; an exhausted
+  rejection budget is reported `exhausted` and never `pass` or `empty`; a
+  failure whose final re-execution passes is reported `not-reproduced` and
+  enters `control::admit` as a failure for another reason, so it satisfies
+  neither a pass nor a named failure; `Case::Broken` also stands for an
+  output overflow. These runner adjustments only move toward caution and are
+  listed as tested, not proved, in `proofs/TRUST.md`. The queue executable
+  has `hang` and `flood` modes to exercise the deadline and output limit for
+  real. Gate time: the runner's 27 tests take about 8 seconds (the matrix
+  runs 60 cases of the correct queue, 1 each of the defect and the no-op,
+  about 4 seconds; the defect reduces to `push 0; push 1; pop` in 32 shrink
+  steps), well under the two minutes allowed. Run in the gate container (read-only snapshot, non-root, warm
+  cache) the playground step, with its `cargo deny` and `tauten check`, took 35 seconds
+  wall clock from a cold container start, 17 of them for the build and the 27 tests.
