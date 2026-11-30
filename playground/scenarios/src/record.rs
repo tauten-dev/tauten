@@ -64,7 +64,9 @@ pub fn load(dir: &Path) -> Result<Record, String> {
             .split_once(' ')
             .ok_or_else(|| format!("bindings.txt: {line}"))?;
         list.push(Binding {
-            key: key.parse().map_err(|_| format!("bindings.txt: {line}"))?,
+            key: key
+                .parse()
+                .map_err(|e| format!("bindings.txt: {line}: {e}"))?,
             bytes: unhex(bytes).ok_or_else(|| format!("bindings.txt: {line}"))?,
         });
     }

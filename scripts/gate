@@ -38,6 +38,9 @@ step "playground: scenario runner tests (executable property playground, #103)"
 cargo fmt --manifest-path playground/scenarios/Cargo.toml --check
 cargo test --locked --manifest-path playground/scenarios/Cargo.toml
 cargo deny --locked --manifest-path playground/scenarios/Cargo.toml check
+# tauten's own profile on the playground (tier edge).
+cargo build --locked --quiet -p cargo-tauten
+(cd playground/scenarios && "${CARGO_TARGET_DIR:-$OLDPWD/target}/debug/cargo-tauten" tauten check)
 
 step "api docs: rustdoc builds every crate without warnings (#65)"
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --workspace --all-features
