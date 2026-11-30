@@ -291,6 +291,8 @@ ALLOC_MUTANTS = (
            "        Ground::Unconditional | Ground::Assumed => true,",
            "        Ground::Unconditional => true,\n        Ground::Assumed => false,",
            (T + "credit_spec", T + "credit_examples")),
+)
+
 STAMP = (T + "verify_spec", T + "current_iff")
 STAMP_MUTANTS = (
     # stamp: the subject is not compared (the defect of #96)
