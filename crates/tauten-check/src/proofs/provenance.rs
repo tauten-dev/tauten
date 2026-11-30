@@ -10,8 +10,8 @@
 
 use serde::{Deserialize, Serialize};
 use tauten_check_kernel::control as kernel_control;
-use tauten_check_kernel::provenance::{self, Recorded, Source};
 pub use tauten_check_kernel::provenance::Level;
+use tauten_check_kernel::provenance::{self, Recorded, Source};
 
 use super::{MutantResult, Record};
 
@@ -158,7 +158,11 @@ pub fn admitted(controls: &[Control]) -> bool {
         .enumerate()
         .map(|(id, c)| Observation {
             id,
-            seen: if c.passed { Seen::Pass } else { Seen::FailOther },
+            seen: if c.passed {
+                Seen::Pass
+            } else {
+                Seen::FailOther
+            },
         })
         .collect();
     kernel_control::admit(&required, &observed)

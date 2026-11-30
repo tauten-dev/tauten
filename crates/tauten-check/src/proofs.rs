@@ -108,6 +108,11 @@ pub struct GateConfig {
     /// mutants named in the argument appended to it (comma-separated).
     #[serde(default, rename = "try")]
     pub try_: Option<Vec<String>>,
+    /// Gate files outside `proofs/` (workspace-relative files or
+    /// directories), such as a Compose file: bound by a ship run like the
+    /// files under `proofs/`, as `gate:<path>` inputs (#91).
+    #[serde(default)]
+    pub code: Vec<String>,
 }
 
 /// One `[[claim]]`: a Rust function and what is proved about it.
@@ -569,6 +574,16 @@ pub enum Event {
         /// The extracted Lean declaration the triple is about.
         subject: String,
     },
+    /// A tool the gate ran and what identifies it: `{"tool":
+    /// "proofs-image", "identity": "sha256:..."}`, printed before the
+    /// `tools` stage line. A ship run binds each to every claim and stops
+    /// when one is not the recorded one (#91).
+    Tool {
+        /// The tool's name.
+        tool: String,
+        /// What identifies the tool the gate ran: an image ID, a version.
+        identity: String,
+    },
     /// A mutant's result: the claims' theorems it broke.
     Mutant {
         /// Mutant name.
@@ -708,7 +723,8 @@ impl Report {
             | Event::Subject { .. }
             | Event::Premises { .. }
             | Event::Establishes { .. }
-            | Event::Mutant { .. } => None,
+            | Event::Mutant { .. }
+            | Event::Tool { .. } => None,
         })
     }
 
@@ -747,7 +763,8 @@ impl Report {
                 | Event::Subject { .. }
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
-                | Event::Mutant { .. } => None,
+                | Event::Mutant { .. }
+                | Event::Tool { .. } => None,
             })
             .unwrap_or(kernel_outcome::Shape::Other)
     }
@@ -777,7 +794,8 @@ impl Report {
                 | Event::Theorem { .. }
                 | Event::Total { .. }
                 | Event::Subject { .. }
-                | Event::Mutant { .. } => {}
+                | Event::Mutant { .. }
+                | Event::Tool { .. } => {}
             }
         }
         (premises, established)
@@ -844,7 +862,8 @@ impl Report {
                 | Event::Subject { .. }
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
-                | Event::Mutant { .. } => None,
+                | Event::Mutant { .. }
+                | Event::Tool { .. } => None,
             })
             .collect();
         observed.push(Observation {
@@ -911,7 +930,8 @@ impl Report {
                 | Event::Total { .. }
                 | Event::Subject { .. }
                 | Event::Premises { .. }
-                | Event::Establishes { .. } => None,
+                | Event::Establishes { .. }
+                | Event::Tool { .. } => None,
             })
             .collect();
         (controls, observed)
@@ -938,7 +958,8 @@ impl Report {
             | Event::Total { .. }
             | Event::Subject { .. }
             | Event::Premises { .. }
-            | Event::Establishes { .. } => false,
+            | Event::Establishes { .. }
+            | Event::Tool { .. } => false,
         })
     }
 }
@@ -1214,7 +1235,8 @@ pub fn outcome(claim: &Claim, report: &Report) -> (Outcome, Option<String>) {
                     | Event::Subject { .. }
                     | Event::Premises { .. }
                     | Event::Establishes { .. }
-                    | Event::Mutant { .. } => None,
+                    | Event::Mutant { .. }
+                    | Event::Tool { .. } => None,
                 })
                 .unwrap_or_else(|| "proof toolchain missing".to_owned())
         }),
@@ -1435,7 +1457,29 @@ impl Report {
                 | Event::Establishes { .. }
                 | Event::Subject { .. }
                 | Event::Mutant { .. } => true,
+                // An identity is printed before the toolchain is known to
+                // be there.
+                Event::Tool { .. } => false,
             })
+    }
+
+    /// The tools the gate reported (`tool` lines): name -> identity. A
+    /// tool reported twice keeps its last identity.
+    #[must_use]
+    pub fn tools(&self) -> BTreeMap<String, String> {
+        self.events
+            .iter()
+            .filter_map(|event| match event {
+                Event::Tool { tool, identity } => Some((tool.clone(), identity.clone())),
+                Event::Stage { .. }
+                | Event::Theorem { .. }
+                | Event::Total { .. }
+                | Event::Premises { .. }
+                | Event::Establishes { .. }
+                | Event::Subject { .. }
+                | Event::Mutant { .. } => None,
+            })
+            .collect()
     }
 
     /// Why the gate refused before any proof stage (#81): a `preflight`
@@ -1485,7 +1529,8 @@ impl Report {
                 | Event::Total { .. }
                 | Event::Subject { .. }
                 | Event::Premises { .. }
-                | Event::Establishes { .. } => None,
+                | Event::Establishes { .. }
+                | Event::Tool { .. } => None,
             })
             .collect()
     }

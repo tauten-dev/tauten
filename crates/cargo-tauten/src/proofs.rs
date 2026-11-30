@@ -11,6 +11,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use anyhow::{Context, Result};
 use tauten_check::Diagnostic;
+use tauten_check::proofs::MARKER;
 use tauten_check::proofs::provenance;
 use tauten_check::proofs::{
     self, AssumptionsFile, Badge, ClaimRecord, ClaimsFile, Event, FunctionSpan, Outcome, Record,
@@ -87,6 +88,8 @@ struct Sources {
     mutants: BTreeMap<String, String>,
     monotone: BTreeSet<String>,
     toolchain: String,
+    /// The gate's own files, as inputs ([`gate_inputs`]).
+    gate: BTreeMap<String, String>,
 }
 
 impl Sources {
@@ -97,6 +100,7 @@ impl Sources {
             mutants: &self.mutants,
             monotone: &self.monotone,
             toolchain: &self.toolchain,
+            gate: &self.gate,
         }
     }
 }
@@ -184,7 +188,78 @@ fn read_sources(root: &Path, file: &ClaimsFile) -> Result<Sources> {
         mutants,
         monotone,
         toolchain,
+        gate: gate_inputs(root, file)?,
     })
+}
+
+/// The files of `proofs/` that are neither Lean, Markdown nor the registry
+/// and record: scripts, Compose files, configuration. What `check` binds a
+/// record to ([`shared_check_inputs`]) and a ship run binds every claim to
+/// ([`gate_inputs`]).
+fn proofs_support_files(root: &Path) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut files = Vec::new();
+    files_under(
+        root,
+        Path::new("proofs"),
+        &[CLAIMS_JSON, CLAIMS_TOML],
+        &mut files,
+    )?;
+    files.retain(|(key, _)| {
+        let rel = key.strip_prefix("proofs/").unwrap_or(key);
+        !(rel.starts_with(".lake/")
+            || Path::new(rel)
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("lean") || e.eq_ignore_ascii_case("md")))
+    });
+    Ok(files)
+}
+
+/// The mutant definitions: bound per mutant, so not a gate file.
+const MUTANT_DEFINITIONS: &[&str] = &["proofs/mutants.py"];
+
+/// The gate's code as inputs of every claim (#91): `proofs:<path>` for each
+/// support file under `proofs/` except the mutant definitions, and
+/// `gate:<path>` for each file under a `[gate] code` entry. An entry that
+/// names no file is the unbound input `unbound:gate:<entry>`, so that a gate
+/// whose code is not fully listed is never reused across.
+fn gate_inputs(root: &Path, file: &ClaimsFile) -> Result<BTreeMap<String, String>> {
+    let mut out = BTreeMap::new();
+    for (key, bytes) in proofs_support_files(root)? {
+        if MUTANT_DEFINITIONS.contains(&key.as_str()) {
+            continue;
+        }
+        out.insert(format!("proofs:{key}"), print(&key, &bytes));
+    }
+    for entry in &file.gate.code {
+        let relative = Path::new(entry);
+        let mut found = Vec::new();
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            out.insert(
+                format!("{}gate:{entry}", proofs::inputs::UNBOUND),
+                "leaves the workspace".to_owned(),
+            );
+            continue;
+        }
+        if root.join(relative).is_dir() {
+            files_under(root, relative, &[], &mut found)?;
+        } else if let Ok(bytes) = fs::read(root.join(relative)) {
+            found.push((entry.trim_start_matches("./").to_owned(), bytes));
+        }
+        if found.is_empty() {
+            out.insert(
+                format!("{}gate:{entry}", proofs::inputs::UNBOUND),
+                "names no file".to_owned(),
+            );
+        }
+        for (key, bytes) in found {
+            out.insert(format!("gate:{key}"), print(&key, &bytes));
+        }
+    }
+    Ok(out)
 }
 
 /// A snapshot of `HEAD` in a private directory, removed on drop.
@@ -370,15 +445,20 @@ fn run_in(
     }
     // Calibrations an interrupted run finished at the same bindings (#98).
     let partial_path = live_root.join(PARTIAL);
+    let mut resumed = 0;
     let mut partial = Partial {
         commit: commit.clone(),
+        tools: BTreeMap::new(),
         claims: Vec::new(),
     };
     let mut plan = plan;
     if own {
         let earlier = read_partial(&partial_path);
         partial.claims = admitted_partial(&file, &inputs, &earlier, commit.as_deref());
-        let resumed = resume(&file, &partial, &mut plan, file.gate.try_.as_deref());
+        if !partial.claims.is_empty() {
+            partial.tools.clone_from(&earlier.tools);
+        }
+        resumed = resume(&file, &partial, &mut plan, file.gate.try_.as_deref());
         if resumed > 0 {
             eprintln!(
                 "tauten: resuming an interrupted run: {resumed} finished mutant calibration(s) reused from {PARTIAL}"
@@ -388,18 +468,77 @@ fn run_in(
     }
     let command = plan.as_ref().map_or(&file.gate.command, |p| &p.command);
     // Inherited claims need no gate run of their own.
+    // The tools the carried results were recorded under (#91): the gate's
+    // reported tools must be those, or nothing can be reused.
+    let carried_tools: Vec<BTreeMap<String, String>> = plan
+        .as_ref()
+        .filter(|p| !p.carried.is_empty())
+        .map(|p| p.tools.iter().cloned().collect())
+        .unwrap_or_default();
+    let mut reported: BTreeMap<String, String> = BTreeMap::new();
+    let mut tools_checked = false;
+    let mut tools_moved_why: Option<String> = None;
     let mut report = if own {
-        let mut keep = |event: &Event| {
-            if let Event::Mutant { .. } = event
-                && record_partial(&mut partial, &file, &inputs, event)
-            {
-                write_partial(&partial_path, &partial);
+        let mut keep = |event: &Event| -> bool {
+            match event {
+                Event::Tool { tool, identity } => {
+                    reported.insert(tool.clone(), identity.clone());
+                }
+                Event::Stage { stage, status, .. }
+                    if stage == "tools" && status == "ok" && !tools_checked =>
+                {
+                    tools_checked = true;
+                    if let Some(why) = tools_moved(&carried_tools, &reported) {
+                        tools_moved_why = Some(why);
+                        return false;
+                    }
+                    if !carried_tools.is_empty() {
+                        eprintln!(
+                            "tauten: ship level: tools: {} (as recorded)",
+                            describe_tools(&reported)
+                        );
+                    }
+                    partial.tools.clone_from(&reported);
+                }
+                Event::Mutant { .. } => {
+                    if record_partial(&mut partial, &file, &inputs, event) {
+                        write_partial(&partial_path, &partial);
+                    }
+                }
+                Event::Stage { .. }
+                | Event::Theorem { .. }
+                | Event::Total { .. }
+                | Event::Premises { .. }
+                | Event::Establishes { .. }
+                | Event::Subject { .. } => {}
             }
+            true
         };
         run_gate_with(root, command, &mut keep)?
     } else {
         proofs::Report::default()
     };
+    // A gate that never reported its `tools` stage is compared at the end.
+    if own && !tools_checked && tools_moved_why.is_none() {
+        tools_moved_why = tools_moved(&carried_tools, &report.tools());
+    }
+    if let Some(why) = tools_moved_why {
+        eprintln!(
+            "tauten: the gate's tools moved since the record ({why}); nothing can be reused. Stopped the gate; run `cargo tauten proofs` (full). {CLAIMS_JSON} is unchanged"
+        );
+        if resumed > 0 {
+            // What an interrupted run finished was made by other tools.
+            eprintln!(
+                "tauten: discarding the {resumed} calibration(s) of an interrupted run: {PARTIAL}"
+            );
+            #[expect(
+                clippy::let_underscore_must_use,
+                reason = "best-effort cleanup: a leftover side file is re-admitted only under unchanged bindings"
+            )]
+            let _ = fs::remove_file(&partial_path);
+        }
+        return Ok(ExitCode::FAILURE);
+    }
     if let Some(why) = report.preflight_refusal() {
         eprintln!(
             "tauten: the gate refused before any proof stage: {why}; {CLAIMS_JSON} is unchanged"
@@ -484,13 +623,21 @@ fn run_in(
         }
         let (outcome, detail) = proofs::outcome(claim, &report);
         let fingerprint = before.get(&claim.krate).cloned().unwrap_or_default();
+        // What the gate reported it ran, beside the tree's inputs (#91).
+        let mut recorded_inputs = proofs::inputs::recordable(&inputs);
+        recorded_inputs.extend(
+            report
+                .tools()
+                .into_iter()
+                .map(|(name, identity)| (format!("{}{name}", proofs::inputs::TOOL), identity)),
+        );
         records.push(ClaimRecord {
             claim: claim.clone(),
             outcome,
             badge: proofs::badge(claim, outcome, true),
             detail,
             fingerprint,
-            inputs: proofs::inputs::recordable(&inputs),
+            inputs: recorded_inputs,
             check_inputs,
             mutant_results: stamped(
                 report.mutant_results(&claim.mutants),
@@ -603,18 +750,57 @@ fn run_in(
     })
 }
 
+/// `name identity` pairs, comma separated.
+fn describe_tools(tools: &BTreeMap<String, String>) -> String {
+    if tools.is_empty() {
+        return "none reported".to_owned();
+    }
+    tools
+        .iter()
+        .map(|(name, identity)| format!("{name} {identity}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Why the tools the gate reported are not those a carried result was
+/// recorded under, or `None` when they are the same: the proved
+/// `binding::fresh` ([`proofs::unchanged`]) per recorded set, the first
+/// difference named for the reader.
+fn tools_moved(
+    recorded: &[BTreeMap<String, String>],
+    reported: &BTreeMap<String, String>,
+) -> Option<String> {
+    let found = recorded.iter().find(|r| !proofs::unchanged(r, reported))?;
+    let names: BTreeSet<&String> = found.keys().chain(reported.keys()).collect();
+    let first = names
+        .into_iter()
+        .find(|n| found.get(*n) != reported.get(*n))?;
+    let show = |m: &BTreeMap<String, String>| {
+        m.get(first)
+            .cloned()
+            .unwrap_or_else(|| "not reported".to_owned())
+    };
+    Some(format!(
+        "{first}: {} \u{2192} {}",
+        show(found),
+        show(reported)
+    ))
+}
+
 /// Run the gate command from the workspace root. Its output goes to stderr
 /// (progress); result lines are collected. A command that cannot start is
 /// reported, never treated as a pass.
 pub(crate) fn run_gate(root: &Path, command: &[String]) -> Result<Report> {
-    run_gate_with(root, command, &mut |_| {})
+    run_gate_with(root, command, &mut |_| true)
 }
 
-/// [`run_gate`], calling `on_event` for each event as the gate prints it.
+/// [`run_gate`], calling `on_event` for each event as the gate prints it;
+/// when it returns `false` the gate is stopped (terminated, then killed
+/// when it does not exit).
 fn run_gate_with(
     root: &Path,
     command: &[String],
-    on_event: &mut dyn FnMut(&Event),
+    on_event: &mut dyn FnMut(&Event) -> bool,
 ) -> Result<Report> {
     let mut report = Report::default();
     let Some((program, args)) = command.split_first() else {
@@ -648,14 +834,40 @@ fn run_gate_with(
             let line = line.context("reading the gate's output")?;
             writeln!(stderr.lock(), "{line}")?;
             if let Some(event) = Event::parse(&line) {
-                on_event(&event);
+                let go_on = on_event(&event);
                 report.events.push(event);
+                if !go_on {
+                    stop(&mut child);
+                    break;
+                }
             }
         }
     }
     let status = child.wait().context("waiting for the gate")?;
     eprintln!("tauten: proof gate exited with {status}");
     Ok(report)
+}
+
+/// Ask the gate to stop (SIGTERM, which `docker compose run` hands on to the
+/// container), and kill it if it has not exited after a while.
+fn stop(child: &mut std::process::Child) {
+    let asked = Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status()
+        .is_ok_and(|s| s.success());
+    if asked {
+        for _ in 0..100 {
+            if matches!(child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "best effort: the process may have exited already"
+    )]
+    let _ = child.kill();
 }
 
 /// A dependency's locked version and the `claims.json` it ships (next to
@@ -762,6 +974,10 @@ struct ShipPlan {
     stale: usize,
     /// Mutants run.
     run: BTreeSet<String>,
+    /// The tools (name -> identity) the carried results were recorded
+    /// under: what the gate's reported tools must equal before any of them
+    /// is reused (#91).
+    tools: BTreeSet<BTreeMap<String, String>>,
     /// Why, for `--plan` (#93): what was decided is above.
     why: PlanWhy,
 }
@@ -785,6 +1001,10 @@ const PARTIAL: &str = "target/tauten-proofs-partial.json";
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 struct Partial {
     commit: Option<String>,
+    /// The tools the gate reported while it ran (#91): results are reused
+    /// only when the next run's gate reports the same.
+    #[serde(default)]
+    tools: BTreeMap<String, String>,
     claims: Vec<PartialClaim>,
 }
 
@@ -838,7 +1058,8 @@ fn admitted_partial(
     earlier: &Partial,
     commit: Option<&str>,
 ) -> Vec<PartialClaim> {
-    if earlier.commit.as_deref() != commit {
+    // Without a reported tool identity nothing says what made the results.
+    if earlier.commit.as_deref() != commit || earlier.tools.is_empty() {
         return Vec::new();
     }
     let mut out = Vec::new();
@@ -894,6 +1115,7 @@ fn resume(
             .iter()
             .flat_map(|c| c.mutants.iter().cloned())
             .collect(),
+        tools: BTreeSet::new(),
         why: PlanWhy::default(),
     });
     let mut moved = 0;
@@ -909,6 +1131,9 @@ fn resume(
                 moved += 1;
             }
         }
+    }
+    if moved > 0 {
+        base.tools.insert(partial.tools.clone());
     }
     base.command = try_.to_vec();
     base.command
@@ -973,7 +1198,7 @@ fn record_partial(
 fn part(inputs: &BTreeMap<String, String>, of: Option<&str>) -> BTreeMap<String, String> {
     inputs
         .iter()
-        .filter(|(k, _)| proofs::inputs::mutant_of(k) == of)
+        .filter(|(k, _)| proofs::inputs::mutant_of(k) == of && !k.starts_with(proofs::inputs::TOOL))
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect()
 }
@@ -1133,6 +1358,7 @@ fn ship_plan(
     let mut run: BTreeSet<String> = BTreeSet::new();
     let mut reusable: Vec<&proofs::MutantResult> = Vec::new();
     let mut stale: usize = 0;
+    let mut tools: BTreeSet<BTreeMap<String, String>> = BTreeSet::new();
     let mut why = PlanWhy::default();
     for (claim, now) in file.claim.iter().zip(inputs) {
         let recorded = previous
@@ -1144,6 +1370,9 @@ fn ship_plan(
                 && !r.inputs.is_empty()
                 && r.claim == *claim
                 && holds(&part(&r.inputs, None), &part(now, None))
+                // A record that names no tool says nothing about what made
+                // its results: `unbound:tools` (#91).
+                && !proofs::inputs::tools_of(&r.inputs).is_empty()
         });
         let Some(r) = fresh else {
             stale = stale.saturating_add(1);
@@ -1155,6 +1384,10 @@ fn ship_plan(
                 }
                 Some(r) if r.inputs.is_empty() => "recorded without inputs".to_owned(),
                 Some(r) if r.claim != *claim => "the claim's declaration changed".to_owned(),
+                Some(r) if holds(&part(&r.inputs, None), &part(now, None)) => format!(
+                    "unbound input `{}tools`: the gate reported no tool identity when the record was made; print `{MARKER}{{\"tool\": \"<name>\", \"identity\": \"<id>\"}}` lines before the tools stage",
+                    proofs::inputs::UNBOUND
+                ),
                 Some(r) => moved_input(&part(&r.inputs, None), &part(now, None))
                     .unwrap_or_else(|| "inputs changed".to_owned()),
             };
@@ -1168,6 +1401,7 @@ fn ship_plan(
         };
         why.claims
             .push((claim.file.clone(), claim.function.clone(), None));
+        tools.insert(proofs::inputs::tools_of(&r.inputs));
         for mutant in &claim.mutants {
             let result = r.mutant_results.iter().find(|m| m.mutant == *mutant);
             match result {
@@ -1204,6 +1438,7 @@ fn ship_plan(
         carried,
         stale,
         run,
+        tools,
         why,
     }
 }
@@ -1335,6 +1570,7 @@ fn run_extract(root: &Path, only: Option<&str>) -> Result<ExtractRun> {
             | Event::Subject { .. }
             | Event::Premises { .. }
             | Event::Establishes { .. }
+            | Event::Tool { .. }
             | Event::Mutant { .. } => None,
         })
     });
@@ -1623,22 +1859,7 @@ fn shared_check_inputs(ws: &Loaded, file: &ClaimsFile) -> Result<BTreeMap<String
             );
         }
     }
-    let mut files = Vec::new();
-    files_under(
-        root,
-        Path::new("proofs"),
-        &[CLAIMS_JSON, CLAIMS_TOML],
-        &mut files,
-    )?;
-    for (key, bytes) in files {
-        let rel = key.strip_prefix("proofs/").unwrap_or(&key);
-        if rel.starts_with(".lake/")
-            || std::path::Path::new(rel)
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("lean") || e.eq_ignore_ascii_case("md"))
-        {
-            continue;
-        }
+    for (key, bytes) in proofs_support_files(root)? {
         out.insert(format!("proofs:{key}"), print(&key, &bytes));
     }
     Ok(out)

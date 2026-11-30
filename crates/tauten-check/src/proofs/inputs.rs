@@ -226,6 +226,12 @@ pub struct Sources<'a> {
     pub monotone: &'a BTreeSet<String>,
     /// The toolchain pins and gate configuration, one text.
     pub toolchain: &'a str,
+    /// The gate's own files as inputs of every claim, computed by the
+    /// caller from the tree (#91): `proofs:<path>` for each non-Lean,
+    /// non-Markdown file under `proofs/` except the mutant definitions,
+    /// `gate:<path>` for each file under a `[gate] code` entry, and an
+    /// [`UNBOUND`] `gate:<path>` for an entry that names nothing.
+    pub gate: &'a BTreeMap<String, String>,
 }
 
 /// The prefix of an input that is never recorded: binding was incomplete,
@@ -242,6 +248,21 @@ pub fn recordable(inputs: &BTreeMap<String, String>) -> BTreeMap<String, String>
         .iter()
         .filter(|(k, _)| !k.starts_with(UNBOUND))
         .map(|(k, v)| (k.clone(), v.clone()))
+        .collect()
+}
+
+/// The prefix of an input naming a tool the gate reported it ran, with the
+/// identity it reported (`tool:proofs-image`). Known only once the gate's
+/// `tools` stage has run, so never part of the plan-time inputs: it is
+/// recorded, and compared when the gate reports (#91).
+pub const TOOL: &str = "tool:";
+
+/// The recorded `tool:` inputs: name (without the prefix) -> identity.
+#[must_use]
+pub fn tools_of(inputs: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    inputs
+        .iter()
+        .filter_map(|(k, v)| k.strip_prefix(TOOL).map(|n| (n.to_owned(), v.clone())))
         .collect()
 }
 
@@ -410,6 +431,7 @@ impl Index {
 ///   `exact:<name>` (every Lean file of the project) for each mutant whose
 ///   kill also requires that no other theorem fails;
 /// - `toolchain`;
+/// - the gate's own files ([`Sources::gate`]);
 /// - [`UNBOUND`] inputs where binding is incomplete: a function that names
 ///   no extracted declaration, nested namespaces in the translation, a
 ///   mutant whose definition is not known.
@@ -506,6 +528,7 @@ pub fn claim_inputs(
         "toolchain".to_owned(),
         print("toolchain", sources.toolchain),
     );
+    out.extend(sources.gate.iter().map(|(k, v)| (k.clone(), v.clone())));
     out
 }
 
