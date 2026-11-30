@@ -2,7 +2,7 @@
 rfc: "2026-11-30-kernel-overflow-checks"
 title: "TAU-H002: kernel crates are compiled with overflow checks in release builds"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - fable
 created: 2026-11-30
@@ -274,3 +274,4 @@ All in 0.4.0.
 
 - 2026-11-30: drafted from #88 and the adoption reviews of Gripsack, Writfold and Strop.
 - 2026-11-30: accepted by the owner, who delegated the open questions to the defaults stated below: (1) `deny` for kernel crates from the first release; (2) `init --write` unchanged; (3) both rules are reported.
+- 2026-11-30: step 1 run (rustc 1.98.0, two-crate workspace, `k` kernel crate, `app` binary with no overflow checks, `[profile.release.package.k] overflow-checks = true`, u8 values 255 + 255). Results with `lto = "fat"` and with no LTO were the same. Non-generic, `#[inline(never)]` function of `k`: panics. Generic function of `k` instantiated in `app`: wraps (254). Non-generic `#[inline]` function of `k`: wraps (254). Control without the override: all three wrap. With the override on `app` instead, the generic function panics and the `#[inline]` one still wraps. So the override covers only code codegen'd in `k` itself; generic and inlinable code takes the instantiating crate's setting. The premise fails, and a rule that reported `TAU-H002` clean would say a proved kernel function traps when its generic or `#[inline]` functions wrap. Taking the no-fit exit: no `crate_fact`, `workspace_fact` or `TAU-H002`; the `TAU-H001` explanation now documents the override as an adopter-side option, with this limit, that tauten does not check. Re-open if rustc fixes the check in the defining crate, or if the rule could be scoped to non-generic, non-inline functions in a way the compiler (not a source scan) decides.
