@@ -2197,7 +2197,15 @@ mod freshness {
         }
     }
 
-    const FUNCTIONS: [&str; 4] = ["add_capped", "first_or_zero", "double", "latest"];
+    const FUNCTIONS: [&str; 7] = [
+        "add_capped",
+        "first_or_zero",
+        "double",
+        "latest",
+        "copy_all",
+        "bump_all",
+        "append_deref",
+    ];
 
     fn all(fresh: bool) -> BTreeMap<String, bool> {
         FUNCTIONS.iter().map(|f| ((*f).to_owned(), fresh)).collect()
@@ -2380,9 +2388,17 @@ mod freshness {
     #[test]
     fn a_version_1_record_is_decided_by_the_crate_fingerprint() {
         let scratch = Scratch::new("v1");
-        // The committed record is version 1 with a fingerprint of its own
-        // tree: an edit anywhere in the crate directory makes it stale,
-        // including a test file the new rule would ignore.
+        // A version 1 record has a fingerprint of its own tree and no
+        // `check_inputs`: an edit anywhere in the crate directory makes it
+        // stale, including a test file the new rule would ignore.
+        let path = scratch.path("proofs/claims.json");
+        let mut record: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read")).expect("json");
+        record["version"] = 1.into();
+        for claim in record["claims"].as_array_mut().expect("claims") {
+            claim.as_object_mut().expect("claim").remove("check_inputs");
+        }
+        fs::write(&path, serde_json::to_string_pretty(&record).expect("json")).expect("write");
         let before = scratch.fresh();
         scratch.write("sub-kernel/tests/extra.rs", "#[test]\nfn t() {}\n");
         let after = scratch.fresh();
