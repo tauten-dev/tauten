@@ -248,14 +248,14 @@ theorem keep_iff_same_property (p : Std.Usize) (c : campaign.Case) :
     campaign.keep p c ⦃ r => (r = campaign.Shrink.Keep ↔ c = .Fail p) ⦄ := by
   unfold campaign.keep
   cases c <;> simp
-  split <;> simp_all
+  all_goals (try (split <;> simp_all))
 
 theorem infrastructure_aborts (p : Std.Usize) (c : campaign.Case) :
     campaign.keep p c ⦃ r => (r = campaign.Shrink.Abort ↔
       c = .Timeout ∨ c = .ToolMissing ∨ c = .Broken) ⦄ := by
   unfold campaign.keep
   cases c <;> simp
-  split <;> simp
+  all_goals (try (split <;> simp))
 
 theorem calibrated_spec (req : Slice control.Control) :
     campaign.calibrated req ⦃ r => r = req.val.any isNegativeN ⦄ := by
