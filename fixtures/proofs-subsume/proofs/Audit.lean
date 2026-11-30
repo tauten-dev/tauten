@@ -33,11 +33,6 @@ outcome per claim of `proofs/claims.toml`.
 5. Named assumptions (`@[tauten_assumption "ID"]`, see
    `Proofs/TautenAssumption.lean` and the section below): each theorem's
    `PREMISES` and, for a witness, what it `ESTABLISHES`.
-6. What each theorem's checked proof term uses: the extracted declarations in
-   the transitive closure of its constants (`USES <theorem>: [...]`). Decides
-   nothing: `cargo tauten proofs` checks that the declarations a claim binds
-   as inputs include them, so a proof that depends on a declaration the
-   scanner did not bind is never reused at ship level.
 -/
 
 open Lean Elab Command Meta
@@ -69,34 +64,6 @@ def inProofs (env : Environment) (decl : Name) : Bool :=
   match env.getModuleIdxFor? decl with
   | some idx => (`Proofs).isPrefixOf env.header.moduleNames[idx.toNat]!
   | none => false
-
-/-- Whether `decl` is declared in a module of the `Extracted` library. -/
-def inExtracted (env : Environment) (decl : Name) : Bool :=
-  match env.getModuleIdxFor? decl with
-  | some idx => (`Extracted).isPrefixOf env.header.moduleNames[idx.toNat]!
-  | none => false
-
-/-- The extracted declarations a theorem's checked proof term uses: the
-`Extracted` constants in the transitive closure of the constants of its type
-and value, followed through definitions and theorems of the `Extracted` and
-`Proofs` libraries only. `cargo tauten proofs` checks that the declarations
-it binds as inputs of the claim include them (#94). -/
-def usedExtracted (env : Environment) (decl : Name) : Array String := Id.run do
-  let mut seen : NameSet := {}
-  let mut todo : Array Name := #[decl]
-  let mut out : Array String := #[]
-  while h : todo.size > 0 do
-    let c := todo[todo.size - 1]
-    todo := todo.pop
-    if seen.contains c then continue
-    seen := seen.insert c
-    let some info := env.find? c | continue
-    let extracted := inExtracted env c
-    if extracted then out := out.push (c.toString (escape := false))
-    if extracted || inProofs env c || c == decl then
-      todo := todo ++ info.type.getUsedConstants
-      if let some v := info.value? then todo := todo ++ v.getUsedConstants
-  return out.qsort (· < ·)
 
 /-- The assumption IDs mentioned by `e`, unfolding definitions of the
 `Proofs` library (never theorems, never other libraries). -/
@@ -156,7 +123,6 @@ def audit : CommandElabM Unit := do
   for decl in theorems do
     let axioms := (← collectAxioms decl).qsort (fun a b => a.toString < b.toString)
     logInfo m!"AXIOMS {decl}: {axioms.toList}"
-    logInfo m!"USES {decl}: {(usedExtracted env decl).toList}"
     for ax in axioms do
       unless allowedAxioms.contains ax do
         throwError "axiom audit: {decl} depends on {ax}, which is not a standard Lean axiom"

@@ -25,6 +25,13 @@ pub enum Planted {
     /// Before #80: a mutant with no known definition is fingerprinted as the
     /// empty text, so it is reused as if bound.
     EmptyMutantFingerprint,
+    /// A wrong narrowing of #94 (the mention rule without its field-notation
+    /// rule): `x.f` binds nothing it is only a suffix of.
+    FieldNotationUnbound,
+    /// A wrong narrowing of #92 (the import cone without downward imports):
+    /// what the files that import a changed file themselves import is not
+    /// bound.
+    ConeWithoutImports,
 }
 
 impl Planted {
@@ -34,6 +41,8 @@ impl Planted {
         match self {
             Self::PerFileClosure => ("TAUTEN_PLANT", "pre79"),
             Self::EmptyMutantFingerprint => ("TAUTEN_PLANT", "pre80"),
+            Self::FieldNotationUnbound => ("TAUTEN_PLANT", "nofield"),
+            Self::ConeWithoutImports => ("TAUTEN_PLANT", "nodown"),
         }
     }
 }
@@ -42,7 +51,7 @@ const FILE: &str = "crates/tauten-check/src/proofs/inputs.rs";
 const SWITCHED: &str = "std::env::var(\"TAUTEN_PLANT\").as_deref() == Ok(";
 
 /// Each patch: text that occurs once in [`FILE`], and its replacement.
-fn patches() -> [(String, String); 2] {
+fn patches() -> [(String, String); 4] {
     [
         (
             "    for name in index.reach(roots) {\n        out.insert(format!(\"lean:{name}\"), index.print(name));\n    }\n".to_string(),
@@ -51,6 +60,14 @@ fn patches() -> [(String, String); 2] {
         (
             "                out.insert(\n                    format!(\"{UNBOUND}mutant:{mutant}\"),\n                    \"definition not found\".to_owned(),\n                );\n".to_string(),
             format!("                if {SWITCHED}\"pre80\") {{\n                    out.insert(format!(\"mutant:{{mutant}}\"), print(mutant, \"\"));\n                }} else {{\n                    out.insert(\n                        format!(\"{{UNBOUND}}mutant:{{mutant}}\"),\n                        \"definition not found\".to_owned(),\n                    );\n                }}\n"),
+        ),
+        (
+            "        let qualified = !token.field && self.namespaces.contains(first);\n        if !qualified {\n".to_string(),
+            format!("        let qualified = !token.field && self.namespaces.contains(first);\n        if !qualified && !({SWITCHED}\"nofield\")) {{\n"),
+        ),
+        (
+            "            if cone.insert(path.clone()) {\n                todo.extend(self.edges(&path)?);\n            }\n        }\n        Some(cone)".to_string(),
+            format!("            if cone.insert(path.clone()) && !({SWITCHED}\"nodown\")) {{\n                todo.extend(self.edges(&path)?);\n            }}\n        }}\n        Some(cone)"),
         ),
     ]
 }

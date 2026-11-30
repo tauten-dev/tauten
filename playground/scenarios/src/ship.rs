@@ -88,6 +88,49 @@ pub struct Mutant {
     pub private: u8,
 }
 
+/// How a proof file writes a mention of an extracted declaration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Style {
+    /// `sub_kernel.helpers.h3`.
+    Qualified,
+    /// `h3`, with `open sub_kernel.helpers` in the file.
+    Open,
+    /// `x.h3`: field notation, resolved through a type.
+    Field,
+    /// `h3` in a comment and a string, with no namespace open: not a
+    /// mention, and no proof depends on it.
+    Decoy,
+}
+
+impl Style {
+    fn index(self) -> u8 {
+        match self {
+            Self::Qualified => 0,
+            Self::Open => 1,
+            Self::Field => 2,
+            Self::Decoy => 3,
+        }
+    }
+
+    fn of(n: u8) -> Self {
+        match n % 4 {
+            0 => Self::Qualified,
+            1 => Self::Open,
+            2 => Self::Field,
+            _ => Self::Decoy,
+        }
+    }
+}
+
+/// A declaration a proof file mentions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Mention {
+    /// The declaration (modulo the declaration count).
+    pub decl: u8,
+    /// How it is written.
+    pub style: Style,
+}
+
 /// One claim, on the root declaration of the same index.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Claim {
@@ -95,6 +138,14 @@ pub struct Claim {
     pub proof: u8,
     /// Its mutants.
     pub mutants: Vec<Mutant>,
+    /// The extracted files its proof file imports besides the root's own
+    /// (bit `k` is file `k`).
+    pub imports: u8,
+    /// An earlier claim's proof file it imports (0: none, else
+    /// `1 + index modulo this claim's index`).
+    pub uses: u8,
+    /// What its proof file mentions.
+    pub mentions: Vec<Mention>,
 }
 
 /// A generated project.
@@ -108,6 +159,13 @@ pub struct Model {
     pub claims: Vec<Claim>,
     /// A Lean file no claim mentions.
     pub extra: u8,
+    /// The extracted file it imports (0: none, else `1 + file`).
+    pub extra_imports: u8,
+    /// Whether `Proofs.lean`, which the mutant stage builds, imports it.
+    pub extra_built: bool,
+    /// The audit file, which imports every proof module and is not built by
+    /// the mutant stage.
+    pub audit: u8,
     /// The toolchain pin.
     pub toolchain: u8,
 }
@@ -129,6 +187,21 @@ pub enum Edit {
     Proof(usize),
     /// Change the unrelated Lean file.
     Extra,
+    /// Change the audit file.
+    Audit,
+    /// Flip whether a claim's proof file imports an extracted file.
+    Import(usize, u8),
+    /// Make a claim's proof file import an earlier claim's, or stop.
+    Uses(usize, u8),
+    /// Make a claim's proof file mention a declaration in a style.
+    Mention(usize, u8, u8),
+    /// Change the body of the first declaration a claim's proof file
+    /// mentions (nothing, if it mentions none).
+    BodyOfMention(usize),
+    /// Make the unrelated file import another extracted file.
+    ExtraImport(u8),
+    /// Build the unrelated file with the proofs, or not.
+    ExtraBuilt,
     /// Change the toolchain pin.
     Toolchain,
 }
@@ -218,11 +291,50 @@ impl Model {
                             | Edit::Move(..)
                             | Edit::Proof(_)
                             | Edit::Extra
+                            | Edit::Audit
+                            | Edit::Import(..)
+                            | Edit::Uses(..)
+                            | Edit::Mention(..)
+                            | Edit::BodyOfMention(_)
+                            | Edit::ExtraImport(_)
+                            | Edit::ExtraBuilt
                             | Edit::Toolchain => {}
                         }
                     }
                 }
             }
+            Edit::Audit => self.audit = self.audit.saturating_add(1),
+            Edit::Import(c, k) => {
+                if let Some(claim) = self.claims.get_mut(wrap(*c, nc)) {
+                    claim.imports ^= 1_u8 << (k % 3);
+                }
+            }
+            Edit::Uses(c, j) => {
+                if let Some(claim) = self.claims.get_mut(wrap(*c, nc)) {
+                    claim.uses = *j;
+                }
+            }
+            Edit::Mention(c, d, style) => {
+                if let Some(claim) = self.claims.get_mut(wrap(*c, nc)) {
+                    let decl = u8::try_from(wrap(usize::from(*d), nd)).unwrap_or(0);
+                    claim.mentions = vec![Mention {
+                        decl,
+                        style: Style::of(*style),
+                    }];
+                }
+            }
+            Edit::BodyOfMention(c) => {
+                let target = self
+                    .claims
+                    .get(wrap(*c, nc))
+                    .and_then(|claim| claim.mentions.first())
+                    .map(|m| self.mentioned(m));
+                if let Some(d) = target.and_then(|t| self.decls.get_mut(t)) {
+                    d.tag = d.tag.saturating_add(1);
+                }
+            }
+            Edit::ExtraImport(k) => self.extra_imports = *k % 4,
+            Edit::ExtraBuilt => self.extra_built = !self.extra_built,
             Edit::Proof(c) => {
                 if let Some(claim) = self.claims.get_mut(wrap(*c, nc)) {
                     claim.proof = claim.proof.saturating_add(1);
@@ -246,18 +358,261 @@ impl Model {
         s
     }
 
+    /// The module name of extracted file `k`.
+    fn module(k: usize) -> String {
+        if k == 0 {
+            "Extracted.SubKernel".to_string()
+        } else {
+            format!("Extracted.SubKernel.Part{k}")
+        }
+    }
+
+    /// The path of extracted file `k`.
+    fn extracted_path(k: usize) -> String {
+        if k == 0 {
+            "proofs/Extracted/SubKernel.lean".to_string()
+        } else {
+            format!("proofs/Extracted/SubKernel/Part{k}.lean")
+        }
+    }
+
+    /// The file a declaration lives in.
+    fn file_of(&self, i: usize) -> usize {
+        self.decls.get(i).map_or(0, |d| {
+            usize::from(d.file).checked_rem(self.files()).unwrap_or(0)
+        })
+    }
+
+    /// The other extracted files extracted file `k` imports: those whose
+    /// declarations its own call.
+    fn translation_imports(&self, k: usize) -> BTreeSet<usize> {
+        let mut out = BTreeSet::new();
+        for i in 0..self.decls.len() {
+            if self.file_of(i) == k {
+                for j in self.callees(i) {
+                    let f = self.file_of(j);
+                    if f != k {
+                        out.insert(f);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The extracted files claim `c`'s proof file imports: its root's, and
+    /// those its mask names.
+    fn proof_translation_imports(&self, c: usize) -> BTreeSet<usize> {
+        let mut out = BTreeSet::new();
+        out.insert(self.file_of(c));
+        let mask = self.claims.get(c).map_or(0, |x| x.imports);
+        for k in 0..self.files() {
+            if mask & (1_u8 << k) != 0 {
+                out.insert(k);
+            }
+        }
+        out
+    }
+
+    /// The earlier claim whose proof file claim `c`'s imports, if any.
+    fn proof_import(&self, c: usize) -> Option<usize> {
+        let u = usize::from(self.claims.get(c)?.uses);
+        (u > 0 && c > 0).then(|| u.saturating_sub(1).checked_rem(c).unwrap_or(0))
+    }
+
+    fn proof_path(&self, c: usize) -> String {
+        format!(
+            "proofs/Proofs/{}.lean",
+            ROOTS.get(c).map_or("f", |r| r.name)
+        )
+    }
+
+    fn proof_module(&self, c: usize) -> String {
+        format!("Proofs.{}", ROOTS.get(c).map_or("f", |r| r.name))
+    }
+
+    /// The declaration index a mention names.
+    fn mentioned(&self, m: &Mention) -> usize {
+        usize::from(m.decl)
+            .checked_rem(self.decls.len())
+            .unwrap_or(0)
+    }
+
+    /// The declarations claim `c`'s proof file mentions for real: not the
+    /// decoys.
+    fn mentioned_decls(&self, c: usize) -> BTreeSet<usize> {
+        self.claims
+            .get(c)
+            .into_iter()
+            .flat_map(|x| &x.mentions)
+            .filter(|m| m.style != Style::Decoy)
+            .map(|m| self.mentioned(m))
+            .collect()
+    }
+
+    /// The text of claim `c`'s proof file.
+    fn proof_text(&self, c: usize) -> String {
+        let claim = self.claims.get(c);
+        let root = ROOTS.get(c).map_or("f", |r| r.name);
+        let mut s = String::new();
+        for k in self.proof_translation_imports(c) {
+            s.push_str(&format!("import {}\n", Self::module(k)));
+        }
+        if let Some(other) = self.proof_import(c) {
+            s.push_str(&format!("import {}\n", self.proof_module(other)));
+        }
+        let mentions: Vec<&Mention> = claim.into_iter().flat_map(|x| &x.mentions).collect();
+        let helper = |m: &Mention| self.name(self.mentioned(m));
+        if mentions.iter().any(|m| m.style == Style::Open) {
+            s.push_str("open sub_kernel.helpers\n");
+        }
+        s.push_str("namespace Proofs.G\n");
+        let mut names = Vec::new();
+        let mut decoys = String::new();
+        for m in &mentions {
+            let full = helper(m);
+            let bare = full.strip_prefix("helpers.").unwrap_or(&full).to_string();
+            match m.style {
+                Style::Qualified => names.push(format!("sub_kernel.{full}")),
+                Style::Open => names.push(bare),
+                Style::Field => names.push(format!("x.{bare}")),
+                Style::Decoy => {
+                    decoys.push_str(&format!("  -- {bare}\n  have _ := \"{bare}\"\n"));
+                }
+            }
+        }
+        let simp = if names.is_empty() {
+            String::new()
+        } else {
+            format!("  simp [{}]\n", names.join(", "))
+        };
+        s.push_str(&format!(
+            "theorem {root}_t1 : True := by\n{decoys}{simp}  trivial\ntheorem {root}_t2 : True := trivial\ntheorem {root}_t3 : True := trivial\n-- proof {}\nend Proofs.G\n",
+            claim.map_or(0, |x| x.proof)
+        ));
+        s
+    }
+
+    /// The unrelated file.
+    fn extra_text(&self) -> String {
+        let import = match self.extra_imports % 4 {
+            0 => String::new(),
+            n => format!(
+                "import {}\n",
+                Self::module(
+                    usize::from(n.saturating_sub(1))
+                        .checked_rem(self.files())
+                        .unwrap_or(0)
+                )
+            ),
+        };
+        format!(
+            "{import}namespace Proofs.G\ntheorem extra : True := trivial\n-- extra {}\nend Proofs.G\n",
+            self.extra
+        )
+    }
+
+    /// The project's Lean files and what each imports, by path: the model's
+    /// own account of the import graph, not read from the rendered text.
+    fn graph(&self) -> BTreeMap<String, Vec<String>> {
+        let mut g: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for k in 0..self.files() {
+            g.insert(
+                Self::extracted_path(k),
+                self.translation_imports(k)
+                    .into_iter()
+                    .map(Self::extracted_path)
+                    .collect(),
+            );
+        }
+        let mut aggregated = Vec::new();
+        for c in 0..self.claims.len() {
+            let mut imports: Vec<String> = self
+                .proof_translation_imports(c)
+                .into_iter()
+                .map(Self::extracted_path)
+                .collect();
+            imports.extend(self.proof_import(c).map(|o| self.proof_path(o)));
+            g.insert(self.proof_path(c), imports);
+            aggregated.push(self.proof_path(c));
+        }
+        g.insert(
+            "proofs/Proofs/Extra.lean".to_string(),
+            match self.extra_imports % 4 {
+                0 => Vec::new(),
+                n => vec![Self::extracted_path(
+                    usize::from(n.saturating_sub(1))
+                        .checked_rem(self.files())
+                        .unwrap_or(0),
+                )],
+            },
+        );
+        if self.extra_built {
+            aggregated.push("proofs/Proofs/Extra.lean".to_string());
+        }
+        g.insert("proofs/Proofs.lean".to_string(), aggregated);
+        g.insert(
+            "proofs/Audit.lean".to_string(),
+            vec!["proofs/Proofs.lean".to_string()],
+        );
+        g
+    }
+
+    /// The truth about what an exact mutant that changes extracted file
+    /// `changed` can depend on: the project files that hold something and
+    /// import it, directly or not, among those the mutant stage builds (the
+    /// files `Proofs.lean` imports), the file itself, and everything these
+    /// import.
+    fn cone(&self, changed: &str) -> BTreeSet<String> {
+        let g = self.graph();
+        let root = "proofs/Proofs.lean".to_string();
+        let mut built: BTreeSet<String> = BTreeSet::new();
+        let mut todo = vec![root.clone()];
+        while let Some(p) = todo.pop() {
+            if built.insert(p.clone()) {
+                todo.extend(g.get(&p).cloned().unwrap_or_default());
+            }
+        }
+        let mut importers: BTreeSet<String> = BTreeSet::new();
+        importers.insert(changed.to_string());
+        loop {
+            let more: Vec<String> = built
+                .iter()
+                .filter(|p| !importers.contains(*p))
+                .filter(|p| {
+                    g.get(*p)
+                        .is_some_and(|i| i.iter().any(|x| importers.contains(x)))
+                })
+                .cloned()
+                .collect();
+            if more.is_empty() {
+                break;
+            }
+            importers.extend(more);
+        }
+        // `Proofs.lean` holds nothing but imports.
+        importers.remove(&root);
+        let mut cone = BTreeSet::new();
+        let mut todo: Vec<String> = importers.into_iter().collect();
+        while let Some(p) = todo.pop() {
+            if cone.insert(p.clone()) {
+                todo.extend(g.get(&p).cloned().unwrap_or_default());
+            }
+        }
+        cone
+    }
+
     /// The generated files, project-relative path -> text.
     #[must_use]
     pub fn render(&self) -> BTreeMap<String, String> {
         let mut out = BTreeMap::new();
         for k in 0..self.files() {
-            let path = if k == 0 {
-                "proofs/Extracted/SubKernel.lean".to_string()
-            } else {
-                format!("proofs/Extracted/SubKernel/Part{k}.lean")
-            };
-            let mut text = String::from(
-                "module\npublic import Aeneas\n@[expose] public section\nopen Aeneas Aeneas.Std Result ControlFlow Error\n\nnamespace sub_kernel\n\n",
+            let mut text = String::from("module\npublic import Aeneas\n");
+            for j in self.translation_imports(k) {
+                text.push_str(&format!("public import {}\n", Self::module(j)));
+            }
+            text.push_str(
+                "@[expose] public section\nopen Aeneas Aeneas.Std Result ControlFlow Error\n\nnamespace sub_kernel\n\n",
             );
             for (i, d) in self.decls.iter().enumerate() {
                 if usize::from(d.file).checked_rem(self.files()) == Some(k) {
@@ -265,10 +620,10 @@ impl Model {
                 }
             }
             text.push_str("end sub_kernel\n");
-            out.insert(path, text);
+            out.insert(Self::extracted_path(k), text);
         }
         let mut toml = String::from(
-            "version = 2\n\n[gate]\ncommand = [\"python3\", \"fake_gate.py\"]\ntry = [\"python3\", \"fake_gate.py\", \"only\"]\ncrates = [\"sub-kernel\"]\n",
+            "version = 2\n\n[gate]\ncommand = [\"python3\", \"fake_gate.py\"]\ntry = [\"python3\", \"fake_gate.py\", \"only\"]\ncrates = [\"sub-kernel\"]\nmutant_roots = [\"Proofs.lean\"]\n",
         );
         let mut defs = String::new();
         for (c, claim) in self.claims.iter().enumerate() {
@@ -285,11 +640,7 @@ impl Model {
                 theorems.join(", "),
                 names.join(", ")
             ));
-            let proof = format!(
-                "import Extracted.SubKernel\nnamespace Proofs.G\ntheorem {root}_t1 : True := trivial\ntheorem {root}_t2 : True := trivial\ntheorem {root}_t3 : True := trivial\n-- proof {}\nend Proofs.G\n",
-                claim.proof
-            );
-            out.insert(format!("proofs/Proofs/{root}.lean"), proof);
+            out.insert(self.proof_path(c), self.proof_text(c));
             for (j, m) in claim.mutants.iter().enumerate().filter(|(_, m)| m.defined) {
                 let (before, after) = ROOTS.get(c).map_or(("", ""), |r| (r.before, r.after));
                 let direct = if m.exact {
@@ -308,11 +659,22 @@ impl Model {
         }
         toml.push_str(&defs);
         out.insert("proofs/claims.toml".to_string(), toml);
+        out.insert("proofs/Proofs/Extra.lean".to_string(), self.extra_text());
+        let mut aggregate = String::from(
+            "import Proofs.TautenAlloc\nimport Proofs.TautenAssumption\nimport Proofs.TautenTotal\n",
+        );
+        for c in 0..self.claims.len() {
+            aggregate.push_str(&format!("import {}\n", self.proof_module(c)));
+        }
+        if self.extra_built {
+            aggregate.push_str("import Proofs.Extra\n");
+        }
+        out.insert("proofs/Proofs.lean".to_string(), aggregate);
         out.insert(
-            "proofs/Proofs/Extra.lean".to_string(),
+            "proofs/Audit.lean".to_string(),
             format!(
-                "namespace Proofs.G\ntheorem extra : True := trivial\n-- extra {}\nend Proofs.G\n",
-                self.extra
+                "import Lean\nimport Proofs\nimport Proofs.TautenTotal\ndef audit := {}\n",
+                self.audit
             ),
         );
         let mut tool = String::from("leanprover/lean4:v4.0.0\n");
@@ -336,31 +698,45 @@ impl Model {
         // gate inputs since #91 (a mutant defined in a module `mutants.py`
         // imports is the real case, #78).
         out.insert("private.txt".to_string(), private.join("\n"));
-        out.insert("kills.json".to_string(), self.kills());
+        out.insert("kills.json".to_string(), self.kills(&out));
         out
     }
 
-    /// What a real gate's answer for each mutant would depend on.
-    fn kills(&self) -> String {
+    /// What a real gate's answer for each mutant would depend on: the
+    /// closure of the claim's function, the declarations its proof file
+    /// mentions (and their closures), its proof file, the mutant's
+    /// definition (or the gate's private setting for a mutant the project
+    /// does not define); for an exact mutant, also every file in the import
+    /// cone of the file it changes, which `files` holds.
+    fn kills(&self, files: &BTreeMap<String, String>) -> String {
         let bits = |text: &str| u64::from_str_radix(&digest(text.as_bytes()), 16).unwrap_or(0);
         let tags = |ids: &BTreeSet<usize>| -> String {
             ids.iter()
                 .map(|i| format!("d{i}:{};", self.decls.get(*i).map_or(0, |d| d.tag)))
                 .collect()
         };
-        let all: BTreeSet<usize> = (0..self.decls.len()).collect();
-        let world = format!(
-            "{}{}extra{}",
-            tags(&all),
-            self.claims
-                .iter()
-                .map(|c| format!("p{};", c.proof))
-                .collect::<String>(),
-            self.extra
-        );
         let mut entries = Vec::new();
         for (c, claim) in self.claims.iter().enumerate() {
-            let closure = tags(&self.closure(c));
+            let mut reach = self.closure(c);
+            for d in self.mentioned_decls(c) {
+                reach.extend(self.closure(d));
+            }
+            let closure = tags(&reach);
+            let changed = Self::extracted_path(self.file_of(c));
+            let changed_rel = changed
+                .strip_prefix("proofs/")
+                .unwrap_or(&changed)
+                .to_string();
+            let cone: String = self
+                .cone(&changed)
+                .iter()
+                .map(|p| {
+                    format!(
+                        "{p}={};",
+                        digest(files.get(p).map_or("", |t| t.as_str()).as_bytes())
+                    )
+                })
+                .collect();
             for (j, m) in claim.mutants.iter().enumerate() {
                 let own = if m.defined {
                     format!("def{}", m.def)
@@ -374,7 +750,7 @@ impl Model {
                 if m.exact {
                     mask |= 1;
                     direct.extend(theorems.first().cloned());
-                    if bits(&format!("{world}|{key}")) % 2 == 1 {
+                    if bits(&format!("{cone}|{key}")) % 2 == 1 {
                         direct.push("Proofs.G.other".to_string());
                     }
                 }
@@ -386,7 +762,7 @@ impl Model {
                     .collect();
                 let direct: Vec<String> = direct.iter().map(|t| format!("\"{t}\"")).collect();
                 entries.push(format!(
-                    "\"{}\": {{\"status\": \"killed\", \"broken\": [{}], \"direct\": [{}]}}",
+                    "\"{}\": {{\"status\": \"killed\", \"broken\": [{}], \"direct\": [{}], \"changed\": [\"{changed_rel}\"]}}",
                     Self::mutant_name(c, j),
                     broken.join(", "),
                     direct.join(", ")
@@ -422,8 +798,13 @@ impl Scenario {
     fn text(&self) -> String {
         let m = &self.model;
         let mut s = format!(
-            "files {}\nextra {}\ntoolchain {}\n",
-            m.files, m.extra, m.toolchain
+            "files {}\nextra {}\ntoolchain {}\nextra-file imports={} built={}\naudit {}\n",
+            m.files,
+            m.extra,
+            m.toolchain,
+            m.extra_imports,
+            u8::from(m.extra_built),
+            m.audit
         );
         for (i, d) in m.decls.iter().enumerate() {
             let calls: Vec<String> = d.calls.iter().map(u8::to_string).collect();
@@ -435,7 +816,17 @@ impl Scenario {
             ));
         }
         for (c, claim) in m.claims.iter().enumerate() {
-            s.push_str(&format!("claim {c} proof={}\n", claim.proof));
+            s.push_str(&format!(
+                "claim {c} proof={} imports={} uses={}\n",
+                claim.proof, claim.imports, claim.uses
+            ));
+            for x in &claim.mentions {
+                s.push_str(&format!(
+                    "mention decl={} style={}\n",
+                    x.decl,
+                    x.style.index()
+                ));
+            }
             for x in &claim.mutants {
                 s.push_str(&format!(
                     "mutant defined={} exact={} def={} private={}\n",
@@ -457,6 +848,13 @@ impl Scenario {
                     Edit::Toggle(c, j) => format!("toggle {c} {j}"),
                     Edit::Proof(c) => format!("proof {c}"),
                     Edit::Extra => "extra".to_string(),
+                    Edit::Audit => "audit".to_string(),
+                    Edit::Import(c, k) => format!("import {c} {k}"),
+                    Edit::Uses(c, j) => format!("uses {c} {j}"),
+                    Edit::Mention(c, d, st) => format!("mention {c} {d} {st}"),
+                    Edit::BodyOfMention(c) => format!("body-of-mention {c}"),
+                    Edit::ExtraImport(k) => format!("extra-import {k}"),
+                    Edit::ExtraBuilt => "extra-built".to_string(),
                     Edit::Toolchain => "toolchain".to_string(),
                 }
             ));
@@ -470,6 +868,9 @@ impl Scenario {
             decls: Vec::new(),
             claims: Vec::new(),
             extra: 0,
+            extra_imports: 0,
+            extra_built: false,
+            audit: 0,
             toolchain: 0,
         };
         let mut edits = Vec::new();
@@ -490,6 +891,11 @@ impl Scenario {
             match w.first().copied() {
                 Some("files") => model.files = byte(1)?,
                 Some("extra") if w.len() > 1 => model.extra = byte(1)?,
+                Some("extra-file") => {
+                    model.extra_imports = key(w.get(1).unwrap_or(&""), "imports")?;
+                    model.extra_built = key(w.get(2).unwrap_or(&""), "built")? != 0;
+                }
+                Some("audit") if w.len() > 1 => model.audit = byte(1)?,
                 Some("toolchain") if w.len() > 1 => model.toolchain = byte(1)?,
                 Some("decl") => {
                     let calls = w
@@ -508,8 +914,23 @@ impl Scenario {
                 }
                 Some("claim") => model.claims.push(Claim {
                     proof: key(w.get(2).unwrap_or(&""), "proof")?,
+                    imports: key(w.get(3).unwrap_or(&""), "imports")?,
+                    uses: key(w.get(4).unwrap_or(&""), "uses")?,
+                    mentions: Vec::new(),
                     mutants: Vec::new(),
                 }),
+                Some("mention") if w.len() == 3 => {
+                    let m = Mention {
+                        decl: key(w.get(1).unwrap_or(&""), "decl")?,
+                        style: Style::of(key(w.get(2).unwrap_or(&""), "style")?),
+                    };
+                    model
+                        .claims
+                        .last_mut()
+                        .ok_or("mention before claim")?
+                        .mentions
+                        .push(m);
+                }
                 Some("mutant") => {
                     let m = Mutant {
                         defined: key(w.get(1).unwrap_or(&""), "defined")? != 0,
@@ -535,6 +956,25 @@ impl Scenario {
                     Some("toggle") => Edit::Toggle(num(w.get(2))?, num(w.get(3))?),
                     Some("proof") => Edit::Proof(num(w.get(2))?),
                     Some("extra") => Edit::Extra,
+                    Some("audit") => Edit::Audit,
+                    Some("import") => Edit::Import(
+                        num(w.get(2))?,
+                        u8::try_from(num(w.get(3))?).map_err(|e| e.to_string())?,
+                    ),
+                    Some("uses") => Edit::Uses(
+                        num(w.get(2))?,
+                        u8::try_from(num(w.get(3))?).map_err(|e| e.to_string())?,
+                    ),
+                    Some("mention") => Edit::Mention(
+                        num(w.get(2))?,
+                        u8::try_from(num(w.get(3))?).map_err(|e| e.to_string())?,
+                        u8::try_from(num(w.get(4))?).map_err(|e| e.to_string())?,
+                    ),
+                    Some("body-of-mention") => Edit::BodyOfMention(num(w.get(2))?),
+                    Some("extra-import") => {
+                        Edit::ExtraImport(u8::try_from(num(w.get(2))?).map_err(|e| e.to_string())?)
+                    }
+                    Some("extra-built") => Edit::ExtraBuilt,
                     Some("toolchain") => Edit::Toolchain,
                     _ => return Err(format!("not an edit: {line}")),
                 }),
@@ -554,6 +994,13 @@ fn edit_strategy() -> BoxedStrategy<Edit> {
         1 => (0_usize..3, 0_usize..2).prop_map(|(c, j)| Edit::Toggle(c, j)),
         1 => (0_usize..3).prop_map(Edit::Proof),
         1 => Just(Edit::Extra),
+        1 => Just(Edit::Audit),
+        2 => (0_usize..3, 0_u8..3).prop_map(|(c, k)| Edit::Import(c, k)),
+        1 => (0_usize..3, 0_u8..3).prop_map(|(c, j)| Edit::Uses(c, j)),
+        2 => (0_usize..3, 0_u8..8, 0_u8..4).prop_map(|(c, d, st)| Edit::Mention(c, d, st)),
+        6 => (0_usize..3).prop_map(Edit::BodyOfMention),
+        1 => (0_u8..4).prop_map(Edit::ExtraImport),
+        1 => Just(Edit::ExtraBuilt),
         1 => Just(Edit::Toolchain),
     ]
     .boxed()
@@ -577,21 +1024,49 @@ fn model_strategy() -> BoxedStrategy<Model> {
             def,
             private,
         });
-    let claim = (0_u8..3, vec(mutant, 1..=2)).prop_map(|(proof, mutants)| Claim { proof, mutants });
+    // Field notation is what the narrowed rule reads least directly: it is
+    // generated more often than the other styles.
+    let mention = (
+        0_u8..8,
+        prop_oneof![1 => 0_u8..1, 1 => 1_u8..2, 3 => 2_u8..3, 1 => 3_u8..4],
+    )
+        .prop_map(|(decl, style)| Mention {
+            decl,
+            style: Style::of(style),
+        });
+    let claim = (
+        0_u8..3,
+        vec(mutant, 1..=2),
+        0_u8..8,
+        0_u8..4,
+        vec(mention, 1..=2),
+    )
+        .prop_map(|(proof, mutants, imports, uses, mentions)| Claim {
+            proof,
+            mutants,
+            imports,
+            uses,
+            mentions,
+        });
     (
         1_u8..=3,
         vec(decl, 4..=7),
         vec(claim, 1..=3),
-        0_u8..3,
+        (0_u8..3, 0_u8..4, any::<bool>(), 0_u8..3),
         0_u8..3,
     )
-        .prop_map(|(files, decls, claims, extra, toolchain)| Model {
-            files,
-            decls,
-            claims,
-            extra,
-            toolchain,
-        })
+        .prop_map(
+            |(files, decls, claims, (extra, extra_imports, extra_built, audit), toolchain)| Model {
+                files,
+                decls,
+                claims,
+                extra,
+                extra_imports,
+                extra_built,
+                audit,
+                toolchain,
+            },
+        )
         .boxed()
 }
 
@@ -618,7 +1093,7 @@ owner = [m for k in c["claim"] for m in k["mutants"]]
 chosen = [m for m in sys.argv[2].split(",") if m] if len(sys.argv) > 2 and sys.argv[1] == "only" else owner
 for m in chosen:
     r = table[m]
-    e(mutant=m, status=r["status"], broken=r["broken"], direct=r["direct"])
+    e(mutant=m, status=r["status"], broken=r["broken"], direct=r["direct"], changed=r["changed"])
 e(stage="mutants", status="ok")
 "#;
 
@@ -674,7 +1149,8 @@ pub fn target(name: &str, program: &Path, plant: Option<Planted>) -> Target {
 }
 
 /// The required set: the shipped planner must agree with a full run; the
-/// trial's copy of it, with a historical defect planted, must not.
+/// trial's copy of it, with a historical defect (#79, #80) or a wrong
+/// narrowing (#94, #92) planted, must not.
 #[must_use]
 pub fn controls(shipped: &Path, planted: &Path) -> Vec<ControlSpec> {
     let spec = |id, name: &str, program: &Path, plant, expect| ControlSpec {
@@ -697,6 +1173,20 @@ pub fn controls(shipped: &Path, planted: &Path) -> Vec<ControlSpec> {
             "pre-80-empty-fingerprint",
             planted,
             Some(Planted::EmptyMutantFingerprint),
+            Expect::Fail,
+        ),
+        spec(
+            3,
+            "mention-without-field-notation",
+            planted,
+            Some(Planted::FieldNotationUnbound),
+            Expect::Fail,
+        ),
+        spec(
+            4,
+            "cone-without-downward-imports",
+            planted,
+            Some(Planted::ConeWithoutImports),
             Expect::Fail,
         ),
     ]

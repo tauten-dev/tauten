@@ -582,6 +582,13 @@ impl Index {
             .map_or_else(|| self.world.clone(), |cone| self.graph.print(&cone))
     }
 
+    /// How many Lean files an exact mutant that changed `changed` is bound
+    /// to, when its import cone can be shown (#92).
+    #[must_use]
+    pub fn cone_size(&self, changed: &[String]) -> Option<usize> {
+        self.graph.cone(changed).map(|cone| cone.len())
+    }
+
     /// The files `rebuilt` names that a build under a mutant changing
     /// `changed` should not have rebuilt: outside its cone and holding
     /// something. Empty when they are all inside, decided by the proved

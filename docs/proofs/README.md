@@ -377,6 +377,25 @@ every file under `proofs/` that is not Lean, Markdown, `claims.toml`,
 (workspace-relative files or directories, for a Compose file kept outside
 `proofs/`).
 
+**What each proof uses, and what each mutant changed (from 0.6.0, #94,
+#92).** A gate may print a `{"theorem": "...", "uses": ["k.f", ...]}` line per
+theorem: the extracted declarations in the transitive closure of the
+constants of its checked proof term (the stock `Audit.lean` prints them as
+`USES` lines). `cargo tauten proofs` checks them against the claim's bound
+declarations (the proved `registry::conserves`) on every recording run and
+never reuses a claim whose bound set lacked one. A mutant line may carry
+`"changed": ["Extracted/Core/Plan.lean"]`, the translation files (relative
+to `proofs/`) that differ under the mutant, recorded with the result; with
+`[gate] mutant_roots = ["Proofs.lean"]` (the Lean files the mutant stage
+builds), a mutant whose kill needs an exact `direct` set is bound to the
+import cone of those files (the files that import one, hold more than
+imports and are built, the changed files, and what they import) instead of
+every Lean file. An optional `"rebuilt": [...]` (the Lean files the build
+rebuilt) is a control on that cone: a file outside it that holds more than
+imports makes the mutant unbound, with a warning. `[gate] mutants = [...]`
+lists the files that define mutants no `[[mutant]]` or `mutants.py` entry
+does.
+
 **The record's provenance (from 0.6.0, #85).** `proofs/claims.json` version 3
 records `tool` (the `cargo-tauten` that wrote it), `level` (`full` or
 `ship`) and, per mutant result, `source` (`observed` or `carried`) and

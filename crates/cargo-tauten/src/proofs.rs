@@ -360,6 +360,9 @@ fn gate_inputs(root: &Path, file: &ClaimsFile) -> Result<BTreeMap<String, String
 /// files left their import cone, and per claim the declarations its proofs
 /// used that the scanner did not bind.
 struct Finalized {
+    /// Per exact mutant bound to an import cone: how many Lean files, and
+    /// the files it changed.
+    cones: BTreeMap<String, (usize, Vec<String>)>,
     inputs: Vec<BTreeMap<String, String>>,
     outside: BTreeMap<String, Vec<String>>,
     uses: Vec<Vec<String>>,
@@ -392,13 +395,26 @@ fn finalize(
         for mutant in outside.keys() {
             changed.remove(mutant);
         }
-        sources.changed = changed;
+        sources.changed.clone_from(&changed);
         index = proofs::inputs::Index::new(&sources.borrow());
     }
     let inputs: Vec<BTreeMap<String, String>> = file
         .claim
         .iter()
         .map(|claim| proofs::inputs::claim_inputs(claim, &sources.borrow(), &index))
+        .collect();
+    let cones = file
+        .claim
+        .iter()
+        .flat_map(|c| &c.mutants)
+        .filter_map(|m| {
+            let files = changed.get(m)?;
+            let n = index.cone_size(files)?;
+            inputs
+                .iter()
+                .any(|i| i.contains_key(&format!("exact:{m}")))
+                .then(|| (m.clone(), (n, files.clone())))
+        })
         .collect();
     let uses = file
         .claim
@@ -422,6 +438,7 @@ fn finalize(
         })
         .collect();
     Ok(Finalized {
+        cones,
         inputs,
         outside,
         uses,
@@ -803,11 +820,20 @@ fn run_in(
         finalize(root, &file, changed_now, &rebuilt, &report.uses())?
     } else {
         Finalized {
+            cones: BTreeMap::new(),
             inputs: inputs.clone(),
             outside: BTreeMap::new(),
             uses: vec![Vec::new(); file.claim.len()],
         }
     };
+    if level == Level::Ship {
+        for (mutant, (n, files)) in &finished.cones {
+            eprintln!(
+                "tauten: ship level: {mutant}: bound to {n} Lean file(s) (import cone of {})",
+                files.join(", ")
+            );
+        }
+    }
     for (mutant, files) in &finished.outside {
         eprintln!(
             "tauten: warning: mutant `{mutant}` rebuilt {} file(s) outside its import cone ({}): its import cone is not shown complete, so it is never reused",
