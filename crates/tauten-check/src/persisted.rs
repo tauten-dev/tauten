@@ -573,7 +573,7 @@ fn state_of(current: &Current, locked: Option<&LockEntry>) -> State {
 ///
 /// The set of entries is compared once with the proved `binding::fresh`
 /// (one binding per entry: its name and the digest of its inputs); each
-/// entry's inputs are compared by [`state_of`]. An entry that could not be
+/// entry's inputs are compared by `state_of`. An entry that could not be
 /// read is `rule::clean(Input::Unparsed, _)`: never clean.
 #[must_use]
 pub fn status(current: &[Current], lock: &Lock) -> Status {
