@@ -29,7 +29,6 @@ open tauten_check_kernel
 
 namespace Tauten.Kernel
 
-deriving instance DecidableEq for provenance.Level
 deriving instance DecidableEq for provenance.Recorded
 deriving instance DecidableEq for provenance.Source
 
