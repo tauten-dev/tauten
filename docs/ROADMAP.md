@@ -53,7 +53,7 @@ What each milestone gives each adopter:
 
 The external trials ([#105](https://github.com/tauten-dev/tauten/issues/105), [#106](https://github.com/tauten-dev/tauten/issues/106), [#107](https://github.com/tauten-dev/tauten/issues/107)), the per-case Docker backend ([#104](https://github.com/tauten-dev/tauten/issues/104)) and behavioural contracts ([#109](https://github.com/tauten-dev/tauten/issues/109), [#110](https://github.com/tauten-dev/tauten/issues/110)) are in `later` with triggers. They are adopter evidence or wait on evidence, and none of them holds a tauten tag. Their two RFCs ([environments](rfcs/2026-11-27-scenario-environments-and-replay.md), [contract testing](rfcs/2026-11-27-component-contract-testing.md)) stay drafts; each says why in its decision log.
 
-## 0.6.0
+## 0.6.0 (released 2026-11-30)
 
 [Live pickup order](https://github.com/tauten-dev/tauten/milestone/12).
 

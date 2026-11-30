@@ -3,33 +3,27 @@
 Updated 2026-11-30. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
-0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2 0.3.0 and 0.4.0 are on crates.io; the site is at tauten.dev. Benchmark: no
+0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2, 0.3.0, 0.4.0 and 0.5.0 are on crates.io; the site is at tauten.dev. Benchmark: no
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
 
-## 0.5.0 (2026-11-30)
+## 0.6.0
 
-- **Campaign verdicts in the kernel: proved** (#103). `campaign::seen`,
-`keep` and `calibrated` (10 theorems in `proofs/Tauten/Campaign.lean`, 7
-mutants) decide when a generated-test campaign passes, which shrink
-candidate is kept, and whether a property has a negative control. Full
-record at 43f71aa: 74 of 74 claims, 145 mutants.
-- **Property-testing playground: exercised** (#103). The unpublished
-`playground/scenarios` runner, with its queue example, runs in the commit
-gate (27 tests). The planted FIFO defect reduces to `push 0; push 1; pop`
-and replays; the no-op control fails; without negative controls the result
-is `uncalibrated`; a timeout, a missing tool, broken setup or cleanup,
-zero cases, exhausted rejections, another property and a failure that does
-not reproduce each give their own result and never a pass. Verdicts are
-`tested`, never `proved`.
-- **Ship-versus-full trial on tauten's own planner: exercised** (#112).
-Generated extracted layouts, claims, mutants and edit sequences; ship
-reuse from the previous record must equal a full run on the same tree.
-The current planner passes 60 cases. The historical defects of #79
-(per-file closure of `lean:` inputs) and #80 (empty fingerprint for an
-undefined mutant), planted only in a copy built under the target directory,
-are found in 5 and 3 cases and reduced to reproducers of 13 and 19 lines
-that replay. From 0.6.0 the generator also covers what the narrowed
+- **Record provenance: proved and exercised** (#85). Kernel
+`provenance::meets` (`proofs/Tauten/Provenance.lean`: `meets_full_iff`,
+`meets_ship_iff`, `unknown_level_never_meets`, `carried_never_full`,
+`full_implies_ship`, five mutants) decides whether a record meets a level.
+The record (version 3) names the `cargo-tauten` that wrote it, the level of
+the run and, per mutant result, whether this run observed it or carried it;
+`proofs --check-record [--require-level full|ship]` checks it read-only.
+Full record at 8f4ae51: 75 of 75 claims, 150 mutants.
+- **Ship binds the gate and the tools: exercised** (#91). Ship-level inputs
+gain the support files under `proofs/`, the `[gate] code` files and the tool
+identities the gate reports (image ID, Lean, Charon, Aeneas); a record with
+no tool identity is never reused, and a moved tool stops the gate with the
+record untouched.
+- **Ship-versus-full trial covers the narrowings: exercised** (#112, #94,
+#92). The generator now covers what the narrowed
 bindings depend on (translation files importing each other, proof files
 importing a subset of them and each other, bare, qualified, field and decoy
 mentions, an audit file importing everything, an unrelated file built or
@@ -37,7 +31,7 @@ not), and two wrong narrowings are planted beside the historical defects:
 the mention rule without field notation (#94) and an import cone without
 downward imports (#92), found in 5 and 4 cases and reduced to reproducers
 of 13 and 16 lines with one edit. About 90 seconds of gate time.
-- **Narrower bindings (0.6.0, #94, #92): tested, measured on a real split
+- **Narrower bindings (#94, #92): tested, measured on a real split
 translation without the real Lean build.** On a pinned read-only copy of
 Writfold's proofs (HEAD df4a4629: 247 claims, 44 translation modules in
 `Extracted/WritfoldCore/`, 72 other Lean files), the mean number of `lean:`
@@ -63,6 +57,29 @@ identical definitions; the audit now follows them without reporting them).
 Writfold's binding is therefore **tested**, checked by the `uses` control
 on its next full gate, not shown complete.
 
+## 0.5.0 (2026-11-30)
+
+- **Campaign verdicts in the kernel: proved** (#103). `campaign::seen`,
+`keep` and `calibrated` (10 theorems in `proofs/Tauten/Campaign.lean`, 7
+mutants) decide when a generated-test campaign passes, which shrink
+candidate is kept, and whether a property has a negative control. Full
+record at 43f71aa: 74 of 74 claims, 145 mutants.
+- **Property-testing playground: exercised** (#103). The unpublished
+`playground/scenarios` runner, with its queue example, runs in the commit
+gate (27 tests). The planted FIFO defect reduces to `push 0; push 1; pop`
+and replays; the no-op control fails; without negative controls the result
+is `uncalibrated`; a timeout, a missing tool, broken setup or cleanup,
+zero cases, exhausted rejections, another property and a failure that does
+not reproduce each give their own result and never a pass. Verdicts are
+`tested`, never `proved`.
+- **Ship-versus-full trial on tauten's own planner: exercised** (#112).
+Generated extracted layouts, claims, mutants and edit sequences; ship
+reuse from the previous record must equal a full run on the same tree.
+The current planner passes 60 cases. The historical defects of #79
+(per-file closure of `lean:` inputs) and #80 (empty fingerprint for an
+undefined mutant), planted only in a copy built under the target directory,
+are found in 5 and 3 cases and reduced to reproducers of 13 and 19 lines
+that replay.
 ## 0.4.0 (2026-11-30)
 
 - **Subsumption under the allocation bound: exercised** (#89).
