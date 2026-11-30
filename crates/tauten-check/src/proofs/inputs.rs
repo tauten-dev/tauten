@@ -430,13 +430,12 @@ impl Graph {
         }
         // The files that import a changed file, directly or not.
         let mut importers: BTreeSet<String> = changed.iter().cloned().collect();
-        let mut grew = true;
-        while grew {
-            grew = false;
+        // One pass adds every file that imports one already found; as many
+        // passes as there are files reach the fixpoint.
+        for _ in 0..edges.len().saturating_add(1) {
             for (path, imported) in &edges {
                 if !importers.contains(*path) && imported.iter().any(|i| importers.contains(i)) {
                     importers.insert((*path).clone());
-                    grew = true;
                 }
             }
         }
@@ -1655,6 +1654,72 @@ end k
         let a = run(Some("one"));
         assert!(a.contains_key("mutant:x") && !a.contains_key("unbound:mutant:x"));
         assert_ne!(a["mutant:x"], run(Some("two"))["mutant:x"]);
+    }
+
+    #[test]
+    fn a_file_holds_only_imports_when_every_line_is_one() {
+        for (text, only) in [
+            ("", true),
+            ("-- c\n/- d -/\n", true),
+            ("import A\nimport B.C\n", true),
+            (
+                "module\npublic import A\nprivate import B\nmeta import C\nimport all D\n",
+                true,
+            ),
+            ("prelude\nimport A\n", true),
+            ("module Foo\nimport A\n", false),
+            ("prelude Foo\n", false),
+            ("public section\nimport A\n", false),
+            ("private def f := 1\n", false),
+            ("meta def f := 1\n", false),
+            ("import A\ndef x := 1\n", false),
+            ("import A\nopen A\n", false),
+            ("/- open\n", false),
+        ] {
+            assert_eq!(only_imports(text), only, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn the_cone_says_how_many_files_it_binds() {
+        let w = cone_world();
+        let gate = BTreeMap::new();
+        let packages: BTreeSet<String> = ["aeneas".to_owned()].into();
+        let sources = Sources {
+            extracted: &w.extracted,
+            lean: &w.lean,
+            mutants: &w.mutants,
+            monotone: &w.monotone,
+            toolchain: "t",
+            gate: &gate,
+            changed: &w.changed,
+            mutant_roots: &w.roots,
+            packages: &packages,
+            custom_mutants: None,
+        };
+        let index = Index::new(&sources);
+        // A.lean, and the proof file that imports it (`Proofs/T`); `Proofs.lean`
+        // and `Proofs/Both.lean` only import.
+        assert_eq!(index.cone_size(&["Extracted/A.lean".to_owned()]), Some(2));
+        assert_eq!(index.cone_size(&["Extracted/B.lean".to_owned()]), Some(2));
+        assert_eq!(index.cone_size(&[]), None);
+        assert_eq!(index.cone_size(&["Extracted/Gone.lean".to_owned()]), None);
+    }
+
+    #[test]
+    fn a_qualified_name_is_not_field_notation_and_a_narrow_import_stays_narrow() {
+        let head = "import Extracted.A\ntheorem t : True := by\n";
+        assert_eq!(
+            bound(&format!("{head}  simp [sub_kernel.helpers.val]\n")),
+            vec!["f", "helpers.val"]
+        );
+        // A proof file that imports one the narrowed rule can read is read narrowly.
+        let mut w = World::new(&format!("import Proofs.N\n{head}  simp [val]\n"));
+        w.lean.insert(
+            "Proofs/N.lean".into(),
+            "theorem n : True := trivial\n".into(),
+        );
+        assert_eq!(w.lean_keys(&claim("f", &["Proofs.T.t"], &[])), vec!["f"]);
     }
 
     #[test]
