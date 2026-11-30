@@ -137,53 +137,117 @@ def tauten.origin.Evidence.redeem
   := do
   ok self.fact
 
-/-- Trait declaration: [tauten::origin::Versioned]
-    Source: 'crates/tauten/src/origin.rs', lines 196:0-196:19
-    Name pattern: [tauten::origin::Versioned]
+/-- [tauten_check_kernel::stamp::Mark]
+    Source: 'crates/tauten-check-kernel/src/stamp.rs', lines 19:0-19:15
+    Name pattern: [tauten_check_kernel::stamp::Mark]
     Visibility: public -/
-@[rust_trait "tauten::origin::Versioned"]
-structure tauten.origin.Versioned (Self : Type _) where
-  version : Self → Result Std.U64
+@[rust_type "tauten_check_kernel::stamp::Mark"]
+structure tauten_check_kernel.stamp.Mark where
+  subject : Std.U64
+  incarnation : Std.U64
+  revision : Std.U64
 
-/-- [tauten::origin::Stale]
-    Source: 'crates/tauten/src/origin.rs', lines 204:0-204:16
-    Name pattern: [tauten::origin::Stale]
+/-- Trait declaration: [tauten::origin::Marked]
+    Source: 'crates/tauten/src/origin.rs', lines 223:0-223:16
+    Name pattern: [tauten::origin::Marked]
     Visibility: public -/
-@[reducible, rust_type "tauten::origin::Stale"]
-def tauten.origin.Stale := Unit
+@[rust_trait "tauten::origin::Marked"]
+structure tauten.origin.Marked (Self : Type _) where
+  mark : Self → Result tauten_check_kernel.stamp.Mark
+
+/-- [tauten::origin::Refused]
+    Source: 'crates/tauten/src/origin.rs', lines 231:0-231:16
+    Name pattern: [tauten::origin::Refused]
+    Visibility: public -/
+@[discriminant isize, rust_type "tauten::origin::Refused"]
+inductive tauten.origin.Refused where
+| OtherSubject : tauten.origin.Refused
+| OtherIncarnation : tauten.origin.Refused
+| Stale : tauten.origin.Refused
 
 /-- [tauten::origin::Stamped]
-    Source: 'crates/tauten/src/origin.rs', lines 222:0-222:34
+    Source: 'crates/tauten/src/origin.rs', lines 264:0-264:34
     Name pattern: [tauten::origin::Stamped]
     Visibility: public -/
 @[rust_type "tauten::origin::Stamped"]
 structure tauten.origin.Stamped (P : Type _) (Clause0_Subject : Type _) where
   fact : P
-  version : Std.U64
+  mark : tauten_check_kernel.stamp.Mark
+
+/-- [tauten::origin::{tauten::origin::Stamped<P, Clause0_Subject>}::__mint]:
+    Source: 'crates/tauten/src/origin.rs', lines 273:4-273:52
+    Name pattern: [tauten::origin::{tauten::origin::Stamped<@P, @Clause0_Subject>}::__mint]
+    Visibility: public -/
+@[rust_fun
+  "tauten::origin::{tauten::origin::Stamped<@P, @Clause0_Subject>}::__mint"]
+def tauten.origin.Stamped.__mint
+  {P : Type _} {Clause0_Subject : Type _} (PropositionInst :
+  tauten.origin.Proposition P Clause0_Subject) (fact : P)
+  (mark : tauten_check_kernel.stamp.Mark) :
+  Result (tauten.origin.Stamped P Clause0_Subject)
+  := do
+  ok { fact, mark }
+
+/-- [tauten_check_kernel::stamp::Verdict]
+    Source: 'crates/tauten-check-kernel/src/stamp.rs', lines 31:0-31:16
+    Name pattern: [tauten_check_kernel::stamp::Verdict]
+    Visibility: public -/
+@[rust_type "tauten_check_kernel::stamp::Verdict"]
+inductive tauten_check_kernel.stamp.Verdict where
+| Current : tauten_check_kernel.stamp.Verdict
+| OtherSubject : tauten_check_kernel.stamp.Verdict
+| OtherIncarnation : tauten_check_kernel.stamp.Verdict
+| Stale : tauten_check_kernel.stamp.Verdict
+
+/-- [tauten_check_kernel::stamp::verify]:
+    Source: 'crates/tauten-check-kernel/src/stamp.rs', lines 45:0-45:55
+    Name pattern: [tauten_check_kernel::stamp::verify]
+    Visibility: public -/
+@[rust_fun "tauten_check_kernel::stamp::verify"]
+def tauten_check_kernel.stamp.verify
+  (minted : tauten_check_kernel.stamp.Mark)
+  (now : tauten_check_kernel.stamp.Mark) :
+  Result tauten_check_kernel.stamp.Verdict
+  := do
+  if minted.subject != now.subject
+  then ok tauten_check_kernel.stamp.Verdict.OtherSubject
+  else
+    if minted.incarnation != now.incarnation
+    then ok tauten_check_kernel.stamp.Verdict.OtherIncarnation
+    else
+      if minted.revision != now.revision
+      then ok tauten_check_kernel.stamp.Verdict.Stale
+      else ok tauten_check_kernel.stamp.Verdict.Current
 
 /-- [tauten::origin::{tauten::origin::Stamped<P, Clause0_Subject>}::verify]:
-    Source: 'crates/tauten/src/origin.rs', lines 252:4-252:79
+    Source: 'crates/tauten/src/origin.rs', lines 295:4-295:81
     Name pattern: [tauten::origin::{tauten::origin::Stamped<@P, @Clause0_Subject>}::verify]
     Visibility: public -/
 @[rust_fun
   "tauten::origin::{tauten::origin::Stamped<@P, @Clause0_Subject>}::verify"]
 def tauten.origin.Stamped.verify
   {P : Type _} {Clause0_Subject : Type _} (PropositionInst :
-  tauten.origin.Proposition P Clause0_Subject) (VersionedInst :
-  tauten.origin.Versioned Clause0_Subject)
+  tauten.origin.Proposition P Clause0_Subject) (MarkedInst :
+  tauten.origin.Marked Clause0_Subject)
   (self : tauten.origin.Stamped P Clause0_Subject) (subject : Clause0_Subject)
   :
   Result (core.result.Result (tauten.origin.Evidence P Clause0_Subject)
-    tauten.origin.Stale)
+    tauten.origin.Refused)
   := do
-  let i ← VersionedInst.version subject
+  let m ← MarkedInst.mark subject
+  let v ← tauten_check_kernel.stamp.verify self.mark m
   let (r, b) ←
-    if i = self.version
-    then
+    match v with
+    | tauten_check_kernel.stamp.Verdict.Current =>
       do
       let e ← tauten.origin.Evidence.__mint PropositionInst self.fact subject
       ok (core.result.Result.Ok e, false)
-    else ok (core.result.Result.Err (), true)
+    | tauten_check_kernel.stamp.Verdict.OtherSubject =>
+      ok (core.result.Result.Err tauten.origin.Refused.OtherSubject, true)
+    | tauten_check_kernel.stamp.Verdict.OtherIncarnation =>
+      ok (core.result.Result.Err tauten.origin.Refused.OtherIncarnation, true)
+    | tauten_check_kernel.stamp.Verdict.Stale =>
+      ok (core.result.Result.Err tauten.origin.Refused.Stale, true)
   if b
   then ok r
   else ok r
@@ -447,6 +511,15 @@ def U64.Insts.TautenRefineSealedSealed : tauten.refine.sealed.Sealed Std.U64
 def U64.Insts.TautenRefineFrozen : tauten.refine.Frozen Std.U64 := {
   sealedSealedInst := U64.Insts.TautenRefineSealedSealed
 }
+
+/-- [tauten_check_kernel::stamp::advance]:
+    Source: 'crates/tauten-check-kernel/src/stamp.rs', lines 60:0-60:50
+    Name pattern: [tauten_check_kernel::stamp::advance]
+    Visibility: public -/
+@[rust_fun "tauten_check_kernel::stamp::advance"]
+def tauten_check_kernel.stamp.advance
+  (revision : Std.U64) : Result (Option Std.U64) := do
+  ok (U64.checked_add revision 1#u64)
 
 /-- [tauten_proof_instances::contracts::OpError]
     Source: 'crates/tauten-proof-instances/src/contracts.rs', lines 8:0-15:1
@@ -1570,36 +1643,43 @@ def refined.__tauten_tag.Tag.Insts.CoreDefaultDefault : core.default.Default
 }
 
 /-- [tauten_proof_instances::stamped::Counter]
-    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 11:0-18:1
+    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 13:0-24:1
     Visibility: public -/
 structure stamped.Counter where
   value : Std.U64
   limit : Std.U64
-  version : Std.U64
+  id : Std.U64
+  incarnation : Std.U64
+  revision : Std.U64
 
-/-- [tauten_proof_instances::stamped::{impl tauten::origin::Versioned for tauten_proof_instances::stamped::Counter}::version]:
-    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 21:4-23:5
+/-- [tauten_proof_instances::stamped::{impl tauten::origin::Marked for tauten_proof_instances::stamped::Counter}::mark]:
+    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 27:4-33:5
     Visibility: public -/
-def stamped.Counter.Insts.TautenOriginVersioned.version
-  (self : stamped.Counter) : Result Std.U64 := do
-  ok self.version
+def stamped.Counter.Insts.TautenOriginMarked.mark
+  (self : stamped.Counter) : Result tauten_check_kernel.stamp.Mark := do
+  ok
+    {
+      subject := self.id,
+      incarnation := self.incarnation,
+      revision := self.revision
+    }
 
-/-- Trait implementation: [tauten_proof_instances::stamped::{impl tauten::origin::Versioned for tauten_proof_instances::stamped::Counter}]
-    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 20:0-24:1 -/
+/-- Trait implementation: [tauten_proof_instances::stamped::{impl tauten::origin::Marked for tauten_proof_instances::stamped::Counter}]
+    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 26:0-34:1 -/
 @[reducible]
-def stamped.Counter.Insts.TautenOriginVersioned : tauten.origin.Versioned
+def stamped.Counter.Insts.TautenOriginMarked : tauten.origin.Marked
   stamped.Counter := {
-  version := stamped.Counter.Insts.TautenOriginVersioned.version
+  mark := stamped.Counter.Insts.TautenOriginMarked.mark
 }
 
 /-- [tauten_proof_instances::stamped::__tauten_evidence_belowlimit::BelowLimit]
-    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 27:0-27:39
+    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 37:0-37:39
     Visibility: public -/
 structure stamped.__tauten_evidence_belowlimit.BelowLimit where
   value : Std.U64
 
 /-- Trait implementation: [tauten_proof_instances::stamped::__tauten_evidence_belowlimit::{impl tauten::origin::Proposition<tauten_proof_instances::stamped::Counter> for tauten_proof_instances::stamped::__tauten_evidence_belowlimit::BelowLimit}]
-    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 27:0-27:39 -/
+    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 37:0-37:39 -/
 @[reducible]
 def
   stamped.__tauten_evidence_belowlimit.BelowLimit.Insts.TautenOriginPropositionCounter
@@ -1607,8 +1687,20 @@ def
   stamped.Counter := {
 }
 
+/-- [tauten_proof_instances::stamped::__tauten_evidence_belowlimit::{tauten_proof_instances::stamped::__tauten_evidence_belowlimit::BelowLimit}::mint_stamped]:
+    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 37:0-37:39 -/
+def stamped.__tauten_evidence_belowlimit.BelowLimit.mint_stamped
+  (subject : stamped.Counter) (value : Std.U64) :
+  Result (tauten.origin.Stamped stamped.__tauten_evidence_belowlimit.BelowLimit
+    stamped.Counter)
+  := do
+  let m ← stamped.Counter.Insts.TautenOriginMarked.mark subject
+  tauten.origin.Stamped.__mint
+    stamped.__tauten_evidence_belowlimit.BelowLimit.Insts.TautenOriginPropositionCounter
+    { value } m
+
 /-- [tauten_proof_instances::stamped::__tauten_evidence_belowlimit::{tauten_proof_instances::stamped::__tauten_evidence_belowlimit::BelowLimit}::value]:
-    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 27:0-27:39
+    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 37:0-37:39
     Visibility: public -/
 def stamped.__tauten_evidence_belowlimit.BelowLimit.impl.value
   (self : stamped.__tauten_evidence_belowlimit.BelowLimit) :
@@ -1616,34 +1708,58 @@ def stamped.__tauten_evidence_belowlimit.BelowLimit.impl.value
   := do
   ok self.value
 
+/-- [tauten_proof_instances::stamped::check]:
+    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 44:0-50:1
+    Visibility: public -/
+def stamped.check
+  (counter : stamped.Counter) :
+  Result (Option (tauten.origin.Stamped
+    stamped.__tauten_evidence_belowlimit.BelowLimit stamped.Counter))
+  := do
+  if counter.value < counter.limit
+  then
+    let s ←
+      stamped.__tauten_evidence_belowlimit.BelowLimit.mint_stamped counter
+        counter.value
+    ok (some s)
+  else ok none
+
+/-- [tauten_proof_instances::stamped::BumpError]
+    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 54:0-60:1
+    Visibility: public -/
+@[discriminant isize]
+inductive stamped.BumpError where
+| Refused : tauten.origin.Refused → stamped.BumpError
+| Exhausted : stamped.BumpError
+
 /-- [tauten_proof_instances::stamped::bump]:
-    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 47:0-52:1
+    Source: 'crates/tauten-proof-instances/src/stamped.rs', lines 70:0-83:1
     Visibility: public -/
 def stamped.bump
   (counter : stamped.Counter)
   (stamp : tauten.origin.Stamped
   stamped.__tauten_evidence_belowlimit.BelowLimit stamped.Counter) :
-  Result ((core.result.Result Unit tauten.origin.Stale) × stamped.Counter)
+  Result ((core.result.Result Unit stamped.BumpError) × stamped.Counter)
   := do
   let r ←
     tauten.origin.Stamped.verify
       stamped.__tauten_evidence_belowlimit.BelowLimit.Insts.TautenOriginPropositionCounter
-      stamped.Counter.Insts.TautenOriginVersioned stamp counter
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue e =>
+      stamped.Counter.Insts.TautenOriginMarked stamp counter
+  match r with
+  | core.result.Result.Ok e =>
     let fact ←
       tauten.origin.Evidence.redeem
         stamped.__tauten_evidence_belowlimit.BelowLimit.Insts.TautenOriginPropositionCounter
         e
-    let i ← stamped.__tauten_evidence_belowlimit.BelowLimit.impl.value fact
-    let i1 ← lift (core.num.U64.saturating_add i 1#u64)
-    let i2 ← lift (core.num.U64.wrapping_add counter.version 1#u64)
-    ok (core.result.Result.Ok (), { counter with value := i1, version := i2 })
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        Unit (core.convert.FromSame tauten.origin.Stale) residual
-    ok (r1, counter)
+    let o ← tauten_check_kernel.stamp.advance counter.revision
+    match o with
+    | none => ok (core.result.Result.Err stamped.BumpError.Exhausted, counter)
+    | some next =>
+      let i ← stamped.__tauten_evidence_belowlimit.BelowLimit.impl.value fact
+      let i1 ← lift (core.num.U64.saturating_add i 1#u64)
+      ok (core.result.Result.Ok (),
+        { counter with value := i1, revision := next })
+  | core.result.Result.Err refused =>
+    ok (core.result.Result.Err (stamped.BumpError.Refused refused), counter)
 
 end tauten_proof_instances

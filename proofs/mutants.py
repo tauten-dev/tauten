@@ -291,6 +291,38 @@ ALLOC_MUTANTS = (
            "        Ground::Unconditional | Ground::Assumed => true,",
            "        Ground::Unconditional => true,\n        Ground::Assumed => false,",
            (T + "credit_spec", T + "credit_examples")),
+STAMP = (T + "verify_spec", T + "current_iff")
+STAMP_MUTANTS = (
+    # stamp: the subject is not compared (the defect of #96)
+    Mutant("stamp-ignores-subject", "stamp.rs",
+           "    if minted.subject != now.subject {",
+           "    if false && minted.subject != now.subject {",
+           STAMP + (T + "other_subject_refused",)),
+    # stamp: the incarnation is not compared
+    Mutant("stamp-ignores-incarnation", "stamp.rs",
+           "    } else if minted.incarnation != now.incarnation {",
+           "    } else if false && minted.incarnation != now.incarnation {",
+           STAMP + (T + "other_incarnation_refused",)),
+    # stamp: the revision is not compared
+    Mutant("stamp-ignores-revision", "stamp.rs",
+           "    } else if minted.revision != now.revision {",
+           "    } else if false && minted.revision != now.revision {",
+           STAMP + (T + "stale_refused", T + "advanced_is_stale")),
+    # stamp: an unchanged subject is refused
+    Mutant("stamp-never-current", "stamp.rs",
+           "    } else {\n        Verdict::Current\n    }",
+           "    } else {\n        Verdict::Stale\n    }",
+           STAMP + (T + "verify_refl",)),
+    # advance: the counter wraps at the top instead of reporting exhaustion
+    Mutant("advance-wraps", "stamp.rs",
+           "    revision.checked_add(1)",
+           "    Some(revision.wrapping_add(1))",
+           (T + "advance_strict", T + "advance_none_iff", T + "advanced_is_stale")),
+    # advance: the revision is not advanced
+    Mutant("advance-stays", "stamp.rs",
+           "    revision.checked_add(1)",
+           "    Some(revision)",
+           (T + "advance_strict", T + "advance_none_iff", T + "advanced_is_stale")),
 )
 
 EFFECTS_MUTANTS = (
@@ -717,7 +749,7 @@ MUTANTS = (
            "        (Layer::Unknown | Layer::Missing, _) | (_, Layer::Unknown | Layer::Missing) => true,",
            "        (Layer::Unknown | Layer::Missing, _) | (_, Layer::Unknown | Layer::Missing) => false,",
            (T + "layer_finding_iff", T + "unknown_layer_is_finding")),
-) + RATCHET_MUTANTS + TABLE_MUTANTS + SUBSUME_MUTANTS + STANDING_MUTANTS + ALLOC_MUTANTS + EFFECTS_MUTANTS + OUTCOME_MUTANTS + SPAN_MUTANTS + CONTROL_MUTANTS + BINDING_MUTANTS + BADGE_MUTANTS + REGISTRY_MUTANTS + ASSUMPTION_MUTANTS + HARDENING_MUTANTS + RULE_MUTANTS
+) + RATCHET_MUTANTS + TABLE_MUTANTS + SUBSUME_MUTANTS + STANDING_MUTANTS + ALLOC_MUTANTS + STAMP_MUTANTS + EFFECTS_MUTANTS + OUTCOME_MUTANTS + SPAN_MUTANTS + CONTROL_MUTANTS + BINDING_MUTANTS + BADGE_MUTANTS + REGISTRY_MUTANTS + ASSUMPTION_MUTANTS + HARDENING_MUTANTS + RULE_MUTANTS
 
 I = "Tauten.Instances."
 REFINED_TYPES = ("percent", "port", "offset", "count")
@@ -743,6 +775,12 @@ BODY = ('            #[allow(clippy::redundant_closure_call, reason = "the body 
         '            let __tauten_result: #ret = (|| -> #ret #body)();\n')
 
 MACRO_MUTANTS = (
+    # stamped evidence: the generated mint records a constant subject, so a
+    # stamp carries no identity (#96)
+    Mutant("subject-not-minted", "lib.rs",
+           "                    <#subject as ::tauten::origin::Marked>::mark(subject),",
+           "                    ::tauten::origin::Mark { subject: 0, ..<#subject as ::tauten::origin::Marked>::mark(subject) },",
+           (I + "check_mark", I + "other_subject_refused", I + "other_incarnation_refused"), crate="macros"),
     # refined: the check inverted, so try_new accepts exactly the invalid values
     Mutant("refined-check-inverted", "lib.rs",
            "if ::tauten::contract::holds(&value, #predicate) {",
@@ -850,16 +888,27 @@ RUNTIME_MUTANTS = (
            "        (next, Command::Rename) => (next, Command::RenameNoReplace),",
            "        (next, Command::Rename) => (next, Command::Rename),",
            (Dur + "publish_create_step_model", Dur + "create_new_never_replaces"), crate="runtime"),
-    # stamped evidence: the version is not compared (A5)
+    # stamped evidence: a stale stamp is accepted (A5)
     Mutant("stamp-ignored", "origin.rs",
-           "        if subject.version() == self.version {",
-           "        if true || subject.version() == self.version {",
+           "            Verdict::Stale => Err(Refused::Stale),",
+           "            Verdict::Stale => Ok(Evidence::__mint(self.fact, subject)),",
            (I + "stale_refused",), crate="runtime"),
-    # stamped evidence: a version mismatch is still accepted (A5)
+    # stamped evidence: the verdicts are swapped, a current stamp is refused
+    # and a stale one is accepted (A5)
     Mutant("stale-accepted", "origin.rs",
-           "        if subject.version() == self.version {",
-           "        if subject.version() != self.version {",
-           (I + "stale_refused", I + "fresh_accepted"), crate="runtime"),
+           "            Verdict::Current => Ok(Evidence::__mint(self.fact, subject)),",
+           "            Verdict::Current => Err(Refused::Stale),",
+           (I + "fresh_accepted", I + "exhausted_unchanged"), crate="runtime"),
+    # stamped evidence: a stamp about another subject is accepted (#96)
+    Mutant("subject-ignored", "origin.rs",
+           "            Verdict::OtherSubject => Err(Refused::OtherSubject),",
+           "            Verdict::OtherSubject => Ok(Evidence::__mint(self.fact, subject)),",
+           (I + "other_subject_refused",), crate="runtime"),
+    # stamped evidence: a stamp from another incarnation is accepted (#96)
+    Mutant("incarnation-ignored", "origin.rs",
+           "            Verdict::OtherIncarnation => Err(Refused::OtherIncarnation),",
+           "            Verdict::OtherIncarnation => Ok(Evidence::__mint(self.fact, subject)),",
+           (I + "other_incarnation_refused",), crate="runtime"),
 )
 
 MUTANTS = MUTANTS + MACRO_MUTANTS + RUNTIME_MUTANTS

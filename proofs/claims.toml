@@ -172,6 +172,23 @@ lean = "tauten_check_kernel.subsume.any_stale"
 theorems = ["Tauten.Kernel.any_stale_iff"]
 mutants = ["stale-needs-all"]
 
+# What a stamp is bound to (RFC 2026-11-30-subject-bound-stamps, #96).
+[[claim]]
+crate = "tauten-check-kernel"
+file = "crates/tauten-check-kernel/src/stamp.rs"
+function = "verify"
+lean = "tauten_check_kernel.stamp.verify"
+theorems = ["Tauten.Kernel.verify_spec", "Tauten.Kernel.current_iff", "Tauten.Kernel.other_subject_refused", "Tauten.Kernel.other_incarnation_refused", "Tauten.Kernel.stale_refused", "Tauten.Kernel.verify_refl"]
+mutants = ["stamp-ignores-subject", "stamp-ignores-incarnation", "stamp-ignores-revision", "stamp-never-current"]
+
+[[claim]]
+crate = "tauten-check-kernel"
+file = "crates/tauten-check-kernel/src/stamp.rs"
+function = "advance"
+lean = "tauten_check_kernel.stamp.advance"
+theorems = ["Tauten.Kernel.advance_strict", "Tauten.Kernel.advance_none_iff", "Tauten.Kernel.advanced_is_stale"]
+mutants = ["advance-wraps", "advance-stays"]
+
 [[claim]]
 crate = "tauten-check-kernel"
 file = "crates/tauten-check-kernel/src/effects.rs"
@@ -552,8 +569,16 @@ crate = "tauten-proof-instances"
 file = "crates/tauten-proof-instances/src/stamped.rs"
 function = "bump"
 lean = "tauten_proof_instances.stamped.bump"
-theorems = ["Tauten.Instances.stale_refused", "Tauten.Instances.fresh_accepted"]
-mutants = ["stamp-ignored", "stale-accepted"]
+theorems = ["Tauten.Instances.stale_refused", "Tauten.Instances.fresh_accepted", "Tauten.Instances.exhausted_unchanged", "Tauten.Instances.other_subject_refused", "Tauten.Instances.other_incarnation_refused"]
+mutants = ["stamp-ignored", "stale-accepted", "subject-ignored", "incarnation-ignored"]
+
+[[claim]]
+crate = "tauten-proof-instances"
+file = "crates/tauten-proof-instances/src/stamped.rs"
+function = "check"
+lean = "tauten_proof_instances.stamped.check"
+theorems = ["Tauten.Instances.check_mark"]
+mutants = ["subject-not-minted"]
 
 [[claim]]
 crate = "tauten-check-kernel"

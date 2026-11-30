@@ -139,24 +139,49 @@ mod behaviour {
 /// A5: the three carriers of a check, by how far the fact travels.
 #[cfg(test)]
 mod carriers {
-    use tauten::origin::{Permit, Stale, Stamped, Versioned};
+    use tauten::origin::{Mark, Marked, Permit, Refused, Stamped, advance};
     use tauten::{Bindings, evidence};
 
     pub struct Queue {
         jobs: Vec<u32>,
-        version: u64,
+        id: u64,
+        epoch: u64,
+        revision: u64,
     }
 
-    impl Versioned for Queue {
-        fn version(&self) -> u64 {
-            self.version
+    impl Queue {
+        fn new(id: u64, jobs: Vec<u32>) -> Self {
+            Self {
+                jobs,
+                id,
+                epoch: 0,
+                revision: 0,
+            }
+        }
+    }
+
+    impl Marked for Queue {
+        fn mark(&self) -> Mark {
+            Mark {
+                subject: self.id,
+                incarnation: self.epoch,
+                revision: self.revision,
+            }
         }
     }
 
     impl Queue {
         fn push(&mut self, job: u32) {
             self.jobs.push(job);
-            self.version = self.version.wrapping_add(1);
+            self.revision = advance(self.revision).expect("revision left");
+        }
+
+        /// Restore from a snapshot: a new incarnation, the revision starts
+        /// over (the producer contract).
+        fn restore(&mut self, jobs: Vec<u32>) {
+            self.jobs = jobs;
+            self.epoch += 1;
+            self.revision = 0;
         }
 
         fn check_mut(&mut self, at: usize) -> Option<Permit<'_, Queued>> {
@@ -176,10 +201,7 @@ mod carriers {
 
     #[test]
     fn a_permit_checks_and_acts_in_one_chain() {
-        let mut queue = Queue {
-            jobs: vec![4, 5],
-            version: 0,
-        };
+        let mut queue = Queue::new(1, vec![4, 5]);
         let taken = queue
             .check_mut(1)
             .map(|permit| permit.act(|q, fact| q.jobs.remove(*fact.at())));
@@ -189,16 +211,53 @@ mod carriers {
 
     #[test]
     fn a_stamped_fact_is_refused_once_the_subject_moved() {
-        let mut queue = Queue {
-            jobs: vec![4],
-            version: 0,
-        };
+        let mut queue = Queue::new(1, vec![4]);
         let stamp = queue.check_later(0).expect("checked");
-        assert_eq!(stamp.version(), 0);
+        assert_eq!(
+            stamp.mark(),
+            Mark {
+                subject: 1,
+                incarnation: 0,
+                revision: 0
+            }
+        );
         let fresh = queue.check_later(0).expect("checked");
         assert_eq!(fresh.verify(&queue).map(|ev| *ev.fact().at()), Ok(0));
         queue.push(9);
-        assert_eq!(stamp.verify(&queue).map(|_| ()), Err(Stale));
+        assert_eq!(stamp.verify(&queue).map(|_| ()), Err(Refused::Stale));
+    }
+
+    /// #96: two subjects at the same revision are told apart.
+    #[test]
+    fn a_stamp_is_refused_by_another_subject_at_the_same_revision() {
+        let first = Queue::new(1, vec![4]);
+        let other = Queue::new(2, vec![]);
+        let stamp = first.check_later(0).expect("present in first");
+        assert_eq!(stamp.verify(&other).map(|_| ()), Err(Refused::OtherSubject));
+        // Positive control: the same subject, unchanged, verifies.
+        let again = first.check_later(0).expect("present in first");
+        assert!(again.verify(&first).is_ok());
+    }
+
+    /// A restored subject that reuses a revision does not accept an old
+    /// stamp.
+    #[test]
+    fn a_restored_subject_refuses_a_stamp_with_a_reused_revision() {
+        let mut queue = Queue::new(1, vec![4]);
+        let stamp = queue.check_later(0).expect("checked");
+        queue.restore(vec![4]);
+        assert_eq!(queue.mark().revision, stamp.mark().revision);
+        assert_eq!(
+            stamp.verify(&queue).map(|_| ()),
+            Err(Refused::OtherIncarnation)
+        );
+    }
+
+    #[test]
+    fn the_revision_counter_reports_exhaustion_and_never_wraps() {
+        assert_eq!(advance(0), Some(1));
+        assert_eq!(advance(u64::MAX - 1), Some(u64::MAX));
+        assert_eq!(advance(u64::MAX), None);
     }
 
     #[derive(Debug, Clone, PartialEq, Bindings)]
@@ -225,7 +284,7 @@ mod carriers {
             ..recorded.clone()
         };
         assert_eq!(recorded.diff(&moved), vec!["checksum"]);
-        assert_eq!(recorded.revalidate(&moved).map(|_| ()), Err(Stale));
+        assert_eq!(recorded.revalidate(&moved).map(|_| ()), Err(Refused::Stale));
         let renamed = Lock {
             name: "edge".into(),
             revision: 4,

@@ -85,4 +85,21 @@ rm -rf "$dest"
 mkdir -p "$dest"
 # shellcheck disable=SC2086
 aeneas -backend lean -no-progress-bar $aeneas_args -dest "$dest" "$work/$name.llbc"
+
+# An enum that another translated crate owns keeps no `discriminant`
+# attribute here. The attribute declares a root-level instance named after
+# the enum, so the same enum translated into two files (the kernel's `stamp`
+# module, which the instance crate's translation includes) would clash when
+# one environment imports both; the owning crate's file keeps its instance.
+python3 - "$dest" <<'PY'
+import glob, re, sys
+for path in glob.glob(sys.argv[1] + "/*.lean"):
+    text = open(path).read()
+    fixed = re.sub(
+        r"@\[discriminant \w+(?:, )?([^\]]*)\]\n(inductive tauten_check_kernel\.)",
+        lambda m: (f"@[{m.group(1)}]\n" if m.group(1) else "") + m.group(2),
+        text)
+    if fixed != text:
+        open(path, "w").write(fixed)
+PY
 echo "extracted: $(ls "$dest" | tr '\n' ' ')"

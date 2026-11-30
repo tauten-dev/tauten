@@ -161,7 +161,7 @@ tarball in a fresh target directory.
 | M1 | `init` (proposes tiers; `--write` adds them and `AGENTS.tauten.md`) | **exercised** | `crates/cargo-tauten/tests/init.rs` (explicit, dotted and inline metadata, checked with `cargo metadata`; idempotent; refusal before writing; #54) and `tests/targets.rs` (declared `[lib]`/`[[bin]]` paths; #55), 2026-11-21 |
 | M2 | `tauten`: `Authority`, `Clock`/`SystemClock`/`ManualClock`, `Env`, `dir` (feature `fs`, cap-std) | **exercised** | doc tests; `crates/tauten/tests/ui/forged_authority.rs`; fixture `rej-authority-alias` |
 | M2 | `tauten-macros`: `#[newtype]`, `#[refined]`, `#[requires]`, `#[ensures]` with `old()` | **exercised** | `crates/tauten/tests/behaviour.rs` (runtime), 6 trybuild compile-fail tests; generated code proved in Lean for listed instances (P3) |
-| M2 | `tauten::origin` carriers and `#[effects]`: `Evidence` and `Permit` (compiler-enforced), `Stamped` (runtime version check; `stale_refused` and `fresh_accepted` proved for one example action), `#[derive(Bindings)]` (tested), `#[effects(..)]` with TAU-F001 (proved comparison of a declared row with the signature; facts read by type name) | **exercised** | `crates/tauten/tests/ui` (permit and evidence compile-fail cases), `crates/tauten/tests/behaviour.rs`, fixture `rej-effects`, claims for `effects.rs` and `stamped.rs` in `proofs/claims.toml`; labels per row in `docs/MAPPING.md`. Limits: a stamp is not bound to a subject (#96); effect rows are the signature's grant, with no transitive inference, polymorphism or capability boundary |
+| M2 | `tauten::origin` carriers and `#[effects]`: `Evidence` and `Permit` (compiler-enforced), `Stamped` (runtime mark check, `stamp::verify` proved; `stale_refused`, `fresh_accepted`, `other_subject_refused`, `other_incarnation_refused` and `exhausted_unchanged` proved for one example action), `#[derive(Bindings)]` (tested), `#[effects(..)]` with TAU-F001 (proved comparison of a declared row with the signature; facts read by type name) | **exercised** | `crates/tauten/tests/ui` (permit and evidence compile-fail cases), `crates/tauten/tests/behaviour.rs`, fixture `rej-effects`, claims for `effects.rs` and `stamped.rs` in `proofs/claims.toml`; labels per row in `docs/MAPPING.md`. Limits: a stamp is only as good as the subject's `Marked` impl (producer contract); effect rows are the signature's grant, with no transitive inference, polymorphism or capability boundary |
 | P0 | Proof plan probe: Charon/Aeneas on tauten-shaped code | **exercised** (local, 32 CPUs) | `docs/proofs/probe.md`; probe retired in P1 (kept at `2885ee1`) |
 | P1 | `tauten-check-kernel` (tier order, severity, lint exceptions); `tauten-check` calls it; 13 Lean theorems over the extraction; axiom + coverage audit; drift check; 9 mutants; `proofs.yml` workflow | **exercised** (local and GitHub CI) | `docs/proofs/README.md`; `proofs.yml` green on main 2026-11-18 (gate 2 min, job 7 min incl. image pull). Every claim is broken by at least one mutant |
 | P2 | Baseline ratchet in `tauten-check-kernel` (`apply`, `stale`, `count_errors`, `increases`); `tauten-check` interns keys and calls it; 14 more Lean claims (R-conserve, R-cover, R-stale, R-exact, R-headroom, R-shrink, 2 non-vacuity examples); 8 more mutants; differential test against the old `BTreeMap` ratchet | **exercised** (local and GitHub CI) | `docs/proofs/README.md`; local proof gate passed (27 claims, 17 mutants); interning is trusted and covered by the differential test; `proofs.yml` green on main 2026-11-18 (gate 206 s) |
@@ -216,10 +216,11 @@ tarball in a fresh target directory.
   files `proofs/mutants.py` imports; after changing them, run full (#78).
   The record does not say which level produced it (#85).
 - The capability rule is discipline, not confinement (see MAPPING.md).
-- `Stamped` compares only a version, not which subject it was minted for:
-  a stamp from one instance is accepted by another at the same version
-  ([#96](https://github.com/tauten-dev/tauten/issues/96)). Its proof is for
-  one example action.
+- `Stamped` compares a mark (subject, incarnation, revision) with the
+  proved `stamp::verify`; whether a project's `Marked` impl gives distinct
+  subjects distinct identities and advances the revision on every change
+  (the producer contract) is not checked. The instance claims are for one
+  example action.
 - Contracts: `ensures` checks only `Ok` results, a violation is detected
   after the effects and does not roll them back, and `old(..)` takes `Copy`
   snapshots only (see MAPPING.md).

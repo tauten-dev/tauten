@@ -29,3 +29,4 @@ import Tauten.TautenAssumption
 import Tauten.Durable
 import Tauten.Stamped
 import Tauten.Layer
+import Tauten.Stamp

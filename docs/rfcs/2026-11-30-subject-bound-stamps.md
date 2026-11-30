@@ -2,7 +2,7 @@
 rfc: "2026-11-30-subject-bound-stamps"
 title: "A stamp is bound to its subject, its incarnation and its revision"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - fable
 created: 2026-11-30
@@ -267,3 +267,39 @@ All in 0.4.0.
 
 - 2026-11-30: drafted from #96.
 - 2026-11-30: accepted by the owner, who delegated the open questions to the defaults stated below: (1) three `u64` fields, wide keys interned by the owner of the subjects; (2) no generated helper in 0.4.0; (3) the names stand.
+- 2026-11-30: implemented (#96). Measured against the predictions:
+  - Kernel mutants: `stamp-ignores-subject`, `-incarnation`, `-revision` and
+    `stamp-never-current` break exactly the predicted sets (the theorems
+    `other_subject_refused`, `other_incarnation_refused` and `stale_refused`
+    and `verify_refl` are each proved from the definition, not through
+    `verify_spec`, so a mutant breaks only its own). `advance-wraps` breaks
+    `advance_strict`, `advance_none_iff` and also `advanced_is_stale`, which
+    is proved through `advance_strict`'s case lemma (predicted: the first
+    two). `advance-stays` breaks the three predicted.
+  - Instance claims. The instance file states the properties over `check` (the
+    generated `mint_stamped`) for the two other-subject claims, so the
+    macro mutant `subject-not-minted` breaks `check_mark`,
+    `other_subject_refused` and `other_incarnation_refused` (the last also
+    uses `check_mark`). The runtime mutants are `stamp-ignored` (a stale
+    stamp accepted: `stale_refused`), `stale-accepted` (a current stamp
+    refused: `fresh_accepted`, `exhausted_unchanged`), and the new
+    `subject-ignored` and `incarnation-ignored` (`other_subject_refused`,
+    `other_incarnation_refused`).
+  - The translation of the instance crate contains its own copy of the
+    kernel's `stamp` items (`tauten_proof_instances.tauten_check_kernel.stamp`),
+    so the instance proofs unfold that copy; the kernel theorems are about
+    the kernel's own translation. Both come from the same source and the
+    drift check keeps them current. The same enum in two Lean files clashes
+    on the root-level `Discriminant` instance Aeneas declares, so
+    `proofs/extract.sh` drops the `discriminant` attribute from an enum that
+    another translated crate owns.
+  - `#[derive(Bindings)]`'s `revalidate` returned `Stale`; with `Stale`
+    replaced, it returns `Refused::Stale` (the other two variants are never
+    returned there).
+  - `tauten` depends on `tauten-check-kernel` unconditionally (it was
+    optional behind `fs`).
+  - The `compile_fail` doctest the RFC lists would pass trivially on an
+    unresolved import; the old trait not satisfying `Stamped::verify` is
+    pinned by the trybuild case `tests/ui/stamped_unmarked.rs` instead.
+  - The example `bump` returns `BumpError` (`Refused(Refused)` or
+    `Exhausted`).
