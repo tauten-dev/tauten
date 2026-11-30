@@ -11,6 +11,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use anyhow::{Context, Result};
 use tauten_check::Diagnostic;
+use tauten_check::proofs::provenance;
 use tauten_check::proofs::{
     self, AssumptionsFile, Badge, ClaimRecord, ClaimsFile, Event, FunctionSpan, Outcome, Record,
     RecordFile, Recorded, Report,
@@ -491,7 +492,11 @@ fn run_in(
             fingerprint,
             inputs: proofs::inputs::recordable(&inputs),
             check_inputs,
-            mutant_results: report.mutant_results(&claim.mutants),
+            mutant_results: stamped(
+                report.mutant_results(&claim.mutants),
+                plan.as_ref().map_or(&[], |p| p.carried.as_slice()),
+                commit.as_deref(),
+            ),
         });
     }
     let stdout = io::stdout();
@@ -545,6 +550,14 @@ fn run_in(
         let record = Record {
             version: Record::VERSION,
             generated_by: "cargo tauten proofs".to_owned(),
+            tool: Some(tool()),
+            level: Some(
+                match level {
+                    Level::Full => provenance::FULL,
+                    Level::Ship => provenance::SHIP,
+                }
+                .to_owned(),
+            ),
             claims: records.clone(),
             commit,
         };
@@ -684,6 +697,8 @@ pub fn export(ws: &Loaded, krate: &str) -> Result<ExitCode> {
     let shipped = Record {
         version: 1,
         generated_by: "cargo tauten proofs export".to_owned(),
+        tool: None,
+        level: None,
         claims: record
             .claims
             .into_iter()
@@ -702,6 +717,39 @@ pub fn export(ws: &Loaded, krate: &str) -> Result<ExitCode> {
     json.push('\n');
     print!("{json}");
     Ok(ExitCode::SUCCESS)
+}
+
+/// The tool that writes a record: this `cargo-tauten`, and the commit it was
+/// built from when it was built from a checkout (`build.rs`).
+fn tool() -> provenance::Tool {
+    provenance::Tool {
+        name: "cargo-tauten".to_owned(),
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        revision: option_env!("TAUTEN_REVISION").map(str::to_owned),
+    }
+}
+
+/// Where each result of this run came from: a result the plan carried keeps
+/// what the plan says (`carried`, and the commit that observed it); every
+/// other was observed by this run, at `commit` when the run has one.
+fn stamped(
+    results: Vec<proofs::MutantResult>,
+    carried: &[proofs::MutantResult],
+    commit: Option<&str>,
+) -> Vec<proofs::MutantResult> {
+    results
+        .into_iter()
+        .map(|mut result| {
+            if let Some(kept) = carried.iter().find(|c| c.mutant == result.mutant) {
+                result.source.clone_from(&kept.source);
+                result.observed_at.clone_from(&kept.observed_at);
+            } else {
+                result.source = Some(provenance::OBSERVED.to_owned());
+                result.observed_at = commit.map(str::to_owned);
+            }
+            result
+        })
+        .collect()
 }
 
 /// What a ship-level run executes and reuses.
@@ -852,7 +900,12 @@ fn resume(
     for claim in &partial.claims {
         for result in &claim.mutant_results {
             if base.run.remove(&result.mutant) {
-                base.carried.push(result.clone());
+                // Observed by the interrupted run on this commit; for this
+                // run it is carried (RFC record-provenance, question 1).
+                let mut result = result.clone();
+                result.source = Some(provenance::CARRIED.to_owned());
+                result.observed_at.clone_from(&partial.commit);
+                base.carried.push(result);
                 moved += 1;
             }
         }
@@ -898,6 +951,8 @@ fn record_partial(
         broken: broken.clone(),
         direct: direct.clone(),
         dependent: dependent.clone(),
+        source: None,
+        observed_at: None,
     };
     if !partial.claims.iter().any(|p| p.claim == *claim) {
         partial.claims.push(PartialClaim {
@@ -1136,7 +1191,10 @@ fn ship_plan(
     let mut carried: Vec<proofs::MutantResult> = Vec::new();
     for result in reusable {
         if !run.contains(&result.mutant) && !carried.iter().any(|c| c.mutant == result.mutant) {
-            carried.push(result.clone());
+            // Its `observed_at` stays: the run that observed it, not this one.
+            let mut result = result.clone();
+            result.source = Some(provenance::CARRIED.to_owned());
+            carried.push(result);
         }
     }
     let mut command = try_.to_vec();
@@ -1917,6 +1975,18 @@ pub fn load(ws: &Loaded) -> Result<Option<RecordedProofs>> {
 }
 
 impl RecordedProofs {
+    /// Whether every claim of the record is about the current sources.
+    #[must_use]
+    pub fn all_fresh(&self) -> bool {
+        proofs::all_fresh(&self.verdicts)
+    }
+
+    /// How many claims of the record are fresh.
+    #[must_use]
+    pub fn fresh_count(&self) -> usize {
+        self.verdicts.iter().filter(|v| v.fresh).count()
+    }
+
     /// TAU-R003, when some claim's record is stale.
     #[must_use]
     pub fn stale(&self, profile: &tauten_check::Profile) -> Option<Diagnostic> {
@@ -2413,4 +2483,106 @@ mod freshness {
         fs::remove_file(scratch.path("proofs/claims.toml")).expect("remove");
         assert_eq!(scratch.fresh(), all(false));
     }
+}
+
+/// The level `proofs --check-record --require-level` asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Required {
+    /// A full-level record whose every mutant result was observed by it.
+    Full,
+    /// A record of either level whose every result has a known origin.
+    Ship,
+}
+
+/// `cargo tauten proofs --check-record [--require-level L]` (#85): whether
+/// the committed `proofs/claims.json` is present, conserved, fresh, proved
+/// and, when asked, of the required level. Read-only: no gate, no process,
+/// and the record is not touched. Exit 0 when every control passes, 1 when
+/// one does not; an unreadable record or workspace is an error (2).
+///
+/// The five controls are observed here and decided by the proved
+/// [`provenance::admitted`] (`control::admit`); the level is the proved
+/// `provenance::meets`.
+pub fn check_record(ws: &Loaded, require: Option<Required>) -> Result<ExitCode> {
+    let root = ws.root();
+    let mut controls: Vec<provenance::Control> = Vec::new();
+    let committed = committed_record(root)?;
+    let record = match &committed {
+        Some(RecordFile::Result(record)) => Some(record),
+        Some(RecordFile::Pending(_)) | None => None,
+    };
+    controls.push(provenance::Control {
+        name: "present",
+        passed: record.is_some(),
+    });
+    let Some(record) = record else {
+        let why = if committed.is_some() {
+            "is a pending merge record, not a result"
+        } else {
+            "does not exist"
+        };
+        println!("record: {CLAIMS_JSON} {why}");
+        return Ok(ExitCode::FAILURE);
+    };
+    let file = read_claims(root)?;
+    let weakened = proofs::conservation(&file, record).weakened;
+    controls.push(provenance::Control {
+        name: "conserved",
+        passed: weakened.is_empty(),
+    });
+    let loaded = load(ws)?;
+    let fresh_now = loaded.as_ref().is_some_and(RecordedProofs::all_fresh);
+    controls.push(provenance::Control {
+        name: "fresh",
+        passed: fresh_now,
+    });
+    let proved = proofs::records_pass(&record.claims);
+    controls.push(provenance::Control {
+        name: "proved",
+        passed: proved,
+    });
+    let level = record.level.as_deref().unwrap_or("unknown");
+    let tool = record.tool.as_ref().map_or_else(
+        || "an unknown tool".to_owned(),
+        |t| format!("{} {}", t.name, t.version),
+    );
+    let at = record
+        .commit
+        .as_deref()
+        .map_or(String::new(), |c| format!(" at {}", provenance::short(c)));
+    println!("record: {CLAIMS_JSON}{at}, {tool}, level {level}");
+    let verdict = |ok: bool| if ok { "ok" } else { "NOT MET" };
+    let fresh_count = loaded.as_ref().map_or(0, |l| l.fresh_count());
+    println!(
+        "  conserved: {}    fresh: {} ({fresh_count} of {} claims)    proved: {}",
+        verdict(weakened.is_empty()),
+        verdict(fresh_now),
+        record.claims.len(),
+        verdict(proved),
+    );
+    if let Some(required) = require {
+        let (kernel_level, name) = match required {
+            Required::Full => (provenance::Level::Full, "full"),
+            Required::Ship => (provenance::Level::Ship, "ship"),
+        };
+        let met = provenance::meets(kernel_level, record);
+        controls.push(provenance::Control {
+            name: "level",
+            passed: met,
+        });
+        if met {
+            println!("  level: ok (requires {name})");
+        } else {
+            println!(
+                "  level: NOT MET (requires {name}): {}",
+                provenance::shortfall(kernel_level, record)
+            );
+        }
+    }
+    let passed = provenance::admitted(&controls);
+    Ok(if passed {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }

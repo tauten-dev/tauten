@@ -407,6 +407,8 @@ fn records_round_trip_as_json() {
     let record = Record {
         version: 1,
         generated_by: "cargo tauten proofs".to_owned(),
+        tool: None,
+        level: None,
         claims: vec![record(Outcome::Proved), record(Outcome::MutantSurvived)],
         commit: Some("0123abc".to_owned()),
     };
@@ -734,6 +736,8 @@ fn committed(claims: &ClaimsFile) -> Record {
     Record {
         version: 1,
         generated_by: "cargo tauten proofs".to_owned(),
+        tool: None,
+        level: None,
         commit: None,
         claims: claims
             .claim
@@ -974,6 +978,8 @@ fn inheriting_never_strengthens_a_claim() {
     let shipped = Record {
         version: 1,
         generated_by: "cargo tauten proofs export".to_owned(),
+        tool: None,
+        level: None,
         claims: vec![ClaimRecord {
             claim: theirs,
             outcome: Outcome::Proved,
@@ -1078,13 +1084,15 @@ fn newer_or_missing_versions_are_refused() {
     let error = ClaimsFile::parse(&none).expect_err("no version");
     assert!(error.to_string().contains("no format version"), "{error}");
 
-    // Version 2 is the newest result format (`check_inputs`); 3 is newer.
+    // Version 3 is the newest result format (provenance); 4 is newer.
     let v2 = r#"{"version":2,"generated_by":"cargo tauten proofs","claims":[]}"#;
     assert!(Record::parse(v2).is_ok());
     assert!(RecordFile::parse(v2).expect("v2").result().is_some());
     let v3 = r#"{"version":3,"generated_by":"cargo tauten proofs","claims":[]}"#;
-    assert!(Record::parse(v3).expect_err("newer").contains("newer"));
-    assert!(RecordFile::parse(v3).expect_err("newer").contains("newer"));
+    assert!(Record::parse(v3).is_ok());
+    let v4 = r#"{"version":4,"generated_by":"cargo tauten proofs","claims":[]}"#;
+    assert!(Record::parse(v4).expect_err("newer").contains("newer"));
+    assert!(RecordFile::parse(v4).expect_err("newer").contains("newer"));
     let v0 = r#"{"version":0,"generated_by":"cargo tauten proofs","claims":[]}"#;
     assert!(Record::parse(v0).expect_err("older").contains("older"));
     let missing = r#"{"generated_by":"cargo tauten proofs","claims":[]}"#;
@@ -1187,6 +1195,8 @@ fn version_2_results_and_pending_records_are_never_confused() {
         serde_json::to_string(&Record {
             version,
             generated_by: "cargo tauten proofs".to_owned(),
+            tool: None,
+            level: None,
             claims: vec![rec],
             commit: None,
         })
@@ -1512,5 +1522,120 @@ mod alloc {
         .expect("one diagnostic");
         assert_eq!(d.severity, Severity::Error);
         assert!(d.subsumed_by.is_none());
+    }
+}
+
+mod provenance_tests {
+    use super::super::provenance::{self, Control};
+    use super::super::{ClaimRecord, MutantResult, Record};
+    use tauten_check_kernel::provenance::{Level, Recorded, Source};
+
+    fn result(name: &str, source: Option<&str>) -> MutantResult {
+        MutantResult {
+            mutant: name.to_owned(),
+            status: "killed".to_owned(),
+            broken: Vec::new(),
+            direct: Vec::new(),
+            dependent: Vec::new(),
+            source: source.map(str::to_owned),
+            observed_at: None,
+        }
+    }
+
+    fn record(level: Option<&str>, results: Vec<MutantResult>) -> Record {
+        let mut claim: ClaimRecord = super::record(super::Outcome::Proved);
+        claim.mutant_results = results;
+        Record {
+            version: 3,
+            generated_by: "cargo tauten proofs".to_owned(),
+            tool: None,
+            level: level.map(str::to_owned),
+            claims: vec![claim],
+            commit: None,
+        }
+    }
+
+    #[test]
+    fn levels_and_sources_read_into_kernel_terms() {
+        let r = record(
+            Some("ship"),
+            vec![result("a", Some("observed")), result("b", Some("carried"))],
+        );
+        assert_eq!(provenance::recorded_level(&r), Recorded::Ship);
+        assert_eq!(
+            provenance::sources(&r),
+            vec![Source::Observed, Source::Carried]
+        );
+        assert!(provenance::meets(Level::Ship, &r));
+        assert!(!provenance::meets(Level::Full, &r));
+    }
+
+    #[test]
+    fn full_needs_full_and_observed() {
+        let full = record(Some("full"), vec![result("a", Some("observed"))]);
+        assert!(provenance::meets(Level::Full, &full));
+        let carried = record(Some("full"), vec![result("a", Some("carried"))]);
+        assert!(!provenance::meets(Level::Full, &carried));
+        assert!(provenance::shortfall(Level::Full, &carried).contains("carried"));
+    }
+
+    #[test]
+    fn an_old_record_is_unknown_and_meets_nothing() {
+        let old = record(None, vec![result("a", None)]);
+        assert_eq!(provenance::recorded_level(&old), Recorded::Unknown);
+        assert!(!provenance::meets(Level::Ship, &old));
+        assert!(!provenance::meets(Level::Full, &old));
+        assert!(provenance::shortfall(Level::Full, &old).contains("format version 3"));
+    }
+
+    #[test]
+    fn an_unrecognised_value_is_unknown() {
+        let r = record(Some("turbo"), vec![result("a", Some("guessed"))]);
+        assert_eq!(provenance::recorded_level(&r), Recorded::Unknown);
+        assert_eq!(provenance::sources(&r), vec![Source::Unknown]);
+    }
+
+    #[test]
+    fn the_record_check_needs_every_control() {
+        let ok = |name| Control { name, passed: true };
+        assert!(provenance::admitted(&[ok("a"), ok("b")]));
+        assert!(!provenance::admitted(&[
+            ok("a"),
+            Control {
+                name: "b",
+                passed: false
+            }
+        ]));
+        assert!(!provenance::admitted(&[]));
+    }
+
+    #[test]
+    fn provenance_is_version_three_only() {
+        let mut r = record(Some("full"), vec![result("a", Some("observed"))]);
+        r.version = 2;
+        let text = serde_json::to_string(&r).unwrap();
+        let err = Record::parse(&text).unwrap_err();
+        assert!(err.contains("provenance"), "{err}");
+        r.version = 3;
+        let back = Record::parse(&serde_json::to_string(&r).unwrap()).unwrap();
+        assert_eq!(back, r);
+    }
+
+    #[test]
+    fn a_version_two_record_reads_with_unknown_provenance() {
+        let r = record(None, vec![result("a", None)]);
+        let mut value = serde_json::to_value(&r).unwrap();
+        value["version"] = 2.into();
+        let back = Record::parse(&value.to_string()).unwrap();
+        assert_eq!(back.version, 2);
+        assert_eq!(provenance::recorded_level(&back), Recorded::Unknown);
+    }
+
+    #[test]
+    fn a_newer_version_is_refused_by_name() {
+        let r = record(Some("full"), Vec::new());
+        let mut value = serde_json::to_value(&r).unwrap();
+        value["version"] = 4.into();
+        assert!(Record::parse(&value.to_string()).is_err());
     }
 }
