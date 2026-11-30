@@ -17,7 +17,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::fingerprint;
+use tauten_check_kernel::registry::{Entry, conserves};
+
+use super::{fingerprint, mention};
 
 /// Keywords that open a declaration in the translation and in proof files.
 const DECLARATION: &[&str] = &[
@@ -190,10 +192,9 @@ pub fn closure(decls: &BTreeMap<String, String>, root: &str) -> BTreeSet<String>
     seen
 }
 
-/// The local modules a Lean file imports (`import A.B` -> `A/B.lean`, also
-/// `public import`, `private import`, `meta import` and `import all`),
-/// except the translation itself.
-fn imports(text: &str) -> Vec<String> {
+/// The modules a Lean file imports (`import A.B`, also `public import`,
+/// `private import`, `meta import` and `import all`), as written.
+fn import_modules(text: &str) -> Vec<String> {
     text.lines()
         .filter_map(|l| {
             let mut words = l.split_whitespace().peekable();
@@ -206,7 +207,17 @@ fn imports(text: &str) -> Vec<String> {
             (words.next() == Some("import")).then_some(words)
         })
         .flatten()
-        .filter(|m| *m != "all" && !m.starts_with("Extracted"))
+        .filter(|m| *m != "all")
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The local modules a Lean file imports (`A.B` -> `A/B.lean`), except the
+/// translation itself.
+fn imports(text: &str) -> Vec<String> {
+    import_modules(text)
+        .into_iter()
+        .filter(|m| !m.starts_with("Extracted"))
         .map(|m| format!("{}.lean", m.replace('.', "/")))
         .collect()
 }
@@ -232,6 +243,20 @@ pub struct Sources<'a> {
     /// `gate:<path>` for each file under a `[gate] code` entry, and an
     /// [`UNBOUND`] `gate:<path>` for an entry that names nothing.
     pub gate: &'a BTreeMap<String, String>,
+    /// The translation files each exact mutant changed, as its last result
+    /// reported them (#92): paths relative to `proofs/`. A mutant with no
+    /// entry keeps the every-Lean-file binding.
+    pub changed: &'a BTreeMap<String, Vec<String>>,
+    /// `[gate] mutant_roots`: the files the mutant stage builds. Empty
+    /// means every Lean file of the project.
+    pub mutant_roots: &'a [String],
+    /// Lower-cased names of the packages the project's Lean files may
+    /// import from outside the project (`lake-manifest.json`, `[[require]]`),
+    /// besides Lean's own.
+    pub packages: &'a BTreeSet<String>,
+    /// The bytes of every file under `[gate] mutants`: what a mutant that
+    /// neither `claims.toml` nor `mutants.py` defines is bound to (#92).
+    pub custom_mutants: Option<&'a str>,
 }
 
 /// The prefix of an input that is never recorded: binding was incomplete,
@@ -267,12 +292,13 @@ pub fn tools_of(inputs: &BTreeMap<String, String>) -> BTreeMap<String, String> {
 }
 
 /// The mutant an input is about (`mutant:<m>`, `exact:<m>`,
-/// `unbound:mutant:<m>`); `None` for an input of the whole claim.
+/// `unbound:mutant:<m>`, `unbound:exact:<m>`); `None` for an input of the whole claim.
 #[must_use]
 pub fn mutant_of(key: &str) -> Option<&str> {
     key.strip_prefix("mutant:")
         .or_else(|| key.strip_prefix("exact:"))
         .or_else(|| key.strip_prefix("unbound:mutant:"))
+        .or_else(|| key.strip_prefix("unbound:exact:"))
 }
 
 /// The translation as one set of declarations, whatever its file layout
@@ -287,6 +313,161 @@ pub struct Index {
     nested: Vec<String>,
     /// The fingerprint of every Lean file of the project, paths included.
     world: String,
+    /// First components of the translation's namespaces (the crate's own,
+    /// and those of the declared names): a name written under one is a
+    /// qualified name, any other dotted name is field notation (#94).
+    namespaces: BTreeSet<String>,
+    /// The project's Lean files as an import graph (#92).
+    graph: Graph,
+}
+
+/// One Lean file of the import graph.
+struct Node {
+    /// The modules it imports, as written.
+    imports: Vec<String>,
+    /// Whether it holds nothing but `import` lines.
+    only_imports: bool,
+    /// The fingerprint of its path and bytes.
+    print: String,
+}
+
+/// The project's Lean files (path relative to `proofs/`, the translation
+/// under `Extracted/`) and what each imports (#92).
+struct Graph {
+    nodes: BTreeMap<String, Node>,
+    /// `[gate] mutant_roots`, as paths.
+    roots: Vec<String>,
+    /// Lower-cased roots of the modules that need no project file.
+    packages: BTreeSet<String>,
+}
+
+/// Lean's own module roots.
+const CORE_MODULES: &[&str] = &["init", "std", "lean", "lake"];
+
+/// The path of a module of the project.
+fn module_file(module: &str) -> String {
+    format!("{}.lean", module.replace('.', "/"))
+}
+
+/// Whether a Lean file holds nothing but `import` lines (and the module
+/// header): it cannot fail on its own.
+fn only_imports(text: &str) -> bool {
+    mention::code(text).is_some_and(|code| {
+        code.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .all(|l| {
+                let mut words = l.split_whitespace();
+                let first = words.next().unwrap_or("");
+                match first {
+                    "module" | "prelude" => words.next().is_none(),
+                    // `public section` is not an import; `public import` is.
+                    "public" | "private" | "meta" => words.next() == Some("import"),
+                    "import" => true,
+                    _ => false,
+                }
+            })
+    })
+}
+
+impl Graph {
+    /// The project files `path` imports, or `None` when an import is a
+    /// module neither of the project nor of a known package.
+    fn edges(&self, path: &str) -> Option<Vec<String>> {
+        let node = self.nodes.get(path)?;
+        let mut out = Vec::new();
+        for module in &node.imports {
+            let file = module_file(module);
+            if self.nodes.contains_key(&file) {
+                out.push(file);
+                continue;
+            }
+            let root = module.split('.').next().unwrap_or("").to_lowercase();
+            if !CORE_MODULES.contains(&root.as_str()) && !self.packages.contains(&root) {
+                return None;
+            }
+        }
+        Some(out)
+    }
+
+    /// The files whose bytes `changed` mutants' verdicts can depend on:
+    /// the files of the build that hold something and import a changed
+    /// file, those files, and everything they import. `None` when the cone
+    /// cannot be shown: a changed or root file that does not exist, an
+    /// import that resolves nowhere, or no changed file.
+    fn cone(&self, changed: &[String]) -> Option<BTreeSet<String>> {
+        if changed.is_empty() {
+            return None;
+        }
+        let strip = |p: &String| p.strip_prefix("proofs/").unwrap_or(p).to_owned();
+        let changed: Vec<String> = changed.iter().map(strip).collect();
+        if changed.iter().any(|p| !self.nodes.contains_key(p)) {
+            return None;
+        }
+        // What the mutant stage builds: the roots and what they import,
+        // else every file.
+        let mut built: BTreeSet<String> = BTreeSet::new();
+        if self.roots.is_empty() {
+            built.extend(self.nodes.keys().cloned());
+        } else {
+            let mut todo: Vec<String> = Vec::new();
+            for root in &self.roots {
+                let root = strip(root);
+                if !self.nodes.contains_key(&root) {
+                    return None;
+                }
+                todo.push(root);
+            }
+            while let Some(path) = todo.pop() {
+                if built.insert(path.clone()) {
+                    todo.extend(self.edges(&path)?);
+                }
+            }
+        }
+        let mut edges: BTreeMap<&String, Vec<String>> = BTreeMap::new();
+        for path in built.iter().chain(&changed) {
+            edges.insert(path, self.edges(path)?);
+        }
+        // The files that import a changed file, directly or not.
+        let mut importers: BTreeSet<String> = changed.iter().cloned().collect();
+        let mut grew = true;
+        while grew {
+            grew = false;
+            for (path, imported) in &edges {
+                if !importers.contains(*path) && imported.iter().any(|i| importers.contains(i)) {
+                    importers.insert((*path).clone());
+                    grew = true;
+                }
+            }
+        }
+        let mut cone: BTreeSet<String> = BTreeSet::new();
+        let mut todo: Vec<String> = importers
+            .into_iter()
+            .filter(|p| changed.contains(p) || self.nodes.get(p).is_some_and(|n| !n.only_imports))
+            .collect();
+        while let Some(path) = todo.pop() {
+            if cone.insert(path.clone()) {
+                todo.extend(self.edges(&path)?);
+            }
+        }
+        Some(cone)
+    }
+
+    /// The fingerprint of the paths and bytes of `files`.
+    fn print(&self, files: &BTreeSet<String>) -> String {
+        let prints: Vec<(String, Vec<u8>)> = files
+            .iter()
+            .map(|p| {
+                (
+                    p.clone(),
+                    self.nodes
+                        .get(p)
+                        .map_or_else(Vec::new, |n| n.print.as_bytes().to_vec()),
+                )
+            })
+            .collect();
+        fingerprint(&prints)
+    }
 }
 
 /// The deepest `namespace` nesting of a Lean file (`section`s do not count).
@@ -316,9 +497,18 @@ impl Index {
     pub fn new(sources: &Sources<'_>) -> Self {
         let mut decls: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut nested = Vec::new();
+        let mut namespaces: BTreeSet<String> = BTreeSet::new();
         for (path, text) in sources.extracted {
             if namespace_depth(text) > 1 {
                 nested.push(path.clone());
+            }
+            for line in text.lines() {
+                if let Some(name) = line.strip_prefix("namespace ") {
+                    let first = name.split('.').next().unwrap_or("").trim();
+                    if !first.is_empty() {
+                        namespaces.insert(first.to_owned());
+                    }
+                }
             }
             for (name, body) in declarations(text) {
                 decls.entry(name).or_default().insert(body);
@@ -326,6 +516,9 @@ impl Index {
         }
         let mut suffixes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for name in decls.keys() {
+            if let Some((first, _)) = name.split_once('.') {
+                namespaces.insert(first.to_owned());
+            }
             let mut rest = name.as_str();
             loop {
                 suffixes
@@ -349,12 +542,77 @@ impl Index {
                     .map(|(p, t)| (p.clone(), t.as_bytes().to_vec())),
             )
             .collect();
+        let nodes = files
+            .iter()
+            .map(|(path, bytes)| {
+                let text = String::from_utf8_lossy(bytes);
+                (
+                    path.clone(),
+                    Node {
+                        // Not those a comment shows as an example.
+                        imports: import_modules(
+                            &mention::code(&text).unwrap_or_else(|| text.to_string()),
+                        ),
+                        only_imports: only_imports(&text),
+                        print: fingerprint(&[(path.clone(), bytes.clone())]),
+                    },
+                )
+            })
+            .collect();
         Self {
             decls,
             suffixes,
             nested,
             world: fingerprint(&files),
+            namespaces,
+            graph: Graph {
+                nodes,
+                roots: sources.mutant_roots.to_vec(),
+                packages: sources.packages.clone(),
+            },
         }
+    }
+
+    /// What an exact mutant that changed `changed` is bound to: the
+    /// fingerprint of its import cone, or of every Lean file when the cone
+    /// cannot be shown (#92).
+    fn exact(&self, changed: Option<&Vec<String>>) -> String {
+        changed
+            .and_then(|c| self.graph.cone(c))
+            .map_or_else(|| self.world.clone(), |cone| self.graph.print(&cone))
+    }
+
+    /// The files `rebuilt` names that a build under a mutant changing
+    /// `changed` should not have rebuilt: outside its cone and holding
+    /// something. Empty when they are all inside, decided by the proved
+    /// `registry::conserves`; `None` when the cone cannot be shown.
+    #[must_use]
+    pub fn outside_cone(&self, changed: &[String], rebuilt: &[String]) -> Option<Vec<String>> {
+        let cone = self.graph.cone(changed)?;
+        let strip = |p: &String| p.strip_prefix("proofs/").unwrap_or(p).to_owned();
+        let rebuilt: Vec<String> = rebuilt
+            .iter()
+            .map(strip)
+            .filter(|p| self.graph.nodes.get(p).is_none_or(|n| !n.only_imports))
+            .collect();
+        let ids: BTreeMap<&String, usize> = cone.iter().zip(0..).collect();
+        let bound: Vec<Entry> = ids.values().map(|&id| Entry { id, strength: 0 }).collect();
+        let used: Vec<Entry> = rebuilt
+            .iter()
+            .enumerate()
+            .map(|(i, p)| Entry {
+                // A file outside the cone gets an identifier the cone has not.
+                id: ids
+                    .get(p)
+                    .copied()
+                    .unwrap_or_else(|| cone.len().saturating_add(i)),
+                strength: 0,
+            })
+            .collect();
+        if conserves(&used, &bound, &[]) {
+            return Some(Vec::new());
+        }
+        Some(rebuilt.into_iter().filter(|p| !cone.contains(p)).collect())
     }
 
     /// The declared names a reference in extracted code may mean: the
@@ -375,15 +633,108 @@ impl Index {
         out
     }
 
-    /// The declared names a token of a proof file may mean: as in
-    /// extracted code, plus every name it is a dotted suffix of (after
-    /// `open`, a proof refers to `ns.f` as `f`).
+    /// The declared names a token of a proof file may mean under the broad
+    /// rule of 0.2.1: as in extracted code, plus every name it is a dotted
+    /// suffix of (after `open`, a proof refers to `ns.f` as `f`). Kept for
+    /// a file the narrowed rule cannot read ([`Self::mentioned_in`]).
     fn mentioned(&self, token: &str) -> Vec<&String> {
         let mut out = self.meant(token);
         if let Some(names) = self.suffixes.get(token) {
             out.extend(names);
         }
         out
+    }
+
+    /// The declared names a token of a proof file may mean, with the
+    /// namespaces `scope` the file has open (#94):
+    /// - the names the token and its dotted suffixes spell, as in extracted
+    ///   code;
+    /// - a longer name the token is a suffix of, when the namespace dropped
+    ///   from it is in scope;
+    /// - when the token is dotted and its first part is not a namespace of
+    ///   the translation, or it follows a bare `.`, field notation: every
+    ///   name that any dotted suffix of it past the first part is a suffix
+    ///   of, since the type it resolves through is not known here.
+    fn mentioned_in(&self, token: &mention::Token, scope: &BTreeSet<String>) -> Vec<&String> {
+        let name = token.name.as_str();
+        let mut out = self.meant(name);
+        if let Some(longer) = self.suffixes.get(name) {
+            for full in longer {
+                let dropped = full
+                    .strip_suffix(name)
+                    .and_then(|head| head.strip_suffix('.'));
+                if dropped.is_some_and(|p| mention::in_scope(scope, p)) {
+                    out.push(full);
+                }
+            }
+        }
+        let first = name.split('.').next().unwrap_or("");
+        let qualified = !token.field && self.namespaces.contains(first);
+        if !qualified {
+            let mut rest = if token.field {
+                Some(name)
+            } else {
+                name.split_once('.').map(|(_, tail)| tail)
+            };
+            while let Some(tail) = rest {
+                if let Some(names) = self.suffixes.get(tail) {
+                    out.extend(names);
+                }
+                rest = tail.split_once('.').map(|(_, t)| t);
+            }
+        }
+        out
+    }
+
+    /// The extracted declaration a constant the audit reports is, if it is
+    /// one: the name with the crate's namespace left out, or the
+    /// declaration a generated constant (a constructor, a projection, a
+    /// recursor) belongs to.
+    fn declaration_of(&self, used: &str) -> Option<&String> {
+        let mut whole = used;
+        loop {
+            let mut rest = whole;
+            loop {
+                if let Some((name, _)) = self.decls.get_key_value(rest) {
+                    return Some(name);
+                }
+                match rest.split_once('.') {
+                    Some((_, tail)) => rest = tail,
+                    None => break,
+                }
+            }
+            whole = whole.rsplit_once('.')?.0;
+        }
+    }
+
+    /// The declarations of `used` (what a theorem's checked proof uses, as
+    /// the audit prints them) that are not among `bound`, decided by the
+    /// proved `registry::conserves`: the scanner under-bound them (#94).
+    /// Constants that are no extracted declaration are not reported.
+    #[must_use]
+    pub fn unbound_uses(&self, used: &[String], bound: &BTreeSet<String>) -> Vec<String> {
+        let names: BTreeSet<&String> = used.iter().filter_map(|u| self.declaration_of(u)).collect();
+        let ids: BTreeMap<&String, usize> = bound.iter().zip(0..).collect();
+        let list: Vec<Entry> = ids.values().map(|&id| Entry { id, strength: 0 }).collect();
+        let reported: Vec<Entry> = names
+            .iter()
+            .enumerate()
+            .map(|(i, n)| Entry {
+                id: ids
+                    .get(*n)
+                    .copied()
+                    .unwrap_or_else(|| bound.len().saturating_add(i)),
+                strength: 0,
+            })
+            .collect();
+        if conserves(&reported, &list, &[]) {
+            return Vec::new();
+        }
+        names
+            .into_iter()
+            .filter(|n| !bound.contains(*n))
+            .cloned()
+            .collect()
     }
 
     /// Every declaration reachable from `roots` through references.
@@ -497,10 +848,18 @@ pub fn claim_inputs(
     }
     let mut roots: Vec<&String> = function.into_iter().collect();
     roots.extend(index.decls.keys().filter(|n| n.starts_with("instance@")));
+    let mut broad: BTreeMap<String, bool> = BTreeMap::new();
     for path in &bound {
         if let Some(text) = sources.lean.get(path) {
-            for token in references(text) {
-                roots.extend(index.mentioned(&token));
+            let scanned = mention::scan(text);
+            if scanned.broad || broad_import(sources, path, &mut broad) {
+                for token in references(text) {
+                    roots.extend(index.mentioned(&token));
+                }
+            } else {
+                for token in &scanned.tokens {
+                    roots.extend(index.mentioned_in(token, &scanned.scope));
+                }
             }
         }
     }
@@ -509,7 +868,12 @@ pub fn claim_inputs(
     }
 
     for mutant in &claim.mutants {
-        match sources.mutants.get(mutant) {
+        match sources
+            .mutants
+            .get(mutant)
+            .map(String::as_str)
+            .or(sources.custom_mutants)
+        {
             Some(text) => {
                 out.insert(format!("mutant:{mutant}"), print(mutant, text));
             }
@@ -521,7 +885,10 @@ pub fn claim_inputs(
             }
         }
         if !sources.monotone.contains(mutant) {
-            out.insert(format!("exact:{mutant}"), index.world.clone());
+            out.insert(
+                format!("exact:{mutant}"),
+                index.exact(sources.changed.get(mutant)),
+            );
         }
     }
     out.insert(
@@ -530,6 +897,30 @@ pub fn claim_inputs(
     );
     out.extend(sources.gate.iter().map(|(k, v)| (k.clone(), v.clone())));
     out
+}
+
+/// Whether a Lean file `path` imports, transitively among the project's
+/// proof files, one the narrowed mention rule cannot read (`export`,
+/// notation, macros, ...): the names such a file brings in are unknown.
+fn broad_import(sources: &Sources<'_>, path: &str, memo: &mut BTreeMap<String, bool>) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut todo = vec![path.to_owned()];
+    while let Some(next) = todo.pop() {
+        if !seen.insert(next.clone()) {
+            continue;
+        }
+        let Some(text) = sources.lean.get(&next) else {
+            continue;
+        };
+        let broad = *memo
+            .entry(next.clone())
+            .or_insert_with(|| mention::scan(text).broad);
+        if broad && next != path {
+            return true;
+        }
+        todo.extend(imports(text));
+    }
+    false
 }
 
 /// One scanned `Mutant(...)` call in `proofs/mutants.py`: its byte span and
@@ -887,6 +1278,376 @@ end k
             imports(text),
             vec!["A/B.lean", "C.lean", "D.lean", "E.lean", "F.lean"]
         );
+    }
+
+    /// A project of two modules, each declaring one function and sharing
+    /// the helper namespace `helpers`.
+    const SPLIT_A: &str = "module\npublic import Aeneas\nnamespace sub_kernel\ndef f (a : U32) : Result U32 := ok a\ndef helpers.val (a : U32) : Result U32 := ok a\ndef helpers.spec (a : U32) : Result U32 := ok a\nend sub_kernel\n";
+    const SPLIT_B: &str = "module\npublic import Aeneas\nnamespace sub_kernel\ndef g (a : U32) : Result U32 := ok a\ndef other.val (a : U32) : Result U32 := ok a\nend sub_kernel\n";
+
+    fn claim(lean: &str, theorems: &[&str], mutants: &[&str]) -> crate::proofs::Claim {
+        crate::proofs::Claim {
+            krate: "k".into(),
+            file: "k/src/lib.rs".into(),
+            function: lean.into(),
+            lean: format!("sub_kernel.{lean}"),
+            theorems: theorems.iter().map(|t| (*t).into()).collect(),
+            total: None,
+            subsumes: Vec::new(),
+            mutants: mutants.iter().map(|t| (*t).into()).collect(),
+            assumes: Vec::new(),
+            witness: None,
+            necessity: Vec::new(),
+            inherit: None,
+        }
+    }
+
+    struct World {
+        extracted: BTreeMap<String, String>,
+        lean: BTreeMap<String, String>,
+        roots: Vec<String>,
+        changed: BTreeMap<String, Vec<String>>,
+        monotone: BTreeSet<String>,
+        mutants: BTreeMap<String, String>,
+    }
+
+    impl World {
+        fn new(proof: &str) -> Self {
+            let mut w = Self {
+                extracted: BTreeMap::new(),
+                lean: BTreeMap::new(),
+                roots: Vec::new(),
+                changed: BTreeMap::new(),
+                monotone: BTreeSet::new(),
+                mutants: [("m".to_owned(), "def".to_owned())].into(),
+            };
+            w.extracted.insert("A.lean".into(), SPLIT_A.into());
+            w.extracted.insert("B.lean".into(), SPLIT_B.into());
+            w.lean.insert("Proofs/T.lean".into(), proof.into());
+            w
+        }
+
+        fn inputs(&self, c: &crate::proofs::Claim) -> BTreeMap<String, String> {
+            let gate = BTreeMap::new();
+            let packages: BTreeSet<String> = ["aeneas".to_owned()].into();
+            let sources = Sources {
+                extracted: &self.extracted,
+                lean: &self.lean,
+                mutants: &self.mutants,
+                monotone: &self.monotone,
+                toolchain: "t",
+                gate: &gate,
+                changed: &self.changed,
+                mutant_roots: &self.roots,
+                packages: &packages,
+                custom_mutants: None,
+            };
+            let index = Index::new(&sources);
+            claim_inputs(c, &sources, &index)
+        }
+
+        fn lean_keys(&self, c: &crate::proofs::Claim) -> Vec<String> {
+            self.inputs(c)
+                .keys()
+                .filter_map(|k| k.strip_prefix("lean:").map(str::to_owned))
+                .collect()
+        }
+    }
+
+    fn bound(proof: &str) -> Vec<String> {
+        World::new(proof).lean_keys(&claim("f", &["Proofs.T.t"], &[]))
+    }
+
+    #[test]
+    fn a_bare_name_binds_only_in_a_namespace_in_scope() {
+        let head = "import Extracted.A\nnamespace Proofs\ntheorem t : True := by\n";
+        // Not opened: `val` is not `helpers.val`, so it binds nothing.
+        assert_eq!(bound(&format!("{head}  simp [val]\n")), vec!["f"]);
+        // Opened: it is.
+        assert_eq!(
+            bound(&format!("open sub_kernel.helpers\n{head}  simp [val]\n")),
+            vec!["f", "helpers.val"]
+        );
+        // A namespace block of the file counts too, and a prefix of an open.
+        assert_eq!(
+            bound(&format!(
+                "namespace sub_kernel.helpers\n{head}  simp [spec]\nend sub_kernel.helpers\n"
+            )),
+            vec!["f", "helpers.spec"]
+        );
+        // Another namespace's `val` stays unbound.
+        assert_eq!(
+            bound(&format!("open sub_kernel.helpers\n{head}  simp [val]\n")),
+            vec!["f", "helpers.val"]
+        );
+        // Qualified names bind as they always did.
+        assert_eq!(
+            bound(&format!("{head}  simp [sub_kernel.helpers.spec, g]\n")),
+            vec!["f", "g", "helpers.spec"]
+        );
+    }
+
+    #[test]
+    fn comments_and_strings_bind_nothing() {
+        let head = "import Extracted.A\nopen sub_kernel.helpers\ntheorem t : True := by\n";
+        assert_eq!(
+            bound(&format!(
+                "{head}  -- val spec g\n  /- helpers.val -/\n  trivial\n  \"val\"\n"
+            )),
+            vec!["f"]
+        );
+    }
+
+    #[test]
+    fn field_notation_binds_every_suffix() {
+        let head = "import Extracted.A\ntheorem t (x : Nat) : True := by\n";
+        // `x.val`, `(e).val`, `|>.val`: not under a namespace of the
+        // translation, so `val` of every namespace is bound.
+        for use_ in ["x.val", "(e).val", "x |>.val"] {
+            assert_eq!(
+                bound(&format!("{head}  simp [{use_}]\n")),
+                vec!["f", "helpers.val", "other.val"],
+                "{use_}"
+            );
+        }
+        // `x.f.g`: each suffix past the first part is looked at.
+        assert_eq!(
+            bound(&format!("{head}  simp [x.helpers.spec]\n")),
+            vec!["f", "helpers.spec"]
+        );
+    }
+
+    #[test]
+    fn a_file_that_defines_notation_keeps_the_broad_rule() {
+        let proof =
+            "import Extracted.A\nnotation \"v\" => 1\ntheorem t : True := by\n  simp [val]\n";
+        assert_eq!(bound(proof), vec!["f", "helpers.val", "other.val"]);
+        // The same file's importer is read broadly too.
+        let mut w = World::new(
+            "import Proofs.N\nimport Extracted.A\ntheorem t : True := by\n  simp [val]\n",
+        );
+        w.lean.insert(
+            "Proofs/N.lean".into(),
+            "macro \"m\" : tactic => `(tactic| rfl)\n".into(),
+        );
+        assert_eq!(
+            w.lean_keys(&claim("f", &["Proofs.T.t"], &[])),
+            vec!["f", "helpers.val", "other.val"]
+        );
+    }
+
+    #[test]
+    fn what_a_proof_uses_is_checked_against_what_is_bound() {
+        let w = World::new("import Extracted.A\ntheorem t : True := trivial\n");
+        let c = claim("f", &["Proofs.T.t"], &[]);
+        let index = {
+            let gate = BTreeMap::new();
+            let packages = BTreeSet::new();
+            let sources = Sources {
+                extracted: &w.extracted,
+                lean: &w.lean,
+                mutants: &w.mutants,
+                monotone: &w.monotone,
+                toolchain: "t",
+                gate: &gate,
+                changed: &w.changed,
+                mutant_roots: &w.roots,
+                packages: &packages,
+                custom_mutants: None,
+            };
+            Index::new(&sources)
+        };
+        let keys: BTreeSet<String> = w.lean_keys(&c).into_iter().collect();
+        // The crate's namespace is left out of a declaration's name; a
+        // generated constant belongs to its declaration.
+        let used = |names: &[&str]| -> Vec<String> {
+            index.unbound_uses(
+                &names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>(),
+                &keys,
+            )
+        };
+        assert!(used(&["sub_kernel.f", "Nat.add"]).is_empty());
+        assert_eq!(used(&["sub_kernel.helpers.val"]), vec!["helpers.val"]);
+        assert_eq!(used(&["sub_kernel.helpers.val.eq_1"]), vec!["helpers.val"]);
+    }
+
+    /// The translation split in two files, with proofs importing one each.
+    fn cone_world() -> World {
+        let mut w = World::new("import Extracted.A\ntheorem t : True := trivial\n");
+        w.lean.insert(
+            "Proofs/U.lean".into(),
+            "import Extracted.B\ntheorem u : True := trivial\n".into(),
+        );
+        w.lean.insert(
+            "Proofs/Both.lean".into(),
+            "import Proofs.T\nimport Proofs.U\n".into(),
+        );
+        w.lean.insert(
+            "Audit.lean".into(),
+            "import Lean\nimport Proofs.Both\ndef audit := 1\n".into(),
+        );
+        w.lean
+            .insert("Proofs.lean".into(), "import Proofs.Both\n".into());
+        w.roots = vec!["Proofs.lean".into()];
+        w.changed
+            .insert("m".into(), vec!["Extracted/A.lean".into()]);
+        w
+    }
+
+    fn exact(w: &World) -> String {
+        w.inputs(&claim("f", &["Proofs.T.t"], &["m"]))["exact:m"].clone()
+    }
+
+    #[test]
+    fn an_exact_mutant_is_bound_to_the_import_cone_of_what_it_changed() {
+        let mut w = cone_world();
+        let base = exact(&w);
+        // A file the mutant's change does not reach: not in the cone.
+        w.lean.insert(
+            "Proofs/U.lean".into(),
+            "import Extracted.B\ntheorem u : True := by trivial\n".into(),
+        );
+        assert_eq!(exact(&w), base);
+        // The audit file imports everything but is not built by the mutant stage.
+        w.lean.insert(
+            "Audit.lean".into(),
+            "import Lean\nimport Proofs.Both\ndef audit := 2\n".into(),
+        );
+        assert_eq!(exact(&w), base);
+        // A file that imports the changed file is in it.
+        w.lean.insert(
+            "Proofs/T.lean".into(),
+            "import Extracted.A\ntheorem t : True := by trivial\n".into(),
+        );
+        assert_ne!(exact(&w), base);
+        let base = exact(&w);
+        // So is what it imports (a translation file) ...
+        w.extracted
+            .insert("A.lean".into(), format!("{SPLIT_A}-- edit\n"));
+        assert_ne!(exact(&w), base);
+        let base = exact(&w);
+        // ... and a file that newly imports the changed one.
+        w.lean.insert(
+            "Proofs/U.lean".into(),
+            "import Extracted.B\nimport Extracted.A\ntheorem u : True := by trivial\n".into(),
+        );
+        assert_ne!(exact(&w), base);
+    }
+
+    #[test]
+    fn without_roots_every_file_is_built_and_the_audit_joins_the_cone() {
+        let mut w = cone_world();
+        w.roots.clear();
+        let base = exact(&w);
+        w.lean.insert(
+            "Audit.lean".into(),
+            "import Lean\nimport Proofs.Both\ndef audit := 2\n".into(),
+        );
+        assert_ne!(exact(&w), base);
+    }
+
+    #[test]
+    fn the_cone_falls_back_to_every_file_when_it_cannot_be_shown() {
+        let mut w = cone_world();
+        let every = {
+            let mut e = cone_world();
+            e.changed.clear();
+            exact(&e)
+        };
+        // No reported change.
+        let mut none = cone_world();
+        none.changed.clear();
+        assert_eq!(exact(&none), every);
+        // A changed file that no longer exists.
+        w.changed
+            .insert("m".into(), vec!["Extracted/Gone.lean".into()]);
+        assert_eq!(exact(&w), every);
+        // An import that resolves to neither a project file nor a package.
+        let mut w = cone_world();
+        w.lean.insert(
+            "Proofs/T.lean".into(),
+            "import Extracted.A\nimport Nowhere.Else\ntheorem t : True := trivial\n".into(),
+        );
+        assert_ne!(exact(&w), "");
+        assert!(w.inputs(&claim("f", &["Proofs.T.t"], &["m"]))["exact:m"] != exact(&cone_world()));
+        let fallback = {
+            let mut e = World::new(
+                "import Extracted.A\nimport Nowhere.Else\ntheorem t : True := trivial\n",
+            );
+            e.lean = w.lean.clone();
+            e.changed.clear();
+            exact(&e)
+        };
+        assert_eq!(exact(&w), fallback);
+    }
+
+    #[test]
+    fn a_rebuilt_file_outside_the_cone_is_reported() {
+        let w = cone_world();
+        let gate = BTreeMap::new();
+        let packages: BTreeSet<String> = ["aeneas".to_owned()].into();
+        let sources = Sources {
+            extracted: &w.extracted,
+            lean: &w.lean,
+            mutants: &w.mutants,
+            monotone: &w.monotone,
+            toolchain: "t",
+            gate: &gate,
+            changed: &w.changed,
+            mutant_roots: &w.roots,
+            packages: &packages,
+            custom_mutants: None,
+        };
+        let index = Index::new(&sources);
+        let changed = vec!["Extracted/A.lean".to_owned()];
+        let s = |v: &[&str]| v.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
+        // The cone, and an import-only file that imports it.
+        assert_eq!(
+            index.outside_cone(
+                &changed,
+                &s(&[
+                    "Extracted/A.lean",
+                    "Proofs/T.lean",
+                    "Proofs/Both.lean",
+                    "Proofs.lean"
+                ])
+            ),
+            Some(Vec::new())
+        );
+        assert_eq!(
+            index.outside_cone(&changed, &s(&["Proofs/T.lean", "Proofs/U.lean"])),
+            Some(s(&["Proofs/U.lean"]))
+        );
+        assert_eq!(index.outside_cone(&[], &s(&[])), None);
+    }
+
+    #[test]
+    fn a_mutant_nothing_defines_is_bound_to_the_custom_files() {
+        let w = World::new("import Extracted.A\ntheorem t : True := trivial\n");
+        let gate = BTreeMap::new();
+        let packages = BTreeSet::new();
+        let none = BTreeMap::new();
+        let roots: Vec<String> = Vec::new();
+        let run = |custom: Option<&str>| {
+            let sources = Sources {
+                extracted: &w.extracted,
+                lean: &w.lean,
+                mutants: &none,
+                monotone: &w.monotone,
+                toolchain: "t",
+                gate: &gate,
+                changed: &w.changed,
+                mutant_roots: &roots,
+                packages: &packages,
+                custom_mutants: custom,
+            };
+            let index = Index::new(&sources);
+            claim_inputs(&claim("f", &["Proofs.T.t"], &["x"]), &sources, &index)
+        };
+        assert!(run(None).contains_key("unbound:mutant:x"));
+        let a = run(Some("one"));
+        assert!(a.contains_key("mutant:x") && !a.contains_key("unbound:mutant:x"));
+        assert_ne!(a["mutant:x"], run(Some("two"))["mutant:x"]);
     }
 
     #[test]

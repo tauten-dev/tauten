@@ -452,7 +452,10 @@ fn evidence(report: &Report) -> Result<Evidence, Vec<String>> {
                     .or_default()
                     .insert(subject.clone());
             }
-            Event::Establishes { .. } | Event::Mutant { .. } | Event::Tool { .. } => {}
+            Event::Establishes { .. }
+            | Event::Mutant { .. }
+            | Event::Tool { .. }
+            | Event::Uses { .. } => {}
         }
     }
     let mut problems = Vec::new();

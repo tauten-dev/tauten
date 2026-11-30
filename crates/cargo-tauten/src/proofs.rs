@@ -90,6 +90,14 @@ struct Sources {
     toolchain: String,
     /// The gate's own files, as inputs ([`gate_inputs`]).
     gate: BTreeMap<String, String>,
+    /// The translation files each exact mutant changed (#92).
+    changed: BTreeMap<String, Vec<String>>,
+    /// `[gate] mutant_roots`.
+    mutant_roots: Vec<String>,
+    /// Packages the project's Lean files may import from outside it.
+    packages: BTreeSet<String>,
+    /// The bytes of the files under `[gate] mutants`.
+    custom_mutants: Option<String>,
 }
 
 impl Sources {
@@ -101,11 +109,92 @@ impl Sources {
             monotone: &self.monotone,
             toolchain: &self.toolchain,
             gate: &self.gate,
+            changed: &self.changed,
+            mutant_roots: &self.mutant_roots,
+            packages: &self.packages,
+            custom_mutants: self.custom_mutants.as_deref(),
         }
     }
 }
 
-fn read_sources(root: &Path, file: &ClaimsFile) -> Result<Sources> {
+/// What each mutant of `record` changed in the translation, as its result
+/// reported (#92): the input an exact mutant's import cone starts from.
+fn changed_of(record: Option<&Record>) -> BTreeMap<String, Vec<String>> {
+    record
+        .into_iter()
+        .flat_map(|r| &r.claims)
+        .flat_map(|c| &c.mutant_results)
+        .filter_map(|m| m.changed.clone().map(|c| (m.mutant.clone(), c)))
+        .collect()
+}
+
+/// The names of the packages the project's Lean files import from outside
+/// it: `lake-manifest.json`'s and the `[[require]]` entries of
+/// `lakefile.toml`, lower-cased.
+fn lean_packages(root: &Path) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    if let Some(manifest) = fs::read_to_string(root.join("proofs/lake-manifest.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+    {
+        for package in manifest["packages"].as_array().into_iter().flatten() {
+            if let Some(name) = package["name"].as_str() {
+                out.insert(name.to_lowercase());
+            }
+        }
+    }
+    if let Some(lakefile) = fs::read_to_string(root.join("proofs/lakefile.toml"))
+        .ok()
+        .and_then(|t| t.parse::<toml::Table>().ok())
+    {
+        for require in lakefile
+            .get("require")
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(name) = require.get("name").and_then(toml::Value::as_str) {
+                out.insert(name.to_lowercase());
+            }
+        }
+    }
+    out
+}
+
+/// The bytes of every file under the `[gate] mutants` entries, paths
+/// included; `None` when they name no file.
+fn custom_mutants(root: &Path, file: &ClaimsFile) -> Result<Option<String>> {
+    let mut found = Vec::new();
+    for entry in &file.gate.mutants {
+        let relative = Path::new(entry);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            continue;
+        }
+        if root.join(relative).is_dir() {
+            files_under(root, relative, &[], &mut found)?;
+        } else if let Ok(bytes) = fs::read(root.join(relative)) {
+            found.push((entry.trim_start_matches("./").to_owned(), bytes));
+        }
+    }
+    found.sort();
+    found.dedup_by(|a, b| a.0 == b.0);
+    Ok((!found.is_empty()).then(|| {
+        found
+            .iter()
+            .map(|(k, b)| format!("{k}\0{}\0", String::from_utf8_lossy(b)))
+            .collect()
+    }))
+}
+
+fn read_sources(
+    root: &Path,
+    file: &ClaimsFile,
+    changed: BTreeMap<String, Vec<String>>,
+) -> Result<Sources> {
     let proofs_dir = root.join("proofs");
     let mut extracted = BTreeMap::new();
     let mut lean = BTreeMap::new();
@@ -189,6 +278,10 @@ fn read_sources(root: &Path, file: &ClaimsFile) -> Result<Sources> {
         monotone,
         toolchain,
         gate: gate_inputs(root, file)?,
+        changed,
+        mutant_roots: file.gate.mutant_roots.clone(),
+        packages: lean_packages(root),
+        custom_mutants: custom_mutants(root, file)?,
     })
 }
 
@@ -260,6 +353,79 @@ fn gate_inputs(root: &Path, file: &ClaimsFile) -> Result<BTreeMap<String, String
         }
     }
     Ok(out)
+}
+
+/// What a run settles after the gate reported (#92, #94): the claims'
+/// inputs as they stand for the results recorded, the mutants whose rebuilt
+/// files left their import cone, and per claim the declarations its proofs
+/// used that the scanner did not bind.
+struct Finalized {
+    inputs: Vec<BTreeMap<String, String>>,
+    outside: BTreeMap<String, Vec<String>>,
+    uses: Vec<Vec<String>>,
+}
+
+/// The inputs to record: an exact mutant is bound to the import cone of the
+/// files its result reports changed; a mutant whose reported rebuilds leave
+/// that cone falls back to every Lean file and is never reused; and what
+/// each claim's proofs used is checked against what is bound.
+fn finalize(
+    root: &Path,
+    file: &ClaimsFile,
+    mut changed: BTreeMap<String, Vec<String>>,
+    rebuilt: &BTreeMap<String, Vec<String>>,
+    uses: &BTreeMap<String, BTreeSet<String>>,
+) -> Result<Finalized> {
+    let mut sources = read_sources(root, file, changed.clone())?;
+    let mut index = proofs::inputs::Index::new(&sources.borrow());
+    let mut outside: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (mutant, built) in rebuilt {
+        if let Some(files) = changed
+            .get(mutant)
+            .and_then(|c| index.outside_cone(c, built))
+            .filter(|files| !files.is_empty())
+        {
+            outside.insert(mutant.clone(), files);
+        }
+    }
+    if !outside.is_empty() {
+        for mutant in outside.keys() {
+            changed.remove(mutant);
+        }
+        sources.changed = changed;
+        index = proofs::inputs::Index::new(&sources.borrow());
+    }
+    let inputs: Vec<BTreeMap<String, String>> = file
+        .claim
+        .iter()
+        .map(|claim| proofs::inputs::claim_inputs(claim, &sources.borrow(), &index))
+        .collect();
+    let uses = file
+        .claim
+        .iter()
+        .zip(&inputs)
+        .map(|(claim, now)| {
+            let bound: BTreeSet<String> = now
+                .keys()
+                .filter_map(|k| k.strip_prefix("lean:").map(str::to_owned))
+                .collect();
+            let used: Vec<String> = claim
+                .theorems
+                .iter()
+                .chain(&claim.witness)
+                .chain(&claim.necessity)
+                .filter_map(|t| uses.get(t))
+                .flatten()
+                .cloned()
+                .collect();
+            index.unbound_uses(&used, &bound)
+        })
+        .collect();
+    Ok(Finalized {
+        inputs,
+        outside,
+        uses,
+    })
 }
 
 /// A snapshot of `HEAD` in a private directory, removed on drop.
@@ -380,8 +546,12 @@ fn read_claims(root: &Path) -> Result<ClaimsFile> {
 }
 
 /// Each claim's current inputs, in the order of the claims.
-fn current_inputs(root: &Path, file: &ClaimsFile) -> Result<Vec<BTreeMap<String, String>>> {
-    let sources = read_sources(root, file)?;
+fn current_inputs(
+    root: &Path,
+    file: &ClaimsFile,
+    changed: BTreeMap<String, Vec<String>>,
+) -> Result<Vec<BTreeMap<String, String>>> {
+    let sources = read_sources(root, file, changed)?;
     let index = proofs::inputs::Index::new(&sources.borrow());
     Ok(file
         .claim
@@ -400,9 +570,12 @@ fn run_in(
     let root = ws.root();
     let file = read_claims(root)?;
     let before = fingerprints(ws, &file)?;
-    let inputs = current_inputs(root, &file)?;
-    let check_inputs = check_inputs(ws, &file, &inputs)?;
     let previous = committed_record(live_root)?;
+    let inputs = current_inputs(
+        root,
+        &file,
+        changed_of(previous.as_ref().and_then(RecordFile::result)),
+    )?;
     // What would refuse the record is known before the gate starts (#77):
     // refuse now instead of after a full run. A run that records nothing
     // only warns.
@@ -510,6 +683,7 @@ fn run_in(
                 | Event::Total { .. }
                 | Event::Premises { .. }
                 | Event::Establishes { .. }
+                | Event::Uses { .. }
                 | Event::Subject { .. } => {}
             }
             true
@@ -595,9 +769,74 @@ fn run_in(
             .extend(plan.carried.iter().map(proofs::MutantResult::event));
     }
 
+    // What the gate reported about each mutant's change and rebuilds (#92)
+    // and about what each proof uses (#94), against what was bound.
+    let mut results: Vec<Vec<proofs::MutantResult>> = file
+        .claim
+        .iter()
+        .map(|claim| {
+            stamped(
+                report.mutant_results(&claim.mutants),
+                plan.as_ref().map_or(&[], |p| p.carried.as_slice()),
+                commit.as_deref(),
+            )
+        })
+        .collect();
+    let rebuilt: BTreeMap<String, Vec<String>> = report
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            Event::Mutant {
+                mutant,
+                rebuilt: Some(rebuilt),
+                ..
+            } => Some((mutant.clone(), rebuilt.clone())),
+            _ => None,
+        })
+        .collect();
+    let changed_now: BTreeMap<String, Vec<String>> = results
+        .iter()
+        .flatten()
+        .filter_map(|r| r.changed.clone().map(|c| (r.mutant.clone(), c)))
+        .collect();
+    let finished = if own {
+        finalize(root, &file, changed_now, &rebuilt, &report.uses())?
+    } else {
+        Finalized {
+            inputs: inputs.clone(),
+            outside: BTreeMap::new(),
+            uses: vec![Vec::new(); file.claim.len()],
+        }
+    };
+    for (mutant, files) in &finished.outside {
+        eprintln!(
+            "tauten: warning: mutant `{mutant}` rebuilt {} file(s) outside its import cone ({}): its import cone is not shown complete, so it is never reused",
+            files.len(),
+            files.join(", ")
+        );
+        for result in results.iter_mut().flatten().filter(|r| r.mutant == *mutant) {
+            result.changed = None;
+        }
+    }
+    for (claim, missing) in file.claim.iter().zip(&finished.uses) {
+        for declaration in missing {
+            eprintln!(
+                "tauten: warning: {} `{}`: its proof uses `{declaration}`, which the scanner did not bind: the claim is re-calibrated on every ship run (a defect of the scanner: please report it)",
+                claim.file, claim.function
+            );
+        }
+    }
+    let inputs = finished.inputs;
+    let check_inputs = check_inputs(ws, &file, &inputs)?;
     let mut records = Vec::new();
     let mut resolved: BTreeMap<String, (Option<String>, Option<Record>)> = BTreeMap::new();
-    for ((claim, inputs), check_inputs) in file.claim.iter().zip(inputs).zip(check_inputs) {
+    for (((claim, inputs), check_inputs), (results, missing)) in file
+        .claim
+        .iter()
+        .zip(inputs)
+        .zip(check_inputs)
+        .zip(results.into_iter().zip(finished.uses))
+    {
         if let Some(inherit) = claim.inherit.as_deref().and_then(proofs::Inherit::parse) {
             let (locked, shipped) = match resolved.get(&inherit.krate) {
                 Some(found) => found.clone(),
@@ -625,6 +864,25 @@ fn run_in(
         let fingerprint = before.get(&claim.krate).cloned().unwrap_or_default();
         // What the gate reported it ran, beside the tree's inputs (#91).
         let mut recorded_inputs = proofs::inputs::recordable(&inputs);
+        // What this run found the bindings to lack: recorded, never
+        // current, so the proved `binding::fresh` finds the claim (or the
+        // mutant) stale on every later run.
+        recorded_inputs.extend(missing.iter().map(|d| {
+            (
+                format!("{}uses:{d}", proofs::inputs::UNBOUND),
+                "used by a proof, not bound".to_owned(),
+            )
+        }));
+        for mutant in finished
+            .outside
+            .keys()
+            .filter(|m| claim.mutants.contains(m))
+        {
+            recorded_inputs.insert(
+                format!("{}exact:{mutant}", proofs::inputs::UNBOUND),
+                "rebuilt outside its import cone".to_owned(),
+            );
+        }
         recorded_inputs.extend(
             report
                 .tools()
@@ -639,11 +897,7 @@ fn run_in(
             fingerprint,
             inputs: recorded_inputs,
             check_inputs,
-            mutant_results: stamped(
-                report.mutant_results(&claim.mutants),
-                plan.as_ref().map_or(&[], |p| p.carried.as_slice()),
-                commit.as_deref(),
-            ),
+            mutant_results: results,
         });
     }
     let stdout = io::stdout();
@@ -1158,6 +1412,8 @@ fn record_partial(
         broken,
         direct,
         dependent,
+        changed,
+        ..
     } = event
     else {
         return false;
@@ -1176,6 +1432,7 @@ fn record_partial(
         broken: broken.clone(),
         direct: direct.clone(),
         dependent: dependent.clone(),
+        changed: changed.clone(),
         source: None,
         observed_at: None,
     };
@@ -1220,8 +1477,12 @@ fn holds(recorded: &BTreeMap<String, String>, now: &BTreeMap<String, String>) ->
 pub fn plan(ws: &Loaded) -> Result<ExitCode> {
     let root = ws.root();
     let file = read_claims(root)?;
-    let inputs = current_inputs(root, &file)?;
     let previous = committed_record(root)?;
+    let inputs = current_inputs(
+        root,
+        &file,
+        changed_of(previous.as_ref().and_then(RecordFile::result)),
+    )?;
     println!(
         "ship plan for {} (working tree; nothing is started or written)",
         root.display()
@@ -1335,6 +1596,15 @@ fn moved_input(
     }
     if let Some(key) = now.keys().find(|k| k.starts_with(proofs::inputs::UNBOUND)) {
         return Some(format!("unbound input `{key}`"));
+    }
+    // What the recording run itself found incomplete (#92, #94).
+    if let Some(key) = recorded
+        .keys()
+        .find(|k| k.starts_with(proofs::inputs::UNBOUND))
+    {
+        return Some(format!(
+            "the recording run found the binding incomplete (`{key}`)"
+        ));
     }
     let keys: BTreeSet<&String> = recorded.keys().chain(now.keys()).collect();
     let first = keys.into_iter().find(|k| recorded.get(*k) != now.get(*k));
@@ -1571,6 +1841,7 @@ fn run_extract(root: &Path, only: Option<&str>) -> Result<ExtractRun> {
             | Event::Premises { .. }
             | Event::Establishes { .. }
             | Event::Tool { .. }
+            | Event::Uses { .. }
             | Event::Mutant { .. } => None,
         })
     });
@@ -1908,7 +2179,14 @@ fn current_check_inputs(ws: &Loaded) -> Result<InputsByClaim> {
     let Ok(file) = ClaimsFile::parse(&text) else {
         return Ok(BTreeMap::new());
     };
-    let sources = read_sources(root, &file)?;
+    let changed = changed_of(
+        committed_record(root)
+            .ok()
+            .flatten()
+            .as_ref()
+            .and_then(RecordFile::result),
+    );
+    let sources = read_sources(root, &file, changed)?;
     let index = proofs::inputs::Index::new(&sources.borrow());
     let inputs: Vec<BTreeMap<String, String>> = file
         .claim
