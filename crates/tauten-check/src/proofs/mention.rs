@@ -68,9 +68,11 @@ fn strip(text: &str) -> Option<(String, bool)> {
     while let Some(ch) = at(i) {
         let next = i.saturating_add(1);
         if ch == '-' && at(next) == Some('-') {
-            while at(i).is_some_and(|x| x != '\n') {
-                i = i.saturating_add(1);
-            }
+            // To the end of the line, whose newline stays; always forward.
+            let end = (i..c.len())
+                .find(|k| c.get(*k) == Some(&'\n'))
+                .unwrap_or(c.len());
+            i = end.max(next);
             out.push(' ');
         } else if ch == '/' && at(next) == Some('-') {
             let mut depth = 1usize;
@@ -121,7 +123,8 @@ fn strip(text: &str) -> Option<(String, bool)> {
                 .is_some_and(|p| p.is_alphanumeric() || p == '_' || p == '\'')
             && let Some(len) = char_literal(&c, i)
         {
-            i = i.saturating_add(len);
+            // A literal is at least one character long.
+            i = i.saturating_add(len.max(1));
             out.push(' ');
         } else {
             out.push(ch);
@@ -432,5 +435,18 @@ mod tests {
         assert!(!in_scope(&scope, "elpers"));
         assert!(!in_scope(&scope, "sub_kernel"));
         assert!(!in_scope(&BTreeSet::new(), "helpers"));
+    }
+    #[test]
+    fn comment_and_prime_edge_cases() {
+        let scope = |t: &str| -> Vec<String> { scan(t).scope.into_iter().collect() };
+        // A comment on the line of an `open` does not end the line.
+        assert_eq!(scope("open A /- c -/ B"), vec!["A", "B"]);
+        // A prime after a letter or underscore is part of the name, whatever follows.
+        assert_eq!(names("x'y' z"), vec!["x'y'", "z"]);
+        assert_eq!(names("_'a' z"), vec!["_'a'", "z"]);
+        // Three quotes in a row are no character literal.
+        assert_eq!(names("a ''' b"), vec!["a", "'''", "b"]);
+        // A character literal is skipped whole, and a line comment ends at its newline.
+        assert_eq!(names("a 'x' b -- c\nd"), vec!["a", "b", "d"]);
     }
 }
