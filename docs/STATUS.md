@@ -1,11 +1,42 @@
 # Status
 
-Updated 2026-11-29. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
+Updated 2026-11-30. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
-0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1 and 0.2.2 are on crates.io; the site is at tauten.dev. Benchmark: no
+0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2 and 0.3.0 are on crates.io; the site is at tauten.dev. Benchmark: no
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
+
+## 0.4.0
+
+- **Subsumption under the allocation bound: exercised** (#89).
+`fixtures/proofs-subsume` has a recorded gate run: 4 of 7 claims proved, 2
+proved under the named assumption `ALLOC.object-size`, whose sites are
+reported "subsumed under" and counted apart (`tests/proofs.rs`). Kernel
+`outcome::total_ok`, `subsume::ground` and `subsume::credit` are proved
+(13 theorems, 11 mutants) in tauten's own record, 71 of 71 claims, 138
+mutants. Not yet run on an adopter: the RFC's trial on a copy of Strop's
+kernel (20 obligations in `intervals.rs`).
+- **Subject-bound stamps: implemented and proved** (#96). Kernel
+`stamp::verify` and `advance` (9 theorems, 6 mutants); `Marked` replaces
+`Versioned`; the example `Counter` in `tauten-proof-instances` proves that
+other subjects and other incarnations are refused. The Strop boundary trial
+that waits on it is #110.
+- **Persisted-shape lock and TAU-R005: exercised** (#113). On a disposable
+copy of Gripsack at the commit before its 0.59 receipt regression
+(`0ecafe30~1`), two entries were declared: `PackageReceipt` alone, and
+`PackageReceipt` with `CondaRuntimeReceipt` and `SystemRuntime`, the types
+its fields reach. `--record` locked both (0.1 s). Applying the regressing
+commit (`SystemRuntime` gains the defaulted `required_by`) made the second
+entry `changed (item:…/conda/validate.rs::SystemRuntime)`, `persisted`
+exit 1, `--record` refused, and `check --structure-only` report one
+`TAU-R005` error; `--accept --disposition migrated` cleared it. The first
+entry stayed current: the scanner does not see the definition of a field's
+type unless it is declared, as documented.
+- **TAU-H002 (kernel-scoped overflow checks): rejected at step 1** (#88).
+A package override traps only non-generic, non-inlined code of the crate
+(rustc 1.98.0, with and without LTO), so the rule would be unsound; the
+TAU-H001 explanation documents the override with that limit.
 
 ## 0.3.0 (2026-11-29)
 

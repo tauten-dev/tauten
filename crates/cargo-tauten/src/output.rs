@@ -80,7 +80,13 @@ pub fn print(diags: &[Diagnostic], options: &Options<'_>) -> Result<()> {
             (Some(f), _, _) => f.clone(),
             _ => String::from("<workspace>"),
         };
-        writeln!(out, "  --> {location} ({} crate `{}`)", tier, d.krate)?;
+        // A workspace-scope finding (a record, the profile, the persisted
+        // lock) belongs to no crate.
+        if d.krate.is_empty() && d.tier.is_none() {
+            writeln!(out, "  --> {location} (workspace)")?;
+        } else {
+            writeln!(out, "  --> {location} ({} crate `{}`)", tier, d.krate)?;
+        }
         if let Some(rule) = &d.rule {
             writeln!(out, "  = rule: {rule} (decided by {:?})", d.enforced_by)?;
         }

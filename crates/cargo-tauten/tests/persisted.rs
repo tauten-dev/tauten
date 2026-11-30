@@ -105,7 +105,13 @@ mod persisted {
             "{messages:?}"
         );
         let human = tauten(&["check", "--structure-only"], &fixtures("rej-persisted"));
-        assert!(String::from_utf8_lossy(&human.stdout).contains("error[TAU-R005]"));
+        let text = String::from_utf8_lossy(&human.stdout);
+        assert!(text.contains("error[TAU-R005]"), "{text}");
+        // A workspace-scope finding names no crate.
+        assert!(
+            text.contains("--> tauten-persisted.lock (workspace)"),
+            "{text}"
+        );
         let (messages, code) = r005(&fixtures("persisted"));
         assert_eq!((messages.len(), code), (0, Some(0)));
         // Both ways to read the declarations agree: status is the exit code.

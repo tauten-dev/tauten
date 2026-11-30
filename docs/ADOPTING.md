@@ -20,7 +20,7 @@ toolchain it is built for (`rust-version` in the workspace `Cargo.toml`).
 
 ```console
 $ rustup toolchain install 1.98.0 --profile minimal --component clippy
-$ cargo +1.98.0 install --locked --version 0.3.0 cargo-tauten
+$ cargo +1.98.0 install --locked --version 0.4.0 cargo-tauten
 $ git clone --quiet . ../tauten-trial && cd ../tauten-trial   # disposable checkout
 $ cargo +1.98.0 tauten init                                   # preview the tier plan; writes nothing
 $ cargo +1.98.0 tauten check --structure-only --no-baseline \
@@ -82,7 +82,7 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   the active `clippy-driver` is from another Rust release.
 
   ```console
-  $ V=0.3.0; URL=https://github.com/tauten-dev/tauten/releases/download/v$V
+  $ V=0.4.0; URL=https://github.com/tauten-dev/tauten/releases/download/v$V
   $ curl -fsSLO $URL/SHA256SUMS
   $ curl -fsSLO $URL/cargo-tauten-$V-x86_64-unknown-linux-musl.tar.gz
   $ sha256sum -c --ignore-missing SHA256SUMS

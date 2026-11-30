@@ -112,7 +112,9 @@
 ### Changed
 
 - TAU-H001 explanation documents the package override `[profile.release.package.<crate>] overflow-checks = true` as an adopter-side option tauten does not check, with its measured limit (#88): generic and `#[inline]` code takes the instantiating crate's setting, so the proposed kernel-scoped rule TAU-H002 was not built (RFC `2026-11-30-kernel-overflow-checks`, decision log).
-
+- Human output: a workspace-scope finding (TAU-R003 on the proof record,
+  TAU-R004 on the agent profile, TAU-R005 on the persisted lock) is located
+  as `(workspace)` instead of `(untiered crate ``)`.
 
 ## 0.3.0 (2026-11-29)
 

@@ -27,7 +27,7 @@ What each milestone gives each adopter:
 | Gripsack | Two of the conditions it set for revisiting a kernel-only gate ([#89](https://github.com/tauten-dev/tauten/issues/89) here, `--package` in 0.3.0); the lock it asked for on persisted shapes ([#113](https://github.com/tauten-dev/tauten/issues/113)) | The harness for its managed-block trial ([#106](https://github.com/tauten-dev/tauten/issues/106)) | Nothing it must do: it keeps its native gate |
 | Strop | 20 obligations in `intervals.rs` can be subsumed under the allocation bound ([#89](https://github.com/tauten-dev/tauten/issues/89)); a stamp that refuses the wrong buffer ([#96](https://github.com/tauten-dev/tauten/issues/96), then [#110](https://github.com/tauten-dev/tauten/issues/110)) | The harness for its headless edit trial ([#105](https://github.com/tauten-dev/tauten/issues/105)) | Nothing it must do |
 
-## 0.4.0 (next)
+## 0.4.0 (released 2026-11-30)
 
 [Live pickup order](https://github.com/tauten-dev/tauten/milestone/10).
 
