@@ -2,7 +2,7 @@
 rfc: "2026-11-27-executable-property-playground"
 title: "Executable property-testing playground"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - codex
   - fable
@@ -460,3 +460,66 @@ Each has the default the owner accepted on 2026-11-30.
   steps), well under the two minutes allowed. Run in the gate container (read-only snapshot, non-root, warm
   cache) the playground step, with its `cargo deny` and `tauten check`, took 35 seconds
   wall clock from a cold container start, 17 of them for the build and the 27 tests.
+- 2026-11-30: Delivery step 3 implemented (#112): the ship-planner trial
+  (`implementation: complete` for steps 1 to 3; steps 4 to 6 stay later and
+  are tracked by their own issues). Where it lives: `playground/scenarios`
+  (`src/ship.rs` the adapter, `src/planted.rs` the tools under test,
+  `tests/ship_trial.rs` the campaign and its controls), not in
+  `crates/cargo-tauten/tests`: the planted defects must not exist in a shipped
+  crate, the runner stays unpublished, and the trial reuses the runner's
+  verdict path (`evaluate`, therefore `campaign::seen`, `campaign::keep`,
+  `control::admit`, `binding::fresh`), which the stand-in gate of
+  `tests/ship.rs` does not have. Property: `--level ship` from the previous
+  record equals `--level full` on the same tree, compared as claim identity
+  (function, file), outcome, badge, assumptions, theorems, and per mutant its
+  status, broken theorems and exact `direct` witnesses (read by a Python
+  projection of `claims.json`, so the playground has no JSON dependency). The
+  generated project is the repository's `fixtures/proofs-subsume` crate with
+  a generated translation (one to three extracted files, declarations calling
+  each other across files), one to three claims, one or two mutants each
+  (defined in `claims.toml` or left to the gate, exact or not) and a kill
+  table computed from the model: what a mutant's result depends on is the
+  closure of the claim's function, its proof file and its definition (or the
+  gate's private setting when undefined; every Lean file when exact). Edits
+  (one to four per case): change a body, move a declaration between files,
+  change or define or undefine a mutant, change the gate's private setting,
+  change a proof file, an unrelated Lean file or the toolchain pin. A case
+  chains the ship runs on their own records. Negative controls, as the
+  issue's Exit allows without a test-only hook in the shipped crates: not a
+  feature, cfg or variable of the shipped code, but text patches applied to a
+  copy of the sources under the target directory and built there in its own
+  target directory (a shared one mixes the copy's workspace crates with the
+  real ones, because Cargo names a member's artifacts by its path relative to
+  the workspace; this was found when the first version let the copy
+  overwrite the real binary). In the copy only, `TAUTEN_PLANT=pre79` makes a
+  claim's `lean:` inputs those of the one extracted file its function is in,
+  `pre80` fingerprints an unknown mutant definition as the empty text. A
+  patch that no longer applies exactly once fails the trial's build. The
+  no-op control is the adapter's validity rule: a case with an edit that
+  changes no rendered byte is rejected (`Case::Reject`), a campaign that only
+  generates such cases never passes (tested), and removing the negative
+  controls reports `uncalibrated` (tested). Results (docker gate container,
+  seed 112, 60 cases): the shipped planner passed 60 executed cases (15
+  rejected); the pre-#79 defect was found at its 10th case and reduced in 31
+  shrink steps to 10 lines (two files; a root declaration in one file calling a
+  helper in the other; one `body` edit of the helper); the pre-#80 defect was
+  found at its 8th case and reduced in 51 shrink steps to 14 lines (one
+  undefined mutant and an edit of the gate's private setting for it; two
+  unrelated claims remain because an edit addresses claims by index). Both
+  reproducers replay (fail the planted copy, pass the shipped binary) in
+  fresh environments. Gate time: the five trial tests take about 55 to 62
+  seconds, of which the campaign about 45 and the build of the planted copy
+  one to eleven (warm and cold dependency cache), against the five minutes
+  allowed. Adapter size: `src/ship.rs` 900 lines (model, rendering, kill table,
+  stand-in gate, projection, generators, text encoding, executor) and
+  `src/planted.rs` 180, against the queue example's 200 and 100; the tests
+  280. Runner APIs the trial needed that the queue example did not use:
+  `Adapter::setup` (materializing the project), `Target::env` carrying `PATH`,
+  `CARGO_HOME` and `RUSTUP_HOME` for the tool under test, one target program
+  used by two controls with different variables, and `run_one` for replaying a
+  reproducer on a second target. No change to the runner's code was needed.
+  Limits found: a reproducer addressing parts by index cannot drop the parts
+  before the one it uses, so it is small but not minimal; a rejection rate of
+  about one case in four comes from edits that change nothing. Tested
+  evidence only: no claim, no badge; `proofs/TRUST.md` names the trial as how
+  the ship planner's shell steps are tested.
