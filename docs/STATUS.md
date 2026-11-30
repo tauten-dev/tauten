@@ -7,7 +7,7 @@ real input in this repository, and the evidence is named. Versions 0.0.1
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
 
-## 0.6.0
+## 0.6.0 (2026-11-30)
 
 - **Record provenance: proved and exercised** (#85). Kernel
 `provenance::meets` (`proofs/Tauten/Provenance.lean`: `meets_full_iff`,

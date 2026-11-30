@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.6.0)
+## 0.6.0 (2026-11-30)
 
 RFC `2026-11-30-record-provenance-and-ship-bindings`, steps 1 to 5 (#85,
 #91, #94, #92).
@@ -53,7 +53,10 @@ RFC `2026-11-30-record-provenance-and-ship-bindings`, steps 1 to 5 (#85,
   `Audit.lean` and tauten's own print `USES <theorem>: [...]`: the extracted
   declarations in the transitive closure of the constants of the theorem's
   checked proof term (followed through definitions and theorems of the
-  extracted and proof libraries). A gate may report them as `{"theorem":
+  extracted and proof libraries). Auxiliary declarations (`f._proof_1`,
+  `f.match_1`), which Lean shares between identical definitions, are
+  followed but not reported. On tauten's own 75 claims the control reports
+  no miss. A gate may report them as `{"theorem":
   "...", "uses": [...]}` lines (the stock `gate.py` and `proofs/report.py`
   do). On every recording run `cargo tauten proofs` checks them against the
   claim's bound `lean:` inputs, with the proved `registry::conserves`; a
