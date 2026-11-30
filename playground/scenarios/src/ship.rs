@@ -332,8 +332,11 @@ impl Model {
                     .map(move |(j, m)| format!("{} {}", Self::mutant_name(c, j), m.private))
             })
             .collect();
-        out.insert("proofs/private.txt".to_string(), private.join("\n"));
-        out.insert("proofs/kills.json".to_string(), self.kills());
+        // A definition tauten cannot see: outside `proofs/`, whose files are
+        // gate inputs since #91 (a mutant defined in a module `mutants.py`
+        // imports is the real case, #78).
+        out.insert("private.txt".to_string(), private.join("\n"));
+        out.insert("kills.json".to_string(), self.kills());
         out
     }
 
@@ -593,11 +596,15 @@ fn model_strategy() -> BoxedStrategy<Model> {
 }
 
 /// The stand-in gate: reports every stage and theorem as passing, then one
-/// result per selected mutant from `proofs/kills.json`.
+/// result per selected mutant from `kills.json`. The kill table is the
+/// stand-in for Lean and lives outside `proofs/`, whose files are gate inputs
+/// (#91); the gate reports one fixed tool identity, without which nothing is
+/// reused.
 const GATE: &str = r#"import json, sys, tomllib
 c = tomllib.load(open("proofs/claims.toml", "rb"))
-table = json.load(open("proofs/kills.json"))
+table = json.load(open("kills.json"))
 def e(**f): print("TAUTEN-PROOFS " + json.dumps(f), flush=True)
+e(tool="gate-image", identity="sha256:trial")
 for s in ("tools", "extract", "drift", "build"): e(stage=s, status="ok")
 seen = set()
 for k in c["claim"]:
