@@ -2,7 +2,7 @@
 rfc: "2026-11-27-executable-property-playground"
 title: "Executable property-testing playground"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - codex
   - fable

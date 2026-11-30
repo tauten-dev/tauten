@@ -147,7 +147,9 @@ dependency allowlist (T003), `no_std` (K003), overflow checks (H001),
 which compiler messages are findings, rule applicability to test targets
 and the exit verdict (`compiler::kept`, `applies`, `passes`), the baseline
 ratchet (R001), claim conservation (R002), proof subsumption, outcomes,
-badges and admission of a set of checks. Compiler-enforced: the
+badges, admission of a set of checks and (experimental, #103) what a
+campaign of generated cases showed (`campaign::seen`, `keep`,
+`calibrated`). Compiler-enforced: the
 capability, evidence, permit and refinement types (compile-fail tests in
 `crates/tauten/tests/ui`). The stamp comparison is proved
 (`stamp::verify`: a stamp is accepted only by a subject whose subject,
@@ -180,6 +182,38 @@ The scanner (`syn`, `tauten_check::persisted`), the reader of `Cargo.lock`
 and the writer of the lock are tested, not proved. A disposition is a
 statement by whoever recorded it, reviewed in the lock's diff; tauten does
 not check that it is true. Conservation is relative to the committed lock.
+
+## The executable property playground (#103, experimental)
+
+`crates/tauten-check-kernel/src/campaign.rs` is proved (`seen`: a campaign
+passes exactly when some case passed and every case passed or was rejected,
+so no cases and only rejections never pass, and a timeout, a missing tool or
+a broken case decides neither a pass nor a named failure; `keep`: a shrink
+candidate replaces the reproducer exactly when it fails the same property,
+and infrastructure aborts; `calibrated`: exactly when some required control
+expects a failure). The runner in `playground/scenarios` only gathers facts
+and calls those functions plus `control`, `binding` and `badge`; its result
+is `Tested`, never `Proved`. Tested, not proved (the control matrix in
+`playground/scenarios/tests/scenarios.rs` exercises each):
+
+- Proptest's generation and shrink trees, and the traversal that offers each
+  candidate to `campaign::keep`.
+- The project's generators, setup and oracle: whether the oracle states the
+  right law.
+- Turning a process result into a `Case` (deadline hit, spawn error, output
+  limit, exit status as an observation), and two runner adjustments that only
+  move toward caution: an exhausted rejection budget is never read as a pass
+  or an empty result, and a failure that does not reproduce in a fresh
+  environment is read as a failure for another reason, never a named one.
+- The record's serialization, and the 64-bit FNV digests of the target and
+  the adapter (they identify, they do not authenticate).
+- Every OS interaction: the per-case directories with empty HOME, XDG and
+  TMP, cleanup, argv arrays, the deadline and output limit, and the
+  process-group kill (a descendant that leaves the group is outside the
+  guarantee; the named process-group assumption of #26). The default run is
+  inside the gate container; a run on the host is an explicit opt-in for
+  trusted tools. A temporary directory is not isolation, and the output
+  limit is not a filesystem quota.
 
 ## What tauten's own proofs additionally trust
 
