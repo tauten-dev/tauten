@@ -91,7 +91,7 @@ pub struct Amend {
 }
 
 /// The `[gate]` table.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GateConfig {
     /// The command `cargo tauten proofs` runs from the workspace root.
@@ -113,6 +113,23 @@ pub struct GateConfig {
     /// files under `proofs/`, as `gate:<path>` inputs (#91).
     #[serde(default)]
     pub code: Vec<String>,
+}
+
+/// Printed as the derive would, with `code` only when it is set: the text is
+/// an input of every claim (`toolchain`, and `gate` for `check`), so a table
+/// that lists no code keeps the inputs it had before `code` existed.
+impl std::fmt::Debug for GateConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut out = f.debug_struct("GateConfig");
+        out.field("command", &self.command)
+            .field("crates", &self.crates)
+            .field("extract", &self.extract)
+            .field("try_", &self.try_);
+        if !self.code.is_empty() {
+            out.field("code", &self.code);
+        }
+        out.finish()
+    }
 }
 
 /// One `[[claim]]`: a Rust function and what is proved about it.

@@ -12,6 +12,8 @@ command = ["sh", "proofs/run.sh"]
 extract = ["sh", "proofs/run.sh", "sh", "/repo/proofs/container.sh", "sh", "proofs/gate.sh", "--extract-only"]
 try = ["sh", "proofs/run.sh", "sh", "/repo/proofs/container.sh", "sh", "proofs/gate.sh", "--only-mutants"]
 crates = ["crates/tauten-check-kernel", "crates/tauten-proof-instances"]
+# Gate files outside proofs/: bound by a ship run (#91).
+code = ["compose.proofs.yaml"]
 
 [[claim]]
 crate = "tauten-check-kernel"

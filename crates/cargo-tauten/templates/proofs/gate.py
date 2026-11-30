@@ -55,6 +55,25 @@ def emit(**fields) -> None:
     print("TAUTEN-PROOFS " + json.dumps(fields, sort_keys=True), flush=True)
 
 
+def tools_report() -> None:
+    """Print what the gate runs on (`tool` lines), before the `tools` stage:
+    the image ID `proofs/run.sh` resolved, and the versions of Lean, Charon
+    and Aeneas. A ship-level run reuses recorded kills only while these are
+    the recorded ones."""
+    image = os.environ.get("TAUTEN_PROOFS_IMAGE_ID")
+    if image:
+        emit(tool="proofs-image", identity=image)
+    for name, command in (("lean", ["lean", "--version"]), ("charon", ["charon", "version"]),
+                          ("aeneas", ["aeneas", "-version"])):
+        try:
+            text = subprocess.run(command, capture_output=True, text=True, check=False).stdout
+        except OSError:
+            continue
+        text = " ".join(text.split())
+        if text:
+            emit(tool=name, identity=text)
+
+
 def log(text: str) -> None:
     print(f"[{int(time.time() - STARTED)}s] {text}", file=sys.stderr, flush=True)
 
@@ -179,6 +198,7 @@ def extract_only(only: str | None) -> int:
     if missing:
         emit(stage="tools", status="missing", detail=f"not on PATH: {', '.join(missing)}")
         return 3
+    tools_report()
     emit(stage="tools", status="ok")
     plan()
     failed = 0
@@ -443,6 +463,7 @@ def gate(only: set[str] | None = None) -> int:
     if missing:
         emit(stage="tools", status="missing", detail=f"not on PATH: {', '.join(missing)}")
         return 3
+    tools_report()
     emit(stage="tools", status="ok")
     jobs, threads = plan()
 

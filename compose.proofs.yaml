@@ -29,6 +29,7 @@ services:
     # the CPU allocation.
     environment:
       - TAUTEN_MUTANT_JOBS
+      - TAUTEN_PROOFS_IMAGE_ID
       - LEAN_NUM_THREADS
     # Network stays on: in a fresh container Charon builds its full-MIR
     # sysroot (`miri setup`), which fetches crates from crates.io. The
