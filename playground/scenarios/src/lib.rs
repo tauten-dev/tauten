@@ -16,9 +16,11 @@
 
 pub mod engine;
 pub mod env;
+pub mod planted;
 pub mod proc;
 pub mod queue;
 pub mod record;
+pub mod ship;
 
 /// Lowercase hexadecimal of `bytes`.
 #[must_use]
