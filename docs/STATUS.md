@@ -7,7 +7,7 @@ real input in this repository, and the evidence is named. Versions 0.0.1
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
 
-## 0.5.0
+## 0.5.0 (2026-11-30)
 
 - **Campaign verdicts in the kernel: proved** (#103). `campaign::seen`,
 `keep` and `calibrated` (10 theorems in `proofs/Tauten/Campaign.lean`, 7
