@@ -457,4 +457,6 @@ Each has the default the owner accepted on 2026-11-30.
   real. Gate time: the runner's 27 tests take about 8 seconds (the matrix
   runs 60 cases of the correct queue, 1 each of the defect and the no-op,
   about 4 seconds; the defect reduces to `push 0; push 1; pop` in 32 shrink
-  steps), well under the two minutes allowed.
+  steps), well under the two minutes allowed. Run in the gate container (read-only snapshot, non-root, warm
+  cache) the playground step, with its `cargo deny` and `tauten check`, took 35 seconds
+  wall clock from a cold container start, 17 of them for the build and the 27 tests.
