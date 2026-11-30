@@ -41,8 +41,11 @@ c = tomllib.load(open("proofs/claims.toml", "rb"))
 table = json.load(open("proofs/kills.json")) if os.path.exists("proofs/kills.json") else {}
 def e(**f): print("TAUTEN-PROOFS " + json.dumps(f), flush=True)
 for s in ("tools", "extract", "drift", "build"): e(stage=s, status="ok")
+seen = set()
 for k in c["claim"]:
     for t in k["theorems"] + ([k["witness"]] if "witness" in k else []):
+        if t in seen: continue
+        seen.add(t)
         e(theorem=t, status="ok")
         e(theorem=t, premises=k.get("assumes", []))
     if "witness" in k: e(theorem=k["witness"], establishes=k["assumes"])
@@ -251,7 +254,15 @@ e(stage="mutants", status="ok")
         names.iter().map(|s| (*s).to_owned()).collect()
     }
 
-    const ALL: [&str; 4] = ["guard-dropped", "quadruple", "second-value", "stored-wins"];
+    const ALL: [&str; 7] = [
+        "drops-value",
+        "guard-dropped",
+        "pushes-twice",
+        "quadruple",
+        "second-value",
+        "skip-two",
+        "stored-wins",
+    ];
 
     /// Kill the host (cargo-tauten itself) after the gate's first `k` mutant
     /// events (`proofs/die_after`).
@@ -282,7 +293,7 @@ e(stage="mutants", status="ok")
         assert!(out.status.success(), "{out:?}");
         let ran = p.ran();
         assert_eq!(ran.len(), 1, "{ran:?}");
-        assert_eq!(ran[0].len(), 2, "only the unfinished mutants: {ran:?}");
+        assert_eq!(ran[0].len(), 5, "only the unfinished mutants: {ran:?}");
         assert!(
             String::from_utf8_lossy(&out.stderr).contains("resuming an interrupted run"),
             "{}",
@@ -688,7 +699,7 @@ def main():
         let out = p.tauten(&["proofs", "--level", "ship", "--plan"]);
         let text = String::from_utf8_lossy(&out.stdout).into_owned();
         assert_eq!(out.status.code(), Some(0), "{text}");
-        assert!(text.contains("1 stale, 3 fresh"), "{text}");
+        assert!(text.contains("1 stale, 6 fresh"), "{text}");
         assert!(
             text.contains("  stale  ") && text.contains("input `"),
             "{text}"
@@ -696,7 +707,14 @@ def main():
         assert_eq!(plan_lines(&text, "run"), set(&["second-value"]), "{text}");
         assert_eq!(
             plan_lines(&text, "reuse"),
-            set(&["guard-dropped", "quadruple", "stored-wins"]),
+            set(&[
+                "drops-value",
+                "guard-dropped",
+                "pushes-twice",
+                "quadruple",
+                "skip-two",
+                "stored-wins"
+            ]),
             "{text}"
         );
         assert!(text.contains("refusals: none"), "{text}");

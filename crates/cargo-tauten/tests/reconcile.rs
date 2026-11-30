@@ -66,8 +66,11 @@ mod reconcile {
 c = tomllib.load(open("proofs/claims.toml", "rb"))
 def e(**f): print("TAUTEN-PROOFS " + json.dumps(f))
 for s in ("tools", "extract", "drift", "build"): e(stage=s, status="ok")
+seen = set()
 for k in c["claim"]:
     for t in k["theorems"] + ([k["witness"]] if "witness" in k else []):
+        if t in seen: continue
+        seen.add(t)
         e(theorem=t, status="ok")
         e(theorem=t, premises=k.get("assumes", []))
     if "witness" in k: e(theorem=k["witness"], establishes=k["assumes"])
@@ -243,7 +246,7 @@ e(stage="mutants", status="ok")
         )
         .expect("json");
         assert!(record.get("state").is_none());
-        assert_eq!(record["claims"].as_array().map(Vec::len), Some(4));
+        assert_eq!(record["claims"].as_array().map(Vec::len), Some(7));
     }
 
     #[test]
@@ -302,7 +305,7 @@ e(stage="mutants", status="ok")
                 .matches("subsumed_by\":\"Proofs")
                 .count()
         };
-        assert_eq!(subsumed(&root), 3);
+        assert_eq!(subsumed(&root), 5);
         let path = root.join("proofs/claims.json");
         let record: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&path).expect("record")).expect("json");
@@ -319,6 +322,7 @@ e(stage="mutants", status="ok")
                     "detail",
                     "fingerprint",
                     "inputs",
+                    "check_inputs",
                     "mutant_results",
                 ] {
                     o.remove(key);
