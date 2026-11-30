@@ -215,6 +215,21 @@ is `Tested`, never `Proved`. Tested, not proved (the control matrix in
   trusted tools. A temporary directory is not isolation, and the output
   limit is not a filesystem quota.
 
+The ship planner's shell steps (gathering a claim's inputs from the
+translation, the proof files and the mutant definitions; choosing which
+mutants run and carrying the others' recorded results) are tested, not
+proved, and this trial is how: `playground/scenarios/tests/ship_trial.rs`
+runs the shipped `cargo tauten proofs --level ship` against `--level full` on
+generated projects and edit sequences in the gate (#112). It decides nothing
+by itself (the verdicts are the kernel's) and adds no claim and no badge. Its
+limits: the generators reach only what they generate (extracted files of
+plain declarations calling each other, a handful of edit kinds, a kill table
+that stands in for Lean); the oracle's truth table is the adapter's model of
+what a real gate's answer depends on; and a defect outside what the two
+planted historical controls resemble is found only if the generators reach
+it. The planted defects (#79, #80) exist only in a patched copy of the
+sources built for the trial.
+
 ## What tauten's own proofs additionally trust
 
 - Interning in the shell (`baseline::Interned`, `profile::validate`):

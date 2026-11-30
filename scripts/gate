@@ -34,7 +34,9 @@ step "playground: scenario runner tests (executable property playground, #103)"
 # An unpublished package outside the workspace with its own lockfile. Its
 # verdicts are the proved kernel's; its tests exercise the control matrix and
 # every infrastructure result. The tests of steps 1 and 2 may take at most
-# two minutes (RFC 2026-11-27-executable-property-playground).
+# two minutes (RFC 2026-11-27-executable-property-playground); the ship-planner
+# trial (tests/ship_trial.rs, #112) may take at most five. It builds a
+# patched copy of the sources in its own target directory.
 cargo fmt --manifest-path playground/scenarios/Cargo.toml --check
 cargo test --locked --manifest-path playground/scenarios/Cargo.toml
 cargo deny --locked --manifest-path playground/scenarios/Cargo.toml check

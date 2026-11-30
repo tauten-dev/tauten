@@ -21,6 +21,19 @@
   HOME, XDG and TMP, argv arrays, a deadline, an output limit and a
   process-group kill. Every verdict is the kernel's (`campaign`, `control`,
   `binding`, `badge`); the result is `Tested`. Its tests run in the gate.
+- **Ship-planner trial** (#112; `playground/scenarios`, tested evidence only,
+  no new claim or badge): for a generated project (extracted-file layout,
+  cross-file callees, claims, defined and undefined mutants, a kill table
+  read by a stand-in gate) and a generated sequence of edits,
+  `cargo tauten proofs --level ship` from the previous record must equal
+  `--level full` on the same tree (claims, outcomes, badges, assumptions,
+  each mutant's status, broken theorems and exact direct witnesses). The
+  pre-0.2.1 behaviours of #79 (per-file closure of `lean:` inputs) and #80
+  (empty fingerprint for an unknown mutant definition) are planted in a
+  patched copy of the sources, never in the shipped crates, and both are
+  found and reduced to a replayable project and edit; an edit that changes
+  no byte is a rejected case; without those controls the campaign reports
+  `uncalibrated`. It runs in the gate.
 
 ## 0.4.0 (2026-11-30)
 
