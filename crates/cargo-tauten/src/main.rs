@@ -7,6 +7,7 @@ mod generated;
 mod init;
 mod obligations;
 mod output;
+mod persisted;
 mod proofs;
 mod scaffold;
 mod workspace;
@@ -19,6 +20,7 @@ use std::process::ExitCode;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use tauten_check::baseline::{self, Baseline};
+use tauten_check::persisted as persisted_lock;
 use tauten_check::{Diagnostic, Profile, Tier};
 
 #[derive(Parser)]
@@ -208,6 +210,32 @@ enum Command {
         #[arg(long, num_args = 1..)]
         only: Vec<String>,
     },
+    /// The lock on the shape of persisted types (`tauten-persisted.lock`):
+    /// status (exit 1 unless every declared shape is current), `--record`
+    /// for new entries, `--accept` to record what happens to stored bytes
+    /// when a shape changed.
+    Persisted {
+        /// Path to Cargo.toml (default: discover from the current directory).
+        #[arg(long)]
+        manifest_path: Option<PathBuf>,
+        /// Lock the declared entries that are not locked yet; refused while
+        /// a locked entry changed or disappeared.
+        #[arg(long, conflicts_with = "accept")]
+        record: bool,
+        /// Record a disposition for this entry, which changed.
+        #[arg(long, requires_all = ["disposition", "reason"])]
+        accept: Option<String>,
+        /// What happens to the stored bytes: identical, rewritten, migrated
+        /// or retired.
+        #[arg(long, value_parser = parse_disposition, requires = "accept")]
+        disposition: Option<persisted_lock::Disposition>,
+        /// Why; required.
+        #[arg(long, requires = "accept")]
+        reason: Option<String>,
+        /// A pointer that supports the reason (repeatable).
+        #[arg(long, requires = "accept")]
+        evidence: Vec<String>,
+    },
     /// Explain a rule, e.g. `cargo tauten explain TAU-P001`; without an ID, list all rules.
     Explain {
         /// Rule ID.
@@ -239,6 +267,12 @@ enum VerifyLevel {
 enum Format {
     Human,
     Json,
+}
+
+fn parse_disposition(text: &str) -> Result<persisted_lock::Disposition, String> {
+    persisted_lock::Disposition::parse(text).ok_or_else(|| {
+        format!("unknown disposition `{text}` (identical, rewritten, migrated, retired)")
+    })
 }
 
 fn parse_tier(text: &str) -> Result<Tier, String> {
@@ -492,6 +526,27 @@ fn run(cli: Cli) -> Result<ExitCode> {
             let ws = workspace::load(manifest_path.as_deref(), &[])?;
             generated::run(ws.root(), &only)
         }
+        Command::Persisted {
+            manifest_path,
+            record,
+            accept,
+            disposition,
+            reason,
+            evidence,
+        } => {
+            let ws = workspace::load(manifest_path.as_deref(), &[])?;
+            let action = match (accept, disposition, reason) {
+                (Some(name), Some(disposition), Some(reason)) => persisted::Action::Accept {
+                    name,
+                    disposition,
+                    reason,
+                    evidence,
+                },
+                (_, _, _) if record => persisted::Action::Record,
+                (_, _, _) => persisted::Action::Status,
+            };
+            persisted::run(ws.root(), action)
+        }
         Command::Explain { id, markdown } => {
             if markdown {
                 print!("{}", output::rules_markdown(&profile));
@@ -646,6 +701,11 @@ fn check(
     let mut diags = diags;
     diags.extend(proofs::conservation(&root, profile)?);
     diags.extend(init::stale_profile_at(&root, profile)?);
+    // The persisted-shape lock is a workspace-scope rule: a `--package` run
+    // does not run it (it is listed as not run).
+    if selection.is_none() {
+        diags.extend(persisted::check(&root, profile)?);
+    }
     // After the baseline, so it can never absorb it.
     diags.extend(stale);
     if extract {

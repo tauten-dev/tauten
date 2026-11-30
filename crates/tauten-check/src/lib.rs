@@ -11,6 +11,7 @@ pub mod effects;
 pub mod format;
 pub mod generated;
 pub mod manifest;
+pub mod persisted;
 pub mod profile;
 pub mod proofs;
 pub mod scan;

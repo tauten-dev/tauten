@@ -1169,6 +1169,9 @@ mod coverage_tests {
         let profile = Profile::embedded().expect("profile");
         let coverage = coverage(&profile);
         assert!(!coverage.complete);
-        assert_eq!(coverage.not_run, ["TAU-H001", "TAU-T001", "TAU-T002"]);
+        assert_eq!(
+            coverage.not_run,
+            ["TAU-H001", "TAU-R005", "TAU-T001", "TAU-T002"]
+        );
     }
 }

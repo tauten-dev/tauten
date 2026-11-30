@@ -155,3 +155,12 @@ levels = { core = "deny" }
 enforced_by = "tauten"
 why = "w"
 fix = "f"
+
+[[rule]]
+id = "TAU-R005"
+title = "t"
+lints = []
+levels = { core = "deny" }
+enforced_by = "tauten"
+why = "w"
+fix = "f"

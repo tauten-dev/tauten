@@ -136,6 +136,55 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   as before; the next recording run writes version 2, which an older
   `cargo-tauten` refuses by name.
 
+## Persisted shapes (from 0.4.0)
+
+A release that changes the shape of a record written to a store that
+outlives one run, and then cannot read the old stores, passes every test of
+the new code. TAU-R005 asks the question at the change. It is opt-in: a
+project that declares nothing sees nothing.
+
+```toml
+# root Cargo.toml
+[[workspace.metadata.tauten.persisted]]
+name  = "package-receipt"
+items = ["crates/store/src/receipt.rs::PackageReceipt", "crates/store/src/wire.rs"]
+codec = ["serde", "serde_json"]       # versions are taken from Cargo.lock
+```
+
+`path.rs::Item` (or `path.rs::module::Item`) names one item; a path alone
+names every item in the file, which is the way to lock a hand-written codec
+together with the types it encodes.
+
+```console
+$ cargo tauten persisted --record      # writes tauten-persisted.lock; commit it
+$ cargo tauten check                   # TAU-R005 when a declared shape moved
+$ cargo tauten persisted               # status; exit 1 unless every shape is current
+$ cargo tauten persisted --accept package-receipt --disposition migrated \
+      --reason "0.59 reads 0.58 receipts through upgrade_v3" \
+      --evidence crates/store/tests/corpus.rs
+```
+
+- **A disposition is a decision, not a checkbox.** `identical` (the text
+  changed, the bytes did not), `rewritten` (stores are rewritten by the new
+  version before they are read), `migrated` (the new version reads old bytes
+  through a migration) and, for an entry whose declaration was removed,
+  `retired`. A reason is required; evidence is optional. tauten records it
+  and shows it in the lock's diff; it does not check that it is true, and a
+  test that decodes bytes written by the released version stays necessary.
+- **What a change is.** Attributes except doc comments (so every `serde`
+  attribute), generics, and each field or variant in order with its
+  attributes, name and type. Visibility, comments and formatting are not
+  part of it; neither is a function body in the same file, unless the whole
+  file is declared. A new version of a listed codec package is a change.
+- **What it does not see.** The definition of a type a field mentions (declare
+  it too), items a macro generates, a hand-written `Serialize` impl in a file
+  that is not declared whole, which `cfg` branch is active, and anything not
+  declared. An item it cannot find or a file it cannot parse is a finding.
+- **Never edit the lock by hand.** A fingerprint replaced without a recorded
+  step is a finding. `--accept` is refused for an entry that did not change
+  and `--record` is refused while any locked entry changed or disappeared.
+- The rule is workspace scope: `check --package` lists it as not run.
+
 ## Lean module only
 
 A Lean project that already builds against Aeneas can reuse
@@ -280,7 +329,7 @@ tables and profiles, and nothing else.
 $ cargo tauten check --package my-kernel --assume-tier my-kernel=kernel
 ...
 3 error(s), 0 warning(s)
-not run (package selection): TAU-H001, TAU-T001, TAU-T002; 7 other crate(s)
+not run (package selection): TAU-H001, TAU-R005, TAU-T001, TAU-T002; 7 other crate(s)
 ```
 
 - **Only the named crates** are scanned and linted (`-p` is passed to
