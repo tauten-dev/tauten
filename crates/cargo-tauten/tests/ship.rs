@@ -909,4 +909,174 @@ def main():
         }
         assert_eq!(got, fs::read_to_string(&golden).unwrap_or_default());
     }
+
+    /// `proofs --check-record` (no `--live`: it never gates).
+    fn check_record(p: &Project, extra: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_cargo-tauten"))
+            .args(["tauten", "proofs", "--check-record"])
+            .args(extra)
+            .arg("--manifest-path")
+            .arg(p.root.join("Cargo.toml"))
+            .output()
+            .expect("run cargo-tauten")
+    }
+
+    fn results(record: &str) -> Vec<serde_json::Value> {
+        let v: serde_json::Value = serde_json::from_str(record).expect("json");
+        v["claims"]
+            .as_array()
+            .expect("claims")
+            .iter()
+            .flat_map(|c| c["mutant_results"].as_array().cloned().unwrap_or_default())
+            .collect()
+    }
+
+    /// #85: a full run records version 3 with the tool, its level and
+    /// every result observed; a ship run on top carries what it reuses.
+    #[test]
+    fn a_record_says_how_it_was_made() {
+        let p = recorded("provenance");
+        let v: serde_json::Value = serde_json::from_str(&p.record()).expect("json");
+        assert_eq!(v["version"], 3);
+        assert_eq!(v["level"], "full");
+        assert_eq!(v["tool"]["name"], "cargo-tauten");
+        assert!(v["tool"]["version"].as_str().is_some_and(|s| !s.is_empty()));
+        let all = results(&p.record());
+        assert_eq!(all.len(), ALL.len());
+        assert!(all.iter().all(|r| r["source"] == "observed"), "{all:?}");
+
+        let full = check_record(&p, &["--require-level", "full"]);
+        assert_eq!(full.status.code(), Some(0), "{full:?}");
+
+        // Nothing changed: ship reuses everything, and says so.
+        let shipped = p.tauten(&["proofs", "--level", "ship"]);
+        assert!(shipped.status.success(), "{shipped:?}");
+        let v: serde_json::Value = serde_json::from_str(&p.record()).expect("json");
+        assert_eq!(v["level"], "ship");
+        let all = results(&p.record());
+        assert!(all.iter().all(|r| r["source"] == "carried"), "{all:?}");
+        let out = check_record(&p, &["--require-level", "full"]);
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(
+            text.contains("level: NOT MET") && text.contains("carried"),
+            "{text}"
+        );
+        assert!(
+            check_record(&p, &["--require-level", "ship"])
+                .status
+                .success()
+        );
+        assert!(check_record(&p, &[]).status.success());
+    }
+
+    /// A ship run that re-calibrates one claim observes its mutant and
+    /// carries the rest; a full run afterwards observes everything again.
+    #[test]
+    fn a_ship_run_mixes_observed_and_carried_results() {
+        let p = recorded("provenance-mixed");
+        p.edit(
+            "proofs/Extracted/SubKernel.lean",
+            "then ok 0#u32",
+            "then ok 1#u32",
+        );
+        let shipped = p.tauten(&["proofs", "--level", "ship"]);
+        assert!(shipped.status.success(), "{shipped:?}");
+        let all = results(&p.record());
+        let observed: BTreeSet<&str> = all
+            .iter()
+            .filter(|r| r["source"] == "observed")
+            .filter_map(|r| r["mutant"].as_str())
+            .collect();
+        assert_eq!(observed, BTreeSet::from(["second-value"]));
+        assert_eq!(
+            all.iter().filter(|r| r["source"] == "carried").count(),
+            ALL.len() - 1
+        );
+        p.tauten(&["proofs"]);
+        assert!(
+            results(&p.record())
+                .iter()
+                .all(|r| r["source"] == "observed")
+        );
+    }
+
+    /// `--check-record` is read-only: it starts no gate and leaves the
+    /// record byte-identical, also when the check fails.
+    #[test]
+    fn check_record_starts_nothing_and_writes_nothing() {
+        let p = recorded("provenance-readonly");
+        p.write(
+            "tripwire.py",
+            "import sys\nopen('tripped', 'w').write('x')\nsys.exit(1)\n",
+        );
+        p.edit(
+            "proofs/claims.toml",
+            "command = [\"python3\", \"fake_gate.py\"]",
+            "command = [\"python3\", \"tripwire.py\"]",
+        );
+        p.edit(
+            "proofs/claims.toml",
+            "try = [\"python3\", \"fake_gate.py\", \"only\"]",
+            "try = [\"python3\", \"tripwire.py\"]",
+        );
+        let before = p.record();
+        let ok = check_record(&p, &[]);
+        let level = check_record(&p, &["--require-level", "full"]);
+        assert!(!p.path("tripped").exists(), "the gate command was started");
+        assert_eq!(p.record(), before, "the record was touched");
+        // The gate section moved, so the record is stale: also not a pass.
+        assert_eq!(ok.status.code(), Some(1), "{ok:?}");
+        assert_eq!(level.status.code(), Some(1), "{level:?}");
+    }
+
+    /// A record that is not there, and one from before version 3.
+    #[test]
+    fn an_old_or_missing_record_fails_the_level_not_the_read() {
+        let p = Project::new("provenance-old");
+        let none = check_record(&p, &[]);
+        assert_eq!(none.status.code(), Some(1), "{none:?}");
+        assert!(String::from_utf8_lossy(&none.stdout).contains("does not exist"));
+
+        p.tauten(&["proofs"]);
+        // Rewrite it as version 2 would have: no provenance anywhere.
+        let mut v: serde_json::Value = serde_json::from_str(&p.record()).expect("json");
+        v["version"] = 2.into();
+        v.as_object_mut().expect("object").remove("tool");
+        v.as_object_mut().expect("object").remove("level");
+        for c in v["claims"].as_array_mut().expect("claims") {
+            for m in c["mutant_results"].as_array_mut().into_iter().flatten() {
+                let m = m.as_object_mut().expect("result");
+                m.remove("source");
+                m.remove("observed_at");
+            }
+        }
+        p.restore_record(&(serde_json::to_string_pretty(&v).expect("json") + "\n"));
+        assert!(check_record(&p, &[]).status.success());
+        for level in ["full", "ship"] {
+            let out = check_record(&p, &["--require-level", level]);
+            assert_eq!(out.status.code(), Some(1), "{level}: {out:?}");
+            assert!(
+                String::from_utf8_lossy(&out.stdout).contains("format version 3"),
+                "{out:?}"
+            );
+        }
+        // A version 2 record is still read by a ship run; what it carries
+        // has no known origin, and it is written as version 3.
+        let shipped = p.tauten(&["proofs", "--level", "ship"]);
+        assert!(shipped.status.success(), "{shipped:?}");
+        let v: serde_json::Value = serde_json::from_str(&p.record()).expect("json");
+        assert_eq!(v["version"], 3);
+    }
+
+    /// A record of a newer format is refused by name, not misread.
+    #[test]
+    fn a_newer_record_is_refused() {
+        let p = recorded("provenance-newer");
+        let text = p.record().replacen("\"version\": 3", "\"version\": 4", 1);
+        p.restore_record(&text);
+        let out = check_record(&p, &[]);
+        assert_eq!(out.status.code(), Some(2), "{out:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("newer"));
+    }
 }
