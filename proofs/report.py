@@ -16,6 +16,7 @@ import sys
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 ERROR = re.compile(r"^error:\s*(?P<file>[^\s:]+\.lean):\d+:\d+:", re.M)
 AXIOMS = re.compile(r"AXIOMS (?P<name>\S+): \[(?P<axioms>[^\]]*)\]", re.S)
+USES = re.compile(r"USES (?P<name>\S+): \[(?P<names>[^\]]*)\]", re.S)
 PREMISES = re.compile(r"(?P<kind>PREMISES|ESTABLISHES) (?P<name>\S+): \[(?P<ids>[^\]]*)\]", re.S)
 
 
@@ -32,6 +33,9 @@ def lake(log: str, status: int) -> int:
     for match in AXIOMS.finditer(log):
         axioms = {a.strip() for a in match.group("axioms").split(",") if a.strip()}
         emit(theorem=match.group("name"), status="ok" if axioms <= ALLOWED else "fail")
+    for match in USES.finditer(log):
+        names = [n.strip() for n in match.group("names").split(",") if n.strip()]
+        emit(theorem=match.group("name"), uses=names)
     for match in PREMISES.finditer(log):
         ids = [i.strip() for i in match.group("ids").split(",") if i.strip()]
         key = "premises" if match.group("kind") == "PREMISES" else "establishes"

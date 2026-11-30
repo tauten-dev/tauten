@@ -17,6 +17,10 @@ extract = ["sh", "proofs/run.sh", "python3", "proofs/gate.py", "--extract-only"]
 try = ["sh", "proofs/run.sh", "python3", "proofs/gate.py", "--only-mutants"]
 # Crate directories the gate translates with Charon/Aeneas.
 crates = ["{{CRATE_DIR}}"]
+# The Lean files the mutant stage builds (`lake build Proofs`). A ship-level
+# run binds a mutant whose kill needs `direct` to the files that import what
+# it changed, not to every Lean file.
+mutant_roots = ["Proofs.lean"]
 
 # One [[claim]] per proved Rust function:
 #

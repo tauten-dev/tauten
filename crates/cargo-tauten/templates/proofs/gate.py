@@ -295,6 +295,7 @@ AXIOMS = re.compile(r"AXIOMS (?P<name>\S+): \[(?P<axioms>[^\]]*)\]", re.S)
 TOTAL = re.compile(r"TOTAL (?P<theorem>\S+) (?P<function>\S+)")
 TOTAL_UNDER = re.compile(r"TOTAL-UNDER (?P<theorem>\S+) (?P<function>\S+) \[(?P<ids>[^\]]*)\]")
 SUBJECT = re.compile(r"SUBJECT (?P<theorem>\S+) (?P<function>\S+)")
+USES = re.compile(r"USES (?P<name>\S+): \[(?P<names>[^\]]*)\]", re.S)
 PREMISES = re.compile(r"(?P<kind>PREMISES|ESTABLISHES) (?P<name>\S+): \[(?P<ids>[^\]]*)\]", re.S)
 SORRY_DEPENDENT = re.compile(r"SORRY_DEPENDENT (?P<name>\S+)")
 REPORTER = """
@@ -382,20 +383,24 @@ def mutant(spec: dict, crates: list[str], theorems: set[str]) -> dict:
             return {"status": "error", "detail": "the mutated crate did not translate"}
         extracted = scratch / "Extracted"
         shutil.copytree(PROOFS / "Extracted", extracted)
-        changed = False
-        for lean in (scratch / "fresh").glob("*.lean"):
-            if (extracted / lean.name).read_bytes() != lean.read_bytes():
-                changed = True
+        # The translation files that differ under the mutant, relative to
+        # `proofs/`: reported with every result from here on, so that an
+        # exact-set mutant's verdict is bound to the import cone of these
+        # files (`[gate] mutant_roots`, #92).
+        changed = []
+        for lean in sorted((scratch / "fresh").glob("*.lean")):
+            if not (extracted / lean.name).is_file() or (extracted / lean.name).read_bytes() != lean.read_bytes():
+                changed.append(f"Extracted/{lean.name}")
             shutil.copy2(lean, extracted / lean.name)
         if not changed:
-            return {"status": "survived", "detail": "the mutation does not change the translation"}
+            return {"status": "survived", "changed": [], "detail": "the mutation does not change the translation"}
         project = scratch_project(scratch, extracted)
         build = run(["lake", "build", "Proofs"], project)
         if build.returncode == 0:
-            return {"status": "survived", "broken": []}
+            return {"status": "survived", "broken": [], "changed": changed}
         if cut_short(build.returncode, build.stdout):
             print(build.stdout, file=sys.stderr)
-            return {"status": "error", "detail": f"the build was cut short (lake exited with "
+            return {"status": "error", "changed": changed, "detail": f"the build was cut short (lake exited with "
                     f"{build.returncode}); raise TAUTEN_PROOFS_MEMORY or lower TAUTEN_MUTANT_JOBS"}
         failures, elsewhere = failing(build.stdout, project)
         dependents = set(SORRY_DEPENDENT.findall(build.stdout))
@@ -407,9 +412,9 @@ def mutant(spec: dict, crates: list[str], theorems: set[str]) -> dict:
         if elsewhere:
             print(build.stdout, file=sys.stderr)
             return {"status": "error", "broken": broken, "direct": direct, "dependent": dependent,
-                    "detail": f"errors outside the theorems: {elsewhere[:3]}"}
+                    "changed": changed, "detail": f"errors outside the theorems: {elsewhere[:3]}"}
         return {"status": "killed" if broken or direct else "survived", "broken": broken,
-                "direct": direct, "dependent": dependent}
+                "direct": direct, "dependent": dependent, "changed": changed}
 
 
 def preflight(config: dict) -> list[str]:
@@ -511,6 +516,11 @@ def gate(only: set[str] | None = None) -> int:
     for match in SUBJECT.finditer(audit.stdout):
         # Read by `cargo tauten proofs draft` only (#49).
         emit(theorem=match.group("theorem"), subject=match.group("function"))
+    for match in USES.finditer(audit.stdout):
+        # What the theorem's checked proof uses of the translation: checked
+        # against what `cargo tauten proofs` bound (#94). Decides nothing.
+        names = [n.strip() for n in match.group("names").split(",") if n.strip()]
+        emit(theorem=match.group("name"), uses=names)
     for match in PREMISES.finditer(audit.stdout):
         ids = [i.strip() for i in match.group("ids").split(",") if i.strip()]
         key = "premises" if match.group("kind") == "PREMISES" else "establishes"

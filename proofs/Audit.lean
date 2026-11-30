@@ -719,6 +719,41 @@ def auditAssumptions : CommandElabM Unit := do
 
 run_cmd auditAssumptions
 
+/-- Whether `decl` is declared in a module of the `Extracted` library. -/
+def inExtracted (env : Environment) (decl : Name) : Bool :=
+  match env.getModuleIdxFor? decl with
+  | some idx => (`Extracted).isPrefixOf env.header.moduleNames[idx.toNat]!
+  | none => false
+
+/-- The extracted declarations a theorem's checked proof term uses: the
+`Extracted` constants in the transitive closure of the constants of its type
+and value, followed through definitions and theorems of the `Extracted` and
+`Tauten` libraries only. `cargo tauten proofs` checks that the declarations
+it binds as inputs of the claim include them (#94). -/
+def usedExtracted (env : Environment) (decl : Name) : Array String := Id.run do
+  let mut seen : NameSet := {}
+  let mut todo : Array Name := #[decl]
+  let mut out : Array String := #[]
+  while h : todo.size > 0 do
+    let c := todo[todo.size - 1]
+    todo := todo.pop
+    if seen.contains c then continue
+    seen := seen.insert c
+    let some info := env.find? c | continue
+    let extracted := inExtracted env c
+    if extracted then out := out.push (c.toString (escape := false))
+    if extracted || inTauten env c || c == decl then
+      todo := todo ++ info.type.getUsedConstants
+      if let some v := info.value? then todo := todo ++ v.getUsedConstants
+  return out.qsort (· < ·)
+
+def auditUses : CommandElabM Unit := do
+  let env ← getEnv
+  for decl in auditedTheorems env do
+    logInfo m!"USES {decl}: {(usedExtracted env decl).toList}"
+
+run_cmd auditUses
+
 /-- The crates whose translation is audited. -/
 def extractedCrates : List Name := [`tauten_check_kernel, `tauten_proof_instances]
 
