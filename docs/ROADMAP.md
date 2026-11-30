@@ -40,7 +40,7 @@ What each milestone gives each adopter:
 
 **Waits on:** nothing. **Cut line:** [#89](https://github.com/tauten-dev/tauten/issues/89) and [#96](https://github.com/tauten-dev/tauten/issues/96) make the release ([#88](https://github.com/tauten-dev/tauten/issues/88) ended in its no-fit); [#113](https://github.com/tauten-dev/tauten/issues/113) may carry to the next one. The adopter trials the RFCs name (a copy of Strop's kernel for [#89](https://github.com/tauten-dev/tauten/issues/89), a copy of Gripsack for [#113](https://github.com/tauten-dev/tauten/issues/113)) are evidence and never hold the tag.
 
-## 0.5.0
+## 0.5.0 (released 2026-11-30)
 
 [Live pickup order](https://github.com/tauten-dev/tauten/milestone/11).
 

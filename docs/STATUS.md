@@ -3,9 +3,33 @@
 Updated 2026-11-30. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
-0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2 and 0.3.0 are on crates.io; the site is at tauten.dev. Benchmark: no
+0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2 0.3.0 and 0.4.0 are on crates.io; the site is at tauten.dev. Benchmark: no
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
+
+## 0.5.0
+
+- **Campaign verdicts in the kernel: proved** (#103). `campaign::seen`,
+`keep` and `calibrated` (10 theorems in `proofs/Tauten/Campaign.lean`, 7
+mutants) decide when a generated-test campaign passes, which shrink
+candidate is kept, and whether a property has a negative control. Full
+record at 43f71aa: 74 of 74 claims, 145 mutants.
+- **Property-testing playground: exercised** (#103). The unpublished
+`playground/scenarios` runner, with its queue example, runs in the commit
+gate (27 tests). The planted FIFO defect reduces to `push 0; push 1; pop`
+and replays; the no-op control fails; without negative controls the result
+is `uncalibrated`; a timeout, a missing tool, broken setup or cleanup,
+zero cases, exhausted rejections, another property and a failure that does
+not reproduce each give their own result and never a pass. Verdicts are
+`tested`, never `proved`.
+- **Ship-versus-full trial on tauten's own planner: exercised** (#112).
+Generated extracted layouts, claims, mutants and edit sequences; ship
+reuse from the previous record must equal a full run on the same tree.
+The current planner passes 60 cases (15 rejected as no-op edits). The
+historical defects of #79 (per-file closure of `lean:` inputs) and #80
+(empty fingerprint for an undefined mutant), planted only in a copy built
+under the target directory, are found in 10 and 8 cases and reduced to
+reproducers of 10 and 14 lines that replay. About one minute of gate time.
 
 ## 0.4.0 (2026-11-30)
 
