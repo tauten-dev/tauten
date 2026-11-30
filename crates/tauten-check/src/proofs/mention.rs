@@ -363,4 +363,74 @@ mod tests {
             !scan("syntax (name := tauten_assumption) \"tauten_assumption \" str : attr\n").broad
         );
     }
+    #[test]
+    fn single_dashes_and_slashes_are_code() {
+        assert_eq!(names("a - b / c -- d"), vec!["a", "b", "c"]);
+        assert_eq!(names("x /- y -/ z"), vec!["x", "z"]);
+        assert_eq!(names("x/-y-/z"), vec!["x", "z"]);
+        // A comment's end that is not an end: `-` then `x`.
+        assert_eq!(names("/- a - b / c -/ d"), vec!["d"]);
+        // A block comment keeps the lines that follow it apart.
+        assert_eq!(scan("open A\n/- c\n-/\nopen B\n").scope.len(), 2);
+    }
+
+    #[test]
+    fn strings_and_character_literals_end_where_they_end() {
+        assert_eq!(names("a \"x \\\" y\" b"), vec!["a", "b"]);
+        assert_eq!(names("a \"x\ny\" b"), vec!["a", "b"]);
+        assert_eq!(names("a '\\n' b '\\'' c 'x' d"), vec!["a", "b", "c", "d"]);
+        // A prime on a name is not the start of a character literal.
+        assert_eq!(names("f' x' \"s\" g"), vec!["f'", "x'", "g"]);
+        assert!(scan("def x := r\"a\"").broad);
+        assert!(scan("def x := r#\"a\"#").broad);
+        assert!(scan("def x := m!\"a {b}\"").broad);
+        assert!(!scan("def x := \"a\"").broad);
+    }
+
+    #[test]
+    fn names_lose_their_dots_at_the_ends_only() {
+        assert_eq!(
+            names("Foo. a.b.c .d..e x."),
+            vec!["Foo", "a.b.c", ".d..e", "x"]
+        );
+        let t = scan(".d ..");
+        assert!(t.tokens.first().is_some_and(|t| t.field && t.name == "d"));
+        assert_eq!(t.tokens.len(), 1);
+    }
+
+    #[test]
+    fn open_reads_the_names_up_to_what_ends_it() {
+        let scope = |t: &str| -> Vec<String> { scan(t).scope.into_iter().collect() };
+        assert_eq!(scope("open A B in\nrfl"), vec!["A", "B"]);
+        assert_eq!(scope("open A hiding f"), vec!["A"]);
+        assert_eq!(scope("open scoped A"), vec!["A"]);
+        assert_eq!(scope("open A (f g)"), vec!["A"]);
+        assert_eq!(scope("open A\ntheorem t"), vec!["A"]);
+        assert_eq!(scope("namespace A.B\n  theorem t"), vec!["A", "A.B"]);
+        // A continued `open` is not read; a continued `namespace` is not one.
+        assert!(scan("open A\n  B").broad);
+        assert!(!scan("namespace A\n  theorem t").broad);
+        assert!(!scan("open A\n\ntheorem t").broad);
+        // A name that merely contains the word is no command.
+        assert_eq!(scope("reopen A\nopening B\nx.open C"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn attribute_syntax_is_the_only_syntax_that_does_not_broaden() {
+        assert!(!scan("syntax \"a\" : attr\n").broad);
+        assert!(scan("syntax \"a\" : attr_x\n").broad);
+        assert!(scan("syntax \"a\" attr\n").broad);
+        assert!(scan("syntax \"a\" : attr\nsyntax \"b\" : term\n").broad);
+        assert!(scan("x.syntax").tokens.iter().all(|t| t.name != "open"));
+    }
+
+    #[test]
+    fn a_namespace_is_in_scope_whole_or_after_a_dot() {
+        let scope: BTreeSet<String> = ["sub_kernel.helpers".to_owned()].into();
+        assert!(in_scope(&scope, "sub_kernel.helpers"));
+        assert!(in_scope(&scope, "helpers"));
+        assert!(!in_scope(&scope, "elpers"));
+        assert!(!in_scope(&scope, "sub_kernel"));
+        assert!(!in_scope(&BTreeSet::new(), "helpers"));
+    }
 }
