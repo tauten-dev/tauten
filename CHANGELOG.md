@@ -1,5 +1,57 @@
 # Changelog
 
+## Unreleased (0.4.0)
+
+### Breaking
+
+- **A stamp is bound to its subject, its incarnation and its revision**
+  (#96; RFC `2026-11-30-subject-bound-stamps`). `tauten::origin::Versioned`
+  is replaced by `Marked`, whose `mark()` returns a `Mark { subject,
+  incarnation, revision }`; `Stale` is replaced by the enum `Refused`
+  (`OtherSubject`, `OtherIncarnation`, `Stale`), which `Stamped::verify` and
+  the `revalidate` that `#[derive(Bindings)]` generates (as
+  `Refused::Stale`) return; `Stamped::version()` is replaced by
+  `Stamped::mark()`. A subject that implements only `Versioned` no longer
+  compiles; there is no shim. Before, a stamp minted for one instance was
+  accepted by another instance at the same version.
+
+  Migration:
+
+  ```rust
+  // before
+  impl Versioned for Queue { fn version(&self) -> u64 { self.version } }
+  // after: an identity, an incarnation, and a revision that never wraps
+  impl Marked for Queue {
+      fn mark(&self) -> Mark {
+          Mark { subject: self.id, incarnation: self.epoch, revision: self.revision }
+      }
+  }
+  // and on a change: self.revision = advance(self.revision).expect("...");
+  // (None means start a new incarnation); match Err(Refused::Stale) where
+  // you matched Err(Stale).
+  ```
+
+  The producer contract is stated on `Marked`: distinct subjects get
+  distinct `subject` values; a subject recreated, restored or cloned into a
+  diverging copy takes a new `incarnation`; `revision` changes with every
+  relevant change and never returns within an incarnation.
+
+### Added
+
+- Kernel `stamp` module (`tauten-check-kernel`): `verify(minted, now)`
+  names the first differing field in field order, and `advance(revision)`
+  is the next revision, `None` when exhausted, never wrapping. Nine
+  theorems (`verify_spec`, `current_iff`, `other_subject_refused`,
+  `other_incarnation_refused`, `stale_refused`, `verify_refl`,
+  `advance_strict`, `advance_none_iff`, `advanced_is_stale`) and six
+  kernel mutants. `tauten` now depends on `tauten-check-kernel` also without the
+  `fs` feature; `tauten::origin` re-exports `Mark` and `advance`. The
+  example `Counter` of `tauten-proof-instances` gains an identity and an
+  incarnation, its claims gain `other_subject_refused`,
+  `other_incarnation_refused`, `check_mark` and `exhausted_unchanged`, and
+  the mutants `subject-not-minted` (macro), `subject-ignored` and
+  `incarnation-ignored` (runtime).
+
 ## 0.3.0 (2026-11-29)
 
 ### Added

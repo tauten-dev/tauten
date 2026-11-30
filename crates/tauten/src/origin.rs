@@ -56,7 +56,7 @@
 //! |---|---|---|---|
 //! | [`Evidence`] | `#[evidence(subject = T)]` | `&T` | compiler-enforced until `redeem` |
 //! | [`Permit`] | `#[evidence(subject = T, exclusive)]` | `&mut T` | compiler-enforced: check and act are one chained call ([`Permit::act`]) |
-//! | [`Stamped`] | `#[evidence(subject = T, stamped)]`, `T: Versioned` | the version | runtime-checked: [`Stamped::verify`] returns [`Stale`] when the version moved; the lemma shape `stale_refused` is proved for an example kernel action (`proofs/Tauten/Stamped.lean`) |
+//! | [`Stamped`] | `#[evidence(subject = T, stamped)]`, `T: Marked` | the [`Mark`]: subject, incarnation, revision | runtime-checked: [`Stamped::verify`] returns [`Refused`] unless all three are equal; the comparison is proved for any marks (`stamp::verify`), and the example kernel action's claims in `proofs/Tauten/Stamped.lean`; only as good as the subject's [`Marked`] implementation |
 //! | `#[derive(Bindings)]` | on a struct of recorded values | the values | generated comparison of every field (`diff`, `revalidate` into `Evidence<'_, Fresh<T>>`); tested, not proved |
 //!
 //! Hand-written tokens in the surveyed projects (docs/PATTERNS.md) take one
@@ -191,69 +191,113 @@ impl<P: Proposition + fmt::Debug> fmt::Debug for Permit<'_, P> {
     }
 }
 
-/// A subject whose every change bumps a version, so that a fact recorded
-/// against one version can be re-checked later.
-pub trait Versioned {
-    /// The current version. It must change whenever the state a fact may
-    /// depend on changes.
-    fn version(&self) -> u64;
+use tauten_check_kernel::stamp::{self, Verdict};
+pub use tauten_check_kernel::stamp::{Mark, advance};
+
+/// A subject that can say what a stamp about it is bound to: [`Mark`],
+/// which subject, which incarnation of it and which revision.
+///
+/// The comparison is proved (`tauten_check_kernel::stamp::verify`); that an
+/// implementation of this trait is right is not, and is the producer
+/// contract:
+///
+/// 1. Two subjects that the same stamp could be presented to have different
+///    `subject` values. Where the identity comes from is the project's
+///    choice: a key the subject already has, a number handed out by
+///    whatever owns the subjects, or a constant for a singleton.
+/// 2. A subject that is recreated, restored from a snapshot, or cloned into
+///    a copy that can change on its own, takes a new `incarnation` (or a
+///    new `subject`). A `Clone` that keeps the mark is correct only while
+///    the two copies cannot diverge.
+/// 3. `revision` changes with every change to state a fact may depend on,
+///    and never returns to an earlier value within one incarnation. Use
+///    [`advance`]; when it returns `None`, begin a new incarnation.
+///
+/// Moving a subject does not change its mark. Nothing here says anything
+/// about concurrent access from outside the process: a mark compares values
+/// the program holds.
+///
+/// A subject that implements only the old `Versioned` trait (removed in
+/// 0.4.0) does not compile against [`Stamped::verify`] (the trybuild case
+/// `tests/ui/stamped_unmarked.rs`).
+pub trait Marked {
+    /// What a stamp minted now is bound to.
+    fn mark(&self) -> Mark;
 }
 
-/// The subject changed since the fact was recorded.
+/// Why a stamped fact may not be used on a subject: the first difference
+/// between its mark when the fact was checked and the subject's mark now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Stale;
+pub enum Refused {
+    /// The stamp is about another subject: discard it.
+    OtherSubject,
+    /// The same subject, recreated or restored since: discard it.
+    OtherIncarnation,
+    /// The same incarnation, changed since: re-check.
+    Stale,
+}
 
-impl fmt::Display for Stale {
+impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the subject changed since the fact was checked")
+        f.write_str(match self {
+            Self::OtherSubject => "the fact was checked about another subject",
+            Self::OtherIncarnation => {
+                "the subject was recreated or restored since the fact was checked"
+            }
+            Self::Stale => "the subject changed since the fact was checked",
+        })
     }
 }
 
-impl core::error::Error for Stale {}
+impl core::error::Error for Refused {}
 
-/// A fact recorded with its subject's version, so it can travel without
-/// borrowing (across an `await`, into a queue): before acting,
-/// [`Stamped::verify`] re-checks the version and returns [`Stale`] when it
-/// moved.
+/// A fact recorded with the [`Mark`] of its subject, so it can travel
+/// without borrowing (across an `await`, into a queue): before acting,
+/// [`Stamped::verify`] compares the mark with the subject's now and returns
+/// [`Refused`] unless the subject, its incarnation and its revision are all
+/// the same.
 ///
-/// Runtime-checked: the version comparison happens when the fact is used;
-/// it is only as good as the subject's [`Versioned`] implementation.
+/// Runtime-checked: the comparison (`tauten_check_kernel::stamp::verify`)
+/// is proved for any marks; the label is only as good as the subject's
+/// [`Marked`] implementation and its producer contract.
 #[must_use = "a stamped fact must be verified before it is used"]
 pub struct Stamped<P: Proposition> {
     fact: P,
-    version: u64,
+    mark: Mark,
 }
 
 impl<P: Proposition> Stamped<P> {
     /// Build a stamped fact. Used by the code `#[evidence(.., stamped)]`
     /// generates.
     #[doc(hidden)]
-    pub const fn __mint(fact: P, version: u64) -> Self {
-        Self { fact, version }
+    pub const fn __mint(fact: P, mark: Mark) -> Self {
+        Self { fact, mark }
     }
 
-    /// The version the fact was checked at.
+    /// The mark the fact was checked at.
     #[must_use]
-    pub const fn version(&self) -> u64 {
-        self.version
+    pub const fn mark(&self) -> Mark {
+        self.mark
     }
 }
 
 impl<P> Stamped<P>
 where
     P: Proposition,
-    P::Subject: Versioned,
+    P::Subject: Marked,
 {
-    /// The fact as [`Evidence`] about `subject` now, if `subject` is still
-    /// at the version the fact was checked at.
+    /// The fact as [`Evidence`] about `subject` now, if `subject` has the
+    /// subject, incarnation and revision the fact was checked at.
     ///
     /// # Errors
-    /// [`Stale`] when the version moved.
-    pub fn verify(self, subject: &P::Subject) -> Result<Evidence<'_, P>, Stale> {
-        if subject.version() == self.version {
-            Ok(Evidence::__mint(self.fact, subject))
-        } else {
-            Err(Stale)
+    /// [`Refused`], naming the first difference: the subject, the
+    /// incarnation or the revision.
+    pub fn verify(self, subject: &P::Subject) -> Result<Evidence<'_, P>, Refused> {
+        match stamp::verify(self.mark, subject.mark()) {
+            Verdict::Current => Ok(Evidence::__mint(self.fact, subject)),
+            Verdict::OtherSubject => Err(Refused::OtherSubject),
+            Verdict::OtherIncarnation => Err(Refused::OtherIncarnation),
+            Verdict::Stale => Err(Refused::Stale),
         }
     }
 }
@@ -262,7 +306,7 @@ impl<P: Proposition + fmt::Debug> fmt::Debug for Stamped<P> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Stamped")
             .field("fact", &self.fact)
-            .field("version", &self.version)
+            .field("mark", &self.mark)
             .finish()
     }
 }

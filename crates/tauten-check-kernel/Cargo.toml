@@ -99,6 +99,8 @@ start_from = [
     "tauten_check_kernel::span::width",
     "tauten_check_kernel::span::consider",
     "tauten_check_kernel::span::innermost",
+    "tauten_check_kernel::stamp::verify",
+    "tauten_check_kernel::stamp::advance",
     "tauten_check_kernel::control::control_ok",
     "tauten_check_kernel::control::member",
     "tauten_check_kernel::control::named",

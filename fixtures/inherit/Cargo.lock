@@ -43,6 +43,7 @@ dependencies = [
 name = "tauten"
 version = "0.3.0"
 dependencies = [
+ "tauten-check-kernel",
  "tauten-macros",
 ]
 

@@ -126,7 +126,15 @@ and the exit verdict (`compiler::kept`, `applies`, `passes`), the baseline
 ratchet (R001), claim conservation (R002), proof subsumption, outcomes,
 badges and admission of a set of checks. Compiler-enforced: the
 capability, evidence, permit and refinement types (compile-fail tests in
-`crates/tauten/tests/ui`). Tested, not proved: every scanner that turns
+`crates/tauten/tests/ui`). The stamp comparison is proved
+(`stamp::verify`: a stamp is accepted only by a subject whose subject,
+incarnation and revision are all equal; `stamp::advance`: a revision never
+wraps), but a stamped fact's label stays runtime-checked, as good as the
+subject's `Marked` implementation: that distinct subjects have distinct
+identities, that a recreated or restored subject takes a new incarnation and
+that the revision changes with every relevant change is the producer
+contract, trusted and documented on `Marked`, not checked. Tested, not
+proved: every scanner that turns
 source or manifests into those facts, and the rendering.
 
 ## What tauten's own proofs additionally trust

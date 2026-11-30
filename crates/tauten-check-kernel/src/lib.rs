@@ -36,6 +36,7 @@ pub mod registry;
 pub mod rule;
 pub mod severity;
 pub mod span;
+pub mod stamp;
 pub mod subsume;
 pub mod table;
 pub mod tiers;

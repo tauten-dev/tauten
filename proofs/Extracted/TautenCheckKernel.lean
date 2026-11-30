@@ -2360,6 +2360,45 @@ def span.innermost
   := do
   span.innermost_loop spans line none 0#usize
 
+/-- [tauten_check_kernel::stamp::Mark]
+    Source: 'crates/tauten-check-kernel/src/stamp.rs', lines 19:0-27:1
+    Visibility: public -/
+structure stamp.Mark where
+  subject : Std.U64
+  incarnation : Std.U64
+  revision : Std.U64
+
+/-- [tauten_check_kernel::stamp::Verdict]
+    Source: 'crates/tauten-check-kernel/src/stamp.rs', lines 31:0-40:1
+    Visibility: public -/
+@[discriminant isize]
+inductive stamp.Verdict where
+| Current : stamp.Verdict
+| OtherSubject : stamp.Verdict
+| OtherIncarnation : stamp.Verdict
+| Stale : stamp.Verdict
+
+/-- [tauten_check_kernel::stamp::verify]:
+    Source: 'crates/tauten-check-kernel/src/stamp.rs', lines 45:0-55:1
+    Visibility: public -/
+def stamp.verify
+  (minted : stamp.Mark) (now : stamp.Mark) : Result stamp.Verdict := do
+  if minted.subject != now.subject
+  then ok stamp.Verdict.OtherSubject
+  else
+    if minted.incarnation != now.incarnation
+    then ok stamp.Verdict.OtherIncarnation
+    else
+      if minted.revision != now.revision
+      then ok stamp.Verdict.Stale
+      else ok stamp.Verdict.Current
+
+/-- [tauten_check_kernel::stamp::advance]:
+    Source: 'crates/tauten-check-kernel/src/stamp.rs', lines 60:0-62:1
+    Visibility: public -/
+def stamp.advance (revision : Std.U64) : Result (Option Std.U64) := do
+  ok (U64.checked_add revision 1#u64)
+
 /-- [tauten_check_kernel::subsume::Finding]
     Source: 'crates/tauten-check-kernel/src/subsume.rs', lines 14:0-21:1
     Visibility: public -/

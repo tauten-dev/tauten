@@ -69,8 +69,8 @@ enforced, and a heuristic never blocks (`docs/RULES.md`). The full table, includ
 For checks that travel between a check and an action, `tauten::origin`
 offers four separate carriers: `Evidence` (borrows the checked state;
 compiler-enforced), `Permit` (an exclusive borrow, check and act in one
-chain; compiler-enforced), `Stamped` (a runtime version comparison, not yet
-bound to a subject: [#96](https://github.com/tauten-dev/tauten/issues/96))
+chain; compiler-enforced), `Stamped` (a stamp bound to its subject, its incarnation and its
+revision; the comparison is proved, the subject's `Marked` impl is not)
 and `#[derive(Bindings)]` (a generated field comparison; tested).
 `#[effects(..)]` declares a function's effect row and TAU-F001 compares it
 with what the signature grants (a proved comparison over facts read by

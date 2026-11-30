@@ -1,0 +1,16 @@
+error[E0599]: the method `verify` exists for struct `Stamped<Queued>`, but its trait bounds were not satisfied
+  --> tests/ui/stamped_unmarked.rs:22:19
+   |
+ 5 | pub struct Queue {
+   | ---------------- doesn't satisfy `Queue: Marked`
+...
+22 |     let _ = stamp.verify(queue);
+   |                   ^^^^^^ method cannot be called on `Stamped<Queued>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `Queue: Marked`
+note: the trait `Marked` must be implemented
+  --> src/origin.rs
+   |
+   | pub trait Marked {
+   | ^^^^^^^^^^^^^^^^
