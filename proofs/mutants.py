@@ -327,28 +327,32 @@ STAMP_MUTANTS = (
            (T + "advance_strict", T + "advance_none_iff", T + "advanced_is_stale")),
 )
 
-CAMPAIGN_SEEN = (T + "seen_spec",)
+# Every theorem proved from `seen_spec` (the extracted `seen` equals its
+# model): any change of `seen` or of a helper it calls breaks all of them, so
+# the measured set of each `seen` mutant is the same five (RFC decision log).
+CAMPAIGN_SEEN = (T + "seen_spec", T + "seen_pass_iff", T + "seen_named_iff",
+                 T + "rejects_never_pass", T + "infrastructure_never_decides")
 CAMPAIGN_MUTANTS = (
     # campaign: a rejected case counts as a pass
     Mutant("campaign-reject-counts-as-pass", "campaign.rs",
            "                    Case::Pass => true,",
            "                    Case::Pass | Case::Reject => true,",
-           CAMPAIGN_SEEN + (T + "seen_pass_iff", T + "rejects_never_pass")),
+           CAMPAIGN_SEEN),
     # campaign: a campaign with no passing case passes
     Mutant("campaign-zero-cases-pass", "campaign.rs",
            "    } else {\n        Seen::Empty\n    }",
            "    } else {\n        Seen::Pass\n    }",
-           CAMPAIGN_SEEN + (T + "seen_pass_iff", T + "rejects_never_pass")),
+           CAMPAIGN_SEEN),
     # campaign: a timeout is not consulted
     Mutant("campaign-timeout-ignored", "campaign.rs",
            "    if has_timeout(cases) {",
            "    if false && has_timeout(cases) {",
-           CAMPAIGN_SEEN + (T + "infrastructure_never_decides",)),
+           CAMPAIGN_SEEN),
     # campaign: another property's failure reads as the named one
     Mutant("campaign-other-property-named", "campaign.rs",
            "        Seen::FailOther\n",
            "        Seen::FailNamed\n",
-           CAMPAIGN_SEEN + (T + "seen_named_iff",)),
+           CAMPAIGN_SEEN),
     # campaign: a shrink candidate that fails another property is kept
     Mutant("campaign-shrink-keeps-other-property", "campaign.rs",
            "            if q == property {",
