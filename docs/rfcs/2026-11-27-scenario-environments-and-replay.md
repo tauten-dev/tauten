@@ -7,7 +7,7 @@ authors:
   - codex
   - fable
 created: 2026-11-27
-updated: 2026-11-28
+updated: 2026-11-30
 issue: "https://github.com/tauten-dev/tauten/issues/104"
 milestone: later
 supersedes: []
@@ -182,3 +182,12 @@ benefit over the gate container.
   authorization of Docker environments in #103 stands and the deferral is a
   recommendation for the owner. Rootless and remote-daemon support recorded
   in #30.
+- 2026-11-30: left a draft, on purpose, when the owner accepted the
+  playground RFC. Reason: what is left here that is not accepted is the
+  per-case Docker backend, and its pickup trigger (a retained trial that
+  records contamination a fresh directory, a cleared environment and the
+  gate container did not prevent) has not been met; no trial has run. The
+  native environment contract that #103 builds on was restated in the
+  accepted playground RFC, so nothing in 0.5.0 rests on this draft. To
+  accept it: meet the trigger on #104, then bring the Docker sections here
+  for an owner decision.

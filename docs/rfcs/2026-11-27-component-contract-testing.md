@@ -7,7 +7,7 @@ authors:
   - codex
   - fable
 created: 2026-11-27
-updated: 2026-11-28
+updated: 2026-11-30
 issue: "https://github.com/tauten-dev/tauten/issues/109"
 milestone: later
 supersedes: []
@@ -306,3 +306,15 @@ References:
   `Contract`/`View` trait and macros, `ensures` over `Err` and unchanged-state
   clauses, and a Kani evaluation. Dropped the optional Kani evaluation from
   this RFC because the owner's 2026-11-19 decision and #30 already cover it.
+- 2026-11-30: left a draft when the owner accepted the 0.4.0 to 0.6.0 RFCs.
+  It is not ready to accept, for three reasons that are its own
+  `blocked_on`. (1) Its one owner question, whether the composition
+  decision is wanted at all or boundary testing stays guidance, has no
+  default that can be chosen without evidence from a trial. (2) Its
+  behaviour is deliberately not fixed: the keys belong to #23's schema,
+  which has no design yet. (3) The stronger route for its identity and
+  freshness laws, a subject-bound stamp, was accepted today
+  ([subject-bound stamps](2026-11-30-subject-bound-stamps.md)) and is not
+  built; #110 reports after it whether tests are still needed for those
+  laws. To accept it: #96 shipped, #110's report, a design for #23, and a
+  second boundary in another project.

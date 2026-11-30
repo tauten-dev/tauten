@@ -1,0 +1,463 @@
+---
+rfc: "2026-11-30-record-provenance-and-ship-bindings"
+title: "The proof record says how it was made, and ship reuse binds what made it"
+status: accepted
+implementation: not-started
+authors:
+  - fable
+created: 2026-11-30
+updated: 2026-11-30
+issue: https://github.com/tauten-dev/tauten/issues/85
+milestone: "0.6.0"
+supersedes: []
+superseded_by: []
+blocked_on:
+  - "https://github.com/tauten-dev/tauten/issues/112 (steps 4 and 5 only: the two narrowing steps wait for the generated ship-versus-full trial, or its recorded no-fit)"
+---
+
+# RFC: The proof record says how it was made, and ship reuse binds what made it
+
+Covers [#85](https://github.com/tauten-dev/tauten/issues/85),
+[#91](https://github.com/tauten-dev/tauten/issues/91),
+[#94](https://github.com/tauten-dev/tauten/issues/94) and
+[#92](https://github.com/tauten-dev/tauten/issues/92): one record format
+change (version 3) and one recalibration for every adopter, taken once.
+[#76](https://github.com/tauten-dev/tauten/issues/76) is the measurement
+that follows it.
+
+## Summary
+
+Four parts. The first two only add; the last two narrow what a ship-level
+run binds, and each carries a completeness control.
+
+1. **Provenance (#85).** `claims.json` records which `cargo-tauten` wrote
+   it, at which level, and for every mutant result whether this run
+   observed it or carried it, and from which commit. A read-only command
+   answers "is the committed record fresh, proved, and observed at full
+   level?" without running the gate. The answer is a new proved kernel
+   function.
+2. **Gate code and tool identity (#91).** A ship run binds the gate's own
+   files and the identity of the tools the gate reports it ran. A changed
+   gate script or a re-pushed image is no longer reused across.
+3. **Narrower mention binding (#94).** A bare name in a proof file binds
+   only declarations in a namespace that is in scope there. On every
+   recording run the audit reports what each theorem's checked proof really
+   uses, and a claim the scanner under-bound is never reused.
+4. **Finer reuse for exact-set mutants (#92).** A mutant whose kill
+   requires that nothing else fails is bound to the import cone of the
+   files it changes, in place of every Lean file. Completeness rests on
+   Lean's module system, not on a scanner's reading of proofs.
+
+Every reuse decision stays `binding::fresh`. Nothing changes for a project
+without a proof record, or for a full-level run's verdicts.
+
+## Motivation
+
+- **#85.** Writfold's accepted release rule is "a full-level run is
+  required for a stable tag"
+  ([release-speed RFC](https://github.com/writfold-dev/writfold/blob/010420beb1174a610754a555429fa1da8adc143b/docs/rfcs/2026-11-22-release-speed.md)).
+  Its release script can state that only in a docstring: two committed
+  records, one from each level, are indistinguishable. A carried kill reads
+  as if it had been observed on the record's commit.
+- **#91.** docs/STATUS.md lists it as a known gap: after changing a gate
+  script or the image pin, "run full". A documented manual step is a step
+  that gets skipped.
+- **#94.** Measured on 2026-11-22: a claim binds a mean of 201 `lean:`
+  declarations on Writfold and 158 on tauten, because a token such as
+  `val` binds every declaration whose name ends with it.
+- **#92.** Since 0.2.1 every exact-set mutant is bound to every Lean file.
+  That is all 301 of Writfold's mutants and all 109 of tauten's: any
+  proof-file edit is a full run.
+
+## Proof obligations
+
+- **Kernel, new:** `crates/tauten-check-kernel/src/provenance.rs`.
+
+  ```rust
+  /// The level a release step requires.
+  pub enum Level { Full, Ship }
+  /// The level a record says it was produced at.
+  pub enum Recorded { Full, Ship, Unknown }
+  /// Where one mutant result in the record came from.
+  pub enum Source { Observed, Carried, Unknown }
+
+  /// Whether a record meets a required level.
+  pub fn meets(required: Level, recorded: Recorded, sources: &[Source]) -> bool;
+  ```
+
+  `meets(Full, r, s)` holds when `r` is `Full` and every source is
+  `Observed`. `meets(Ship, r, s)` holds when `r` is `Full` or `Ship` and no
+  source is `Unknown`.
+- **Theorems** (`proofs/Tauten/Provenance.lean`):
+  - `meets_full_iff`: `meets Full r s ↔ r = Full ∧ ∀ x ∈ s, x = Observed`.
+  - `meets_ship_iff`: `meets Ship r s ↔ r ≠ Unknown ∧ ∀ x ∈ s, x ≠ Unknown`.
+  - `unknown_level_never_meets`: `meets q Unknown s = false`. A record
+    written before this RFC is never read as full.
+  - `carried_never_full`: if some source is `Carried`,
+    `meets Full r s = false`, whatever the record says its level is.
+  - `full_implies_ship`: `meets Full r s → meets Ship r s`.
+  - `meets_examples` (non-vacuity): a full record with observed results
+    meets both; a ship record with one carried result meets `Ship` only.
+- **Mutants** (`proofs/mutants.py`), with the theorems each must break. The
+  sets are predictions; the measured sets are recorded in the decision log.
+  - `carried-meets-full`: `meets_full_iff`, `carried_never_full`.
+  - `ship-record-meets-full`: `meets_full_iff`.
+  - `unknown-level-meets-ship`: `meets_ship_iff`,
+    `unknown_level_never_meets`.
+  - `unknown-result-meets-ship`: `meets_ship_iff`.
+  - `full-needs-any` (some source observed is enough): `meets_full_iff`,
+    `carried_never_full`, `full_implies_ship`.
+- **Reused, already proved (no new proof surface):**
+
+  | Decision | Kernel function | Existing theorems |
+  |---|---|---|
+  | A kill may be carried: every bound input is unchanged, including the new `proofs:`, `gate:`, `tool:` and cone inputs | `binding::fresh` | `fresh_iff`, `changed_never_fresh`, `missing_key_never_fresh`, `extra_key_never_fresh` |
+  | The tools the gate reports are the recorded ones | `binding::fresh` over `tool:` bindings | the same |
+  | Every declaration a theorem's proof uses is among the claim's `lean:` inputs; every file a mutant rebuilt is in its cone | `registry::conserves(reported, bound, &[])` | `conserves_iff` |
+  | The record check passed: record present, conserved, fresh, proved, level met, each exactly once | `control::admit` over five `Expect::Pass` controls | `admit_ok_iff`, `admit_infrastructure_refused` |
+  | A version 3 record is read; a newer one is refused | `version::admit(found, 1, 3)` | `version_admit_spec`, `never_admits_newer` |
+
+- **Tested and unproved**, each named in `proofs/TRUST.md`:
+  - The scanners: gate-code listing, the import-cone scanner, the narrowed
+    mention rule. Tested by fixtures (one edit that must stale and one that
+    must not, per input class) and added to the scanner mutation gate.
+  - The provenance writer.
+  - The gate's reports (tool identities, changed files, used declarations,
+    rebuilt files). They are trusted as every gate result already is.
+  - Two named conditions that the cone rests on:
+    **`LEAN.module-isolation`**, a Lean module is elaborated from its own
+    text and the modules it imports, transitively, and from nothing else in
+    the project; and **`EXTRACT.item-local`**, a source mutation inside one
+    Rust item changes only the extracted declarations of that item.
+
+## Behaviour
+
+### The record (version 3)
+
+```json
+{
+  "version": 3,
+  "generated_by": "cargo tauten proofs",
+  "tool": { "name": "cargo-tauten", "version": "0.6.0", "revision": "1a2b3c4" },
+  "level": "ship",
+  "commit": "9f8e7d6",
+  "claims": [ {
+    "...": "...",
+    "mutant_results": [ {
+      "mutant": "splice-off-by-one", "status": "killed",
+      "source": "carried", "observed_at": "4e39aaa",
+      "changed": ["Extracted/Core/Plan.lean"]
+    } ]
+  } ]
+}
+```
+
+- `tool.revision` is present when the binary was built from a checkout.
+- `source` is `observed` or `carried`. `observed_at` is the commit of the
+  run that observed the result; it is `null` when that is not known (a
+  result carried out of a version 2 record, or a run on an uncommitted
+  tree).
+- A result reused from an interrupted run's side file (#98) is `carried`.
+- Provenance is not an input and enters no fingerprint: adding it stales
+  nothing.
+
+### `proofs --check-record`
+
+```console
+$ cargo tauten proofs --check-record --require-level full
+record: proofs/claims.json at 9f8e7d6, cargo-tauten 0.6.0, level ship
+  conserved: ok    fresh: ok (170 of 170 claims)    proved: ok
+  level: NOT MET: 23 mutant result(s) carried (first: splice-off-by-one, observed at 4e39aaa)
+$ echo $?
+1
+```
+
+Read-only, no gate, no Docker, the record byte-identical afterwards. Exit 0
+when every control passes, 1 when one does not, 2 when tauten could not
+run. Without `--require-level` the level control is not required. A
+version 1 or 2 record has level unknown and fails `--require-level`.
+
+### `[gate]` keys and gate protocol
+
+```toml
+[gate]
+command = ["sh", "proofs/run.sh"]
+try     = ["sh", "proofs/run.sh", "--only"]
+code    = ["scripts/claims", "compose.proofs.yaml"]   # gate files outside proofs/
+mutants = ["proofs/mutants"]                          # custom mutant definitions
+mutant_roots = ["Proofs.lean"]                        # what the mutant stage builds
+```
+
+New optional result lines and keys; a gate that prints none of them behaves
+as described under "Compatibility":
+
+| Line | Meaning |
+|---|---|
+| `{"tool": "proofs-image", "identity": "sha256:…"}` | A tool the gate ran and what identifies it. Printed before the `tools` stage line |
+| `"changed": ["Extracted/…"]` on a mutant result | The translation files that differ under the mutant |
+| `"rebuilt": ["Proofs/…"]` on a mutant result | The Lean files the build rebuilt under the mutant (optional control) |
+| `{"theorem": "…", "uses": ["…"]}` | The extracted declarations in the transitive closure of the theorem's checked proof term |
+
+### Ship output
+
+```console
+$ cargo tauten proofs --level ship
+tauten: ship level: tools: proofs-image sha256:… (as recorded)
+tauten: ship level: 3 of 170 claim(s) re-calibrated (5 mutant(s) run), 167 reused
+tauten: ship level: splice-off-by-one: bound to 4 Lean file(s) (import cone of Extracted/Core/Plan.lean)
+```
+
+When the reported tools are not the recorded ones:
+
+```console
+tauten: the gate's tools moved since the record (proofs-image: sha256:aaa… → sha256:bbb…); nothing can be reused. Stopped the gate; run `cargo tauten proofs` (full). proofs/claims.json is unchanged
+```
+
+What an existing project can notice (the changelog entry): the record has
+new keys and version 3; the first ship run after upgrading re-calibrates
+every claim; a gate that reports no tool identity is no longer reused
+across (one line says what to print); `proofs --check-record` exists.
+
+## Design
+
+### 1. Provenance
+
+The CLI writes it, not the gate. On a ship run the carried results keep the
+`observed_at` they had; observed ones take the run's commit. `Recorded` is
+read from `level`; `Source` from `source`; an absent key is `Unknown`.
+`--check-record` builds five observations (the record parses and is not a
+pending merge record; `registry::conserves` as `TAU-R002`; no claim stale as
+`TAU-R003` decides it; every claim proved; `meets`) and asks
+`control::admit`. `proofs export` keeps writing version 1 without
+provenance.
+
+### 2. Gate code and tool identity
+
+- **Gate code** is a property of the tree. A ship run binds
+  `proofs:<path>` for every file under `proofs/` that check-time freshness
+  already lists (not Lean, not Markdown, not `claims.toml` or
+  `claims.json`), except mutant definition files, which are bound per
+  mutant. It binds `gate:<path>` for every file under a `[gate] code`
+  entry. Bumping an image pin edits a bound file, so every claim is
+  re-calibrated.
+- **Tool identity** is not a property of the tree: a tag can be re-pushed.
+  The gate reports what it ran. The stock scripts resolve the image ID
+  before starting the container and print it with the versions of Lean,
+  Charon and Aeneas. Each becomes a `tool:<name>` input of every claim.
+- **Order.** The plan is computed from the tree. When the gate's `tools`
+  stage reports, the CLI compares the reported identities with the recorded
+  ones through `binding::fresh`. If they differ and the plan carries any
+  result, the CLI stops the gate and exits 1 without touching the record.
+- A previous record with no `tool:` inputs (version 2, or a gate that
+  reports none) grants no reuse: the claim has the unbound input
+  `unbound:tools`, and the run says which line the gate must print.
+- `tool:` inputs are not part of `check_inputs`: `check` runs no gate and
+  cannot observe them. Check-time freshness therefore sees a changed pin
+  and never a re-pushed tag; TRUST.md says so.
+
+### 3. Narrower mention binding
+
+A token of a bound proof file binds extracted declarations as follows.
+
+1. Comments and plain string literals are skipped.
+2. A dotted token binds the declaration it names and those named by its
+   dotted suffixes, as today.
+3. A token binds a longer name it is a suffix of (`f` for `ns.f`) only
+   when the dropped prefix is in scope in that file: opened by any `open`
+   in the file, or the name of any `namespace` block in it, or a prefix of
+   one of those.
+4. A token after a `.` whose left side is not a namespace path (`x.f`,
+   `(e).f`, `|>.f`) binds every declaration it is a suffix of. Field
+   notation resolves through a type the scanner does not know.
+5. The whole file keeps today's broad rule when it, or a proof file it
+   imports, contains `export`, `open … renaming`, a `notation`, `macro`,
+   `syntax` or `elab` declaration, or an interpolated string.
+
+Rule 4 also binds something today's scanner misses: `x.method` for an
+extracted `mod.Type.method`.
+
+**The completeness control.** The audit prints, for every audited theorem,
+the extracted declarations in the transitive constant closure of its
+checked proof term. For each claim the CLI asks
+`registry::conserves(used, bound, &[])`. A used declaration that is not
+bound gives the claim the input `unbound:uses:<declaration>`: it is
+re-calibrated on every ship run, and a warning names the declaration, which
+is a scanner defect to report. The stock template and tauten's own audit
+print the line; a custom gate may. Without it the binding rests on the
+scanner alone, as today.
+
+The control covers the proofs as they are, not as they would elaborate
+under a mutant. That is the same bar the 0.2.1 design set.
+
+### 4. Exact-set mutants
+
+A mutant with an exact `direct` set, or a custom gate's "no other theorem
+may fail", has a verdict that depends on every theorem that could fail
+under it. Under `LEAN.module-isolation`, a theorem can behave differently
+under the mutant only if its module imports, directly or transitively, a
+translation file the mutant changes.
+
+- `changed(M)`: the translation files the gate reported as different under
+  `M`, recorded with the result.
+- `built`: the project Lean files reachable through imports from the files
+  named in `[gate] mutant_roots`, which is what the gate's mutant stage
+  builds. Without the key it is every Lean file of the project.
+- `affected(M)`: the files of `built` that hold at least one declaration
+  and import a file of `changed(M)`, directly or transitively, together
+  with `changed(M)` itself. A file that holds only `import` lines cannot
+  fail on its own and is left out.
+- `cone(M)`: `affected(M)` and every project Lean file that a file of
+  `affected(M)` imports, transitively.
+- `exact:<M>` is the fingerprint of the paths and bytes of `cone(M)`,
+  computed from the recorded `changed(M)` and the current import lines.
+
+`mutant_roots` matters because an audit file imports every proof module.
+It is built once, on the unmutated tree, and not by the mutant stage; if it
+counted as affected, its imports would put every file back in every cone.
+The key is gate configuration, trusted as `command` is, and the optional
+`rebuilt` report checks it.
+
+A proof file that newly imports a changed translation file enters the cone,
+so its bytes change the fingerprint. A declaration that moves to another
+translation file changes a file in the cone. Under `EXTRACT.item-local`,
+the mutant cannot change a translation file outside `changed(M)` while
+every file of `changed(M)` is byte-identical.
+
+The binding stays "every Lean file", as today, when: the gate reported no
+`changed`; a listed file no longer exists; an import line does not resolve
+to a project file or to a package of `lake-manifest.json`; or the optional
+`rebuilt` report names a file outside the cone (that mutant is then
+`unbound`, with a warning).
+
+**What this gives, honestly.** With one translation file imported by every
+proof file, the cone is every proof file and nothing is gained: that is
+tauten's own layout today. With a translation split per module and proofs
+that import only what they use, which is Writfold's layout, an edit to one
+proof file re-runs the mutants whose changed files that proof imports.
+
+**Custom mutant definitions.** A mutant found neither in `[[mutant]]` nor
+by the `proofs/mutants.py` scanner is bound to the bytes of every file
+under `[gate] mutants`. Without that key it stays unbound, as today.
+
+## Compatibility and reversibility
+
+- **Reading.** 0.6.0 reads versions 1 to 3. An older binary refuses a
+  version 3 record by name. A version 1 or 2 record has level and sources
+  unknown.
+- **One recalibration.** The first ship run after upgrading finds new input
+  keys on every claim and runs the full gate. Parts 2, 3 and 4 land in one
+  release for that reason; if a narrowing step is not ready, it waits for
+  the next recalibration and is not shipped alone.
+- **A gate that reports nothing new** still passes at full level. At ship
+  level it is not reused across until it prints `tool` lines; its
+  exact-set mutants keep the every-file binding; its mention binding has no
+  completeness control.
+- **Reverting.** Provenance fields can be ignored. Each binding can return
+  to its coarser form, which costs one recalibration and is always sound.
+
+## Alternatives
+
+- **Provenance as additive keys on version 2.** The readers refuse unknown
+  keys by design, so an older binary would fail on the file without saying
+  why. A version number makes the refusal name the cause.
+- **An identity command run before the plan** (`[gate] identity`). It lets
+  the plan know the tools before starting the gate. Rejected for now: a
+  second gate entry point for every adopter, and `--plan` would start a
+  process. Stopping the gate when the first stage reports costs a few
+  seconds in a rare case. Recorded in
+  [#30](https://github.com/tauten-dev/tauten/issues/30) with its trigger.
+- **Bind a claim to exactly what Lean reports its proofs use**, in place of
+  the scanner. It is the smallest set, but it describes the proofs at the
+  recorded commit; whether a proof still elaborates the same way when an
+  unused declaration changes is not something tauten can show. Kept as the
+  control, not as the binding. Recorded in #30.
+- **A declaration-level cone for exact-set mutants.** Finer than modules,
+  with the same unprovable premise as the previous item. The module cone is
+  complete by the language's own rule.
+- **A verdict cache keyed by the cone** (#76, item 3). A new trust and
+  format contract; #76 keeps it behind its measurement.
+- **Trust a tool identity the gate does not report** (bind only the pin
+  text). It leaves a re-pushed tag unseen at ship level, which is what #91
+  asks to close.
+- **Do nothing for #92** (the issue's no-fit exit). It applies per mutant
+  wherever the conditions above fail, so the fallback is built in.
+
+## Evidence and tests
+
+- **Provenance:** a full run and a ship run recorded for one commit differ
+  only in provenance fields; changing provenance re-runs 0 mutants; a
+  version 2 record loads, and `--require-level` reports it unknown and
+  exits 1; `--check-record` leaves the record byte-identical and starts no
+  process (asserted by a gate command that fails if it is run).
+- **Bindings**, in `crates/cargo-tauten/tests/ship.rs`, each under the #83
+  projection (ship equals full per claim and per mutant): an edited gate
+  script; a `[gate] code` file; a changed reported identity (the gate is
+  stopped, the record unchanged); a gate that reports no identity; a proof
+  file edit outside a mutant's cone (carried) and inside it (re-run); a
+  proof file that newly imports a changed translation file; an audit file
+  that imports everything, with and without `mutant_roots`; an unresolved
+  import; a `rebuilt` file outside the cone.
+- **Mention rule:** the existing tests (a mentioned declaration is an
+  input; nested namespaces stay unbound); one fixture per rule 1 to 5; the
+  completeness control on tauten's own 65 claims and on a pinned copy of
+  Writfold's, with zero misses required before the narrowed rule ships;
+  the measured mean of `lean:` keys per claim before and after, on both.
+  The golden inputs are re-blessed once, deliberately.
+- **Generated edits:** the ship-versus-full trial of
+  [#112](https://github.com/tauten-dev/tauten/issues/112) run with the
+  narrowed planner, with two planted faults added behind its test switch:
+  the mention rule without rule 4, and a cone that omits downward imports.
+  Both must be found.
+- Quality, unit, the scanner mutation gate and the full proofs gate.
+
+## Rollout
+
+One release, 0.6.0. Steps 1 to 3 only add inputs; steps 4 and 5 narrow.
+
+1. Kernel `provenance::meets`, theorems and mutants through the proofs
+   gate.
+2. Record version 3, the provenance writer, `--check-record` (#85).
+3. Gate code and tool identity: `proofs:` and `gate:` at ship level, the
+   `tool` line in the template and in tauten's own gate, the stop on moved
+   tools (#91).
+4. The narrowed mention rule with its `uses` control (#94). Not before the
+   trial of #112 is on `main` and passes with it, or #112's no-fit is
+   recorded; in that case the examples in `ship.rs` and the control are the
+   evidence, and the decision log says so.
+5. The import cone for exact-set mutants and `[gate] mutants` (#92), under
+   the same condition. **No-fit exit:** if the cone cannot be shown
+   complete on a real split translation (the `rebuilt` control reports a
+   file outside it on a pinned copy of Writfold's), the binding stays
+   "every Lean file" and #92 closes with that measurement.
+6. After the release: #76 measures Lake's own selective rebuild on a split
+   translation, on the binding this RFC defines. It never holds the tag.
+
+## Unresolved questions
+
+1. **Owner:** does a result resumed from an interrupted run (#98) count as
+   observed for `--require-level full`? Default: no, it is `carried`. The
+   rule is "observed by this run on this commit"; a release that needs
+   full level runs it uninterrupted, which is what tauten's own
+   `release.yml` does.
+2. **Owner:** a gate that reports no tool identity: no ship reuse, or reuse
+   under a named assumption that the tree pins the tools? Default: no
+   reuse. It is the sound-first choice the owner made for unbound mutant
+   definitions (#80), and the fix is one printed line.
+3. **Owner:** when the reported tools moved, stop and ask for a full run,
+   or continue by re-running the carried mutants in a second gate
+   invocation? Default: stop. It is rare, the message is exact, and a
+   second invocation would be new control flow to get wrong.
+4. **Owner:** does `proofs export` carry provenance to dependents?
+   Default: no. A shipped record stays version 1; `badge::inherit` reads
+   the badge only.
+5. **Owner:** should `check` fail on a record that does not meet a level?
+   Default: no. `check` keeps deciding freshness and conservation;
+   the level is a release question a project asks with `--check-record`.
+6. **Owner:** should tauten split its own translation per module so that
+   part 4 helps its own gate? Default: not in this RFC. #76 measures the
+   gain first, on a pinned stock project.
+
+## Decision log
+
+- 2026-11-30: drafted from #85, #91, #94 and #92, the 0.2.1 grooming (gaps A and B) and the adoption review.
+- 2026-11-30: accepted by the owner, who delegated the open questions to the defaults stated below: (1) a resumed result is `carried`; (2) no reuse without a reported tool identity; (3) stop the gate when the tools moved; (4) `export` stays version 1; (5) `check` does not judge the level; (6) no split of tauten's own translation in this RFC.

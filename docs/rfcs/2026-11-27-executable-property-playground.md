@@ -1,19 +1,18 @@
 ---
 rfc: "2026-11-27-executable-property-playground"
 title: "Executable property-testing playground"
-status: draft
+status: accepted
 implementation: not-started
 authors:
   - codex
   - fable
 created: 2026-11-27
-updated: 2026-11-28
+updated: 2026-11-30
 issue: "https://github.com/tauten-dev/tauten/issues/103"
 milestone: "0.5.0"
 supersedes: []
 superseded_by: []
-blocked_on:
-  - "owner: kernel-first now, or a recorded exception for the unpublished playground (Unresolved questions, 1)"
+blocked_on: []
 ---
 
 # RFC: Executable property-testing playground
@@ -26,9 +25,10 @@ should prepare an environment, run a real executable through a sequence of
 operations, check a stated law, and reduce a failing case into a replayable example.
 
 On 2026-11-27 the owner authorized a reversible project-harness experiment in
-Tauten, tracked in [#103](https://github.com/tauten-dev/tauten/issues/103). This
-document proposes its design for review. The experiment is not authorization to
-publish a production API or impose gates on other projects.
+Tauten, tracked in [#103](https://github.com/tauten-dev/tauten/issues/103), and
+on 2026-11-30 accepted this design with the defaults under
+[Unresolved questions](#unresolved-questions). The experiment is not
+authorization to publish a production API or impose gates on other projects.
 
 What exists if this is accepted: an unpublished runner in `playground/scenarios`
 that is in this repository and runs in the gate, whose pass, fail, shrink and
@@ -111,6 +111,10 @@ case is one more `Case` given to `keep`; a reproducer is recorded only on
   - `campaign-shrink-keeps-infrastructure`: `keep_iff_same_property`,
     `infrastructure_aborts`.
   - `campaign-no-negative-calibrated`: `calibrated_iff_some_negative`.
+  - The sets are predictions. The measured sets from `proofs try` are
+    recorded in the decision log, and a difference is explained there (for
+    example, `campaign-timeout-ignored` is likely to break `seen_pass_iff`
+    as well).
 - A property whose required set is not `calibrated` is reported
   `uncalibrated`, never as passed. This is the tested-evidence counterpart of
   "a claim with no mutant is never proved".
@@ -207,8 +211,76 @@ Save the concrete case and generated fixtures, the bindings (target, adapter,
 environment, case), expected/actual observations and command trace. A seed
 helps explain how a case was found but is not a binding and is not sufficient
 for replay across library versions. Replay asks `binding::fresh`.
-The backends are specified in
-[the environment RFC](2026-11-27-scenario-environments-and-replay.md).
+The native
+environment is specified [below](#native-environment); the per-case Docker
+backend is the subject of
+[the environment RFC](2026-11-27-scenario-environments-and-replay.md), a
+draft.
+
+## Native environment
+
+This section is the part of the
+[environment RFC](2026-11-27-scenario-environments-and-replay.md) that the
+runner needs, restated here so that nothing in 0.5.0 is built on a draft.
+That RFC stays a draft for the per-case Docker backend alone.
+
+For every generated case, shrink attempt and replay:
+
+1. Allocate a new case directory and empty HOME, XDG and TMP state.
+2. Materialize only the concrete case fixtures and run the setup hook. It
+   uses declared case data only: no ambient lookup, no unrecorded
+   randomness.
+3. Run all steps of the scenario in that environment, against the actual
+   target, with argv arrays and explicit stdin and environment (no
+   generated string is concatenated into a shell command).
+4. Capture bounded diagnostics and clean up, on success and on failure.
+
+A setup or cleanup failure reaches the runner as a `Broken` case. A backend
+returns facts and never a verdict.
+
+Limits, stated next to the runner:
+
+- The default run is inside the gate container, which bounds the campaign
+  as a whole. A run on the host is an explicit opt-in for trusted tools; a
+  temporary directory is not isolation from the host.
+- Each command has a deadline and a captured-output limit. On a deadline
+  the process group is killed and its leader reaped; a descendant that
+  leaves the group is outside the guarantee (the process-group assumption
+  of [#26](https://github.com/tauten-dev/tauten/issues/26)).
+- An in-process hook is trusted code and cannot be interrupted by a
+  subprocess deadline. The output limit is not a filesystem quota.
+- Target exit codes are observations for the project's oracle.
+
+Qualification, as part of the control matrix below: generated cases, shrink
+attempts and replays cannot observe an earlier case's files; cleanup is
+attempted after success, failure and runner errors; deadlines, output
+limits and process-group cleanup are each exercised.
+
+## Behaviour
+
+Nothing in the published CLI changes. In the repository:
+
+- `playground/scenarios` is an unpublished package. Its tests run in the
+  gate, and the queue example can be run by hand as an ordinary Cargo
+  example.
+- One result line per property: `pass`, `fail <property>` with the reduced
+  case, `uncalibrated`, or the infrastructure result that prevented a
+  verdict (`timeout`, `tool-missing`, `empty`, `broken`). The badge printed
+  with a pass is `tested`.
+- A reproducer is a directory holding the concrete case, its fixtures, the
+  bindings and the command trace. Replaying it against a changed target is
+  refused unless asked for explicitly, and is then reported as a new
+  observation under both identities.
+- `tauten_check_kernel::campaign` is a new public module of a published
+  crate, documented as experimental.
+
+## Compatibility and reversibility
+
+The runner is unpublished, has its own lockfile and nothing depends on it:
+removing the directory removes it. The `campaign` module is additive in the
+kernel crate; if the experiment ends it is removed in a later 0.x release,
+with its claims and mutants amended out of the record by `[[amend]]`
+entries. No adopter file or gate is touched.
 
 ## Alternatives
 
@@ -244,7 +316,7 @@ in the repository, so `implementation` is `not-started` and nothing in
 |---|---|---|---|
 | 1 | [#103](https://github.com/tauten-dev/tauten/issues/103) | `campaign` kernel module, theorems and mutants through the proofs gate | 0.5.0 |
 | 2 | [#103](https://github.com/tauten-dev/tauten/issues/103) | Runner on `main`: queue executable with a planted FIFO defect, an independent list model and a no-op control; verdicts only through the kernel | 0.5.0 |
-| 3 | [#112](https://github.com/tauten-dev/tauten/issues/112) | In-repository trial on tauten's own CLI: ship-level reuse agrees with a full run under generated edits | 0.5.0 |
+| 3 | [#112](https://github.com/tauten-dev/tauten/issues/112) | In-repository trial on tauten's own CLI: ship-level reuse agrees with a full run under generated edits. It is also the oracle that the [record and bindings RFC](2026-11-30-record-provenance-and-ship-bindings.md) requires before its two narrowing steps | 0.5.0 |
 | 4 | [#105](https://github.com/tauten-dev/tauten/issues/105), [#106](https://github.com/tauten-dev/tauten/issues/106) | Two external trials (Strop, Gripsack): adopter evidence, never gates a tauten release | later |
 | 5 | [#104](https://github.com/tauten-dev/tauten/issues/104) | Per-case Docker backend, only if a retained trial needs it | later |
 | 6 | [#107](https://github.com/tauten-dev/tauten/issues/107) | Writfold trial: the same binding property as step 3, on an adopter | later |
@@ -293,17 +365,37 @@ definition of docs/STATUS.md.
 
 ## Unresolved questions
 
-1. **Owner: kernel first now, or a recorded exception?** Recommended: add
-   `campaign` to `tauten-check-kernel` before the runner uses it. It is about
-   fifty lines, reuses the fold lemmas of `Control.lean`, and the alternative
-   is the wire-first order AGENTS.md forbids. The cost is a new public module
-   in a published crate for an experiment; if the experiment ends, the module
-   is removed in a later 0.x release. The alternative needs the owner to accept
-   an explicit exception: the same functions live in the playground, every
-   result line says "verdict logic not yet proved", and they are extracted and
-   proved before anything leaves `playground/`.
-2. **Owner: is step 3 (tauten's own CLI) accepted as the first real trial,
-   ahead of the external ones?**
+Each has the default the owner accepted on 2026-11-30.
+
+1. **Owner: kernel first now, or a recorded exception?** Default: kernel
+   first. `campaign` is added to `tauten-check-kernel`, with its theorems
+   and mutants through the proofs gate, before the runner uses it. It is
+   about fifty lines, reuses the fold lemmas of `Control.lean`, and the
+   alternative is the wire-first order AGENTS.md forbids. The cost is a new
+   public module in a published crate for an experiment; it is documented
+   as experimental and, if the experiment ends, removed in a later 0.x
+   release. The rejected alternative was an explicit exception: the same
+   functions living in the playground, every result line saying "verdict
+   logic not yet proved".
+2. **Owner: is step 3 (tauten's own CLI) the first real trial, ahead of the
+   external ones?** Default: yes. It needs no other repository, it tests
+   the property tauten most recently got wrong, and the external trials
+   stay adopter evidence in `later`.
+3. **Owner: how much gate time may the playground take?** Default: the
+   tests of steps 1 and 2 add at most two minutes to
+   `docker compose run --rm gate`, and the trial of step 3 at most five,
+   with the case counts recorded next to the results. A trial that cannot
+   find its planted defects inside its budget is recorded as a no-fit, not
+   given a longer one.
+4. **Owner: are reproducers committed?** Default: not for planted defects;
+   the tests generate, save, replay and discard them. A reproducer of a
+   real defect is committed with its bindings beside the test that replays
+   it, and is replayed as a changed-target run once the target is rebuilt.
+5. **Owner: may a result of the runner be cited as evidence outside
+   `playground/`?** Default: only as `Tested`, only from code on `main`
+   that runs in the gate, and never in `proofs/claims.json` until
+   [#23](https://github.com/tauten-dev/tauten/issues/23) gives tested
+   claims a place in the record.
 
 ## Decision log
 
@@ -321,3 +413,4 @@ definition of docs/STATUS.md.
   CLI (#112), then external trials, then the per-case Docker backend if a
   trial needs it. Hypothesis and fast-check adapters, a campaign settings file
   and a DSL recorded in #30.
+- 2026-11-30: accepted by the owner, who delegated the open questions to the defaults stated below: (1) kernel first: `campaign` goes through the proofs gate before the runner uses it; (2) tauten's own CLI (#112) is the first real trial; (3) at most two minutes of gate time for steps 1 and 2 and five for step 3; (4) reproducers of planted defects are not committed; (5) results are cited only as `Tested`, from gated code on `main`. The native environment contract was restated here from the environment RFC, which stays a draft for the per-case Docker backend. Behaviour and compatibility sections added. `blocked_on` cleared.
