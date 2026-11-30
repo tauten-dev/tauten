@@ -761,6 +761,71 @@ def main():
         assert_eq!(ship_agrees_with_full(&p), set(&[]));
     }
 
+    /// #94: the `USES` report of the stock audit, printed by the real Lean
+    /// toolchain (Lean 4.35.0, Aeneas c5eb4a2, in the proofs image) for this
+    /// fixture's theorems, is fully bound by the scanner. It includes
+    /// auxiliary constants (`_proof_1`, `match_1`) and one theorem that uses
+    /// another function's auxiliary proof.
+    #[test]
+    fn the_real_audit_report_of_the_fixture_is_fully_bound() {
+        let p = Project::new("real-uses");
+        p.write(
+            "uses.json",
+            r#"{
+ "Proofs.SubKernel.add_capped_spec": [
+  "sub_kernel.add_capped"
+ ],
+ "Proofs.SubKernel.append_deref_spec": [
+  "sub_kernel.append_deref"
+ ],
+ "Proofs.SubKernel.bump_all_spec": [
+  "sub_kernel.bump_all",
+  "sub_kernel.bump_all._proof_1"
+ ],
+ "Proofs.SubKernel.constant_counter_is_monotone": [],
+ "Proofs.SubKernel.copy_all_loop_total": [
+  "sub_kernel.copy_all_loop",
+  "sub_kernel.copy_all_loop.body",
+  "sub_kernel.copy_all_loop.body._proof_1",
+  "sub_kernel.copy_all_loop.match_1"
+ ],
+ "Proofs.SubKernel.copy_all_total": [
+  "sub_kernel.copy_all",
+  "sub_kernel.copy_all_loop",
+  "sub_kernel.copy_all_loop.body",
+  "sub_kernel.copy_all_loop.body._proof_1",
+  "sub_kernel.copy_all_loop.match_1",
+  "sub_kernel.first_or_zero._proof_1"
+ ],
+ "Proofs.SubKernel.double_spec": [
+  "sub_kernel.double",
+  "sub_kernel.double._proof_1"
+ ],
+ "Proofs.SubKernel.first_or_zero_spec": [
+  "sub_kernel.first_or_zero",
+  "sub_kernel.first_or_zero._proof_1",
+  "sub_kernel.first_or_zero._proof_2"
+ ],
+ "Proofs.SubKernel.latest_is_later_reading": [
+  "sub_kernel.latest"
+ ]
+}"#,
+        );
+        let out = p.tauten(&["proofs"]);
+        let err = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(!err.contains("its proof uses"), "{err}");
+        assert!(!p.record().contains("unbound:uses"), "{}", p.record());
+        // The same report, with a declaration of another function added,
+        // is a miss.
+        p.write(
+            "uses.json",
+            r#"{"Proofs.SubKernel.latest_is_later_reading": ["sub_kernel.latest", "sub_kernel.triple"]}"#,
+        );
+        // No proof of the fixture mentions `triple`, and no claim reaches it.
+        let out = p.tauten(&["proofs"]);
+        assert!(String::from_utf8_lossy(&out.stderr).contains("its proof uses `triple`"));
+    }
+
     /// An exact-mutant project: the proofs split per claim, the translation
     /// as one file, `guard-dropped` exact, and a gate that reports the file
     /// it changed (`Extracted/SubKernel.lean`), which `Add`, `First`,

@@ -25,11 +25,40 @@ not reproduce each give their own result and never a pass. Verdicts are
 - **Ship-versus-full trial on tauten's own planner: exercised** (#112).
 Generated extracted layouts, claims, mutants and edit sequences; ship
 reuse from the previous record must equal a full run on the same tree.
-The current planner passes 60 cases (15 rejected as no-op edits). The
-historical defects of #79 (per-file closure of `lean:` inputs) and #80
-(empty fingerprint for an undefined mutant), planted only in a copy built
-under the target directory, are found in 10 and 8 cases and reduced to
-reproducers of 10 and 14 lines that replay. About one minute of gate time.
+The current planner passes 60 cases. The historical defects of #79
+(per-file closure of `lean:` inputs) and #80 (empty fingerprint for an
+undefined mutant), planted only in a copy built under the target directory,
+are found in 5 and 3 cases and reduced to reproducers of 13 and 19 lines
+that replay. From 0.6.0 the generator also covers what the narrowed
+bindings depend on (translation files importing each other, proof files
+importing a subset of them and each other, bare, qualified, field and decoy
+mentions, an audit file importing everything, an unrelated file built or
+not), and two wrong narrowings are planted beside the historical defects:
+the mention rule without field notation (#94) and an import cone without
+downward imports (#92), found in 5 and 4 cases and reduced to reproducers
+of 13 and 16 lines with one edit. About 90 seconds of gate time.
+- **Narrower bindings (0.6.0, #94, #92): tested, measured on a real split
+translation without the real Lean build.** On a pinned read-only copy of
+Writfold's proofs (HEAD df4a4629: 247 claims, 44 translation modules in
+`Extracted/WritfoldCore/`, 72 other Lean files), the mean number of `lean:`
+inputs per claim goes from 341.6 to 183.1 with the narrowed mention rule
+(median 416 to 201, max 531 to 398); on tauten's own 75 claims from 185.0 to
+112.4. With `mutant_roots = ["Writfold.lean"]` an exact-set mutant that
+changes one translation module is bound to a mean of 57.6 of 116 Lean
+files (median 64, range 2 to 98) for the 357 of Writfold's 415 (claim,
+mutant) pairs whose Rust file names a translation module (24 distinct
+cones; the other 58 keep the every-file binding). That is computed with
+`changed` set to the module named like the mutated Rust file: Writfold's
+gate reports no `changed` today, so its real binding stays every-file until
+it does. Without `mutant_roots` every cone is 114 of 116 files (the audit
+file imports everything). No import in the
+built files was unresolved. Not measured: the `rebuilt` control against a
+real Lake build of that copy (it needs the Lean toolchain with Mathlib and
+the Aeneas support library, absent here), the completeness control on
+Writfold's proofs (the `USES` report needs the same build), and the
+completeness control on tauten's own 65 claims (needs the full proofs
+gate); the binding of those is therefore **tested** and checked by the
+`uses` control on the next full gate, not shown complete.
 
 ## 0.4.0 (2026-11-30)
 
@@ -272,6 +301,13 @@ tarball in a fresh target directory.
   changing them, run full (#78). Check-time freshness (`check`) sees an
   edited image pin but not a re-pushed tag: only a ship-level run, whose
   gate reports tool identities, stops on a moved tool (#91).
+- The narrowed mention rule (#94) reads a local variable named like a
+  namespace of the translation (`helpers.val` where `helpers` is a variable)
+  as the namespace and may under-bind it; the audit's `USES` report is the
+  control, and only a gate that prints it has one. The import cone (#92)
+  rests on the named conditions `LEAN.module-isolation` and
+  `EXTRACT.item-local`; a gate that reports no `changed` keeps the
+  every-Lean-file binding, as tauten's own gate does.
 - The capability rule is discipline, not confinement (see MAPPING.md).
 - `Stamped` compares a mark (subject, incarnation, revision) with the
   proved `stamp::verify`; whether a project's `Marked` impl gives distinct
