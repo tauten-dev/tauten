@@ -51,9 +51,11 @@ env:
 jobs:
   proofs:
     runs-on: ubuntu-24.04
-    # A full run takes about an hour on a hosted runner; 60 minutes cancelled
-    # runs that would have passed. A timeout is still a failure, never a pass.
-    timeout-minutes: 150
+    # A full run takes about two hours on a hosted runner (two build jobs;
+    # 150 mutants at 0.6.0, 46 to 68 seconds each); 60 and then 150 minutes
+    # cancelled runs that would have passed. A timeout is still a failure,
+    # never a pass. GitHub's limit for a hosted job is 360 minutes.
+    timeout-minutes: 300
     steps:
       - name: Free disk space for the proofs image (about 20 GB unpacked)
         run: |

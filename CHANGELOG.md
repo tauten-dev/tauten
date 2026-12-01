@@ -121,6 +121,10 @@ RFC `2026-11-30-record-provenance-and-ship-bindings`, steps 1 to 5 (#85,
   working at full level and is not reused across at ship level until it does.
   `check` does not judge the level (the record's freshness is unchanged by
   this release); use `proofs --check-record`.
+- **CI timeouts.** The hosted gate job (CI and release) allows 120 minutes,
+  up from 60 (the scanner mutation gate now tests 285 mutants), and the
+  proofs job 300, up from 150 (a full run took over two and a half hours on a
+  slow runner). A timeout is still a failure: `publish` needs both jobs.
 
 ## 0.5.0 (2026-11-30)
 
