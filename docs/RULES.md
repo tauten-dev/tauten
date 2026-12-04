@@ -432,13 +432,13 @@ The API is banned in this tier; see the specific rule named in the diagnostic.
 
 **Fix:** See the specific rule named in the diagnostic.
 
-**Decides:** No call to an API on the tier's ban list (reported under the specific rule the ban names).
+**Decides:** No call to an API on the tier's ban list (reported under the specific rule the ban names), including the bans a workspace declares in `[[workspace.metadata.tauten.ban]]` for `kernel` and `core`, which carry the workspace's reason; a declared path that does not resolve where its crate is visible is itself a finding.
 
 Family: obligation. Sees: resolved. Complete: yes.
 
-**Does not see:** Code expanded from macros defined in other crates (clippy skips it); code disabled by `cfg`; build scripts. APIs not on the tier's ban list (clippy.toml), including dependency functions that wrap a banned one; foreign code.
+**Does not see:** Code expanded from macros defined in other crates (clippy skips it); code disabled by `cfg`; build scripts. APIs not on the tier's ban list (clippy.toml), including dependency functions that wrap a banned one; foreign code. A declared path Clippy cannot match: a trait method named by one of its impls (the call resolves to the trait's method), or a path behind a `cfg` or feature that is off in this build.
 
-Reject fixtures: `rej-ambient-clock`
+Reject fixtures: `rej-ambient-clock`, `fixtures/bans`, `crates/cargo-tauten/tests/bans.rs`
 
 Lints: `clippy::disallowed_methods`, `clippy::disallowed_types`, `clippy::disallowed_macros`
 
@@ -726,7 +726,7 @@ Family: obligation. Sees: manifest. Complete: yes.
 
 **Does not see:** Dev-dependencies; transitive dependencies; the version, source and features of a listed name (`cargo deny` decides sources); crates outside the kernel that declare no list.
 
-Reject fixtures: `rej-kernel-dep`, `rej-dep-unlisted`, `rej-dep-target`, `rej-dep-renamed`, `rej-dep-build`, `rej-dep-list-unparsed`, `rej-dep-two-keys`, `acc-dep-closed`, `acc-dep-empty`
+Reject fixtures: `rej-kernel-dep`, `rej-dep-unlisted`, `rej-dep-target`, `rej-dep-renamed`, `rej-dep-build`, `rej-dep-list-unparsed`, `rej-dep-two-keys`
 
 ## TAU-T004
 

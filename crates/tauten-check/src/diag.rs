@@ -133,6 +133,11 @@ pub struct Diagnostic {
     /// them, counted apart from an unconditional subsumption.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub subsumed_under: Vec<String>,
+    /// `project` for a site of a ban the workspace declared
+    /// (`[[workspace.metadata.tauten.ban]]`); its `why` is the workspace's
+    /// reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ban: Option<String>,
     /// The rule this error is owed to: its only reason to be an error is
     /// that the proof record is stale (TAU-R003); it stays an error.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -168,6 +173,7 @@ impl Diagnostic {
             source: "tauten".to_owned(),
             subsumed_by: None,
             subsumed_under: Vec::new(),
+            ban: None,
             owed_to: None,
             stale: None,
         }
@@ -234,6 +240,11 @@ pub fn from_compiler(
             let severity = Severity::of_rule(rule, tier.and_then(|t| rule.level(t)), severity);
             let mut d = Diagnostic::for_rule(rule, severity, krate, tier, msg.message.clone());
             d.source = code.unwrap_or_default();
+            if let Some(reason) = declared_reason(&msg.notes) {
+                d.why = Some(reason);
+                d.fix = Some(DECLARED_FIX.to_owned());
+                d.ban = Some("project".to_owned());
+            }
             d
         }
         None => Diagnostic {
@@ -252,6 +263,7 @@ pub fn from_compiler(
             source: code.unwrap_or_else(|| "rustc".to_owned()),
             subsumed_by: None,
             subsumed_under: Vec::new(),
+            ban: None,
             owed_to: None,
             stale: None,
         },
@@ -274,6 +286,20 @@ fn rule_for<'p>(profile: &'p Profile, code: &str, notes: &[String]) -> Option<&'
         }
     }
     profile.rule_for_lint(code)
+}
+
+/// The fix of a site of a ban the workspace declared.
+pub const DECLARED_FIX: &str = "Do what the workspace's reason says instead, or change `[[workspace.metadata.tauten.ban]]` in a reviewed change.";
+
+/// The reason of a ban the workspace declared, as the generated Clippy
+/// configuration wrote it (`TAU-A000: <reason> (banned by this
+/// workspace)`), with the rule ID removed.
+fn declared_reason(notes: &[String]) -> Option<String> {
+    notes.iter().find_map(|note| {
+        note.strip_prefix("TAU-A000: ")
+            .filter(|rest| rest.ends_with(crate::profile::DECLARED_SUFFIX))
+            .map(str::to_owned)
+    })
 }
 
 fn is_summary(message: &str) -> bool {

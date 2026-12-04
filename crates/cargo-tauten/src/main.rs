@@ -574,7 +574,19 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 print!("{}", output::rules_markdown(&profile));
                 return Ok(ExitCode::SUCCESS);
             }
-            output::explain(&profile, id.as_deref())?;
+            // Inside a workspace, its own bans are listed after the
+            // profile's; `--markdown` (docs/RULES.md) never includes them.
+            let declared = id.as_ref().and_then(|_| {
+                let meta = cargo_metadata::MetadataCommand::new()
+                    .no_deps()
+                    .exec()
+                    .ok()?;
+                let mut with = profile.clone();
+                with.declare(workspace::bans(&meta.workspace_metadata).ok()?)
+                    .ok()?;
+                Some(with)
+            });
+            output::explain(declared.as_ref().unwrap_or(&profile), id.as_deref())?;
             Ok(ExitCode::SUCCESS)
         }
         Command::Profile { tier } => {
@@ -636,6 +648,13 @@ fn selected(ws: &workspace::Loaded, select: &Select) -> Result<Option<Vec<String
 
 fn collect(profile: &Profile, target: &Target, select: &Select) -> Result<Collected> {
     let ws = workspace::load(target.manifest_path.as_deref(), &target.assume_tier)?;
+    // The workspace's own bans (TAU-A000): a declaration tauten cannot use
+    // stops the run (exit 2) rather than looking declared.
+    let mut declared = profile.clone();
+    declared
+        .declare(workspace::bans(&ws.metadata.workspace_metadata)?)
+        .map_err(|why| anyhow::anyhow!("[[workspace.metadata.tauten.ban]]: {why}"))?;
+    let profile = &declared;
     let names = selected(&ws, select)?;
     let tiers = ws
         .model

@@ -374,11 +374,11 @@ enforced_by = "clippy"
 why = "The API is banned in this tier; see the specific rule named in the diagnostic."
 fix = "See the specific rule named in the diagnostic."
 family = "obligation"
-invariant = "No call to an API on the tier's ban list (reported under the specific rule the ban names)."
+invariant = "No call to an API on the tier's ban list (reported under the specific rule the ban names), including the bans a workspace declares in `[[workspace.metadata.tauten.ban]]` for `kernel` and `core`, which carry the workspace's reason; a declared path that does not resolve where its crate is visible is itself a finding."
 sees = "resolved"
-dominion = "Code expanded from macros defined in other crates (clippy skips it); code disabled by `cfg`; build scripts. APIs not on the tier's ban list (clippy.toml), including dependency functions that wrap a banned one; foreign code."
+dominion = "Code expanded from macros defined in other crates (clippy skips it); code disabled by `cfg`; build scripts. APIs not on the tier's ban list (clippy.toml), including dependency functions that wrap a banned one; foreign code. A declared path Clippy cannot match: a trait method named by one of its impls (the call resolves to the trait's method), or a path behind a `cfg` or feature that is off in this build."
 complete = true
-fixtures = ["rej-ambient-clock"]
+fixtures = ["rej-ambient-clock", "fixtures/bans", "crates/cargo-tauten/tests/bans.rs"]
 
 [[rule]]
 id = "TAU-A001"
@@ -632,7 +632,7 @@ invariant = "A crate that declares `allowed-deps` (or `kernel-deps` in the kerne
 sees = "manifest"
 dominion = "Dev-dependencies; transitive dependencies; the version, source and features of a listed name (`cargo deny` decides sources); crates outside the kernel that declare no list."
 complete = true
-fixtures = ["rej-kernel-dep", "rej-dep-unlisted", "rej-dep-target", "rej-dep-renamed", "rej-dep-build", "rej-dep-list-unparsed", "rej-dep-two-keys", "acc-dep-closed", "acc-dep-empty"]
+fixtures = ["rej-kernel-dep", "rej-dep-unlisted", "rej-dep-target", "rej-dep-renamed", "rej-dep-build", "rej-dep-list-unparsed", "rej-dep-two-keys"]
 
 [[rule]]
 id = "TAU-T004"

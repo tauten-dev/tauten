@@ -1,0 +1,11 @@
+[package]
+name = "engine"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata.tauten]
+tier = "core"
+
+[dependencies]
+archive = { path = "../../stubs/archive" }

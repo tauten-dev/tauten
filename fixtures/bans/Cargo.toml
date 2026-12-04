@@ -1,0 +1,20 @@
+# Declared bans (#114, TAU-A000): `engine` (core) calls both banned paths and
+# is reported with the workspace's reason; `cli` (edge) calls them and is
+# not. crates/cargo-tauten/tests/bans.rs edits a copy for the refusals.
+[workspace]
+resolver = "3"
+members = ["engine", "cli"]
+
+[[workspace.metadata.tauten.ban]]
+path = "archive::Archive::unpack"
+tiers = ["kernel", "core"]
+reason = "writes to an ambient path; iterate entries and write through the Fs port"
+
+[[workspace.metadata.tauten.ban]]
+path = "archive::extract"
+kind = "method"
+tiers = ["core"]
+reason = "extracts to an ambient path"
+
+[profile.release]
+overflow-checks = true

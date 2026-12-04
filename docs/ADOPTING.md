@@ -235,6 +235,37 @@ allowed-deps = ["toml", "sha2"]
 - **From 0.6.0.** Build-dependencies of a kernel crate are now counted:
   list them, or move them.
 
+## Declared bans (from 0.7.0)
+
+A workspace may ban more APIs in `kernel` and `core` than the profile does,
+with its own reason. They are reported as `TAU-A000`.
+
+```toml
+# the workspace's root Cargo.toml
+[[workspace.metadata.tauten.ban]]
+path   = "tar::Archive::unpack"
+tiers  = ["core"]
+reason = "writes to an ambient path; iterate entries and write through the Fs port"
+```
+
+- **Schema.** `path`, `tiers` (`kernel` and/or `core`), `reason`, and
+  `kind` (`method`, the default, `type` or `macro`). Add only: no level,
+  and no way to remove a built-in ban.
+- **Refused, exit 2.** An unknown key, kind or tier; `edge` (`TAU-A000`
+  has no level there); an empty `path`, `tiers` or `reason`; the same path
+  and kind twice; a path the profile already bans in that tier.
+- **Each site** is an error with the workspace's reason as `why`; JSON
+  output adds `"ban": "project"`. As for every `TAU-A000` ban, test targets
+  are not checked, and in `core` a reasoned
+  `#[expect(clippy::disallowed_methods, reason = "…")]` is an exception.
+- **A path that does not resolve** in a crate that can see its crate is a
+  `TAU-A000` error at the workspace manifest. A ban on a crate no `kernel`
+  or `core` crate depends on is inert: nothing there can call it.
+- **Prefer a closed dependency list** where it fits: leaving a package out
+  of `allowed-deps` is decided by the proved kernel and does not depend on
+  a list of calls staying complete as the dependency releases new ones.
+- `cargo tauten explain TAU-A000`, run in the workspace, lists its bans.
+
 **Authority inside one crate is not a boundary.** tauten does not confine
 filesystem, network or process access to some modules of an edge crate:
 an unlisted file can call a wrapper in a listed one, so the checker could

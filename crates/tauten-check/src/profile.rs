@@ -262,10 +262,11 @@ impl Rule {
 }
 
 /// Which `disallowed-*` clippy list an API ban belongs to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ApiKind {
     /// `disallowed-methods` (functions and methods).
+    #[default]
     Method,
     /// `disallowed-types`.
     Type,
@@ -299,6 +300,28 @@ pub struct ApiBan {
     pub paths: Vec<String>,
 }
 
+/// The suffix of the Clippy reason of a ban the workspace declared, which
+/// [`crate::diag::from_compiler`] reads back to report the workspace's
+/// reason.
+pub const DECLARED_SUFFIX: &str = " (banned by this workspace)";
+
+/// A ban a workspace declares in `[[workspace.metadata.tauten.ban]]`,
+/// reported as `TAU-A000` with the workspace's reason. Add only: it can
+/// neither set a level nor remove a built-in ban.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeclaredBan {
+    /// Fully qualified path.
+    pub path: String,
+    /// Which Clippy list (default `method`).
+    #[serde(default)]
+    pub kind: ApiKind,
+    /// `kernel` and/or `core`.
+    pub tiers: Vec<String>,
+    /// Why, reported with each site.
+    pub reason: String,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawProfile {
@@ -313,6 +336,8 @@ struct RawProfile {
 pub struct Profile {
     rules: Vec<Rule>,
     apis: Vec<ApiBan>,
+    /// The workspace's own bans, validated, with their tiers.
+    declared: Vec<(DeclaredBan, Vec<Tier>)>,
     clippy_conf: toml::Table,
     lint_owner: BTreeMap<String, usize>,
 }
@@ -474,6 +499,7 @@ impl Profile {
         Ok(Self {
             rules: raw.rule,
             apis: raw.api,
+            declared: Vec::new(),
             clippy_conf: raw.clippy_conf,
             lint_owner,
         })
@@ -572,6 +598,69 @@ impl Profile {
     ///
     /// # Errors
     /// Returns [`ProfileError::Render`] if serialisation fails.
+    /// Add the workspace's own bans (`[[workspace.metadata.tauten.ban]]`).
+    /// Refused, naming the entry: an empty `path`, `tiers` or `reason`; a
+    /// tier that is not `kernel` or `core` (`TAU-A000` has no level in
+    /// `edge`, so a ban there could never be reported); the same `path`
+    /// and `kind` twice; a path the profile already bans in that tier.
+    ///
+    /// # Errors
+    ///
+    /// The first refused entry, as a message for the user.
+    pub fn declare(&mut self, bans: Vec<DeclaredBan>) -> Result<(), String> {
+        let mut declared: Vec<(DeclaredBan, Vec<Tier>)> = Vec::new();
+        for ban in bans {
+            let entry = format!("workspace ban `{}`", ban.path);
+            if ban.path.trim().is_empty() {
+                return Err("a workspace ban has an empty `path`".to_owned());
+            }
+            if ban.reason.trim().is_empty() {
+                return Err(format!("{entry} has an empty `reason`"));
+            }
+            if ban.tiers.is_empty() {
+                return Err(format!("{entry} names no tier"));
+            }
+            let mut tiers = Vec::new();
+            for name in &ban.tiers {
+                match Tier::parse(name) {
+                    Some(tier @ (Tier::Kernel | Tier::Core)) => tiers.push(tier),
+                    Some(Tier::Edge) => {
+                        return Err(format!(
+                            "{entry} names tier `edge`; TAU-A000 applies only to `kernel` and `core`"
+                        ));
+                    }
+                    None => return Err(format!("{entry} names `{name}`, which is not a tier")),
+                }
+            }
+            if declared
+                .iter()
+                .any(|(d, _)| d.path == ban.path && d.kind == ban.kind)
+            {
+                return Err(format!("{entry} is declared twice"));
+            }
+            for tier in &tiers {
+                if let Some(api) = self.apis.iter().find(|api| {
+                    api.kind == ban.kind
+                        && api.tiers.contains(tier)
+                        && api.paths.contains(&ban.path)
+                }) {
+                    return Err(format!(
+                        "{entry} is already banned in {tier} by {} ({})",
+                        api.rule, api.note
+                    ));
+                }
+            }
+            declared.push((ban, tiers));
+        }
+        self.declared = declared;
+        Ok(())
+    }
+
+    /// The workspace's own bans, as declared.
+    pub fn declared(&self) -> impl Iterator<Item = &DeclaredBan> {
+        self.declared.iter().map(|(ban, _)| ban)
+    }
+
     pub fn clippy_toml(&self, tier: Tier, test: bool) -> Result<String, ProfileError> {
         let mut table = self.clippy_conf.clone();
         for kind in [ApiKind::Method, ApiKind::Type, ApiKind::Macro] {
@@ -590,6 +679,21 @@ impl Profile {
                         toml::Value::String(format!("{}: {}", api.rule, api.note)),
                     );
                     entry.insert("allow-invalid".to_owned(), toml::Value::Boolean(true));
+                    entries.push(toml::Value::Table(entry));
+                }
+            }
+            // The workspace's bans carry no `allow-invalid`: Clippy then
+            // warns when a declared item does not exist in a crate that can
+            // see its crate, and that warning is a TAU-A000 finding.
+            let declared_apply = !test || self.rule("TAU-A000").is_none_or(|r| r.in_tests);
+            for (ban, tiers) in &self.declared {
+                if ban.kind == kind && tiers.contains(&tier) && declared_apply {
+                    let mut entry = toml::Table::new();
+                    entry.insert("path".to_owned(), toml::Value::String(ban.path.clone()));
+                    entry.insert(
+                        "reason".to_owned(),
+                        toml::Value::String(format!("TAU-A000: {}{DECLARED_SUFFIX}", ban.reason)),
+                    );
                     entries.push(toml::Value::Table(entry));
                 }
             }
@@ -720,6 +824,56 @@ mod tests {
                 .iter()
                 .any(|f| f == "clippy::panic_in_result_fn")
         );
+    }
+
+    fn ban(path: &str, tiers: &[&str]) -> DeclaredBan {
+        DeclaredBan {
+            path: path.to_owned(),
+            kind: ApiKind::Method,
+            tiers: tiers.iter().map(|t| (*t).to_owned()).collect(),
+            reason: "use the port".to_owned(),
+        }
+    }
+
+    #[test]
+    fn declared_bans_join_their_tiers_without_allow_invalid() {
+        let mut profile = Profile::embedded().expect("embedded profile parses");
+        profile
+            .declare(vec![ban("tar::Archive::unpack", &["core"])])
+            .expect("valid");
+        let core = profile.clippy_toml(Tier::Core, false).expect("renders");
+        let kernel = profile.clippy_toml(Tier::Kernel, false).expect("renders");
+        let core_tests = profile.clippy_toml(Tier::Core, true).expect("renders");
+        let table: toml::Table = core.parse().expect("toml");
+        let entry = table["disallowed-methods"]
+            .as_array()
+            .expect("list")
+            .iter()
+            .find(|e| e["path"].as_str() == Some("tar::Archive::unpack"))
+            .expect("declared entry");
+        assert_eq!(
+            entry["reason"].as_str(),
+            Some("TAU-A000: use the port (banned by this workspace)")
+        );
+        assert!(entry.get("allow-invalid").is_none());
+        assert!(!kernel.contains("tar::Archive::unpack"));
+        assert!(!core_tests.contains("tar::Archive::unpack"));
+    }
+
+    #[test]
+    fn declared_bans_that_could_not_hold_are_refused() {
+        let refused = |bans: Vec<DeclaredBan>| {
+            Profile::embedded()
+                .expect("embedded profile parses")
+                .declare(bans)
+                .expect_err("refused")
+        };
+        assert!(refused(vec![ban("a::b", &["edge"])]).contains("`edge`"));
+        assert!(refused(vec![ban("a::b", &["kernal"])]).contains("not a tier"));
+        assert!(refused(vec![ban("a::b", &[])]).contains("no tier"));
+        assert!(refused(vec![ban("", &["core"])]).contains("empty `path`"));
+        assert!(refused(vec![ban("a::b", &["core"]), ban("a::b", &["kernel"])]).contains("twice"));
+        assert!(refused(vec![ban("std::process::exit", &["kernel"])]).contains("TAU-P005"));
     }
 
     #[test]

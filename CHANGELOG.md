@@ -2,8 +2,22 @@
 
 ## Unreleased
 
-RFC `2026-12-04-closed-dependency-lists-and-declared-bans`, parts A (#115)
-and B (#119).
+RFC `2026-12-04-closed-dependency-lists-and-declared-bans`: closed
+dependency lists (#115), `ureq` in the network list (#119) and declared bans
+(#114).
+
+### Added
+
+- **`[[workspace.metadata.tauten.ban]]`** (#114). A workspace declares
+  extra banned paths for `kernel` and `core` (`path`, `tiers`, `reason`,
+  `kind`), reported as `TAU-A000` with its reason as `why` and the JSON key
+  `"ban": "project"`. Add only. A declaration tauten cannot use (unknown
+  key, kind or tier, `edge`, an empty field, a duplicate, a path the
+  profile already bans in that tier) stops the run with exit 2. A declared
+  path that does not resolve in a crate that can see its crate is a
+  `TAU-A000` error at the workspace manifest. `explain TAU-A000` lists the
+  workspace's bans; `explain --markdown` never does. The declarations key
+  the cached Clippy build.
 
 ### Changed
 

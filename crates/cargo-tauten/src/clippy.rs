@@ -44,6 +44,7 @@ pub fn run(
         env!("CARGO_PKG_VERSION"),
         tauten_check::profile::EMBEDDED_RULES,
         &tier_spec,
+        profile.declared().collect::<Vec<_>>(),
     )
         .hash(&mut hasher);
     let base = ws
@@ -116,7 +117,12 @@ pub fn run(
             continue;
         }
         let tier = tiers.get(krate).copied();
-        diags.extend(from_compiler(profile, krate, tier, &convert(&m.message)));
+        let msg = convert(&m.message);
+        if let Some(d) = unresolved_ban(profile, krate, tier, &msg, &conf_root) {
+            diags.push(d);
+            continue;
+        }
+        diags.extend(from_compiler(profile, krate, tier, &msg));
     }
     let output = child
         .wait_with_output()
@@ -204,6 +210,43 @@ fn convert(d: &cargo_metadata::diagnostic::Diagnostic) -> CompilerMessage {
         line: primary.and_then(|s| u32::try_from(s.line_start).ok()),
         column: primary.and_then(|s| u32::try_from(s.column_start).ok()),
     }
+}
+
+/// A compiler message with no code whose primary span is in the generated
+/// Clippy configuration is about an entry there. Built-in entries carry
+/// `allow-invalid`, so it is about a ban the workspace declared whose path
+/// does not resolve in this crate: a `TAU-A000` error at the workspace
+/// manifest, never silently an inert ban. No message text is matched.
+fn unresolved_ban(
+    profile: &Profile,
+    krate: &str,
+    tier: Option<Tier>,
+    msg: &CompilerMessage,
+    conf_root: &Path,
+) -> Option<Diagnostic> {
+    let in_conf = msg
+        .file
+        .as_deref()
+        .is_some_and(|file| Path::new(file).starts_with(conf_root));
+    if msg.code.is_some() || !in_conf {
+        return None;
+    }
+    let rule = profile.rule("TAU-A000")?;
+    let mut d = Diagnostic::for_rule(
+        rule,
+        tauten_check::Severity::Error,
+        krate,
+        tier,
+        format!(
+            "a ban declared in [[workspace.metadata.tauten.ban]] does not resolve in crate `{krate}`: {}",
+            msg.message
+        ),
+    );
+    d.source = "clippy.toml".to_owned();
+    d.why = Some("A declared ban whose path does not exist where its crate is visible bans nothing; it must not look declared.".to_owned());
+    d.fix = Some("Correct the `path` of the entry, or remove it.".to_owned());
+    d.ban = Some("project".to_owned());
+    Some(d.at(Some("Cargo.toml".to_owned()), None, None))
 }
 
 fn level(level: cargo_metadata::diagnostic::DiagnosticLevel) -> &'static str {

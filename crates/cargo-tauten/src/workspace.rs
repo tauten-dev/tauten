@@ -7,6 +7,7 @@ use anyhow::{Context, Result};
 use cargo_metadata::{
     DependencyKind, Metadata, MetadataCommand, Package, PackageId, Target, TargetKind,
 };
+use tauten_check::profile::DeclaredBan;
 use tauten_check::structure::{
     DepLists, ManifestLint, Member, SourceFile, SourceKind, ThirdParty, Workspace,
 };
@@ -72,6 +73,30 @@ pub fn load(manifest_path: Option<&Path>, assume_tier: &[String]) -> Result<Load
         }
     }
     Ok(Loaded { metadata, model })
+}
+
+/// `[[workspace.metadata.tauten.ban]]`: the workspace's own bans, read
+/// strictly (unknown keys and kinds are refused, naming the entry); the
+/// profile validates the rest ([`tauten_check::Profile::declare`]).
+pub fn bans(meta: &serde_json::Value) -> Result<Vec<DeclaredBan>> {
+    let Some(value) = meta.get("tauten").and_then(|t| t.get("ban")) else {
+        return Ok(Vec::new());
+    };
+    let entries = value
+        .as_array()
+        .context("[[workspace.metadata.tauten.ban]] must be an array of tables")?;
+    entries
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| {
+            serde_json::from_value(entry.clone()).with_context(|| {
+                format!(
+                    "[[workspace.metadata.tauten.ban]] entry {}",
+                    index.saturating_add(1)
+                )
+            })
+        })
+        .collect()
 }
 
 /// `[workspace.metadata.tauten] layers`: the declared layer names, in

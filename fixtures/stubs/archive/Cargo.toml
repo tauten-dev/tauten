@@ -1,0 +1,8 @@
+[package]
+name = "archive"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A stand-in for an archive crate, for the declared-ban fixture
+# fixtures/bans (#114): no registry dependency enters the gate.

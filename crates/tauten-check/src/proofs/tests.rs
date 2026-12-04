@@ -352,6 +352,7 @@ fn finding(id: &str, tier: Tier, line: u32) -> Diagnostic {
         subsumed_by: None,
         subsumed_under: Vec::new(),
         owed_to: None,
+        ban: None,
         stale: None,
     }
 }

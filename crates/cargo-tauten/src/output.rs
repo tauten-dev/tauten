@@ -90,6 +90,9 @@ pub fn print(diags: &[Diagnostic], options: &Options<'_>) -> Result<()> {
         if let Some(rule) = &d.rule {
             writeln!(out, "  = rule: {rule} (decided by {:?})", d.enforced_by)?;
         }
+        if let Some(why) = d.why.as_ref().filter(|_| d.ban.is_some()) {
+            writeln!(out, "  = why: {why}")?;
+        }
         if let Some(first) = d.stale.as_ref().and_then(|s| s.moved.first()) {
             writeln!(
                 out,
@@ -244,6 +247,17 @@ pub fn explain(profile: &Profile, id: Option<&str>) -> Result<()> {
     }
     for api in profile.api_bans().iter().filter(|a| a.rule == rule.id) {
         writeln!(out, "Banned ({}): {}", api.note, api.paths.join(", "))?;
+    }
+    if rule.id == "TAU-A000" {
+        for ban in profile.declared() {
+            writeln!(
+                out,
+                "Banned by this workspace ({}): {}: {}",
+                ban.tiers.join(", "),
+                ban.path,
+                ban.reason
+            )?;
+        }
     }
     Ok(())
 }

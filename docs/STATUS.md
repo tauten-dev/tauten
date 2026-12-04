@@ -14,6 +14,12 @@ go/no-go rule; audited findings were not defects).
   `proofs/Tauten/Layout.lean` with six mutants; read from `allowed-deps` and
   `kernel-deps`; exercised by eight fixtures under `fixtures/cases`
   (`rej-dep-*`, `acc-dep-*`) on path stubs in `fixtures/stubs`.
+- **`ureq` in the network list: implemented and exercised** (#119),
+  fixture `rej-ambient-http` on a path stub.
+- **Declared bans: implemented and exercised** (#114). Decided by Clippy
+  over resolved paths, severity by the proved `rule::finding_severity`;
+  the reader and the mapping of an unresolved path are tested
+  (`crates/cargo-tauten/tests/bans.rs` on `fixtures/bans`).
 
 ## 0.6.0 (2026-11-30)
 
