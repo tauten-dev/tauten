@@ -31,7 +31,7 @@ What each milestone gives each adopter:
 
 0.4.0, 0.5.0 and 0.6.0 were released on 2026-11-30. The next two milestones were groomed on 2026-12-04 from five requests by Gripsack's 0.7 rewrite ([gripsack#496](https://github.com/gripsack-dev/gripsack/pull/496)), which requires `cargo tauten check` with no baseline in its new crates. The owner accepted both RFCs named below on 2026-12-04.
 
-## 0.7.0
+## 0.7.0 (released 2026-12-04)
 
 [Live pickup order](https://github.com/tauten-dev/tauten/milestone/13).
 

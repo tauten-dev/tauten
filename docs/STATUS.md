@@ -7,7 +7,7 @@ real input in this repository, and the evidence is named. Versions 0.0.1
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
 
-## Unreleased (0.7.0)
+## 0.7.0 (2026-12-04)
 
 - **Closed dependency lists: proved, implemented and exercised** (#115).
   `layout::t003` and `layout::t003_declared` over a `DepList`, proved in

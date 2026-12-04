@@ -24,8 +24,8 @@ fs = ["std", "dep:cap-std"]
 
 [dependencies]
 cap-std = { version = "4.0.3", optional = true }
-tauten-check-kernel = { path = "../tauten-check-kernel", version = "0.6.0" }
-tauten-macros = { path = "../tauten-macros", version = "0.6.0" }
+tauten-check-kernel = { path = "../tauten-check-kernel", version = "0.7.0" }
+tauten-macros = { path = "../tauten-macros", version = "0.7.0" }
 
 [dev-dependencies]
 trybuild = "1.0.125"

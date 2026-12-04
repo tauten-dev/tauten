@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-04)
 
 RFC `2026-12-04-closed-dependency-lists-and-declared-bans`: closed
 dependency lists (#115), `ureq` in the network list (#119) and declared bans
