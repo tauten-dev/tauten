@@ -18,7 +18,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -43,7 +43,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -60,7 +60,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -78,7 +78,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -96,7 +96,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -118,7 +118,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -135,7 +135,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -156,7 +156,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -176,7 +176,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -204,7 +204,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -227,7 +227,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -244,7 +244,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -266,7 +266,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -288,7 +288,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -311,7 +311,152 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/subsume.rs",
+      "function": "standing",
+      "lean": "tauten_check_kernel.subsume.standing",
+      "theorems": [
+        "Tauten.Kernel.standing_spec",
+        "Tauten.Kernel.standing_subsumed_iff_subsumes",
+        "Tauten.Kernel.owed_iff",
+        "Tauten.Kernel.unproved_never_owed",
+        "Tauten.Kernel.owed_never_subsumed"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "owed-without-proved",
+        "owed-without-listed",
+        "owed-when-fresh",
+        "owed-outside-kernel",
+        "owed-is-subsumed",
+        "stale-proof-subsumes",
+        "core-subsumed",
+        "any-finding-subsumed",
+        "unlisted-rule-subsumed"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/subsume.rs",
+      "function": "ground",
+      "lean": "tauten_check_kernel.subsume.ground",
+      "theorems": [
+        "Tauten.Kernel.ground_spec",
+        "Tauten.Kernel.unconditional_iff",
+        "Tauten.Kernel.assumed_iff",
+        "Tauten.Kernel.unadmitted_never_grounds"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "unadmitted-grounds",
+        "assumed-is-unconditional",
+        "model-proved-grounds"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/subsume.rs",
+      "function": "credit",
+      "lean": "tauten_check_kernel.subsume.credit",
+      "theorems": [
+        "Tauten.Kernel.credit_spec",
+        "Tauten.Kernel.credit_agrees_with_standing",
+        "Tauten.Kernel.assumed_never_plain",
+        "Tauten.Kernel.none_never_credits",
+        "Tauten.Kernel.credit_examples"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "under-reported-plain",
+        "none-credited",
+        "assumed-never-credited",
+        "owed-without-proved",
+        "owed-without-listed",
+        "owed-when-fresh",
+        "owed-outside-kernel",
+        "owed-is-subsumed",
+        "stale-proof-subsumes",
+        "core-subsumed",
+        "any-finding-subsumed",
+        "unlisted-rule-subsumed"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/subsume.rs",
+      "function": "any_stale",
+      "lean": "tauten_check_kernel.subsume.any_stale",
+      "theorems": [
+        "Tauten.Kernel.any_stale_iff"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "stale-needs-all"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/stamp.rs",
+      "function": "verify",
+      "lean": "tauten_check_kernel.stamp.verify",
+      "theorems": [
+        "Tauten.Kernel.verify_spec",
+        "Tauten.Kernel.current_iff",
+        "Tauten.Kernel.other_subject_refused",
+        "Tauten.Kernel.other_incarnation_refused",
+        "Tauten.Kernel.stale_refused",
+        "Tauten.Kernel.verify_refl"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "stamp-ignores-subject",
+        "stamp-ignores-incarnation",
+        "stamp-ignores-revision",
+        "stamp-never-current"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/stamp.rs",
+      "function": "advance",
+      "lean": "tauten_check_kernel.stamp.advance",
+      "theorems": [
+        "Tauten.Kernel.advance_strict",
+        "Tauten.Kernel.advance_none_iff",
+        "Tauten.Kernel.advanced_is_stale"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "advance-wraps",
+        "advance-stays"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -331,7 +476,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -348,7 +493,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -365,7 +510,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -385,7 +530,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -405,7 +550,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -427,7 +572,31 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/outcome.rs",
+      "function": "total_ok",
+      "lean": "tauten_check_kernel.outcome.total_ok",
+      "theorems": [
+        "Tauten.Kernel.total_ok_spec",
+        "Tauten.Kernel.unnamed_hypothesis_never_total",
+        "Tauten.Kernel.under_needs_admitted",
+        "Tauten.Kernel.total_ok_undeclared_and_total"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "other-shape-is-total",
+        "under-without-admitted",
+        "under-without-assumes",
+        "total-shape-refused",
+        "declared-undeclared-refused"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -448,7 +617,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -473,7 +642,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -492,7 +661,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -509,7 +678,96 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/provenance.rs",
+      "function": "meets",
+      "lean": "tauten_check_kernel.provenance.meets",
+      "theorems": [
+        "Tauten.Kernel.meets_spec",
+        "Tauten.Kernel.meets_full_iff",
+        "Tauten.Kernel.meets_ship_iff",
+        "Tauten.Kernel.unknown_level_never_meets",
+        "Tauten.Kernel.carried_never_full",
+        "Tauten.Kernel.full_implies_ship",
+        "Tauten.Kernel.meets_examples"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "carried-meets-full",
+        "ship-record-meets-full",
+        "unknown-level-meets-ship",
+        "unknown-result-meets-ship",
+        "full-needs-any"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/campaign.rs",
+      "function": "seen",
+      "lean": "tauten_check_kernel.campaign.seen",
+      "theorems": [
+        "Tauten.Kernel.seen_spec",
+        "Tauten.Kernel.seen_pass_iff",
+        "Tauten.Kernel.seen_named_iff",
+        "Tauten.Kernel.rejects_never_pass",
+        "Tauten.Kernel.infrastructure_never_decides",
+        "Tauten.Kernel.seen_examples"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "campaign-reject-counts-as-pass",
+        "campaign-zero-cases-pass",
+        "campaign-timeout-ignored",
+        "campaign-other-property-named"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/campaign.rs",
+      "function": "keep",
+      "lean": "tauten_check_kernel.campaign.keep",
+      "theorems": [
+        "Tauten.Kernel.keep_iff_same_property",
+        "Tauten.Kernel.infrastructure_aborts"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "campaign-shrink-keeps-other-property",
+        "campaign-shrink-keeps-infrastructure"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/campaign.rs",
+      "function": "calibrated",
+      "lean": "tauten_check_kernel.campaign.calibrated",
+      "theorems": [
+        "Tauten.Kernel.calibrated_spec",
+        "Tauten.Kernel.calibrated_iff_some_negative"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "campaign-no-negative-calibrated"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -526,7 +784,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -550,7 +808,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -568,7 +826,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -585,7 +843,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -603,7 +861,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -620,7 +878,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -641,7 +899,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -667,7 +925,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -688,7 +946,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -706,7 +964,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -728,7 +986,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -747,7 +1005,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -765,7 +1023,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -783,7 +1041,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -800,7 +1058,29 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/rule.rs",
+      "function": "ran",
+      "lean": "tauten_check_kernel.rule.ran",
+      "theorems": [
+        "Tauten.Kernel.ran_spec",
+        "Tauten.Kernel.workspace_rule_not_run_under_selection",
+        "Tauten.Kernel.unselected_crate_not_run",
+        "Tauten.Kernel.whole_workspace_runs_all"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "workspace-rule-runs-under-selection",
+        "unselected-runs",
+        "selection-default"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -817,7 +1097,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -825,16 +1105,42 @@
       "function": "t003",
       "lean": "tauten_check_kernel.layout.t003",
       "theorems": [
-        "Tauten.Kernel.t003_iff"
+        "Tauten.Kernel.t003_iff",
+        "Tauten.Kernel.declared_list_closed_in_every_tier",
+        "Tauten.Kernel.absent_list_open_outside_kernel",
+        "Tauten.Kernel.kernel_absent_is_empty_list",
+        "Tauten.Kernel.unparsed_list_never_clean"
       ],
       "total": null,
       "subsumes": [],
       "mutants": [
-        "allowlist-inverted"
+        "allowlist-inverted",
+        "declared-list-ignored-outside-kernel",
+        "absent-kernel-open",
+        "absent-closed-everywhere",
+        "unparsed-list-is-absent"
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
+    },
+    {
+      "crate": "tauten-check-kernel",
+      "file": "crates/tauten-check-kernel/src/layout.rs",
+      "function": "t003_declared",
+      "lean": "tauten_check_kernel.layout.t003_declared",
+      "theorems": [
+        "Tauten.Kernel.t003_declared_iff",
+        "Tauten.Kernel.unparsed_list_never_clean"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "unparsed-declaration-clean"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -854,7 +1160,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -872,7 +1178,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -889,7 +1195,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -908,7 +1214,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -929,7 +1235,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -948,7 +1254,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     },
     {
       "crate": "tauten-check-kernel",
@@ -968,8 +1274,8 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:c58779bfd1e97060"
+      "fingerprint": "fnv1a64:e29bf36abf4d743f"
     }
   ],
-  "commit": "91699a2d3894db4e7f62f130e7d7d04ecff42617"
+  "commit": "2d92a141e68a874915ee5163376340c11aa49cab"
 }
