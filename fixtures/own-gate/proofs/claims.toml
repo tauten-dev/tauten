@@ -1,0 +1,32 @@
+# The project's own proof gate (proofs/gate.sh), not the template's. It
+# prints the TAUTEN-PROOFS lines `cargo tauten proofs` reads; see
+# docs/ADOPTING.md, "An existing proof gate".
+version = 2
+
+[gate]
+command = ["sh", "proofs/gate.sh"]
+crates = ["own-kernel"]
+
+# Proved total: every TAU-N001 and TAU-P003 finding inside `half_pair` is
+# subsumed while the record is fresh.
+[[claim]]
+crate = "own-kernel"
+file = "own-kernel/src/lib.rs"
+function = "half_pair"
+lean = "own_kernel.half_pair"
+theorems = ["Own.Kernel.half_pair_total", "Own.Kernel.half_pair_le"]
+total = "Own.Kernel.half_pair_total"
+subsumes = ["TAU-N001", "TAU-P003"]
+mutants = ["first-twice", "guard-off-by-one"]
+
+[[mutant]]
+name = "first-twice"
+file = "own-kernel/src/lib.rs"
+before = "let b = values[1] / 2;"
+after = "let b = values[0] / 2;"
+
+[[mutant]]
+name = "guard-off-by-one"
+file = "own-kernel/src/lib.rs"
+before = "if values.len() < 2 {"
+after = "if values.len() < 1 {"

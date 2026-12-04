@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- An adopter route for a project that keeps its own proof gate (#118):
+  `docs/ADOPTING.md`, "An existing proof gate", lists the result lines that
+  check-time subsumption needs, the ones only ship-level reuse needs, and
+  what is lost without `[gate] try` and `[gate] extract`. Fixture
+  `fixtures/own-gate` (a hand-written `proofs/gate.sh`) and its tests show
+  the gate's record crediting every arithmetic and indexing site of a
+  proved function, owing them to TAU-R003 once the source moves, and
+  passing `--check-record --require-level full`.
+
 ### Fixed
 
 - `cargo tauten check --structure-only` no longer reports TAU-R001 for every

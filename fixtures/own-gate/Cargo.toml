@@ -1,0 +1,17 @@
+# Fixture of an adopter's own proof gate (#118): a kernel crate whose proofs
+# are checked by a hand-written gate (proofs/gate.sh), not the template's
+# gate.py. `cargo tauten proofs` runs it and records proofs/claims.json, and
+# `cargo tauten check` then subsumes the arithmetic and indexing findings of
+# the proved function. Tested by crates/cargo-tauten/tests/own_gate.rs.
+[workspace]
+resolver = "3"
+members = ["own-kernel"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# TAU-H001: release builds check integer overflow.
+[profile.release]
+overflow-checks = true

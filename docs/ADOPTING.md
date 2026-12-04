@@ -1,6 +1,6 @@
 # Adopting tauten
 
-Four routes. Each stands on its own: an advisory trial is a complete
+Five routes. Each stands on its own: an advisory trial is a complete
 outcome, not an unfinished migration, and reusing one Lean module does not
 require the CLI or any Rust crate. None of them replaces a check a project
 already runs.
@@ -10,6 +10,7 @@ already runs.
 | [Advisory trial](#advisory-trial) | nothing | a person reading the result |
 | [Opt-in CI check](#opt-in-ci-check) | tiers and a reviewed baseline, committed | CI, as a required check |
 | [Lean module only](#lean-module-only) | one vendored `.lean` file, its license and a checksum file | the project's own proof gate |
+| [An existing proof gate](#an-existing-proof-gate-from-080) | `proofs/claims.toml` naming the gate, result lines the gate prints, a committed record | `cargo tauten check`, crediting proved kernel functions |
 | [One kernel crate](#one-kernel-crate) | a tier for that crate, and a baseline for it if it has findings | a person, or a CI step scoped to that crate |
 
 ## Advisory trial
@@ -415,6 +416,77 @@ total = "Proofs.copy_all_total"
   is in `Proofs/TautenTotal.lean` (`Tauten.Total.totalUnder`) and the
   template `Audit.lean`. A gate that reads the audit lines passes `TOTAL-UNDER
   <theorem> <f> [IDs]` on as the `total` event with `"under": [IDs]`.
+
+## An existing proof gate (from 0.8.0)
+
+A project whose own gate is the gate of record (extraction, a drift check
+against a committed translation, `lake build`, an axiom audit, mutants) can
+keep that gate and still have `cargo tauten check` credit its proved kernel
+functions: their TAU-N001 and TAU-P003 findings are subsumed, as with the
+template's gate. Three changes, none of them to the gate's own checks.
+
+1. **`proofs/claims.toml`** names the gate and one claim per proved
+   function:
+
+   ```toml
+   version = 2
+
+   [gate]
+   command = ["sh", "proofs/gate.sh"]   # the existing gate, run from the workspace root
+   crates = ["crates/own-kernel"]
+
+   [[claim]]
+   crate = "own-kernel"
+   file = "crates/own-kernel/src/lib.rs"
+   function = "half_pair"
+   lean = "own_kernel.half_pair"
+   theorems = ["Own.Kernel.half_pair_total", "Own.Kernel.half_pair_le"]
+   total = "Own.Kernel.half_pair_total"
+   subsumes = ["TAU-N001", "TAU-P003"]
+   mutants = ["first-twice", "guard-off-by-one"]
+   ```
+
+   Credit is per function, never per module: a module key would credit
+   functions no theorem names, and any function added to the module later.
+   One claim covers every arithmetic and indexing site in its function.
+   Mutants are `[[mutant]]` entries (tauten checks that each applies
+   before the gate starts). If the gate defines them in its own file
+   instead, list that file under `[gate] mutants = [...]`, so it is an
+   input of the record.
+
+2. **Result lines.** The gate prints them on stdout, one per line, as
+   `TAUTEN-PROOFS <json>`. A line that is not printed is never a pass.
+
+   | Line | Needed for |
+   |---|---|
+   | `{"stage": S, "status": "ok"}` for `tools`, `extract`, `drift`, `build`, `audit` | credit. Without one, every claim is `tool-missing`, `build-failed`, `drift` or `audit-failed`. |
+   | `{"theorem": T, "status": "ok"}` for each claim theorem, once the audit passed it | credit |
+   | `{"total": T, "function": L}` once the audit confirmed `T` has the total shape over `L` (`"under": [IDs]` for `TOTAL-UNDER`) | credit. [`Tauten.Total`](#total-shape-audit) prints the `TOTAL` lines a gate passes on. |
+   | `{"mutant": M, "status": "killed", "broken": [T, ...]}` for each listed mutant | credit. It must break one of the claim's theorems. |
+   | `{"tool": N, "identity": I}` before the `tools` stage | ship-level reuse only |
+   | `{"theorem": T, "uses": [...]}`; `"changed": [...]` on a mutant line | ship-level reuse only (narrower bindings) |
+   | `{"stage": "preflight", "status": "fail"}` first | optional: refuse a run whose mutants no longer apply, before anything else |
+
+3. **The record.** `cargo tauten proofs` runs the gate and writes
+   `proofs/claims.json`; commit it. While it is fresh, `cargo tauten check`
+   reports the findings in each proved kernel function as `subsumed[...]`.
+   After an edit to the crate or to `proofs/`, they are errors owed to
+   TAU-R003 until the gate runs again. `cargo tauten proofs --check-record
+   --require-level full` reads such a record like any other.
+
+- **What tauten trusts.** The lines. tauten does not rerun Lean. The gate
+  is the project's own reviewed code, and every file under `proofs/` (and
+  under `[gate] code = [...]`) is an input of the record, so an edit to the
+  gate makes the record stale.
+- **What is lost without `[gate] try` and `[gate] extract`.** Nothing that
+  check-time credit needs. Without `try`, `--level ship` runs the full gate
+  (it says so), an interrupted run reruns every mutant, and `cargo tauten
+  proofs try` and `draft` are unavailable. Without `extract`, `cargo tauten
+  proofs extract` (is the kernel still translatable?) is unavailable. A
+  project can stop at the three changes above on purpose.
+- **Example.** `fixtures/own-gate`: a hand-written `proofs/gate.sh` that
+  prints these lines (the fixture checks no proof; it tests tauten's side
+  of the contract), tested by `crates/cargo-tauten/tests/own_gate.rs`.
 
 ## One kernel crate
 
