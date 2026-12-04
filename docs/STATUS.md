@@ -1,11 +1,24 @@
 # Status
 
-Updated 2026-11-30. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
+Updated 2026-12-04. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
-0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2, 0.3.0, 0.4.0 and 0.5.0 are on crates.io; the site is at tauten.dev. Benchmark: no
+0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2, 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0 and 0.8.0 are on crates.io; the site is at tauten.dev. Benchmark: no
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
+
+## 0.8.0 (2026-12-04)
+
+- **Partial runs share one baseline: implemented and exercised** (#120,
+  reported by Gripsack). A run judges only the baseline entries of the
+  crates it visited and, under `--structure-only`, of the structural pass;
+  `crates/cargo-tauten/tests/ratchet.rs` on `fixtures/cases`.
+- **An existing proof gate: documented and exercised** (#118).
+  `docs/ADOPTING.md`, "An existing proof gate"; `fixtures/own-gate` (a
+  hand-written gate that prints the result lines and checks no proof) and
+  `crates/cargo-tauten/tests/own_gate.rs`: proved, subsumed, owed to
+  TAU-R003 after an edit, each missing line failing the claim, and
+  `--check-record --require-level full`. No gap found, so no RFC.
 
 ## 0.7.0 (2026-12-04)
 
@@ -273,7 +286,7 @@ tarball in a fresh target directory.
 | # | Item | State | Evidence |
 |---|---|---|---|
 | M0 | Plan, mapping, agent profile, rule table (45 rules, ~200 banned API paths) | **done** | `docs/`, `crates/tauten-check/agents.md`, `crates/tauten-check/rules.toml`, generated `docs/RULES.md` (drift-checked) |
-| M0 | Fixtures ported from Sovel examples | **exercised** | `fixtures/cases`: 43 reject + 6 accept crates (plus workspace fixtures `layers`, `rej-overflow`, `generated`, `inherit`, `extract`, `proofs-subsume`), exact expected IDs, one tier per crate (`tests/fixtures.rs`) |
+| M0 | Fixtures ported from Sovel examples | **exercised** | `fixtures/cases`: 50 reject + 8 accept crates (plus workspace fixtures `layers`, `rej-overflow`, `generated`, `inherit`, `extract`, `proofs-subsume`, `bans`, `own-gate`), exact expected IDs, one tier per crate (`tests/fixtures.rs`) |
 | M0b | Writfold dry run | **exercised** | `docs/dry-runs/writfold-2026-11-18.md`. It found 4 defects in tauten, now fixed. |
 | M1 | `cargo tauten check` (human/JSON), `explain` (+`--markdown`), `profile`, `--assume-tier` | **exercised** | fixtures, self-check, writfold |
 | M1 | Ratchet: `cargo tauten baseline`, `--baseline`, stale-baseline rule TAU-R001, increases refused | **exercised** | unit tests; `tests/ratchet.rs`; writfold clone (707 accepted → 1 new `unwrap` = 1 error → stale slot = R001 → increase refused) |
