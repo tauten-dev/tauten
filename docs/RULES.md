@@ -456,7 +456,7 @@ Family: obligation. Sees: resolved. Complete: yes.
 
 **Does not see:** Code expanded from macros defined in other crates (clippy skips it); code disabled by `cfg`; build scripts. APIs not on the tier's ban list (clippy.toml), including dependency functions that wrap a banned one; foreign code.
 
-Reject fixtures: `rej-ambient-clock`, `rej-hidden-authority`
+Reject fixtures: `rej-ambient-clock`, `rej-ambient-http`, `rej-hidden-authority`
 
 Banned in kernel, core (ambient authority through cap-std): `cap_std::ambient_authority`, `ambient_authority::ambient_authority`, `cap_std::fs::Dir::open_ambient_dir`, `cap_std::fs::Dir::create_ambient_dir_all`, `cap_std::fs::File::open_ambient`, `cap_std::fs::File::create_ambient`, `cap_std::fs::File::open_ambient_with`
 
@@ -468,7 +468,7 @@ Banned in kernel, core (ambient clock): `std::time::SystemTime::now`, `std::time
 
 Banned in kernel, core (ambient randomness): `rand::thread_rng`, `rand::rng`, `rand::random`, `getrandom::getrandom`, `getrandom::fill`, `uuid::Uuid::new_v4`, `uuid::Uuid::now_v7`
 
-Banned in kernel, core (ambient network or standard streams): `std::net::TcpStream::connect`, `std::net::TcpStream::connect_timeout`, `std::net::TcpListener::bind`, `std::net::UdpSocket::bind`, `std::net::ToSocketAddrs::to_socket_addrs`, `std::io::stdin`, `std::io::stdout`, `std::io::stderr`, `tokio::net::TcpStream::connect`, `tokio::net::TcpListener::bind`, `tokio::net::UdpSocket::bind`, `tokio::io::stdin`, `tokio::io::stdout`, `tokio::io::stderr`, `reqwest::get`, `reqwest::Client::new`, `reqwest::blocking::get`, `reqwest::blocking::Client::new`
+Banned in kernel, core (ambient network or standard streams): `std::net::TcpStream::connect`, `std::net::TcpStream::connect_timeout`, `std::net::TcpListener::bind`, `std::net::UdpSocket::bind`, `std::net::ToSocketAddrs::to_socket_addrs`, `std::io::stdin`, `std::io::stdout`, `std::io::stderr`, `tokio::net::TcpStream::connect`, `tokio::net::TcpListener::bind`, `tokio::net::UdpSocket::bind`, `tokio::io::stdin`, `tokio::io::stdout`, `tokio::io::stderr`, `reqwest::get`, `reqwest::Client::new`, `reqwest::blocking::get`, `reqwest::blocking::Client::new`, `ureq::get`, `ureq::head`, `ureq::patch`, `ureq::post`, `ureq::put`, `ureq::delete`, `ureq::options`, `ureq::connect`, `ureq::trace`, `ureq::request`, `ureq::request_url`, `ureq::run`, `ureq::agent`, `ureq::builder`, `ureq::Agent::new`, `ureq::AgentBuilder::new`, `ureq::Agent::new_with_defaults`, `ureq::Agent::new_with_config`, `ureq::config::Config::new_agent`
 
 ## TAU-A002
 

@@ -1,0 +1,16 @@
+[package]
+name = "rej-ambient-http"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata.tauten]
+tier = "core"
+
+# TAU-A001 (#119): a core crate opens HTTP through `ureq` without a
+# capability. `ureq` is a path stub outside the fixture workspace.
+[package.metadata.fixture]
+expect = ["TAU-A001"]
+
+[dependencies]
+ureq = { path = "../../stubs/ureq" }

@@ -1,0 +1,9 @@
+[package]
+name = "ureq"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A stand-in for the `ureq` HTTP client with the same public paths, for the
+# TAU-A001 fixture rej-ambient-http (#119): no registry dependency enters
+# the gate.

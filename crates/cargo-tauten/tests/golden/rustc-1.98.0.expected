@@ -4,6 +4,8 @@ rej-allow TAU-X001 Error 4:1
 rej-allow TAU-X001 Error 4:3
 rej-allow TAU-X001 Error 4:3
 rej-ambient-clock TAU-A001 Error 6:5
+rej-ambient-http TAU-A001 Error 12:5
+rej-ambient-http TAU-A001 Error 6:5
 rej-authority-alias TAU-A001 Error 17:45
 rej-authority-alias TAU-A001 Error 17:5
 rej-authority-alias TAU-A002 Error 8:31

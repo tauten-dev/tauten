@@ -394,7 +394,7 @@ invariant = "No call to a banned ambient-authority API (filesystem, network, env
 sees = "resolved"
 dominion = "Code expanded from macros defined in other crates (clippy skips it); code disabled by `cfg`; build scripts. APIs not on the tier's ban list (clippy.toml), including dependency functions that wrap a banned one; foreign code."
 complete = true
-fixtures = ["rej-ambient-clock", "rej-hidden-authority"]
+fixtures = ["rej-ambient-clock", "rej-ambient-http", "rej-hidden-authority"]
 
 [[rule]]
 id = "TAU-A002"
@@ -840,6 +840,12 @@ paths = [
   "tokio::net::UdpSocket::bind", "tokio::io::stdin", "tokio::io::stdout", "tokio::io::stderr",
   "reqwest::get", "reqwest::Client::new", "reqwest::blocking::get",
   "reqwest::blocking::Client::new",
+  # ureq 2.x (2.12.1) and 3.x (3.5.2) entry points (#119).
+  "ureq::get", "ureq::head", "ureq::patch", "ureq::post", "ureq::put", "ureq::delete",
+  "ureq::options", "ureq::connect", "ureq::trace", "ureq::request", "ureq::request_url",
+  "ureq::run", "ureq::agent", "ureq::builder", "ureq::Agent::new", "ureq::AgentBuilder::new",
+  "ureq::Agent::new_with_defaults", "ureq::Agent::new_with_config",
+  "ureq::config::Config::new_agent",
 ]
 
 [[api]]

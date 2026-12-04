@@ -2,10 +2,18 @@
 
 ## Unreleased
 
-RFC `2026-12-04-closed-dependency-lists-and-declared-bans`, part A (#115).
+RFC `2026-12-04-closed-dependency-lists-and-declared-bans`, parts A (#115)
+and B (#119).
 
 ### Changed
 
+- **`ureq` in `TAU-A001`'s network list** (#119). `kernel` and `core`
+  crates that call `ureq`'s entry points (2.x and 3.x: `ureq::get`, `post`,
+  `put`, `patch`, `delete`, `head`, `options`, `connect`, `trace`,
+  `request`, `request_url`, `run`, `agent`, `builder`, `Agent::new`,
+  `AgentBuilder::new`, `Agent::new_with_defaults`, `Agent::new_with_config`,
+  `Config::new_agent`) get new `TAU-A001` errors. A crate that must not do
+  HTTP at all is better served by leaving `ureq` out of its `allowed-deps`.
 - **`TAU-T003` closes a declared dependency list in any tier** (#115). A
   crate may declare `allowed-deps = [..]` under
   `[package.metadata.tauten]`; any other normal or build dependency outside
