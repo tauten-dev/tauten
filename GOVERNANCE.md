@@ -9,11 +9,12 @@ writfold's).
 ## Who does what
 
 - **The owner** accepts or declines issues, accepts or rejects
-  [RFCs](docs/rfcs/README.md), sets milestones and approves every crates.io
-  publish.
+  [RFCs](docs/rfcs/README.md), and sets milestones. Agents may cut releases
+  under the standing approval in [AGENTS.md](AGENTS.md).
 - **Agents** (coding sessions working for the owner) may file issues, draft
-  RFCs, implement accepted work, run the gates, push gated work to `main`
-  and close the issues their commits resolve. Planning agents explore and
+  RFCs, implement accepted work, run the gates, push gated work to `main`,
+  close the issues their commits resolve, and tag and publish releases
+  whose commit passed CI. Planning agents explore and
   write draft RFCs only. An agent never accepts its own RFC.
 - **Contributors** open issues. A pull request needs an `accepted` issue or
   RFC behind it, unless it is a trivial fix ([CONTRIBUTING.md](CONTRIBUTING.md)).

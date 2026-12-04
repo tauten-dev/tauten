@@ -46,6 +46,11 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
 ## Releases and pushing
 
 - Push gated work to `main` regularly.
-- Publishing to crates.io is irreversible: confirm with the owner first.
+- Agents cut releases without asking (owner, 2026-12-04): when a milestone or
+  change set is done, prepare the release on `main`, wait until the `gate` and
+  `proofs` CI runs pass on that exact commit, then push the tag (the release
+  run publishes to crates.io). Publishing is irreversible, so never tag a
+  commit without both green runs. The first publish of a new crate still
+  needs a token from the owner.
 - Never print tokens or put personal details in public issues or external
   requests.
