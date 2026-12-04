@@ -20,6 +20,7 @@ use std::process::ExitCode;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use tauten_check::baseline::{self, Baseline};
+use tauten_check::diag::STRUCTURAL_SOURCE;
 use tauten_check::persisted as persisted_lock;
 use tauten_check::{Diagnostic, Profile, Tier};
 
@@ -428,17 +429,23 @@ fn run(cli: Cli) -> Result<ExitCode> {
             } else {
                 None
             };
-            // Under a selection only the named crates' entries are
-            // rewritten, and compared; every other entry stays as it is.
+            // A run that visited only some crates (`--package`) or ran only
+            // some rules (`--structure-only`) rewrites, and compares, only
+            // the entries it judged; every other entry stays as it is.
             let names = collected.selection.as_ref().map(|s| s.names.as_slice());
-            let (next, old) = match (&previous, names) {
-                (Some(old), Some(names)) => (
-                    old.replacing_crates(names, found),
-                    Some(old.restricted_to(names)),
+            let scope = Scope::of(names, target.structure_only);
+            let (next, old) = match &previous {
+                Some(old) if scope.is_partial() => (
+                    old.replacing(|k| scope.judges(k), found),
+                    Some(old.restricted(|k| scope.judges(k))),
                 ),
-                (old, _) => (found, old.clone()),
+                old => (found, old.clone()),
             };
-            let new = names.map_or_else(|| next.clone(), |names| next.restricted_to(names));
+            let new = if scope.is_partial() {
+                next.restricted(|k| scope.judges(k))
+            } else {
+                next.clone()
+            };
             if let Some(old) = old.filter(|_| !allow_increase) {
                 let increases = old.increases(&new);
                 if !increases.is_empty() {
@@ -606,6 +613,35 @@ struct Selection {
     crates_not_run: usize,
 }
 
+/// Which baseline entries a run judges: those of the crates it visited
+/// (all, or the `--package` selection) and of the checks it ran (all, or
+/// under `--structure-only` only tauten's structural pass: a rule such as
+/// TAU-X001 has findings from both, told apart by their `source`).
+struct Scope<'a> {
+    crates: Option<&'a [String]>,
+    structure_only: bool,
+}
+
+impl<'a> Scope<'a> {
+    const fn of(crates: Option<&'a [String]>, structure_only: bool) -> Self {
+        Self {
+            crates,
+            structure_only,
+        }
+    }
+
+    /// Whether some entry may be out of this run's sight.
+    const fn is_partial(&self) -> bool {
+        self.crates.is_some() || self.structure_only
+    }
+
+    fn judges(&self, key: &baseline::Key) -> bool {
+        let visited = self.crates.is_none_or(|names| names.contains(&key.krate));
+        let ran = !self.structure_only || key.source == STRUCTURAL_SOURCE;
+        visited && ran
+    }
+}
+
 /// The findings of a run, with what it needs afterwards: the workspace root,
 /// the sorted, de-duplicated findings, each member's declared tier (so
 /// diagnostics created after the scan, like the ratchet's TAU-R001, can name
@@ -727,12 +763,11 @@ fn check(
         (diags, 0)
     } else {
         let accepted = baseline_file::read(&baseline_path)?;
-        // Under a selection only the named crates' entries are matched; the
-        // others are neither used nor reported stale.
-        let accepted = match &selection {
-            Some(chosen) => accepted.restricted_to(&chosen.names),
-            None => accepted,
-        };
+        // Only the entries of the crates visited and the rules run are
+        // matched; the others are neither used nor reported stale.
+        let names = selection.as_ref().map(|s| s.names.as_slice());
+        let scope = Scope::of(names, target.structure_only);
+        let accepted = accepted.restricted(|k| scope.judges(k));
         let mut applied = baseline::apply(profile, &accepted, diags);
         for d in applied.diagnostics.iter_mut().filter(|d| d.tier.is_none()) {
             d.tier = tiers.get(&d.krate).copied();

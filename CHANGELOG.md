@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `cargo tauten check --structure-only` no longer reports TAU-R001 for every
+  Clippy entry in the baseline, and `cargo tauten baseline --structure-only`
+  no longer drops them. A structural run judges only the entries whose
+  findings come from tauten's structural pass, so structural and full runs
+  can share one `tauten-baseline.json` (#120, reported by Gripsack).
+
 ## 0.7.0 (2026-12-04)
 
 RFC `2026-12-04-closed-dependency-lists-and-declared-bans`: closed

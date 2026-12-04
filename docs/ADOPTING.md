@@ -106,6 +106,13 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   It exits 1 for a finding the baseline does not accept, and for a finding
   that was fixed while the baseline still accepts it (TAU-R001; shrink the
   baseline in the same change).
+- **Partial runs share the baseline (from 0.8.0).** A run judges only the
+  entries it could have matched: `--package` those of the named crates, and
+  `--structure-only` those of tauten's structural pass (`"source":
+  "tauten"`). The other entries are neither used nor reported stale, and
+  `cargo tauten baseline` with the same flags rewrites only the entries it
+  judged. So crates checked structurally and crates checked in full can
+  share one `tauten-baseline.json`.
 - **Never in CI.** Do not run `cargo tauten baseline` in CI, and never
   regenerate the baseline to make a check pass. Growing it needs
   `--allow-increase`, a reviewed local change.

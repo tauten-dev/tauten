@@ -144,25 +144,32 @@ impl Baseline {
     /// The entries of the named crates only.
     #[must_use]
     pub fn restricted_to(&self, crates: &[String]) -> Self {
+        self.restricted(|key| crates.contains(&key.krate))
+    }
+
+    /// The entries whose key `in_scope` accepts: the ones a run that
+    /// visited only part of the workspace, or ran only some rules, can judge.
+    #[must_use]
+    pub fn restricted(&self, in_scope: impl Fn(&Key) -> bool) -> Self {
         Self {
             version: self.version,
             entries: self
                 .entries
                 .iter()
-                .filter(|e| crates.contains(&e.key.krate))
+                .filter(|e| in_scope(&e.key))
                 .cloned()
                 .collect(),
         }
     }
 
-    /// This baseline with the entries of the named crates replaced by those
-    /// of `found`: every other crate's entries are kept as they are.
+    /// This baseline with the entries `in_scope` accepts replaced by those
+    /// of `found`: every other entry is kept as it is.
     #[must_use]
-    pub fn replacing_crates(&self, crates: &[String], found: Self) -> Self {
+    pub fn replacing(&self, in_scope: impl Fn(&Key) -> bool, found: Self) -> Self {
         let mut entries: Vec<Entry> = self
             .entries
             .iter()
-            .filter(|e| !crates.contains(&e.key.krate))
+            .filter(|e| !in_scope(&e.key))
             .cloned()
             .chain(found.entries)
             .collect();

@@ -6,6 +6,11 @@ use tauten_check_kernel::severity as kernel_severity;
 use crate::profile::{Profile, Rule};
 use crate::tier::{Level, Tier};
 
+/// The `source` of every finding tauten's own structural pass makes (and
+/// only of those: a compiler finding carries its lint, `rustc` or
+/// `clippy.toml`). `--structure-only` judges baseline entries by it.
+pub const STRUCTURAL_SOURCE: &str = "tauten";
+
 /// What enforces a rule. Shown with every diagnostic so claims stay honest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -170,7 +175,7 @@ impl Diagnostic {
             why: Some(rule.why.clone()),
             fix: Some(rule.fix.clone()),
             enforced_by: rule.enforced_by,
-            source: "tauten".to_owned(),
+            source: STRUCTURAL_SOURCE.to_owned(),
             subsumed_by: None,
             subsumed_under: Vec::new(),
             ban: None,
