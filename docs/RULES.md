@@ -41,7 +41,7 @@
 | [TAU-K004](#tau-k004) | Proved kernel code translates | deny | - | - | yes | never | Tauten | yes |
 | [TAU-T001](#tau-t001) | Every workspace crate declares a tier | deny | deny | deny | yes | never | Tauten | yes |
 | [TAU-T002](#tau-t002) | Tier dependency direction | deny | deny | deny | yes | never | Tauten | yes |
-| [TAU-T003](#tau-t003) | Kernel dependencies are allowlisted | deny | - | - | yes | never | Tauten | yes |
+| [TAU-T003](#tau-t003) | Declared dependency lists are closed | deny | deny | deny | yes | never | Tauten | yes |
 | [TAU-T004](#tau-t004) | Declared layers point backwards | deny | deny | deny | yes | never | Tauten | yes |
 | [TAU-D001](#tau-d001) | Documented public API | warn | warn | - | no | `#[expect]` + reason | Rustc | yes |
 | [TAU-R001](#tau-r001) | Baseline must be tight | deny | deny | deny | yes | never | Tauten | yes |
@@ -714,19 +714,19 @@ Reject fixtures: `rej-kernel-up`
 
 ## TAU-T003
 
-**Kernel dependencies are allowlisted**
+**Declared dependency lists are closed**
 
-Each external dependency of the kernel widens what must be trusted and may block proof extraction.
+Each third-party dependency widens what must be trusted; a crate that may not depend on a package cannot call it. The kernel may also be blocked from proof extraction.
 
-**Fix:** Remove the dependency, or list it in `[package.metadata.tauten] kernel-deps = ["name"]` with a justification in review.
+**Fix:** Remove the dependency, move the code to a crate that may use it, or add it to `[package.metadata.tauten] allowed-deps = ["name"]` in a reviewed change.
 
-**Decides:** A kernel crate depends only on allowlisted crates outside the workspace.
+**Decides:** A crate that declares `allowed-deps` (or `kernel-deps` in the kernel) depends only on the listed packages outside the workspace; a kernel crate with no list depends on none; a list tauten could not read is a finding.
 
 Family: obligation. Sees: manifest. Complete: yes.
 
-**Does not see:** Dev- and build-dependencies.
+**Does not see:** Dev-dependencies; transitive dependencies; the version, source and features of a listed name (`cargo deny` decides sources); crates outside the kernel that declare no list.
 
-Reject fixtures: `rej-kernel-dep`
+Reject fixtures: `rej-kernel-dep`, `rej-dep-unlisted`, `rej-dep-target`, `rej-dep-renamed`, `rej-dep-build`, `rej-dep-list-unparsed`, `rej-dep-two-keys`, `acc-dep-closed`, `acc-dep-empty`
 
 ## TAU-T004
 

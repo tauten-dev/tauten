@@ -1,12 +1,13 @@
-//! Workspace layout rules: a declared tier (TAU-T001), the kernel's
-//! dependency allowlist (TAU-T003) and `#![no_std]` in kernel crates
+//! Workspace layout rules: a declared tier (TAU-T001), closed dependency
+//! lists (TAU-T003) and `#![no_std]` in kernel crates
 //! (TAU-K003).
 //!
 //! The shell reads each fact from the manifest or the crate root; a fact it
 //! could not read is `Unparsed`, and an unread fact never satisfies a rule.
 //!
 //! Proved: each rule fires exactly when stated (`t001_iff`, `t003_iff`,
-//! `k003_iff`); only an unconditional `#![no_std]` or
+//! `t003_declared_iff`, `k003_iff`); a declared list is closed in every
+//! tier, and a list that was not understood is never clean; only an unconditional `#![no_std]` or
 //! `#![cfg_attr(not(test), no_std)]` satisfies TAU-K003, so a `no_std`
 //! under any other condition is a finding, and so is a crate root that did
 //! not parse.
@@ -34,13 +35,43 @@ pub const fn t001(declared: Declared) -> bool {
     }
 }
 
-/// TAU-T003: whether depending on the external crate `dep` is a finding
-/// for a crate of tier `tier` whose allowlist is `allowed`.
+/// What a crate's manifest says about its closed dependency list
+/// (`allowed-deps`, or `kernel-deps` in a kernel crate).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DepList {
+    /// No list.
+    Absent,
+    /// A list of package names; its contents are passed beside it.
+    Declared,
+    /// A list is present but was not understood.
+    Unparsed,
+}
+
+/// TAU-T003: whether depending on the third-party crate `dep` is a finding
+/// for a crate of tier `tier` whose list is `list`, with `allowed` the
+/// declared names (empty unless `Declared`). A declared list is closed in
+/// every tier; no list is an empty list in the kernel and no rule
+/// elsewhere; a list that was not understood is never clean.
 #[must_use]
-pub fn t003(tier: Tier, dep: usize, allowed: &[usize]) -> bool {
-    match tier {
-        Tier::Kernel => !member(allowed, dep),
-        Tier::Core | Tier::Edge => false,
+pub fn t003(tier: Tier, list: DepList, dep: usize, allowed: &[usize]) -> bool {
+    match list {
+        DepList::Declared => !member(allowed, dep),
+        DepList::Absent => match tier {
+            Tier::Kernel => true,
+            Tier::Core | Tier::Edge => false,
+        },
+        DepList::Unparsed => true,
+    }
+}
+
+/// TAU-T003 for the declaration itself: a finding exactly when the list
+/// was not understood, so an unread list is reported even for a crate with
+/// no dependency.
+#[must_use]
+pub const fn t003_declared(list: DepList) -> bool {
+    match list {
+        DepList::Absent | DepList::Declared => false,
+        DepList::Unparsed => true,
     }
 }
 
@@ -81,9 +112,16 @@ mod tests {
     fn layout_rules() {
         assert!(!t001(Declared::Known(Tier::Core)));
         assert!(t001(Declared::Unknown) && t001(Declared::Missing));
-        assert!(t003(Tier::Kernel, 3, &[1, 2]));
-        assert!(!t003(Tier::Kernel, 2, &[1, 2]));
-        assert!(!t003(Tier::Edge, 3, &[]));
+        assert!(t003(Tier::Kernel, DepList::Declared, 3, &[1, 2]));
+        assert!(!t003(Tier::Kernel, DepList::Declared, 2, &[1, 2]));
+        assert!(t003(Tier::Core, DepList::Declared, 3, &[1, 2]));
+        assert!(!t003(Tier::Edge, DepList::Declared, 1, &[1, 2]));
+        assert!(t003(Tier::Kernel, DepList::Absent, 3, &[]));
+        assert!(!t003(Tier::Core, DepList::Absent, 3, &[]));
+        assert!(!t003(Tier::Edge, DepList::Absent, 3, &[]));
+        assert!(t003(Tier::Edge, DepList::Unparsed, 3, &[3]));
+        assert!(t003_declared(DepList::Unparsed));
+        assert!(!t003_declared(DepList::Declared) && !t003_declared(DepList::Absent));
         assert!(!k003(Tier::Kernel, NoStd::NotTest));
         assert!(k003(Tier::Kernel, NoStd::Conditional));
         assert!(k003(Tier::Kernel, NoStd::Unparsed));

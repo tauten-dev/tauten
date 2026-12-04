@@ -10,6 +10,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "acc-dep-closed"
+version = "0.0.0"
+dependencies = [
+ "acc-kernel",
+ "dep-alpha",
+ "dep-beta",
+]
+
+[[package]]
+name = "acc-dep-empty"
+version = "0.0.0"
+dependencies = [
+ "dep-alpha",
+]
+
+[[package]]
 name = "acc-edge"
 version = "0.0.0"
 dependencies = [
@@ -77,6 +93,14 @@ dependencies = [
  "io-lifetimes 3.0.1",
  "rustix",
 ]
+
+[[package]]
+name = "dep-alpha"
+version = "0.0.0"
+
+[[package]]
+name = "dep-beta"
+version = "0.0.0"
 
 [[package]]
 name = "errno"
@@ -204,6 +228,43 @@ version = "0.0.0"
 [[package]]
 name = "rej-crate-wide"
 version = "0.0.0"
+
+[[package]]
+name = "rej-dep-build"
+version = "0.0.0"
+dependencies = [
+ "dep-alpha",
+]
+
+[[package]]
+name = "rej-dep-list-unparsed"
+version = "0.0.0"
+
+[[package]]
+name = "rej-dep-renamed"
+version = "0.0.0"
+dependencies = [
+ "dep-alpha",
+]
+
+[[package]]
+name = "rej-dep-target"
+version = "0.0.0"
+dependencies = [
+ "dep-alpha",
+]
+
+[[package]]
+name = "rej-dep-two-keys"
+version = "0.0.0"
+
+[[package]]
+name = "rej-dep-unlisted"
+version = "0.0.0"
+dependencies = [
+ "dep-alpha",
+ "dep-beta",
+]
 
 [[package]]
 name = "rej-dependent"

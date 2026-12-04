@@ -1,0 +1,17 @@
+[package]
+name = "rej-dep-unlisted"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata.tauten]
+tier = "core"
+allowed-deps = ["dep-alpha"]
+
+# TAU-T003 (#115): a core crate depends on a package its allowed-deps does not list.
+[package.metadata.fixture]
+expect = ["TAU-T003"]
+
+[dependencies]
+dep-alpha = { path = "../../stubs/dep-alpha" }
+dep-beta = { path = "../../stubs/dep-beta" }

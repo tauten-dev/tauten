@@ -621,18 +621,18 @@ scope = "workspace"
 
 [[rule]]
 id = "TAU-T003"
-title = "Kernel dependencies are allowlisted"
+title = "Declared dependency lists are closed"
 lints = []
-levels = { kernel = "deny" }
+levels = { kernel = "deny", core = "deny", edge = "deny" }
 enforced_by = "tauten"
-why = "Each external dependency of the kernel widens what must be trusted and may block proof extraction."
-fix = "Remove the dependency, or list it in `[package.metadata.tauten] kernel-deps = [\"name\"]` with a justification in review."
+why = "Each third-party dependency widens what must be trusted; a crate that may not depend on a package cannot call it. The kernel may also be blocked from proof extraction."
+fix = "Remove the dependency, move the code to a crate that may use it, or add it to `[package.metadata.tauten] allowed-deps = [\"name\"]` in a reviewed change."
 family = "obligation"
-invariant = "A kernel crate depends only on allowlisted crates outside the workspace."
+invariant = "A crate that declares `allowed-deps` (or `kernel-deps` in the kernel) depends only on the listed packages outside the workspace; a kernel crate with no list depends on none; a list tauten could not read is a finding."
 sees = "manifest"
-dominion = "Dev- and build-dependencies."
+dominion = "Dev-dependencies; transitive dependencies; the version, source and features of a listed name (`cargo deny` decides sources); crates outside the kernel that declare no list."
 complete = true
-fixtures = ["rej-kernel-dep"]
+fixtures = ["rej-kernel-dep", "rej-dep-unlisted", "rej-dep-target", "rej-dep-renamed", "rej-dep-build", "rej-dep-list-unparsed", "rej-dep-two-keys", "acc-dep-closed", "acc-dep-empty"]
 
 [[rule]]
 id = "TAU-T004"

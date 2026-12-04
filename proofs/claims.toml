@@ -533,8 +533,16 @@ crate = "tauten-check-kernel"
 file = "crates/tauten-check-kernel/src/layout.rs"
 function = "t003"
 lean = "tauten_check_kernel.layout.t003"
-theorems = ["Tauten.Kernel.t003_iff"]
-mutants = ["allowlist-inverted"]
+theorems = ["Tauten.Kernel.t003_iff", "Tauten.Kernel.declared_list_closed_in_every_tier", "Tauten.Kernel.absent_list_open_outside_kernel", "Tauten.Kernel.kernel_absent_is_empty_list", "Tauten.Kernel.unparsed_list_never_clean"]
+mutants = ["allowlist-inverted", "declared-list-ignored-outside-kernel", "absent-kernel-open", "absent-closed-everywhere", "unparsed-list-is-absent"]
+
+[[claim]]
+crate = "tauten-check-kernel"
+file = "crates/tauten-check-kernel/src/layout.rs"
+function = "t003_declared"
+lean = "tauten_check_kernel.layout.t003_declared"
+theorems = ["Tauten.Kernel.t003_declared_iff", "Tauten.Kernel.unparsed_list_never_clean"]
+mutants = ["unparsed-declaration-clean"]
 
 [[claim]]
 crate = "tauten-check-kernel"

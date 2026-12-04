@@ -1,0 +1,16 @@
+[package]
+name = "rej-dep-renamed"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata.tauten]
+tier = "core"
+allowed-deps = ["alpha"]
+
+# TAU-T003 (#115): a renamed dependency is matched by its real package name, not its alias.
+[package.metadata.fixture]
+expect = ["TAU-T003"]
+
+[dependencies]
+alpha = { package = "dep-alpha", path = "../../stubs/dep-alpha" }

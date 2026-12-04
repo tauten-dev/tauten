@@ -88,6 +88,7 @@ start_from = [
     "tauten_check_kernel::manifest::hardening",
     "tauten_check_kernel::layout::t001",
     "tauten_check_kernel::layout::t003",
+    "tauten_check_kernel::layout::t003_declared",
     "tauten_check_kernel::layout::k003",
     "tauten_check_kernel::compiler::kept",
     "tauten_check_kernel::compiler::applies",

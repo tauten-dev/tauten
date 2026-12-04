@@ -1,0 +1,14 @@
+[package]
+name = "rej-dep-two-keys"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata.tauten]
+tier = "kernel"
+allowed-deps = []
+kernel-deps = []
+
+# TAU-T003 (#115): a kernel crate that declares both keys has no readable list.
+[package.metadata.fixture]
+expect = ["TAU-T003"]

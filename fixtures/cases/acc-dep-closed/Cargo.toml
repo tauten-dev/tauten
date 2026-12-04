@@ -1,0 +1,20 @@
+[package]
+name = "acc-dep-closed"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata.tauten]
+tier = "core"
+allowed-deps = ["dep-alpha"]
+
+# TAU-T003 (#115) accept case: listed and workspace dependencies pass; dev-dependencies are not counted.
+[package.metadata.fixture]
+expect = []
+
+[dependencies]
+dep-alpha = { path = "../../stubs/dep-alpha" }
+acc-kernel = { path = "../acc-kernel" }
+
+[dev-dependencies]
+dep-beta = { path = "../../stubs/dep-beta" }

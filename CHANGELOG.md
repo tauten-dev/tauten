@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+RFC `2026-12-04-closed-dependency-lists-and-declared-bans`, part A (#115).
+
+### Changed
+
+- **`TAU-T003` closes a declared dependency list in any tier** (#115). A
+  crate may declare `allowed-deps = [..]` under
+  `[package.metadata.tauten]`; any other normal or build dependency outside
+  the workspace (target-specific tables included, matched by real package
+  name) is an error in every tier. A crate outside the kernel with no list
+  is unchanged. A kernel crate may keep `kernel-deps`. The rule is now
+  titled "Declared dependency lists are closed".
+- **Noticeable from 0.6.0:** build-dependencies of a kernel crate are
+  counted; a workspace member is recognised by its path, so a registry
+  package that shares a member's name is third-party; a dependency list
+  that is not a list of strings, both keys in one manifest, or
+  `kernel-deps` outside the kernel is a `TAU-T003` error at the manifest
+  (0.6.0 skipped values that were not strings, and ignored the other two).
+- **Kernel:** `layout::t003` takes a `DepList` (absent, declared, unparsed),
+  and `layout::t003_declared` decides the list itself. Proved in
+  `proofs/Tauten/Layout.lean` (`t003_iff`,
+  `declared_list_closed_in_every_tier`, `absent_list_open_outside_kernel`,
+  `kernel_absent_is_empty_list`, `unparsed_list_never_clean`,
+  `t003_declared_iff`) with six mutants.
+
 ## 0.6.0 (2026-11-30)
 
 RFC `2026-11-30-record-provenance-and-ship-bindings`, steps 1 to 5 (#85,

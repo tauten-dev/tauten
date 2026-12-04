@@ -2019,7 +2019,7 @@ def layer.finding (of : layer.Layer) (dep : layer.Layer) : Result Bool := do
   | layer.Layer.Missing => ok true
 
 /-- [tauten_check_kernel::layout::Declared]
-    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 19:0-26:1
+    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 20:0-27:1
     Visibility: public -/
 @[discriminant isize]
 inductive layout.Declared where
@@ -2028,7 +2028,7 @@ inductive layout.Declared where
 | Missing : layout.Declared
 
 /-- [tauten_check_kernel::layout::t001]:
-    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 30:0-35:1
+    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 31:0-36:1
     Visibility: public -/
 def layout.t001 (declared : layout.Declared) : Result Bool := do
   match declared with
@@ -2036,21 +2036,44 @@ def layout.t001 (declared : layout.Declared) : Result Bool := do
   | layout.Declared.Unknown => ok true
   | layout.Declared.Missing => ok true
 
+/-- [tauten_check_kernel::layout::DepList]
+    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 41:0-48:1
+    Visibility: public -/
+@[discriminant isize]
+inductive layout.DepList where
+| Absent : layout.DepList
+| Declared : layout.DepList
+| Unparsed : layout.DepList
+
 /-- [tauten_check_kernel::layout::t003]:
-    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 40:0-45:1
+    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 56:0-65:1
     Visibility: public -/
 def layout.t003
-  (tier : tiers.Tier) (dep : Std.Usize) (allowed : Slice Std.Usize) :
+  (tier : tiers.Tier) (list : layout.DepList) (dep : Std.Usize)
+  (allowed : Slice Std.Usize) :
   Result Bool
   := do
-  match tier with
-  | tiers.Tier.Kernel => let b ← control.member allowed dep
-                         ok (¬ b)
-  | tiers.Tier.Core => ok false
-  | tiers.Tier.Edge => ok false
+  match list with
+  | layout.DepList.Absent =>
+    match tier with
+    | tiers.Tier.Kernel => ok true
+    | tiers.Tier.Core => ok false
+    | tiers.Tier.Edge => ok false
+  | layout.DepList.Declared => let b ← control.member allowed dep
+                               ok (¬ b)
+  | layout.DepList.Unparsed => ok true
+
+/-- [tauten_check_kernel::layout::t003_declared]:
+    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 71:0-76:1
+    Visibility: public -/
+def layout.t003_declared (list : layout.DepList) : Result Bool := do
+  match list with
+  | layout.DepList.Absent => ok false
+  | layout.DepList.Declared => ok false
+  | layout.DepList.Unparsed => ok true
 
 /-- [tauten_check_kernel::layout::NoStd]
-    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 49:0-61:1
+    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 80:0-92:1
     Visibility: public -/
 @[discriminant isize]
 inductive layout.NoStd where
@@ -2061,7 +2084,7 @@ inductive layout.NoStd where
 | Unparsed : layout.NoStd
 
 /-- [tauten_check_kernel::layout::k003]:
-    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 66:0-74:1
+    Source: 'crates/tauten-check-kernel/src/layout.rs', lines 97:0-105:1
     Visibility: public -/
 def layout.k003 (tier : tiers.Tier) (fact : layout.NoStd) : Result Bool := do
   match tier with

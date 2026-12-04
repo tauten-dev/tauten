@@ -1,0 +1,16 @@
+[package]
+name = "rej-dep-target"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata.tauten]
+tier = "core"
+allowed-deps = []
+
+# TAU-T003 (#115): a target-specific dependency is counted.
+[package.metadata.fixture]
+expect = ["TAU-T003"]
+
+[target.'cfg(all())'.dependencies]
+dep-alpha = { path = "../../stubs/dep-alpha" }

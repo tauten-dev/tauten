@@ -1,0 +1,16 @@
+[package]
+name = "rej-dep-build"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata.tauten]
+tier = "core"
+allowed-deps = []
+
+# TAU-T003 (#115): a build-dependency is counted.
+[package.metadata.fixture]
+expect = ["TAU-T003"]
+
+[build-dependencies]
+dep-alpha = { path = "../../stubs/dep-alpha" }

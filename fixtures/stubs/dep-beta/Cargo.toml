@@ -1,0 +1,8 @@
+[package]
+name = "dep-beta"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A third-party stand-in for the TAU-T003 fixtures (fixtures/cases): a
+# path dependency outside the fixture workspace, so no registry is needed.

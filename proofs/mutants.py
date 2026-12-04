@@ -764,11 +764,36 @@ MUTANTS = (
            "        Declared::Known(_) => false,\n        Declared::Unknown | Declared::Missing => true,",
            "        Declared::Known(_) | Declared::Unknown => false,\n        Declared::Missing => true,",
            (T + "t001_iff",)),
-    # layout: the kernel dependency allowlist inverted
+    # layout: a declared dependency list inverted
     Mutant("allowlist-inverted", "layout.rs",
-           "        Tier::Kernel => !member(allowed, dep),",
-           "        Tier::Kernel => member(allowed, dep),",
-           (T + "t003_iff",)),
+           "        DepList::Declared => !member(allowed, dep),",
+           "        DepList::Declared => member(allowed, dep),",
+           (T + "t003_iff", T + "declared_list_closed_in_every_tier", T + "kernel_absent_is_empty_list")),
+    # layout: a declared list holds only in the kernel tier (0.6.0)
+    Mutant("declared-list-ignored-outside-kernel", "layout.rs",
+           "        DepList::Declared => !member(allowed, dep),",
+           "        DepList::Declared => match tier {\n            Tier::Kernel => !member(allowed, dep),\n            Tier::Core | Tier::Edge => false,\n        },",
+           (T + "t003_iff", T + "declared_list_closed_in_every_tier")),
+    # layout: a kernel crate with no list may depend on anything
+    Mutant("absent-kernel-open", "layout.rs",
+           "            Tier::Kernel => true,\n            Tier::Core | Tier::Edge => false,",
+           "            Tier::Kernel => false,\n            Tier::Core | Tier::Edge => false,",
+           (T + "t003_iff", T + "kernel_absent_is_empty_list")),
+    # layout: no list closes every crate
+    Mutant("absent-closed-everywhere", "layout.rs",
+           "            Tier::Kernel => true,\n            Tier::Core | Tier::Edge => false,",
+           "            Tier::Kernel => true,\n            Tier::Core | Tier::Edge => true,",
+           (T + "t003_iff", T + "absent_list_open_outside_kernel")),
+    # layout: a list that was not understood treated as no list
+    Mutant("unparsed-list-is-absent", "layout.rs",
+           "        DepList::Absent => match tier {\n            Tier::Kernel => true,\n            Tier::Core | Tier::Edge => false,\n        },\n        DepList::Unparsed => true,",
+           "        DepList::Absent | DepList::Unparsed => match tier {\n            Tier::Kernel => true,\n            Tier::Core | Tier::Edge => false,\n        },",
+           (T + "t003_iff", T + "unparsed_list_never_clean")),
+    # layout: a declaration that was not understood is clean
+    Mutant("unparsed-declaration-clean", "layout.rs",
+           "        DepList::Absent | DepList::Declared => false,\n        DepList::Unparsed => true,",
+           "        DepList::Absent | DepList::Declared | DepList::Unparsed => false,",
+           (T + "t003_declared_iff", T + "unparsed_list_never_clean")),
     # layout: a conditional `no_std` counts as `no_std`
     Mutant("conditional-counts-as-no-std", "layout.rs",
            "            NoStd::Unconditional | NoStd::NotTest => false,\n            NoStd::Conditional | NoStd::Absent | NoStd::Unparsed => true,",

@@ -207,6 +207,43 @@ $ cargo tauten persisted --accept package-receipt --disposition migrated \
   and `--record` is refused while any locked entry changed or disappeared.
 - The rule is workspace scope: `check --package` lists it as not run.
 
+## Closed dependency lists (from 0.7.0)
+
+A crate in any tier may declare which packages outside the workspace it
+depends on. `TAU-T003` then reports every other one. A crate that may not
+depend on a package cannot call it, which is stronger than banning its
+calls one by one.
+
+```toml
+[package.metadata.tauten]
+tier = "core"
+allowed-deps = ["toml", "sha2"]
+```
+
+- **What counts.** Normal and build dependencies, target-specific tables
+  included, by the package's real name (a renamed dependency is reported by
+  the name it was published under). Dev-dependencies, transitive
+  dependencies, and a listed package's version, source and features are
+  not checked (`cargo deny` decides sources). A workspace member is
+  recognised by its path, not its name.
+- **No list.** Outside the kernel, no rule (as before 0.7.0). A kernel
+  crate with no list may depend on nothing outside the workspace, and a
+  kernel crate may still spell its list `kernel-deps`.
+- **Never silently clean.** A value that is not a list of strings, both
+  keys in one manifest, or `kernel-deps` in a crate that is not `kernel` is
+  one `TAU-T003` at the manifest, even for a crate with no dependency.
+- **From 0.6.0.** Build-dependencies of a kernel crate are now counted:
+  list them, or move them.
+
+**Authority inside one crate is not a boundary.** tauten does not confine
+filesystem, network or process access to some modules of an edge crate:
+an unlisted file can call a wrapper in a listed one, so the checker could
+not hold the rule (#116, recorded in #30). Put the code that must not hold
+authority, such as a CLI's commands, in a `core` crate that receives its
+capabilities as parameters, and keep the binary crate to `main` and the
+wiring. `TAU-T002` and `TAU-A001` then decide it, and `cargo tauten new`
+scaffolds this layout.
+
 ## Lean module only
 
 A Lean project that already builds against Aeneas can reuse

@@ -2,7 +2,7 @@
 rfc: "2026-12-04-closed-dependency-lists-and-declared-bans"
 title: "A closed dependency list for any crate, project-declared API bans, and ureq in the network list"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - fable
 created: 2026-12-04

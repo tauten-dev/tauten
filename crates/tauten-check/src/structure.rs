@@ -65,6 +65,62 @@ pub struct ManifestLint {
     pub level: String,
 }
 
+/// A dependency on a package that is not a workspace member.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThirdParty {
+    /// The package's real name (a renamed dependency is reported by it).
+    pub name: String,
+    /// The manifest table it is declared in, e.g. `[build-dependencies]`.
+    pub section: String,
+}
+
+/// A crate's dependency list keys as read from its manifest. Each is
+/// `None` when the key is absent, and `Some(None)` when it is present but
+/// not a list of strings.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DepLists {
+    /// `allowed-deps`, in any tier.
+    pub allowed: Option<Option<Vec<String>>>,
+    /// `kernel-deps`, the kernel tier's spelling of the same list.
+    pub kernel: Option<Option<Vec<String>>>,
+}
+
+impl DepLists {
+    /// The list for a crate of tier `tier`: its state, the key it was read
+    /// from, its names, and why it was not understood.
+    fn resolve(&self, tier: Tier) -> (layout::DepList, &'static str, &[String], &'static str) {
+        match (&self.allowed, &self.kernel) {
+            (Some(_), Some(_)) => (
+                layout::DepList::Unparsed,
+                "allowed-deps",
+                &[],
+                "it declares both `allowed-deps` and `kernel-deps`",
+            ),
+            (None, Some(_)) if tier != Tier::Kernel => (
+                layout::DepList::Unparsed,
+                "kernel-deps",
+                &[],
+                "`kernel-deps` is only for kernel crates; use `allowed-deps`",
+            ),
+            (Some(Some(names)), None) => (layout::DepList::Declared, "allowed-deps", names, ""),
+            (None, Some(Some(names))) => (layout::DepList::Declared, "kernel-deps", names, ""),
+            (Some(None), None) => (
+                layout::DepList::Unparsed,
+                "allowed-deps",
+                &[],
+                "`allowed-deps` is not a list of package names",
+            ),
+            (None, Some(None)) => (
+                layout::DepList::Unparsed,
+                "kernel-deps",
+                &[],
+                "`kernel-deps` is not a list of package names",
+            ),
+            (None, None) => (layout::DepList::Absent, "allowed-deps", &[], ""),
+        }
+    }
+}
+
 /// A workspace member as seen by the structural checks.
 #[derive(Debug, Clone)]
 pub struct Member {
@@ -76,10 +132,11 @@ pub struct Member {
     pub manifest: String,
     /// Normal (non-dev, non-build) dependencies on other workspace members.
     pub workspace_deps: Vec<String>,
-    /// Normal dependencies outside the workspace.
-    pub external_deps: Vec<String>,
-    /// `[package.metadata.tauten] kernel-deps`.
-    pub kernel_dep_allowlist: Vec<String>,
+    /// Normal and build dependencies that are not workspace members
+    /// (TAU-T003), by real package name, in manifest order.
+    pub third_party: Vec<ThirdParty>,
+    /// `[package.metadata.tauten] allowed-deps` and `kernel-deps`, as read.
+    pub dep_lists: DepLists,
     /// Effective `[lints]` entries for this package.
     pub manifest_lints: Vec<ManifestLint>,
     /// Source files under the package's `src/`.
@@ -224,7 +281,7 @@ pub fn check_selected(
         if at("TAU-T002") {
             ctx.dependency_direction(tier, &tiers);
         }
-        ctx.kernel_deps(tier);
+        ctx.dep_list(tier);
         ctx.manifest_lints(tier);
         ctx.sources(tier);
         ctx.effects(tier);
@@ -406,10 +463,25 @@ impl Ctx<'_> {
         }
     }
 
-    /// TAU-T003, decided by the proved [`layout::t003`]: dependency names
-    /// are interned by their position among the member's dependencies and
-    /// allowlist.
-    fn kernel_deps(&mut self, tier: Tier) {
+    /// TAU-T003, decided by the proved [`layout::t003_declared`] for the
+    /// list and [`layout::t003`] for each third-party dependency: names are
+    /// interned by their position among the list and the dependencies. A
+    /// list that was not understood is reported once, at the manifest,
+    /// rather than once per dependency (`unparsed_list_never_clean`).
+    fn dep_list(&mut self, tier: Tier) {
+        let (list, key, declared, why) = self.member.dep_lists.resolve(tier);
+        if layout::t003_declared(list) {
+            self.emit(
+                "TAU-T003",
+                Some(tier),
+                format!(
+                    "{tier} crate `{}`: tauten could not read its dependency list: {why}",
+                    self.member.name
+                ),
+                None,
+            );
+            return;
+        }
         let mut names: Vec<String> = Vec::new();
         let mut intern = |name: &str| -> usize {
             names.iter().position(|n| n == name).unwrap_or_else(|| {
@@ -417,26 +489,26 @@ impl Ctx<'_> {
                 names.len().saturating_sub(1)
             })
         };
-        let allowed: Vec<usize> = self
+        let allowed: Vec<usize> = declared.iter().map(|d| intern(d.as_str())).collect();
+        let deps: Vec<(usize, ThirdParty)> = self
             .member
-            .kernel_dep_allowlist
+            .third_party
             .iter()
-            .map(|d| intern(d.as_str()))
-            .collect();
-        let deps: Vec<(usize, String)> = self
-            .member
-            .external_deps
-            .iter()
-            .map(|d| (intern(d.as_str()), d.clone()))
+            .map(|d| (intern(d.name.as_str()), d.clone()))
             .collect();
         for (id, dep) in deps {
-            if layout::t003(tier.kernel(), id, &allowed) {
+            if layout::t003(tier.kernel(), list, id, &allowed) {
+                let reason = if list == layout::DepList::Absent {
+                    "and declares no `allowed-deps`, so it may depend on nothing outside the workspace".to_owned()
+                } else {
+                    format!("which is not in its `{key}`")
+                };
                 self.emit(
                     "TAU-T003",
                     Some(tier),
                     format!(
-                        "kernel crate `{}` depends on `{dep}`, which is not in kernel-deps",
-                        self.member.name
+                        "{tier} crate `{}` depends on `{}` ({}), {reason}",
+                        self.member.name, dep.name, dep.section
                     ),
                     None,
                 );
@@ -741,14 +813,21 @@ impl Ctx<'_> {
 mod tests {
     use super::*;
 
+    fn dep(name: &str) -> ThirdParty {
+        ThirdParty {
+            name: name.to_owned(),
+            section: "[dependencies]".to_owned(),
+        }
+    }
+
     fn member(name: &str, tier: &str) -> Member {
         Member {
             name: name.to_owned(),
             tier_raw: Some(tier.to_owned()),
             manifest: format!("{name}/Cargo.toml"),
             workspace_deps: Vec::new(),
-            external_deps: Vec::new(),
-            kernel_dep_allowlist: Vec::new(),
+            third_party: Vec::new(),
+            dep_lists: DepLists::default(),
             manifest_lints: Vec::new(),
             sources: Vec::new(),
             effects_required: false,
@@ -976,8 +1055,8 @@ mod tests {
     #[test]
     fn flags_kernel_shape_and_deps() {
         let mut k = member("k", "kernel");
-        k.external_deps = vec!["serde".into(), "allowed".into()];
-        k.kernel_dep_allowlist.push("allowed".into());
+        k.third_party = vec![dep("serde"), dep("allowed")];
+        k.dep_lists.kernel = Some(Some(vec!["allowed".into()]));
         k.sources.push(SourceFile {
             path: "k/src/lib.rs".into(),
             text: "pub fn f() {}".into(),
@@ -1015,11 +1094,92 @@ mod tests {
         assert_eq!(lines, vec![("TAU-X004", Some(2)), ("TAU-X004", Some(1))]);
     }
 
+    fn lib(k: &mut Member, text: &str) {
+        k.sources.push(SourceFile {
+            path: format!("{}/src/lib.rs", k.name),
+            text: text.into(),
+            is_crate_root: true,
+            is_lib_root: true,
+            is_target_root: true,
+            kind: SourceKind::Src,
+        });
+    }
+
+    #[test]
+    fn allowed_deps_close_a_crate_in_any_tier() {
+        let mut c = member("c", "core");
+        c.third_party = vec![dep("toml"), dep("serde_json")];
+        c.dep_lists.allowed = Some(Some(vec!["toml".into()]));
+        let found = run(vec![c]);
+        assert_eq!(ids(&found), vec!["TAU-T003"]);
+        assert!(found[0].message.contains("`serde_json` ([dependencies])"));
+        assert!(found[0].message.contains("allowed-deps"));
+        let mut e = member("e", "edge");
+        e.third_party = vec![dep("toml")];
+        e.dep_lists.allowed = Some(Some(Vec::new()));
+        assert_eq!(ids(&run(vec![e])), vec!["TAU-T003"]);
+    }
+
+    #[test]
+    fn no_list_is_open_outside_the_kernel_and_empty_inside() {
+        let mut c = member("c", "core");
+        c.third_party = vec![dep("toml")];
+        assert!(run(vec![c]).is_empty());
+        let mut k = member("k", "kernel");
+        k.third_party = vec![dep("toml")];
+        lib(&mut k, "#![no_std]");
+        assert_eq!(ids(&run(vec![k])), vec!["TAU-T003"]);
+    }
+
+    #[test]
+    fn an_unread_list_is_one_finding_even_with_no_dependency() {
+        let cases = [
+            ("core", Some(None), None, "not a list"),
+            (
+                "kernel",
+                Some(Some(Vec::new())),
+                Some(Some(Vec::new())),
+                "both",
+            ),
+            ("core", None, Some(Some(Vec::new())), "only for kernel"),
+            ("kernel", None, Some(None), "not a list"),
+        ];
+        for (tier, allowed, kernel, why) in cases {
+            let mut m = member("m", tier);
+            m.third_party = vec![dep("a"), dep("b")];
+            m.dep_lists = DepLists { allowed, kernel };
+            lib(&mut m, "#![no_std]");
+            let found = run(vec![m]);
+            assert_eq!(ids(&found), vec!["TAU-T003"], "{why}");
+            assert!(found[0].message.contains(why), "{}", found[0].message);
+        }
+    }
+
+    #[test]
+    fn a_kernel_crate_may_use_either_key() {
+        for lists in [
+            DepLists {
+                allowed: Some(Some(vec!["a".into()])),
+                kernel: None,
+            },
+            DepLists {
+                allowed: None,
+                kernel: Some(Some(vec!["a".into()])),
+            },
+        ] {
+            let mut k = member("k", "kernel");
+            k.third_party = vec![dep("a")];
+            k.dep_lists = lists;
+            lib(&mut k, "#![no_std]");
+            assert!(run(vec![k]).is_empty());
+        }
+    }
+
     #[test]
     fn kernel_dep_message_names_the_unlisted_dependency() {
         let mut k = member("k", "kernel");
-        k.external_deps = vec!["serde".into(), "allowed".into()];
-        k.kernel_dep_allowlist.push("allowed".into());
+        k.third_party = vec![dep("serde"), dep("allowed")];
+        k.dep_lists.kernel = Some(Some(vec!["allowed".into()]));
         k.sources.push(SourceFile {
             path: "k/src/lib.rs".into(),
             text: "#![no_std]".into(),
@@ -1080,8 +1240,8 @@ mod hardening_tests {
             tier_raw: tier.map(str::to_owned),
             manifest: "m/Cargo.toml".to_owned(),
             workspace_deps: Vec::new(),
-            external_deps: Vec::new(),
-            kernel_dep_allowlist: Vec::new(),
+            third_party: Vec::new(),
+            dep_lists: DepLists::default(),
             manifest_lints: Vec::new(),
             sources: Vec::new(),
             effects_required: false,
@@ -1126,8 +1286,8 @@ mod unparsed_tests {
             tier_raw: Some("kernel".to_owned()),
             manifest: "k/Cargo.toml".to_owned(),
             workspace_deps: Vec::new(),
-            external_deps: Vec::new(),
-            kernel_dep_allowlist: Vec::new(),
+            third_party: Vec::new(),
+            dep_lists: DepLists::default(),
             manifest_lints: Vec::new(),
             sources: vec![SourceFile {
                 path: "k/src/lib.rs".to_owned(),

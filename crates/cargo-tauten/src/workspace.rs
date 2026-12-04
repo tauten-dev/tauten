@@ -7,7 +7,9 @@ use anyhow::{Context, Result};
 use cargo_metadata::{
     DependencyKind, Metadata, MetadataCommand, Package, PackageId, Target, TargetKind,
 };
-use tauten_check::structure::{ManifestLint, Member, SourceFile, SourceKind, Workspace};
+use tauten_check::structure::{
+    DepLists, ManifestLint, Member, SourceFile, SourceKind, ThirdParty, Workspace,
+};
 
 /// A loaded workspace: cargo metadata plus the check model.
 pub struct Loaded {
@@ -47,10 +49,14 @@ pub fn load(manifest_path: Option<&Path>, assume_tier: &[String]) -> Result<Load
     let workspace_lints = read_workspace_lints(&root)?;
     let members: Vec<&Package> = metadata.workspace_packages();
     let names: Vec<&str> = members.iter().map(|p| p.name.as_str()).collect();
+    let dirs: Vec<&Path> = members
+        .iter()
+        .filter_map(|p| p.manifest_path.as_std_path().parent())
+        .collect();
     let mut model = Workspace {
         members: members
             .iter()
-            .map(|p| member(&root, p, &names, &workspace_lints))
+            .map(|p| member(&root, p, &names, &dirs, &workspace_lints))
             .collect::<Result<_>>()?,
         overflow_checks: Some(overflow_checks(&root)?),
         layers: workspace_layers(&metadata.workspace_metadata),
@@ -85,6 +91,7 @@ fn member(
     root: &Path,
     package: &Package,
     names: &[&str],
+    dirs: &[&Path],
     workspace_lints: &[ManifestLint],
 ) -> Result<Member> {
     let meta = package.metadata.get("tauten");
@@ -92,30 +99,24 @@ fn member(
         .and_then(|m| m.get("tier"))
         .and_then(|t| t.as_str())
         .map(str::to_owned);
-    let kernel_dep_allowlist = meta
-        .and_then(|m| m.get("kernel-deps"))
-        .and_then(|d| d.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|v| v.as_str().map(str::to_owned))
-                .collect()
-        })
-        .unwrap_or_default();
+    let dep_lists = DepLists {
+        allowed: meta.and_then(|m| m.get("allowed-deps")).map(names_list),
+        kernel: meta.and_then(|m| m.get("kernel-deps")).map(names_list),
+    };
     let layer_raw = meta
         .and_then(|m| m.get("layer"))
         .and_then(|l| l.as_str())
         .map(str::to_owned);
     let effects_required =
         meta.and_then(|m| m.get("effects")).and_then(|e| e.as_str()) == Some("required");
-    let normal = package
+    let workspace_deps: Vec<String> = package
         .dependencies
         .iter()
-        .filter(|d| d.kind == DependencyKind::Normal);
-    let (workspace_deps, external_deps): (Vec<String>, Vec<String>) = {
-        let all: Vec<String> = normal.map(|d| d.name.clone()).collect();
-        all.into_iter()
-            .partition(|name| names.contains(&name.as_str()))
-    };
+        .filter(|d| d.kind == DependencyKind::Normal)
+        .map(|d| d.name.clone())
+        .filter(|name| names.contains(&name.as_str()))
+        .collect();
+    let third_party = third_party(package, dirs);
     let manifest_path = package.manifest_path.as_std_path();
     let manifest_lints = read_package_lints(manifest_path, workspace_lints)?;
     let roots = Roots::of(package);
@@ -169,13 +170,55 @@ fn member(
         tier_raw,
         manifest: relative(root, manifest_path),
         workspace_deps,
-        external_deps,
-        kernel_dep_allowlist,
+        third_party,
+        dep_lists,
         manifest_lints,
         sources,
         effects_required,
         layer_raw,
     })
+}
+
+/// A dependency list key's value: the names when it is a list of strings,
+/// `None` otherwise (never silently a shorter list).
+fn names_list(value: &serde_json::Value) -> Option<Vec<String>> {
+    value.as_array().and_then(|list| {
+        list.iter()
+            .map(|v| v.as_str().map(str::to_owned))
+            .collect::<Option<Vec<_>>>()
+    })
+}
+
+/// TAU-T003's dependencies: normal and build dependencies, target-specific
+/// ones included, that are not workspace members, by real package name.
+/// A member is recognised by its directory, so a registry package that
+/// shares a member's name is third-party. Dev-dependencies are not counted.
+fn third_party(package: &Package, dirs: &[&Path]) -> Vec<ThirdParty> {
+    package
+        .dependencies
+        .iter()
+        .filter(|d| matches!(d.kind, DependencyKind::Normal | DependencyKind::Build))
+        .filter(|d| {
+            d.path
+                .as_ref()
+                .is_none_or(|p| !dirs.contains(&p.as_std_path()))
+        })
+        .map(|d| {
+            let table = if d.kind == DependencyKind::Build {
+                "build-dependencies"
+            } else {
+                "dependencies"
+            };
+            let section = match &d.target {
+                Some(target) => format!("[target.'{target}'.{table}]"),
+                None => format!("[{table}]"),
+            };
+            ThirdParty {
+                name: d.name.clone(),
+                section,
+            }
+        })
+        .collect()
 }
 
 /// The target roots of one package, by Cargo's declared kind and

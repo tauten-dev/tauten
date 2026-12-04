@@ -7,6 +7,14 @@ real input in this repository, and the evidence is named. Versions 0.0.1
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
 
+## Unreleased (0.7.0)
+
+- **Closed dependency lists: proved, implemented and exercised** (#115).
+  `layout::t003` and `layout::t003_declared` over a `DepList`, proved in
+  `proofs/Tauten/Layout.lean` with six mutants; read from `allowed-deps` and
+  `kernel-deps`; exercised by eight fixtures under `fixtures/cases`
+  (`rej-dep-*`, `acc-dep-*`) on path stubs in `fixtures/stubs`.
+
 ## 0.6.0 (2026-11-30)
 
 - **Record provenance: proved and exercised** (#85). Kernel

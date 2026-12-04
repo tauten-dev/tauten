@@ -40,6 +40,8 @@ rej-panic TAU-P002 Error 7:9
 rej-panic-in-result TAU-D001 Warning 14:1
 rej-panic-in-result TAU-P004 Error 14:1
 rej-print TAU-O001 Error 5:5
+rej-shared-test-allow TAU-X001 Error 2:1
+rej-shared-test-allow TAU-X001 Error 2:1
 rej-stub TAU-S001 Error 6:5
 rej-stub TAU-S001 Error 6:5
 rej-test-hygiene TAU-E001 Error 32:9
