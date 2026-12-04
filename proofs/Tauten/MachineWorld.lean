@@ -9,7 +9,8 @@ runs ahead of the machine" is proved with `rsys_inv_of_step`, without a
 total model of the step. The examples below show it is not vacuous: a
 success changes both state and world, a distinct input fails, and a world
 whose adversary can corrupt the record reaches a configuration that breaks
-the invariant.
+the invariant. `counter_behind_spec` proves the same invariant through
+`rsys_inv_of_spec`, against a world that delivers only accepted events.
 -/
 
 namespace Tauten.MachineWorld
@@ -49,6 +50,31 @@ theorem counter_success_reachable : RSysReachable counter lossy start (1, 1) :=
 
 /-- The refused input fails: it supplies no successful transition. -/
 theorem counter_refuses : counter.step 0 false = fail .panic := rfl
+
+/-- A world that delivers only the event the step accepts. -/
+def accepting : World Bool Nat Nat where
+  deliver _ e := e = true
+  interpret _ c v' := v' = c
+  adversary v v' := v' ≤ v
+
+/-- The same invariant through `rsys_inv_of_spec` (#121), the per-step
+obligation a triple. It holds because this world delivers only events the
+step accepts: a triple also says the step does not fail, which `lossy`
+(delivering `false`) would refute. -/
+theorem counter_behind_spec :
+    ∀ x, RSysReachable counter accepting start x → Behind x := by
+  apply rsys_inv_of_spec counter accepting start Behind
+  · intro x hx; simp [start] at hx; subst hx; simp [Behind]
+  · intro s v e _ hd
+    simp only [accepting] at hd
+    subst hd
+    simp only [counter, ↓reduceIte, WP.spec_ok]
+    intro v' hi
+    simp only [accepting] at hi
+    subst hi
+    simp [Behind]
+  · intro s v v' hinv ha
+    simp [accepting] at ha; simp [Behind] at *; omega
 
 /-- A world whose adversary can write ahead of the machine. -/
 def corrupting : World Bool Nat Nat where

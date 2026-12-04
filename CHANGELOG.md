@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Tauten.Machine.rsys_inv_of_spec` (#121): `rsys_inv_of_step` with the
+  per-step premise as a Hoare triple over the extracted step, the form
+  Gripsack's proofs of `converge::step` take. A triple also says the step
+  does not fail, so it suits a step that succeeds on every delivered event.
+  Shipped in the template's `Proofs/TautenMachine.lean`, audited, and used
+  by `Tauten.MachineWorld.counter_behind_spec`.
+
 ## 0.8.0 (2026-12-04)
 
 ### Added

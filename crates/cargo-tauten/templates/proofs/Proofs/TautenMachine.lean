@@ -17,7 +17,8 @@ event, command) is proved once here, generically:
   machine run against a world that interprets its commands, delivers its
   events, and may take adversary steps (a crash, a delay) at any time;
   `sys_inv_of_step` is the induction for the pair, `rsys_inv_of_step` the
-  same for an extracted step that may fail, and `rsys_of_model` transfers
+  same for an extracted step that may fail (`rsys_inv_of_spec` with the
+  step premise as a triple), and `rsys_of_model` transfers
   results from a total pure model.
 * `Discharged` and `discharged_of_inv`: in every reachable terminal
   configuration, nothing the machine acquired is still held.
@@ -189,6 +190,26 @@ theorem rsys_inv_of_step (m : RMachine S E C) (w : World E C W)
   | init x hx => exact h0 x hx
   | step s s' c v v' e _ hd hok hi ih => exact hstep s s' c v v' e ih hd hok hi
   | adversary s v v' _ ha ih => exact hadv s v v' ih ha
+
+/-- `rsys_inv_of_step` with the step premise as a Hoare triple over the
+extracted function, the form per-step proofs usually take (#121): from an
+invariant state and a delivered event, the step succeeds and, followed by
+any interpretation of its command, keeps the invariant. A triple also says
+the step does not fail, so this suits a step that succeeds on every
+delivered event; for one that may refuse a delivered event, use
+`rsys_inv_of_step`. -/
+theorem rsys_inv_of_spec (m : RMachine S E C) (w : World E C W)
+    (init Inv : S × W → Prop) (h0 : ∀ x, init x → Inv x)
+    (hstep : ∀ s v e, Inv (s, v) → w.deliver v e →
+      m.step s e ⦃ r => ∀ v', w.interpret v r.2 v' → Inv (r.1, v') ⦄)
+    (hadv : ∀ s v v', Inv (s, v) → w.adversary v v' → Inv (s, v')) :
+    ∀ x, RSysReachable m w init x → Inv x := by
+  refine rsys_inv_of_step m w init Inv h0 ?_ hadv
+  intro s s' c v v' e hinv hd hok hi
+  have := hstep s v e hinv hd
+  rw [hok] at this
+  simp only [WP.spec_ok] at this
+  exact this v' hi
 
 /-- An extracted step that never fails and agrees with a pure model
 reaches only the pure model's configurations, so everything proved about
