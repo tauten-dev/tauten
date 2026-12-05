@@ -10,6 +10,17 @@
   does not fail, so it suits a step that succeeds on every delivered event.
   Shipped in the template's `Proofs/TautenMachine.lean`, audited, and used
   by `Tauten.MachineWorld.counter_behind_spec`.
+- `Tauten.Machine` crash restarts (#122,
+  [RFC](docs/rfcs/2026-12-05-crash-restart-reachability.md)): `Crash S W`
+  (from a world, the restart state and the surviving world; a relation,
+  never given the lost state), `SysCrashReachable` and `RSysCrashReachable`
+  with a `restart` move, the inductions `sys_crash_inv_of_step`,
+  `rsys_crash_inv_of_step` and `rsys_crash_inv_of_spec` (one more premise,
+  `hcrash`), transfers `sys_crash_of_sys` and `rsys_crash_of_rsys`, their
+  converses with no crash, and `rsys_crash_of_model`. Additive: every
+  existing statement is unchanged. Miniature: a publisher whose durable
+  record stays old or new across crashes, with a tearing crash, a restart
+  from the dropped write and a crash-free-only invariant as witnesses.
 
 ## 0.8.0 (2026-12-04)
 

@@ -20,6 +20,10 @@ event, command) is proved once here, generically:
   same for an extracted step that may fail (`rsys_inv_of_spec` with the
   step premise as a triple), and `rsys_of_model` transfers
   results from a total pure model.
+* `Crash`, `SysCrashReachable` and `RSysCrashReachable`: the same with
+  crashes that restart the machine from what survived (#122); the
+  `*_crash_inv_of_*` inductions add one premise for the restart, and
+  transfers carry crash-free results over.
 * `Discharged` and `discharged_of_inv`: in every reachable terminal
   configuration, nothing the machine acquired is still held.
 
@@ -226,6 +230,164 @@ theorem rsys_of_model (m : RMachine S E C) (p : Machine S E C)
     have := SysReachable.step s v v' e ih hd (by rw [heq]; exact hi)
     rwa [heq] at this
   | adversary s v v' _ ha ih => exact SysReachable.adversary s v v' ih ha
+
+/-! ## Crashes that restart the machine (#122)
+
+A crash loses the machine state; the machine restarts in a state rebuilt
+from what survived. `Crash` says what a crash may do, and the relations
+below add that move to `SysReachable` and `RSysReachable`. The existing
+relations are unchanged: `sys_crash_of_sys` and `rsys_crash_of_rsys` carry
+every crash-free result over, and with no crash the new relations reach
+nothing more (`sys_of_sys_crash_none`, `rsys_of_rsys_crash_none`). -/
+
+/-- What a crash may do: from world `v`, the machine restarts in `s'` with
+world `v'`, one of the worlds that may survive `v`. A relation, since what
+survives (which unsynced writes, a rename under one name or both) is not
+determined. The state lost in the crash is not an argument, so a restart
+cannot depend on it. -/
+abbrev Crash (S W : Type) := W → S → W → Prop
+
+/-- `SysReachable` with one more move: a crash, after which the machine
+restarts as `crash` allows. -/
+inductive SysCrashReachable (m : Machine S E C) (w : World E C W)
+    (crash : Crash S W) (init : S × W → Prop) : S × W → Prop
+  | init (x : S × W) : init x → SysCrashReachable m w crash init x
+  | step (s : S) (v v' : W) (e : E) :
+      SysCrashReachable m w crash init (s, v) → w.deliver v e →
+      w.interpret v (m.step s e).2 v' →
+      SysCrashReachable m w crash init ((m.step s e).1, v')
+  | adversary (s : S) (v v' : W) :
+      SysCrashReachable m w crash init (s, v) → w.adversary v v' →
+      SysCrashReachable m w crash init (s, v')
+  | restart (s s' : S) (v v' : W) :
+      SysCrashReachable m w crash init (s, v) → crash v s' v' →
+      SysCrashReachable m w crash init (s', v')
+
+/-- `RSysReachable` with one more move: a crash, after which the machine
+restarts as `crash` allows. -/
+inductive RSysCrashReachable (m : RMachine S E C) (w : World E C W)
+    (crash : Crash S W) (init : S × W → Prop) : S × W → Prop
+  | init (x : S × W) : init x → RSysCrashReachable m w crash init x
+  | step (s s' : S) (c : C) (v v' : W) (e : E) :
+      RSysCrashReachable m w crash init (s, v) → w.deliver v e →
+      m.step s e = ok (s', c) → w.interpret v c v' →
+      RSysCrashReachable m w crash init (s', v')
+  | adversary (s : S) (v v' : W) :
+      RSysCrashReachable m w crash init (s, v) → w.adversary v v' →
+      RSysCrashReachable m w crash init (s, v')
+  | restart (s s' : S) (v v' : W) :
+      RSysCrashReachable m w crash init (s, v) → crash v s' v' →
+      RSysCrashReachable m w crash init (s', v')
+
+/-- `sys_inv_of_step` across crashes: the invariant must also survive every
+restart `crash` allows. -/
+theorem sys_crash_inv_of_step (m : Machine S E C) (w : World E C W) (crash : Crash S W)
+    (init Inv : S × W → Prop) (h0 : ∀ x, init x → Inv x)
+    (hstep : ∀ s v v' e, Inv (s, v) → w.deliver v e →
+      w.interpret v (m.step s e).2 v' → Inv ((m.step s e).1, v'))
+    (hadv : ∀ s v v', Inv (s, v) → w.adversary v v' → Inv (s, v'))
+    (hcrash : ∀ s s' v v', Inv (s, v) → crash v s' v' → Inv (s', v')) :
+    ∀ x, SysCrashReachable m w crash init x → Inv x := by
+  intro x h
+  induction h with
+  | init x hx => exact h0 x hx
+  | step s v v' e _ hd hi ih => exact hstep s v v' e ih hd hi
+  | adversary s v v' _ ha ih => exact hadv s v v' ih ha
+  | restart s s' v v' _ hc ih => exact hcrash s s' v v' ih hc
+
+/-- `rsys_inv_of_step` across crashes: the invariant must also survive
+every restart `crash` allows. -/
+theorem rsys_crash_inv_of_step (m : RMachine S E C) (w : World E C W) (crash : Crash S W)
+    (init Inv : S × W → Prop) (h0 : ∀ x, init x → Inv x)
+    (hstep : ∀ s s' c v v' e, Inv (s, v) → w.deliver v e →
+      m.step s e = ok (s', c) → w.interpret v c v' → Inv (s', v'))
+    (hadv : ∀ s v v', Inv (s, v) → w.adversary v v' → Inv (s, v'))
+    (hcrash : ∀ s s' v v', Inv (s, v) → crash v s' v' → Inv (s', v')) :
+    ∀ x, RSysCrashReachable m w crash init x → Inv x := by
+  intro x h
+  induction h with
+  | init x hx => exact h0 x hx
+  | step s s' c v v' e _ hd hok hi ih => exact hstep s s' c v v' e ih hd hok hi
+  | adversary s v v' _ ha ih => exact hadv s v v' ih ha
+  | restart s s' v v' _ hc ih => exact hcrash s s' v v' ih hc
+
+/-- `rsys_inv_of_spec` across crashes: the step premise as a Hoare triple,
+and the invariant must also survive every restart `crash` allows. -/
+theorem rsys_crash_inv_of_spec (m : RMachine S E C) (w : World E C W) (crash : Crash S W)
+    (init Inv : S × W → Prop) (h0 : ∀ x, init x → Inv x)
+    (hstep : ∀ s v e, Inv (s, v) → w.deliver v e →
+      m.step s e ⦃ r => ∀ v', w.interpret v r.2 v' → Inv (r.1, v') ⦄)
+    (hadv : ∀ s v v', Inv (s, v) → w.adversary v v' → Inv (s, v'))
+    (hcrash : ∀ s s' v v', Inv (s, v) → crash v s' v' → Inv (s', v')) :
+    ∀ x, RSysCrashReachable m w crash init x → Inv x := by
+  refine rsys_crash_inv_of_step m w crash init Inv h0 ?_ hadv hcrash
+  intro s s' c v v' e hinv hd hok hi
+  have := hstep s v e hinv hd
+  rw [hok] at this
+  simp only [WP.spec_ok] at this
+  exact this v' hi
+
+/-- Every configuration reachable without crashes is reachable with them,
+whatever `crash` allows. -/
+theorem sys_crash_of_sys (m : Machine S E C) (w : World E C W) (crash : Crash S W)
+    (init : S × W → Prop) :
+    ∀ x, SysReachable m w init x → SysCrashReachable m w crash init x := by
+  intro x h
+  induction h with
+  | init x hx => exact SysCrashReachable.init x hx
+  | step s v v' e _ hd hi ih => exact SysCrashReachable.step s v v' e ih hd hi
+  | adversary s v v' _ ha ih => exact SysCrashReachable.adversary s v v' ih ha
+
+/-- With no crash, the crash relation reaches nothing more. -/
+theorem sys_of_sys_crash_none (m : Machine S E C) (w : World E C W) (init : S × W → Prop) :
+    ∀ x, SysCrashReachable m w (fun _ _ _ => False) init x → SysReachable m w init x := by
+  intro x h
+  induction h with
+  | init x hx => exact SysReachable.init x hx
+  | step s v v' e _ hd hi ih => exact SysReachable.step s v v' e ih hd hi
+  | adversary s v v' _ ha ih => exact SysReachable.adversary s v v' ih ha
+  | restart _ _ _ _ _ hc _ => exact hc.elim
+
+/-- Every configuration an extracted step reaches without crashes is
+reachable with them, whatever `crash` allows. -/
+theorem rsys_crash_of_rsys (m : RMachine S E C) (w : World E C W) (crash : Crash S W)
+    (init : S × W → Prop) :
+    ∀ x, RSysReachable m w init x → RSysCrashReachable m w crash init x := by
+  intro x h
+  induction h with
+  | init x hx => exact RSysCrashReachable.init x hx
+  | step s s' c v v' e _ hd hok hi ih => exact RSysCrashReachable.step s s' c v v' e ih hd hok hi
+  | adversary s v v' _ ha ih => exact RSysCrashReachable.adversary s v v' ih ha
+
+/-- With no crash, the crash relation of an extracted step reaches
+nothing more. -/
+theorem rsys_of_rsys_crash_none (m : RMachine S E C) (w : World E C W)
+    (init : S × W → Prop) :
+    ∀ x, RSysCrashReachable m w (fun _ _ _ => False) init x → RSysReachable m w init x := by
+  intro x h
+  induction h with
+  | init x hx => exact RSysReachable.init x hx
+  | step s s' c v v' e _ hd hok hi ih => exact RSysReachable.step s s' c v v' e ih hd hok hi
+  | adversary s v v' _ ha ih => exact RSysReachable.adversary s v v' ih ha
+  | restart _ _ _ _ _ hc _ => exact hc.elim
+
+/-- `rsys_of_model` across crashes: with the same crash relation on both
+sides, an extracted step that never fails and agrees with a pure model
+reaches only the model's configurations. -/
+theorem rsys_crash_of_model (m : RMachine S E C) (p : Machine S E C)
+    (hmodel : ∀ s e, m.step s e = ok (p.step s e)) (w : World E C W) (crash : Crash S W)
+    (init : S × W → Prop) :
+    ∀ x, RSysCrashReachable m w crash init x → SysCrashReachable p w crash init x := by
+  intro x h
+  induction h with
+  | init x hx => exact SysCrashReachable.init x hx
+  | step s s' c v v' e _ hd hok hi ih =>
+    rw [hmodel] at hok
+    have heq : p.step s e = (s', c) := by simpa using hok
+    have := SysCrashReachable.step s v v' e ih hd (by rw [heq]; exact hi)
+    rwa [heq] at this
+  | adversary s v v' _ ha ih => exact SysCrashReachable.adversary s v v' ih ha
+  | restart s s' v v' _ hc ih => exact SysCrashReachable.restart s s' v v' ih hc
 
 /-- In every reachable terminal configuration nothing acquired is held. -/
 def Discharged (m : Machine S E C) (w : World E C W) (init : S × W → Prop)
