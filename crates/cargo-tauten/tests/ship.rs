@@ -661,7 +661,8 @@ def main():
     // ---- #94 and #92 (0.6.0): the narrowed mention rule and the import cone ----
 
     /// A bare name binds a longer declaration only when its namespace is in
-    /// scope; a name after a `.` is field notation and binds every suffix.
+    /// scope; a name after a `.` is field notation and binds `N.f` when `N`
+    /// is a declaration (a type), not when it is only a namespace (#124).
     #[test]
     fn a_bare_name_binds_only_in_a_namespace_in_scope() {
         let edit = |p: &Project| {
@@ -671,10 +672,18 @@ def main():
                 "  ok (x - 1#u32)\n",
             );
         };
-        let record = |name: &str, mention: &str, open: &str| {
+        let record_as = |name: &str, mention: &str, open: &str, typed: bool| {
             let p = Project::new(name);
             split_proofs(&p);
             split_translation(&p);
+            if typed {
+                // `helpers` is a type, so `(e).cap` can resolve to `helpers.cap`.
+                p.edit(
+                    "proofs/Extracted/SubKernel/Helpers.lean",
+                    "def helpers.cap",
+                    "structure helpers where\n  n : Std.U32\n\ndef helpers.cap",
+                );
+            }
             p.edit(
                 "proofs/Proofs/Latest.lean",
                 "open sub_kernel\n",
@@ -690,6 +699,7 @@ def main():
             edit(&p);
             p
         };
+        let record = |name: &str, mention: &str, open: &str| record_as(name, mention, open, false);
         // `cap` is `sub_kernel.helpers.cap`, but `helpers` is not open: no input.
         let p = record("scope-none", "simp [cap]", "");
         // `add_capped` calls `helpers.cap`, so its claim is stale regardless.
@@ -700,12 +710,15 @@ def main():
             ship_agrees_with_full(&p),
             set(&["guard-dropped", "stored-wins"])
         );
-        // Field notation.
-        let p = record("scope-field", "simp [(e).cap]", "");
+        // Field notation through a type binds it.
+        let p = record_as("scope-field", "simp [(e).cap]", "", true);
         assert_eq!(
             ship_agrees_with_full(&p),
             set(&["guard-dropped", "stored-wins"])
         );
+        // Through a namespace that is no type it cannot resolve: no input.
+        let p = record("scope-field-namespace", "simp [(e).cap]", "");
+        assert_eq!(ship_agrees_with_full(&p), set(&["guard-dropped"]));
         // A comment and a string bind nothing, even with the namespace open.
         let p = record(
             "scope-comment",

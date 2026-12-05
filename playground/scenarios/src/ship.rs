@@ -95,7 +95,7 @@ pub enum Style {
     Qualified,
     /// `h3`, with `open sub_kernel.helpers` in the file.
     Open,
-    /// `x.h3`: field notation, resolved through a type.
+    /// `x.h3`: field notation, resolved through the type `helpers`.
     Field,
     /// `h3` in a comment and a string, with no namespace open: not a
     /// mention, and no proof depends on it.
@@ -614,6 +614,11 @@ impl Model {
             text.push_str(
                 "@[expose] public section\nopen Aeneas Aeneas.Std Result ControlFlow Error\n\nnamespace sub_kernel\n\n",
             );
+            if k == 0 {
+                // `helpers` is a type, so `x.h3` can resolve to
+                // `helpers.h3` (field notation goes through a type, #124).
+                text.push_str("structure helpers where\n  n : U32\n\n");
+            }
             for (i, d) in self.decls.iter().enumerate() {
                 if usize::from(d.file).checked_rem(self.files()) == Some(k) {
                     text.push_str(&self.decl_text(i));

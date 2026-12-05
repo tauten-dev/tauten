@@ -659,8 +659,10 @@ impl Index {
     ///   from it is in scope;
     /// - when the token is dotted and its first part is not a namespace of
     ///   the translation, or it follows a bare `.`, field notation: every
-    ///   name that any dotted suffix of it past the first part is a suffix
-    ///   of, since the type it resolves through is not known here.
+    ///   name `N.f` such that a dotted suffix of the token past its first
+    ///   part is `f` or ends in `.f`, and `N` is itself a declaration (the
+    ///   type the notation resolves through is not known here, but it is a
+    ///   type, never a namespace; #124).
     fn mentioned_in(&self, token: &mention::Token, scope: &BTreeSet<String>) -> Vec<&String> {
         let name = token.name.as_str();
         let mut out = self.meant(name);
@@ -684,7 +686,16 @@ impl Index {
             };
             while let Some(tail) = rest {
                 if let Some(names) = self.suffixes.get(tail) {
-                    out.extend(names);
+                    // Field notation resolves through a type (#124): `x.f`
+                    // reaches `N.f` only when `N` is a declaration, never
+                    // when it is only a namespace (a Rust module path).
+                    out.extend(names.iter().filter(|full| {
+                        full.as_str() == tail
+                            || full
+                                .strip_suffix(tail)
+                                .and_then(|head| head.strip_suffix('.'))
+                                .is_some_and(|head| self.decls.contains_key(head))
+                    }));
                 }
                 rest = tail.split_once('.').map(|(_, t)| t);
             }
@@ -1405,22 +1416,38 @@ end k
     }
 
     #[test]
-    fn field_notation_binds_every_suffix() {
+    fn field_notation_binds_only_through_a_type() {
         let head = "import Extracted.A\ntheorem t (x : Nat) : True := by\n";
-        // `x.val`, `(e).val`, `|>.val`: not under a namespace of the
-        // translation, so `val` of every namespace is bound.
+        // `x.val`, `(e).val`, `|>.val`: `helpers` and `other` are only
+        // namespaces (Rust module paths), so field notation cannot reach
+        // `helpers.val` or `other.val` (#124).
         for use_ in ["x.val", "(e).val", "x |>.val"] {
             assert_eq!(
                 bound(&format!("{head}  simp [{use_}]\n")),
-                vec!["f", "helpers.val", "other.val"],
+                vec!["f"],
                 "{use_}"
             );
         }
-        // `x.f.g`: each suffix past the first part is looked at.
+        // `x.f.g`: a dotted suffix that spells a whole name still binds it.
         assert_eq!(
             bound(&format!("{head}  simp [x.helpers.spec]\n")),
             vec!["f", "helpers.spec"]
         );
+        // A type of the translation: `x.val` resolves to `Pt.val`, and only
+        // to it (with `Pt`, which it uses); the namespaces' `val`s stay
+        // unbound.
+        for use_ in ["x.val", "(e).val", "x |>.val"] {
+            let mut w = World::new(&format!("{head}  simp [{use_}]\n"));
+            w.extracted.insert(
+                "C.lean".into(),
+                "module\npublic import Aeneas\nnamespace sub_kernel\nstructure Pt where\n  n : U32\ndef Pt.val (p : Pt) : Result U32 := ok p.n\ndef m.sub.val (a : U32) : Result U32 := ok a\nend sub_kernel\n".into(),
+            );
+            assert_eq!(
+                w.lean_keys(&claim("f", &["Proofs.T.t"], &[])),
+                vec!["Pt", "Pt.val", "f"],
+                "{use_}"
+            );
+        }
     }
 
     #[test]
