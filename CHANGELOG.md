@@ -22,6 +22,24 @@
   record stays old or new across crashes, with a tearing crash, a restart
   from the dropped write and a crash-free-only invariant as witnesses.
 
+### Changed
+
+- Ship bindings (#124, from Writfold): field notation (`x.f`, `(e).f`,
+  `.f`) binds a translation declaration `N.f` only when `N` is itself a
+  declaration (a type), not when it is only a namespace such as a Rust
+  module path. Fewer `lean:` inputs per claim, so fewer mutants re-run at
+  ship level; the `uses` control still reports any miss. Moving to this
+  version re-keys `lean:` inputs once, so the first ship run after the
+  upgrade re-runs what changed keys (the record format is unchanged).
+
+### Fixed
+
+- `proofs try --mutants` and `--theorems` accept comma-separated lists, and
+  a name that no claim states or lists and no `[[mutant]]` declares is
+  refused (exit 2) before the gate runs. A comma-joined list used to be
+  read as one unknown name and ran a partial gate that reported nothing
+  (Writfold #401).
+
 ## 0.8.0 (2026-12-04)
 
 ### Added

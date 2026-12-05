@@ -1789,6 +1789,13 @@ pub fn try_run(ws: &Loaded, theorems: &[String], mutants: &[String]) -> Result<E
              [\"sh\", \"proofs/run.sh\", \"python3\", \"proofs/gate.py\", \"--only-mutants\"]"
         );
     };
+    let unknown = proofs::try_unknown(&file, theorems, mutants);
+    if !unknown.is_empty() {
+        anyhow::bail!(
+            "nothing in {CLAIMS_TOML} declares {}: name theorems a claim states and mutants a claim lists or a `[[mutant]]` declares",
+            unknown.join(", ")
+        );
+    }
     let (selected, affected) = proofs::try_selection(&file, theorems, mutants);
     if selected.is_empty() {
         anyhow::bail!(

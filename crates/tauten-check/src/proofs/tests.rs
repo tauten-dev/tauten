@@ -968,6 +968,22 @@ fn try_selects_mutants_by_theorem_and_name() {
     assert!(sel.is_empty() && affected.is_empty());
 }
 
+/// Writfold #401: a try selection that names something nothing declares
+/// is refused, so `a,b` read as one name cannot run unnoticed.
+#[test]
+fn try_names_nothing_declares_are_unknown() {
+    let two = format!(
+        "{CLAIMS}\n[[claim]]\ncrate = \"k\"\nfile = \"crates/k/src/lib.rs\"\nfunction = \"sub\"\nlean = \"k.sub\"\ntheorems = [\"K.sub_spec\"]\nmutants = [\"sub-wraps\"]\n\n[[mutant]]\nname = \"spare\"\nfile = \"crates/k/src/lib.rs\"\nbefore = \"a\"\nafter = \"b\"\n"
+    );
+    let file = ClaimsFile::parse(&two).expect("valid");
+    let s = |v: &[&str]| v.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
+    assert!(try_unknown(&file, &s(&["K.sub_spec"]), &s(&["sub-wraps", "spare"])).is_empty());
+    assert_eq!(
+        try_unknown(&file, &s(&["K.nothing"]), &s(&["sub-wraps,spare", "spare"])),
+        ["theorem `K.nothing`", "mutant `sub-wraps,spare`"]
+    );
+}
+
 /// #39: a mutant may declare the exact set of declarations whose own proof
 /// must fail. A headline `H` uses a helper `L`.
 #[test]

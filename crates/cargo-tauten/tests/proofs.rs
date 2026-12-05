@@ -662,6 +662,40 @@ open({lib:?}, "a").write("// edited during the run\n")
         );
     }
 
+    /// Writfold #401: `--mutants a,b` is two names; a name nothing declares
+    /// is refused before the gate runs.
+    #[test]
+    fn try_reads_comma_lists_and_refuses_unknown_names() {
+        let root = scratch("try-names");
+        let claims = root.join("proofs/claims.toml");
+        let text = fs::read_to_string(&claims).expect("read").replacen(
+            "[gate]\n",
+            "[gate]\ntry = [\"sh\", \"-c\", \"echo ran >> ran.txt\", \"x\"]\n",
+            1,
+        );
+        fs::write(&claims, text).expect("write");
+        let out = tauten(
+            &["proofs", "try", "--mutants", "guard-dropped,nonesuch"],
+            &root,
+        );
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(2), "{err}");
+        assert!(err.contains("mutant `nonesuch`"), "{err}");
+        assert!(!err.contains("`guard-dropped`"), "{err}");
+        assert!(!root.join("ran.txt").exists(), "the gate ran");
+        let out = tauten(&["proofs", "try", "--theorems", "No.such_theorem"], &root);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(2), "{err}");
+        assert!(err.contains("theorem `No.such_theorem`"), "{err}");
+        // Two declared names, comma-joined: both are run.
+        let out = tauten(
+            &["proofs", "try", "--mutants", "guard-dropped,stored-wins"],
+            &root,
+        );
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains("PARTIAL run of 2 mutant(s)"), "{err}");
+    }
+
     /// D3: the obligations reproduce `check`'s counts: proved = subsumed,
     /// open and baselined = accepted by the ratchet, open = failing.
     #[test]

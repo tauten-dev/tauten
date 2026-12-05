@@ -343,11 +343,13 @@ enum ProofsAction {
     /// mutants), in parallel. A partial run: its result is never recorded
     /// and is no substitute for `cargo tauten proofs`. Needs `[gate] try`.
     Try {
-        /// Run the mutants of every claim that states one of these theorems.
-        #[arg(long, num_args = 1..)]
+        /// Run the mutants of every claim that states one of these theorems
+        /// (separated by spaces or commas).
+        #[arg(long, num_args = 1.., value_delimiter = ',')]
         theorems: Vec<String>,
-        /// Run these mutants.
-        #[arg(long, num_args = 1..)]
+        /// Run these mutants (separated by spaces or commas). A name that no
+        /// claim lists and no `[[mutant]]` declares is refused.
+        #[arg(long, num_args = 1.., value_delimiter = ',')]
         mutants: Vec<String>,
     },
     /// Print a reviewable patch to proofs/claims.toml for new or changed

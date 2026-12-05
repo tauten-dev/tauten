@@ -1154,6 +1154,30 @@ pub fn mutant_sites(file: &ClaimsFile, read: &dyn Fn(&str) -> Option<String>) ->
     if admitted { Vec::new() } else { problems }
 }
 
+/// The names a `proofs try` selection gives that nothing declares: a
+/// theorem no claim states, or a mutant no claim lists and no `[[mutant]]`
+/// declares. A try run refuses them (Writfold #401: a comma-joined list
+/// read as one unknown name ran for minutes and reported nothing).
+#[must_use]
+pub fn try_unknown(file: &ClaimsFile, theorems: &[String], mutants: &[String]) -> Vec<String> {
+    let stated = |t: &String| file.claim.iter().any(|c| c.theorems.contains(t));
+    let declared = |m: &String| {
+        file.claim.iter().any(|c| c.mutants.contains(m)) || file.mutant.iter().any(|d| &d.name == m)
+    };
+    let mut out: Vec<String> = theorems
+        .iter()
+        .filter(|t| !stated(t))
+        .map(|t| format!("theorem `{t}`"))
+        .collect();
+    out.extend(
+        mutants
+            .iter()
+            .filter(|m| !declared(m))
+            .map(|m| format!("mutant `{m}`")),
+    );
+    out
+}
+
 /// For `cargo tauten proofs try`: the mutants to run and the claims they
 /// bear on. Selected by theorem (every mutant of a claim that states one of
 /// `theorems`) and by name (`mutants`). Each affected claim is returned
