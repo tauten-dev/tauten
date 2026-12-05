@@ -2,11 +2,11 @@
 rfc: "2026-12-04-quiet-runs-of-extracted-machines"
 title: "Runs of an extracted machine, and termination of a quiet run under a measure"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - fable
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 issue: https://github.com/tauten-dev/tauten/issues/117
 milestone: "0.8.0"
 supersedes: []
@@ -280,3 +280,4 @@ All in 0.8.0. The milestone does not wait for an adopter proof.
   measure is not the liveness and fairness work #30 drops. Implementation
   waits on #69 (Gripsack proves T1 or T3 with `rsys_inv_of_step`).
   Question 3 stays with Gripsack.
+- 2026-12-05: implemented for 0.9.0 without waiting on #69. Gripsack asked that 0.9.0 not wait on its Lean proofs. It now checks T1 and T3 in Rust with an exhaustive crash explorer (gripsack#560). Its Lean statements over `RMachine` are gripsack#490, in its 1.4 milestone. Its world model (the converge world, and the crash shape of [#122](2026-12-05-crash-restart-reachability.md)) is stated, which was the reason for waiting. Deviations from the text: `rrun` is written with Aeneas's `bind` rather than `do`, with the same meaning; Aeneas's `Result` is not an inductive type, so the explicit `bind` lets `bind_ok` rewrite. `rrun_cons_ok` (the inversion of a successful run) and `quiet_steps_cons` (a step before a run) were added as the lemmas the others use. The miniature's measure is named `remaining`, and the adversary example shows a second delivered step after a reset, from a configuration whose measure is 1. `implementation: partial` until Gripsack's T2 cites it (gripsack#490).

@@ -10,6 +10,19 @@
   does not fail, so it suits a step that succeeds on every delivered event.
   Shipped in the template's `Proofs/TautenMachine.lean`, audited, and used
   by `Tauten.MachineWorld.counter_behind_spec`.
+- `Tauten.Machine` runs and quiet runs (#117,
+  [RFC](docs/rfcs/2026-12-04-quiet-runs-of-extracted-machines.md)): `rrun`
+  (a trace through an extracted step) with `rrun_cons_ok`, `rrun_length`,
+  `rrun_reachable`, `rinv_run` and `rrun_of_model`; `World.quiet`,
+  `QuietStep`, `QuietSteps` and `QuietReachable` (defined from
+  `RSysReachable` against the quiet world) with `quiet_reachable_iff`; and
+  under a measure `rsys_quiet_bounded` (no quiet run is longer than the
+  measure), `rsys_quiet_converges` (a quiet run that cannot go on stopped in
+  a terminal state where the postcondition holds) and the weaker
+  `rsys_quiet_can_finish` (some quiet run finishes). Nothing about runs the
+  adversary interrupts, fairness or eventual delivery. Miniature:
+  `countdown`, with an adversary that needs quietness and a retrying
+  machine that separates the two forms.
 - `Tauten.Machine` crash restarts (#122,
   [RFC](docs/rfcs/2026-12-05-crash-restart-reachability.md)): `Crash S W`
   (from a world, the restart state and the surviving world; a relation,

@@ -20,6 +20,10 @@ event, command) is proved once here, generically:
   same for an extracted step that may fail (`rsys_inv_of_spec` with the
   step premise as a triple), and `rsys_of_model` transfers
   results from a total pure model.
+* `rrun` and its lemmas; quiet runs (`World.quiet`, `QuietStep`,
+  `QuietSteps`, `QuietReachable`), with `rsys_quiet_bounded`,
+  `rsys_quiet_converges` and `rsys_quiet_can_finish` under a measure
+  (#117).
 * `Crash`, `SysCrashReachable` and `RSysCrashReachable`: the same with
   crashes that restart the machine from what survived (#122); the
   `*_crash_inv_of_*` inductions add one premise for the restart, and
@@ -230,6 +234,229 @@ theorem rsys_of_model (m : RMachine S E C) (p : Machine S E C)
     have := SysReachable.step s v v' e ih hd (by rw [heq]; exact hi)
     rwa [heq] at this
   | adversary s v v' _ ha ih => exact SysReachable.adversary s v v' ih ha
+
+/-! ## Runs of an extracted machine, and quiet runs (#117)
+
+`rrun` runs a trace through an extracted step. A quiet run is a run
+against the same world with no adversary step: `QuietReachable` is
+`RSysReachable` against `w.quiet`, so every invariant principle above
+applies to it unchanged. Under a measure, `rsys_quiet_bounded` bounds the
+length of every quiet run and `rsys_quiet_converges` says where one stops;
+`rsys_quiet_can_finish` is the weaker form that some quiet run finishes.
+None of them says anything about a run in which the adversary moves, about
+fairness or eventual delivery, or about a host. -/
+
+/-- Run a trace of events through an extracted step: the final state and
+the commands, in order; fails where the step fails. -/
+def rrun (m : RMachine S E C) : S → List E → Result (S × List C)
+  | s, [] => ok (s, [])
+  | s, e :: es =>
+    Aeneas.Std.bind (m.step s e) fun r =>
+      Aeneas.Std.bind (rrun m r.1 es) fun t => ok (t.1, r.2 :: t.2)
+
+theorem rrun_nil (m : RMachine S E C) (s : S) : rrun m s [] = ok (s, []) := rfl
+
+theorem rrun_cons (m : RMachine S E C) (s : S) (e : E) (es : List E) :
+    rrun m s (e :: es) =
+      Aeneas.Std.bind (m.step s e) fun r =>
+        Aeneas.Std.bind (rrun m r.1 es) fun t => ok (t.1, r.2 :: t.2) := rfl
+
+/-- A run of a nonempty trace succeeds exactly when its first step does and
+the rest runs from there. -/
+theorem rrun_cons_ok (m : RMachine S E C) (s : S) (e : E) (es : List E) (s'' : S)
+    (cs : List C) :
+    rrun m s (e :: es) = ok (s'', cs) ↔
+      ∃ s' c cs', m.step s e = ok (s', c) ∧ rrun m s' es = ok (s'', cs') ∧ cs = c :: cs' := by
+  rw [rrun_cons]
+  cases h : m.step s e with
+  | ret r =>
+    rw [bind_ok]
+    cases h2 : rrun m r.1 es with
+    | ret t =>
+      rw [bind_ok]
+      constructor
+      · intro heq
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Result.ok_injective heq)
+        exact ⟨r.1, r.2, t.2, rfl, h2, rfl⟩
+      · rintro ⟨s', c, cs', hok, hrest, rfl⟩
+        obtain rfl := Result.ok_injective hok
+        obtain rfl := Result.ok_injective (h2.symm.trans hrest)
+        rfl
+    | vis i k =>
+      rw [bind_vis]
+      constructor
+      · intro hc; exact absurd hc vis_not_ok
+      · rintro ⟨s', c, cs', hok, hrest, -⟩
+        obtain rfl := Result.ok_injective hok
+        exact absurd (h2.symm.trans hrest) vis_not_ok
+    | div =>
+      rw [bind_div]
+      constructor
+      · intro hc; exact absurd hc div_not_ok
+      · rintro ⟨s', c, cs', hok, hrest, -⟩
+        obtain rfl := Result.ok_injective hok
+        exact absurd (h2.symm.trans hrest) div_not_ok
+  | vis i k =>
+    rw [bind_vis]
+    constructor
+    · intro hc; exact absurd hc vis_not_ok
+    · rintro ⟨_, _, _, hok, -, -⟩; exact absurd hok vis_not_ok
+  | div =>
+    rw [bind_div]
+    constructor
+    · intro hc; exact absurd hc div_not_ok
+    · rintro ⟨_, _, _, hok, -, -⟩; exact absurd hok div_not_ok
+
+theorem rrun_length (m : RMachine S E C) (s : S) (es : List E) (s' : S) (cs : List C) :
+    rrun m s es = ok (s', cs) → cs.length = es.length := by
+  induction es generalizing s cs with
+  | nil => intro h; simp only [rrun_nil, ok.injEq, Prod.mk.injEq] at h; rw [← h.2]; rfl
+  | cons e es ih =>
+    intro h
+    obtain ⟨s1, c, cs', _, hrest, rfl⟩ := (rrun_cons_ok m s e es s' cs).1 h
+    simp [ih s1 cs' hrest]
+
+theorem rrun_reachable (m : RMachine S E C) (init : S → Prop) (s : S) (es : List E)
+    (s' : S) (cs : List C) :
+    RReachable m init s → rrun m s es = ok (s', cs) → RReachable m init s' := by
+  induction es generalizing s cs with
+  | nil => intro h hr; simp only [rrun_nil, ok.injEq, Prod.mk.injEq] at hr; rw [← hr.1]; exact h
+  | cons e es ih =>
+    intro h hr
+    obtain ⟨s1, c, cs', hok, hrest, _⟩ := (rrun_cons_ok m s e es s' cs).1 hr
+    exact ih s1 cs' (RReachable.step s e s1 c h hok) hrest
+
+theorem rinv_run (m : RMachine S E C) (Inv : S → Prop)
+    (hstep : ∀ s e s' c, Inv s → m.step s e = ok (s', c) → Inv s')
+    (s : S) (es : List E) (s' : S) (cs : List C) :
+    Inv s → rrun m s es = ok (s', cs) → Inv s' := by
+  induction es generalizing s cs with
+  | nil => intro h hr; simp only [rrun_nil, ok.injEq, Prod.mk.injEq] at hr; rw [← hr.1]; exact h
+  | cons e es ih =>
+    intro h hr
+    obtain ⟨s1, c, cs', hok, hrest, _⟩ := (rrun_cons_ok m s e es s' cs).1 hr
+    exact ih s1 cs' (hstep s e s1 c h hok) hrest
+
+/-- A step that never fails and agrees with a total model runs as the model
+does. -/
+theorem rrun_of_model (m : RMachine S E C) (p : Machine S E C)
+    (hmodel : ∀ s e, m.step s e = ok (p.step s e)) (s : S) (es : List E) :
+    rrun m s es = ok (run p s es) := by
+  induction es generalizing s with
+  | nil => rfl
+  | cons e es ih =>
+    rw [rrun_cons, hmodel, bind_ok, ih, bind_ok]
+    rfl
+
+/-- The same world with no adversary step. -/
+def World.quiet (w : World E C W) : World E C W :=
+  { w with adversary := fun _ _ => False }
+
+/-- One delivered, successful step with its command interpreted. -/
+def QuietStep (m : RMachine S E C) (w : World E C W) (x y : S × W) : Prop :=
+  ∃ e c, w.deliver x.2 e ∧ m.step x.1 e = ok (y.1, c) ∧ w.interpret x.2 c y.2
+
+/-- `y` is reached from `x` by exactly `n` quiet steps. -/
+inductive QuietSteps (m : RMachine S E C) (w : World E C W) :
+    Nat → S × W → S × W → Prop
+  | refl (x : S × W) : QuietSteps m w 0 x x
+  | step (n : Nat) (x y z : S × W) :
+      QuietSteps m w n x y → QuietStep m w y z → QuietSteps m w (n + 1) x z
+
+/-- Reached from `x` without the adversary. Not a new relation: every
+invariant principle for `RSysReachable` applies to it. -/
+def QuietReachable (m : RMachine S E C) (w : World E C W) (x y : S × W) : Prop :=
+  RSysReachable m w.quiet (· = x) y
+
+/-- A quiet step before a quiet run is a longer quiet run. -/
+theorem quiet_steps_cons (m : RMachine S E C) (w : World E C W) (x y z : S × W) (n : Nat)
+    (h : QuietStep m w x y) (hs : QuietSteps m w n y z) : QuietSteps m w (n + 1) x z := by
+  induction hs with
+  | refl y => exact QuietSteps.step 0 x x y (QuietSteps.refl x) h
+  | step n y y' z _ hz ih => exact QuietSteps.step (n + 1) x y' z (ih h) hz
+
+theorem quiet_reachable_iff (m : RMachine S E C) (w : World E C W) (x y : S × W) :
+    QuietReachable m w x y ↔ ∃ n, QuietSteps m w n x y := by
+  constructor
+  · intro h
+    induction h with
+    | init y hy => subst hy; exact ⟨0, QuietSteps.refl _⟩
+    | step s s' c v v' e _ hd hok hi ih =>
+      obtain ⟨n, hn⟩ := ih
+      exact ⟨n + 1, QuietSteps.step n x (s, v) (s', v') hn ⟨e, c, hd, hok, hi⟩⟩
+    | adversary _ _ _ _ ha _ => exact ha.elim
+  · rintro ⟨n, hn⟩
+    induction hn with
+    | refl x => exact RSysReachable.init x rfl
+    | step n x y z _ hz ih =>
+      obtain ⟨e, c, hd, hok, hi⟩ := hz
+      exact RSysReachable.step y.1 z.1 c y.2 z.2 e ih hd hok hi
+
+/-- Every quiet step keeps `Inv` and lowers `μ`: no quiet run from `x` is
+longer than `μ x`, whichever events the world delivers. Says nothing about
+a run in which the adversary moves. -/
+theorem rsys_quiet_bounded (m : RMachine S E C) (w : World E C W)
+    (Inv : S × W → Prop) (μ : S × W → Nat)
+    (hkeep : ∀ x y, Inv x → QuietStep m w x y → Inv y)
+    (hdec : ∀ x y, Inv x → QuietStep m w x y → μ y < μ x) :
+    ∀ x, Inv x → ∀ n y, QuietSteps m w n x y → n ≤ μ x := by
+  intro x hx n y hs
+  have key : n + μ y ≤ μ x ∧ Inv y := by
+    induction hs with
+    | refl => exact ⟨by omega, hx⟩
+    | step n x y z _ hz ih =>
+      obtain ⟨hle, hy⟩ := ih hx
+      have := hdec y z hy hz
+      exact ⟨by omega, hkeep y z hy hz⟩
+  omega
+
+/-- If, in addition to keeping `Inv`, a state that is not terminal can
+always take a quiet step, then wherever a quiet run stops the machine is
+terminal and `Post` holds. A step that fails is no transition, so a state
+whose only delivered events fail is stuck: `hlive` rules that out. Nothing
+about fairness, eventual delivery or a host follows. -/
+theorem rsys_quiet_converges (m : RMachine S E C) (w : World E C W)
+    (Inv Post : S × W → Prop) (terminal : S → Prop)
+    (hkeep : ∀ x y, Inv x → QuietStep m w x y → Inv y)
+    (hlive : ∀ x, Inv x → ¬ terminal x.1 → ∃ y, QuietStep m w x y)
+    (hpost : ∀ x, Inv x → terminal x.1 → Post x) :
+    ∀ x, Inv x → ∀ y, QuietReachable m w x y → (¬ ∃ z, QuietStep m w y z) →
+      terminal y.1 ∧ Post y := by
+  intro x hx y hr hstuck
+  obtain ⟨n, hs⟩ := (quiet_reachable_iff m w x y).1 hr
+  have hy : Inv y := by
+    clear hr hstuck
+    induction hs with
+    | refl => exact hx
+    | step n x y z _ hz ih => exact hkeep y z (ih hx) hz
+  by_cases ht : terminal y.1
+  · exact ⟨ht, hpost y hy ht⟩
+  · exact (hstuck (hlive y hy ht)).elim
+
+/-- The existence form: if from every state that is not terminal SOME quiet
+step lowers `μ`, then SOME quiet run reaches a terminal state where `Post`
+holds. Another choice of the world may still loop for ever: this does not
+say the machine converges. -/
+theorem rsys_quiet_can_finish (m : RMachine S E C) (w : World E C W)
+    (Inv Post : S × W → Prop) (terminal : S → Prop) (μ : S × W → Nat)
+    (hkeep : ∀ x y, Inv x → QuietStep m w x y → Inv y)
+    (hsome : ∀ x, Inv x → ¬ terminal x.1 → ∃ y, QuietStep m w x y ∧ μ y < μ x)
+    (hpost : ∀ x, Inv x → terminal x.1 → Post x) :
+    ∀ x, Inv x → ∃ y, QuietReachable m w x y ∧ terminal y.1 ∧ Post y := by
+  suffices H : ∀ k x, μ x = k → Inv x →
+      ∃ y n, QuietSteps m w n x y ∧ terminal y.1 ∧ Post y by
+    intro x hx
+    obtain ⟨y, n, hs, ht, hp⟩ := H _ x rfl hx
+    exact ⟨y, (quiet_reachable_iff m w x y).2 ⟨n, hs⟩, ht, hp⟩
+  intro k
+  induction k using Nat.strong_induction_on with
+  | _ k ih =>
+    intro x hk hx
+    by_cases ht : terminal x.1
+    · exact ⟨x, 0, QuietSteps.refl x, ht, hpost x hx ht⟩
+    · obtain ⟨y, hy, hlt⟩ := hsome x hx ht
+      obtain ⟨z, n, hs, hz, hp⟩ := ih (μ y) (by omega) y rfl (hkeep x y hx hy)
+      exact ⟨z, n + 1, quiet_steps_cons m w x y z n hy hs, hz, hp⟩
 
 /-! ## Crashes that restart the machine (#122)
 

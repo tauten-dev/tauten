@@ -231,4 +231,136 @@ theorem crash_breaks_at_newest :
     RSysCrashReachable.step 0 1 1 (Disk.mk 0 none 0) _ () (RSysCrashReachable.init _ rfl) rfl rfl rfl
   exact RSysCrashReachable.restart 1 0 _ _ h1 ⟨Or.inl rfl, rfl⟩
 
+/-! ## Quiet runs under a measure (#117)
+
+`countdown` adopts the counter the world delivers and lowers it; a zero
+counter is refused (the step fails). Quiet runs from a synchronised
+configuration take at most `remaining` steps (`countdown_bounded`), and one
+that can go no further stopped at zero (`countdown_converges`). The examples
+show the premises are not empty (`countdown_runs`), that quietness is
+needed (`adversary_runs_on`: with the adversary resetting the counter, a
+second delivered step follows though the measure was 1), and what
+separates the two forms: `retrying` adds an event that changes nothing, so
+some quiet run still finishes (`retrying_can_finish`) but no bound holds
+(`retrying_unbounded`). -/
+
+/-- Adopt the delivered counter and lower it; refuse zero. -/
+def countdown : RMachine Nat Nat Nat where
+  step _ e := if 0 < e then ok (e - 1, e - 1) else fail .panic
+
+/-- The world holds the counter and delivers it; the command is its new
+value; the adversary may reset it to anything. -/
+def counting : World Nat Nat Nat where
+  deliver v e := e = v
+  interpret _ c v' := v' = c
+  adversary _ _ := True
+
+/-- The machine and the world agree on the counter. -/
+def Synced (x : Nat × Nat) : Prop := x.1 = x.2
+
+/-- What a quiet step lowers: the world's counter. -/
+def remaining (x : Nat × Nat) : Nat := x.2
+
+theorem countdown_step (x y : Nat × Nat) (h : QuietStep countdown counting x y) :
+    0 < x.2 ∧ y = (x.2 - 1, x.2 - 1) := by
+  obtain ⟨e, c, hd, hok, hi⟩ := h
+  simp only [counting] at hd hi
+  subst hd
+  simp only [countdown] at hok
+  split at hok
+  · obtain ⟨h1, h2⟩ := Prod.mk.inj (Result.ok_injective hok)
+    exact ⟨‹_›, Prod.ext h1.symm (hi.trans h2.symm)⟩
+  · exact absurd hok fail_not_ok
+
+theorem countdown_bounded :
+    ∀ x, Synced x → ∀ n y, QuietSteps countdown counting n x y → n ≤ remaining x := by
+  apply rsys_quiet_bounded countdown counting Synced remaining
+  · intro x y _ h
+    obtain ⟨_, rfl⟩ := countdown_step x y h
+    rfl
+  · intro x y _ h
+    obtain ⟨hpos, rfl⟩ := countdown_step x y h
+    show x.2 - 1 < x.2
+    omega
+
+theorem countdown_converges :
+    ∀ x, Synced x → ∀ y, QuietReachable countdown counting x y →
+      (¬ ∃ z, QuietStep countdown counting y z) → y.1 = 0 ∧ y.2 = 0 := by
+  apply rsys_quiet_converges countdown counting Synced (fun y => y.2 = 0) (fun s => s = 0)
+  · intro x y _ h
+    obtain ⟨_, rfl⟩ := countdown_step x y h
+    rfl
+  · intro x hx hnt
+    have hs : x.1 = x.2 := hx
+    have hpos : 0 < x.2 := by omega
+    refine ⟨(x.2 - 1, x.2 - 1), x.2, x.2 - 1, rfl, ?_, rfl⟩
+    show (if 0 < x.2 then ok (x.2 - 1, x.2 - 1) else fail .panic) = _
+    simp [hpos]
+  · intro x hx ht
+    have hs : x.1 = x.2 := hx
+    show x.2 = 0
+    omega
+
+/-- The premises are not empty: a quiet run of positive length. -/
+theorem countdown_runs : QuietSteps countdown counting 1 (1, 1) (0, 0) :=
+  QuietSteps.step 0 _ _ _ (QuietSteps.refl _) ⟨1, 0, rfl, rfl, rfl⟩
+
+/-- Quietness is needed: with the adversary resetting the counter after
+the first step, a second delivered step follows from `(1, 1)`, whose
+measure is 1. -/
+theorem adversary_runs_on :
+    RSysReachable countdown counting (· = (1, 1)) (0, 1) ∧
+      QuietStep countdown counting (0, 1) (0, 0) :=
+  ⟨RSysReachable.adversary 0 0 1
+      (RSysReachable.step 1 0 0 1 0 1 (RSysReachable.init _ rfl) rfl rfl rfl) trivial,
+    ⟨1, 0, rfl, rfl, rfl⟩⟩
+
+/-- `countdown` with an event that changes nothing (a retry). -/
+def retrying : RMachine Nat (Option Nat) Nat where
+  step s e := match e with
+    | none => ok (s, s)
+    | some e => if 0 < e then ok (e - 1, e - 1) else fail .panic
+
+/-- The world delivers the counter or a retry, and never interferes. -/
+def retryWorld : World (Option Nat) Nat Nat where
+  deliver v e := e = none ∨ e = some v
+  interpret _ c v' := v' = c
+  adversary _ _ := False
+
+/-- Some quiet run reaches zero: always deliver the counter. -/
+theorem retrying_can_finish :
+    ∀ x, Synced x → ∃ y, QuietReachable retrying retryWorld x y ∧ y.1 = 0 ∧ y.2 = 0 := by
+  apply rsys_quiet_can_finish retrying retryWorld Synced (fun y => y.2 = 0) (fun s => s = 0)
+    remaining
+  · rintro x y _ ⟨e, c, hd, hok, hi⟩
+    simp only [retryWorld] at hd hi
+    show y.1 = y.2
+    rcases hd with rfl | rfl
+    · obtain ⟨h1, h2⟩ := Prod.mk.inj (Result.ok_injective hok)
+      omega
+    · simp only [retrying] at hok
+      split at hok
+      · obtain ⟨h1, h2⟩ := Prod.mk.inj (Result.ok_injective hok)
+        omega
+      · exact absurd hok fail_not_ok
+  · intro x hx hnt
+    have hs : x.1 = x.2 := hx
+    have hpos : 0 < x.2 := by omega
+    refine ⟨(x.2 - 1, x.2 - 1), ⟨some x.2, x.2 - 1, Or.inr rfl, ?_, rfl⟩, ?_⟩
+    · show (if 0 < x.2 then ok (x.2 - 1, x.2 - 1) else fail .panic) = _
+      simp [hpos]
+    · show x.2 - 1 < x.2
+      omega
+  · intro x hx ht
+    have hs : x.1 = x.2 := hx
+    show x.2 = 0
+    omega
+
+/-- But no bound holds: a quiet run of two retries from `(1, 1)`, whose
+measure is 1. -/
+theorem retrying_unbounded :
+    QuietSteps retrying retryWorld 2 (1, 1) (1, 1) ∧ remaining (1, 1) < 2 := by
+  have r : QuietStep retrying retryWorld (1, 1) (1, 1) := ⟨none, 1, Or.inl rfl, rfl, rfl⟩
+  exact ⟨QuietSteps.step 1 _ _ _ (QuietSteps.step 0 _ _ _ (QuietSteps.refl _) r) r, by decide⟩
+
 end Tauten.MachineWorld
