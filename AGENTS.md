@@ -47,10 +47,13 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
 
 - Push gated work to `main` regularly.
 - Agents cut releases without asking (owner, 2026-12-04): when a milestone or
-  change set is done, prepare the release on `main`, wait until the `gate` and
-  `proofs` CI runs pass on that exact commit, then push the tag (the release
-  run publishes to crates.io). Publishing is irreversible, so never tag a
-  commit without both green runs. The first publish of a new crate still
-  needs a token from the owner.
+  change set is done, prepare the release on `main` and tag it once the local
+  gates pass on that exact commit: `docker compose run --rm gate` and the
+  committed proofs record (`cargo tauten proofs --check-record`). Do not wait
+  for GitHub CI (owner, 2026-12-05). The release run still runs its own gate
+  and proofs before it publishes to crates.io, and `scripts/publish` can be
+  re-run if publishing stops partway. Adopters can install from the tag
+  straight away (`cargo install --locked --git … --tag vX cargo-tauten`).
+  The first publish of a new crate still needs a token from the owner.
 - Never print tokens or put personal details in public issues or external
   requests.

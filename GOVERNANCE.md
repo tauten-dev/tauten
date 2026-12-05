@@ -14,7 +14,7 @@ writfold's).
 - **Agents** (coding sessions working for the owner) may file issues, draft
   RFCs, implement accepted work, run the gates, push gated work to `main`,
   close the issues their commits resolve, and tag and publish releases
-  whose commit passed CI. Planning agents explore and
+  whose commit passed the local gates. Planning agents explore and
   write draft RFCs only. An agent never accepts its own RFC.
 - **Contributors** open issues. A pull request needs an `accepted` issue or
   RFC behind it, unless it is a trivial fix ([CONTRIBUTING.md](CONTRIBUTING.md)).
