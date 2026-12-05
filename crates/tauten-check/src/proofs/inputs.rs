@@ -1448,6 +1448,17 @@ end k
                 "{use_}"
             );
         }
+        // A qualified name is no field notation: `sub_kernel.helpers.val`
+        // is `helpers.val`, not `Pt.val` though `Pt` is a type.
+        let mut w = World::new(&format!("{head}  simp [sub_kernel.helpers.val]\n"));
+        w.extracted.insert(
+            "C.lean".into(),
+            "module\npublic import Aeneas\nnamespace sub_kernel\nstructure Pt where\n  n : U32\ndef Pt.val (p : Pt) : Result U32 := ok p.n\nend sub_kernel\n".into(),
+        );
+        assert_eq!(
+            w.lean_keys(&claim("f", &["Proofs.T.t"], &[])),
+            vec!["f", "helpers.val"]
+        );
     }
 
     #[test]
