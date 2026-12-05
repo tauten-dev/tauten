@@ -4,7 +4,7 @@ members = ["crates/*"]
 exclude = ["fixtures", "proofs", "playground"]
 
 [workspace.package]
-version = "0.9.0"
+version = "0.9.1"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT"
@@ -12,8 +12,8 @@ repository = "https://github.com/tauten-dev/tauten"
 homepage = "https://tauten.dev"
 
 [workspace.dependencies]
-tauten-check-kernel = { path = "crates/tauten-check-kernel", version = "0.9.0" }
-tauten-check = { path = "crates/tauten-check", version = "0.9.0" }
+tauten-check-kernel = { path = "crates/tauten-check-kernel", version = "0.9.1" }
+tauten-check = { path = "crates/tauten-check", version = "0.9.1" }
 
 # TAU-H001: release builds check integer overflow.
 [profile.release]

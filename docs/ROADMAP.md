@@ -53,6 +53,11 @@ What each milestone gives each adopter:
 1. [#118](https://github.com/tauten-dev/tauten/issues/118) **ADOPTING route "An existing proof gate", with a fixture.** The `TAUTEN-PROOFS` lines a gate must print, which of them check-time subsumption needs and which only ship reuse needs, and what is lost without `[gate] try`. `fixtures/own-gate`, a hand-written gate script whose record subsumes the `TAU-N001` and `TAU-P003` sites of a claimed function. The fixture found no gap, so no RFC.
 2. [#120](https://github.com/tauten-dev/tauten/issues/120) **`--structure-only` and a shared baseline.** A run judges only the baseline entries it could have matched.
 
+## 0.9.1 (released 2026-12-05)
+
+0.9.0 plus a re-runnable publish step. `cargo-tauten` 0.9.0 was never
+published, because the crates.io index was slow to list `tauten-check`.
+
 ## 0.9.0 (released 2026-12-05)
 
 [Milestone](https://github.com/tauten-dev/tauten/milestone/15).

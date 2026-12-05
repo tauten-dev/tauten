@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Publish the workspace's crates to crates.io in dependency order, one at a
+# time. A version already on crates.io is skipped, so a release run whose
+# publish stopped partway can be re-run. A failure (for example a dependency
+# the index does not list yet) is retried. At 0.9.0, `cargo publish
+# --workspace` uploaded four crates, timed out after 60 s waiting for the
+# index to list `tauten-check`, and never uploaded `cargo-tauten`; a re-run
+# then stopped at the first crate that already existed.
+#
+# The list must name every crate with `publish` not false; the check below
+# refuses to run when it does not.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+crates=(tauten-check-kernel tauten-macros tauten tauten-check cargo-tauten)
+
+publishable=$(cargo metadata --no-deps --format-version 1 --locked |
+  tr ',' '\n' | grep -c '"publish":null')
+if [ "$publishable" -ne "${#crates[@]}" ]; then
+  echo "publish: ${publishable} publishable crates, ${#crates[@]} listed here" >&2
+  exit 1
+fi
+
+for crate in "${crates[@]}"; do
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    out=$(cargo publish -p "$crate" --locked 2>&1)
+    status=$?
+    printf '%s\n' "$out"
+    if [ "$status" -eq 0 ]; then
+      break
+    fi
+    case $out in
+      *"already exists on crates.io index"*)
+        echo "publish: ${crate} is already on crates.io; skipped"
+        break
+        ;;
+    esac
+    if [ "$try" -eq 10 ]; then
+      echo "publish: ${crate} failed 10 times" >&2
+      exit 1
+    fi
+    echo "publish: ${crate} failed (try ${try} of 10); retrying in 30 s" >&2
+    sleep 30
+  done
+done

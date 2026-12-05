@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.1 (2026-12-05)
+
+0.9.0 with a release fix; nothing else changed. `cargo-tauten` 0.9.0 was
+never published, so install 0.9.1. The other four crates are on crates.io
+at both versions, and the code is the same.
+
+### Fixed
+
+- Release publishing (`scripts/publish`): crates are published one at a
+  time in dependency order. A version already on crates.io is skipped, and
+  a failure is retried. At 0.9.0, `cargo publish --workspace` timed out
+  after 60 s waiting for the crates.io index to list `tauten-check`, so it
+  never uploaded `cargo-tauten`. A re-run then stopped at the first crate
+  that already existed. `cargo-tauten` accepts only Trusted Publishing from
+  `release.yml`, so it could not be published by hand.
+
 ## 0.9.0 (2026-12-05)
 
 ### Added
