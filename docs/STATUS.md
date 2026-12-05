@@ -1,11 +1,36 @@
 # Status
 
-Updated 2026-12-04. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
+Updated 2026-12-05. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
-0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2, 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0 and 0.8.0 are on crates.io; the site is at tauten.dev. Benchmark: no
+0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2, 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0 and 0.9.0 are on crates.io; the site is at tauten.dev. Benchmark: no
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
+
+## 0.9.0 (2026-12-05)
+
+- **`rsys_inv_of_spec`: proved** (#121). Audited; used by
+  `Tauten.MachineWorld.counter_behind_spec`.
+- **Crash restarts: proved** (#122). `Crash`, `SysCrashReachable`,
+  `RSysCrashReachable`, their inductions and transfers, audited. The
+  miniature `publisher_old_or_new` holds across crashes. A tearing crash, a
+  restart from the dropped write, and a crash-free-only invariant each fail,
+  and each failure is proved.
+- **Quiet runs: proved** (#117). `rrun` and its lemmas, `QuietReachable`,
+  `rsys_quiet_bounded`, `rsys_quiet_converges` and `rsys_quiet_can_finish`,
+  audited. `countdown` shows both the bound and convergence. Separate
+  examples show that the adversary would break the bound
+  (`adversary_runs_on`) and that a retrying machine can still finish but
+  with no bound (`retrying_unbounded`). Adopter use: Gripsack's T2
+  (gripsack#490), not yet.
+- **Narrowed field-notation binding: implemented and exercised** (#124).
+  The full gate at 70b396c reported zero `uses` misses on 76 claims.
+  Writfold measured zero misses on 2603 theorems with a replica. Unit,
+  `ship.rs` and playground-trial tests cover it, and the planted defect is
+  still found.
+- **`proofs try` names: implemented and exercised** (Writfold #401).
+  Comma lists, and unknown names refused with exit 2:
+  `crates/cargo-tauten/tests/proofs.rs`.
 
 ## 0.8.0 (2026-12-04)
 

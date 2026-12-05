@@ -53,13 +53,19 @@ What each milestone gives each adopter:
 1. [#118](https://github.com/tauten-dev/tauten/issues/118) **ADOPTING route "An existing proof gate", with a fixture.** The `TAUTEN-PROOFS` lines a gate must print, which of them check-time subsumption needs and which only ship reuse needs, and what is lost without `[gate] try`. `fixtures/own-gate`, a hand-written gate script whose record subsumes the `TAU-N001` and `TAU-P003` sites of a claimed function. The fixture found no gap, so no RFC.
 2. [#120](https://github.com/tauten-dev/tauten/issues/120) **`--structure-only` and a shared baseline.** A run judges only the baseline entries it could have matched.
 
-## 0.9.0
+## 0.9.0 (released 2026-12-05)
 
-[Live pickup order](https://github.com/tauten-dev/tauten/milestone/15).
+[Milestone](https://github.com/tauten-dev/tauten/milestone/15).
 
-1. [#117](https://github.com/tauten-dev/tauten/issues/117) **Runs of an extracted machine, and termination of a quiet run under a measure.** `rrun`; quiet runs defined from the existing `RSysReachable`; a bound on every quiet run and where it stops, with the existence form as a corollary. A Lean library addition, audited, with a miniature in place of mutants. RFC (accepted): [quiet runs of extracted machines](rfcs/2026-12-04-quiet-runs-of-extracted-machines.md). The owner ruled it is not the liveness work [#30](https://github.com/tauten-dev/tauten/issues/30) drops.
+**Machine proofs for Gripsack's converge loop, and faster ship runs for Writfold.**
 
-**Waits on:** [#69](https://github.com/tauten-dev/tauten/issues/69), Gripsack's report of T1 or T3 proved over `converge::step`. Carried from 0.8.0, as that milestone's cut line allowed.
+1. [#121](https://github.com/tauten-dev/tauten/issues/121) **`rsys_inv_of_spec`.** The step premise as an Aeneas triple.
+2. [#122](https://github.com/tauten-dev/tauten/issues/122) **Crashes that restart the machine.** `Crash`, `SysCrashReachable` and `RSysCrashReachable`, additive beside the existing relations. RFC (accepted): [crash-restart reachability](rfcs/2026-12-05-crash-restart-reachability.md).
+3. [#117](https://github.com/tauten-dev/tauten/issues/117) **Runs of an extracted machine, and quiet runs under a measure.** `rrun`, `QuietReachable`, `rsys_quiet_bounded`, `rsys_quiet_converges`, `rsys_quiet_can_finish`. RFC (accepted): [quiet runs of extracted machines](rfcs/2026-12-04-quiet-runs-of-extracted-machines.md). Shipped without waiting on [#69](https://github.com/tauten-dev/tauten/issues/69), at Gripsack's request; the RFC's decision log says why.
+4. [#124](https://github.com/tauten-dev/tauten/issues/124) **Field notation binds only through a type.** Fewer `lean:` inputs per claim; Writfold's measured re-runs fell from 476 to 4 on one release. Zero `uses` misses on tauten's 76 claims.
+5. `proofs try` reads comma lists and refuses names nothing declares (Writfold #401).
+
+Carried: [#125](https://github.com/tauten-dev/tauten/issues/125) (keep passing calibrations of a failed run; needs an RFC).
 
 ## 0.4.0 (released 2026-11-30)
 

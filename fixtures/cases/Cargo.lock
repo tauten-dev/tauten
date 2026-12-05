@@ -461,7 +461,7 @@ dependencies = [
 
 [[package]]
 name = "tauten"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cap-std",
  "tauten-check-kernel",
@@ -470,11 +470,11 @@ dependencies = [
 
 [[package]]
 name = "tauten-check-kernel"
-version = "0.8.0"
+version = "0.9.0"
 
 [[package]]
 name = "tauten-macros"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "proc-macro2",
  "quote",
