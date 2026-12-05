@@ -287,13 +287,14 @@ scaffolds this layout.
 
 A Lean project that already builds against Aeneas can reuse
 `Tauten.Machine` (reachability, invariants, worlds and discharge for step
-machines) without the CLI or any Rust crate. Vendor one file at a pinned
-commit, with tauten's license, and check both against a committed checksum
-file. Fetching happens once, when the pin changes; the proof build itself
+machines; from 0.9.0 also crash restarts and quiet runs) without the CLI
+or any Rust crate. A pin from an earlier release stays valid; move it to
+get the newer lemmas. Vendor one file at a pinned commit, with tauten's
+license, and check both against a committed checksum file. Fetching happens once, when the pin changes; the proof build itself
 needs no network.
 
 ```console
-$ TAUTEN=01aad0334654a94eb1260f51df9f7792bea4fc53   # tauten 0.2.2
+$ TAUTEN=a1791a562da5044fa0eda82c92b7375287176e8c   # tauten 0.9.0
 $ RAW=https://raw.githubusercontent.com/tauten-dev/tauten/$TAUTEN
 $ curl -fsSLo Proofs/TautenMachine.lean $RAW/crates/cargo-tauten/templates/proofs/Proofs/TautenMachine.lean
 $ curl -fsSLo Proofs/TautenMachine.LICENSE $RAW/LICENSE
@@ -305,7 +306,7 @@ Proofs/TautenMachine.LICENSE: OK
 `TAUTEN.sha256`, committed with the two files:
 
 ```text
-73a648f123876f2c3ae43610ddeac683061906d26b8ccc3b6cd297743bbe07f3  Proofs/TautenMachine.lean
+abcafb7dfc13e9292b584ae6742ef838823ecc077297916e443aec78ddd0abf1  Proofs/TautenMachine.lean
 bb23cea06c1a4f205b5f6e2d4ecc5ff1c1ebf15829706f1fe366424d0919e9be  Proofs/TautenMachine.LICENSE
 ```
 
