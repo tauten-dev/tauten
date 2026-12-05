@@ -1,17 +1,17 @@
 ---
 rfc: "2026-12-05-crash-restart-reachability"
 title: "Crashes that restart the machine, as additive reachability relations"
-status: draft
+status: accepted
 implementation: not-started
 authors:
   - opus
 created: 2026-12-05
+updated: 2026-12-05
 issue: https://github.com/tauten-dev/tauten/issues/122
 milestone: "0.9.0"
 supersedes: []
 superseded_by: []
-blocked_on:
-  - "owner question: accept option C as stated here"
+blocked_on: []
 ---
 
 # RFC: Crashes that restart the machine, as additive reachability relations
@@ -205,3 +205,4 @@ existing ones, plus transfers both ways:
   cross-directory rename may survive under both names. The API is
   unchanged, since `Crash` was already a relation. The miniature's
   witnesses were tightened at the same time.
+- 2026-12-05: **accepted** by the owner as drafted, with the crash as a relation over surviving worlds, so that Gripsack can state T1 and T3 across a crash.
