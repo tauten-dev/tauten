@@ -37,12 +37,19 @@ PR #555). Its converge machine restarts like this
   `from` again when nothing is pending.
 - Records and temporaries that were made durable survive the crash and are
   observed again.
-- Nothing volatile survives: not the machine state, and not the effect of
-  a command that was never synced.
+- The machine state never survives. Writes that were not yet synced may or
+  may not survive, in any combination: after a power loss, any subset of them
+  may remain. A rename between directories can even survive under both
+  names. Gripsack's `deploy_crash.rs` explores both cases.
 
 The restart is therefore a move from a world `v` to a pair `(s', v')`. Here
-`v'` is the durable projection of `v`, and `s'` is computed from `v'` alone.
-The state the machine had before the crash plays no part.
+`v'` is any of the worlds that may survive `v`, which makes the crash a
+relation and not a function. `s'` is computed from `v'` alone. The state the
+machine had before the crash plays no part. For Gripsack:
+
+```lean
+crash v s' v' := v' ∈ survivors v ∧ s' = start (current v') (pending v')
+```
 
 ## Proof obligations first
 
@@ -136,16 +143,17 @@ existing ones, plus transfers both ways:
 - **A small world in `proofs/Tauten/MachineWorld.lean`.**
   - The world has a volatile part and a durable part, and a `sync` command
     copies the volatile part into the durable part.
-  - A crash keeps only the durable part and restarts the machine in a state
-    computed from it.
-  - The example proves an invariant of the form "durable is old or new"
-    over `RSysCrashReachable`. It also proves an invariant that holds
-    without crashes and fails with them ("machine state equals the
-    volatile value"), which shows the restart move is not vacuous.
-  - Witnesses (crash relations that should break the proof):
-    - a crash that keeps the volatile part
-    - a restart state that reads the pre-crash state
-    - (as a check that is not vacuous) `crash := False`
+  - A crash keeps the durable part and any subset of the unsynced writes,
+    so it is a relation. The machine restarts in a state computed from what
+    survived.
+  - The example proves an invariant of the form "every surviving record
+    is old or new" over `RSysCrashReachable`.
+  - To show the restart move is not vacuous, it also exhibits a crash run
+    that breaks an invariant which holds without crashes ("machine state
+    equals the volatile value").
+  - Witnesses (crash relations that must break the proof):
+    - a crash that may leave a torn, half-written record
+    - a restart state rebuilt from the unsynced part
 - **The audit and the template.** Every new theorem joins `Audit.lean`, and
   `proofs/Tauten/Machine.lean` stays byte-identical to the shipped
   `Proofs/TautenMachine.lean` template (the existing parity test). This is
@@ -192,3 +200,8 @@ existing ones, plus transfers both ways:
   shape on the issue. The open question for #117 is answered: quiet runs
   exclude restarts. Owner decision pending: an agent does not accept its
   own RFC.
+- 2026-12-05: at Gripsack's request, the worked example now treats the
+  crash as a relation. Any subset of the unsynced writes may survive, and a
+  cross-directory rename may survive under both names. The API is
+  unchanged, since `Crash` was already a relation. The miniature's
+  witnesses were tightened at the same time.
