@@ -1,6 +1,6 @@
 # Decisions and assets needed from the owner
 
-Updated 2026-11-21. Settled items are kept at the bottom for the record.
+Updated 2026-12-09. Settled items are kept at the bottom for the record.
 
 ## Open
 
@@ -8,6 +8,8 @@ Updated 2026-11-21. Settled items are kept at the bottom for the record.
 |---|---|---|---|
 | 1 | **Triage of 2026-11-20** (Fable plan, applied): milestone 0.0.5 = #21, #46, #42, #39, #36, #48; #40 and #47 merged into #39; #43 (size budgets) and #45 (build-cache budget) declined and parked in #30; #46 reworded from a keyword table to "the fast stage builds the extracted Lean". | Confirms the milestone | Reopen anything you disagree with. |
 | 2 | **Maintenance chains (E2).** Tests whether the bounds E1 relied on survive later edits: 5-8 fresh sessions each adding a feature to one repo, union oracle at the end, arms A vs C. | The only remaining defect-reduction question | Decide whether it is worth a budget; not started. |
+| 3 | **Triage of 2026-12-09** (Fable, under the owner's delegation, applied): the ten investigations of epic #127. Kept: #135 (gate schedule; took the baseline half of #136), #126 (mutation testing; RFC draft), #133 (proof to binary). Merged into the issue that already owned the work: #128 into #110, #129 into #105 and #106, #132 into #13, #134 into #23, #136 into #135. Declined and recorded in #30: #130 (independent agent review), #131 (pull-request scope and size rules), cargo-release integration, a combined-schedule benchmark. Milestones 0.10.0 (#135, #126) and 0.11.0 (#133, #125, #106). | Confirms the two milestones and the closures | Reopen anything you disagree with. |
+| 4 | **[Mutation-policy RFC](rfcs/2026-12-09-test-suite-mutation-policy.md)** (draft): a new public image `ghcr.io/tauten-dev/tools` or cargo-mutants in the proofs image; a default policy per tier; an unlisted timeout fails; tauten's own gate moves onto the command. | Steps 2 and 3 of #126 | Decide after the step 1 report on #126; the RFC proposes a default for each. |
 
 ## Settled
 
