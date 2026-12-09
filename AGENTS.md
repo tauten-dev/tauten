@@ -22,6 +22,10 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
 - The acceptance gate for any proposal: it is general across projects, it is
   decided by the proved kernel or the compiler (honest labels otherwise), and
   it fits the vision. No narrow checks that cannot be proved.
+- Adopter repositories (Strop, Gripsack) are under heavy development: do
+  not open pull requests there. Rehearse in a disposable copy and file an
+  issue in that project's tracker, labelled `tauten`, with the finding or
+  the proposed change (owner, 2026-12-09).
 - Rejected and parked ideas stay recorded with their reasons and what would
   reopen them (issue #30).
 
