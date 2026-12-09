@@ -184,7 +184,9 @@ all waits for step 1's numbers.
 target directory (a shared `CARGO_TARGET_DIR` gave Strop a wrong count),
 jobs bounded by the CPUs allowed, as the proof gate's are since
 [#82](https://github.com/tauten-dev/tauten/issues/82). A timeout is set per
-crate; the default comes from step 1.
+crate. Proposed default: use the pinned tool's baseline-derived test deadline,
+not one absolute duration for every package. A project can override it;
+a run that cannot establish a passing baseline supplies no test evidence.
 
 **The image.** `ghcr.io/tauten-dev/tools:<tauten version>`, from
 `docker/Dockerfile` plus the release's static `cargo-tauten`: the Rust
@@ -275,7 +277,7 @@ otherwise.
 
 ## Unresolved questions
 
-Questions 1 to 4 were answered by the owner on 2026-12-09: each takes the proposed answer (a new public `ghcr.io/tauten-dev/tools` image; a default policy per tier; an unlisted timeout fails; tauten's own gate moves onto the command). The observations below address questions 5 and 6; quiet-host costs and the timeout recommendation are still outstanding.
+Questions 1 to 4 were answered by the owner on 2026-12-09: each takes the proposed answer (a new public `ghcr.io/tauten-dev/tools` image; a default policy per tier; an unlisted timeout fails; tauten's own gate moves onto the command). Step 1's proposed answers to questions 5 and 6 follow. They do not accept the RFC.
 
 1. **Owner:** a new public package `ghcr.io/tauten-dev/tools` (proposed), or
    cargo-mutants in the proofs image at the cost of one recalibration for
@@ -294,7 +296,10 @@ Questions 1 to 4 were answered by the owner on 2026-12-09: each takes the propos
    mutants for a tests-only weakening that made a named mutant survive in
    each project. Do not derive a fixed default timeout from the concurrent
    pilots: a deadline on unmutated code is an inconclusive run, not a kill.
-   Revisit the default after the serial measurements. Location-free keys
+   Use the pinned cargo-mutants baseline-derived default (test duration × 5,
+   rounded up to seconds and subject to its minimum); leave explicit
+   per-crate overrides available. This recommends the tool's existing
+   behaviour, not a calibrated universal time budget. Location-free keys
    survived the unrelated line shifts but are not unique. Strop's three
    `same_resource` sites shared a key: after changing only the test, a
    different pair survived with the same key and count. Do not grandfather

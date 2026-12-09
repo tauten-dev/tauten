@@ -12,9 +12,20 @@ This is a **measurement checkpoint**, not a release gate or an accepted RFC. The
 
 AMD Ryzen 9 9950X3D, 32 logical CPUs, Linux `6.18.58.1-microsoft-standard-WSL2`. Standalone Docker container from existing local image `sha256:ecc680fe8e4c6d40a2eed9ec51cbd0495bc90b6c7be1096779176b4903a3b54e`; Alpine x86_64-musl, rustc 1.98.0 (`88d9e12ae`), cargo 1.98.0 (`797e8a9bc`), `cargo install --locked cargo-mutants@27.1.0`. No tools image was built. CPU quota `400000/100000`, memory and memory+swap limit 6442450944 bytes. `CARGO_TARGET_DIR` unset; each parallel worker builds its own copy. `CARGO_BUILD_JOBS=1`, `RUST_TEST_THREADS=1`, cargo-mutants jobserver capped at four. Tests use `Cargo.lock` and the prepared offline Cargo registry/git cache; neither network nor tool installation is timed. Cases run sequentially. No screening out slow or failing mutants.
 
-**Verdicts only.** These runs overlapped #135 and other heavy builds. Their wall time, CPU use and per-site durations have been discarded. The one-minute host load exceeded 90 on 32 logical CPUs. The data can tell us which tests failed or survived, not how much a lane costs or what timeout to set. A cost comparison needs a quiet host and at least three independent cold/warm pairs per selection.
+**Verdicts only.** These runs overlapped #135 and other heavy builds. Their wall time, CPU use and per-site durations have been discarded. The one-minute host load exceeded 90 on 32 logical CPUs. The data can tell us which tests failed or survived, not how much a lane costs or what timeout to set. Under the owner's reduced scope there is no cold/warm matrix. Use CI history first; at most one local observation per selection on one crate, alone on the machine. At pickup, other projects were running proofs; no local mutation job was started.
 
 **Reproduce selection:** in each checkout, `cargo mutants -p PACKAGE --list --json` gives the full inventory. Commands used `--no-shuffle --cargo-arg=--locked --jobserver-tasks=4`. For the changed-line pair, use `--in-place --in-diff PATCH --timeout 20` on a disposable checkout only. The synthetic base had one extra leading space on a production expression; the right-hand side of the unified diff is exactly the pinned source. The three expressions are the final `best` in `boundary::deepest`, the return expression in `cooldown::replace`, and the boolean expression in `scan::Range::contains`. There are no other changes in these runs. This probes the selection, not the frequency of such diffs in real PRs.
+
+## Cost by selection: what the available evidence supports
+
+For **one crate** (`tauten-check`), use Tauten's successful Actions gate history as a reference, not the concurrent pilot. The [PR gate log at `83bf2ef4`](https://github.com/tauten-dev/tauten/actions/runs/47478841978) shows 223 + 62 scanner sites taking about 39 + 14 min. Over the last nine successful PR gates the scanner stage took **tens of minutes** (median 24 min, range 21–68 min); the scanner files covered changed between these runs. The RC runs the same gate selections; sharding is not a separate measured saving. This is neither a full crate run nor a threshold for adopters.
+
+| Selection on `tauten-check` | What ran / what is known about cost |
+|---|---|
+| Changed production line / tests-only diff | 7 selected for the positive line probe; 0 selected for the tests-only change. No uncontended duration. Selecting nothing is not zero-cost qualification. |
+| Changed crate | 1,468 listed sites; not timed. Discovery is not execution and a site count does not predict test duration. |
+| Full sharded | No valid per-shard or end-to-end timing. Do not divide a serial time by the shard count. |
+| RC scanner scope | CI history above: tens of minutes, not a whole-crate campaign. The two RC selections at this calibration pin are 223 + 64 sites. |
 
 ## Scope and keys
 
