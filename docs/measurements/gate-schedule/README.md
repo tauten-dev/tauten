@@ -1,98 +1,85 @@
-# Gate schedule baseline (#135) — measurement log
+# What qualification costs (#135)
 
-**Partial baseline.** A component is not a whole PR or RC. Times below are
-seconds, not estimates of defect reduction. Blank/not run is not zero.
-The timings are for these source trees, not for whatever is now on `main`:
+Use these wall-time bands to choose a schedule, **not** to compare machines or
+infer defect reduction. On 2026-12-09 we selected the last ten successful
+runs per workflow and event (all nine available for Tauten's PR gate).
+A workflow span is the first successful job's start to the last one's finish:
+it includes gaps between jobs but not queueing before the first job. Parallel
+jobs overlap. These are medians of successful runs, not pass rates or CPU
+times; pins, caches, gate scope and runners changed across the sample.
 
-| Project | Immutable source | What is on the critical path at this pin |
+| Project | Edit and pull request | Release qualification |
 |---|---|---|
-| Tauten | `e0cd58bad07f7192db22670cc6560ae90c88be83` | Local `cargo tauten check`; PR `.github/workflows/ci.yml` (plus `proofs.yml` on its path filters). Local RC = ordinary gate + committed record check. Publication additionally needs full proofs in the tag workflow. |
-| Strop | [`ef777130`](https://github.com/stropdev/strop/tree/ef777130e9dd01459340cbc48e6faae5d98bce07) | `.github/scripts/tauten-structure.sh` checks two workspaces. The PR includes Linux `test` and `ssh-pythonfree` and a **Windows** GUI build; structure alone is not that PR. `release-local.sh qualify` also requires green CI on the exact SHA and local proofs. |
-| Gripsack | [`c4916bc4`](https://github.com/gripsack-dev/gripsack/tree/c4916bc4c1fd182f8df8cc4600d87c52401cd621) | Two Tauten checks in the Dockerfile `test` build step. The trusted qualification runs the gates in `.ci/pilot.json`: test, e2e, audit, proofs, model, package, smoke. A local check is not qualification. |
+| Tauten | Self-check on the already-built workspace: **seconds** (median 24 s). Ordinary PR gate: **tens of minutes**, median 32 min, range 29–81 min. The scenario stage took about 2–3 min in the two runs with that stage. Scanner mutation stage: median 24 min (21–68 min). | Full nightly proofs: **about two hours** (median 119 min, 74–191 min). Successful tag workflow including gate, full proofs and publication: median 108 min, 78–196 min. Its proof job alone: median 103 min. Do not add the gate job to it. |
+| Strop | Layer check across the two workspaces: **about a minute** (55–57 s in the three runs with that named job). The whole PR including Windows GUI, Linux and SSH: **tens of minutes** (median 30 min, 13–35 min). | `release-local.sh qualify` requires green CI for the exact SHA **and** runs local tests and native proofs. The PR band is not an end-to-end RC measurement. There is no hosted release job to time. |
+| Gripsack | Weekly hosted audit: **seconds to a few minutes** (median 13 s); **not** the PR gate. The required Buildbot pilot's `test` stage, which includes the tier checks: median 2½ min (19 s–3 min) in the ten most recent completed local qualifications. No standalone timing of the split lint invocations. | The seven-stage pilot includes package/smoke. **Tens of minutes**: median 28 min (23–40 min) from first stage start to last finish. Native proofs: median 22 min (16–33 min). This is not the time to upload the already-qualified bytes. |
 
-## Local check samples
-
-[Commands](local.py) · [raw wall/CPU/exit for each sample](local.csv).
-2026-12-09, one x86-64 Linux/WSL2 host (6.18.58.1, Ryzen 9 9950X3D,
-32 logical CPUs, 30 GiB RAM). Native commands confined to logical CPUs
-8–11, at most four Cargo build jobs. Rust 1.98.0 and the SHA256SUMS-checked
-0.9.1 `cargo-tauten` Linux release (build `01bc4d37`). The Strop layer gate
-uses that exact pre-downloaded binary. With ordinary disposable clones in
-`$copies/{tauten,strop,gripsack}` at the pins above and that binary on PATH:
+**Reproduce from history; no builds:**
 
 ```sh
-taskset -c 8-11 python3 local.py "$copies" > local.csv
+python3 actions.py > actions.csv
+python3 gate-stages.py > gate-stages.csv
+python3 buildbot.py ~/.local/share/buildbot-ci > buildbot.csv
 ```
 
-Three **paired** samples of each command. Cold = empty Cargo *target*
-directory, warm = immediately repeat with the same target; dependency
-registry, pinned executables and OS page cache are not flushed. A structural
-pass may still load metadata but does not compile the program. Wall time is
-monotonic elapsed time; CPU is summed native child user+system time. The
-CPU cap is not a reservation: #126 and other builds ran concurrently. These
-are noisy workstation samples, not latency promises. Nonzero exit is kept:
-at this Tauten pin the committed record has 215 carried results and is
-ship-level, so checking `--require-level full` **refuses by design**.
+- [`actions.py`](actions.py) uses `gh run list --workflow … --event … --status
+  success --limit 10` and `gh run view ID --json jobs`; [raw rows](actions.csv)
+  include the project, commit, run ID and timestamps. To audit a row use
+  `gh run view ID -R OWNER/REPO`. [`gate-stages.py`](gate-stages.py) reads
+  `gh run view ID --log` for those Tauten PRs and subtracts adjacent
+  `scripts/gate` stage markers ([raw stage spans](gate-stages.csv)). The
+  historical scanner selections were not all the size of today's selection.
+- `gh workflow list -R gripsack-dev/gripsack` has audit, fuzz and upstream
+  watch, not the current required PR/release gate. Historical PR `ci.yml`
+  runs are from October, before the current pilot. Instead of mislabelling
+  an audit or rerunning CI, [`buildbot.py`](buildbot.py) reads existing
+  qualification and receipt records for the [project-owned gate list](https://github.com/gripsack-dev/gripsack/blob/c4916bc4c1fd182f8df8cc4600d87c52401cd621/.ci/pilot.json).
+  [Sanitized rows](buildbot.csv) contain only UTC finish, source commit,
+  stage and duration. Exact candidate qualification, not publication, was
+  measured. Stage medians need not sum to the overall median.
+- The earlier concurrent workstation runs are **void for cost**. Only their
+  [local exit statuses](local-outcomes.csv), [Strop refusals](strop-qualify-outcomes.csv)
+  and control observations are retained. `--require-level full` refused
+  Tauten's ship record (215 carried results); Gripsack's 59 claims met full
+  level. Strop's [cancelled CI run](https://github.com/stropdev/strop/actions/runs/48377115984)
+  stopped qualification as intended. On [the green pin](https://github.com/stropdev/strop/actions/runs/48373776628)
+  the stopped BuildKit worker yielded **no** successful qualification.
+- The ordinary gate at `e0cd58b` caught 197/223 scanner mutants (26 unviable)
+  and 64/64 in the second selection. It then **failed** `cargo deny`:
+  `serde_json` 1.0.154, RUSTSEC-2026-0649/-0650/-0659. The lock update in
+  `3dcbcda` (1.0.157) must still pass the real gate. A failed baseline gate
+  is never evidence for a release.
 
-| Local lane | Cold / warm median wall (s) | Result (three pairs each) |
-|---|---:|---|
-| Tauten workspace check | 22.48 / 4.39 | pass |
-| Strop layer script (both workspaces) | 75.42 / 55.02 | pass; allowlisted scope only, not every finding |
-| Gripsack's two tier checks together | 87.49 / 16.57 | pass |
-| Gripsack full-level record read | 1.19 / 1.10 | pass; 59 claims |
+## Local-only costs
 
-## PR and release paths
-
-- Tauten ordinary gate: [`tauten-gate.sh`](tauten-gate.sh) from the pinned
-  disposable clone, after `docker compose --profile build build tools`.
-  The primed tools image is outside the timer. Three fresh Compose projects'
-  worth of cache volumes (cold) and immediate repeat (warm); remove volumes
-  between pairs, never prune a shared builder. Docker Engine 29.10.1,
-  Compose v5.8.1, four CPU quota, 6 GiB. Wall includes invocation and
-  teardown of the run container; CPU comes from its cgroup v2 `usage_usec`,
-  not from timing the Docker client. Stops on a failing gate.
-- Tauten full proof leg: [`tauten-proofs.sh`](tauten-proofs.sh) from the same
-  pin, four CPUs and 8 GiB. Timings exclude pulling the pinned image. The
-  service starts with image-provided dependencies every time; it does **not**
-  persist the prior Lean build. First/repeat describes that policy; don't
-  infer a persistent warm-target speedup.
-- Strop release qualifier: `taskset -c 8-11 /usr/bin/time -f '%e %U %S %x'
-  sh .github/scripts/release-local.sh qualify 0.81.0`. [Raw refusals](strop-qualify.csv):
-  fresh command then repeat, three pairs. The [required CI run](https://github.com/stropdev/strop/actions/runs/48377115984)
-  on this source was cancelled. **No release qualification time was observed**;
-  bypassing its check to collect a number would time a different policy.
-- [Adopter Compose collector](adopter-compose.py): `taskset -c 12-15 python3
-  adopter-compose.py PROJECT CLONE NEW_OUTPUT_DIR`. This runs Gripsack's
-  listed pilot gate commands (not Buildbot queueing or promotion), and Strop's
-  `qualify 0.81.0` on `9718bd1e1e66224156ebdeee25382039046f87b8`, a green CI
-  pin with the same CI workflow as the cancelled pin. Each pair gets its own
-  BuildKit worker and four-CPU affinity, 6 GiB per container. The CPU columns
-  separate the host CLI subprocess tree from the worker and services' cgroups;
-  they exclude Docker daemon overhead. No shared-builder pruning or public
-  status updates. Failed commands stop the run.
-- The Strop Windows lane and remaining project-wide PR/RC success costs have
-  no completed three-pair baseline in this log yet. Do not rank schedules
-  for #136 using this partial data or add parallel-job durations as wall time.
+No cold/warm matrix. Never repeat a gate simply because it ran outside
+GitHub Actions: prefer its existing CI receipt. Where only a local gate can
+answer the question, record its commit, command, `uptime` (1/5/15-minute
+load), CPU cap, nice value, exit and approximate duration **once**. Docker's
+client affinity/niceness does not cap the container: apply the cap and
+scheduling priority to the work itself. Do not overlap heavy jobs. Historical
+context, not a new sample: the [Tauten D2 trial](../../STATUS.md) took about
+1–2 min for ship with zero or one mutant re-run; that does not time a broad
+recalibration or a plan.
 
 ## Negative rehearsals
 
-[Executable commands](rehearse.py) · [transcripts](rehearsal.txt).
-`python3 rehearse.py /path/to/tauten /path/to/gripsack` with the pinned CLI on
-PATH. Uses additional disposable clones without remotes and a `touch` marker
-in place of submission. Tauten uses `c2e9f774`, a **full** record, so a
-pre-existing level failure cannot explain the negative. Each case first
-requires the clean scoped check and full-record check to pass.
+[Commands](rehearse.py) · [transcripts](rehearsal.txt).
+`python3 rehearse.py /path/to/tauten /path/to/gripsack` with the pinned
+0.9.1 CLI on PATH. Disposable clones without remotes, a `touch` marker in
+place of submission. Tauten uses `c2e9f774`, a full record, so a pre-existing
+level failure cannot explain the negative. Each control first checks that the
+clean scoped check and full-record check pass.
 
 - Tauten: disable overflow checks → TAU-H001. Gripsack: remove `sha2` from
   the manifest crate's closed dependency list → TAU-T003.
-- Carry the original record into a commit changing the gate script: fails
-  freshness, 0/76 (Tauten) and 0/59 (Gripsack), though still full.
-- Change only the README: full record **still passes**. Comparing the
-  candidate to the SHA qualified before the edit rejects both. No marker,
-  registry upload, remote tag, draft release, or release asset in any case.
+- Carry the record into a commit changing the gate script: freshness fails,
+  0/76 (Tauten) and 0/59 (Gripsack), though still full.
+- Change only the README: the full record **still passes**. Comparing the
+  candidate with the SHA qualified before the edit rejects both. No marker,
+  registry upload, remote tag, draft release or asset in any case.
 
-Separately `python3 scripts/test_release_workflow.py` exercises the checked-in
-job graph and plants missing edges and status overrides. Replacing just the
-`publish.if` expression in a copy of the actual YAML by `always()` makes
-`ReleaseWorkflow.test_checked_in_graph` fail, exit 1. This tests the workflow
-declaration; no local script claims to emulate the GitHub Actions scheduler.
+`python3 scripts/test_release_workflow.py` checks the real job graph and
+plants missing dependencies and status overrides. Replacing `publish.if`
+with `always()` makes the checked-in-graph test fail, exit 1. No local script
+claims to emulate the GitHub Actions scheduler.
