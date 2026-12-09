@@ -37,3 +37,13 @@ strop,layers,3,cold,85.829,57.696,0
 strop,layers,3,warm,120.975,63.835,0
 gripsack,tier-checks,1,cold,87.486,102.329,0
 gripsack,tier-checks,1,warm,19.366,10.179,0
+gripsack,tier-checks,2,cold,114.659,98.298,0
+gripsack,tier-checks,2,warm,16.565,10.733,0
+gripsack,tier-checks,3,cold,62.211,94.782,0
+gripsack,tier-checks,3,warm,12.231,9.219,0
+gripsack,record,1,cold,2.745,0.907,0
+gripsack,record,1,warm,1.071,1.070,0
+gripsack,record,2,cold,1.093,1.092,0
+gripsack,record,2,warm,1.097,1.096,0
+gripsack,record,3,cold,1.185,1.106,0
+gripsack,record,3,warm,1.719,1.081,0

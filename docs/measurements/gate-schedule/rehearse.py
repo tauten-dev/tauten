@@ -54,7 +54,7 @@ def rehearse(root, source, pin, kind):
         elif control == 'other-record':
             path = repo / 'proofs/gate.sh'
             commit(repo, path, path.read_text() + '\n# changed gate control\n')
-            argv, reason = record, 'fresh: '
+            argv, reason = record, 'fresh: NOT MET (0 of '
         else:
             path = repo / 'README.md'
             commit(repo, path, path.read_text() + '\n')
@@ -66,8 +66,7 @@ def rehearse(root, source, pin, kind):
         out = subprocess.run(['sh', '-c', script, 'sh', str(marker), *argv], cwd=repo,
                              capture_output=True, text=True)
         text = out.stdout + out.stderr
-        if (out.returncode != 1 or marker.exists() or reason not in text or
-                (control == 'other-record' and 'fresh: ok' in text)):
+        if out.returncode != 1 or marker.exists() or reason not in text:
             raise SystemExit(f'{control}: wrong refusal {out.returncode}: {text}')
         detail = next((s.strip() for s in text.splitlines() if reason and reason in s), 'candidate SHA differs')
         print(f'  {control}: exit 1; marker absent; {detail}')

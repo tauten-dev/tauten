@@ -34,6 +34,13 @@ are noisy workstation samples, not latency promises. Nonzero exit is kept:
 at this Tauten pin the committed record has 215 carried results and is
 ship-level, so checking `--require-level full` **refuses by design**.
 
+| Local lane | Cold / warm median wall (s) | Result (three pairs each) |
+|---|---:|---|
+| Tauten workspace check | 22.48 / 4.39 | pass |
+| Strop layer script (both workspaces) | 75.42 / 55.02 | pass; allowlisted scope only, not every finding |
+| Gripsack's two tier checks together | 87.49 / 16.57 | pass |
+| Gripsack full-level record read | 1.19 / 1.10 | pass; 59 claims |
+
 ## PR and release paths
 
 - Tauten ordinary gate: [`tauten-gate.sh`](tauten-gate.sh) from the pinned
@@ -54,6 +61,15 @@ ship-level, so checking `--require-level full` **refuses by design**.
   fresh command then repeat, three pairs. The [required CI run](https://github.com/stropdev/strop/actions/runs/48377115984)
   on this source was cancelled. **No release qualification time was observed**;
   bypassing its check to collect a number would time a different policy.
+- [Adopter Compose collector](adopter-compose.py): `taskset -c 12-15 python3
+  adopter-compose.py PROJECT CLONE NEW_OUTPUT_DIR`. This runs Gripsack's
+  listed pilot gate commands (not Buildbot queueing or promotion), and Strop's
+  `qualify 0.81.0` on `9718bd1e1e66224156ebdeee25382039046f87b8`, a green CI
+  pin with the same CI workflow as the cancelled pin. Each pair gets its own
+  BuildKit worker and four-CPU affinity, 6 GiB per container. The CPU columns
+  separate the host CLI subprocess tree from the worker and services' cgroups;
+  they exclude Docker daemon overhead. No shared-builder pruning or public
+  status updates. Failed commands stop the run.
 - The Strop Windows lane and remaining project-wide PR/RC success costs have
   no completed three-pair baseline in this log yet. Do not rank schedules
   for #136 using this partial data or add parallel-job durations as wall time.

@@ -38,7 +38,10 @@ def main(project, clone, results):
         stages = [(row['id'], row['argv']) for row in json.loads(pilot.read_text())['gates']]
     else:
         stages = [('qualify', ['sh', '.github/scripts/release-local.sh', 'qualify', '0.81.0'])]
-    cpus = ','.join(str(n) for n in sorted(os.sched_getaffinity(0)))
+    affinity = sorted(os.sched_getaffinity(0))
+    if affinity[-1] - affinity[0] != 3:
+        sys.exit('use four consecutive CPUs (also used for the BuildKit worker)')
+    cpus = f'{affinity[0]}-{affinity[-1]}'
     with (results / 'times.csv').open('w') as file:
         writer = csv.writer(file, lineterminator='\n')
         writer.writerow(('project', 'stage', 'pair', 'cache', 'wall_s', 'build_and_container_cpu_s', 'host_child_cpu_s', 'exit'))
@@ -55,14 +58,21 @@ def main(project, clone, results):
                        COMPOSE_FILE=f'{base}:{overlay}', BUILDKIT_PROGRESS='plain',
                        GH_REPO={'strop': 'stropdev/strop', 'gripsack': 'gripsack-dev/gripsack'}[project])
             run(['docker', 'buildx', 'create', '--name', name, '--driver', 'docker-container',
-                 '--driver-opt', f'cgroup-parent={group}', '--driver-opt', f'cpuset-cpus={cpus}',
+                 '--driver-opt', f'cpuset-cpus={cpus}',
                  '--driver-opt', 'memory=6g', '--driver-opt', 'default-load=true'])
             try:
                 run(['docker', 'buildx', 'inspect', '--bootstrap', name])
-                # The builder keeps the slice alive across short-lived services.
-                stat = Path('/sys/fs/cgroup') / group / 'cpu.stat'
+                # With Docker's systemd driver the BuildKit container has its
+                # own scope. Read the whole scope (including build steps), not
+                # just its init process. Keep the services' slice alive even
+                # when individual --rm containers disappear.
+                cid = run(['docker', 'inspect', '--format', '{{.Id}}', f'buildx_buildkit_{name}0'], capture_output=True).stdout.strip()
+                root = Path('/sys/fs/cgroup')
+                stats = (root / 'system.slice' / f'docker-{cid}.scope' / 'cpu.stat', root / group / 'cpu.stat')
+                run(['docker', 'run', '-d', '--rm', '--name', name, '--cgroup-parent', group,
+                     '--memory=32m', '--cpuset-cpus', cpus, 'tauten-tools:local', 'sleep', 'infinity'])
                 def usage():
-                    return int(dict(line.split() for line in stat.read_text().splitlines())['usage_usec'])
+                    return sum(int(dict(line.split() for line in stat.read_text().splitlines())['usage_usec']) for stat in stats)
                 for state in ('cold', 'warm'):
                     for stage, argv in stages:
                         before, host, start = usage(), cpu(), time.monotonic()
@@ -78,6 +88,7 @@ def main(project, clone, results):
                 try:
                     run(compose + ['--profile', '*', 'down', '-v', '--rmi', 'local'], env=env)
                 finally:
+                    subprocess.run(['docker', 'rm', '-f', name], capture_output=True)
                     run(['docker', 'buildx', 'rm', name])
 
 
