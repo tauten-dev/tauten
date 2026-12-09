@@ -22,6 +22,12 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
 - The acceptance gate for any proposal: it is general across projects, it is
   decided by the proved kernel or the compiler (honest labels otherwise), and
   it fits the vision. No narrow checks that cannot be proved.
+- Heavy runs share one workstation with other sessions. Never run more
+  than one heavy job (proofs, cargo-mutants, adopter builds) at a time;
+  cap it at half the cores (`taskset`/`--cpus`) under `nice`, and check
+  `uptime` first. Measure costs from existing CI history before running
+  anything locally; one local sample is enough unless an issue says
+  otherwise (owner, 2026-12-09).
 - Adopter repositories (Strop, Gripsack) are under heavy development: do
   not open pull requests there. Rehearse in a disposable copy and file an
   issue in that project's tracker, labelled `tauten`, with the finding or
