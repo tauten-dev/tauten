@@ -13,7 +13,6 @@ supersedes: []
 superseded_by: []
 blocked_on:
   - "the step 1 report on https://github.com/tauten-dev/tauten/issues/126 (calibration on three projects)"
-  - "owner questions 1 to 4 below"
 ---
 
 # RFC: Test-suite mutation testing with a per-tier policy
@@ -261,6 +260,8 @@ otherwise.
 
 ## Unresolved questions
 
+Questions 1 to 4 were answered by the owner on 2026-12-09: each takes the proposed answer (a new public `ghcr.io/tauten-dev/tools` image; a default policy per tier; an unlisted timeout fails; tauten's own gate moves onto the command). Questions 5 and 6 wait for step 1.
+
 1. **Owner:** a new public package `ghcr.io/tauten-dev/tools` (proposed), or
    cargo-mutants in the proofs image at the cost of one recalibration for
    every adopter?
@@ -283,3 +284,4 @@ otherwise.
 - 2026-12-09: drafted at the triage of #127 (Fable, under the owner's
   delegation for triage). Not accepted: only the owner accepts an RFC.
   Sequenced after the calibration of #126 step 1.
+- 2026-12-09: owner answered questions 1 to 4 with the proposed answers. Stays draft until the step 1 report amends it; then the owner accepts or rejects.
