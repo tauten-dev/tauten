@@ -19,10 +19,9 @@ blocked_on:
 
 Covers [#126](https://github.com/tauten-dev/tauten/issues/126), investigation
 3 of the qualification-gates epic
-[#127](https://github.com/tauten-dev/tauten/issues/127). Drafted at the
-2026-12-09 triage, before the calibration of step 1 has run: the numbers in
-"Evidence and tests" are the ones known today, and step 1 amends this file
-before the owner is asked to decide.
+[#127](https://github.com/tauten-dev/tauten/issues/127). Step 1 measures
+cargo-mutants as it exists; it does not implement the image, command or
+policy proposed here.
 
 ## Summary
 
@@ -159,10 +158,14 @@ here, proved first, and the RFC returns to the owner.
 ## Design
 
 **Key.** Crate, file, enclosing function and the mutation's description,
-without line and column, so that an unrelated edit does not move it. Two
-mutants can share a key (two `>` in one function); the entry carries a
-count, as a baseline entry does. Step 1 measures how often that happens and
-whether keys survive ordinary edits.
+without line and column, so that an unrelated line insertion does not move
+it. The original proposal counted sites with the same key as a baseline
+entry does. That hides a demonstrated swap: in Strop's `same_resource`,
+two different sites trade places as survivors of `&& → ||` without changing
+the key *or its count*. Do not describe that representation as identifying
+each mutant. Before implementation, decide how to distinguish colliding
+sites (for example a reviewed source anchor), or decline to admit an
+ambiguous allowance. No new matching rule is accepted or proved here.
 
 **The list.** `tauten-mutants.json`, version 1, at the workspace root:
 entries of crate, file, function, mutation, count, an optional `reason` and
@@ -223,18 +226,30 @@ A project that keeps a plain cargo-mutants lane loses nothing.
 
 ## Evidence and tests
 
-Known today:
+Historical measurements (not repeated observations on the step 1 candidates):
 
 - tauten: the scanner mutation gate, zero survivors with listed
   equivalents; 285 mutants took most of a 55-minute gate at 0.6.0.
 - Strop: 183 of 1,015 viable kernel mutants survive, about 11 minutes at
   four jobs; 7 of 44 in the bridge.
 
-Step 1 of #126 adds, on Strop, Gripsack and tauten: the smallest assertion
-that kills a named survivor; cost by selection (changed lines, changed
-crates, full, sharded), cold and warm, at one CPU cap; a tests-only
-weakening; the swap case; key collisions and key stability; and the split
-of missed, equivalent, unviable and timed-out mutants.
+[Step 1 measurements and raw observations](../dry-runs/mutation-calibration-2026-12-09.md):
+Strop's `deepest → None` and Gripsack's `cooldown::replace → false` both
+survived the pinned package suites. In each copy, one assertion caught
+the named mutant; changing only that test to ignore the result let it
+survive again. Changed-line selection of the test-only edit ran nothing
+and returned 0. Offer a line scan at most as optional feedback, not as the
+verdict on a changed package.
+
+In two Gripsack test variants the entire `cooldown.rs` inventory was run:
+five sites tested, two missed in each. One miss was shared, one fixed,
+one new. The per-package count on this selection is unchanged; the keyed
+survivor multiset is not. Location-free keys are far from unique in all
+three inventories (177 shared keys in Strop's kernel, 177 in Gripsack's,
+128 in tauten-check). Counting sites per key is not the same as
+identifying sites. A 20-second pilot deadline also expired on *unmutated*
+tauten tests twice; this is neither a timeout of a mutant nor evidence of
+nontermination.
 
 Fixtures to add with the implementation: a new survivor in a `strict` and
 in a `ratchet` crate; the swap; a stale entry; a listed and an unlisted
