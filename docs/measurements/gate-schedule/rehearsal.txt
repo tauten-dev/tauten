@@ -1,0 +1,16 @@
+crates c2e9f774bf2ea7edc9ba33bb8895e46b574287d9
+  cargo tauten proofs --check-record --require-level full => 0: level: ok (requires full)
+  failing-check: exit 1; marker absent; error[TAU-H001]: release builds do not check integer overflow: set `overflow-checks = true` under `[profile.release]` in the workspace Cargo.toml, with no override setting it to false
+  cargo tauten proofs --check-record --require-level full => 0: level: ok (requires full)
+  other-record: exit 1; marker absent; conserved: ok    fresh: NOT MET (0 of 76 claims)    proved: ok
+  cargo tauten proofs --check-record --require-level full => 0: level: ok (requires full)
+  cargo tauten proofs --check-record --require-level full => 0: level: ok (requires full)
+  other-sha: exit 1; marker absent; candidate SHA differs
+binary c4916bc4c1fd182f8df8cc4600d87c52401cd621
+  cargo tauten proofs --check-record --require-level full => 0: level: ok (requires full)
+  failing-check: exit 1; marker absent; error[TAU-T003]: core crate `gripsack-manifest` depends on `sha2` ([dependencies]), which is not in its `allowed-deps`
+  cargo tauten proofs --check-record --require-level full => 0: level: ok (requires full)
+  other-record: exit 1; marker absent; conserved: ok    fresh: NOT MET (0 of 59 claims)    proved: ok
+  cargo tauten proofs --check-record --require-level full => 0: level: ok (requires full)
+  cargo tauten proofs --check-record --require-level full => 0: level: ok (requires full)
+  other-sha: exit 1; marker absent; candidate SHA differs

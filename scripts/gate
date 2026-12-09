@@ -21,6 +21,9 @@ fi
 
 step() { printf '\n== %s\n' "$*"; }
 
+step "release workflow: publication needs both gates on a tag (#135)"
+python3 scripts/test_release_workflow.py
+
 step "format"
 cargo fmt --all --check
 
