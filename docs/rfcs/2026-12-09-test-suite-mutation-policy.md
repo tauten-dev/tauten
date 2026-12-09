@@ -275,7 +275,7 @@ otherwise.
 
 ## Unresolved questions
 
-Questions 1 to 4 were answered by the owner on 2026-12-09: each takes the proposed answer (a new public `ghcr.io/tauten-dev/tools` image; a default policy per tier; an unlisted timeout fails; tauten's own gate moves onto the command). Questions 5 and 6 wait for step 1.
+Questions 1 to 4 were answered by the owner on 2026-12-09: each takes the proposed answer (a new public `ghcr.io/tauten-dev/tools` image; a default policy per tier; an unlisted timeout fails; tauten's own gate moves onto the command). The observations below address questions 5 and 6; quiet-host costs and the timeout recommendation are still outstanding.
 
 1. **Owner:** a new public package `ghcr.io/tauten-dev/tools` (proposed), or
    cargo-mutants in the proofs image at the cost of one recalibration for
@@ -289,10 +289,24 @@ Questions 1 to 4 were answered by the owner on 2026-12-09: each takes the propos
    default.
 4. **Owner:** does tauten's own gate move onto the command (proposed), so
    that the first user is in this repository?
-5. From step 1: is selecting changed lines offered at all; the default
-   timeout; whether keys without line and column are stable enough, or an
-   entry needs a second anchor.
-6. From step 1: does the no-fit exit apply?
+5. **Selection, deadlines and identity (step 1 evidence to date):** offer
+   changed-line selection only as advisory feedback. It selected no production
+   mutants for a tests-only weakening that made a named mutant survive in
+   each project. Do not derive a fixed default timeout from the concurrent
+   pilots: a deadline on unmutated code is an inconclusive run, not a kill.
+   Revisit the default after the serial measurements. Location-free keys
+   survived the unrelated line shifts but are not unique. Strop's three
+   `same_resource` sites shared a key: after changing only the test, a
+   different pair survived with the same key and count. Do not grandfather
+   ambiguous sites by count; refuse that debt unless a discriminator can
+   be calibrated. This experiment did not validate a second anchor.
+6. **List-only no-fit exit:** not supported for the proposed core ratchet.
+   `exclude_re` plus zero unlisted survivors can serve a small, reviewed
+   strict list. It does not test whether an excluded site still exists or
+   whether an allowance now hides a different survivor. Neither counting by
+   crate nor counting by the proposed key resolved the planted swaps. This
+   does not establish the maintenance cost of hundreds of reviewed exceptions,
+   or authorize implementing a command. The owner decides after step 1.
 
 ## Decision log
 
