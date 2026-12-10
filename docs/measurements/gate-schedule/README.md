@@ -57,10 +57,14 @@ GitHub Actions: prefer its existing CI receipt. Where only a local gate can
 answer the question, record its commit, command, `uptime` (1/5/15-minute
 load), CPU cap, nice value, exit and approximate duration **once**. Docker's
 client affinity/niceness does not cap the container: apply the cap and
-scheduling priority to the work itself. Do not overlap heavy jobs. Historical
-context, not a new sample: the [Tauten D2 trial](../../STATUS.md) took about
-1–2 min for ship with zero or one mutant re-run; that does not time a broad
-recalibration or a plan.
+scheduling priority to the work itself. Do not overlap heavy jobs. No further
+local observations are required for #135. For a ship run needing full
+recalibration, budget **hours**: `gh run list -w release.yml` and the
+`proofs / proofs` job rows in `actions.csv` show 9,710 s at v0.9.1
+(run 47529064443), 11,485 s at v0.8.0 (47433797007), and 7,183 s at
+v0.7.0 (47329888792). Those jobs run full proofs, not the incremental
+ship planner. With reuse the historical [D2 trial](../../STATUS.md) took
+about 1–2 min with zero or one mutant re-run.
 
 ## Negative rehearsals
 
