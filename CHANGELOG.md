@@ -1,10 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-10)
 
 - [When to run what](docs/ADOPTING.md#when-to-run-what): local, PR, scheduled
   and release checks, the limits of proof reuse, and qualification recipes
-  for workspaces and binary releases (#135).
+  for workspaces and binary releases (#135). The gate checks that the release
+  workflow cannot publish if qualification failed or was skipped.
+- [Test-suite mutation calibration](docs/dry-runs/mutation-calibration-2026-12-09.md)
+  (#126, step 1): changed-line selection missed weakened tests, and counting
+  survivors per location-free key hid a swap. The policy remains a draft;
+  this release adds neither a tools image nor a `cargo tauten mutants` command.
 
 ## 0.9.1 (2026-12-05)
 

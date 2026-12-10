@@ -1,11 +1,20 @@
 # Status
 
-Updated 2026-12-05. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
+Updated 2026-12-10. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
 0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2, 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0 (without `cargo-tauten`) and 0.9.1 are on crates.io; the site is at tauten.dev. Benchmark: no
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
+
+## 0.10.0 (2026-12-10)
+
+- **Qualification before publication: exercised** (#135). [Gate schedule,
+  cost evidence and negative rehearsals](measurements/gate-schedule/README.md).
+- **Test-suite calibration: exercised**, not proved (#126 step 1). The
+  [three-project report](dry-runs/mutation-calibration-2026-12-09.md) names
+  the tests that kill each mutant and the survivor swaps a count misses.
+  The mutation-policy RFC is still a draft for the owner.
 
 ## 0.9.1 (2026-12-05)
 

@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "tauten-check-kernel"
-version = "0.9.1"
+version = "0.10.0"
 
 [[package]]
 name = "tauten-scenarios"
