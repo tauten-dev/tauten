@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- [When to run what](docs/ADOPTING.md#when-to-run-what): local, PR, scheduled
+  and release checks, the limits of proof reuse, and qualification recipes
+  for workspaces and binary releases (#135).
+
 ## 0.9.1 (2026-12-05)
 
 0.9.0 with a release fix; nothing else changed. `cargo-tauten` 0.9.0 was

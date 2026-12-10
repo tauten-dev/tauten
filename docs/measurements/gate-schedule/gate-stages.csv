@@ -1,0 +1,89 @@
+run_id,stage,seconds
+47478841978,format,0
+47478841978,build,33
+47478841978,tests (unit + fixture suite),58
+47478841978,"playground: scenario runner tests (executable property playground, #103)",125
+47478841978,api docs: rustdoc builds every crate without warnings (#65),10
+47478841978,self-check: tauten's own profile on tauten,18
+47478841978,generated files: docs/RULES.md and tauten's shipped claims are current,0
+47478841978,benchmark tasks: admission criteria (reference/null/sloppy agents),195
+47478841978,scanner mutation gate: every mutant of the fact extraction is killed (T7),3209
+47478841978,packages: every published crate packages and builds from its tarball,29
+47478841978,"dependencies: licenses, advisories, sources",1
+47460622357,format,0
+47460622357,build,40
+47460622357,tests (unit + fixture suite),81
+47460622357,"playground: scenario runner tests (executable property playground, #103)",165
+47460622357,api docs: rustdoc builds every crate without warnings (#65),12
+47460622357,self-check: tauten's own profile on tauten,22
+47460622357,generated files: docs/RULES.md and tauten's shipped claims are current,0
+47460622357,benchmark tasks: admission criteria (reference/null/sloppy agents),220
+47460622357,scanner mutation gate: every mutant of the fact extraction is killed (T7),4057
+47460622357,packages: every published crate packages and builds from its tarball,35
+47460622357,"dependencies: licenses, advisories, sources",1
+46068244198,format,0
+46068244198,build,29
+46068244198,tests (unit + fixture suite),40
+46068244198,api docs: rustdoc builds every crate without warnings (#65),10
+46068244198,self-check: tauten's own profile on tauten,25
+46068244198,generated files: docs/RULES.md and tauten's shipped claims are current,0
+46068244198,benchmark tasks: admission criteria (reference/null/sloppy agents),195
+46068244198,scanner mutation gate: every mutant of the fact extraction is killed (T7),1416
+46068244198,packages: every published crate packages and builds from its tarball,27
+46068244198,"dependencies: licenses, advisories, sources",1
+46059418816,format,0
+46059418816,build,28
+46059418816,tests (unit + fixture suite),38
+46059418816,api docs: rustdoc builds every crate without warnings (#65),10
+46059418816,self-check: tauten's own profile on tauten,24
+46059418816,generated files: docs/RULES.md and tauten's shipped claims are current,0
+46059418816,benchmark tasks: admission criteria (reference/null/sloppy agents),189
+46059418816,scanner mutation gate: every mutant of the fact extraction is killed (T7),1396
+46059418816,packages: every published crate packages and builds from its tarball,27
+46059418816,"dependencies: licenses, advisories, sources",1
+44997531528,format,0
+44997531528,build,28
+44997531528,tests (unit + fixture suite),40
+44997531528,api docs: rustdoc builds every crate without warnings (#65),10
+44997531528,self-check: tauten's own profile on tauten,24
+44997531528,generated files: docs/RULES.md and tauten's shipped claims are current,0
+44997531528,benchmark tasks: admission criteria (reference/null/sloppy agents),192
+44997531528,scanner mutation gate: every mutant of the fact extraction is killed (T7),1432
+44997531528,packages: every published crate packages and builds from its tarball,27
+44997531528,"dependencies: licenses, advisories, sources",1
+44992950620,format,0
+44992950620,build,26
+44992950620,tests (unit + fixture suite),36
+44992950620,api docs: rustdoc builds every crate without warnings (#65),9
+44992950620,self-check: tauten's own profile on tauten,22
+44992950620,generated files: docs/RULES.md and tauten's shipped claims are current,0
+44992950620,benchmark tasks: admission criteria (reference/null/sloppy agents),182
+44992950620,scanner mutation gate: every mutant of the fact extraction is killed (T7),1372
+44992950620,packages: every published crate packages and builds from its tarball,25
+44992950620,"dependencies: licenses, advisories, sources",1
+44962943631,format,0
+44962943631,build,38
+44962943631,tests (unit + fixture suite),58
+44962943631,self-check: tauten's own profile on tauten,34
+44962943631,generated files: docs/RULES.md and tauten's shipped claims are current,0
+44962943631,benchmark tasks: admission criteria (reference/null/sloppy agents),259
+44962943631,scanner mutation gate: every mutant of the fact extraction is killed (T7),2211
+44962943631,packages: every published crate packages and builds from its tarball,38
+44962943631,"dependencies: licenses, advisories, sources",1
+44937669669,format,0
+44937669669,build,38
+44937669669,tests (unit + fixture suite),53
+44937669669,self-check: tauten's own profile on tauten,33
+44937669669,generated files: docs/RULES.md and tauten's shipped claims are current,0
+44937669669,benchmark tasks: admission criteria (reference/null/sloppy agents),266
+44937669669,scanner mutation gate: every mutant of the fact extraction is killed (T7),1927
+44937669669,packages: every published crate packages and builds from its tarball,37
+44937669669,"dependencies: licenses, advisories, sources",0
+44862732637,format,0
+44862732637,build,22
+44862732637,tests (unit + fixture suite),31
+44862732637,self-check: tauten's own profile on tauten,20
+44862732637,generated files: docs/RULES.md and tauten's shipped claims are current,0
+44862732637,benchmark tasks: admission criteria (reference/null/sloppy agents),178
+44862732637,scanner mutation gate: every mutant of the fact extraction is killed (T7),1287
+44862732637,"dependencies: licenses, advisories, sources",1
