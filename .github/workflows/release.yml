@@ -112,6 +112,10 @@ jobs:
           grep -q "^cargo-tauten ${version} (commit ${GITHUB_SHA}, Rust ${toolchain})$" dist/version.txt
           (cd dist && sha256sum "${asset}.tar.gz" cargo-tauten > SHA256SUMS && cat SHA256SUMS)
           printf '%s\n' "$toolchain" > dist/toolchain.txt
+      - name: Rehearse the public tools image without publishing
+        run: |
+          docker build -f docker/Dockerfile --target published -t tauten-tools:rehearsal dist
+          docker run --rm tauten-tools:rehearsal sh -ec 'cargo tauten mutants --help && cargo mutants --version && cargo deny --version && cargo clippy --version && prlimit --version'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cargo-tauten-release
@@ -120,6 +124,36 @@ jobs:
             dist/SHA256SUMS
             dist/toolchain.txt
           if-no-files-found: error
+
+  # Disabled until the owner approves the first GHCR push and enables this
+  # repository variable. workflow_dispatch is always non-publishing.
+  tools-image:
+    needs: [gate, proofs, binary]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.TAUTEN_PUBLISH_TOOLS == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cargo-tauten-release
+          path: dist
+      - name: Build from the qualified release artifact and push the version tag
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          tar -xzf cargo-tauten-*-x86_64-unknown-linux-musl.tar.gz cargo-tauten
+          sha256sum -c SHA256SUMS
+          image="ghcr.io/tauten-dev/tools:${GITHUB_REF_NAME#v}"
+          docker build --target published -f ../docker/Dockerfile -t "$image" .
+          docker run --rm "$image" cargo tauten mutants --help
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
 
   # After crates.io publishing: the GitHub release for the tag, with the
   # binary, SHA256SUMS and the Rust toolchain the Clippy profile was

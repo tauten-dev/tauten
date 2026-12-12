@@ -21,13 +21,14 @@ class ReleaseWorkflow(unittest.TestCase):
         for name, prerequisites, condition in (
             ('publish', {'gate', 'proofs'}, TAG_ONLY),
             ('binary', {'gate', 'proofs'}, None),
+            ('tools-image', {'gate', 'proofs', 'binary'}, TAG_ONLY + " && vars.TAUTEN_PUBLISH_TOOLS == 'true'"),
             ('github-release', {'publish', 'binary'}, TAG_ONLY),
             ('rehearse', {'gate', 'proofs', 'binary'}, "github.event_name == 'workflow_dispatch'"),
         ):
             job = jobs[name]
             self.assertEqual(set(job['needs']), prerequisites, name)
             self.assertEqual(job.get('if'), condition, name)
-        for name in ('gate', 'proofs', 'publish', 'binary', 'github-release'):
+        for name in ('gate', 'proofs', 'publish', 'binary', 'github-release', 'tools-image'):
             self.assertIs(jobs[name].get('continue-on-error', False), False, name)
         self.assertEqual(jobs['proofs']['uses'], './.github/workflows/proofs.yml')
 
@@ -35,7 +36,7 @@ class ReleaseWorkflow(unittest.TestCase):
         self.check_graph(self.jobs)
 
     def test_plant_status_override(self):
-        for name in ('publish', 'github-release', 'binary'):
+        for name in ('publish', 'github-release', 'binary', 'tools-image'):
             with self.subTest(name=name):
                 changed = copy.deepcopy(self.jobs)
                 changed[name]['if'] = 'always()'
