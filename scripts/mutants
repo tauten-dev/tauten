@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
-# Mutation testing: every surviving mutant in the pure analysis crate is a
-# missing test. Output goes to the target volume (checkout is read-only).
+# The scanner gate uses the adopter command. scripts/gate owns its two
+# selections; .cargo/mutants.toml still owns the reviewed exclusions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out="${CARGO_TARGET_DIR:-target}/mutants"
-# Each parallel job must build in its own copy's target directory: with the
-# image's shared CARGO_TARGET_DIR, jobs would test each other's binaries.
-unset CARGO_TARGET_DIR
-cargo mutants --cargo-arg=--locked --package tauten-check --output "$out" "$@"
+exec cargo run --locked --quiet -p cargo-tauten -- tauten mutants --package tauten-check "$@"
