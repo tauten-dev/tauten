@@ -16,8 +16,12 @@ impl std::str::FromStr for Shard {
     type Err = String;
     fn from_str(s: &str) -> Result<Self, String> {
         let (k, n) = s.split_once('/').ok_or("expected zero-based k/n")?;
-        let part = k.parse().map_err(|_| "expected numeric k")?;
-        let total = n.parse().map_err(|_| "expected positive n")?;
+        let part = k
+            .parse()
+            .map_err(|e| format!("invalid shard index {k}: {e}"))?;
+        let total = n
+            .parse()
+            .map_err(|e| format!("invalid shard count {n}: {e}"))?;
         if part >= total {
             return Err("expected 0 <= k < n".into());
         }
