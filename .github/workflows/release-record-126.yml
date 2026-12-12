@@ -1,0 +1,52 @@
+# Temporary release engineering branch only. Never merged or used as the
+# full proofs / tag gate. No write credentials, publishing or tags.
+name: '0.10.1 candidate: record ship proofs'
+on:
+  push:
+    branches: [tauten-126-record-ci]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TAUTEN_PROOFS_CPUS: '2'
+      LEAN_NUM_THREADS: '2'
+      TAUTEN_MUTANT_JOBS: '1'
+      IMAGE: ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd
+      CANDIDATE: df6261f6a3b3bd65293f2bca3619085429d457c1
+    steps:
+      - name: Make room on this disposable runner for the pinned proofs toolchain
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: df6261f6a3b3bd65293f2bca3619085429d457c1
+          persist-credentials: false
+      - name: Pull the pinned proofs image
+        env:
+          READ_PACKAGES: ${{ github.token }}
+        run: |
+          printf '%s' "$READ_PACKAGES" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker pull "$IMAGE"
+          docker logout ghcr.io
+      - name: Record the release candidate using the project gate
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          cargo build --locked -p cargo-tauten
+          target/debug/cargo-tauten tauten proofs --level ship
+          target/debug/cargo-tauten tauten proofs --check-record --require-level ship
+          for crate in tauten tauten-check-kernel; do
+            target/debug/cargo-tauten tauten proofs export --crate "$crate" > "$RUNNER_TEMP/$crate.json"
+            cp "$RUNNER_TEMP/$crate.json" "crates/$crate/claims.json"
+          done
+          target/debug/cargo-tauten tauten generated --only shipped-claims
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-release-record
+          if-no-files-found: error
+          path: |
+            proofs/claims.json
+            crates/tauten/claims.json
+            crates/tauten-check-kernel/claims.json
