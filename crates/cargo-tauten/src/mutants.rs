@@ -176,6 +176,12 @@ pub fn run(args: &Args) -> Result<ExitCode> {
             .with_context(|| format!("{name}: invalid tauten metadata"))?
             .unwrap_or_default();
         let policy = config.policy()?;
+        // Assign first, then narrow. Bisecting a shard with -p must not
+        // silently move the requested package to a different shard.
+        let belongs = args.shard.is_none_or(|s| s.contains(ordinal));
+        if policy.is_some() {
+            ordinal = ordinal.saturating_add(1);
+        }
         if !args.package.is_empty() && !args.package.iter().any(|n| n == name) || policy.is_none() {
             eprintln!("{name}: not run (off or not selected)");
             if policy.is_none() && args.package.iter().any(|n| n == name) {
@@ -187,8 +193,6 @@ pub fn run(args: &Args) -> Result<ExitCode> {
             eprintln!("{name}: not run (unchanged)");
             continue;
         }
-        let belongs = args.shard.is_none_or(|s| s.contains(ordinal));
-        ordinal = ordinal.saturating_add(1);
         if !belongs {
             eprintln!("{name}: not run (other shard)");
             continue;

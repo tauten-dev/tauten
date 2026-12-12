@@ -64,7 +64,23 @@ pub(super) fn changed(root: &Path, packages: &[&Package], base: &str) -> Result<
         .collect::<Result<_>>()?;
     let mut touched = BTreeSet::new();
     for path in diff.stdout.split(|b| *b == 0).filter(|b| !b.is_empty()) {
-        let path: PathBuf = root.join(std::str::from_utf8(path).context("non-UTF-8 changed path")?);
+        let relative = Path::new(std::str::from_utf8(path).context("non-UTF-8 changed path")?);
+        if relative.starts_with(".cargo")
+            || matches!(
+                relative.to_str(),
+                Some(
+                    "Cargo.toml"
+                        | "Cargo.lock"
+                        | "tauten-mutants.json"
+                        | "rust-toolchain"
+                        | "rust-toolchain.toml"
+                )
+            )
+        {
+            touched.extend(packages.iter().map(|p| p.name.to_string()));
+            break;
+        }
+        let path: PathBuf = root.join(relative);
         if let Some((_, name)) = dirs
             .iter()
             .filter(|(d, _)| path.starts_with(d))

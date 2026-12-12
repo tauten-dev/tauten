@@ -83,6 +83,11 @@ pub fn admitted(controls: &[bool]) -> bool {
     control::admit(&required, &observed)
 }
 
+fn permitted(policy: Policy, e: &Entry) -> bool {
+    policy != Policy::Strict
+        || e.kind != Kind::Debt && e.reason.as_deref().is_some_and(|r| !r.trim().is_empty())
+}
+
 /// `sites` and `listed` are for one crate. `full` concerns its opted-in
 /// scope, not whether other crates in the workspace were selected.
 pub fn judge(
@@ -94,9 +99,7 @@ pub fn judge(
     let mut report = Report::default();
     let mut budget = BTreeMap::new();
     for e in listed {
-        if policy == Policy::Strict
-            && (e.kind == Kind::Debt || e.reason.as_deref().is_none_or(|r| r.trim().is_empty()))
-        {
+        if !permitted(policy, e) {
             report.problems.push(format!(
                 "strict crate requires a reason and forbids debt: {:?}",
                 e.key
@@ -120,8 +123,7 @@ pub fn judge(
         let allowance = budget.get_mut(key);
         let listed = allowance.as_ref().map(|(e, _)| *e);
         let compatible = listed.is_some_and(|e| {
-            !(e.kind == Kind::Equivalent && *outcome == Outcome::Timeout
-                || e.kind == Kind::Debt && policy == Policy::Strict)
+            permitted(policy, e) && !(e.kind == Kind::Equivalent && *outcome == Outcome::Timeout)
         });
         if allowance.is_some_and(|(_, left)| {
             ratchet::take(
@@ -244,6 +246,19 @@ mod tests {
                 .problems
                 .is_empty()
         );
+    }
+    #[test]
+    fn strict_allowance_needs_a_nonempty_reason_to_spend() {
+        let mut e = entry("m", Kind::Equivalent);
+        e.reason = Some(" ".into());
+        let r = judge(
+            Policy::Strict,
+            &[e],
+            &[site("m", Outcome::MissedMutant)],
+            true,
+        );
+        assert_eq!(r.accepted, 0);
+        assert!(!r.problems.is_empty());
     }
     #[test]
     fn combined_budget_grows_and_shrinks() {
