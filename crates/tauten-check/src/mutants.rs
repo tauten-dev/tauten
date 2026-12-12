@@ -5,55 +5,84 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use tauten_check_kernel::{control, ratchet};
 
+/// Stable across line shifts. Not necessarily unique among sites in a function.
 #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd, Deserialize, Serialize)]
 pub struct Key {
+    /// Cargo package name.
     #[serde(rename = "crate")]
     pub package: String,
+    /// Workspace-relative source path, as reported by cargo-mutants.
     pub file: String,
+    /// Enclosing function, or the empty string for an item outside one.
     pub function: String,
+    /// Operation description with only the location prefix removed.
     pub mutation: String,
 }
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
+/// The project's classification of a listed survivor.
 pub enum Kind {
+    /// Reviewer says the edit is observationally equivalent; may not time out.
     Equivalent,
+    /// May time out or complete without a test failure.
     Timeout,
+    /// Known test gap in a ratchet crate; timeout and miss share the budget.
     Debt,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+/// One reviewed allowance in the workspace's version 1 JSON list.
 pub struct Entry {
+    /// Which sites share this budget.
     #[serde(flatten)]
     pub key: Key,
+    /// Maximum number of surviving sites with this key.
     pub count: std::num::NonZeroU32,
+    /// How to interpret misses and timeouts.
     pub kind: Kind,
+    /// Project-owned explanation; mandatory in strict crates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Deserialize)]
+/// Per-mutant results of the test tool, distinct from the policy verdict.
 pub enum Outcome {
+    /// The mutated package's tests failed, including a crash.
     CaughtMutant,
+    /// The mutated package's tests passed.
     MissedMutant,
+    /// The deadline expired; not a kill.
     Timeout,
+    /// The edit did not build; no test of the suite.
     Unviable,
 }
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
+/// The effective policy of an opted-in crate.
 pub enum Policy {
+    /// Only reviewed equivalents and timeouts are allowed.
     Strict,
+    /// Debt may be budgeted, per key.
     Ratchet,
 }
 
 #[derive(Debug, Default)]
+/// What one selected crate's tests and allowance comparison showed.
 pub struct Report {
+    /// Mutants killed by the tests.
     pub caught: usize,
+    /// Mutants for which the tests passed.
     pub missed: usize,
+    /// Mutants exceeding their deadline.
     pub timeout: usize,
+    /// Mutants that did not compile.
     pub unviable: usize,
+    /// Misses and timeouts that consumed a permitted allowance.
     pub accepted: usize,
+    /// Uncovered survivors, invalid allowances and stale list entries.
     pub problems: Vec<String>,
     /// Observed survivor multiset, retaining the listed kind and reason.
     pub entries: BTreeMap<Key, Entry>,
