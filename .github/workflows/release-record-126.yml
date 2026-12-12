@@ -1,6 +1,6 @@
 # Temporary release engineering branch only. Never merged or used as the
 # full proofs / tag gate. No write credentials, publishing or tags.
-name: '0.10.1 candidate: record ship proofs'
+name: '0.10.1 candidate: record full proofs'
 on:
   push:
     branches: [tauten-126-record-ci]
@@ -10,11 +10,8 @@ permissions:
 jobs:
   record:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 300
     env:
-      TAUTEN_PROOFS_CPUS: '2'
-      LEAN_NUM_THREADS: '2'
-      TAUTEN_MUTANT_JOBS: '1'
       IMAGE: ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd
       CANDIDATE: df6261f6a3b3bd65293f2bca3619085429d457c1
     steps:
@@ -35,8 +32,9 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
           cargo build --locked -p cargo-tauten
-          target/debug/cargo-tauten tauten proofs --level ship
-          target/debug/cargo-tauten tauten proofs --check-record --require-level ship
+          export TAUTEN_PROOFS_CPUS="$(nproc)"
+          target/debug/cargo-tauten tauten proofs --level full
+          target/debug/cargo-tauten tauten proofs --check-record --require-level full
           for crate in tauten tauten-check-kernel; do
             target/debug/cargo-tauten tauten proofs export --crate "$crate" > "$RUNNER_TEMP/$crate.json"
             cp "$RUNNER_TEMP/$crate.json" "crates/$crate/claims.json"
