@@ -60,6 +60,9 @@ cargo run --locked --quiet -p cargo-tauten -- tauten generated --only rules ship
 step "benchmark tasks: admission criteria (reference/null/sloppy agents)"
 scripts/bench-validate
 
+step "mutation runner: cap only the test process (#126)"
+python3 scripts/test_mutant_runner.py "${CARGO_TARGET_DIR:-target}/debug/cargo-tauten"
+
 step "scanner mutation gate: every mutant of the fact extraction is killed (T7)"
 # The proved kernel decides; these scanners produce its facts. Zero
 # surviving mutants; equivalent ones are listed with reasons in

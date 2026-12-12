@@ -5,6 +5,7 @@ mod clippy;
 mod draft;
 mod generated;
 mod init;
+mod mutants;
 mod obligations;
 mod output;
 mod persisted;
@@ -73,6 +74,8 @@ struct Select {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Test the Rust package suites against their committed survivor allowances.
+    Mutants(mutants::Args),
     /// Run structural checks and clippy with the profile for each crate's tier.
     Check {
         #[command(flatten)]
@@ -374,6 +377,7 @@ enum ProofsAction {
 fn run(cli: Cli) -> Result<ExitCode> {
     let profile = Profile::embedded().context("loading the embedded profile")?;
     match cli.command {
+        Command::Mutants(args) => mutants::run(&args),
         Command::Check {
             target,
             select,
