@@ -72,6 +72,17 @@ pub fn run(ws: &Loaded, write: bool) -> Result<()> {
         }
     }
     hardening(ws, write)?;
+    let list = ws.root().join("tauten-mutants.json");
+    if !list.try_exists()? {
+        println!(
+            "{:<28} empty survivor list; policy defaults from each tier",
+            "tauten-mutants.json"
+        );
+        if write {
+            use std::io::Write;
+            fs::File::create_new(&list)?.write_all(b"{\"version\": 1, \"entries\": []}\n")?;
+        }
+    }
     let agents = ws.root().join(AGENTS_FILE);
     let note = if agents.is_file() {
         "exists; left unchanged (`init --refresh-profile` rewrites it)"

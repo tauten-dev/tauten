@@ -77,6 +77,24 @@ mod init {
     }
 
     #[test]
+    fn survivor_list_is_opt_in_and_never_overwritten() {
+        let root = crate_with("mutants", "");
+        let list = root.join("tauten-mutants.json");
+        assert!(tauten(&["init"], &root).status.success());
+        assert!(!list.exists());
+        assert!(tauten(&["init", "--write"], &root).status.success());
+        let data: serde_json::Value =
+            serde_json::from_slice(&fs::read(&list).expect("list")).expect("JSON");
+        assert_eq!(data, serde_json::json!({"version":1,"entries":[]}));
+        fs::write(&list, "keep existing reviewed list").expect("write");
+        assert!(tauten(&["init", "--write"], &root).status.success());
+        assert_eq!(
+            fs::read_to_string(&list).expect("list"),
+            "keep existing reviewed list"
+        );
+    }
+
+    #[test]
     fn explicit_table_gains_the_tier_once() {
         let root = crate_with(
             "explicit",
