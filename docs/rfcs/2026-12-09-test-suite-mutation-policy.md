@@ -2,7 +2,7 @@
 rfc: "2026-12-09-test-suite-mutation-policy"
 title: "Test-suite mutation testing with a per-tier policy"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - fable
 created: 2026-12-09
