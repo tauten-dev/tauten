@@ -1,11 +1,15 @@
 # Status
 
-Updated 2026-12-10. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
+Updated 2026-12-12. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
 0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2, 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0 (without `cargo-tauten`) and 0.9.1 are on crates.io; the site is at tauten.dev. Benchmark: no
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
+
+## 0.10.1 qualification
+
+`cargo tauten mutants` is implemented. The [real-tool fixtures](../scripts/test_mutant_runner.py) exercise capped and uncapped allocation, changed lines versus changed crates, stale entries, and sharding. The [Strop comparison](https://github.com/tauten-dev/tauten/issues/126) tracks real-adopter evidence separately from release qualification. The public tools image is not the proofs image; a successful tagged `tools-image` job is the publication record.
 
 ## 0.10.0 (2026-12-10)
 
