@@ -85,6 +85,17 @@ def selection(binary):
         run(0, '--record')
         assert json.loads((root / 'tauten-mutants.json').read_text())['entries'] == []
         assert 'not run (selected 0)' in run(2, '--file', 'absent.rs').stderr
+        # Add an earlier package to the workspace: control now belongs to
+        # shard 1. Adding -p to bisect that shard must not renumber it.
+        (root / 'first/src').mkdir(parents=True)
+        (root / 'first/Cargo.toml').write_text((root / 'lib/Cargo.toml').read_text().replace('control', 'aaa'))
+        (root / 'first/src/lib.rs').write_text('pub fn value() -> bool { true }\n')
+        (root / 'Cargo.toml').write_text('[workspace]\nmembers=["lib","first"]\nresolver="3"\n')
+        command('cargo', 'generate-lockfile')
+        assert 'control: ok' in run(0, '-p', 'control', '--shard', '1/2').stderr
+        assert 'control: not run (other shard)' in run(0, '-p', 'control', '--shard', '0/2').stderr
+        test.write_text('#[test] fn law() { panic!("broken baseline"); }\n')
+        assert 'could not run' in run(2, '-p', 'control').stderr
 
 
 if __name__ == '__main__':

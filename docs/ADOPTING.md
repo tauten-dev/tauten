@@ -180,7 +180,28 @@ Start with the cheapest check that covers the edit. Make the **workspace**, not 
 | `proofs` (full) | Scheduled to check for drift; RC, or PR when proof-bearing source, macros, toolchain or gate change | Block publication where proofs are required. Demand a completed audit and every named calibration. | No carried kills at full level. | Hours: median ~2 h for Tauten's scheduled full proofs. Gripsack native proofs: tens of minutes. |
 | `proofs --check-record --require-level full` | RC with a committed record; after changes that could stale it | Block if absent, stale, not conserved, unproved, below full, or with carried results. | Reads bound inputs; neither launches Lean nor proves that this SHA's CI ran. | Read-only; not separately timed in Actions. Tauten's ship-level refusal is not a qualification time. |
 | Scenario campaign (`playground/scenarios`) | Local/PR when the runner, adapter or scenario target changes; scheduled for broader exploration | Block the project's required cases and planted controls. No cases, only rejects, timeout or missing tool: not a passing campaign. | A saved case can be replayed; it is not a pass on another target. Tested only. | Minutes: the whole scenario stage took ~2–3 min in the two sampled PRs containing it. |
-| Test-suite mutations ([`scripts/mutants`](../scripts/mutants)) | Tauten's PR gate and RC on the named scanner files; adopters may run scheduled instead | Tauten blocks on the listed gate command. Read survivors, timeouts and unviable separately; check for nonempty selection, don't infer coverage from exit 0 alone. | Separate target per job; no reuse of a past commit's kills. Not the mutants that calibrate Lean theorems. | Tens of minutes: median 24 min (21–68 min) for the scanner stage. [#126](https://github.com/tauten-dev/tauten/issues/126) owns the selection comparison. |
+| `cargo tauten mutants` | Local/PR: `--in-diff PATCH` for feedback; `--changed origin/main` for changed crates, including tests-only changes. Scheduled/RC: full, optionally `--shard 0/4` through `3/4`. | Line scans are advisory. Changed crates and full runs block on new survivors, excess counts or stale entries in completely covered crates. `not run` is not a clean verdict. | Separate worker targets; no reuse of kills. Not the mutants that calibrate Lean. | Tauten's [scanner selections](../scripts/gate): median 24 min (21–68 min). No whole-crate or shard cost inferred from that [calibration](dry-runs/mutation-calibration-2026-12-09.md). |
+
+### From a surviving mutant to a test
+
+`cargo tauten init --write` creates an empty `tauten-mutants.json` without replacing a reviewed one. The command uses the tier already in each manifest: kernel is strict, core a ratchet, edge off unless it names paths (then ratchet). To override or narrow a crate:
+
+```toml
+[package.metadata.tauten]
+tier = "edge"
+mutants = "ratchet"
+mutant-paths = ["crates/protocol/src/codec/**"] # workspace-relative cargo-mutants globs
+mutant-test-args = ["--lib", "--test", "codec"] # Cargo args, not test executable args
+mutant-test-gib = 4  # optional Linux per-test address-space cap; validate on the unmutated suite first
+# mutant-timeout = 90  # seconds; otherwise use the passing baseline × 5 with cargo-mutants' minimum
+```
+
+1. Run `cargo tauten mutants -p PACKAGE --file PATH --print-entries`. Read the missed mutation and its file/function. Stdout is one JSON entry per key; summaries and diagnostics go to stderr. Exit 1 is a policy violation; 2 means the run could not supply a verdict. A missing tool or failing baseline is not an empty run.
+2. Choose an input on which the original and mutated functions differ. Assert the **observable result**, not that the call completes. For example, asserting that the explicit workspace root's depth is `Some(0)` distinguishes the original Strop `deepest` from `return None`.
+3. Re-run the file: the unmutated tests must pass and the named mutant should be caught. Run `cargo tauten mutants -p PACKAGE --record` over the whole configured scope to retire stale entries. Review the diff. A file- or line-filtered run cannot prune the list. For centrally baselining existing debt, `--record --allow-increase` is an explicit local, reviewed action, not a CI fix. A strict allowance needs `equivalent` or `timeout` and a reason; the tool cannot supply that justification.
+4. A timeout isn't caught. A timeout or debt allowance spends **one shared count** on misses and timeouts; an equivalent allowance never accepts a timeout. A test that aborts under `prlimit --as` is caught like any other crash. `TAUTEN_MUTANTS_TEST_GIB` overrides a crate's cap (`0` disables it); no cap is assumed without configuration. Some suites reserve too much virtual memory for a useful cap.
+
+Shards partition sorted selected **packages**, not mutant sites, so every shard can check staleness and counts for the packages it owns. Run every shard. Use `--file` to bisect one expensive package, not as a replacement for its full gate. Per-key counts catch a fixed key traded for a new key, but do not identify a swap between two sites with the same key. The release tools target contains cargo-mutants and cargo-tauten, not Lean; use the version tag `ghcr.io/tauten-dev/tools:<version>` only after that version has been published.
 
 ### What proof reuse binds
 

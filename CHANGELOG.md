@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `cargo tauten mutants` judges Rust package test suites against per-key survivor counts, with tier defaults, changed-crate selection, whole-package shards and opt-in per-test memory limits. `init --write` creates the list without overwriting existing allowances. See the [schedule and survivor-to-test recipe](docs/ADOPTING.md#from-a-surviving-mutant-to-a-test) (#126).
+- A separate release tools image target shares the dev image's cargo-mutants pin. First public image publication requires owner approval.
+
 ## 0.10.0 (2026-12-10)
 
 - [When to run what](docs/ADOPTING.md#when-to-run-what): local, PR, scheduled
