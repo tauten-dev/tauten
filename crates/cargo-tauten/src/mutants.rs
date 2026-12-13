@@ -1,4 +1,5 @@
 //! `cargo tauten mutants`: Cargo package tests, not proof-source mutants.
+mod select;
 mod tool;
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -16,6 +17,27 @@ pub struct Args {
     /// Select whole packages (repeatable).
     #[arg(short = 'p', long)]
     package: Vec<String>,
+    /// Block on the whole configured scope of crates changed since BASE's merge base.
+    #[arg(long, conflicts_with = "in_diff")]
+    changed: Option<String>,
+    /// Advisory only: mutants touching changed lines in this unified diff.
+    #[arg(long)]
+    in_diff: Option<PathBuf>,
+    /// Zero-based k/n. Partition whole selected crates so counts never straddle shards.
+    #[arg(long)]
+    shard: Option<select::Shard>,
+    /// Restrict to files matching these cargo-mutants globs (repeatable).
+    #[arg(long)]
+    file: Vec<String>,
+    /// Restrict by cargo-mutants name regex (e.g. for scanner qualification).
+    #[arg(long)]
+    re: Option<String>,
+    /// Replace allowances in fully judged packages, by default only shrinking them.
+    #[arg(long, conflicts_with_all=["file","re","shard","in_diff"])]
+    record: bool,
+    /// With --record, allow growth for local review. Cannot record invalid strict entries.
+    #[arg(long, requires = "record")]
+    allow_increase: bool,
     /// Path to workspace or package manifest.
     #[arg(long)]
     manifest_path: Option<PathBuf>,
@@ -79,6 +101,30 @@ fn list(path: &Path) -> Result<Vec<Entry>> {
     Ok(data.entries)
 }
 
+fn write_list(path: &Path, mut entries: Vec<Entry>) -> Result<()> {
+    use std::io::Write;
+    entries.sort_by(|a, b| a.key.cmp(&b.key));
+    let mut text = String::from("{\"version\": 1, \"entries\": [\n");
+    for (i, e) in entries.iter().enumerate() {
+        if i != 0 {
+            text.push_str(",\n");
+        }
+        text.push(' ');
+        text.push_str(&serde_json::to_string(e)?);
+    }
+    text.push_str("\n]}\n");
+    let tmp = path.with_extension(format!("json.tmp-{}", std::process::id()));
+    let mut f = fs::File::create_new(&tmp)?;
+    let result = f.write_all(text.as_bytes()).and_then(|()| {
+        drop(f);
+        fs::rename(&tmp, path)
+    });
+    if result.is_err() {
+        fs::remove_file(tmp)?;
+    }
+    result.context("publishing survivor list")
+}
+
 pub fn run(args: &Args) -> Result<ExitCode> {
     let mut cmd = cargo_metadata::MetadataCommand::new();
     if let Some(p) = &args.manifest_path {
@@ -97,7 +143,16 @@ pub fn run(args: &Args) -> Result<ExitCode> {
             "unknown workspace package {n}"
         );
     }
-    let listed = list(&root.join("tauten-mutants.json"))?;
+    let list_path = root.join("tauten-mutants.json");
+    let listed = list(&list_path)?;
+    let mut next = listed.clone();
+    let changed = args
+        .changed
+        .as_deref()
+        .map(|base| select::changed(root, &packages, base))
+        .transpose()?;
+    let mut ordinal = 0usize;
+    let full = args.in_diff.is_none() && args.file.is_empty() && args.re.is_none();
     let base = meta.target_directory.join("tauten-mutants");
     fs::create_dir_all(&base)?;
     let out = base.join(format!(
@@ -128,6 +183,16 @@ pub fn run(args: &Args) -> Result<ExitCode> {
             }
             continue;
         }
+        if changed.as_ref().is_some_and(|set| !set.contains(name)) {
+            eprintln!("{name}: not run (unchanged)");
+            continue;
+        }
+        let belongs = args.shard.is_none_or(|s| s.contains(ordinal));
+        ordinal = ordinal.saturating_add(1);
+        if !belongs {
+            eprintln!("{name}: not run (other shard)");
+            continue;
+        }
         let policy = policy.context("missing policy")?;
         let mine: Vec<_> = listed
             .iter()
@@ -137,7 +202,9 @@ pub fn run(args: &Args) -> Result<ExitCode> {
         match tool::execute(root, name, &config, args, out.join(name).as_std_path()) {
             Ok(sites) if sites.is_empty() => {
                 eprintln!("{name}: not run (selected 0)");
-                code = 2;
+                if args.in_diff.is_none() {
+                    code = 2;
+                }
             }
             Err(e) => {
                 eprintln!("{name}: could not run: {e:#}");
@@ -145,9 +212,14 @@ pub fn run(args: &Args) -> Result<ExitCode> {
             }
             Ok(sites) => {
                 ran = true;
-                let report = judge(policy, &mine, &sites, true);
+                let report = judge(policy, &mine, &sites, full);
                 let pass = admitted(&[report.problems.is_empty()]);
-                let status = if pass { "ok" } else { "FAIL" };
+                let status = match (pass, args.in_diff.is_some()) {
+                    (true, false) => "ok",
+                    (false, false) => "FAIL",
+                    (true, true) => "advisory ok",
+                    (false, true) => "advisory findings",
+                };
                 eprintln!(
                     "{name}: {status} ({policy:?}, tested) selected {}, caught {}, missed {}, timeout {}, unviable {}, accepted {}",
                     sites.len(),
@@ -165,14 +237,29 @@ pub fn run(args: &Args) -> Result<ExitCode> {
                         println!("{}", serde_json::to_string(e)?);
                     }
                 }
-                if !pass {
+                if args.record {
+                    let updated: Vec<_> = report.entries.into_values().collect();
+                    let fits = judge(policy, &mine, &sites, false).problems.is_empty();
+                    if (fits || args.allow_increase)
+                        && judge(policy, &updated, &sites, true).problems.is_empty()
+                    {
+                        next.retain(|e| e.key.package != name);
+                        next.extend(updated);
+                    } else {
+                        eprintln!("{name}: record refused (growth or invalid allowance)");
+                        code = code.max(1);
+                    }
+                } else if !pass && args.in_diff.is_none() {
                     code = code.max(1);
                 }
             }
         }
     }
-    if !ran {
+    if !ran && args.in_diff.is_none() && args.shard.is_none() && args.changed.is_none() {
         code = 2;
+    }
+    if args.record && code == 0 && ran {
+        write_list(&list_path, next)?;
     }
     if code == 0 {
         fs::remove_dir_all(out)?;

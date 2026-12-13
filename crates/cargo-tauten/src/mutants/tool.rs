@@ -193,7 +193,16 @@ pub(super) fn execute(
             &cpus.to_string(),
         ])
         .env_remove("CARGO_TARGET_DIR");
-    for p in &config.mutant_paths {
+    let Some(paths) = super::select::restrict(root, name, &config.mutant_paths, &args.file)? else {
+        return Ok(Vec::new());
+    };
+    if let Some(ref patch) = args.in_diff {
+        cmd.arg("--in-diff").arg(patch.canonicalize()?);
+    }
+    if let Some(ref re) = args.re {
+        cmd.args(["--re", re]);
+    }
+    for p in &paths {
         cmd.args(["--file", p]);
     }
     for arg in &config.mutant_test_args {
@@ -209,5 +218,11 @@ pub(super) fn execute(
     if !matches!(status.code(), Some(0 | 2 | 3)) {
         bail!("cargo-mutants exited {status} (logs: {})", out.display());
     }
-    results(&out.join("mutants.out"), name)
+    let artifacts = out.join("mutants.out");
+    // 27.1.0 exits before opening OutputDir for an empty diff selection.
+    // This is advisory non-evidence, never a passing whole-crate result.
+    if args.in_diff.is_some() && status.success() && !artifacts.try_exists()? {
+        return Ok(Vec::new());
+    }
+    results(&artifacts, name)
 }
