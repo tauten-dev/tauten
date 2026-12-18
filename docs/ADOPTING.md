@@ -166,6 +166,25 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   as before; the next recording run writes version 2, which an older
   `cargo-tauten` refuses by name.
 
+## One image: build measurements
+
+[Pre-publication rehearsal, 2026-12-18](https://github.com/tauten-dev/tauten/actions/runs/50333788717/job/155316909722)
+(`2a0b6a5`, linux/amd64, candidate CLI still at 0.10.1). These are sums of
+uncompressed layer tar bytes and compressed manifest layer sizes for an empty
+cache, not `docker image ls` disk usage or a timed registry pull.
+
+| Target | Uncompressed bytes | Cold pull bytes |
+|---|---:|---:|
+| `full` | 17,958,070,784 | 5,456,488,229 |
+| `lite` | 3,668,204,032 | 1,198,815,202 |
+
+Cold upper stages including the lite OS and export took 685 s (one CPU,
+6 GiB, excluding CLI compilation and the proof base). Both variants shared
+the last four compressed layer digests; changing only the CLI changed only
+the final digest. The no-network probes ran as the checkout owner. The
+Kani harness (unwind 2) and TLC model (`Small.cfg`) each had a planted
+failure. These are image smoke tests, not evidence about an adopter.
+
 ## When to run what
 
 Start with the cheapest check that covers the edit. Make the **workspace**, not each member crate, the unit of release qualification. This is a suggested schedule, not a new CLI policy: a project chooses its required CI jobs. An advisory failure stays visible; dropping a required job means the candidate is **not qualified**. A skipped job is not an observed pass. Nor are a timeout, missing tool, stale record or empty required control inventory. An empty *finding list* from a completed check is different: its covered scope had no errors. See [the CLI exit codes above](#opt-in-ci-check), [control and coverage limits](../proofs/TRUST.md), and [the baseline commands and qualification results](measurements/gate-schedule/README.md).

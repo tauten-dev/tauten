@@ -45,6 +45,9 @@ ARG KANI_URL=https://github.com/model-checking/kani/releases/download/kani-0.68.
 ARG KANI_SHA256=32e2b484d73ede0bbf64a2cf0879c4259422497d8aec4ee67d448de9ae7843d3
 ARG KANI_CBMC=6.11.0
 ARG KANI_KISSAT=4.0.1
+ARG KANI_VERIFIER_VERSION=0.68.0
+ARG KANI_VERIFIER_URL=https://static.crates.io/crates/kani-verifier/kani-verifier-0.68.0.crate
+ARG KANI_VERIFIER_SHA256=842fabd2ba8b13babab862e21fef2946b581d493f23062d5ce86266630f1d1ae
 ARG KANI_NIGHTLY_VERSION=nightly-2026-08-21
 ARG KANI_NIGHTLY_URL=https://static.rust-lang.org/dist/2026-08-21/channel-rust-nightly.toml
 ARG KANI_NIGHTLY_SHA256=3c30cc655a7549d0b30015cd032f949e8723da5ad039f672d04520bbaea4e76d
@@ -58,7 +61,7 @@ ARG TLC_SHA256=936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
 
 # Verify each top-level .crate before unpacking it. Cargo checks transitive
 # downloads against the Cargo.lock shipped in that archive. Keep the small
-# download independently buildable for the negative control in CI.
+# download independently buildable, as for kani-source below.
 FROM scratch AS deny-source
 ARG CARGO_DENY_URL
 ARG CARGO_DENY_SHA256
@@ -99,6 +102,106 @@ FROM toolchain AS published
 LABEL org.opencontainers.image.source="https://github.com/tauten-dev/tauten"
 COPY --chmod=0755 cargo-tauten /usr/local/cargo/bin/cargo-tauten
 WORKDIR /workspace
+
+# Build both variants on Ubuntu 24.04, not on the newer glibc of the dev
+# image. Only lite needs these OS packages; the proof base already has its
+# build tools. Do not copy an Ubuntu rootfs over the proof base.
+FROM ${UBUNTU_URL}@sha256:${UBUNTU_SHA256} AS runtime
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    build-essential ca-certificates curl git pkg-config python3 python3-yaml util-linux xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM runtime AS rustup
+SHELL ["/usr/bin/nice", "-n", "19", "ionice", "-c3", "/bin/sh", "-c"]
+ENV CARGO_BUILD_JOBS=1 RUSTUP_IO_THREADS=1
+ARG RUSTUP_URL
+ARG RUSTUP_SHA256
+ADD --checksum=sha256:${RUSTUP_SHA256} ${RUSTUP_URL} /tmp/rustup-init
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
+RUN chmod +x /tmp/rustup-init && /tmp/rustup-init -y --profile minimal --no-modify-path \
+    --default-toolchain none && rustup set auto-self-update disable
+COPY rust_dist.py /tmp/
+
+FROM rustup AS stable
+ARG RUST_VERSION
+ARG RUST_URL
+ARG RUST_SHA256
+RUN python3 /tmp/rust_dist.py "$RUST_VERSION" "$RUST_URL" "$RUST_SHA256" && rustup default "$RUST_VERSION"
+
+FROM stable AS rust-tools
+ARG CARGO_DENY_VERSION
+ARG CARGO_MUTANTS_VERSION
+RUN --mount=from=cargo-sources,target=/archives \
+    --mount=type=cache,id=tauten-registry,target=/opt/cargo/registry,sharing=locked \
+    --mount=type=cache,id=tauten-target,target=/tmp/tool-target,sharing=locked \
+    cd /tmp && export CARGO_TARGET_DIR=/tmp/tool-target \
+    && tar xzf /archives/cargo-deny.crate && tar xzf /archives/cargo-mutants.crate \
+    && cargo install --locked --path "cargo-deny-${CARGO_DENY_VERSION}" \
+    && cargo install --locked --path "cargo-mutants-${CARGO_MUTANTS_VERSION}"
+
+FROM scratch AS kani-source
+ARG KANI_VERIFIER_URL
+ARG KANI_VERIFIER_SHA256
+ADD --checksum=sha256:${KANI_VERIFIER_SHA256} ${KANI_VERIFIER_URL} /kani-verifier.crate
+
+FROM stable AS kani-proxy
+ARG KANI_VERIFIER_VERSION
+RUN --mount=from=kani-source,target=/archives \
+    --mount=type=cache,id=tauten-registry,target=/opt/cargo/registry,sharing=locked \
+    cd /tmp && tar xzf /archives/kani-verifier.crate \
+    && cargo install --locked --path "kani-verifier-${KANI_VERIFIER_VERSION}" --root /proxy
+
+FROM rustup AS kani-tools
+ARG KANI_NIGHTLY_VERSION
+ARG KANI_NIGHTLY_URL
+ARG KANI_NIGHTLY_SHA256
+RUN python3 /tmp/rust_dist.py "$KANI_NIGHTLY_VERSION" "$KANI_NIGHTLY_URL" "$KANI_NIGHTLY_SHA256"
+ARG KANI_URL
+ARG KANI_SHA256
+ADD --checksum=sha256:${KANI_SHA256} ${KANI_URL} /tmp/kani.tar.gz
+COPY --from=kani-proxy /proxy/bin/ /out/usr/local/bin/
+# Use the proxy's real setup, including its rustc compatibility check. Leave
+# the absolute toolchain link valid in both final images, without overwriting
+# rustup's stable default or the Charon nightly.
+RUN --network=none KANI_HOME=/opt/kani /out/usr/local/bin/kani setup \
+      --use-local-bundle /tmp/kani.tar.gz \
+      --use-local-toolchain "/opt/rustup/toolchains/${KANI_NIGHTLY_VERSION}-x86_64-unknown-linux-gnu" \
+    && mkdir -p /out/opt/rustup && mv /opt/kani /out/opt/ && mv /opt/rustup/toolchains /out/opt/rustup/
+
+FROM runtime AS tlc-tools
+ARG JAVA_URL
+ARG JAVA_SHA256
+ARG TLC_URL
+ARG TLC_SHA256
+ADD --checksum=sha256:${JAVA_SHA256} ${JAVA_URL} /tmp/jre.tar.gz
+ADD --checksum=sha256:${TLC_SHA256} ${TLC_URL} /out/opt/tla/tla2tools.jar
+RUN mkdir -p /out/opt/java && tar xzf /tmp/jre.tar.gz --strip-components=1 -C /out/opt/java \
+    && chmod 644 /out/opt/tla/tla2tools.jar
+
+# Context: docker/ with the qualified cargo-tauten binary alongside the lock.
+FROM scratch AS release-files
+COPY --chmod=0755 cargo-tauten /usr/local/bin/cargo-tauten
+COPY tools.lock.toml /etc/tauten/tools.lock.toml
+
+FROM ${PROOFS_TOOLCHAIN_URL}@sha256:${PROOFS_TOOLCHAIN_SHA256} AS full
+WORKDIR /workspace
+COPY --link --from=kani-tools /out/ /
+COPY --link --from=tlc-tools /out/ /
+COPY --link --from=rust-tools /opt/ /opt/
+COPY --link --from=release-files / /
+ENV KANI_HOME=/opt/kani JAVA_HOME=/opt/java TLA2TOOLS_JAR=/opt/tla/tla2tools.jar \
+    RUSTUP_HOME=/opt/rustup CARGO_HOME=/tmp/cargo PATH=/opt/java/bin:/opt/cargo/bin:$PATH
+LABEL org.opencontainers.image.source="https://github.com/tauten-dev/tauten"
+
+FROM runtime AS lite
+WORKDIR /workspace
+COPY --link --from=kani-tools /out/ /
+COPY --link --from=tlc-tools /out/ /
+COPY --link --from=rust-tools /opt/ /opt/
+COPY --link --from=release-files / /
+ENV KANI_HOME=/opt/kani JAVA_HOME=/opt/java TLA2TOOLS_JAR=/opt/tla/tla2tools.jar \
+    RUSTUP_HOME=/opt/rustup CARGO_HOME=/tmp/cargo PATH=/opt/java/bin:/opt/cargo/bin:$PATH
+LABEL org.opencontainers.image.source="https://github.com/tauten-dev/tauten"
 
 # Keep the dev/gate image the default for existing `docker build docker` users.
 FROM toolchain AS dev

@@ -26,6 +26,7 @@ python3 scripts/test_release_workflow.py
 
 step "toolchain: build arguments, proof runners and trust pins (#151)"
 python3 scripts/test_tools_lock.py
+python3 -B scripts/test_image_layers.py
 
 step "format"
 cargo fmt --all --check

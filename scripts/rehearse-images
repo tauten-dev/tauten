@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Cold, non-publishing rehearsal on an isolated runner. A docker-container
+# builder bounds BuildKit workers too (taskset on the client would not).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/tauten-heavy-$UID.lock"
+flock 9
+work=$(mktemp -d)
+builder=tauten-rehearsal-$$
+cleanup() {
+    docker buildx rm "$builder" >/dev/null || true
+    docker image rm "$builder:stable" "$builder:lite" "$builder:full" >/dev/null 2>&1 || true
+    rm -rf "$work"
+}
+trap cleanup EXIT
+
+heavy() {
+    while :; do
+        uptime >&2
+        if awk -v cpus="$(nproc)" '$1 <= cpus/2 {ok=1} END {exit !ok}' /proc/loadavg; then break; fi
+        sleep 600
+    done
+    echo "== $*" >&2
+    time nice -n 19 ionice -c3 "$@"
+}
+
+printf '[worker.oci]\n  max-parallelism = 1\n' > "$work/buildkitd.toml"
+heavy docker buildx create --name "$builder" --driver docker-container --bootstrap \
+    --driver-opt cpu-period=100000,cpu-quota=100000,memory=6g,memory-swap=6g \
+    --buildkitd-config "$work/buildkitd.toml"
+build=(docker buildx build --builder "$builder" --progress plain --platform linux/amd64 --provenance=false)
+run=(docker run --rm --cpus 1 --memory 6g --memory-swap 6g --pids-limit 1024 \
+    -u "$(id -u):$(id -g)" -e HOME=/tmp -e CARGO_HOME=/tmp/cargo -e CARGO_BUILD_JOBS=1 \
+    -v "$PWD:/workspace:ro" -w /workspace)
+
+# Build the candidate, not a previously published cargo-tauten. Reuse the
+# stable stage in the actual images and exclude CLI compilation from timings.
+cp -r docker "$work/context"
+start=$SECONDS
+heavy "${build[@]}" --target stable --load -t "$builder:stable" docker
+stable=$((SECONDS-start))
+heavy "${run[@]}" -v "$work/context:/out" "$builder:stable" nice -n 19 ionice -c3 sh -ec '
+    cargo build --locked --release -j1 -p cargo-tauten --target x86_64-unknown-linux-musl --target-dir /tmp/target
+    cp /tmp/target/x86_64-unknown-linux-musl/release/cargo-tauten /out/'
+
+for variant in lite changed full; do
+    target=$variant
+    if [[ $variant == changed ]]; then
+        target=lite
+        cp "$work/context/cargo-tauten" "$work/original"
+        printf '\0' >> "$work/context/cargo-tauten"
+    fi
+    start=$SECONDS
+    heavy "${build[@]}" --target "$target" --output "type=docker,dest=$work/image.tar" \
+        -t "$builder:$variant" "$work/context"
+    elapsed=$((SECONDS-start))
+    if [[ $variant == lite ]]; then echo "Cold upper stages incl. lite OS and export: $((stable+elapsed))s"; fi
+    heavy python3 scripts/image_layers.py "$work/image.tar" > "$work/$variant.json"
+    echo "$variant: $(<"$work/$variant.json")"
+    if [[ $variant == changed ]]; then
+        mv "$work/original" "$work/context/cargo-tauten"
+    else
+        heavy docker load -i "$work/image.tar"
+        heavy "${run[@]}" --network none "$builder:$variant" nice -n 19 ionice -c3 \
+            python3 scripts/test_image.py "$variant"
+    fi
+    rm "$work/image.tar"
+done
+python3 scripts/image_layers.py "$work/lite.json" "$work/changed.json" "$work/full.json"
