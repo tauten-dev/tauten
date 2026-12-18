@@ -222,8 +222,9 @@ reports, as before.
   full proofs job succeed, as it does for `tools` today (the `tools-image`
   job took 4 min 26 s for 0.10.1). The base is pulled, not built. A
   rebuild of the base is its own change, from the same Dockerfile, when a
-  proof-toolchain pin moves; Gripsack measured a cold build of its fork of
-  that file at about 11 minutes.
+  proof-toolchain pin moves; Gripsack's design review of 2026-11 records
+  about 11 minutes for a cold build of its two images, its fork of that
+  file included.
 - Tool bumps arrive in ordinary releases through the lock, one CHANGELOG
   line each. Kani releases a few times a year; a bump changes one layer.
 - linux/amd64 only, as now.
