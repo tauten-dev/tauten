@@ -2,7 +2,7 @@
 rfc: "2026-12-18-one-toolchain-image"
 title: "One toolchain image, one pin lock, one way to run it"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - fable
 created: 2026-12-18
@@ -104,12 +104,13 @@ tools, for the `-lite` image and for a project that installs tools itself.
   or the `-lite` tag;
 - mounts the checkout read-only at `/workspace` and runs as the invoking
   user (the logic of `docker/entry.sh`, #42);
-- gives the container half the host's CPUs by default (`--cpus N`,
-  `TAUTEN_CPUS`), a memory limit with no swap, a PID limit, and half the
-  default CPU weight, so that it yields to interactive work;
+- gives the container at most a quarter of the host's CPUs (`--cpus N`,
+  `TAUTEN_CPUS` can lower that), a memory limit with no swap, a PID limit,
+  and half the default CPU weight. Runs at nice 19 and idle I/O priority;
 - holds an advisory lock for the duration, so a second `tools run` on the
   same host waits and says what it is waiting for (`--no-wait`: exit 2);
-  prints the load average when it starts;
+  checks `uptime` before starting, waiting ten minutes and checking again
+  when the one-minute load exceeds half the host's CPU count;
 - exits with the command's status, or 2 when Docker or the image is not
   there. A missing image is never a pass.
 
@@ -307,3 +308,6 @@ None blocks the work. For the owner:
 - 2026-12-18: Owner accepted, under a blanket approval given that day to
   proceed without waiting (RFC acceptance and merges). It was not a
   line-by-line review; the owner may amend or reverse any part.
+- 2026-12-18: Owner tightened the resource limit for #154 from half to a
+  quarter of the cores, with nice 19, idle I/O and a load check. The
+  one-heavy-job lock is host-wide, not per checkout.

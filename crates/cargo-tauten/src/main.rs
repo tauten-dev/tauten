@@ -25,6 +25,10 @@ use tauten_check::diag::STRUCTURAL_SOURCE;
 use tauten_check::persisted as persisted_lock;
 use tauten_check::{Diagnostic, Profile, Tier};
 
+/// Cargo packages the symlink as a regular file, so installs from crates.io
+/// use the same lock as a build from the workspace.
+pub const TOOLS_LOCK: &str = include_str!("../tools.lock.toml");
+
 #[derive(Parser)]
 #[command(name = "cargo", bin_name = "cargo")]
 enum Cargo {

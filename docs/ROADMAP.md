@@ -49,7 +49,7 @@ Groomed 2026-12-18 (Fable, at the owner's request of that day; both RFCs accepte
 1. [#151](https://github.com/tauten-dev/tauten/issues/151) **The lock.** `docker/tools.lock.toml` holds every pin with a checksum; a gate test fails when the Dockerfile, the compose files, the template or TRUST disagree with it.
 2. [#152](https://github.com/tauten-dev/tauten/issues/152) **The image.** `tauten:<version>` on top of the unchanged proofs toolchain, with Kani 0.68.0, TLC 1.7.4, stable Rust and the cargo tools as independent layers; `<version>-lite` without the proof toolchain. Estimated 23 GB unpacked and 5.5 GB to pull, and 4 GB and 1.2 GB; the issue replaces the estimates with measurements.
 3. [#153](https://github.com/tauten-dev/tauten/issues/153) **The identity.** A proof run is bound to the proofs toolchain base, not to the whole image, so a tool added above it re-runs no proof mutant. One recalibration when a project takes the new runner; none after until Lean, Aeneas, Charon or mathlib move.
-4. [#154](https://github.com/tauten-dev/tauten/issues/154) **`cargo tauten tools` and `tools run`.** Installed tools against the lock; a command in the pinned image at half the cores, one heavy job at a time.
+4. [#154](https://github.com/tauten-dev/tauten/issues/154) **`cargo tauten tools` and `tools run`.** Installed tools against the lock; a command in the pinned image at most a quarter of the cores, one heavy job at a time.
 5. [#156](https://github.com/tauten-dev/tauten/issues/156) **`cfg(kani)` and a loom cfg in the profile**, and a recipe for running the three tools by hand from the image, so a project can start before 0.12.0.
 6. [#155](https://github.com/tauten-dev/tauten/issues/155) **tauten's own gates and the template move; publish.**
 
