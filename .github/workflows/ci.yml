@@ -30,5 +30,16 @@ jobs:
           persist-credentials: false
       - name: Build the pinned toolchain image
         run: docker compose --profile build build tools
+      - name: Reject the smallest tool archive with a planted checksum (#151)
+        run: |
+          bad=$(printf '%064d' 0)
+          log="$RUNNER_TEMP/deny-source.log"
+          if docker buildx build --progress plain --target deny-source --output type=cacheonly \
+              --build-arg CARGO_DENY_SHA256="$bad" docker >"$log" 2>&1; then
+            echo 'Build accepted the wrong cargo-deny checksum' >&2
+            exit 1
+          fi
+          # A network failure or a broken builder is not the expected rejection.
+          grep -Ei '(digest|checksum).*(mismatch|expected|does not match|invalid)' "$log" || { tail -30 "$log"; exit 1; }
       - name: Gate (fmt, build, tests, self-check, docs drift, benchmark admission, cargo-deny)
         run: docker compose run --rm gate
