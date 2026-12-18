@@ -24,22 +24,50 @@ jobs:
     # About 55 minutes at 0.6.0, most of it the scanner mutation gate (285
     # mutants); 60 minutes cancelled a run that would have passed.
     timeout-minutes: 120
+    outputs:
+      image: ${{ steps.changes.outputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Select a cold image rehearsal on tool changes or manual runs
+        id: changes
+        run: |
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] ||
+             { [[ $GITHUB_EVENT_NAME == pull_request ]] && ! git diff --quiet HEAD^ HEAD -- docker scripts/{rehearse-images,image_layers.py,test_image.py}; }; then
+            echo 'image=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Build the pinned toolchain image
         run: docker compose --profile build build tools
       - name: Reject the smallest tool archive with a planted checksum (#151)
         run: |
           bad=$(printf '%064d' 0)
-          log="$RUNNER_TEMP/deny-source.log"
-          if docker buildx build --progress plain --target deny-source --output type=cacheonly \
-              --build-arg CARGO_DENY_SHA256="$bad" docker >"$log" 2>&1; then
-            echo 'Build accepted the wrong cargo-deny checksum' >&2
+          log="$RUNNER_TEMP/kani-source.log"
+          if docker buildx build --progress plain --target kani-source --output type=cacheonly \
+              --build-arg KANI_VERIFIER_SHA256="$bad" docker >"$log" 2>&1; then
+            echo 'Build accepted the wrong kani-verifier checksum' >&2
             exit 1
           fi
           # A network failure or a broken builder is not the expected rejection.
           grep -Ei '(digest|checksum).*(mismatch|expected|does not match|invalid)' "$log" || { tail -30 "$log"; exit 1; }
       - name: Gate (fmt, build, tests, self-check, docs drift, benchmark admission, cargo-deny)
         run: docker compose run --rm gate
+
+  rehearse-images:
+    needs: gate
+    if: needs.gate.outputs.image == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Free runner space for the proof base and image archives
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
+            /usr/local/lib/node_modules /usr/local/share/powershell /usr/local/share/chromium
+          df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and exercise both images offline without pushing
+        run: scripts/rehearse-images

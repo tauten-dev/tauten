@@ -117,6 +117,15 @@ install = "bundle"
 cbmc = "6.11.0"
 kissat = "4.0.1"
 
+# The release archive contains the driver, not the cargo and rustc proxies.
+[[tool]]
+name = "kani-verifier"
+version = "0.68.0"
+url = "https://static.crates.io/crates/kani-verifier/kani-verifier-0.68.0.crate"
+sha256 = "842fabd2ba8b13babab862e21fef2946b581d493f23062d5ce86266630f1d1ae"
+license = "Apache-2.0 OR MIT"
+install = "cargo install --locked"
+
 [[tool]]
 name = "kani-nightly"
 version = "nightly-2026-08-21"

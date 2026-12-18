@@ -42,7 +42,8 @@ class ToolLock(unittest.TestCase):
         self.assertEqual(len(PINS), len(TOOLS), 'duplicate tool')
         self.assertEqual(set(PINS), set('ubuntu proofs-toolchain charon-nightly charon elan '
                                       'lean aeneas mathlib rust-image rustup rust cargo-deny '
-                                      'cargo-mutants kani kani-nightly java tlc'.split()))
+                                      'cargo-mutants kani kani-verifier kani-nightly java tlc'.split()))
+        self.assertEqual(version('kani-verifier'), version('kani'))
         for name, tool in PINS.items():
             with self.subTest(tool=name):
                 self.assertRegex(tool['sha256'], r'^[0-9a-f]{64}$')
