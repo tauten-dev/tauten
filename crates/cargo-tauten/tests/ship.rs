@@ -1571,6 +1571,21 @@ def main():
         assert!(p.record().contains("sha256:bbb"));
     }
 
+    #[test]
+    fn the_old_image_name_is_not_an_alias_for_the_proof_base() {
+        let p = recorded("proof-base");
+        let old = p.record().replace("tool:gate-image", "tool:proofs-image");
+        p.restore_record(&old);
+        p.edit("fake_gate.py", "gate-image", "proofs-toolchain");
+        let ship = p.tauten(&["proofs", "--level", "ship"]);
+        assert!(!ship.status.success());
+        let message = String::from_utf8_lossy(&ship.stderr);
+        assert!(message.contains("a full run is due once"), "{message}");
+        assert_eq!(p.record(), old);
+        assert!(p.tauten(&["proofs"]).status.success());
+        assert!(p.record().contains("tool:proofs-toolchain"));
+    }
+
     /// #91: a gate that reports no tool identity is not reused across at
     /// ship level, and says which line to print; one that stops reporting
     /// is a moved tool.

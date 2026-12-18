@@ -11,7 +11,7 @@
 # linux/amd64 only. About 20 GB unpacked.
 services:
   proofs:
-    image: ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd
+    image: ${PROOFS_IMAGE:-ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd}
     platform: linux/amd64
     pull_policy: missing
     init: true
@@ -29,7 +29,7 @@ services:
     # the CPU allocation.
     environment:
       - TAUTEN_MUTANT_JOBS
-      - TAUTEN_PROOFS_IMAGE_ID
+      - TAUTEN_PROOFS_TOOLCHAIN_ID
       - LEAN_NUM_THREADS
     # Network stays on: in a fresh container Charon builds its full-MIR
     # sysroot (`miri setup`), which fetches crates from crates.io. The
@@ -41,4 +41,5 @@ services:
         target: /repo
         read_only: true
     working_dir: /work
+    entrypoint: ["nice", "-n", "19", "ionice", "-c3"]
     command: ["sh", "/repo/proofs/container.sh"]

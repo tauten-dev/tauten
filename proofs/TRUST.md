@@ -168,6 +168,21 @@ reviewed text, not derived.
   it ran; tauten compares them with the recorded ones (the proved
   `binding::fresh`) and cannot observe a tool a gate does not report. A gate
   that reports none is not reused across at ship level.
+- **What the stock identity covers (#153).** The runner reads
+  `dev.tauten.proofs-toolchain` from the image it selected and reports it as
+  `proofs-toolchain`. An unlabeled image reports its own Docker ID. The full
+  image's label is the locked proof base digest (including its OS, Lean,
+  mathlib, Charon, its nightly and Aeneas), not the ID of the release layers.
+  The build test checks the label and the ordered base-layer prefix. Higher
+  layers can shadow files below them; we trust the build not to change proof
+  behaviour. `scripts/rehearse-images --record-proofs` checks a full run
+  against the prior full record per claim and per mutant, not just counts.
+  A different Docker ID convention (index vs config) can force a conservative
+  recalibration. A custom gate is still trusted for whatever it reports.
+  `TAUTEN_PROOFS_TOOLCHAIN_ID`, set in the full image, lets a ship plan bind
+  a known base without starting Docker. Outside the image an unset variable
+  leaves the plan conditional on the gate reporting the recorded tools. A
+  supplied value cannot bypass the recording run's actual tool comparison.
 - **Check-time freshness does not see tool identities.** `check` runs no
   gate, so it cannot observe them: it sees a changed image pin in a script
   (a bound file) and never a re-pushed tag. Only a ship-level run, whose
