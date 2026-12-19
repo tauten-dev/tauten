@@ -58,6 +58,7 @@ def inventory(full):
         manifest = archive.read('META-INF/MANIFEST.MF').decode().splitlines()
     require('X-Git-Tag: v' + v['tlc'] in manifest, 'wrong TLC release')
     if full:
+        run('cargo', 'tauten', 'tools', '--format', 'json')
         probe(v['charon'], 'charon', 'version')
         probe(v['charon-nightly'], 'charon', 'toolchain-version')
         probe(v['aeneas'], 'aeneas', '-version')
@@ -67,6 +68,8 @@ def inventory(full):
         mathlib = '/work/proofs/.lake/packages/mathlib'
         probe(v['mathlib'], 'git', '-c', 'safe.directory=' + mathlib, '-C', mathlib, 'rev-parse', 'HEAD')
     else:
+        for lane in ('bounded', 'mutants'):
+            run('cargo', 'tauten', 'tools', '--require', lane)
         require(not Path('/opt/elan').exists(), 'lite contains proof tools')
     return v
 

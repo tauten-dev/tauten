@@ -11,6 +11,7 @@ mod output;
 mod persisted;
 mod proofs;
 mod scaffold;
+mod tools;
 mod workspace;
 mod wrapper;
 
@@ -78,6 +79,8 @@ struct Select {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Inspect the pinned toolchain or run a command in its image.
+    Tools(tools::Args),
     /// Test the Rust package suites against their committed survivor allowances.
     Mutants(mutants::Args),
     /// Run structural checks and clippy with the profile for each crate's tier.
@@ -381,6 +384,7 @@ enum ProofsAction {
 fn run(cli: Cli) -> Result<ExitCode> {
     let profile = Profile::embedded().context("loading the embedded profile")?;
     match cli.command {
+        Command::Tools(args) => tools::run(args),
         Command::Mutants(args) => mutants::run(&args),
         Command::Check {
             target,
