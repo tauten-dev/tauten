@@ -207,6 +207,12 @@ job started outside the runner. Check for those before starting. High load
 again. `--no-wait` returns 2 on contention or high load. Docker startup
 failures return 2; otherwise the command sets the exit status.
 
+A Linux probe with `tools run --cpus 2 --offline --memory 512m` on the
+pinned proof base saw `nproc=32` but `cpu.max=200000 100000` (two CPUs,
+the quota read by the proof gate), `CARGO_BUILD_JOBS=2`, idle I/O, a
+non-root UID and a read-only `/workspace`. Size concurrency from the
+allowance, not `nproc` alone.
+
 ### Build measurements
 
 [Pre-publication rehearsal, 2026-12-18](https://github.com/tauten-dev/tauten/actions/runs/50333788717/job/155316909722)
