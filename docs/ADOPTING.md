@@ -166,7 +166,54 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   as before; the next recording run writes version 2, which an older
   `cargo-tauten` refuses by name.
 
-## One image: build measurements
+## One image
+
+Pin the tags **and their own registry digests** (replace each placeholder with
+its 64 hex digits from `docker buildx imagetools inspect`). A tag alone is
+accepted with a warning because a registry tag can move. Without the keys,
+the CLI uses its own version tag. For an additional dependency, use the same
+`tag@sha256:…` reference in `FROM` and add a layer in your own Dockerfile.
+
+```toml
+[workspace.metadata.tauten]
+image = "ghcr.io/tauten-dev/tauten:0.11.0@sha256:<full digest>"
+image-lite = "ghcr.io/tauten-dev/tauten:0.11.0-lite@sha256:<lite digest>"
+```
+
+```console
+$ cargo tauten tools run -- cargo tauten tools --format json
+$ cargo tauten tools run --lite --offline --cpus 2 --memory 4g -- cargo tauten tools --require bounded
+```
+
+`tools` reports installed versions against the CLI's compiled lock. Use
+`--require proofs|bounded|mutants` to narrow the probes. A full inventory
+includes the Ubuntu release, not the legacy builder-only `rust-image`.
+The proof base is the reported ID; TLC uses the jar SHA-256 because the
+checker banner and distribution have different versions. JSON is one object
+per tool: `tool`, `pinned`, `found` (version or report; null when missing),
+`status` (`ok`, `differs`, `missing`). Exit 0 for a match, 1 for missing or
+mismatched requirements, 2 when no tool answered. This is not a check of
+project code.
+
+`tools run` uses Linux, Docker, `nice -n 19` and idle I/O priority on host
+and in container. The checkout is read-only at `/workspace`, as the invoking
+UID/GID. Output under `/tmp` does not persist. Defaults: at most one quarter
+of `nproc` (minimum one; `--cpus` or `TAUTEN_CPUS` can lower it), 8 GiB,
+no swap, 1024 PIDs, CPU shares 512. `--offline` disables pulls and container
+networking. One user-wide advisory lock in `$XDG_RUNTIME_DIR` (fallback
+`/tmp`) serializes cooperating runs across checkouts. It cannot exclude a
+job started outside the runner. Check for those before starting. High load
+(one-minute average above half of `nproc`) waits ten minutes before checking
+again. `--no-wait` returns 2 on contention or high load. Docker startup
+failures return 2; otherwise the command sets the exit status.
+
+A Linux probe with `tools run --cpus 2 --offline --memory 512m` on the
+pinned proof base saw `nproc=32` but `cpu.max=200000 100000` (two CPUs,
+the quota read by the proof gate), `CARGO_BUILD_JOBS=2`, idle I/O, a
+non-root UID and a read-only `/workspace`. Size concurrency from the
+allowance, not `nproc` alone.
+
+### Build measurements
 
 [Pre-publication rehearsal, 2026-12-18](https://github.com/tauten-dev/tauten/actions/runs/50333788717/job/155316909722)
 (`2a0b6a5`, linux/amd64, candidate CLI still at 0.10.1). These are sums of

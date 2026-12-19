@@ -77,6 +77,13 @@ covered by a Rust borrow or a revision comparison).
 | Anti test-tampering | Protected-path manifest, test/`#[expect]` ratchet, `cargo-mutants` | L | Planned (mutants gate exists for tauten itself) | Needs owner/CI to own the manifest. |
 | Repair-hint diagnostics | `--format json` stable schema; `explain` | tooling | Exercised | - |
 
+## Toolchain inventory
+
+`cargo tauten tools` compares version strings and reported identities with
+its embedded lock (tested shell code, not a kernel verdict). Tool reports,
+the image label and the local host are trusted. A matching inventory confers
+no badge. The `tools run` lock is advisory, not a host-wide scheduler.
+
 ## Proof tier
 
 | Sovel idea | Rust mechanism | Strength | Status | Honest gap |

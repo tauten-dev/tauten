@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `cargo tauten tools` reports installed tool versions against the release
+  lock. `tools run` runs a command in a workspace-pinned full or lite
+  image with a quarter-core budget and a shared advisory lock (#154).
+
 - The stock proof gate and template now report `proofs-toolchain` (the
   labeled proof base, or an unlabeled image's own ID) instead of
   `proofs-image`. Taking the new runner requires one full recalibration.
