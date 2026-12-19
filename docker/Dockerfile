@@ -184,6 +184,9 @@ COPY --chmod=0755 cargo-tauten /usr/local/bin/cargo-tauten
 COPY tools.lock.toml /etc/tauten/tools.lock.toml
 
 FROM ${PROOFS_TOOLCHAIN_URL}@sha256:${PROOFS_TOOLCHAIN_SHA256} AS full
+ARG PROOFS_TOOLCHAIN_SHA256
+LABEL dev.tauten.proofs-toolchain="sha256:${PROOFS_TOOLCHAIN_SHA256}"
+ENV TAUTEN_PROOFS_TOOLCHAIN_ID=sha256:${PROOFS_TOOLCHAIN_SHA256}
 WORKDIR /workspace
 COPY --link --from=kani-tools /out/ /
 COPY --link --from=tlc-tools /out/ /

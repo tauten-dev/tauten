@@ -57,12 +57,12 @@ def emit(**fields) -> None:
 
 def tools_report() -> None:
     """Print what the gate runs on (`tool` lines), before the `tools` stage:
-    the image ID `proofs/run.sh` resolved, and the versions of Lean, Charon
+    the base ID `proofs/run.sh` resolved, and the versions of Lean, Charon
     and Aeneas. A ship-level run reuses recorded kills only while these are
     the recorded ones."""
-    image = os.environ.get("TAUTEN_PROOFS_IMAGE_ID")
-    if image:
-        emit(tool="proofs-image", identity=image)
+    base = os.environ.get("TAUTEN_PROOFS_TOOLCHAIN_ID")
+    if base:
+        emit(tool="proofs-toolchain", identity=base)
     for name, command in (("lean", ["lean", "--version"]), ("charon", ["charon", "version"]),
                           ("aeneas", ["aeneas", "-version"])):
         try:

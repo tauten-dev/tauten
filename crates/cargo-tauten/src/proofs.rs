@@ -1059,6 +1059,9 @@ fn tools_moved(
     reported: &BTreeMap<String, String>,
 ) -> Option<String> {
     let found = recorded.iter().find(|r| !proofs::unchanged(r, reported))?;
+    if found.contains_key("proofs-image") && reported.contains_key("proofs-toolchain") {
+        return Some("proofs-image changed to proofs-toolchain; a full run is due once".to_owned());
+    }
     let names: BTreeSet<&String> = found.keys().chain(reported.keys()).collect();
     let first = names
         .into_iter()
@@ -1664,16 +1667,28 @@ fn ship_plan(
     let mut stale: usize = 0;
     let mut tools: BTreeSet<BTreeMap<String, String>> = BTreeSet::new();
     let mut why = PlanWhy::default();
+    // In the full image the build supplies the base identity even for a
+    // read-only plan. This can only add an input to binding::fresh; the
+    // real gate must still report *all* the recorded tools (#91).
+    let base = std::env::var("TAUTEN_PROOFS_TOOLCHAIN_ID").ok();
     for (claim, now) in file.claim.iter().zip(inputs) {
         let recorded = previous
             .claims
             .iter()
             .find(|r| r.claim.file == claim.file && r.claim.function == claim.function);
+        let mut current = part(now, None);
+        let mut prior = recorded.map(|r| part(&r.inputs, None)).unwrap_or_default();
+        if let (Some(r), Some(id)) = (recorded, &base)
+            && let Some(old) = r.inputs.get("tool:proofs-toolchain")
+        {
+            prior.insert("tool:proofs-toolchain".into(), old.clone());
+            current.insert("tool:proofs-toolchain".into(), id.clone());
+        }
         let fresh = recorded.filter(|r| {
             r.outcome == Outcome::Proved
                 && !r.inputs.is_empty()
                 && r.claim == *claim
-                && holds(&part(&r.inputs, None), &part(now, None))
+                && holds(&prior, &current)
                 // A record that names no tool says nothing about what made
                 // its results: `unbound:tools` (#91).
                 && !proofs::inputs::tools_of(&r.inputs).is_empty()
@@ -1688,12 +1703,13 @@ fn ship_plan(
                 }
                 Some(r) if r.inputs.is_empty() => "recorded without inputs".to_owned(),
                 Some(r) if r.claim != *claim => "the claim's declaration changed".to_owned(),
-                Some(r) if holds(&part(&r.inputs, None), &part(now, None)) => format!(
+                Some(_) if holds(&prior, &current) => format!(
                     "unbound input `{}tools`: the gate reported no tool identity when the record was made; print `{MARKER}{{\"tool\": \"<name>\", \"identity\": \"<id>\"}}` lines before the tools stage",
                     proofs::inputs::UNBOUND
                 ),
-                Some(r) => moved_input(&part(&r.inputs, None), &part(now, None))
-                    .unwrap_or_else(|| "inputs changed".to_owned()),
+                Some(_) => {
+                    moved_input(&prior, &current).unwrap_or_else(|| "inputs changed".to_owned())
+                }
             };
             for mutant in &claim.mutants {
                 why.run

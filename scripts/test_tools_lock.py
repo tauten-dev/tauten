@@ -77,7 +77,7 @@ class ToolLock(unittest.TestCase):
 
     def check_pin(self, path, text):
         image = PINS['proofs-toolchain']['url']
-        default = '${PROOFS_IMAGE:-' + image + '}' if path.startswith(TEMPLATE) else image
+        default = '${PROOFS_IMAGE:-' + image + '}'
         if path.endswith('run.sh'):
             self.assertEqual(re.findall(r'^image=(.*)$', text, re.M), [f'"{default}"'])
         elif path.endswith('.yaml'):
