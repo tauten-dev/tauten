@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- The stock proof gate and template now report `proofs-toolchain` (the
+  labeled proof base, or an unlabeled image's own ID) instead of
+  `proofs-image`. Taking the new runner requires one full recalibration.
+  At `0835f52` this took 249 min 23 s for 76 claims and 154 mutants with
+  two CPUs and an 8 GiB limit. All verdicts matched the prior base record.
+  Changing only the CLI layer selected zero mutants; a different reported
+  base selected all 154. A read-only ship plan uses the base ID when
+  supplied by the image; the recording gate still compares all tools (#153).
+
 ## 0.10.1
 
 - `cargo tauten mutants` judges Rust package test suites against per-key survivor counts, with tier defaults, changed-crate selection, whole-package shards and opt-in per-test memory limits. `init --write` creates the list without overwriting existing allowances. See the [schedule and survivor-to-test recipe](docs/ADOPTING.md#from-a-surviving-mutant-to-a-test) (#126).
