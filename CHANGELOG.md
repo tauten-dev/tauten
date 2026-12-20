@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `check` and `baseline` now stop on a failed Cargo build even when other
+  crates emitted diagnostics. Incomplete output cannot erase entries from
+  the baseline (#143).
+
 - `check` recognizes `cfg(kani)` and the names listed in
   `[workspace.metadata.tauten] check-cfg`. See the [by-hand examples](docs/ADOPTING.md#kani-loom-and-tlc-by-hand-from-the-image) and their negative controls (#156).
 
