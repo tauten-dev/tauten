@@ -30,7 +30,7 @@
       ],
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:26d9c608b472ef6c"
+      "fingerprint": "fnv1a64:2c4644cbe6632bee"
     },
     {
       "crate": "tauten",
@@ -64,7 +64,7 @@
       ],
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:26d9c608b472ef6c"
+      "fingerprint": "fnv1a64:2c4644cbe6632bee"
     },
     {
       "crate": "tauten",
@@ -86,8 +86,8 @@
       "witness": "Tauten.Durable.posix_satisfies",
       "outcome": "proved",
       "badge": "proved-under",
-      "fingerprint": "fnv1a64:26d9c608b472ef6c"
+      "fingerprint": "fnv1a64:2c4644cbe6632bee"
     }
   ],
-  "commit": "0835f5223841be580dd30140d3d9d325a950391c"
+  "commit": "9cdfaaa742021f92b2f63855532d8baa05ee0287"
 }
