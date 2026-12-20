@@ -9,7 +9,7 @@
 #   sh proofs/run.sh python3 proofs/gate.py --refresh   # print a fresh extraction (refresh.sh)
 set -u
 cd "$(dirname "$0")/.."
-image="${PROOFS_IMAGE:-ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd}"
+image="${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten:{{TAUTEN_VERSION}}}"
 missing() {
     printf 'TAUTEN-PROOFS {"stage":"tools","status":"missing","detail":"%s"}\n' "$1"
     echo "proofs: $1" >&2

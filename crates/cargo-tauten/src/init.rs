@@ -355,7 +355,8 @@ pub fn camel(name: &str) -> String {
 /// `text` with the proofs template's placeholders filled for `krate`.
 pub fn fill_proofs(text: &str, krate: &str, crate_dir: &str) -> String {
     let module = camel(krate);
-    text.replace("{{CRATE_DIR}}", crate_dir)
+    text.replace("{{TAUTEN_VERSION}}", env!("CARGO_PKG_VERSION"))
+        .replace("{{CRATE_DIR}}", crate_dir)
         .replace("{{CRATE_SNAKE}}", &krate.replace('-', "_"))
         .replace("{{CRATE}}", krate)
         .replace("{{LEAN_FILE}}", &module)

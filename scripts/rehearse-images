@@ -1,8 +1,21 @@
 #!/usr/bin/env bash
-# Cold, non-publishing rehearsal on an isolated runner. A docker-container
-# builder bounds BuildKit workers too (taskset on the client would not).
+# Non-publishing rehearsal. --candidate keeps images for the gates. --release
+# uses the qualified artifact and keeps both tested images for the tag job.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mode=${1:-rehearse}
+variants=(lite changed full)
+case "$mode" in
+    rehearse|--release) ;;
+    --record-proofs) variants=(full) ;;
+    --candidate)
+        case ${2:-} in
+            lite|full) variants=("$2") ;;
+            both) variants=(lite full) ;;
+            *) echo 'expected --candidate lite|full|both' >&2; exit 2 ;;
+        esac ;;
+    *) echo "unknown mode: $mode" >&2; exit 2 ;;
+esac
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/tauten-heavy-$UID.lock"
 flock 9
 work=$(mktemp -d)
@@ -26,6 +39,7 @@ heavy() {
     time nice -n 19 ionice -c3 "$@"
 }
 
+# Bound BuildKit workers too (taskset on the client would not).
 printf '[worker.oci]\n  max-parallelism = 1\n' > "$work/buildkitd.toml"
 heavy docker buildx create --name "$builder" --driver docker-container --bootstrap \
     --driver-opt cpu-period=100000,cpu-quota=100000,memory=6g,memory-swap=6g \
@@ -35,18 +49,19 @@ run=(docker run --rm --cpus 1 --memory 6g --memory-swap 6g --pids-limit 1024 \
     -u "$(id -u):$(id -g)" -e HOME=/tmp -e CARGO_HOME=/tmp/cargo -e CARGO_BUILD_JOBS=1 \
     -v "$PWD:/workspace:ro" -w /workspace)
 
-# Build the candidate, not a previously published cargo-tauten. Reuse the
-# stable stage in the actual images and exclude CLI compilation from timings.
 cp -r docker "$work/context"
-start=$SECONDS
-heavy "${build[@]}" --target stable --load -t "$builder:stable" docker
-stable=$((SECONDS-start))
-heavy "${run[@]}" -v "$work/context:/out" "$builder:stable" nice -n 19 ionice -c3 sh -ec '
-    cargo build --locked --release -j1 -p cargo-tauten --target x86_64-unknown-linux-musl --target-dir /tmp/target
-    cp /tmp/target/x86_64-unknown-linux-musl/release/cargo-tauten /out/'
-
-variants=(lite changed full)
-if [[ ${1:-} == --record-proofs ]]; then variants=(full); fi
+stable=0
+if [[ $mode == --release ]]; then
+    (cd dist && tar -xzf cargo-tauten-*-x86_64-unknown-linux-musl.tar.gz cargo-tauten && sha256sum -c SHA256SUMS)
+    cp dist/cargo-tauten "$work/context/"
+else
+    start=$SECONDS
+    heavy "${build[@]}" --target stable --load -t "$builder:stable" docker
+    stable=$((SECONDS-start))
+    heavy "${run[@]}" -e TAUTEN_BUILD_VERSION -v "$work/context:/out" "$builder:stable" nice -n 19 ionice -c3 sh -ec '
+        cargo build --locked --release -j1 -p cargo-tauten --target x86_64-unknown-linux-musl --target-dir /tmp/target
+        cp /tmp/target/x86_64-unknown-linux-musl/release/cargo-tauten /out/'
+fi
 for variant in "${variants[@]}"; do
     target=$variant
     if [[ $variant == changed ]]; then
@@ -67,16 +82,15 @@ for variant in "${variants[@]}"; do
         heavy docker load -i "$work/image.tar"
         heavy "${run[@]}" --network none "$builder:$variant" nice -n 19 ionice -c3 \
             python3 scripts/test_image.py "$variant"
-        if [[ $variant == lite ]]; then
-            # Unlike the offline image smoke tests, this fetches loom from
-            # the fixture's Cargo.lock, just as a project would.
+        if [[ $variant == lite && $mode != --candidate ]]; then
+            # Only the loom fixture needs network access for its locked crates.
             heavy "${run[@]}" "$builder:lite" nice -n 19 ionice -c3 \
                 python3 -B scripts/test_cfg.py --recipes
         fi
     fi
     rm "$work/image.tar"
 done
-if [[ ${1:-} == --record-proofs ]]; then
+if [[ $mode == --record-proofs ]]; then
     export PROOFS_IMAGE="$builder:full"
     cpus=$(( $(nproc) / 4 ))
     export TAUTEN_PROOFS_CPUS=$(( cpus < 1 ? 1 : (cpus > 4 ? 4 : cpus) ))
@@ -90,6 +104,16 @@ if [[ ${1:-} == --record-proofs ]]; then
         cp "$work/$crate.json" "crates/$crate/claims.json"
     done
     "$cli" tauten generated --only shipped-claims
-else
+elif [[ $mode != --candidate ]]; then
     python3 scripts/image_layers.py "$work/lite.json" "$work/changed.json" "$work/full.json"
+    export PROOFS_IMAGE="$builder:full" TAUTEN_PROOFS_CPUS=1 TAUTEN_PROOFS_MEMORY=6g
+    heavy scripts/test-proof-template "$work/context/cargo-tauten" "$work/example"
+fi
+if [[ $mode == --candidate || $mode == --release ]]; then
+    for variant in "${variants[@]}"; do
+        case "$variant" in
+            lite) docker tag "$builder:lite" tauten:local-lite ;;
+            full) docker tag "$builder:full" tauten:local ;;
+        esac
+    done
 fi

@@ -46,7 +46,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PROOFS_IMAGE: ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd
+  PROOFS_IMAGE: tauten:local
 
 jobs:
   proofs:
@@ -55,7 +55,7 @@ jobs:
     # 150 mutants at 0.6.0, 46 to 68 seconds each); 60 and then 150 minutes
     # cancelled runs that would have passed. A timeout is still a failure,
     # never a pass. GitHub's limit for a hosted job is 360 minutes.
-    timeout-minutes: 300
+    timeout-minutes: 360
     steps:
       - name: Free disk space for the proofs image (about 20 GB unpacked)
         run: |
@@ -68,13 +68,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Pull the pinned proofs toolchain image
+      - name: Build and probe the full candidate on the digest-pinned base
+        run: scripts/rehearse-images --candidate full
+      - name: Full proofs gate through the candidate CLI (extract, drift, Lean, audit, mutants)
         run: |
-          docker login ghcr.io -u "${{ github.actor }}" --password-stdin <<< "${{ secrets.GITHUB_TOKEN }}"
-          time docker pull "$PROOFS_IMAGE"
-          docker logout ghcr.io
-          df -h /
-      - name: Proofs gate (extract, drift, lake build, axiom audit, mutants)
-        run: |
+          id=$(docker create "$PROOFS_IMAGE" true)
+          trap 'docker rm "$id"; docker compose -f compose.proofs.yaml down' EXIT
+          docker cp "$id:/usr/local/bin/cargo-tauten" "$RUNNER_TEMP/cargo-tauten"
           export TAUTEN_PROOFS_CPUS="$(nproc)"
-          time docker compose -f compose.proofs.yaml run --rm proofs
+          time nice -n 19 ionice -c3 "$RUNNER_TEMP/cargo-tauten" tauten proofs --level full
+          "$RUNNER_TEMP/cargo-tauten" tauten proofs --check-record --require-level full
+      - name: Keep the observed record for comparison (never write back to the branch)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: full-proof-record
+          path: proofs/claims.json
+          if-no-files-found: error

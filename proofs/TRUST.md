@@ -14,13 +14,14 @@ production calls. Everything below is trusted, not proved.
 | Lean 4 kernel | v4.35.0 | checking the proofs |
 | mathlib | `lake-manifest.json` | lemmas used by the proofs |
 | Axioms | `propext`, `Classical.choice`, `Quot.sound` | nothing else; `Audit.lean` reads every theorem's transitive axiom closure (`sorryAx`, an Aeneas `axiom` for an opaque function or a native-evaluation axiom fails the build) |
+| Kani | `0.68.0` (CBMC `6.11.0`) | Installed in both variants; not used by any tauten verdict |
+| TLC | `1.7.4` | Installed in both variants; not used by any tauten verdict |
 
 ## Test-suite tools (not proof evidence)
 
-The dev image and the `published` target share `docker/Dockerfile`'s
-`CARGO_MUTANTS_VERSION=27.1.0` and `cargo install --locked`. The public
-target adds the release's cargo-tauten binary to the pinned Rust/Clippy and
-cargo-deny toolchain, not to the proofs image. `cargo tauten mutants` trusts
+The full and lite images share `docker/Dockerfile`'s
+`CARGO_MUTANTS_VERSION=27.1.0` and `cargo install --locked`, the release
+binary, Rust/Clippy and cargo-deny. Only full includes the proof base. `cargo tauten mutants` trusts
 cargo-mutants' inventory, completed test outcomes, deadlines, test process
 exit status, and Cargo's per-worker build and test-runner isolation. The
 shell maps these to per-key counts for the proved ratchet; the key is not a

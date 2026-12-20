@@ -21,7 +21,7 @@ trusted rather than proved.
 ## Workflow
 
 1. Pull the image (linux/amd64, about 20 GB):
-   `docker pull ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd`.
+   `docker pull ghcr.io/tauten-dev/tauten:{{TAUTEN_VERSION}}`.
 2. `cargo fmt`, then `sh proofs/refresh.sh` and commit `proofs/Extracted/`.
 3. Write theorems in `Proofs/`, stated over the extracted definitions
    (`{{CRATE_SNAKE}}.<function>`). Import each file from `Proofs.lean`.

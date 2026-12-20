@@ -21,7 +21,7 @@ toolchain it is built for (`rust-version` in the workspace `Cargo.toml`).
 
 ```console
 $ rustup toolchain install 1.98.0 --profile minimal --component clippy
-$ cargo +1.98.0 install --locked --version 0.10.1 cargo-tauten
+$ cargo +1.98.0 install --locked --version 0.11.0 cargo-tauten
 $ git clone --quiet . ../tauten-trial && cd ../tauten-trial   # disposable checkout
 $ cargo +1.98.0 tauten init                                   # preview the tier plan; writes nothing
 $ cargo +1.98.0 tauten check --structure-only --no-baseline \
@@ -83,7 +83,7 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   the active `clippy-driver` is from another Rust release.
 
   ```console
-  $ V=0.10.1; URL=https://github.com/tauten-dev/tauten/releases/download/v$V
+  $ V=0.11.0; URL=https://github.com/tauten-dev/tauten/releases/download/v$V
   $ curl -fsSLO $URL/SHA256SUMS
   $ curl -fsSLO $URL/cargo-tauten-$V-x86_64-unknown-linux-musl.tar.gz
   $ sha256sum -c --ignore-missing SHA256SUMS
@@ -167,6 +167,23 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   `cargo-tauten` refuses by name.
 
 ## One image
+
+`ghcr.io/tauten-dev/tauten:0.11.0` includes Lean, Aeneas, Charon and the
+prebuilt Lean dependencies. `:0.11.0-lite` omits them. Both contain stable
+Rust with Clippy and rustfmt, cargo-deny, cargo-mutants, cargo-tauten, Kani
+with its nightly compiler and CBMC, and TLC with Java. Keep loom in the
+project's `Cargo.lock`. The [lock](../docker/tools.lock.toml) is also in
+`/etc/tauten/tools.lock.toml`. For an extra project tool:
+
+```dockerfile
+FROM ghcr.io/tauten-dev/tauten:0.11.0-lite@sha256:<lite digest>
+COPY --chmod=755 my-tool /usr/local/bin/my-tool
+```
+
+Pin the resulting project image below. For a proof project, start from full
+and set `PROOFS_IMAGE` for the host proof runner too. Keep the proof tools
+and their identity label intact. Taking the new template replaces the old
+`proofs-image` key with `proofs-toolchain` and requires one recalibration.
 
 Pin the tags **and their own registry digests** (replace each placeholder with
 its 64 hex digits from `docker buildx imagetools inspect`). A tag alone is
@@ -313,7 +330,7 @@ mutant-test-gib = 4  # optional Linux per-test address-space cap; validate on th
 3. Re-run the file: the unmutated tests must pass and the named mutant should be caught. Run `cargo tauten mutants -p PACKAGE --record` over the whole configured scope to retire stale entries. Review the diff. A file- or line-filtered run cannot prune the list. For centrally baselining existing debt, `--record --allow-increase` is an explicit local, reviewed action, not a CI fix. A strict allowance needs `equivalent` or `timeout` and a reason; the tool cannot supply that justification.
 4. A timeout isn't caught. A timeout or debt allowance spends **one shared count** on misses and timeouts; an equivalent allowance never accepts a timeout. A test that aborts under `prlimit --as` is caught like any other crash. `TAUTEN_MUTANTS_TEST_GIB` overrides a crate's cap (`0` disables it); no cap is assumed without configuration. Some suites reserve too much virtual memory for a useful cap.
 
-Shards partition sorted selected **packages**, not mutant sites, so every shard can check staleness and counts for the packages it owns. Run every shard. Use `--file` to bisect one expensive package, not as a replacement for its full gate. Per-key counts catch a fixed key traded for a new key, but do not identify a swap between two sites with the same key. The release tools target contains cargo-mutants and cargo-tauten, not Lean; use the version tag `ghcr.io/tauten-dev/tools:<version>` only after that version has been published.
+Shards partition sorted selected **packages**, not mutant sites, so every shard can check staleness and counts for the packages it owns. Run every shard. Use `--file` to bisect one expensive package, not as a replacement for its full gate. Per-key counts catch a fixed key traded for a new key, but do not identify a swap between two sites with the same key. Use `ghcr.io/tauten-dev/tauten:<version>-lite`; `ghcr.io/tauten-dev/tools:<version>` is a compatibility alias for 0.11 and 0.12.
 
 ### What proof reuse binds
 
@@ -489,7 +506,7 @@ bb23cea06c1a4f205b5f6e2d4ecc5ff1c1ebf15829706f1fe366424d0919e9be  Proofs/TautenM
 - **Requirements.** The module imports `Aeneas` and nothing else: Lean
   v4.35.0 with the Aeneas Lean library at nightly-2026.11.07-c5eb4a2 (and
   its mathlib), the versions in the public proofs image
-  `ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd`.
+  `ghcr.io/tauten-dev/tauten:0.11.0`.
 - **Placement.** `Proofs/` stands for the project's own library directory;
   import the file as `<Library>.TautenMachine`. Its declarations live in
   the namespace `Tauten.Machine`.

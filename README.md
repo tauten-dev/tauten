@@ -116,10 +116,17 @@ until the crate or the proofs change. Worked example:
 
 ## Develop
 
+Use `ghcr.io/tauten-dev/tauten:0.11.0` for Lean, Charon and Aeneas, or
+`ghcr.io/tauten-dev/tauten:0.11.0-lite` without them. Both include the CLI,
+Rust, Clippy, cargo-deny, cargo-mutants, Kani/CBMC and TLC. Keep loom in
+your project's lockfile. See [One image](docs/ADOPTING.md#one-image) for
+digest pins, `cargo tauten tools` and `tools run`.
+
 Everything that gates a commit runs in Docker:
 
 ```console
-$ docker compose --profile build build tools
+$ scripts/rehearse-images --candidate both  # build from this checkout before publishing
+$ export TAUTEN_LITE_IMAGE=tauten:local-lite PROOFS_IMAGE=tauten:local
 $ docker compose run --rm gate      # fmt, build, tests, fixture suite, self-check, cargo-deny
 $ docker compose run --rm mutants   # mutation testing of the pure analysis crate
 ```

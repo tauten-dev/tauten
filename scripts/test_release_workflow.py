@@ -35,6 +35,20 @@ class ReleaseWorkflow(unittest.TestCase):
     def test_checked_in_graph(self):
         self.check_graph(self.jobs)
 
+    def test_dispatch_qualifies_the_same_images_without_push(self):
+        tag = self.jobs['tools-image']
+        rehearsal = self.jobs['rehearse']
+        self.assertEqual(tag['steps'][:-1], rehearsal['steps'][:-1])
+        self.assertIn('scripts/rehearse-images --release', rehearsal['steps'][-2]['run'])
+        self.assertNotIn('write', rehearsal.get('permissions', {}).values())
+        for step in rehearsal['steps']:
+            self.assertNotRegex(step.get('run', ''), r'docker (login|push)')
+        push = tag['steps'][-1]['run']
+        self.assertIn('docker tag tauten:local "$image"', push)
+        self.assertIn('docker tag tauten:local-lite "$image-lite"', push)
+        self.assertIn('docker tag tauten:local-lite "ghcr.io/tauten-dev/tools:$version"', push)
+        self.assertIn('0.11.*|0.12.*)', push)
+
     def test_plant_status_override(self):
         for name in ('publish', 'github-release', 'binary', 'tools-image'):
             with self.subTest(name=name):

@@ -17,13 +17,14 @@ env:
   TAUTEN_CPUS: "2"
   TAUTEN_JOBS: "2"
   TAUTEN_MEMORY: 6g
+  TAUTEN_LITE_IMAGE: tauten:local-lite
 
 jobs:
   gate:
     runs-on: ubuntu-24.04
     # About 55 minutes at 0.6.0, most of it the scanner mutation gate (285
     # mutants); 60 minutes cancelled a run that would have passed.
-    timeout-minutes: 120
+    timeout-minutes: 240
     outputs:
       image: ${{ steps.changes.outputs.image }}
     steps:
@@ -35,11 +36,11 @@ jobs:
         id: changes
         run: |
           if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] ||
-             { [[ $GITHUB_EVENT_NAME == pull_request ]] && ! git diff --quiet HEAD^ HEAD -- docker scripts/{rehearse-images,image_layers.py,test_image.py}; }; then
+             { [[ $GITHUB_EVENT_NAME == pull_request ]] && ! git diff --quiet HEAD^ HEAD -- docker crates/cargo-tauten/templates/proofs scripts/{rehearse-images,image_layers.py,test_image.py,test-proof-template,test_cfg.py}; }; then
             echo 'image=true' >> "$GITHUB_OUTPUT"
           fi
-      - name: Build the pinned toolchain image
-        run: docker compose --profile build build tools
+      - name: Build and probe the lite candidate
+        run: scripts/rehearse-images --candidate lite
       - name: Reject the smallest tool archive with a planted checksum (#151)
         run: |
           bad=$(printf '%064d' 0)
@@ -52,13 +53,15 @@ jobs:
           # A network failure or a broken builder is not the expected rejection.
           grep -Ei '(digest|checksum).*(mismatch|expected|does not match|invalid)' "$log" || { tail -30 "$log"; exit 1; }
       - name: Gate (fmt, build, tests, self-check, docs drift, benchmark admission, cargo-deny)
-        run: docker compose run --rm gate
+        run: |
+          trap 'docker compose down -v' EXIT
+          docker compose run --rm gate
 
   rehearse-images:
     needs: gate
     if: needs.gate.outputs.image == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 240
     steps:
       - name: Free runner space for the proof base and image archives
         run: |
@@ -69,5 +72,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build and exercise both images offline without pushing
+      - name: Exercise both images and a new proof project without pushing
         run: scripts/rehearse-images

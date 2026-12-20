@@ -17,6 +17,9 @@ CLI = 'crates/cargo-tauten'
 TEMPLATE = CLI + '/templates/proofs'
 TOOLS = tomllib.loads(LOCK.read_text())['tool']
 PINS = {tool['name']: tool for tool in TOOLS}
+FULL = 'ghcr.io/tauten-dev/tauten:'
+TEMPLATE_IMAGE = FULL + '{{TAUTEN_VERSION}}'
+RELEASE = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
 
 
 def version(name):
@@ -77,15 +80,23 @@ class ToolLock(unittest.TestCase):
 
     def check_pin(self, path, text):
         image = PINS['proofs-toolchain']['url']
-        default = '${PROOFS_IMAGE:-' + image + '}'
+        tag = TEMPLATE_IMAGE if path.startswith(TEMPLATE) else 'tauten:local'
+        if path == 'proofs/run.sh':
+            tag = FULL + '$version'
+        default = '${PROOFS_IMAGE:-' + tag + '}'
         if path.endswith('run.sh'):
             self.assertEqual(re.findall(r'^image=(.*)$', text, re.M), [f'"{default}"'])
+        elif path == 'compose.yaml':
+            services = yaml.safe_load(text)['services']
+            for service in ('gate', 'mutants'):
+                self.assertEqual(services[service]['image'], '${TAUTEN_LITE_IMAGE:-' + FULL + RELEASE + '-lite}')
         elif path.endswith('.yaml'):
             self.assertEqual(yaml.safe_load(text)['services']['proofs']['image'], default)
         elif path.endswith('proofs.yml'):
-            self.assertEqual(yaml.safe_load(text)['env']['PROOFS_IMAGE'], image)
+            self.assertEqual(yaml.safe_load(text)['env']['PROOFS_IMAGE'], tag)
+            self.assertIn('scripts/rehearse-images --candidate full', text)
         elif path.endswith('README.md'):
-            self.assertIn(f'`docker pull {image}`', text)
+            self.assertIn(f'`docker pull {tag}`', text)
         elif path.endswith('TRUST.md'):
             self.assertIn(f'## Toolchain (pinned; `{image}`)', text)
             if path == 'proofs/TRUST.md':
@@ -93,11 +104,14 @@ class ToolLock(unittest.TestCase):
                 self.assertIn(f"`CARGO_MUTANTS_VERSION={version('cargo-mutants')}`", text)
             rows = text.split('## Toolchain ', 1)[1].split('\n\n', 2)[1].splitlines()[2:]
             pins = [row.split('|')[2].strip() for row in rows]
-            self.assertEqual(pins, [
+            expected = [
                 f"Charon `{version('charon')[:7]}` on `{version('charon-nightly')}`",
                 f"`{version('aeneas')}`", 'v' + version('lean'), '`lake-manifest.json`',
                 '`propext`, `Classical.choice`, `Quot.sound`',
-            ])
+            ]
+            if path == 'proofs/TRUST.md':
+                expected += [f"`{version('kani')}` (CBMC `{PINS['kani']['cbmc']}`)", f"`{version('tlc')}`"]
+            self.assertEqual(pins, expected)
         elif path.endswith('lean-toolchain'):
             self.assertEqual(text.strip(), 'leanprover/lean4:v' + version('lean'))
         elif path.endswith('lake-manifest.json'):
@@ -107,13 +121,14 @@ class ToolLock(unittest.TestCase):
             self.assertEqual(tomllib.loads(text)['toolchain']['channel'], version('rust'))
 
     def test_consumers_and_planted_drift(self):
-        image = PINS['proofs-toolchain']['url']
-        cases = [('compose.proofs.yaml', image), (TEMPLATE + '/compose.yaml', image),
-                 ('.github/workflows/proofs.yml', image), (TEMPLATE + '/README.md', image),
+        cases = [('compose.proofs.yaml', 'tauten:local'), (TEMPLATE + '/compose.yaml', TEMPLATE_IMAGE),
+                 ('compose.yaml', FULL + RELEASE), ('proofs/TRUST.md', version('kani')),
+                 ('proofs/TRUST.md', version('tlc')), ('.github/workflows/proofs.yml', 'tauten:local'),
+                 (TEMPLATE + '/README.md', TEMPLATE_IMAGE),
                  ('rust-toolchain.toml', version('rust')),
                  (CLI + '/templates/new/rust-toolchain.toml', version('rust'))]
         for directory in ['proofs', TEMPLATE]:
-            cases.extend([(directory + '/run.sh', image),
+            cases.extend([(directory + '/run.sh', FULL),
                           (directory + '/lean-toolchain', version('lean')),
                           (directory + '/lake-manifest.json', version('mathlib')),
                           (directory + '/TRUST.md', version('charon-nightly'))])

@@ -5,15 +5,17 @@
 #   docker compose -f compose.proofs.yaml run --rm proofs
 #   sh proofs/refresh.sh      # regenerate and copy out proofs/Extracted/
 #
-# The image is writfold's proofs toolchain (`deps` stage of its
-# proofs/Dockerfile), pinned: Lean v4.35.0, Aeneas nightly-2026.11.07-c5eb4a2,
+# The full image extends the pinned proof base: Lean v4.35.0,
+# Aeneas nightly-2026.11.07-c5eb4a2,
 # Charon 8cae8fd on nightly-2026-09-17, mathlib per proofs/lake-manifest.json.
 # linux/amd64 only. About 20 GB unpacked.
 services:
   proofs:
-    image: ${PROOFS_IMAGE:-ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd}
+    # proofs/run.sh selects the version tag. Direct Compose uses the
+    # full candidate built by scripts/rehearse-images --candidate full.
+    image: ${PROOFS_IMAGE:-tauten:local}
     platform: linux/amd64
-    pull_policy: missing
+    pull_policy: never
     init: true
     # Bounded: the gate sizes its own concurrency from this allocation
     # (mutant jobs x Lean threads <= CPUs), so it never depends on how many
