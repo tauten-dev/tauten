@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 use cargo_metadata::Message;
@@ -116,12 +116,12 @@ pub fn run(
         .env(wrapper::ENV_TIERS, &tier_spec)
         .env(wrapper::ENV_CHECK_CFG, cfg_names)
         .env(wrapper::ENV_CONF_ROOT, &conf_root)
-        .env(wrapper::ENV_DRIVER, clippy_driver(ws.root())?)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .env(wrapper::ENV_DRIVER, clippy_driver(ws.root())?);
 
-    let mut child = cmd.spawn().context("starting `cargo check`")?;
-    let stdout = child.stdout.take().context("capturing compiler output")?;
+    // Drain both pipes together: a failed build script can fill stderr
+    // before the last JSON line is written on stdout.
+    let output = cmd.output().context("running `cargo check`")?;
+    let mut failures = String::new();
     let mut diags = Vec::new();
     // `TAUTEN_RECORD_COMPILER_JSON=<file>` keeps the raw messages, to record
     // the golden output in `tests/golden/` for a new toolchain.
@@ -129,7 +129,7 @@ pub fn run(
         Some(path) => Some(fs::File::create(&path).context("creating the compiler record")?),
         None => None,
     };
-    for line in BufReader::new(stdout).lines() {
+    for line in output.stdout.as_slice().lines() {
         let line = line.context("reading compiler output")?;
         if let Some(file) = record.as_mut() {
             writeln!(file, "{line}").context("writing the compiler record")?;
@@ -137,6 +137,12 @@ pub fn run(
         let Ok(Message::CompilerMessage(m)) = serde_json::from_str::<Message>(&line) else {
             continue;
         };
+        if !output.status.success()
+            && m.message.level == cargo_metadata::diagnostic::DiagnosticLevel::Error
+        {
+            failures.push_str(m.message.rendered.as_deref().unwrap_or(&m.message.message));
+            failures.push('\n');
+        }
         let Some(krate) = ws.package_name(&m.package_id) else {
             continue;
         };
@@ -151,12 +157,12 @@ pub fn run(
         }
         diags.extend(from_compiler(profile, krate, tier, &msg));
     }
-    let output = child
-        .wait_with_output()
-        .context("waiting for `cargo check`")?;
-    if !output.status.success() && diags.is_empty() {
+    // Profile lints compile at warn level. A nonzero Cargo status means
+    // incomplete coverage, even when another crate supplied findings.
+    // Never let that partial set reach the baseline ratchet or writer.
+    if !output.status.success() {
         bail!(
-            "`cargo check` failed without diagnostics:\n{}",
+            "`cargo check` failed; not all crates were checked. Baseline unchanged.\n{failures}{}",
             String::from_utf8_lossy(&output.stderr)
         );
     }
