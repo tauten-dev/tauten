@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -101,19 +102,12 @@ fn identity() {
 
 
 def tlc():
-    Path('Smoke.tla').write_text(r'''---- MODULE Smoke ----
-EXTENDS Naturals
-VARIABLE n
-Init == n = 0
-Next == n' = (n + 1) % 2
-Small == n < 2
-Zero == n = 0
-====
-''')
+    fixture = Path(__file__).resolve().parents[1] / 'fixtures/tool-cfg'
+    shutil.copyfile(fixture / 'Smoke.tla', 'Smoke.tla')
     for inv, status, message in [('Small', 0, 'Model checking completed. No error has been found.'),
                                  ('Zero', 12, 'Invariant Zero is violated')]:
         cfg = inv + '.cfg'
-        Path(cfg).write_text('INIT Init\nNEXT Next\nINVARIANT ' + inv + '\n')
+        shutil.copyfile(fixture / cfg, cfg)
         run('java', '-Xmx512m', '-cp', os.environ['TLA2TOOLS_JAR'], 'tlc2.TLC', '-workers', '1',
             '-config', cfg, 'Smoke', status=status, contains=message)
 

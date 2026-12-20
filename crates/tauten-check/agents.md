@@ -15,6 +15,7 @@ reason), *tested*, or *not checked*. Links are to
 
 1. **Decisions are total kernel functions with claims.** Put a decision in a
    `kernel` crate as a plain function that returns for every input.
+   - Use bounded tools for `core` and `edge` code the proofs do not reach; report the bound. A decision still needs a kernel claim.
    - The crate is `#![no_std]`, so it cannot do IO: *compiler-enforced*,
      required by TAU-K003 (decided by the proved
      [`layout::k003`](https://github.com/tauten-dev/tauten/blob/main/crates/tauten-check-kernel/src/layout.rs)).

@@ -11,6 +11,7 @@ use tauten_check::{Profile, Tier};
 
 pub const ENV_ACTIVE: &str = "TAUTEN_WRAPPER";
 pub const ENV_TIERS: &str = "TAUTEN_TIERS";
+pub const ENV_CHECK_CFG: &str = "TAUTEN_CHECK_CFG";
 pub const ENV_CONF_ROOT: &str = "TAUTEN_CONF_ROOT";
 pub const ENV_DRIVER: &str = "TAUTEN_CLIPPY_DRIVER";
 
@@ -28,6 +29,11 @@ pub fn run() -> Result<ExitCode> {
         let profile = Profile::embedded()?;
         let test = args.iter().any(|a| a.as_os_str() == "--test");
         cmd.args(profile.report_flags(tier, test));
+        if let Ok(names) = env::var(ENV_CHECK_CFG) {
+            for name in names.split(',') {
+                cmd.arg(format!("--check-cfg=cfg({name})"));
+            }
+        }
         let conf_root = env::var_os(ENV_CONF_ROOT)
             .map(PathBuf::from)
             .context("TAUTEN_CONF_ROOT is not set")?;

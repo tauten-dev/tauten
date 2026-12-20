@@ -1,0 +1,9 @@
+[workspace]
+members = ["harness", "queue", "named"]
+resolver = "3"
+
+[workspace.metadata.tauten]
+check-cfg = ["loom", "queue_loom"]
+
+[profile.release]
+overflow-checks = true

@@ -1,0 +1,11 @@
+[package]
+name = "named"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.tauten]
+tier = "edge"
+
+[target.'cfg(queue_loom)'.dependencies]
+loom = "0.7"
