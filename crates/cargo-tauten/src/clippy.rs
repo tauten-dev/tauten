@@ -18,6 +18,30 @@ use tauten_check::{Diagnostic, Profile, Tier};
 use crate::workspace::Loaded;
 use crate::wrapper;
 
+// Only names, never arbitrary rustc syntax or flags. Declaring the names
+// suppresses unexpected_cfgs for the harness, without enabling any branch.
+fn check_cfg(metadata: &serde_json::Value) -> Result<String> {
+    let mut names = vec!["kani"];
+    if let Some(list) = metadata.get("tauten").and_then(|t| t.get("check-cfg")) {
+        for item in list
+            .as_array()
+            .context("tauten.check-cfg must be an array of cfg names")?
+        {
+            let name = item.as_str().context("check-cfg expects a cfg name")?;
+            if name == "_"
+                || !name.starts_with(|c: char| c == '_' || c.is_ascii_alphabetic())
+                || !name.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
+            {
+                bail!("invalid check-cfg name: {name:?}");
+            }
+            names.push(name);
+        }
+    }
+    names.sort_unstable();
+    names.dedup();
+    Ok(names.join(","))
+}
+
 pub fn run(
     profile: &Profile,
     ws: &Loaded,
@@ -39,11 +63,13 @@ pub fn run(
 
     // Cargo does not fingerprint what a wrapper adds, so key the build
     // directory by everything the wrapper reads.
+    let cfg_names = check_cfg(&ws.metadata.workspace_metadata)?;
     let mut hasher = DefaultHasher::new();
     (
         env!("CARGO_PKG_VERSION"),
         tauten_check::profile::EMBEDDED_RULES,
         &tier_spec,
+        &cfg_names,
         profile.declared().collect::<Vec<_>>(),
     )
         .hash(&mut hasher);
@@ -88,6 +114,7 @@ pub fn run(
         .env("RUSTC_WORKSPACE_WRAPPER", exe)
         .env(wrapper::ENV_ACTIVE, "1")
         .env(wrapper::ENV_TIERS, &tier_spec)
+        .env(wrapper::ENV_CHECK_CFG, cfg_names)
         .env(wrapper::ENV_CONF_ROOT, &conf_root)
         .env(wrapper::ENV_DRIVER, clippy_driver(ws.root())?)
         .stdout(Stdio::piped())

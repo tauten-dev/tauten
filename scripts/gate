@@ -37,6 +37,9 @@ cargo build --locked --workspace --all-targets
 step "tools: probes, limits, unavailable images and lock contention (#154)"
 python3 scripts/test_tools.py "${CARGO_TARGET_DIR:-target}/debug/cargo-tauten"
 
+step "recognized harness cfg names (#156)"
+python3 -B scripts/test_cfg.py "${CARGO_TARGET_DIR:-target}/debug/cargo-tauten"
+
 step "tests (unit + fixture suite)"
 cargo test --locked --workspace
 

@@ -232,6 +232,52 @@ the final digest. The no-network probes ran as the checkout owner. The
 Kani harness (unwind 2) and TLC model (`Small.cfg`) each had a planted
 failure. These are image smoke tests, not evidence about an adopter.
 
+### Kani, loom and TLC by hand from the image
+
+`check` recognizes `cfg(kani)`. Add `check-cfg = ["loom", "queue_loom"]`
+to `[workspace.metadata.tauten]` to recognize those harness names too. This
+only adds rustc `--check-cfg` declarations; it does not enable the branches,
+exempt a file from source checks or relax a kernel rule. Keep tests behind
+their cfg, and route every operation under test through the loom shim.
+
+Try [the fixtures](../fixtures/tool-cfg) in a writable temporary copy. Start
+from this repository's root, with the 0.11.0 CLI and lite image. The model
+and code live in the same directory for this example. Run each positive and
+then its control in turn. Save the following as `example.sh` at the root
+and run `cargo tauten tools run --lite --cpus 1 -- sh /workspace/example.sh`.
+Read both outputs of each pair; the script is a demonstration, not a gate,
+and its last command deliberately exits 12.
+
+```sh
+cp -R /workspace/fixtures/tool-cfg /tmp/example && cd /tmp/example
+cargo kani -p harness --harness fits --unwind 2
+cargo kani -p harness --harness fits --unwind 2 --features fault
+
+RUSTFLAGS='--cfg loom' LOOM_MAX_PREEMPTIONS=2 cargo test --locked -p queue --test count
+RUSTFLAGS='--cfg loom' LOOM_MAX_PREEMPTIONS=2 cargo test --locked -p queue --test count --features fault
+
+java -Xmx512m -cp "$TLA2TOOLS_JAR" tlc2.TLC -workers 1 -config Small.cfg Smoke
+java -Xmx512m -cp "$TLA2TOOLS_JAR" tlc2.TLC -workers 1 -config Zero.cfg Smoke
+```
+
+[Observed in lite](https://github.com/tauten-dev/tauten/actions/runs/50592980705/job/156124277164):
+
+| Bounded check | Positive output | Required negative output |
+|---|---|---|
+| Kani 0.68.0, unwind 2 | `VERIFICATION:- SUCCESSFUL` | ``Failed Checks: called `Option::unwrap()` on a `None` value`` |
+| loom 0.7.3, preemptions 2 | `test two_completions ... ok` | `lost completion` |
+| TLC 1.7.4, `Small.cfg`, 2 distinct states | `3 states generated, 2 distinct states found, 0 states left on queue.` | `Invariant Zero is violated.` (exit 12) |
+
+Read this as **bounded: checked within the stated bounds**. A missing or
+unrelated failure is not a successful control. A timeout, missing tool or
+hit bound is incomplete. These are your own runs; the separate recording
+command `cargo tauten bounded` is planned for 0.12.0 (loom in 0.13.0).
+The image supplies Kani, its compiler and CBMC, not your dependency cache.
+For `--offline`, prepare the locked dependencies with `cargo vendor --locked`
+and use its source replacement config in the mounted workspace, or mount
+your own populated Cargo registry in a project-specific runner. Use
+`--memory 12g` for a larger harness if the host has room.
+
 ## When to run what
 
 Start with the cheapest check that covers the edit. Make the **workspace**, not each member crate, the unit of release qualification. This is a suggested schedule, not a new CLI policy: a project chooses its required CI jobs. An advisory failure stays visible; dropping a required job means the candidate is **not qualified**. A skipped job is not an observed pass. Nor are a timeout, missing tool, stale record or empty required control inventory. An empty *finding list* from a completed check is different: its covered scope had no errors. See [the CLI exit codes above](#opt-in-ci-check), [control and coverage limits](../proofs/TRUST.md), and [the baseline commands and qualification results](measurements/gate-schedule/README.md).

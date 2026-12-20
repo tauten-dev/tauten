@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `check` recognizes `cfg(kani)` and the names listed in
+  `[workspace.metadata.tauten] check-cfg`. See the [by-hand examples](docs/ADOPTING.md#kani-loom-and-tlc-by-hand-from-the-image) and their negative controls (#156).
+
 - `cargo tauten tools` reports installed tool versions against the release
   lock. `tools run` runs a command in a workspace-pinned full or lite
   image with a quarter-core budget and a shared advisory lock (#154).
