@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Exercise the shipped template against the unpublished full image and runtime.
+set -euo pipefail
+cli=$1
+"$cli" tauten new "$2" --tauten-path crates/tauten
+cd "$2"
+trap 'docker compose -f proofs/compose.yaml down' EXIT
+cargo generate-lockfile
+sh proofs/refresh.sh
+git init -q
+git add -A
+git -c user.name=Rehearsal -c user.email=test@example.invalid commit -qm fixture
+"$cli" tauten proofs --level full
+"$cli" tauten proofs --check-record --require-level full
+grep -q '"tool:proofs-toolchain"' proofs/claims.json

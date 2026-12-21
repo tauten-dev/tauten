@@ -5,7 +5,10 @@
 # `tools: missing` result line and exit 3, never a pass.
 set -u
 cd "$(dirname "$0")/.."
-image="${PROOFS_IMAGE:-ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd}"
+# Keep the gate source stable across release bumps; the runner reports
+# the proof base identity, not the version of the CLI above it.
+version=$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)
+image="${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten:$version}"
 missing() {
     printf 'TAUTEN-PROOFS {"stage":"tools","status":"missing","detail":"%s"}\n' "$1"
     echo "proofs: $1" >&2

@@ -9,7 +9,7 @@ if [ "$(id -u)" = 0 ] && [ "${TAUTEN_GATE_ROOT:-0}" != 1 ]; then
     gid=$(stat -c %g /work/tauten)
     if [ "$uid" != 0 ]; then
         # The cache volumes were created by root; hand them over once.
-        for dir in /cache/target /usr/local/cargo/registry /usr/local/cargo/git; do
+        for dir in /cache/target "$CARGO_HOME" "$CARGO_HOME/registry" "$CARGO_HOME/git"; do
             mkdir -p "$dir"
             [ "$(stat -c %u "$dir")" = "$uid" ] || chown -R "$uid:$gid" "$dir"
         done

@@ -5,7 +5,7 @@
 # about 20 GB unpacked.
 services:
   proofs:
-    image: ${PROOFS_IMAGE:-ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd}
+    image: ${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten:{{TAUTEN_VERSION}}}
     platform: linux/amd64
     pull_policy: never
     init: true
@@ -33,4 +33,5 @@ services:
         target: /repo
         read_only: true
     working_dir: /work
+    entrypoint: ["nice", "-n", "19", "ionice", "-c3"]
     command: ["sh", "/repo/proofs/container.sh"]

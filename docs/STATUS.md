@@ -1,11 +1,22 @@
 # Status
 
-Updated 2026-12-12. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
+Updated 2026-12-20. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
 0.0.2, 0.0.3, 0.0.4, 0.0.5, 0.0.6, 0.1.0, 0.2.0, 0.2.1, 0.2.2, 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0 (without `cargo-tauten`) and 0.9.1 are on crates.io; the site is at tauten.dev. Benchmark: no
 defect-reduction benefit established (ceiling; held-out run stopped by its
 go/no-go rule; audited findings were not defects).
+
+## 0.11.0 qualification
+
+The full and lite candidates share the CLI and non-proof tools. See the
+[measured layers](ADOPTING.md#build-measurements), [bounded examples and
+controls](ADOPTING.md#kani-loom-and-tlc-by-hand-from-the-image) and
+[proof-base parity](../CHANGELOG.md#0110). The gate and mutants use lite;
+the proof gate and new projects use full. `scripts/rehearse-images --candidate both`
+builds both locally without publishing. The tag job, not the rehearsal,
+pushes to GHCR. [#155](https://github.com/tauten-dev/tauten/issues/155)
+tracks the separate public pull check.
 
 ## 0.10.1 qualification
 

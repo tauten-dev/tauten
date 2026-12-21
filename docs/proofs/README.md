@@ -598,13 +598,17 @@ Ratchet mutants. APPLY = the eight claims proved through `apply_spec`
 
 You need Docker on linux/amd64 and the toolchain image (about 20 GB
 unpacked):
-`ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd`.
-It is the `deps` stage of writfold's `proofs/Dockerfile`, built with
+`ghcr.io/tauten-dev/tauten:0.11.0`.
+Its base is the `deps` stage of writfold's `proofs/Dockerfile`, built with
 writfold's pins: Lean v4.35.0, Aeneas `nightly-2026.11.07-c5eb4a2`, Charon
 `8cae8fd` on `nightly-2026-09-17`, and mathlib as in
-`proofs/lake-manifest.json`. A local build of that stage is the same image.
+`proofs/lake-manifest.json`. Before publication, use
+`scripts/rehearse-images --candidate full` and `export PROOFS_IMAGE=tauten:local`
+in place of the first two commands below.
 
 ```sh
+export PROOFS_IMAGE=ghcr.io/tauten-dev/tauten:0.11.0
+docker pull "$PROOFS_IMAGE"
 cargo tauten proofs                                        # the whole gate, one outcome per claim, records proofs/claims.json
 docker compose -f compose.proofs.yaml run --rm proofs     # the whole gate
 sh proofs/refresh.sh                                       # regenerate proofs/Extracted/ after a kernel change

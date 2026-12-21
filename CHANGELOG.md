@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
+
+- The [one image](docs/ADOPTING.md#one-image) ships as
+  `ghcr.io/tauten-dev/tauten:0.11.0` and `:0.11.0-lite`. Full includes the
+  proof toolchain; both include Kani, TLC and the Rust tools. `tools:0.11.0`
+  aliases lite, as will `tools:0.12.0`. Gates, CI and the proofs template
+  use the new images. The [lock](docker/tools.lock.toml) supplies the pins
+  and checksums (#151, #152, #155).
 
 - `check` and `baseline` now stop on a failed Cargo build even when other
   crates emitted diagnostics. Incomplete output cannot erase entries from
