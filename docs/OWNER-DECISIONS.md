@@ -1,6 +1,6 @@
 # Decisions and assets needed from the owner
 
-Updated 2026-12-18. Settled items are kept at the bottom for the record.
+Updated 2026-12-27. Settled items are kept at the bottom for the record.
 
 ## Open
 
@@ -22,6 +22,7 @@ Updated 2026-12-18. Settled items are kept at the bottom for the record.
 | Epic #127 triage (2026-12-09) | Owner confirmed the Fable triage: #130 and #131 declined, #128/#129/#132/#134 merged, cargo-release integration cut, milestones 0.10.0 (#135, #126) and 0.11.0 (#133, #125, #106). Two reversals: measuring defect reduction is a goal again, so #136 is reopened (0.11.0, after #135 and #126 step 1); #130's reviewer experiment is filed in Writfold's tracker. 0.10.0 may ship with only #135 and the #126 step 1 report. Agents do not open pull requests in Strop or Gripsack (both are under heavy development): they file an issue in that project's tracker, labelled `tauten`, with the finding or proposed change |
 | Mutation-policy RFC (2026-12-09) | Owner took the proposed answer to all four questions: a new public image `ghcr.io/tauten-dev/tools` (not the proofs image); a default policy per tier; an unlisted timeout fails the run; tauten's own gate moves onto the command. The RFC stays `draft` until the #126 step 1 report amends it, then returns for acceptance |
 | 0.2 grooming (2026-11-21) | Owner delegated execution; on a Fable review: both 0.2 RFCs accepted with amendments ([result/world induction](rfcs/2026-11-21-result-world-induction.md): ship `rsys_inv_of_step` plus a miniature; [bounded reads](rfcs/2026-11-21-bounded-capability-reads.md): require `Limit<Bytes>`, `#[non_exhaustive]` `ReadError` convertible to `io::Error`); #35 to later; #66 split (#68); #62 pulled in as a stretch; release issue #70; Gripsack follow-up #69 |
+| Verification plan (2026-12-27) | On a two-round critique by Fable and Carbon, four RFCs accepted: [unresolved effect rows](rfcs/2026-12-27-unresolved-effect-rows.md) (0.11.1), [tested laws](rfcs/2026-12-27-tested-laws.md) (0.12.0; verb `cargo tauten evidence`, files `tauten-checks.*`), [cheaper proof re-runs](rfcs/2026-12-27-cheaper-proof-reruns.md) (0.12.0), [wiring witnesses](rfcs/2026-12-27-wiring-witnesses-and-evidence-table.md) (0.13.0; `reviewed` goes, and `model-proved` too unless a project asks for it). New milestone 0.11.1; the README is to open with boundaries and graded evidence (#199) |
 | Repositioning | Code discipline + proofs (2026-11-19). Measuring defect reduction is a goal again (2026-12-09, #136); was: only a side effect |
 | Discipline plan | `docs/DISCIPLINE-PROPOSAL.md` approved: D0, then X1-X3, then D1-D8 (2026-11-19) |
 | Verus / TLAPS | No adapters for now; claims format reserves the tool names (2026-11-19) |

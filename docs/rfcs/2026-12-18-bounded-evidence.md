@@ -6,7 +6,7 @@ implementation: not-started
 authors:
   - fable
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-27
 issue: "https://github.com/tauten-dev/tauten/issues/167"
 milestone: "0.12.0"
 supersedes: []
@@ -16,6 +16,8 @@ blocked_on:
 ---
 
 # RFC: Bounded evidence: TLC, Kani and loom runs as controls under kernel-decided verdicts
+
+> **Amended 2026-12-27** by [tested laws](2026-12-27-tested-laws.md), before anything here was built. Read `tauten-bounded.toml` and `.json` below as `tauten-checks.toml` and `.json`, `cargo tauten bounded` as `cargo tauten evidence`, and `Outcome::Bounded` as `Outcome::Held`; `earned` also takes the kind of evidence. The rest stands.
 
 ## Summary
 
@@ -424,3 +426,4 @@ None blocks step 1. For the owner, to answer when convenient:
 - 2026-12-18: Owner accepted, under a blanket approval given that day to
   proceed without waiting (RFC acceptance and merges). It was not a
   line-by-line review; the owner may amend or reverse any part.
+- 2026-12-27: amended by [tested laws](2026-12-27-tested-laws.md), accepted by the owner that day: names, `Outcome::Held`, the `Kind` argument of `earned`, and `tool = "test"`.
