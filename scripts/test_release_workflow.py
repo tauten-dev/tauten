@@ -35,6 +35,18 @@ class ReleaseWorkflow(unittest.TestCase):
     def test_checked_in_graph(self):
         self.check_graph(self.jobs)
 
+    def test_ci_rehearsal_waits_only_for_selection(self):
+        jobs = yaml.safe_load(WORKFLOW.with_name('ci.yml').read_text())['jobs']
+        for name in ('gate', 'select-images'):
+            self.assertNotIn('needs', jobs[name])
+        self.assertNotIn('if', jobs['gate'])
+        selection = jobs['select-images']
+        self.assertEqual(selection['outputs']['image'], '${{ steps.changes.outputs.image }}')
+        self.assertEqual(selection['steps'][0]['with']['fetch-depth'], 2)  # HEAD^ for PRs
+        rehearsal = jobs['rehearse-images']
+        self.assertEqual(rehearsal['needs'], 'select-images')
+        self.assertEqual(rehearsal['if'], "needs.select-images.outputs.image == 'true'")
+
     def test_dispatch_qualifies_the_same_images_without_push(self):
         tag = self.jobs['tools-image']
         rehearsal = self.jobs['rehearse']

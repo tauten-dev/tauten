@@ -33,7 +33,9 @@ heavy() {
     while :; do
         uptime >&2
         if awk -v cpus="$(nproc)" '$1 <= cpus/2 {ok=1} END {exit !ok}' /proc/loadavg; then break; fi
-        sleep 600
+        # Recheck promptly after a burst. Keep the same load ceiling and
+        # exclusive lock; this wait happens before every build, load and probe.
+        sleep 15
     done
     echo "== $*" >&2
     time nice -n 19 ionice -c3 "$@"
