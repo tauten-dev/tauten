@@ -20,11 +20,12 @@ env:
   TAUTEN_LITE_IMAGE: tauten:local-lite
 
 jobs:
-  gate:
+  # Rehearsal builds its own images from checkout on a separate runner.
+  # Only path selection, not the complete mutation gate, is a prerequisite.
+  select-images:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    # About 55 minutes at 0.6.0, most of it the scanner mutation gate (285
-    # mutants); 60 minutes cancelled a run that would have passed.
-    timeout-minutes: 240
+    timeout-minutes: 5
     outputs:
       image: ${{ steps.changes.outputs.image }}
     steps:
@@ -39,6 +40,16 @@ jobs:
              { [[ $GITHUB_EVENT_NAME == pull_request ]] && ! git diff --quiet HEAD^ HEAD -- docker crates/cargo-tauten/templates/proofs scripts/{rehearse-images,image_layers.py,test_image.py,test-proof-template,test_cfg.py}; }; then
             echo 'image=true' >> "$GITHUB_OUTPUT"
           fi
+
+  gate:
+    runs-on: ubuntu-24.04
+    # About 55 minutes at 0.6.0, most of it the scanner mutation gate (285
+    # mutants); 60 minutes cancelled a run that would have passed.
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build and probe the lite candidate
         run: scripts/rehearse-images --candidate lite
       - name: Reject the smallest tool archive with a planted checksum (#151)
@@ -58,8 +69,8 @@ jobs:
           docker compose run --rm gate
 
   rehearse-images:
-    needs: gate
-    if: needs.gate.outputs.image == 'true'
+    needs: select-images
+    if: needs.select-images.outputs.image == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:

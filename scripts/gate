@@ -31,6 +31,9 @@ python3 -B scripts/test_image_layers.py
 step "format"
 cargo fmt --all --check
 
+step "dependencies: licenses, advisories, sources"
+cargo deny --locked check
+
 step "build"
 cargo build --locked --workspace --all-targets
 
@@ -67,6 +70,17 @@ step "generated files: docs/RULES.md and tauten's shipped claims are current"
 cargo run --locked --quiet -p cargo-tauten -- tauten generated --only rules shipped-claims \
   || { echo "docs/RULES.md is stale: run 'cargo run -p cargo-tauten -- tauten explain --markdown > docs/RULES.md'"; exit 1; }
 
+step "packages: every published crate packages and builds from its tarball"
+# What `cargo publish` verifies before uploading. Catches files cargo leaves
+# out of a package (a subdirectory with its own Cargo.toml is excluded),
+# which broke the v0.0.5 publish. A fresh target directory: cargo treats the
+# packaged crates as immutable registry crates, so a shared one reuses an
+# earlier build of the same version and verifies against stale sources.
+package_target=$(mktemp -d)
+cargo package --locked --workspace --exclude tauten-proof-instances --allow-dirty \
+  --target-dir "$package_target"
+rm -rf "$package_target"
+
 step "benchmark tasks: admission criteria (reference/null/sloppy agents)"
 scripts/bench-validate
 
@@ -88,19 +102,5 @@ scripts/mutants --file crates/tauten-check/src/scan.rs \
 scripts/mutants --file crates/tauten-check/src/proofs/inputs.rs \
   --re 'only_imports|import_modules|module_file|edges|cone|exact|mentioned_in|declaration_of|unbound_uses|broad_import|Graph|outside_cone' \
   --jobs "${TAUTEN_MUTANT_JOBS:-4}" --timeout 180
-
-step "packages: every published crate packages and builds from its tarball"
-# What `cargo publish` verifies before uploading. Catches files cargo leaves
-# out of a package (a subdirectory with its own Cargo.toml is excluded),
-# which broke the v0.0.5 publish. A fresh target directory: cargo treats the
-# packaged crates as immutable registry crates, so a shared one reuses an
-# earlier build of the same version and verifies against stale sources.
-package_target=$(mktemp -d)
-cargo package --locked --workspace --exclude tauten-proof-instances --allow-dirty \
-  --target-dir "$package_target"
-rm -rf "$package_target"
-
-step "dependencies: licenses, advisories, sources"
-cargo deny --locked check
 
 printf '\ngate: passed (as %s)\n' "$ran_as"
