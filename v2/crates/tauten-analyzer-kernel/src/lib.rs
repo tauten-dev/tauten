@@ -1,0 +1,199 @@
+//! Pure `no_std` + `alloc` fixed-point graph propagation and component
+//! capability-budget kernel for tauten v2 (`#212`, `#213`).
+//!
+//! Extracted to Lean 4 via Charon + Aeneas and proved in `v2/proofs/`
+//! (termination, panic-freedom, monotonicity, fixed-point edge closure across
+//! arbitrary call and closure-capture graphs, budget-violation completeness,
+//! and cross-component dependency soundness).
+
+#![no_std]
+
+extern crate alloc;
+
+use alloc::vec::Vec;
+
+/// A directed propagation edge `(from, to)` meaning effects / capabilities /
+/// unsafe operations reachable from `to` propagate to `from` (for example:
+/// `from` calls `to`, or `from` constructs/captures closure `to`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Edge {
+    pub from: usize,
+    pub to: usize,
+}
+
+/// A declared cross-component dependency permission `(from_comp, to_comp)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DepRule {
+    pub from_comp: usize,
+    pub to_comp: usize,
+}
+
+/// Read an effect mask at `idx`, or `0` if out of bounds.
+#[must_use]
+pub fn mask_at(masks: &[u32], idx: usize) -> u32 {
+    match masks.get(idx) {
+        Some(v) => *v,
+        None => 0,
+    }
+}
+
+/// Apply one edge `(from, to)`: merge `effects[to]` into `effects[from]`.
+/// Returns `true` iff `effects[from]` strictly gained at least one bit.
+pub fn apply_edge(effects: &mut [u32], edge: Edge) -> bool {
+    let to_mask = mask_at(effects, edge.to);
+    match effects.get_mut(edge.from) {
+        Some(slot) => {
+            let merged = *slot | to_mask;
+            if merged != *slot {
+                *slot = merged;
+                true
+            } else {
+                false
+            }
+        }
+        None => false,
+    }
+}
+
+/// One full pass over `edges`, propagating effect bitmasks backwards along
+/// every edge. Returns `true` iff any node's mask changed.
+pub fn propagate_pass(effects: &mut [u32], edges: &[Edge]) -> bool {
+    let mut changed = false;
+    let mut i: usize = 0;
+    while i < edges.len() {
+        if let Some(edge) = edges.get(i)
+            && apply_edge(effects, *edge)
+        {
+            changed = true;
+        }
+        i = i.saturating_add(1);
+    }
+    changed
+}
+
+/// Copy `direct` into a freshly allocated vector.
+#[must_use]
+pub fn copy_masks(direct: &[u32]) -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    let mut i: usize = 0;
+    while i < direct.len() {
+        if let Some(v) = direct.get(i) {
+            out.push(*v);
+        }
+        i = i.saturating_add(1);
+    }
+    out
+}
+
+/// Compute the least fixed point of backward effect/capability propagation
+/// over `(direct, edges)`.
+///
+/// Runs at most `direct.len()` passes (guaranteed termination in `O(V * E)`
+/// because each bit propagates along simple paths of length at most `V - 1`,
+/// and stops early as soon as a pass makes no change).
+#[must_use]
+pub fn propagate(direct: &[u32], edges: &[Edge]) -> Vec<u32> {
+    let mut effects = copy_masks(direct);
+    let mut round: usize = 0;
+    let mut active = true;
+    while round < direct.len() {
+        if active {
+            active = propagate_pass(&mut effects, edges);
+        }
+        round = round.saturating_add(1);
+    }
+    effects
+}
+
+/// Forbidden effect bits for one node: bits present in `propagated` that are
+/// NOT permitted by `budget`. Zero iff the node stays within budget.
+#[must_use]
+pub const fn forbidden_bits(propagated: u32, budget: u32) -> u32 {
+    propagated & !budget
+}
+
+/// Compute per-node forbidden effect bitmasks for all nodes in `propagated`.
+/// A node without a budget entry gets budget `0` (strictly pure).
+#[must_use]
+pub fn violations(propagated: &[u32], budgets: &[u32]) -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    let mut i: usize = 0;
+    while i < propagated.len() {
+        let p = mask_at(propagated, i);
+        let b = mask_at(budgets, i);
+        out.push(forbidden_bits(p, b));
+        i = i.saturating_add(1);
+    }
+    out
+}
+
+/// Whether every node in `viol` has zero forbidden effect bits.
+#[must_use]
+pub fn budget_clean(viol: &[u32]) -> bool {
+    let mut ok = true;
+    let mut i: usize = 0;
+    while i < viol.len() {
+        if mask_at(viol, i) != 0 {
+            ok = false;
+        }
+        i = i.saturating_add(1);
+    }
+    ok
+}
+
+/// Whether a dependency from `from_comp` to `to_comp` is permitted under
+/// `allowed`: intra-component dependencies (`from_comp == to_comp`) are always
+/// permitted; cross-component dependencies must appear in `allowed`.
+#[must_use]
+pub fn dep_allowed(from_comp: usize, to_comp: usize, allowed: &[DepRule]) -> bool {
+    if from_comp == to_comp {
+        return true;
+    }
+    let mut found = false;
+    let mut i: usize = 0;
+    while i < allowed.len() {
+        if let Some(rule) = allowed.get(i)
+            && rule.from_comp == from_comp
+            && rule.to_comp == to_comp
+        {
+            found = true;
+        }
+        i = i.saturating_add(1);
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn multi_hop_and_cycle_fixed_point() {
+        // 0 -> 1 -> 2 -> 0 (cycle), node 2 has bit 0b101, node 1 has bit 0b010.
+        let direct = [0u32, 0b010, 0b101];
+        let edges = [
+            Edge { from: 0, to: 1 },
+            Edge { from: 1, to: 2 },
+            Edge { from: 2, to: 0 },
+        ];
+        let out = propagate(&direct, &edges);
+        assert_eq!(out, [0b111, 0b111, 0b111]);
+
+        let budgets = [0b010, 0b111, 0b111];
+        let v = violations(&out, &budgets);
+        assert_eq!(v, [0b101, 0, 0]);
+        assert!(!budget_clean(&v));
+        assert!(budget_clean(&violations(&out, &[0b111, 0b111, 0b111])));
+    }
+
+    #[test]
+    fn dep_rules_check() {
+        let rules = [DepRule {
+            from_comp: 1,
+            to_comp: 0,
+        }];
+        assert!(dep_allowed(0, 0, &rules));
+        assert!(dep_allowed(1, 0, &rules));
+        assert!(!dep_allowed(0, 1, &rules));
+    }
+}
