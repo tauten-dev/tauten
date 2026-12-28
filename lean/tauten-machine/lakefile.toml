@@ -1,0 +1,20 @@
+# Standalone Lean 4 Lake library for tauten's reusable verification primitives
+# (#209): sans-IO step machines, crash-restart durability, quiet convergence,
+# named assumptions, allocation bounds, total-shape auditing, and single-session
+# in-Lean proof calibration.
+#
+# Consume via Lake git dependency instead of curl-vendoring individual files:
+#   [[require]]
+#   name = "TautenMachine"
+#   git = "https://github.com/tauten-dev/tauten"
+#   subDir = "lean/tauten-machine"
+#   rev = "v0.12.0"
+name = "TautenMachine"
+defaultTargets = ["TautenMachine"]
+
+[[require]]
+name = "aeneas"
+path = "/opt/aeneas/backends/lean"
+
+[[lean_lib]]
+name = "TautenMachine"
