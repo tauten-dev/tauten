@@ -1210,7 +1210,7 @@ mod tests {
         });
         c.sources.push(SourceFile {
             path: "c/src/lib.rs".into(),
-            text: "#![expect(clippy::indexing_slicing, reason = \"x\")]\npub fn f() { let _a = Authority::acquire(); } // for now\n".into(),
+            text: "#![expect(clippy::unwrap_used, reason = \"x\")]\npub fn f() { let _a = Authority::acquire(); } // for now\n".into(),
             is_crate_root: true,
             is_lib_root: true,
             is_target_root: true,

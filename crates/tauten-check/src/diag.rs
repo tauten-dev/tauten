@@ -366,8 +366,8 @@ mod tests {
     fn profile_decides_severity() {
         let profile = Profile::embedded().expect("profile");
         let warn = msg("warning", "clippy::indexing_slicing", &[]);
-        let core = from_compiler(&profile, "k", Some(Tier::Core), &warn).expect("finding");
-        assert_eq!(core.severity, Severity::Error);
+        let kernel = from_compiler(&profile, "k", Some(Tier::Kernel), &warn).expect("finding");
+        assert_eq!(kernel.severity, Severity::Error);
         let edge = from_compiler(&profile, "k", Some(Tier::Edge), &warn).expect("finding");
         assert_eq!(edge.severity, Severity::Warning);
     }

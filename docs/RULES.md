@@ -94,7 +94,7 @@ Lints: `clippy::panic`, `clippy::unreachable`
 
 In kernel crates, `v[i]` and `&s[a..b]` are proof obligations: a recorded Lean proof that the function never fails discharges them (`cargo tauten obligations`). Demoted out of `core` and `edge` in 0.12.0 (#207) after E1 showed 0/120 confirmed defects in `core` and syntactic bans pushed agents toward silent fallbacks.
 
-**Fix:** Use `.get(i)` / `.get(a..b)` and handle None, iterate instead of indexing, use `split_at_checked`, or prove the function total in Lean to discharge the obligation (`cargo tauten obligations`).
+**Fix:** Use `.get(i)` / `.get(a..b)` and handle None, iterate instead of indexing, use `split_at_checked`, or in a kernel crate a recorded proof that the function never fails discharges it (`cargo tauten obligations`).
 
 **Decides:** No panicking index or string slice in linted code.
 
@@ -150,7 +150,7 @@ Banned in kernel, core (process termination): `std::process::exit`, `std::proces
 
 In kernel crates, integer overflow and division by zero are proof obligations discharged by a recorded Lean proof (`cargo tauten obligations`). Demoted out of `core` and `edge` in 0.12.0 (#207): `TAU-H001` (`overflow-checks = true`) already traps release overflow without incentivizing silent `saturating_*` corruption.
 
-**Fix:** Use `checked_*` and return an error on None, or prove the function total in Lean to discharge the obligation (`cargo tauten obligations`).
+**Fix:** Use `checked_*` and return an error on None; in a kernel crate, a recorded proof that the function never fails discharges it (`cargo tauten obligations`).
 
 **Decides:** No arithmetic that can overflow, divide by zero or truncate silently in linted code.
 
