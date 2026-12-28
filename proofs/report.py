@@ -31,8 +31,12 @@ def lake(log: str, status: int) -> int:
         return 1
     emit(stage="build", status="ok")
     for match in AXIOMS.finditer(log):
-        axioms = {a.strip() for a in match.group("axioms").split(",") if a.strip()}
-        emit(theorem=match.group("name"), status="ok" if axioms <= ALLOWED else "fail")
+        axioms = sorted({a.strip() for a in match.group("axioms").split(",") if a.strip()})
+        emit(
+            theorem=match.group("name"),
+            status="ok" if set(axioms) <= ALLOWED else "fail",
+            axioms=axioms,
+        )
     for match in USES.finditer(log):
         names = [n.strip() for n in match.group("names").split(",") if n.strip()]
         emit(theorem=match.group("name"), uses=names)

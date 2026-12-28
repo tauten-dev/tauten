@@ -113,17 +113,33 @@ stage=""
 python3 proofs/report.py lake /tmp/gate-lake.log "$status"
 
 stage=mutants
+cal_mode="${TAUTEN_CALIBRATE:-lean}"
+if [ "${1:-}" = "--calibrate" ] && [ -n "${2:-}" ]; then
+    cal_mode="$2"
+    shift 2
+fi
 if [ "${1:-}" = "--only-mutants" ] && [ -z "${2:-}" ]; then
     # Ship level with no claim to re-calibrate: no mutant runs; the caller
     # reuses the recorded kills.
     stamp "mutant calibration: none selected"
+elif [ "$cal_mode" = "lean" ]; then
+    # Single-session in-Lean proof calibration (RFC 2026-12-28-in-lean-proof-calibration, #208).
+    if [ "${1:-}" = "--only-mutants" ]; then
+        stamp "in-Lean calibration (partial: ${2:-})"
+        python3 proofs/calibrate.py --proofs-dir proofs --proof-lib Tauten \
+            --cal-mod Tauten.TautenCalibrate --only-mutants "${2:-}"
+    else
+        stamp "in-Lean calibration (all claims)"
+        python3 proofs/calibrate.py --proofs-dir proofs --proof-lib Tauten \
+            --cal-mod Tauten.TautenCalibrate
+    fi
 elif [ "${1:-}" = "--only-mutants" ]; then
-    # `cargo tauten proofs try` and the ship level: only the named mutants.
+    # Legacy Rust-source mutant replay (`TAUTEN_CALIBRATE=rust`).
     stamp "mutant calibration (partial: ${2:-})"
     TAUTEN_MUTANT_JOBS="$jobs" LEAN_NUM_THREADS="$threads" \
         python3 proofs/mutants.py $(printf '%s' "${2:-}" | tr ',' ' ')
 else
-    stamp "mutant calibration"
+    stamp "mutant calibration (legacy Rust replay)"
     TAUTEN_MUTANT_JOBS="$jobs" LEAN_NUM_THREADS="$threads" python3 proofs/mutants.py
 fi
 report mutants ok

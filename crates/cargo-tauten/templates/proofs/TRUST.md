@@ -22,10 +22,17 @@ Everything below is trusted, not proved.
   workspace and runs Charon and Aeneas with `-abort-on-error`.
 - The drift check in `gate.py`: the theorems are about the current source
   only because the committed `Extracted/` equals a fresh translation.
-- Mutants in `gate.py`: applied textually, re-translated and rebuilt; a
-  build error is attributed to a theorem by file position, plus theorems
-  that depend on a failed one (`sorryAx`). A miscounted mutant can only
-  report a survivor or a kill; it cannot prove anything.
+- Calibration in `gate.py` (default `in-lean` since 0.12.0,
+  `Proofs/TautenCalibrate.lean`): checks structural non-vacuity and replays
+  well-typed semantic perturbations (`panic`, `ite` swaps, `Bool` flips,
+  enum constructor swaps) directly inside Lean 4's kernel in one session;
+  every theorem of every claim must break under at least one perturbation.
+  **Honest limit:** in-Lean calibration tests Lean theorem strength against
+  the extracted definitions rather than re-extracting Rust per mutant
+  (Rust-to-Lean correspondence is guarded by `extract` + `drift` plus Rust
+  tests). Legacy Rust-source replay remains available via
+  `gate.py --calibrate rust` / `TAUTEN_CALIBRATE=rust`. A miscounted mutant
+  can only report a survivor or a kill; it cannot prove anything.
 - `Audit.lean`'s total-shape check (`∀ args, f args ⦃ _ ⦄`, no hypotheses),
   which decides whether a claim may subsume lint findings.
 - `Audit.lean`'s assumption derivation: the IDs tagged

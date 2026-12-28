@@ -532,8 +532,8 @@ mod proofs {
         assert_eq!(plain.status.code(), Some(1));
         assert!(String::from_utf8_lossy(&plain.stdout).contains("tool-missing"));
     }
-    /// The machine library ships identically in the template and in
-    /// tauten's own proofs (where the gate builds and audits it).
+    /// The machine and calibrate libraries ship identically in the template,
+    /// in tauten's own proofs, and in the standalone TautenMachine Lake package.
     #[test]
     fn the_machine_library_is_one_file() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -542,7 +542,22 @@ mod proofs {
             root.join("crates/cargo-tauten/templates/proofs/Proofs/TautenMachine.lean"),
         )
         .expect("template");
+        let pkg = fs::read_to_string(root.join("lean/tauten-machine/TautenMachine/Machine.lean"))
+            .expect("package");
         assert_eq!(own, shipped);
+        assert_eq!(own, pkg);
+
+        let cal_own =
+            fs::read_to_string(root.join("proofs/Tauten/TautenCalibrate.lean")).expect("cal own");
+        let cal_tpl = fs::read_to_string(
+            root.join("crates/cargo-tauten/templates/proofs/Proofs/TautenCalibrate.lean"),
+        )
+        .expect("cal template");
+        let cal_pkg =
+            fs::read_to_string(root.join("lean/tauten-machine/TautenMachine/Calibrate.lean"))
+                .expect("cal package");
+        assert_eq!(cal_own, cal_tpl);
+        assert_eq!(cal_own, cal_pkg);
     }
     /// #41: in a Git checkout the gate runs on a snapshot of HEAD, so an
     /// edit to the live tree during the run changes nothing; with --live

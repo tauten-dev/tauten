@@ -584,6 +584,9 @@ pub enum Event {
         theorem: String,
         /// `ok` or `fail`.
         status: String,
+        /// Transitive axiom closure reported by the audit (#182).
+        #[serde(default)]
+        axioms: Vec<String>,
     },
     /// The audit found that `total` states `function` never fails: for
     /// every input (`under` empty), or for every input whose collections obey
@@ -653,6 +656,11 @@ pub enum Event {
         /// check on `changed` and `[gate] mutant_roots`, never recorded.
         #[serde(default)]
         rebuilt: Option<Vec<String>>,
+        /// How calibration was performed (for example `"in-lean"` per RFC
+        /// `2026-12-28-in-lean-proof-calibration`, #208). Absent for legacy
+        /// Rust-source mutant replay.
+        #[serde(default)]
+        calibration: Option<String>,
     },
 }
 
@@ -785,7 +793,9 @@ impl Report {
     fn theorem_ok(&self, name: &str) -> bool {
         let mut ok = false;
         for event in &self.events {
-            if let Event::Theorem { theorem, status } = event
+            if let Event::Theorem {
+                theorem, status, ..
+            } = event
                 && theorem == name
             {
                 if status != "ok" {
@@ -904,7 +914,9 @@ impl Report {
             .events
             .iter()
             .filter_map(|event| match event {
-                Event::Theorem { theorem, status } => {
+                Event::Theorem {
+                    theorem, status, ..
+                } => {
                     let id = names.iter().position(|t| *t == theorem)?;
                     let seen = if status == "ok" {
                         Seen::Pass
@@ -961,6 +973,7 @@ impl Report {
                     status,
                     broken,
                     direct,
+                    calibration,
                     ..
                 } => {
                     let id = claim.mutants.iter().position(|m| m == mutant)?;
@@ -968,11 +981,14 @@ impl Report {
                         .iter()
                         .filter_map(|b| claim.theorems.iter().position(|t| t == b))
                         .collect();
-                    let killed = match self.expected_direct.get(mutant) {
+                    let killed = match (calibration.as_deref(), self.expected_direct.get(mutant)) {
+                        // In-Lean calibration (#208) checks every theorem of the
+                        // claim against kernel-checked Expr perturbations.
+                        (Some("in-lean"), _) => kernel_control::named(&declared, &broken_ids),
                         // Exact direct set: every expected declaration failed
                         // its own proof and no other did.
-                        Some(expected) => exact_direct(expected, direct),
-                        None => kernel_control::named(&declared, &broken_ids),
+                        (_, Some(expected)) => exact_direct(expected, direct),
+                        (_, None) => kernel_control::named(&declared, &broken_ids),
                     };
                     let seen = match status.as_str() {
                         "killed" if killed => Seen::FailNamed,
@@ -1002,13 +1018,15 @@ impl Report {
                 status,
                 broken,
                 direct,
+                calibration,
                 ..
             } => {
                 mutant == name
                     && status == "killed"
-                    && match self.expected_direct.get(mutant) {
-                        Some(expected) => exact_direct(expected, direct),
-                        None => broken.iter().any(|t| theorems.contains(t)),
+                    && match (calibration.as_deref(), self.expected_direct.get(mutant)) {
+                        (Some("in-lean"), _) => broken.iter().any(|t| theorems.contains(t)),
+                        (_, Some(expected)) => exact_direct(expected, direct),
+                        (_, None) => broken.iter().any(|t| theorems.contains(t)),
                     }
             }
             Event::Stage { .. }
@@ -1476,6 +1494,10 @@ pub struct ClaimRecord {
     /// ship-level gate while the inputs are unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mutant_results: Vec<MutantResult>,
+    /// Transitive axiom closure union across the claim's audited theorems
+    /// (#182). Absent in older records.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub axioms: Vec<String>,
 }
 
 /// One mutant's result as the gate reported it.
@@ -1508,6 +1530,10 @@ pub struct MutantResult {
     /// input: it enters no fingerprint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observed_at: Option<String>,
+    /// Calibration method (`"in-lean"` for single-session in-Lean calibration,
+    /// #208; absent for legacy per-mutant Rust re-extraction).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calibration: Option<String>,
 }
 
 impl MutantResult {
@@ -1522,6 +1548,7 @@ impl MutantResult {
             dependent: self.dependent.clone(),
             changed: self.changed.clone(),
             rebuilt: None,
+            calibration: self.calibration.clone(),
         }
     }
 }
@@ -1610,6 +1637,23 @@ impl Report {
         })
     }
 
+    /// The transitive axiom closure across `theorems` as reported by the audit
+    /// (#182), sorted and deduplicated.
+    #[must_use]
+    pub fn axioms_of(&self, theorems: &[String]) -> Vec<String> {
+        let mut out: BTreeSet<String> = BTreeSet::new();
+        for event in &self.events {
+            if let Event::Theorem {
+                theorem, axioms, ..
+            } = event
+                && theorems.contains(theorem)
+            {
+                out.extend(axioms.iter().cloned());
+            }
+        }
+        out.into_iter().collect()
+    }
+
     /// The results the gate reported for `names`.
     #[must_use]
     pub fn mutant_results(&self, names: &[String]) -> Vec<MutantResult> {
@@ -1623,6 +1667,7 @@ impl Report {
                     direct,
                     dependent,
                     changed,
+                    calibration,
                     ..
                 } if names.contains(mutant) => Some(MutantResult {
                     mutant: mutant.clone(),
@@ -1633,6 +1678,7 @@ impl Report {
                     changed: changed.clone(),
                     source: None,
                     observed_at: None,
+                    calibration: calibration.clone(),
                 }),
                 Event::Mutant { .. }
                 | Event::Stage { .. }

@@ -421,7 +421,9 @@ fn evidence(report: &Report) -> Result<Evidence, Vec<String>> {
             } => {
                 stages.insert(stage, (status, detail.as_deref()));
             }
-            Event::Theorem { theorem, status } => {
+            Event::Theorem {
+                theorem, status, ..
+            } => {
                 let ok = status == "ok";
                 let entry = found.audited.entry(theorem.clone()).or_insert(ok);
                 *entry = *entry && ok;

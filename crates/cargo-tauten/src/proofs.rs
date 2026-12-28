@@ -891,6 +891,7 @@ fn run_in(
                 inputs: BTreeMap::new(),
                 check_inputs: BTreeMap::new(),
                 mutant_results: Vec::new(),
+                axioms: Vec::new(),
             });
             continue;
         }
@@ -923,6 +924,7 @@ fn run_in(
                 .into_iter()
                 .map(|(name, identity)| (format!("{}{name}", proofs::inputs::TOOL), identity)),
         );
+        let axioms = report.axioms_of(&claim.theorems);
         records.push(ClaimRecord {
             claim: claim.clone(),
             outcome,
@@ -932,6 +934,7 @@ fn run_in(
             inputs: recorded_inputs,
             check_inputs,
             mutant_results: results,
+            axioms,
         });
     }
     let stdout = io::stdout();
@@ -1450,6 +1453,7 @@ fn record_partial(
         direct,
         dependent,
         changed,
+        calibration,
         ..
     } = event
     else {
@@ -1472,6 +1476,7 @@ fn record_partial(
         changed: changed.clone(),
         source: None,
         observed_at: None,
+        calibration: calibration.clone(),
     };
     if !partial.claims.iter().any(|p| p.claim == *claim) {
         partial.claims.push(PartialClaim {

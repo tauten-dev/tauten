@@ -37,11 +37,20 @@ a theorem calibration or is written to `claims.json`.
 - The drift check (`diff -ru` in `gate.sh`, file comparison in the
   template's `gate.py`): the theorems are about the current source only
   because the committed `proofs/Extracted/` equals a fresh translation.
-- `proofs/mutants.py` / the template's `gate.py`: apply each mutation
-  textually, re-translate, rebuild, and attribute build errors to theorems
-  by file position plus the `sorryAx` reporter. A miscounted mutant can
-  only make the gate stricter or report a survivor; it cannot prove
-  anything.
+- `proofs/Tauten/TautenCalibrate.lean` / `proofs/calibrate.py` (default since
+  0.12.0, RFC `2026-12-28-in-lean-proof-calibration`, #208): checks structural
+  non-vacuity and replays semantic perturbations (`panic`, `ite` branch swaps,
+  `Bool` flips, nullary enum constructor swaps) of each claimed extracted
+  function directly inside Lean 4's kernel (`Environment.addDeclCore`) in one
+  session. Every theorem of every claim must break under at least one
+  well-typed perturbation. **Honest limit:** in-Lean calibration tests Lean
+  theorem strength against the extracted Lean definitions; it does not
+  re-extract Rust source per mutant. Rust-to-Lean correspondence is guarded
+  by the `extract` and `drift` stages plus Rust unit/mutation tests
+  (`cargo-mutants`). Legacy per-mutant Rust re-extraction (`proofs/mutants.py`
+  / `gate.py --calibrate rust`) remains available as an opt-in fallback
+  (`TAUTEN_CALIBRATE=rust`). A miscounted mutant can only make the gate
+  stricter or report a survivor; it cannot prove anything.
 - `proofs/container.sh` and the Compose service: copy the read-only
   checkout into the image's `/work`.
 - `cargo tauten proofs`: runs the gate command, reads its `TAUTEN-PROOFS`

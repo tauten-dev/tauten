@@ -367,6 +367,7 @@ fn record(outcome: Outcome) -> ClaimRecord {
         inputs: BTreeMap::new(),
         check_inputs: BTreeMap::new(),
         mutant_results: Vec::new(),
+        axioms: Vec::new(),
     }
 }
 
@@ -681,6 +682,7 @@ fn assumptions_lower_the_badge() {
         inputs: BTreeMap::new(),
         check_inputs: BTreeMap::new(),
         mutant_results: Vec::new(),
+        axioms: Vec::new(),
     };
     let d = run(finding("TAU-N001", Tier::Kernel, 2), &rec, true);
     assert_eq!(d.severity, Severity::Error);
@@ -801,6 +803,7 @@ fn committed(claims: &ClaimsFile) -> Record {
                 inputs: BTreeMap::new(),
                 check_inputs: BTreeMap::new(),
                 mutant_results: Vec::new(),
+                axioms: Vec::new(),
             })
             .collect(),
     }
@@ -1055,6 +1058,7 @@ fn inheriting_never_strengthens_a_claim() {
             inputs: BTreeMap::new(),
             check_inputs: BTreeMap::new(),
             mutant_results: Vec::new(),
+            axioms: Vec::new(),
         }],
         commit: None,
     };
@@ -1513,6 +1517,7 @@ mod alloc {
             inputs: BTreeMap::new(),
             check_inputs: BTreeMap::new(),
             mutant_results: Vec::new(),
+            axioms: Vec::new(),
         };
         let spans = BTreeMap::from([("crates/k/src/lib.rs".to_owned(), functions(SOURCE))]);
         let recorded = [Recorded {
@@ -1570,6 +1575,7 @@ mod alloc {
             inputs: BTreeMap::new(),
             check_inputs: BTreeMap::new(),
             mutant_results: Vec::new(),
+            axioms: Vec::new(),
         };
         let spans = BTreeMap::from([("crates/k/src/lib.rs".to_owned(), functions(SOURCE))]);
         let admitted = admitted(&claim, Some(ALLOC_MODULE.as_bytes()));
@@ -1606,6 +1612,7 @@ mod provenance_tests {
             changed: None,
             source: source.map(str::to_owned),
             observed_at: None,
+            calibration: None,
         }
     }
 
