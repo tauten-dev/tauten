@@ -8,7 +8,7 @@
 #   name = "TautenMachine"
 #   git = "https://github.com/tauten-dev/tauten"
 #   subDir = "lean/tauten-machine"
-#   rev = "v0.12.0"
+#   rev = "v2.0.2"
 name = "TautenMachine"
 defaultTargets = ["TautenMachine"]
 

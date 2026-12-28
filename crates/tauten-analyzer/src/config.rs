@@ -146,14 +146,16 @@ impl V2Config {
         toml::from_str(&text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
     }
 
-    /// Load `tauten.v2.toml` from `repo_root` if present, otherwise return defaults.
+    /// Load `tauten.v2.toml` (or fallback `tauten.toml`) from `repo_root` if present,
+    /// otherwise return defaults.
     pub fn load_or_default(repo_root: &Path) -> io::Result<Self> {
-        let candidate = repo_root.join("tauten.v2.toml");
-        if candidate.is_file() {
-            Self::load_file(&candidate)
-        } else {
-            Ok(Self::default())
+        for name in ["tauten.v2.toml", "tauten.toml"] {
+            let candidate = repo_root.join(name);
+            if candidate.is_file() {
+                return Self::load_file(&candidate);
+            }
         }
+        Ok(Self::default())
     }
 
     /// Resolve which declared component owns `module_path`, picking the most

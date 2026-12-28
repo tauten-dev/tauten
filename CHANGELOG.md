@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.0.2 — 2026-12-28
+
+Large-suite in-Lean calibration improvements from Writfold's 673-claim production run (#225):
+
+- **Multi-library proof indexing (`TautenMachine.Calibrate`)**:
+  - Added `buildIndexMulti`, `modelClusterMulti`, and `runCalibrationMulti`
+    accepting `proofLibs : List Name` (e.g., `[`Writfold, `Calculus]`) so
+    multi-library proof repos index enums (`enumAlts`/`nullaryCtors`) and
+    pure-model companion definitions across all proof libraries (`*_onto`
+    surjectivity lemmas and cross-library model specs).
+- **Richer pure-model return perturbations**:
+  - Added `Option.none` (plus `Option.some true/false` and `Option.some <ctor>`),
+    `List.nil`, `Array.mk []`, `Int` (`0`, `1`), and `Result (Option α)` /
+    `Result (List α)` (`ok-none`, `ok-nil`) to `returnConstPerturbations`.
+- **Chunked specs & built-in parallel sharding**:
+  - Added `runCalibrationChunks` to take chunked `List (List ClaimSpec)` lists
+    without hitting Lean's `maxRecDepth` (512) on >500-claim suites.
+  - Added `TAUTEN_CALIBRATE_SHARD=k/n` environment support (and optional
+    `shardIdx`/`shardCount` parameters) to shard large suites across parallel
+    `lake env lean` processes (~4× wall-clock speedup on 673-claim suites).
+- **Config fallback**: `V2Config::load_or_default` now checks `tauten.v2.toml`
+  and falls back to `tauten.toml`.
+
 ## 2.0.1 — 2026-12-28
 
 Adoption polish for smooth migration from 0.12.x (or greenfield 2.0 workspaces):

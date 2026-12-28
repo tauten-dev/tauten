@@ -49,6 +49,10 @@ def inLib (env : Environment) (lib : Name) (decl : Name) : Bool :=
   | some idx => lib.isPrefixOf env.header.moduleNames[idx.toNat]!
   | none => false
 
+/-- Whether `decl` belongs to a module prefixed by any library in `libs`. -/
+def inAnyLib (env : Environment) (libs : List Name) (decl : Name) : Bool :=
+  libs.any fun lib => inLib env lib decl
+
 /-- Constants in `scope` directly referenced by `info`'s type or value. -/
 def directDeps (inScope : Name → Bool) (info : ConstantInfo) : Array Name := Id.run do
   let mut out : Array Name := #[]
@@ -71,8 +75,8 @@ structure Index where
   enumAlts : NameMap Name
   nullaryCtors : NameMap (Array Name)
 
-def buildIndex (env : Environment) (extractedLib proofLib : Name) : Index := Id.run do
-  let inScope := fun c => inLib env extractedLib c || inLib env proofLib c
+def buildIndexMulti (env : Environment) (extractedLib : Name) (proofLibs : List Name) : Index := Id.run do
+  let inScope := fun c => inLib env extractedLib c || inAnyLib env proofLibs c
   let mut deps : NameMap (Array Name) := {}
   let mut revDeps : NameMap (Array Name) := {}
   let mut enumAlts : NameMap Name := {}
@@ -81,7 +85,7 @@ def buildIndex (env : Environment) (extractedLib proofLib : Name) : Index := Id.
   let modData := env.header.moduleData
   for i in [:modNames.size] do
     let modName := modNames[i]!
-    if !(extractedLib.isPrefixOf modName || proofLib.isPrefixOf modName) then
+    if !(extractedLib.isPrefixOf modName || proofLibs.any (·.isPrefixOf modName)) then
       continue
     for decl in modData[i]!.constNames do
       let some info := env.find? decl | continue
@@ -103,6 +107,9 @@ def buildIndex (env : Environment) (extractedLib proofLib : Name) : Index := Id.
               enumAlts := enumAlts.insert nullary[j]! nullary[(j + 1) % nullary.size]!
       | _ => pure ()
   return Index.mk deps revDeps enumAlts nullaryCtors
+
+def buildIndex (env : Environment) (extractedLib proofLib : Name) : Index :=
+  buildIndexMulti env extractedLib [proofLib]
 
 def isBoilerplate (c : Name) : Bool :=
   let s := c.toString
@@ -159,25 +166,28 @@ def claimExtractedCluster (env : Environment) (extractedLib : Name) (idx : Index
               out := out.push h
   return out
 
-/-- Collect `proofLib` definitions transitively referenced by `thm` (up to depth 2),
-for calibrating pure-model companion theorems and `*_examples`. -/
-def modelCluster (env : Environment) (proofLib : Name) (idx : Index) (thm : Name) : Array Name := Id.run do
+/-- Collect definitions in any of `proofLibs` transitively referenced by `thm`
+(up to depth 2), for calibrating pure-model companion theorems and `*_examples`. -/
+def modelClusterMulti (env : Environment) (proofLibs : List Name) (idx : Index) (thm : Name) : Array Name := Id.run do
   let mut out : Array Name := #[]
   let mut seen : NameSet := {}
   let mut frontier : Array (Name × Nat) := #[(thm, 0)]
   while frontier.size > 0 do
-    if out.size >= 10 then break
+    if out.size >= 12 then break
     let (u, depth) := frontier[0]!
     frontier := frontier.eraseIdxIfInBounds 0
     if depth >= 2 then continue
     for d in idx.deps.getD u #[] do
       if seen.contains d || isBoilerplate d then continue
       seen := seen.insert d
-      if inLib env proofLib d then
+      if inAnyLib env proofLibs d then
         if let some (.defnInfo _) := env.find? d then
           out := out.push d
           frontier := frontier.push (d, depth + 1)
   return out
+
+def modelCluster (env : Environment) (proofLib : Name) (idx : Index) (thm : Name) : Array Name :=
+  modelClusterMulti env [proofLib] idx thm
 
 /-- Whether any constant in `sources` transitively reaches `goal` via `idx.revDeps`. -/
 def anyReaches (idx : Index) (sources : Array Name) (goal : Name) : Bool := Id.run do
@@ -211,7 +221,8 @@ partial def mapReturnBody (type val : Expr) (mkRet : Expr → List (String × Ex
     (mapReturnBody tb vb mkRet).map fun (lbl, vb') => (lbl, .lam n vt vb' bi)
   | t, _ => mkRet t
 
-/-- Return-value constant perturbations for `Result α` and simple pure return types. -/
+/-- Return-value constant perturbations for `Result α` and pure return types
+(`Prop`, `Bool`, `Nat`, `Int`, `Option α`, `List α`, `Array α`, and 0-ary enums). -/
 def returnConstPerturbations (idx : Index) (retTy : Expr) : List (String × Expr) :=
   if retTy.isAppOfArity ``Aeneas.Std.Result 1 then
     let fn := retTy.getAppFn
@@ -223,6 +234,14 @@ def returnConstPerturbations (idx : Index) (retTy : Expr) : List (String × Expr
       if alpha.isConstOf ``Bool then
         [ ("ok-true", mkApp2 (.const ``Aeneas.Std.Result.ok us) alpha (.const ``Bool.true []))
         , ("ok-false", mkApp2 (.const ``Aeneas.Std.Result.ok us) alpha (.const ``Bool.false [])) ]
+      else if alpha.isAppOfArity ``Option 1 then
+        let optUs := match alpha.getAppFn with | .const _ ls => ls | _ => []
+        let inner := alpha.appArg!
+        [("ok-none", mkApp2 (.const ``Aeneas.Std.Result.ok us) alpha (mkApp (.const ``Option.none optUs) inner))]
+      else if alpha.isAppOfArity ``List 1 then
+        let listUs := match alpha.getAppFn with | .const _ ls => ls | _ => []
+        let inner := alpha.appArg!
+        [("ok-nil", mkApp2 (.const ``Aeneas.Std.Result.ok us) alpha (mkApp (.const ``List.nil listUs) inner))]
       else match alpha with
         | .const indName [] =>
           let ctors := (idx.nullaryCtors.getD indName #[]).toList.take 3
@@ -236,6 +255,32 @@ def returnConstPerturbations (idx : Index) (retTy : Expr) : List (String × Expr
     [("const-true", .const ``Bool.true []), ("const-false", .const ``Bool.false [])]
   else if retTy.isConstOf ``Nat then
     [("const-0", .lit (.natVal 0)), ("const-1", .lit (.natVal 1))]
+  else if retTy.isConstOf ``Int then
+    [ ("const-int-0", mkApp (.const ``Int.ofNat []) (.lit (.natVal 0)))
+    , ("const-int-1", mkApp (.const ``Int.ofNat []) (.lit (.natVal 1))) ]
+  else if retTy.isAppOfArity ``Option 1 then
+    let us := match retTy.getAppFn with | .const _ ls => ls | _ => []
+    let alpha := retTy.appArg!
+    let noneExpr := mkApp (.const ``Option.none us) alpha
+    let someExtras : List (String × Expr) :=
+      if alpha.isConstOf ``Bool then
+        [ ("some-true", mkApp2 (.const ``Option.some us) alpha (.const ``Bool.true []))
+        , ("some-false", mkApp2 (.const ``Option.some us) alpha (.const ``Bool.false [])) ]
+      else match alpha with
+        | .const indName [] =>
+          let ctors := (idx.nullaryCtors.getD indName #[]).toList.take 3
+          ctors.map fun c =>
+            (s!"some-{c.getString!}", mkApp2 (.const ``Option.some us) alpha (.const c []))
+        | _ => []
+    ("const-none", noneExpr) :: someExtras
+  else if retTy.isAppOfArity ``List 1 then
+    let us := match retTy.getAppFn with | .const _ ls => ls | _ => []
+    let alpha := retTy.appArg!
+    [("const-nil", mkApp (.const ``List.nil us) alpha)]
+  else if retTy.isAppOfArity ``Array 1 then
+    let us := match retTy.getAppFn with | .const _ ls => ls | _ => []
+    let alpha := retTy.appArg!
+    [("const-empty-array", mkApp2 (.const ``Array.mk us) alpha (mkApp (.const ``List.nil us) alpha))]
   else match retTy with
     | .const indName [] =>
       let ctors := (idx.nullaryCtors.getD indName #[]).toList.take 3
@@ -439,73 +484,97 @@ def vacuityError? (type : Expr) (allowTotalOnly : Bool) : MetaM (Option String) 
             return some "WP.spec postcondition ignores result and reduces to True"
     return none
 
-/-- Calibrate every claim in `specs` inside one Lean session.
+/-- Parse `TAUTEN_CALIBRATE_SHARD=k/n` (`0 <= k < n`, `n >= 1`) when set. -/
+def parseShardEnv : IO (Option (Nat × Nat)) := do
+  let some raw ← IO.getEnv "TAUTEN_CALIBRATE_SHARD" | return none
+  let trimmed := raw.trimAscii.toString
+  if trimmed.isEmpty then return none
+  match trimmed.splitOn "/" with
+  | [kStr, nStr] =>
+    match kStr.toNat?, nStr.toNat? with
+    | some k, some n =>
+      if n >= 1 && k < n then
+        return some (k, n)
+      else
+        throw <| IO.userError s!"invalid TAUTEN_CALIBRATE_SHARD '{raw}': expected k/n with 0 <= k < n"
+    | _, _ =>
+      throw <| IO.userError s!"invalid TAUTEN_CALIBRATE_SHARD '{raw}': expected integer k/n"
+  | _ =>
+    throw <| IO.userError s!"invalid TAUTEN_CALIBRATE_SHARD '{raw}': expected k/n"
+
+/-- Calibrate every claim across `chunks` inside one Lean session.
+Accepts multiple proof libraries (`proofLibs`, e.g. ``[`Writfold, `Calculus]``),
+chunked claim lists (avoiding Lean's `maxRecDepth` on >500-claim suites), and
+optional parallel sharding (`shardIdx`/`shardCount` or `TAUTEN_CALIBRATE_SHARD=k/n`).
 Prints `CALIBRATE_OK`, `CALIBRATE_FAIL`, `CALIBRATE_MUTANT`, and
 `CALIBRATE_SUMMARY` lines, and throws an error if any theorem is vacuous or
 survives all perturbations. -/
-def runCalibration (extractedLib proofLib : Name) (specs : List ClaimSpec) : CommandElabM Unit := do
+def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
+    (chunks : List (List ClaimSpec)) (shardIdx : Nat := 0) (shardCount : Nat := 1) :
+    CommandElabM Unit := do
+  let (effShardIdx, effShardCount) ←
+    if shardCount > 1 then
+      if shardIdx < shardCount then
+        pure (shardIdx, shardCount)
+      else
+        throwError "invalid calibration shard {shardIdx}/{shardCount}"
+    else
+      match ← liftIO parseShardEnv with
+      | some (k, n) => pure (k, n)
+      | none => pure (0, 1)
+  let totalAll := chunks.foldl (fun acc c => acc + c.length) 0
   let env ← getEnv
-  let idx := buildIndex env extractedLib proofLib
+  let idx := buildIndexMulti env extractedLib proofLibs
   let mut tag : Nat := 0
   let mut totalPerturbations : Nat := 0
+  let mut selectedCount : Nat := 0
+  let mut claimPos : Nat := 0
   let mut failures : Array String := #[]
-  for spec in specs do
-    let mut claimVacuous : Bool := false
-    -- 1. Structural vacuity check on every claimed theorem
-    for thm in spec.theorems do
-      let some info := env.find? thm
-        | failures := failures.push s!"{spec.fn}: theorem {thm} not found"
+  if effShardCount > 1 then
+    let mut sel : Nat := 0
+    for j in [:totalAll] do
+      if j % effShardCount == effShardIdx then sel := sel + 1
+    IO.println s!"CALIBRATE_SHARD {effShardIdx}/{effShardCount} total={totalAll} selected={sel}"
+    (← IO.getStdout).flush
+  for chunk in chunks do
+    for spec in chunk do
+      let pos := claimPos
+      claimPos := claimPos + 1
+      if effShardCount > 1 && pos % effShardCount != effShardIdx then
+        continue
+      selectedCount := selectedCount + 1
+      let mut claimVacuous : Bool := false
+      -- 1. Structural vacuity check on every claimed theorem
+      for thm in spec.theorems do
+        let some info := env.find? thm
+          | failures := failures.push s!"{spec.fn}: theorem {thm} not found"
+            claimVacuous := true
+            continue
+        let allowTot := spec.total == some thm || spec.theorems.length > 1
+        if let some reason ← liftTermElabM (vacuityError? info.type allowTot) then
+          failures := failures.push s!"{spec.fn}: vacuous theorem {thm} ({reason})"
           claimVacuous := true
-          continue
-      let allowTot := spec.total == some thm || spec.theorems.length > 1
-      if let some reason ← liftTermElabM (vacuityError? info.type allowTot) then
-        failures := failures.push s!"{spec.fn}: vacuous theorem {thm} ({reason})"
-        claimVacuous := true
-    -- 2. Anchor check: at least one theorem must transitively depend on `spec.fn`'s cluster
-    let anchorCluster := ownedCluster env extractedLib idx spec.fn
-    let anchored := spec.theorems.any fun t => anyReaches idx anchorCluster t
-    if !anchored then
-      let detail := s!"no claimed theorem depends on {spec.fn}"
-      IO.println s!"CALIBRATE_FAIL {spec.fn}: {detail}"
-      for m in spec.mutants do
-        IO.println s!"CALIBRATE_MUTANT {m} survived []"
-      failures := failures.push s!"{spec.fn}: {detail}"
-      continue
-    -- 3. Partition into extracted-dependent goals and pure-model companion goals
-    let cluster := claimExtractedCluster env extractedLib idx spec
-    let extractedGoals := spec.theorems.filter fun t => anyReaches idx cluster t
-    let modelGoals := spec.theorems.filter fun t => !anyReaches idx cluster t
-    let mut killedThms : NameSet := {}
-    let mut killedLabels : Array String := #[]
-    let mut validCount : Nat := 0
-    -- 4. Kernel-checked perturbation replay on the claim's extracted cluster
-    let perts := generatePerturbations env idx cluster
-    for (label, target, newVal) in perts do
-      let remaining := extractedGoals.filter fun t => !killedThms.contains t
-      if remaining.isEmpty then break
-      tag := tag + 1
-      match checkPerturbation env idx tag target newVal remaining with
-      | none => continue
-      | some broken =>
-        validCount := validCount + 1
-        totalPerturbations := totalPerturbations + 1
-        unless broken.isEmpty do
-          killedLabels := killedLabels.push label
-          for b in broken do
-            killedThms := killedThms.insert b
-    -- 5. Calibrate any pure-model companion theorems (zero dependency on `cluster`)
-    --    by perturbing their `proofLib` model definitions directly.
-    unless modelGoals.isEmpty do
-      let mut mCluster : Array Name := #[]
-      let mut mSeen : NameSet := {}
-      for mg in modelGoals do
-        for md in modelCluster env proofLib idx mg do
-          if !mSeen.contains md then
-            mSeen := mSeen.insert md
-            mCluster := mCluster.push md
-      let mPerts := generatePerturbations env idx mCluster
-      for (label, target, newVal) in mPerts do
-        let remaining := modelGoals.filter fun t => !killedThms.contains t
+      -- 2. Anchor check: at least one theorem must transitively depend on `spec.fn`'s cluster
+      let anchorCluster := ownedCluster env extractedLib idx spec.fn
+      let anchored := spec.theorems.any fun t => anyReaches idx anchorCluster t
+      if !anchored then
+        let detail := s!"no claimed theorem depends on {spec.fn}"
+        IO.println s!"CALIBRATE_FAIL {spec.fn}: {detail}"
+        for m in spec.mutants do
+          IO.println s!"CALIBRATE_MUTANT {m} survived []"
+        failures := failures.push s!"{spec.fn}: {detail}"
+        continue
+      -- 3. Partition into extracted-dependent goals and pure-model companion goals
+      let cluster := claimExtractedCluster env extractedLib idx spec
+      let extractedGoals := spec.theorems.filter fun t => anyReaches idx cluster t
+      let modelGoals := spec.theorems.filter fun t => !anyReaches idx cluster t
+      let mut killedThms : NameSet := {}
+      let mut killedLabels : Array String := #[]
+      let mut validCount : Nat := 0
+      -- 4. Kernel-checked perturbation replay on the claim's extracted cluster
+      let perts := generatePerturbations env idx cluster
+      for (label, target, newVal) in perts do
+        let remaining := extractedGoals.filter fun t => !killedThms.contains t
         if remaining.isEmpty then break
         tag := tag + 1
         match checkPerturbation env idx tag target newVal remaining with
@@ -514,28 +583,61 @@ def runCalibration (extractedLib proofLib : Name) (specs : List ClaimSpec) : Com
           validCount := validCount + 1
           totalPerturbations := totalPerturbations + 1
           unless broken.isEmpty do
-            killedLabels := killedLabels.push ("model:" ++ label)
+            killedLabels := killedLabels.push label
             for b in broken do
               killedThms := killedThms.insert b
-    let survivors := spec.theorems.filter fun t => !killedThms.contains t
-    if !claimVacuous && survivors.isEmpty && validCount > 0 then
-      IO.println s!"CALIBRATE_OK {spec.fn}: tested={validCount} killed_by={killedLabels.toList}"
-      for m in spec.mutants do
-        IO.println s!"CALIBRATE_MUTANT {m} killed {spec.theorems}"
-    else
-      let detail :=
-        if claimVacuous then "claim failed structural vacuity check"
-        else if validCount == 0 then s!"no well-typed perturbations generated for {spec.fn} (cluster={cluster.toList})"
-        else s!"theorem(s) survived all {validCount} perturbations: {survivors}"
-      IO.println s!"CALIBRATE_FAIL {spec.fn}: {detail}"
-      for m in spec.mutants do
-        IO.println s!"CALIBRATE_MUTANT {m} survived []"
-      if !claimVacuous then
-        failures := failures.push s!"{spec.fn}: {detail}"
-    (← IO.getStdout).flush
-  IO.println s!"CALIBRATE_SUMMARY claims={specs.length} perturbations={totalPerturbations} failures={failures.size}"
+      -- 5. Calibrate any pure-model companion theorems (zero dependency on `cluster`)
+      --    by perturbing their `proofLibs` model definitions directly.
+      unless modelGoals.isEmpty do
+        let mut mCluster : Array Name := #[]
+        let mut mSeen : NameSet := {}
+        for mg in modelGoals do
+          for md in modelClusterMulti env proofLibs idx mg do
+            if !mSeen.contains md then
+              mSeen := mSeen.insert md
+              mCluster := mCluster.push md
+        let mPerts := generatePerturbations env idx mCluster
+        for (label, target, newVal) in mPerts do
+          let remaining := modelGoals.filter fun t => !killedThms.contains t
+          if remaining.isEmpty then break
+          tag := tag + 1
+          match checkPerturbation env idx tag target newVal remaining with
+          | none => continue
+          | some broken =>
+            validCount := validCount + 1
+            totalPerturbations := totalPerturbations + 1
+            unless broken.isEmpty do
+              killedLabels := killedLabels.push ("model:" ++ label)
+              for b in broken do
+                killedThms := killedThms.insert b
+      let survivors := spec.theorems.filter fun t => !killedThms.contains t
+      if !claimVacuous && survivors.isEmpty && validCount > 0 then
+        IO.println s!"CALIBRATE_OK {spec.fn}: tested={validCount} killed_by={killedLabels.toList}"
+        for m in spec.mutants do
+          IO.println s!"CALIBRATE_MUTANT {m} killed {spec.theorems}"
+      else
+        let detail :=
+          if claimVacuous then "claim failed structural vacuity check"
+          else if validCount == 0 then s!"no well-typed perturbations generated for {spec.fn} (cluster={cluster.toList})"
+          else s!"theorem(s) survived all {validCount} perturbations: {survivors}"
+        IO.println s!"CALIBRATE_FAIL {spec.fn}: {detail}"
+        for m in spec.mutants do
+          IO.println s!"CALIBRATE_MUTANT {m} survived []"
+        if !claimVacuous then
+          failures := failures.push s!"{spec.fn}: {detail}"
+      (← IO.getStdout).flush
+  IO.println s!"CALIBRATE_SUMMARY claims={selectedCount} perturbations={totalPerturbations} failures={failures.size}"
   (← IO.getStdout).flush
   unless failures.isEmpty do
     throwError "in-Lean calibration failed ({failures.size} failure(s)):\n{"\n".intercalate failures.toList}"
+
+/-- Calibrate every claim in `specs` across multiple proof libraries (`proofLibs`). -/
+def runCalibrationMulti (extractedLib : Name) (proofLibs : List Name) (specs : List ClaimSpec)
+    (shardIdx : Nat := 0) (shardCount : Nat := 1) : CommandElabM Unit :=
+  runCalibrationChunks extractedLib proofLibs [specs] shardIdx shardCount
+
+/-- Backwards-compatible single-`proofLib` entry point. -/
+def runCalibration (extractedLib proofLib : Name) (specs : List ClaimSpec) : CommandElabM Unit :=
+  runCalibrationChunks extractedLib [proofLib] [specs]
 
 end Tauten.Calibrate

@@ -1,24 +1,24 @@
 # Adopting tauten 2.0 (Agent & Developer Runbook)
 
 A step-by-step runbook for migrating an existing Rust workspace (from tauten
-0.12.x or from scratch) to **tauten 2.0.1**.
+0.12.x or from scratch) to **tauten 2.0.2**.
 
 ## 1. Choose your installation route
 
 ### Option A: Container image (recommended for CI & zero local nightly setup)
 
-- **MIR checks only (lighter image):** `ghcr.io/tauten-dev/tauten-cli:v2.0.1`
-- **MIR checks + Lean 4.35 / Aeneas / Charon proofs:** `ghcr.io/tauten-dev/tauten-lean:v2.0.1`
+- **MIR checks only (lighter image):** `ghcr.io/tauten-dev/tauten-cli:v2.0.2`
+- **MIR checks + Lean 4.35 / Aeneas / Charon proofs:** `ghcr.io/tauten-dev/tauten-lean:v2.0.2`
 
 ```console
-docker run --rm -v "$PWD:/workspace" ghcr.io/tauten-dev/tauten-cli:v2.0.1 cargo-tauten check
+docker run --rm -v "$PWD:/workspace" ghcr.io/tauten-dev/tauten-cli:v2.0.2 cargo-tauten check
 ```
 
 ### Option B: Local install (reuses Charon's pinned nightly)
 
 ```console
 rustup toolchain install nightly-2026-09-17 --component rustc-dev llvm-tools
-cargo +nightly-2026-09-17 install --locked --git https://github.com/tauten-dev/tauten --tag v2.0.1 tauten-driver
+cargo +nightly-2026-09-17 install --locked --git https://github.com/tauten-dev/tauten --tag v2.0.2 tauten-driver
 ```
 
 `cargo tauten` automatically invokes `nightly-2026-09-17` inside an isolated
@@ -85,10 +85,10 @@ cargo tauten effects --lock            # fails CI if workspace effects expand
 
 ## 4. Migrating from 0.12.x (`tauten` crate & macros)
 
-Update your `Cargo.toml` dependency to tag `v2.0.1` (or git pin):
+Update your `Cargo.toml` dependency to tag `v2.0.2` (or git pin):
 
 ```toml
-tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.0.1" }
+tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.0.2" }
 ```
 
 | 0.12.x construct | 2.0 replacement |
@@ -105,10 +105,19 @@ tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.0.1" }
 ## 5. Migrating Lean 4 proofs (`proofs/`)
 
 1. Depend on `lean/tauten-machine` (`TautenMachine`) in `proofs/lakefile.toml` at
-   tag `v2.0.1` to get `TautenMachine.{Machine,Assumption,Alloc,Total,Calibrate}`.
+   tag `v2.0.2` to get `TautenMachine.{Machine,Assumption,Alloc,Total,Calibrate}`.
 2. Delete legacy `proofs/mutants.py` and keep a single `proofs/gate.sh` (see
    tauten's own `proofs/gate.sh`) that runs Charon + Aeneas drift check and
-   `lake build` (with `Audit.lean` calling `runCalibration`).
+   `lake build` (with `Audit.lean` calling `runCalibration`, `runCalibrationMulti`,
+   or `runCalibrationChunks`).
+   - **Multi-library proof repos** (e.g., `Writfold` + `Calculus`): call
+     `runCalibrationMulti `Extracted [`Writfold, `Calculus] specs` so every
+     proof library's enums and pure-model definitions (`Option`, `List`,
+     `Array`, `Int`, 0-ary enums) are indexed and calibrated.
+   - **Large suites (>500 claims):** pass 40-claim chunks to
+     `runCalibrationChunks `Extracted [`Writfold, `Calculus] [chunk0, chunk1, ...]`
+     to avoid Lean's `maxRecDepth` limit, and optionally fan out across parallel
+     processes with `TAUTEN_CALIBRATE_SHARD=0/4` .. `3/4` (`seq 0 3 | xargs -P4 -I{} env TAUTEN_CALIBRATE_SHARD={}/4 lake env lean Audit.lean`).
 3. Run via `cargo tauten proofs` (which executes `proofs/gate.sh` and asserts
    `CALIBRATE_SUMMARY ... failures=0`).
 4. For pure value-oriented domain modules (`struct`, `enum`, `match`, no `&mut`),
