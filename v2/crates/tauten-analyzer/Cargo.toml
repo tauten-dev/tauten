@@ -1,0 +1,15 @@
+[package]
+name = "tauten-analyzer"
+description = "Sovel-grade MIR Fact Graph analyzer for tauten v2: Lean-proved effect/capability budgets, protocol checks, narrow startup, transitive persisted locks, and module cycles."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tauten-analyzer-kernel.workspace = true
+tauten-facts.workspace = true

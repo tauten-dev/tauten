@@ -1,0 +1,516 @@
+//! Compiler-resolved effect & capability propagation over the Fact Graph (`#212`).
+//!
+//! Collects direct effect bits from MIR calls, unsafe sites, closure/coroutine
+//! captures (`Sovel A55/A68`), and `dyn Trait` coercions, then delegates
+//! fixed-point propagation and component budget checking to the Lean-proved
+//! `tauten-analyzer-kernel`.
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use serde::{Deserialize, Serialize};
+use tauten_analyzer_kernel::{Edge, budget_clean, propagate, violations};
+use tauten_facts::{CallKind, CrateFacts, ItemFacts, UnsafeKind, transitive_adt_graph};
+
+use crate::config::{ComponentConfig, V2Config};
+use crate::{ClaimBasis, Diagnostic, Severity};
+
+pub const EFF_FS_READ: u32 = 1 << 0;
+pub const EFF_FS_WRITE: u32 = 1 << 1;
+pub const EFF_NET: u32 = 1 << 2;
+pub const EFF_CLOCK: u32 = 1 << 3;
+pub const EFF_ENV: u32 = 1 << 4;
+pub const EFF_PROCESS: u32 = 1 << 5;
+pub const EFF_UNSAFE: u32 = 1 << 6;
+pub const EFF_FFI: u32 = 1 << 7;
+pub const EFF_ALL: u32 =
+    EFF_FS_READ | EFF_FS_WRITE | EFF_NET | EFF_CLOCK | EFF_ENV | EFF_PROCESS | EFF_UNSAFE | EFF_FFI;
+
+const ALL_EFFECTS: &[(u32, &str)] = &[
+    (EFF_FS_READ, "fs.read"),
+    (EFF_FS_WRITE, "fs.write"),
+    (EFF_NET, "net"),
+    (EFF_CLOCK, "clock"),
+    (EFF_ENV, "env"),
+    (EFF_PROCESS, "process"),
+    (EFF_UNSAFE, "unsafe"),
+    (EFF_FFI, "ffi"),
+];
+
+/// Convert a bitmask to sorted human-readable effect names.
+pub fn mask_to_names(mask: u32) -> Vec<String> {
+    ALL_EFFECTS
+        .iter()
+        .filter(|(bit, _)| (mask & bit) != 0)
+        .map(|(_, name)| (*name).to_owned())
+        .collect()
+}
+
+/// Parse an effect name list + `allow_unsafe` into a budget bitmask.
+pub fn budget_mask_for(comp: &ComponentConfig) -> u32 {
+    let mut mask = 0u32;
+    for raw in &comp.effects {
+        let name = raw.trim().to_ascii_lowercase();
+        match name.as_str() {
+            "all" | "*" => mask |= EFF_ALL,
+            "fs" => mask |= EFF_FS_READ | EFF_FS_WRITE,
+            "fs.read" | "fs_read" => mask |= EFF_FS_READ,
+            "fs.write" | "fs_write" => mask |= EFF_FS_WRITE,
+            "net" | "network" | "http" => mask |= EFF_NET,
+            "clock" | "time" => mask |= EFF_CLOCK,
+            "env" => mask |= EFF_ENV,
+            "process" | "subprocess" | "exec" => mask |= EFF_PROCESS,
+            "unsafe" => mask |= EFF_UNSAFE,
+            "ffi" => mask |= EFF_FFI | EFF_UNSAFE,
+            _ => {}
+        }
+    }
+    if comp.allow_unsafe {
+        mask |= EFF_UNSAFE;
+    }
+    mask
+}
+
+/// Summary of inferred effects per item and per component.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct EffectsReport {
+    /// Total graph nodes (items + synthetic `dyn::<Trait>` nodes).
+    pub nodes: usize,
+    /// Total propagation edges (calls + closure captures + dyn coercions).
+    pub edges: usize,
+    /// Whether the Lean-proved `budget_clean` verdict passed.
+    pub budget_clean: bool,
+    /// Per-component aggregated inferred effect names (sorted).
+    pub by_component: BTreeMap<String, Vec<String>>,
+    /// Per-crate aggregated inferred effect names (sorted).
+    pub by_crate: BTreeMap<String, Vec<String>>,
+    /// Per-item propagated effect mask (only non-test items with non-zero effects).
+    pub item_effects: BTreeMap<String, Vec<String>>,
+    /// Propagated raw bitmask for every workspace item `def_path` (used by audit).
+    #[serde(skip)]
+    pub item_masks: BTreeMap<String, u32>,
+    /// Direct raw bitmask for every workspace item `def_path`.
+    #[serde(skip)]
+    pub direct_masks: BTreeMap<String, u32>,
+}
+
+/// Snapshot lockfile format for `tauten-v2 effects --lock`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EffectsLock {
+    pub format_version: u32,
+    pub by_crate: BTreeMap<String, Vec<String>>,
+    pub by_component: BTreeMap<String, Vec<String>>,
+}
+
+impl EffectsReport {
+    pub fn to_lock(&self) -> EffectsLock {
+        EffectsLock {
+            format_version: 1,
+            by_crate: self.by_crate.clone(),
+            by_component: self.by_component.clone(),
+        }
+    }
+}
+
+/// Classify direct effect bits for a single canonical callee `DefPath`.
+pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
+    let mut mask = 0u32;
+    if is_unsafe {
+        mask |= EFF_UNSAFE;
+    }
+    if kind == CallKind::Foreign {
+        mask |= EFF_FFI | EFF_UNSAFE;
+    }
+
+    // Filesystem read / write
+    if callee.starts_with("std::fs::") || callee.starts_with("tokio::fs::") {
+        let lower = callee.to_ascii_lowercase();
+        if lower.contains("write")
+            || lower.contains("create")
+            || lower.contains("remove")
+            || lower.contains("rename")
+            || lower.contains("copy")
+            || lower.contains("set_permissions")
+            || lower.contains("hard_link")
+            || lower.contains("symlink")
+            || lower.contains("truncate")
+            || lower.contains("sync_all")
+            || lower.contains("sync_data")
+            || lower.contains("openoptions::write")
+            || lower.contains("openoptions::append")
+            || lower.contains("openoptions::create")
+        {
+            mask |= EFF_FS_WRITE;
+        } else {
+            mask |= EFF_FS_READ;
+        }
+    } else if callee.starts_with("tauten::cap::WriteDir::")
+        || callee.contains("::WriteDir::")
+        || callee.starts_with("tempfile::")
+    {
+        mask |= EFF_FS_WRITE;
+    } else if callee.starts_with("tauten::cap::ReadDir::") || callee.contains("::ReadDir::") {
+        mask |= EFF_FS_READ;
+    }
+
+    // Network / HTTP
+    if callee.starts_with("std::net::")
+        || callee.starts_with("tokio::net::")
+        || callee.starts_with("reqwest::")
+        || callee.starts_with("hyper::")
+        || callee.starts_with("ureq::")
+        || callee.starts_with("tauten::cap::HttpEndpoint::")
+        || callee.contains("::HttpEndpoint::")
+    {
+        mask |= EFF_NET;
+    }
+
+    // Clock / Wall time
+    if callee == "std::time::SystemTime::now"
+        || callee == "std::time::Instant::now"
+        || callee.starts_with("tokio::time::")
+        || callee.starts_with("chrono::Utc::now")
+        || callee.starts_with("chrono::Local::now")
+        || callee.starts_with("time::OffsetDateTime::now")
+        || callee.starts_with("tauten::cap::WallClock::")
+        || callee.starts_with("tauten::cap::MonotonicClock::")
+        || callee.contains("::WallClock::")
+        || callee.contains("::MonotonicClock::")
+    {
+        mask |= EFF_CLOCK;
+    }
+
+    // Process environment & args
+    if callee.starts_with("std::env::") || callee.starts_with("dotenvy::") {
+        mask |= EFF_ENV;
+    }
+
+    // Subprocess spawning / exit
+    if callee.starts_with("std::process::Command::")
+        || callee == "std::process::exit"
+        || callee == "std::process::abort"
+        || callee.starts_with("tokio::process::")
+        || callee.starts_with("tauten::cap::Subprocess::")
+        || callee.contains("::Subprocess::")
+    {
+        mask |= EFF_PROCESS;
+    }
+
+    mask
+}
+
+/// Classify capability effect bits carried by holding an ADT type (used for
+/// closure/coroutine capture tracking `Sovel A55/A68` and `dyn Trait` coercions).
+pub fn classify_capability_adt(adt_path: &str) -> u32 {
+    let mut mask = 0u32;
+    if adt_path.ends_with("::ReadDir") || adt_path == "std::fs::ReadDir" {
+        mask |= EFF_FS_READ;
+    }
+    if adt_path.ends_with("::WriteDir")
+        || adt_path == "std::fs::File"
+        || adt_path == "tokio::fs::File"
+    {
+        mask |= EFF_FS_WRITE | EFF_FS_READ;
+    }
+    if adt_path.ends_with("::HttpEndpoint")
+        || adt_path.starts_with("std::net::Tcp")
+        || adt_path.starts_with("std::net::Udp")
+        || adt_path.starts_with("tokio::net::Tcp")
+        || adt_path.starts_with("tokio::net::Udp")
+        || adt_path == "reqwest::Client"
+        || adt_path == "reqwest::blocking::Client"
+    {
+        mask |= EFF_NET;
+    }
+    if adt_path.ends_with("::WallClock") || adt_path.ends_with("::MonotonicClock") {
+        mask |= EFF_CLOCK;
+    }
+    if adt_path.ends_with("::Subprocess")
+        || adt_path == "std::process::Command"
+        || adt_path == "tokio::process::Command"
+    {
+        mask |= EFF_PROCESS;
+    }
+    mask
+}
+
+/// Compute transitive capability bits carried by any ADT path using the
+/// workspace `transitive_adt_graph`.
+fn adt_capability_mask(
+    adt_paths: &[String],
+    adt_closure: &BTreeMap<String, BTreeSet<String>>,
+) -> u32 {
+    let mut mask = 0u32;
+    for p in adt_paths {
+        mask |= classify_capability_adt(p);
+        if let Some(reach) = adt_closure.get(p) {
+            for r in reach {
+                mask |= classify_capability_adt(r);
+            }
+        }
+    }
+    mask
+}
+
+/// Run fixed-point effect propagation via Lean-proved `tauten-analyzer-kernel`
+/// and emit `TAU-E001` diagnostics for any component budget violations.
+pub fn analyze_effects(
+    crates: &[CrateFacts],
+    config: &V2Config,
+) -> (EffectsReport, Vec<Diagnostic>) {
+    let adt_closure = transitive_adt_graph(crates);
+
+    // 1. Collect all non-test workspace items into a deterministic indexed table.
+    let mut all_items: Vec<(&str, &ItemFacts)> = Vec::new();
+    for c in crates {
+        for item in &c.items {
+            if !item.is_test {
+                all_items.push((c.crate_name.as_str(), item));
+            }
+        }
+    }
+    all_items.sort_by(|a, b| a.1.def_path.cmp(&b.1.def_path));
+
+    let mut id_by_path: BTreeMap<String, usize> = BTreeMap::new();
+    let mut node_names: Vec<String> = Vec::with_capacity(all_items.len());
+    for (_, item) in &all_items {
+        if !id_by_path.contains_key(&item.def_path) {
+            let idx = node_names.len();
+            id_by_path.insert(item.def_path.clone(), idx);
+            node_names.push(item.def_path.clone());
+        }
+    }
+
+    // Reserve synthetic `dyn::<Trait>` nodes for trait-object coercion tracking (A55/A68).
+    let mut dyn_nodes: BTreeMap<String, usize> = BTreeMap::new();
+    let ensure_dyn_node = |trait_path: &str,
+                           dyn_nodes: &mut BTreeMap<String, usize>,
+                           node_names: &mut Vec<String>|
+     -> usize {
+        if let Some(&idx) = dyn_nodes.get(trait_path) {
+            idx
+        } else {
+            let idx = node_names.len();
+            dyn_nodes.insert(trait_path.to_owned(), idx);
+            node_names.push(format!("dyn::{trait_path}"));
+            idx
+        }
+    };
+
+    for (_, item) in &all_items {
+        for dc in &item.dyn_coercions {
+            ensure_dyn_node(&dc.target_trait, &mut dyn_nodes, &mut node_names);
+        }
+    }
+
+    let n = node_names.len();
+    let mut direct: Vec<u32> = vec![0; n];
+    let mut edges: Vec<Edge> = Vec::new();
+    let mut edge_set: BTreeSet<(usize, usize)> = BTreeSet::new();
+    let mut add_edge = |from: usize, to: usize| {
+        if from != to && edge_set.insert((from, to)) {
+            edges.push(Edge { from, to });
+        }
+    };
+
+    // 2. Populate direct effects and call/capture/dyn edges.
+    for (_, item) in &all_items {
+        let Some(&idx) = id_by_path.get(&item.def_path) else {
+            continue;
+        };
+
+        // Direct unsafe / FFI from item signature & unsafe sites.
+        if item.is_unsafe_fn || !item.unsafe_sites.is_empty() {
+            direct[idx] |= EFF_UNSAFE;
+        }
+        if item
+            .unsafe_sites
+            .iter()
+            .any(|s| s.kind == UnsafeKind::ExternCall)
+        {
+            direct[idx] |= EFF_FFI | EFF_UNSAFE;
+        }
+
+        // Direct effects & call graph edges.
+        for call in &item.calls {
+            direct[idx] |= classify_callee(&call.callee, call.kind, call.is_unsafe);
+            if let Some(&callee_idx) = id_by_path.get(&call.callee) {
+                add_edge(idx, callee_idx);
+            }
+            // If calling a trait method whose trait has dyn coercions in this
+            // workspace, connect caller -> dyn::<Trait> (A55/A68).
+            if call.kind == CallKind::TraitMethod
+                && let Some((trait_prefix, _)) = call.callee.rsplit_once("::")
+                && let Some(&dyn_idx) = dyn_nodes.get(trait_prefix)
+            {
+                add_edge(idx, dyn_idx);
+            }
+        }
+
+        // Closure / coroutine capture tracking (Sovel A55/A68).
+        for cap in &item.captures {
+            let cap_bits = adt_capability_mask(&cap.ty.adt_paths, &adt_closure);
+            direct[idx] |= cap_bits;
+            // Enclosing parent that constructs this closure inherits its effects.
+            if let Some(&parent_idx) = id_by_path.get(&cap.parent_def_path) {
+                add_edge(parent_idx, idx);
+            }
+        }
+
+        // `dyn Trait` unsizing coercion tracking (Sovel A55/A68):
+        // Coercing a closure or capability-carrying struct to `dyn Trait`
+        // propagates its effects to `dyn::<Trait>` (and to the coercing item).
+        for dc in &item.dyn_coercions {
+            let dyn_idx = dyn_nodes[&dc.target_trait];
+            let cap_bits = adt_capability_mask(&dc.source_ty.adt_paths, &adt_closure);
+            direct[dyn_idx] |= cap_bits;
+            for src_path in &dc.source_ty.adt_paths {
+                if let Some(&src_idx) = id_by_path.get(src_path) {
+                    add_edge(dyn_idx, src_idx);
+                    add_edge(idx, src_idx);
+                }
+            }
+        }
+    }
+
+    // 3. Call the Lean-proved fixed-point propagation kernel!
+    let propagated = propagate(&direct, &edges);
+
+    // 4. Build per-node budget masks from `[components.*]` and call Lean-proved
+    //    `violations` + `budget_clean`.
+    let mut budgets: Vec<u32> = vec![EFF_ALL; n];
+    let mut comp_by_idx: Vec<Option<String>> = vec![None; n];
+    for (_, item) in &all_items {
+        let idx = id_by_path[&item.def_path];
+        if let Some(comp_name) = config.match_component(&item.module_path) {
+            comp_by_idx[idx] = Some(comp_name.to_owned());
+            if let Some(comp_cfg) = config.components.get(comp_name) {
+                budgets[idx] = budget_mask_for(comp_cfg);
+            }
+        }
+    }
+
+    let viol = violations(&propagated, &budgets);
+    let clean = budget_clean(&viol);
+
+    // 5. Build adjacency list for shortest witness paths when reporting violations.
+    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for e in &edges {
+        adj[e.from].push(e.to);
+    }
+
+    let mut diagnostics = Vec::new();
+    let mut by_component_masks: BTreeMap<String, u32> = BTreeMap::new();
+    let mut by_crate_masks: BTreeMap<String, u32> = BTreeMap::new();
+    let mut item_effects: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut item_masks: BTreeMap<String, u32> = BTreeMap::new();
+    let mut direct_masks: BTreeMap<String, u32> = BTreeMap::new();
+
+    for (crate_name, item) in &all_items {
+        let idx = id_by_path[&item.def_path];
+        let p = propagated[idx];
+        let d = direct[idx];
+        item_masks.insert(item.def_path.clone(), p);
+        direct_masks.insert(item.def_path.clone(), d);
+        *by_crate_masks.entry((*crate_name).to_owned()).or_default() |= p;
+        if p != 0 {
+            item_effects.insert(item.def_path.clone(), mask_to_names(p));
+        }
+        if let Some(comp_name) = &comp_by_idx[idx] {
+            *by_component_masks.entry(comp_name.clone()).or_default() |= p;
+            let forbidden = viol[idx];
+            if forbidden != 0 {
+                let forbidden_names = mask_to_names(forbidden).join(", ");
+                let allowed_names = {
+                    let names = mask_to_names(budgets[idx]);
+                    if names.is_empty() {
+                        "none (pure)".to_owned()
+                    } else {
+                        names.join(", ")
+                    }
+                };
+                let witness = shortest_witness(idx, forbidden, &direct, &adj, &node_names);
+                diagnostics.push(Diagnostic {
+                    rule: "TAU-E001".into(),
+                    severity: Severity::Error,
+                    claim_basis: ClaimBasis::ProvedUnderAssumptions,
+                    item: item.def_path.clone(),
+                    span: item.span.clone(),
+                    message: format!(
+                        "component `{comp_name}` forbids effect(s) [{forbidden_names}] (allowed: {allowed_names})"
+                    ),
+                    detail: Some(format!("witness chain: {witness}")),
+                });
+            }
+        }
+    }
+
+    let by_component = by_component_masks
+        .into_iter()
+        .map(|(k, m)| (k, mask_to_names(m)))
+        .collect();
+    let by_crate = by_crate_masks
+        .into_iter()
+        .map(|(k, m)| (k, mask_to_names(m)))
+        .collect();
+
+    let report = EffectsReport {
+        nodes: n,
+        edges: edges.len(),
+        budget_clean: clean,
+        by_component,
+        by_crate,
+        item_effects,
+        item_masks,
+        direct_masks,
+    };
+
+    (report, diagnostics)
+}
+
+/// BFS to find a shortest call/capture witness from `start` to a node whose
+/// direct mask contains any bit of `forbidden`.
+fn shortest_witness(
+    start: usize,
+    forbidden: u32,
+    direct: &[u32],
+    adj: &[Vec<usize>],
+    node_names: &[String],
+) -> String {
+    if (direct[start] & forbidden) != 0 {
+        return format!("{} (direct)", node_names[start]);
+    }
+    let mut visited = vec![false; node_names.len()];
+    let mut parent: Vec<Option<usize>> = vec![None; node_names.len()];
+    let mut queue = VecDeque::new();
+    visited[start] = true;
+    queue.push_back(start);
+
+    let mut hit = None;
+    while let Some(u) = queue.pop_front() {
+        for &v in &adj[u] {
+            if !visited[v] {
+                visited[v] = true;
+                parent[v] = Some(u);
+                if (direct[v] & forbidden) != 0 {
+                    hit = Some(v);
+                    break;
+                }
+                queue.push_back(v);
+            }
+        }
+        if hit.is_some() {
+            break;
+        }
+    }
+
+    let Some(mut cur) = hit else {
+        return node_names[start].clone();
+    };
+    let mut chain = vec![node_names[cur].as_str()];
+    while let Some(p) = parent[cur] {
+        chain.push(node_names[p].as_str());
+        cur = p;
+    }
+    chain.reverse();
+    chain.join(" -> ")
+}

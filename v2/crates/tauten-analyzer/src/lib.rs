@@ -1,0 +1,507 @@
+//! Sovel-grade MIR Fact Graph analyzer for tauten v2 (`2.0-M2`).
+//!
+//! Combines:
+//! - Lean-proved fixed-point effect/capability propagation & component budgets
+//!   (`effects`, `#212`, backed by `tauten-analyzer-kernel`)
+//! - MIR protocol checks (`protocol`, `#213`: `TAU-R006` `#[must_finish]`,
+//!   `TAU-A020` `JoinHandle` drops, `TAU-A008` `.await`-live guards, `TAU-U003`
+//!   `extern "C"` unwinds & transitive `unsafe`/FFI audit)
+//! - Narrow startup boundary & anti-forging (`startup`, `#214`: `TAU-S050`, `TAU-S051`)
+//! - Transitive persisted shape locks (`persisted`, `#140`: `TAU-P001`)
+//! - Intra-crate module cycles, declared components & shrink-only ratchets
+//!   (`modules`, `#193`: `TAU-M001`, `TAU-M002`, `TAU-M003`)
+
+pub mod config;
+pub mod effects;
+pub mod modules;
+pub mod persisted;
+pub mod protocol;
+pub mod startup;
+
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use tauten_facts::{CrateFacts, SourceSpan};
+
+use crate::config::V2Config;
+use crate::effects::EffectsReport;
+use crate::modules::ModulesReport;
+use crate::persisted::PersistedReport;
+use crate::protocol::AuditReport;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Severity {
+    Error,
+    Warning,
+    Info,
+}
+
+/// Honest label describing what backs each verdict (per `AGENTS.md` / `TRUST.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ClaimBasis {
+    /// Decided by Lean-proved `tauten-analyzer-kernel`, conditional on faithful
+    /// `tauten-driver` MIR extraction and effect catalog mapping.
+    ProvedUnderAssumptions,
+    /// Decided directly over rustc's typed MIR (`tauten-driver`).
+    CompilerMir,
+    /// Heuristic warning threshold (never blocks CI).
+    Heuristic,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Diagnostic {
+    pub rule: String,
+    pub severity: Severity,
+    pub claim_basis: ClaimBasis,
+    pub item: String,
+    pub span: SourceSpan,
+    pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+/// Complete workspace analysis report.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AnalysisReport {
+    pub ok: bool,
+    pub error_count: usize,
+    pub warning_count: usize,
+    pub diagnostics: Vec<Diagnostic>,
+    pub effects: EffectsReport,
+    pub audit: AuditReport,
+    pub modules: ModulesReport,
+    pub persisted: PersistedReport,
+}
+
+/// Run the full tauten v2 analysis suite over extracted workspace facts.
+pub fn analyze_workspace(
+    crates: &[CrateFacts],
+    config: &V2Config,
+    repo_root: Option<&Path>,
+) -> AnalysisReport {
+    let mut diagnostics = Vec::new();
+
+    let (effects_report, eff_diags) = effects::analyze_effects(crates, config);
+    diagnostics.extend(eff_diags);
+
+    let (audit_report, proto_diags) = protocol::analyze_protocol(crates, config, &effects_report);
+    diagnostics.extend(proto_diags);
+
+    let startup_diags = startup::analyze_startup(crates, config);
+    diagnostics.extend(startup_diags);
+
+    let (persisted_report, pers_diags) = persisted::analyze_persisted(crates, config, repo_root);
+    diagnostics.extend(pers_diags);
+
+    let (modules_report, mod_diags) = modules::analyze_modules(crates, config, repo_root);
+    diagnostics.extend(mod_diags);
+
+    diagnostics.sort_by(|a, b| {
+        a.rule
+            .cmp(&b.rule)
+            .then_with(|| a.span.cmp(&b.span))
+            .then_with(|| a.item.cmp(&b.item))
+    });
+
+    let error_count = diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .count();
+    let warning_count = diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Warning)
+        .count();
+
+    AnalysisReport {
+        ok: error_count == 0,
+        error_count,
+        warning_count,
+        diagnostics,
+        effects: effects_report,
+        audit: audit_report,
+        modules: modules_report,
+        persisted: persisted_report,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tauten_facts::{
+        AdtFacts, AdtKind, AwaitLiveFact, CallEdge, CallKind, CaptureFact, CaptureKind, DropFact,
+        DynCoercionFact, FORMAT_VERSION, FieldFacts, ItemFacts, ItemKind, SignatureFacts, TypeRef,
+        VariantFacts,
+    };
+
+    fn empty_item(def_path: &str, module_path: &str) -> ItemFacts {
+        ItemFacts {
+            def_path: def_path.into(),
+            module_path: module_path.into(),
+            kind: ItemKind::Fn,
+            span: SourceSpan {
+                file: "src/lib.rs".into(),
+                line: 1,
+                col: 1,
+                end_line: 10,
+                end_col: 1,
+            },
+            is_test: false,
+            is_unsafe_fn: false,
+            abi: "Rust".into(),
+            is_exported_extern: false,
+            may_unwind: false,
+            attrs: vec![],
+            signature: SignatureFacts::default(),
+            calls: vec![],
+            captures: vec![],
+            dyn_coercions: vec![],
+            unsafe_sites: vec![],
+            drops: vec![],
+            await_live_types: vec![],
+        }
+    }
+
+    #[test]
+    fn closure_capture_and_dyn_coercion_caught_by_proved_kernel() {
+        // Sovel A55 / A68: pure component captures `WriteDir` in a closure and
+        // hides it behind `dyn Fn()`.
+        let mut pure_fn = empty_item("app::domain::compute", "app::domain");
+        pure_fn.dyn_coercions.push(DynCoercionFact {
+            source_ty: TypeRef {
+                display: "{closure@src/lib.rs:5:9}".into(),
+                adt_paths: vec!["app::domain::compute::{closure#0}".into()],
+                ..TypeRef::default()
+            },
+            target_trait: "core::ops::function::Fn".into(),
+            span: SourceSpan::default(),
+        });
+
+        let mut closure = empty_item("app::domain::compute::{closure#0}", "app::domain");
+        closure.kind = ItemKind::Closure;
+        closure.captures.push(CaptureFact {
+            parent_def_path: "app::domain::compute".into(),
+            ty: TypeRef {
+                display: "tauten::cap::WriteDir".into(),
+                adt_paths: vec!["tauten::cap::WriteDir".into()],
+                ..TypeRef::default()
+            },
+            capture_kind: CaptureKind::ByValue,
+            span: SourceSpan::default(),
+        });
+
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "app".into(),
+            unit_kind: "lib".into(),
+            rustc_version: "test".into(),
+            items: vec![pure_fn, closure],
+            adts: vec![],
+        }];
+
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [components.domain]
+            match = ["app::domain::**"]
+            effects = []
+            "#,
+        )
+        .unwrap();
+
+        let report = analyze_workspace(&crates, &cfg, None);
+        assert!(!report.ok);
+        assert!(!report.effects.budget_clean);
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-E001" && d.item == "app::domain::compute")
+        );
+    }
+
+    #[test]
+    fn protocol_checks_catch_must_finish_join_handle_await_guard_and_extern_c_unwind() {
+        let mut fn_item = empty_item("app::worker", "app");
+        fn_item.drops.push(DropFact {
+            ty: TypeRef {
+                display: "app::Tx".into(),
+                adt_paths: vec!["app::Tx".into()],
+                ..TypeRef::default()
+            },
+            local_name: Some("tx".into()),
+            is_unwind: false,
+            span: SourceSpan::default(),
+        });
+        fn_item.drops.push(DropFact {
+            ty: TypeRef {
+                display: "tokio::task::JoinHandle<()>".into(),
+                adt_paths: vec!["tokio::task::JoinHandle".into()],
+                ..TypeRef::default()
+            },
+            local_name: Some("jh".into()),
+            is_unwind: false,
+            span: SourceSpan::default(),
+        });
+
+        let mut async_item = empty_item("app::bad_async::{closure#0}", "app");
+        async_item.kind = ItemKind::Coroutine;
+        async_item.await_live_types.push(AwaitLiveFact {
+            ty: TypeRef {
+                display: "std::sync::MutexGuard<'_, u32>".into(),
+                adt_paths: vec!["std::sync::poison::mutex::MutexGuard".into()],
+                ..TypeRef::default()
+            },
+            span: SourceSpan::default(),
+        });
+
+        let mut ffi_item = empty_item("app::c_entry", "app");
+        ffi_item.abi = "C".into();
+        ffi_item.is_exported_extern = true;
+        ffi_item.may_unwind = true;
+
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "app".into(),
+            unit_kind: "lib".into(),
+            rustc_version: "test".into(),
+            items: vec![fn_item, async_item, ffi_item],
+            adts: vec![AdtFacts {
+                def_path: "app::Tx".into(),
+                module_path: "app".into(),
+                kind: AdtKind::Struct,
+                span: SourceSpan::default(),
+                attrs: vec!["must_finish".into()],
+                variants: vec![VariantFacts {
+                    name: "Tx".into(),
+                    fields: vec![],
+                }],
+            }],
+        }];
+
+        let report = analyze_workspace(&crates, &V2Config::default(), None);
+        let rules: Vec<&str> = report.diagnostics.iter().map(|d| d.rule.as_str()).collect();
+        assert!(rules.contains(&"TAU-R006"), "missing TAU-R006: {rules:?}");
+        assert!(rules.contains(&"TAU-A020"), "missing TAU-A020: {rules:?}");
+        assert!(rules.contains(&"TAU-A008"), "missing TAU-A008: {rules:?}");
+        assert!(rules.contains(&"TAU-U003"), "missing TAU-U003: {rules:?}");
+    }
+
+    #[test]
+    fn transitive_persisted_lock_detects_nested_field_change() {
+        let make_crates = |extra_field: bool| {
+            let mut inner_fields = vec![FieldFacts {
+                name: "k1".into(),
+                ty: TypeRef {
+                    display: "u64".into(),
+                    ..TypeRef::default()
+                },
+            }];
+            if extra_field {
+                inner_fields.push(FieldFacts {
+                    name: "k2".into(),
+                    ty: TypeRef {
+                        display: "String".into(),
+                        adt_paths: vec!["alloc::string::String".into()],
+                        ..TypeRef::default()
+                    },
+                });
+            }
+            vec![CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "strop".into(),
+                unit_kind: "lib".into(),
+                rustc_version: "test".into(),
+                items: vec![],
+                adts: vec![
+                    AdtFacts {
+                        def_path: "strop::TapeSeed".into(),
+                        module_path: "strop".into(),
+                        kind: AdtKind::Struct,
+                        span: SourceSpan::default(),
+                        attrs: vec!["tauten::persisted".into()],
+                        variants: vec![VariantFacts {
+                            name: "TapeSeed".into(),
+                            fields: vec![FieldFacts {
+                                name: "cfg".into(),
+                                ty: TypeRef {
+                                    display: "strop::NestedCfg".into(),
+                                    adt_paths: vec!["strop::NestedCfg".into()],
+                                    ..TypeRef::default()
+                                },
+                            }],
+                        }],
+                    },
+                    AdtFacts {
+                        def_path: "strop::NestedCfg".into(),
+                        module_path: "strop".into(),
+                        kind: AdtKind::Struct,
+                        span: SourceSpan::default(),
+                        attrs: vec![],
+                        variants: vec![VariantFacts {
+                            name: "NestedCfg".into(),
+                            fields: inner_fields,
+                        }],
+                    },
+                ],
+            }]
+        };
+
+        let tmp =
+            std::env::temp_dir().join(format!("tauten-persisted-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+
+        let cfg = V2Config::default();
+        let v1 = persisted::compute_persisted_lock(&make_crates(true), &cfg);
+        assert!(
+            v1.lock.shapes["strop::TapeSeed"]
+                .covered_adts
+                .contains_key("strop::NestedCfg")
+        );
+        assert!(
+            v1.lock.shapes["strop::TapeSeed"]
+                .unfollowed_external
+                .contains(&"alloc::string::String".to_owned())
+        );
+        persisted::write_persisted_lock(&tmp.join("tauten-persisted.lock"), &v1.lock).unwrap();
+
+        // Now drop a field from NestedCfg without touching TapeSeed!
+        let report = analyze_workspace(&make_crates(false), &cfg, Some(&tmp));
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-P001" && d.message.contains("strop::NestedCfg")),
+            "expected TAU-P001 naming strop::NestedCfg, got {:?}",
+            report.diagnostics
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn module_cycles_and_ratchet_shrink_only() {
+        let mut a_fn = empty_item("kb::a::f", "kb::a");
+        a_fn.calls.push(CallEdge {
+            callee: "kb::b::g".into(),
+            callee_crate: "kb".into(),
+            kind: CallKind::Direct,
+            is_unsafe: false,
+            span: SourceSpan::default(),
+        });
+        let mut b_fn = empty_item("kb::b::g", "kb::b");
+        b_fn.calls.push(CallEdge {
+            callee: "kb::a::f".into(),
+            callee_crate: "kb".into(),
+            kind: CallKind::Direct,
+            is_unsafe: false,
+            span: SourceSpan::default(),
+        });
+
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "kb".into(),
+            unit_kind: "lib".into(),
+            rustc_version: "test".into(),
+            items: vec![a_fn, b_fn],
+            adts: vec![],
+        }];
+
+        let tmp = std::env::temp_dir().join(format!("tauten-mod-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [components.a]
+            match = ["kb::a"]
+            allowed_deps = ["b"]
+
+            [components.b]
+            match = ["kb::b"]
+            allowed_deps = []
+
+            [modules]
+            ratchet_file = "ratchet.toml"
+            "#,
+        )
+        .unwrap();
+
+        // Ratchet recording the existing 1 violation passes cleanly.
+        let mut r = modules::ModuleRatchet::default();
+        r.violations.insert("kb::b -> kb::a".into(), 1);
+        r.write_file(&tmp.join("ratchet.toml")).unwrap();
+        let rep = analyze_workspace(&crates, &cfg, Some(&tmp));
+        assert_eq!(rep.modules.crates[0].cycles.len(), 1);
+        assert!(
+            rep.ok,
+            "ratchet exact match should pass: {:?}",
+            rep.diagnostics
+        );
+
+        // Stale ratchet (recorded 2, actual 1) fails so progress is locked in.
+        r.violations.insert("kb::b -> kb::a".into(), 2);
+        r.write_file(&tmp.join("ratchet.toml")).unwrap();
+        let rep2 = analyze_workspace(&crates, &cfg, Some(&tmp));
+        assert!(
+            rep2.diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-M002" && d.message.contains("stale"))
+        );
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn startup_and_forged_mock_checks() {
+        let mut bad_prod = empty_item("app::service::run", "app::service");
+        bad_prod.calls.push(CallEdge {
+            callee: "tauten::cap::testing::ManualClock::at".into(),
+            callee_crate: "tauten".into(),
+            kind: CallKind::Direct,
+            is_unsafe: false,
+            span: SourceSpan::default(),
+        });
+        bad_prod.calls.push(CallEdge {
+            callee: "tauten::cap::WriteDir::open".into(),
+            callee_crate: "tauten".into(),
+            kind: CallKind::Direct,
+            is_unsafe: false,
+            span: SourceSpan::default(),
+        });
+
+        let mut startup_fn = empty_item("app::main", "app");
+        startup_fn.attrs.push("tauten::startup".into());
+        startup_fn.calls.push(CallEdge {
+            callee: "tauten::cap::WriteDir::open".into(),
+            callee_crate: "tauten".into(),
+            kind: CallKind::Direct,
+            is_unsafe: false,
+            span: SourceSpan::default(),
+        });
+
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "app".into(),
+            unit_kind: "bin".into(),
+            rustc_version: "test".into(),
+            items: vec![bad_prod, startup_fn],
+            adts: vec![],
+        }];
+
+        let report = analyze_workspace(&crates, &V2Config::default(), None);
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-S051" && d.item == "app::service::run")
+        );
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-S050" && d.item == "app::service::run")
+        );
+        assert!(!report.diagnostics.iter().any(|d| d.item == "app::main"));
+    }
+}

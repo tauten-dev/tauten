@@ -111,6 +111,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
             extract_signature(tcx, local_def_id, item_kind, &body, &attrs);
 
         let mut unsafe_sites = collect_hir_unsafe_blocks(tcx, local_def_id);
+        let allows_user_unsafe = is_unsafe_fn || !unsafe_sites.is_empty();
 
         let typing_env = ty::TypingEnv::post_analysis(tcx, local_def_id);
         let mut collector = BodyCollector {
@@ -119,6 +120,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
             typing_env,
             parent_def_path: &def_path,
             local_names: build_local_names(&body),
+            allows_user_unsafe,
             calls: Vec::new(),
             dyn_coercions: Vec::new(),
             unsafe_sites: &mut unsafe_sites,
@@ -395,6 +397,7 @@ struct BodyCollector<'a, 'tcx> {
     typing_env: ty::TypingEnv<'tcx>,
     parent_def_path: &'a str,
     local_names: BTreeMap<Local, String>,
+    allows_user_unsafe: bool,
     calls: Vec<CallEdge>,
     dyn_coercions: Vec<DynCoercionFact>,
     unsafe_sites: &'a mut Vec<UnsafeSite>,
@@ -405,6 +408,9 @@ struct BodyCollector<'a, 'tcx> {
 
 impl<'a, 'tcx> BodyCollector<'a, 'tcx> {
     fn check_place_unsafe(&mut self, place: &Place<'tcx>, span: Span) {
+        if !self.allows_user_unsafe {
+            return;
+        }
         let mut cur_ty = self.body.local_decls[place.local].ty;
         for elem in place.projection {
             match elem {
@@ -553,9 +559,6 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
 
         match &terminator.kind {
             TerminatorKind::Call { func, unwind, .. } => {
-                if !matches!(unwind, UnwindAction::Unreachable) {
-                    self.may_unwind = true;
-                }
                 let func_ty = func.ty(&self.body.local_decls, self.tcx);
                 match func_ty.kind() {
                     TyKind::FnDef(callee_def_id, args) => {
@@ -594,9 +597,15 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             .skip_binder()
                             .safety()
                             .is_unsafe();
-                        let is_unsafe = sig_unsafe || is_foreign;
+                        let is_unsafe = (self.allows_user_unsafe && sig_unsafe) || is_foreign;
                         let callee = canonical_def_path(self.tcx, resolved_id);
                         let callee_crate = self.tcx.crate_name(resolved_id.krate).to_string();
+
+                        if !matches!(unwind, UnwindAction::Unreachable)
+                            && !is_known_nounwind_callee(&callee)
+                        {
+                            self.may_unwind = true;
+                        }
 
                         if is_foreign {
                             self.unsafe_sites.push(UnsafeSite {
@@ -604,7 +613,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                                 detail: Some(callee.clone()),
                                 span: span_of(self.tcx, span),
                             });
-                        } else if sig_unsafe {
+                        } else if self.allows_user_unsafe && sig_unsafe {
                             self.unsafe_sites.push(UnsafeSite {
                                 kind: UnsafeKind::UnsafeCall,
                                 detail: Some(callee.clone()),
@@ -621,7 +630,10 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                         });
                     }
                     TyKind::FnPtr(_sig, hdr) => {
-                        let is_unsafe = hdr.safety().is_unsafe();
+                        if !matches!(unwind, UnwindAction::Unreachable) {
+                            self.may_unwind = true;
+                        }
+                        let is_unsafe = self.allows_user_unsafe && hdr.safety().is_unsafe();
                         if is_unsafe {
                             self.unsafe_sites.push(UnsafeSite {
                                 kind: UnsafeKind::UnsafeCall,
@@ -801,4 +813,12 @@ fn collect_await_live_types<'tcx>(
         }
     }
     out
+}
+
+fn is_known_nounwind_callee(callee: &str) -> bool {
+    callee == "std::panic::catch_unwind"
+        || (callee.starts_with("core::num::")
+            && (callee.contains("::wrapping_")
+                || callee.contains("::saturating_")
+                || callee.contains("::checked_")))
 }
