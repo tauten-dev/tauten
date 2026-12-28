@@ -3,14 +3,15 @@ import V2Proofs
 import TautenMachine.Calibrate
 
 /-!
-# Axiom Audit & Single-Session In-Lean Calibration for `tauten-analyzer-kernel`
+# Axiom Audit & Single-Session In-Lean Calibration for tauten v2 Kernels
 
 Checks:
-1. Every theorem in `V2Proofs.Analyzer` uses ONLY Lean's standard three axioms
-   (`propext`, `Classical.choice`, `Quot.sound` — no `sorry`, no `bv_decide`,
-   no `native_decide`, no `ofReduceBool`).
-2. Runs `Tauten.Calibrate.runCalibration` across all 9 extracted kernel
-   functions in one session.
+1. Every theorem in `V2Proofs.Analyzer` and `V2Proofs.Pool` uses ONLY Lean's
+   standard three axioms (`propext`, `Classical.choice`, `Quot.sound` — no
+   `sorry`, no `bv_decide`, no `native_decide`, no `ofReduceBool`).
+2. Runs `Tauten.Calibrate.runCalibration` across all 14 extracted kernel
+   functions (9 in `tauten-analyzer-kernel` + 5 in `tauten-pool-kernel`)
+   in a single Lean session.
 -/
 
 open Lean Elab Command Tauten.Calibrate
@@ -30,6 +31,11 @@ private def auditedTheorems : List Name := [
   `V2Proofs.Analyzer.violations_spec,
   `V2Proofs.Analyzer.budget_clean_iff,
   `V2Proofs.Analyzer.dep_allowed_iff,
+  `V2Proofs.Pool.find_free_spec,
+  `V2Proofs.Pool.is_live_iff,
+  `V2Proofs.Pool.alloc_slot_spec,
+  `V2Proofs.Pool.free_slot_spec,
+  `V2Proofs.Pool.valid_pair_iff,
 ]
 
 run_cmd do
@@ -69,6 +75,21 @@ private def v2Specs : List ClaimSpec := [
   { fn := `tauten_analyzer_kernel.dep_allowed,
     theorems := [`V2Proofs.Analyzer.dep_allowed_iff],
     mutants := ["dep-allowed"] },
+  { fn := `tauten_pool_kernel.find_free,
+    theorems := [`V2Proofs.Pool.find_free_spec],
+    mutants := ["pool-find-free"] },
+  { fn := `tauten_pool_kernel.is_live,
+    theorems := [`V2Proofs.Pool.is_live_iff],
+    mutants := ["pool-is-live"] },
+  { fn := `tauten_pool_kernel.alloc_slot,
+    theorems := [`V2Proofs.Pool.alloc_slot_spec],
+    mutants := ["pool-alloc-slot"] },
+  { fn := `tauten_pool_kernel.free_slot,
+    theorems := [`V2Proofs.Pool.free_slot_spec],
+    mutants := ["pool-free-slot"] },
+  { fn := `tauten_pool_kernel.valid_pair,
+    theorems := [`V2Proofs.Pool.valid_pair_iff],
+    mutants := ["pool-valid-pair"] },
 ]
 
 run_cmd runCalibration `Extracted `V2Proofs v2Specs

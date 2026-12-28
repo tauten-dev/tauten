@@ -2,9 +2,11 @@
 resolver = "3"
 members = [
     "crates/tauten-analyzer-kernel",
+    "crates/tauten-pool-kernel",
     "crates/tauten-facts",
     "crates/tauten-analyzer",
     "crates/tauten-driver",
+    "crates/tauten-macros",
     "crates/tauten",
 ]
 
@@ -16,9 +18,14 @@ repository = "https://github.com/tauten-dev/tauten"
 publish = false
 
 [workspace.dependencies]
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.154"
+syn = { version = "2.0.119", features = ["full"] }
 toml = "1.2.1"
 tauten-analyzer-kernel = { path = "crates/tauten-analyzer-kernel" }
 tauten-analyzer = { path = "crates/tauten-analyzer" }
 tauten-facts = { path = "crates/tauten-facts" }
+tauten-macros = { path = "crates/tauten-macros" }
+tauten-pool-kernel = { path = "crates/tauten-pool-kernel" }

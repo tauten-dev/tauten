@@ -21,6 +21,16 @@ in-session via `TautenMachine.Calibrate` (`lean/tauten-machine`).
     budget checking.
   * `dep_allowed_iff`: exact soundness and completeness of cross-component
     dependency checking.
+* **`tauten-pool-kernel`** (`V2Proofs/Pool.lean`, `#216`, Sovel `A05`/`A06`/`A07`):
+  * `find_free_spec`: never returns an `Occupied` or `Retired` slot.
+  * `is_live_iff`: exact characterization of live generational handles.
+  * `alloc_slot_spec`: allocates without reusing `Retired` slots and leaves
+    unrelated slots untouched.
+  * `free_slot_spec`: invalidates freed handle, advances generation strictly by
+    `+1` without wrapping below `u64::MAX`, and permanently retires the slot at
+    `u64::MAX` (`A06`).
+  * `valid_pair_iff`: exact disjointness and liveness precondition for
+    `Pool::edit_pair(a, b)` (`A05`).
 
 ## What is trusted (NOT proved in Lean)
 

@@ -1,6 +1,6 @@
 [package]
 name = "tauten"
-description = "Clean v2 runtime primitives for tauten: unforgeable narrow capabilities (Sovel A50/A54/A62), refinements, and origin primitives."
+description = "Clean v2 runtime primitives for tauten: unforgeable narrow capabilities (A50/A54/A62), Sovel-DSL refinements, Lean-proved generational Pool<T>, Brand<'id>, Marked/Stamped, and durable publish primitives."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,16 @@ publish.workspace = true
 
 [features]
 default = []
-# Enable deterministic test capability fakes (`ManualClock`, `FakeEnv`).
+# Enable deterministic test capability fakes (`ManualClock`, `FakeEnv`, `FakeFs`).
 # Must NEVER be enabled in production builds (`TAU-S051`, Sovel A50).
 test-support = []
+serde = ["dep:serde"]
 
 [dependencies]
+serde = { workspace = true, optional = true }
+tauten-macros.workspace = true
+tauten-pool-kernel.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true

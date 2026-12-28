@@ -1,8 +1,25 @@
-//! Clean v2 runtime library for tauten.
+//! Clean v2 runtime library for tauten (`2.0-M2` + `2.0-M3`).
 //!
-//! Replaces the old universal `Authority::acquire()` god-object with narrow,
-//! resource-scoped capabilities (`cap`) minted once at `#[tauten::startup]`
-//! (`#214`). `2.0-M3` extends this crate with Sovel-DSL refinements (`#215`)
-//! and Lean-proved origin primitives (`#216`).
+//! - [`cap`]: unforgeable narrow capabilities (`ReadDir`, `WriteDir`,
+//!   `HttpEndpoint` with `RedirectPolicy` A54, `WallClock`, `MonotonicClock`,
+//!   `Subprocess`, test-gated `testing` fakes A50) (`#214`).
+//! - [`pool`]: Lean-proved generational [`pool::Pool<T>`] (`A05`/`A06`/`A07`) (`#216`).
+//! - [`brand`]: zero-cost generative lifetime [`brand::Brand<'id>`] (`A03`/`A97`) (`#216`).
+//! - [`stamped`]: revision-stamped cross-`.await` workflow evidence (`Marked` /
+//!   `StateCell` / `Stamped`, replacing unsound `Evidence::redeem()`) (`#216`).
+//! - [`durable`]: minimal atomic single-file publish driver, world-logged
+//!   [`durable::FakeFs`], and interior-mutable [`durable::SharedManualClock`] (`#13`).
+//! - Proc-macros: [`refined`], [`requires`], [`ensures`], [`Marked`],
+//!   [`startup`], [`must_finish`], [`non_suspendable`], [`persisted`], [`pure`] (`#215`).
 
+extern crate self as tauten;
+
+pub mod brand;
 pub mod cap;
+pub mod durable;
+pub mod pool;
+pub mod stamped;
+
+pub use tauten_macros::{
+    Marked, ensures, must_finish, non_suspendable, persisted, pure, refined, requires, startup,
+};
