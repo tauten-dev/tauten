@@ -1,4 +1,5 @@
 //! Unchecked arithmetic.
+#![no_std]
 
 /// Next value.
 #[must_use]

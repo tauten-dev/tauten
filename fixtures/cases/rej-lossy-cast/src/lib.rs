@@ -1,4 +1,5 @@
 //! Lossy cast.
+#![no_std]
 
 /// Narrow a length.
 #[must_use]

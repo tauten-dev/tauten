@@ -6,11 +6,11 @@
 |---|---|---|---|---|---|---|---|---|
 | [TAU-P001](#tau-p001) | No unwrap/expect on fallible values | deny | deny | deny | no | `#[expect]` + reason | Clippy | yes |
 | [TAU-P002](#tau-p002) | No explicit panics | deny | deny | warn | no | `#[expect]` + reason | Clippy | yes |
-| [TAU-P003](#tau-p003) | No panicking index or slice | deny | deny | warn | no | `#[expect]` + reason | Clippy | yes |
+| [TAU-P003](#tau-p003) | No panicking index or slice (kernel proof obligation) | deny | - | - | no | `#[expect]` + reason | Clippy | yes |
 | [TAU-P004](#tau-p004) | No panics inside fallible functions | deny | deny | deny | no | `#[expect]` + reason | Clippy | yes |
 | [TAU-P005](#tau-p005) | No process exit or leaked values outside the edge | deny | deny | - | no | `#[expect]` + reason | Clippy | yes |
-| [TAU-N001](#tau-n001) | Checked arithmetic | deny | deny | warn | no | `#[expect]` + reason | Clippy | yes |
-| [TAU-N002](#tau-n002) | No lossy `as` casts | deny | deny | warn | no | `#[expect]` + reason | Clippy | yes |
+| [TAU-N001](#tau-n001) | Checked arithmetic (kernel proof obligation) | deny | - | - | no | `#[expect]` + reason | Clippy | yes |
+| [TAU-N002](#tau-n002) | No lossy `as` casts (kernel) | deny | - | - | no | `#[expect]` + reason | Clippy | yes |
 | [TAU-N003](#tau-n003) | No floating point in the kernel | deny | - | - | no | `#[expect]` + reason | Clippy | yes |
 | [TAU-N004](#tau-n004) | No exact float comparison | deny | deny | deny | no | `#[expect]` + reason | Clippy | yes |
 | [TAU-E001](#tau-e001) | Never ignore a result | deny | deny | deny | yes | `#[expect]` + reason | Rustc | yes |
@@ -28,7 +28,7 @@
 | [TAU-A000](#tau-a000) | Banned API in this tier | deny | deny | - | no | `#[expect]` + reason | Clippy | yes |
 | [TAU-A001](#tau-a001) | No ambient authority | deny | deny | - | no | `#[expect]` + reason | Clippy | yes |
 | [TAU-A002](#tau-a002) | Authority minted outside the edge | deny | deny | - | yes | `#[expect]` + reason | Clippy | yes |
-| [TAU-F001](#tau-f001) | Declared effects match the signature | warn | warn | warn | yes | never | Tauten | yes |
+| [TAU-F001](#tau-f001) | Declared effects match the signature (deprecated; replaced in v2 by MIR inference) | warn | warn | warn | yes | never | Tauten | yes |
 | [TAU-G001](#tau-g001) | No hidden global state | deny | deny | - | no | `#[expect]` + reason | Clippy | yes |
 | [TAU-C001](#tau-c001) | Structured concurrency only | deny | deny | - | no | `#[expect]` + reason | Clippy | yes |
 | [TAU-C002](#tau-c002) | Async hazards | deny | deny | deny | yes | `#[expect]` + reason | Clippy | yes |
@@ -90,11 +90,11 @@ Lints: `clippy::panic`, `clippy::unreachable`
 
 ## TAU-P003
 
-**No panicking index or slice**
+**No panicking index or slice (kernel proof obligation)**
 
-`v[i]` and `&s[a..b]` panic on out-of-range or non-char-boundary input; off-by-one errors become crashes.
+In kernel crates, `v[i]` and `&s[a..b]` are proof obligations: a recorded Lean proof that the function never fails discharges them (`cargo tauten obligations`). Demoted out of `core` and `edge` in 0.12.0 (#207) after E1 showed 0/120 confirmed defects in `core` and syntactic bans pushed agents toward silent fallbacks.
 
-**Fix:** Use `.get(i)` / `.get(a..b)` and handle None, iterate instead of indexing, or use `split_at_checked`. In a kernel crate this is a proof obligation: a recorded proof that the function never fails discharges it (`cargo tauten obligations`).
+**Fix:** Use `.get(i)` / `.get(a..b)` and handle None, iterate instead of indexing, use `split_at_checked`, or prove the function total in Lean to discharge the obligation (`cargo tauten obligations`).
 
 **Decides:** No panicking index or string slice in linted code.
 
@@ -146,11 +146,11 @@ Banned in kernel, core (process termination): `std::process::exit`, `std::proces
 
 ## TAU-N001
 
-**Checked arithmetic**
+**Checked arithmetic (kernel proof obligation)**
 
-Integer overflow and division by zero either panic or wrap silently depending on build profile; both are logic errors agents rarely test.
+In kernel crates, integer overflow and division by zero are proof obligations discharged by a recorded Lean proof (`cargo tauten obligations`). Demoted out of `core` and `edge` in 0.12.0 (#207): `TAU-H001` (`overflow-checks = true`) already traps release overflow without incentivizing silent `saturating_*` corruption.
 
-**Fix:** Use `checked_*` and return an error on None, or `saturating_*`/`wrapping_*` when that behaviour is the specification. Say which in a comment. In a kernel crate this is a proof obligation: a recorded proof that the function never fails discharges it (`cargo tauten obligations`).
+**Fix:** Use `checked_*` and return an error on None, or prove the function total in Lean to discharge the obligation (`cargo tauten obligations`).
 
 **Decides:** No arithmetic that can overflow, divide by zero or truncate silently in linted code.
 
@@ -164,11 +164,11 @@ Lints: `clippy::arithmetic_side_effects`, `clippy::integer_division`
 
 ## TAU-N002
 
-**No lossy `as` casts**
+**No lossy `as` casts (kernel)**
 
-`as` silently truncates, wraps and changes sign.
+In kernel crates, `as` silently truncates, wraps and changes sign without failing, so a never-fails proof cannot discharge it. Demoted out of `core` and `edge` in 0.12.0 (#207) after E1 showed 0/120 confirmed defects.
 
-**Fix:** Use `From`/`TryFrom` (`u32::try_from(x)?`) so out-of-range values become errors. In a kernel crate `cargo tauten obligations` lists it, but a recorded proof that the function never fails does not discharge it: an `as` cast never fails, it changes the value. Only a lossless or checked conversion does.
+**Fix:** Use `From`/`TryFrom` (`u32::try_from(x)?`) so out-of-range values become errors.
 
 **Decides:** No `as` conversion that can lose information in linted code.
 
@@ -490,11 +490,11 @@ Banned in kernel, core (mints authority; only an edge crate may): `tauten::cap::
 
 ## TAU-F001
 
-**Declared effects match the signature**
+**Declared effects match the signature (deprecated; replaced in v2 by MIR inference)**
 
-A function's capability parameters, `Result` return and `async` bound what it can do; `#[effects(..)]` states that row so readers and agents see it without reading the body. The decision is proved (tauten_check_kernel::effects::verdict); classifying parameter types is by name, so a type tauten cannot classify only ever warns.
+Deprecated in 0.12.0 (#207): nominal `syn`-based `#[effects(..)]` checks only signature type names, ignores function bodies and closures, and is scheduled for replacement by compiler-resolved MIR effect and capture inference in v2 (#212).
 
-**Fix:** Make `#[effects(..)]` list exactly the labels the signature grants (the message names the missing and extra ones), or change the signature. In a crate with `effects = "required"` under `[package.metadata.tauten]`, every `pub fn` needs `#[effects(..)]`; mismatches there are errors.
+**Fix:** Remove `#[effects(..)]` unless opting in with `effects = "required"`, or update the row to match the signature until v2 MIR inference replaces it (#212).
 
 **Decides:** `#[effects(..)]` lists exactly the labels the signature grants.
 

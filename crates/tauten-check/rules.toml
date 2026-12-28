@@ -56,12 +56,12 @@ fixtures = ["rej-panic"]
 [[rule]]
 id = "TAU-P003"
 in_tests = false
-title = "No panicking index or slice"
+title = "No panicking index or slice (kernel proof obligation)"
 lints = ["clippy::indexing_slicing", "clippy::string_slice"]
-levels = { kernel = "deny", core = "deny", edge = "warn" }
+levels = { kernel = "deny" }
 enforced_by = "clippy"
-why = "`v[i]` and `&s[a..b]` panic on out-of-range or non-char-boundary input; off-by-one errors become crashes."
-fix = "Use `.get(i)` / `.get(a..b)` and handle None, iterate instead of indexing, or use `split_at_checked`. In a kernel crate this is a proof obligation: a recorded proof that the function never fails discharges it (`cargo tauten obligations`)."
+why = "In kernel crates, `v[i]` and `&s[a..b]` are proof obligations: a recorded Lean proof that the function never fails discharges them (`cargo tauten obligations`). Demoted out of `core` and `edge` in 0.12.0 (#207) after E1 showed 0/120 confirmed defects in `core` and syntactic bans pushed agents toward silent fallbacks."
+fix = "Use `.get(i)` / `.get(a..b)` and handle None, iterate instead of indexing, use `split_at_checked`, or prove the function total in Lean to discharge the obligation (`cargo tauten obligations`)."
 family = "safety"
 invariant = "No panicking index or string slice in linted code."
 sees = "resolved"
@@ -106,12 +106,12 @@ fixtures = ["rej-exit"]
 [[rule]]
 id = "TAU-N001"
 in_tests = false
-title = "Checked arithmetic"
+title = "Checked arithmetic (kernel proof obligation)"
 lints = ["clippy::arithmetic_side_effects", "clippy::integer_division"]
-levels = { kernel = "deny", core = "deny", edge = "warn" }
+levels = { kernel = "deny" }
 enforced_by = "clippy"
-why = "Integer overflow and division by zero either panic or wrap silently depending on build profile; both are logic errors agents rarely test."
-fix = "Use `checked_*` and return an error on None, or `saturating_*`/`wrapping_*` when that behaviour is the specification. Say which in a comment. In a kernel crate this is a proof obligation: a recorded proof that the function never fails discharges it (`cargo tauten obligations`)."
+why = "In kernel crates, integer overflow and division by zero are proof obligations discharged by a recorded Lean proof (`cargo tauten obligations`). Demoted out of `core` and `edge` in 0.12.0 (#207): `TAU-H001` (`overflow-checks = true`) already traps release overflow without incentivizing silent `saturating_*` corruption."
+fix = "Use `checked_*` and return an error on None, or prove the function total in Lean to discharge the obligation (`cargo tauten obligations`)."
 family = "safety"
 invariant = "No arithmetic that can overflow, divide by zero or truncate silently in linted code."
 sees = "resolved"
@@ -122,12 +122,12 @@ fixtures = ["rej-contract-overflow"]
 [[rule]]
 id = "TAU-N002"
 in_tests = false
-title = "No lossy `as` casts"
+title = "No lossy `as` casts (kernel)"
 lints = ["clippy::as_conversions", "clippy::cast_possible_truncation", "clippy::cast_sign_loss", "clippy::cast_possible_wrap"]
-levels = { kernel = "deny", core = "deny", edge = "warn" }
+levels = { kernel = "deny" }
 enforced_by = "clippy"
-why = "`as` silently truncates, wraps and changes sign."
-fix = "Use `From`/`TryFrom` (`u32::try_from(x)?`) so out-of-range values become errors. In a kernel crate `cargo tauten obligations` lists it, but a recorded proof that the function never fails does not discharge it: an `as` cast never fails, it changes the value. Only a lossless or checked conversion does."
+why = "In kernel crates, `as` silently truncates, wraps and changes sign without failing, so a never-fails proof cannot discharge it. Demoted out of `core` and `edge` in 0.12.0 (#207) after E1 showed 0/120 confirmed defects."
+fix = "Use `From`/`TryFrom` (`u32::try_from(x)?`) so out-of-range values become errors."
 family = "safety"
 invariant = "No `as` conversion that can lose information in linted code."
 sees = "resolved"
@@ -413,12 +413,12 @@ fixtures = ["rej-forged-capability", "rej-authority-alias"]
 
 [[rule]]
 id = "TAU-F001"
-title = "Declared effects match the signature"
+title = "Declared effects match the signature (deprecated; replaced in v2 by MIR inference)"
 lints = []
 levels = { kernel = "warn", core = "warn", edge = "warn" }
 enforced_by = "tauten"
-why = "A function's capability parameters, `Result` return and `async` bound what it can do; `#[effects(..)]` states that row so readers and agents see it without reading the body. The decision is proved (tauten_check_kernel::effects::verdict); classifying parameter types is by name, so a type tauten cannot classify only ever warns."
-fix = "Make `#[effects(..)]` list exactly the labels the signature grants (the message names the missing and extra ones), or change the signature. In a crate with `effects = \"required\"` under `[package.metadata.tauten]`, every `pub fn` needs `#[effects(..)]`; mismatches there are errors."
+why = "Deprecated in 0.12.0 (#207): nominal `syn`-based `#[effects(..)]` checks only signature type names, ignores function bodies and closures, and is scheduled for replacement by compiler-resolved MIR effect and capture inference in v2 (#212)."
+fix = "Remove `#[effects(..)]` unless opting in with `effects = \"required\"`, or update the row to match the signature until v2 MIR inference replaces it (#212)."
 family = "obligation"
 invariant = "`#[effects(..)]` lists exactly the labels the signature grants."
 sees = "source"

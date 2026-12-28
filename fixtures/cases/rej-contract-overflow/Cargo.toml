@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [package.metadata.tauten]
-tier = "core"
+tier = "kernel"
 
 # Sovel origin: contract_overflow
 [package.metadata.fixture]

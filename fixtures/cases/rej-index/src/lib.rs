@@ -1,4 +1,5 @@
 //! Panicking index.
+#![no_std]
 
 /// First byte.
 #[must_use]

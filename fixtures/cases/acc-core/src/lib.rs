@@ -31,3 +31,13 @@ pub fn load_amount(source: &mut impl Read) -> Result<u64, LoadError> {
 pub fn stamp(clock: &impl Clock, balance: u64) -> (u64, u64) {
     (clock.now_ms(), balance)
 }
+
+/// Guarded arithmetic, indexing, and narrowing casts are allowed in `core` (#207).
+#[must_use]
+pub fn bounded_head_plus_one(xs: &[u64]) -> u32 {
+    if xs.is_empty() {
+        return 0;
+    }
+    let next = xs[0] + 1;
+    next as u32
+}

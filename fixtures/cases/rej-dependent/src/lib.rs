@@ -3,5 +3,5 @@
 /// First port.
 #[must_use]
 pub fn first(v: &[&str]) -> u16 {
-    rej_unwrap::port(v[0])
+    rej_unwrap::port(v.first().unwrap())
 }
