@@ -21,7 +21,7 @@ toolchain it is built for (`rust-version` in the workspace `Cargo.toml`).
 
 ```console
 $ rustup toolchain install 1.98.0 --profile minimal --component clippy
-$ cargo +1.98.0 install --locked --version 0.11.0 cargo-tauten
+$ cargo +1.98.0 install --locked --version 0.12.0 cargo-tauten
 $ git clone --quiet . ../tauten-trial && cd ../tauten-trial   # disposable checkout
 $ cargo +1.98.0 tauten init                                   # preview the tier plan; writes nothing
 $ cargo +1.98.0 tauten check --structure-only --no-baseline \
@@ -83,7 +83,7 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
   the active `clippy-driver` is from another Rust release.
 
   ```console
-  $ V=0.11.0; URL=https://github.com/tauten-dev/tauten/releases/download/v$V
+  $ V=0.12.0; URL=https://github.com/tauten-dev/tauten/releases/download/v$V
   $ curl -fsSLO $URL/SHA256SUMS
   $ curl -fsSLO $URL/cargo-tauten-$V-x86_64-unknown-linux-musl.tar.gz
   $ sha256sum -c --ignore-missing SHA256SUMS
@@ -168,15 +168,15 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
 
 ## One image
 
-`ghcr.io/tauten-dev/tauten:0.11.0` includes Lean, Aeneas, Charon and the
-prebuilt Lean dependencies. `:0.11.0-lite` omits them. Both contain stable
+`ghcr.io/tauten-dev/tauten:0.12.0` includes Lean, Aeneas, Charon and the
+prebuilt Lean dependencies. `:0.12.0-lite` omits them. Both contain stable
 Rust with Clippy and rustfmt, cargo-deny, cargo-mutants, cargo-tauten, Kani
 with its nightly compiler and CBMC, and TLC with Java. Keep loom in the
 project's `Cargo.lock`. The [lock](../docker/tools.lock.toml) is also in
 `/etc/tauten/tools.lock.toml`. For an extra project tool:
 
 ```dockerfile
-FROM ghcr.io/tauten-dev/tauten:0.11.0-lite@sha256:<lite digest>
+FROM ghcr.io/tauten-dev/tauten:0.12.0-lite@sha256:<lite digest>
 COPY --chmod=755 my-tool /usr/local/bin/my-tool
 ```
 
@@ -193,8 +193,8 @@ the CLI uses its own version tag. For an additional dependency, use the same
 
 ```toml
 [workspace.metadata.tauten]
-image = "ghcr.io/tauten-dev/tauten:0.11.0@sha256:<full digest>"
-image-lite = "ghcr.io/tauten-dev/tauten:0.11.0-lite@sha256:<lite digest>"
+image = "ghcr.io/tauten-dev/tauten:0.12.0@sha256:<full digest>"
+image-lite = "ghcr.io/tauten-dev/tauten:0.12.0-lite@sha256:<lite digest>"
 ```
 
 ```console
@@ -258,7 +258,7 @@ exempt a file from source checks or relax a kernel rule. Keep tests behind
 their cfg, and route every operation under test through the loom shim.
 
 Try [the fixtures](../fixtures/tool-cfg) in a writable temporary copy. Start
-from this repository's root, with the 0.11.0 CLI and lite image. The model
+from this repository's root, with the 0.12.0 CLI and lite image. The model
 and code live in the same directory for this example. Run each positive and
 then its control in turn. Save the following as `example.sh` at the root
 and run `cargo tauten tools run --lite --cpus 1 -- sh /workspace/example.sh`.
@@ -506,7 +506,7 @@ bb23cea06c1a4f205b5f6e2d4ecc5ff1c1ebf15829706f1fe366424d0919e9be  Proofs/TautenM
 - **Requirements.** The module imports `Aeneas` and nothing else: Lean
   v4.35.0 with the Aeneas Lean library at nightly-2026.11.07-c5eb4a2 (and
   its mathlib), the versions in the public proofs image
-  `ghcr.io/tauten-dev/tauten:0.11.0`.
+  `ghcr.io/tauten-dev/tauten:0.12.0`.
 - **Placement.** `Proofs/` stands for the project's own library directory;
   import the file as `<Library>.TautenMachine`. Its declarations live in
   the namespace `Tauten.Machine`.

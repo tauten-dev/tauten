@@ -8,7 +8,7 @@ name: tauten
 #   docker compose run --rm dev         # shell with a writable checkout
 
 x-tools: &tools
-  image: ${TAUTEN_LITE_IMAGE:-ghcr.io/tauten-dev/tauten:0.11.0-lite}
+  image: ${TAUTEN_LITE_IMAGE:-ghcr.io/tauten-dev/tauten:0.12.0-lite}
   pull_policy: missing
   working_dir: /work/tauten
   init: true

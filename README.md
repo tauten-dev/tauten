@@ -116,8 +116,8 @@ until the crate or the proofs change. Worked example:
 
 ## Develop
 
-Use `ghcr.io/tauten-dev/tauten:0.11.0` for Lean, Charon and Aeneas, or
-`ghcr.io/tauten-dev/tauten:0.11.0-lite` without them. Both include the CLI,
+Use `ghcr.io/tauten-dev/tauten:0.12.0` for Lean, Charon and Aeneas, or
+`ghcr.io/tauten-dev/tauten:0.12.0-lite` without them. Both include the CLI,
 Rust, Clippy, cargo-deny, cargo-mutants, Kani/CBMC and TLC. Keep loom in
 your project's lockfile. See [One image](docs/ADOPTING.md#one-image) for
 digest pins, `cargo tauten tools` and `tools run`.

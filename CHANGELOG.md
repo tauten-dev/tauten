@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.12.0
+
+Quick-win release from the v2 clean-slate architecture reset
+([RFC](docs/rfcs/2026-12-28-v2-clean-slate-architecture.md),
+[migrating guide](docs/MIGRATING-0.12.md)):
+
+- **60-second single-session in-Lean proof calibration**
+  ([RFC](docs/rfcs/2026-12-28-in-lean-proof-calibration.md), #208, #180, #183):
+  replaces per-mutant Rust re-extraction (`Charon → Aeneas → Lake` per mutant)
+  with `Tauten.Calibrate` (`proofs/Tauten/TautenCalibrate.lean`, shipped in the
+  template and `TautenMachine.Calibrate`), which checks structural non-vacuity,
+  anchors every claim on its extracted function, generates well-typed `Expr`
+  perturbations, and replays each minimal dependency cone in Lean 4's kernel
+  inside one process. On tauten's own 76 claims (154 mutants), calibration
+  dropped from **249 min 23 s** to **9.2 s** (~50 s including cold `lake build`,
+  ~300× faster end to end). Pass `TAUTEN_CALIBRATE=rust` or `--calibrate rust`
+  to run legacy Rust-source mutant replay.
+- **Per-claim axiom closures recorded in `proofs/claims.json`** (#182):
+  each `Event::Theorem` reports its transitive axiom set, stored on
+  `ClaimRecord.axioms`.
+- **Demote `TAU-N001`, `TAU-N002`, `TAU-P003` out of `core` and `edge`;
+  deprecate `TAU-F001`** (#207): arithmetic overflow (`TAU-N001`), lossy casts
+  (`TAU-N002`), and direct indexing (`TAU-P003`) now fire only in `kernel`
+  crates (where Lean proofs can discharge them, while `TAU-H001` keeps release
+  overflow checks on everywhere). `TAU-F001` (heuristic `syn` effect scanner)
+  is marked deprecated in favor of the upcoming `rustc_driver` MIR/TyCtxt
+  capability checker in `2.0`.
+- **Standalone Lean 4 Lake package `TautenMachine`** (#209):
+  `lean/tauten-machine/` bundles `TautenMachine.{Machine,Assumption,Alloc,Total,Calibrate}`
+  so downstream proof projects can consume tauten's verification library via a
+  pinned Lake git dependency instead of vendoring individual `.lean` files.
+
 ## 0.11.0
 
 - The [one image](docs/ADOPTING.md#one-image) ships as
