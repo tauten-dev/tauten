@@ -61,7 +61,7 @@ def directDeps (inScope : Name → Bool) (info : ConstantInfo) : Array Name := I
     if inScope c && !seen.contains c then
       seen := seen.insert c
       out := out.push c
-  if let some v := info.value? then
+  if let some v := info.value? (allowOpaque := true) then
     for c in v.getUsedConstants do
       if inScope c && !seen.contains c then
         seen := seen.insert c
@@ -158,10 +158,10 @@ def claimExtractedCluster (env : Environment) (extractedLib : Name) (idx : Index
     let some info := env.find? thm | continue
     for c in info.type.getUsedConstants do
       if out.size >= 16 then break
-      if !seen.contains c && inLib env extractedLib c && !isBoilerplate c then
+      if !seen.contains c && inLib env extractedLib c && !isBoilerplate c && !env.isProjectionFn c then
         if let some (.defnInfo _) := env.find? c then
           for h in ownedCluster env extractedLib idx c do
-            if out.size < 16 && !seen.contains h then
+            if out.size < 16 && !seen.contains h && !env.isProjectionFn h then
               seen := seen.insert h
               out := out.push h
   return out
@@ -181,9 +181,14 @@ def modelClusterMulti (env : Environment) (proofLibs : List Name) (idx : Index) 
       if seen.contains d || isBoilerplate d then continue
       seen := seen.insert d
       if inAnyLib env proofLibs d then
-        if let some (.defnInfo _) := env.find? d then
-          out := out.push d
+        match env.find? d with
+        | some (.defnInfo _) =>
+          if !env.isProjectionFn d then
+            out := out.push d
+            frontier := frontier.push (d, depth + 1)
+        | some (.thmInfo _) =>
           frontier := frontier.push (d, depth + 1)
+        | _ => pure ()
   return out
 
 def modelCluster (env : Environment) (proofLib : Name) (idx : Index) (thm : Name) : Array Name :=
@@ -212,14 +217,32 @@ def renameConsts (rename : NameMap Name) (e : Expr) : Expr :=
       | none => none
     | _ => none
 
-/-- Peel matching leading `forallE`/`lam` binders and build a replacement body
-from the return type using `mkRet`. -/
-partial def mapReturnBody (type val : Expr) (mkRet : Expr → List (String × Expr)) :
+/-- Unfold reducible / `abbrev` head constants on `e` so `returnConstPerturbations`
+recognizes underlying `Option`, `List`, `Array`, `Bool`, `Int`, `Result`, or enum types (#227). -/
+partial def unfoldAbbrevHead (env : Environment) (e : Expr) (fuel : Nat := 8) : Expr :=
+  match fuel with
+  | 0 => e
+  | fuel' + 1 =>
+    match e.getAppFn with
+    | .const n us =>
+      match env.find? n with
+      | some (.defnInfo d) =>
+        if d.hints.isAbbrev then
+          let val := d.value.instantiateLevelParams d.levelParams us
+          unfoldAbbrevHead env (val.beta e.getAppArgs) fuel'
+        else e
+      | _ => e
+    | _ => e
+
+/-- Peel all leading `.forallE` binders purely from `type` (independent of whether
+`val` is eta-reduced, equation-compiled, or a `partial_fixpoint` `Lean.Order.fix`),
+wrapping each perturbed return body in matching `.lam` binders (#227). -/
+partial def mapReturnBody (type : Expr) (mkRet : Expr → List (String × Expr)) :
     List (String × Expr) :=
-  match type, val with
-  | .forallE _ _ tb _, .lam n vt vb bi =>
-    (mapReturnBody tb vb mkRet).map fun (lbl, vb') => (lbl, .lam n vt vb' bi)
-  | t, _ => mkRet t
+  match type with
+  | .forallE n vt tb bi =>
+    (mapReturnBody tb mkRet).map fun (lbl, vb') => (lbl, .lam n vt vb' bi)
+  | t => mkRet t
 
 /-- Return-value constant perturbations for `Result α` and pure return types
 (`Prop`, `Bool`, `Nat`, `Int`, `Option α`, `List α`, `Array α`, and 0-ary enums). -/
@@ -254,7 +277,7 @@ def returnConstPerturbations (idx : Index) (retTy : Expr) : List (String × Expr
   else if retTy.isConstOf ``Bool then
     [("const-true", .const ``Bool.true []), ("const-false", .const ``Bool.false [])]
   else if retTy.isConstOf ``Nat then
-    [("const-0", .lit (.natVal 0)), ("const-1", .lit (.natVal 1))]
+    [("const-0", .lit (.natVal 0)), ("const-1", .lit (.natVal 1)), ("const-2", .lit (.natVal 2))]
   else if retTy.isConstOf ``Int then
     [ ("const-int-0", mkApp (.const ``Int.ofNat []) (.lit (.natVal 0)))
     , ("const-int-1", mkApp (.const ``Int.ofNat []) (.lit (.natVal 1))) ]
@@ -353,10 +376,10 @@ and constant returns across all targets in `cluster`) run before structural edit
 def generatePerturbations (env : Environment) (idx : Index) (cluster : Array Name) :
     Array (String × Name × Expr) := Id.run do
   let mut out : Array (String × Name × Expr) := #[]
-  -- Pass 1: Return-value constant perturbations (panic, ok-ctor, Bool/Prop/Nat/enum constants)
+  -- Pass 1: Return-value constant perturbations (panic, ok-ctor, Bool/Prop/Nat/Int/Option/List/Array/enum constants)
   for target in cluster do
     let some (.defnInfo d) := env.find? target | continue
-    for (lbl, pVal) in mapReturnBody d.type d.value (returnConstPerturbations idx) do
+    for (lbl, pVal) in mapReturnBody d.type (fun t => returnConstPerturbations idx (unfoldAbbrevHead env t)) do
       if pVal != d.value then
         out := out.push (s!"{lbl}@{target.getString!}", target, pVal)
   -- Pass 2: Swap `if` branches (up to 4 sites per def)

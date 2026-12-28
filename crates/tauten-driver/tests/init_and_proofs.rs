@@ -111,3 +111,29 @@ pub fn pure_add(a: u32, b: u32) -> u32 {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn cli_supports_version_and_subcommand_help() {
+    let cargo_tauten = env!("CARGO_BIN_EXE_cargo-tauten");
+
+    for flag in ["--version", "-V"] {
+        let out = Command::new(cargo_tauten)
+            .arg(flag)
+            .output()
+            .expect("spawn cargo-tauten --version");
+        assert!(out.status.success(), "{flag} failed");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            stdout.trim() == format!("cargo-tauten {}", env!("CARGO_PKG_VERSION")),
+            "unexpected {flag} output: {stdout:?}"
+        );
+    }
+
+    for sub in ["check", "init", "proofs", "emit-lean", "modules"] {
+        let out = Command::new(cargo_tauten)
+            .args(["tauten", sub, "--help"])
+            .output()
+            .expect("spawn cargo-tauten <subcmd> --help");
+        assert!(out.status.success(), "{sub} --help failed");
+    }
+}

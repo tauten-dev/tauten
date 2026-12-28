@@ -88,11 +88,18 @@ pub fn analyze_modules(
     config: &V2Config,
     repo_root: Option<&Path>,
 ) -> (ModulesReport, Vec<Diagnostic>) {
-    // Map every workspace item & ADT canonical path -> owning module_path & crate_name.
+    // Map every workspace item & ADT -> owning module_path & crate_name.
+    // Key calls by `(crate_name, def_path)` as well as `def_path` so two crates
+    // defining identically named local types/impls never collide (#231).
+    let mut item_by_crate_and_path: BTreeMap<(String, String), (String, String)> = BTreeMap::new();
     let mut item_to_mod: BTreeMap<String, (String, String)> = BTreeMap::new();
     for c in crates {
         for item in &c.items {
             if !item.is_test {
+                item_by_crate_and_path.insert(
+                    (c.crate_name.clone(), item.def_path.clone()),
+                    (c.crate_name.clone(), item.module_path.clone()),
+                );
                 item_to_mod.insert(
                     item.def_path.clone(),
                     (c.crate_name.clone(), item.module_path.clone()),
@@ -100,6 +107,10 @@ pub fn analyze_modules(
             }
         }
         for adt in &c.adts {
+            item_by_crate_and_path.insert(
+                (c.crate_name.clone(), adt.def_path.clone()),
+                (c.crate_name.clone(), adt.module_path.clone()),
+            );
             item_to_mod.insert(
                 adt.def_path.clone(),
                 (c.crate_name.clone(), adt.module_path.clone()),
@@ -133,7 +144,16 @@ pub fn analyze_modules(
             *mod_lines.entry(item.module_path.clone()).or_default() += span_lines;
 
             for call in &item.calls {
-                if let Some((dst_crate, dst_mod)) = item_to_mod.get(&call.callee)
+                let target = item_by_crate_and_path
+                    .get(&(call.callee_crate.clone(), call.callee.clone()))
+                    .or_else(|| {
+                        if call.callee_crate.is_empty() {
+                            item_to_mod.get(&call.callee)
+                        } else {
+                            None
+                        }
+                    });
+                if let Some((dst_crate, dst_mod)) = target
                     && dst_mod != &item.module_path
                 {
                     if dst_crate == &c.crate_name {

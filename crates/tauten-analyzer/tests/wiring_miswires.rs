@@ -44,6 +44,7 @@ fn fixture_with_transitive_leak() -> (Vec<CrateFacts>, V2Config) {
         callee: "app::domain::helper".into(),
         callee_crate: "app".into(),
         kind: CallKind::Direct,
+        is_dyn_dispatch: false,
         is_unsafe: false,
         span: SourceSpan::default(),
     });

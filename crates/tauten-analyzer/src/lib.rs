@@ -386,6 +386,7 @@ mod tests {
             callee: "kb::b::g".into(),
             callee_crate: "kb".into(),
             kind: CallKind::Direct,
+            is_dyn_dispatch: false,
             is_unsafe: false,
             span: SourceSpan::default(),
         });
@@ -394,6 +395,7 @@ mod tests {
             callee: "kb::a::f".into(),
             callee_crate: "kb".into(),
             kind: CallKind::Direct,
+            is_dyn_dispatch: false,
             is_unsafe: false,
             span: SourceSpan::default(),
         });
@@ -459,6 +461,7 @@ mod tests {
             callee: "tauten::cap::testing::ManualClock::at".into(),
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
+            is_dyn_dispatch: false,
             is_unsafe: false,
             span: SourceSpan::default(),
         });
@@ -466,6 +469,7 @@ mod tests {
             callee: "tauten::cap::WriteDir::open".into(),
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
+            is_dyn_dispatch: false,
             is_unsafe: false,
             span: SourceSpan::default(),
         });
@@ -476,6 +480,7 @@ mod tests {
             callee: "tauten::cap::WriteDir::open".into(),
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
+            is_dyn_dispatch: false,
             is_unsafe: false,
             span: SourceSpan::default(),
         });
@@ -503,5 +508,168 @@ mod tests {
                 .any(|d| d.rule == "TAU-S050" && d.item == "app::service::run")
         );
         assert!(!report.diagnostics.iter().any(|d| d.item == "app::main"));
+    }
+
+    #[test]
+    fn dyn_trait_scoping_and_debug_coercions_do_not_taint_pure_upstream_crates() {
+        // #226 / #234: downstream `app_io` coerces an effectful closure to `dyn FnMut`
+        // and formats a `File`-holding struct via `dyn Debug`. Upstream pure crate
+        // `pure_lib` calls generic `F: FnMut` (static dispatch) and `format!("{x:?}")`
+        // (`dyn Debug`) — it must remain 100% pure!
+        let mut pure_generic = empty_item("pure_lib::rank::ordered", "pure_lib::rank");
+        pure_generic.calls.push(CallEdge {
+            callee: "core::ops::function::FnMut::call_mut".into(),
+            callee_crate: "core".into(),
+            kind: CallKind::TraitMethod,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            span: SourceSpan::default(),
+        });
+        let mut pure_fmt = empty_item("pure_lib::fmt_msg", "pure_lib");
+        pure_fmt.calls.push(CallEdge {
+            callee: "core::fmt::Debug::fmt".into(),
+            callee_crate: "core".into(),
+            kind: CallKind::TraitMethod,
+            is_dyn_dispatch: true,
+            is_unsafe: false,
+            span: SourceSpan::default(),
+        });
+
+        let mut io_edge = empty_item("app_io::run", "app_io");
+        io_edge.dyn_coercions.push(DynCoercionFact {
+            source_ty: TypeRef {
+                display: "{closure}".into(),
+                adt_paths: vec!["app_io::run::{closure#0}".into()],
+                ..TypeRef::default()
+            },
+            target_trait: "core::ops::function::FnMut".into(),
+            span: SourceSpan::default(),
+        });
+        io_edge.dyn_coercions.push(DynCoercionFact {
+            source_ty: TypeRef {
+                display: "std::fs::File".into(),
+                adt_paths: vec!["std::fs::File".into()],
+                ..TypeRef::default()
+            },
+            target_trait: "core::fmt::Debug".into(),
+            span: SourceSpan::default(),
+        });
+        let mut io_closure = empty_item("app_io::run::{closure#0}", "app_io");
+        io_closure.kind = ItemKind::Closure;
+        io_closure.calls.push(CallEdge {
+            callee: "std::fs::read".into(),
+            callee_crate: "std".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            span: SourceSpan::default(),
+        });
+
+        let crates = vec![
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "pure_lib".into(),
+                unit_kind: "lib".into(),
+                rustc_version: "test".into(),
+                items: vec![pure_generic, pure_fmt],
+                adts: vec![],
+            },
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "app_io".into(),
+                unit_kind: "lib".into(),
+                rustc_version: "test".into(),
+                items: vec![io_edge, io_closure],
+                adts: vec![],
+            },
+        ];
+
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [components.pure_lib]
+            match = ["pure_lib", "pure_lib::**"]
+            effects = []
+            "#,
+        )
+        .unwrap();
+
+        let report = analyze_workspace(&crates, &cfg, None);
+        assert!(
+            report.ok,
+            "pure upstream crate must not be tainted by downstream dyn coercions: {:?}",
+            report.diagnostics
+        );
+        assert!(
+            report
+                .effects
+                .by_crate
+                .get("pure_lib")
+                .is_some_and(Vec::is_empty),
+            "expected pure_lib effects=[], got {:?}",
+            report.effects.by_crate.get("pure_lib")
+        );
+        assert!(
+            report
+                .effects
+                .by_crate
+                .get("app_io")
+                .is_some_and(|e| e.iter().any(|x| x == "fs.read")),
+            "app_io must still carry fs.read"
+        );
+    }
+
+    #[test]
+    fn modules_keyed_by_crate_avoid_cross_crate_name_collisions() {
+        // #231: two unrelated crates defining identically named impl/item must not
+        // fabricate phantom cross-crate TAU-M002 boundary violations.
+        let mut a_entry = empty_item("crate_a::main", "crate_a");
+        a_entry.calls.push(CallEdge {
+            callee: "<Cli as clap::Parser>::parse".into(),
+            callee_crate: "crate_a".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            span: SourceSpan::default(),
+        });
+        let a_impl = empty_item("<Cli as clap::Parser>::parse", "crate_a");
+        let b_impl = empty_item("<Cli as clap::Parser>::parse", "crate_b");
+
+        let crates = vec![
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "crate_a".into(),
+                unit_kind: "bin".into(),
+                rustc_version: "test".into(),
+                items: vec![a_entry, a_impl],
+                adts: vec![],
+            },
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "crate_b".into(),
+                unit_kind: "bin".into(),
+                rustc_version: "test".into(),
+                items: vec![b_impl],
+                adts: vec![],
+            },
+        ];
+
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [components.crate_a]
+            match = ["crate_a"]
+            allowed_deps = []
+            [components.crate_b]
+            match = ["crate_b"]
+            allowed_deps = []
+            "#,
+        )
+        .unwrap();
+
+        let report = analyze_workspace(&crates, &cfg, None);
+        assert!(
+            report.modules.boundary_violations.is_empty(),
+            "unexpected phantom cross-crate boundary violation: {:?}",
+            report.modules.boundary_violations
+        );
     }
 }

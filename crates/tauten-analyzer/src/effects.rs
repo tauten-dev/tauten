@@ -251,6 +251,32 @@ fn adt_capability_mask(
     mask
 }
 
+/// Formatting traits whose `dyn` coercion (`format!("{x:?}")`) formats metadata
+/// rather than invoking capabilities carried by fields of the formatted ADT (#234).
+fn is_formatting_trait(trait_path: &str) -> bool {
+    matches!(
+        trait_path,
+        "core::fmt::Debug"
+            | "std::fmt::Debug"
+            | "core::fmt::Display"
+            | "std::fmt::Display"
+            | "core::fmt::LowerHex"
+            | "std::fmt::LowerHex"
+            | "core::fmt::UpperHex"
+            | "std::fmt::UpperHex"
+            | "core::fmt::Octal"
+            | "std::fmt::Octal"
+            | "core::fmt::Binary"
+            | "std::fmt::Binary"
+            | "core::fmt::Pointer"
+            | "std::fmt::Pointer"
+            | "core::fmt::LowerExp"
+            | "std::fmt::LowerExp"
+            | "core::fmt::UpperExp"
+            | "std::fmt::UpperExp"
+    )
+}
+
 /// Run fixed-point effect propagation via Lean-proved `tauten-analyzer-kernel`
 /// and emit `TAU-E001` diagnostics for any component budget violations.
 pub fn analyze_effects(
@@ -280,25 +306,96 @@ pub fn analyze_effects(
         }
     }
 
-    // Reserve synthetic `dyn::<Trait>` nodes for trait-object coercion tracking (A55/A68).
-    let mut dyn_nodes: BTreeMap<String, usize> = BTreeMap::new();
-    let ensure_dyn_node = |trait_path: &str,
-                           dyn_nodes: &mut BTreeMap<String, usize>,
+    // Compute each workspace crate's transitive dependency closure so `dyn::<Trait>`
+    // coercions in downstream `*-io` crates never retroactively taint unrelated
+    // upstream pure crates (#226, #234).
+    let workspace_crates: BTreeSet<&str> = crates.iter().map(|c| c.crate_name.as_str()).collect();
+    let mut crate_deps: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for c in crates {
+        let deps = crate_deps.entry(c.crate_name.as_str()).or_default();
+        deps.insert(c.crate_name.as_str());
+        for item in &c.items {
+            if item.is_test {
+                continue;
+            }
+            for call in &item.calls {
+                if workspace_crates.contains(call.callee_crate.as_str()) {
+                    deps.insert(call.callee_crate.as_str());
+                }
+            }
+        }
+        for adt in &c.adts {
+            for v in &adt.variants {
+                for f in &v.fields {
+                    for p in &f.ty.adt_paths {
+                        if let Some((head, _)) = p.split_once("::")
+                            && workspace_crates.contains(head)
+                        {
+                            deps.insert(head);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut dep_closure: BTreeMap<&str, BTreeSet<&str>> = crate_deps.clone();
+    loop {
+        let mut changed = false;
+        let snapshot = dep_closure.clone();
+        for (&krate, set) in &mut dep_closure {
+            let cur: Vec<&str> = set.iter().copied().collect();
+            for dep in cur {
+                if let Some(sub) = snapshot.get(dep) {
+                    for &s in sub {
+                        if set.insert(s) {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            let _ = krate;
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    // Reserve per-(crate, trait) synthetic `dyn::<crate>::<Trait>` nodes (#226, #234).
+    // Each coercing crate writes into its own `(coercer_crate, trait)` node; callers
+    // performing real `dyn Trait` dispatch in `caller_crate` connect ONLY to
+    // `(coercer_crate, trait)` nodes where `coercer_crate ∈ dep_closure[caller_crate]`.
+    let mut dyn_nodes: BTreeMap<(String, String), usize> = BTreeMap::new();
+    let mut dyn_crates_by_trait: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let ensure_dyn_node = |coercer_crate: &str,
+                           trait_path: &str,
+                           dyn_nodes: &mut BTreeMap<(String, String), usize>,
+                           dyn_crates_by_trait: &mut BTreeMap<String, BTreeSet<String>>,
                            node_names: &mut Vec<String>|
      -> usize {
-        if let Some(&idx) = dyn_nodes.get(trait_path) {
+        let key = (coercer_crate.to_owned(), trait_path.to_owned());
+        if let Some(&idx) = dyn_nodes.get(&key) {
             idx
         } else {
             let idx = node_names.len();
-            dyn_nodes.insert(trait_path.to_owned(), idx);
-            node_names.push(format!("dyn::{trait_path}"));
+            dyn_nodes.insert(key, idx);
+            dyn_crates_by_trait
+                .entry(trait_path.to_owned())
+                .or_default()
+                .insert(coercer_crate.to_owned());
+            node_names.push(format!("dyn::{coercer_crate}::{trait_path}"));
             idx
         }
     };
 
-    for (_, item) in &all_items {
+    for (crate_name, item) in &all_items {
         for dc in &item.dyn_coercions {
-            ensure_dyn_node(&dc.target_trait, &mut dyn_nodes, &mut node_names);
+            ensure_dyn_node(
+                crate_name,
+                &dc.target_trait,
+                &mut dyn_nodes,
+                &mut dyn_crates_by_trait,
+                &mut node_names,
+            );
         }
     }
 
@@ -313,7 +410,7 @@ pub fn analyze_effects(
     };
 
     // 2. Populate direct effects and call/capture/dyn edges.
-    for (_, item) in &all_items {
+    for (crate_name, item) in &all_items {
         let Some(&idx) = id_by_path.get(&item.def_path) else {
             continue;
         };
@@ -336,13 +433,23 @@ pub fn analyze_effects(
             if let Some(&callee_idx) = id_by_path.get(&call.callee) {
                 add_edge(idx, callee_idx);
             }
-            // If calling a trait method whose trait has dyn coercions in this
-            // workspace, connect caller -> dyn::<Trait> (A55/A68).
+            // Only connect ACTUAL dynamic dispatch (`dyn Trait` receiver, not
+            // statically monomorphized generic `T: Trait` calls) to `dyn` nodes
+            // in crates reachable from this crate's dependency closure (#226, #234).
             if call.kind == CallKind::TraitMethod
+                && call.is_dyn_dispatch
                 && let Some((trait_prefix, _)) = call.callee.rsplit_once("::")
-                && let Some(&dyn_idx) = dyn_nodes.get(trait_prefix)
+                && let Some(coercing_crates) = dyn_crates_by_trait.get(trait_prefix)
             {
-                add_edge(idx, dyn_idx);
+                let allowed = dep_closure.get(crate_name);
+                for coercer in coercing_crates {
+                    if allowed.is_some_and(|s| s.contains(coercer.as_str()))
+                        && let Some(&dyn_idx) =
+                            dyn_nodes.get(&(coercer.clone(), trait_prefix.to_owned()))
+                    {
+                        add_edge(idx, dyn_idx);
+                    }
+                }
             }
         }
 
@@ -358,11 +465,15 @@ pub fn analyze_effects(
 
         // `dyn Trait` unsizing coercion tracking (Sovel A55/A68):
         // Coercing a closure or capability-carrying struct to `dyn Trait`
-        // propagates its effects to `dyn::<Trait>` (and to the coercing item).
+        // propagates its effects to `dyn::<crate>::<Trait>` (and to the coercing item).
+        // Formatting traits (`Debug`, `Display`, etc.) only format metadata — do NOT
+        // attribute an ADT's I/O capabilities to `format!("{x:?}")` (#234).
         for dc in &item.dyn_coercions {
-            let dyn_idx = dyn_nodes[&dc.target_trait];
-            let cap_bits = adt_capability_mask(&dc.source_ty.adt_paths, &adt_closure);
-            direct[dyn_idx] |= cap_bits;
+            let dyn_idx = dyn_nodes[&((*crate_name).to_owned(), dc.target_trait.clone())];
+            if !is_formatting_trait(&dc.target_trait) {
+                let cap_bits = adt_capability_mask(&dc.source_ty.adt_paths, &adt_closure);
+                direct[dyn_idx] |= cap_bits;
+            }
             for src_path in &dc.source_ty.adt_paths {
                 if let Some(&src_idx) = id_by_path.get(src_path) {
                     add_edge(dyn_idx, src_idx);

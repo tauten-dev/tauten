@@ -24,6 +24,10 @@ LABEL org.opencontainers.image.title="tauten-lean"
 COPY --from=builder /src/target/release/cargo-tauten /usr/local/bin/cargo-tauten
 COPY --from=builder /src/target/release/tauten-v2 /usr/local/bin/tauten-v2
 COPY --from=builder /src/target/release/tauten-driver /usr/local/bin/tauten-driver
+COPY lean/tauten-machine /opt/tauten-machine
+RUN cd /opt/tauten-machine && lake build && \
+    mkdir -p /opt/tauten/lean && \
+    ln -s /opt/tauten-machine /opt/tauten/lean/tauten-machine
 WORKDIR /workspace
 
 FROM ubuntu:24.04 AS tauten-cli

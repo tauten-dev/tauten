@@ -159,6 +159,10 @@ pub struct CallEdge {
     /// Defining crate of the callee (e.g. `std`, `core`, `tokio`, or workspace crate name).
     pub callee_crate: String,
     pub kind: CallKind,
+    /// True when this call dispatches dynamically through a `dyn Trait` object
+    /// (as opposed to statically monomorphized generic `T: Trait` calls).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_dyn_dispatch: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub is_unsafe: bool,
     pub span: SourceSpan,
@@ -435,6 +439,7 @@ mod tests {
                     callee: "std::fs::write".into(),
                     callee_crate: "std".into(),
                     kind: CallKind::Direct,
+                    is_dyn_dispatch: false,
                     is_unsafe: false,
                     span: SourceSpan::default(),
                 }],

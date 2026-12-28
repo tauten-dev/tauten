@@ -1,5 +1,47 @@
 # Changelog
 
+## 2.0.3 — 2026-12-28
+
+Adopter hardening from Gripsack, Writfold, and Strop 2.0 migrations (Closes #226, #227, #228, #229, #230, #231, #232, #233, #234, #235):
+
+- **Precise `dyn Trait` scoping & formatting-trait handling (`TAU-E001`)** (#226, #234):
+  - Distinguish actual dynamic dispatch (`dyn Trait` receiver) from statically
+    monomorphized generic `T: Trait` calls in `tauten-driver`.
+  - Scope `dyn::<crate>::<Trait>` propagation to each caller's transitive crate
+    dependency closure so downstream `*-io` crates never retroactively taint
+    unrelated upstream pure crates.
+  - Formatting traits (`Debug`, `Display`, `LowerHex`, etc.) no longer attribute
+    an ADT's I/O field capabilities to `format!("{x:?}")`.
+- **Precision fixes for `TAU-A020` (`JoinHandle` drops)** (#230):
+  - Non-owning guard / shared-pointer wrappers (`MutexGuard`, `RwLock*Guard`,
+    `Ref`/`RefMut`, `Arc`/`Rc`, `ManuallyDrop`, `&`/`&mut`) no longer treat
+    dropping the guard as dropping an inner `JoinHandle`.
+  - `Result<JoinHandle<T>, E>` / `Option<JoinHandle<T>>` drops on `Err(_)` /
+    `None` branches after `Ok(h)` / `Some(h)` moved out the handle are no longer
+    flagged as false positives.
+- **Crate-qualified local trait-impl paths & crate-keyed module lookup (`TAU-M002`)** (#231):
+  - Local `<Type as Trait>::method` paths are crate-qualified (`<crate::Type as ...>`)
+    and `modules::analyze_modules` keys call targets by `(crate_name, def_path)`,
+    eliminating phantom cross-crate boundary violations when two crates share a
+    struct name (e.g. `Cli`, `Declared`).
+- **`TautenMachine.Calibrate` completion for large multi-library suites** (#227):
+  - `mapReturnBody` peels `.forallE` binders directly from `d.type` (supporting
+    `partial_fixpoint` / `Lean.Order.fix`, eta-reduced, and equation-compiled
+    defs) and unfolds `.abbrev` head types (`unfoldAbbrevHead`).
+  - Filters `env.isProjectionFn` out of `claimExtractedCluster` and
+    `modelClusterMulti`, uses `info.value? (allowOpaque := true)` in `directDeps`,
+    traverses `.thmInfo` nodes in `modelClusterMulti`, and adds `Nat` `const-2`.
+- **`emit-lean` warm-cache fix** (#228): uses a dedicated `target/tauten-v2-lean`
+  dir, refreshes targeted `-p <pkg>` fingerprints, and fails non-zero if zero
+  `.lean` files were emitted.
+- **CLI polish** (#229, #233): added `--version` / `-V` and `<subcmd> --help`,
+  and `cargo tauten proofs` now streams `proofs/gate.sh` stdout/stderr live
+  instead of buffering until exit.
+- **Offline `TautenMachine` prebuilt inside `tauten-lean`** (#232, #235):
+  `ghcr.io/tauten-dev/tauten-lean:v2.0.3` pre-installs and pre-builds
+  `lean/tauten-machine` at `/opt/tauten-machine` (symlinked at
+  `/opt/tauten/lean/tauten-machine`) for zero-network proof containers.
+
 ## 2.0.2 — 2026-12-28
 
 Large-suite in-Lean calibration improvements from Writfold's 673-claim production run (#225):

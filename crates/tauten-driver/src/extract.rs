@@ -114,12 +114,14 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
         let allows_user_unsafe = is_unsafe_fn || !unsafe_sites.is_empty();
 
         let typing_env = ty::TypingEnv::post_analysis(tcx, local_def_id);
+        let moved_ok_locals = collect_moved_ok_some_locals(&body);
         let mut collector = BodyCollector {
             tcx,
             body: &body,
             typing_env,
             parent_def_path: &def_path,
             local_names: build_local_names(&body),
+            moved_ok_locals,
             allows_user_unsafe,
             calls: Vec::new(),
             dyn_coercions: Vec::new(),
@@ -222,8 +224,24 @@ fn canonical_def_path<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> String {
         let krate = tcx.crate_name(LOCAL_CRATE).to_string();
         if raw.is_empty() || raw == krate {
             krate
-        } else if raw.starts_with(&format!("{krate}::")) || raw.starts_with('<') {
+        } else if raw.starts_with(&format!("{krate}::")) {
             raw
+        } else if let Some(rest) = raw.strip_prefix('<') {
+            // Qualify local Self type inside `<Type as Trait>::method` so it
+            // matches cross-crate `def_path_str` and never collides across crates (#231).
+            let starts_with_local_ident = rest
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+            let already_qualified = rest.starts_with(&format!("{krate}::"))
+                || rest.starts_with("core::")
+                || rest.starts_with("std::")
+                || rest.starts_with("alloc::");
+            if starts_with_local_ident && !already_qualified {
+                format!("<{krate}::{rest}")
+            } else {
+                format!("{krate}::{raw}")
+            }
         } else {
             format!("{krate}::{raw}")
         }
@@ -397,6 +415,7 @@ struct BodyCollector<'a, 'tcx> {
     typing_env: ty::TypingEnv<'tcx>,
     parent_def_path: &'a str,
     local_names: BTreeMap<Local, String>,
+    moved_ok_locals: BTreeSet<Local>,
     allows_user_unsafe: bool,
     calls: Vec<CallEdge>,
     dyn_coercions: Vec<DynCoercionFact>,
@@ -558,7 +577,12 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
         let span = terminator.source_info.span;
 
         match &terminator.kind {
-            TerminatorKind::Call { func, unwind, .. } => {
+            TerminatorKind::Call {
+                func,
+                args: call_args,
+                unwind,
+                ..
+            } => {
                 let func_ty = func.ty(&self.body.local_decls, self.tcx);
                 match func_ty.kind() {
                     TyKind::FnDef(callee_def_id, args) => {
@@ -590,6 +614,18 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                         } else {
                             CallKind::Direct
                         };
+                        // Distinguish real `dyn Trait` dynamic dispatch from statically
+                        // dispatched generic `T: Trait` calls (#226, #234).
+                        let is_dyn_dispatch = kind == CallKind::TraitMethod
+                            && (args
+                                .skip_binder()
+                                .types()
+                                .next()
+                                .is_some_and(|self_ty| find_dyn_trait(self_ty).is_some())
+                                || call_args.first().is_some_and(|op| {
+                                    let recv_ty = op.node.ty(&self.body.local_decls, self.tcx);
+                                    find_dyn_trait(recv_ty).is_some()
+                                }));
                         let sig_unsafe = self
                             .tcx
                             .fn_sig(*callee_def_id)
@@ -625,6 +661,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             callee,
                             callee_crate,
                             kind,
+                            is_dyn_dispatch,
                             is_unsafe,
                             span: span_of(self.tcx, span),
                         });
@@ -645,6 +682,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             callee: "<fn-ptr>".to_owned(),
                             callee_crate: "<indirect>".to_owned(),
                             kind: CallKind::FnPtr,
+                            is_dyn_dispatch: false,
                             is_unsafe,
                             span: span_of(self.tcx, span),
                         });
@@ -656,15 +694,24 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                 let ty = place.ty(&self.body.local_decls, self.tcx).ty;
                 if ty.needs_drop(self.tcx, self.typing_env) {
                     let is_unwind = self.body.basic_blocks[location.block].is_cleanup;
+                    // Skip `Result<T, E>` / `Option<T>` drops when the `Ok`/`Some`
+                    // payload was moved out on the matching branch (so this Drop only
+                    // tears down the `Err` payload, #230).
+                    let ok_moved_out = place
+                        .as_local()
+                        .is_some_and(|l| self.moved_ok_locals.contains(&l))
+                        && is_result_or_option_ty(self.tcx, ty);
                     let local_name = place
                         .as_local()
                         .and_then(|l| self.local_names.get(&l).cloned());
-                    self.drops.push(DropFact {
-                        ty: type_ref(self.tcx, ty),
-                        local_name,
-                        is_unwind,
-                        span: span_of(self.tcx, span),
-                    });
+                    if !ok_moved_out {
+                        self.drops.push(DropFact {
+                            ty: drop_type_ref(self.tcx, ty),
+                            local_name,
+                            is_unwind,
+                            span: span_of(self.tcx, span),
+                        });
+                    }
                 }
             }
             TerminatorKind::Assert { unwind, .. } => {
@@ -821,4 +868,134 @@ fn is_known_nounwind_callee(callee: &str) -> bool {
             && (callee.contains("::wrapping_")
                 || callee.contains("::saturating_")
                 || callee.contains("::checked_")))
+}
+
+/// Non-owning guard / shared-pointer wrappers whose `Drop` does NOT drop inner `T` (#230).
+fn is_non_owning_drop_wrapper(adt_path: &str) -> bool {
+    matches!(
+        adt_path,
+        "std::sync::MutexGuard"
+            | "std::sync::RwLockReadGuard"
+            | "std::sync::RwLockWriteGuard"
+            | "std::sync::poison::mutex::MutexGuard"
+            | "std::sync::poison::rwlock::RwLockReadGuard"
+            | "std::sync::poison::rwlock::RwLockWriteGuard"
+            | "parking_lot::MutexGuard"
+            | "parking_lot::RwLockReadGuard"
+            | "parking_lot::RwLockWriteGuard"
+            | "parking_lot::MappedMutexGuard"
+            | "parking_lot::MappedRwLockReadGuard"
+            | "parking_lot::MappedRwLockWriteGuard"
+            | "lock_api::MutexGuard"
+            | "lock_api::RwLockReadGuard"
+            | "lock_api::RwLockWriteGuard"
+            | "core::cell::Ref"
+            | "core::cell::RefMut"
+            | "alloc::sync::Arc"
+            | "alloc::sync::Weak"
+            | "alloc::rc::Rc"
+            | "alloc::rc::Weak"
+            | "core::ptr::NonNull"
+            | "core::ptr::non_null::NonNull"
+            | "core::marker::PhantomData"
+            | "core::mem::ManuallyDrop"
+            | "core::mem::manually_drop::ManuallyDrop"
+            | "core::mem::MaybeUninit"
+            | "core::mem::maybe_uninit::MaybeUninit"
+    ) || adt_path.ends_with("::MutexGuard")
+        || adt_path.ends_with("::RwLockReadGuard")
+        || adt_path.ends_with("::RwLockWriteGuard")
+        || adt_path.ends_with("::MappedMutexGuard")
+        || adt_path.ends_with("::MappedRwLockReadGuard")
+        || adt_path.ends_with("::MappedRwLockWriteGuard")
+}
+
+/// Build a `TypeRef` for a `TerminatorKind::Drop` site, collecting ONLY types
+/// actually owned and dropped by this value (not inner types behind references,
+/// `MutexGuard`, `RwLock*Guard`, `Ref`/`RefMut`, `Arc`/`Rc`, `ManuallyDrop`, #230).
+fn drop_type_ref<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> TypeRef {
+    fn walk_owned<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, out: &mut BTreeSet<String>) {
+        match ty.kind() {
+            TyKind::Ref(..) | TyKind::RawPtr(..) | TyKind::FnPtr(..) => {}
+            TyKind::Adt(adt_def, args) => {
+                let path = canonical_def_path(tcx, adt_def.did());
+                let stop = is_non_owning_drop_wrapper(&path);
+                out.insert(path);
+                if !stop {
+                    for arg in args.types() {
+                        walk_owned(tcx, arg, out);
+                    }
+                }
+            }
+            TyKind::Tuple(elems) => {
+                for elem in elems.iter() {
+                    walk_owned(tcx, elem, out);
+                }
+            }
+            TyKind::Array(elem, _) | TyKind::Slice(elem) => walk_owned(tcx, *elem, out),
+            TyKind::Closure(def_id, _) | TyKind::Coroutine(def_id, _) => {
+                out.insert(canonical_def_path(tcx, *def_id));
+            }
+            _ => {}
+        }
+    }
+
+    let mut adt_paths = BTreeSet::new();
+    walk_owned(tcx, ty, &mut adt_paths);
+    TypeRef {
+        display: format!("{ty}"),
+        adt_paths: adt_paths.into_iter().collect(),
+        is_raw_ptr: false,
+        is_fn_ptr: false,
+        is_dyn_trait: find_dyn_trait(ty).is_some(),
+    }
+}
+
+fn is_result_or_option_ty<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
+    if let TyKind::Adt(adt_def, _) = ty.kind() {
+        let p = canonical_def_path(tcx, adt_def.did());
+        p == "core::result::Result" || p == "core::option::Option"
+    } else {
+        false
+    }
+}
+
+/// Find locals of `Result<T, E>` / `Option<T>` whose `Ok` / `Some` payload
+/// (`Downcast(Ok/Some)` + `Field(0)`) is moved out in `body` (#230).
+fn collect_moved_ok_some_locals<'tcx>(body: &Body<'tcx>) -> BTreeSet<Local> {
+    struct DowncastMoveFinder {
+        moved: BTreeSet<Local>,
+    }
+    impl DowncastMoveFinder {
+        fn record_place(&mut self, place: &Place<'_>) {
+            let mut saw_ok_or_some = false;
+            for elem in place.projection {
+                match elem {
+                    ProjectionElem::Downcast(Some(sym), _)
+                        if sym.as_str() == "Ok" || sym.as_str() == "Some" =>
+                    {
+                        saw_ok_or_some = true;
+                    }
+                    ProjectionElem::Field(f, _) if saw_ok_or_some && f.as_usize() == 0 => {
+                        self.moved.insert(place.local);
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    impl<'tcx> Visitor<'tcx> for DowncastMoveFinder {
+        fn visit_operand(&mut self, operand: &Operand<'tcx>, location: Location) {
+            if let Operand::Move(place) = operand {
+                self.record_place(place);
+            }
+            self.super_operand(operand, location);
+        }
+    }
+    let mut finder = DowncastMoveFinder {
+        moved: BTreeSet::new(),
+    };
+    finder.visit_body(body);
+    finder.moved
 }

@@ -14,8 +14,10 @@
 
 use std::env;
 use std::fs;
+use std::io::{BufRead, BufReader, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
+use std::thread;
 use std::time::Instant;
 
 use tauten_analyzer::config::V2Config;
@@ -331,8 +333,20 @@ fn main() -> ExitCode {
         usage();
         return ExitCode::SUCCESS;
     }
+    if matches!(args[0].as_str(), "-V" | "--version") {
+        println!("cargo-tauten {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
 
     let subcmd = args[0].as_str();
+    let before_dash: &[String] = match args[1..].iter().position(|a| a == "--") {
+        Some(pos) => &args[1..1 + pos],
+        None => &args[1..],
+    };
+    if before_dash.iter().any(|a| a == "-h" || a == "--help") {
+        usage();
+        return ExitCode::SUCCESS;
+    }
     let opts = match CommonOpts::parse(&args[1..]) {
         Ok(o) => o,
         Err(e) => {
@@ -707,7 +721,7 @@ fn main() -> ExitCode {
         }
 
         "emit-lean" => {
-            let (root, target_dir, _facts_dir) = opts.resolve_dirs();
+            let (root, _target_dir, _facts_dir) = opts.resolve_dirs();
             let out_dir = opts
                 .out_dir
                 .clone()
@@ -719,6 +733,53 @@ fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
             };
+            // Use a dedicated target directory for `emit-lean` so warm `extract`/`check`
+            // Cargo fingerprints never skip emission (#228).
+            let lean_target_dir = match &opts.target_dir {
+                Some(td) => td.join("emit-lean"),
+                None => root.join("target/tauten-v2-lean"),
+            };
+            if let Err(e) = fs::create_dir_all(&out_dir) {
+                eprintln!(
+                    "tauten-v2 emit-lean: failed to create {}: {e}",
+                    out_dir.display()
+                );
+                return ExitCode::FAILURE;
+            }
+            // If specific `-p <pkg>` package(s) were passed and the target dir is
+            // already warm, clean only those workspace packages (leaving external
+            // dependencies cached) so `tauten-driver` always emits fresh `.lean` files.
+            if lean_target_dir.exists() {
+                let mut clean_pkgs: Vec<&str> = Vec::new();
+                let mut idx = 0;
+                while idx < opts.extra_cargo.len() {
+                    if (opts.extra_cargo[idx] == "-p" || opts.extra_cargo[idx] == "--package")
+                        && let Some(pkg) = opts.extra_cargo.get(idx + 1)
+                    {
+                        clean_pkgs.push(pkg.as_str());
+                        idx += 2;
+                        continue;
+                    }
+                    idx += 1;
+                }
+                if !clean_pkgs.is_empty() {
+                    let mut clean_cmd = Command::new("cargo");
+                    clean_cmd.arg("clean");
+                    if let Some(mp) = &opts.manifest_path {
+                        clean_cmd.arg("--manifest-path").arg(mp);
+                    }
+                    for pkg in clean_pkgs {
+                        clean_cmd.arg("-p").arg(pkg);
+                    }
+                    clean_cmd.env("CARGO_TARGET_DIR", &lean_target_dir);
+                    if env::var_os("RUSTUP_TOOLCHAIN").is_none() {
+                        let tc = env::var("TAUTEN_DRIVER_TOOLCHAIN")
+                            .unwrap_or_else(|_| "nightly-2026-09-17".to_owned());
+                        clean_cmd.env("RUSTUP_TOOLCHAIN", tc);
+                    }
+                    let _ = clean_cmd.status();
+                }
+            }
             let mut cmd = Command::new("cargo");
             cmd.arg("check");
             if let Some(mp) = &opts.manifest_path {
@@ -731,7 +792,7 @@ fn main() -> ExitCode {
             }
             cmd.env("RUSTC_WORKSPACE_WRAPPER", &driver);
             cmd.env("TAUTEN_EMIT_LEAN_DIR", &out_dir);
-            cmd.env("CARGO_TARGET_DIR", &target_dir);
+            cmd.env("CARGO_TARGET_DIR", &lean_target_dir);
             if env::var_os("RUSTUP_TOOLCHAIN").is_none() {
                 let tc = env::var("TAUTEN_DRIVER_TOOLCHAIN")
                     .unwrap_or_else(|_| "nightly-2026-09-17".to_owned());
@@ -748,9 +809,25 @@ fn main() -> ExitCode {
             if !status.success() {
                 return ExitCode::from(status.code().unwrap_or(1) as u8);
             }
+            let lean_files: usize = fs::read_dir(&out_dir)
+                .map(|rd| {
+                    rd.filter_map(Result::ok)
+                        .filter(|e| e.path().extension().and_then(|s| s.to_str()) == Some("lean"))
+                        .count()
+                })
+                .unwrap_or(0);
+            if lean_files == 0 {
+                eprintln!(
+                    "tauten-v2 emit-lean: error: zero .lean files emitted into {} (pass `-p <crate>` or clean {})",
+                    out_dir.display(),
+                    lean_target_dir.display()
+                );
+                return ExitCode::FAILURE;
+            }
             let elapsed_ms = started.elapsed().as_millis();
             println!(
-                "tauten-v2 emit-lean: emitted pure Lean 4 to {} in {:.2}s",
+                "tauten-v2 emit-lean: emitted {} pure Lean 4 file(s) to {} in {:.2}s",
+                lean_files,
                 out_dir.display(),
                 elapsed_ms as f64 / 1000.0
             );
@@ -866,40 +943,90 @@ fn main() -> ExitCode {
 
             let started = Instant::now();
             let mut cmd = Command::new("bash");
-            cmd.arg(&script).current_dir(&root);
+            cmd.arg(&script)
+                .current_dir(&root)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
             if opts.update {
                 cmd.arg("--update");
             }
             cmd.args(&opts.extra_cargo);
 
-            let output = match cmd.output() {
-                Ok(o) => o,
+            // Stream stdout/stderr live in non-JSON mode while scanning for
+            // `CALIBRATE_SUMMARY` so long Lean builds never appear hung (#233).
+            let mut child = match cmd.spawn() {
+                Ok(c) => c,
                 Err(e) => {
                     eprintln!("tauten proofs: failed to run {}: {e}", script.display());
                     return ExitCode::FAILURE;
                 }
             };
-            let elapsed_ms = started.elapsed().as_millis();
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let stderr = String::from_utf8_lossy(&output.stderr);
+            let stream_live = !opts.json;
+            let stdout_pipe = child.stdout.take();
+            let stderr_pipe = child.stderr.take();
 
-            let cal_line = stdout
-                .lines()
-                .chain(stderr.lines())
-                .find(|l| l.contains("CALIBRATE_SUMMARY"))
-                .map(str::trim)
-                .map(str::to_owned);
+            let out_handle = thread::spawn(move || -> Option<String> {
+                let mut cal_line = None;
+                if let Some(pipe) = stdout_pipe {
+                    let reader = BufReader::new(pipe);
+                    for line in reader.lines().map_while(Result::ok) {
+                        if line.contains("CALIBRATE_SUMMARY") {
+                            cal_line = Some(line.trim().to_owned());
+                        }
+                        if stream_live {
+                            let mut out = std::io::stdout().lock();
+                            let _ = writeln!(out, "{line}");
+                            let _ = out.flush();
+                        }
+                    }
+                }
+                cal_line
+            });
+
+            let err_handle = thread::spawn(move || -> Option<String> {
+                let mut cal_line = None;
+                if let Some(pipe) = stderr_pipe {
+                    let reader = BufReader::new(pipe);
+                    for line in reader.lines().map_while(Result::ok) {
+                        if line.contains("CALIBRATE_SUMMARY") {
+                            cal_line = Some(line.trim().to_owned());
+                        }
+                        if stream_live {
+                            let mut err = std::io::stderr().lock();
+                            let _ = writeln!(err, "{line}");
+                            let _ = err.flush();
+                        }
+                    }
+                }
+                cal_line
+            });
+
+            let status = match child.wait() {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!(
+                        "tauten proofs: failed waiting for {}: {e}",
+                        script.display()
+                    );
+                    return ExitCode::FAILURE;
+                }
+            };
+            let out_cal = out_handle.join().ok().flatten();
+            let err_cal = err_handle.join().ok().flatten();
+            let elapsed_ms = started.elapsed().as_millis();
+
+            let cal_line = out_cal.or(err_cal);
             let cal_failed = cal_line
                 .as_deref()
                 .is_some_and(|l| !l.contains("failures=0"));
 
-            let ok = output.status.success() && !cal_failed;
+            let ok = status.success() && !cal_failed;
             if opts.json {
                 let payload = serde_json::json!({
                     "ok": ok,
                     "script": script,
                     "elapsed_ms": elapsed_ms,
-                    "exit_code": output.status.code(),
+                    "exit_code": status.code(),
                     "calibrate_summary": cal_line,
                 });
                 println!(
@@ -907,12 +1034,6 @@ fn main() -> ExitCode {
                     serde_json::to_string_pretty(&payload).unwrap_or_default()
                 );
             } else {
-                if !stdout.is_empty() {
-                    print!("{stdout}");
-                }
-                if !stderr.is_empty() {
-                    eprint!("{stderr}");
-                }
                 println!(
                     "tauten proofs: {} in {:.2}s ({})",
                     if ok { "PASSED" } else { "FAILED" },
