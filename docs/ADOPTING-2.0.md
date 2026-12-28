@@ -1,0 +1,116 @@
+# Adopting tauten 2.0 (Agent & Developer Runbook)
+
+A step-by-step runbook for migrating an existing Rust workspace (from tauten
+0.12.x or from scratch) to **tauten 2.0.1**.
+
+## 1. Choose your installation route
+
+### Option A: Container image (recommended for CI & zero local nightly setup)
+
+- **MIR checks only (lighter image):** `ghcr.io/tauten-dev/tauten-cli:v2.0.1`
+- **MIR checks + Lean 4.35 / Aeneas / Charon proofs:** `ghcr.io/tauten-dev/tauten-lean:v2.0.1`
+
+```console
+docker run --rm -v "$PWD:/workspace" ghcr.io/tauten-dev/tauten-cli:v2.0.1 cargo-tauten check
+```
+
+### Option B: Local install (reuses Charon's pinned nightly)
+
+```console
+rustup toolchain install nightly-2026-09-17 --component rustc-dev llvm-tools
+cargo +nightly-2026-09-17 install --locked --git https://github.com/tauten-dev/tauten --tag v2.0.1 tauten-driver
+```
+
+`cargo tauten` automatically invokes `nightly-2026-09-17` inside an isolated
+`target/tauten-v2` directory so your stable builds and IDE caches stay untouched.
+
+## 2. Day-1 zero-config baseline (5 minutes)
+
+Run `init` to infer every crate's actual MIR effect footprint and lock every
+currently-pure crate to `effects = []`:
+
+```console
+cargo tauten init --write
+cargo tauten check
+cargo tauten audit
+cargo tauten modules
+```
+
+What `cargo tauten init --write` generates in `tauten.v2.toml`:
+- Every crate that currently performs zero I/O / `unsafe` / FFI is locked to
+  `effects = []` (regression-proofed immediately by Lean-proved `tauten-analyzer-kernel`).
+- Every crate that currently performs I/O gets its exact observed effect set
+  (`fs.read`, `fs.write`, `net`, `clock`, `env`, `process`, `unsafe`, `ffi`).
+- If pre-existing detached `JoinHandle` drops (`TAU-A020`) are detected, `init`
+  sets `deny_join_handle_drop = false` with a comment noting the exact count so
+  you can turn it back on as you join or supervise them.
+
+## 3. Lock in intra-crate module boundaries & persisted shapes
+
+### Module cycles & shrink-only ratchet (`#193`)
+
+1. Run `cargo tauten modules` to inspect existing intra-crate cycles and their
+   smallest breaking edges.
+2. Declare intra-crate components in `tauten.v2.toml` using module globs
+   (`my_crate::domain::**`, `my_crate::storage::**`) and `allowed_deps = [...]`.
+3. Capture today's cross-component violations in a shrink-only ratchet:
+
+```console
+cargo tauten modules --write-ratchet tauten-modules-ratchet.toml
+```
+
+Add `ratchet_file = "tauten-modules-ratchet.toml"` under `[modules]`. From then
+on, `cargo tauten check` fails if any violation grows **or** if a baseline entry
+becomes stale after cleanup.
+
+### Transitive persisted shapes (`#140`)
+
+Mark persisted root ADTs with `#[tauten::persisted]` (or list them under
+`[persisted] types = [...]`) and record the transitive structural lock:
+
+```console
+cargo tauten persisted --record
+```
+
+Any nested local ADT mutation now triggers `TAU-P001` naming the exact nested
+type that changed. External/std and generic types are recorded explicitly under
+`unfollowed_external` / `unfollowed_generics`.
+
+### Optional inferred effects lock
+
+```console
+cargo tauten effects --lock --record   # creates tauten-effects.lock
+cargo tauten effects --lock            # fails CI if workspace effects expand
+```
+
+## 4. Migrating from 0.12.x (`tauten` crate & macros)
+
+Update your `Cargo.toml` dependency to tag `v2.0.1` (or git pin):
+
+```toml
+tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.0.1" }
+```
+
+| 0.12.x construct | 2.0 replacement |
+|---|---|
+| `#[tauten::effects(...)]` | **Delete!** Effects are inferred from MIR automatically (`TAU-E001`). |
+| `[package.metadata.tauten] tier = "kernel\|core\|edge"` | `[components.*]` in `tauten.v2.toml` (supports crate & intra-crate module globs). |
+| `#[refined(\|v\| v >= 1 && v <= 100)]` | `#[tauten::refined(value >= 1 && value <= 100, serde)]` (`const fn lit::<50>()` + validating Serde). |
+| `#[requires]` / `#[ensures]` wrapping `Result<T, ContractViolation>` | Static-only `#[tauten::requires(...)]` / `#[tauten::ensures(...)]` — never alters your return type; works on `async fn`, `const fn`, and `impl Trait`. |
+| `Authority::acquire()` | Narrow capabilities in `tauten::cap::{ReadDir, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess}` minted inside `#[tauten::startup]`. |
+| `Evidence::redeem()` | `#[derive(tauten::Marked)]` + `tauten::stamped::{StateCell, Stamped, Rev}`. |
+| `tauten::machine::replay` | `tauten::machine::{Machine, WorldDriver}` + `#[derive(tauten::Conform)]` (world keeps the command log). |
+| `ManualClock::advance(&mut self)` | `tauten::durable::SharedManualClock::advance(&self, delta)` (interior-mutable). |
+
+## 5. Migrating Lean 4 proofs (`proofs/`)
+
+1. Depend on `lean/tauten-machine` (`TautenMachine`) in `proofs/lakefile.toml` at
+   tag `v2.0.1` to get `TautenMachine.{Machine,Assumption,Alloc,Total,Calibrate}`.
+2. Delete legacy `proofs/mutants.py` and keep a single `proofs/gate.sh` (see
+   tauten's own `proofs/gate.sh`) that runs Charon + Aeneas drift check and
+   `lake build` (with `Audit.lean` calling `runCalibration`).
+3. Run via `cargo tauten proofs` (which executes `proofs/gate.sh` and asserts
+   `CALIBRATE_SUMMARY ... failures=0`).
+4. For pure value-oriented domain modules (`struct`, `enum`, `match`, no `&mut`),
+   try `cargo tauten emit-lean -- -p <your-domain-crate>` to emit bare Lean 4 in
+   under 1 second with zero Aeneas/Mathlib boilerplate.

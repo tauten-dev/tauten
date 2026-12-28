@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.0.1 — 2026-12-28
+
+Adoption polish for smooth migration from 0.12.x (or greenfield 2.0 workspaces):
+
+- **`cargo tauten init` & `cargo tauten proofs`** (#222):
+  - `cargo tauten init [--write] [--force]` inspects MIR facts across your
+    workspace and writes a starter `tauten.v2.toml` locking every currently-pure
+    crate to `effects = []` and documenting any pre-existing `TAU-A020` handles.
+  - `cargo tauten proofs [--script PATH] [--update] [--json]` runs
+    `proofs/gate.sh` (or `proofs/run.sh`) and verifies both exit status and
+    `CALIBRATE_SUMMARY ... failures=0`.
+- **Self-contained GHCR images & release binary tarballs** (#223):
+  - `release.yml` now uploads `tauten-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz` +
+    `.sha256` to the GitHub Release and publishes `ghcr.io/tauten-dev/tauten-lean`
+    and self-contained `ghcr.io/tauten-dev/tauten-cli`.
+- **Agent & developer adoption runbook** (#224):
+  - Added [docs/ADOPTING-2.0.md](docs/ADOPTING-2.0.md) covering container &
+    local install, day-1 `init` + `check` + `modules --write-ratchet`, 0.12 → 2.0
+    API mapping, and Lean proof migration.
+
 ## 2.0.0 — 2026-12-28
 
 Clean-slate v2.0 architectural rewrite

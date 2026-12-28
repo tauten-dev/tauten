@@ -17,6 +17,8 @@ warnings that never block CI).
 
 ```console
 cargo tauten check       # Run all Lean-proved + MIR checks (effects, protocol, startup, persisted, modules)
+cargo tauten init        # Infer workspace effects and generate starter tauten.v2.toml (--write)
+cargo tauten proofs      # Run proofs/gate.sh and verify CALIBRATE_SUMMARY failures=0
 cargo tauten audit       # Transitive unsafe & extern "C" reachability audit (TAU-U003)
 cargo tauten effects     # Bottom-up MIR effect/capability propagation (--lock, --record)
 cargo tauten modules     # Intra-crate module dependency cycles & shrink-only boundary ratchets
@@ -51,7 +53,8 @@ proofs/gate.sh
   `tauten-pool-kernel` (5), using only `[propext, Classical.choice, Quot.sound]`.
 - **14/14 kernel claims** calibrated in a single Lean session via
   `TautenMachine.Calibrate` (`0` failures, ~20s offline end-to-end).
-- See [docs/RULES.md](docs/RULES.md), [proofs/TRUST.md](proofs/TRUST.md),
+- See [docs/ADOPTING-2.0.md](docs/ADOPTING-2.0.md), [docs/RULES.md](docs/RULES.md),
+  [proofs/TRUST.md](proofs/TRUST.md),
   [docs/MIGRATING-2.0.md](docs/MIGRATING-2.0.md), and
   [docs/v2/pure-lean-benchmark.md](docs/v2/pure-lean-benchmark.md).
 
