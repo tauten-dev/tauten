@@ -491,6 +491,19 @@ fn expand_marked(input: DeriveInput) -> syn::Result<TokenStream2> {
     })
 }
 
+/// Derive `tauten::machine::Conform` on a `Machine` type (`#219`), enabling
+/// one-line model-vs-world-driver conformance checks and invariant verification.
+#[proc_macro_derive(Conform)]
+pub fn derive_conform(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let ident = &input.ident;
+    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    quote! {
+        impl #impl_generics ::tauten::machine::Conform for #ident #ty_generics #where_clause {}
+    }
+    .into()
+}
+
 /// Pass-through marker attributes recognized by `tauten-driver` (`#212`–`#214`, `#140`).
 /// Each expands to `#[doc(hidden)]` or preserves the item untouched while
 /// recording a tool/doc marker.

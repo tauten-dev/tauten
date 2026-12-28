@@ -17,9 +17,12 @@ extern crate self as tauten;
 pub mod brand;
 pub mod cap;
 pub mod durable;
+pub mod machine;
 pub mod pool;
 pub mod stamped;
+pub mod testing;
 
 pub use tauten_macros::{
-    Marked, ensures, must_finish, non_suspendable, persisted, pure, refined, requires, startup,
+    Conform, Marked, ensures, must_finish, non_suspendable, persisted, pure, refined, requires,
+    startup,
 };

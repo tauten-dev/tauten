@@ -51,6 +51,7 @@ struct CommonOpts {
     manifest_path: Option<PathBuf>,
     config_path: Option<PathBuf>,
     facts_dir: Option<PathBuf>,
+    out_dir: Option<PathBuf>,
     target_dir: Option<PathBuf>,
     all_targets: bool,
     no_extract: bool,
@@ -67,6 +68,7 @@ impl CommonOpts {
             manifest_path: None,
             config_path: None,
             facts_dir: None,
+            out_dir: None,
             target_dir: None,
             all_targets: false,
             no_extract: false,
@@ -95,6 +97,12 @@ impl CommonOpts {
                     i += 1;
                     opts.facts_dir = Some(PathBuf::from(
                         args.get(i).ok_or("--facts-dir requires a value")?,
+                    ));
+                }
+                "--out-dir" => {
+                    i += 1;
+                    opts.out_dir = Some(PathBuf::from(
+                        args.get(i).ok_or("--out-dir requires a value")?,
                     ));
                 }
                 "--target-dir" => {
@@ -277,6 +285,7 @@ fn usage() {
            effects    Bottom-up effect/capability propagation (--lock [PATH], --record)\n\
            persisted  Transitive persisted ADT shape lock (#140, --record)\n\
            modules    Intra-crate module cycles & component boundaries (#193, --write-ratchet PATH)\n\
+           emit-lean  Emit idiomatic OCaml-style Lean 4 for pure value-oriented Rust (#218)\n\
          \n\
          common flags:\n\
            --manifest-path PATH   Path to workspace Cargo.toml\n\
@@ -668,6 +677,57 @@ fn main() -> ExitCode {
             } else {
                 ExitCode::FAILURE
             }
+        }
+
+        "emit-lean" => {
+            let (root, target_dir, _facts_dir) = opts.resolve_dirs();
+            let out_dir = opts
+                .out_dir
+                .clone()
+                .unwrap_or_else(|| root.join("target/tauten-v2/lean"));
+            let driver = match find_driver_bin() {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("tauten-v2: {e}");
+                    return ExitCode::from(2);
+                }
+            };
+            let mut cmd = Command::new("cargo");
+            cmd.arg("check");
+            if let Some(mp) = &opts.manifest_path {
+                cmd.arg("--manifest-path").arg(mp);
+            }
+            if opts.extra_cargo.is_empty() {
+                cmd.arg("--workspace");
+            } else {
+                cmd.args(&opts.extra_cargo);
+            }
+            cmd.env("RUSTC_WORKSPACE_WRAPPER", &driver);
+            cmd.env("TAUTEN_EMIT_LEAN_DIR", &out_dir);
+            cmd.env("CARGO_TARGET_DIR", &target_dir);
+            if env::var_os("RUSTUP_TOOLCHAIN").is_none() {
+                let tc = env::var("TAUTEN_DRIVER_TOOLCHAIN")
+                    .unwrap_or_else(|_| "nightly-2026-09-17".to_owned());
+                cmd.env("RUSTUP_TOOLCHAIN", tc);
+            }
+            let started = Instant::now();
+            let status = match cmd.status() {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("tauten-v2 emit-lean: failed to run cargo: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            if !status.success() {
+                return ExitCode::from(status.code().unwrap_or(1) as u8);
+            }
+            let elapsed_ms = started.elapsed().as_millis();
+            println!(
+                "tauten-v2 emit-lean: emitted pure Lean 4 to {} in {:.2}s",
+                out_dir.display(),
+                elapsed_ms as f64 / 1000.0
+            );
+            ExitCode::SUCCESS
         }
 
         other => {

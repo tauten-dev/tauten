@@ -48,3 +48,25 @@ whose trusted computing base is:
    effects are not in the catalog are reported honestly as unmodeled /
    `extern "C"` rather than claimed pure.
 4. **Charon, Aeneas, Lean 4 kernel, and rustc**: standard formal-methods TCB.
+
+## Wiring Audit (`#133`)
+
+For every Lean-proved v2 kernel decision, the table below traces the CLI/API
+entry point, the shell input projection, the proved kernel call, and the exact
+test that fails under a shell miswire (dropped input, swapped arguments, or
+ignored verdict):
+
+| Proved kernel decision | Entry point | Input projection (shell) | Proved claim | Miswire-catching tests |
+|---|---|---|---|---|
+| Effect/capability propagation & budget (`TAU-E001`) | `tauten-v2 check` / `effects` (`tauten_analyzer::effects::analyze_effects`) | `tauten-driver` MIR `calls`, `captures`, `dyn_coercions`, `unsafe_sites` -> `(direct, edges, budgets)` | `propagate_spec`, `propagate_pass_spec`, `violations_spec`, `budget_clean_iff` | `tauten-driver/tests/sovel_checks.rs`, `tauten-analyzer/tests/wiring_miswires.rs` |
+| Cross-component dependency check (`TAU-M002`) | `tauten-v2 check` / `modules` (`tauten_analyzer::modules::analyze_modules`) | `tauten-driver` MIR `calls` + `AdtFacts` field types -> `(from_comp, to_comp, DepRule)` | `dep_allowed_iff` | `tauten-driver/tests/sovel_checks.rs`, `tauten-analyzer/tests/wiring_miswires.rs` |
+| Generational `Pool<T>` lifecycle & `edit_pair` | `tauten::pool::Pool::{insert, get, get_mut, remove, edit_pair}` | `Pool.meta: Vec<SlotMeta>` + `Handle.raw: RawHandle` | `alloc_slot_spec`, `free_slot_spec`, `is_live_iff`, `valid_pair_iff` | `tauten/src/pool.rs` unit tests, `tauten-pool-kernel` unit tests |
+| State machine driver conformance (`#[derive(Conform)]`) | `tauten::machine::verify_driver_conformance` | `WorldDriver::drain_world_log` (world-owned log, never driver-reported) | Model invariants + world-log equality | `tauten/tests/conform_and_laws.rs` (`HonestDriver` vs `LyingDriver`), `tauten/src/durable.rs` (3 planted faults) |
+
+**Planted-miswire audit summary:**
+- Dropped edge / capture input -> caught by `wiring_miswires.rs` & `sovel_checks.rs` (`sneaky_closure_leak`).
+- Swapped `(from, to)` propagation edge -> caught by `wiring_miswires.rs` & `sovel_checks.rs`.
+- Ignored `budget_clean` / `dep_allowed` verdict -> caught by `wiring_miswires.rs` & `sovel_checks.rs`.
+- Lying driver omitting a `Machine` command while returning `Ok` -> caught by `conform_and_laws.rs` (`LyingDriver`) and `durable.rs` (`publish-before-sync`, `missing-dir-sync`, `failure-reported-as-success`).
+- Zero `"none"` entries remain in the v2 wiring table.
+

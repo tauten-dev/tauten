@@ -1,5 +1,6 @@
 #![feature(rustc_private)]
 
+extern crate rustc_ast;
 extern crate rustc_driver;
 extern crate rustc_hir;
 extern crate rustc_interface;
@@ -7,6 +8,7 @@ extern crate rustc_middle;
 extern crate rustc_span;
 
 mod extract;
+mod pure_lean;
 
 use std::env;
 use std::path::PathBuf;
@@ -18,21 +20,27 @@ use rustc_middle::ty::TyCtxt;
 
 struct TautenCallbacks {
     facts_dir: Option<PathBuf>,
+    emit_lean_dir: Option<PathBuf>,
     unit_kind: String,
     rustc_version: String,
 }
 
 impl Callbacks for TautenCallbacks {
     fn after_analysis<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
-        if let Some(dir) = &self.facts_dir
-            && tcx.dcx().has_errors().is_none()
-        {
-            let facts = extract::extract_crate(tcx, &self.unit_kind, &self.rustc_version);
-            if let Err(err) = facts.write_to_dir(dir) {
-                eprintln!(
-                    "tauten-driver: failed to write facts for {}: {err}",
-                    facts.crate_name
-                );
+        if tcx.dcx().has_errors().is_none() {
+            if let Some(dir) = &self.facts_dir {
+                let facts = extract::extract_crate(tcx, &self.unit_kind, &self.rustc_version);
+                if let Err(err) = facts.write_to_dir(dir) {
+                    eprintln!(
+                        "tauten-driver: failed to write facts for {}: {err}",
+                        facts.crate_name
+                    );
+                }
+            }
+            if let Some(lean_dir) = &self.emit_lean_dir
+                && let Err(err) = pure_lean::emit_pure_lean(tcx, lean_dir)
+            {
+                eprintln!("tauten-driver: failed to emit pure Lean 4: {err}");
             }
         }
         Compilation::Continue
@@ -136,11 +144,13 @@ fn main() -> ExitCode {
     }
 
     let facts_dir = env::var_os("TAUTEN_FACTS_DIR").map(PathBuf::from);
+    let emit_lean_dir = env::var_os("TAUTEN_EMIT_LEAN_DIR").map(PathBuf::from);
     let unit_kind = infer_unit_kind(&final_args[1..]);
     let rustc_version = detect_rustc_version(&rustc_bin);
 
     let mut callbacks = TautenCallbacks {
         facts_dir,
+        emit_lean_dir,
         unit_kind,
         rustc_version,
     };
