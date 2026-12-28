@@ -1,38 +1,32 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
-exclude = ["fixtures", "proofs", "playground"]
+members = [
+    "crates/tauten-analyzer-kernel",
+    "crates/tauten-pool-kernel",
+    "crates/tauten-facts",
+    "crates/tauten-analyzer",
+    "crates/tauten-driver",
+    "crates/tauten-macros",
+    "crates/tauten",
+    "crates/xtask",
+]
 
 [workspace.package]
-version = "0.12.0"
+version = "2.0.0"
 edition = "2024"
-rust-version = "1.98"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 repository = "https://github.com/tauten-dev/tauten"
-homepage = "https://tauten.dev"
+publish = true
 
 [workspace.dependencies]
-tauten-check-kernel = { path = "crates/tauten-check-kernel", version = "0.12.0" }
-tauten-check = { path = "crates/tauten-check", version = "0.12.0" }
-
-# TAU-H001: release builds check integer overflow.
-[profile.release]
-overflow-checks = true
-
-# Committed files regenerated and compared byte for byte by
-# `cargo tauten generated` (A11). The CI gate runs `rules`; `translation`
-# needs Docker and the proofs image.
-[[workspace.metadata.tauten.generated]]
-name = "rules"
-command = ["cargo", "run", "--locked", "--quiet", "-p", "cargo-tauten", "--", "tauten", "explain", "--markdown"]
-stdout = "docs/RULES.md"
-
-[[workspace.metadata.tauten.generated]]
-name = "shipped-claims"
-command = ["cargo", "run", "--locked", "--quiet", "-p", "cargo-tauten", "--", "tauten", "proofs", "export", "--crate", "tauten"]
-stdout = "crates/tauten/claims.json"
-
-[[workspace.metadata.tauten.generated]]
-name = "translation"
-command = ["sh", "proofs/refresh.sh"]
-outputs = ["proofs/Extracted"]
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.154"
+syn = { version = "2.0.119", features = ["full"] }
+toml = "1.2.1"
+tauten-analyzer-kernel = { path = "crates/tauten-analyzer-kernel", version = "2.0.0" }
+tauten-analyzer = { path = "crates/tauten-analyzer", version = "2.0.0" }
+tauten-facts = { path = "crates/tauten-facts", version = "2.0.0" }
+tauten-macros = { path = "crates/tauten-macros", version = "2.0.0" }
+tauten-pool-kernel = { path = "crates/tauten-pool-kernel", version = "2.0.0" }

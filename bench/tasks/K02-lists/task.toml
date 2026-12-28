@@ -1,8 +1,0 @@
-id = "K02-lists"
-split = "calibration"
-host = "kvconf"
-# TAU-P003 was demoted out of `core` in 0.12.0 (#207), so this core-crate task is now a control task.
-stratum = "N"
-expected_rules = []
-title = "List element selectors in get"
-defect_classes = ["index-panic", "lossy-conversion", "unvalidated-input", "unicode"]

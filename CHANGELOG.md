@@ -1,5 +1,60 @@
 # Changelog
 
+## 2.0.0 — 2026-12-28
+
+Clean-slate v2.0 architectural rewrite
+([RFC](docs/rfcs/2026-12-28-v2-clean-slate-architecture.md),
+[migration guide](docs/MIGRATING-2.0.md); 0.12.x preserved on tag `v0.12.0` and
+branch `v0.12`):
+
+- **Compiler-resolved MIR/`TyCtxt` Fact Graph (`tauten-driver` + `tauten-facts`)** (#211):
+  replaces `syn` AST regexes and Clippy note-scraping with a `rustc_driver`
+  wrapper reusing Charon's pinned nightly (`nightly-2026-09-17`) in an isolated
+  `target/tauten-v2` directory.
+- **Lean-proved fixed-point effect/capability kernel & Sovel MIR analyzer** (#212, #213, #214, #140, #193):
+  - `tauten-analyzer-kernel` extracted with Charon+Aeneas and proved in Lean 4
+    (11 theorems, standard 3 axioms only, calibrated via `TautenMachine.Calibrate`).
+  - Bottom-up MIR effect/capability propagation across calls, closure/coroutine
+    captures, and `dyn Trait` coercions (`TAU-E001`, `TAU-E002`) with
+    declarative `[components.*]` crate/module budgets.
+  - Sovel MIR protocol checks: `TAU-R006` (`#[must_finish]` linear completion on
+    normal and `?` paths), `TAU-A020` (dropped `JoinHandle` / `smol::Task`),
+    `TAU-A008` (lock guards live across `.await`), `TAU-U003` (`extern "C"`
+    unwinding panics + exact transitive `unsafe`/FFI `cargo tauten audit` with
+    zero false positives on safe crates).
+  - Narrow `#[tauten::startup]` boundary (`TAU-S050`) and anti-forging ban on
+    test/mock constructors in production (`TAU-S051`), paired with unforgeable
+    narrow capabilities (`ReadDir`, `WriteDir`, `HttpEndpoint` with
+    `RedirectPolicy`, `WallClock`, `MonotonicClock`, `Subprocess`).
+  - Transitive `tauten-persisted.lock` (`TAU-P001`) following nested local ADTs
+    and reporting external/generic types honestly as unfollowed.
+  - Intra-crate module cycle detection (Tarjan SCC + breaking edges, `TAU-M001`),
+    Lean-proved cross-component boundaries (`TAU-M002`), coverage (`TAU-M003`),
+    and shrink-only violation ratchets.
+- **Clean runtime library & Sovel macros (`tauten` + `tauten-macros`)** (#215, #216, #217, #13):
+  - Sovel decidable scalar/`.len()` `#[refined(expr[, serde])]` DSL (`const fn lit<const V>()`,
+    validating Serde `Deserialize`, `PREDICATE_LEAN`) and static-only
+    `#[requires]`/`#[ensures]` decoupled from `Result<T, E>`.
+  - Lean-proved generational `tauten::pool::Pool<T>` (`tauten-pool-kernel`, 5
+    theorems, non-wrapping `u64` slot retirement, safe disjoint `edit_pair`),
+    zero-cost `Brand<'id>`, `#[derive(Marked)]` + `StateCell`/`Stamped`
+    (deleting unsound `Evidence::redeem()`), and `tauten::durable`
+    (`PublishStorage`, `publish_atomic`, world-logged `FakeFs`, interior-mutable
+    `SharedManualClock`).
+  - Flux/Z3 SMT spike documented in `docs/v2/flux-smt-spike.md` (parked in #30).
+- **OCaml-like pure-Rust -> Lean 4 emitter, `#[derive(Conform)]`, test helpers & wiring audit** (#218, #219, #133, #203):
+  - `cargo tauten emit-lean`: emits bare Lean 4 (`structure`, `inductive`, pure
+    `def`, zero monad boilerplate) in `<1s` alongside Charon+Aeneas.
+  - `#[derive(Conform)]` world-logged `Machine` driver conformance harness and
+    zero-dep `tauten::testing` helpers.
+  - Complete shell-to-kernel wiring audit in `proofs/TRUST.md` with planted-miswire tests.
+- **Cutover & slimming** (#220, #221):
+  - Deleted ~15k+ LOC of legacy `syn`/Clippy/`ship`/CLI-clerk plumbing,
+    `proofs/mutants.py`, legacy Python helper scripts (`scripts/*.py`), and the
+    18 GB monolithic Docker image; replaced with compiled Rust `crates/xtask`,
+    `<15 MiB` `cargo-tauten` + `tauten-driver` binaries, and focused `tauten-lean`
+    container.
+
 ## 0.12.0
 
 Quick-win release from the v2 clean-slate architecture reset

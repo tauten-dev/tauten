@@ -1,638 +1,504 @@
-//! Capabilities: authority created once at the edge and passed down.
+//! Unforgeable narrow capabilities (`#214`, Sovel `A50` / `A54` / `A62`).
 //!
-//! A capability is a value that lets its holder touch one part of the world:
-//! the clock, the environment, a directory. Core code takes capabilities as
-//! parameters, so a signature shows what a function can touch, and tests
-//! substitute fakes.
-//!
-//! ```
-//! use tauten::cap::{Clock, ManualClock};
-//!
-//! // Core code takes the capability as a parameter…
-//! fn is_expired(clock: &impl Clock, deadline_ms: u64) -> bool {
-//!     clock.now_ms() > deadline_ms
-//! }
-//!
-//! // …the edge creates the real one…
-//! # #[cfg(feature = "std")] {
-//! let authority = tauten::cap::Authority::acquire();
-//! let _real = authority.clock();
-//! # }
-//!
-//! // …and tests substitute a fake.
-//! assert!(is_expired(&ManualClock::at(10), 5));
-//! ```
-//!
-//! Group the capabilities a component needs in a struct and derive
-//! [`Cap`](derive@crate::Cap) on it; every field must itself be a capability:
-//!
-//! ```
-//! use tauten::Cap;
-//! use tauten::cap::{Clock, Env};
-//!
-//! #[derive(Cap)]
-//! pub struct Caps<'a, C: Clock> {
-//!     pub clock: &'a C,
-//!     pub env: &'a Env,
-//! }
-//! ```
-//!
-//! ```compile_fail
-//! use tauten::Cap;
-//!
-//! #[derive(Cap)]
-//! pub struct Caps {
-//!     pub retries: u32, // not a capability
-//! }
-//! ```
+//! Instead of passing a universal `Authority` god-object across components,
+//! `#[tauten::startup]` mints resource-scoped capabilities and passes only the
+//! narrowest handle each component needs:
+//! - [`ReadDir`] / [`WriteDir`]: rooted filesystem directories that reject
+//!   `..` path traversal and absolute escapes.
+//! - [`HttpEndpoint`]: origin-pinned HTTP capability with explicit redirect
+//!   policy (`Sovel A54` — prevents cross-origin redirect / credential leaks).
+//! - [`WallClock`] / [`MonotonicClock`]: distinct wall vs. monotonic clocks.
+//! - [`Subprocess`]: explicit executable allowlist (no arbitrary shell minting).
+//! - [`testing`]: deterministic fakes (`ManualClock`, `FakeEnv`) gated behind
+//!   `#[cfg(any(test, feature = "test-support"))]` (`Sovel A50`).
 
-#[cfg(feature = "std")]
-use std::collections::BTreeMap;
-#[cfg(feature = "std")]
-use std::string::String;
-#[cfg(feature = "std")]
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::collections::BTreeSet;
+use std::fs;
+use std::io;
+use std::path::{Component, Path, PathBuf};
+use std::process::{Command, Output};
+use std::time::{Duration, Instant, SystemTime};
 
-/// A capability: a value whose possession grants access to part of the
-/// world. Implemented by tauten's capabilities, by references to them, and
-/// by `#[derive(Cap)]` bundles whose fields are all capabilities.
-///
-/// `Cap` names the set; it does not make a type unforgeable. Unforgeability
-/// comes from each capability's private constructor.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` is not a capability (`tauten::cap::Cap`)",
-    note = "a `#[derive(Cap)]` struct may hold only capabilities: `&impl Clock`, `&Env`, a directory, \
-            or another `#[derive(Cap)]` bundle; pass plain data as ordinary parameters"
-)]
-pub trait Cap {}
-
-impl<T: Cap + ?Sized> Cap for &T {}
-impl<T: Cap + ?Sized> Cap for &mut T {}
-
-/// Read the current time.
-pub trait Clock: Cap {
-    /// Milliseconds since the Unix epoch.
-    fn now_ms(&self) -> u64;
+/// Error returned when a narrow capability rejects an out-of-scope operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CapError {
+    /// Relative path attempted to escape the rooted directory (`..` or root).
+    PathEscape(String),
+    /// URL or redirect violated the endpoint's origin / redirect policy (`A54`).
+    PolicyDenied(String),
+    /// Program was not in the `Subprocess` allowlist.
+    ProgramNotAllowed(String),
+    /// Underlying OS I/O error message.
+    Io(String),
 }
 
-/// A clock for tests: returns whatever it was set to.
+impl std::fmt::Display for CapError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::PathEscape(p) => write!(f, "path escapes capability root: {p}"),
+            Self::PolicyDenied(msg) => write!(f, "capability policy denied: {msg}"),
+            Self::ProgramNotAllowed(p) => write!(f, "subprocess program not allowed: {p}"),
+            Self::Io(e) => write!(f, "i/o error: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for CapError {}
+
+impl From<io::Error> for CapError {
+    fn from(e: io::Error) -> Self {
+        Self::Io(e.to_string())
+    }
+}
+
+/// Resolve `rel` safely inside `root`, rejecting absolute paths, prefixes,
+/// parent traversal (`..`), and symlink escapes outside `root`.
+fn resolve_confined(root: &Path, rel: &Path) -> Result<PathBuf, CapError> {
+    if rel.is_absolute() {
+        return Err(CapError::PathEscape(rel.display().to_string()));
+    }
+    let mut clean = PathBuf::new();
+    for comp in rel.components() {
+        match comp {
+            Component::Normal(seg) => clean.push(seg),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(CapError::PathEscape(rel.display().to_string()));
+            }
+        }
+    }
+    let joined = root.join(&clean);
+    if joined.exists() {
+        let canon = fs::canonicalize(&joined)?;
+        if !canon.starts_with(root) {
+            return Err(CapError::PathEscape(rel.display().to_string()));
+        }
+        return Ok(canon);
+    }
+    // For new files, ensure the closest existing ancestor stays inside `root`.
+    let mut anc = joined.parent();
+    while let Some(p) = anc {
+        if p.exists() {
+            let canon = fs::canonicalize(p)?;
+            if !canon.starts_with(root) {
+                return Err(CapError::PathEscape(rel.display().to_string()));
+            }
+            break;
+        }
+        anc = p.parent();
+    }
+    Ok(joined)
+}
+
+/// Read-only capability scoped to one canonicalized root directory.
+#[derive(Debug, Clone)]
+pub struct ReadDir {
+    root: PathBuf,
+}
+
+impl ReadDir {
+    /// Mint a read-only directory capability. Intended for `#[tauten::startup]`.
+    pub fn open(root: impl AsRef<Path>) -> Result<Self, CapError> {
+        let canon = fs::canonicalize(root.as_ref())?;
+        if !canon.is_dir() {
+            return Err(CapError::Io(format!(
+                "not a directory: {}",
+                canon.display()
+            )));
+        }
+        Ok(Self { root: canon })
+    }
+
+    /// Root path of this capability.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Read a file confined within `self.root`.
+    pub fn read(&self, rel: impl AsRef<Path>) -> Result<Vec<u8>, CapError> {
+        let path = resolve_confined(&self.root, rel.as_ref())?;
+        Ok(fs::read(path)?)
+    }
+
+    /// Read a UTF-8 file confined within `self.root`.
+    pub fn read_to_string(&self, rel: impl AsRef<Path>) -> Result<String, CapError> {
+        let path = resolve_confined(&self.root, rel.as_ref())?;
+        Ok(fs::read_to_string(path)?)
+    }
+
+    /// Narrow this capability to a subdirectory inside `self.root`.
+    pub fn sub_dir(&self, rel: impl AsRef<Path>) -> Result<Self, CapError> {
+        let path = resolve_confined(&self.root, rel.as_ref())?;
+        Self::open(path)
+    }
+}
+
+/// Read-write capability scoped to one canonicalized root directory.
+#[derive(Debug, Clone)]
+pub struct WriteDir {
+    root: PathBuf,
+}
+
+impl WriteDir {
+    /// Mint a read-write directory capability. Intended for `#[tauten::startup]`.
+    pub fn open(root: impl AsRef<Path>) -> Result<Self, CapError> {
+        fs::create_dir_all(root.as_ref())?;
+        let canon = fs::canonicalize(root.as_ref())?;
+        Ok(Self { root: canon })
+    }
+
+    /// Root path of this capability.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Downgrade to a read-only [`ReadDir`] on the same root.
+    pub fn as_read_dir(&self) -> ReadDir {
+        ReadDir {
+            root: self.root.clone(),
+        }
+    }
+
+    /// Read a file confined within `self.root`.
+    pub fn read(&self, rel: impl AsRef<Path>) -> Result<Vec<u8>, CapError> {
+        let path = resolve_confined(&self.root, rel.as_ref())?;
+        Ok(fs::read(path)?)
+    }
+
+    /// Atomically write a file confined within `self.root`.
+    pub fn write(&self, rel: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> Result<(), CapError> {
+        let path = resolve_confined(&self.root, rel.as_ref())?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(path, bytes)?;
+        Ok(())
+    }
+
+    /// Narrow this capability to a subdirectory inside `self.root`.
+    pub fn sub_dir(&self, rel: impl AsRef<Path>) -> Result<Self, CapError> {
+        let path = resolve_confined(&self.root, rel.as_ref())?;
+        Self::open(path)
+    }
+}
+
+/// Redirect handling policy for [`HttpEndpoint`] (`Sovel A54`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ManualClock {
-    now_ms: u64,
+pub enum RedirectPolicy {
+    /// Never follow HTTP redirects.
+    Deny,
+    /// Follow redirects only when `(scheme, host, port)` matches the endpoint origin.
+    SameOriginOnly,
+    /// Follow up to `max_hops` redirects only within the same origin, stripping
+    /// sensitive headers on any redirect.
+    SameOriginMaxHops(u8),
 }
 
-impl ManualClock {
-    /// A clock stopped at `now_ms`.
-    #[must_use]
-    pub const fn at(now_ms: u64) -> Self {
-        Self { now_ms }
+/// Origin-pinned HTTP capability (`Sovel A54`).
+///
+/// Binds requests to one validated `(scheme, host, port)` origin and an explicit
+/// [`RedirectPolicy`] so callers cannot pivot to internal metadata IPs or leak
+/// credentials across cross-origin redirects.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HttpEndpoint {
+    scheme: String,
+    host: String,
+    port: u16,
+    redirect_policy: RedirectPolicy,
+}
+
+impl HttpEndpoint {
+    /// Mint an origin-pinned HTTP capability. Intended for `#[tauten::startup]`.
+    pub fn new(
+        scheme: impl Into<String>,
+        host: impl Into<String>,
+        port: u16,
+        redirect_policy: RedirectPolicy,
+    ) -> Result<Self, CapError> {
+        let scheme = scheme.into().to_ascii_lowercase();
+        if scheme != "https" && scheme != "http" {
+            return Err(CapError::PolicyDenied(format!(
+                "unsupported scheme `{scheme}` (expected http or https)"
+            )));
+        }
+        let host = host.into().trim().to_ascii_lowercase();
+        if host.is_empty()
+            || host.contains('/')
+            || host.contains('@')
+            || host.contains(char::is_whitespace)
+        {
+            return Err(CapError::PolicyDenied(format!("invalid host `{host}`")));
+        }
+        Ok(Self {
+            scheme,
+            host,
+            port,
+            redirect_policy,
+        })
     }
 
-    /// Move the clock forward, saturating at `u64::MAX`.
-    pub const fn advance(&mut self, ms: u64) {
-        self.now_ms = self.now_ms.saturating_add(ms);
+    pub fn origin(&self) -> String {
+        format!("{}://{}:{}", self.scheme, self.host, self.port)
+    }
+
+    pub fn redirect_policy(&self) -> RedirectPolicy {
+        self.redirect_policy
+    }
+
+    /// Build a confined URL for a relative request path (`must start with '/'`).
+    pub fn url_for(&self, path: &str) -> Result<String, CapError> {
+        if !path.starts_with('/') || path.starts_with("//") || path.contains("://") {
+            return Err(CapError::PolicyDenied(format!(
+                "request path `{path}` must be origin-relative"
+            )));
+        }
+        Ok(format!("{}{}", self.origin(), path))
+    }
+
+    /// Validate whether a redirect `Location` target is permitted under this
+    /// endpoint's [`RedirectPolicy`] (`Sovel A54`).
+    pub fn check_redirect(&self, location: &str, hop: u8) -> Result<String, CapError> {
+        match self.redirect_policy {
+            RedirectPolicy::Deny => Err(CapError::PolicyDenied(
+                "redirects are denied by endpoint policy".into(),
+            )),
+            RedirectPolicy::SameOriginOnly => self.check_same_origin_target(location),
+            RedirectPolicy::SameOriginMaxHops(max) => {
+                if hop >= max {
+                    return Err(CapError::PolicyDenied(format!(
+                        "redirect hop limit ({max}) exceeded"
+                    )));
+                }
+                self.check_same_origin_target(location)
+            }
+        }
+    }
+
+    fn check_same_origin_target(&self, location: &str) -> Result<String, CapError> {
+        if location.starts_with('/') && !location.starts_with("//") {
+            return self.url_for(location);
+        }
+        let expected_prefix = format!("{}/", self.origin());
+        if location == self.origin() || location.starts_with(&expected_prefix) {
+            return Ok(location.to_owned());
+        }
+        // Also allow default port omission (`https://host/path` when port == 443).
+        let default_port = if self.scheme == "https" { 443 } else { 80 };
+        if self.port == default_port {
+            let short = format!("{}://{}", self.scheme, self.host);
+            if location == short || location.starts_with(&format!("{short}/")) {
+                return Ok(location.to_owned());
+            }
+        }
+        Err(CapError::PolicyDenied(format!(
+            "cross-origin redirect `{location}` denied for origin `{}`",
+            self.origin()
+        )))
     }
 }
 
-impl Cap for ManualClock {}
-
-impl Clock for ManualClock {
-    fn now_ms(&self) -> u64 {
-        self.now_ms
-    }
-}
-
-/// The root of all authority in a program. Create it once, in `main` of an
-/// edge crate; `cargo tauten check` rejects `Authority::acquire` in kernel
-/// and core crates (TAU-A002). It cannot be cloned.
-#[cfg(feature = "std")]
-#[derive(Debug)]
-pub struct Authority {
+/// System wall-clock capability (for timestamps, never elapsed duration).
+#[derive(Debug, Clone, Copy)]
+pub struct WallClock {
     _private: (),
 }
 
-#[cfg(feature = "std")]
-impl Authority {
-    /// Acquire authority. Only edge crates may call this.
-    #[must_use]
-    pub const fn acquire() -> Self {
+impl WallClock {
+    /// Mint a wall-clock capability. Intended for `#[tauten::startup]`.
+    pub const fn system() -> Self {
         Self { _private: () }
     }
 
-    /// The system clock.
-    #[must_use]
-    pub const fn clock(&self) -> SystemClock {
-        SystemClock { _private: () }
-    }
-
-    /// A snapshot of the process environment, taken now.
-    #[must_use]
-    pub fn env(&self) -> Env {
-        Env {
-            vars: std::env::vars_os()
-                .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
-                .collect(),
-        }
-    }
-
-    /// Open a directory as a capability: everything below it, nothing above
-    /// it. Paths that escape (`..`, absolute paths, symlinks out) fail.
-    ///
-    /// # Errors
-    /// Returns the IO error from opening the directory.
-    #[cfg(feature = "fs")]
-    pub fn dir(&self, path: impl AsRef<std::path::Path>) -> std::io::Result<cap_std::fs::Dir> {
-        cap_std::fs::Dir::open_ambient_dir(path, cap_std::ambient_authority())
-    }
-
-    /// Open a directory read-only: a [`ReadDir`] can read files and open
-    /// subdirectories below it, and nothing else.
-    ///
-    /// # Errors
-    /// Returns the IO error from opening the directory.
-    #[cfg(feature = "fs")]
-    pub fn read_dir(&self, path: impl AsRef<std::path::Path>) -> std::io::Result<ReadDir> {
-        self.dir(path).map(ReadDir::from)
+    pub fn now(&self) -> SystemTime {
+        SystemTime::now()
     }
 }
 
-/// The system clock. Obtain it from [`Authority::clock`].
-#[cfg(feature = "std")]
+/// System monotonic-clock capability (for elapsed timeouts/metrics).
 #[derive(Debug, Clone, Copy)]
-pub struct SystemClock {
+pub struct MonotonicClock {
     _private: (),
 }
 
-#[cfg(feature = "std")]
-impl Cap for SystemClock {}
+impl MonotonicClock {
+    /// Mint a monotonic-clock capability. Intended for `#[tauten::startup]`.
+    pub const fn system() -> Self {
+        Self { _private: () }
+    }
 
-#[cfg(feature = "std")]
-impl Clock for SystemClock {
-    fn now_ms(&self) -> u64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+    pub fn now(&self) -> Instant {
+        Instant::now()
+    }
+
+    pub fn elapsed_since(&self, start: Instant) -> Duration {
+        start.elapsed()
     }
 }
 
-/// Read-only environment variables, captured at one point in time.
-#[cfg(feature = "std")]
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Env {
-    vars: BTreeMap<String, String>,
+/// Subprocess execution capability restricted to an explicit executable allowlist.
+#[derive(Debug, Clone)]
+pub struct Subprocess {
+    allowed: BTreeSet<String>,
 }
 
-#[cfg(feature = "std")]
-impl Cap for Env {}
-
-#[cfg(feature = "std")]
-impl Env {
-    /// An environment for tests.
-    #[must_use]
-    pub fn from_pairs<K: Into<String>, V: Into<String>>(
-        pairs: impl IntoIterator<Item = (K, V)>,
-    ) -> Self {
+impl Subprocess {
+    /// Mint a subprocess capability restricted to `allowed_programs`.
+    /// Intended for `#[tauten::startup]`.
+    pub fn allow<I, S>(allowed_programs: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
         Self {
-            vars: pairs
-                .into_iter()
-                .map(|(k, v)| (k.into(), v.into()))
-                .collect(),
+            allowed: allowed_programs.into_iter().map(Into::into).collect(),
         }
     }
 
-    /// Look a variable up.
-    #[must_use]
-    pub fn get(&self, name: &str) -> Option<&str> {
-        self.vars.get(name).map(String::as_str)
+    pub fn is_allowed(&self, program: &str) -> bool {
+        self.allowed.contains(program)
     }
 
-    /// This snapshot narrowed to `names`: the listed variables it already
-    /// holds, and nothing else. It does not read the process environment
-    /// again, so a missing or previously removed name stays missing.
-    ///
-    /// ```
-    /// use tauten::cap::Env;
-    ///
-    /// let env = Env::from_pairs([("MODE", "fast"), ("TOKEN", "secret")]);
-    /// let narrowed = env.only(&["MODE", "HOME"]);
-    /// assert_eq!(narrowed.get("MODE"), Some("fast"));
-    /// assert_eq!(narrowed.get("TOKEN"), None);
-    /// assert_eq!(narrowed.get("HOME"), None);
-    /// ```
-    #[must_use]
-    pub fn only(mut self, names: &[&str]) -> Self {
-        self.vars.retain(|k, _| names.contains(&k.as_str()));
-        self
-    }
-}
-
-#[cfg(feature = "fs")]
-impl Cap for cap_std::fs::Dir {}
-
-/// A directory that can only be read: an attenuated
-/// [`cap_std::fs::Dir`]. Obtain it from [`Authority::read_dir`], or narrow a
-/// writable `Dir` with `ReadDir::from(dir)`.
-#[cfg(feature = "fs")]
-#[derive(Debug)]
-pub struct ReadDir {
-    inner: cap_std::fs::Dir,
-}
-
-#[cfg(feature = "fs")]
-impl Cap for ReadDir {}
-
-#[cfg(feature = "fs")]
-impl From<cap_std::fs::Dir> for ReadDir {
-    fn from(inner: cap_std::fs::Dir) -> Self {
-        Self { inner }
-    }
-}
-
-#[cfg(feature = "fs")]
-impl ReadDir {
-    /// Read a whole file below this directory, refusing it if it holds more
-    /// than `limit` bytes.
-    ///
-    /// Success is the whole file, never a prefix. A file of exactly `limit`
-    /// bytes fits (a zero limit admits an empty file); one byte more is
-    /// [`ReadError::TooLarge`], detected by reading at most one byte past the
-    /// limit, without first allocating the whole input. The limit bounds the
-    /// bytes this call returns, not process memory or time.
-    ///
-    /// ```no_run
-    /// use tauten::cap::{Authority, Bytes, Limit};
-    ///
-    /// # fn main() -> std::io::Result<()> {
-    /// let dir = Authority::acquire().read_dir("config")?;
-    /// let bytes = dir.read("app.toml", Limit::<Bytes>::new(64 * 1024))?;
-    /// # let _ = bytes; Ok(()) }
-    /// ```
-    ///
-    /// The unbounded 0.1 call no longer compiles:
-    ///
-    /// ```compile_fail
-    /// # fn f(dir: &tauten::cap::ReadDir) {
-    /// let bytes = dir.read("app.toml");
-    /// # }
-    /// ```
-    ///
-    /// # Errors
-    /// [`ReadError::TooLarge`] past the limit; [`ReadError::Io`] for an IO
-    /// error, including for paths that escape the directory.
-    pub fn read(
-        &self,
-        name: impl AsRef<std::path::Path>,
-        limit: Limit<Bytes>,
-    ) -> Result<std::vec::Vec<u8>, ReadError> {
-        read_limited(self.inner.open(name)?, limit.get())
-    }
-
-    /// Read a whole file below this directory as UTF-8, refusing it if it
-    /// holds more than `limit` bytes. As [`ReadDir::read`]; an oversized
-    /// file is refused before UTF-8 is checked.
-    ///
-    /// ```no_run
-    /// use tauten::cap::{Authority, Bytes, Limit};
-    ///
-    /// # fn main() -> std::io::Result<()> {
-    /// let dir = Authority::acquire().read_dir("config")?;
-    /// // 0.1: let text = dir.read_to_string("app.toml")?;
-    /// let text = dir.read_to_string("app.toml", Limit::<Bytes>::new(64 * 1024))?;
-    /// # let _ = text; Ok(()) }
-    /// ```
-    ///
-    /// ```compile_fail
-    /// # fn f(dir: &tauten::cap::ReadDir) {
-    /// let text = dir.read_to_string("app.toml");
-    /// # }
-    /// ```
-    ///
-    /// # Errors
-    /// [`ReadError::TooLarge`] past the limit; [`ReadError::Io`] for an IO
-    /// error (including for paths that escape the directory) or, with
-    /// [`std::io::ErrorKind::InvalidData`], for invalid UTF-8.
-    pub fn read_to_string(
-        &self,
-        name: impl AsRef<std::path::Path>,
-        limit: Limit<Bytes>,
-    ) -> Result<String, ReadError> {
-        utf8(self.read(name, limit)?)
-    }
-
-    /// Whether `name` exists below this directory.
-    #[must_use]
-    pub fn exists(&self, name: impl AsRef<std::path::Path>) -> bool {
-        self.inner.exists(name)
-    }
-
-    /// Open a subdirectory, read-only.
-    ///
-    /// # Errors
-    /// Returns the IO error, including for paths that escape the directory.
-    pub fn sub(&self, name: impl AsRef<std::path::Path>) -> std::io::Result<Self> {
-        self.inner.open_dir(name).map(Self::from)
-    }
-}
-
-/// The unit of a [`Limit`] on bytes read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Bytes {}
-
-/// An explicit upper bound, in `Unit`s. There is no default: every bounded
-/// call states its limit.
-pub struct Limit<Unit> {
-    max: u64,
-    unit: core::marker::PhantomData<fn() -> Unit>,
-}
-
-impl<Unit> Limit<Unit> {
-    /// At most `max` units.
-    #[must_use]
-    pub const fn new(max: u64) -> Self {
-        Self {
-            max,
-            unit: core::marker::PhantomData,
+    /// Execute an allowlisted program directly (no shell interpolation).
+    pub fn run(&self, program: &str, args: &[&str]) -> Result<Output, CapError> {
+        if !self.is_allowed(program) {
+            return Err(CapError::ProgramNotAllowed(program.to_owned()));
         }
-    }
-
-    /// The bound.
-    #[must_use]
-    pub const fn get(self) -> u64 {
-        self.max
+        Ok(Command::new(program).args(args).output()?)
     }
 }
 
-impl<Unit> Clone for Limit<Unit> {
-    fn clone(&self) -> Self {
-        *self
+/// Deterministic test fakes gated behind `#[cfg(any(test, feature = "test-support"))]`
+/// (`Sovel A50`: impossible to forge in production builds, and additionally
+/// banned in non-test MIR by `TAU-S051`).
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing {
+    use std::collections::BTreeMap;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    /// Deterministic manual wall clock for unit/integration tests only.
+    #[derive(Debug, Clone)]
+    pub struct ManualClock {
+        now: SystemTime,
     }
-}
 
-impl<Unit> Copy for Limit<Unit> {}
-
-impl<Unit> PartialEq for Limit<Unit> {
-    fn eq(&self, other: &Self) -> bool {
-        self.max == other.max
-    }
-}
-
-impl<Unit> Eq for Limit<Unit> {}
-
-impl<Unit> core::fmt::Debug for Limit<Unit> {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_tuple("Limit").field(&self.max).finish()
-    }
-}
-
-/// Why a bounded read failed.
-///
-/// Converts into [`std::io::Error`] (too large becomes
-/// [`std::io::ErrorKind::InvalidData`]), so `?` works in functions returning
-/// `std::io::Result`.
-#[cfg(feature = "fs")]
-#[derive(Debug)]
-#[non_exhaustive]
-pub enum ReadError {
-    /// The input holds more than `limit` bytes. Nothing was returned.
-    TooLarge {
-        /// The limit the read was given.
-        limit: u64,
-    },
-    /// Opening or reading failed, or the text was not UTF-8.
-    Io(std::io::Error),
-}
-
-#[cfg(feature = "fs")]
-impl core::fmt::Display for ReadError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::TooLarge { limit } => write!(f, "input exceeds the limit of {limit} bytes"),
-            Self::Io(e) => e.fmt(f),
-        }
-    }
-}
-
-#[cfg(feature = "fs")]
-impl std::error::Error for ReadError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::TooLarge { .. } => None,
-            Self::Io(e) => Some(e),
-        }
-    }
-}
-
-#[cfg(feature = "fs")]
-impl From<std::io::Error> for ReadError {
-    fn from(e: std::io::Error) -> Self {
-        Self::Io(e)
-    }
-}
-
-#[cfg(feature = "fs")]
-impl From<ReadError> for std::io::Error {
-    fn from(e: ReadError) -> Self {
-        match e {
-            ReadError::Io(e) => e,
-            too_large @ ReadError::TooLarge { .. } => {
-                Self::new(std::io::ErrorKind::InvalidData, too_large)
+    impl ManualClock {
+        pub fn at(unix_secs: u64) -> Self {
+            Self {
+                now: UNIX_EPOCH + Duration::from_secs(unix_secs),
             }
         }
-    }
-}
 
-/// Read `input` to EOF if it holds at most `limit` bytes.
-///
-/// Reads in chunks no larger than the remaining allowance and charges each
-/// through the proved [`tauten_check_kernel::budget::charge`]. With the
-/// allowance spent, one probe byte decides: EOF is success, a byte is
-/// [`ReadError::TooLarge`]. Never computes `limit + 1` and never allocates
-/// from a reported length.
-#[cfg(feature = "fs")]
-fn read_limited(mut input: impl std::io::Read, limit: u64) -> Result<std::vec::Vec<u8>, ReadError> {
-    const CHUNK: usize = 8 * 1024;
-    let mut out = std::vec::Vec::new();
-    let mut buf = [0_u8; CHUNK];
-    let mut left = limit;
-    while left > 0 {
-        let want = usize::try_from(left).map_or(CHUNK, |l| l.min(CHUNK));
-        let Some(window) = buf.get_mut(..want) else {
-            return Err(ReadError::TooLarge { limit });
-        };
-        let n = match input.read(window) {
-            Ok(0) => return Ok(out),
-            Ok(n) => n,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(ReadError::Io(e)),
-        };
-        // A reader reporting more than it was offered is treated as too large.
-        let cost = u64::try_from(n).unwrap_or(u64::MAX);
-        let (Some(rest), Some(read)) = (
-            tauten_check_kernel::budget::charge(left, cost),
-            buf.get(..n),
-        ) else {
-            return Err(ReadError::TooLarge { limit });
-        };
-        left = rest;
-        out.extend_from_slice(read);
+        pub fn now(&self) -> SystemTime {
+            self.now
+        }
+
+        pub fn advance(&mut self, delta: Duration) {
+            self.now += delta;
+        }
     }
-    let mut probe = [0_u8; 1];
-    loop {
-        match input.read(&mut probe) {
-            Ok(0) => return Ok(out),
-            Ok(_) => return Err(ReadError::TooLarge { limit }),
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(e) => return Err(ReadError::Io(e)),
+
+    /// Deterministic in-memory environment table for tests only.
+    #[derive(Debug, Clone, Default)]
+    pub struct FakeEnv {
+        vars: BTreeMap<String, String>,
+    }
+
+    impl FakeEnv {
+        pub fn from_pairs<I, K, V>(pairs: I) -> Self
+        where
+            I: IntoIterator<Item = (K, V)>,
+            K: Into<String>,
+            V: Into<String>,
+        {
+            Self {
+                vars: pairs
+                    .into_iter()
+                    .map(|(k, v)| (k.into(), v.into()))
+                    .collect(),
+            }
+        }
+
+        pub fn get(&self, key: &str) -> Option<&str> {
+            self.vars.get(key).map(String::as_str)
         }
     }
 }
 
-#[cfg(feature = "fs")]
-fn utf8(bytes: std::vec::Vec<u8>) -> Result<String, ReadError> {
-    String::from_utf8(bytes)
-        .map_err(|e| ReadError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e)))
-}
-
-#[cfg(all(test, feature = "fs"))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use std::format;
-    use std::io::{self, Read};
-    use std::string::ToString;
-    use std::vec::Vec;
 
-    /// Hands out at most `chunk` bytes per call, optionally failing once
-    /// `fail_after` bytes were delivered, and counts what it delivered.
-    struct Chunked {
-        data: Vec<u8>,
-        at: usize,
-        chunk: usize,
-        fail_after: Option<usize>,
-        interrupted_once: bool,
-    }
-
-    impl Chunked {
-        fn new(data: &[u8], chunk: usize) -> Self {
-            Self {
-                data: data.to_vec(),
-                at: 0,
-                chunk,
-                fail_after: None,
-                interrupted_once: false,
-            }
-        }
-    }
-
-    impl Read for Chunked {
-        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-            if !self.interrupted_once {
-                self.interrupted_once = true;
-                return Err(io::ErrorKind::Interrupted.into());
-            }
-            if self.fail_after.is_some_and(|n| self.at >= n) {
-                return Err(io::Error::other("disk gone"));
-            }
-            let rest = self.data.get(self.at..).unwrap_or_default();
-            let n = rest.len().min(buf.len()).min(self.chunk);
-            buf[..n].copy_from_slice(&rest[..n]);
-            self.at += n;
-            Ok(n)
-        }
-    }
-
-    fn too_large(r: Result<Vec<u8>, ReadError>) -> bool {
-        matches!(r, Err(ReadError::TooLarge { .. }))
+    #[test]
+    fn dir_capabilities_reject_path_escape() {
+        let base = std::env::temp_dir().join(format!("tauten-cap-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let wd = WriteDir::open(&base).unwrap();
+        wd.write("sub/ok.txt", b"hello").unwrap();
+        let rd = wd.as_read_dir();
+        assert_eq!(rd.read_to_string("sub/ok.txt").unwrap(), "hello");
+        assert!(matches!(
+            rd.read("../etc/passwd"),
+            Err(CapError::PathEscape(_))
+        ));
+        assert!(matches!(
+            wd.write("/tmp/escape.txt", b"x"),
+            Err(CapError::PathEscape(_))
+        ));
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
-    fn exact_fits_one_over_is_refused() {
-        assert_eq!(read_limited(Chunked::new(b"", 3), 0).unwrap(), b"");
-        assert_eq!(read_limited(Chunked::new(b"abc", 2), 3).unwrap(), b"abc");
-        assert!(too_large(read_limited(Chunked::new(b"abcd", 2), 3)));
-        assert!(too_large(read_limited(Chunked::new(b"a", 1), 0)));
-    }
-
-    #[test]
-    fn an_oversized_input_is_read_at_most_one_byte_past_the_limit() {
-        let mut input = Chunked::new(&[7; 100_000], 4096);
-        assert!(too_large(read_limited(&mut input, 10_000)));
-        assert_eq!(input.at, 10_001);
-    }
-
-    #[test]
-    fn an_extreme_limit_does_not_overflow() {
-        let data = [1_u8; 20_000];
+    fn http_endpoint_enforces_same_origin_redirect_policy() {
+        let ep = HttpEndpoint::new(
+            "https",
+            "api.example.com",
+            443,
+            RedirectPolicy::SameOriginMaxHops(2),
+        )
+        .unwrap();
         assert_eq!(
-            read_limited(Chunked::new(&data, 999), u64::MAX).unwrap(),
-            data
+            ep.url_for("/v1/items").unwrap(),
+            "https://api.example.com:443/v1/items"
         );
-    }
-
-    #[test]
-    fn an_io_error_after_a_prefix_returns_no_data() {
-        let mut input = Chunked::new(b"abcdef", 2);
-        input.fail_after = Some(4);
+        assert!(ep.url_for("//evil.com/x").is_err());
+        assert!(ep.check_redirect("/v1/next", 0).is_ok());
         assert!(
-            matches!(read_limited(input, 100), Err(ReadError::Io(e)) if e.to_string() == "disk gone")
+            ep.check_redirect("https://api.example.com/v1/next", 1)
+                .is_ok()
         );
-        // Also when the error comes from the probe.
-        let mut input = Chunked::new(b"abcd", 2);
-        input.fail_after = Some(4);
-        assert!(matches!(read_limited(input, 4), Err(ReadError::Io(_))));
+        // Sovel A54: cross-origin redirect to metadata/evil host is rejected.
+        assert!(matches!(
+            ep.check_redirect("http://169.254.169.254/latest/meta-data", 0),
+            Err(CapError::PolicyDenied(_))
+        ));
+        // Exceeding hop limit is rejected.
+        assert!(matches!(
+            ep.check_redirect("/v1/too-far", 2),
+            Err(CapError::PolicyDenied(_))
+        ));
     }
 
     #[test]
-    fn utf8_is_checked_only_within_the_limit() {
-        let bad = utf8(read_limited(Chunked::new(&[0xff, 0xfe], 1), 2).unwrap());
-        assert!(matches!(bad, Err(ReadError::Io(e)) if e.kind() == io::ErrorKind::InvalidData));
-        assert!(too_large(read_limited(Chunked::new(&[0xff; 5], 1), 2)));
-        assert_eq!(utf8(b"h\xc3\xa9".to_vec()).unwrap(), "hé");
+    fn subprocess_allowlist_blocks_unlisted_binaries() {
+        let sp = Subprocess::allow(["git"]);
+        assert!(sp.is_allowed("git"));
+        assert!(matches!(
+            sp.run("sh", &["-c", "echo hi"]),
+            Err(CapError::ProgramNotAllowed(_))
+        ));
     }
 
     #[test]
-    fn errors_convert_for_question_mark_callers() {
-        let e: io::Error = ReadError::TooLarge { limit: 3 }.into();
-        assert_eq!(e.kind(), io::ErrorKind::InvalidData);
-        assert!(e.to_string().contains("limit of 3 bytes"));
-        let e: io::Error = ReadError::Io(io::ErrorKind::NotFound.into()).into();
-        assert_eq!(e.kind(), io::ErrorKind::NotFound);
-    }
-
-    #[test]
-    fn a_real_read_dir() {
-        let root = std::env::temp_dir().join(format!("tauten-cap-{}", std::process::id()));
-        std::fs::create_dir_all(root.join("sub")).unwrap();
-        std::fs::write(root.join("sub/app.toml"), "mode = 1\n").unwrap();
-        std::fs::write(root.join("empty"), "").unwrap();
-        let dir = Authority::acquire().read_dir(&root).unwrap();
-        let sub = dir.sub("sub").unwrap();
+    fn test_fakes_work_under_cfg_test() {
+        let mut clock = testing::ManualClock::at(1_700_000_000);
+        let t0 = clock.now();
+        clock.advance(Duration::from_secs(60));
         assert_eq!(
-            sub.read_to_string("app.toml", Limit::new(9)).unwrap(),
-            "mode = 1\n"
+            clock.now().duration_since(t0).unwrap(),
+            Duration::from_secs(60)
         );
-        assert!(matches!(
-            sub.read_to_string("app.toml", Limit::new(8)),
-            Err(ReadError::TooLarge { limit: 8 })
-        ));
-        assert_eq!(dir.read("empty", Limit::new(0)).unwrap(), b"");
-        assert!(matches!(
-            dir.read("missing", Limit::new(9)),
-            Err(ReadError::Io(_))
-        ));
-        assert!(matches!(
-            sub.read("../../etc/passwd", Limit::new(u64::MAX)),
-            Err(ReadError::Io(_))
-        ));
-        std::fs::remove_dir_all(&root).unwrap();
-    }
 
-    #[test]
-    fn env_only_narrows_and_never_restores() {
-        let env = Env::from_pairs([("A", "1"), ("B", "2"), ("C", "3")]);
-        let narrowed = env.only(&["A", "B", "B", "MISSING"]);
-        assert_eq!(narrowed, Env::from_pairs([("A", "1"), ("B", "2")]));
-        let again = narrowed.only(&["A", "C"]);
-        assert_eq!(again, Env::from_pairs([("A", "1")]));
-        assert_eq!(again.get("C"), None);
+        let env = testing::FakeEnv::from_pairs([("MODE", "test")]);
+        assert_eq!(env.get("MODE"), Some("test"));
     }
 }

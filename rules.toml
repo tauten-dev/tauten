@@ -1,0 +1,90 @@
+# Machine-readable tauten 2.0 rule table.
+# Every verdict carries an honest claim basis:
+#   - "proved-under-assumptions": decided by Lean-proved tauten-analyzer-kernel
+#     over compiler-resolved MIR facts (trusted: tauten-driver + effect catalog)
+#   - "compiler-mir": decided directly over rustc's typed MIR/TyCtxt
+#   - "heuristic": advisory threshold warning (never blocks CI)
+
+[[rules]]
+id = "TAU-E001"
+title = "Component effect budget violation"
+severity = "error"
+basis = "proved-under-assumptions"
+summary = "Item transitively reaches an effect (including via closure/coroutine capture or dyn Trait coercion) forbidden by its declared [components.*] budget."
+
+[[rules]]
+id = "TAU-E002"
+title = "Inferred effects lock drift"
+severity = "error"
+basis = "proved-under-assumptions"
+summary = "Workspace effect footprint drifted from tauten-effects.lock (review and update with `cargo tauten effects --lock --record`)."
+
+[[rules]]
+id = "TAU-R006"
+title = "Linear #[must_finish] type dropped without completion"
+severity = "error"
+basis = "compiler-mir"
+summary = "Local holding a #[must_finish] value is dropped on a non-unwind path (normal exit or `?`) without calling its consuming completion method."
+
+[[rules]]
+id = "TAU-A020"
+title = "Async or thread JoinHandle dropped silently"
+severity = "error"
+basis = "compiler-mir"
+summary = "A tokio/std/async-std JoinHandle or smol::Task is dropped on a non-unwind path without awaiting, joining, or structured cancellation."
+
+[[rules]]
+id = "TAU-A008"
+title = "Non-suspendable lock guard held across .await"
+severity = "error"
+basis = "compiler-mir"
+summary = "A std/parking_lot/lock_api lock guard, Ref/RefMut, or #[non_suspendable] value is stored live in a coroutine across an .await yield point."
+
+[[rules]]
+id = "TAU-U003"
+title = "Exported extern \"C\" function may unwind across FFI"
+severity = "error"
+basis = "compiler-mir"
+summary = "An exported non-unwinding extern function contains a panicking/unwinding path in MIR (wrap in catch_unwind or remove panicking paths)."
+
+[[rules]]
+id = "TAU-S050"
+title = "Capability minted outside #[tauten::startup]"
+severity = "error"
+basis = "compiler-mir"
+summary = "Narrow capability minter (or ambient authority under strict_ambient) called outside the declared #[tauten::startup] entry boundary."
+
+[[rules]]
+id = "TAU-S051"
+title = "Test or mock capability constructor called in production"
+severity = "error"
+basis = "compiler-mir"
+summary = "A mock/fake capability constructor (ManualClock, FakeEnv, test_support) is called from non-test production code."
+
+[[rules]]
+id = "TAU-P001"
+title = "Transitive persisted ADT shape drift"
+severity = "error"
+basis = "compiler-mir"
+summary = "A persisted root ADT or any local ADT reachable through its fields changed relative to tauten-persisted.lock."
+
+[[rules]]
+id = "TAU-M001"
+title = "Large intra-crate module dependency cycle"
+severity = "warning"
+basis = "heuristic"
+summary = "Crate above the configured line threshold has a strongly connected module cycle spanning most of its lines; reports smallest breaking edges."
+
+[[rules]]
+id = "TAU-M002"
+title = "Cross-component dependency violation or stale ratchet"
+severity = "error"
+basis = "proved-under-assumptions"
+summary = "Module depends on another component not listed in allowed_deps (decided by Lean-proved dep_allowed), or a shrink-only ratchet entry grew or became stale."
+
+[[rules]]
+id = "TAU-M003"
+title = "Unclaimed module outside declared components"
+severity = "error"
+basis = "compiler-mir"
+summary = "Non-test module is not matched by any [components.*] pattern when require_component_coverage = true."

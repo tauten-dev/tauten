@@ -1,6 +1,0 @@
-#!/usr/bin/env bash
-# The scanner gate uses the adopter command. scripts/gate owns its two
-# selections; .cargo/mutants.toml still owns the reviewed exclusions.
-set -euo pipefail
-cd "$(dirname "$0")/.."
-exec cargo run --locked --quiet -p cargo-tauten -- tauten mutants --package tauten-check "$@"

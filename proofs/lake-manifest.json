@@ -13,6 +13,16 @@
    "configFile": "lakefile.lean"
   },
   {
+   "type": "path",
+   "scope": "",
+   "name": "TautenMachine",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../lean/tauten-machine",
+   "copy": false,
+   "configFile": "lakefile.toml"
+  },
+  {
    "url": "https://github.com/leanprover-community/mathlib4.git",
    "type": "git",
    "subDir": null,
@@ -121,7 +131,7 @@
    "configFile": "lakefile.toml"
   }
  ],
- "name": "«tauten-proofs»",
+ "name": "«tauten-v2-proofs»",
  "lakeDir": ".lake",
  "fixedToolchain": false
 }

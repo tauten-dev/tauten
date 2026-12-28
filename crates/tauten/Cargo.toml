@@ -1,36 +1,24 @@
 [package]
 name = "tauten"
-description = "The tauten discipline for Rust: explicit capabilities, effects in signatures, checked evidence, refinement types and contracts."
+description = "Clean v2 runtime primitives for tauten: unforgeable narrow capabilities (A50/A54/A62), Sovel-DSL refinements, Lean-proved generational Pool<T>, Brand<'id>, Marked/Stamped, and durable publish primitives."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
-
-# The authority provider: it wraps the ambient APIs that core crates may not
-# call, so it is an edge crate itself.
-[package.metadata.tauten]
-tier = "edge"
+publish.workspace = true
 
 [features]
-default = ["std"]
-# The ambient-authority wrappers (`Authority`, `SystemClock`, `Env`). Without
-# it the crate is `no_std` + `alloc`, for kernel crates.
-std = []
-# Directory capabilities; bounded reads charge through the proved budget
-# arithmetic in `tauten-check-kernel`.
-fs = ["std", "dep:cap-std"]
+default = []
+# Enable deterministic test capability fakes (`ManualClock`, `FakeEnv`, `FakeFs`).
+# Must NEVER be enabled in production builds (`TAU-S051`, Sovel A50).
+test-support = []
+serde = ["dep:serde"]
 
 [dependencies]
-cap-std = { version = "4.0.3", optional = true }
-tauten-check-kernel = { path = "../tauten-check-kernel", version = "0.12.0" }
-tauten-macros = { path = "../tauten-macros", version = "0.12.0" }
+serde = { workspace = true, optional = true }
+tauten-macros.workspace = true
+tauten-pool-kernel.workspace = true
 
 [dev-dependencies]
-trybuild = "1.0.125"
-# Tests always see every capability, so compile-fail output is stable.
-tauten = { path = ".", features = ["fs"] }
-
-[package.metadata.docs.rs]
-all-features = true
+serde.workspace = true
+serde_json.workspace = true

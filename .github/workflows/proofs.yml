@@ -1,86 +1,31 @@
 name: proofs
 
-# Lean proofs over crates/tauten-check-kernel and over the macros' expansion
-# of crates/tauten-proof-instances (docs/proofs/README.md): extract with
-# Charon/Aeneas, refuse drift against proofs/Extracted/, lake build with the
-# axiom, constructor and coverage audit, mutant calibration (kernel and
-# macro-source mutants). Separate from the `gate` workflow; runs only when
-# the proved code, the macros, the tauten runtime they call or the proofs
-# change, nightly, on demand, and from `release.yml` on the exact tag commit,
-# where publishing waits for it (#53). Always the full gate: every stage and
-# every mutant, never the ship level.
 on:
   push:
     branches: [main]
     paths:
-      - "crates/tauten-check-kernel/**"
-      - "crates/tauten-macros/**"
-      - "crates/tauten/**"
-      - "crates/tauten-proof-instances/**"
+      - "crates/tauten-analyzer-kernel/**"
+      - "crates/tauten-pool-kernel/**"
+      - "lean/**"
       - "proofs/**"
-      - "compose.proofs.yaml"
-      - ".github/workflows/proofs.yml"
   pull_request:
     paths:
-      - "crates/tauten-check-kernel/**"
-      - "crates/tauten-macros/**"
-      - "crates/tauten/**"
-      - "crates/tauten-proof-instances/**"
+      - "crates/tauten-analyzer-kernel/**"
+      - "crates/tauten-pool-kernel/**"
+      - "lean/**"
       - "proofs/**"
-      - "compose.proofs.yaml"
-      - ".github/workflows/proofs.yml"
-  schedule:
-    - cron: "17 3 * * *"
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
-  packages: read
-
-# Called from release.yml, github.workflow is `release` and github.ref the
-# tag (or the rehearsed branch), so a release run never shares a group with,
-# or is cancelled by, the proofs runs on pushes to main.
-concurrency:
-  group: ${{ github.workflow }}-proofs-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  PROOFS_IMAGE: tauten:local
 
 jobs:
   proofs:
     runs-on: ubuntu-24.04
-    # A full run takes about two hours on a hosted runner (two build jobs;
-    # 150 mutants at 0.6.0, 46 to 68 seconds each); 60 and then 150 minutes
-    # cancelled runs that would have passed. A timeout is still a failure,
-    # never a pass. GitHub's limit for a hosted job is 360 minutes.
-    timeout-minutes: 360
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd
     steps:
-      - name: Free disk space for the proofs image (about 20 GB unpacked)
-        run: |
-          df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
-            /usr/local/lib/node_modules /usr/local/share/powershell /usr/local/share/chromium
-          sudo docker image prune --all --force
-          df -h /
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build and probe the full candidate on the digest-pinned base
-        run: scripts/rehearse-images --candidate full
-      - name: Full proofs gate through the candidate CLI (extract, drift, Lean, audit, mutants)
-        run: |
-          id=$(docker create "$PROOFS_IMAGE" true)
-          trap 'docker rm "$id"; docker compose -f compose.proofs.yaml down' EXIT
-          docker cp "$id:/usr/local/bin/cargo-tauten" "$RUNNER_TEMP/cargo-tauten"
-          export TAUTEN_PROOFS_CPUS="$(nproc)"
-          time nice -n 19 ionice -c3 "$RUNNER_TEMP/cargo-tauten" tauten proofs --level full
-          "$RUNNER_TEMP/cargo-tauten" tauten proofs --check-record --require-level full
-      - name: Keep the observed record for comparison (never write back to the branch)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: full-proof-record
-          path: proofs/claims.json
-          if-no-files-found: error
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Verify Charon/Aeneas extraction drift, Lean 4 proofs, axioms, and calibration
+        run: proofs/gate.sh
