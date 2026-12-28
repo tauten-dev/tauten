@@ -1,0 +1,804 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use rustc_hir as hir;
+use rustc_hir::def::DefKind;
+use rustc_hir::def_id::{DefId, LOCAL_CRATE, LocalDefId};
+use rustc_hir::intravisit as hir_visit;
+use rustc_middle::mir::visit::Visitor;
+use rustc_middle::mir::{
+    AggregateKind, BasicBlock, Body, CastKind, Local, Location, Operand, Place, ProjectionElem,
+    Rvalue, Statement, StatementKind, Terminator, TerminatorKind, UnwindAction,
+    VarDebugInfoContents,
+};
+use rustc_middle::ty::adjustment::PointerCoercion;
+use rustc_middle::ty::{self, Ty, TyCtxt, TyKind};
+use rustc_span::Span;
+use tauten_facts::{
+    AdtFacts, AdtKind, AwaitLiveFact, CallEdge, CallKind, CaptureFact, CaptureKind, CrateFacts,
+    DropFact, DynCoercionFact, FORMAT_VERSION, FieldFacts, ItemFacts, ItemKind, SignatureFacts,
+    SourceSpan, TypeRef, UnsafeKind, UnsafeSite, VariantFacts,
+};
+
+pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &str) -> CrateFacts {
+    let crate_name = tcx.crate_name(LOCAL_CRATE).to_string();
+
+    let mut adts = Vec::new();
+    for local_def_id in tcx.hir_crate_items(()).definitions() {
+        let def_kind = tcx.def_kind(local_def_id);
+        let adt_kind = match def_kind {
+            DefKind::Struct => AdtKind::Struct,
+            DefKind::Enum => AdtKind::Enum,
+            DefKind::Union => AdtKind::Union,
+            _ => continue,
+        };
+        let def_id = local_def_id.to_def_id();
+        let adt_def = tcx.adt_def(def_id);
+        let variants = adt_def
+            .variants()
+            .iter()
+            .map(|v| VariantFacts {
+                name: v.name.to_string(),
+                fields: v
+                    .fields
+                    .iter()
+                    .map(|f| {
+                        let raw_ty = tcx
+                            .type_of(f.did)
+                            .instantiate_identity()
+                            .skip_normalization();
+                        FieldFacts {
+                            name: f.name.to_string(),
+                            ty: type_ref(tcx, raw_ty),
+                        }
+                    })
+                    .collect(),
+            })
+            .collect();
+        adts.push(AdtFacts {
+            def_path: canonical_def_path(tcx, def_id),
+            module_path: module_path_of(tcx, local_def_id),
+            kind: adt_kind,
+            span: span_of(tcx, tcx.def_span(def_id)),
+            attrs: extract_attrs(tcx, def_id),
+            variants,
+        });
+    }
+    adts.sort_by(|a, b| a.def_path.cmp(&b.def_path));
+
+    let mut items = Vec::new();
+    let mut captures_by_closure: BTreeMap<String, Vec<CaptureFact>> = BTreeMap::new();
+
+    for &local_def_id in tcx.mir_keys(()) {
+        let def_id = local_def_id.to_def_id();
+        let def_kind = tcx.def_kind(local_def_id);
+        let item_kind = match def_kind {
+            DefKind::Fn => ItemKind::Fn,
+            DefKind::AssocFn => ItemKind::Method,
+            DefKind::Closure => {
+                if tcx.is_coroutine(def_id) {
+                    ItemKind::Coroutine
+                } else {
+                    ItemKind::Closure
+                }
+            }
+            DefKind::SyntheticCoroutineBody => ItemKind::Coroutine,
+            DefKind::Const | DefKind::AssocConst => ItemKind::Const,
+            DefKind::Static { .. } => ItemKind::Static,
+            _ => continue,
+        };
+        if !tcx.is_mir_available(def_id) {
+            continue;
+        }
+        // Prefer post-borrowck, post-drop-elaboration, pre-inlining MIR when not yet stolen;
+        // otherwise fall back to `optimized_mir` (which is never stolen).
+        let stolen_mir = tcx.mir_drops_elaborated_and_const_checked(local_def_id);
+        let borrowed_guard;
+        let body: &Body<'tcx> = if !stolen_mir.is_stolen() {
+            borrowed_guard = stolen_mir.borrow();
+            &*borrowed_guard
+        } else if matches!(item_kind, ItemKind::Const | ItemKind::Static) {
+            tcx.mir_for_ctfe(def_id)
+        } else {
+            tcx.optimized_mir(def_id)
+        };
+        let def_path = canonical_def_path(tcx, def_id);
+        let module_path = module_path_of(tcx, local_def_id);
+        let span = span_of(tcx, body.span);
+        let attrs = extract_attrs(tcx, def_id);
+        let is_test = has_test_context(tcx, local_def_id, &attrs);
+
+        let (is_unsafe_fn, abi, is_exported_extern, signature) =
+            extract_signature(tcx, local_def_id, item_kind, &body, &attrs);
+
+        let mut unsafe_sites = collect_hir_unsafe_blocks(tcx, local_def_id);
+
+        let typing_env = ty::TypingEnv::post_analysis(tcx, local_def_id);
+        let mut collector = BodyCollector {
+            tcx,
+            body: &body,
+            typing_env,
+            parent_def_path: &def_path,
+            local_names: build_local_names(&body),
+            calls: Vec::new(),
+            dyn_coercions: Vec::new(),
+            unsafe_sites: &mut unsafe_sites,
+            drops: Vec::new(),
+            may_unwind: false,
+            captures_by_closure: &mut captures_by_closure,
+        };
+        collector.visit_body(&body);
+        let BodyCollector {
+            calls,
+            dyn_coercions,
+            drops,
+            may_unwind,
+            ..
+        } = collector;
+
+        let await_live_types = if item_kind == ItemKind::Coroutine {
+            collect_await_live_types(tcx, def_id, body, typing_env)
+        } else {
+            Vec::new()
+        };
+
+        items.push(ItemFacts {
+            def_path,
+            module_path,
+            kind: item_kind,
+            span,
+            is_test,
+            is_unsafe_fn,
+            abi,
+            is_exported_extern,
+            may_unwind,
+            attrs,
+            signature,
+            calls,
+            captures: Vec::new(),
+            dyn_coercions,
+            unsafe_sites,
+            drops,
+            await_live_types,
+        });
+    }
+
+    for item in &mut items {
+        if let Some(caps) = captures_by_closure.remove(&item.def_path) {
+            item.captures = caps;
+        }
+    }
+    items.sort_by(|a, b| a.def_path.cmp(&b.def_path));
+
+    CrateFacts {
+        format_version: FORMAT_VERSION,
+        crate_name,
+        unit_kind: unit_kind.to_owned(),
+        rustc_version: rustc_version.to_owned(),
+        items,
+        adts,
+    }
+}
+
+fn collect_hir_unsafe_blocks<'tcx>(tcx: TyCtxt<'tcx>, local_def_id: LocalDefId) -> Vec<UnsafeSite> {
+    struct UnsafeBlockFinder<'tcx> {
+        tcx: TyCtxt<'tcx>,
+        sites: Vec<UnsafeSite>,
+    }
+    impl<'tcx> hir_visit::Visitor<'tcx> for UnsafeBlockFinder<'tcx> {
+        fn visit_block(&mut self, block: &'tcx hir::Block<'tcx>) {
+            if matches!(
+                block.rules,
+                hir::BlockCheckMode::UnsafeBlock(hir::UnsafeSource::UserProvided)
+            ) {
+                self.sites.push(UnsafeSite {
+                    kind: UnsafeKind::UnsafeBlock,
+                    detail: None,
+                    span: span_of(self.tcx, block.span),
+                });
+            }
+            hir_visit::walk_block(self, block);
+        }
+
+        // Do not descend into nested item bodies (closures/inner fns are visited on their own LocalDefId).
+        fn visit_nested_body(&mut self, _id: hir::BodyId) {}
+    }
+
+    let Some(hir_body) = tcx.hir_maybe_body_owned_by(local_def_id) else {
+        return Vec::new();
+    };
+    let mut finder = UnsafeBlockFinder {
+        tcx,
+        sites: Vec::new(),
+    };
+    hir_visit::walk_body(&mut finder, hir_body);
+    finder.sites
+}
+
+fn canonical_def_path<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> String {
+    let raw = rustc_middle::ty::print::with_no_trimmed_paths!(tcx.def_path_str(def_id));
+    if def_id.is_local() {
+        let krate = tcx.crate_name(LOCAL_CRATE).to_string();
+        if raw.is_empty() || raw == krate {
+            krate
+        } else if raw.starts_with(&format!("{krate}::")) || raw.starts_with('<') {
+            raw
+        } else {
+            format!("{krate}::{raw}")
+        }
+    } else {
+        raw
+    }
+}
+
+fn module_path_of<'tcx>(tcx: TyCtxt<'tcx>, local_def_id: LocalDefId) -> String {
+    let mod_id = tcx.parent_module_from_def_id(local_def_id).to_def_id();
+    canonical_def_path(tcx, mod_id)
+}
+
+fn span_of<'tcx>(tcx: TyCtxt<'tcx>, span: Span) -> SourceSpan {
+    let sm = tcx.sess.source_map();
+    let lo = sm.lookup_char_pos(span.lo());
+    let hi = sm.lookup_char_pos(span.hi());
+    SourceSpan {
+        file: lo.file.name.prefer_remapped_unconditionally().to_string(),
+        line: lo.line as u32,
+        col: (lo.col_display + 1) as u32,
+        end_line: hi.line as u32,
+        end_col: (hi.col_display + 1) as u32,
+    }
+}
+
+fn type_ref<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> TypeRef {
+    let mut adt_paths = BTreeSet::new();
+    let mut is_raw_ptr = false;
+    let mut is_fn_ptr = false;
+    let mut is_dyn_trait = false;
+
+    for arg in ty.walk() {
+        let Some(sub_ty) = arg.as_type() else {
+            continue;
+        };
+        match sub_ty.kind() {
+            TyKind::Adt(adt_def, _) => {
+                adt_paths.insert(canonical_def_path(tcx, adt_def.did()));
+            }
+            TyKind::Closure(def_id, _) | TyKind::Coroutine(def_id, _) => {
+                adt_paths.insert(canonical_def_path(tcx, *def_id));
+            }
+            TyKind::Dynamic(preds, _) => {
+                is_dyn_trait = true;
+                for pred in preds.iter() {
+                    if let ty::ExistentialPredicate::Trait(tr) = pred.skip_binder() {
+                        adt_paths.insert(canonical_def_path(tcx, tr.def_id));
+                    }
+                }
+            }
+            TyKind::RawPtr(_, _) => is_raw_ptr = true,
+            TyKind::FnPtr(_, _) => is_fn_ptr = true,
+            _ => {}
+        }
+    }
+
+    TypeRef {
+        display: format!("{ty}"),
+        adt_paths: adt_paths.into_iter().collect(),
+        is_raw_ptr,
+        is_fn_ptr,
+        is_dyn_trait,
+    }
+}
+
+#[allow(deprecated)]
+fn extract_attrs<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> Vec<String> {
+    let mut out = BTreeSet::new();
+    for attr in tcx.get_all_attrs(def_id) {
+        let path = attr.path();
+        let joined = path
+            .iter()
+            .map(|s| s.as_str())
+            .collect::<Vec<_>>()
+            .join("::");
+        if matches!(
+            joined.as_str(),
+            "test"
+                | "no_mangle"
+                | "export_name"
+                | "must_use"
+                | "repr"
+                | "tauten::startup"
+                | "tauten::pure"
+                | "tauten::must_finish"
+                | "tauten::non_suspendable"
+                | "tauten::persisted"
+                | "must_finish"
+                | "non_suspendable"
+        ) || joined.starts_with("tauten::")
+        {
+            out.insert(joined);
+        }
+    }
+    out.into_iter().collect()
+}
+
+fn has_test_context<'tcx>(tcx: TyCtxt<'tcx>, local_def_id: LocalDefId, attrs: &[String]) -> bool {
+    if attrs.iter().any(|a| a == "test") {
+        return true;
+    }
+    if tcx.sess.opts.test {
+        let mut cur = Some(local_def_id.to_def_id());
+        while let Some(did) = cur {
+            if tcx.item_name(did).as_str() == "tests" {
+                return true;
+            }
+            cur = tcx.opt_parent(did);
+        }
+    }
+    false
+}
+
+fn extract_signature<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    local_def_id: LocalDefId,
+    kind: ItemKind,
+    body: &Body<'tcx>,
+    attrs: &[String],
+) -> (bool, String, bool, SignatureFacts) {
+    let def_id = local_def_id.to_def_id();
+    let mut is_unsafe_fn = false;
+    let mut abi = "Rust".to_owned();
+
+    if matches!(kind, ItemKind::Fn | ItemKind::Method) {
+        let sig = tcx
+            .fn_sig(def_id)
+            .instantiate_identity()
+            .skip_normalization()
+            .skip_binder();
+        is_unsafe_fn = sig.safety().is_unsafe();
+        abi = sig.abi().name().to_owned();
+    }
+
+    let is_exported_extern = attrs.iter().any(|a| a == "no_mangle" || a == "export_name")
+        || (matches!(kind, ItemKind::Fn | ItemKind::Method) && abi != "Rust");
+
+    let param_types = body
+        .args_iter()
+        .map(|local| type_ref(tcx, body.local_decls[local].ty))
+        .collect();
+    let return_type = Some(type_ref(tcx, body.return_ty()));
+
+    (
+        is_unsafe_fn,
+        abi,
+        is_exported_extern,
+        SignatureFacts {
+            param_types,
+            return_type,
+        },
+    )
+}
+
+fn build_local_names<'tcx>(body: &Body<'tcx>) -> BTreeMap<Local, String> {
+    let mut map = BTreeMap::new();
+    for info in &body.var_debug_info {
+        if let VarDebugInfoContents::Place(place) = &info.value
+            && let Some(local) = place.as_local()
+        {
+            map.entry(local).or_insert_with(|| info.name.to_string());
+        }
+    }
+    map
+}
+
+struct BodyCollector<'a, 'tcx> {
+    tcx: TyCtxt<'tcx>,
+    body: &'a Body<'tcx>,
+    typing_env: ty::TypingEnv<'tcx>,
+    parent_def_path: &'a str,
+    local_names: BTreeMap<Local, String>,
+    calls: Vec<CallEdge>,
+    dyn_coercions: Vec<DynCoercionFact>,
+    unsafe_sites: &'a mut Vec<UnsafeSite>,
+    drops: Vec<DropFact>,
+    may_unwind: bool,
+    captures_by_closure: &'a mut BTreeMap<String, Vec<CaptureFact>>,
+}
+
+impl<'a, 'tcx> BodyCollector<'a, 'tcx> {
+    fn check_place_unsafe(&mut self, place: &Place<'tcx>, span: Span) {
+        let mut cur_ty = self.body.local_decls[place.local].ty;
+        for elem in place.projection {
+            match elem {
+                ProjectionElem::Deref => {
+                    if cur_ty.is_raw_ptr() {
+                        self.unsafe_sites.push(UnsafeSite {
+                            kind: UnsafeKind::RawPtrDeref,
+                            detail: Some(format!("{cur_ty}")),
+                            span: span_of(self.tcx, span),
+                        });
+                    }
+                    if let Some(builtin) = cur_ty.builtin_deref(true) {
+                        cur_ty = builtin;
+                    }
+                }
+                ProjectionElem::Field(_, field_ty) => {
+                    if cur_ty.is_union() {
+                        self.unsafe_sites.push(UnsafeSite {
+                            kind: UnsafeKind::UnionAccess,
+                            detail: Some(format!("{cur_ty}")),
+                            span: span_of(self.tcx, span),
+                        });
+                    }
+                    cur_ty = field_ty;
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
+    fn visit_statement(&mut self, statement: &Statement<'tcx>, location: Location) {
+        let span = statement.source_info.span;
+
+        if let StatementKind::Assign(assign) = &statement.kind {
+            let (place, rvalue) = &**assign;
+            self.check_place_unsafe(place, span);
+            match rvalue {
+                Rvalue::Aggregate(kind, operands) => match &**kind {
+                    AggregateKind::Closure(def_id, args) => {
+                        let closure_path = canonical_def_path(self.tcx, *def_id);
+                        let upvars: Vec<CaptureFact> = args
+                            .as_closure()
+                            .upvar_tys()
+                            .iter()
+                            .enumerate()
+                            .map(|(idx, upvar_ty)| {
+                                let capture_kind = match upvar_ty.kind() {
+                                    TyKind::Ref(_, _, ty::Mutability::Mut) => CaptureKind::MutRef,
+                                    TyKind::Ref(_, _, ty::Mutability::Not) => {
+                                        CaptureKind::SharedRef
+                                    }
+                                    _ => CaptureKind::ByValue,
+                                };
+                                let op_ty = operands
+                                    .raw
+                                    .get(idx)
+                                    .map(|op: &Operand<'tcx>| {
+                                        op.ty(&self.body.local_decls, self.tcx)
+                                    })
+                                    .unwrap_or(upvar_ty);
+                                CaptureFact {
+                                    parent_def_path: self.parent_def_path.to_owned(),
+                                    ty: type_ref(self.tcx, op_ty),
+                                    capture_kind,
+                                    span: span_of(self.tcx, span),
+                                }
+                            })
+                            .collect();
+                        if !upvars.is_empty() {
+                            self.captures_by_closure.insert(closure_path, upvars);
+                        }
+                    }
+                    AggregateKind::Coroutine(def_id, args) => {
+                        let coro_path = canonical_def_path(self.tcx, *def_id);
+                        let upvars: Vec<CaptureFact> = args
+                            .as_coroutine()
+                            .upvar_tys()
+                            .iter()
+                            .enumerate()
+                            .map(|(idx, upvar_ty)| {
+                                let capture_kind = match upvar_ty.kind() {
+                                    TyKind::Ref(_, _, ty::Mutability::Mut) => CaptureKind::MutRef,
+                                    TyKind::Ref(_, _, ty::Mutability::Not) => {
+                                        CaptureKind::SharedRef
+                                    }
+                                    _ => CaptureKind::ByValue,
+                                };
+                                let op_ty = operands
+                                    .raw
+                                    .get(idx)
+                                    .map(|op: &Operand<'tcx>| {
+                                        op.ty(&self.body.local_decls, self.tcx)
+                                    })
+                                    .unwrap_or(upvar_ty);
+                                CaptureFact {
+                                    parent_def_path: self.parent_def_path.to_owned(),
+                                    ty: type_ref(self.tcx, op_ty),
+                                    capture_kind,
+                                    span: span_of(self.tcx, span),
+                                }
+                            })
+                            .collect();
+                        if !upvars.is_empty() {
+                            self.captures_by_closure.insert(coro_path, upvars);
+                        }
+                    }
+                    _ => {}
+                },
+                Rvalue::Cast(
+                    CastKind::PointerCoercion(PointerCoercion::Unsize, _),
+                    operand,
+                    target_ty,
+                ) => {
+                    let src_ty = operand.ty(&self.body.local_decls, self.tcx);
+                    if src_ty != *target_ty
+                        && let Some(trait_def_id) = find_dyn_trait(*target_ty)
+                    {
+                        self.dyn_coercions.push(DynCoercionFact {
+                            source_ty: type_ref(self.tcx, src_ty),
+                            target_trait: canonical_def_path(self.tcx, trait_def_id),
+                            span: span_of(self.tcx, span),
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.super_statement(statement, location);
+    }
+
+    fn visit_place(
+        &mut self,
+        place: &Place<'tcx>,
+        context: rustc_middle::mir::visit::PlaceContext,
+        location: Location,
+    ) {
+        let span = self.body.source_info(location).span;
+        self.check_place_unsafe(place, span);
+        self.super_place(place, context, location);
+    }
+
+    fn visit_terminator(&mut self, terminator: &Terminator<'tcx>, location: Location) {
+        let span = terminator.source_info.span;
+
+        match &terminator.kind {
+            TerminatorKind::Call { func, unwind, .. } => {
+                if !matches!(unwind, UnwindAction::Unreachable) {
+                    self.may_unwind = true;
+                }
+                let func_ty = func.ty(&self.body.local_decls, self.tcx);
+                match func_ty.kind() {
+                    TyKind::FnDef(callee_def_id, args) => {
+                        let resolved_id = args
+                            .no_bound_vars()
+                            .and_then(|plain_args| {
+                                ty::Instance::try_resolve(
+                                    self.tcx,
+                                    self.typing_env,
+                                    *callee_def_id,
+                                    plain_args,
+                                )
+                                .ok()
+                                .flatten()
+                            })
+                            .map(|inst| inst.def_id())
+                            .unwrap_or(*callee_def_id);
+
+                        let is_foreign = self.tcx.is_foreign_item(resolved_id);
+                        let is_intrinsic = self.tcx.intrinsic(resolved_id).is_some();
+                        let kind = if is_foreign {
+                            CallKind::Foreign
+                        } else if is_intrinsic {
+                            CallKind::Intrinsic
+                        } else if self.tcx.is_closure_like(resolved_id) {
+                            CallKind::ClosureCall
+                        } else if self.tcx.trait_of_assoc(resolved_id).is_some() {
+                            CallKind::TraitMethod
+                        } else {
+                            CallKind::Direct
+                        };
+                        let sig_unsafe = self
+                            .tcx
+                            .fn_sig(*callee_def_id)
+                            .skip_binder()
+                            .skip_binder()
+                            .safety()
+                            .is_unsafe();
+                        let is_unsafe = sig_unsafe || is_foreign;
+                        let callee = canonical_def_path(self.tcx, resolved_id);
+                        let callee_crate = self.tcx.crate_name(resolved_id.krate).to_string();
+
+                        if is_foreign {
+                            self.unsafe_sites.push(UnsafeSite {
+                                kind: UnsafeKind::ExternCall,
+                                detail: Some(callee.clone()),
+                                span: span_of(self.tcx, span),
+                            });
+                        } else if sig_unsafe {
+                            self.unsafe_sites.push(UnsafeSite {
+                                kind: UnsafeKind::UnsafeCall,
+                                detail: Some(callee.clone()),
+                                span: span_of(self.tcx, span),
+                            });
+                        }
+
+                        self.calls.push(CallEdge {
+                            callee,
+                            callee_crate,
+                            kind,
+                            is_unsafe,
+                            span: span_of(self.tcx, span),
+                        });
+                    }
+                    TyKind::FnPtr(_sig, hdr) => {
+                        let is_unsafe = hdr.safety().is_unsafe();
+                        if is_unsafe {
+                            self.unsafe_sites.push(UnsafeSite {
+                                kind: UnsafeKind::UnsafeCall,
+                                detail: Some("<fn-ptr>".to_owned()),
+                                span: span_of(self.tcx, span),
+                            });
+                        }
+                        self.calls.push(CallEdge {
+                            callee: "<fn-ptr>".to_owned(),
+                            callee_crate: "<indirect>".to_owned(),
+                            kind: CallKind::FnPtr,
+                            is_unsafe,
+                            span: span_of(self.tcx, span),
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            TerminatorKind::Drop { place, .. } => {
+                let ty = place.ty(&self.body.local_decls, self.tcx).ty;
+                if ty.needs_drop(self.tcx, self.typing_env) {
+                    let is_unwind = self.body.basic_blocks[location.block].is_cleanup;
+                    let local_name = place
+                        .as_local()
+                        .and_then(|l| self.local_names.get(&l).cloned());
+                    self.drops.push(DropFact {
+                        ty: type_ref(self.tcx, ty),
+                        local_name,
+                        is_unwind,
+                        span: span_of(self.tcx, span),
+                    });
+                }
+            }
+            TerminatorKind::Assert { unwind, .. } => {
+                if !matches!(unwind, UnwindAction::Unreachable) {
+                    self.may_unwind = true;
+                }
+            }
+            TerminatorKind::InlineAsm { .. } => {
+                self.unsafe_sites.push(UnsafeSite {
+                    kind: UnsafeKind::InlineAsm,
+                    detail: None,
+                    span: span_of(self.tcx, span),
+                });
+            }
+            _ => {}
+        }
+
+        self.super_terminator(terminator, location);
+    }
+}
+
+fn find_dyn_trait<'tcx>(ty: Ty<'tcx>) -> Option<DefId> {
+    for arg in ty.walk() {
+        if let Some(sub) = arg.as_type()
+            && let TyKind::Dynamic(preds, _) = sub.kind()
+            && let Some(did) = preds.principal_def_id()
+        {
+            return Some(did);
+        }
+    }
+    None
+}
+
+/// For coroutines (`async fn` / `async {}`), collect the types of locals saved
+/// across `.await` / yield suspension points (Sovel A08).
+///
+/// Prefers rustc's own `CoroutineLayout` (from `optimized_mir` state-machine
+/// lowering), falling back to `StorageLive` across `TerminatorKind::Yield`
+/// if unlowered MIR is inspected.
+fn collect_await_live_types<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    def_id: DefId,
+    body: &Body<'tcx>,
+    typing_env: ty::TypingEnv<'tcx>,
+) -> Vec<AwaitLiveFact> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+
+    let opt_layout = body
+        .coroutine_layout_raw()
+        .or_else(|| tcx.optimized_mir(def_id).coroutine_layout_raw());
+    if let Some(layout) = opt_layout {
+        for (variant_idx, fields) in layout.variant_fields.iter_enumerated() {
+            // Variants 0..=2 are Unresumed, Returned, Panicked; suspended yield states start at 3.
+            if variant_idx.as_usize() < 3 {
+                continue;
+            }
+            let suspend_span = layout.variant_source_info[variant_idx].span;
+            for &saved_local in fields {
+                let saved = &layout.field_tys[saved_local];
+                if saved.ignore_for_traits {
+                    continue;
+                }
+                let ty = saved.ty;
+                let tr = type_ref(tcx, ty);
+                if tr.adt_paths.is_empty() && !tr.is_dyn_trait {
+                    continue;
+                }
+                let key = (tr.display.clone(), suspend_span);
+                if seen.insert(key) {
+                    out.push(AwaitLiveFact {
+                        ty: tr,
+                        span: span_of(tcx, suspend_span),
+                    });
+                }
+            }
+        }
+        return out;
+    }
+
+    let mut yield_blocks: Vec<(BasicBlock, Span)> = Vec::new();
+    for (bb, data) in body.basic_blocks.iter_enumerated() {
+        if let Some(term) = &data.terminator
+            && matches!(term.kind, TerminatorKind::Yield { .. })
+        {
+            yield_blocks.push((bb, term.source_info.span));
+        }
+    }
+    if yield_blocks.is_empty() {
+        return out;
+    }
+
+    let n = body.basic_blocks.len();
+    let mut live_in: Vec<BTreeSet<Local>> = vec![BTreeSet::new(); n];
+    let mut live_out: Vec<BTreeSet<Local>> = vec![BTreeSet::new(); n];
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for (bb, data) in body.basic_blocks.iter_enumerated() {
+            let mut cur = live_in[bb.as_usize()].clone();
+            for stmt in &data.statements {
+                match stmt.kind {
+                    StatementKind::StorageLive(l) => {
+                        cur.insert(l);
+                    }
+                    StatementKind::StorageDead(l) => {
+                        cur.remove(&l);
+                    }
+                    _ => {}
+                }
+            }
+            if cur != live_out[bb.as_usize()] {
+                live_out[bb.as_usize()] = cur.clone();
+                changed = true;
+            }
+            if let Some(term) = &data.terminator {
+                for succ in term.successors() {
+                    let succ_set = &mut live_in[succ.as_usize()];
+                    let before = succ_set.len();
+                    succ_set.extend(cur.iter().copied());
+                    if succ_set.len() != before {
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
+
+    for (bb, yield_span) in yield_blocks {
+        for &local in &live_out[bb.as_usize()] {
+            let ty = body.local_decls[local].ty;
+            if !ty.needs_drop(tcx, typing_env) {
+                continue;
+            }
+            let tr = type_ref(tcx, ty);
+            if tr.adt_paths.is_empty() && !tr.is_dyn_trait {
+                continue;
+            }
+            let key = (tr.display.clone(), yield_span);
+            if seen.insert(key) {
+                out.push(AwaitLiveFact {
+                    ty: tr,
+                    span: span_of(tcx, yield_span),
+                });
+            }
+        }
+    }
+    out
+}

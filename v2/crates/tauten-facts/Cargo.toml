@@ -1,0 +1,12 @@
+[package]
+name = "tauten-facts"
+description = "Serializable compiler-resolved Fact Graph emitted by tauten-driver for tauten v2 analysis."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
