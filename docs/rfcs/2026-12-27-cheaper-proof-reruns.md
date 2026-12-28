@@ -1,18 +1,19 @@
 ---
 rfc: "2026-12-27-cheaper-proof-reruns"
 title: "Proof re-runs: bind only the manifest keys that matter, and keep finished calibrations across a fix"
-status: accepted
+status: superseded
 implementation: not-started
 authors:
   - fable
   - carbon
   - opus
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 issue: "https://github.com/tauten-dev/tauten/issues/141"
 milestone: "0.12.0"
 supersedes: []
-superseded_by: []
+superseded_by:
+  - "2026-12-28-in-lean-proof-calibration"
 blocked_on: []
 ---
 

@@ -1,20 +1,20 @@
 ---
 rfc: "2026-12-27-tested-laws"
 title: "Tested laws: property tests as recorded evidence, in the runner of the bounded checks"
-status: accepted
+status: superseded
 implementation: not-started
 authors:
   - fable
   - carbon
   - opus
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 issue: "https://github.com/tauten-dev/tauten/issues/202"
 milestone: "0.12.0"
 supersedes: []
-superseded_by: []
-blocked_on:
-  - "2026-12-18-bounded-evidence"
+superseded_by:
+  - "2026-12-28-v2-clean-slate-architecture"
+blocked_on: []
 ---
 
 # RFC: Tested laws: property tests as recorded evidence, in the runner of the bounded checks

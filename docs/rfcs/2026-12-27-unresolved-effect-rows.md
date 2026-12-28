@@ -1,18 +1,19 @@
 ---
 rfc: "2026-12-27-unresolved-effect-rows"
 title: "An effect row over an unclassified type is never silent, and TAU-A002 is decided by Clippy alone"
-status: accepted
+status: superseded
 implementation: not-started
 authors:
   - fable
   - carbon
   - opus
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 issue: "https://github.com/tauten-dev/tauten/issues/184"
 milestone: "0.11.1"
 supersedes: []
-superseded_by: []
+superseded_by:
+  - "2026-12-28-v2-clean-slate-architecture"
 blocked_on: []
 ---
 

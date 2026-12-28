@@ -1,20 +1,20 @@
 ---
 rfc: "2026-12-27-wiring-witnesses-and-evidence-table"
 title: "Wiring witnesses, and one table that says what each claim covers"
-status: accepted
+status: superseded
 implementation: not-started
 authors:
   - fable
   - carbon
   - opus
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 issue: "https://github.com/tauten-dev/tauten/issues/194"
 milestone: "0.13.0"
 supersedes: []
-superseded_by: []
-blocked_on:
-  - "2026-12-27-tested-laws"
+superseded_by:
+  - "2026-12-28-v2-clean-slate-architecture"
+blocked_on: []
 ---
 
 # RFC: Wiring witnesses, and one table that says what each claim covers

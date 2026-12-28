@@ -6,7 +6,26 @@ Designs behind items, and any new proposal that is costly to reverse or changes 
 
 Order within a milestone is by return on investment: projects helped × strength of the guarantee ÷ cost. Sizes are estimates in agent-days.
 
-**Released:** 0.3.0 on 2026-11-29 ([changelog](../CHANGELOG.md), [STATUS](STATUS.md)), after 0.2.1 (2026-11-28) and 0.2.2 (2026-11-29). An adopter can now require `cargo tauten check` in CI: freshness is decided per claim, a stale record is one finding (`TAU-R003`), and one crate can be checked alone (`--package`). The sections for those three releases are kept [below](#030) as they were planned, each with its final state.
+**Released:** 0.3.0 on 2026-11-29 ([changelog](../CHANGELOG.md), [STATUS](STATUS.md)), after 0.2.1 (2026-11-28) and 0.2.2 (2026-11-29). Subsequent releases through `0.10.x` / `0.11.0` are recorded in [CHANGELOG.md](../CHANGELOG.md).
+
+## Active Plan: `0.12.0` Quick Wins & Clean-Slate `2.0` (2026-12-28 Reset)
+
+> **Supersedes the `2026-12-27` (`0.11.1`–`0.14.0`) and `2026-12-18` bounded-evidence plans below.**  
+> Accepted by the owner on 2026-12-28 following a two-pass critique of `tauten` and `sovel-handover`.  
+> Accepted RFCs: [v2 clean-slate architecture](rfcs/2026-12-28-v2-clean-slate-architecture.md) ([#206](https://github.com/tauten-dev/tauten/issues/206)), [in-Lean proof calibration](rfcs/2026-12-28-in-lean-proof-calibration.md) ([#208](https://github.com/tauten-dev/tauten/issues/208)).
+
+Two tracks keep existing adopters (`Writfold`, `Strop`, `Gripsack`, `Cadence`) unblocked while v2 is built cleanly in isolation:
+
+| Milestone | Goal | Issues |
+|---|---|---|
+| [0.12.0](https://github.com/tauten-dev/tauten/milestone/19) | **Immediate Quick Wins:** 60-second in-Lean proof calibration, `core` lint relief, standalone Lake `TautenMachine` | [#206](https://github.com/tauten-dev/tauten/issues/206), [#207](https://github.com/tauten-dev/tauten/issues/207), [#208](https://github.com/tauten-dev/tauten/issues/208) (tracks [#180](https://github.com/tauten-dev/tauten/issues/180), [#182](https://github.com/tauten-dev/tauten/issues/182), [#183](https://github.com/tauten-dev/tauten/issues/183)), [#209](https://github.com/tauten-dev/tauten/issues/209), [#210](https://github.com/tauten-dev/tauten/issues/210) |
+| [2.0-M1: Driver Foundation](https://github.com/tauten-dev/tauten/milestone/22) | Isolated `crates/tauten-driver` (`rustc_driver` on Charon's pinned nightly) MIR/`TyCtxt` fact-graph extractor rehearsed on Gripsack & Writfold | [#211](https://github.com/tauten-dev/tauten/issues/211) |
+| [2.0-M2: Sovel Checks](https://github.com/tauten-dev/tauten/milestone/23) | Crate/module capability budgets, MIR closure-capture tracking (`A55/A68`), Lean-proved graph propagation kernel, `#[must_finish]` (`A17/A18`), async `JoinHandle`/guard checks (`A08/A20`), transitive `persisted.lock` (`#140`), transitive `unsafe`/FFI audit (`A40/A43`), narrow `#[tauten::startup]` (`A50/A54/A62`) | [#212](https://github.com/tauten-dev/tauten/issues/212), [#213](https://github.com/tauten-dev/tauten/issues/213), [#214](https://github.com/tauten-dev/tauten/issues/214), [#140](https://github.com/tauten-dev/tauten/issues/140), [#193](https://github.com/tauten-dev/tauten/issues/193) |
+| [2.0-M3: Clean Library](https://github.com/tauten-dev/tauten/milestone/24) | Sovel-DSL `#[refined]` (const literals, Serde, clean Lean), static-only `#[requires]`/`#[ensures]`, Lean-proved generational `Pool<T>` + `Brand<'id>` + `#[derive(Marked)]` replacing `Evidence::redeem()`, gated Flux/Z3 spike | [#215](https://github.com/tauten-dev/tauten/issues/215), [#216](https://github.com/tauten-dev/tauten/issues/216), [#217](https://github.com/tauten-dev/tauten/issues/217), [#13](https://github.com/tauten-dev/tauten/issues/13) |
+| [2.0-M4: Lean Ergonomics](https://github.com/tauten-dev/tauten/milestone/25) | OCaml-like pure-Rust → Lean 4 benchmark (updated Charon/Aeneas/Hax 0.4 vs. pure-THIR/MIR Lean emitter in `tauten-driver` on Writfold), auto-generated `Machine` driver conformance harnesses | [#218](https://github.com/tauten-dev/tauten/issues/218), [#219](https://github.com/tauten-dev/tauten/issues/219), [#133](https://github.com/tauten-dev/tauten/issues/133), [#203](https://github.com/tauten-dev/tauten/issues/203) |
+| [2.0-M5: Cutover & Slimming](https://github.com/tauten-dev/tauten/milestone/26) | Delete legacy `syn`/Clippy/ship-reuse plumbing (~15k LOC), ship slim `<15 MB` binaries & focused Lean image, evaluate Python → compiled Rust `xtask` / Go scripts, migrate adopters | [#220](https://github.com/tauten-dev/tauten/issues/220), [#221](https://github.com/tauten-dev/tauten/issues/221) |
+
+*(Historical plans below are retained for the record; superseded entries are marked in [docs/rfcs/README.md](rfcs/README.md).)*
 
 ## Sequence
 
