@@ -277,6 +277,12 @@ fn is_formatting_trait(trait_path: &str) -> bool {
     )
 }
 
+fn has_pure_attr(attrs: &[String]) -> bool {
+    attrs
+        .iter()
+        .any(|a| a == "tauten::pure" || a == "pure" || a.ends_with("::pure"))
+}
+
 /// Run fixed-point effect propagation via Lean-proved `tauten-analyzer-kernel`
 /// and emit `TAU-E001` diagnostics for any component budget violations.
 pub fn analyze_effects(
@@ -486,10 +492,11 @@ pub fn analyze_effects(
     // 3. Call the Lean-proved fixed-point propagation kernel!
     let propagated = propagate(&direct, &edges);
 
-    // 4. Build per-node budget masks from `[components.*]` and call Lean-proved
-    //    `violations` + `budget_clean`.
+    // 4. Build per-node budget masks from `[components.*]` and `#[tauten::pure]` (#236),
+    //    then call Lean-proved `violations` + `budget_clean`.
     let mut budgets: Vec<u32> = vec![EFF_ALL; n];
     let mut comp_by_idx: Vec<Option<String>> = vec![None; n];
+    let mut pure_by_idx: Vec<bool> = vec![false; n];
     for (_, item) in &all_items {
         let idx = id_by_path[&item.def_path];
         if let Some(comp_name) = config.match_component(&item.module_path) {
@@ -497,6 +504,10 @@ pub fn analyze_effects(
             if let Some(comp_cfg) = config.components.get(comp_name) {
                 budgets[idx] = budget_mask_for(comp_cfg);
             }
+        }
+        if has_pure_attr(&item.attrs) {
+            pure_by_idx[idx] = true;
+            budgets[idx] = 0;
         }
     }
 
@@ -528,30 +539,37 @@ pub fn analyze_effects(
         }
         if let Some(comp_name) = &comp_by_idx[idx] {
             *by_component_masks.entry(comp_name.clone()).or_default() |= p;
-            let forbidden = viol[idx];
-            if forbidden != 0 {
-                let forbidden_names = mask_to_names(forbidden).join(", ");
-                let allowed_names = {
-                    let names = mask_to_names(budgets[idx]);
-                    if names.is_empty() {
-                        "none (pure)".to_owned()
-                    } else {
-                        names.join(", ")
-                    }
-                };
-                let witness = shortest_witness(idx, forbidden, &direct, &adj, &node_names);
-                diagnostics.push(Diagnostic {
-                    rule: "TAU-E001".into(),
-                    severity: Severity::Error,
-                    claim_basis: ClaimBasis::ProvedUnderAssumptions,
-                    item: item.def_path.clone(),
-                    span: item.span.clone(),
-                    message: format!(
-                        "component `{comp_name}` forbids effect(s) [{forbidden_names}] (allowed: {allowed_names})"
-                    ),
-                    detail: Some(format!("witness chain: {witness}")),
-                });
-            }
+        }
+        let forbidden = viol[idx];
+        if forbidden != 0 {
+            let forbidden_names = mask_to_names(forbidden).join(", ");
+            let allowed_names = {
+                let names = mask_to_names(budgets[idx]);
+                if names.is_empty() {
+                    "none (pure)".to_owned()
+                } else {
+                    names.join(", ")
+                }
+            };
+            let witness = shortest_witness(idx, forbidden, &direct, &adj, &node_names);
+            let subject = if pure_by_idx[idx] {
+                "`#[tauten::pure]` item".to_owned()
+            } else if let Some(comp_name) = &comp_by_idx[idx] {
+                format!("component `{comp_name}`")
+            } else {
+                "item".to_owned()
+            };
+            diagnostics.push(Diagnostic {
+                rule: "TAU-E001".into(),
+                severity: Severity::Error,
+                claim_basis: ClaimBasis::ProvedUnderAssumptions,
+                item: item.def_path.clone(),
+                span: item.span.clone(),
+                message: format!(
+                    "{subject} forbids effect(s) [{forbidden_names}] (allowed: {allowed_names})"
+                ),
+                detail: Some(format!("witness chain: {witness}")),
+            });
         }
     }
 

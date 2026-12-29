@@ -1,5 +1,67 @@
 # Changelog
 
+## 2.1.0 — 2026-12-29
+
+Compiler-native HIR/MIR structural health & complexity checks, selective component boundaries, preserved marker proc-macros, and v2 container/proof-gate polish (Closes #236, #238, #239, #240):
+
+- **Compiler-native HIR/MIR structural health & complexity checks (`TAU-C001..C004`, `TAU-U004`) & `cargo tauten structure`** (#240):
+  - Bumped `tauten-facts` `FORMAT_VERSION` to `2` with `BodyMetrics`,
+    `ItemFacts.inherent_self_adt`, `ItemFacts.is_macro_generated`,
+    `CallEdge.from_macro_expansion`, `AdtFacts.is_test`/`is_macro_generated`,
+    and per-file `CrateFacts.files` (`FileFacts`), extracted during the existing
+    `tauten-driver` pass with zero extra compiler invocations.
+  - Added Sonar-style HIR cognitive complexity (`TAU-C001`) and control-flow
+    nesting depth (`TAU-C002`) with macro hygiene (peeling desugarings while
+    still auditing user macro arguments), zero-cost `?`/`.await`/`async fn`
+    wrappers, flat `match` / `else if` / `let ... else` scoring, boolean
+    operator transition counting, labeled jump accounting, and anti-gaming
+    inline closure rollup at `parent_nesting + 1`.
+  - Added non-test production file SLOC (`TAU-C003`) using a hybrid lexical +
+    HIR classifier that excludes `#[cfg(test)] mod tests`, blank/comment lines,
+    `OUT_DIR` codegen, and declarative data tables.
+  - Added split-invariant ADT surface budgets (`TAU-C004`: `max_struct_fields`,
+    `max_enum_variants`, `max_inherent_methods` aggregated across all `impl`
+    blocks and files via `tcx.inherent_impl_of_assoc`).
+  - Added macro-aware production panic/unwrap/expect/indexing detection
+    (`TAU-U004`) ignoring macro-internal panics (`serde_json::json!`, `assert!`,
+    `#[tauten::requires]`, derives) while catching user-written `panic!`,
+    `unreachable!`, `todo!`, `unimplemented!`, `.unwrap()`, and `.expect()`
+    (with `allow_expect`, `deny_indexing`, `const`, and `#[tauten::startup]`
+    exemptions).
+  - Added `cargo tauten structure [--top N] [--write-ratchet [PATH]] [--json]`
+    rendering ranked hotspot files (with cognitive density), functions, and
+    high-surface ADTs, and writing shrink-only `StructureRatchet` baselines.
+  - Fixed a pre-existing `tcx.item_name` ICE under `--all-targets` on unnamed
+    `Impl` / `Closure` `DefId`s in `has_test_context`.
+- **Selective component dependency boundaries (`ComponentConfig::allowed_deps: Option<Vec<String>>`)** (#239):
+  - Components that omit `allowed_deps` (`None`) stay unconstrained unless
+    `require_component_coverage = true` is explicitly set, while
+    `allowed_deps = []` (`Some(vec![])`) strictly forbids all cross-component
+    dependencies (including edges into `<unclaimed>` modules) via Lean-proved
+    `tauten_analyzer_kernel::dep_allowed`.
+  - Added unknown-component typo diagnostics and strict ratchet TOML parse error
+    reporting, plus `adt.is_test` filtering in `modules.rs`.
+- **Preserved `#[tauten::*]` marker proc-macros & direct `#[tauten::pure]` enforcement** (#236, duplicate #237):
+  - `#[tauten::startup]`, `#[tauten::must_finish]`, `#[tauten::non_suspendable]`,
+    `#[tauten::persisted]`, and `#[tauten::pure]` now emit
+    `#[cfg_attr(not(doc), doc(alias = "tauten::..."))]` (propagating onto inner
+    items for `#[tauten::pure] impl`), extracted from `rustc_hir::Attribute::Parsed`
+    in `after_analysis` with enclosing-module inheritance — zero TOML duplication
+    required.
+  - `#[tauten::pure]` items are now enforced directly by Lean-proved `TAU-E001`
+    even without `[components.*]` entries.
+- **v2 Compose gates, BuildKit caches, parallel/cached `proofs/gate.sh`, and local-first release tooling** (#238):
+  - Replaced legacy v0.12 `compose.yaml` + `compose.proofs.yaml` with unified v2
+    `compose.yaml` (`gate`, `proofs`, `dev`) with persistent Cargo & Lake volumes.
+  - Added BuildKit cache mounts and digest-pinned `ubuntu:24.04` to
+    `docker/Dockerfile` plus `.dockerignore`.
+  - Parallelized `tauten-analyzer-kernel` and `tauten-pool-kernel` Charon/Aeneas
+    extraction in `proofs/gate.sh` with isolated shadow `CARGO_TARGET_DIR` and
+    optional `TAUTEN_LAKE_CACHE`.
+  - Removed duplicate `.github/workflows/proofs.yml` (covered by `ci.yml`) and
+    added `xtask package` and `xtask release` for local-first tarballs, images,
+    and GitHub Releases.
+
 ## 2.0.3 — 2026-12-28
 
 Adopter hardening from Gripsack, Writfold, and Strop 2.0 migrations (Closes #226, #227, #228, #229, #230, #231, #232, #233, #234, #235):

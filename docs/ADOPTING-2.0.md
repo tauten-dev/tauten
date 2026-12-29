@@ -1,24 +1,24 @@
 # Adopting tauten 2.0 (Agent & Developer Runbook)
 
 A step-by-step runbook for migrating an existing Rust workspace (from tauten
-0.12.x or from scratch) to **tauten 2.0.3**.
+0.12.x or from scratch) to **tauten 2.1.0**.
 
 ## 1. Choose your installation route
 
 ### Option A: Container image (recommended for CI & zero local nightly setup)
 
-- **MIR checks only (lighter image):** `ghcr.io/tauten-dev/tauten-cli:v2.0.3`
-- **MIR checks + Lean 4.35 / Aeneas / Charon proofs (with prebuilt `/opt/tauten-machine`):** `ghcr.io/tauten-dev/tauten-lean:v2.0.3`
+- **MIR/HIR checks only (lighter image):** `ghcr.io/tauten-dev/tauten-cli:v2.1.0`
+- **MIR/HIR checks + Lean 4.35 / Aeneas / Charon proofs (with prebuilt `/opt/tauten-machine`):** `ghcr.io/tauten-dev/tauten-lean:v2.1.0`
 
 ```console
-docker run --rm -v "$PWD:/workspace" ghcr.io/tauten-dev/tauten-cli:v2.0.3 cargo-tauten check
+docker run --rm -v "$PWD:/workspace" ghcr.io/tauten-dev/tauten-cli:v2.1.0 cargo-tauten check
 ```
 
 ### Option B: Local install (reuses Charon's pinned nightly)
 
 ```console
 rustup toolchain install nightly-2026-09-17 --component rustc-dev llvm-tools
-cargo +nightly-2026-09-17 install --locked --git https://github.com/tauten-dev/tauten --tag v2.0.3 tauten-driver
+cargo +nightly-2026-09-17 install --locked --git https://github.com/tauten-dev/tauten --tag v2.1.0 tauten-driver
 ```
 
 `cargo tauten` automatically invokes `nightly-2026-09-17` inside an isolated
@@ -34,6 +34,7 @@ cargo tauten init --write
 cargo tauten check
 cargo tauten audit
 cargo tauten modules
+cargo tauten structure --top 20
 ```
 
 What `cargo tauten init --write` generates in `tauten.v2.toml`:
@@ -52,7 +53,10 @@ What `cargo tauten init --write` generates in `tauten.v2.toml`:
 1. Run `cargo tauten modules` to inspect existing intra-crate cycles and their
    smallest breaking edges.
 2. Declare intra-crate components in `tauten.v2.toml` using module globs
-   (`my_crate::domain::**`, `my_crate::storage::**`) and `allowed_deps = [...]`.
+   (`my_crate::domain::**`, `my_crate::storage::**`) and selective `allowed_deps = [...]`
+   (components that omit `allowed_deps` stay unconstrained unless
+   `require_component_coverage = true` is set, while `allowed_deps = []`
+   strictly forbids all outgoing cross-component edges).
 3. Capture today's cross-component violations in a shrink-only ratchet:
 
 ```console
@@ -62,6 +66,22 @@ cargo tauten modules --write-ratchet tauten-modules-ratchet.toml
 Add `ratchet_file = "tauten-modules-ratchet.toml"` under `[modules]`. From then
 on, `cargo tauten check` fails if any violation grows **or** if a baseline entry
 becomes stale after cleanup.
+
+### Structural health & complexity budgets (`#240`)
+
+1. Run `cargo tauten structure --top 20` to inspect ranked hotspot files
+   (non-test `prod_sloc`, `test_sloc`, `total_cognitive`, `cog/100`), functions
+   (Sonar cognitive complexity with inline closure rollup and zero-cost `?`/`.await`),
+   and split-invariant ADTs (`fields`, `variants`, `inherent_methods` across all
+   `impl` blocks/files).
+2. Opt into budgets under `[structure]` in `tauten.v2.toml` (`max_cognitive_complexity`,
+   `max_nesting_depth`, `max_file_prod_sloc`, `max_struct_fields`, `max_enum_variants`,
+   `max_inherent_methods`, `deny_panics`, `allow_expect`, `warn_only`) and lock
+   current exceedances into a shrink-only ratchet:
+
+```console
+cargo tauten structure --write-ratchet tauten-structure-ratchet.toml
+```
 
 ### Transitive persisted shapes (`#140`)
 
@@ -85,10 +105,10 @@ cargo tauten effects --lock            # fails CI if workspace effects expand
 
 ## 4. Migrating from 0.12.x (`tauten` crate & macros)
 
-Update your `Cargo.toml` dependency to tag `v2.0.3` (or git pin):
+Update your `Cargo.toml` dependency to tag `v2.1.0` (or git pin):
 
 ```toml
-tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.0.3" }
+tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.1.0" }
 ```
 
 | 0.12.x construct | 2.0 replacement |
@@ -105,7 +125,7 @@ tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.0.3" }
 ## 5. Migrating Lean 4 proofs (`proofs/`)
 
 1. Depend on `lean/tauten-machine` (`TautenMachine`) in `proofs/lakefile.toml` at
-   tag `v2.0.3` (or inside `ghcr.io/tauten-dev/tauten-lean:v2.0.3`, point directly
+   tag `v2.1.0` (or inside `ghcr.io/tauten-dev/tauten-lean:v2.1.0`, point directly
    at the prebuilt offline package `path = "/opt/tauten-machine"` — also symlinked
    at `/opt/tauten/lean/tauten-machine` — for zero-network builds).
 2. Delete legacy `proofs/mutants.py` and keep a single `proofs/gate.sh` (see

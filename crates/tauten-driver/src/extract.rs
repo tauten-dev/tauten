@@ -19,8 +19,14 @@ use tauten_facts::{
     SourceSpan, TypeRef, UnsafeKind, UnsafeSite, VariantFacts,
 };
 
+use crate::structure_extract::{
+    FileLineMap, compute_body_metrics, inherent_self_adt_of, is_call_from_macro_expansion,
+    is_from_macro,
+};
+
 pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &str) -> CrateFacts {
     let crate_name = tcx.crate_name(LOCAL_CRATE).to_string();
+    let mut line_map = FileLineMap::from_source_map(tcx);
 
     let mut adts = Vec::new();
     for local_def_id in tcx.hir_crate_items(()).definitions() {
@@ -54,12 +60,25 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
                     .collect(),
             })
             .collect();
+        let attrs = extract_attrs(tcx, def_id);
+        let is_test = has_test_context(tcx, local_def_id, &attrs);
+        let ident_span = tcx
+            .def_ident_span(def_id)
+            .unwrap_or_else(|| tcx.def_span(def_id));
+        let is_macro_generated = tcx.is_automatically_derived(def_id) || is_from_macro(ident_span);
+        let hir_id = tcx.local_def_id_to_hir_id(local_def_id);
+        let span = span_of(tcx, tcx.hir_span_with_body(hir_id));
+        if is_test {
+            line_map.mark_test_span(&span);
+        }
         adts.push(AdtFacts {
             def_path: canonical_def_path(tcx, def_id),
             module_path: module_path_of(tcx, local_def_id),
             kind: adt_kind,
-            span: span_of(tcx, tcx.def_span(def_id)),
-            attrs: extract_attrs(tcx, def_id),
+            span,
+            is_test,
+            is_macro_generated,
+            attrs,
             variants,
         });
     }
@@ -106,6 +125,28 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
         let span = span_of(tcx, body.span);
         let attrs = extract_attrs(tcx, def_id);
         let is_test = has_test_context(tcx, local_def_id, &attrs);
+        if is_test {
+            line_map.mark_test_span(&span);
+        }
+        let ident_span = tcx
+            .def_ident_span(def_id)
+            .unwrap_or_else(|| tcx.def_span(def_id));
+        let is_macro_generated = tcx.is_automatically_derived(def_id) || is_from_macro(ident_span);
+        let inherent_self_adt = if item_kind == ItemKind::Method {
+            inherent_self_adt_of(tcx, def_id, |adt_did| canonical_def_path(tcx, adt_did))
+        } else {
+            None
+        };
+        let body_metrics =
+            if matches!(item_kind, ItemKind::Fn | ItemKind::Method) && !is_macro_generated {
+                let full_span = span_of(
+                    tcx,
+                    tcx.hir_span_with_body(tcx.local_def_id_to_hir_id(local_def_id)),
+                );
+                compute_body_metrics(tcx, local_def_id, &full_span, &line_map)
+            } else {
+                None
+            };
 
         let (is_unsafe_fn, abi, is_exported_extern, signature) =
             extract_signature(tcx, local_def_id, item_kind, &body, &attrs);
@@ -151,10 +192,13 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
             kind: item_kind,
             span,
             is_test,
+            is_macro_generated,
             is_unsafe_fn,
             abi,
             is_exported_extern,
             may_unwind,
+            inherent_self_adt,
+            body_metrics,
             attrs,
             signature,
             calls,
@@ -173,6 +217,8 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
     }
     items.sort_by(|a, b| a.def_path.cmp(&b.def_path));
 
+    let files = line_map.build_file_facts(&items, &adts);
+
     CrateFacts {
         format_version: FORMAT_VERSION,
         crate_name,
@@ -180,6 +226,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
         rustc_version: rustc_version.to_owned(),
         items,
         adts,
+        files,
     }
 }
 
@@ -309,15 +356,36 @@ fn type_ref<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> TypeRef {
 }
 
 #[allow(deprecated)]
-fn extract_attrs<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> Vec<String> {
-    let mut out = BTreeSet::new();
+fn collect_attrs_on<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId, out: &mut BTreeSet<String>) {
     for attr in tcx.get_all_attrs(def_id) {
+        if let hir::Attribute::Parsed(hir::attrs::AttributeKind::Doc(doc)) = attr {
+            for (sym, _) in &doc.aliases {
+                let s = sym.as_str();
+                if s.starts_with("tauten::") {
+                    out.insert(s.to_owned());
+                }
+            }
+        }
         let path = attr.path();
         let joined = path
             .iter()
             .map(|s| s.as_str())
             .collect::<Vec<_>>()
             .join("::");
+        if joined == "doc"
+            && let Some(items) = attr.meta_item_list()
+        {
+            for item in items {
+                if item.has_name(rustc_span::sym::alias)
+                    && let Some(val) = item.value_str()
+                {
+                    let s = val.as_str();
+                    if s.starts_with("tauten::") {
+                        out.insert(s.to_owned());
+                    }
+                }
+            }
+        }
         if matches!(
             joined.as_str(),
             "test"
@@ -337,6 +405,26 @@ fn extract_attrs<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> Vec<String> {
             out.insert(joined);
         }
     }
+}
+
+fn extract_attrs<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> Vec<String> {
+    let mut out = BTreeSet::new();
+    collect_attrs_on(tcx, def_id, &mut out);
+    // Inherit module-level `#[tauten::startup]` / `#[tauten::pure]` from enclosing
+    // `mod` ancestors (#236).
+    let mut cur = tcx.opt_parent(def_id);
+    while let Some(parent) = cur {
+        if tcx.def_kind(parent) == DefKind::Mod {
+            let mut mod_attrs = BTreeSet::new();
+            collect_attrs_on(tcx, parent, &mut mod_attrs);
+            for inherited in ["tauten::startup", "tauten::pure"] {
+                if mod_attrs.contains(inherited) {
+                    out.insert(inherited.to_owned());
+                }
+            }
+        }
+        cur = tcx.opt_parent(parent);
+    }
     out.into_iter().collect()
 }
 
@@ -347,7 +435,10 @@ fn has_test_context<'tcx>(tcx: TyCtxt<'tcx>, local_def_id: LocalDefId, attrs: &[
     if tcx.sess.opts.test {
         let mut cur = Some(local_def_id.to_def_id());
         while let Some(did) = cur {
-            if tcx.item_name(did).as_str() == "tests" {
+            if tcx
+                .opt_item_name(did)
+                .is_some_and(|n| n.as_str() == "tests")
+            {
                 return true;
             }
             cur = tcx.opt_parent(did);
@@ -663,7 +754,8 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             kind,
                             is_dyn_dispatch,
                             is_unsafe,
-                            span: span_of(self.tcx, span),
+                            from_macro_expansion: is_call_from_macro_expansion(self.tcx, span),
+                            span: span_of(self.tcx, span.source_callsite()),
                         });
                     }
                     TyKind::FnPtr(_sig, hdr) => {
@@ -684,7 +776,8 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             kind: CallKind::FnPtr,
                             is_dyn_dispatch: false,
                             is_unsafe,
-                            span: span_of(self.tcx, span),
+                            from_macro_expansion: is_call_from_macro_expansion(self.tcx, span),
+                            span: span_of(self.tcx, span.source_callsite()),
                         });
                     }
                     _ => {}

@@ -9,6 +9,10 @@
 //!   Python/mutants references remain.
 //! - `binary-size`: report release binary sizes of `cargo-tauten` and `tauten-driver`
 //!   against the `<15 MB` v2 budget (`#220`).
+//! - `package`: build release binaries, verify size budget, and create the
+//!   Linux x86_64 release tarball + `.sha256` under `dist/` (`#238`).
+//! - `release`: local-first release helper (`--tag vX.Y.Z`, `--images`,
+//!   `--push`, `--gh-release`, `#238`).
 
 use std::collections::BTreeSet;
 use std::env;
@@ -164,6 +168,144 @@ fn check_binary_size(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn package_tarball(root: &Path, tag: &str) -> Result<PathBuf, String> {
+    let status = Command::new("cargo")
+        .args(["build", "--release", "-p", "tauten-driver", "--bins"])
+        .current_dir(root)
+        .status()
+        .map_err(|e| format!("failed to spawn cargo build --release: {e}"))?;
+    if !status.success() {
+        return Err("cargo build --release -p tauten-driver --bins failed".into());
+    }
+    check_binary_size(root)?;
+
+    let target = env::var("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| root.join("target"));
+    let release = target.join("release");
+    let dist = root.join("dist");
+    let pkg = dist.join("pkg");
+    let _ = fs::remove_dir_all(&pkg);
+    fs::create_dir_all(&pkg).map_err(|e| e.to_string())?;
+    for bin in ["cargo-tauten", "tauten-driver", "tauten-v2"] {
+        fs::copy(release.join(bin), pkg.join(bin)).map_err(|e| format!("copy {bin}: {e}"))?;
+    }
+    let tarball_name = format!("tauten-{tag}-x86_64-unknown-linux-gnu.tar.gz");
+    let tarball = dist.join(&tarball_name);
+    let tar_status = Command::new("tar")
+        .args(["-C"])
+        .arg(&pkg)
+        .args(["-czf"])
+        .arg(&tarball)
+        .args(["cargo-tauten", "tauten-driver", "tauten-v2"])
+        .status()
+        .map_err(|e| format!("tar failed: {e}"))?;
+    if !tar_status.success() {
+        return Err("tar packaging failed".into());
+    }
+    let sha_out = Command::new("sha256sum")
+        .arg(&tarball_name)
+        .current_dir(&dist)
+        .output()
+        .map_err(|e| format!("sha256sum failed: {e}"))?;
+    if !sha_out.status.success() {
+        return Err("sha256sum returned non-zero".into());
+    }
+    fs::write(dist.join(format!("{tarball_name}.sha256")), &sha_out.stdout)
+        .map_err(|e| e.to_string())?;
+    println!("xtask package: wrote {}", tarball.display());
+    Ok(tarball)
+}
+
+fn run_local_release(root: &Path, args: &[String]) -> Result<(), String> {
+    let mut tag = format!("v{}", env!("CARGO_PKG_VERSION"));
+    let mut build_images = false;
+    let mut push = false;
+    let mut gh_release = false;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--tag" => {
+                i += 1;
+                tag = args
+                    .get(i)
+                    .ok_or("--tag requires a value (e.g. v2.1.0)")?
+                    .clone();
+            }
+            "--images" => build_images = true,
+            "--push" => push = true,
+            "--gh-release" => gh_release = true,
+            other => return Err(format!("unknown release flag `{other}`")),
+        }
+        i += 1;
+    }
+
+    let tarball = package_tarball(root, &tag)?;
+    let sha_path = PathBuf::from(format!("{}.sha256", tarball.display()));
+
+    if build_images {
+        for target_name in ["tauten-lean", "tauten-cli"] {
+            let mut cmd = Command::new("docker");
+            cmd.args([
+                "buildx",
+                "build",
+                "-f",
+                "docker/Dockerfile",
+                "--target",
+                target_name,
+                "-t",
+                &format!("ghcr.io/tauten-dev/{target_name}:{tag}"),
+                "-t",
+                &format!("ghcr.io/tauten-dev/{target_name}:latest"),
+            ]);
+            if push {
+                cmd.arg("--push");
+            } else {
+                cmd.arg("--load");
+            }
+            cmd.arg(".").current_dir(root);
+            let st = cmd
+                .status()
+                .map_err(|e| format!("docker buildx {target_name}: {e}"))?;
+            if !st.success() {
+                return Err(format!("docker buildx {target_name} failed"));
+            }
+        }
+    }
+
+    if gh_release {
+        let view = Command::new("gh")
+            .args(["release", "view", &tag])
+            .current_dir(root)
+            .status();
+        let st = match view {
+            Ok(s) if s.success() => Command::new("gh")
+                .args(["release", "upload", &tag])
+                .arg(&tarball)
+                .arg(&sha_path)
+                .arg("--clobber")
+                .current_dir(root)
+                .status(),
+            _ => Command::new("gh")
+                .args(["release", "create", &tag])
+                .arg(&tarball)
+                .arg(&sha_path)
+                .args([
+                    "--title",
+                    &format!("tauten {}", tag.trim_start_matches('v')),
+                    "--generate-notes",
+                ])
+                .current_dir(root)
+                .status(),
+        }
+        .map_err(|e| format!("gh release failed: {e}"))?;
+        if !st.success() {
+            return Err("gh release returned non-zero".into());
+        }
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let root = repo_root();
     let args: Vec<String> = env::args().skip(1).collect();
@@ -202,6 +344,28 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        "package" => {
+            let tag = args
+                .iter()
+                .position(|a| a == "--tag")
+                .and_then(|idx| args.get(idx + 1))
+                .cloned()
+                .unwrap_or_else(|| format!("v{}", env!("CARGO_PKG_VERSION")));
+            match package_tarball(&root, &tag) {
+                Ok(_) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("xtask package: FAIL: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "release" => match run_local_release(&root, &args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("xtask release: FAIL: {e}");
+                ExitCode::FAILURE
+            }
+        },
         "gate" => {
             if let Err(e) = check_rules(&root) {
                 eprintln!("xtask gate: check-rules FAILED: {e}");
@@ -236,7 +400,7 @@ fn main() -> ExitCode {
         }
         other => {
             eprintln!(
-                "usage: cargo run -p xtask -- [gate|check-rules|check-workflows|binary-size] (got `{other}`)"
+                "usage: cargo run -p xtask -- [gate|check-rules|check-workflows|binary-size|package|release] (got `{other}`)"
             );
             ExitCode::from(2)
         }

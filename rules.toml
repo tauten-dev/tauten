@@ -88,3 +88,38 @@ title = "Unclaimed module outside declared components"
 severity = "error"
 basis = "compiler-mir"
 summary = "Non-test module is not matched by any [components.*] pattern when require_component_coverage = true."
+
+[[rules]]
+id = "TAU-C001"
+title = "Function cognitive complexity exceeds budget"
+severity = "error"
+basis = "compiler-mir"
+summary = "Production function/method Sonar cognitive complexity (with inline closure rollup and zero-cost ?/.await) exceeds [structure].max_cognitive_complexity or its shrink-only ratchet."
+
+[[rules]]
+id = "TAU-C002"
+title = "Function control-flow nesting depth exceeds budget"
+severity = "error"
+basis = "compiler-mir"
+summary = "Production function/method control-flow nesting depth (with inline closure rollup) exceeds [structure].max_nesting_depth or its shrink-only ratchet."
+
+[[rules]]
+id = "TAU-C003"
+title = "File non-test production SLOC exceeds budget"
+severity = "error"
+basis = "compiler-mir"
+summary = "Production file non-test SLOC exceeds [structure].max_file_prod_sloc or its shrink-only ratchet (exempting declarative tables)."
+
+[[rules]]
+id = "TAU-C004"
+title = "ADT structural surface budget exceeded"
+severity = "error"
+basis = "compiler-mir"
+summary = "Production ADT exceeds [structure] max_struct_fields, max_enum_variants, or split-invariant max_inherent_methods across all impl blocks/files."
+
+[[rules]]
+id = "TAU-U004"
+title = "Production panic, unwrap, or expect call"
+severity = "error"
+basis = "compiler-mir"
+summary = "Macro-aware MIR check flagging user-written panic!/unreachable!/todo!/unimplemented!/.unwrap()/.expect() in production code outside #[tauten::startup] and const items."

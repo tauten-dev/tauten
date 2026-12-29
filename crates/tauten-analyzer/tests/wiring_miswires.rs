@@ -23,10 +23,13 @@ fn item(def_path: &str, module_path: &str) -> ItemFacts {
         kind: ItemKind::Fn,
         span: SourceSpan::default(),
         is_test: false,
+        is_macro_generated: false,
         is_unsafe_fn: false,
         abi: "Rust".into(),
         is_exported_extern: false,
         may_unwind: false,
+        inherent_self_adt: None,
+        body_metrics: None,
         attrs: vec![],
         signature: SignatureFacts::default(),
         calls: vec![],
@@ -46,6 +49,7 @@ fn fixture_with_transitive_leak() -> (Vec<CrateFacts>, V2Config) {
         kind: CallKind::Direct,
         is_dyn_dispatch: false,
         is_unsafe: false,
+        from_macro_expansion: false,
         span: SourceSpan::default(),
     });
 
@@ -69,6 +73,7 @@ fn fixture_with_transitive_leak() -> (Vec<CrateFacts>, V2Config) {
         rustc_version: "test".into(),
         items: vec![caller, helper],
         adts: vec![],
+        files: vec![],
     }];
 
     let cfg: V2Config = toml::from_str(
@@ -133,6 +138,7 @@ fn clean_control_passes_with_zero_diagnostics() {
         rustc_version: "test".into(),
         items: vec![pure_fn],
         adts: vec![],
+        files: vec![],
     }];
     let cfg: V2Config = toml::from_str(
         r#"

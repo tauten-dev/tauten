@@ -1,0 +1,9 @@
+.git
+target
+dist
+**/.lake
+bench/results
+bench/work
+fixtures/*/target
+*.swp
+__pycache__

@@ -17,6 +17,7 @@ pub mod modules;
 pub mod persisted;
 pub mod protocol;
 pub mod startup;
+pub mod structure;
 
 use std::path::Path;
 
@@ -28,6 +29,7 @@ use crate::effects::EffectsReport;
 use crate::modules::ModulesReport;
 use crate::persisted::PersistedReport;
 use crate::protocol::AuditReport;
+use crate::structure::StructureReport;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -73,6 +75,7 @@ pub struct AnalysisReport {
     pub audit: AuditReport,
     pub modules: ModulesReport,
     pub persisted: PersistedReport,
+    pub structure: StructureReport,
 }
 
 /// Run the full tauten v2 analysis suite over extracted workspace facts.
@@ -97,6 +100,9 @@ pub fn analyze_workspace(
 
     let (modules_report, mod_diags) = modules::analyze_modules(crates, config, repo_root);
     diagnostics.extend(mod_diags);
+
+    let (structure_report, struct_diags) = structure::analyze_structure(crates, config, repo_root);
+    diagnostics.extend(struct_diags);
 
     diagnostics.sort_by(|a, b| {
         a.rule
@@ -123,6 +129,7 @@ pub fn analyze_workspace(
         audit: audit_report,
         modules: modules_report,
         persisted: persisted_report,
+        structure: structure_report,
     }
 }
 
@@ -148,10 +155,13 @@ mod tests {
                 end_col: 1,
             },
             is_test: false,
+            is_macro_generated: false,
             is_unsafe_fn: false,
             abi: "Rust".into(),
             is_exported_extern: false,
             may_unwind: false,
+            inherent_self_adt: None,
+            body_metrics: None,
             attrs: vec![],
             signature: SignatureFacts::default(),
             calls: vec![],
@@ -198,6 +208,7 @@ mod tests {
             rustc_version: "test".into(),
             items: vec![pure_fn, closure],
             adts: vec![],
+            files: vec![],
         }];
 
         let cfg: V2Config = toml::from_str(
@@ -271,12 +282,15 @@ mod tests {
                 module_path: "app".into(),
                 kind: AdtKind::Struct,
                 span: SourceSpan::default(),
+                is_test: false,
+                is_macro_generated: false,
                 attrs: vec!["must_finish".into()],
                 variants: vec![VariantFacts {
                     name: "Tx".into(),
                     fields: vec![],
                 }],
             }],
+            files: vec![],
         }];
 
         let report = analyze_workspace(&crates, &V2Config::default(), None);
@@ -319,6 +333,8 @@ mod tests {
                         module_path: "strop".into(),
                         kind: AdtKind::Struct,
                         span: SourceSpan::default(),
+                        is_test: false,
+                        is_macro_generated: false,
                         attrs: vec!["tauten::persisted".into()],
                         variants: vec![VariantFacts {
                             name: "TapeSeed".into(),
@@ -337,6 +353,8 @@ mod tests {
                         module_path: "strop".into(),
                         kind: AdtKind::Struct,
                         span: SourceSpan::default(),
+                        is_test: false,
+                        is_macro_generated: false,
                         attrs: vec![],
                         variants: vec![VariantFacts {
                             name: "NestedCfg".into(),
@@ -344,6 +362,7 @@ mod tests {
                         }],
                     },
                 ],
+                files: vec![],
             }]
         };
 
@@ -388,6 +407,7 @@ mod tests {
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
             is_unsafe: false,
+            from_macro_expansion: false,
             span: SourceSpan::default(),
         });
         let mut b_fn = empty_item("kb::b::g", "kb::b");
@@ -397,6 +417,7 @@ mod tests {
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
             is_unsafe: false,
+            from_macro_expansion: false,
             span: SourceSpan::default(),
         });
 
@@ -407,6 +428,7 @@ mod tests {
             rustc_version: "test".into(),
             items: vec![a_fn, b_fn],
             adts: vec![],
+            files: vec![],
         }];
 
         let tmp = std::env::temp_dir().join(format!("tauten-mod-test-{}", std::process::id()));
@@ -463,6 +485,7 @@ mod tests {
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
             is_unsafe: false,
+            from_macro_expansion: false,
             span: SourceSpan::default(),
         });
         bad_prod.calls.push(CallEdge {
@@ -471,6 +494,7 @@ mod tests {
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
             is_unsafe: false,
+            from_macro_expansion: false,
             span: SourceSpan::default(),
         });
 
@@ -482,6 +506,7 @@ mod tests {
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
             is_unsafe: false,
+            from_macro_expansion: false,
             span: SourceSpan::default(),
         });
 
@@ -492,6 +517,7 @@ mod tests {
             rustc_version: "test".into(),
             items: vec![bad_prod, startup_fn],
             adts: vec![],
+            files: vec![],
         }];
 
         let report = analyze_workspace(&crates, &V2Config::default(), None);
@@ -523,6 +549,7 @@ mod tests {
             kind: CallKind::TraitMethod,
             is_dyn_dispatch: false,
             is_unsafe: false,
+            from_macro_expansion: false,
             span: SourceSpan::default(),
         });
         let mut pure_fmt = empty_item("pure_lib::fmt_msg", "pure_lib");
@@ -532,6 +559,7 @@ mod tests {
             kind: CallKind::TraitMethod,
             is_dyn_dispatch: true,
             is_unsafe: false,
+            from_macro_expansion: false,
             span: SourceSpan::default(),
         });
 
@@ -562,6 +590,7 @@ mod tests {
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
             is_unsafe: false,
+            from_macro_expansion: false,
             span: SourceSpan::default(),
         });
 
@@ -573,6 +602,7 @@ mod tests {
                 rustc_version: "test".into(),
                 items: vec![pure_generic, pure_fmt],
                 adts: vec![],
+                files: vec![],
             },
             CrateFacts {
                 format_version: FORMAT_VERSION,
@@ -581,6 +611,7 @@ mod tests {
                 rustc_version: "test".into(),
                 items: vec![io_edge, io_closure],
                 adts: vec![],
+                files: vec![],
             },
         ];
 
@@ -629,6 +660,7 @@ mod tests {
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
             is_unsafe: false,
+            from_macro_expansion: false,
             span: SourceSpan::default(),
         });
         let a_impl = empty_item("<Cli as clap::Parser>::parse", "crate_a");
@@ -642,6 +674,7 @@ mod tests {
                 rustc_version: "test".into(),
                 items: vec![a_entry, a_impl],
                 adts: vec![],
+                files: vec![],
             },
             CrateFacts {
                 format_version: FORMAT_VERSION,
@@ -650,6 +683,7 @@ mod tests {
                 rustc_version: "test".into(),
                 items: vec![b_impl],
                 adts: vec![],
+                files: vec![],
             },
         ];
 
@@ -670,6 +704,153 @@ mod tests {
             report.modules.boundary_violations.is_empty(),
             "unexpected phantom cross-crate boundary violation: {:?}",
             report.modules.boundary_violations
+        );
+    }
+
+    #[test]
+    fn selective_allowed_deps_leaves_omitted_components_unconstrained_unless_coverage_required() {
+        // #239: `world` sets `allowed_deps = []`, `reducers` sets `allowed_deps = ["world"]`,
+        // and unrelated `app` omits `allowed_deps` while calling both.
+        let mut world_fn = empty_item("strop_engine::world::tick", "strop_engine::world");
+        world_fn.calls.push(CallEdge {
+            callee: "strop_engine::reducers::apply".into(),
+            callee_crate: "strop_engine".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        let mut red_fn = empty_item("strop_engine::reducers::apply", "strop_engine::reducers");
+        red_fn.calls.push(CallEdge {
+            callee: "strop_engine::world::tick".into(),
+            callee_crate: "strop_engine".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        let mut app_fn = empty_item("strop_app::main", "strop_app");
+        app_fn.calls.push(CallEdge {
+            callee: "strop_engine::world::tick".into(),
+            callee_crate: "strop_engine".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        app_fn.calls.push(CallEdge {
+            callee: "strop_engine::reducers::apply".into(),
+            callee_crate: "strop_engine".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        let unclaimed_fn = empty_item("strop_engine::ui::draw", "strop_engine::ui");
+        // Also make `reducers` call unclaimed `ui::draw` to verify locked components
+        // cannot leak into unclaimed modules.
+        red_fn.calls.push(CallEdge {
+            callee: "strop_engine::ui::draw".into(),
+            callee_crate: "strop_engine".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+
+        let crates = vec![
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "strop_engine".into(),
+                unit_kind: "lib".into(),
+                rustc_version: "test".into(),
+                items: vec![world_fn, red_fn, unclaimed_fn],
+                adts: vec![],
+                files: vec![],
+            },
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "strop_app".into(),
+                unit_kind: "bin".into(),
+                rustc_version: "test".into(),
+                items: vec![app_fn],
+                adts: vec![],
+                files: vec![],
+            },
+        ];
+
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [components.world]
+            match = ["strop_engine::world"]
+            effects = []
+            allowed_deps = []
+
+            [components.reducers]
+            match = ["strop_engine::reducers"]
+            effects = []
+            allowed_deps = ["world"]
+
+            [components.app]
+            match = ["strop_app"]
+            effects = ["fs.read"]
+            "#,
+        )
+        .unwrap();
+
+        let rep = analyze_workspace(&crates, &cfg, None);
+        // `world -> reducers` MUST fail TAU-M002.
+        assert!(
+            rep.diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-M002" && d.item == "strop_engine::world"),
+            "expected world -> reducers TAU-M002: {:?}",
+            rep.diagnostics
+        );
+        // `reducers -> ui` (unclaimed) MUST fail TAU-M002 even though `ui` is unclaimed.
+        assert!(
+            rep.diagnostics.iter().any(|d| {
+                d.rule == "TAU-M002"
+                    && d.item == "strop_engine::reducers"
+                    && d.message.contains("<unclaimed>")
+            }),
+            "expected reducers -> <unclaimed> TAU-M002: {:?}",
+            rep.diagnostics
+        );
+        // `app` omitted `allowed_deps` -> MUST NOT fail TAU-M002.
+        assert!(
+            !rep.diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-M002" && d.item == "strop_app"),
+            "app omitted allowed_deps and must remain unconstrained: {:?}",
+            rep.diagnostics
+        );
+
+        // When `require_component_coverage = true`, `app`'s omitted `allowed_deps`
+        // is enforced AND unclaimed `strop_engine::ui` emits TAU-M003.
+        let mut strict_cfg = cfg;
+        strict_cfg.modules.require_component_coverage = true;
+        let strict_rep = analyze_workspace(&crates, &strict_cfg, None);
+        assert!(
+            strict_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-M002" && d.item == "strop_app"),
+            "expected app TAU-M002 under require_component_coverage=true: {:?}",
+            strict_rep.diagnostics
+        );
+        assert!(
+            strict_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-M003" && d.item == "strop_engine::ui"),
+            "expected TAU-M003 on unclaimed ui: {:?}",
+            strict_rep.diagnostics
         );
     }
 }

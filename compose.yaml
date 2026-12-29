@@ -1,28 +1,31 @@
 name: tauten
 
-# Everything that gates a commit runs here, from a read-only checkout, with
-# build output and registry caches in named volumes.
-#   scripts/rehearse-images --candidate lite   # then set TAUTEN_LITE_IMAGE=tauten:local-lite
-#   docker compose run --rm gate        # fmt, build, tests, self-check, deny
-#   docker compose run --rm mutants     # mutation testing of the pure crate
-#   docker compose run --rm dev         # shell with a writable checkout
+# Local container gates for tauten 2.x (#238).
+# Runs from a read-only checkout as the host UID (via docker/entry.sh),
+# with persistent named volumes for Cargo and Lake incremental caches.
+#
+#   docker compose run --rm gate     # xtask gate (rules, workflows, workspace tests)
+#   docker compose run --rm proofs   # proofs/gate.sh (Charon/Aeneas drift, Lean 4 proofs, calibration)
+#   docker compose run --rm dev      # interactive shell with a writable checkout
 
 x-tools: &tools
-  image: ${TAUTEN_LITE_IMAGE:-ghcr.io/tauten-dev/tauten:0.12.0-lite}
+  image: ${TAUTEN_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.0.3}
   pull_policy: missing
   working_dir: /work/tauten
   init: true
   # Run as the owner of the checkout, not root (docker/entry.sh, #42);
   # TAUTEN_GATE_ROOT=1 opts into root.
   entrypoint: ["nice", "-n", "19", "ionice", "-c3", "sh", "/work/tauten/docker/entry.sh"]
-  cpus: ${TAUTEN_CPUS:-8}
-  mem_limit: ${TAUTEN_MEMORY:-8g}
-  memswap_limit: ${TAUTEN_MEMORY:-8g}
+  cpus: ${TAUTEN_CPUS:-12}
+  mem_limit: ${TAUTEN_MEMORY:-12g}
+  memswap_limit: ${TAUTEN_MEMORY:-12g}
   cpu_shares: 512
-  pids_limit: 1024
+  pids_limit: 2048
   environment: &environment
-    CARGO_BUILD_JOBS: ${TAUTEN_JOBS:-8}
+    CARGO_BUILD_JOBS: ${TAUTEN_JOBS:-12}
     CARGO_TARGET_DIR: /cache/target
+    CARGO_HOME: /tmp/cargo
+    TAUTEN_LAKE_CACHE: /cache/lake
     GIT_CONFIG_COUNT: "1"
     GIT_CONFIG_KEY_0: safe.directory
     GIT_CONFIG_VALUE_0: /work/tauten
@@ -35,24 +38,22 @@ x-tools: &tools
     - cargo-target:/cache/target
     - cargo-registry:/tmp/cargo/registry
     - cargo-git:/tmp/cargo/git
+    - lake-cache:/cache/lake
 
 services:
 
   gate:
     <<: *tools
+    command: ["cargo", "+nightly-2026-09-17", "run", "-p", "xtask", "--", "gate"]
+
+  proofs:
+    <<: *tools
     environment:
       <<: *environment
-      TAUTEN_GATE_SNAPSHOT: "1"
-      TAUTEN_MUTANT_JOBS: ${TAUTEN_MUTANT_JOBS:-4}
-    command: ["scripts/gate"]
-
-  mutants:
-    <<: *tools
-    command: ["scripts/mutants"]
-
-  bench-validate:
-    <<: *tools
-    command: ["scripts/bench-validate"]
+      # proofs-toolchain image's /opt/aeneas & /work/proofs/.lake/packages are root-owned;
+      # checkout remains mounted read-only.
+      TAUTEN_GATE_ROOT: "1"
+    command: ["bash", "proofs/gate.sh"]
 
   dev:
     <<: *tools
@@ -64,9 +65,11 @@ services:
       - cargo-target:/cache/target
       - cargo-registry:/tmp/cargo/registry
       - cargo-git:/tmp/cargo/git
+      - lake-cache:/cache/lake
     command: ["bash"]
 
 volumes:
   cargo-target:
   cargo-registry:
   cargo-git:
+  lake-cache:

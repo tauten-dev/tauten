@@ -4,5 +4,7 @@
 /bench/results
 /bench/work
 /proofs/.lake
+/lean/*/.lake
+/dist
 /bench/hosts/*/target
 __pycache__/

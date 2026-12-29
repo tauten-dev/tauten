@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# End-to-end proof gate for tauten 2.0 kernels (Charon + Aeneas drift check,
-# Lean 4 proof build, axiom audit, and single-session TautenMachine.Calibrate).
+# End-to-end proof gate for tauten 2.x kernels (parallel Charon + Aeneas drift
+# check, Lean 4 proof build with optional TAUTEN_LAKE_CACHE, axiom audit, and
+# single-session TautenMachine.Calibrate, #238).
 #
-# Usage inside tauten-lean / tauten:local container (or with charon/aeneas/lake on PATH):
+# Usage inside tauten-lean / proofs-toolchain container (or with charon/aeneas/lake on PATH):
 #   proofs/gate.sh [--update]
 set -euo pipefail
 
@@ -28,7 +29,7 @@ resolver = "2"
 EOF
   (
     cd "$work/crates/$crate_dir"
-    charon cargo --preset=aeneas --dest-file "$TMP_DIR/out-$crate_dir/$llbc_name.llbc" -- --lib
+    CARGO_TARGET_DIR="$work/target" charon cargo --preset=aeneas --dest-file "$TMP_DIR/out-$crate_dir/$llbc_name.llbc" -- --lib
   )
   aeneas -backend lean -no-progress-bar -abort-on-error -dest "$TMP_DIR/out-$crate_dir" \
     "$TMP_DIR/out-$crate_dir/$llbc_name.llbc"
@@ -43,22 +44,47 @@ EOF
   fi
 }
 
-# 1. Extract all proved tauten 2.0 kernels and verify zero drift.
-extract_one "tauten-analyzer-kernel" "tauten_analyzer_kernel" "TautenAnalyzerKernel"
-extract_one "tauten-pool-kernel" "tauten_pool_kernel" "TautenPoolKernel"
+# 1. Extract both proved tauten 2.x kernels concurrently and verify zero drift.
+extract_one "tauten-analyzer-kernel" "tauten_analyzer_kernel" "TautenAnalyzerKernel" &
+pid_analyzer=$!
+extract_one "tauten-pool-kernel" "tauten_pool_kernel" "TautenPoolKernel" &
+pid_pool=$!
+
+status=0
+wait "$pid_analyzer" || status=$?
+wait "$pid_pool" || status=$?
+if [[ "$status" -ne 0 ]]; then
+  exit "$status"
+fi
 
 # 2. Build Extracted, V2Proofs, and Audit (axiom check + in-Lean calibration).
 mkdir -p "$TMP_DIR/work/lean"
 cp -a "$SCRIPT_DIR" "$TMP_DIR/work/proofs"
 cp -a "$REPO_DIR/lean/tauten-machine" "$TMP_DIR/work/lean/tauten-machine"
 rm -rf "$TMP_DIR/work/proofs/.lake"
+
 if [[ -d /work/proofs/.lake/packages ]]; then
   mkdir -p "$TMP_DIR/work/proofs/.lake"
   ln -s /work/proofs/.lake/packages "$TMP_DIR/work/proofs/.lake/packages"
+fi
+
+# Optional persistent Lake .olean cache volume (e.g. TAUTEN_LAKE_CACHE=/cache/lake).
+if [[ -n "${TAUTEN_LAKE_CACHE:-}" && -d "${TAUTEN_LAKE_CACHE}/build" ]]; then
+  mkdir -p "$TMP_DIR/work/proofs/.lake"
+  cp -a "${TAUTEN_LAKE_CACHE}/build" "$TMP_DIR/work/proofs/.lake/build"
 fi
 
 (
   cd "$TMP_DIR/work/proofs"
   lake build
 )
+
+if [[ -n "${TAUTEN_LAKE_CACHE:-}" ]]; then
+  mkdir -p "$TAUTEN_LAKE_CACHE"
+  rm -rf "${TAUTEN_LAKE_CACHE}/build.next"
+  cp -a "$TMP_DIR/work/proofs/.lake/build" "${TAUTEN_LAKE_CACHE}/build.next"
+  rm -rf "${TAUTEN_LAKE_CACHE}/build"
+  mv "${TAUTEN_LAKE_CACHE}/build.next" "${TAUTEN_LAKE_CACHE}/build"
+fi
+
 echo "proofs/gate.sh: PASSED"

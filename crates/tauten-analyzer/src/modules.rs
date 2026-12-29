@@ -76,6 +76,11 @@ impl ModuleRatchet {
     }
 
     pub fn write_file(&self, path: &Path) -> io::Result<()> {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
         let text = toml::to_string_pretty(self)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         fs::write(path, text)
@@ -107,6 +112,9 @@ pub fn analyze_modules(
             }
         }
         for adt in &c.adts {
+            if adt.is_test {
+                continue;
+            }
             item_by_crate_and_path.insert(
                 (c.crate_name.clone(), adt.def_path.clone()),
                 (c.crate_name.clone(), adt.module_path.clone()),
@@ -170,6 +178,9 @@ pub fn analyze_modules(
         }
 
         for adt in &c.adts {
+            if adt.is_test {
+                continue;
+            }
             crate_mods.insert(adt.module_path.clone());
             all_modules.insert(adt.module_path.clone());
             let span_lines = adt
@@ -201,7 +212,11 @@ pub fn analyze_modules(
         }
 
         let mod_list: Vec<String> = crate_mods.into_iter().collect();
-        let total_lines: usize = mod_lines.values().sum();
+        let total_lines: usize = if !c.files.is_empty() {
+            c.files.iter().map(|f| f.prod_sloc as usize).sum()
+        } else {
+            mod_lines.values().sum()
+        };
         let sccs = tarjan_sccs(&mod_list, &intra_edges);
 
         let mut cycles = Vec::new();
@@ -313,12 +328,29 @@ pub fn analyze_modules(
         let mut rules: Vec<DepRule> = Vec::new();
         for (name, cfg) in &config.components {
             let from_c = comp_idx[name.as_str()];
-            for dep in &cfg.allowed_deps {
-                if let Some(&to_c) = comp_idx.get(dep.as_str()) {
-                    rules.push(DepRule {
-                        from_comp: from_c,
-                        to_comp: to_c,
-                    });
+            if let Some(deps) = &cfg.allowed_deps {
+                for dep in deps {
+                    if let Some(&to_c) = comp_idx.get(dep.as_str()) {
+                        rules.push(DepRule {
+                            from_comp: from_c,
+                            to_comp: to_c,
+                        });
+                    } else {
+                        diagnostics.push(Diagnostic {
+                            rule: "TAU-M002".into(),
+                            severity: Severity::Error,
+                            claim_basis: ClaimBasis::CompilerMir,
+                            item: name.clone(),
+                            span: SourceSpan::default(),
+                            message: format!(
+                                "component `{name}` lists unknown component `{dep}` in `allowed_deps`"
+                            ),
+                            detail: Some(
+                                "declare `[components.<name>]` or fix the typo in `allowed_deps`"
+                                    .into(),
+                            ),
+                        });
+                    }
                 }
             }
         }
@@ -343,23 +375,34 @@ pub fn analyze_modules(
             }
         }
 
-        // Only enforce `allowed_deps` for components that explicitly declare
-        // `allowed_deps` OR when `require_component_coverage` / ratchet is active.
-        let any_allowed_deps = config
-            .components
-            .values()
-            .any(|c| !c.allowed_deps.is_empty());
+        // Selective component boundaries (#239):
+        // - `allowed_deps: Some(deps)` opts that component into `TAU-M002` via
+        //   Lean-proved `dep_allowed` (including `allowed_deps = []`).
+        // - `allowed_deps: None` (omitted) leaves outgoing edges unconstrained
+        //   unless `require_component_coverage = true` is explicitly enabled
+        //   alongside active boundary rules / ratchet.
+        // - Reserve `unclaimed_id = comp_names.len()` so a locked component
+        //   depending on an unclaimed module is still caught by `dep_allowed`.
+        let any_allowed_deps = config.components.values().any(|c| c.allowed_deps.is_some());
+        let boundary_active = any_allowed_deps || config.modules.ratchet_file.is_some();
+        let unclaimed_id = comp_names.len();
 
-        if any_allowed_deps || config.modules.ratchet_file.is_some() {
+        if boundary_active {
             for ((from_mod, to_mod), (count, span)) in &all_mod_edges {
-                let (Some(from_comp_name), Some(to_comp_name)) = (
-                    config.match_component(from_mod),
-                    config.match_component(to_mod),
-                ) else {
+                let Some(from_comp_name) = config.match_component(from_mod) else {
                     continue;
                 };
+                let from_cfg = &config.components[from_comp_name];
+                let enforce_from =
+                    from_cfg.allowed_deps.is_some() || config.modules.require_component_coverage;
+                if !enforce_from {
+                    continue;
+                }
                 let from_id = comp_idx[from_comp_name];
-                let to_id = comp_idx[to_comp_name];
+                let (to_id, to_comp_name) = match config.match_component(to_mod) {
+                    Some(name) => (comp_idx[name], name),
+                    None => (unclaimed_id, "<unclaimed>"),
+                };
                 // Call Lean-proved `tauten_analyzer_kernel::dep_allowed`!
                 if !dep_allowed(from_id, to_id, &rules) {
                     boundary_violations.push(BoundaryViolation {
@@ -375,12 +418,36 @@ pub fn analyze_modules(
         }
 
         // Apply optional shrink-only ratchet (#193 #3).
-        let ratchet = config
+        let ratchet = match config
             .modules
             .ratchet_file
             .as_ref()
             .and_then(|rel| repo_root.map(|r| r.join(rel)))
-            .and_then(|p| ModuleRatchet::load_file(&p).ok());
+        {
+            None => None,
+            Some(path) => match ModuleRatchet::load_file(&path) {
+                Ok(r) => Some(r),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+                Err(e) => {
+                    diagnostics.push(Diagnostic {
+                        rule: "TAU-M002".into(),
+                        severity: Severity::Error,
+                        claim_basis: ClaimBasis::CompilerMir,
+                        item: path.display().to_string(),
+                        span: SourceSpan::default(),
+                        message: format!(
+                            "failed to parse module ratchet file `{}`: {e}",
+                            path.display()
+                        ),
+                        detail: Some(
+                            "fix or regenerate the ratchet file with `cargo tauten modules --write-ratchet`"
+                                .into(),
+                        ),
+                    });
+                    None
+                }
+            },
+        };
 
         let mut actual_counts: BTreeMap<String, &BoundaryViolation> = BTreeMap::new();
         for v in &boundary_violations {
@@ -401,10 +468,17 @@ pub fn analyze_modules(
                             "component `{}` (`{}`) may not depend on `{}` (`{}`) ({} reference(s))",
                             v.from_component, v.from_module, v.to_component, v.to_module, v.count
                         ),
-                        detail: Some(format!(
-                            "remove the dependency or allow `{}` in `[components.{}].allowed_deps`",
-                            v.to_component, v.from_component
-                        )),
+                        detail: Some(if v.to_component == "<unclaimed>" {
+                            format!(
+                                "remove the dependency or claim `{}` in a `[components.<name>]` entry and allow it in `[components.{}].allowed_deps`",
+                                v.to_module, v.from_component
+                            )
+                        } else {
+                            format!(
+                                "remove the dependency or allow `{}` in `[components.{}].allowed_deps`",
+                                v.to_component, v.from_component
+                            )
+                        }),
                     });
                 }
             }

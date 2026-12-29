@@ -9,6 +9,7 @@ extern crate rustc_span;
 
 mod extract;
 mod pure_lean;
+mod structure_extract;
 
 use std::env;
 use std::path::PathBuf;

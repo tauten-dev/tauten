@@ -504,30 +504,79 @@ pub fn derive_conform(input: TokenStream) -> TokenStream {
     .into()
 }
 
-/// Pass-through marker attributes recognized by `tauten-driver` (`#212`–`#214`, `#140`).
-/// Each expands to `#[doc(hidden)]` or preserves the item untouched while
-/// recording a tool/doc marker.
+/// Helper for marker proc-macro attributes preserved through macro expansion
+/// into `tauten-driver`'s `after_analysis` pass (`#236`).
+///
+/// Uses `#[cfg_attr(not(doc), doc(alias = "tauten::<name>"))]`:
+/// - Stable Rust (zero unstable features, zero `unexpected_cfgs` warnings).
+/// - Never interferes with `#[deny(missing_docs)]` or `clippy::doc_markdown`.
+/// - Stripped under `cargo doc` so `rustdoc` search indices stay clean.
+/// - For `impl` blocks (where `#[doc(alias = ...)]` is disallowed by `E0786`),
+///   propagates the marker onto every inner method/const item instead.
+fn expand_marker(
+    name: &'static str,
+    adt_only: bool,
+    attr: TokenStream,
+    item: TokenStream,
+) -> TokenStream {
+    if !attr.is_empty() {
+        let msg = format!("#[tauten::{name}] does not accept arguments");
+        return syn::Error::new(proc_macro2::Span::call_site(), msg)
+            .to_compile_error()
+            .into();
+    }
+    let tag = format!("tauten::{name}");
+    if adt_only && syn::parse::<DeriveInput>(item.clone()).is_err() {
+        let msg = format!(
+            "#[tauten::{name}] can only be applied to a `struct`, `enum`, or `union` definition"
+        );
+        return syn::Error::new(proc_macro2::Span::call_site(), msg)
+            .to_compile_error()
+            .into();
+    }
+    if !adt_only && let Ok(mut imp) = syn::parse::<syn::ItemImpl>(item.clone()) {
+        let marker_attr: syn::Attribute = syn::parse_quote! {
+            #[cfg_attr(not(doc), doc(alias = #tag))]
+        };
+        for inner in &mut imp.items {
+            match inner {
+                syn::ImplItem::Fn(f) => f.attrs.push(marker_attr.clone()),
+                syn::ImplItem::Const(c) => c.attrs.push(marker_attr.clone()),
+                _ => {}
+            }
+        }
+        return quote!(#imp).into();
+    }
+    let item2: TokenStream2 = item.into();
+    quote! {
+        #[cfg_attr(not(doc), doc(alias = #tag))]
+        #item2
+    }
+    .into()
+}
+
+/// Marker attributes preserved for `tauten-driver` (`#212`–`#214`, `#140`, `#236`).
 #[proc_macro_attribute]
-pub fn startup(_attr: TokenStream, item: TokenStream) -> TokenStream {
-    item
+pub fn startup(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_marker("startup", false, attr, item)
 }
 
 #[proc_macro_attribute]
-pub fn must_finish(_attr: TokenStream, item: TokenStream) -> TokenStream {
-    item
+pub fn must_finish(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_marker("must_finish", true, attr, item)
 }
 
 #[proc_macro_attribute]
-pub fn non_suspendable(_attr: TokenStream, item: TokenStream) -> TokenStream {
-    item
+pub fn non_suspendable(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_marker("non_suspendable", true, attr, item)
 }
 
 #[proc_macro_attribute]
-pub fn persisted(_attr: TokenStream, item: TokenStream) -> TokenStream {
-    item
+pub fn persisted(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_marker("persisted", true, attr, item)
 }
 
 #[proc_macro_attribute]
-pub fn pure(_attr: TokenStream, item: TokenStream) -> TokenStream {
-    item
+pub fn pure(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_marker("pure", false, attr, item)
 }

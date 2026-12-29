@@ -129,7 +129,14 @@ fn cli_supports_version_and_subcommand_help() {
         );
     }
 
-    for sub in ["check", "init", "proofs", "emit-lean", "modules"] {
+    for sub in [
+        "check",
+        "init",
+        "proofs",
+        "emit-lean",
+        "modules",
+        "structure",
+    ] {
         let out = Command::new(cargo_tauten)
             .args(["tauten", sub, "--help"])
             .output()

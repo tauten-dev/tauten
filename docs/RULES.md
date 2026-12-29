@@ -22,3 +22,8 @@ claim basis:
 | `TAU-M001` | warning | heuristic | Large intra-crate module dependency cycle (with smallest breaking edges) |
 | `TAU-M002` | error | proved-under-assumptions | Cross-component dependency violation (`dep_allowed`) or stale shrink-only ratchet |
 | `TAU-M003` | error | compiler-mir | Unclaimed non-test module when `require_component_coverage = true` |
+| `TAU-C001` | error / warning | compiler-mir | Function Sonar cognitive complexity exceeds `[structure].max_cognitive_complexity` (inline closures roll up at `nesting + 1`; `?`/`.await` add `+0`) |
+| `TAU-C002` | error / warning | compiler-mir | Function control-flow nesting depth exceeds `[structure].max_nesting_depth` |
+| `TAU-C003` | error / warning | compiler-mir | File non-test production SLOC exceeds `[structure].max_file_prod_sloc` (with declarative-table exemptions) |
+| `TAU-C004` | error / warning | compiler-mir | ADT surface budget exceeded (`max_struct_fields`, `max_enum_variants`, or split-invariant `max_inherent_methods`) |
+| `TAU-U004` | error / warning | compiler-mir | Macro-aware production `panic!`/`unreachable!`/`todo!`/`unimplemented!`/`.unwrap()`/`.expect()` outside `#[tauten::startup]` |

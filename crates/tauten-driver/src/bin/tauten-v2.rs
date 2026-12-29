@@ -66,7 +66,8 @@ struct CommonOpts {
     update: bool,
     check_record: bool,
     lock_path: Option<PathBuf>,
-    write_ratchet: Option<PathBuf>,
+    write_ratchet: Option<Option<PathBuf>>,
+    top: usize,
     extra_cargo: Vec<String>,
 }
 
@@ -89,6 +90,7 @@ impl CommonOpts {
             check_record: false,
             lock_path: None,
             write_ratchet: None,
+            top: 20,
             extra_cargo: Vec::new(),
         };
         let mut i = 0;
@@ -141,10 +143,21 @@ impl CommonOpts {
                     }
                 }
                 "--write-ratchet" => {
+                    if let Some(next) = args.get(i + 1)
+                        && !next.starts_with('-')
+                    {
+                        i += 1;
+                        opts.write_ratchet = Some(Some(PathBuf::from(next)));
+                    } else {
+                        opts.write_ratchet = Some(None);
+                    }
+                }
+                "--top" => {
                     i += 1;
-                    opts.write_ratchet = Some(PathBuf::from(
-                        args.get(i).ok_or("--write-ratchet requires a value")?,
-                    ));
+                    let raw = args.get(i).ok_or("--top requires a positive integer")?;
+                    opts.top = raw
+                        .parse::<usize>()
+                        .map_err(|_| format!("--top requires a positive integer (got `{raw}`)"))?;
                 }
                 "--all-targets" => opts.all_targets = true,
                 "--no-extract" => opts.no_extract = true,
@@ -307,7 +320,8 @@ fn usage() {
            audit      Transitive unsafe and extern \"C\" reachability audit (Sovel A40/A43)\n\
            effects    Bottom-up effect/capability propagation (--lock [PATH], --record)\n\
            persisted  Transitive persisted ADT shape lock (#140, --record)\n\
-           modules    Intra-crate module cycles & component boundaries (#193, --write-ratchet PATH)\n\
+           modules    Intra-crate module cycles & component boundaries (#193, --write-ratchet [PATH])\n\
+           structure  HIR/MIR structural health & complexity hotspots (#240, --top N, --write-ratchet [PATH])\n\
            emit-lean  Emit idiomatic OCaml-style Lean 4 for pure value-oriented Rust (#218)\n\
            init       Infer workspace effects and generate starter tauten.v2.toml (--write, --force)\n\
            proofs     Run proofs/gate.sh (or --script PATH) and verify calibration summary\n\
@@ -640,15 +654,19 @@ fn main() -> ExitCode {
                 Err(code) => return code,
             };
             let report = analyze_workspace(&crates, &config, Some(&root));
-            if let Some(ratchet_path) = &opts.write_ratchet {
+            if let Some(maybe_path) = &opts.write_ratchet {
                 let mut ratchet = ModuleRatchet::default();
                 for v in &report.modules.boundary_violations {
                     ratchet
                         .violations
                         .insert(format!("{} -> {}", v.from_module, v.to_module), v.count);
                 }
+                let ratchet_path = maybe_path
+                    .clone()
+                    .or_else(|| config.modules.ratchet_file.as_ref().map(PathBuf::from))
+                    .unwrap_or_else(|| PathBuf::from("tauten-modules-ratchet.toml"));
                 let full = if ratchet_path.is_absolute() {
-                    ratchet_path.clone()
+                    ratchet_path
                 } else {
                     root.join(ratchet_path)
                 };
@@ -714,6 +732,162 @@ fn main() -> ExitCode {
                 }
             }
             if mod_errors.is_empty() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+
+        "structure" => {
+            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+                Ok(v) => v,
+                Err(code) => return code,
+            };
+            let report = analyze_workspace(&crates, &config, Some(&root));
+            if let Some(maybe_path) = &opts.write_ratchet {
+                let ratchet = report.structure.build_ratchet(&config.structure);
+                let ratchet_path = maybe_path
+                    .clone()
+                    .or_else(|| config.structure.ratchet_file.as_ref().map(PathBuf::from))
+                    .unwrap_or_else(|| PathBuf::from("tauten-structure-ratchet.toml"));
+                let full = if ratchet_path.is_absolute() {
+                    ratchet_path
+                } else {
+                    root.join(ratchet_path)
+                };
+                if let Err(e) = ratchet.write_file(&full) {
+                    eprintln!(
+                        "tauten-v2 structure: failed to write {}: {e}",
+                        full.display()
+                    );
+                    return ExitCode::FAILURE;
+                }
+                println!(
+                    "tauten-v2 structure: wrote shrink-only ratchet to {} (cog={}, nesting={}, files={}, adts={}, panics={})",
+                    full.display(),
+                    ratchet.cognitive_complexity.len(),
+                    ratchet.nesting_depth.len(),
+                    ratchet.file_prod_sloc.len(),
+                    ratchet.adts.len(),
+                    ratchet.panics.len(),
+                );
+                return ExitCode::SUCCESS;
+            }
+
+            let struct_diags: Vec<&Diagnostic> = report
+                .diagnostics
+                .iter()
+                .filter(|d| d.rule.starts_with("TAU-C") || d.rule == "TAU-U004")
+                .collect();
+            let struct_errors = struct_diags
+                .iter()
+                .filter(|d| d.severity == Severity::Error)
+                .count();
+
+            if opts.json {
+                let payload = serde_json::json!({
+                    "structure": report.structure,
+                    "diagnostics": struct_diags,
+                });
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&payload).unwrap_or_default()
+                );
+            } else {
+                let s = &report.structure.summary;
+                let top = opts.top;
+                println!(
+                    "tauten-v2 structure: {} file(s), {} prod SLOC ({} test SLOC), peak cog={}, peak nesting={}, peak struct fields={}, peak enum variants={}, peak inherent methods={}, {} prod panic site(s)",
+                    s.total_files,
+                    s.total_prod_sloc,
+                    s.total_test_sloc,
+                    s.max_cognitive_complexity,
+                    s.max_nesting_depth,
+                    s.max_struct_fields,
+                    s.max_enum_variants,
+                    s.max_inherent_methods,
+                    s.total_panic_sites,
+                );
+
+                if !report.structure.files.is_empty() && top > 0 {
+                    println!(
+                        "\nHotspot files (top {}):",
+                        top.min(report.structure.files.len())
+                    );
+                    println!(
+                        "  {:>6} {:>6} {:>5} {:>6} {:>7}  file",
+                        "prod", "test", "items", "cog", "cog/100"
+                    );
+                    for f in report.structure.files.iter().take(top) {
+                        println!(
+                            "  {:>6} {:>6} {:>5} {:>6} {:>7.1}  {}",
+                            f.prod_sloc,
+                            f.test_sloc,
+                            f.prod_items,
+                            f.total_cognitive,
+                            f.cognitive_per_100_sloc,
+                            f.file
+                        );
+                    }
+                }
+
+                if !report.structure.functions.is_empty() && top > 0 {
+                    println!(
+                        "\nHotspot functions (top {}):",
+                        top.min(report.structure.functions.len())
+                    );
+                    println!(
+                        "  {:>5} {:>5} {:>5} {:>5}  function [location]",
+                        "cog", "cyc", "nest", "sloc"
+                    );
+                    for f in report.structure.functions.iter().take(top) {
+                        let loc = if f.span.file.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" [{}:{}]", f.span.file, f.span.line)
+                        };
+                        println!(
+                            "  {:>5} {:>5} {:>5} {:>5}  {}{}",
+                            f.cognitive_complexity,
+                            f.cyclomatic_complexity,
+                            f.max_nesting,
+                            f.sloc,
+                            f.def_path,
+                            loc
+                        );
+                    }
+                }
+
+                if !report.structure.adts.is_empty() && top > 0 {
+                    println!(
+                        "\nHigh-surface ADTs (top {}):",
+                        top.min(report.structure.adts.len())
+                    );
+                    println!(
+                        "  {:>7} {:>6} {:>8} {:>7}  adt [location]",
+                        "kind", "fields", "variants", "methods"
+                    );
+                    for a in report.structure.adts.iter().take(top) {
+                        let loc = if a.span.file.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" [{}:{}]", a.span.file, a.span.line)
+                        };
+                        println!(
+                            "  {:>7} {:>6} {:>8} {:>7}  {}{}",
+                            a.kind, a.fields, a.variants, a.inherent_methods, a.def_path, loc
+                        );
+                    }
+                }
+
+                if !struct_diags.is_empty() {
+                    println!();
+                    for d in &struct_diags {
+                        print_diagnostic(d);
+                    }
+                }
+            }
+            if struct_errors == 0 {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
@@ -875,7 +1049,25 @@ fn main() -> ExitCode {
             out.push_str("deny_extern_c_unwind = true\n\n");
             out.push_str("[modules]\n");
             out.push_str("cycle_warn_lines = 10000\n");
-            out.push_str("cycle_warn_share = 0.50\n");
+            out.push_str("cycle_warn_share = 0.50\n\n");
+            let ss = &report.structure.summary;
+            out.push_str(&format!(
+                "# Optional structural health budgets (observed peaks: file_prod_sloc={}, cog={}, nesting={}, struct_fields={}, enum_variants={}, inherent_methods={}, prod_panics={}).\n",
+                ss.max_file_prod_sloc,
+                ss.max_cognitive_complexity,
+                ss.max_nesting_depth,
+                ss.max_struct_fields,
+                ss.max_enum_variants,
+                ss.max_inherent_methods,
+                ss.total_panic_sites,
+            ));
+            out.push_str("# [structure]\n");
+            out.push_str("# max_cognitive_complexity = 25\n");
+            out.push_str("# max_nesting_depth = 4\n");
+            out.push_str("# max_file_prod_sloc = 500\n");
+            out.push_str("# max_inherent_methods = 30\n");
+            out.push_str("# deny_panics = true\n");
+            out.push_str("# ratchet_file = \"tauten-structure-ratchet.toml\"\n");
 
             if opts.write {
                 let dest = opts

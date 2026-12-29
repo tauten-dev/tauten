@@ -329,3 +329,225 @@ pub mod beta {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn marker_proc_macros_survive_into_after_analysis_without_toml_duplication() {
+    // #236: #[tauten::must_finish], #[tauten::startup], #[tauten::persisted],
+    // #[tauten::non_suspendable], and #[tauten::pure] must survive macro expansion
+    // into tauten-driver's after_analysis without duplicating them in tauten.toml.
+    let dir = scratch_dir("markers");
+    let workspace_tauten = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .join("tauten");
+    fs::write(
+        dir.join("Cargo.toml"),
+        format!(
+            r#"[package]
+name = "marker_fixture"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tauten = {{ path = "{}" }}
+"#,
+            workspace_tauten.display()
+        ),
+    )
+    .unwrap();
+
+    fs::write(
+        dir.join("src/lib.rs"),
+        r#"
+#[tauten::must_finish]
+pub struct LinearTx(pub u32);
+impl Drop for LinearTx {
+    fn drop(&mut self) {}
+}
+impl LinearTx {
+    pub fn commit(self) {
+        core::mem::forget(self);
+    }
+}
+
+#[tauten::non_suspendable]
+pub struct CustomGuard(pub u32);
+
+#[tauten::persisted]
+pub struct SavedState {
+    pub version: u32,
+}
+
+#[tauten::pure]
+pub fn pure_add(a: u32, b: u32) -> u32 {
+    a.saturating_add(b)
+}
+
+#[tauten::pure]
+pub fn impure_marked_pure() -> std::io::Result<()> {
+    std::fs::write("/tmp/pure-violation", b"no")
+}
+
+#[tauten::pure]
+impl SavedState {
+    pub fn next_version(&self) -> u32 {
+        self.version.saturating_add(1)
+    }
+}
+
+#[tauten::startup]
+pub fn boot() -> tauten::cap::WallClock {
+    tauten::cap::WallClock::system()
+}
+
+pub fn sneaky_mint() -> tauten::cap::WallClock {
+    tauten::cap::WallClock::system()
+}
+
+pub fn leak_tx() {
+    let _tx = LinearTx(1);
+}
+
+pub async fn yield_once() {}
+
+pub async fn bad_await_custom_guard() {
+    let g = CustomGuard(7);
+    yield_once().await;
+    let _ = g.0;
+}
+"#,
+    )
+    .unwrap();
+
+    let crates = extract_fixture(&dir);
+    let cf = crates
+        .iter()
+        .find(|c| c.crate_name == "marker_fixture")
+        .expect("marker_fixture facts");
+
+    // Verify all 5 marker attributes survived into CrateFacts.
+    let tx_adt = cf
+        .adts
+        .iter()
+        .find(|a| a.def_path == "marker_fixture::LinearTx")
+        .expect("LinearTx ADT");
+    assert!(
+        tx_adt.attrs.iter().any(|a| a == "tauten::must_finish"),
+        "expected tauten::must_finish on LinearTx, got {:?}",
+        tx_adt.attrs
+    );
+    let guard_adt = cf
+        .adts
+        .iter()
+        .find(|a| a.def_path == "marker_fixture::CustomGuard")
+        .expect("CustomGuard ADT");
+    assert!(
+        guard_adt
+            .attrs
+            .iter()
+            .any(|a| a == "tauten::non_suspendable"),
+        "expected tauten::non_suspendable on CustomGuard, got {:?}",
+        guard_adt.attrs
+    );
+    let saved_adt = cf
+        .adts
+        .iter()
+        .find(|a| a.def_path == "marker_fixture::SavedState")
+        .expect("SavedState ADT");
+    assert!(
+        saved_adt.attrs.iter().any(|a| a == "tauten::persisted"),
+        "expected tauten::persisted on SavedState, got {:?}",
+        saved_adt.attrs
+    );
+    let boot_fn = cf
+        .items
+        .iter()
+        .find(|i| i.def_path == "marker_fixture::boot")
+        .expect("boot item");
+    assert!(
+        boot_fn.attrs.iter().any(|a| a == "tauten::startup"),
+        "expected tauten::startup on boot, got {:?}",
+        boot_fn.attrs
+    );
+    let pure_fn = cf
+        .items
+        .iter()
+        .find(|i| i.def_path == "marker_fixture::pure_add")
+        .expect("pure_add item");
+    assert!(
+        pure_fn.attrs.iter().any(|a| a == "tauten::pure"),
+        "expected tauten::pure on pure_add, got {:?}",
+        pure_fn.attrs
+    );
+    let impl_pure = cf
+        .items
+        .iter()
+        .find(|i| i.def_path == "marker_fixture::SavedState::next_version")
+        .expect("SavedState::next_version item");
+    assert!(
+        impl_pure.attrs.iter().any(|a| a == "tauten::pure"),
+        "expected tauten::pure propagated onto impl method, got {:?}",
+        impl_pure.attrs
+    );
+
+    // Zero TOML config: all rules must fire purely from #[tauten::*] attributes!
+    let report = analyze_workspace(&crates, &V2Config::default(), Some(&dir));
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.rule == "TAU-R006" && d.item == "marker_fixture::leak_tx"),
+        "expected TAU-R006 from #[tauten::must_finish]: {:?}",
+        report.diagnostics
+    );
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.rule == "TAU-A008" && d.item.contains("bad_await_custom_guard")),
+        "expected TAU-A008 from #[tauten::non_suspendable]: {:?}",
+        report.diagnostics
+    );
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.rule == "TAU-S050" && d.item == "marker_fixture::sneaky_mint"),
+        "expected TAU-S050 on sneaky_mint from #[tauten::startup]: {:?}",
+        report.diagnostics
+    );
+    assert!(
+        !report
+            .diagnostics
+            .iter()
+            .any(|d| d.rule == "TAU-S050" && d.item == "marker_fixture::boot"),
+        "boot marked #[tauten::startup] must not trigger TAU-S050: {:?}",
+        report.diagnostics
+    );
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.rule == "TAU-E001" && d.item == "marker_fixture::impure_marked_pure"),
+        "expected TAU-E001 on impure #[tauten::pure] item with zero TOML: {:?}",
+        report.diagnostics
+    );
+    assert!(
+        !report
+            .diagnostics
+            .iter()
+            .any(|d| d.rule == "TAU-E001" && d.item == "marker_fixture::pure_add"),
+        "clean #[tauten::pure] item must not trigger TAU-E001: {:?}",
+        report.diagnostics
+    );
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.rule == "TAU-P001" && d.item == "marker_fixture::SavedState"),
+        "expected TAU-P001 from #[tauten::persisted]: {:?}",
+        report.diagnostics
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}

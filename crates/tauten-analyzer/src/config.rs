@@ -20,6 +20,7 @@ pub struct V2Config {
     pub startup: StartupConfig,
     pub persisted: PersistedConfig,
     pub modules: ModulesConfig,
+    pub structure: StructureConfig,
 }
 
 /// A named architectural component matching crates or intra-crate module paths.
@@ -36,8 +37,18 @@ pub struct ComponentConfig {
     pub effects: Vec<String>,
     /// Orthogonal escape hatch permitting `unsafe` inside this component.
     pub allow_unsafe: bool,
-    /// Other component names this component is permitted to depend on.
-    pub allowed_deps: Vec<String>,
+    /// Optional list of other component names this component is permitted to
+    /// depend on (`TAU-M002`).
+    ///
+    /// - `None` (omitted): this component does not opt into outgoing `TAU-M002`
+    ///   boundary checks unless `modules.require_component_coverage = true`
+    ///   with boundary checking active.
+    /// - `Some(vec![])` (`allowed_deps = []`): strictly forbids all
+    ///   cross-component dependencies from this component.
+    /// - `Some(deps)`: permits only intra-component edges and edges targeting
+    ///   the listed components.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_deps: Option<Vec<String>>,
 }
 
 /// Configuration for Sovel MIR protocol checks (`#213`).
@@ -135,6 +146,157 @@ impl Default for ModulesConfig {
             cycle_warn_share: 0.50,
             require_component_coverage: false,
             ratchet_file: None,
+        }
+    }
+}
+
+/// Configuration for compiler-native HIR/MIR structural health & complexity checks (`#240`).
+///
+/// All numeric thresholds default to `None` and `deny_panics` defaults to `false`
+/// so zero-config `cargo tauten check` stays 100% backwards-compatible.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StructureConfig {
+    /// Emit `Severity::Warning` (`heuristic`) instead of `Severity::Error` (`compiler-mir`).
+    pub warn_only: bool,
+    /// `TAU-C001`: max Sonar cognitive complexity per production function/method.
+    pub max_cognitive_complexity: Option<u32>,
+    /// `TAU-C002`: max control-flow nesting depth per production function/method.
+    pub max_nesting_depth: Option<u16>,
+    /// `TAU-C003`: max non-test production SLOC per file.
+    pub max_file_prod_sloc: Option<u32>,
+    /// Auto-exempt files from `TAU-C003` when `total_cognitive <= declarative_file_max_cognitive`.
+    pub declarative_file_max_cognitive: u32,
+    /// `TAU-C004`: max fields on any production `struct` or `union`.
+    pub max_struct_fields: Option<u32>,
+    /// `TAU-C004`: max variants on any production `enum`.
+    pub max_enum_variants: Option<u32>,
+    /// `TAU-C004`: max split-invariant inherent methods across all `impl Type` blocks.
+    pub max_inherent_methods: Option<u32>,
+    /// `TAU-U004`: deny explicit panics / `.unwrap()` / `.expect()` in production code.
+    pub deny_panics: bool,
+    /// When `deny_panics = true`, allow `.expect()` / `.expect_err()`.
+    pub allow_expect: bool,
+    /// When `deny_panics = true`, also flag `Index::index` / `IndexMut::index_mut`
+    /// trait method calls (does not cover primitive MIR `ProjectionElem::Index`).
+    pub deny_indexing: bool,
+    /// File path patterns excluded from all structural health checks.
+    pub exclude_files: Vec<String>,
+    /// File path patterns exempted from `TAU-C003` (declarative data tables).
+    pub declarative_files: Vec<String>,
+    /// Canonical ADT path patterns exempted from `TAU-C004`.
+    pub exempt_adts: Vec<String>,
+    /// Optional shrink-only structural ratchet TOML file path (relative to repo root).
+    pub ratchet_file: Option<String>,
+    /// Inline shrink-only structural ratchet overrides in `tauten.toml`.
+    pub ratchet: StructureRatchet,
+}
+
+impl Default for StructureConfig {
+    fn default() -> Self {
+        Self {
+            warn_only: false,
+            max_cognitive_complexity: None,
+            max_nesting_depth: None,
+            max_file_prod_sloc: None,
+            declarative_file_max_cognitive: 10,
+            max_struct_fields: None,
+            max_enum_variants: None,
+            max_inherent_methods: None,
+            deny_panics: false,
+            allow_expect: false,
+            deny_indexing: false,
+            exclude_files: Vec::new(),
+            declarative_files: Vec::new(),
+            exempt_adts: Vec::new(),
+            ratchet_file: None,
+            ratchet: StructureRatchet::default(),
+        }
+    }
+}
+
+/// Shrink-only structural health ratchet baseline (`#240`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StructureRatchet {
+    /// Per-function/method max allowed cognitive complexity (`TAU-C001`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cognitive_complexity: BTreeMap<String, u32>,
+    /// Per-function/method max allowed control-flow nesting depth (`TAU-C002`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub nesting_depth: BTreeMap<String, u16>,
+    /// Per-file max allowed non-test production SLOC (`TAU-C003`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub file_prod_sloc: BTreeMap<String, u32>,
+    /// Per-ADT surface caps (`TAU-C004`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub adts: BTreeMap<String, AdtRatchetEntry>,
+    /// Per-function/method max allowed panic/unwrap sites (`TAU-U004`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub panics: BTreeMap<String, usize>,
+}
+
+/// Per-ADT shrink-only surface budget override (`TAU-C004`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AdtRatchetEntry {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fields: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variants: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inherent_methods: Option<u32>,
+}
+
+impl StructureRatchet {
+    pub fn is_empty(&self) -> bool {
+        self.cognitive_complexity.is_empty()
+            && self.nesting_depth.is_empty()
+            && self.file_prod_sloc.is_empty()
+            && self.adts.is_empty()
+            && self.panics.is_empty()
+    }
+
+    pub fn load_file(path: &Path) -> io::Result<Self> {
+        let text = fs::read_to_string(path)?;
+        toml::from_str(&text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+    }
+
+    pub fn write_file(&self, path: &Path) -> io::Result<()> {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let text = toml::to_string_pretty(self)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        fs::write(path, text)
+    }
+
+    pub fn merge_from(&mut self, other: &Self) {
+        for (k, &v) in &other.cognitive_complexity {
+            self.cognitive_complexity.insert(k.clone(), v);
+        }
+        for (k, &v) in &other.nesting_depth {
+            self.nesting_depth.insert(k.clone(), v);
+        }
+        for (k, &v) in &other.file_prod_sloc {
+            self.file_prod_sloc.insert(k.clone(), v);
+        }
+        for (k, v) in &other.adts {
+            let entry = self.adts.entry(k.clone()).or_default();
+            if v.fields.is_some() {
+                entry.fields = v.fields;
+            }
+            if v.variants.is_some() {
+                entry.variants = v.variants;
+            }
+            if v.inherent_methods.is_some() {
+                entry.inherent_methods = v.inherent_methods;
+            }
+        }
+        for (k, &v) in &other.panics {
+            self.panics.insert(k.clone(), v);
         }
     }
 }
