@@ -1,17 +1,25 @@
-//! Narrow startup boundary (`#[tauten::startup]`) and anti-forging checks (`#214`).
+//! Narrow startup boundary (`#[tauten::startup]`), per-component & ratcheted
+//! `strict_ambient` (`#214`, `#242`, `#243`), and anti-forging checks.
 //!
 //! - `TAU-S051` (`Sovel A50`): bans test/mock capability constructors
 //!   (`ManualClock::at`, `Env::from_pairs`, `Mock*`, `test_support::*`,
 //!   `tauten::cap::testing::*`) in non-test production code.
-//! - `TAU-S050` (`Sovel A54/A62`): when a startup boundary is active, ensures
-//!   narrow capabilities (and optionally raw ambient stdlib authority) are only
-//!   minted inside `#[tauten::startup]` / declared `entry` items.
+//! - `TAU-S050` (`Sovel A54/A62`): ensures narrow capabilities (and ambient
+//!   stdlib/tokio authority under global or per-component `strict_ambient`,
+//!   optionally ratcheted via Lean-proved `tauten_analyzer_kernel::ratchet_check`)
+//!   are only minted inside `#[tauten::startup]` / declared `entry` items.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io;
+use std::path::Path;
 
-use tauten_facts::CrateFacts;
+use serde::{Deserialize, Serialize};
+use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
+use tauten_facts::{CrateFacts, SourceSpan};
 
 use crate::config::V2Config;
+use crate::effects::is_pure_net_value_type;
 use crate::{ClaimBasis, Diagnostic, Severity};
 
 /// Known test/mock capability constructors forbidden in production (`A50`).
@@ -44,17 +52,65 @@ const CAPABILITY_MINTERS: &[&str] = &[
     "::Authority::acquire",
 ];
 
-/// Raw ambient authority entrypoints checked when `startup.strict_ambient = true`.
+/// Raw ambient authority entrypoints checked when `strict_ambient` is active (`#243`).
 const AMBIENT_PREFIXES: &[&str] = &[
     "std::fs::",
+    "tokio::fs::",
     "std::net::",
+    "tokio::net::",
     "std::env::var",
     "std::env::vars",
     "std::env::args",
     "std::process::Command::new",
+    "tokio::process::Command::new",
     "std::time::SystemTime::now",
     "std::time::Instant::now",
 ];
+
+/// One ambient authority call site observed outside `#[tauten::startup]` (`#243`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AmbientSite {
+    pub item: String,
+    pub component: Option<String>,
+    pub callee: String,
+    pub suggested_cap: String,
+    pub enforced: bool,
+    pub span: SourceSpan,
+}
+
+/// Summary report of ambient authority and startup boundary findings (`#243`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct StartupReport {
+    pub startup_entries: Vec<String>,
+    pub ambient_sites: Vec<AmbientSite>,
+    /// Per-item count of ambient sites inside `strict_ambient`-enforced scopes.
+    pub enforced_ambient_by_item: BTreeMap<String, u32>,
+}
+
+/// Shrink-only baseline of ambient authority counts per item (`tauten-startup-ratchet.toml`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StartupRatchet {
+    pub ambient: BTreeMap<String, u32>,
+}
+
+impl StartupRatchet {
+    pub fn load_file(path: &Path) -> io::Result<Self> {
+        let text = fs::read_to_string(path)?;
+        toml::from_str(&text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+    }
+
+    pub fn write_file(&self, path: &Path) -> io::Result<()> {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let text = toml::to_string_pretty(self)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        fs::write(path, text)
+    }
+}
 
 fn has_startup_attr(attrs: &[String]) -> bool {
     attrs
@@ -72,12 +128,64 @@ fn is_capability_minter(callee: &str) -> bool {
         .any(|pat| callee == *pat || callee.ends_with(pat))
 }
 
-fn is_ambient_authority(callee: &str) -> bool {
+/// Returns `true` for raw ambient I/O / clock / env / process calls (`#243`),
+/// explicitly excluding pure `std::net` / `core::net` value types like `IpAddr`
+/// and `SocketAddr`.
+pub fn is_ambient_authority(callee: &str) -> bool {
+    if is_pure_net_value_type(callee) {
+        return false;
+    }
     AMBIENT_PREFIXES.iter().any(|p| callee.starts_with(p))
 }
 
-/// Run `TAU-S050` and `TAU-S051` checks over the Fact Graph.
-pub fn analyze_startup(crates: &[CrateFacts], config: &V2Config) -> Vec<Diagnostic> {
+/// Suggest the concrete `tauten::cap` replacement for an ambient call (`#244`).
+pub fn suggest_capability_for(callee: &str) -> &'static str {
+    if callee.starts_with("std::fs::") || callee.starts_with("tokio::fs::") {
+        let lower = callee.to_ascii_lowercase();
+        if lower.contains("write")
+            || lower.contains("create")
+            || lower.contains("remove")
+            || lower.contains("rename")
+            || lower.contains("copy")
+            || lower.contains("truncate")
+            || lower.contains("openoptions")
+        {
+            "tauten::cap::WriteDir (or tauten::durable::publish_atomic)"
+        } else {
+            "tauten::cap::ReadDir"
+        }
+    } else if callee.starts_with("std::net::") || callee.starts_with("tokio::net::") {
+        "tauten::cap::HttpEndpoint"
+    } else if callee.starts_with("std::time::SystemTime") {
+        "tauten::cap::WallClock (and SharedManualClock in tests)"
+    } else if callee.starts_with("std::time::Instant") {
+        "tauten::cap::MonotonicClock"
+    } else if callee.starts_with("std::process::") || callee.starts_with("tokio::process::") {
+        "tauten::cap::Subprocess"
+    } else if callee.starts_with("std::env::") {
+        "read config/env once in `#[tauten::startup]` and pass typed values"
+    } else {
+        "tauten::cap::{ReadDir, WriteDir, HttpEndpoint, WallClock, Subprocess}"
+    }
+}
+
+/// Compute a shrink-only `StartupRatchet` from the current `StartupReport`.
+pub fn compute_startup_ratchet(report: &StartupReport) -> StartupRatchet {
+    let mut ratchet = StartupRatchet::default();
+    for (item, &count) in &report.enforced_ambient_by_item {
+        if count > 0 {
+            ratchet.ambient.insert(item.clone(), count);
+        }
+    }
+    ratchet
+}
+
+/// Run `TAU-S050` and `TAU-S051` checks over the Fact Graph (`#214`, `#242`, `#243`).
+pub fn analyze_startup(
+    crates: &[CrateFacts],
+    config: &V2Config,
+    repo_root: Option<&Path>,
+) -> (StartupReport, Vec<Diagnostic>) {
     let mut startup_entries: BTreeSet<String> = config.startup.entry.iter().cloned().collect();
     for c in crates {
         for item in &c.items {
@@ -87,8 +195,16 @@ pub fn analyze_startup(crates: &[CrateFacts], config: &V2Config) -> Vec<Diagnost
         }
     }
 
-    let enforce_boundary = config.startup.enabled || !startup_entries.is_empty();
+    let any_comp_strict = config
+        .components
+        .values()
+        .any(|c| c.strict_ambient == Some(true));
+    let enforce_boundary =
+        config.startup.enabled || !startup_entries.is_empty() || any_comp_strict;
+
     let mut diagnostics = Vec::new();
+    let mut ambient_sites = Vec::new();
+    let mut enforced_sites_by_item: BTreeMap<String, Vec<AmbientSite>> = BTreeMap::new();
 
     for c in crates {
         // Never flag internal implementations inside the `tauten` capability crate itself.
@@ -101,6 +217,12 @@ pub fn analyze_startup(crates: &[CrateFacts], config: &V2Config) -> Vec<Diagnost
                 || startup_entries
                     .iter()
                     .any(|e| item.def_path.starts_with(&format!("{e}::")));
+
+            let comp_name = config.match_component(&item.module_path);
+            let comp_strict = comp_name
+                .and_then(|n| config.components.get(n))
+                .and_then(|c| c.strict_ambient);
+            let item_strict_ambient = comp_strict.unwrap_or(config.startup.strict_ambient);
 
             for call in &item.calls {
                 // TAU-S051: forged/mock capability constructors in non-test code (A50).
@@ -119,12 +241,16 @@ pub fn analyze_startup(crates: &[CrateFacts], config: &V2Config) -> Vec<Diagnost
                             "gate mock/fake capability constructors behind `#[cfg(test)]` so production code cannot forge capabilities (Sovel A50)"
                                 .into(),
                         ),
+                        help: Some(
+                            "move fake/mock capability construction under `#[cfg(test)]` and accept the real capability interface in production"
+                                .into(),
+                        ),
                     });
                 }
 
                 // TAU-S050: capability minting / ambient authority outside #[tauten::startup].
-                if enforce_boundary && !in_startup && !is_tauten_cap_crate {
-                    if is_capability_minter(&call.callee) {
+                if !in_startup && !is_tauten_cap_crate {
+                    if enforce_boundary && is_capability_minter(&call.callee) {
                         diagnostics.push(Diagnostic {
                             rule: "TAU-S050".into(),
                             severity: Severity::Error,
@@ -139,20 +265,182 @@ pub fn analyze_startup(crates: &[CrateFacts], config: &V2Config) -> Vec<Diagnost
                                 "mint narrow capabilities once in `#[tauten::startup]` and pass them explicitly to components"
                                     .into(),
                             ),
+                            help: Some(
+                                "annotate the entrypoint with `#[tauten::startup]`, mint the capability there, and thread `&ReadDir` / `&WriteDir` / `&WallClock` down"
+                                    .into(),
+                            ),
                         });
-                    } else if config.startup.strict_ambient && is_ambient_authority(&call.callee) {
+                    } else if is_ambient_authority(&call.callee) {
+                        let enforced = enforce_boundary && item_strict_ambient;
+                        let site = AmbientSite {
+                            item: item.def_path.clone(),
+                            component: comp_name.map(str::to_owned),
+                            callee: call.callee.clone(),
+                            suggested_cap: suggest_capability_for(&call.callee).to_owned(),
+                            enforced,
+                            span: call.span.clone(),
+                        };
+                        if enforced {
+                            enforced_sites_by_item
+                                .entry(item.def_path.clone())
+                                .or_default()
+                                .push(site.clone());
+                        }
+                        ambient_sites.push(site);
+                    }
+                }
+            }
+        }
+    }
+
+    let enforced_ambient_by_item: BTreeMap<String, u32> = enforced_sites_by_item
+        .iter()
+        .map(|(k, v)| (k.clone(), v.len().min(u32::MAX as usize) as u32))
+        .collect();
+
+    // Load optional shrink-only startup ratchet and judge via Lean-proved `ratchet_check`.
+    let ratchet: Option<StartupRatchet> = match (&config.startup.ratchet_file, repo_root) {
+        (Some(rel), Some(root)) => {
+            let path = root.join(rel);
+            match StartupRatchet::load_file(&path) {
+                Ok(r) => Some(r),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+                Err(e) => {
+                    diagnostics.push(Diagnostic {
+                        rule: "TAU-S050".into(),
+                        severity: Severity::Error,
+                        claim_basis: ClaimBasis::CompilerMir,
+                        item: rel.clone(),
+                        span: SourceSpan::default(),
+                        message: format!("invalid startup ratchet file `{}`: {e}", path.display()),
+                        detail: Some(
+                            "regenerate with `cargo tauten startup --write-ratchet`".into(),
+                        ),
+                        help: None,
+                    });
+                    None
+                }
+            }
+        }
+        _ => None,
+    };
+
+    match &ratchet {
+        None => {
+            // Unratcheted mode: emit one diagnostic per enforced ambient site (backwards-compatible).
+            for sites in enforced_sites_by_item.values() {
+                for site in sites {
+                    diagnostics.push(Diagnostic {
+                        rule: "TAU-S050".into(),
+                        severity: Severity::Error,
+                        claim_basis: ClaimBasis::CompilerMir,
+                        item: site.item.clone(),
+                        span: site.span.clone(),
+                        message: format!(
+                            "ambient authority `{}` called outside `#[tauten::startup]` boundary",
+                            site.callee
+                        ),
+                        detail: Some(
+                            "accept a narrow capability (`ReadDir`, `WriteDir`, `HttpEndpoint`, `WallClock`, `Subprocess`) minted at startup"
+                                .into(),
+                        ),
+                        help: Some(format!(
+                            "replace `{}` with `{}` minted in `#[tauten::startup]`",
+                            site.callee, site.suggested_cap
+                        )),
+                    });
+                }
+            }
+        }
+        Some(baseline) => {
+            let mut all_items: BTreeSet<&str> = BTreeSet::new();
+            for k in enforced_ambient_by_item.keys() {
+                all_items.insert(k.as_str());
+            }
+            for k in baseline.ambient.keys() {
+                all_items.insert(k.as_str());
+            }
+
+            for item_path in all_items {
+                let actual = enforced_ambient_by_item
+                    .get(item_path)
+                    .copied()
+                    .unwrap_or(0);
+                let recorded = baseline.ambient.get(item_path).copied();
+                match ratchet_check(actual, 0, recorded) {
+                    RatchetVerdict::Clean | RatchetVerdict::Ratcheted => {}
+                    RatchetVerdict::ExceededLimit => {
+                        if let Some(sites) = enforced_sites_by_item.get(item_path) {
+                            let first = &sites[0];
+                            diagnostics.push(Diagnostic {
+                                rule: "TAU-S050".into(),
+                                severity: Severity::Error,
+                                claim_basis: ClaimBasis::ProvedUnderAssumptions,
+                                item: item_path.to_owned(),
+                                span: first.span.clone(),
+                                message: format!(
+                                    "ambient authority `{}` called outside `#[tauten::startup]` boundary ({actual} site(s))",
+                                    first.callee
+                                ),
+                                detail: Some(
+                                    "new ambient authority is forbidden outside `#[tauten::startup]`".into(),
+                                ),
+                                help: Some(format!(
+                                    "replace `{}` with `{}` minted in `#[tauten::startup]`",
+                                    first.callee, first.suggested_cap
+                                )),
+                            });
+                        }
+                    }
+                    RatchetVerdict::Regressed => {
+                        let rec = recorded.unwrap_or(0);
+                        let first = enforced_sites_by_item
+                            .get(item_path)
+                            .and_then(|v| v.first());
+                        let callee = first.map(|s| s.callee.as_str()).unwrap_or("ambient call");
+                        let suggested = first
+                            .map(|s| s.suggested_cap.as_str())
+                            .unwrap_or("tauten::cap::*");
                         diagnostics.push(Diagnostic {
                             rule: "TAU-S050".into(),
                             severity: Severity::Error,
-                            claim_basis: ClaimBasis::CompilerMir,
-                            item: item.def_path.clone(),
-                            span: call.span.clone(),
+                            claim_basis: ClaimBasis::ProvedUnderAssumptions,
+                            item: item_path.to_owned(),
+                            span: first.map(|s| s.span.clone()).unwrap_or_default(),
                             message: format!(
-                                "ambient authority `{}` called outside `#[tauten::startup]` boundary",
-                                call.callee
+                                "ambient authority in `{item_path}` grew from ratchet {rec} to {actual} (sample: `{callee}`)"
                             ),
                             detail: Some(
-                                "accept a narrow capability (`ReadDir`, `WriteDir`, `HttpEndpoint`, `WallClock`, `Subprocess`) minted at startup"
+                                "startup ambient ratchet counts may only shrink; pass a narrow capability instead"
+                                    .into(),
+                            ),
+                            help: Some(format!(
+                                "replace `{callee}` with `{suggested}` minted in `#[tauten::startup]`"
+                            )),
+                        });
+                    }
+                    RatchetVerdict::StaleBaseline => {
+                        let rec = recorded.unwrap_or(0);
+                        let span = enforced_sites_by_item
+                            .get(item_path)
+                            .and_then(|v| v.first())
+                            .map(|s| s.span.clone())
+                            .unwrap_or_default();
+                        diagnostics.push(Diagnostic {
+                            rule: "TAU-S050".into(),
+                            severity: Severity::Error,
+                            claim_basis: ClaimBasis::ProvedUnderAssumptions,
+                            item: item_path.to_owned(),
+                            span,
+                            message: format!(
+                                "startup ratchet entry for `{item_path}` is stale (recorded {rec}, now {actual})"
+                            ),
+                            detail: Some(
+                                "shrink or remove the entry via `cargo tauten startup --write-ratchet` to lock in progress"
+                                    .into(),
+                            ),
+                            help: Some(
+                                "run `cargo tauten startup --write-ratchet` to tighten the baseline"
                                     .into(),
                             ),
                         });
@@ -162,5 +450,12 @@ pub fn analyze_startup(crates: &[CrateFacts], config: &V2Config) -> Vec<Diagnost
         }
     }
 
-    diagnostics
+    (
+        StartupReport {
+            startup_entries: startup_entries.into_iter().collect(),
+            ambient_sites,
+            enforced_ambient_by_item,
+        },
+        diagnostics,
+    )
 }

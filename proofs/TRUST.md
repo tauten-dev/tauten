@@ -21,6 +21,11 @@ in-session via `TautenMachine.Calibrate` (`lean/tauten-machine`).
     budget checking.
   * `dep_allowed_iff`: exact soundness and completeness of cross-component
     dependency checking.
+  * `ratchet_check_spec`, `ratchet_ok_iff`, `ratchet_admit_iff` (`#242`):
+    exact soundness, completeness, zero-slack monotonic shrinking (catching
+    dead `<= limit` baseline entries), and no-growth guarantee for unified
+    shrink-only ratchets across `modules`, `structure`, `startup`, and
+    `persisted`.
 * **`tauten-pool-kernel`** (`V2Proofs/Pool.lean`, `#216`, Sovel `A05`/`A06`/`A07`):
   * `find_free_spec`: never returns an `Occupied` or `Retired` slot.
   * `is_live_iff`: exact characterization of live generational handles.
@@ -60,6 +65,7 @@ ignored verdict):
 |---|---|---|---|---|
 | Effect/capability propagation & budget (`TAU-E001`) | `tauten-v2 check` / `effects` (`tauten_analyzer::effects::analyze_effects`) | `tauten-driver` MIR `calls`, `captures`, `dyn_coercions`, `unsafe_sites` -> `(direct, edges, budgets)` | `propagate_spec`, `propagate_pass_spec`, `violations_spec`, `budget_clean_iff` | `tauten-driver/tests/sovel_checks.rs`, `tauten-analyzer/tests/wiring_miswires.rs` |
 | Cross-component dependency check (`TAU-M002`) | `tauten-v2 check` / `modules` (`tauten_analyzer::modules::analyze_modules`) | `tauten-driver` MIR `calls` + `AdtFacts` field types -> `(from_comp, to_comp, DepRule)` | `dep_allowed_iff` | `tauten-driver/tests/sovel_checks.rs`, `tauten-analyzer/tests/wiring_miswires.rs` |
+| Unified shrink-only ratchet admission (`TAU-M002`, `TAU-C001..C004`, `TAU-U004`, `TAU-S050`, `TAU-P002`) | `tauten-v2 check` / `{modules,structure,startup,persisted}` | Observed counts + `[*.ratchet_file]` TOML baselines -> `(actual, limit, recorded)` | `ratchet_check_spec`, `ratchet_ok_iff`, `ratchet_admit_iff` | `tauten-analyzer/tests/wiring_miswires.rs` (`ratchet_check_wiring_catches_dead_zero_entries_and_growth`) |
 | Generational `Pool<T>` lifecycle & `edit_pair` | `tauten::pool::Pool::{insert, get, get_mut, remove, edit_pair}` | `Pool.meta: Vec<SlotMeta>` + `Handle.raw: RawHandle` | `alloc_slot_spec`, `free_slot_spec`, `is_live_iff`, `valid_pair_iff` | `tauten/src/pool.rs` unit tests, `tauten-pool-kernel` unit tests |
 | State machine driver conformance (`#[derive(Conform)]`) | `tauten::machine::verify_driver_conformance` | `WorldDriver::drain_world_log` (world-owned log, never driver-reported) | Model invariants + world-log equality | `tauten/tests/conform_and_laws.rs` (`HonestDriver` vs `LyingDriver`), `tauten/src/durable.rs` (3 planted faults) |
 

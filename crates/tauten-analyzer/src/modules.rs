@@ -12,7 +12,7 @@ use std::io;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use tauten_analyzer_kernel::{DepRule, dep_allowed};
+use tauten_analyzer_kernel::{DepRule, RatchetVerdict, dep_allowed, ratchet_check};
 use tauten_facts::{CrateFacts, SourceSpan};
 
 use crate::config::V2Config;
@@ -302,6 +302,7 @@ pub fn analyze_modules(
                     "smallest edges in cycle: {}",
                     sample_breaks.join("; ")
                 )),
+                help: None,
             });
         }
 
@@ -349,6 +350,7 @@ pub fn analyze_modules(
                                 "declare `[components.<name>]` or fix the typo in `allowed_deps`"
                                     .into(),
                             ),
+                            help: None,
                         });
                     }
                 }
@@ -370,6 +372,7 @@ pub fn analyze_modules(
                             "add a `[components.<name>]` `match` pattern covering this module"
                                 .into(),
                         ),
+                        help: None,
                     });
                 }
             }
@@ -443,6 +446,7 @@ pub fn analyze_modules(
                             "fix or regenerate the ratchet file with `cargo tauten modules --write-ratchet`"
                                 .into(),
                         ),
+                        help: None,
                     });
                     None
                 }
@@ -479,49 +483,72 @@ pub fn analyze_modules(
                                 v.to_component, v.from_component
                             )
                         }),
+                        help: None,
                     });
                 }
             }
             Some(baseline) => {
-                // Fail on any new edge or count increase above baseline.
-                for (key, v) in &actual_counts {
-                    let allowed = baseline.violations.get(key).copied().unwrap_or(0);
-                    if v.count > allowed {
-                        diagnostics.push(Diagnostic {
-                            rule: "TAU-M002".into(),
-                            severity: Severity::Error,
-                            claim_basis: ClaimBasis::ProvedUnderAssumptions,
-                            item: v.from_module.clone(),
-                            span: v.sample_span.clone(),
-                            message: format!(
-                                "boundary violation `{key}` grew from ratchet {allowed} to {} (`{}` -> `{}`)",
-                                v.count, v.from_component, v.to_component
-                            ),
-                            detail: Some(
-                                "ratchet violations may only shrink; remove the new dependency"
-                                    .into(),
-                            ),
-                        });
-                    }
+                // Judge every actual edge and baseline entry via Lean-proved `ratchet_check` (#242).
+                let mut all_keys: BTreeSet<&str> = BTreeSet::new();
+                for k in actual_counts.keys() {
+                    all_keys.insert(k.as_str());
                 }
-                // Fail on stale baseline entries that have already shrunk or vanished (#193 #3).
-                for (key, &allowed) in &baseline.violations {
-                    let current = actual_counts.get(key).map(|v| v.count).unwrap_or(0);
-                    if current < allowed {
-                        diagnostics.push(Diagnostic {
-                            rule: "TAU-M002".into(),
-                            severity: Severity::Error,
-                            claim_basis: ClaimBasis::CompilerMir,
-                            item: key.clone(),
-                            span: SourceSpan::default(),
-                            message: format!(
-                                "ratchet entry `{key}` is stale (recorded {allowed}, now {current})"
-                            ),
-                            detail: Some(
-                                "shrink or remove the entry in the ratchet file so the baseline locks in the progress"
-                                    .into(),
-                            ),
-                        });
+                for k in baseline.violations.keys() {
+                    all_keys.insert(k.as_str());
+                }
+                for key in all_keys {
+                    let actual_v = actual_counts.get(key).copied();
+                    let actual_u32 = actual_v
+                        .map(|v| v.count.min(u32::MAX as usize) as u32)
+                        .unwrap_or(0);
+                    let recorded = baseline
+                        .violations
+                        .get(key)
+                        .map(|&n| n.min(u32::MAX as usize) as u32);
+                    match ratchet_check(actual_u32, 0, recorded) {
+                        RatchetVerdict::Clean | RatchetVerdict::Ratcheted => {}
+                        RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed => {
+                            if let Some(v) = actual_v {
+                                let allowed = recorded.unwrap_or(0);
+                                diagnostics.push(Diagnostic {
+                                    rule: "TAU-M002".into(),
+                                    severity: Severity::Error,
+                                    claim_basis: ClaimBasis::ProvedUnderAssumptions,
+                                    item: v.from_module.clone(),
+                                    span: v.sample_span.clone(),
+                                    message: format!(
+                                        "boundary violation `{key}` grew from ratchet {allowed} to {} (`{}` -> `{}`)",
+                                        v.count, v.from_component, v.to_component
+                                    ),
+                                    detail: Some(
+                                        "ratchet violations may only shrink; remove the new dependency"
+                                            .into(),
+                                    ),
+                                    help: None,
+                                });
+                            }
+                        }
+                        RatchetVerdict::StaleBaseline => {
+                            let allowed = recorded.unwrap_or(0);
+                            diagnostics.push(Diagnostic {
+                                rule: "TAU-M002".into(),
+                                severity: Severity::Error,
+                                claim_basis: ClaimBasis::ProvedUnderAssumptions,
+                                item: key.to_owned(),
+                                span: actual_v.map(|v| v.sample_span.clone()).unwrap_or_default(),
+                                message: format!(
+                                    "ratchet entry `{key}` is stale (recorded {allowed}, now {actual_u32})"
+                                ),
+                                detail: Some(
+                                    "shrink or remove the entry in the ratchet file so the baseline locks in the progress"
+                                        .into(),
+                                ),
+                                help: Some(
+                                    "run `cargo tauten modules --write-ratchet` to tighten the baseline"
+                                        .into(),
+                                ),
+                            });
+                        }
                     }
                 }
             }

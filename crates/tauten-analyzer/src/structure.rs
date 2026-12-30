@@ -14,6 +14,7 @@ use std::io;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
 use tauten_facts::{AdtKind, CallEdge, CrateFacts, ItemFacts, ItemKind, SourceSpan};
 
 use crate::config::{
@@ -604,41 +605,46 @@ pub fn analyze_structure(
                     detail: Some(
                         "fix or regenerate via `cargo tauten structure --write-ratchet`".into(),
                     ),
+                    help: None,
                 });
             }
         }
     }
     ratchet.merge_from(&scfg.ratchet);
+    let ratchet_basis = if scfg.warn_only {
+        ClaimBasis::Heuristic
+    } else {
+        ClaimBasis::ProvedUnderAssumptions
+    };
 
-    // 3. Enforce TAU-C001: function cognitive complexity.
+    // 3. Enforce TAU-C001: function cognitive complexity (via Lean-proved `ratchet_check`, #242).
     if let Some(limit) = scfg.max_cognitive_complexity {
         for f in &functions {
-            let cap = ratchet
-                .cognitive_complexity
-                .get(&f.def_path)
-                .copied()
-                .unwrap_or(limit);
-            if f.cognitive_complexity > cap {
-                let cap_desc = if cap > limit {
-                    format!("ratchet {cap} (global limit {limit})")
-                } else {
-                    format!("limit {limit}")
-                };
-                diagnostics.push(Diagnostic {
-                    rule: "TAU-C001".into(),
-                    severity,
-                    claim_basis: basis,
-                    item: f.def_path.clone(),
-                    span: f.span.clone(),
-                    message: format!(
-                        "function `{}` has cognitive complexity {} exceeding {cap_desc} (cyclomatic={}, nesting={}, sloc={})",
-                        f.def_path, f.cognitive_complexity, f.cyclomatic_complexity, f.max_nesting, f.sloc
-                    ),
-                    detail: Some(
-                        "extract cohesive helpers or simplify nested branches (inline closures roll up into the enclosing fn)"
-                            .into(),
-                    ),
-                });
+            let recorded = ratchet.cognitive_complexity.get(&f.def_path).copied();
+            match ratchet_check(f.cognitive_complexity, limit, recorded) {
+                RatchetVerdict::Clean | RatchetVerdict::Ratcheted | RatchetVerdict::StaleBaseline => {}
+                RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed => {
+                    let cap_desc = match recorded {
+                        Some(rec) if rec > limit => format!("ratchet {rec} (global limit {limit})"),
+                        _ => format!("limit {limit}"),
+                    };
+                    diagnostics.push(Diagnostic {
+                        rule: "TAU-C001".into(),
+                        severity,
+                        claim_basis: if recorded.is_some() { ratchet_basis } else { basis },
+                        item: f.def_path.clone(),
+                        span: f.span.clone(),
+                        message: format!(
+                            "function `{}` has cognitive complexity {} exceeding {cap_desc} (cyclomatic={}, nesting={}, sloc={})",
+                            f.def_path, f.cognitive_complexity, f.cyclomatic_complexity, f.max_nesting, f.sloc
+                        ),
+                        detail: Some(
+                            "extract cohesive helpers or simplify nested branches (inline closures roll up into the enclosing fn)"
+                                .into(),
+                        ),
+                        help: None,
+                    });
+                }
             }
         }
     }
@@ -647,15 +653,12 @@ pub fn analyze_structure(
             .get(path)
             .map(|f| f.cognitive_complexity)
             .unwrap_or(0);
-        if current < recorded
-            || scfg
-                .max_cognitive_complexity
-                .is_some_and(|limit| current <= limit)
-        {
+        let limit = scfg.max_cognitive_complexity.unwrap_or(0);
+        if ratchet_check(current, limit, Some(recorded)) == RatchetVerdict::StaleBaseline {
             diagnostics.push(Diagnostic {
                 rule: "TAU-C001".into(),
                 severity,
-                claim_basis: basis,
+                claim_basis: ratchet_basis,
                 item: path.clone(),
                 span: fns_by_path
                     .get(path)
@@ -668,6 +671,7 @@ pub fn analyze_structure(
                     "shrink or remove the entry via `cargo tauten structure --write-ratchet` to lock in progress"
                         .into(),
                 ),
+                help: Some("run `cargo tauten structure --write-ratchet` to tighten the baseline".into()),
             });
         }
     }
@@ -675,42 +679,48 @@ pub fn analyze_structure(
     // 4. Enforce TAU-C002: function control-flow nesting depth.
     if let Some(limit) = scfg.max_nesting_depth {
         for f in &functions {
-            let cap = ratchet
-                .nesting_depth
-                .get(&f.def_path)
-                .copied()
-                .unwrap_or(limit);
-            if f.max_nesting > cap {
-                let cap_desc = if cap > limit {
-                    format!("ratchet {cap} (global limit {limit})")
-                } else {
-                    format!("limit {limit}")
-                };
-                diagnostics.push(Diagnostic {
-                    rule: "TAU-C002".into(),
-                    severity,
-                    claim_basis: basis,
-                    item: f.def_path.clone(),
-                    span: f.span.clone(),
-                    message: format!(
-                        "function `{}` has control-flow nesting depth {} exceeding {cap_desc}",
-                        f.def_path, f.max_nesting
-                    ),
-                    detail: Some(
-                        "flatten with early returns / `let ... else` guard clauses or extract a helper"
-                            .into(),
-                    ),
-                });
+            let recorded = ratchet.nesting_depth.get(&f.def_path).copied();
+            match ratchet_check(
+                u32::from(f.max_nesting),
+                u32::from(limit),
+                recorded.map(u32::from),
+            ) {
+                RatchetVerdict::Clean | RatchetVerdict::Ratcheted | RatchetVerdict::StaleBaseline => {}
+                RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed => {
+                    let cap_desc = match recorded {
+                        Some(rec) if rec > limit => format!("ratchet {rec} (global limit {limit})"),
+                        _ => format!("limit {limit}"),
+                    };
+                    diagnostics.push(Diagnostic {
+                        rule: "TAU-C002".into(),
+                        severity,
+                        claim_basis: if recorded.is_some() { ratchet_basis } else { basis },
+                        item: f.def_path.clone(),
+                        span: f.span.clone(),
+                        message: format!(
+                            "function `{}` has control-flow nesting depth {} exceeding {cap_desc}",
+                            f.def_path, f.max_nesting
+                        ),
+                        detail: Some(
+                            "flatten with early returns / `let ... else` guard clauses or extract a helper"
+                                .into(),
+                        ),
+                        help: None,
+                    });
+                }
             }
         }
     }
     for (path, &recorded) in &ratchet.nesting_depth {
         let current = fns_by_path.get(path).map(|f| f.max_nesting).unwrap_or(0);
-        if current < recorded || scfg.max_nesting_depth.is_some_and(|limit| current <= limit) {
+        let limit = scfg.max_nesting_depth.unwrap_or(0);
+        if ratchet_check(u32::from(current), u32::from(limit), Some(u32::from(recorded)))
+            == RatchetVerdict::StaleBaseline
+        {
             diagnostics.push(Diagnostic {
                 rule: "TAU-C002".into(),
                 severity,
-                claim_basis: basis,
+                claim_basis: ratchet_basis,
                 item: path.clone(),
                 span: fns_by_path
                     .get(path)
@@ -723,6 +733,7 @@ pub fn analyze_structure(
                     "shrink or remove the entry via `cargo tauten structure --write-ratchet` to lock in progress"
                         .into(),
                 ),
+                help: Some("run `cargo tauten structure --write-ratchet` to tighten the baseline".into()),
             });
         }
     }
@@ -733,38 +744,37 @@ pub fn analyze_structure(
             if is_declarative_file(f, scfg) {
                 continue;
             }
-            let cap = ratchet
-                .file_prod_sloc
-                .get(&f.file)
-                .copied()
-                .unwrap_or(limit);
-            if f.prod_sloc > cap {
-                let cap_desc = if cap > limit {
-                    format!("ratchet {cap} (global limit {limit})")
-                } else {
-                    format!("limit {limit}")
-                };
-                diagnostics.push(Diagnostic {
-                    rule: "TAU-C003".into(),
-                    severity,
-                    claim_basis: basis,
-                    item: f.file.clone(),
-                    span: SourceSpan {
-                        file: f.file.clone(),
-                        line: 1,
-                        col: 1,
-                        end_line: f.total_lines,
-                        end_col: 1,
-                    },
-                    message: format!(
-                        "file `{}` has {} production SLOC exceeding {cap_desc} (test_sloc={}, total_cognitive={})",
-                        f.file, f.prod_sloc, f.test_sloc, f.total_cognitive
-                    ),
-                    detail: Some(
-                        "split cohesive submodules or exempt pure data tables in `[structure].declarative_files`"
-                            .into(),
-                    ),
-                });
+            let recorded = ratchet.file_prod_sloc.get(&f.file).copied();
+            match ratchet_check(f.prod_sloc, limit, recorded) {
+                RatchetVerdict::Clean | RatchetVerdict::Ratcheted | RatchetVerdict::StaleBaseline => {}
+                RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed => {
+                    let cap_desc = match recorded {
+                        Some(rec) if rec > limit => format!("ratchet {rec} (global limit {limit})"),
+                        _ => format!("limit {limit}"),
+                    };
+                    diagnostics.push(Diagnostic {
+                        rule: "TAU-C003".into(),
+                        severity,
+                        claim_basis: if recorded.is_some() { ratchet_basis } else { basis },
+                        item: f.file.clone(),
+                        span: SourceSpan {
+                            file: f.file.clone(),
+                            line: 1,
+                            col: 1,
+                            end_line: f.total_lines,
+                            end_col: 1,
+                        },
+                        message: format!(
+                            "file `{}` has {} production SLOC exceeding {cap_desc} (test_sloc={}, total_cognitive={})",
+                            f.file, f.prod_sloc, f.test_sloc, f.total_cognitive
+                        ),
+                        detail: Some(
+                            "split cohesive submodules or exempt pure data tables in `[structure].declarative_files`"
+                                .into(),
+                        ),
+                        help: None,
+                    });
+                }
             }
         }
     }
@@ -774,15 +784,12 @@ pub fn analyze_structure(
             .filter(|f| !is_declarative_file(f, scfg))
             .map(|f| f.prod_sloc)
             .unwrap_or(0);
-        if current < recorded
-            || scfg
-                .max_file_prod_sloc
-                .is_some_and(|limit| current <= limit)
-        {
+        let limit = scfg.max_file_prod_sloc.unwrap_or(0);
+        if ratchet_check(current, limit, Some(recorded)) == RatchetVerdict::StaleBaseline {
             diagnostics.push(Diagnostic {
                 rule: "TAU-C003".into(),
                 severity,
-                claim_basis: basis,
+                claim_basis: ratchet_basis,
                 item: file_path.clone(),
                 span: SourceSpan {
                     file: file_path.clone(),
@@ -798,6 +805,7 @@ pub fn analyze_structure(
                     "shrink or remove the entry via `cargo tauten structure --write-ratchet` to lock in progress"
                         .into(),
                 ),
+                help: Some("run `cargo tauten structure --write-ratchet` to tighten the baseline".into()),
             });
         }
     }
@@ -812,17 +820,19 @@ pub fn analyze_structure(
         if let Some(limit) = scfg.max_struct_fields
             && adt.kind != "enum"
         {
-            let cap = r.and_then(|e| e.fields).unwrap_or(limit);
-            if adt.fields > cap {
-                let cap_desc = if cap > limit {
-                    format!("ratchet {cap} (global limit {limit})")
-                } else {
-                    format!("limit {limit}")
+            let recorded = r.and_then(|e| e.fields);
+            if matches!(
+                ratchet_check(adt.fields, limit, recorded),
+                RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed
+            ) {
+                let cap_desc = match recorded {
+                    Some(rec) if rec > limit => format!("ratchet {rec} (global limit {limit})"),
+                    _ => format!("limit {limit}"),
                 };
                 diagnostics.push(Diagnostic {
                     rule: "TAU-C004".into(),
                     severity,
-                    claim_basis: basis,
+                    claim_basis: if recorded.is_some() { ratchet_basis } else { basis },
                     item: adt.def_path.clone(),
                     span: adt.span.clone(),
                     message: format!(
@@ -833,6 +843,10 @@ pub fn analyze_structure(
                         "group cohesive fields into sub-structs or add an explicit exemption/ratchet"
                             .into(),
                     ),
+                    help: Some(
+                        "extract cohesive sub-structs (and `#[tauten::refined]` value types) to keep ADT surfaces crisp"
+                            .into(),
+                    ),
                 });
             }
         }
@@ -840,17 +854,19 @@ pub fn analyze_structure(
         if let Some(limit) = scfg.max_enum_variants
             && adt.kind == "enum"
         {
-            let cap = r.and_then(|e| e.variants).unwrap_or(limit);
-            if adt.variants > cap {
-                let cap_desc = if cap > limit {
-                    format!("ratchet {cap} (global limit {limit})")
-                } else {
-                    format!("limit {limit}")
+            let recorded = r.and_then(|e| e.variants);
+            if matches!(
+                ratchet_check(adt.variants, limit, recorded),
+                RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed
+            ) {
+                let cap_desc = match recorded {
+                    Some(rec) if rec > limit => format!("ratchet {rec} (global limit {limit})"),
+                    _ => format!("limit {limit}"),
                 };
                 diagnostics.push(Diagnostic {
                     rule: "TAU-C004".into(),
                     severity,
-                    claim_basis: basis,
+                    claim_basis: if recorded.is_some() { ratchet_basis } else { basis },
                     item: adt.def_path.clone(),
                     span: adt.span.clone(),
                     message: format!(
@@ -861,22 +877,28 @@ pub fn analyze_structure(
                         "decompose unrelated variants into nested enums or add an explicit exemption/ratchet"
                             .into(),
                     ),
+                    help: Some(
+                        "split unrelated command/event groups into nested enums (or model protocol transitions with `tauten::machine::Machine` + `#[derive(tauten::Conform)]`)"
+                            .into(),
+                    ),
                 });
             }
         }
 
         if let Some(limit) = scfg.max_inherent_methods {
-            let cap = r.and_then(|e| e.inherent_methods).unwrap_or(limit);
-            if adt.inherent_methods > cap {
-                let cap_desc = if cap > limit {
-                    format!("ratchet {cap} (global limit {limit})")
-                } else {
-                    format!("limit {limit}")
+            let recorded = r.and_then(|e| e.inherent_methods);
+            if matches!(
+                ratchet_check(adt.inherent_methods, limit, recorded),
+                RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed
+            ) {
+                let cap_desc = match recorded {
+                    Some(rec) if rec > limit => format!("ratchet {rec} (global limit {limit})"),
+                    _ => format!("limit {limit}"),
                 };
                 diagnostics.push(Diagnostic {
                     rule: "TAU-C004".into(),
                     severity,
-                    claim_basis: basis,
+                    claim_basis: if recorded.is_some() { ratchet_basis } else { basis },
                     item: adt.def_path.clone(),
                     span: adt.span.clone(),
                     message: format!(
@@ -885,6 +907,10 @@ pub fn analyze_structure(
                     ),
                     detail: Some(
                         "split responsibilities into dedicated types/services (splitting `impl` blocks across files does not bypass this cap)"
+                            .into(),
+                    ),
+                    help: Some(
+                        "decompose into smaller pure domain types or a `tauten::machine::Machine` + `WorldDriver` (`#[derive(tauten::Conform)]`)"
                             .into(),
                     ),
                 });
@@ -896,49 +922,55 @@ pub fn analyze_structure(
         let span = cur.map(|a| a.span.clone()).unwrap_or_default();
         if let Some(recorded) = entry.fields {
             let now = cur.map(|a| a.fields).unwrap_or(0);
-            if now < recorded || scfg.max_struct_fields.is_some_and(|l| now <= l) {
+            let limit = scfg.max_struct_fields.unwrap_or(0);
+            if ratchet_check(now, limit, Some(recorded)) == RatchetVerdict::StaleBaseline {
                 diagnostics.push(Diagnostic {
                     rule: "TAU-C004".into(),
                     severity,
-                    claim_basis: basis,
+                    claim_basis: ratchet_basis,
                     item: adt_path.clone(),
                     span: span.clone(),
                     message: format!(
                         "structure ratchet entry for `{adt_path}` fields is stale (recorded {recorded}, now {now})"
                     ),
                     detail: Some("update via `cargo tauten structure --write-ratchet`".into()),
+                    help: Some("run `cargo tauten structure --write-ratchet` to tighten the baseline".into()),
                 });
             }
         }
         if let Some(recorded) = entry.variants {
             let now = cur.map(|a| a.variants).unwrap_or(0);
-            if now < recorded || scfg.max_enum_variants.is_some_and(|l| now <= l) {
+            let limit = scfg.max_enum_variants.unwrap_or(0);
+            if ratchet_check(now, limit, Some(recorded)) == RatchetVerdict::StaleBaseline {
                 diagnostics.push(Diagnostic {
                     rule: "TAU-C004".into(),
                     severity,
-                    claim_basis: basis,
+                    claim_basis: ratchet_basis,
                     item: adt_path.clone(),
                     span: span.clone(),
                     message: format!(
                         "structure ratchet entry for `{adt_path}` variants is stale (recorded {recorded}, now {now})"
                     ),
                     detail: Some("update via `cargo tauten structure --write-ratchet`".into()),
+                    help: Some("run `cargo tauten structure --write-ratchet` to tighten the baseline".into()),
                 });
             }
         }
         if let Some(recorded) = entry.inherent_methods {
             let now = cur.map(|a| a.inherent_methods).unwrap_or(0);
-            if now < recorded || scfg.max_inherent_methods.is_some_and(|l| now <= l) {
+            let limit = scfg.max_inherent_methods.unwrap_or(0);
+            if ratchet_check(now, limit, Some(recorded)) == RatchetVerdict::StaleBaseline {
                 diagnostics.push(Diagnostic {
                     rule: "TAU-C004".into(),
                     severity,
-                    claim_basis: basis,
+                    claim_basis: ratchet_basis,
                     item: adt_path.clone(),
                     span,
                     message: format!(
                         "structure ratchet entry for `{adt_path}` inherent_methods is stale (recorded {recorded}, now {now})"
                     ),
                     detail: Some("update via `cargo tauten structure --write-ratchet`".into()),
+                    help: Some("run `cargo tauten structure --write-ratchet` to tighten the baseline".into()),
                 });
             }
         }
@@ -954,19 +986,27 @@ pub fn analyze_structure(
     }
     if scfg.deny_panics {
         for (item_path, sites) in &panics_by_item {
-            let allowed = ratchet.panics.get(item_path).copied().unwrap_or(0);
-            if sites.len() > allowed {
+            let actual = sites.len().min(u32::MAX as usize) as u32;
+            let recorded = ratchet
+                .panics
+                .get(item_path)
+                .map(|&n| n.min(u32::MAX as usize) as u32);
+            if matches!(
+                ratchet_check(actual, 0, recorded),
+                RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed
+            ) {
                 let first = sites[0];
                 let sample: Vec<&str> = sites.iter().take(3).map(|s| s.callee.as_str()).collect();
-                let limit_note = if allowed > 0 {
-                    format!(" (grew from ratchet {allowed} to {})", sites.len())
-                } else {
-                    format!(" ({} site(s))", sites.len())
+                let limit_note = match recorded {
+                    Some(allowed) if allowed > 0 => {
+                        format!(" (grew from ratchet {allowed} to {})", sites.len())
+                    }
+                    _ => format!(" ({} site(s))", sites.len()),
                 };
                 diagnostics.push(Diagnostic {
                     rule: "TAU-U004".into(),
                     severity,
-                    claim_basis: basis,
+                    claim_basis: if recorded.is_some() { ratchet_basis } else { basis },
                     item: item_path.clone(),
                     span: first.span.clone(),
                     message: format!(
@@ -977,17 +1017,25 @@ pub fn analyze_structure(
                         "handle errors explicitly with `?`/`ok_or` or move startup invariants into `#[tauten::startup]` (calls: {})",
                         sample.join(", ")
                     )),
+                    help: Some(
+                        "enforce invariants at the boundary with `#[tauten::refined(..., serde)]` or use Lean-proved `tauten::pool::Pool<T>` / `?` propagation instead of panicking"
+                            .into(),
+                    ),
                 });
             }
         }
     }
     for (item_path, &recorded) in &ratchet.panics {
-        let now = panics_by_item.get(item_path).map(Vec::len).unwrap_or(0);
-        if now < recorded {
+        let now = panics_by_item
+            .get(item_path)
+            .map(|v| v.len().min(u32::MAX as usize) as u32)
+            .unwrap_or(0);
+        let rec_u32 = recorded.min(u32::MAX as usize) as u32;
+        if ratchet_check(now, 0, Some(rec_u32)) == RatchetVerdict::StaleBaseline {
             diagnostics.push(Diagnostic {
                 rule: "TAU-U004".into(),
                 severity,
-                claim_basis: basis,
+                claim_basis: ratchet_basis,
                 item: item_path.clone(),
                 span: panics_by_item
                     .get(item_path)
@@ -1001,6 +1049,7 @@ pub fn analyze_structure(
                     "shrink or remove the entry via `cargo tauten structure --write-ratchet` to lock in progress"
                         .into(),
                 ),
+                help: Some("run `cargo tauten structure --write-ratchet` to tighten the baseline".into()),
             });
         }
     }

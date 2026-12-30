@@ -69,6 +69,13 @@ basis = "compiler-mir"
 summary = "A persisted root ADT or any local ADT reachable through its fields changed relative to tauten-persisted.lock."
 
 [[rules]]
+id = "TAU-P002"
+title = "Unmarked ADT crosses serialization boundary"
+severity = "error"
+basis = "compiler-mir"
+summary = "Local production ADT crosses a serde/bincode/rkyv/prost serialization boundary without coverage by a #[tauten::persisted] root, [persisted].exempt_types glob, or shrink-only ratchet."
+
+[[rules]]
 id = "TAU-M001"
 title = "Large intra-crate module dependency cycle"
 severity = "warning"

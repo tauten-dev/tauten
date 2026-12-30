@@ -507,4 +507,128 @@ def dep_allowed
   then ok true
   else dep_allowed_loop from_comp to_comp allowed false 0#usize
 
+/-- [tauten_analyzer_kernel::RatchetVerdict]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 169:0-181:1
+    Visibility: public -/
+@[discriminant isize]
+inductive RatchetVerdict where
+| Clean : RatchetVerdict
+| Ratcheted : RatchetVerdict
+| ExceededLimit : RatchetVerdict
+| Regressed : RatchetVerdict
+| StaleBaseline : RatchetVerdict
+
+/-- [tauten_analyzer_kernel::{impl core::fmt::Debug for tauten_analyzer_kernel::RatchetVerdict}::fmt]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 168:9-168:14
+    Visibility: public -/
+def RatchetVerdict.Insts.CoreFmtDebug.fmt
+  (self : RatchetVerdict) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | RatchetVerdict.Clean => core.fmt.Formatter.write_str f (toStr "Clean")
+  | RatchetVerdict.Ratcheted =>
+    core.fmt.Formatter.write_str f (toStr "Ratcheted")
+  | RatchetVerdict.ExceededLimit =>
+    core.fmt.Formatter.write_str f (toStr "ExceededLimit")
+  | RatchetVerdict.Regressed =>
+    core.fmt.Formatter.write_str f (toStr "Regressed")
+  | RatchetVerdict.StaleBaseline =>
+    core.fmt.Formatter.write_str f (toStr "StaleBaseline")
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::fmt::Debug for tauten_analyzer_kernel::RatchetVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 168:9-168:14 -/
+@[reducible]
+def RatchetVerdict.Insts.CoreFmtDebug : core.fmt.Debug RatchetVerdict := {
+  fmt := RatchetVerdict.Insts.CoreFmtDebug.fmt
+}
+
+/-- [tauten_analyzer_kernel::{impl core::clone::Clone for tauten_analyzer_kernel::RatchetVerdict}::clone]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 168:16-168:21
+    Visibility: public -/
+def RatchetVerdict.Insts.CoreCloneClone.clone
+  (self : RatchetVerdict) : Result RatchetVerdict := do
+  ok self
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::clone::Clone for tauten_analyzer_kernel::RatchetVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 168:16-168:21 -/
+@[reducible]
+def RatchetVerdict.Insts.CoreCloneClone : core.clone.Clone RatchetVerdict := {
+  clone := RatchetVerdict.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::marker::Copy for tauten_analyzer_kernel::RatchetVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 168:23-168:27 -/
+@[reducible]
+def RatchetVerdict.Insts.CoreMarkerCopy : core.marker.Copy RatchetVerdict := {
+  cloneInst := RatchetVerdict.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::marker::StructuralPartialEq for tauten_analyzer_kernel::RatchetVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 168:29-168:38 -/
+@[reducible]
+def RatchetVerdict.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq RatchetVerdict := {
+}
+
+/-- [tauten_analyzer_kernel::{impl core::cmp::PartialEq<tauten_analyzer_kernel::RatchetVerdict> for tauten_analyzer_kernel::RatchetVerdict}::eq]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 168:29-168:38
+    Visibility: public -/
+def RatchetVerdict.Insts.CoreCmpPartialEqRatchetVerdict.eq
+  (self : RatchetVerdict) (other : RatchetVerdict) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::cmp::PartialEq<tauten_analyzer_kernel::RatchetVerdict> for tauten_analyzer_kernel::RatchetVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 168:29-168:38 -/
+@[reducible]
+def RatchetVerdict.Insts.CoreCmpPartialEqRatchetVerdict : core.cmp.PartialEq
+  RatchetVerdict RatchetVerdict := {
+  eq := RatchetVerdict.Insts.CoreCmpPartialEqRatchetVerdict.eq
+}
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::cmp::Eq for tauten_analyzer_kernel::RatchetVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 168:40-168:42 -/
+@[reducible]
+impl_def RatchetVerdict.Insts.CoreCmpEq : core.cmp.Eq RatchetVerdict := {
+  partialEqInst := RatchetVerdict.Insts.CoreCmpPartialEqRatchetVerdict
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    RatchetVerdict.Insts.CoreCmpEq
+}
+
+/-- [tauten_analyzer_kernel::ratchet_check]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 192:0-211:1
+    Visibility: public -/
+def ratchet_check
+  (actual : Std.U32) (limit : Std.U32) (recorded : Option Std.U32) :
+  Result RatchetVerdict
+  := do
+  match recorded with
+  | none =>
+    if actual <= limit
+    then ok RatchetVerdict.Clean
+    else ok RatchetVerdict.ExceededLimit
+  | some baseline =>
+    if baseline <= limit
+    then ok RatchetVerdict.StaleBaseline
+    else
+      if actual < baseline
+      then ok RatchetVerdict.StaleBaseline
+      else
+        if actual > baseline
+        then ok RatchetVerdict.Regressed
+        else ok RatchetVerdict.Ratcheted
+
+/-- [tauten_analyzer_kernel::ratchet_ok]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 215:0-217:1
+    Visibility: public -/
+def ratchet_ok (v : RatchetVerdict) : Result Bool := do
+  match v with
+  | RatchetVerdict.Clean => ok true
+  | RatchetVerdict.Ratcheted => ok true
+  | RatchetVerdict.ExceededLimit => ok false
+  | RatchetVerdict.Regressed => ok false
+  | RatchetVerdict.StaleBaseline => ok false
+
 end tauten_analyzer_kernel

@@ -231,6 +231,10 @@ pub fn analyze_protocol(
                             "wrap the body in `std::panic::catch_unwind` or eliminate panicking paths"
                                 .into(),
                         ),
+                        help: Some(
+                            "convert panicking paths into error codes or wrap the FFI body in `std::panic::catch_unwind`"
+                                .into(),
+                        ),
                     });
                 }
             }
@@ -266,6 +270,10 @@ pub fn analyze_protocol(
                                 "consume the value via its completion method (which calls `core::mem::forget(self)`) on every exit path, including `?`"
                                     .into(),
                             ),
+                            help: Some(
+                                "call the type's consuming completion method on every branch (or roll back explicitly before `?`)"
+                                    .into(),
+                            ),
                         });
                     }
 
@@ -289,6 +297,10 @@ pub fn analyze_protocol(
                             ),
                             detail: Some(
                                 "await/join the handle, or explicitly cancel/abort it on a structured supervisor"
+                                    .into(),
+                            ),
+                            help: Some(
+                                "await/join the task handle, or store it in a structured supervisor that cancels/joins on shutdown"
                                     .into(),
                             ),
                         });
@@ -315,6 +327,10 @@ pub fn analyze_protocol(
                         ),
                         detail: Some(
                             "drop the guard before `.await` to prevent deadlocks and executor starvation"
+                                .into(),
+                        ),
+                        help: Some(
+                            "drop the lock guard before `.await`; for cross-`.await` workflow state use `tauten::stamped::{StateCell, Stamped}` with `#[derive(tauten::Marked)]`"
                                 .into(),
                         ),
                     });

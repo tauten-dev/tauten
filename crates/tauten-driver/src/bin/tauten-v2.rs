@@ -20,10 +20,12 @@ use std::process::{Command, ExitCode, Stdio};
 use std::thread;
 use std::time::Instant;
 
+use tauten_analyzer::advise::{AdvisePhase, analyze_advise};
 use tauten_analyzer::config::V2Config;
 use tauten_analyzer::effects::EffectsLock;
 use tauten_analyzer::modules::ModuleRatchet;
-use tauten_analyzer::persisted::write_persisted_lock;
+use tauten_analyzer::persisted::{compute_persisted_ratchet, write_persisted_lock};
+use tauten_analyzer::startup::compute_startup_ratchet;
 use tauten_analyzer::{ClaimBasis, Diagnostic, Severity, analyze_workspace};
 use tauten_facts::{CrateFacts, load_dir, summarize};
 
@@ -60,6 +62,9 @@ struct CommonOpts {
     all_targets: bool,
     no_extract: bool,
     json: bool,
+    markdown: bool,
+    predicates_only: bool,
+    agent_guide: bool,
     record: bool,
     write: bool,
     force: bool,
@@ -83,6 +88,9 @@ impl CommonOpts {
             all_targets: false,
             no_extract: false,
             json: false,
+            markdown: false,
+            predicates_only: false,
+            agent_guide: false,
             record: false,
             write: false,
             force: false,
@@ -162,6 +170,9 @@ impl CommonOpts {
                 "--all-targets" => opts.all_targets = true,
                 "--no-extract" => opts.no_extract = true,
                 "--json" => opts.json = true,
+                "--markdown" => opts.markdown = true,
+                "--predicates-only" => opts.predicates_only = true,
+                "--agent-guide" => opts.agent_guide = true,
                 "--record" => opts.record = true,
                 "--write" => opts.write = true,
                 "--force" => opts.force = true,
@@ -308,6 +319,31 @@ fn print_diagnostic(d: &Diagnostic) {
     if let Some(detail) = &d.detail {
         println!("  note: {detail}");
     }
+    if let Some(help) = &d.help {
+        println!("  help: {help}");
+    }
+}
+
+fn agent_guide_markdown() -> &'static str {
+    "# Tauten 2.2 Agent Trigger Table\n\
+\n\
+When writing or refactoring Rust in this repository, reach for the matching `tauten` primitive instead of plain stdlib patterns:\n\
+\n\
+| When you are writing... | Reach for (`tauten` / `tauten-macros`) | Enforced by |\n\
+|---|---|---|\n\
+| Filesystem, HTTP, clock, or subprocess I/O | `tauten::cap::{ReadDir, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess}` minted once in `#[tauten::startup]` | `TAU-E001`, `TAU-S050`, `TAU-S051` |\n\
+| Atomic crash-safe file writes | `tauten::durable::publish_atomic` (with `FakeFs` + `SharedManualClock` in tests) | `TAU-S050`, `TAU-S051` |\n\
+| Persisted / serialized config, ledger, or wire root | `#[tauten::persisted]` + `cargo tauten persisted --record` | `TAU-P001`, `TAU-P002` |\n\
+| Bounded numeric/string domain invariant at a boundary | `#[tauten::refined(expr, serde)]` (`const fn lit::<V>()`, validating Serde, `PREDICATE_LEAN`) | compile-time + `emit-lean` |\n\
+| Transaction, guard, or handle that must be explicitly closed | `#[tauten::must_finish]` (consuming finisher calling `core::mem::forget(self)`) | `TAU-R006` |\n\
+| Guard/handle that must not cross `.await` (or cross-`.await` workflow state) | `#[tauten::non_suspendable]`; for cross-`.await` state use `#[derive(tauten::Marked)]` + `tauten::stamped::{StateCell, Stamped}` | `TAU-A008` |\n\
+| Pure value-oriented domain math / pre- & postconditions | `#[tauten::pure]`, `#[tauten::requires(...)]`, `#[tauten::ensures(...)]` + `cargo tauten emit-lean` | `TAU-E001`, Lean 4 |\n\
+| Generational arena / slot table or stateful protocol loop | Lean-proved `tauten::pool::Pool<T>` (`edit_pair`), `Brand<'id>`, or `Machine` + `WorldDriver` + `#[derive(tauten::Conform)]` | Lean 4 / conformance |\n\
+\n\
+### Quick Workflow\n\
+- Check everything: `cargo tauten check`\n\
+- Inspect non-blocking improvement opportunities: `cargo tauten advise --markdown`\n\
+- Tighten shrink-only ratchets after cleanup: `cargo tauten {modules,structure,startup,persisted} --write-ratchet`\n"
 }
 
 fn usage() {
@@ -319,11 +355,13 @@ fn usage() {
            check      Run all v2 Lean-proved + MIR protocol/boundary/persisted checks\n\
            audit      Transitive unsafe and extern \"C\" reachability audit (Sovel A40/A43)\n\
            effects    Bottom-up effect/capability propagation (--lock [PATH], --record)\n\
-           persisted  Transitive persisted ADT shape lock (#140, --record)\n\
+           startup    Startup boundary & ambient authority report (#243, --write-ratchet [PATH])\n\
+           persisted  Transitive persisted ADT shape lock & TAU-P002 (#140, #244, --record, --write-ratchet [PATH])\n\
            modules    Intra-crate module cycles & component boundaries (#193, --write-ratchet [PATH])\n\
            structure  HIR/MIR structural health & complexity hotspots (#240, --top N, --write-ratchet [PATH])\n\
-           emit-lean  Emit idiomatic OCaml-style Lean 4 for pure value-oriented Rust (#218)\n\
-           init       Infer workspace effects and generate starter tauten.v2.toml (--write, --force)\n\
+           advise     Non-blocking 3-phase \"Road to Valhalla\" MIR radar (#246, --markdown, --json, --top N)\n\
+           emit-lean  Emit idiomatic OCaml-style Lean 4 for pure Rust & contracts (#218, #245, --predicates-only)\n\
+           init       Infer workspace effects and generate starter tauten.v2.toml (--write, --force, --agent-guide)\n\
            proofs     Run proofs/gate.sh (or --script PATH) and verify calibration summary\n\
          \n\
          common flags:\n\
@@ -592,12 +630,102 @@ fn main() -> ExitCode {
             }
         }
 
+        "startup" => {
+            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+                Ok(v) => v,
+                Err(code) => return code,
+            };
+            let report = analyze_workspace(&crates, &config, Some(&root));
+            if let Some(maybe_path) = &opts.write_ratchet {
+                let ratchet = compute_startup_ratchet(&report.startup);
+                let ratchet_path = maybe_path
+                    .clone()
+                    .or_else(|| config.startup.ratchet_file.as_ref().map(PathBuf::from))
+                    .unwrap_or_else(|| PathBuf::from("tauten-startup-ratchet.toml"));
+                let full = if ratchet_path.is_absolute() {
+                    ratchet_path
+                } else {
+                    root.join(ratchet_path)
+                };
+                if let Err(e) = ratchet.write_file(&full) {
+                    eprintln!("tauten-v2 startup: failed to write {}: {e}", full.display());
+                    return ExitCode::FAILURE;
+                }
+                let total_sites: u32 = ratchet.ambient.values().sum();
+                println!(
+                    "tauten-v2 startup: wrote {} item(s) ({total_sites} ambient site(s)) to {}",
+                    ratchet.ambient.len(),
+                    full.display()
+                );
+                return ExitCode::SUCCESS;
+            }
+            let startup_diags: Vec<&Diagnostic> = report
+                .diagnostics
+                .iter()
+                .filter(|d| d.rule == "TAU-S050" || d.rule == "TAU-S051")
+                .collect();
+            let startup_errors = startup_diags
+                .iter()
+                .filter(|d| d.severity == Severity::Error)
+                .count();
+            if opts.json {
+                let payload = serde_json::json!({
+                    "startup": report.startup,
+                    "diagnostics": startup_diags,
+                });
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&payload).unwrap_or_default()
+                );
+            } else {
+                println!(
+                    "tauten-v2 startup: {} startup entrypoint(s), {} ambient call site(s) outside startup ({} enforced items)",
+                    report.startup.startup_entries.len(),
+                    report.startup.ambient_sites.len(),
+                    report.startup.enforced_ambient_by_item.len(),
+                );
+                for d in &startup_diags {
+                    print_diagnostic(d);
+                }
+            }
+            if startup_errors == 0 {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+
         "persisted" => {
             let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
                 Ok(v) => v,
                 Err(code) => return code,
             };
             let report = analyze_workspace(&crates, &config, Some(&root));
+            if let Some(maybe_path) = &opts.write_ratchet {
+                let ratchet = compute_persisted_ratchet(&report.persisted);
+                let ratchet_path = maybe_path
+                    .clone()
+                    .or_else(|| config.persisted.ratchet_file.as_ref().map(PathBuf::from))
+                    .unwrap_or_else(|| PathBuf::from("tauten-persisted-ratchet.toml"));
+                let full = if ratchet_path.is_absolute() {
+                    ratchet_path
+                } else {
+                    root.join(ratchet_path)
+                };
+                if let Err(e) = ratchet.write_file(&full) {
+                    eprintln!(
+                        "tauten-v2 persisted: failed to write {}: {e}",
+                        full.display()
+                    );
+                    return ExitCode::FAILURE;
+                }
+                println!(
+                    "tauten-v2 persisted: wrote {} uncovered boundary ADT(s) to {}",
+                    ratchet.unmarked_boundaries.len(),
+                    full.display()
+                );
+                return ExitCode::SUCCESS;
+            }
             if opts.record {
                 let lock_path = root.join(&config.persisted.lock_file);
                 if let Err(e) = write_persisted_lock(&lock_path, &report.persisted.lock) {
@@ -619,8 +747,12 @@ fn main() -> ExitCode {
             let pers_diags: Vec<&Diagnostic> = report
                 .diagnostics
                 .iter()
-                .filter(|d| d.rule == "TAU-P001")
+                .filter(|d| d.rule == "TAU-P001" || d.rule == "TAU-P002")
                 .collect();
+            let pers_errors = pers_diags
+                .iter()
+                .filter(|d| d.severity == Severity::Error)
+                .count();
             if opts.json {
                 let payload = serde_json::json!({
                     "persisted": report.persisted,
@@ -632,16 +764,17 @@ fn main() -> ExitCode {
                 );
             } else {
                 println!(
-                    "tauten-v2 persisted: {} root(s), {} covered local ADT(s), {} unfollowed external type(s)",
+                    "tauten-v2 persisted: {} root(s), {} covered local ADT(s), {} unfollowed external type(s), {} uncovered serialization boundary ADT(s)",
                     report.persisted.root_count,
                     report.persisted.total_covered_adts,
-                    report.persisted.total_unfollowed_external
+                    report.persisted.total_unfollowed_external,
+                    report.persisted.uncovered_boundaries.len(),
                 );
                 for d in &pers_diags {
                     print_diagnostic(d);
                 }
             }
-            if pers_diags.is_empty() {
+            if pers_errors == 0 {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
@@ -894,6 +1027,71 @@ fn main() -> ExitCode {
             }
         }
 
+        "advise" => {
+            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+                Ok(v) => v,
+                Err(code) => return code,
+            };
+            let analysis = analyze_workspace(&crates, &config, Some(&root));
+            let advise = analyze_advise(&crates, &config, &analysis, Some(&root));
+            if opts.json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&advise).unwrap_or_default()
+                );
+            } else if opts.markdown {
+                print!("{}", advise.render_markdown(opts.top));
+            } else {
+                println!(
+                    "tauten-v2 advise: {} opportunity(ies) across {} crate(s) (phase1={}, phase2={}, phase3={}, active_ratchets={})",
+                    advise.total_opportunities,
+                    advise.crates,
+                    advise.phase1_count,
+                    advise.phase2_count,
+                    advise.phase3_count,
+                    advise.ratchet_debt.total_entries(),
+                );
+                for phase in [
+                    AdvisePhase::Phase1BoundaryLocks,
+                    AdvisePhase::Phase2RatchetBurndown,
+                    AdvisePhase::Phase3DomainPrimitives,
+                ] {
+                    let phase_items: Vec<_> =
+                        advise.items.iter().filter(|i| i.phase == phase).collect();
+                    println!("\n{} ({}):", phase.title(), phase_items.len());
+                    if phase_items.is_empty() {
+                        println!("  [clean]");
+                        continue;
+                    }
+                    for item in phase_items.iter().take(opts.top) {
+                        let loc = item
+                            .span
+                            .as_ref()
+                            .filter(|s| !s.file.is_empty())
+                            .map(|s| format!(" [{}:{}]", s.file, s.line))
+                            .unwrap_or_default();
+                        println!(
+                            "  [{}] ({}) {}{loc}: {}",
+                            item.id,
+                            basis_tag(item.claim_basis),
+                            item.target,
+                            item.summary
+                        );
+                        println!("    action: {}", item.action);
+                    }
+                    if phase_items.len() > opts.top {
+                        println!(
+                            "  ...and {} more (pass --top {})",
+                            phase_items.len() - opts.top,
+                            phase_items.len()
+                        );
+                    }
+                }
+            }
+            // `advise` is strictly non-blocking and always exits 0 (#246).
+            ExitCode::SUCCESS
+        }
+
         "emit-lean" => {
             let (root, _target_dir, _facts_dir) = opts.resolve_dirs();
             let out_dir = opts
@@ -966,6 +1164,9 @@ fn main() -> ExitCode {
             }
             cmd.env("RUSTC_WORKSPACE_WRAPPER", &driver);
             cmd.env("TAUTEN_EMIT_LEAN_DIR", &out_dir);
+            if opts.predicates_only {
+                cmd.env("TAUTEN_EMIT_LEAN_PREDICATES_ONLY", "1");
+            }
             cmd.env("CARGO_TARGET_DIR", &lean_target_dir);
             if env::var_os("RUSTUP_TOOLCHAIN").is_none() {
                 let tc = env::var("TAUTEN_DRIVER_TOOLCHAIN")
@@ -1009,6 +1210,10 @@ fn main() -> ExitCode {
         }
 
         "init" => {
+            if opts.agent_guide {
+                print!("{}", agent_guide_markdown());
+                return ExitCode::SUCCESS;
+            }
             let (root, _facts_dir, crates, _config, _elapsed) = match load_facts_and_config(&opts) {
                 Ok(v) => v,
                 Err(code) => return code,

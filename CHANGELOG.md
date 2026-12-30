@@ -1,5 +1,60 @@
 # Changelog
 
+## 2.2.0 — 2026-12-30
+
+Guided adoption without friction: Lean-proved unified shrink-only ratchets, per-component & ratcheted `strict_ambient`, MIR serialization boundary check (`TAU-P002`) + actionable `help:` hints, Bucket C early-`return` fix & Lean 4 contract predicate emission, and the non-blocking 3-phase `cargo tauten advise` radar (Closes #241, #242, #243, #244, #245, #246):
+
+- **Lean-proved unified shrink-only ratchet kernel (`ratchet_check`, `ratchet_ok`)** (#242):
+  - Added `RatchetVerdict` (`Clean`, `Ratcheted`, `ExceededLimit`, `Regressed`,
+    `StaleBaseline`), `ratchet_check`, and `ratchet_ok` to `tauten-analyzer-kernel`,
+    proved `ratchet_check_spec`, `ratchet_ok_iff`, and `ratchet_admit_iff` in
+    `proofs/V2Proofs/Analyzer.lean` (standard 3 axioms only), and calibrated
+    `16/16` kernel claims (`failures=0`).
+  - Wired `modules`, `structure`, `startup`, and `persisted` ratchets through
+    the proved kernel, fixing dead `= 0` baseline entries that previously went
+    unflagged.
+- **Per-component & ratcheted `strict_ambient` (`TAU-S050`), `tokio` coverage, and `core::net` pure-type fix** (#243):
+  - Added `[components.*].strict_ambient: Option<bool>`, `[startup].ratchet_file`,
+    and `cargo tauten startup [--write-ratchet [PATH]] [--json]` so existing
+    repositories can lock zero new ambient I/O incrementally without big-bang rewrites.
+  - Extended ambient authority coverage to `tokio::fs::`, `tokio::net::`, and
+    `tokio::process::Command::new`.
+  - Fixed `std::net::` / `core::net::` false positives so pure value types
+    (`IpAddr`, `Ipv4Addr`, `Ipv6Addr`, `SocketAddr*`, `AddrParseError`) never
+    trigger `EFF_NET` (`TAU-E001`) or `TAU-S050`.
+- **MIR serialization boundary detection (`TAU-P002`) & actionable `Diagnostic.help` hints** (#244):
+  - Bumped `tauten-facts` `FORMAT_VERSION` to `3`, adding `SerdeDirection`,
+    `SerdeBoundaryFact` (extracted via instantiated `TyCtxt` `param_env` caller
+    bounds catching both direct serde/bincode/rkyv/prost calls and generic
+    project codec wrappers), and `AdtFacts.has_drop_impl`.
+  - Added opt-in `TAU-P002` (`[persisted] require_boundary_annotations`,
+    `warn_only`, audited `exempt_types`, shrink-only `ratchet_file`, and
+    `cargo tauten persisted --write-ratchet`), skipping ADTs already covered in
+    `PersistedReport.lock.shapes[*].covered_adts`.
+  - Added `Diagnostic.help` rendered as `help: ...` with context-specific
+    `tauten` primitive recommendations on `TAU-E001`, `TAU-S050`, `TAU-A008`,
+    `TAU-R006`, `TAU-U004`, `TAU-C004`, and `TAU-P002`.
+- **Bucket C (`#[requires]`/`#[ensures]`) early-`return` fix & Lean 4 contract predicate emission** (#245, closes #241):
+  - Closed the silent early-`return` postcondition bypass in `#[tauten::ensures]`
+    via a `'__tauten_ensures:` labeled block rewriter (preserving `async fn`
+    across `.await`, `const fn`, `impl Trait`, `?`, and nested closures/fns).
+  - Preserved `doc(alias = "tauten::{refined,requires,ensures}")` markers and
+    typed `__tauten_requires`/`__tauten_ensures` locals so `cargo tauten emit-lean`
+    no longer drops contracted `#[tauten::pure]` functions and emits standalone
+    `*_requires`/`*_ensures : ... -> Bool` Lean 4 predicates (plus
+    `--predicates-only` and local pure helper calls with topological ordering).
+  - Fixed #241: escaped Lean 4 keyword `at` (and `macro`, `syntax`, `elab`,
+    `mutual`, `opaque`, `rec`, etc.), rendered Lean-compatible `\uXXXX` string
+    escapes, and skipped Serde derive `__Visitor`/`__Field` collisions.
+- **Non-blocking `cargo tauten advise` radar & `cargo tauten init --agent-guide`** (#246):
+  - Added `cargo tauten advise [--markdown] [--json] [--top N] [--no-extract]`
+    (always exits `0`), organizing MIR-verified opportunities into a 3-phase
+    "Road to Valhalla" burn-down checklist (`ADV-POLICY`, `ADV-PERSISTED`,
+    `ADV-RATCHET`, `ADV-CAP`, and high-precision co-signals `ADV-MUST-FINISH`,
+    `ADV-REFINED`, `ADV-STAMPED`, `ADV-POOL`, `ADV-PURE-LEAN`).
+  - Added `cargo tauten init --agent-guide` emitting a compact 1-page trigger
+    table for adopter `AGENTS.md` files.
+
 ## 2.1.0 — 2026-12-29
 
 Compiler-native HIR/MIR structural health & complexity checks, selective component boundaries, preserved marker proc-macros, and v2 container/proof-gate polish (Closes #236, #238, #239, #240):

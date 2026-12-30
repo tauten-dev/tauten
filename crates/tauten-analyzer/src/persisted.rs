@@ -12,9 +12,10 @@ use std::io;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use tauten_facts::{AdtFacts, AdtKind, CrateFacts};
+use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
+use tauten_facts::{AdtFacts, AdtKind, CrateFacts, SerdeDirection, SourceSpan};
 
-use crate::config::V2Config;
+use crate::config::{V2Config, match_specificity, normalize_path};
 use crate::{ClaimBasis, Diagnostic, Severity};
 
 /// Lockfile written to `tauten-persisted.lock`.
@@ -61,12 +62,66 @@ pub struct CanonicalField {
     pub adt_paths: Vec<String>,
 }
 
+/// One local workspace ADT crossing a serialization/deserialization boundary
+/// without being covered by a `#[tauten::persisted]` root (`TAU-P002`, `#244`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UncoveredBoundary {
+    pub adt_path: String,
+    pub directions: Vec<SerdeDirection>,
+    pub sample_item: String,
+    pub sample_callee: String,
+    pub span: SourceSpan,
+}
+
+/// Shrink-only baseline of unmarked serialization boundary ADTs (`tauten-persisted-ratchet.toml`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PersistedRatchet {
+    pub unmarked_boundaries: BTreeMap<String, u32>,
+}
+
+impl PersistedRatchet {
+    pub fn load_file(path: &Path) -> io::Result<Self> {
+        let text = fs::read_to_string(path)?;
+        toml::from_str(&text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+    }
+
+    pub fn write_file(&self, path: &Path) -> io::Result<()> {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let text = toml::to_string_pretty(self)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        fs::write(path, text)
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PersistedReport {
     pub lock: PersistedLock,
     pub root_count: usize,
     pub total_covered_adts: usize,
     pub total_unfollowed_external: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uncovered_boundaries: Vec<UncoveredBoundary>,
+}
+
+/// Compute a shrink-only `PersistedRatchet` for all currently uncovered boundaries.
+pub fn compute_persisted_ratchet(report: &PersistedReport) -> PersistedRatchet {
+    let mut ratchet = PersistedRatchet::default();
+    for b in &report.uncovered_boundaries {
+        ratchet.unmarked_boundaries.insert(b.adt_path.clone(), 1);
+    }
+    ratchet
+}
+
+fn is_exempt_persisted_type(adt_path: &str, patterns: &[String]) -> bool {
+    let norm = normalize_path(adt_path);
+    patterns
+        .iter()
+        .any(|pat| match_specificity(&norm, pat).is_some())
 }
 
 fn has_persisted_attr(attrs: &[String]) -> bool {
@@ -221,6 +276,69 @@ pub fn compute_persisted_lock(crates: &[CrateFacts], config: &V2Config) -> Persi
     }
 
     let root_count = shapes.len();
+
+    // Collect all local ADTs already transitively covered by any persisted root.
+    let mut covered_all: BTreeSet<String> = BTreeSet::new();
+    for shape in shapes.values() {
+        for adt in shape.covered_adts.keys() {
+            covered_all.insert(adt.clone());
+        }
+    }
+
+    // Collect local production ADTs that cross a MIR serialization boundary (`#244`).
+    let mut local_prod_adts: BTreeSet<String> = BTreeSet::new();
+    for c in crates {
+        for adt in &c.adts {
+            if !adt.is_test && !adt.is_macro_generated {
+                local_prod_adts.insert(adt.def_path.clone());
+            }
+        }
+    }
+
+    let mut uncovered_map: BTreeMap<String, (BTreeSet<SerdeDirection>, String, String, SourceSpan)> =
+        BTreeMap::new();
+    for c in crates {
+        for item in &c.items {
+            if item.is_test || item.is_macro_generated {
+                continue;
+            }
+            for boundary in &item.serde_boundaries {
+                for adt_path in &boundary.adt_paths {
+                    if !local_prod_adts.contains(adt_path) {
+                        continue;
+                    }
+                    if covered_all.contains(adt_path) {
+                        continue;
+                    }
+                    if is_exempt_persisted_type(adt_path, &config.persisted.exempt_types) {
+                        continue;
+                    }
+                    let entry = uncovered_map.entry(adt_path.clone()).or_insert_with(|| {
+                        (
+                            BTreeSet::new(),
+                            item.def_path.clone(),
+                            boundary.callee.clone(),
+                            boundary.span.clone(),
+                        )
+                    });
+                    entry.0.insert(boundary.direction);
+                }
+            }
+        }
+    }
+    let uncovered_boundaries: Vec<UncoveredBoundary> = uncovered_map
+        .into_iter()
+        .map(
+            |(adt_path, (dirs, sample_item, sample_callee, span))| UncoveredBoundary {
+                adt_path,
+                directions: dirs.into_iter().collect(),
+                sample_item,
+                sample_callee,
+                span,
+            },
+        )
+        .collect();
+
     PersistedReport {
         lock: PersistedLock {
             format_version: 1,
@@ -229,11 +347,13 @@ pub fn compute_persisted_lock(crates: &[CrateFacts], config: &V2Config) -> Persi
         root_count,
         total_covered_adts: total_covered,
         total_unfollowed_external: total_unfollowed,
+        uncovered_boundaries,
     }
 }
 
 /// Compare computed transitive persisted shapes against the on-disk lockfile
-/// (if roots exist and `repo_root` is provided).
+/// (if roots exist and `repo_root` is provided), and optionally enforce
+/// `TAU-P002` serialization boundary annotations (`#244`).
 pub fn analyze_persisted(
     crates: &[CrateFacts],
     config: &V2Config,
@@ -241,9 +361,6 @@ pub fn analyze_persisted(
 ) -> (PersistedReport, Vec<Diagnostic>) {
     let report = compute_persisted_lock(crates, config);
     let mut diagnostics = Vec::new();
-    if report.root_count == 0 {
-        return (report, diagnostics);
-    }
 
     let mut span_by_adt = BTreeMap::new();
     for c in crates {
@@ -252,91 +369,234 @@ pub fn analyze_persisted(
         }
     }
 
-    let Some(root_dir) = repo_root else {
-        return (report, diagnostics);
-    };
-    let lock_path = root_dir.join(&config.persisted.lock_file);
-    let existing: PersistedLock = match fs::read_to_string(&lock_path) {
-        Ok(text) => match serde_json::from_str(&text) {
-            Ok(l) => l,
-            Err(e) => {
-                diagnostics.push(Diagnostic {
-                    rule: "TAU-P001".into(),
-                    severity: Severity::Error,
-                    claim_basis: ClaimBasis::CompilerMir,
-                    item: config.persisted.lock_file.clone(),
-                    span: Default::default(),
-                    message: format!("invalid persisted lockfile `{}`: {e}", lock_path.display()),
-                    detail: Some("regenerate with `tauten-v2 persisted --record`".into()),
-                });
-                return (report, diagnostics);
-            }
-        },
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            for root in report.lock.shapes.keys() {
-                diagnostics.push(Diagnostic {
-                    rule: "TAU-P001".into(),
-                    severity: Severity::Error,
-                    claim_basis: ClaimBasis::CompilerMir,
-                    item: root.clone(),
-                    span: span_by_adt.get(root.as_str()).cloned().unwrap_or_default(),
-                    message: format!(
-                        "persisted type `{root}` is not recorded in `{}` (file missing)",
-                        config.persisted.lock_file
-                    ),
-                    detail: Some(
-                        "run `tauten-v2 persisted --record` to record transitive shapes".into(),
-                    ),
-                });
-            }
-            return (report, diagnostics);
-        }
-        Err(_) => return (report, diagnostics),
-    };
-
-    for (root, current) in &report.lock.shapes {
-        let span = span_by_adt.get(root.as_str()).cloned().unwrap_or_default();
-        match existing.shapes.get(root) {
-            None => {
-                diagnostics.push(Diagnostic {
-                    rule: "TAU-P001".into(),
-                    severity: Severity::Error,
-                    claim_basis: ClaimBasis::CompilerMir,
-                    item: root.clone(),
-                    span,
-                    message: format!(
-                        "new persisted type `{root}` missing from `{}`",
-                        config.persisted.lock_file
-                    ),
-                    detail: Some(
-                        "run `tauten-v2 persisted --record` after reviewing schema versioning"
-                            .into(),
-                    ),
-                });
-            }
-            Some(prev) if prev.sha256 != current.sha256 => {
-                let changed = diff_covered_adts(&prev.covered_adts, &current.covered_adts);
-                diagnostics.push(Diagnostic {
-                    rule: "TAU-P001".into(),
-                    severity: Severity::Error,
-                    claim_basis: ClaimBasis::CompilerMir,
-                    item: root.clone(),
-                    span,
-                    message: format!(
-                        "persisted shape `{root}` drifted (transitive ADT change: {})",
-                        if changed.is_empty() {
-                            "unfollowed/generic metadata changed".to_owned()
-                        } else {
-                            changed.join(", ")
+    if report.root_count > 0
+        && let Some(root_dir) = repo_root
+    {
+        let lock_path = root_dir.join(&config.persisted.lock_file);
+        match fs::read_to_string(&lock_path) {
+            Ok(text) => match serde_json::from_str::<PersistedLock>(&text) {
+                Ok(existing) => {
+                    for (root, current) in &report.lock.shapes {
+                        let span = span_by_adt.get(root.as_str()).cloned().unwrap_or_default();
+                        match existing.shapes.get(root) {
+                            None => {
+                                diagnostics.push(Diagnostic {
+                                    rule: "TAU-P001".into(),
+                                    severity: Severity::Error,
+                                    claim_basis: ClaimBasis::CompilerMir,
+                                    item: root.clone(),
+                                    span,
+                                    message: format!(
+                                        "new persisted type `{root}` missing from `{}`",
+                                        config.persisted.lock_file
+                                    ),
+                                    detail: Some(
+                                        "run `tauten-v2 persisted --record` after reviewing schema versioning"
+                                            .into(),
+                                    ),
+                                    help: Some(
+                                        "run `cargo tauten persisted --record` to commit the transitive schema fingerprint"
+                                            .into(),
+                                    ),
+                                });
+                            }
+                            Some(prev) if prev.sha256 != current.sha256 => {
+                                let changed =
+                                    diff_covered_adts(&prev.covered_adts, &current.covered_adts);
+                                diagnostics.push(Diagnostic {
+                                    rule: "TAU-P001".into(),
+                                    severity: Severity::Error,
+                                    claim_basis: ClaimBasis::CompilerMir,
+                                    item: root.clone(),
+                                    span,
+                                    message: format!(
+                                        "persisted shape `{root}` drifted (transitive ADT change: {})",
+                                        if changed.is_empty() {
+                                            "unfollowed/generic metadata changed".to_owned()
+                                        } else {
+                                            changed.join(", ")
+                                        }
+                                    ),
+                                    detail: Some(
+                                        "bump the schema version / migration and update via `tauten-v2 persisted --record`"
+                                            .into(),
+                                    ),
+                                    help: Some(
+                                        "verify backward compatibility / schema migration, then run `cargo tauten persisted --record`"
+                                            .into(),
+                                    ),
+                                });
+                            }
+                            Some(_) => {}
                         }
-                    ),
-                    detail: Some(
-                        "bump the schema version / migration and update via `tauten-v2 persisted --record`"
-                            .into(),
-                    ),
-                });
+                    }
+                }
+                Err(e) => {
+                    diagnostics.push(Diagnostic {
+                        rule: "TAU-P001".into(),
+                        severity: Severity::Error,
+                        claim_basis: ClaimBasis::CompilerMir,
+                        item: config.persisted.lock_file.clone(),
+                        span: Default::default(),
+                        message: format!(
+                            "invalid persisted lockfile `{}`: {e}",
+                            lock_path.display()
+                        ),
+                        detail: Some("regenerate with `tauten-v2 persisted --record`".into()),
+                        help: None,
+                    });
+                }
+            },
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                for root in report.lock.shapes.keys() {
+                    diagnostics.push(Diagnostic {
+                        rule: "TAU-P001".into(),
+                        severity: Severity::Error,
+                        claim_basis: ClaimBasis::CompilerMir,
+                        item: root.clone(),
+                        span: span_by_adt.get(root.as_str()).cloned().unwrap_or_default(),
+                        message: format!(
+                            "persisted type `{root}` is not recorded in `{}` (file missing)",
+                            config.persisted.lock_file
+                        ),
+                        detail: Some(
+                            "run `tauten-v2 persisted --record` to record transitive shapes".into(),
+                        ),
+                        help: Some(
+                            "run `cargo tauten persisted --record` to initialize the schema lockfile"
+                                .into(),
+                        ),
+                    });
+                }
             }
-            Some(_) => {}
+            Err(_) => {}
+        }
+    }
+
+    // Opt-in TAU-P002: require local ADTs crossing serialization boundaries to be
+    // covered by `#[tauten::persisted]` or listed in `[persisted].exempt_types` (#244).
+    if config.persisted.require_boundary_annotations {
+        let severity = if config.persisted.warn_only {
+            Severity::Warning
+        } else {
+            Severity::Error
+        };
+        let ratchet: Option<PersistedRatchet> = match (&config.persisted.ratchet_file, repo_root) {
+            (Some(rel), Some(root)) => {
+                let path = root.join(rel);
+                match PersistedRatchet::load_file(&path) {
+                    Ok(r) => Some(r),
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+                    Err(e) => {
+                        diagnostics.push(Diagnostic {
+                            rule: "TAU-P002".into(),
+                            severity,
+                            claim_basis: ClaimBasis::CompilerMir,
+                            item: rel.clone(),
+                            span: SourceSpan::default(),
+                            message: format!(
+                                "invalid persisted ratchet file `{}`: {e}",
+                                path.display()
+                            ),
+                            detail: Some(
+                                "regenerate with `cargo tauten persisted --write-ratchet`".into(),
+                            ),
+                            help: None,
+                        });
+                        None
+                    }
+                }
+            }
+            _ => None,
+        };
+
+        let uncovered_by_adt: BTreeMap<&str, &UncoveredBoundary> = report
+            .uncovered_boundaries
+            .iter()
+            .map(|b| (b.adt_path.as_str(), b))
+            .collect();
+
+        let mut all_keys: BTreeSet<&str> = uncovered_by_adt.keys().copied().collect();
+        if let Some(r) = &ratchet {
+            for k in r.unmarked_boundaries.keys() {
+                all_keys.insert(k.as_str());
+            }
+        }
+
+        for adt_path in all_keys {
+            let actual: u32 = if uncovered_by_adt.contains_key(adt_path) {
+                1
+            } else {
+                0
+            };
+            let recorded = ratchet
+                .as_ref()
+                .and_then(|r| r.unmarked_boundaries.get(adt_path).copied());
+            match ratchet_check(actual, 0, recorded) {
+                RatchetVerdict::Clean | RatchetVerdict::Ratcheted => {}
+                RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed => {
+                    if let Some(b) = uncovered_by_adt.get(adt_path) {
+                        let dirs: Vec<&str> = b
+                            .directions
+                            .iter()
+                            .map(|d| match d {
+                                SerdeDirection::Serialize => "serialize",
+                                SerdeDirection::Deserialize => "deserialize",
+                            })
+                            .collect();
+                        diagnostics.push(Diagnostic {
+                            rule: "TAU-P002".into(),
+                            severity,
+                            claim_basis: if ratchet.is_some() {
+                                ClaimBasis::ProvedUnderAssumptions
+                            } else {
+                                ClaimBasis::CompilerMir
+                            },
+                            item: b.adt_path.clone(),
+                            span: span_by_adt
+                                .get(adt_path)
+                                .cloned()
+                                .unwrap_or_else(|| b.span.clone()),
+                            message: format!(
+                                "local ADT `{}` crosses {} boundary via `{}` in `{}` without `#[tauten::persisted]`",
+                                b.adt_path,
+                                dirs.join("/"),
+                                b.sample_callee,
+                                b.sample_item
+                            ),
+                            detail: Some(
+                                "annotate the schema root with `#[tauten::persisted]` and run `cargo tauten persisted --record`, or add an audited glob under `[persisted].exempt_types`"
+                                    .into(),
+                            ),
+                            help: Some(format!(
+                                "add `#[tauten::persisted]` to `{}` (and consider `#[tauten::refined(..., serde)]` on bounded fields), or exempt intentional ephemeral DTOs in `[persisted].exempt_types`",
+                                b.adt_path
+                            )),
+                        });
+                    }
+                }
+                RatchetVerdict::StaleBaseline => {
+                    let rec = recorded.unwrap_or(0);
+                    diagnostics.push(Diagnostic {
+                        rule: "TAU-P002".into(),
+                        severity,
+                        claim_basis: ClaimBasis::ProvedUnderAssumptions,
+                        item: adt_path.to_owned(),
+                        span: span_by_adt.get(adt_path).cloned().unwrap_or_default(),
+                        message: format!(
+                            "persisted ratchet entry for `{adt_path}` is stale (recorded {rec}, now {actual})"
+                        ),
+                        detail: Some(
+                            "shrink or remove the entry via `cargo tauten persisted --write-ratchet` to lock in progress"
+                                .into(),
+                        ),
+                        help: Some(
+                            "run `cargo tauten persisted --write-ratchet` to tighten the baseline"
+                                .into(),
+                        ),
+                    });
+                }
+            }
         }
     }
 

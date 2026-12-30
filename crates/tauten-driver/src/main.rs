@@ -22,6 +22,7 @@ use rustc_middle::ty::TyCtxt;
 struct TautenCallbacks {
     facts_dir: Option<PathBuf>,
     emit_lean_dir: Option<PathBuf>,
+    emit_lean_predicates_only: bool,
     unit_kind: String,
     rustc_version: String,
 }
@@ -39,7 +40,8 @@ impl Callbacks for TautenCallbacks {
                 }
             }
             if let Some(lean_dir) = &self.emit_lean_dir
-                && let Err(err) = pure_lean::emit_pure_lean(tcx, lean_dir)
+                && let Err(err) =
+                    pure_lean::emit_pure_lean(tcx, lean_dir, self.emit_lean_predicates_only)
             {
                 eprintln!("tauten-driver: failed to emit pure Lean 4: {err}");
             }
@@ -146,12 +148,16 @@ fn main() -> ExitCode {
 
     let facts_dir = env::var_os("TAUTEN_FACTS_DIR").map(PathBuf::from);
     let emit_lean_dir = env::var_os("TAUTEN_EMIT_LEAN_DIR").map(PathBuf::from);
+    let emit_lean_predicates_only = env::var("TAUTEN_EMIT_LEAN_PREDICATES_ONLY")
+        .ok()
+        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
     let unit_kind = infer_unit_kind(&final_args[1..]);
     let rustc_version = detect_rustc_version(&rustc_bin);
 
     let mut callbacks = TautenCallbacks {
         facts_dir,
         emit_lean_dir,
+        emit_lean_predicates_only,
         unit_kind,
         rustc_version,
     };

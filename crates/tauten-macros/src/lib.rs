@@ -16,6 +16,7 @@ use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::{ToTokens, quote};
 use syn::spanned::Spanned;
+use syn::visit_mut::{self, VisitMut};
 use syn::{
     BinOp, Data, DeriveInput, Expr, Fields, ItemFn, ItemStruct, Lit, Stmt, Type, UnOp,
     parse_macro_input,
@@ -346,6 +347,7 @@ fn expand_refined(
 
     Ok(quote! {
         #(#attrs)*
+        #[cfg_attr(not(doc), doc(alias = "tauten::refined"))]
         #[derive(Debug, Clone, #copy_derive PartialEq, Eq, PartialOrd, Ord, Hash)]
         #vis struct #ident(#inner_ty);
 
@@ -373,53 +375,112 @@ fn expand_refined(
     })
 }
 
-/// Static-only precondition attribute decoupled from `Result<T, E>` (`#215`).
+/// Static-only precondition attribute decoupled from `Result<T, E>` (`#215`, `#245`).
 ///
 /// Works cleanly on sync `fn`, `async fn`, `const fn`, and `impl Trait`
 /// because it never wraps the body in an IIFE closure or injects a
-/// `ContractViolation` error variant.
+/// `ContractViolation` error variant. Preserves a `doc(alias = "tauten::requires")`
+/// marker and binds a typed `__tauten_requires: bool` local so `tauten-driver`
+/// (`emit-lean`) can extract and emit Lean 4 contract predicates.
 #[proc_macro_attribute]
 pub fn requires(attr: TokenStream, item: TokenStream) -> TokenStream {
     let pred = parse_macro_input!(attr as Expr);
     let mut func = parse_macro_input!(item as ItemFn);
     let pred_str = pred.to_token_stream().to_string();
+    let marker: syn::Attribute = syn::parse_quote! {
+        #[cfg_attr(not(doc), doc(alias = "tauten::requires"))]
+    };
+    func.attrs.push(marker);
     let check_stmt: Stmt = if func.sig.constness.is_some() {
         syn::parse_quote! {
-            assert!(#pred, concat!("tauten #[requires] precondition failed: ", #pred_str));
+            {
+                let __tauten_requires: bool = #pred;
+                assert!(__tauten_requires, concat!("tauten #[requires] precondition failed: ", #pred_str));
+            }
         }
     } else {
         syn::parse_quote! {
-            debug_assert!(#pred, concat!("tauten #[requires] precondition failed: ", #pred_str));
+            if ::core::cfg!(debug_assertions) {
+                let __tauten_requires: bool = #pred;
+                assert!(__tauten_requires, concat!("tauten #[requires] precondition failed: ", #pred_str));
+            }
         }
     };
     func.block.stmts.insert(0, check_stmt);
     quote!(#func).into()
 }
 
-/// Static-only postcondition attribute decoupled from `Result<T, E>` (`#215`).
+/// Rewrites non-nested `return [expr]` inside an `#[ensures]` body into
+/// `break '__tauten_ensures [expr]` so early returns never bypass the
+/// postcondition (`#245`), without descending into nested functions, closures,
+/// or async blocks.
+struct ReturnToBreak;
+
+impl VisitMut for ReturnToBreak {
+    fn visit_item_mut(&mut self, _item: &mut syn::Item) {
+        // Do not rewrite returns inside nested `fn` / `impl` / `mod` items.
+    }
+
+    fn visit_expr_mut(&mut self, expr: &mut Expr) {
+        match expr {
+            Expr::Closure(_) | Expr::Async(_) => {
+                // Nested closures and async blocks own their own `return`.
+            }
+            Expr::Return(ret) => {
+                if let Some(val) = &mut ret.expr {
+                    self.visit_expr_mut(val);
+                }
+                let val_tokens = match &ret.expr {
+                    Some(v) => quote!(#v),
+                    None => quote!(()),
+                };
+                *expr = syn::parse_quote! {
+                    break '__tauten_ensures (#val_tokens)
+                };
+            }
+            _ => visit_mut::visit_expr_mut(self, expr),
+        }
+    }
+}
+
+/// Static-only postcondition attribute decoupled from `Result<T, E>` (`#215`, `#245`).
 ///
-/// Binds the function's return value as `result` without wrapping the body in a
-/// closure, preserving `async fn`, `const fn`, and `impl Trait` compatibility.
+/// Binds the function's return value as `result` via a labeled block
+/// `'__tauten_ensures: { ... }` (rewriting non-nested early `return` into
+/// `break '__tauten_ensures`) without wrapping the body in a closure, preserving
+/// `async fn` (across `.await`), `const fn`, and `impl Trait` compatibility.
 #[proc_macro_attribute]
 pub fn ensures(attr: TokenStream, item: TokenStream) -> TokenStream {
     let pred = parse_macro_input!(attr as Expr);
     let mut func = parse_macro_input!(item as ItemFn);
     let pred_str = pred.to_token_stream().to_string();
-    let orig_block = &func.block;
+    let marker: syn::Attribute = syn::parse_quote! {
+        #[cfg_attr(not(doc), doc(alias = "tauten::ensures"))]
+    };
+    func.attrs.push(marker);
+    let mut rewritten_block = (*func.block).clone();
+    ReturnToBreak.visit_block_mut(&mut rewritten_block);
     let is_const = func.sig.constness.is_some();
-    let assert_stmt = if is_const {
+    let check_block = if is_const {
         quote! {
-            assert!(#pred, concat!("tauten #[ensures] postcondition failed: ", #pred_str));
+            {
+                let __tauten_ensures: bool = #pred;
+                assert!(__tauten_ensures, concat!("tauten #[ensures] postcondition failed: ", #pred_str));
+            }
         }
     } else {
         quote! {
-            debug_assert!(#pred, concat!("tauten #[ensures] postcondition failed: ", #pred_str));
+            if ::core::cfg!(debug_assertions) {
+                let __tauten_ensures: bool = #pred;
+                assert!(__tauten_ensures, concat!("tauten #[ensures] postcondition failed: ", #pred_str));
+            }
         }
     };
     let wrapped: syn::Block = syn::parse_quote! {
         {
-            let result = { #orig_block };
-            #assert_stmt
+            #[allow(unreachable_code)]
+            let result = '__tauten_ensures: #rewritten_block;
+            #check_block
             result
         }
     };

@@ -15,8 +15,8 @@ use rustc_middle::ty::{self, Ty, TyCtxt, TyKind};
 use rustc_span::Span;
 use tauten_facts::{
     AdtFacts, AdtKind, AwaitLiveFact, CallEdge, CallKind, CaptureFact, CaptureKind, CrateFacts,
-    DropFact, DynCoercionFact, FORMAT_VERSION, FieldFacts, ItemFacts, ItemKind, SignatureFacts,
-    SourceSpan, TypeRef, UnsafeKind, UnsafeSite, VariantFacts,
+    DropFact, DynCoercionFact, FORMAT_VERSION, FieldFacts, ItemFacts, ItemKind, SerdeBoundaryFact,
+    SerdeDirection, SignatureFacts, SourceSpan, TypeRef, UnsafeKind, UnsafeSite, VariantFacts,
 };
 
 use crate::structure_extract::{
@@ -71,6 +71,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
         if is_test {
             line_map.mark_test_span(&span);
         }
+        let has_drop_impl = adt_def.has_dtor(tcx);
         adts.push(AdtFacts {
             def_path: canonical_def_path(tcx, def_id),
             module_path: module_path_of(tcx, local_def_id),
@@ -78,6 +79,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
             span,
             is_test,
             is_macro_generated,
+            has_drop_impl,
             attrs,
             variants,
         });
@@ -156,6 +158,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
 
         let typing_env = ty::TypingEnv::post_analysis(tcx, local_def_id);
         let moved_ok_locals = collect_moved_ok_some_locals(&body);
+        let in_serialization_impl = is_serialization_impl_item(tcx, def_id);
         let mut collector = BodyCollector {
             tcx,
             body: &body,
@@ -164,10 +167,12 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
             local_names: build_local_names(&body),
             moved_ok_locals,
             allows_user_unsafe,
+            in_serialization_impl,
             calls: Vec::new(),
             dyn_coercions: Vec::new(),
             unsafe_sites: &mut unsafe_sites,
             drops: Vec::new(),
+            serde_boundaries: Vec::new(),
             may_unwind: false,
             captures_by_closure: &mut captures_by_closure,
         };
@@ -176,6 +181,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
             calls,
             dyn_coercions,
             drops,
+            serde_boundaries,
             may_unwind,
             ..
         } = collector;
@@ -207,6 +213,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
             unsafe_sites,
             drops,
             await_live_types,
+            serde_boundaries,
         });
     }
 
@@ -508,10 +515,12 @@ struct BodyCollector<'a, 'tcx> {
     local_names: BTreeMap<Local, String>,
     moved_ok_locals: BTreeSet<Local>,
     allows_user_unsafe: bool,
+    in_serialization_impl: bool,
     calls: Vec<CallEdge>,
     dyn_coercions: Vec<DynCoercionFact>,
     unsafe_sites: &'a mut Vec<UnsafeSite>,
     drops: Vec<DropFact>,
+    serde_boundaries: Vec<SerdeBoundaryFact>,
     may_unwind: bool,
     captures_by_closure: &'a mut BTreeMap<String, Vec<CaptureFact>>,
 }
@@ -748,14 +757,31 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             });
                         }
 
+                        let from_macro = is_call_from_macro_expansion(self.tcx, span);
+                        let call_span = span_of(self.tcx, span.source_callsite());
+
+                        if !self.in_serialization_impl
+                            && !from_macro
+                            && let Some(plain_args) = args.no_bound_vars()
+                        {
+                            collect_serde_boundaries(
+                                self.tcx,
+                                *callee_def_id,
+                                plain_args,
+                                &callee,
+                                &call_span,
+                                &mut self.serde_boundaries,
+                            );
+                        }
+
                         self.calls.push(CallEdge {
                             callee,
                             callee_crate,
                             kind,
                             is_dyn_dispatch,
                             is_unsafe,
-                            from_macro_expansion: is_call_from_macro_expansion(self.tcx, span),
-                            span: span_of(self.tcx, span.source_callsite()),
+                            from_macro_expansion: from_macro,
+                            span: call_span,
                         });
                     }
                     TyKind::FnPtr(_sig, hdr) => {
@@ -1091,4 +1117,137 @@ fn collect_moved_ok_some_locals<'tcx>(body: &Body<'tcx>) -> BTreeSet<Local> {
     };
     finder.visit_body(body);
     finder.moved
+}
+
+/// Classify a trait `DefId` as a known serialization/deserialization boundary trait (`#244`).
+fn classify_serde_trait<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    trait_did: DefId,
+    callee_name: &str,
+) -> Option<SerdeDirection> {
+    let krate = tcx.crate_name(trait_did.krate).to_string();
+    let item = tcx.item_name(trait_did).to_string();
+    match (krate.as_str(), item.as_str()) {
+        ("serde" | "serde_core", "Serialize") => Some(SerdeDirection::Serialize),
+        ("serde" | "serde_core", "Deserialize" | "DeserializeOwned") => {
+            Some(SerdeDirection::Deserialize)
+        }
+        ("bincode", "Encode") => Some(SerdeDirection::Serialize),
+        ("bincode", "Decode" | "BorrowDecode") => Some(SerdeDirection::Deserialize),
+        ("rkyv", "Serialize") => Some(SerdeDirection::Serialize),
+        ("rkyv", "Deserialize" | "Archive") => Some(SerdeDirection::Deserialize),
+        ("prost", "Message") => {
+            let lower = callee_name.to_ascii_lowercase();
+            if lower.contains("decode") {
+                Some(SerdeDirection::Deserialize)
+            } else {
+                Some(SerdeDirection::Serialize)
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Returns `true` when `def_id` is inside a trait `impl` for a serialization/visitor
+/// trait (so recursive field-by-field serializer calls are skipped, `#244`).
+fn is_serialization_impl_item<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> bool {
+    let mut cur = Some(def_id);
+    while let Some(did) = cur {
+        if let Some(trait_did) = tcx.trait_of_assoc(did) {
+            let krate = tcx.crate_name(trait_did.krate).to_string();
+            let item = tcx.item_name(trait_did).to_string();
+            if matches!(
+                (krate.as_str(), item.as_str()),
+                (
+                    "serde" | "serde_core",
+                    "Serialize"
+                        | "Deserialize"
+                        | "DeserializeOwned"
+                        | "DeserializeSeed"
+                        | "Visitor"
+                        | "Serializer"
+                        | "Deserializer"
+                ) | ("bincode", "Encode" | "Decode" | "BorrowDecode")
+                    | ("rkyv", "Serialize" | "Deserialize" | "Archive")
+                    | ("prost", "Message")
+            ) {
+                return true;
+            }
+        }
+        if matches!(tcx.def_kind(did), DefKind::Impl { of_trait: true }) {
+            let trait_ref = tcx.impl_trait_ref(did).skip_binder();
+            let krate = tcx.crate_name(trait_ref.def_id.krate).to_string();
+            let item = tcx.item_name(trait_ref.def_id).to_string();
+            if matches!(
+                (krate.as_str(), item.as_str()),
+                (
+                    "serde" | "serde_core",
+                    "Serialize"
+                        | "Deserialize"
+                        | "DeserializeOwned"
+                        | "DeserializeSeed"
+                        | "Visitor"
+                ) | ("bincode", "Encode" | "Decode" | "BorrowDecode")
+                    | ("rkyv", "Serialize" | "Deserialize" | "Archive")
+                    | ("prost", "Message")
+            ) {
+                return true;
+            }
+        }
+        cur = tcx.opt_parent(did);
+    }
+    false
+}
+
+/// Extract serialization boundary ADTs from instantiated `TyCtxt` trait predicates
+/// (plus 1-hop supertraits and direct trait method calls, `#244`).
+fn collect_serde_boundaries<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    callee_def_id: DefId,
+    plain_args: ty::GenericArgsRef<'tcx>,
+    callee: &str,
+    span: &SourceSpan,
+    out: &mut Vec<SerdeBoundaryFact>,
+) {
+    let mut by_dir: BTreeMap<SerdeDirection, BTreeSet<String>> = BTreeMap::new();
+
+    let mut record = |dir: SerdeDirection, self_ty: Ty<'tcx>| {
+        let tr = type_ref(tcx, self_ty);
+        if !tr.adt_paths.is_empty() {
+            by_dir.entry(dir).or_default().extend(tr.adt_paths);
+        }
+    };
+
+    // 1. Direct trait method calls like `<T as serde::Serialize>::serialize`.
+    if let Some(trait_did) = tcx.trait_of_assoc(callee_def_id)
+        && let Some(dir) = classify_serde_trait(tcx, trait_did, callee)
+        && let Some(self_ty) = plain_args.types().next()
+    {
+        record(dir, self_ty);
+    }
+
+    // 2. Elaborated `param_env` caller bounds on `callee_def_id` (already includes
+    //    parent impl/trait bounds and transitive supertraits!), instantiated with
+    //    `plain_args` (catching both `serde_json::to_string<T: Serialize>` and
+    //    project generic wrappers).
+    let param_env = tcx.param_env(callee_def_id);
+    for clause in param_env.caller_bounds() {
+        let inst_clause = ty::EarlyBinder::bind(tcx, clause).instantiate(tcx, plain_args);
+        if let ty::ClauseKind::Trait(tp) = inst_clause.kind().skip_binder()
+            && let Some(dir) = classify_serde_trait(tcx, tp.trait_ref.def_id, callee)
+        {
+            record(dir, tp.trait_ref.self_ty());
+        }
+    }
+
+    for (direction, adts) in by_dir {
+        if !adts.is_empty() {
+            out.push(SerdeBoundaryFact {
+                callee: callee.to_owned(),
+                direction,
+                adt_paths: adts.into_iter().collect(),
+                span: span.clone(),
+            });
+        }
+    }
 }

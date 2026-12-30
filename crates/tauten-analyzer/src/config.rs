@@ -37,6 +37,9 @@ pub struct ComponentConfig {
     pub effects: Vec<String>,
     /// Orthogonal escape hatch permitting `unsafe` inside this component.
     pub allow_unsafe: bool,
+    /// Optional per-component override for `[startup].strict_ambient` (`#243`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strict_ambient: Option<bool>,
     /// Optional list of other component names this component is permitted to
     /// depend on (`TAU-M002`).
     ///
@@ -92,6 +95,10 @@ pub struct StartupConfig {
     pub entry: Vec<String>,
     /// Ban mock/test capability constructors in non-test code (`TAU-S051`, A50).
     pub deny_test_mocks_in_prod: bool,
+    /// Optional shrink-only ratchet file for ambient authority sites outside
+    /// `#[tauten::startup]` (`TAU-S050`, `#243`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratchet_file: Option<String>,
 }
 
 impl Default for StartupConfig {
@@ -101,11 +108,13 @@ impl Default for StartupConfig {
             strict_ambient: false,
             entry: Vec::new(),
             deny_test_mocks_in_prod: true,
+            ratchet_file: None,
         }
     }
 }
 
-/// Configuration for transitive persisted shape locks (`#140`).
+/// Configuration for transitive persisted shape locks (`#140`) and MIR
+/// serialization boundary annotation enforcement (`TAU-P002`, `#244`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PersistedConfig {
@@ -113,6 +122,16 @@ pub struct PersistedConfig {
     pub types: Vec<String>,
     /// Relative path to the lockfile from the workspace root.
     pub lock_file: String,
+    /// Opt-in `TAU-P002`: require local ADTs crossing serialization boundaries
+    /// to be covered by a `#[tauten::persisted]` root or listed in `exempt_types`.
+    pub require_boundary_annotations: bool,
+    /// When `true`, emit `TAU-P002` as `Severity::Warning` instead of `Severity::Error`.
+    pub warn_only: bool,
+    /// Audited path globs (e.g. `strop_lsp::**`) exempted from `TAU-P002`.
+    pub exempt_types: Vec<String>,
+    /// Optional shrink-only ratchet file for unmarked serialization boundaries (`TAU-P002`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratchet_file: Option<String>,
 }
 
 impl Default for PersistedConfig {
@@ -120,6 +139,10 @@ impl Default for PersistedConfig {
         Self {
             types: Vec::new(),
             lock_file: "tauten-persisted.lock".into(),
+            require_boundary_annotations: false,
+            warn_only: false,
+            exempt_types: Vec::new(),
+            ratchet_file: None,
         }
     }
 }

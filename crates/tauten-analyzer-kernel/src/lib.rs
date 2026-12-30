@@ -163,6 +163,59 @@ pub fn dep_allowed(from_comp: usize, to_comp: usize, allowed: &[DepRule]) -> boo
     found
 }
 
+/// Outcome of evaluating a single shrink-only ratchet metric against its
+/// configured limit and optional recorded baseline (`#242`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RatchetVerdict {
+    /// No baseline entry and `actual <= limit`.
+    Clean,
+    /// Baseline entry present, strictly above `limit`, and matched exactly.
+    Ratcheted,
+    /// No baseline entry and `actual > limit`.
+    ExceededLimit,
+    /// Baseline entry present, above `limit`, and `actual` grew beyond it.
+    Regressed,
+    /// Baseline entry present, but either dead (`recorded <= limit`) or
+    /// strictly shrunk (`actual < recorded`) and must be tightened/removed.
+    StaleBaseline,
+}
+
+/// Decide the shrink-only ratchet verdict for `actual` against `limit` and
+/// optional `recorded` baseline (`#242`).
+///
+/// Guarantees both:
+/// - No silent growth (`actual > recorded` -> `Regressed`, or `actual > limit`
+///   without baseline -> `ExceededLimit`).
+/// - Zero-slack monotonic shrinking (`recorded <= limit` or `actual < recorded`
+///   -> `StaleBaseline`, catching dead `= 0` entries as well as shrunk debt).
+#[must_use]
+pub const fn ratchet_check(actual: u32, limit: u32, recorded: Option<u32>) -> RatchetVerdict {
+    match recorded {
+        None => {
+            if actual <= limit {
+                RatchetVerdict::Clean
+            } else {
+                RatchetVerdict::ExceededLimit
+            }
+        }
+        Some(baseline) => {
+            if baseline <= limit || actual < baseline {
+                RatchetVerdict::StaleBaseline
+            } else if actual > baseline {
+                RatchetVerdict::Regressed
+            } else {
+                RatchetVerdict::Ratcheted
+            }
+        }
+    }
+}
+
+/// Whether a `RatchetVerdict` passes the gate (`Clean` or `Ratcheted`, `#242`).
+#[must_use]
+pub const fn ratchet_ok(v: RatchetVerdict) -> bool {
+    matches!(v, RatchetVerdict::Clean | RatchetVerdict::Ratcheted)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,5 +248,30 @@ mod tests {
         assert!(dep_allowed(0, 0, &rules));
         assert!(dep_allowed(1, 0, &rules));
         assert!(!dep_allowed(0, 1, &rules));
+    }
+
+    #[test]
+    fn ratchet_check_covers_all_verdicts() {
+        assert_eq!(ratchet_check(0, 0, None), RatchetVerdict::Clean);
+        assert_eq!(ratchet_check(5, 10, None), RatchetVerdict::Clean);
+        assert_eq!(ratchet_check(11, 10, None), RatchetVerdict::ExceededLimit);
+        assert_eq!(ratchet_check(15, 10, Some(15)), RatchetVerdict::Ratcheted);
+        assert_eq!(ratchet_check(16, 10, Some(15)), RatchetVerdict::Regressed);
+        assert_eq!(
+            ratchet_check(14, 10, Some(15)),
+            RatchetVerdict::StaleBaseline
+        );
+        // Dead baseline entries (`recorded <= limit`) are always stale, even when actual == recorded!
+        assert_eq!(ratchet_check(0, 0, Some(0)), RatchetVerdict::StaleBaseline);
+        assert_eq!(
+            ratchet_check(10, 10, Some(10)),
+            RatchetVerdict::StaleBaseline
+        );
+
+        assert!(ratchet_ok(RatchetVerdict::Clean));
+        assert!(ratchet_ok(RatchetVerdict::Ratcheted));
+        assert!(!ratchet_ok(RatchetVerdict::ExceededLimit));
+        assert!(!ratchet_ok(RatchetVerdict::Regressed));
+        assert!(!ratchet_ok(RatchetVerdict::StaleBaseline));
     }
 }

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 /// Current schema version of `.facts.json`.
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 
 /// Complete compiler-resolved facts extracted from a single crate compilation unit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -174,6 +174,9 @@ pub struct ItemFacts {
     /// Types held live across `.await` yield points (for coroutines).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub await_live_types: Vec<AwaitLiveFact>,
+    /// Serialization/deserialization boundaries observed at MIR call sites (`#244`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub serde_boundaries: Vec<SerdeBoundaryFact>,
 }
 
 /// Kind of MIR call target.
@@ -280,6 +283,28 @@ pub struct AwaitLiveFact {
     pub span: SourceSpan,
 }
 
+/// Direction of a serialization boundary observed at a MIR call site (`#244`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SerdeDirection {
+    Serialize,
+    Deserialize,
+}
+
+/// One compiler-resolved serialization/deserialization boundary call (`#244`).
+///
+/// Extracted from instantiated `TyCtxt` trait predicates on call targets
+/// (`serde::{Serialize, Deserialize, DeserializeOwned}`, `bincode::{Encode, Decode}`,
+/// `rkyv::{Serialize, Deserialize, Archive}`, `prost::Message`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SerdeBoundaryFact {
+    pub callee: String,
+    pub direction: SerdeDirection,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub adt_paths: Vec<String>,
+    pub span: SourceSpan,
+}
+
 /// Kind of ADT.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -300,6 +325,9 @@ pub struct AdtFacts {
     pub is_test: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub is_macro_generated: bool,
+    /// True if this ADT has an explicit `impl Drop` (`tcx.adt_def(did).has_dtor(tcx)`, `#246`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub has_drop_impl: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attrs: Vec<String>,
     pub variants: Vec<VariantFacts>,
@@ -504,6 +532,7 @@ mod tests {
                 unsafe_sites: vec![],
                 drops: vec![],
                 await_live_types: vec![],
+                serde_boundaries: vec![],
             }],
             adts: vec![
                 AdtFacts {
@@ -513,6 +542,7 @@ mod tests {
                     span: SourceSpan::default(),
                     is_test: false,
                     is_macro_generated: false,
+                    has_drop_impl: false,
                     attrs: vec!["tauten::persisted".into()],
                     variants: vec![VariantFacts {
                         name: "Outer".into(),
@@ -533,6 +563,7 @@ mod tests {
                     span: SourceSpan::default(),
                     is_test: false,
                     is_macro_generated: false,
+                    has_drop_impl: false,
                     attrs: vec![],
                     variants: vec![VariantFacts {
                         name: "Inner".into(),

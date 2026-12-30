@@ -111,6 +111,32 @@ impl EffectsReport {
     }
 }
 
+/// Returns `true` for pure network address/parser value types in `core::net` /
+/// `std::net` (`IpAddr`, `Ipv4Addr`, `Ipv6Addr`, `SocketAddr*`, `AddrParseError`)
+/// that perform zero socket/DNS/network I/O (`#243`).
+pub fn is_pure_net_value_type(callee: &str) -> bool {
+    if callee.starts_with("core::net::") {
+        return true;
+    }
+    if let Some(rest) = callee.strip_prefix("std::net::") {
+        let head = rest.split("::").next().unwrap_or(rest);
+        return matches!(
+            head,
+            "ip_addr"
+                | "socket_addr"
+                | "parser"
+                | "IpAddr"
+                | "Ipv4Addr"
+                | "Ipv6Addr"
+                | "SocketAddr"
+                | "SocketAddrV4"
+                | "SocketAddrV6"
+                | "AddrParseError"
+        );
+    }
+    false
+}
+
 /// Classify direct effect bits for a single canonical callee `DefPath`.
 pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
     let mut mask = 0u32;
@@ -152,8 +178,8 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
         mask |= EFF_FS_READ;
     }
 
-    // Network / HTTP
-    if callee.starts_with("std::net::")
+    // Network / HTTP (excluding pure value types like `IpAddr` / `SocketAddr`, `#243`)
+    if (!is_pure_net_value_type(callee) && callee.starts_with("std::net::"))
         || callee.starts_with("tokio::net::")
         || callee.starts_with("reqwest::")
         || callee.starts_with("hyper::")
@@ -569,6 +595,7 @@ pub fn analyze_effects(
                     "{subject} forbids effect(s) [{forbidden_names}] (allowed: {allowed_names})"
                 ),
                 detail: Some(format!("witness chain: {witness}")),
+                help: Some(effect_help_hint(forbidden)),
             });
         }
     }
@@ -642,4 +669,32 @@ fn shortest_witness(
     }
     chain.reverse();
     chain.join(" -> ")
+}
+
+fn effect_help_hint(forbidden: u32) -> String {
+    let mut caps = Vec::new();
+    if (forbidden & EFF_FS_READ) != 0 {
+        caps.push("`tauten::cap::ReadDir`");
+    }
+    if (forbidden & EFF_FS_WRITE) != 0 {
+        caps.push("`tauten::cap::WriteDir` / `tauten::durable::publish_atomic`");
+    }
+    if (forbidden & EFF_NET) != 0 {
+        caps.push("`tauten::cap::HttpEndpoint`");
+    }
+    if (forbidden & EFF_CLOCK) != 0 {
+        caps.push("`tauten::cap::WallClock` / `MonotonicClock`");
+    }
+    if (forbidden & EFF_PROCESS) != 0 {
+        caps.push("`tauten::cap::Subprocess`");
+    }
+    if caps.is_empty() {
+        "push this effect to an edge adapter component or keep pure logic decoupled from ambient I/O"
+            .into()
+    } else {
+        format!(
+            "move the I/O behind an edge adapter taking {} minted in `#[tauten::startup]`, or split pure logic out",
+            caps.join(", ")
+        )
+    }
 }

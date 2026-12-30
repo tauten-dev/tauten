@@ -10,7 +10,10 @@
 
 use tauten_analyzer::analyze_workspace;
 use tauten_analyzer::config::V2Config;
-use tauten_analyzer_kernel::{DepRule, Edge, budget_clean, dep_allowed, propagate, violations};
+use tauten_analyzer_kernel::{
+    DepRule, Edge, RatchetVerdict, budget_clean, dep_allowed, propagate, ratchet_check, ratchet_ok,
+    violations,
+};
 use tauten_facts::{
     CallEdge, CallKind, CaptureFact, CaptureKind, CrateFacts, FORMAT_VERSION, ItemFacts, ItemKind,
     SignatureFacts, SourceSpan, TypeRef,
@@ -38,6 +41,7 @@ fn item(def_path: &str, module_path: &str) -> ItemFacts {
         unsafe_sites: vec![],
         drops: vec![],
         await_live_types: vec![],
+        serde_boundaries: vec![],
     }
 }
 
@@ -152,4 +156,78 @@ fn clean_control_passes_with_zero_diagnostics() {
     assert!(report.ok);
     assert!(report.effects.budget_clean);
     assert!(report.diagnostics.is_empty());
+}
+
+#[test]
+fn ratchet_check_wiring_catches_dead_zero_entries_and_growth() {
+    // Kernel decision: dead `= 0` baseline is always StaleBaseline, growth is Regressed.
+    assert_eq!(ratchet_check(0, 0, Some(0)), RatchetVerdict::StaleBaseline);
+    assert!(!ratchet_ok(ratchet_check(0, 0, Some(0))));
+    assert_eq!(ratchet_check(2, 0, Some(1)), RatchetVerdict::Regressed);
+    assert!(!ratchet_ok(ratchet_check(2, 0, Some(1))));
+    assert!(ratchet_ok(ratchet_check(1, 0, Some(1))));
+
+    // Real shell (`startup`): ambient call inside strict_ambient component with dead `= 0` ratchet
+    // or growth must be caught through the proved kernel.
+    let mut svc = item("app::svc::read_it", "app::svc");
+    svc.calls.push(CallEdge {
+        callee: "std::fs::read".into(),
+        callee_crate: "std".into(),
+        kind: CallKind::Direct,
+        is_dyn_dispatch: false,
+        is_unsafe: false,
+        from_macro_expansion: false,
+        span: SourceSpan::default(),
+    });
+    let crates = vec![CrateFacts {
+        format_version: FORMAT_VERSION,
+        crate_name: "app".into(),
+        unit_kind: "lib".into(),
+        rustc_version: "test".into(),
+        items: vec![svc],
+        adts: vec![],
+        files: vec![],
+    }];
+
+    let tmp = std::env::temp_dir().join(format!("tauten-ratchet-miswire-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    std::fs::write(
+        tmp.join("startup-ratchet.toml"),
+        "[ambient]\n\"app::svc::read_it\" = 1\n\"app::svc::dead\" = 0\n",
+    )
+    .unwrap();
+
+    let cfg: V2Config = toml::from_str(
+        r#"
+        [components.svc]
+        match = ["app::svc"]
+        effects = ["fs.read"]
+        strict_ambient = true
+
+        [startup]
+        enabled = true
+        ratchet_file = "startup-ratchet.toml"
+        "#,
+    )
+    .unwrap();
+
+    let report = analyze_workspace(&crates, &cfg, Some(&tmp));
+    assert!(!report.ok);
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.rule == "TAU-S050" && d.item == "app::svc::dead" && d.message.contains("stale")),
+        "expected dead `= 0` startup ratchet entry to be flagged stale, got: {:?}",
+        report.diagnostics
+    );
+    assert!(
+        !report
+            .diagnostics
+            .iter()
+            .any(|d| d.rule == "TAU-S050" && d.item == "app::svc::read_it"),
+        "exact matched ratchet entry must pass"
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
 }

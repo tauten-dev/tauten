@@ -16,9 +16,10 @@ claim basis:
 | `TAU-A020` | error | compiler-mir | Async or thread `JoinHandle` / `smol::Task` dropped silently |
 | `TAU-A008` | error | compiler-mir | `#[non_suspendable]` or lock guard held live across `.await` |
 | `TAU-U003` | error | compiler-mir | Exported `extern "C"` function may unwind across FFI boundary |
-| `TAU-S050` | error | compiler-mir | Narrow capability minted outside `#[tauten::startup]` boundary |
+| `TAU-S050` | error | compiler-mir / proved-under-assumptions | Narrow capability minted (or ambient authority under global/per-component `strict_ambient`) outside `#[tauten::startup]` boundary (with optional shrink-only ratchet) |
 | `TAU-S051` | error | compiler-mir | Test or mock capability constructor called in production code |
 | `TAU-P001` | error | compiler-mir | Transitive persisted ADT shape drift (`tauten-persisted.lock`) |
+| `TAU-P002` | error / warning | compiler-mir / proved-under-assumptions | Local ADT crosses serialization boundary without `#[tauten::persisted]` coverage or `[persisted].exempt_types` (opt-in via `require_boundary_annotations`, with shrink-only ratchet) |
 | `TAU-M001` | warning | heuristic | Large intra-crate module dependency cycle (with smallest breaking edges) |
 | `TAU-M002` | error | proved-under-assumptions | Cross-component dependency violation (`dep_allowed`) or stale shrink-only ratchet |
 | `TAU-M003` | error | compiler-mir | Unclaimed non-test module when `require_component_coverage = true` |

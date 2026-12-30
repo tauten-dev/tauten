@@ -603,4 +603,75 @@ theorem dep_allowed_iff (from_comp to_comp : Std.Usize) (allowed : Slice DepRule
           exact ⟨j, by omega, allowed.val[j], List.getElem?_eq_getElem hj, ha, hb⟩
     · simp
 
+/-! ## `ratchet_check` and `ratchet_ok` (`#242`) -/
+
+theorem ratchet_check_spec (actual limit : Std.U32) (recorded : Option Std.U32) :
+    ratchet_check actual limit recorded ⦃ v =>
+      match recorded with
+      | none =>
+        (actual.val ≤ limit.val → v = RatchetVerdict.Clean) ∧
+        (limit.val < actual.val → v = RatchetVerdict.ExceededLimit)
+      | some baseline =>
+        ((baseline.val ≤ limit.val ∨ actual.val < baseline.val) → v = RatchetVerdict.StaleBaseline) ∧
+        (limit.val < baseline.val ∧ baseline.val < actual.val → v = RatchetVerdict.Regressed) ∧
+        (limit.val < baseline.val ∧ actual.val = baseline.val → v = RatchetVerdict.Ratcheted) ⦄ := by
+  unfold ratchet_check
+  cases recorded with
+  | none =>
+    dsimp only
+    split
+    · rename_i h
+      refine (WP.spec_ok _).mpr ⟨fun _ => rfl, fun hgt => by scalar_tac⟩
+    · rename_i h
+      refine (WP.spec_ok _).mpr ⟨fun hle => by scalar_tac, fun _ => rfl⟩
+  | some baseline =>
+    dsimp only
+    split
+    · rename_i h1
+      refine (WP.spec_ok _).mpr ⟨fun _ => rfl, fun ⟨hgt, _⟩ => by scalar_tac, fun ⟨hgt, _⟩ => by scalar_tac⟩
+    · rename_i h1
+      split
+      · rename_i h2
+        refine (WP.spec_ok _).mpr ⟨fun _ => rfl, fun ⟨_, hgt⟩ => by scalar_tac, fun ⟨_, heq⟩ => by scalar_tac⟩
+      · rename_i h2
+        split
+        · rename_i h3
+          refine (WP.spec_ok _).mpr ⟨fun hbad => by cases hbad <;> scalar_tac, fun _ => rfl, fun ⟨_, heq⟩ => by scalar_tac⟩
+        · rename_i h3
+          refine (WP.spec_ok _).mpr ⟨fun hbad => by cases hbad <;> scalar_tac, fun ⟨_, hgt⟩ => by scalar_tac, fun _ => rfl⟩
+
+theorem ratchet_ok_iff (v : RatchetVerdict) :
+    ratchet_ok v ⦃ r =>
+      r = true ↔ (v = RatchetVerdict.Clean ∨ v = RatchetVerdict.Ratcheted) ⦄ := by
+  unfold ratchet_ok
+  cases v <;> simp [WP.spec_ok]
+
+theorem ratchet_admit_iff (actual limit : Std.U32) (recorded : Option Std.U32) :
+    (do let v ← ratchet_check actual limit recorded; ratchet_ok v) ⦃ r =>
+      r = true ↔
+        (recorded = none ∧ actual.val ≤ limit.val) ∨
+        (∃ baseline, recorded = some baseline ∧ limit.val < baseline.val ∧ actual.val = baseline.val) ⦄ := by
+  apply WP.spec_bind (ratchet_check_spec actual limit recorded)
+  intro v hv
+  apply WP.spec_mono (ratchet_ok_iff v)
+  intro r hr
+  rw [hr]
+  cases recorded with
+  | none =>
+    obtain ⟨hle, hgt⟩ := hv
+    by_cases h : actual.val ≤ limit.val
+    · simp [hle h, h]
+    · have h' : limit.val < actual.val := by omega
+      simp [hgt h', h]
+  | some baseline =>
+    obtain ⟨hstale, hreg, hrat⟩ := hv
+    by_cases h1 : baseline.val ≤ limit.val
+    · simp [hstale (Or.inl h1), show ¬(limit.val < baseline.val) by omega]
+    · by_cases h2 : actual.val < baseline.val
+      · simp [hstale (Or.inr h2), show actual.val ≠ baseline.val by omega]
+      · by_cases h3 : baseline.val < actual.val
+        · simp [hreg ⟨by omega, h3⟩, show actual.val ≠ baseline.val by omega]
+        · have heq : actual.val = baseline.val := by omega
+          simp [hrat ⟨by omega, heq⟩, show limit.val < baseline.val by omega, heq]
+
 end V2Proofs.Analyzer

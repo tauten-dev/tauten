@@ -129,3 +129,43 @@ fn derive_marked_and_state_cell_reject_stale_stamps() {
     );
     assert_eq!(cell.read().balance, 60);
 }
+
+#[ensures(result <= limit)]
+fn early_return_checked(x: u32, limit: u32) -> u32 {
+    // Nested closure `return` must NOT be rewritten to outer `'__tauten_ensures`.
+    let helper = |v: u32| -> u32 {
+        if v == 0 {
+            return 0;
+        }
+        v
+    };
+    if x > limit {
+        return helper(x);
+    }
+    x
+}
+
+#[ensures(result <= limit)]
+async fn async_early_return_checked(x: u32, limit: u32) -> u32 {
+    if x > limit {
+        return limit;
+    }
+    x
+}
+
+#[test]
+#[should_panic(expected = "tauten #[ensures] postcondition failed")]
+fn ensures_catches_early_return_postcondition_violation() {
+    // Previously bypassed postcondition because `return` jumped past `#assert_stmt` (#245).
+    let _ = early_return_checked(10, 5);
+}
+
+#[test]
+fn ensures_passes_valid_early_return_in_sync_and_async() {
+    assert_eq!(early_return_checked(3, 5), 3);
+    let fut = async_early_return_checked(10, 5);
+    let waker = std::task::Waker::noop();
+    let mut cx = std::task::Context::from_waker(waker);
+    let mut fut = std::pin::pin!(fut);
+    assert_eq!(fut.as_mut().poll(&mut cx), std::task::Poll::Ready(5));
+}

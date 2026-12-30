@@ -1,7 +1,7 @@
 [package]
 name = "tauten-analyzer-kernel"
 description = "Lean-proved no_std fixed-point capability/capture propagation and component budget kernel for tauten v2."
-version = "2.1.0"
+version = "2.2.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/tauten-dev/tauten"

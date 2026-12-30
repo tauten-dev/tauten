@@ -8,7 +8,16 @@ Order within a milestone is by return on investment: projects helped × strength
 
 **Released:** 0.3.0 on 2026-11-29 ([changelog](../CHANGELOG.md), [STATUS](STATUS.md)), after 0.2.1 (2026-11-28) and 0.2.2 (2026-11-29). Subsequent releases through `0.10.x` / `0.11.0` are recorded in [CHANGELOG.md](../CHANGELOG.md).
 
-## Active Plan: `0.12.0` Quick Wins & Clean-Slate `2.0` (2026-12-28 Reset)
+## Active Plan: `2.2.0` Guided Adoption, Proved Ratchets & Lean Contracts (2026-12-30)
+
+> Accepted under owner delegation on 2026-12-30 following Carbon's 7-repo empirical critique.
+> Accepted RFC: [guided adoption, ratchets, and Lean contracts](rfcs/2026-12-30-guided-adoption-ratchets-and-lean-contracts.md).
+
+| Milestone | Goal | Issues |
+|---|---|---|
+| [2.2.0](https://github.com/tauten-dev/tauten/milestone/30) | **Guided adoption without friction:** Lean-proved unified `ratchet_check` (`16/16` claims), per-component & ratcheted `strict_ambient` (`TAU-S050`) + `core::net` fix, MIR serialization boundary check (`TAU-P002`) + `Diagnostic.help` hints, `#[tauten::ensures]` early-return fix + `emit-lean` contract predicates (`#241`), `cargo tauten advise` ("Road to Valhalla" radar) + `init --agent-guide` | [#242](https://github.com/tauten-dev/tauten/issues/242), [#243](https://github.com/tauten-dev/tauten/issues/243), [#244](https://github.com/tauten-dev/tauten/issues/244), [#245](https://github.com/tauten-dev/tauten/issues/245) (closes [#241](https://github.com/tauten-dev/tauten/issues/241)), [#246](https://github.com/tauten-dev/tauten/issues/246) |
+
+## Completed: `0.12.0` Quick Wins & Clean-Slate `2.0`–`2.1.0` (2026-12-28 Reset)
 
 > **Supersedes the `2026-12-27` (`0.11.1`–`0.14.0`) and `2026-12-18` bounded-evidence plans below.**  
 > Accepted by the owner on 2026-12-28 following a two-pass critique of `tauten` and `sovel-handover`.  

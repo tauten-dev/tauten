@@ -11,6 +11,7 @@
 //! - Intra-crate module cycles, declared components & shrink-only ratchets
 //!   (`modules`, `#193`: `TAU-M001`, `TAU-M002`, `TAU-M003`)
 
+pub mod advise;
 pub mod config;
 pub mod effects;
 pub mod modules;
@@ -29,6 +30,7 @@ use crate::effects::EffectsReport;
 use crate::modules::ModulesReport;
 use crate::persisted::PersistedReport;
 use crate::protocol::AuditReport;
+use crate::startup::StartupReport;
 use crate::structure::StructureReport;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +64,8 @@ pub struct Diagnostic {
     pub message: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub help: Option<String>,
 }
 
 /// Complete workspace analysis report.
@@ -73,6 +77,7 @@ pub struct AnalysisReport {
     pub diagnostics: Vec<Diagnostic>,
     pub effects: EffectsReport,
     pub audit: AuditReport,
+    pub startup: StartupReport,
     pub modules: ModulesReport,
     pub persisted: PersistedReport,
     pub structure: StructureReport,
@@ -92,7 +97,7 @@ pub fn analyze_workspace(
     let (audit_report, proto_diags) = protocol::analyze_protocol(crates, config, &effects_report);
     diagnostics.extend(proto_diags);
 
-    let startup_diags = startup::analyze_startup(crates, config);
+    let (startup_report, startup_diags) = startup::analyze_startup(crates, config, repo_root);
     diagnostics.extend(startup_diags);
 
     let (persisted_report, pers_diags) = persisted::analyze_persisted(crates, config, repo_root);
@@ -127,6 +132,7 @@ pub fn analyze_workspace(
         diagnostics,
         effects: effects_report,
         audit: audit_report,
+        startup: startup_report,
         modules: modules_report,
         persisted: persisted_report,
         structure: structure_report,
@@ -170,6 +176,7 @@ mod tests {
             unsafe_sites: vec![],
             drops: vec![],
             await_live_types: vec![],
+            serde_boundaries: vec![],
         }
     }
 
@@ -284,6 +291,7 @@ mod tests {
                 span: SourceSpan::default(),
                 is_test: false,
                 is_macro_generated: false,
+                has_drop_impl: false,
                 attrs: vec!["must_finish".into()],
                 variants: vec![VariantFacts {
                     name: "Tx".into(),
@@ -335,6 +343,7 @@ mod tests {
                         span: SourceSpan::default(),
                         is_test: false,
                         is_macro_generated: false,
+                        has_drop_impl: false,
                         attrs: vec!["tauten::persisted".into()],
                         variants: vec![VariantFacts {
                             name: "TapeSeed".into(),
@@ -355,6 +364,7 @@ mod tests {
                         span: SourceSpan::default(),
                         is_test: false,
                         is_macro_generated: false,
+                        has_drop_impl: false,
                         attrs: vec![],
                         variants: vec![VariantFacts {
                             name: "NestedCfg".into(),
@@ -852,5 +862,272 @@ mod tests {
             "expected TAU-M003 on unclaimed ui: {:?}",
             strict_rep.diagnostics
         );
+    }
+
+    #[test]
+    fn pure_net_value_types_do_not_trigger_net_effect_or_strict_ambient() {
+        let mut parser_fn = empty_item("app::net_cfg::parse_addr", "app::net_cfg");
+        parser_fn.calls.push(CallEdge {
+            callee: "core::net::ip_addr::Ipv4Addr::new".into(),
+            callee_crate: "core".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        parser_fn.calls.push(CallEdge {
+            callee: "std::net::SocketAddr::new".into(),
+            callee_crate: "std".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "app".into(),
+            unit_kind: "lib".into(),
+            rustc_version: "test".into(),
+            items: vec![parser_fn],
+            adts: vec![],
+            files: vec![],
+        }];
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [components.net_cfg]
+            match = ["app::net_cfg"]
+            effects = []
+            strict_ambient = true
+
+            [startup]
+            enabled = true
+            "#,
+        )
+        .unwrap();
+        let report = analyze_workspace(&crates, &cfg, None);
+        assert!(
+            report.ok,
+            "pure IpAddr/SocketAddr must stay pure and pass strict_ambient: {:?}",
+            report.diagnostics
+        );
+        assert!(report.effects.by_crate["app"].is_empty());
+        assert!(report.startup.ambient_sites.is_empty());
+    }
+
+    #[test]
+    fn tau_p002_flags_uncovered_serde_boundaries_respects_exempt_and_ratchet() {
+        let mut io_fn = empty_item("app::io::save", "app::io");
+        io_fn.serde_boundaries.push(tauten_facts::SerdeBoundaryFact {
+            callee: "serde_json::to_string".into(),
+            direction: tauten_facts::SerdeDirection::Serialize,
+            adt_paths: vec![
+                "app::SchemaRoot".into(),
+                "app::ChildCovered".into(),
+                "app::UnmarkedWire".into(),
+                "app::lsp::EphemeralMsg".into(),
+            ],
+            span: SourceSpan::default(),
+        });
+        let make_adt = |def_path: &str, attrs: Vec<String>, fields: Vec<FieldFacts>| AdtFacts {
+            def_path: def_path.into(),
+            module_path: def_path
+                .rsplit_once("::")
+                .map(|(m, _)| m)
+                .unwrap_or("app")
+                .into(),
+            kind: AdtKind::Struct,
+            span: SourceSpan::default(),
+            is_test: false,
+            is_macro_generated: false,
+            has_drop_impl: false,
+            attrs,
+            variants: vec![VariantFacts {
+                name: "S".into(),
+                fields,
+            }],
+        };
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "app".into(),
+            unit_kind: "lib".into(),
+            rustc_version: "test".into(),
+            items: vec![io_fn],
+            adts: vec![
+                make_adt(
+                    "app::SchemaRoot",
+                    vec!["tauten::persisted".into()],
+                    vec![FieldFacts {
+                        name: "child".into(),
+                        ty: TypeRef {
+                            display: "ChildCovered".into(),
+                            adt_paths: vec!["app::ChildCovered".into()],
+                            ..TypeRef::default()
+                        },
+                    }],
+                ),
+                make_adt("app::ChildCovered", vec![], vec![]),
+                make_adt("app::UnmarkedWire", vec![], vec![]),
+                make_adt("app::lsp::EphemeralMsg", vec![], vec![]),
+            ],
+            files: vec![],
+        }];
+
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [persisted]
+            require_boundary_annotations = true
+            exempt_types = ["app::lsp::**"]
+            "#,
+        )
+        .unwrap();
+        let report = analyze_workspace(&crates, &cfg, None);
+        let p002: Vec<&Diagnostic> = report
+            .diagnostics
+            .iter()
+            .filter(|d| d.rule == "TAU-P002")
+            .collect();
+        assert_eq!(p002.len(), 1, "expected exactly UnmarkedWire: {p002:?}");
+        assert_eq!(p002[0].item, "app::UnmarkedWire");
+        assert!(p002[0].help.is_some(), "TAU-P002 must include help hint");
+    }
+
+    #[test]
+    fn advise_co_signals_reject_raii_drop_and_grid_vec_option_false_positives() {
+        let mut finish_m = empty_item("app::Tx::finish", "app");
+        finish_m.kind = ItemKind::Method;
+        finish_m.inherent_self_adt = Some("app::Tx".into());
+        finish_m.signature.param_types.push(TypeRef {
+            display: "app::Tx".into(),
+            ..TypeRef::default()
+        });
+
+        let mut raii_m = empty_item("app::Guard::is_active", "app");
+        raii_m.kind = ItemKind::Method;
+        raii_m.inherent_self_adt = Some("app::Guard".into());
+        raii_m.signature.param_types.push(TypeRef {
+            display: "&app::Guard".into(),
+            ..TypeRef::default()
+        });
+
+        let adts = vec![
+            AdtFacts {
+                def_path: "app::Tx".into(),
+                module_path: "app".into(),
+                kind: AdtKind::Struct,
+                span: SourceSpan::default(),
+                is_test: false,
+                is_macro_generated: false,
+                has_drop_impl: true,
+                attrs: vec![],
+                variants: vec![VariantFacts {
+                    name: "Tx".into(),
+                    fields: vec![],
+                }],
+            },
+            AdtFacts {
+                def_path: "app::Guard".into(),
+                module_path: "app".into(),
+                kind: AdtKind::Struct,
+                span: SourceSpan::default(),
+                is_test: false,
+                is_macro_generated: false,
+                has_drop_impl: true,
+                attrs: vec![],
+                variants: vec![VariantFacts {
+                    name: "Guard".into(),
+                    fields: vec![],
+                }],
+            },
+            AdtFacts {
+                def_path: "app::Arena".into(),
+                module_path: "app".into(),
+                kind: AdtKind::Struct,
+                span: SourceSpan::default(),
+                is_test: false,
+                is_macro_generated: false,
+                has_drop_impl: false,
+                attrs: vec![],
+                variants: vec![VariantFacts {
+                    name: "Arena".into(),
+                    fields: vec![
+                        FieldFacts {
+                            name: "slots".into(),
+                            ty: TypeRef {
+                                display: "Vec<Option<u64>>".into(),
+                                ..TypeRef::default()
+                            },
+                        },
+                        FieldFacts {
+                            name: "free_list".into(),
+                            ty: TypeRef {
+                                display: "Vec<usize>".into(),
+                                ..TypeRef::default()
+                            },
+                        },
+                    ],
+                }],
+            },
+            AdtFacts {
+                def_path: "app::Grid".into(),
+                module_path: "app".into(),
+                kind: AdtKind::Struct,
+                span: SourceSpan::default(),
+                is_test: false,
+                is_macro_generated: false,
+                has_drop_impl: false,
+                attrs: vec![],
+                variants: vec![VariantFacts {
+                    name: "Grid".into(),
+                    fields: vec![FieldFacts {
+                        name: "cells".into(),
+                        ty: TypeRef {
+                            display: "Vec<Option<u8>>".into(),
+                            ..TypeRef::default()
+                        },
+                    }],
+                }],
+            },
+        ];
+
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "app".into(),
+            unit_kind: "lib".into(),
+            rustc_version: "test".into(),
+            items: vec![finish_m, raii_m],
+            adts,
+            files: vec![],
+        }];
+
+        let cfg = V2Config::default();
+        let analysis = analyze_workspace(&crates, &cfg, None);
+        let adv = advise::analyze_advise(&crates, &cfg, &analysis, None);
+        assert!(
+            adv.items
+                .iter()
+                .any(|i| i.id == "ADV-MUST-FINISH" && i.target == "app::Tx")
+        );
+        assert!(
+            !adv.items
+                .iter()
+                .any(|i| i.id == "ADV-MUST-FINISH" && i.target == "app::Guard"),
+            "RAII guard must not trigger ADV-MUST-FINISH"
+        );
+        assert!(
+            adv.items
+                .iter()
+                .any(|i| i.id == "ADV-POOL" && i.target == "app::Arena")
+        );
+        assert!(
+            !adv.items
+                .iter()
+                .any(|i| i.id == "ADV-POOL" && i.target == "app::Grid"),
+            "2D grid Vec<Option<T>> must not trigger ADV-POOL"
+        );
+        let md = adv.render_markdown(10);
+        assert!(md.contains("Phase 1 — Boundary & Policy Locks"));
+        assert!(md.contains("ADV-MUST-FINISH"));
     }
 }
