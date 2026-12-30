@@ -734,7 +734,13 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             .safety()
                             .is_unsafe();
                         let is_unsafe = (self.allows_user_unsafe && sig_unsafe) || is_foreign;
-                        let callee = canonical_def_path(self.tcx, resolved_id);
+                        let raw_callee = canonical_def_path(self.tcx, resolved_id);
+                        let callee = qualify_io_trait_default_callee(
+                            self.tcx,
+                            resolved_id,
+                            *args,
+                            raw_callee,
+                        );
                         let callee_crate = self.tcx.crate_name(resolved_id.krate).to_string();
 
                         if !matches!(unwind, UnwindAction::Unreachable)
@@ -1068,6 +1074,59 @@ fn drop_type_ref<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> TypeRef {
         is_fn_ptr: false,
         is_dyn_trait: find_dyn_trait(ty).is_some(),
     }
+}
+
+fn qualify_io_trait_default_callee<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    resolved_id: DefId,
+    args: ty::Binder<'tcx, ty::GenericArgsRef<'tcx>>,
+    raw_callee: String,
+) -> String {
+    if raw_callee.starts_with('<') {
+        return raw_callee;
+    }
+    let Some(trait_did) = tcx.trait_of_assoc(resolved_id) else {
+        return raw_callee;
+    };
+    let trait_path = canonical_def_path(tcx, trait_did);
+    let is_io_trait = matches!(
+        trait_path.as_str(),
+        "std::io::Read"
+            | "std::io::BufRead"
+            | "std::io::Write"
+            | "std::io::Seek"
+            | "tokio::io::async_read::AsyncRead"
+            | "tokio::io::util::async_read_ext::AsyncReadExt"
+            | "tokio::io::async_buf_read::AsyncBufRead"
+            | "tokio::io::util::async_buf_read_ext::AsyncBufReadExt"
+            | "tokio::io::async_write::AsyncWrite"
+            | "tokio::io::util::async_write_ext::AsyncWriteExt"
+            | "tokio::io::async_seek::AsyncSeek"
+            | "tokio::io::util::async_seek_ext::AsyncSeekExt"
+    );
+    if !is_io_trait {
+        return raw_callee;
+    }
+    let Some(self_ty) = args.skip_binder().types().next() else {
+        return raw_callee;
+    };
+    let tref = type_ref(tcx, self_ty);
+    let io_adt = tref.adt_paths.iter().find(|p| {
+        p.as_str() == "std::fs::File"
+            || p.ends_with("::fs::File")
+            || p.ends_with("::fs::file::File")
+            || p.ends_with("::ReadStream")
+            || p.starts_with("std::net::Tcp")
+            || p.starts_with("std::net::Udp")
+            || p.starts_with("tokio::net::")
+            || p.starts_with("std::os::unix::net::Unix")
+    });
+    if let Some(adt) = io_adt
+        && let Some((_, method)) = raw_callee.rsplit_once("::")
+    {
+        return format!("<{adt} as {trait_path}>::{method}");
+    }
+    raw_callee
 }
 
 fn is_result_or_option_ty<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {

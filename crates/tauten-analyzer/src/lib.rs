@@ -1570,4 +1570,269 @@ mod tests {
                 .any(|e| e.contains("app::c") && e.contains("new entry"))
         );
     }
+
+    #[test]
+    fn rustix_nix_std_os_trait_impl_extern_effects_and_advise_locks() {
+        // 1. Trait-impl normalization + `std::os::*` + `rustix::*` + `nix::*` (`#256`).
+        assert_eq!(
+            effects::classify_callee(
+                "<std::fs::File as std::os::unix::fs::FileExt>::read_at",
+                CallKind::Direct,
+                false
+            ),
+            effects::EFF_FS_READ
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "<std::fs::File as std::os::unix::fs::FileExt>::write_at",
+                CallKind::Direct,
+                false
+            ),
+            effects::EFF_FS_WRITE
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "<&std::fs::File as std::io::Write>::write_all",
+                CallKind::Direct,
+                false
+            ),
+            effects::EFF_FS_WRITE
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "<std::fs::Metadata as std::os::unix::fs::MetadataExt>::ino",
+                CallKind::Direct,
+                false
+            ),
+            0,
+            "MetadataExt::ino must remain pure (#251)"
+        );
+        assert_eq!(
+            effects::classify_callee("rustix::fs::at::unlinkat", CallKind::Direct, false),
+            effects::EFF_FS_WRITE
+        );
+        assert_eq!(
+            effects::classify_callee("rustix::fs::fd::fsync", CallKind::Direct, false),
+            effects::EFF_FS_WRITE
+        );
+        assert_eq!(
+            effects::classify_callee("rustix::process::id::geteuid", CallKind::Direct, false),
+            effects::EFF_PROCESS
+        );
+        assert_eq!(
+            effects::classify_callee("rustix::fs::OFlags::empty", CallKind::Direct, false),
+            0,
+            "rustix bitflags must remain pure"
+        );
+        assert_eq!(
+            effects::classify_callee("nix::unistd::geteuid", CallKind::Direct, false),
+            effects::EFF_PROCESS
+        );
+        assert_eq!(
+            effects::classify_callee("tauten::cap::ReadStream::open", CallKind::Direct, false),
+            effects::EFF_FS_READ
+        );
+        assert_eq!(
+            effects::classify_capability_adt("tauten::cap::ReadStream"),
+            effects::EFF_FS_READ
+        );
+
+        // Ambient distinction: `unlinkat` & `geteuid` are ambient; `fsync` & `FileExt::read_at` & `CommandExt::exec` are NOT (#251, #253, #256).
+        assert!(startup::is_ambient_authority("rustix::fs::at::unlinkat"));
+        assert!(startup::is_ambient_authority(
+            "rustix::process::id::geteuid"
+        ));
+        assert!(startup::is_ambient_authority("std::os::unix::fs::symlink"));
+        assert!(!startup::is_ambient_authority("rustix::fs::fd::fsync"));
+        assert!(!startup::is_ambient_authority(
+            "<std::fs::File as std::os::unix::fs::FileExt>::read_at"
+        ));
+        assert!(!startup::is_ambient_authority(
+            "<std::process::Command as std::os::unix::process::CommandExt>::exec"
+        ));
+
+        // 2. `[effects.extern]` with specific `= []` carve-out + ambient flag + `unmodeled_external_in_pure` + `TAU-E003`.
+        let mut db_open = empty_item("app::pure_mod::open_db", "app::pure_mod");
+        db_open.calls.push(CallEdge {
+            callee: "rusqlite::Connection::open_in_memory".into(),
+            callee_crate: "rusqlite".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        let mut db_pure_val = empty_item("app::pure_mod::parse_val", "app::pure_mod");
+        db_pure_val.calls.push(CallEdge {
+            callee: "rusqlite::types::ValueRef::as_str".into(),
+            callee_crate: "rusqlite".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        db_pure_val.calls.push(CallEdge {
+            callee: "mystery_crate::compute".into(),
+            callee_crate: "mystery_crate".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+
+        // 3. `ADV-PURE-LEAN` disqualifies interior mutability (`parking_lot::Mutex` / `lock_api::mutex::Mutex`)
+        //    while keeping plain `&Arc<PureCfg>` eligible!
+        let mut remember = empty_item("app::io_mod::Cooldowns::remember", "app::io_mod");
+        remember.kind = ItemKind::Method;
+        remember.body_metrics = Some(tauten_facts::BodyMetrics {
+            sloc: 12,
+            cognitive_complexity: 5,
+            cyclomatic_complexity: 4,
+            max_nesting: 2,
+        });
+        remember.signature.param_types.push(TypeRef {
+            display: "&app::io_mod::Cooldowns".into(),
+            adt_paths: vec!["app::io_mod::Cooldowns".into()],
+            ..TypeRef::default()
+        });
+        remember.calls.push(CallEdge {
+            callee: "lock_api::mutex::Mutex::try_lock_until".into(),
+            callee_crate: "lock_api".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+
+        let mut arc_pure = empty_item("app::io_mod::score_cfg", "app::io_mod");
+        arc_pure.body_metrics = Some(tauten_facts::BodyMetrics {
+            sloc: 12,
+            cognitive_complexity: 5,
+            cyclomatic_complexity: 4,
+            max_nesting: 2,
+        });
+        arc_pure.signature.param_types.push(TypeRef {
+            display: "&std::sync::Arc<app::io_mod::PureCfg>".into(),
+            adt_paths: vec!["std::sync::Arc".into(), "app::io_mod::PureCfg".into()],
+            ..TypeRef::default()
+        });
+
+        let cooldowns_adt = AdtFacts {
+            def_path: "app::io_mod::Cooldowns".into(),
+            module_path: "app::io_mod".into(),
+            kind: AdtKind::Struct,
+            span: SourceSpan::default(),
+            is_test: false,
+            is_macro_generated: false,
+            has_drop_impl: false,
+            attrs: vec![],
+            variants: vec![VariantFacts {
+                name: "Cooldowns".into(),
+                fields: vec![FieldFacts {
+                    name: "inner".into(),
+                    ty: TypeRef {
+                        display: "parking_lot::Mutex<u64>".into(),
+                        adt_paths: vec![
+                            "lock_api::mutex::Mutex".into(),
+                            "parking_lot::raw_mutex::RawMutex".into(),
+                        ],
+                        ..TypeRef::default()
+                    },
+                }],
+            }],
+        };
+
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "app".into(),
+            unit_kind: "lib".into(),
+            rustc_version: "test".into(),
+            items: vec![db_open, db_pure_val, remember, arc_pure],
+            adts: vec![cooldowns_adt],
+            files: vec![],
+        }];
+
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [components.pure_mod]
+            match = ["app::pure_mod"]
+            effects = []
+            strict_ambient = true
+
+            [components.io_mod]
+            match = ["app::io_mod"]
+            effects = ["fs.read"]
+
+            [startup]
+            enabled = true
+
+            [effects.extern]
+            "rusqlite::**" = ["fs.read", "fs.write"]
+            "rusqlite::types::**" = []
+            "rusqlite::Connection::open*" = { effects = ["fs.read", "fs.write"], ambient = true, suggest = "open DB in #[tauten::startup]" }
+            "#,
+        )
+        .unwrap();
+
+        let rep = analyze_workspace(&crates, &cfg, None);
+        // `open_db` caught by BOTH TAU-E001 and TAU-S050 with custom suggest hint.
+        assert!(
+            rep.diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-E001" && d.item == "app::pure_mod::open_db")
+        );
+        assert!(rep.diagnostics.iter().any(|d| {
+            d.rule == "TAU-S050"
+                && d.item == "app::pure_mod::open_db"
+                && d.help
+                    .as_deref()
+                    .is_some_and(|h| h.contains("open DB in #[tauten::startup]"))
+        }));
+        // `parse_val` matched the more-specific `= []` carve-out -> NO TAU-E001!
+        assert!(
+            !rep.diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-E001" && d.item == "app::pure_mod::parse_val")
+        );
+        // `mystery_crate` appears in `unmodeled_external_in_pure["pure_mod"]`, NOT `rusqlite`.
+        assert_eq!(
+            rep.effects
+                .unmodeled_external_in_pure
+                .get("pure_mod")
+                .map(Vec::as_slice),
+            Some(&["mystery_crate".to_owned()][..])
+        );
+
+        // `ADV-PURE-LEAN`: skips `Cooldowns::remember`, keeps `score_cfg` (`&Arc<PureCfg>`).
+        let adv = advise::analyze_advise(&crates, &cfg, &rep, None);
+        assert!(
+            !adv.items
+                .iter()
+                .any(|i| i.id == "ADV-PURE-LEAN" && i.target == "app::io_mod::Cooldowns::remember")
+        );
+        assert!(
+            adv.items
+                .iter()
+                .any(|i| i.id == "ADV-PURE-LEAN" && i.target == "app::io_mod::score_cfg")
+        );
+
+        // Typo in `[effects.extern]` emits `TAU-E003` (never silently maps to pure).
+        let bad_cfg: V2Config = toml::from_str(
+            r#"
+            [effects.extern]
+            "foo::**" = ["fs.raed"]
+            "#,
+        )
+        .unwrap();
+        let bad_rep = analyze_workspace(&crates, &bad_cfg, None);
+        assert!(
+            bad_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-E003" && d.message.contains("fs.raed"))
+        );
+    }
 }

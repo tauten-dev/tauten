@@ -27,7 +27,7 @@ fn init_agent_guide_startup_ratchet_and_advise_end_to_end() {
         .expect("spawn init --agent-guide");
     assert!(guide.status.success());
     let guide_txt = String::from_utf8_lossy(&guide.stdout);
-    assert!(guide_txt.contains("Tauten 2.3 Agent Trigger Table"));
+    assert!(guide_txt.contains("Tauten 2.4 Agent Trigger Table"));
     assert!(guide_txt.contains("tauten::cap::"));
     assert!(guide_txt.contains("#[tauten::refined"));
 
@@ -339,6 +339,105 @@ pub mod io_mod {
     assert!(
         updated_txt.contains("\"hardening_app::io_mod::check_exists\" = 2"),
         "expected updated baseline:\n{updated_txt}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn v24_file_ext_and_io_write_caught_in_pure_while_metadata_ext_stays_pure() {
+    let tauten_v2 = env!("CARGO_BIN_EXE_tauten-v2");
+    let tauten_driver = env!("CARGO_BIN_EXE_tauten-driver");
+
+    let dir = scratch_dir("v24_effects");
+    fs::write(
+        dir.join("Cargo.toml"),
+        r#"[package]
+name = "v24_effects_app"
+version = "0.1.0"
+edition = "2024"
+"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("tauten.v2.toml"),
+        r#"
+[components.pure_comp]
+match = ["v24_effects_app::pure_comp"]
+effects = []
+strict_ambient = true
+
+[components.io_comp]
+match = ["v24_effects_app::io_comp"]
+effects = ["fs.read", "fs.write"]
+strict_ambient = true
+
+[startup]
+enabled = true
+"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("src/lib.rs"),
+        r#"
+pub mod pure_comp {
+    use std::fs::{File, Metadata};
+    use std::io::Write;
+    use std::os::unix::fs::{FileExt, MetadataExt};
+
+    pub fn peek_at(f: &File, buf: &mut [u8]) -> std::io::Result<usize> {
+        f.read_at(buf, 0)
+    }
+
+    pub fn write_via_trait(mut f: &File) -> std::io::Result<()> {
+        f.write_all(b"hi")
+    }
+
+    pub fn inode_pure(m: &Metadata) -> u64 {
+        m.ino()
+    }
+}
+
+pub mod io_comp {
+    use std::fs::File;
+    use std::os::unix::fs::FileExt;
+
+    // Open-handle FileExt::read_at inside an `fs.read` + `strict_ambient` component must pass!
+    pub fn allowed_read_at(f: &File, buf: &mut [u8]) -> std::io::Result<usize> {
+        f.read_at(buf, 0)
+    }
+}
+"#,
+    )
+    .unwrap();
+
+    let target_dir = dir.join("target-v2");
+    let check = Command::new(tauten_v2)
+        .args(["check", "--manifest-path"])
+        .arg(dir.join("Cargo.toml"))
+        .arg("--target-dir")
+        .arg(&target_dir)
+        .env("TAUTEN_DRIVER_BIN", tauten_driver)
+        .output()
+        .expect("spawn v24 check");
+    assert!(!check.status.success(), "expected TAU-E001 on pure_comp");
+    let out = String::from_utf8_lossy(&check.stdout);
+    assert!(
+        out.contains("TAU-E001") && out.contains("peek_at"),
+        "FileExt::read_at must trigger TAU-E001 in pure_comp:\n{out}"
+    );
+    assert!(
+        out.contains("TAU-E001") && out.contains("write_via_trait"),
+        "<&File as io::Write>::write_all must trigger TAU-E001 in pure_comp:\n{out}"
+    );
+    assert!(
+        !out.contains("inode_pure"),
+        "MetadataExt::ino must remain pure:\n{out}"
+    );
+    assert!(
+        !out.contains("allowed_read_at"),
+        "FileExt::read_at on open &File must not trigger TAU-S050 in io_comp:\n{out}"
     );
 
     let _ = fs::remove_dir_all(&dir);

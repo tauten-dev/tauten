@@ -17,6 +17,7 @@
 
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
+use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::path::{Component, Path, PathBuf};
@@ -144,43 +145,132 @@ pub fn read_stream_bounded<R: io::Read>(
     Ok(buf)
 }
 
-/// Resolve `rel` safely inside `root`, rejecting absolute paths, prefixes,
-/// parent traversal (`..`), and symlink escapes outside `root`.
-fn resolve_confined(root: &Path, rel: &Path) -> Result<PathBuf, CapError> {
+fn has_trailing_dir_indicator(rel: &Path) -> bool {
+    let s = rel.as_os_str().to_string_lossy();
+    s.ends_with('/')
+        || s.ends_with(std::path::MAIN_SEPARATOR)
+        || matches!(rel.components().next_back(), Some(Component::CurDir))
+}
+
+/// True iff `path` is a real directory on disk (does NOT follow symlinks, `#255`).
+fn is_real_dir(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_dir())
+}
+
+/// Parse `rel` into clean `Component::Normal` segments, rejecting empty paths,
+/// absolute paths, Windows prefixes, and `..` parent traversals (`#255`).
+fn clean_relative_segments(rel: &Path) -> Result<Vec<OsString>, CapError> {
+    if rel.as_os_str().is_empty() {
+        return Err(CapError::Io {
+            kind: io::ErrorKind::InvalidInput,
+            message: "empty relative path".into(),
+        });
+    }
     if rel.is_absolute() {
         return Err(CapError::PathEscape(rel.display().to_string()));
     }
-    let mut clean = PathBuf::new();
+    let mut segs = Vec::new();
     for comp in rel.components() {
         match comp {
-            Component::Normal(seg) => clean.push(seg),
+            Component::Normal(seg) => segs.push(seg.to_os_string()),
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
                 return Err(CapError::PathEscape(rel.display().to_string()));
             }
         }
     }
-    let joined = root.join(&clean);
-    if joined.exists() {
-        let canon = fs::canonicalize(&joined)?;
-        if !canon.starts_with(root) {
-            return Err(CapError::PathEscape(rel.display().to_string()));
-        }
-        return Ok(canon);
+    Ok(segs)
+}
+
+/// Resolve `rel` safely inside `root` (following the final target), rejecting
+/// empty paths, absolute paths, prefixes, parent traversal (`..`), dangling
+/// symlinks, and symlink escapes outside `root` (`#255`).
+fn resolve_confined(root: &Path, rel: &Path) -> Result<PathBuf, CapError> {
+    let segs = clean_relative_segments(rel)?;
+    if segs.is_empty() {
+        return Ok(root.to_path_buf());
     }
-    // For new files, ensure the closest existing ancestor stays inside `root`.
-    let mut anc = joined.parent();
-    while let Some(p) = anc {
-        if p.exists() {
-            let canon = fs::canonicalize(p)?;
+
+    let mut joined = root.to_path_buf();
+    for s in &segs {
+        joined.push(s);
+    }
+    // Use `symlink_metadata` (not `Path::exists`) so dangling symlinks are never
+    // skipped and leaked as uncanonicalized paths (`#255`).
+    match fs::symlink_metadata(&joined) {
+        Ok(_) => {
+            let canon = fs::canonicalize(&joined)?;
             if !canon.starts_with(root) {
                 return Err(CapError::PathEscape(rel.display().to_string()));
             }
-            break;
+            return Ok(canon);
         }
-        anc = p.parent();
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(CapError::from(e)),
+    }
+
+    // Target entry does not exist on disk yet. Walk upward to the closest
+    // existing on-disk ancestor via `symlink_metadata`, canonicalize it,
+    // verify confinement inside `root`, and re-join the remaining suffix.
+    for split in (0..segs.len()).rev() {
+        let mut prefix = root.to_path_buf();
+        for s in &segs[..split] {
+            prefix.push(s);
+        }
+        match fs::symlink_metadata(&prefix) {
+            Ok(_) => {
+                let mut canon = fs::canonicalize(&prefix)?;
+                if !canon.starts_with(root) {
+                    return Err(CapError::PathEscape(rel.display().to_string()));
+                }
+                for s in &segs[split..] {
+                    canon.push(s);
+                }
+                return Ok(canon);
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(CapError::from(e)),
+        }
     }
     Ok(joined)
+}
+
+/// Resolve and confine the **parent** of `rel` inside `root`, returning
+/// `(confined_parent, final_entry_name)` without following a symlink at the
+/// final component (`#255`).
+///
+/// Rejects empty paths (`InvalidInput`), `"."` and trailing `/` or `/.`
+/// (`IsADirectory`), and any path escape in `rel` or its parent (`PathEscape`).
+fn resolve_confined_entry(root: &Path, rel: &Path) -> Result<(PathBuf, OsString), CapError> {
+    let segs = clean_relative_segments(rel)?;
+    if segs.is_empty() || has_trailing_dir_indicator(rel) {
+        return Err(CapError::Io {
+            kind: io::ErrorKind::IsADirectory,
+            message: format!("expected file entry path, not directory: {}", rel.display()),
+        });
+    }
+    let (entry_name, parent_segs) = segs
+        .split_last()
+        .expect("non-empty segments guaranteed above");
+    let parent = if parent_segs.is_empty() {
+        root.to_path_buf()
+    } else {
+        let mut parent_rel = PathBuf::new();
+        for s in parent_segs {
+            parent_rel.push(s);
+        }
+        resolve_confined(root, &parent_rel)?
+    };
+    Ok((parent, entry_name.clone()))
+}
+
+fn ensure_confined_parent_dir(root: &Path, parent_dir: &Path) -> Result<PathBuf, CapError> {
+    fs::create_dir_all(parent_dir)?;
+    let canon = fs::canonicalize(parent_dir)?;
+    if !canon.starts_with(root) {
+        return Err(CapError::PathEscape(parent_dir.display().to_string()));
+    }
+    Ok(canon)
 }
 
 fn sync_dir_path(dir: &Path) -> Result<(), CapError> {
@@ -224,7 +314,7 @@ impl StagedWrite {
     }
 
     fn rename_into_place(&mut self) -> Result<(), CapError> {
-        if self.target_path.is_dir() {
+        if is_real_dir(&self.target_path) {
             let _ = fs::remove_file(&self.temp_path);
             self.committed = true;
             return Err(CapError::Io {
@@ -287,16 +377,47 @@ impl ReadDir {
         Ok(file_info_from_meta(&fs::metadata(path)?))
     }
 
-    /// Return symlink metadata without following the final symlink (`#247`).
+    /// Return symlink metadata without following the final symlink (`#247`, `#255`).
+    ///
+    /// Confines the parent directory inside `self.root` and calls `lstat` on
+    /// the final entry so existing, dangling, and escaping symlinks inside
+    /// `self.root` all report `is_symlink = true`. Paths ending with `/` or `.`
+    /// resolve as confined directories instead.
     pub fn symlink_metadata(&self, rel: impl AsRef<Path>) -> Result<FileInfo, CapError> {
-        let path = resolve_confined(&self.root, rel.as_ref())?;
-        Ok(file_info_from_meta(&fs::symlink_metadata(path)?))
+        let rel = rel.as_ref();
+        if rel.as_os_str().is_empty() {
+            return Err(CapError::Io {
+                kind: io::ErrorKind::InvalidInput,
+                message: "empty relative path".into(),
+            });
+        }
+        if has_trailing_dir_indicator(rel) {
+            let path = resolve_confined(&self.root, rel)?;
+            let meta = fs::metadata(&path)?;
+            if !meta.is_dir() {
+                return Err(CapError::Io {
+                    kind: io::ErrorKind::NotADirectory,
+                    message: format!("not a directory: {}", rel.display()),
+                });
+            }
+            return Ok(file_info_from_meta(&meta));
+        }
+        let (parent, name) = resolve_confined_entry(&self.root, rel)?;
+        Ok(file_info_from_meta(&fs::symlink_metadata(
+            parent.join(name),
+        )?))
     }
 
-    /// Whether `rel` exists inside `self.root` (`#247`).
+    /// Whether `rel` exists inside `self.root` (following confined symlinks, `#247`, `#255`).
+    ///
+    /// Returns `Ok(false)` for missing paths or dangling symlinks, and
+    /// `Err(CapError::PathEscape)` if a symlink resolves outside `self.root`.
     pub fn exists(&self, rel: impl AsRef<Path>) -> Result<bool, CapError> {
-        let path = resolve_confined(&self.root, rel.as_ref())?;
-        Ok(path.try_exists()?)
+        match resolve_confined(&self.root, rel.as_ref()) {
+            Ok(path) => Ok(path.try_exists()?),
+            Err(e) if e.io_kind() == Some(io::ErrorKind::NotFound) => Ok(false),
+            Err(e) => Err(e),
+        }
     }
 
     /// Read a file confined within `self.root`.
@@ -420,7 +541,12 @@ impl WriteDir {
     }
 
     /// Stage `bytes` into a freshly created, `fsync`'d temporary file beside
-    /// `rel` inside `self.root` (`#247`, `#248`).
+    /// `rel` inside `self.root` (`#247`, `#248`, `#255`).
+    ///
+    /// Confines the parent directory and replaces the final directory entry
+    /// without following a symlink at the final component (so in-tree,
+    /// dangling, escaping, and symlink-to-directory entries are atomically
+    /// replaced while real directories are rejected with `IsADirectory`).
     ///
     /// Call [`StagedWrite::commit`] for a single file or [`WriteDir::commit_all`]
     /// to stage and sync an entire batch before the first rename.
@@ -429,8 +555,10 @@ impl WriteDir {
         rel: impl AsRef<Path>,
         bytes: impl AsRef<[u8]>,
     ) -> Result<StagedWrite, CapError> {
-        let target = resolve_confined(&self.root, rel.as_ref())?;
-        if target.is_dir() {
+        let (parent_dir, entry_name) = resolve_confined_entry(&self.root, rel.as_ref())?;
+        let parent_dir = ensure_confined_parent_dir(&self.root, &parent_dir)?;
+        let target = parent_dir.join(&entry_name);
+        if is_real_dir(&target) {
             return Err(CapError::Io {
                 kind: io::ErrorKind::IsADirectory,
                 message: format!(
@@ -439,11 +567,6 @@ impl WriteDir {
                 ),
             });
         }
-        let parent_dir = target
-            .parent()
-            .ok_or_else(|| CapError::PathEscape(rel.as_ref().display().to_string()))?
-            .to_path_buf();
-        fs::create_dir_all(&parent_dir)?;
 
         let pid = std::process::id();
         let (mut file, temp_path) = {
@@ -488,12 +611,12 @@ impl WriteDir {
         })
     }
 
-    /// Commit a batch of already-staged, already-`fsync`'d writes (`#247`):
-    /// verifies targets, renames each temp file into place, and `fsync`s every
-    /// touched parent directory.
+    /// Commit a batch of already-staged, already-`fsync`'d writes (`#247`, `#255`):
+    /// verifies targets (rejecting real directories via `lstat`), renames each
+    /// temp file into place, and `fsync`s every touched parent directory.
     pub fn commit_all(mut staged: Vec<StagedWrite>) -> Result<(), CapError> {
         for s in &staged {
-            if s.target_path.is_dir() {
+            if is_real_dir(&s.target_path) {
                 return Err(CapError::Io {
                     kind: io::ErrorKind::IsADirectory,
                     message: format!(
@@ -515,13 +638,22 @@ impl WriteDir {
         Ok(())
     }
 
-    /// Atomically write a file confined within `self.root` (`#248`):
+    /// Atomically write a file confined within `self.root` (`#248`, `#255`):
     /// creates a unique temporary file, writes all bytes, calls `sync_all`,
-    /// renames into place (refusing directory targets), and `fsync`s the parent
-    /// directory. On any failure, the previous file contents remain intact and
-    /// the temporary file is removed.
+    /// renames over the final directory entry without following a final symlink
+    /// (refusing real directory targets), and `fsync`s the parent directory.
+    /// On any failure, the previous file contents remain intact and the
+    /// temporary file is removed.
     pub fn write(&self, rel: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> Result<(), CapError> {
         self.stage(rel, bytes)?.commit()
+    }
+
+    /// Remove a regular file or symlink entry inside `self.root` without
+    /// following a final symlink (`unlink(2)` semantics, `#255`).
+    pub fn remove_file(&self, rel: impl AsRef<Path>) -> Result<(), CapError> {
+        let (parent, name) = resolve_confined_entry(&self.root, rel.as_ref())?;
+        fs::remove_file(parent.join(name))?;
+        Ok(())
     }
 
     /// Narrow this capability to a subdirectory inside `self.root`.
@@ -531,14 +663,14 @@ impl WriteDir {
     }
 }
 
-/// Real filesystem [`PublishStorage`] implementation over a confined [`WriteDir`] (`#247`).
+/// Real filesystem [`PublishStorage`] implementation over a confined [`WriteDir`] (`#247`, `#255`).
 impl PublishStorage for WriteDir {
     fn write_temp(&self, temp_name: &str, bytes: &[u8]) -> Result<(), StorageError> {
-        let path = resolve_confined(&self.root, Path::new(temp_name))
+        let (parent, name) = resolve_confined_entry(&self.root, Path::new(temp_name))
             .map_err(|e| StorageError::Io(e.to_string()))?;
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|e| StorageError::Io(e.to_string()))?;
-        }
+        let parent = ensure_confined_parent_dir(&self.root, &parent)
+            .map_err(|e| StorageError::Io(e.to_string()))?;
+        let path = parent.join(name);
         let mut f = OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -553,8 +685,22 @@ impl PublishStorage for WriteDir {
     }
 
     fn sync_temp(&self, temp_name: &str) -> Result<(), StorageError> {
-        let path = resolve_confined(&self.root, Path::new(temp_name))
+        let (parent, name) = resolve_confined_entry(&self.root, Path::new(temp_name))
             .map_err(|e| StorageError::Io(e.to_string()))?;
+        let path = parent.join(name);
+        let meta = fs::symlink_metadata(&path).map_err(|e| {
+            if e.kind() == io::ErrorKind::NotFound {
+                StorageError::NotFound(temp_name.to_owned())
+            } else {
+                StorageError::Io(e.to_string())
+            }
+        })?;
+        if meta.file_type().is_symlink() {
+            return Err(StorageError::Io(format!(
+                "refusing to sync symlink temp target: {}",
+                path.display()
+            )));
+        }
         let f = OpenOptions::new().read(true).open(&path).map_err(|e| {
             if e.kind() == io::ErrorKind::NotFound {
                 StorageError::NotFound(temp_name.to_owned())
@@ -570,11 +716,15 @@ impl PublishStorage for WriteDir {
     }
 
     fn rename(&self, temp_name: &str, target_name: &str) -> Result<(), StorageError> {
-        let from = resolve_confined(&self.root, Path::new(temp_name))
+        let (from_parent, from_name) = resolve_confined_entry(&self.root, Path::new(temp_name))
             .map_err(|e| StorageError::Io(e.to_string()))?;
-        let to = resolve_confined(&self.root, Path::new(target_name))
+        let (to_parent, to_name) = resolve_confined_entry(&self.root, Path::new(target_name))
             .map_err(|e| StorageError::Io(e.to_string()))?;
-        if to.is_dir() {
+        let to_parent = ensure_confined_parent_dir(&self.root, &to_parent)
+            .map_err(|e| StorageError::Io(e.to_string()))?;
+        let from = from_parent.join(from_name);
+        let to = to_parent.join(to_name);
+        if is_real_dir(&to) {
             let _ = fs::remove_file(&from);
             return Err(StorageError::Io(format!(
                 "refusing to overwrite directory target: {}",
@@ -606,6 +756,119 @@ impl PublishStorage for WriteDir {
                 StorageError::Io(e.to_string())
             }
         })
+    }
+}
+
+enum ReadStreamInner {
+    File(File),
+    Stdin(io::Stdin),
+    #[cfg(any(test, feature = "test-support"))]
+    Memory(io::Cursor<Vec<u8>>),
+}
+
+/// Read-only capability over a single already-opened byte stream — regular
+/// file, standard input (`-`), `/dev/stdin`, `/dev/fd/N` process substitution,
+/// or named FIFO (`#255`).
+///
+/// Intended to be minted once in `#[tauten::startup]` via
+/// [`ReadStream::open`], [`ReadStream::stdin`], or
+/// [`ReadStream::open_or_stdin`]. Carries `fs.read` only (never `fs.write`).
+pub struct ReadStream {
+    inner: ReadStreamInner,
+    label: String,
+}
+
+impl fmt::Debug for ReadStream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ReadStream")
+            .field("label", &self.label)
+            .finish()
+    }
+}
+
+impl ReadStream {
+    /// Mint a single-input read stream from any path without calling
+    /// `canonicalize` (supporting regular files, symlinks, named FIFOs,
+    /// `/dev/stdin`, and `/dev/fd/N` process substitutions, `#255`).
+    ///
+    /// Rejects directories immediately with `io::ErrorKind::IsADirectory`.
+    /// Intended for `#[tauten::startup]`.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, CapError> {
+        let path = path.as_ref();
+        let file = File::open(path)?;
+        if file.metadata()?.is_dir() {
+            return Err(CapError::Io {
+                kind: io::ErrorKind::IsADirectory,
+                message: format!("cannot open directory as ReadStream: {}", path.display()),
+            });
+        }
+        Ok(Self {
+            inner: ReadStreamInner::File(file),
+            label: path.display().to_string(),
+        })
+    }
+
+    /// Mint a read stream over process standard input (`#255`).
+    /// Intended for `#[tauten::startup]`.
+    pub fn stdin() -> Self {
+        Self {
+            inner: ReadStreamInner::Stdin(io::stdin()),
+            label: "<stdin>".into(),
+        }
+    }
+
+    /// Mint a read stream from a CLI argument: `"-"` opens [`ReadStream::stdin`],
+    /// and any other path opens [`ReadStream::open`] (`#255`).
+    /// Intended for `#[tauten::startup]`.
+    pub fn open_or_stdin(arg: impl AsRef<OsStr>) -> Result<Self, CapError> {
+        let arg = arg.as_ref();
+        if arg == OsStr::new("-") {
+            Ok(Self::stdin())
+        } else {
+            Self::open(Path::new(arg))
+        }
+    }
+
+    /// Deterministic in-memory stream for tests only (`TAU-S051` bans this in
+    /// non-test production code).
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn from_bytes(label: impl Into<String>, bytes: impl Into<Vec<u8>>) -> Self {
+        Self {
+            inner: ReadStreamInner::Memory(io::Cursor::new(bytes.into())),
+            label: label.into(),
+        }
+    }
+
+    /// Human-readable display label for diagnostics and [`CapError::TooLarge`].
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// Consume the stream and read at most `max_bytes`, failing with
+    /// [`CapError::TooLarge`] if more bytes are available (`#255`).
+    pub fn read_bounded(self, max_bytes: u64) -> Result<Vec<u8>, CapError> {
+        let label = self.label.clone();
+        read_stream_bounded(self, max_bytes, label)
+    }
+
+    /// Consume the stream and read at most `max_bytes` as UTF-8 (`#255`).
+    pub fn read_to_string_bounded(self, max_bytes: u64) -> Result<String, CapError> {
+        let bytes = self.read_bounded(max_bytes)?;
+        String::from_utf8(bytes).map_err(|e| CapError::Io {
+            kind: io::ErrorKind::InvalidData,
+            message: e.to_string(),
+        })
+    }
+}
+
+impl io::Read for ReadStream {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match &mut self.inner {
+            ReadStreamInner::File(f) => f.read(buf),
+            ReadStreamInner::Stdin(s) => s.read(buf),
+            #[cfg(any(test, feature = "test-support"))]
+            ReadStreamInner::Memory(c) => c.read(buf),
+        }
     }
 }
 
@@ -1058,5 +1321,166 @@ mod tests {
 
         let env = testing::FakeEnv::from_pairs([("MODE", "test")]);
         assert_eq!(env.get("MODE"), Some("test"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinks_at_final_component_are_replaced_and_lstat_preserved() {
+        use std::os::unix::fs::symlink;
+
+        let outer =
+            std::env::temp_dir().join(format!("tauten-symlink-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&outer);
+        let root_dir = outer.join("in");
+        let outside_dir = outer.join("outside_dir");
+        fs::create_dir_all(&outside_dir).unwrap();
+        let outside_file = outer.join("outside.svg");
+        fs::write(&outside_file, b"outside-original").unwrap();
+
+        let wd = WriteDir::open(&root_dir).unwrap();
+        wd.write("sub/real.svg", b"inner-original").unwrap();
+
+        // 1. Existing in-tree symlink, dangling symlink, escaping symlink, and symlink-to-dir.
+        symlink("sub/real.svg", root_dir.join("inner.svg")).unwrap();
+        symlink("../outside.svg", root_dir.join("out.svg")).unwrap();
+        symlink("missing/target.svg", root_dir.join("dangling.svg")).unwrap();
+        symlink("../outside_dir", root_dir.join("dir_link")).unwrap();
+
+        let rd = wd.as_read_dir();
+        // `symlink_metadata` MUST NOT follow the final symlink (#255.1).
+        assert!(rd.symlink_metadata("inner.svg").unwrap().is_symlink);
+        assert!(rd.symlink_metadata("out.svg").unwrap().is_symlink);
+        assert!(rd.symlink_metadata("dangling.svg").unwrap().is_symlink);
+        assert!(rd.symlink_metadata("dir_link").unwrap().is_symlink);
+        // Trailing slash forces confined directory resolution and rejects outside escape.
+        assert!(matches!(
+            rd.symlink_metadata("dir_link/"),
+            Err(CapError::PathEscape(_))
+        ));
+        assert!(rd.symlink_metadata(".").unwrap().is_dir);
+
+        // `resolve` / `exists` on dangling / escaping symlinks never leak outside root.
+        assert_eq!(
+            rd.resolve("dangling.svg").unwrap_err().io_kind(),
+            Some(io::ErrorKind::NotFound)
+        );
+        assert!(!rd.exists("dangling.svg").unwrap());
+        assert!(matches!(rd.exists("out.svg"), Err(CapError::PathEscape(_))));
+        // Empty path rejected with InvalidInput; directory indicators rejected on file entry ops.
+        assert_eq!(
+            rd.resolve("").unwrap_err().io_kind(),
+            Some(io::ErrorKind::InvalidInput)
+        );
+        assert_eq!(
+            wd.write("", b"x").unwrap_err().io_kind(),
+            Some(io::ErrorKind::InvalidInput)
+        );
+        assert_eq!(
+            wd.write(".", b"x").unwrap_err().io_kind(),
+            Some(io::ErrorKind::IsADirectory)
+        );
+        assert_eq!(
+            wd.write("foo/", b"x").unwrap_err().io_kind(),
+            Some(io::ErrorKind::IsADirectory)
+        );
+
+        // 2. `write` / `stage` replace each symlink entry atomically without touching its target (#255.2).
+        wd.write("inner.svg", b"new-inner").unwrap();
+        assert!(!rd.symlink_metadata("inner.svg").unwrap().is_symlink);
+        assert_eq!(rd.read("inner.svg").unwrap(), b"new-inner");
+        assert_eq!(rd.read("sub/real.svg").unwrap(), b"inner-original");
+
+        wd.write("out.svg", b"new-out").unwrap();
+        assert!(!rd.symlink_metadata("out.svg").unwrap().is_symlink);
+        assert_eq!(rd.read("out.svg").unwrap(), b"new-out");
+        assert_eq!(fs::read(&outside_file).unwrap(), b"outside-original");
+
+        wd.write("dangling.svg", b"new-dangling").unwrap();
+        assert!(!rd.symlink_metadata("dangling.svg").unwrap().is_symlink);
+        assert_eq!(rd.read("dangling.svg").unwrap(), b"new-dangling");
+
+        // Symlink-to-outside-dir is replaced as a directory entry (NOT rejected as IsADirectory).
+        wd.write("dir_link", b"replaced-dir-link").unwrap();
+        assert!(!rd.symlink_metadata("dir_link").unwrap().is_symlink);
+        assert_eq!(rd.read("dir_link").unwrap(), b"replaced-dir-link");
+        assert!(outside_dir.is_dir());
+
+        // 3. `PublishStorage::rename` also replaces a symlink entry cleanly.
+        symlink("../outside.svg", root_dir.join("pub.svg")).unwrap();
+        publish_atomic(&wd, "pub.tmp", "pub.svg", b"published").unwrap();
+        assert!(!rd.symlink_metadata("pub.svg").unwrap().is_symlink);
+        assert_eq!(fs::read(&outside_file).unwrap(), b"outside-original");
+
+        // 4. `WriteDir::remove_file` unlinks a symlink without touching its target.
+        symlink("../outside.svg", root_dir.join("rm_link")).unwrap();
+        wd.remove_file("rm_link").unwrap();
+        assert!(!root_dir.join("rm_link").exists());
+        assert_eq!(fs::read(&outside_file).unwrap(), b"outside-original");
+
+        let _ = fs::remove_dir_all(&outer);
+    }
+
+    #[test]
+    fn read_stream_handles_files_memory_and_unix_pipes() {
+        // Test fake `from_bytes` + bounded read.
+        let mem = ReadStream::from_bytes("<mem>", b"hello stream".to_vec());
+        assert_eq!(mem.label(), "<mem>");
+        assert_eq!(mem.read_to_string_bounded(12).unwrap(), "hello stream");
+        let big = ReadStream::from_bytes("<big>", b"abcdef".to_vec());
+        assert!(matches!(
+            big.read_bounded(3),
+            Err(CapError::TooLarge { limit: 3, .. })
+        ));
+
+        let base = std::env::temp_dir().join(format!("tauten-stream-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+
+        // Rejects directory with IsADirectory.
+        assert_eq!(
+            ReadStream::open(&base).unwrap_err().io_kind(),
+            Some(io::ErrorKind::IsADirectory)
+        );
+
+        // Regular file via `open_or_stdin`.
+        let fpath = base.join("input.txt");
+        fs::write(&fpath, b"file-data").unwrap();
+        let s = ReadStream::open_or_stdin(&fpath).unwrap();
+        assert_eq!(s.read_to_string_bounded(64).unwrap(), "file-data");
+
+        // Named FIFO + anonymous pipe via `/dev/fd` on Unix (#255.3).
+        #[cfg(unix)]
+        {
+            let fifo = base.join("test.fifo");
+            let mk = Command::new("mkfifo").arg(&fifo).status();
+            if mk.is_ok_and(|st| st.success()) {
+                let writer_path = fifo.clone();
+                let handle = std::thread::spawn(move || {
+                    let mut wf = OpenOptions::new().write(true).open(&writer_path).unwrap();
+                    wf.write_all(b"fifo-payload").unwrap();
+                });
+                let rs = ReadStream::open(&fifo).unwrap();
+                assert_eq!(rs.read_to_string_bounded(64).unwrap(), "fifo-payload");
+                handle.join().unwrap();
+            }
+
+            // Anonymous pipe opened via `/dev/fd/<n>` (same kernel mechanism as `/dev/stdin` and `<(cmd)`).
+            #[cfg(target_os = "linux")]
+            {
+                use std::os::fd::AsRawFd as _;
+                let (reader_end, mut writer_end) = io::pipe().unwrap();
+                let fd_path = format!("/dev/fd/{}", reader_end.as_raw_fd());
+                let handle = std::thread::spawn(move || {
+                    writer_end.write_all(b"anon-pipe-data").unwrap();
+                    drop(writer_end);
+                });
+                let rs = ReadStream::open(&fd_path).unwrap();
+                drop(reader_end);
+                assert_eq!(rs.read_to_string_bounded(64).unwrap(), "anon-pipe-data");
+                handle.join().unwrap();
+            }
+        }
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

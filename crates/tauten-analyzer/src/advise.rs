@@ -16,16 +16,18 @@
 //!   `ADV-POOL` (struct with `Vec<Option<T>>` + free-list/generation or slot methods),
 //!   `ADV-PURE-LEAN` (pure value-only modules ready for `#[tauten::pure]` + `emit-lean`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write as _;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use tauten_facts::{
     AdtFacts, AdtKind, CrateFacts, ItemFacts, ItemKind, SerdeDirection, SourceSpan,
+    transitive_adt_graph,
 };
 
 use crate::config::{StructureRatchet, V2Config};
+use crate::effects::split_trait_impl_callee;
 use crate::modules::ModuleRatchet;
 use crate::persisted::PersistedRatchet;
 use crate::startup::StartupRatchet;
@@ -225,6 +227,74 @@ fn is_revision_field_name(name: &str) -> bool {
         n.as_str(),
         "revision" | "rev" | "epoch" | "generation" | "gen"
     )
+}
+
+fn is_interior_mut_or_sync_path(path: &str) -> bool {
+    if path.starts_with("core::cell::")
+        || path.starts_with("std::cell::")
+        || path.starts_with("core::sync::atomic::")
+        || path.starts_with("std::sync::atomic::")
+        || path.starts_with("portable_atomic::")
+        || path.starts_with("crossbeam_utils::atomic::")
+        || path.starts_with("parking_lot::")
+        || path.starts_with("lock_api::")
+        || path.starts_with("tokio::sync::")
+        || path.starts_with("async_lock::")
+        || path.starts_with("crossbeam_channel::")
+        || path.starts_with("flume::")
+        || path.starts_with("dashmap::")
+        || path.starts_with("arc_swap::")
+        || (path.starts_with("futures") && path.contains("::lock::"))
+    {
+        return true;
+    }
+    if path.starts_with("std::sync::") {
+        // `Arc` / `Weak` alone are immutable shared ownership; locks, atomics,
+        // channels, `OnceLock`, `Barrier`, `Condvar`, etc. carry shared mutable state.
+        let is_plain_arc = path == "std::sync::Arc"
+            || path == "std::sync::Weak"
+            || path.starts_with("std::sync::Arc::")
+            || path.starts_with("std::sync::Weak::");
+        return !is_plain_arc;
+    }
+    false
+}
+
+fn is_non_pure_lean_callee(callee: &str) -> bool {
+    if callee.starts_with("std::thread::") {
+        return true;
+    }
+    if let Some((self_ty, trait_path, _)) = split_trait_impl_callee(callee) {
+        return is_interior_mut_or_sync_path(self_ty) || is_interior_mut_or_sync_path(trait_path);
+    }
+    is_interior_mut_or_sync_path(callee)
+}
+
+fn signature_has_interior_mutability(
+    item: &ItemFacts,
+    adt_closure: &BTreeMap<String, BTreeSet<String>>,
+) -> bool {
+    let all_tys = item
+        .signature
+        .param_types
+        .iter()
+        .chain(item.signature.return_type.iter());
+    for ty in all_tys {
+        if ty.is_raw_ptr {
+            return true;
+        }
+        for p in &ty.adt_paths {
+            if is_interior_mut_or_sync_path(p) {
+                return true;
+            }
+            if let Some(reach) = adt_closure.get(p)
+                && reach.iter().any(|r| is_interior_mut_or_sync_path(r))
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn crate_already_extracted_in_proofs(repo_root: Option<&Path>, crate_name: &str) -> bool {
@@ -744,10 +814,48 @@ pub fn analyze_advise(
         }
     }
 
-    // 3E. ADV-PURE-LEAN (`#250`): high-value pure function candidates for
+    // 3E. ADV-PURE-LEAN (`#250`, `#256`): high-value pure function candidates for
     // contracts / Lean extraction, skipping zero-dep kernels (`allowed_deps = []`),
-    // already-extracted proof crates (`proofs/Extracted/*.lean`), and redundant
-    // `#[tauten::pure]` ceremony inside already-`effects = []`-locked components.
+    // already-extracted proof crates (`proofs/Extracted/*.lean`), redundant
+    // `#[tauten::pure]` ceremony inside already-`effects = []`-locked components,
+    // and functions using interior mutability, locks, atomics, channels, or
+    // `std::thread::*` directly or transitively.
+    let adt_closure = transitive_adt_graph(crates);
+    let mut direct_non_pure_lean: BTreeSet<&str> = BTreeSet::new();
+    let mut reverse_calls: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for c in crates {
+        for item in &c.items {
+            if item.is_test {
+                continue;
+            }
+            if signature_has_interior_mutability(item, &adt_closure)
+                || item
+                    .calls
+                    .iter()
+                    .any(|call| is_non_pure_lean_callee(&call.callee))
+            {
+                direct_non_pure_lean.insert(item.def_path.as_str());
+            }
+            for call in &item.calls {
+                reverse_calls
+                    .entry(call.callee.as_str())
+                    .or_default()
+                    .push(item.def_path.as_str());
+            }
+        }
+    }
+    let mut transitive_non_pure_lean: BTreeSet<&str> = direct_non_pure_lean.clone();
+    let mut queue: VecDeque<&str> = direct_non_pure_lean.into_iter().collect();
+    while let Some(callee) = queue.pop_front() {
+        if let Some(callers) = reverse_calls.get(callee) {
+            for &caller in callers {
+                if transitive_non_pure_lean.insert(caller) {
+                    queue.push_back(caller);
+                }
+            }
+        }
+    }
+
     for c in crates {
         if crate_already_extracted_in_proofs(repo_root, &c.crate_name) {
             continue;
@@ -785,7 +893,11 @@ pub fn analyze_advise(
                 .param_types
                 .iter()
                 .any(|p| p.display.contains("&mut "));
-            if eff != 0 || has_mut || item.is_unsafe_fn {
+            if eff != 0
+                || has_mut
+                || item.is_unsafe_fn
+                || transitive_non_pure_lean.contains(item.def_path.as_str())
+            {
                 continue;
             }
 

@@ -17,12 +17,64 @@ use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
 #[serde(default)]
 pub struct V2Config {
     pub components: BTreeMap<String, ComponentConfig>,
+    pub effects: EffectsConfig,
     pub protocol: ProtocolConfig,
     pub startup: StartupConfig,
     pub persisted: PersistedConfig,
     pub modules: ModulesConfig,
     pub structure: StructureConfig,
     pub advise: AdviseConfig,
+}
+
+/// Configuration for custom external-crate effect classification (`[effects.extern]`, `#256`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct EffectsConfig {
+    /// Map of callee path pattern (e.g. `"rusqlite::**"`, `"rusqlite::types::**"`,
+    /// `"rusqlite::Connection::open*"`) to allowed/classified effect rule.
+    #[serde(rename = "extern", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub extern_rules: BTreeMap<String, ExternEffectRule>,
+}
+
+/// One `[effects.extern]` entry: either a concise effect list (`["fs.read", "fs.write"]`)
+/// or a detailed table (`{ effects = [...], ambient = true, suggest = "..." }`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ExternEffectRule {
+    Effects(Vec<String>),
+    Detailed(ExternEffectDetail),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExternEffectDetail {
+    pub effects: Vec<String>,
+    pub ambient: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggest: Option<String>,
+}
+
+impl ExternEffectRule {
+    pub fn effects(&self) -> &[String] {
+        match self {
+            Self::Effects(v) => v.as_slice(),
+            Self::Detailed(d) => d.effects.as_slice(),
+        }
+    }
+
+    pub fn is_ambient(&self) -> bool {
+        match self {
+            Self::Effects(_) => false,
+            Self::Detailed(d) => d.ambient,
+        }
+    }
+
+    pub fn suggest(&self) -> Option<&str> {
+        match self {
+            Self::Effects(_) => None,
+            Self::Detailed(d) => d.suggest.as_deref(),
+        }
+    }
 }
 
 /// Configuration for `cargo tauten advise` audited acceptances (`#254`).
@@ -501,6 +553,34 @@ pub fn match_specificity(norm_path: &str, raw_pattern: &str) -> Option<(usize, u
     if norm_path.starts_with(&format!("{pat}::")) {
         let segs = pat.split("::").count();
         return Some((segs, 1));
+    }
+    None
+}
+
+/// Match a canonical callee path against an `[effects.extern]` pattern (`#256`),
+/// supporting exact matches, `::*`, `::**`, crate prefixes, and trailing `*`
+/// prefix globs on the final segment (e.g. `"rusqlite::Connection::open*"`).
+///
+/// Returns `Some((static_prefix_segments, specificity_rank))` so more specific
+/// carve-outs (e.g. `"rusqlite::types::**" = []`) override broader crate globs.
+pub fn match_callee_pattern(callee: &str, raw_pattern: &str) -> Option<(usize, u8)> {
+    let norm_callee = normalize_path(callee.trim());
+    let pat = normalize_path(raw_pattern.trim());
+    if pat.is_empty() {
+        return None;
+    }
+    if let Some(m) = match_specificity(&norm_callee, &pat) {
+        return Some(m);
+    }
+    // Support trailing `*` on the final path segment (e.g. `foo::Bar::open*`).
+    if let Some(prefix) = pat.strip_suffix('*')
+        && !prefix.ends_with("::")
+        && !prefix.is_empty()
+        && let Some(rest) = norm_callee.strip_prefix(prefix)
+        && !rest.contains("::")
+    {
+        let segs = prefix.split("::").count();
+        return Some((segs, 2));
     }
     None
 }

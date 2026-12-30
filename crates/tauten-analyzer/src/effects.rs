@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use tauten_analyzer_kernel::{Edge, budget_clean, propagate, violations};
 use tauten_facts::{CallKind, CrateFacts, ItemFacts, UnsafeKind, transitive_adt_graph};
 
-use crate::config::{ComponentConfig, V2Config};
+use crate::config::{ComponentConfig, ExternEffectRule, V2Config, match_callee_pattern};
 use crate::{ClaimBasis, Diagnostic, Severity};
 
 pub const EFF_FS_READ: u32 = 1 << 0;
@@ -45,23 +45,29 @@ pub fn mask_to_names(mask: u32) -> Vec<String> {
         .collect()
 }
 
+/// Parse one effect name into its bitmask, returning `None` for unknown names (`#256`).
+pub fn parse_effect_name(raw: &str) -> Option<u32> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "all" | "*" => Some(EFF_ALL),
+        "fs" => Some(EFF_FS_READ | EFF_FS_WRITE),
+        "fs.read" | "fs_read" => Some(EFF_FS_READ),
+        "fs.write" | "fs_write" => Some(EFF_FS_WRITE),
+        "net" | "network" | "http" => Some(EFF_NET),
+        "clock" | "time" => Some(EFF_CLOCK),
+        "env" => Some(EFF_ENV),
+        "process" | "subprocess" | "exec" => Some(EFF_PROCESS),
+        "unsafe" => Some(EFF_UNSAFE),
+        "ffi" => Some(EFF_FFI | EFF_UNSAFE),
+        _ => None,
+    }
+}
+
 /// Parse an effect name list + `allow_unsafe` into a budget bitmask.
 pub fn budget_mask_for(comp: &ComponentConfig) -> u32 {
     let mut mask = 0u32;
     for raw in &comp.effects {
-        let name = raw.trim().to_ascii_lowercase();
-        match name.as_str() {
-            "all" | "*" => mask |= EFF_ALL,
-            "fs" => mask |= EFF_FS_READ | EFF_FS_WRITE,
-            "fs.read" | "fs_read" => mask |= EFF_FS_READ,
-            "fs.write" | "fs_write" => mask |= EFF_FS_WRITE,
-            "net" | "network" | "http" => mask |= EFF_NET,
-            "clock" | "time" => mask |= EFF_CLOCK,
-            "env" => mask |= EFF_ENV,
-            "process" | "subprocess" | "exec" => mask |= EFF_PROCESS,
-            "unsafe" => mask |= EFF_UNSAFE,
-            "ffi" => mask |= EFF_FFI | EFF_UNSAFE,
-            _ => {}
+        if let Some(bits) = parse_effect_name(raw) {
+            mask |= bits;
         }
     }
     if comp.allow_unsafe {
@@ -85,6 +91,11 @@ pub struct EffectsReport {
     pub by_crate: BTreeMap<String, Vec<String>>,
     /// Per-item propagated effect mask (only non-test items with non-zero effects).
     pub item_effects: BTreeMap<String, Vec<String>>,
+    /// Informational TCB visibility (`#256`): external crates called by pure
+    /// (`effects = []`, `allow_unsafe = false`) components that have neither
+    /// built-in effect classification nor an explicit `[effects.extern]` rule.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub unmodeled_external_in_pure: BTreeMap<String, Vec<String>>,
     /// Propagated raw bitmask for every workspace item `def_path` (used by audit).
     #[serde(skip)]
     pub item_masks: BTreeMap<String, u32>,
@@ -210,6 +221,479 @@ pub fn is_path_io_method(callee: &str) -> bool {
     )
 }
 
+/// Split a resolved trait-impl callee `<SelfTy as TraitPath>::method` into
+/// `(self_ty, trait_path, method)` using angle-bracket depth tracking (`#256`).
+///
+/// Strips leading `&` / `&mut ` from `self_ty` and generic `<...>` arguments
+/// from `trait_path` so `<&std::fs::File as std::io::Write>::write_all` yields
+/// `("std::fs::File", "std::io::Write", "write_all")`.
+pub fn split_trait_impl_callee(callee: &str) -> Option<(&str, &str, &str)> {
+    let bytes = callee.as_bytes();
+    if *bytes.first()? != b'<' {
+        return None;
+    }
+    let mut depth = 0usize;
+    let mut close_idx = None;
+    let mut top_as_idx = None;
+    for (i, &b) in bytes.iter().enumerate() {
+        match b {
+            b'<' => depth += 1,
+            b'>' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    close_idx = Some(i);
+                    break;
+                }
+            }
+            b' ' if depth == 1 && top_as_idx.is_none() && callee[i..].starts_with(" as ") => {
+                top_as_idx = Some(i);
+            }
+            _ => {}
+        }
+    }
+    let close = close_idx?;
+    let as_pos = top_as_idx?;
+    let method = callee.get(close + 1..)?.strip_prefix("::")?;
+    let mut self_ty = callee[1..as_pos].trim();
+    loop {
+        if let Some(rest) = self_ty.strip_prefix("&mut ") {
+            self_ty = rest.trim_start();
+        } else if let Some(rest) = self_ty.strip_prefix('&') {
+            self_ty = rest.trim_start();
+            // Strip optional lifetime `'a ` / `'a mut `.
+            if self_ty.starts_with('\'')
+                && let Some((_, after_lt)) = self_ty.split_once(' ')
+            {
+                self_ty = after_lt.trim_start();
+                if let Some(rest_mut) = self_ty.strip_prefix("mut ") {
+                    self_ty = rest_mut.trim_start();
+                }
+            }
+        } else {
+            break;
+        }
+    }
+    let self_ty = self_ty.split('<').next().unwrap_or(self_ty).trim();
+    let raw_trait = callee[as_pos + 4..close].trim();
+    let trait_path = raw_trait.split('<').next().unwrap_or(raw_trait).trim();
+    Some((self_ty, trait_path, method))
+}
+
+/// Match `callee` (and its normalized `TraitPath::method`, if a `<Self as Trait>::method`
+/// call) against `[effects.extern]` rules in `config`, choosing the most specific
+/// match (`#256`).
+pub fn match_extern_rule<'a>(
+    callee: &str,
+    config: &'a V2Config,
+) -> Option<(&'a str, &'a ExternEffectRule)> {
+    if config.effects.extern_rules.is_empty() {
+        return None;
+    }
+    let normalized_trait = split_trait_impl_callee(callee).map(|(_, tr, m)| format!("{tr}::{m}"));
+    let mut best: Option<(&'a str, &'a ExternEffectRule, usize, u8)> = None;
+    for (pat, rule) in &config.effects.extern_rules {
+        let mut candidate = match_callee_pattern(callee, pat);
+        if let Some(ref norm) = normalized_trait
+            && let Some(m) = match_callee_pattern(norm, pat)
+        {
+            candidate = match candidate {
+                None => Some(m),
+                Some(prev) => Some(prev.max(m)),
+            };
+        }
+        if let Some((segs, rank)) = candidate {
+            let better = match best {
+                None => true,
+                Some((_, _, b_segs, b_rank)) => (segs, rank) > (b_segs, b_rank),
+            };
+            if better {
+                best = Some((pat.as_str(), rule, segs, rank));
+            }
+        }
+    }
+    best.map(|(p, r, _, _)| (p, r))
+}
+
+fn is_pure_std_os_ext_trait(trait_path: &str) -> bool {
+    let Some(rest) = trait_path.strip_prefix("std::os::") else {
+        return false;
+    };
+    let last = rest.rsplit("::").next().unwrap_or(rest);
+    matches!(
+        last,
+        "MetadataExt"
+            | "PermissionsExt"
+            | "FileTypeExt"
+            | "OpenOptionsExt"
+            | "DirBuilderExt"
+            | "DirEntryExt"
+            | "DirEntryExt2"
+            | "ExitStatusExt"
+            | "OsStrExt"
+            | "OsStringExt"
+            | "AsFd"
+            | "AsRawFd"
+            | "IntoRawFd"
+            | "AsHandle"
+            | "AsRawHandle"
+            | "AsSocket"
+            | "AsRawSocket"
+    )
+}
+
+fn is_pure_std_os_net_value_type(callee: &str) -> bool {
+    let Some(rest) = callee.strip_prefix("std::os::unix::net::") else {
+        return false;
+    };
+    let head = rest.split("::").next().unwrap_or(rest);
+    matches!(
+        head,
+        "addr"
+            | "ancillary"
+            | "ucred"
+            | "SocketAddr"
+            | "AncillaryData"
+            | "SocketAncillary"
+            | "SocketCred"
+    )
+}
+
+/// Returns `true` for pure value/bitflag/errno/fd-projection calls inside
+/// `rustix::*` and `nix::*` that perform zero syscalls (`#256`).
+pub fn is_pure_syscall_crate_value(callee: &str) -> bool {
+    let is_rustix = callee.starts_with("rustix::");
+    let is_nix = callee.starts_with("nix::");
+    if !is_rustix && !is_nix {
+        return false;
+    }
+    let parts: Vec<&str> = callee.split("::").collect();
+    // Match `rustix::io::errno::Errno::*`, `rustix::fs::OFlags::*`, etc.
+    for &seg in parts.iter().rev().skip(1) {
+        if matches!(
+            seg,
+            "Errno"
+                | "Mode"
+                | "OFlags"
+                | "OFlag"
+                | "AtFlags"
+                | "Access"
+                | "Advice"
+                | "FallocateFlags"
+                | "FlockOperation"
+                | "RenameFlags"
+                | "ResolveFlags"
+                | "StatxFlags"
+                | "FileType"
+                | "Stat"
+                | "StatFs"
+                | "StatVfs"
+                | "Statx"
+                | "Timestamps"
+                | "Timespec"
+                | "ClockId"
+                | "DynamicClockId"
+                | "SocketAddr"
+                | "SocketAddrAny"
+                | "SocketAddrV4"
+                | "SocketAddrV6"
+                | "SocketAddrUnix"
+                | "SocketAddrStorage"
+                | "Ipv4Addr"
+                | "Ipv6Addr"
+                | "IpAddr"
+                | "AddressFamily"
+                | "SocketType"
+                | "Protocol"
+                | "Shutdown"
+                | "SendFlags"
+                | "RecvFlags"
+                | "Uid"
+                | "Gid"
+                | "Pid"
+                | "RawPid"
+                | "RawUid"
+                | "RawGid"
+                | "Signal"
+                | "WaitOptions"
+                | "WaitStatus"
+                | "BorrowedFd"
+                | "OwnedFd"
+                | "RawFd"
+                | "Arg"
+                | "SFlag"
+                | "MsgFlags"
+                | "SockFlag"
+                | "SockType"
+                | "SockProtocol"
+                | "SockaddrIn"
+                | "SockaddrIn6"
+                | "SockaddrStorage"
+                | "UnixAddr"
+                | "TimeSpec"
+                | "TimeVal"
+                | "errno"
+        ) || seg.ends_with("Flags")
+            || seg.ends_with("Flag")
+        {
+            return true;
+        }
+    }
+    if parts.len() >= 2 {
+        let ty = parts[parts.len() - 2];
+        let method = parts[parts.len() - 1];
+        if ty == "DirEntry" && matches!(method, "file_name" | "file_type" | "ino" | "ino64") {
+            return true;
+        }
+        if matches!(ty, "AsFd" | "AsRawFd" | "IntoRawFd") {
+            return true;
+        }
+    }
+    false
+}
+
+/// Classify a `rustix::*` or `nix::*` syscall callee into effect bits (`#256`).
+fn classify_syscall_crate(callee: &str) -> u32 {
+    if is_pure_syscall_crate_value(callee) {
+        return 0;
+    }
+    let lower = callee.to_ascii_lowercase();
+    let method = lower.rsplit("::").next().unwrap_or(&lower);
+    let is_write_like = |m: &str| {
+        m.contains("write")
+            || m.contains("pwrite")
+            || m.contains("create")
+            || m.contains("mkdir")
+            || m.contains("unlink")
+            || m.contains("rmdir")
+            || m.contains("remove")
+            || m.contains("rename")
+            || m.contains("link")
+            || m.contains("symlink")
+            || m.contains("chmod")
+            || m.contains("chown")
+            || m.contains("trunc")
+            || m.contains("sync")
+            || m.contains("utimens")
+            || m.contains("fallocate")
+            || m.contains("flock")
+            || m.contains("mknod")
+            || m.contains("mkfifo")
+            || m.contains("setxattr")
+            || m.contains("removexattr")
+            || m.contains("mount")
+            || m.contains("umount")
+            || m.contains("copy_file_range")
+            || m.contains("splice")
+            || m.contains("sendfile")
+    };
+
+    if let Some(rest) = callee.strip_prefix("rustix::") {
+        let sub = rest.split("::").next().unwrap_or(rest);
+        return match sub {
+            "fs" | "mount" => {
+                if is_write_like(method) {
+                    EFF_FS_WRITE
+                } else {
+                    EFF_FS_READ
+                }
+            }
+            "io" | "pipe" | "event" => {
+                if is_write_like(method) {
+                    EFF_FS_WRITE
+                } else {
+                    EFF_FS_READ
+                }
+            }
+            "net" => EFF_NET,
+            "time" => EFF_CLOCK,
+            "rand" => EFF_ENV,
+            "thread" => {
+                if method.contains("sleep") {
+                    EFF_CLOCK
+                } else {
+                    EFF_PROCESS
+                }
+            }
+            "process" | "system" | "pty" | "termios" | "mm" | "stdio" | "runtime" => EFF_PROCESS,
+            _ => 0,
+        };
+    }
+
+    if let Some(rest) = callee.strip_prefix("nix::") {
+        if rest.starts_with("sys::socket::") {
+            return EFF_NET;
+        }
+        if rest.starts_with("time::") || rest.starts_with("sys::time::") {
+            return EFF_CLOCK;
+        }
+        if rest.starts_with("fcntl::")
+            || rest.starts_with("sys::stat::")
+            || rest.starts_with("sys::statfs::")
+            || rest.starts_with("sys::statvfs::")
+            || rest.starts_with("sys::uio::")
+            || rest.starts_with("dir::")
+            || rest.starts_with("mount::")
+        {
+            return if is_write_like(method) {
+                EFF_FS_WRITE
+            } else {
+                EFF_FS_READ
+            };
+        }
+        if rest.starts_with("unistd::") {
+            if matches!(
+                method,
+                "read"
+                    | "pread"
+                    | "lseek"
+                    | "lseek64"
+                    | "dup"
+                    | "dup2"
+                    | "dup3"
+                    | "pipe"
+                    | "pipe2"
+                    | "close"
+                    | "access"
+                    | "faccessat"
+                    | "getcwd"
+                    | "readlink"
+                    | "readlinkat"
+                    | "pathconf"
+                    | "fpathconf"
+                    | "isatty"
+            ) {
+                return EFF_FS_READ;
+            }
+            if is_write_like(method) || matches!(method, "chdir" | "fchdir" | "chroot") {
+                return EFF_FS_WRITE;
+            }
+            return EFF_PROCESS;
+        }
+        if rest.starts_with("sys::signal::")
+            || rest.starts_with("sys::wait::")
+            || rest.starts_with("sys::prctl::")
+            || rest.starts_with("sys::ptrace::")
+            || rest.starts_with("sys::reboot::")
+            || rest.starts_with("sys::resource::")
+            || rest.starts_with("sys::utsname::")
+            || rest.starts_with("pty::")
+            || rest.starts_with("sched::")
+        {
+            return EFF_PROCESS;
+        }
+    }
+    0
+}
+
+fn classify_std_os_callee(callee: &str) -> u32 {
+    if !callee.starts_with("std::os::") {
+        return 0;
+    }
+    if is_pure_std_os_net_value_type(callee) {
+        return 0;
+    }
+    // Check trait paths like `std::os::unix::fs::MetadataExt::ino` or `FileExt::read_at`.
+    if let Some((prefix, method)) = callee.rsplit_once("::") {
+        if is_pure_std_os_ext_trait(prefix) {
+            return 0;
+        }
+        if prefix.ends_with("::FileExt") {
+            return match method {
+                "write_at" | "write_all_at" | "write_vectored_at" | "seek_write" => EFF_FS_WRITE,
+                _ => EFF_FS_READ,
+            };
+        }
+        if prefix.ends_with("::CommandExt") {
+            return EFF_PROCESS;
+        }
+    }
+    if callee.starts_with("std::os::unix::fs::")
+        || callee.starts_with("std::os::windows::fs::")
+        || callee.starts_with("std::os::wasi::fs::")
+    {
+        let method = callee.rsplit("::").next().unwrap_or(callee);
+        return match method {
+            "chroot" => EFF_FS_WRITE | EFF_PROCESS,
+            "symlink" | "chown" | "lchown" | "fchown" | "symlink_file" | "symlink_dir"
+            | "junction_point" | "link" | "symlink_path" | "rename" => EFF_FS_WRITE,
+            _ => 0,
+        };
+    }
+    if callee.starts_with("std::os::unix::net::") {
+        return EFF_NET;
+    }
+    if callee == "std::os::unix::process::parent_id" {
+        return EFF_PROCESS;
+    }
+    if callee.starts_with("std::os::fd::") {
+        let method = callee.rsplit("::").next().unwrap_or(callee);
+        if method.starts_with("try_clone") {
+            return EFF_FS_READ;
+        }
+    }
+    0
+}
+
+fn classify_trait_impl_callee(self_ty: &str, trait_path: &str, method: &str) -> u32 {
+    if is_pure_std_os_ext_trait(trait_path) {
+        return 0;
+    }
+    if trait_path.starts_with("std::os::") && trait_path.ends_with("::FileExt") {
+        return match method {
+            "write_at" | "write_all_at" | "write_vectored_at" | "seek_write" => EFF_FS_WRITE,
+            _ => EFF_FS_READ,
+        };
+    }
+    if trait_path.starts_with("std::os::") && trait_path.ends_with("::CommandExt") {
+        return EFF_PROCESS;
+    }
+    let is_file_self = self_ty == "std::fs::File"
+        || self_ty.ends_with("::fs::File")
+        || self_ty.ends_with("::fs::file::File");
+    let is_read_stream_self =
+        self_ty == "tauten::cap::ReadStream" || self_ty.ends_with("::ReadStream");
+    let is_net_self = (self_ty.starts_with("std::net::") && !is_pure_net_value_type(self_ty))
+        || self_ty.starts_with("tokio::net::")
+        || (self_ty.starts_with("std::os::unix::net::") && !is_pure_std_os_net_value_type(self_ty));
+
+    let is_io_read_trait = matches!(
+        trait_path,
+        "std::io::Read"
+            | "std::io::BufRead"
+            | "std::io::Seek"
+            | "tokio::io::async_read::AsyncRead"
+            | "tokio::io::util::async_read_ext::AsyncReadExt"
+            | "tokio::io::async_buf_read::AsyncBufRead"
+            | "tokio::io::util::async_buf_read_ext::AsyncBufReadExt"
+            | "tokio::io::async_seek::AsyncSeek"
+            | "tokio::io::util::async_seek_ext::AsyncSeekExt"
+    );
+    let is_io_write_trait = matches!(
+        trait_path,
+        "std::io::Write"
+            | "tokio::io::async_write::AsyncWrite"
+            | "tokio::io::util::async_write_ext::AsyncWriteExt"
+    );
+
+    if is_file_self {
+        if is_io_write_trait {
+            return EFF_FS_WRITE;
+        }
+        if is_io_read_trait {
+            return EFF_FS_READ;
+        }
+    }
+    if is_read_stream_self && is_io_read_trait {
+        return EFF_FS_READ;
+    }
+    if is_net_self && (is_io_read_trait || is_io_write_trait) {
+        return EFF_NET;
+    }
+    // Check `rustix` / `nix` trait impls if any.
+    let norm = format!("{trait_path}::{method}");
+    classify_syscall_crate(&norm)
+}
+
 /// Classify direct effect bits for a single canonical callee `DefPath`.
 pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
     let mut mask = 0u32;
@@ -218,6 +702,24 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
     }
     if kind == CallKind::Foreign {
         mask |= EFF_FFI | EFF_UNSAFE;
+    }
+
+    // Resolved trait-impl calls `<SelfTy as TraitPath>::method` (`#256`).
+    if let Some((self_ty, trait_path, method)) = split_trait_impl_callee(callee) {
+        mask |= classify_trait_impl_callee(self_ty, trait_path, method);
+        return mask;
+    }
+
+    // `std::os::*` extension traits & OS-specific syscalls (`#256`).
+    if callee.starts_with("std::os::") {
+        mask |= classify_std_os_callee(callee);
+        return mask;
+    }
+
+    // `rustix::*` and `nix::*` raw syscall crates (`#256`).
+    if callee.starts_with("rustix::") || callee.starts_with("nix::") {
+        mask |= classify_syscall_crate(callee);
+        return mask;
     }
 
     // Filesystem read / write (excluding pure value accessors/builders `#251`,
@@ -252,7 +754,11 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
         || callee.starts_with("tempfile::")
     {
         mask |= EFF_FS_WRITE;
-    } else if callee.starts_with("tauten::cap::ReadDir::") || callee.contains("::ReadDir::") {
+    } else if callee.starts_with("tauten::cap::ReadDir::")
+        || callee.contains("::ReadDir::")
+        || callee.starts_with("tauten::cap::ReadStream::")
+        || callee.contains("::ReadStream::")
+    {
         mask |= EFF_FS_READ;
     }
 
@@ -302,11 +808,41 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
     mask
 }
 
+/// Classify direct effect bits for `callee`, consulting `[effects.extern]`
+/// overrides from `config` while never stripping compiler-proven `EFF_UNSAFE`
+/// or `EFF_FFI` (`#256`).
+pub fn classify_callee_with_config(
+    callee: &str,
+    kind: CallKind,
+    is_unsafe: bool,
+    config: &V2Config,
+) -> (u32, bool) {
+    if let Some((_, rule)) = match_extern_rule(callee, config) {
+        let mut mask = 0u32;
+        if is_unsafe {
+            mask |= EFF_UNSAFE;
+        }
+        if kind == CallKind::Foreign {
+            mask |= EFF_FFI | EFF_UNSAFE;
+        }
+        for raw in rule.effects() {
+            if let Some(bits) = parse_effect_name(raw) {
+                mask |= bits;
+            }
+        }
+        return (mask, true);
+    }
+    (classify_callee(callee, kind, is_unsafe), false)
+}
+
 /// Classify capability effect bits carried by holding an ADT type (used for
 /// closure/coroutine capture tracking `Sovel A55/A68` and `dyn Trait` coercions).
 pub fn classify_capability_adt(adt_path: &str) -> u32 {
     let mut mask = 0u32;
-    if adt_path.ends_with("::ReadDir") || adt_path == "std::fs::ReadDir" {
+    if adt_path.ends_with("::ReadDir")
+        || adt_path == "std::fs::ReadDir"
+        || adt_path.ends_with("::ReadStream")
+    {
         mask |= EFF_FS_READ;
     }
     if adt_path.ends_with("::WriteDir")
@@ -519,27 +1055,79 @@ pub fn analyze_effects(
         }
     };
 
+    let mut diagnostics = Vec::new();
+    // Validate `[effects.extern]` effect names so typos never silently map to `0` (`TAU-E003`, `#256`).
+    for (pat, rule) in &config.effects.extern_rules {
+        for raw in rule.effects() {
+            if parse_effect_name(raw).is_none() {
+                diagnostics.push(Diagnostic {
+                    rule: "TAU-E003".into(),
+                    severity: Severity::Error,
+                    claim_basis: ClaimBasis::CompilerMir,
+                    item: pat.clone(),
+                    span: tauten_facts::SourceSpan::default(),
+                    message: format!(
+                        "unknown effect name `{raw}` in `[effects.extern]` pattern `{pat}`"
+                    ),
+                    detail: Some(
+                        "valid effect names: fs, fs.read, fs.write, net, clock, env, process, unsafe, ffi, all"
+                            .into(),
+                    ),
+                    help: Some(
+                        "fix the typo in `tauten.v2.toml` under `[effects.extern]`".into(),
+                    ),
+                });
+            }
+        }
+    }
+
+    let mut unmodeled_ext_sets: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+
     // 2. Populate direct effects and call/capture/dyn edges.
     for (crate_name, item) in &all_items {
         let Some(&idx) = id_by_path.get(&item.def_path) else {
             continue;
         };
+        let pure_comp = config.match_component(&item.module_path).and_then(|c| {
+            config
+                .components
+                .get(c)
+                .filter(|cfg| cfg.effects.is_empty() && !cfg.allow_unsafe)
+                .map(|_| c)
+        });
 
-        // Direct unsafe / FFI from item signature & unsafe sites.
+        // Direct unsafe / FFI / raw inline-asm syscalls from item signature & unsafe sites (`#256`).
         if item.is_unsafe_fn || !item.unsafe_sites.is_empty() {
             direct[idx] |= EFF_UNSAFE;
         }
         if item
             .unsafe_sites
             .iter()
-            .any(|s| s.kind == UnsafeKind::ExternCall)
+            .any(|s| matches!(s.kind, UnsafeKind::ExternCall | UnsafeKind::InlineAsm))
         {
             direct[idx] |= EFF_FFI | EFF_UNSAFE;
         }
 
         // Direct effects & call graph edges.
         for call in &item.calls {
-            direct[idx] |= classify_callee(&call.callee, call.kind, call.is_unsafe);
+            let (bits, matched_extern) =
+                classify_callee_with_config(&call.callee, call.kind, call.is_unsafe, config);
+            direct[idx] |= bits;
+            if let Some(comp_name) = pure_comp
+                && bits == 0
+                && !matched_extern
+                && !call.callee_crate.is_empty()
+                && !workspace_crates.contains(call.callee_crate.as_str())
+                && !matches!(
+                    call.callee_crate.as_str(),
+                    "core" | "alloc" | "std" | "tauten" | "proc_macro"
+                )
+            {
+                unmodeled_ext_sets
+                    .entry(comp_name.to_owned())
+                    .or_default()
+                    .insert(call.callee_crate.clone());
+            }
             if let Some(&callee_idx) = id_by_path.get(&call.callee) {
                 add_edge(idx, callee_idx);
             }
@@ -624,7 +1212,6 @@ pub fn analyze_effects(
         adj[e.from].push(e.to);
     }
 
-    let mut diagnostics = Vec::new();
     let mut by_component_masks: BTreeMap<String, u32> = BTreeMap::new();
     let mut by_crate_masks: BTreeMap<String, u32> = BTreeMap::new();
     let mut item_effects: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -687,6 +1274,12 @@ pub fn analyze_effects(
         .map(|(k, m)| (k, mask_to_names(m)))
         .collect();
 
+    let unmodeled_external_in_pure: BTreeMap<String, Vec<String>> = unmodeled_ext_sets
+        .into_iter()
+        .filter(|(_, s)| !s.is_empty())
+        .map(|(k, s)| (k, s.into_iter().collect()))
+        .collect();
+
     let report = EffectsReport {
         nodes: n,
         edges: edges.len(),
@@ -694,6 +1287,7 @@ pub fn analyze_effects(
         by_component,
         by_crate,
         item_effects,
+        unmodeled_external_in_pure,
         item_masks,
         direct_masks,
     };

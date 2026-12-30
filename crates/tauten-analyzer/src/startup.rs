@@ -9,6 +9,7 @@
 //!   optionally ratcheted via Lean-proved `tauten_analyzer_kernel::ratchet_check`)
 //!   are only minted inside `#[tauten::startup]` / declared `entry` items.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
@@ -21,6 +22,7 @@ use tauten_facts::{CrateFacts, SourceSpan};
 use crate::config::V2Config;
 use crate::effects::{
     is_open_fs_handle_op, is_path_io_method, is_pure_fs_value_or_builder, is_pure_net_value_type,
+    is_pure_syscall_crate_value, match_extern_rule,
 };
 use crate::{ClaimBasis, Diagnostic, Severity};
 
@@ -32,6 +34,7 @@ const TEST_MOCK_PATTERNS: &[&str] = &[
     "::FakeEnv::",
     "::Env::from_pairs",
     "::InMemoryFs::",
+    "::ReadStream::from_bytes",
     "::test_support::",
     "tauten::cap::testing::",
 ];
@@ -39,6 +42,9 @@ const TEST_MOCK_PATTERNS: &[&str] = &[
 /// Capability minting constructors that belong exclusively in `#[tauten::startup]`.
 const CAPABILITY_MINTERS: &[&str] = &[
     "tauten::cap::ReadDir::open",
+    "tauten::cap::ReadStream::open",
+    "tauten::cap::ReadStream::stdin",
+    "tauten::cap::ReadStream::open_or_stdin",
     "tauten::cap::WriteDir::open",
     "tauten::cap::WriteDir::open_existing",
     "tauten::cap::HttpEndpoint::new",
@@ -48,6 +54,9 @@ const CAPABILITY_MINTERS: &[&str] = &[
     "tauten::cap::Subprocess::any",
     "tauten::Authority::acquire",
     "::ReadDir::open",
+    "::ReadStream::open",
+    "::ReadStream::stdin",
+    "::ReadStream::open_or_stdin",
     "::WriteDir::open",
     "::WriteDir::open_existing",
     "::HttpEndpoint::new",
@@ -139,12 +148,137 @@ fn is_capability_minter(callee: &str) -> bool {
         .any(|pat| callee == *pat || callee.ends_with(pat))
 }
 
+fn is_ambient_std_os_call(callee: &str) -> bool {
+    if !callee.starts_with("std::os::") {
+        return false;
+    }
+    if callee.starts_with("std::os::unix::fs::")
+        || callee.starts_with("std::os::windows::fs::")
+        || callee.starts_with("std::os::wasi::fs::")
+    {
+        let method = callee.rsplit("::").next().unwrap_or(callee);
+        return matches!(
+            method,
+            "symlink"
+                | "chown"
+                | "lchown"
+                | "chroot"
+                | "symlink_file"
+                | "symlink_dir"
+                | "junction_point"
+                | "link"
+                | "symlink_path"
+                | "rename"
+        );
+    }
+    if callee.starts_with("std::os::unix::net::") {
+        let method = callee.rsplit("::").next().unwrap_or(callee);
+        return method.starts_with("connect")
+            || method.starts_with("bind")
+            || method == "pair"
+            || method.starts_with("send_to");
+    }
+    callee == "std::os::unix::process::parent_id"
+}
+
+fn is_ambient_syscall_crate_call(callee: &str) -> bool {
+    if is_pure_syscall_crate_value(callee) {
+        return false;
+    }
+    let lower = callee.to_ascii_lowercase();
+    let method = lower.rsplit("::").next().unwrap_or(&lower);
+    let is_fd_only_fs = |m: &str| {
+        matches!(
+            m,
+            "fsync"
+                | "fdatasync"
+                | "fstat"
+                | "fstatfs"
+                | "fstatvfs"
+                | "ftruncate"
+                | "fchmod"
+                | "fchown"
+                | "futimens"
+                | "seek"
+                | "tell"
+                | "flock"
+                | "fallocate"
+                | "fadvise"
+                | "read_from"
+                | "next"
+                | "fgetxattr"
+                | "fsetxattr"
+                | "flistxattr"
+                | "fremovexattr"
+        ) || m.starts_with("fcntl_")
+    };
+
+    if let Some(rest) = callee.strip_prefix("rustix::") {
+        let sub = rest.split("::").next().unwrap_or(rest);
+        return match sub {
+            "fs" => !is_fd_only_fs(method),
+            "mount" | "time" | "process" | "system" | "rand" | "pty" => true,
+            "net" => {
+                method.starts_with("socket")
+                    || method.starts_with("connect")
+                    || method.starts_with("bind")
+            }
+            "thread" => method.contains("sleep"),
+            // `rustix::io`, `pipe`, `event` operate on already-open fds (non-ambient per #251).
+            _ => false,
+        };
+    }
+
+    if let Some(rest) = callee.strip_prefix("nix::") {
+        if rest.starts_with("time::")
+            || rest.starts_with("sys::time::")
+            || rest.starts_with("mount::")
+            || rest.starts_with("pty::")
+        {
+            return true;
+        }
+        if rest.starts_with("sys::socket::") {
+            return method.starts_with("socket")
+                || method.starts_with("connect")
+                || method.starts_with("bind");
+        }
+        if rest.starts_with("fcntl::") || rest.starts_with("sys::stat::") {
+            return !is_fd_only_fs(method) && !matches!(method, "fcntl" | "flock");
+        }
+        if rest.starts_with("unistd::") {
+            return !matches!(
+                method,
+                "read"
+                    | "pread"
+                    | "write"
+                    | "pwrite"
+                    | "lseek"
+                    | "lseek64"
+                    | "dup"
+                    | "dup2"
+                    | "dup3"
+                    | "pipe"
+                    | "pipe2"
+                    | "close"
+                    | "fsync"
+                    | "fdatasync"
+                    | "ftruncate"
+                    | "fchown"
+                    | "fchdir"
+                    | "fpathconf"
+                    | "isatty"
+            );
+        }
+    }
+    false
+}
+
 /// Returns `true` for raw ambient I/O / clock / env / process calls (`#243`,
-/// `#249`, `#251`), explicitly excluding:
+/// `#249`, `#251`, `#256`), explicitly excluding:
 /// - pure `std::net` / `core::net` value types (`IpAddr`, `SocketAddr`, `#243`),
 /// - pure `std::fs` / `tokio::fs` value accessors and unexecuted builders
 ///   (`Metadata::*`, `FileType::*`, `Permissions::*`, `OpenOptions::read`, `#251`),
-/// - operations on already-open `File` / `DirEntry` / `ReadDir` handles (`#251`).
+/// - operations on already-open `File` / `DirEntry` / `ReadDir` / fd handles (`#251`).
 pub fn is_ambient_authority(callee: &str) -> bool {
     if is_pure_net_value_type(callee)
         || is_pure_fs_value_or_builder(callee)
@@ -152,43 +286,92 @@ pub fn is_ambient_authority(callee: &str) -> bool {
     {
         return false;
     }
-    if is_path_io_method(callee) {
+    if is_path_io_method(callee)
+        || is_ambient_std_os_call(callee)
+        || is_ambient_syscall_crate_call(callee)
+    {
         return true;
     }
     AMBIENT_PREFIXES.iter().any(|p| callee.starts_with(p))
 }
 
-/// Suggest the concrete `tauten::cap` replacement for an ambient call (`#244`, `#249`).
+/// Like [`is_ambient_authority`], consulting `[effects.extern]` rules in `config` (`#256`).
+pub fn is_ambient_authority_with_config(callee: &str, config: &V2Config) -> bool {
+    if let Some((_, rule)) = match_extern_rule(callee, config) {
+        return rule.is_ambient();
+    }
+    is_ambient_authority(callee)
+}
+
+/// Suggest the concrete `tauten::cap` replacement for an ambient call (`#244`, `#249`, `#255`, `#256`).
 pub fn suggest_capability_for(callee: &str) -> &'static str {
     if is_path_io_method(callee) {
         "tauten::cap::ReadDir (exists/metadata/resolve)"
-    } else if callee.starts_with("std::fs::") || callee.starts_with("tokio::fs::") {
+    } else if callee == "std::fs::File::open" || callee.ends_with("::File::open") {
+        "tauten::cap::ReadDir or tauten::cap::ReadStream (open/open_or_stdin)"
+    } else if callee.starts_with("std::fs::")
+        || callee.starts_with("tokio::fs::")
+        || callee.starts_with("std::os::unix::fs::")
+        || callee.starts_with("std::os::windows::fs::")
+        || callee.starts_with("rustix::fs::")
+        || callee.starts_with("nix::fcntl::")
+        || callee.starts_with("nix::sys::stat::")
+    {
         let lower = callee.to_ascii_lowercase();
         if lower.contains("write")
             || lower.contains("create")
             || lower.contains("remove")
+            || lower.contains("unlink")
+            || lower.contains("mkdir")
+            || lower.contains("rmdir")
             || lower.contains("rename")
             || lower.contains("copy")
             || lower.contains("truncate")
+            || lower.contains("symlink")
+            || lower.contains("chown")
+            || lower.contains("chmod")
             || lower.contains("openoptions")
         {
             "tauten::cap::WriteDir (or tauten::durable::publish_atomic)"
         } else {
-            "tauten::cap::ReadDir"
+            "tauten::cap::ReadDir (or tauten::cap::ReadStream)"
         }
-    } else if callee.starts_with("std::net::") || callee.starts_with("tokio::net::") {
+    } else if callee.starts_with("std::net::")
+        || callee.starts_with("tokio::net::")
+        || callee.starts_with("std::os::unix::net::")
+        || callee.starts_with("rustix::net::")
+        || callee.starts_with("nix::sys::socket::")
+    {
         "tauten::cap::HttpEndpoint"
-    } else if callee.starts_with("std::time::SystemTime") {
+    } else if callee.starts_with("std::time::SystemTime")
+        || callee.starts_with("rustix::time::")
+        || callee.starts_with("nix::time::")
+    {
         "tauten::cap::WallClock (and SharedManualClock in tests)"
     } else if callee.starts_with("std::time::Instant") {
         "tauten::cap::MonotonicClock"
-    } else if callee.starts_with("std::process::") || callee.starts_with("tokio::process::") {
-        "tauten::cap::Subprocess"
+    } else if callee.starts_with("std::process::")
+        || callee.starts_with("tokio::process::")
+        || callee.starts_with("rustix::process::")
+        || callee.starts_with("nix::unistd::")
+        || callee.starts_with("std::os::unix::process::")
+    {
+        "tauten::cap::Subprocess (or read process info in #[tauten::startup])"
     } else if callee.starts_with("std::env::") {
         "read config/env once in `#[tauten::startup]` and pass typed values"
     } else {
-        "tauten::cap::{ReadDir, WriteDir, HttpEndpoint, WallClock, Subprocess}"
+        "tauten::cap::{ReadDir, ReadStream, WriteDir, HttpEndpoint, WallClock, Subprocess}"
     }
+}
+
+/// Like [`suggest_capability_for`], honoring custom `[effects.extern]` `suggest` hints (`#256`).
+pub fn suggest_capability_for_with_config<'a>(callee: &str, config: &'a V2Config) -> Cow<'a, str> {
+    if let Some((_, rule)) = match_extern_rule(callee, config)
+        && let Some(s) = rule.suggest()
+    {
+        return Cow::Borrowed(s);
+    }
+    Cow::Borrowed(suggest_capability_for(callee))
 }
 
 /// Compute a shrink-only `StartupRatchet` from the current `StartupReport`.
@@ -291,13 +474,14 @@ pub fn analyze_startup(
                                     .into(),
                             ),
                         });
-                    } else if is_ambient_authority(&call.callee) {
+                    } else if is_ambient_authority_with_config(&call.callee, config) {
                         let enforced = enforce_boundary && item_strict_ambient;
                         let site = AmbientSite {
                             item: item.def_path.clone(),
                             component: comp_name.map(str::to_owned),
                             callee: call.callee.clone(),
-                            suggested_cap: suggest_capability_for(&call.callee).to_owned(),
+                            suggested_cap: suggest_capability_for_with_config(&call.callee, config)
+                                .into_owned(),
                             enforced,
                             span: call.span.clone(),
                         };

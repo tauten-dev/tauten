@@ -1,5 +1,64 @@
 # Changelog
 
+## 2.4.0 — 2026-12-30
+
+Symlink-safe capability confinement, startup-minted `ReadStream` for pipes/stdin/`/dev/fd`, `rustix`/`nix`/`std::os`/trait-impl/`InlineAsm` effects soundness, declarative `[effects.extern]`, and interior-mutability filtering in `ADV-PURE-LEAN` (Closes #255, #256):
+
+- **Parent-confined final-entry semantics & symlink confinement fixes (`tauten::cap`)** (#255):
+  - Split path confinement into `resolve_confined` (follow target, checking
+    on-disk entries via `symlink_metadata` so dangling/escaping symlinks never
+    leak, and rejecting empty paths with `InvalidInput`) vs.
+    `resolve_confined_entry` (confine parent inside `root`, reject `.` and
+    trailing `/` / `/.`, and act on the final directory entry without following
+    a final symlink).
+  - Fixed `ReadDir::symlink_metadata` / `WriteDir::symlink_metadata` to use
+    `lstat` on the parent-confined entry (`is_symlink = true` for in-tree,
+    dangling, and escaping symlinks; trailing `/` resolves as a confined dir).
+  - Fixed `WriteDir::{stage, write}`, `StagedWrite::commit`, `WriteDir::commit_all`,
+    and `PublishStorage::{write_temp, sync_temp, rename}` to replace the final
+    directory entry without following symlinks and to check directory targets
+    via `lstat` (`is_real_dir`) so symlinks-to-directories are replaced cleanly
+    without touching outside targets.
+  - Added `WriteDir::remove_file` (`unlink(2)` semantics without following a
+    final symlink).
+- **Single-input stream capability `tauten::cap::ReadStream`** (#255):
+  - Added `ReadStream::{open, stdin, open_or_stdin}` (startup-only minters in
+    `TAU-S050`, carrying `fs.read` only — never `fs.write`), `from_bytes` under
+    `#[cfg(any(test, feature = "test-support"))]` (banned in production by
+    `TAU-S051`), `label`, `read_bounded`, `read_to_string_bounded`, and
+    `impl io::Read`. Opens paths directly without `canonicalize` (rejecting
+    directories immediately) so `-`, `/dev/stdin`, `/dev/fd/N` process
+    substitutions, named FIFOs, and user-named CLI files work cleanly.
+- **Effects & `strict_ambient` soundness for `rustix`, `nix`, `std::os`, trait impls & `InlineAsm`** (#256):
+  - Normalized resolved `<SelfTy as TraitPath>::method` MIR callees so
+    `std::os::*::fs::FileExt::{read_at, write_at, ...}` and
+    `<File as std::io::{Read, BufRead, Write, Seek}>` / `<TcpStream as std::io::{Read, Write}>`
+    / `tokio::io::AsyncRead/Write` are classified accurately in `effects.rs`
+    while keeping pure `MetadataExt` / `PermissionsExt` / `FileTypeExt` /
+    `OpenOptionsExt` / `ExitStatusExt` pure and open-handle ops non-ambient.
+  - Added `rustix::*`, `nix::*`, and `std::os::*` (`fs`, `net`, `process`, `fd`)
+    to `effects.rs` and `startup.rs` `strict_ambient` (excluding pure value and
+    bitflag types like `Errno`, `OFlags`, `Mode`, `AtFlags`, `SocketAddr`, and
+    preserving non-ambient fd-only syscalls like `rustix::fs::fsync` and
+    `CommandExt::exec`).
+  - Classified `UnsafeKind::InlineAsm` as `EFF_FFI | EFF_UNSAFE`.
+- **Declarative `[effects.extern]` & informational unmodeled-crate visibility** (#256):
+  - Added `[effects.extern]` in `tauten.v2.toml` accepting both list rules
+    (`"rusqlite::**" = ["fs.read", "fs.write"]`) and detailed rules
+    (`{ effects = [...], ambient = true, suggest = "..." }`) with longest-prefix
+    specificity (so specific `= []` carve-outs override broader globs), trailing
+    `*` segment prefixes, non-strippable `EFF_UNSAFE`/`EFF_FFI` floor, and
+    `TAU-E003` errors on typo effect names.
+  - Added `EffectsReport.unmodeled_external_in_pure` rendered inline by
+    `cargo tauten effects` and `--json` for transparent TCB visibility without
+    adding CI noise to `check`.
+- **Interior-mutability & blocking filter in `ADV-PURE-LEAN`** (#256):
+  - Disqualified functions whose signatures transitively contain raw pointers or
+    interior-mutability/synchronization types (`UnsafeCell`, `Cell`, `RefCell`,
+    `Atomic*`, `std::sync::*` except `Arc`/`Weak`, `parking_lot::*`,
+    `lock_api::*`, `tokio::sync::*`, `dashmap::*`, `arc_swap::*`, etc.) or whose
+    direct/transitive callees invoke them or `std::thread::*`.
+
 ## 2.3.0 — 2026-12-30
 
 Adopter hardening from real 2.2 "Road to Valhalla" burn-downs: truly atomic `WriteDir`, real `PublishStorage` & bounded capability reads, composable `Subprocess::command`, coherent `Path`/`File`/`Metadata` ambient checks, shrink-only `--write-ratchet` enforcement, and tightened/auditable `advise` (Closes #247, #248, #249, #250, #251, #252, #253, #254):

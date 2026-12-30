@@ -393,14 +393,15 @@ where
 }
 
 fn agent_guide_markdown() -> &'static str {
-    "# Tauten 2.3 Agent Trigger Table\n\
+    "# Tauten 2.4 Agent Trigger Table\n\
 \n\
 When writing or refactoring Rust in this repository, reach for the matching `tauten` primitive instead of plain stdlib patterns:\n\
 \n\
 | When you are writing... | Reach for (`tauten` / `tauten-macros`) | Enforced by |\n\
 |---|---|---|\n\
-| Filesystem, HTTP, clock, or subprocess I/O | `tauten::cap::{ReadDir, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess}` (`Subprocess::command`, `ReadDir::read_bounded`, `WriteDir::stage`/`commit_all`) minted once in `#[tauten::startup]` | `TAU-E001`, `TAU-S050`, `TAU-S051` |\n\
-| Atomic crash-safe file writes | `WriteDir::write` (atomic temp+fsync+rename) or `tauten::durable::publish_atomic` with `WriteDir` (`FakeFs` + `SharedManualClock` in tests) | `TAU-S050`, `TAU-S051` |\n\
+| Filesystem, HTTP, clock, or subprocess I/O | `tauten::cap::{ReadDir, ReadStream, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess}` (`ReadStream::open_or_stdin`, `Subprocess::command`, `ReadDir::read_bounded`, `WriteDir::stage`/`commit_all`/`remove_file`) minted once in `#[tauten::startup]` | `TAU-E001`, `TAU-S050`, `TAU-S051` |\n\
+| Atomic crash-safe file writes | `WriteDir::write` (atomic temp+fsync+rename replacing symlink entries) or `tauten::durable::publish_atomic` with `WriteDir` (`FakeFs` + `SharedManualClock` in tests) | `TAU-S050`, `TAU-S051` |\n\
+| Custom syscall/DB/FFI crate effects | `[effects.extern]` in `tauten.v2.toml` (with `= []` carve-outs and optional `ambient = true`) | `TAU-E001`, `TAU-E003`, `TAU-S050` |\n\
 | Persisted / serialized config, ledger, or wire root | `#[tauten::persisted]` + `cargo tauten persisted --record` | `TAU-P001`, `TAU-P002` |\n\
 | Bounded numeric/string domain invariant at a boundary | `#[tauten::refined(expr, serde)]` (`const fn lit::<V>()`, validating Serde, `PREDICATE_LEAN`) | compile-time + `emit-lean` |\n\
 | Transaction, guard, or handle that must be explicitly closed | `#[tauten::must_finish]` (consuming finisher calling `core::mem::forget(self)`) | `TAU-R006` |\n\
@@ -686,13 +687,30 @@ fn main() -> ExitCode {
                     } else {
                         effs.join(", ")
                     };
-                    println!("  component {comp_name}: [{display}]");
+                    if let Some(unmodeled) =
+                        report.effects.unmodeled_external_in_pure.get(comp_name)
+                    {
+                        println!(
+                            "  component {comp_name}: [{display}] (unmodeled external crates: {})",
+                            unmodeled.join(", ")
+                        );
+                    } else {
+                        println!("  component {comp_name}: [{display}]");
+                    }
                 }
-                for d in report.diagnostics.iter().filter(|d| d.rule == "TAU-E001") {
+                let eff_diags: Vec<&Diagnostic> = report
+                    .diagnostics
+                    .iter()
+                    .filter(|d| d.rule == "TAU-E001" || d.rule == "TAU-E003")
+                    .collect();
+                for d in &eff_diags {
                     print_diagnostic(d);
                 }
             }
-            if report.effects.budget_clean {
+            let has_eff_errors = report.diagnostics.iter().any(|d| {
+                (d.rule == "TAU-E001" || d.rule == "TAU-E003") && d.severity == Severity::Error
+            });
+            if report.effects.budget_clean && !has_eff_errors {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
