@@ -21,11 +21,13 @@ use std::thread;
 use std::time::Instant;
 
 use tauten_analyzer::advise::{AdvisePhase, analyze_advise};
-use tauten_analyzer::config::V2Config;
+use tauten_analyzer::config::{StructureRatchet, V2Config};
 use tauten_analyzer::effects::EffectsLock;
 use tauten_analyzer::modules::ModuleRatchet;
-use tauten_analyzer::persisted::{compute_persisted_ratchet, write_persisted_lock};
-use tauten_analyzer::startup::compute_startup_ratchet;
+use tauten_analyzer::persisted::{
+    PersistedRatchet, compute_persisted_ratchet, write_persisted_lock,
+};
+use tauten_analyzer::startup::{StartupRatchet, compute_startup_ratchet};
 use tauten_analyzer::{ClaimBasis, Diagnostic, Severity, analyze_workspace};
 use tauten_facts::{CrateFacts, load_dir, summarize};
 
@@ -70,6 +72,7 @@ struct CommonOpts {
     force: bool,
     update: bool,
     check_record: bool,
+    allow_increase: bool,
     lock_path: Option<PathBuf>,
     write_ratchet: Option<Option<PathBuf>>,
     top: usize,
@@ -96,6 +99,7 @@ impl CommonOpts {
             force: false,
             update: false,
             check_record: false,
+            allow_increase: false,
             lock_path: None,
             write_ratchet: None,
             top: 20,
@@ -178,6 +182,7 @@ impl CommonOpts {
                 "--force" => opts.force = true,
                 "--update" => opts.update = true,
                 "--check-record" => opts.check_record = true,
+                "--allow-increase" => opts.allow_increase = true,
                 "--" => {
                     opts.extra_cargo.extend_from_slice(&args[i + 1..]);
                     break;
@@ -324,15 +329,78 @@ fn print_diagnostic(d: &Diagnostic) {
     }
 }
 
+/// Guard `--write-ratchet` so an existing ratchet file can only shrink unless
+/// `--allow-increase` is explicitly passed (`#252`).
+fn guard_shrink_only_ratchet<T, L, C>(
+    subcmd: &str,
+    path: &Path,
+    allow_increase: bool,
+    load_existing: L,
+    check_shrink: C,
+) -> Result<(), ExitCode>
+where
+    L: FnOnce(&Path) -> std::io::Result<T>,
+    C: FnOnce(&T) -> Vec<String>,
+{
+    if !path.exists() {
+        return Ok(());
+    }
+    match load_existing(path) {
+        Ok(existing) => {
+            let increases = check_shrink(&existing);
+            if increases.is_empty() {
+                return Ok(());
+            }
+            if allow_increase {
+                eprintln!(
+                    "tauten-v2 {subcmd}: allowing {} ratchet increase(s) in {} due to --allow-increase:",
+                    increases.len(),
+                    path.display()
+                );
+                for entry in &increases {
+                    eprintln!("  + {entry}");
+                }
+                return Ok(());
+            }
+            eprintln!(
+                "error[ratchet-shrink-only]: refusing to raise existing ratchet {} ({} entry/entries grew or were added; file left untouched):",
+                path.display(),
+                increases.len()
+            );
+            for entry in &increases {
+                eprintln!("  - {entry}");
+            }
+            eprintln!(
+                "  help: fix the regressions, or pass `--allow-increase` if intentionally raising the baseline"
+            );
+            Err(ExitCode::FAILURE)
+        }
+        Err(e) if allow_increase => {
+            eprintln!(
+                "tauten-v2 {subcmd}: existing ratchet {} could not be parsed ({e}); overwriting due to --allow-increase",
+                path.display()
+            );
+            Ok(())
+        }
+        Err(e) => {
+            eprintln!(
+                "error[ratchet-shrink-only]: failed to parse existing ratchet {} ({e}); refusing to overwrite without --allow-increase",
+                path.display()
+            );
+            Err(ExitCode::FAILURE)
+        }
+    }
+}
+
 fn agent_guide_markdown() -> &'static str {
-    "# Tauten 2.2 Agent Trigger Table\n\
+    "# Tauten 2.3 Agent Trigger Table\n\
 \n\
 When writing or refactoring Rust in this repository, reach for the matching `tauten` primitive instead of plain stdlib patterns:\n\
 \n\
 | When you are writing... | Reach for (`tauten` / `tauten-macros`) | Enforced by |\n\
 |---|---|---|\n\
-| Filesystem, HTTP, clock, or subprocess I/O | `tauten::cap::{ReadDir, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess}` minted once in `#[tauten::startup]` | `TAU-E001`, `TAU-S050`, `TAU-S051` |\n\
-| Atomic crash-safe file writes | `tauten::durable::publish_atomic` (with `FakeFs` + `SharedManualClock` in tests) | `TAU-S050`, `TAU-S051` |\n\
+| Filesystem, HTTP, clock, or subprocess I/O | `tauten::cap::{ReadDir, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess}` (`Subprocess::command`, `ReadDir::read_bounded`, `WriteDir::stage`/`commit_all`) minted once in `#[tauten::startup]` | `TAU-E001`, `TAU-S050`, `TAU-S051` |\n\
+| Atomic crash-safe file writes | `WriteDir::write` (atomic temp+fsync+rename) or `tauten::durable::publish_atomic` with `WriteDir` (`FakeFs` + `SharedManualClock` in tests) | `TAU-S050`, `TAU-S051` |\n\
 | Persisted / serialized config, ledger, or wire root | `#[tauten::persisted]` + `cargo tauten persisted --record` | `TAU-P001`, `TAU-P002` |\n\
 | Bounded numeric/string domain invariant at a boundary | `#[tauten::refined(expr, serde)]` (`const fn lit::<V>()`, validating Serde, `PREDICATE_LEAN`) | compile-time + `emit-lean` |\n\
 | Transaction, guard, or handle that must be explicitly closed | `#[tauten::must_finish]` (consuming finisher calling `core::mem::forget(self)`) | `TAU-R006` |\n\
@@ -343,7 +411,7 @@ When writing or refactoring Rust in this repository, reach for the matching `tau
 ### Quick Workflow\n\
 - Check everything: `cargo tauten check`\n\
 - Inspect non-blocking improvement opportunities: `cargo tauten advise --markdown`\n\
-- Tighten shrink-only ratchets after cleanup: `cargo tauten {modules,structure,startup,persisted} --write-ratchet`\n"
+- Tighten shrink-only ratchets after cleanup (refuses growth unless `--allow-increase` is passed): `cargo tauten {modules,structure,startup,persisted} --write-ratchet`\n"
 }
 
 fn usage() {
@@ -355,10 +423,10 @@ fn usage() {
            check      Run all v2 Lean-proved + MIR protocol/boundary/persisted checks\n\
            audit      Transitive unsafe and extern \"C\" reachability audit (Sovel A40/A43)\n\
            effects    Bottom-up effect/capability propagation (--lock [PATH], --record)\n\
-           startup    Startup boundary & ambient authority report (#243, --write-ratchet [PATH])\n\
-           persisted  Transitive persisted ADT shape lock & TAU-P002 (#140, #244, --record, --write-ratchet [PATH])\n\
-           modules    Intra-crate module cycles & component boundaries (#193, --write-ratchet [PATH])\n\
-           structure  HIR/MIR structural health & complexity hotspots (#240, --top N, --write-ratchet [PATH])\n\
+           startup    Startup boundary & ambient authority report (#243, --write-ratchet [PATH], --allow-increase)\n\
+           persisted  Transitive persisted ADT shape lock & TAU-P002 (#140, #244, --record, --write-ratchet [PATH], --allow-increase)\n\
+           modules    Intra-crate module cycles & component boundaries (#193, --write-ratchet [PATH], --allow-increase)\n\
+           structure  HIR/MIR structural health & complexity hotspots (#240, --top N, --write-ratchet [PATH], --allow-increase)\n\
            advise     Non-blocking 3-phase \"Road to Valhalla\" MIR radar (#246, --markdown, --json, --top N)\n\
            emit-lean  Emit idiomatic OCaml-style Lean 4 for pure Rust & contracts (#218, #245, --predicates-only)\n\
            init       Infer workspace effects and generate starter tauten.v2.toml (--write, --force, --agent-guide)\n\
@@ -371,6 +439,7 @@ fn usage() {
            --target-dir DIR       Isolated cargo target directory (default: target/tauten-v2)\n\
            --no-extract           Analyze existing --facts-dir without invoking cargo\n\
            --all-targets          Extract tests/bins/examples as well\n\
+           --allow-increase       Explicitly permit --write-ratchet to raise or add entries\n\
            --json                 Emit machine-readable JSON"
     );
 }
@@ -647,6 +716,15 @@ fn main() -> ExitCode {
                 } else {
                     root.join(ratchet_path)
                 };
+                if let Err(code) = guard_shrink_only_ratchet(
+                    "startup",
+                    &full,
+                    opts.allow_increase,
+                    StartupRatchet::load_file,
+                    |prev| ratchet.check_shrink_from(prev),
+                ) {
+                    return code;
+                }
                 if let Err(e) = ratchet.write_file(&full) {
                     eprintln!("tauten-v2 startup: failed to write {}: {e}", full.display());
                     return ExitCode::FAILURE;
@@ -712,6 +790,15 @@ fn main() -> ExitCode {
                 } else {
                     root.join(ratchet_path)
                 };
+                if let Err(code) = guard_shrink_only_ratchet(
+                    "persisted",
+                    &full,
+                    opts.allow_increase,
+                    PersistedRatchet::load_file,
+                    |prev| ratchet.check_shrink_from(prev),
+                ) {
+                    return code;
+                }
                 if let Err(e) = ratchet.write_file(&full) {
                     eprintln!(
                         "tauten-v2 persisted: failed to write {}: {e}",
@@ -803,6 +890,15 @@ fn main() -> ExitCode {
                 } else {
                     root.join(ratchet_path)
                 };
+                if let Err(code) = guard_shrink_only_ratchet(
+                    "modules",
+                    &full,
+                    opts.allow_increase,
+                    ModuleRatchet::load_file,
+                    |prev| ratchet.check_shrink_from(prev),
+                ) {
+                    return code;
+                }
                 if let Err(e) = ratchet.write_file(&full) {
                     eprintln!("tauten-v2 modules: failed to write {}: {e}", full.display());
                     return ExitCode::FAILURE;
@@ -888,6 +984,15 @@ fn main() -> ExitCode {
                 } else {
                     root.join(ratchet_path)
                 };
+                if let Err(code) = guard_shrink_only_ratchet(
+                    "structure",
+                    &full,
+                    opts.allow_increase,
+                    StructureRatchet::load_file,
+                    |prev| ratchet.check_shrink_from(prev),
+                ) {
+                    return code;
+                }
                 if let Err(e) = ratchet.write_file(&full) {
                     eprintln!(
                         "tauten-v2 structure: failed to write {}: {e}",
@@ -1043,12 +1148,14 @@ fn main() -> ExitCode {
                 print!("{}", advise.render_markdown(opts.top));
             } else {
                 println!(
-                    "tauten-v2 advise: {} opportunity(ies) across {} crate(s) (phase1={}, phase2={}, phase3={}, active_ratchets={})",
+                    "tauten-v2 advise: {} open opportunity(ies) across {} crate(s) (phase1={}, phase2={}, phase3={}, accepted={}, stale_accepted={}, active_ratchets={})",
                     advise.total_opportunities,
                     advise.crates,
                     advise.phase1_count,
                     advise.phase2_count,
                     advise.phase3_count,
+                    advise.accepted_count,
+                    advise.stale_accepted.len(),
                     advise.ratchet_debt.total_entries(),
                 );
                 for phase in [
@@ -1085,6 +1192,24 @@ fn main() -> ExitCode {
                             phase_items.len() - opts.top,
                             phase_items.len()
                         );
+                    }
+                }
+                if !advise.accepted_items.is_empty() {
+                    println!(
+                        "\nAudited Accepted Waivers ({}):",
+                        advise.accepted_items.len()
+                    );
+                    for acc in &advise.accepted_items {
+                        println!("  [{}] {}: {}", acc.id, acc.target, acc.reason);
+                    }
+                }
+                if !advise.stale_accepted.is_empty() {
+                    println!(
+                        "\nStale [advise.accepted] Entries ({}):",
+                        advise.stale_accepted.len()
+                    );
+                    for stale in &advise.stale_accepted {
+                        println!("  - {stale}");
                     }
                 }
             }

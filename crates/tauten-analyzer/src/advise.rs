@@ -21,7 +21,9 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use tauten_facts::{AdtFacts, AdtKind, CrateFacts, ItemFacts, ItemKind, SerdeDirection, SourceSpan};
+use tauten_facts::{
+    AdtFacts, AdtKind, CrateFacts, ItemFacts, ItemKind, SerdeDirection, SourceSpan,
+};
 
 use crate::config::{StructureRatchet, V2Config};
 use crate::modules::ModuleRatchet;
@@ -88,6 +90,14 @@ impl RatchetDebtSummary {
     }
 }
 
+/// One advisory opportunity explicitly waived in `[advise.accepted]` (`#254`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AcceptedAdviseItem {
+    pub id: String,
+    pub target: String,
+    pub reason: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AdviseReport {
     pub crates: usize,
@@ -95,6 +105,12 @@ pub struct AdviseReport {
     pub phase1_count: usize,
     pub phase2_count: usize,
     pub phase3_count: usize,
+    #[serde(default)]
+    pub accepted_count: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accepted_items: Vec<AcceptedAdviseItem>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stale_accepted: Vec<String>,
     pub ratchet_debt: RatchetDebtSummary,
     pub items: Vec<AdviseItem>,
 }
@@ -189,8 +205,6 @@ fn is_bounded_quantity_field_name(name: &str) -> bool {
             | "retries"
             | "max_retries"
             | "concurrency"
-            | "version"
-            | "schema_version"
             | "depth"
             | "max_depth"
     ) || n.ends_with("_bps")
@@ -203,18 +217,46 @@ fn is_bounded_quantity_field_name(name: &str) -> bool {
         || n.ends_with("_min")
         || n.starts_with("max_")
         || n.starts_with("min_")
-        || n.ends_with("_ms")
-        || n.ends_with("_secs")
-        || n.ends_with("_bytes")
-        || n.ends_with("_version")
 }
 
 fn is_revision_field_name(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     matches!(
         n.as_str(),
-        "revision" | "rev" | "epoch" | "generation" | "gen" | "seq" | "version"
+        "revision" | "rev" | "epoch" | "generation" | "gen"
     )
+}
+
+fn crate_already_extracted_in_proofs(repo_root: Option<&Path>, crate_name: &str) -> bool {
+    let Some(root) = repo_root else {
+        return false;
+    };
+    let extracted_dir = root.join("proofs").join("Extracted");
+    let Ok(rd) = std::fs::read_dir(&extracted_dir) else {
+        return false;
+    };
+    let needle: String = crate_name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    for entry in rd.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|s| s.to_str()) != Some("lean") {
+            continue;
+        }
+        if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+            let norm: String = stem
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .map(|c| c.to_ascii_lowercase())
+                .collect();
+            if norm == needle {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn is_int_scalar(display: &str) -> bool {
@@ -516,10 +558,13 @@ pub fn analyze_advise(
     // Group ambient I/O call sites by (component, suggested_cap) (`ADV-CAP`).
     let mut cap_groups: BTreeMap<(String, String), (usize, SourceSpan, String)> = BTreeMap::new();
     for site in &analysis.startup.ambient_sites {
-        let comp = site
-            .component
-            .clone()
-            .unwrap_or_else(|| site.item.split("::").next().unwrap_or("workspace").to_owned());
+        let comp = site.component.clone().unwrap_or_else(|| {
+            site.item
+                .split("::")
+                .next()
+                .unwrap_or("workspace")
+                .to_owned()
+        });
         let key = (comp, site.suggested_cap.clone());
         let entry = cap_groups
             .entry(key)
@@ -568,7 +613,10 @@ pub fn analyze_advise(
     }
 
     for (&adt_path, adt) in &adts_by_path {
-        let methods = inherent_methods.get(adt_path).map(Vec::as_slice).unwrap_or(&[]);
+        let methods = inherent_methods
+            .get(adt_path)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
 
         // 3A. ADV-MUST-FINISH: explicit `impl Drop` + consuming by-value `self` finisher.
         if adt.has_drop_impl && !has_attr(&adt.attrs, "must_finish") {
@@ -632,8 +680,11 @@ pub fn analyze_advise(
             }
         }
 
-        // 3C. ADV-STAMPED: struct with `revision`/`rev`/`epoch` int field + `&mut self` methods.
-        if adt.kind == AdtKind::Struct && !marked_adts.contains(adt_path) {
+        // 3C. ADV-STAMPED: non-wire mutable struct with `revision`/`rev`/`epoch`/`gen` int field + `&mut self` methods (`#254`).
+        if adt.kind == AdtKind::Struct
+            && !marked_adts.contains(adt_path)
+            && !deser_adts.contains(adt_path)
+        {
             let rev_field = adt.variants.iter().flat_map(|v| v.fields.iter()).find(|f| {
                 is_revision_field_name(&f.name)
                     && is_int_scalar(&f.ty.display)
@@ -659,7 +710,7 @@ pub fn analyze_advise(
             }
         }
 
-        // 3D. ADV-POOL: struct owning `Vec<Option<T>>` co-occurring with free-list/gen field or slot insert/remove.
+        // 3D. ADV-POOL: struct owning `Vec<Option<T>>` with active slot insert/remove methods (`#254`).
         if adt.kind == AdtKind::Struct {
             let all_fields: Vec<_> = adt.variants.iter().flat_map(|v| v.fields.iter()).collect();
             let has_vec_option = all_fields.iter().any(|f| {
@@ -668,15 +719,6 @@ pub fn analyze_advise(
                         && f.ty.adt_paths.iter().any(|p| p.ends_with("::Option")))
             });
             if has_vec_option {
-                let has_freelist_or_gen = all_fields.iter().any(|f| {
-                    let n = f.name.to_ascii_lowercase();
-                    n.starts_with("free")
-                        || n.contains("freelist")
-                        || n.contains("free_list")
-                        || n.starts_with("gen")
-                        || n.contains("vacant")
-                        || n.starts_with("next_")
-                });
                 let has_slot_ops = methods.iter().any(|m| {
                     let n = short_method_name(&m.def_path);
                     matches!(n, "insert" | "alloc" | "spawn" | "allocate")
@@ -684,7 +726,7 @@ pub fn analyze_advise(
                     let n = short_method_name(&m.def_path);
                     matches!(n, "remove" | "free" | "despawn" | "deallocate" | "release")
                 });
-                if has_freelist_or_gen || has_slot_ops {
+                if has_slot_ops {
                     items.push(AdviseItem {
                         id: "ADV-POOL".into(),
                         phase: AdvisePhase::Phase3DomainPrimitives,
@@ -692,7 +734,7 @@ pub fn analyze_advise(
                         target: adt_path.to_owned(),
                         span: Some(adt.span.clone()),
                         summary: format!(
-                            "`{adt_path}` implements a manual slot/arena table (`Vec<Option<..>>` + free-list/slot ops)"
+                            "`{adt_path}` implements a manual slot/arena table (`Vec<Option<..>>` + slot insert/remove ops)"
                         ),
                         action: "replace hand-rolled slot indexing with Lean-proved generational `tauten::pool::Pool<T>` (non-wrapping u64 generations + disjoint `edit_pair`)".into(),
                         priority: 38,
@@ -702,15 +744,22 @@ pub fn analyze_advise(
         }
     }
 
-    // 3E. ADV-PURE-LEAN: pure value-only modules (`effects == 0`, no `&mut` params, >= 3 pure fns/ADTs).
-    let mut mod_stats: BTreeMap<String, (usize, usize, bool, bool)> = BTreeMap::new();
-    // (pure_fns, adts, has_impure_or_mut, already_marked_pure)
+    // 3E. ADV-PURE-LEAN (`#250`): high-value pure function candidates for
+    // contracts / Lean extraction, skipping zero-dep kernels (`allowed_deps = []`),
+    // already-extracted proof crates (`proofs/Extracted/*.lean`), and redundant
+    // `#[tauten::pure]` ceremony inside already-`effects = []`-locked components.
     for c in crates {
-        for adt in &c.adts {
-            if !adt.is_test && !adt.is_macro_generated {
-                mod_stats.entry(adt.module_path.clone()).or_default().1 += 1;
-            }
+        if crate_already_extracted_in_proofs(repo_root, &c.crate_name) {
+            continue;
         }
+        let crate_zero_dep = config
+            .match_component(&c.crate_name)
+            .and_then(|comp| config.components.get(comp))
+            .is_some_and(|cfg| cfg.allowed_deps.as_ref().is_some_and(Vec::is_empty));
+        if crate_zero_dep {
+            continue;
+        }
+
         for item in &c.items {
             if item.is_test
                 || item.is_macro_generated
@@ -718,7 +767,13 @@ pub fn analyze_advise(
             {
                 continue;
             }
-            let st = mod_stats.entry(item.module_path.clone()).or_default();
+            let comp_cfg = config
+                .match_component(&item.module_path)
+                .and_then(|comp| config.components.get(comp));
+            if comp_cfg.is_some_and(|cfg| cfg.allowed_deps.as_ref().is_some_and(Vec::is_empty)) {
+                continue;
+            }
+
             let eff = analysis
                 .effects
                 .item_masks
@@ -731,34 +786,88 @@ pub fn analyze_advise(
                 .iter()
                 .any(|p| p.display.contains("&mut "));
             if eff != 0 || has_mut || item.is_unsafe_fn {
-                st.2 = true;
-            } else {
-                st.0 += 1;
+                continue;
             }
-            if has_attr(&item.attrs, "pure") {
-                st.3 = true;
+
+            let has_contract =
+                has_attr(&item.attrs, "requires") || has_attr(&item.attrs, "ensures");
+            let locked_pure_component =
+                comp_cfg.is_some_and(|cfg| cfg.effects.is_empty() && !cfg.allow_unsafe);
+            let cog = item
+                .body_metrics
+                .as_ref()
+                .map(|m| m.cognitive_complexity)
+                .unwrap_or(0);
+
+            if has_contract {
+                items.push(AdviseItem {
+                    id: "ADV-PURE-LEAN".into(),
+                    phase: AdvisePhase::Phase3DomainPrimitives,
+                    claim_basis: ClaimBasis::Heuristic,
+                    target: item.def_path.clone(),
+                    span: Some(item.span.clone()),
+                    summary: format!(
+                        "pure contracted function `{}` has `#[tauten::requires]`/`#[tauten::ensures]` not yet extracted to `proofs/Extracted/`",
+                        item.def_path
+                    ),
+                    action: "extract Lean 4 contract obligations via `cargo tauten emit-lean --predicates-only` and discharge in `proofs/`".into(),
+                    priority: 40,
+                });
+            } else if !locked_pure_component && cog >= 4 {
+                items.push(AdviseItem {
+                    id: "ADV-PURE-LEAN".into(),
+                    phase: AdvisePhase::Phase3DomainPrimitives,
+                    claim_basis: ClaimBasis::Heuristic,
+                    target: item.def_path.clone(),
+                    span: Some(item.span.clone()),
+                    summary: format!(
+                        "pure value-oriented function `{}` (cognitive={cog}, zero `&mut`) lives outside an `effects = []` component",
+                        item.def_path
+                    ),
+                    action: "add `#[tauten::requires]`/`#[tauten::ensures]` contracts and move into an `effects = []` component (or extract via `cargo tauten emit-lean`)".into(),
+                    priority: 30,
+                });
             }
-        }
-    }
-    for (mod_path, (pure_fns, adt_cnt, impure_or_mut, already_pure)) in mod_stats {
-        if !impure_or_mut && !already_pure && pure_fns >= 3 && (pure_fns + adt_cnt) >= 4 {
-            items.push(AdviseItem {
-                id: "ADV-PURE-LEAN".into(),
-                phase: AdvisePhase::Phase3DomainPrimitives,
-                claim_basis: ClaimBasis::Heuristic,
-                target: mod_path.clone(),
-                span: None,
-                summary: format!(
-                    "module `{mod_path}` is pure and value-oriented ({pure_fns} pure fn(s), {adt_cnt} ADT(s), zero `&mut`)"
-                ),
-                action: "mark key domain functions `#[tauten::pure]` and extract bare Lean 4 specs via `cargo tauten emit-lean`".into(),
-                priority: 30,
-            });
         }
     }
 
+    // Apply audited `[advise.accepted]` ledger and detect stale waivers (`#254`).
+    let mut open_items = Vec::with_capacity(items.len());
+    let mut accepted_items = Vec::new();
+    let mut matched_accepted: BTreeSet<String> = BTreeSet::new();
+    for item in items {
+        if let Some(entry) = config.advise.accepted.get(&item.target)
+            && entry.rule.eq_ignore_ascii_case(&item.id)
+            && !entry.reason.trim().is_empty()
+        {
+            matched_accepted.insert(item.target.clone());
+            accepted_items.push(AcceptedAdviseItem {
+                id: item.id,
+                target: item.target,
+                reason: entry.reason.clone(),
+            });
+            continue;
+        }
+        open_items.push(item);
+    }
+    let mut stale_accepted = Vec::new();
+    for (target, entry) in &config.advise.accepted {
+        if entry.reason.trim().is_empty() {
+            stale_accepted.push(format!(
+                "`{target}` ({}): empty reason (waiver ignored; provide a reason or remove)",
+                entry.rule
+            ));
+        } else if !matched_accepted.contains(target) {
+            stale_accepted.push(format!(
+                "`{target}` ({}): no longer fires — remove from `[advise.accepted]`",
+                entry.rule
+            ));
+        }
+    }
+    accepted_items.sort_by(|a, b| a.target.cmp(&b.target).then_with(|| a.id.cmp(&b.id)));
+
     // Deterministic sort: phase asc, priority desc, id asc, target asc.
-    items.sort_by(|a, b| {
+    open_items.sort_by(|a, b| {
         a.phase
             .cmp(&b.phase)
             .then_with(|| b.priority.cmp(&a.priority))
@@ -766,43 +875,48 @@ pub fn analyze_advise(
             .then_with(|| a.target.cmp(&b.target))
     });
 
-    let phase1_count = items
+    let phase1_count = open_items
         .iter()
         .filter(|i| i.phase == AdvisePhase::Phase1BoundaryLocks)
         .count();
-    let phase2_count = items
+    let phase2_count = open_items
         .iter()
         .filter(|i| i.phase == AdvisePhase::Phase2RatchetBurndown)
         .count();
-    let phase3_count = items
+    let phase3_count = open_items
         .iter()
         .filter(|i| i.phase == AdvisePhase::Phase3DomainPrimitives)
         .count();
 
     AdviseReport {
         crates: crates.len(),
-        total_opportunities: items.len(),
+        total_opportunities: open_items.len(),
         phase1_count,
         phase2_count,
         phase3_count,
+        accepted_count: accepted_items.len(),
+        accepted_items,
+        stale_accepted,
         ratchet_debt: debt,
-        items,
+        items: open_items,
     }
 }
 
 impl AdviseReport {
-    /// Render a GitHub-ready 3-phase "Road to Valhalla" Markdown checklist (`#246`).
+    /// Render a GitHub-ready 3-phase "Road to Valhalla" Markdown checklist (`#246`, `#254`).
     pub fn render_markdown(&self, top_per_phase: usize) -> String {
         let mut out = String::new();
         let _ = writeln!(out, "# Tauten Road to Valhalla — Advisory Burn-Down\n");
         let _ = writeln!(
             out,
-            "- **Crates analyzed:** {}  \n- **Opportunities:** {} (Phase 1: {}, Phase 2: {}, Phase 3: {})  \n- **Active ratchet entries:** {} (modules={}, startup={}, persisted={}, structure={})\n",
+            "- **Crates analyzed:** {}  \n- **Open opportunities:** {} (Phase 1: {}, Phase 2: {}, Phase 3: {})  \n- **Audited accepted waivers:** {} (stale: {})  \n- **Active ratchet entries:** {} (modules={}, startup={}, persisted={}, structure={})\n",
             self.crates,
             self.total_opportunities,
             self.phase1_count,
             self.phase2_count,
             self.phase3_count,
+            self.accepted_count,
+            self.stale_accepted.len(),
             self.ratchet_debt.total_entries(),
             self.ratchet_debt.modules_entries,
             self.ratchet_debt.startup_entries,
@@ -823,7 +937,10 @@ impl AdviseReport {
                 self.items.iter().filter(|i| i.phase == phase).collect();
             let _ = writeln!(out, "## {} ({})\n", phase.title(), phase_items.len());
             if phase_items.is_empty() {
-                let _ = writeln!(out, "- [x] Clean — no remaining opportunities in this phase.\n");
+                let _ = writeln!(
+                    out,
+                    "- [x] Clean — no remaining opportunities in this phase.\n"
+                );
                 continue;
             }
             for item in phase_items.iter().take(top_per_phase) {
@@ -846,6 +963,28 @@ impl AdviseReport {
                     phase_items.len() - top_per_phase,
                     phase_items.len()
                 );
+            }
+            out.push('\n');
+        }
+        if !self.accepted_items.is_empty() {
+            let _ = writeln!(
+                out,
+                "## Audited Accepted Waivers ({})\n",
+                self.accepted_items.len()
+            );
+            for acc in &self.accepted_items {
+                let _ = writeln!(out, "- **`{}`** `{}` — {}", acc.id, acc.target, acc.reason);
+            }
+            out.push('\n');
+        }
+        if !self.stale_accepted.is_empty() {
+            let _ = writeln!(
+                out,
+                "## Stale `[advise.accepted]` Entries ({})\n",
+                self.stale_accepted.len()
+            );
+            for stale in &self.stale_accepted {
+                let _ = writeln!(out, "- {stale}");
             }
             out.push('\n');
         }

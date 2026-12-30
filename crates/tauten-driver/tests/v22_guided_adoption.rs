@@ -27,7 +27,7 @@ fn init_agent_guide_startup_ratchet_and_advise_end_to_end() {
         .expect("spawn init --agent-guide");
     assert!(guide.status.success());
     let guide_txt = String::from_utf8_lossy(&guide.stdout);
-    assert!(guide_txt.contains("Tauten 2.2 Agent Trigger Table"));
+    assert!(guide_txt.contains("Tauten 2.3 Agent Trigger Table"));
     assert!(guide_txt.contains("tauten::cap::"));
     assert!(guide_txt.contains("#[tauten::refined"));
 
@@ -120,7 +120,12 @@ ratchet_file = "tauten-startup-ratchet.toml"
 
     // 4. Write startup ratchet -> subsequent `check --no-extract` passes!
     let write_r = Command::new(tauten_v2)
-        .args(["startup", "--no-extract", "--write-ratchet", "--manifest-path"])
+        .args([
+            "startup",
+            "--no-extract",
+            "--write-ratchet",
+            "--manifest-path",
+        ])
         .arg(dir.join("Cargo.toml"))
         .arg("--facts-dir")
         .arg(&facts_dir)
@@ -155,9 +160,186 @@ ratchet_file = "tauten-startup-ratchet.toml"
         .expect("spawn advise --markdown");
     assert!(adv.status.success(), "advise must always exit 0");
     let adv_md = String::from_utf8_lossy(&adv.stdout);
-    assert!(adv_md.contains("ADV-MUST-FINISH"), "expected Tx co-signal:\n{adv_md}");
-    assert!(adv_md.contains("ADV-CAP"), "expected ambient I/O cap advice:\n{adv_md}");
-    assert!(adv_md.contains("ADV-RATCHET"), "expected startup ratchet debt:\n{adv_md}");
+    assert!(
+        adv_md.contains("ADV-MUST-FINISH"),
+        "expected Tx co-signal:\n{adv_md}"
+    );
+    assert!(
+        adv_md.contains("ADV-CAP"),
+        "expected ambient I/O cap advice:\n{adv_md}"
+    );
+    assert!(
+        adv_md.contains("ADV-RATCHET"),
+        "expected startup ratchet debt:\n{adv_md}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn v23_path_io_open_handle_and_shrink_only_write_ratchet() {
+    let tauten_v2 = env!("CARGO_BIN_EXE_tauten-v2");
+    let tauten_driver = env!("CARGO_BIN_EXE_tauten-driver");
+
+    let dir = scratch_dir("v23_hardening");
+    fs::write(
+        dir.join("Cargo.toml"),
+        r#"[package]
+name = "hardening_app"
+version = "0.1.0"
+edition = "2024"
+"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("tauten.v2.toml"),
+        r#"
+[components.io_mod]
+match = ["hardening_app::io_mod"]
+effects = ["fs.read", "fs.write"]
+strict_ambient = true
+
+[startup]
+enabled = true
+ratchet_file = "tauten-startup-ratchet.toml"
+"#,
+    )
+    .unwrap();
+
+    // Baseline: `check_exists` calls `Path::exists` (1 ambient site, #249),
+    // `use_open_file` operates on an already-open `&File` + `Metadata` + `OpenOptions` builder (0 ambient sites, #251!),
+    // `read_two` has 2 ambient `std::fs::read` calls.
+    fs::write(
+        dir.join("src/lib.rs"),
+        r#"
+pub mod io_mod {
+    use std::fs::{File, OpenOptions};
+    use std::path::Path;
+
+    pub fn check_exists(p: &Path) -> bool {
+        p.exists()
+    }
+
+    pub fn use_open_file(f: &File) -> std::io::Result<u64> {
+        let mut opts = OpenOptions::new();
+        opts.read(true);
+        let meta = f.metadata()?;
+        let _ = f.sync_all();
+        Ok(meta.len())
+    }
+
+    pub fn read_two() -> std::io::Result<(Vec<u8>, Vec<u8>)> {
+        Ok((std::fs::read("a")?, std::fs::read("b")?))
+    }
+}
+"#,
+    )
+    .unwrap();
+
+    let target_dir = dir.join("target-v2");
+    let facts_dir = target_dir.join("facts");
+    let ratchet_path = dir.join("tauten-startup-ratchet.toml");
+
+    // 1. Extract and write initial baseline ratchet (file does not exist yet -> allowed).
+    let init_r = Command::new(tauten_v2)
+        .args(["startup", "--write-ratchet", "--manifest-path"])
+        .arg(dir.join("Cargo.toml"))
+        .arg("--target-dir")
+        .arg(&target_dir)
+        .env("TAUTEN_DRIVER_BIN", tauten_driver)
+        .output()
+        .expect("spawn initial startup --write-ratchet");
+    assert!(
+        init_r.status.success(),
+        "initial baseline write failed:\n{}",
+        String::from_utf8_lossy(&init_r.stderr)
+    );
+    let baseline_txt = fs::read_to_string(&ratchet_path).expect("read baseline");
+    assert!(
+        baseline_txt.contains("hardening_app::io_mod::check_exists"),
+        "Path::exists must be recorded as ambient (#249):\n{baseline_txt}"
+    );
+    assert!(
+        !baseline_txt.contains("use_open_file"),
+        "open-handle &File/Metadata/OpenOptions builder must NOT be ambient (#251):\n{baseline_txt}"
+    );
+
+    // 2. Shrink `read_two` (2 -> 1) while worsening `check_exists` (1 -> 2).
+    fs::write(
+        dir.join("src/lib.rs"),
+        r#"
+pub mod io_mod {
+    use std::fs::{File, OpenOptions};
+    use std::path::Path;
+
+    pub fn check_exists(p: &Path) -> bool {
+        p.exists() && p.is_file()
+    }
+
+    pub fn use_open_file(f: &File) -> std::io::Result<u64> {
+        let mut opts = OpenOptions::new();
+        opts.read(true);
+        let meta = f.metadata()?;
+        let _ = f.sync_all();
+        Ok(meta.len())
+    }
+
+    pub fn read_two() -> std::io::Result<Vec<u8>> {
+        std::fs::read("a")
+    }
+}
+"#,
+    )
+    .unwrap();
+
+    // 3. Re-running `--write-ratchet` WITHOUT `--allow-increase` MUST fail and leave file untouched (#252).
+    let refuse = Command::new(tauten_v2)
+        .args(["startup", "--write-ratchet", "--manifest-path"])
+        .arg(dir.join("Cargo.toml"))
+        .arg("--target-dir")
+        .arg(&target_dir)
+        .env("TAUTEN_DRIVER_BIN", tauten_driver)
+        .output()
+        .expect("spawn refusing startup --write-ratchet");
+    assert!(
+        !refuse.status.success(),
+        "expected --write-ratchet to refuse growth without --allow-increase"
+    );
+    let refuse_err = String::from_utf8_lossy(&refuse.stderr);
+    assert!(
+        refuse_err.contains("check_exists") && refuse_err.contains("1 to 2"),
+        "stderr should name worsened entry:\n{refuse_err}"
+    );
+    let after_refuse = fs::read_to_string(&ratchet_path).expect("read unchanged baseline");
+    assert_eq!(
+        baseline_txt, after_refuse,
+        "ratchet file must remain untouched on refusal"
+    );
+
+    // 4. Re-running WITH `--allow-increase` succeeds and updates the file (#252).
+    let allow = Command::new(tauten_v2)
+        .args([
+            "startup",
+            "--no-extract",
+            "--write-ratchet",
+            "--allow-increase",
+            "--manifest-path",
+        ])
+        .arg(dir.join("Cargo.toml"))
+        .arg("--facts-dir")
+        .arg(&facts_dir)
+        .output()
+        .expect("spawn --write-ratchet --allow-increase");
+    assert!(
+        allow.status.success(),
+        "--allow-increase failed:\n{}",
+        String::from_utf8_lossy(&allow.stderr)
+    );
+    let updated_txt = fs::read_to_string(&ratchet_path).expect("read updated baseline");
+    assert!(
+        updated_txt.contains("\"hardening_app::io_mod::check_exists\" = 2"),
+        "expected updated baseline:\n{updated_txt}"
+    );
 
     let _ = fs::remove_dir_all(&dir);
 }

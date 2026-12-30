@@ -20,9 +20,11 @@ pub mod protocol;
 pub mod startup;
 pub mod structure;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
 use tauten_facts::{CrateFacts, SourceSpan};
 
 use crate::config::V2Config;
@@ -81,6 +83,39 @@ pub struct AnalysisReport {
     pub modules: ModulesReport,
     pub persisted: PersistedReport,
     pub structure: StructureReport,
+}
+
+/// Compare a proposed shrink-only ratchet map against an existing baseline using
+/// the Lean-proved [`tauten_analyzer_kernel::ratchet_check`] verdict (`#252`).
+///
+/// Returns human-readable descriptions of every entry that was newly added
+/// (`ExceededLimit`) or raised (`Regressed`). Shrinking or removing entries is
+/// always permitted.
+pub fn check_ratchet_map_shrink<V>(
+    section: &str,
+    previous: &BTreeMap<String, V>,
+    proposed: &BTreeMap<String, V>,
+) -> Vec<String>
+where
+    V: Copy + TryInto<u32>,
+{
+    let to_u32 = |v: V| -> u32 { v.try_into().unwrap_or(u32::MAX) };
+    let mut increases = Vec::new();
+    for (key, &new_raw) in proposed {
+        let new_val = to_u32(new_raw);
+        let prev_val = previous.get(key).copied().map(to_u32);
+        match ratchet_check(new_val, 0, prev_val) {
+            RatchetVerdict::ExceededLimit => {
+                increases.push(format!("{section}.{key}: new entry ({new_val})"));
+            }
+            RatchetVerdict::Regressed => {
+                let rec = prev_val.unwrap_or(0);
+                increases.push(format!("{section}.{key}: grew from {rec} to {new_val}"));
+            }
+            RatchetVerdict::Clean | RatchetVerdict::Ratcheted | RatchetVerdict::StaleBaseline => {}
+        }
+    }
+    increases
 }
 
 /// Run the full tauten v2 analysis suite over extracted workspace facts.
@@ -919,17 +954,19 @@ mod tests {
     #[test]
     fn tau_p002_flags_uncovered_serde_boundaries_respects_exempt_and_ratchet() {
         let mut io_fn = empty_item("app::io::save", "app::io");
-        io_fn.serde_boundaries.push(tauten_facts::SerdeBoundaryFact {
-            callee: "serde_json::to_string".into(),
-            direction: tauten_facts::SerdeDirection::Serialize,
-            adt_paths: vec![
-                "app::SchemaRoot".into(),
-                "app::ChildCovered".into(),
-                "app::UnmarkedWire".into(),
-                "app::lsp::EphemeralMsg".into(),
-            ],
-            span: SourceSpan::default(),
-        });
+        io_fn
+            .serde_boundaries
+            .push(tauten_facts::SerdeBoundaryFact {
+                callee: "serde_json::to_string".into(),
+                direction: tauten_facts::SerdeDirection::Serialize,
+                adt_paths: vec![
+                    "app::SchemaRoot".into(),
+                    "app::ChildCovered".into(),
+                    "app::UnmarkedWire".into(),
+                    "app::lsp::EphemeralMsg".into(),
+                ],
+                span: SourceSpan::default(),
+            });
         let make_adt = |def_path: &str, attrs: Vec<String>, fields: Vec<FieldFacts>| AdtFacts {
             def_path: def_path.into(),
             module_path: def_path
@@ -1011,6 +1048,21 @@ mod tests {
             ..TypeRef::default()
         });
 
+        let mut arena_insert = empty_item("app::Arena::insert", "app");
+        arena_insert.kind = ItemKind::Method;
+        arena_insert.inherent_self_adt = Some("app::Arena".into());
+        arena_insert.signature.param_types.push(TypeRef {
+            display: "&mut app::Arena".into(),
+            ..TypeRef::default()
+        });
+        let mut arena_remove = empty_item("app::Arena::remove", "app");
+        arena_remove.kind = ItemKind::Method;
+        arena_remove.inherent_self_adt = Some("app::Arena".into());
+        arena_remove.signature.param_types.push(TypeRef {
+            display: "&mut app::Arena".into(),
+            ..TypeRef::default()
+        });
+
         let adts = vec![
             AdtFacts {
                 def_path: "app::Tx".into(),
@@ -1070,6 +1122,35 @@ mod tests {
                 }],
             },
             AdtFacts {
+                def_path: "app::ArenaSeed".into(),
+                module_path: "app".into(),
+                kind: AdtKind::Struct,
+                span: SourceSpan::default(),
+                is_test: false,
+                is_macro_generated: false,
+                has_drop_impl: false,
+                attrs: vec![],
+                variants: vec![VariantFacts {
+                    name: "ArenaSeed".into(),
+                    fields: vec![
+                        FieldFacts {
+                            name: "slots".into(),
+                            ty: TypeRef {
+                                display: "Vec<Option<u64>>".into(),
+                                ..TypeRef::default()
+                            },
+                        },
+                        FieldFacts {
+                            name: "free_list".into(),
+                            ty: TypeRef {
+                                display: "Vec<usize>".into(),
+                                ..TypeRef::default()
+                            },
+                        },
+                    ],
+                }],
+            },
+            AdtFacts {
                 def_path: "app::Grid".into(),
                 module_path: "app".into(),
                 kind: AdtKind::Struct,
@@ -1096,7 +1177,7 @@ mod tests {
             crate_name: "app".into(),
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
-            items: vec![finish_m, raii_m],
+            items: vec![finish_m, raii_m, arena_insert, arena_remove],
             adts,
             files: vec![],
         }];
@@ -1123,11 +1204,370 @@ mod tests {
         assert!(
             !adv.items
                 .iter()
+                .any(|i| i.id == "ADV-POOL" && i.target == "app::ArenaSeed"),
+            "serialized ArenaSeed snapshot without slot ops must not trigger ADV-POOL (#254)"
+        );
+        assert!(
+            !adv.items
+                .iter()
                 .any(|i| i.id == "ADV-POOL" && i.target == "app::Grid"),
             "2D grid Vec<Option<T>> must not trigger ADV-POOL"
         );
         let md = adv.render_markdown(10);
         assert!(md.contains("Phase 1 — Boundary & Policy Locks"));
         assert!(md.contains("ADV-MUST-FINISH"));
+    }
+
+    #[test]
+    fn path_io_methods_and_open_handle_fs_ops_are_coherent() {
+        let path_io_calls = [
+            "std::path::Path::exists",
+            "std::path::Path::try_exists",
+            "std::path::Path::is_file",
+            "std::path::Path::is_dir",
+            "std::path::Path::is_symlink",
+            "std::path::Path::metadata",
+            "std::path::Path::symlink_metadata",
+            "std::path::Path::read_dir",
+            "std::path::Path::read_link",
+            "std::path::Path::canonicalize",
+        ];
+        for callee in path_io_calls {
+            assert_eq!(
+                effects::classify_callee(callee, CallKind::Direct, false),
+                effects::EFF_FS_READ,
+                "{callee} must be fs.read (#249)"
+            );
+            assert!(
+                startup::is_ambient_authority(callee),
+                "{callee} must be ambient under strict_ambient (#249)"
+            );
+            assert!(startup::suggest_capability_for(callee).contains("ReadDir"));
+        }
+
+        // Pure lexical Path methods stay pure and non-ambient.
+        for callee in [
+            "std::path::Path::join",
+            "std::path::Path::parent",
+            "std::path::Path::file_name",
+        ] {
+            assert_eq!(effects::classify_callee(callee, CallKind::Direct, false), 0);
+            assert!(!startup::is_ambient_authority(callee));
+        }
+
+        // Pure Metadata/FileType/Permissions/OpenOptions/DirBuilder/DirEntry accessors (#251).
+        for callee in [
+            "std::fs::Metadata::len",
+            "std::fs::Metadata::is_file",
+            "std::fs::Metadata::modified",
+            "std::fs::FileType::is_dir",
+            "std::fs::Permissions::readonly",
+            "std::fs::FileTimes::new",
+            "std::fs::DirEntry::path",
+            "std::fs::DirEntry::file_name",
+            "std::fs::OpenOptions::new",
+            "std::fs::OpenOptions::read",
+            "std::fs::OpenOptions::write",
+            "std::fs::DirBuilder::new",
+            "std::fs::DirBuilder::recursive",
+            "std::fs::File::options",
+            "tokio::fs::open_options::OpenOptions::read",
+        ] {
+            assert_eq!(
+                effects::classify_callee(callee, CallKind::Direct, false),
+                0,
+                "{callee} must be pure (#251)"
+            );
+            assert!(
+                !startup::is_ambient_authority(callee),
+                "{callee} must not be ambient (#251)"
+            );
+        }
+
+        // Open handle ops are NOT ambient (#251) but DO keep their I/O effects.
+        for (callee, expected_eff) in [
+            ("std::fs::File::metadata", effects::EFF_FS_READ),
+            ("std::fs::File::try_clone", effects::EFF_FS_READ),
+            ("std::fs::File::sync_all", effects::EFF_FS_WRITE),
+            ("std::fs::File::sync_data", effects::EFF_FS_WRITE),
+            ("std::fs::File::set_permissions", effects::EFF_FS_WRITE),
+            ("std::fs::File::set_len", effects::EFF_FS_WRITE),
+            ("tokio::fs::file::File::sync_all", effects::EFF_FS_WRITE),
+            ("std::fs::DirEntry::metadata", effects::EFF_FS_READ),
+        ] {
+            assert_eq!(
+                effects::classify_callee(callee, CallKind::Direct, false),
+                expected_eff,
+                "{callee} must retain effect"
+            );
+            assert!(
+                !startup::is_ambient_authority(callee),
+                "{callee} on open handle must not trigger strict_ambient (#251)"
+            );
+        }
+
+        // Opening new files/dirs stays ambient!
+        for callee in [
+            "std::fs::File::open",
+            "std::fs::File::create",
+            "std::fs::File::create_new",
+            "std::fs::OpenOptions::open",
+            "std::fs::DirBuilder::create",
+            "tokio::fs::file::File::open",
+        ] {
+            assert!(
+                startup::is_ambient_authority(callee),
+                "{callee} must stay ambient"
+            );
+        }
+
+        // New capability minters (`WriteDir::open_existing`, `Subprocess::any`) are caught by TAU-S050.
+        let mut bad_fn = empty_item("app::work::mint", "app::work");
+        for callee in [
+            "tauten::cap::WriteDir::open_existing",
+            "tauten::cap::Subprocess::any",
+        ] {
+            bad_fn.calls.push(CallEdge {
+                callee: callee.into(),
+                callee_crate: "tauten".into(),
+                kind: CallKind::Direct,
+                is_dyn_dispatch: false,
+                is_unsafe: false,
+                from_macro_expansion: false,
+                span: SourceSpan::default(),
+            });
+        }
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "app".into(),
+            unit_kind: "lib".into(),
+            rustc_version: "test".into(),
+            items: vec![bad_fn],
+            adts: vec![],
+            files: vec![],
+        }];
+        let cfg: V2Config = toml::from_str("[startup]\nenabled = true\n").unwrap();
+        let rep = analyze_workspace(&crates, &cfg, None);
+        let s050: Vec<_> = rep
+            .diagnostics
+            .iter()
+            .filter(|d| d.rule == "TAU-S050")
+            .collect();
+        assert_eq!(s050.len(), 2, "expected both new minters caught: {s050:?}");
+    }
+
+    #[test]
+    fn advise_tightened_signals_and_audited_accepted_ledger() {
+        let mut wire_fn = empty_item("app::io::load", "app::io");
+        wire_fn
+            .serde_boundaries
+            .push(tauten_facts::SerdeBoundaryFact {
+                callee: "serde_json::from_str".into(),
+                direction: tauten_facts::SerdeDirection::Deserialize,
+                adt_paths: vec![
+                    "app::TraceRecord".into(),
+                    "app::WireFrame".into(),
+                    "app::NetConfig".into(),
+                ],
+                span: SourceSpan::default(),
+            });
+
+        let mut frame_mut = empty_item("app::WireFrame::bump", "app");
+        frame_mut.kind = ItemKind::Method;
+        frame_mut.inherent_self_adt = Some("app::WireFrame".into());
+        frame_mut.signature.param_types.push(TypeRef {
+            display: "&mut app::WireFrame".into(),
+            ..TypeRef::default()
+        });
+
+        let mut state_mut = empty_item("app::DocState::edit", "app");
+        state_mut.kind = ItemKind::Method;
+        state_mut.inherent_self_adt = Some("app::DocState".into());
+        state_mut.signature.param_types.push(TypeRef {
+            display: "&mut app::DocState".into(),
+            ..TypeRef::default()
+        });
+
+        // Pure contracted fn inside an `effects = []` component -> SHOULD fire ADV-PURE-LEAN.
+        let mut contracted = empty_item("app::domain::clamp", "app::domain");
+        contracted.attrs.push("tauten::ensures".into());
+
+        // Plain pure fn inside an `effects = []` component -> must NOT fire ADV-PURE-LEAN (#250).
+        let mut plain_pure = empty_item("app::domain::helper", "app::domain");
+        plain_pure.body_metrics = Some(tauten_facts::BodyMetrics {
+            sloc: 15,
+            cognitive_complexity: 6,
+            cyclomatic_complexity: 5,
+            max_nesting: 2,
+        });
+
+        // Pure non-trivial fn in a zero-dep kernel (`allowed_deps = []`) -> must NOT fire (#250).
+        let mut kernel_fn = empty_item("my_kernel::decide", "my_kernel");
+        kernel_fn.attrs.push("tauten::ensures".into());
+
+        // Non-trivial pure fn outside an `effects = []` component -> SHOULD fire ADV-PURE-LEAN.
+        let mut mixed_pure = empty_item("app::io::parse_header", "app::io");
+        mixed_pure.body_metrics = Some(tauten_facts::BodyMetrics {
+            sloc: 20,
+            cognitive_complexity: 5,
+            cyclomatic_complexity: 4,
+            max_nesting: 2,
+        });
+
+        let make_struct = |def_path: &str, fields: Vec<(&str, &str)>| AdtFacts {
+            def_path: def_path.into(),
+            module_path: "app".into(),
+            kind: AdtKind::Struct,
+            span: SourceSpan::default(),
+            is_test: false,
+            is_macro_generated: false,
+            has_drop_impl: false,
+            attrs: vec![],
+            variants: vec![VariantFacts {
+                name: "S".into(),
+                fields: fields
+                    .into_iter()
+                    .map(|(n, t)| FieldFacts {
+                        name: n.into(),
+                        ty: TypeRef {
+                            display: t.into(),
+                            ..TypeRef::default()
+                        },
+                    })
+                    .collect(),
+            }],
+        };
+
+        let crates = vec![
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "app".into(),
+                unit_kind: "lib".into(),
+                rustc_version: "test".into(),
+                items: vec![
+                    wire_fn, frame_mut, state_mut, contracted, plain_pure, mixed_pure,
+                ],
+                adts: vec![
+                    make_struct(
+                        "app::TraceRecord",
+                        vec![
+                            ("captured_ms", "u64"),
+                            ("scanned_bytes", "u64"),
+                            ("schema_version", "u32"),
+                        ],
+                    ),
+                    make_struct("app::WireFrame", vec![("seq", "u64"), ("version", "u32")]),
+                    make_struct("app::NetConfig", vec![("port", "u16")]),
+                    make_struct("app::DocState", vec![("revision", "u64")]),
+                ],
+                files: vec![],
+            },
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "my_kernel".into(),
+                unit_kind: "lib".into(),
+                rustc_version: "test".into(),
+                items: vec![kernel_fn],
+                adts: vec![],
+                files: vec![],
+            },
+        ];
+
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [components.domain]
+            match = ["app::domain"]
+            effects = []
+
+            [components.io]
+            match = ["app::io"]
+            effects = ["fs.read"]
+
+            [components.kernel]
+            match = ["my_kernel"]
+            effects = []
+            allowed_deps = []
+
+            [advise.accepted."app::DocState"]
+            rule = "ADV-STAMPED"
+            reason = "single-threaded sync state machine, never crosses .await"
+
+            [advise.accepted."app::Ghost"]
+            rule = "ADV-POOL"
+            reason = "old waiver that no longer fires"
+            "#,
+        )
+        .unwrap();
+
+        let analysis = analyze_workspace(&crates, &cfg, None);
+        let adv = advise::analyze_advise(&crates, &cfg, &analysis, None);
+
+        // ADV-REFINED: skips TraceRecord (captured_ms/scanned_bytes/schema_version), flags NetConfig (port).
+        assert!(
+            !adv.items
+                .iter()
+                .any(|i| i.id == "ADV-REFINED" && i.target == "app::TraceRecord")
+        );
+        assert!(
+            adv.items
+                .iter()
+                .any(|i| i.id == "ADV-REFINED" && i.target == "app::NetConfig")
+        );
+        // ADV-STAMPED: skips WireFrame (deser + seq/version); DocState was accepted via `[advise.accepted]`.
+        assert!(
+            !adv.items
+                .iter()
+                .any(|i| i.id == "ADV-STAMPED" && i.target == "app::WireFrame")
+        );
+        assert!(
+            !adv.items
+                .iter()
+                .any(|i| i.id == "ADV-STAMPED" && i.target == "app::DocState")
+        );
+        assert_eq!(adv.accepted_count, 1);
+        assert_eq!(adv.accepted_items[0].target, "app::DocState");
+        assert_eq!(adv.stale_accepted.len(), 1);
+        assert!(adv.stale_accepted[0].contains("app::Ghost"));
+
+        // ADV-PURE-LEAN: flags contracted + mixed_pure, skips plain_pure (already effects=[]) & my_kernel (allowed_deps=[]).
+        assert!(
+            adv.items
+                .iter()
+                .any(|i| i.id == "ADV-PURE-LEAN" && i.target == "app::domain::clamp")
+        );
+        assert!(
+            adv.items
+                .iter()
+                .any(|i| i.id == "ADV-PURE-LEAN" && i.target == "app::io::parse_header")
+        );
+        assert!(!adv.items.iter().any(|i| i.target == "app::domain::helper"));
+        assert!(!adv.items.iter().any(|i| i.target == "my_kernel::decide"));
+    }
+
+    #[test]
+    fn ratchet_check_shrink_rejects_growth_and_new_entries() {
+        let mut prev = startup::StartupRatchet::default();
+        prev.ambient.insert("app::a".into(), 3);
+        prev.ambient.insert("app::b".into(), 2);
+
+        // Pure shrink + removal -> clean.
+        let mut shrunk = startup::StartupRatchet::default();
+        shrunk.ambient.insert("app::a".into(), 1);
+        assert!(shrunk.check_shrink_from(&prev).is_empty());
+
+        // Growth + new entry -> both rejected!
+        let mut regressed = startup::StartupRatchet::default();
+        regressed.ambient.insert("app::a".into(), 4);
+        regressed.ambient.insert("app::c".into(), 1);
+        let errs = regressed.check_shrink_from(&prev);
+        assert_eq!(errs.len(), 2, "expected 2 regressions: {errs:?}");
+        assert!(
+            errs.iter()
+                .any(|e| e.contains("app::a") && e.contains("3 to 4"))
+        );
+        assert!(
+            errs.iter()
+                .any(|e| e.contains("app::c") && e.contains("new entry"))
+        );
     }
 }

@@ -19,7 +19,9 @@ use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
 use tauten_facts::{CrateFacts, SourceSpan};
 
 use crate::config::V2Config;
-use crate::effects::is_pure_net_value_type;
+use crate::effects::{
+    is_open_fs_handle_op, is_path_io_method, is_pure_fs_value_or_builder, is_pure_net_value_type,
+};
 use crate::{ClaimBasis, Diagnostic, Severity};
 
 /// Known test/mock capability constructors forbidden in production (`A50`).
@@ -38,17 +40,21 @@ const TEST_MOCK_PATTERNS: &[&str] = &[
 const CAPABILITY_MINTERS: &[&str] = &[
     "tauten::cap::ReadDir::open",
     "tauten::cap::WriteDir::open",
+    "tauten::cap::WriteDir::open_existing",
     "tauten::cap::HttpEndpoint::new",
     "tauten::cap::WallClock::system",
     "tauten::cap::MonotonicClock::system",
     "tauten::cap::Subprocess::allow",
+    "tauten::cap::Subprocess::any",
     "tauten::Authority::acquire",
     "::ReadDir::open",
     "::WriteDir::open",
+    "::WriteDir::open_existing",
     "::HttpEndpoint::new",
     "::WallClock::system",
     "::MonotonicClock::system",
     "::Subprocess::allow",
+    "::Subprocess::any",
     "::Authority::acquire",
 ];
 
@@ -110,6 +116,11 @@ impl StartupRatchet {
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         fs::write(path, text)
     }
+
+    /// Return any entries that grew or were newly added relative to `previous` (`#252`).
+    pub fn check_shrink_from(&self, previous: &Self) -> Vec<String> {
+        crate::check_ratchet_map_shrink("ambient", &previous.ambient, &self.ambient)
+    }
 }
 
 fn has_startup_attr(attrs: &[String]) -> bool {
@@ -128,19 +139,30 @@ fn is_capability_minter(callee: &str) -> bool {
         .any(|pat| callee == *pat || callee.ends_with(pat))
 }
 
-/// Returns `true` for raw ambient I/O / clock / env / process calls (`#243`),
-/// explicitly excluding pure `std::net` / `core::net` value types like `IpAddr`
-/// and `SocketAddr`.
+/// Returns `true` for raw ambient I/O / clock / env / process calls (`#243`,
+/// `#249`, `#251`), explicitly excluding:
+/// - pure `std::net` / `core::net` value types (`IpAddr`, `SocketAddr`, `#243`),
+/// - pure `std::fs` / `tokio::fs` value accessors and unexecuted builders
+///   (`Metadata::*`, `FileType::*`, `Permissions::*`, `OpenOptions::read`, `#251`),
+/// - operations on already-open `File` / `DirEntry` / `ReadDir` handles (`#251`).
 pub fn is_ambient_authority(callee: &str) -> bool {
-    if is_pure_net_value_type(callee) {
+    if is_pure_net_value_type(callee)
+        || is_pure_fs_value_or_builder(callee)
+        || is_open_fs_handle_op(callee)
+    {
         return false;
+    }
+    if is_path_io_method(callee) {
+        return true;
     }
     AMBIENT_PREFIXES.iter().any(|p| callee.starts_with(p))
 }
 
-/// Suggest the concrete `tauten::cap` replacement for an ambient call (`#244`).
+/// Suggest the concrete `tauten::cap` replacement for an ambient call (`#244`, `#249`).
 pub fn suggest_capability_for(callee: &str) -> &'static str {
-    if callee.starts_with("std::fs::") || callee.starts_with("tokio::fs::") {
+    if is_path_io_method(callee) {
+        "tauten::cap::ReadDir (exists/metadata/resolve)"
+    } else if callee.starts_with("std::fs::") || callee.starts_with("tokio::fs::") {
         let lower = callee.to_ascii_lowercase();
         if lower.contains("write")
             || lower.contains("create")
@@ -199,8 +221,7 @@ pub fn analyze_startup(
         .components
         .values()
         .any(|c| c.strict_ambient == Some(true));
-    let enforce_boundary =
-        config.startup.enabled || !startup_entries.is_empty() || any_comp_strict;
+    let enforce_boundary = config.startup.enabled || !startup_entries.is_empty() || any_comp_strict;
 
     let mut diagnostics = Vec::new();
     let mut ambient_sites = Vec::new();

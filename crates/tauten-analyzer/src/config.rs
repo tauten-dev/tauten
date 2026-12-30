@@ -7,6 +7,7 @@ use std::io;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
 
 /// Top-level `tauten.v2.toml` configuration.
 ///
@@ -21,6 +22,26 @@ pub struct V2Config {
     pub persisted: PersistedConfig,
     pub modules: ModulesConfig,
     pub structure: StructureConfig,
+    pub advise: AdviseConfig,
+}
+
+/// Configuration for `cargo tauten advise` audited acceptances (`#254`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AdviseConfig {
+    /// Audited deliberate exceptions keyed by advise target (e.g.
+    /// `crate::TypeName` or `crate::module`), recording the rule ID and reason.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub accepted: BTreeMap<String, AcceptedAdviseEntry>,
+}
+
+/// One audited `[advise.accepted."<target>"]` entry (`#254`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AcceptedAdviseEntry {
+    /// Advisory rule ID (e.g. `ADV-STAMPED`, `ADV-REFINED`, `ADV-POOL`, `ADV-PURE-LEAN`).
+    pub rule: String,
+    /// Required human-readable justification explaining why the suggestion is intentionally declined.
+    pub reason: String,
 }
 
 /// A named architectural component matching crates or intra-crate module paths.
@@ -321,6 +342,71 @@ impl StructureRatchet {
         for (k, &v) in &other.panics {
             self.panics.insert(k.clone(), v);
         }
+    }
+
+    /// Return any entries that grew or were newly added relative to `previous`
+    /// using the Lean-proved `ratchet_check` kernel (`#252`).
+    pub fn check_shrink_from(&self, previous: &Self) -> Vec<String> {
+        let mut increases = Vec::new();
+        increases.extend(crate::check_ratchet_map_shrink(
+            "cognitive_complexity",
+            &previous.cognitive_complexity,
+            &self.cognitive_complexity,
+        ));
+        increases.extend(crate::check_ratchet_map_shrink(
+            "nesting_depth",
+            &previous.nesting_depth,
+            &self.nesting_depth,
+        ));
+        increases.extend(crate::check_ratchet_map_shrink(
+            "file_prod_sloc",
+            &previous.file_prod_sloc,
+            &self.file_prod_sloc,
+        ));
+        for (adt, new_entry) in &self.adts {
+            let prev_entry = previous.adts.get(adt);
+            for (field_name, new_opt, prev_opt) in [
+                (
+                    "fields",
+                    new_entry.fields,
+                    prev_entry.and_then(|e| e.fields),
+                ),
+                (
+                    "variants",
+                    new_entry.variants,
+                    prev_entry.and_then(|e| e.variants),
+                ),
+                (
+                    "inherent_methods",
+                    new_entry.inherent_methods,
+                    prev_entry.and_then(|e| e.inherent_methods),
+                ),
+            ] {
+                if let Some(new_val) = new_opt {
+                    match ratchet_check(new_val, 0, prev_opt) {
+                        RatchetVerdict::ExceededLimit => {
+                            increases
+                                .push(format!("adts.{adt}.{field_name}: new entry ({new_val})"));
+                        }
+                        RatchetVerdict::Regressed => {
+                            let rec = prev_opt.unwrap_or(0);
+                            increases.push(format!(
+                                "adts.{adt}.{field_name}: grew from {rec} to {new_val}"
+                            ));
+                        }
+                        RatchetVerdict::Clean
+                        | RatchetVerdict::Ratcheted
+                        | RatchetVerdict::StaleBaseline => {}
+                    }
+                }
+            }
+        }
+        increases.extend(crate::check_ratchet_map_shrink(
+            "panics",
+            &previous.panics,
+            &self.panics,
+        ));
+        increases
     }
 }
 

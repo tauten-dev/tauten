@@ -96,6 +96,15 @@ impl PersistedRatchet {
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         fs::write(path, text)
     }
+
+    /// Return any entries that grew or were newly added relative to `previous` (`#252`).
+    pub fn check_shrink_from(&self, previous: &Self) -> Vec<String> {
+        crate::check_ratchet_map_shrink(
+            "unmarked_boundaries",
+            &previous.unmarked_boundaries,
+            &self.unmarked_boundaries,
+        )
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -295,8 +304,10 @@ pub fn compute_persisted_lock(crates: &[CrateFacts], config: &V2Config) -> Persi
         }
     }
 
-    let mut uncovered_map: BTreeMap<String, (BTreeSet<SerdeDirection>, String, String, SourceSpan)> =
-        BTreeMap::new();
+    let mut uncovered_map: BTreeMap<
+        String,
+        (BTreeSet<SerdeDirection>, String, String, SourceSpan),
+    > = BTreeMap::new();
     for c in crates {
         for item in &c.items {
             if item.is_test || item.is_macro_generated {

@@ -1,5 +1,60 @@
 # Changelog
 
+## 2.3.0 — 2026-12-30
+
+Adopter hardening from real 2.2 "Road to Valhalla" burn-downs: truly atomic `WriteDir`, real `PublishStorage` & bounded capability reads, composable `Subprocess::command`, coherent `Path`/`File`/`Metadata` ambient checks, shrink-only `--write-ratchet` enforcement, and tightened/auditable `advise` (Closes #247, #248, #249, #250, #251, #252, #253, #254):
+
+- **Truly atomic `WriteDir::write`, `PublishStorage` impl & complete CLI capability operations** (#247, #248):
+  - Fixed `WriteDir::write` to actually write atomically via a unique `create_new`
+    sibling temp file, `sync_all`, refusal of directory targets, `rename`, and
+    parent directory fsync (previously `fs::write` truncated directly in place).
+  - Implemented `tauten::durable::PublishStorage` for `WriteDir` so
+    `publish_atomic` works on real filesystems out of the box (not just `FakeFs`).
+  - Added `CapError::TooLarge { limit, path }`, structured
+    `CapError::Io { kind, message }` + `CapError::io_kind()`, `FileId` (Unix
+    `(dev, ino)`), `FileInfo`, `read_stream_bounded`,
+    `ReadDir::{resolve, metadata, symlink_metadata, exists, read_bounded, read_to_string_bounded}`,
+    `WriteDir::open_existing`, `WriteDir::{resolve, metadata, symlink_metadata, exists, read_bounded, read_to_string_bounded}`,
+    and multi-file `StagedWrite` / `WriteDir::stage` / `WriteDir::commit_all`
+    with RAII temp-file cleanup on `Drop`.
+- **Composable `Subprocess` command builder & startup minter coverage** (#253):
+  - Added `Subprocess::command(&self, impl AsRef<OsStr>) -> Result<Command, CapError>`
+    (preserving `current_dir`, `env`, `stdin`/`stdout`/`stderr`, `spawn`, and
+    `tokio::process::Command::from`), `Subprocess::any()`, `Subprocess::run_os`,
+    and `Subprocess::is_allowed(impl AsRef<OsStr>)`.
+  - Registered `WriteDir::open_existing` and `Subprocess::any` as startup-only
+    capability minters under `TAU-S050`.
+- **Coherent ambient I/O & effects for `std::path::Path` and open `File`/`Metadata` handles** (#249, #251):
+  - Added `std::path::Path::{exists, try_exists, is_file, is_dir, is_symlink, metadata, symlink_metadata, read_dir, read_link, canonicalize}`
+    to both `effects` (`fs.read`) and `strict_ambient` (`TAU-S050`) with a
+    `ReadDir` replacement hint.
+  - Excluded pure value accessors and unexecuted builders (`Metadata::*`,
+    `FileType::*`, `Permissions::*`, `FileTimes::*`, `DirEntry::{path, file_name}`,
+    `OpenOptions::*` except `open`, `DirBuilder::*` except `create`,
+    `File::options`) from both `effects` and `strict_ambient`.
+  - Excluded operations on already-open `File` / `DirEntry` / `ReadDir` handles
+    from `strict_ambient` while retaining their `fs.read` / `fs.write` effect
+    classification in `effects`.
+- **Enforced shrink-only `--write-ratchet` guard across all four ratchet commands** (#252):
+  - Routed `--write-ratchet` for `modules`, `startup`, `persisted`, and
+    `structure` through Lean-proved `tauten_analyzer_kernel::ratchet_check`:
+    if the target file already exists and any entry would rise or be newly
+    added, the command leaves the file untouched, prints every regressed/new
+    entry to stderr, and exits non-zero unless `--allow-increase` is explicitly
+    passed.
+- **Tightened & auditable `cargo tauten advise`** (#250, #254):
+  - Added `[advise.accepted."<target>"]` (`rule` + `reason`) in `tauten.v2.toml`
+    with accepted waiver counts and automatic stale-waiver reporting.
+  - Tightened `ADV-PURE-LEAN` to skip zero-dep kernels (`allowed_deps = []`),
+    already-extracted proof crates (`proofs/Extracted/*.lean`), and redundant
+    `#[tauten::pure]` ceremony inside already-`effects = []`-locked components,
+    focusing instead on contracted pure functions and non-trivial pure logic
+    outside `effects = []`.
+  - Tightened `ADV-REFINED` (dropped `_ms`, `_bytes`, `version`,
+    `schema_version` unless a validator exists), `ADV-STAMPED` (dropped
+    `version`/`seq` and deserialized wire DTOs), and `ADV-POOL` (requires
+    active slot insert/remove methods, eliminating serialized arena snapshots).
+
 ## 2.2.0 — 2026-12-30
 
 Guided adoption without friction: Lean-proved unified shrink-only ratchets, per-component & ratcheted `strict_ambient`, MIR serialization boundary check (`TAU-P002`) + actionable `help:` hints, Bucket C early-`return` fix & Lean 4 contract predicate emission, and the non-blocking 3-phase `cargo tauten advise` radar (Closes #241, #242, #243, #244, #245, #246):

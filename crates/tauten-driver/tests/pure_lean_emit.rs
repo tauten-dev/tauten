@@ -171,13 +171,34 @@ pub fn remaining_budget(total: u32) -> u32 {
     );
 
     let lean = fs::read_to_string(out_dir.join("ContractDemo.lean")).expect("read lean");
-    assert!(lean.contains("at_ : (Option Nat)"), "must escape Lean keyword `at` (#241):\n{lean}");
-    assert!(lean.contains("\\u001b[1;31m"), "must emit Lean \\uXXXX string escapes (#241):\n{lean}");
-    assert!(!lean.contains("\\u{"), "must not emit Rust \\u{{..}} escapes (#241):\n{lean}");
-    assert!(lean.contains("def remaining_budget"), "contracted pure fn must not be skipped (#245):\n{lean}");
-    assert!(lean.contains("def remaining_budget_requires"), "missing *_requires predicate (#245):\n{lean}");
-    assert!(lean.contains("def remaining_budget_ensures"), "missing *_ensures predicate (#245):\n{lean}");
-    assert!(lean.contains("(base_budget total)"), "relational contract must call local helper (#245):\n{lean}");
+    assert!(
+        lean.contains("at_ : (Option Nat)"),
+        "must escape Lean keyword `at` (#241):\n{lean}"
+    );
+    assert!(
+        lean.contains("\\u001b[1;31m"),
+        "must emit Lean \\uXXXX string escapes (#241):\n{lean}"
+    );
+    assert!(
+        !lean.contains("\\u{"),
+        "must not emit Rust \\u{{..}} escapes (#241):\n{lean}"
+    );
+    assert!(
+        lean.contains("def remaining_budget"),
+        "contracted pure fn must not be skipped (#245):\n{lean}"
+    );
+    assert!(
+        lean.contains("def remaining_budget_requires"),
+        "missing *_requires predicate (#245):\n{lean}"
+    );
+    assert!(
+        lean.contains("def remaining_budget_ensures"),
+        "missing *_ensures predicate (#245):\n{lean}"
+    );
+    assert!(
+        lean.contains("(base_budget total)"),
+        "relational contract must call local helper (#245):\n{lean}"
+    );
 
     // Verify `--predicates-only` emits `*_check`, `*_requires`, `*_ensures` without structs.
     let pred_out = Command::new(tauten_v2)
@@ -196,9 +217,18 @@ pub fn remaining_budget(total: u32) -> u32 {
         String::from_utf8_lossy(&pred_out.stderr)
     );
     let pred_lean = fs::read_to_string(pred_dir.join("ContractDemo.lean")).expect("read pred lean");
-    assert!(!pred_lean.contains("structure Diag"), "--predicates-only should skip structs:\n{pred_lean}");
-    assert!(pred_lean.contains("Pct_check"), "--predicates-only must keep *_check:\n{pred_lean}");
-    assert!(pred_lean.contains("remaining_budget_requires"), "--predicates-only must keep *_requires:\n{pred_lean}");
+    assert!(
+        !pred_lean.contains("structure Diag"),
+        "--predicates-only should skip structs:\n{pred_lean}"
+    );
+    assert!(
+        pred_lean.contains("Pct_check"),
+        "--predicates-only must keep *_check:\n{pred_lean}"
+    );
+    assert!(
+        pred_lean.contains("remaining_budget_requires"),
+        "--predicates-only must keep *_requires:\n{pred_lean}"
+    );
 
     let _ = fs::remove_dir_all(&dir);
 }

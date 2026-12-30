@@ -622,7 +622,9 @@ pub fn analyze_structure(
         for f in &functions {
             let recorded = ratchet.cognitive_complexity.get(&f.def_path).copied();
             match ratchet_check(f.cognitive_complexity, limit, recorded) {
-                RatchetVerdict::Clean | RatchetVerdict::Ratcheted | RatchetVerdict::StaleBaseline => {}
+                RatchetVerdict::Clean
+                | RatchetVerdict::Ratcheted
+                | RatchetVerdict::StaleBaseline => {}
                 RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed => {
                     let cap_desc = match recorded {
                         Some(rec) if rec > limit => format!("ratchet {rec} (global limit {limit})"),
@@ -685,7 +687,9 @@ pub fn analyze_structure(
                 u32::from(limit),
                 recorded.map(u32::from),
             ) {
-                RatchetVerdict::Clean | RatchetVerdict::Ratcheted | RatchetVerdict::StaleBaseline => {}
+                RatchetVerdict::Clean
+                | RatchetVerdict::Ratcheted
+                | RatchetVerdict::StaleBaseline => {}
                 RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed => {
                     let cap_desc = match recorded {
                         Some(rec) if rec > limit => format!("ratchet {rec} (global limit {limit})"),
@@ -714,8 +718,11 @@ pub fn analyze_structure(
     for (path, &recorded) in &ratchet.nesting_depth {
         let current = fns_by_path.get(path).map(|f| f.max_nesting).unwrap_or(0);
         let limit = scfg.max_nesting_depth.unwrap_or(0);
-        if ratchet_check(u32::from(current), u32::from(limit), Some(u32::from(recorded)))
-            == RatchetVerdict::StaleBaseline
+        if ratchet_check(
+            u32::from(current),
+            u32::from(limit),
+            Some(u32::from(recorded)),
+        ) == RatchetVerdict::StaleBaseline
         {
             diagnostics.push(Diagnostic {
                 rule: "TAU-C002".into(),
@@ -746,7 +753,9 @@ pub fn analyze_structure(
             }
             let recorded = ratchet.file_prod_sloc.get(&f.file).copied();
             match ratchet_check(f.prod_sloc, limit, recorded) {
-                RatchetVerdict::Clean | RatchetVerdict::Ratcheted | RatchetVerdict::StaleBaseline => {}
+                RatchetVerdict::Clean
+                | RatchetVerdict::Ratcheted
+                | RatchetVerdict::StaleBaseline => {}
                 RatchetVerdict::ExceededLimit | RatchetVerdict::Regressed => {
                     let cap_desc = match recorded {
                         Some(rec) if rec > limit => format!("ratchet {rec} (global limit {limit})"),

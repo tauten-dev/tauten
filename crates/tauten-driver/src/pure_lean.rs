@@ -45,7 +45,10 @@ pub fn emit_pure_lean<'tcx>(
     );
     let _ = writeln!(out, "  Source crate: `{crate_name}`");
     if predicates_only {
-        let _ = writeln!(out, "  Mode: --predicates-only (*_check, *_requires, *_ensures)");
+        let _ = writeln!(
+            out,
+            "  Mode: --predicates-only (*_check, *_requires, *_ensures)"
+        );
     }
     let _ = writeln!(out, "  Zero monad boilerplate; compiles under bare Lean 4.");
     let _ = writeln!(out, "-/");
@@ -188,14 +191,13 @@ fn is_generated_helper_adt<'tcx>(tcx: TyCtxt<'tcx>, ldid: LocalDefId) -> bool {
     if path.contains("::_#") || path.contains("::__Visitor") || path.contains("::__Field") {
         return true;
     }
-    let ident_span = tcx
-        .def_ident_span(did)
-        .unwrap_or_else(|| tcx.def_span(did));
+    let ident_span = tcx.def_ident_span(did).unwrap_or_else(|| tcx.def_span(did));
     if is_from_macro(ident_span) {
         // Keep `#[tauten::refined]` structs even though they are proc-macro expanded!
-        let is_refined = tcx.get_all_attrs(did).iter().any(|attr| {
-            format!("{attr:?}").contains("tauten::refined")
-        });
+        let is_refined = tcx
+            .get_all_attrs(did)
+            .iter()
+            .any(|attr| format!("{attr:?}").contains("tauten::refined"));
         if !is_refined {
             return true;
         }
@@ -251,15 +253,15 @@ fn clean_fn_name<'tcx>(tcx: TyCtxt<'tcx>, did: DefId) -> String {
 /// Escape Lean 4 reserved keywords and tokens (`#241`, `#245`).
 fn sanitize_lean_ident(name: &str) -> String {
     match name {
-        "at" | "match" | "nomatch" | "where" | "def" | "inductive" | "structure" | "end"
-        | "in" | "let" | "if" | "then" | "else" | "do" | "with" | "by" | "from" | "to"
-        | "open" | "import" | "type" | "Type" | "Prop" | "Sort" | "fun" | "return" | "have"
-        | "show" | "theorem" | "lemma" | "axiom" | "class" | "instance" | "namespace"
-        | "section" | "variable" | "universe" | "deriving" | "private" | "protected"
-        | "partial" | "noncomputable" | "unsafe" | "meta" | "set_option" | "attribute"
-        | "abbrev" | "example" | "macro" | "syntax" | "elab" | "mutual" | "opaque" | "calc"
-        | "infix" | "infixl" | "infixr" | "prefix" | "postfix" | "notation" | "scoped"
-        | "local" | "export" | "extends" | "rec" => format!("{name}_"),
+        "at" | "match" | "nomatch" | "where" | "def" | "inductive" | "structure" | "end" | "in"
+        | "let" | "if" | "then" | "else" | "do" | "with" | "by" | "from" | "to" | "open"
+        | "import" | "type" | "Type" | "Prop" | "Sort" | "fun" | "return" | "have" | "show"
+        | "theorem" | "lemma" | "axiom" | "class" | "instance" | "namespace" | "section"
+        | "variable" | "universe" | "deriving" | "private" | "protected" | "partial"
+        | "noncomputable" | "unsafe" | "meta" | "set_option" | "attribute" | "abbrev"
+        | "example" | "macro" | "syntax" | "elab" | "mutual" | "opaque" | "calc" | "infix"
+        | "infixl" | "infixr" | "prefix" | "postfix" | "notation" | "scoped" | "local"
+        | "export" | "extends" | "rec" => format!("{name}_"),
         other => other.replace('-', "_"),
     }
 }
@@ -808,7 +810,15 @@ fn emit_expr<'tcx>(
             }
         }
         hir::ExprKind::Field(base, ident) => {
-            let b = emit_expr(tcx, typeck, base, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+            let b = emit_expr(
+                tcx,
+                typeck,
+                base,
+                adt_names,
+                fn_names,
+                emitted_fn_dids,
+                depth + 1,
+            )?;
             let raw = ident.as_str();
             let f = if raw.chars().all(|c| c.is_ascii_digit()) {
                 format!("f{raw}")
@@ -823,13 +833,31 @@ fn emit_expr<'tcx>(
             } else {
                 let parts: Option<Vec<String>> = elems
                     .iter()
-                    .map(|e| emit_expr(tcx, typeck, e, adt_names, fn_names, emitted_fn_dids, depth + 1))
+                    .map(|e| {
+                        emit_expr(
+                            tcx,
+                            typeck,
+                            e,
+                            adt_names,
+                            fn_names,
+                            emitted_fn_dids,
+                            depth + 1,
+                        )
+                    })
                     .collect();
                 Some(format!("({})", parts?.join(", ")))
             }
         }
         hir::ExprKind::Unary(op, inner) => {
-            let e = emit_expr(tcx, typeck, inner, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+            let e = emit_expr(
+                tcx,
+                typeck,
+                inner,
+                adt_names,
+                fn_names,
+                emitted_fn_dids,
+                depth + 1,
+            )?;
             match op {
                 hir::UnOp::Not => Some(format!("(! {e})")),
                 hir::UnOp::Neg => Some(format!("(- {e})")),
@@ -837,8 +865,24 @@ fn emit_expr<'tcx>(
             }
         }
         hir::ExprKind::Binary(op, lhs, rhs) => {
-            let l = emit_expr(tcx, typeck, lhs, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
-            let r = emit_expr(tcx, typeck, rhs, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+            let l = emit_expr(
+                tcx,
+                typeck,
+                lhs,
+                adt_names,
+                fn_names,
+                emitted_fn_dids,
+                depth + 1,
+            )?;
+            let r = emit_expr(
+                tcx,
+                typeck,
+                rhs,
+                adt_names,
+                fn_names,
+                emitted_fn_dids,
+                depth + 1,
+            )?;
             let sym = match op.node {
                 hir::BinOpKind::Add => "+",
                 hir::BinOpKind::Sub => "-",
@@ -858,40 +902,118 @@ fn emit_expr<'tcx>(
             Some(format!("({l} {sym} {r})"))
         }
         hir::ExprKind::If(cond, then_e, else_e) => {
-            let c = emit_expr(tcx, typeck, cond, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
-            let t = emit_expr(tcx, typeck, then_e, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
-            let e = emit_expr(tcx, typeck, else_e?, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+            let c = emit_expr(
+                tcx,
+                typeck,
+                cond,
+                adt_names,
+                fn_names,
+                emitted_fn_dids,
+                depth + 1,
+            )?;
+            let t = emit_expr(
+                tcx,
+                typeck,
+                then_e,
+                adt_names,
+                fn_names,
+                emitted_fn_dids,
+                depth + 1,
+            )?;
+            let e = emit_expr(
+                tcx,
+                typeck,
+                else_e?,
+                adt_names,
+                fn_names,
+                emitted_fn_dids,
+                depth + 1,
+            )?;
             Some(format!("(if {c} then {t} else {e})"))
         }
-        hir::ExprKind::Block(block, _) => {
-            emit_block(tcx, typeck, block, adt_names, fn_names, emitted_fn_dids, depth + 1)
-        }
+        hir::ExprKind::Block(block, _) => emit_block(
+            tcx,
+            typeck,
+            block,
+            adt_names,
+            fn_names,
+            emitted_fn_dids,
+            depth + 1,
+        ),
         hir::ExprKind::Break(dest, Some(val))
             if dest
                 .label
                 .is_some_and(|l| l.ident.as_str() == "'__tauten_ensures") =>
         {
-            emit_expr(tcx, typeck, val, adt_names, fn_names, emitted_fn_dids, depth + 1)
+            emit_expr(
+                tcx,
+                typeck,
+                val,
+                adt_names,
+                fn_names,
+                emitted_fn_dids,
+                depth + 1,
+            )
         }
         hir::ExprKind::MethodCall(seg, recv, args, _) => {
-            let r = emit_expr(tcx, typeck, recv, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+            let r = emit_expr(
+                tcx,
+                typeck,
+                recv,
+                adt_names,
+                fn_names,
+                emitted_fn_dids,
+                depth + 1,
+            )?;
             match seg.ident.as_str() {
                 "len" if args.is_empty() => Some(format!("({r}.length)")),
                 "is_empty" if args.is_empty() => Some(format!("({r}.isEmpty)")),
                 "saturating_add" if args.len() == 1 => {
-                    let a = emit_expr(tcx, typeck, &args[0], adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+                    let a = emit_expr(
+                        tcx,
+                        typeck,
+                        &args[0],
+                        adt_names,
+                        fn_names,
+                        emitted_fn_dids,
+                        depth + 1,
+                    )?;
                     Some(format!("({r} + {a})"))
                 }
                 "saturating_sub" if args.len() == 1 => {
-                    let a = emit_expr(tcx, typeck, &args[0], adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+                    let a = emit_expr(
+                        tcx,
+                        typeck,
+                        &args[0],
+                        adt_names,
+                        fn_names,
+                        emitted_fn_dids,
+                        depth + 1,
+                    )?;
                     Some(format!("({r} - {a})"))
                 }
                 "min" if args.len() == 1 => {
-                    let a = emit_expr(tcx, typeck, &args[0], adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+                    let a = emit_expr(
+                        tcx,
+                        typeck,
+                        &args[0],
+                        adt_names,
+                        fn_names,
+                        emitted_fn_dids,
+                        depth + 1,
+                    )?;
                     Some(format!("(min {r} {a})"))
                 }
                 "max" if args.len() == 1 => {
-                    let a = emit_expr(tcx, typeck, &args[0], adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+                    let a = emit_expr(
+                        tcx,
+                        typeck,
+                        &args[0],
+                        adt_names,
+                        fn_names,
+                        emitted_fn_dids,
+                        depth + 1,
+                    )?;
                     Some(format!("(max {r} {a})"))
                 }
                 _ => None,
@@ -913,7 +1035,15 @@ fn emit_expr<'tcx>(
                     let a: Option<Vec<String>> = args
                         .iter()
                         .map(|x| {
-                            emit_expr(tcx, typeck, x, adt_names, fn_names, emitted_fn_dids, depth + 1)
+                            emit_expr(
+                                tcx,
+                                typeck,
+                                x,
+                                adt_names,
+                                fn_names,
+                                emitted_fn_dids,
+                                depth + 1,
+                            )
                         })
                         .collect();
                     let a = a?;
@@ -936,7 +1066,15 @@ fn emit_expr<'tcx>(
                     let a: Option<Vec<String>> = args
                         .iter()
                         .map(|x| {
-                            emit_expr(tcx, typeck, x, adt_names, fn_names, emitted_fn_dids, depth + 1)
+                            emit_expr(
+                                tcx,
+                                typeck,
+                                x,
+                                adt_names,
+                                fn_names,
+                                emitted_fn_dids,
+                                depth + 1,
+                            )
                         })
                         .collect();
                     let a = a?;
@@ -956,7 +1094,15 @@ fn emit_expr<'tcx>(
             let sname = adt_names.get(&did)?;
             let mut assigns = Vec::new();
             for f in fields {
-                let val = emit_expr(tcx, typeck, f.expr, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+                let val = emit_expr(
+                    tcx,
+                    typeck,
+                    f.expr,
+                    adt_names,
+                    fn_names,
+                    emitted_fn_dids,
+                    depth + 1,
+                )?;
                 assigns.push(format!(
                     "{} := {val}",
                     sanitize_lean_ident(f.ident.as_str())
@@ -965,14 +1111,30 @@ fn emit_expr<'tcx>(
             Some(format!("({{ {} }} : {sname})", assigns.join(", ")))
         }
         hir::ExprKind::Match(scrut, arms, _) => {
-            let sc = emit_expr(tcx, typeck, scrut, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+            let sc = emit_expr(
+                tcx,
+                typeck,
+                scrut,
+                adt_names,
+                fn_names,
+                emitted_fn_dids,
+                depth + 1,
+            )?;
             let mut rendered = Vec::new();
             for arm in arms {
                 if arm.guard.is_some() {
                     return None;
                 }
                 let pat = emit_pat(tcx, typeck, arm.pat, adt_names)?;
-                let body = emit_expr(tcx, typeck, arm.body, adt_names, fn_names, emitted_fn_dids, depth + 1)?;
+                let body = emit_expr(
+                    tcx,
+                    typeck,
+                    arm.body,
+                    adt_names,
+                    fn_names,
+                    emitted_fn_dids,
+                    depth + 1,
+                )?;
                 rendered.push(format!("| {pat} => {body}"));
             }
             Some(format!("(match {sc} with {})", rendered.join(" ")))

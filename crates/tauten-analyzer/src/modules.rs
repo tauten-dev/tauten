@@ -85,6 +85,11 @@ impl ModuleRatchet {
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         fs::write(path, text)
     }
+
+    /// Return any entries that grew or were newly added relative to `previous` (`#252`).
+    pub fn check_shrink_from(&self, previous: &Self) -> Vec<String> {
+        crate::check_ratchet_map_shrink("violations", &previous.violations, &self.violations)
+    }
 }
 
 /// Analyze intra-crate module cycles and cross-component dependencies.

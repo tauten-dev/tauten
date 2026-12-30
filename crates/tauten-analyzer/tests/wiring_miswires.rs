@@ -215,10 +215,9 @@ fn ratchet_check_wiring_catches_dead_zero_entries_and_growth() {
     let report = analyze_workspace(&crates, &cfg, Some(&tmp));
     assert!(!report.ok);
     assert!(
-        report
-            .diagnostics
-            .iter()
-            .any(|d| d.rule == "TAU-S050" && d.item == "app::svc::dead" && d.message.contains("stale")),
+        report.diagnostics.iter().any(|d| d.rule == "TAU-S050"
+            && d.item == "app::svc::dead"
+            && d.message.contains("stale")),
         "expected dead `= 0` startup ratchet entry to be flagged stale, got: {:?}",
         report.diagnostics
     );

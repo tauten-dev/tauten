@@ -137,6 +137,79 @@ pub fn is_pure_net_value_type(callee: &str) -> bool {
     false
 }
 
+/// Extract `(type_name, method_name)` for inherent calls under `std::fs::` or
+/// `tokio::fs::`, handling both `std::fs::File::metadata` and
+/// `tokio::fs::file::File::metadata`.
+fn fs_inherent_type_method(callee: &str) -> Option<(&str, &str)> {
+    let rest = callee
+        .strip_prefix("std::fs::")
+        .or_else(|| callee.strip_prefix("tokio::fs::"))?;
+    let (prefix, method) = rest.rsplit_once("::")?;
+    let ty = prefix.rsplit("::").next().unwrap_or(prefix);
+    Some((ty, method))
+}
+
+/// Returns `true` for pure filesystem value accessors and unexecuted option
+/// builders under `std::fs::` / `tokio::fs::` that perform zero syscalls (`#251`).
+pub fn is_pure_fs_value_or_builder(callee: &str) -> bool {
+    let Some((ty, method)) = fs_inherent_type_method(callee) else {
+        return false;
+    };
+    match ty {
+        "Metadata" | "FileType" | "Permissions" | "FileTimes" => true,
+        "DirEntry" => matches!(method, "path" | "file_name"),
+        "OpenOptions" => method != "open",
+        "DirBuilder" => method != "create",
+        "File" => method == "options",
+        _ => false,
+    }
+}
+
+/// Returns `true` for operations on already-open filesystem handles (`File`,
+/// `DirEntry`, `ReadDir`) that perform I/O on an existing handle rather than
+/// opening a new ambient path (`#251`).
+///
+/// These retain their `fs.read` / `fs.write` effect bits in [`classify_callee`]
+/// (so pure components still cannot call `File::sync_all`), while being excluded
+/// from `strict_ambient` (`TAU-S050`) so code operating on a capability-opened
+/// handle is not falsely flagged as ambient authority.
+pub fn is_open_fs_handle_op(callee: &str) -> bool {
+    let Some((ty, method)) = fs_inherent_type_method(callee) else {
+        return false;
+    };
+    match ty {
+        "File" => !matches!(
+            method,
+            "open" | "create" | "create_new" | "open_buffered" | "options"
+        ),
+        "DirEntry" => !matches!(method, "path" | "file_name"),
+        "ReadDir" => true,
+        _ => false,
+    }
+}
+
+/// Returns `true` for `std::path::Path` methods that perform real filesystem
+/// syscalls (`#249`). Pure lexical methods (`join`, `parent`, `file_name`,
+/// `extension`, `display`, etc.) return `false`.
+pub fn is_path_io_method(callee: &str) -> bool {
+    let Some(method) = callee.strip_prefix("std::path::Path::") else {
+        return false;
+    };
+    matches!(
+        method,
+        "exists"
+            | "try_exists"
+            | "is_file"
+            | "is_dir"
+            | "is_symlink"
+            | "metadata"
+            | "symlink_metadata"
+            | "read_dir"
+            | "read_link"
+            | "canonicalize"
+    )
+}
+
 /// Classify direct effect bits for a single canonical callee `DefPath`.
 pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
     let mut mask = 0u32;
@@ -147,8 +220,13 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
         mask |= EFF_FFI | EFF_UNSAFE;
     }
 
-    // Filesystem read / write
-    if callee.starts_with("std::fs::") || callee.starts_with("tokio::fs::") {
+    // Filesystem read / write (excluding pure value accessors/builders `#251`,
+    // and including `std::path::Path` syscall methods `#249`).
+    if is_path_io_method(callee) {
+        mask |= EFF_FS_READ;
+    } else if (callee.starts_with("std::fs::") || callee.starts_with("tokio::fs::"))
+        && !is_pure_fs_value_or_builder(callee)
+    {
         let lower = callee.to_ascii_lowercase();
         if lower.contains("write")
             || lower.contains("create")
@@ -156,14 +234,14 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
             || lower.contains("rename")
             || lower.contains("copy")
             || lower.contains("set_permissions")
+            || lower.contains("set_len")
+            || lower.contains("set_modified")
+            || lower.contains("set_times")
             || lower.contains("hard_link")
             || lower.contains("symlink")
             || lower.contains("truncate")
             || lower.contains("sync_all")
             || lower.contains("sync_data")
-            || lower.contains("openoptions::write")
-            || lower.contains("openoptions::append")
-            || lower.contains("openoptions::create")
         {
             mask |= EFF_FS_WRITE;
         } else {

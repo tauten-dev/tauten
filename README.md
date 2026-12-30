@@ -43,7 +43,7 @@ cargo tauten extract     # Emit compiler-resolved .facts.json Fact Graphs
 | `crates/tauten` | Narrow unforgeable capabilities (`cap`), Lean-proved `Pool<T>`, `Brand<'id>`, `Stamped`/`StateCell`, `Machine`/`Conform`, `durable`, `testing` |
 | `crates/xtask` | Compiled Rust gate & repo checks (zero Python scripts) |
 | `lean/tauten-machine` | Standalone Lean 4 Lake package (`TautenMachine.{Machine,Assumption,Alloc,Total,Calibrate}`) |
-| `proofs/` | Charon/Aeneas extractions, Lean 4 proofs (16 theorems, standard 3 axioms only), and ~20s offline `proofs/gate.sh` |
+| `proofs/` | Charon/Aeneas extractions, Lean 4 proofs (19 theorems, standard 3 axioms only), and ~20s offline `proofs/gate.sh` |
 
 ## Proofs & verification
 
