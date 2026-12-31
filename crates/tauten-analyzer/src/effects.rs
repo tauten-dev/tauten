@@ -5,6 +5,7 @@
 //! fixed-point propagation and component budget checking to the Lean-proved
 //! `tauten-analyzer-kernel`.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
@@ -279,9 +280,25 @@ pub fn split_trait_impl_callee(callee: &str) -> Option<(&str, &str, &str)> {
     Some((self_ty, trait_path, method))
 }
 
+/// Normalize a `rustc` inherent-impl MIR path such as
+/// `rustix::fs::constants::<impl rustix::fs::FileType>::is_file` or
+/// `rustix::fs::xattr::_::<impl rustix::fs::XattrFlags>::empty` into its clean
+/// canonical path `rustix::fs::FileType::is_file` / `rustix::fs::XattrFlags::empty` (`#258`).
+pub fn strip_inherent_impl_wrapper(callee: &str) -> Cow<'_, str> {
+    if let Some(start) = callee.find("<impl ")
+        && let Some(end_rel) = callee[start..].rfind(">::")
+    {
+        let inner_ty = callee[start + 6..start + end_rel].trim();
+        let method = &callee[start + end_rel + 3..];
+        let clean_ty = inner_ty.split('<').next().unwrap_or(inner_ty).trim();
+        return Cow::Owned(format!("{clean_ty}::{method}"));
+    }
+    Cow::Borrowed(callee)
+}
+
 /// Match `callee` (and its normalized `TraitPath::method`, if a `<Self as Trait>::method`
-/// call) against `[effects.extern]` rules in `config`, choosing the most specific
-/// match (`#256`).
+/// call, or stripped `<impl T>::method`) against `[effects.extern]` rules in `config`,
+/// choosing the most specific match (`#256`, `#258`).
 pub fn match_extern_rule<'a>(
     callee: &str,
     config: &'a V2Config,
@@ -289,10 +306,19 @@ pub fn match_extern_rule<'a>(
     if config.effects.extern_rules.is_empty() {
         return None;
     }
+    let stripped = strip_inherent_impl_wrapper(callee);
     let normalized_trait = split_trait_impl_callee(callee).map(|(_, tr, m)| format!("{tr}::{m}"));
     let mut best: Option<(&'a str, &'a ExternEffectRule, usize, u8)> = None;
     for (pat, rule) in &config.effects.extern_rules {
         let mut candidate = match_callee_pattern(callee, pat);
+        if stripped.as_ref() != callee
+            && let Some(m) = match_callee_pattern(stripped.as_ref(), pat)
+        {
+            candidate = match candidate {
+                None => Some(m),
+                Some(prev) => Some(prev.max(m)),
+            };
+        }
         if let Some(ref norm) = normalized_trait
             && let Some(m) = match_callee_pattern(norm, pat)
         {
@@ -359,20 +385,26 @@ fn is_pure_std_os_net_value_type(callee: &str) -> bool {
 }
 
 /// Returns `true` for pure value/bitflag/errno/fd-projection calls inside
-/// `rustix::*` and `nix::*` that perform zero syscalls (`#256`).
+/// `rustix::*` and `nix::*` that perform zero syscalls (`#256`, `#258`).
 pub fn is_pure_syscall_crate_value(callee: &str) -> bool {
+    let norm = strip_inherent_impl_wrapper(callee);
+    let callee = norm.as_ref();
     let is_rustix = callee.starts_with("rustix::");
     let is_nix = callee.starts_with("nix::");
     if !is_rustix && !is_nix {
         return false;
     }
     let parts: Vec<&str> = callee.split("::").collect();
-    // Match `rustix::io::errno::Errno::*`, `rustix::fs::OFlags::*`, etc.
-    for &seg in parts.iter().rev().skip(1) {
+    // Match `rustix::io::errno::Errno::*`, `rustix::fs::OFlags::*`,
+    // `rustix::fs::FileType::*`, `rustix::fs::XattrFlags::*`, etc.
+    for &raw_seg in parts.iter().rev().skip(1) {
+        let seg = raw_seg.trim_end_matches('>');
+        let seg = seg.split('<').next().unwrap_or(seg);
         if matches!(
             seg,
             "Errno"
                 | "Mode"
+                | "RawMode"
                 | "OFlags"
                 | "OFlag"
                 | "AtFlags"
@@ -431,6 +463,8 @@ pub fn is_pure_syscall_crate_value(callee: &str) -> bool {
                 | "UnixAddr"
                 | "TimeSpec"
                 | "TimeVal"
+                | "Dev"
+                | "FcntlArg"
                 | "errno"
         ) || seg.ends_with("Flags")
             || seg.ends_with("Flag")
@@ -439,9 +473,11 @@ pub fn is_pure_syscall_crate_value(callee: &str) -> bool {
         }
     }
     if parts.len() >= 2 {
-        let ty = parts[parts.len() - 2];
+        let ty = parts[parts.len() - 2].trim_end_matches('>');
         let method = parts[parts.len() - 1];
-        if ty == "DirEntry" && matches!(method, "file_name" | "file_type" | "ino" | "ino64") {
+        if matches!(ty, "DirEntry" | "RawDirEntry")
+            && matches!(method, "file_name" | "file_type" | "ino" | "ino64")
+        {
             return true;
         }
         if matches!(ty, "AsFd" | "AsRawFd" | "IntoRawFd") {
@@ -451,9 +487,43 @@ pub fn is_pure_syscall_crate_value(callee: &str) -> bool {
     false
 }
 
-/// Classify a `rustix::*` or `nix::*` syscall callee into effect bits (`#256`).
+/// Read-only process identity / environment metadata queries (`#258.3`) that
+/// belong under `EFF_ENV` rather than `EFF_PROCESS` (spawning/signaling).
+pub fn is_readonly_process_identity_method(method: &str) -> bool {
+    matches!(
+        method,
+        "getuid"
+            | "geteuid"
+            | "getgid"
+            | "getegid"
+            | "getpid"
+            | "getppid"
+            | "getpgrp"
+            | "getpgid"
+            | "getsid"
+            | "getgroups"
+            | "getresuid"
+            | "getresgid"
+            | "gettid"
+            | "uname"
+            | "sysinfo"
+    )
+}
+
+/// Classify a `rustix::*` or `nix::*` syscall callee into effect bits (`#256`, `#258`).
 fn classify_syscall_crate(callee: &str) -> u32 {
     if is_pure_syscall_crate_value(callee) {
+        return 0;
+    }
+    // Synthetic ambient markers emitted by `extract.rs` for `CWD` / absolute `*at` paths;
+    // the `*at` call itself already supplies `EFF_FS_READ` / `EFF_FS_WRITE` (`#258`).
+    if matches!(
+        callee,
+        "rustix::fs::CWD"
+            | "rustix::fs::cwd::cwd"
+            | "rustix::fs::cwd"
+            | "rustix::fs::at_absolute_path"
+    ) {
         return 0;
     }
     let lower = callee.to_ascii_lowercase();
@@ -510,11 +580,20 @@ fn classify_syscall_crate(callee: &str) -> u32 {
             "thread" => {
                 if method.contains("sleep") {
                     EFF_CLOCK
+                } else if is_readonly_process_identity_method(method) {
+                    EFF_ENV
                 } else {
                     EFF_PROCESS
                 }
             }
-            "process" | "system" | "pty" | "termios" | "mm" | "stdio" | "runtime" => EFF_PROCESS,
+            "process" | "system" => {
+                if is_readonly_process_identity_method(method) {
+                    EFF_ENV
+                } else {
+                    EFF_PROCESS
+                }
+            }
+            "pty" | "termios" | "mm" | "stdio" | "runtime" => EFF_PROCESS,
             _ => 0,
         };
     }
@@ -567,7 +646,13 @@ fn classify_syscall_crate(callee: &str) -> u32 {
             if is_write_like(method) || matches!(method, "chdir" | "fchdir" | "chroot") {
                 return EFF_FS_WRITE;
             }
+            if is_readonly_process_identity_method(method) {
+                return EFF_ENV;
+            }
             return EFF_PROCESS;
+        }
+        if rest.starts_with("sys::utsname::") {
+            return EFF_ENV;
         }
         if rest.starts_with("sys::signal::")
             || rest.starts_with("sys::wait::")
@@ -575,7 +660,6 @@ fn classify_syscall_crate(callee: &str) -> u32 {
             || rest.starts_with("sys::ptrace::")
             || rest.starts_with("sys::reboot::")
             || rest.starts_with("sys::resource::")
-            || rest.starts_with("sys::utsname::")
             || rest.starts_with("pty::")
             || rest.starts_with("sched::")
         {
@@ -623,7 +707,7 @@ fn classify_std_os_callee(callee: &str) -> u32 {
         return EFF_NET;
     }
     if callee == "std::os::unix::process::parent_id" {
-        return EFF_PROCESS;
+        return EFF_ENV;
     }
     if callee.starts_with("std::os::fd::") {
         let method = callee.rsplit("::").next().unwrap_or(callee);
@@ -710,6 +794,10 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
         return mask;
     }
 
+    // Normalize inherent-impl MIR paths like `rustix::fs::constants::<impl rustix::fs::FileType>::is_file` (`#258`).
+    let norm = strip_inherent_impl_wrapper(callee);
+    let callee = norm.as_ref();
+
     // `std::os::*` extension traits & OS-specific syscalls (`#256`).
     if callee.starts_with("std::os::") {
         mask |= classify_std_os_callee(callee);
@@ -789,8 +877,11 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
         mask |= EFF_CLOCK;
     }
 
-    // Process environment & args
-    if callee.starts_with("std::env::") || callee.starts_with("dotenvy::") {
+    // Process environment, args & read-only process identity (`#258.3`)
+    if callee.starts_with("std::env::")
+        || callee == "std::process::id"
+        || callee.starts_with("dotenvy::")
+    {
         mask |= EFF_ENV;
     }
 

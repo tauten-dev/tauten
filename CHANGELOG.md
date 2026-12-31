@@ -1,5 +1,45 @@
 # Changelog
 
+## 2.5.0 — 2026-12-31
+
+Permission-preserving staged writes, `<impl T>` value-type normalization, descriptor-relative `*at` vs. `CWD`/absolute-path ambient detection, and read-only process identity under `env` (Closes #257, #258):
+
+- **Preserve permissions on `WriteDir::stage` / `WriteDir::write` & explicit mode controls** (#257):
+  - When replacing an existing regular file (checked via `lstat` / `symlink_metadata`,
+    never following symlinks), `WriteDir::stage` creates the staged temp file
+    with mode `0o600` on Unix (zero wider-permission window), applies the target
+    file's existing `Permissions` on the open handle before `sync_all()` and
+    atomic `rename`, and leaves brand-new files and symlink replacements with
+    standard umask-respecting defaults.
+  - Added `WriteDir::stage_with_permissions(rel, bytes, perms)` (always creating
+    as `0o600` on Unix first before applying `perms`) and
+    `StagedWrite::set_permissions(&self, perms)` for callers setting explicit
+    modes before `commit()`.
+- **Global `<impl T>` MIR path normalization for pure value & `bitflags!` types** (#258):
+  - Added `strip_inherent_impl_wrapper` across `effects.rs` and `startup.rs` so
+    `rustc` inherent-impl paths such as
+    `rustix::fs::constants::<impl rustix::fs::FileType>::is_file` and
+    `rustix::fs::xattr::_::<impl rustix::fs::XattrFlags>::empty` normalize to
+    `rustix::fs::FileType::is_file` / `rustix::fs::XattrFlags::empty` and stay
+    pure (`0` effects, non-ambient).
+- **Held-descriptor `*at` calls vs. ambient `CWD` / absolute paths** (#258):
+  - Descriptor-relative `*at` calls (`openat`, `statat`, `statx`, `mkdirat`,
+    `unlinkat`, `renameat`, `renameat_with`, `linkat`, `symlinkat`,
+    `readlinkat`, `chmodat`, `chownat`, `utimensat`, `accessat`, `faccessat`,
+    `mknodat`, `mkfifoat`, `fstatat`, `fchmodat`, `fchownat`) keep their
+    `fs.read` / `fs.write` effects in `TAU-E001` and are no longer flagged as
+    ambient by themselves in `TAU-S050`.
+  - `tauten-driver` detects any use of `CWD` / `AT_FDCWD` (both unevaluated
+    constants and const-evaluated negative `BorrowedFd` scalars) and `*at`
+    calls passing an absolute literal path starting with `/`, flagging those
+    under `TAU-S050` outside `#[tauten::startup]`.
+- **Read-only process identity under `env`** (#258):
+  - Reclassified read-only identity/info calls (`geteuid`, `getuid`, `getegid`,
+    `getgid`, `getpid`, `getppid`, `getpgrp`, `getsid`, `getgroups`,
+    `getresuid`, `getresgid`, `uname`, `std::process::id`,
+    `std::os::unix::process::parent_id`) from `process` to `env` while keeping
+    them ambient under `strict_ambient` (`TAU-S050`).
+
 ## 2.4.0 — 2026-12-30
 
 Symlink-safe capability confinement, startup-minted `ReadStream` for pipes/stdin/`/dev/fd`, `rustix`/`nix`/`std::os`/trait-impl/`InlineAsm` effects soundness, declarative `[effects.extern]`, and interior-mutability filtering in `ADV-PURE-LEAN` (Closes #255, #256):

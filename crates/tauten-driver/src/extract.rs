@@ -6,9 +6,9 @@ use rustc_hir::def_id::{DefId, LOCAL_CRATE, LocalDefId};
 use rustc_hir::intravisit as hir_visit;
 use rustc_middle::mir::visit::Visitor;
 use rustc_middle::mir::{
-    AggregateKind, BasicBlock, Body, CastKind, Local, Location, Operand, Place, ProjectionElem,
-    Rvalue, Statement, StatementKind, Terminator, TerminatorKind, UnwindAction,
-    VarDebugInfoContents,
+    AggregateKind, BasicBlock, Body, CastKind, Const, ConstOperand, Local, Location, Operand,
+    Place, ProjectionElem, Rvalue, Statement, StatementKind, Terminator, TerminatorKind,
+    UnwindAction, VarDebugInfoContents,
 };
 use rustc_middle::ty::adjustment::PointerCoercion;
 use rustc_middle::ty::{self, Ty, TyCtxt, TyKind};
@@ -165,6 +165,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
             typing_env,
             parent_def_path: &def_path,
             local_names: build_local_names(&body),
+            abs_str_locals: collect_abs_path_literal_locals(&body),
             moved_ok_locals,
             allows_user_unsafe,
             in_serialization_impl,
@@ -513,6 +514,7 @@ struct BodyCollector<'a, 'tcx> {
     typing_env: ty::TypingEnv<'tcx>,
     parent_def_path: &'a str,
     local_names: BTreeMap<Local, String>,
+    abs_str_locals: BTreeSet<Local>,
     moved_ok_locals: BTreeSet<Local>,
     allows_user_unsafe: bool,
     in_serialization_impl: bool,
@@ -673,6 +675,61 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
         self.super_place(place, context, location);
     }
 
+    fn visit_const_operand(&mut self, constant: &ConstOperand<'tcx>, location: Location) {
+        let span = self.body.source_info(location).span;
+        let is_borrowed_fd = type_ref(self.tcx, constant.ty())
+            .adt_paths
+            .iter()
+            .any(|p| p.ends_with("::BorrowedFd"));
+        let is_cwd = match constant.const_ {
+            Const::Unevaluated(uv, _) => {
+                let p = canonical_def_path(self.tcx, uv.def);
+                if (p.starts_with("rustix::") && p.ends_with("::CWD")) || p.ends_with("::AT_FDCWD")
+                {
+                    true
+                } else if is_borrowed_fd
+                    && let Ok(val) = self.tcx.const_eval_resolve(self.typing_env, uv, span)
+                    && let Some(si) = val.try_to_scalar_int()
+                {
+                    // `AT_FDCWD` is `-100` on Linux and `-2` on macOS/BSD; valid fds are >= 0 (`#258.1`).
+                    let raw = si.to_bits_unchecked() as i32;
+                    raw == -100 || raw == -2
+                } else {
+                    false
+                }
+            }
+            Const::Val(_, _) => {
+                if is_borrowed_fd && let Some(si) = constant.const_.try_to_scalar_int() {
+                    let raw = si.to_bits_unchecked() as i32;
+                    raw == -100 || raw == -2
+                } else {
+                    false
+                }
+            }
+            Const::Ty(_, _) => false,
+        };
+        if is_cwd {
+            let from_macro = is_call_from_macro_expansion(self.tcx, span);
+            let call_span = span_of(self.tcx, span.source_callsite());
+            if !self
+                .calls
+                .iter()
+                .any(|c| c.callee == "rustix::fs::CWD" && c.span == call_span)
+            {
+                self.calls.push(CallEdge {
+                    callee: "rustix::fs::CWD".into(),
+                    callee_crate: "rustix".into(),
+                    kind: CallKind::Direct,
+                    is_dyn_dispatch: false,
+                    is_unsafe: false,
+                    from_macro_expansion: from_macro,
+                    span: call_span,
+                });
+            }
+        }
+        self.super_const_operand(constant, location);
+    }
+
     fn visit_terminator(&mut self, terminator: &Terminator<'tcx>, location: Location) {
         let span = terminator.source_info.span;
 
@@ -765,6 +822,23 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
 
                         let from_macro = is_call_from_macro_expansion(self.tcx, span);
                         let call_span = span_of(self.tcx, span.source_callsite());
+
+                        // Flag `*at` calls given an absolute path literal starting with `/` (`#258.1`).
+                        if is_at_fs_callee(&callee)
+                            && call_args.iter().any(|arg| {
+                                operand_is_abs_path_literal(&arg.node, &self.abs_str_locals)
+                            })
+                        {
+                            self.calls.push(CallEdge {
+                                callee: "rustix::fs::at_absolute_path".into(),
+                                callee_crate: "rustix".into(),
+                                kind: CallKind::Direct,
+                                is_dyn_dispatch: false,
+                                is_unsafe: false,
+                                from_macro_expansion: from_macro,
+                                span: call_span.clone(),
+                            });
+                        }
 
                         if !self.in_serialization_impl
                             && !from_macro
@@ -1073,6 +1147,70 @@ fn drop_type_ref<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> TypeRef {
         is_raw_ptr: false,
         is_fn_ptr: false,
         is_dyn_trait: find_dyn_trait(ty).is_some(),
+    }
+}
+
+fn is_at_fs_callee(callee: &str) -> bool {
+    if !callee.starts_with("rustix::fs::") && !callee.starts_with("nix::") {
+        return false;
+    }
+    let method = callee.rsplit("::").next().unwrap_or(callee);
+    matches!(
+        method,
+        "openat"
+            | "openat2"
+            | "statat"
+            | "statx"
+            | "mkdirat"
+            | "unlinkat"
+            | "renameat"
+            | "renameat_with"
+            | "linkat"
+            | "symlinkat"
+            | "readlinkat"
+            | "chmodat"
+            | "chownat"
+            | "utimensat"
+            | "accessat"
+            | "faccessat"
+            | "mknodat"
+            | "mkfifoat"
+            | "fstatat"
+            | "fchmodat"
+            | "fchownat"
+    )
+}
+
+fn const_is_abs_path_literal<'tcx>(c: &Const<'tcx>) -> bool {
+    let rendered = format!("{c}");
+    rendered.starts_with("\"/") || rendered.starts_with("c\"/") || rendered.starts_with("b\"/")
+}
+
+fn collect_abs_path_literal_locals<'tcx>(body: &Body<'tcx>) -> BTreeSet<Local> {
+    let mut abs_locals = BTreeSet::new();
+    for bb_data in body.basic_blocks.iter() {
+        for stmt in &bb_data.statements {
+            if let StatementKind::Assign(assign) = &stmt.kind {
+                let (place, rvalue) = &**assign;
+                if place.projection.is_empty()
+                    && let Rvalue::Use(op, _) = rvalue
+                    && operand_is_abs_path_literal(op, &abs_locals)
+                {
+                    abs_locals.insert(place.local);
+                }
+            }
+        }
+    }
+    abs_locals
+}
+
+fn operand_is_abs_path_literal<'tcx>(op: &Operand<'tcx>, abs_locals: &BTreeSet<Local>) -> bool {
+    match op {
+        Operand::Constant(c) => const_is_abs_path_literal(&c.const_),
+        Operand::Copy(p) | Operand::Move(p) => {
+            p.projection.is_empty() && abs_locals.contains(&p.local)
+        }
+        _ => false,
     }
 }
 

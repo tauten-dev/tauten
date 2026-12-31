@@ -26,7 +26,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 #[cfg(unix)]
-use std::os::unix::fs::MetadataExt as _;
+use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
 
 use crate::durable::{PublishStorage, StorageError};
 
@@ -305,6 +305,21 @@ impl StagedWrite {
         &self.target_path
     }
 
+    /// Set explicit permissions on the staged temporary file before
+    /// [`StagedWrite::commit`] / [`WriteDir::commit_all`] (`#257`).
+    ///
+    /// Fails with `io::ErrorKind::InvalidInput` if already committed.
+    pub fn set_permissions(&self, perms: fs::Permissions) -> Result<(), CapError> {
+        if self.committed {
+            return Err(CapError::Io {
+                kind: io::ErrorKind::InvalidInput,
+                message: "cannot set permissions on an already-committed StagedWrite".into(),
+            });
+        }
+        fs::set_permissions(&self.temp_path, perms)?;
+        Ok(())
+    }
+
     /// Atomically publish this staged file (rename into place, then `fsync` parent directory).
     pub fn commit(mut self) -> Result<(), CapError> {
         self.rename_into_place()?;
@@ -541,12 +556,18 @@ impl WriteDir {
     }
 
     /// Stage `bytes` into a freshly created, `fsync`'d temporary file beside
-    /// `rel` inside `self.root` (`#247`, `#248`, `#255`).
+    /// `rel` inside `self.root` (`#247`, `#248`, `#255`, `#257`).
     ///
     /// Confines the parent directory and replaces the final directory entry
     /// without following a symlink at the final component (so in-tree,
     /// dangling, escaping, and symlink-to-directory entries are atomically
     /// replaced while real directories are rejected with `IsADirectory`).
+    ///
+    /// When replacing an existing regular file (never following symlinks), the
+    /// staged file is created with mode `0o600` on Unix and inherits the
+    /// existing file's [`fs::Permissions`] before `sync_all` and `rename` so
+    /// private files never leak wider permissions (`#257`). Brand-new files and
+    /// symlink replacements use standard umask-respecting creation defaults.
     ///
     /// Call [`StagedWrite::commit`] for a single file or [`WriteDir::commit_all`]
     /// to stage and sync an entire batch before the first rename.
@@ -555,7 +576,31 @@ impl WriteDir {
         rel: impl AsRef<Path>,
         bytes: impl AsRef<[u8]>,
     ) -> Result<StagedWrite, CapError> {
-        let (parent_dir, entry_name) = resolve_confined_entry(&self.root, rel.as_ref())?;
+        self.stage_inner(rel.as_ref(), bytes.as_ref(), None)
+    }
+
+    /// Like [`WriteDir::stage`], but applies explicit `perms` to the staged
+    /// file before `sync_all` and `rename` (`#257`).
+    ///
+    /// On Unix, the temporary file is created with mode `0o600` first so there
+    /// is never a wider-permission exposure window while writing (even for a
+    /// brand-new private file).
+    pub fn stage_with_permissions(
+        &self,
+        rel: impl AsRef<Path>,
+        bytes: impl AsRef<[u8]>,
+        perms: fs::Permissions,
+    ) -> Result<StagedWrite, CapError> {
+        self.stage_inner(rel.as_ref(), bytes.as_ref(), Some(perms))
+    }
+
+    fn stage_inner(
+        &self,
+        rel: &Path,
+        bytes: &[u8],
+        explicit_perms: Option<fs::Permissions>,
+    ) -> Result<StagedWrite, CapError> {
+        let (parent_dir, entry_name) = resolve_confined_entry(&self.root, rel)?;
         let parent_dir = ensure_confined_parent_dir(&self.root, &parent_dir)?;
         let target = parent_dir.join(&entry_name);
         if is_real_dir(&target) {
@@ -568,17 +613,31 @@ impl WriteDir {
             });
         }
 
+        // Preserve permissions of an existing regular file (via `lstat`, never
+        // following symlinks so we never copy a symlink's `0777` mode, `#257`).
+        let target_perms = match explicit_perms {
+            Some(p) => Some(p),
+            None => fs::symlink_metadata(&target)
+                .ok()
+                .filter(|m| m.file_type().is_file())
+                .map(|m| m.permissions()),
+        };
+
         let pid = std::process::id();
         let (mut file, temp_path) = {
             let mut created = None;
             for _ in 0..64 {
                 let seq = STAGE_COUNTER.fetch_add(1, Ordering::Relaxed);
                 let candidate = parent_dir.join(format!(".tauten-stage-{pid}-{seq}.tmp"));
-                match OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(&candidate)
-                {
+                let mut opts = OpenOptions::new();
+                opts.write(true).create_new(true);
+                #[cfg(unix)]
+                if target_perms.is_some() {
+                    // Create privately first so private targets or explicit modes
+                    // never have a world-readable window while writing (`#257`).
+                    opts.mode(0o600);
+                }
+                match opts.open(&candidate) {
                     Ok(f) => {
                         created = Some((f, candidate));
                         break;
@@ -593,10 +652,13 @@ impl WriteDir {
             })?
         };
 
-        if let Err(e) = file
-            .write_all(bytes.as_ref())
-            .and_then(|()| file.sync_all())
-        {
+        let write_res = file.write_all(bytes).and_then(|()| {
+            if let Some(perms) = target_perms {
+                file.set_permissions(perms)?;
+            }
+            file.sync_all()
+        });
+        if let Err(e) = write_res {
             drop(file);
             let _ = fs::remove_file(&temp_path);
             return Err(CapError::from(e));
@@ -1480,6 +1542,67 @@ mod tests {
                 handle.join().unwrap();
             }
         }
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn staged_write_preserves_existing_permissions_and_supports_explicit_mode() {
+        use std::os::unix::fs::{PermissionsExt as _, symlink};
+
+        let base = std::env::temp_dir().join(format!("tauten-perms-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let wd = WriteDir::open(&base).unwrap();
+
+        // 1. Existing 0o600 private file keeps 0o600 after WriteDir::write (#257).
+        let secret = base.join("secret.md");
+        fs::write(&secret, b"old-secret").unwrap();
+        fs::set_permissions(&secret, fs::Permissions::from_mode(0o600)).unwrap();
+        wd.write("secret.md", b"new-secret").unwrap();
+        let mode = fs::symlink_metadata(&secret).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "0600 file must preserve its mode");
+        assert_eq!(wd.read("secret.md").unwrap(), b"new-secret");
+
+        // 2. Existing 0o755 executable file keeps 0o755 after WriteDir::write (#257).
+        let script = base.join("run.sh");
+        fs::write(&script, b"#!/bin/sh\necho old\n").unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        wd.write("run.sh", b"#!/bin/sh\necho new\n").unwrap();
+        let mode = fs::symlink_metadata(&script).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o755, "0755 file must preserve executable bits");
+
+        // 3. Replacing a symlink must NOT copy symlink's 0o777 mode (#257).
+        symlink("secret.md", base.join("link.md")).unwrap();
+        wd.write("link.md", b"plain").unwrap();
+        let link_meta = fs::symlink_metadata(base.join("link.md")).unwrap();
+        assert!(!link_meta.file_type().is_symlink());
+        assert_ne!(link_meta.permissions().mode() & 0o777, 0o777);
+
+        // 4. `stage_with_permissions` creates a brand-new 0o600 file cleanly (#257).
+        wd.stage_with_permissions("brand_new.key", b"k", fs::Permissions::from_mode(0o600))
+            .unwrap()
+            .commit()
+            .unwrap();
+        let new_mode = fs::symlink_metadata(base.join("brand_new.key"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(new_mode, 0o600);
+
+        // 5. `StagedWrite::set_permissions` applies explicit mode before commit (#257).
+        let staged = wd.stage("tool.sh", b"#!/bin/sh\n").unwrap();
+        staged
+            .set_permissions(fs::Permissions::from_mode(0o755))
+            .unwrap();
+        staged.commit().unwrap();
+        let tool_mode = fs::symlink_metadata(base.join("tool.sh"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(tool_mode, 0o755);
 
         let _ = fs::remove_dir_all(&base);
     }

@@ -22,7 +22,8 @@ use tauten_facts::{CrateFacts, SourceSpan};
 use crate::config::V2Config;
 use crate::effects::{
     is_open_fs_handle_op, is_path_io_method, is_pure_fs_value_or_builder, is_pure_net_value_type,
-    is_pure_syscall_crate_value, match_extern_rule,
+    is_pure_syscall_crate_value, is_readonly_process_identity_method, match_extern_rule,
+    strip_inherent_impl_wrapper,
 };
 use crate::{ClaimBasis, Diagnostic, Severity};
 
@@ -182,12 +183,29 @@ fn is_ambient_std_os_call(callee: &str) -> bool {
 }
 
 fn is_ambient_syscall_crate_call(callee: &str) -> bool {
+    let norm = strip_inherent_impl_wrapper(callee);
+    let callee = norm.as_ref();
     if is_pure_syscall_crate_value(callee) {
         return false;
     }
+    // Explicit ambient markers emitted by `extract.rs` for `CWD` / `AT_FDCWD`
+    // and absolute literal paths passed to `*at` calls (`#258.1`).
+    if matches!(
+        callee,
+        "rustix::fs::CWD"
+            | "rustix::fs::cwd::cwd"
+            | "rustix::fs::cwd"
+            | "rustix::fs::at_absolute_path"
+    ) {
+        return true;
+    }
     let lower = callee.to_ascii_lowercase();
     let method = lower.rsplit("::").next().unwrap_or(&lower);
-    let is_fd_only_fs = |m: &str| {
+    // Descriptor-relative `*at` calls and fd-only calls operate on an already-held
+    // directory/file descriptor (a capability, not an ambient source, `#251`, `#258.1`).
+    // Ambient `openat(CWD, ...)` and `openat(dir, "/abs", ...)` are caught via
+    // `rustix::fs::CWD` / `rustix::fs::at_absolute_path` emitted by `tauten-driver`.
+    let is_fd_or_dirfd_fs = |m: &str| {
         matches!(
             m,
             "fsync"
@@ -205,18 +223,40 @@ fn is_ambient_syscall_crate_call(callee: &str) -> bool {
                 | "fallocate"
                 | "fadvise"
                 | "read_from"
+                | "new"
                 | "next"
                 | "fgetxattr"
                 | "fsetxattr"
                 | "flistxattr"
                 | "fremovexattr"
+                | "openat"
+                | "openat2"
+                | "statat"
+                | "statx"
+                | "mkdirat"
+                | "unlinkat"
+                | "renameat"
+                | "renameat_with"
+                | "linkat"
+                | "symlinkat"
+                | "readlinkat"
+                | "chmodat"
+                | "chownat"
+                | "utimensat"
+                | "accessat"
+                | "faccessat"
+                | "mknodat"
+                | "mkfifoat"
+                | "fstatat"
+                | "fchmodat"
+                | "fchownat"
         ) || m.starts_with("fcntl_")
     };
 
     if let Some(rest) = callee.strip_prefix("rustix::") {
         let sub = rest.split("::").next().unwrap_or(rest);
         return match sub {
-            "fs" => !is_fd_only_fs(method),
+            "fs" => !is_fd_or_dirfd_fs(method),
             "mount" | "time" | "process" | "system" | "rand" | "pty" => true,
             "net" => {
                 method.starts_with("socket")
@@ -243,43 +283,42 @@ fn is_ambient_syscall_crate_call(callee: &str) -> bool {
                 || method.starts_with("bind");
         }
         if rest.starts_with("fcntl::") || rest.starts_with("sys::stat::") {
-            return !is_fd_only_fs(method) && !matches!(method, "fcntl" | "flock");
+            return !is_fd_or_dirfd_fs(method) && !matches!(method, "fcntl" | "flock");
         }
         if rest.starts_with("unistd::") {
-            return !matches!(
-                method,
-                "read"
-                    | "pread"
-                    | "write"
-                    | "pwrite"
-                    | "lseek"
-                    | "lseek64"
-                    | "dup"
-                    | "dup2"
-                    | "dup3"
-                    | "pipe"
-                    | "pipe2"
-                    | "close"
-                    | "fsync"
-                    | "fdatasync"
-                    | "ftruncate"
-                    | "fchown"
-                    | "fchdir"
-                    | "fpathconf"
-                    | "isatty"
-            );
+            return !is_fd_or_dirfd_fs(method)
+                && !matches!(
+                    method,
+                    "read"
+                        | "pread"
+                        | "write"
+                        | "pwrite"
+                        | "lseek"
+                        | "lseek64"
+                        | "dup"
+                        | "dup2"
+                        | "dup3"
+                        | "pipe"
+                        | "pipe2"
+                        | "close"
+                        | "fchdir"
+                        | "fpathconf"
+                        | "isatty"
+                );
         }
     }
     false
 }
 
 /// Returns `true` for raw ambient I/O / clock / env / process calls (`#243`,
-/// `#249`, `#251`, `#256`), explicitly excluding:
+/// `#249`, `#251`, `#256`, `#258`), explicitly excluding:
 /// - pure `std::net` / `core::net` value types (`IpAddr`, `SocketAddr`, `#243`),
 /// - pure `std::fs` / `tokio::fs` value accessors and unexecuted builders
 ///   (`Metadata::*`, `FileType::*`, `Permissions::*`, `OpenOptions::read`, `#251`),
-/// - operations on already-open `File` / `DirEntry` / `ReadDir` / fd handles (`#251`).
+/// - operations on already-open `File` / `DirEntry` / `ReadDir` / fd / dirfd `*at` handles (`#251`, `#258`).
 pub fn is_ambient_authority(callee: &str) -> bool {
+    let norm = strip_inherent_impl_wrapper(callee);
+    let callee = norm.as_ref();
     if is_pure_net_value_type(callee)
         || is_pure_fs_value_or_builder(callee)
         || is_open_fs_handle_op(callee)
@@ -303,8 +342,24 @@ pub fn is_ambient_authority_with_config(callee: &str, config: &V2Config) -> bool
     is_ambient_authority(callee)
 }
 
-/// Suggest the concrete `tauten::cap` replacement for an ambient call (`#244`, `#249`, `#255`, `#256`).
+/// Suggest the concrete `tauten::cap` replacement for an ambient call (`#244`, `#249`, `#255`, `#256`, `#258`).
 pub fn suggest_capability_for(callee: &str) -> &'static str {
+    if matches!(
+        callee,
+        "rustix::fs::CWD" | "rustix::fs::cwd::cwd" | "rustix::fs::cwd"
+    ) {
+        return "open the root directory once in `#[tauten::startup]` and pass `BorrowedFd` (or `tauten::cap::{ReadDir, WriteDir}`)";
+    }
+    if callee == "rustix::fs::at_absolute_path" {
+        return "pass a relative path under the held directory descriptor instead of an absolute `/...` path";
+    }
+    let method = callee.rsplit("::").next().unwrap_or(callee);
+    if is_readonly_process_identity_method(method)
+        || callee == "std::os::unix::process::parent_id"
+        || callee == "std::process::id"
+    {
+        return "read process/user identity once in `#[tauten::startup]` and pass typed values";
+    }
     if is_path_io_method(callee) {
         "tauten::cap::ReadDir (exists/metadata/resolve)"
     } else if callee == "std::fs::File::open" || callee.ends_with("::File::open") {

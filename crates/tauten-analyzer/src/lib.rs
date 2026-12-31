@@ -1617,7 +1617,16 @@ mod tests {
         );
         assert_eq!(
             effects::classify_callee("rustix::process::id::geteuid", CallKind::Direct, false),
-            effects::EFF_PROCESS
+            effects::EFF_ENV,
+            "geteuid is read-only process identity -> env (#258.3)"
+        );
+        assert_eq!(
+            effects::classify_callee("std::process::id", CallKind::Direct, false),
+            effects::EFF_ENV
+        );
+        assert_eq!(
+            effects::classify_callee("std::os::unix::process::parent_id", CallKind::Direct, false),
+            effects::EFF_ENV
         );
         assert_eq!(
             effects::classify_callee("rustix::fs::OFlags::empty", CallKind::Direct, false),
@@ -1625,8 +1634,26 @@ mod tests {
             "rustix bitflags must remain pure"
         );
         assert_eq!(
+            effects::classify_callee(
+                "rustix::fs::constants::<impl rustix::fs::FileType>::is_file",
+                CallKind::Direct,
+                false
+            ),
+            0,
+            "<impl rustix::fs::FileType>::is_file must remain pure (#258.2)"
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "rustix::fs::xattr::_::<impl rustix::fs::XattrFlags>::empty",
+                CallKind::Direct,
+                false
+            ),
+            0,
+            "<impl rustix::fs::XattrFlags>::empty must remain pure (#258)"
+        );
+        assert_eq!(
             effects::classify_callee("nix::unistd::geteuid", CallKind::Direct, false),
-            effects::EFF_PROCESS
+            effects::EFF_ENV
         );
         assert_eq!(
             effects::classify_callee("tauten::cap::ReadStream::open", CallKind::Direct, false),
@@ -1637,8 +1664,25 @@ mod tests {
             effects::EFF_FS_READ
         );
 
-        // Ambient distinction: `unlinkat` & `geteuid` are ambient; `fsync` & `FileExt::read_at` & `CommandExt::exec` are NOT (#251, #253, #256).
-        assert!(startup::is_ambient_authority("rustix::fs::at::unlinkat"));
+        // Ambient distinction (`#251`, `#253`, `#256`, `#258`):
+        // Held-fd `*at` calls (`unlinkat`, `openat`, `renameat_with`) are NOT ambient by themselves;
+        // `CWD`, `at_absolute_path`, non-`*at` `open`, and `geteuid` ARE ambient!
+        assert!(!startup::is_ambient_authority("rustix::fs::at::unlinkat"));
+        assert!(!startup::is_ambient_authority("rustix::fs::at::openat"));
+        assert!(!startup::is_ambient_authority(
+            "rustix::fs::at::renameat_with"
+        ));
+        assert!(!startup::is_ambient_authority(
+            "rustix::fs::constants::<impl rustix::fs::FileType>::is_file"
+        ));
+        assert!(!startup::is_ambient_authority(
+            "rustix::fs::xattr::_::<impl rustix::fs::XattrFlags>::empty"
+        ));
+        assert!(startup::is_ambient_authority("rustix::fs::CWD"));
+        assert!(startup::is_ambient_authority(
+            "rustix::fs::at_absolute_path"
+        ));
+        assert!(startup::is_ambient_authority("rustix::fs::open"));
         assert!(startup::is_ambient_authority(
             "rustix::process::id::geteuid"
         ));

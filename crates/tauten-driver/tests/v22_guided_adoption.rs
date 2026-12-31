@@ -442,3 +442,86 @@ pub mod io_comp {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn v25_cwd_const_borrowed_fd_caught_by_strict_ambient_while_held_fd_passes() {
+    let tauten_v2 = env!("CARGO_BIN_EXE_tauten-v2");
+    let tauten_driver = env!("CARGO_BIN_EXE_tauten-driver");
+
+    let dir = scratch_dir("v25_cwd_const");
+    fs::write(
+        dir.join("Cargo.toml"),
+        r#"[package]
+name = "v25_cwd_app"
+version = "0.1.0"
+edition = "2024"
+"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("tauten.v2.toml"),
+        r#"
+[components.worker]
+match = ["v25_cwd_app::worker"]
+effects = ["fs.read", "env"]
+strict_ambient = true
+
+[startup]
+enabled = true
+"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("src/lib.rs"),
+        r#"
+pub mod fake_rustix {
+    use std::os::fd::BorrowedFd;
+    pub const FAKE_CWD: BorrowedFd<'static> = unsafe { BorrowedFd::borrow_raw(-100) };
+}
+
+pub mod worker {
+    use std::os::fd::BorrowedFd;
+
+    pub fn uses_cwd() -> BorrowedFd<'static> {
+        crate::fake_rustix::FAKE_CWD
+    }
+
+    pub fn uses_held(fd: BorrowedFd<'_>) -> BorrowedFd<'_> {
+        fd
+    }
+
+    pub fn reads_pid() -> u32 {
+        std::process::id()
+    }
+}
+"#,
+    )
+    .unwrap();
+
+    let target_dir = dir.join("target-v2");
+    let check = Command::new(tauten_v2)
+        .args(["check", "--manifest-path"])
+        .arg(dir.join("Cargo.toml"))
+        .arg("--target-dir")
+        .arg(&target_dir)
+        .env("TAUTEN_DRIVER_BIN", tauten_driver)
+        .output()
+        .expect("spawn v25 check");
+    assert!(!check.status.success(), "expected TAU-S050 on uses_cwd");
+    let out = String::from_utf8_lossy(&check.stdout);
+    assert!(
+        out.contains("TAU-S050") && out.contains("rustix::fs::CWD") && out.contains("1 error(s)"),
+        "AT_FDCWD (-100) BorrowedFd constant must trigger exactly 1 TAU-S050:\n{out}"
+    );
+    assert!(
+        !out.contains("uses_held"),
+        "held BorrowedFd parameter must not trigger TAU-S050:\n{out}"
+    );
+    assert!(
+        !out.contains("TAU-E001"),
+        "std::process::id() must fit inside `env` budget (no process effect required):\n{out}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
