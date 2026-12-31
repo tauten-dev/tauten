@@ -1304,7 +1304,9 @@ impl Environment {
     {
         let mut map = BTreeMap::new();
         for (k, v) in pairs {
-            map.insert(k.into(), v.into());
+            // First occurrence wins to match POSIX `getenv(3)` (glibc/musl)
+            // and `std::env::var_os` when `execve` supplies duplicate keys (#268).
+            map.entry(k.into()).or_insert_with(|| v.into());
         }
         let vec: Vec<(OsString, OsString)> = map.into_iter().collect();
         Self {
@@ -1989,9 +1991,12 @@ mod tests {
             assert_eq!(b1, b2);
         }
 
-        // 2. Environment: snapshot, from_pairs, redacted Debug, non-UTF-8 (#260).
+        // 2. Environment: snapshot, from_pairs (first entry wins like getenv, #268),
+        //    redacted Debug, non-UTF-8 (#260).
         let snap = Environment::snapshot();
-        let _ = snap.len();
+        for (k, _) in std::env::vars_os() {
+            assert_eq!(snap.var(&k), std::env::var_os(&k).as_deref());
+        }
         let env = Environment::from_pairs([
             ("API_TOKEN", "super-secret-value-123"),
             ("MODE", "first"),
@@ -1999,7 +2004,7 @@ mod tests {
         ]);
         assert_eq!(env.len(), 2);
         assert!(!env.is_empty());
-        assert_eq!(env.var_str("MODE"), Some("second"));
+        assert_eq!(env.var_str("MODE"), Some("first"));
         assert_eq!(
             env.var("API_TOKEN"),
             Some(OsStr::new("super-secret-value-123"))

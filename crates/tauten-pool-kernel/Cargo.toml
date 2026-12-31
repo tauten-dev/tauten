@@ -1,7 +1,7 @@
 [package]
 name = "tauten-pool-kernel"
 description = "Lean-proved no_std generational slot/handle kernel for tauten::pool::Pool<T> (Sovel A05/A06/A07)."
-version = "2.9.0"
+version = "2.10.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/tauten-dev/tauten"

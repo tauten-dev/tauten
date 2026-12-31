@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.10.0 — 2026-12-31
+
+Partitioned-crate `external_deps` fixes, binary-only package target matching, stale/unmatched `external_deps` checks, `Environment` first-entry-wins parity with `getenv`, and `open_file_with_stat` / `DirStat::from_fd` (Closes #267, #268):
+
+- **Foreign `DefId` defining-crate anchoring (`#267`)**:
+  - `canonical_def_path` in `tauten-driver/src/extract.rs` now anchors foreign
+    `DefId`s to `tcx.crate_name(def_id.krate)` when `tcx.def_path_str` resolves
+    through a local re-export alias (such as `serde_derive`'s
+    `const _: () = { extern crate serde as _serde; }`), preventing local module
+    names from appearing as bogus external crates in `TAU-M004`.
+- **Partitioned-crate `external_deps`, renamed `[[bin]]` targets, and fail-closed stale/unmatched checks (`#267`)**:
+  - In partitioned multi-component crates, transitive re-exported crates that
+    are not direct dependencies of the crate and are reachable in `cargo metadata`
+    `resolve` from a listed `external_deps` package (e.g. `serde -> serde_core`,
+    `sha2 -> digest`, `parking_lot -> lock_api`, `rustls -> rustls-pki-types`)
+    are permitted without polluting `external_deps`, while remaining subject to
+    `[dependencies_policy].deny`.
+  - Match workspace packages against all `lib`, `proc-macro`, and `bin` target
+    names (not just `lib`/package name) in both `deps.rs` and `modules.rs`, so
+    binary-only packages with renamed `[[bin]]` targets (e.g. `gripsack` -> `grip`)
+    are never skipped.
+  - Fail closed with `TAU-M004` when a component declaring `external_deps`
+    matches zero workspace packages or lists a stale package no longer declared
+    in normal/build dependencies of any matched crate.
+- **`cap::Environment` & `ReadDirFd`/`DirStat` polish (`#268`)**:
+  - `Environment::snapshot()` / `Environment::from_pairs()` now keep the **first**
+    value on duplicate variable names, matching POSIX `getenv(3)` (glibc/musl)
+    and `std::env::var_os`.
+  - Added `ReadDirFd::open_file_with_stat`, `WriteDirFd::open_file_with_stat`,
+    and `DirStat::from_fd(impl AsFd)` so callers keep the `fstat(2)` result
+    without a second syscall.
+
 ## 2.9.0 — 2026-12-31
 
 Optional Cargo feature gates for `getrandom` and `rustix` in `tauten`, `<indirect>` sentinel fix in `external_deps` / `unmodeled_external_in_pure`, and manifest-level `allowed_deps` enforcement for unused workspace dependencies (Closes #265, #266):

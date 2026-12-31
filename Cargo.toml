@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "2.9.0"
+version = "2.10.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/tauten-dev/tauten"
@@ -25,8 +25,8 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.154"
 syn = { version = "2.0.119", features = ["full", "visit-mut"] }
 toml = "1.2.1"
-tauten-analyzer-kernel = { path = "crates/tauten-analyzer-kernel", version = "2.9.0" }
-tauten-analyzer = { path = "crates/tauten-analyzer", version = "2.9.0" }
-tauten-facts = { path = "crates/tauten-facts", version = "2.9.0" }
-tauten-macros = { path = "crates/tauten-macros", version = "2.9.0" }
-tauten-pool-kernel = { path = "crates/tauten-pool-kernel", version = "2.9.0" }
+tauten-analyzer-kernel = { path = "crates/tauten-analyzer-kernel", version = "2.10.0" }
+tauten-analyzer = { path = "crates/tauten-analyzer", version = "2.10.0" }
+tauten-facts = { path = "crates/tauten-facts", version = "2.10.0" }
+tauten-macros = { path = "crates/tauten-macros", version = "2.10.0" }
+tauten-pool-kernel = { path = "crates/tauten-pool-kernel", version = "2.10.0" }

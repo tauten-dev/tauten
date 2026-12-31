@@ -301,7 +301,28 @@ fn canonical_def_path<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> String {
             format!("{krate}::{raw}")
         }
     } else {
-        raw
+        let def_crate = tcx.crate_name(def_id.krate).to_string();
+        let leading = raw.split("::").next().unwrap_or("");
+        let leading_is_extern_crate = leading == def_crate
+            || matches!(leading, "std" | "core" | "alloc" | "proc_macro" | "test")
+            || tcx
+                .crates(())
+                .iter()
+                .any(|&cnum| tcx.crate_name(cnum).as_str() == leading);
+        if raw.starts_with('<') || leading_is_extern_crate {
+            raw
+        } else {
+            // `tcx.def_path_str` resolved a foreign DefId through a local
+            // module re-export alias (e.g. `update::_::_serde::__private::de::Content`
+            // from `serde_derive`); anchor to the real defining crate (#267).
+            let def_path = tcx.def_path(def_id).to_string_no_crate_verbose();
+            let suffix = def_path.strip_prefix("::").unwrap_or(&def_path);
+            if suffix.is_empty() {
+                def_crate
+            } else {
+                format!("{def_crate}::{suffix}")
+            }
+        }
     }
 }
 

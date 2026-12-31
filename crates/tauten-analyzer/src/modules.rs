@@ -513,22 +513,27 @@ pub fn analyze_modules(
                 }
             }
 
-            let claiming_components = |crate_name: &str| -> (BTreeSet<String>, bool) {
+            let claiming_components = |pkg: &crate::deps::MetaPackage| -> (BTreeSet<String>, bool) {
                 let mut comps = BTreeSet::new();
                 let mut has_unclaimed = false;
-                if let Some(mods) = crate_mods_map.get(crate_name) {
-                    for m in mods {
-                        if let Some(c) = config.match_component(m) {
-                            comps.insert(c.to_owned());
-                        } else {
-                            has_unclaimed = true;
+                let cnames = crate::deps::all_pkg_crate_names(pkg);
+                for cname in &cnames {
+                    if let Some(mods) = crate_mods_map.get(cname) {
+                        for m in mods {
+                            if let Some(c) = config.match_component(m) {
+                                comps.insert(c.to_owned());
+                            } else {
+                                has_unclaimed = true;
+                            }
                         }
                     }
                 }
-                if comps.is_empty()
-                    && let Some(c) = config.match_component(crate_name)
-                {
-                    comps.insert(c.to_owned());
+                if comps.is_empty() {
+                    for cname in &cnames {
+                        if let Some(c) = config.match_component(cname) {
+                            comps.insert(c.to_owned());
+                        }
+                    }
                 }
                 (comps, has_unclaimed)
             };
@@ -536,7 +541,7 @@ pub fn analyze_modules(
             let mut seen_manifest_edges: BTreeSet<(String, String)> = BTreeSet::new();
             for &ws_pkg in ws_pkg_by_name.values() {
                 let from_crate = crate::deps::primary_pkg_crate_name(ws_pkg);
-                let (from_comps, from_unclaimed) = claiming_components(&from_crate);
+                let (from_comps, from_unclaimed) = claiming_components(ws_pkg);
                 if from_comps.is_empty() || from_unclaimed {
                     continue;
                 }
@@ -561,7 +566,7 @@ pub fn analyze_modules(
                     {
                         continue;
                     }
-                    let (to_comps, to_unclaimed) = claiming_components(&to_crate);
+                    let (to_comps, to_unclaimed) = claiming_components(dep_pkg);
                     let to_ids: Vec<(usize, &str)> = if to_comps.is_empty() || to_unclaimed {
                         let mut v: Vec<(usize, &str)> = to_comps
                             .iter()

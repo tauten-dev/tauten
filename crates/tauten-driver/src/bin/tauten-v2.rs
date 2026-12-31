@@ -398,7 +398,7 @@ where
 }
 
 fn agent_guide_markdown() -> &'static str {
-    "# Tauten 2.9 Agent Trigger Table\n\
+    "# Tauten 2.10 Agent Trigger Table\n\
 \n\
 When writing or refactoring Rust in this repository, reach for the matching `tauten` primitive instead of plain stdlib patterns:\n\
 \n\

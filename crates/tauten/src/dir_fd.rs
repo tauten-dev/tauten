@@ -228,6 +228,14 @@ pub struct DirStat {
     pub is_symlink: bool,
 }
 
+impl DirStat {
+    /// `fstat(2)` any open file or directory descriptor (`&File`, `&OwnedFd`,
+    /// `&ReadDirFd`, `&WriteDirFd`) (`#268`).
+    pub fn from_fd(fd: impl AsFd) -> Result<Self, DirFdError> {
+        Ok(dir_stat_from_raw(rustix::fs::fstat(fd)?))
+    }
+}
+
 fn dir_stat_from_raw(st: rustix::fs::Stat) -> DirStat {
     let ft = FileType::from_raw_mode(st.st_mode);
     DirStat {
@@ -418,24 +426,34 @@ impl ReadDirFd {
         Ok(cur)
     }
 
-    /// Open a regular file entry read-only without following symlinks (`O_NOFOLLOW`).
-    ///
-    /// Opens with `O_NONBLOCK` and verifies `fstat` is a regular file so a FIFO
-    /// or device node at `name` fails immediately with `EINVAL` (and a directory
-    /// fails with `EISDIR`) instead of blocking.
-    pub fn open_file(&self, name: &EntryName) -> Result<File, DirFdError> {
+    /// Open a regular file entry read-only without following symlinks (`O_NOFOLLOW`),
+    /// returning both the open [`File`] and the [`DirStat`] from the `fstat(2)`
+    /// already performed to reject directories (`EISDIR`) and FIFOs/special files
+    /// (`EINVAL`) (`#268`).
+    pub fn open_file_with_stat(&self, name: &EntryName) -> Result<(File, DirStat), DirFdError> {
         let fd = rustix::fs::openat(
             &self.0,
             name.as_os_str(),
             OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
             Mode::empty(),
         )?;
-        let st = rustix::fs::fstat(&fd)?;
-        match FileType::from_raw_mode(st.st_mode) {
-            FileType::RegularFile => Ok(File::from(fd)),
-            FileType::Directory => Err(Errno::ISDIR.into()),
-            _ => Err(Errno::INVAL.into()),
+        let stat = DirStat::from_fd(&fd)?;
+        if stat.is_file {
+            Ok((File::from(fd), stat))
+        } else if stat.is_dir {
+            Err(Errno::ISDIR.into())
+        } else {
+            Err(Errno::INVAL.into())
         }
+    }
+
+    /// Open a regular file entry read-only without following symlinks (`O_NOFOLLOW`).
+    ///
+    /// Opens with `O_NONBLOCK` and verifies `fstat` is a regular file so a FIFO
+    /// or device node at `name` fails immediately with `EINVAL` (and a directory
+    /// fails with `EISDIR`) instead of blocking.
+    pub fn open_file(&self, name: &EntryName) -> Result<File, DirFdError> {
+        self.open_file_with_stat(name).map(|(file, _)| file)
     }
 
     /// Open an immediate entry read-only without following symlinks, returning
@@ -589,6 +607,10 @@ impl WriteDirFd {
     /// Narrow through a validated multi-segment relative path (no leading `/` or `..`).
     pub fn open_dir_rel(&self, rel: impl AsRef<Path>) -> Result<Self, DirFdError> {
         Ok(Self(self.0.open_dir_rel(rel)?))
+    }
+
+    pub fn open_file_with_stat(&self, name: &EntryName) -> Result<(File, DirStat), DirFdError> {
+        self.0.open_file_with_stat(name)
     }
 
     pub fn open_file(&self, name: &EntryName) -> Result<File, DirFdError> {
@@ -843,10 +865,20 @@ mod tests {
         let sub = EntryName::new("sub").unwrap();
         let link = EntryName::new("sym").unwrap();
 
-        // 1. Exclusive create + EEXIST raw errno preservation.
+        // 1. Exclusive create + EEXIST raw errno preservation + DirStat::from_fd / open_file_with_stat (#268).
         let mut handle = dir_a.create_file_new(&f1, 0o640).unwrap();
         handle.write_all(b"hello").unwrap();
+        let st_from_handle = DirStat::from_fd(&handle).unwrap();
+        assert!(st_from_handle.is_file && st_from_handle.len == 5);
         drop(handle);
+
+        let (mut opened, st_opened) = dir_a.open_file_with_stat(&f1).unwrap();
+        assert_eq!(st_opened.ino, st_from_handle.ino);
+        assert_eq!(st_opened.len, 5);
+        let mut read_back = String::new();
+        opened.read_to_string(&mut read_back).unwrap();
+        assert_eq!(read_back, "hello");
+        drop(opened);
 
         let eexist = dir_a.create_file_new(&f1, 0o640).unwrap_err();
         assert_eq!(eexist.raw_os_error(), Some(Errno::EXIST.raw_os_error()));

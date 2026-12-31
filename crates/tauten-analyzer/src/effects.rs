@@ -890,7 +890,11 @@ fn classify_tauten_cap_callee(callee: &str) -> Option<u32> {
     };
 
     match ty {
-        "EntryName" | "DirStat" | "DirFdError" | "OpenBeneathFlags" => Some(0),
+        "EntryName" | "DirFdError" | "OpenBeneathFlags" => Some(0),
+        "DirStat" => match method {
+            "from_fd" => Some(EFF_FS_READ),
+            _ => Some(0),
+        },
         "ReadDir" => match method {
             "root" => Some(0),
             _ => Some(EFF_FS_READ),
@@ -913,8 +917,15 @@ fn classify_tauten_cap_callee(callee: &str) -> Option<u32> {
         },
         "WriteDirFd" => match method {
             "as_fd" | "as_read_dir" => Some(0),
-            "open_dir" | "open_dir_rel" | "open_file" | "open_file_raw" | "stat" | "lstat"
-            | "read_link" | "read_dir" => Some(EFF_FS_READ),
+            "open_dir"
+            | "open_dir_rel"
+            | "open_file"
+            | "open_file_with_stat"
+            | "open_file_raw"
+            | "stat"
+            | "lstat"
+            | "read_link"
+            | "read_dir" => Some(EFF_FS_READ),
             _ => Some(EFF_FS_WRITE),
         },
         "StagedWrite" => match method {

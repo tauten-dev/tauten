@@ -330,11 +330,8 @@ pub fn analyze_deps_with_metadata(
             workspace_pkg_ids.insert(id.as_str());
             if let Some(p) = pkg_by_id.get(id.as_str()) {
                 workspace_pkg_names.insert(p.name.clone());
-                workspace_crate_names.insert(primary_crate_name(p));
-                for t in &p.targets {
-                    if is_lib_like_target(&t.kind) {
-                        workspace_crate_names.insert(t.name.replace('-', "_"));
-                    }
+                for cname in all_pkg_crate_names(p) {
+                    workspace_crate_names.insert(cname);
                 }
             }
         }
@@ -444,28 +441,33 @@ pub fn analyze_deps_with_metadata(
             let Some(ws_pkg) = pkg_by_id.get(ws_id).copied() else {
                 continue;
             };
-            let ws_crate = primary_crate_name(ws_pkg);
-            let map = ws_crate_to_pkg.entry(ws_crate).or_default();
+            let mut local_map: BTreeMap<String, String> = BTreeMap::new();
             for dep in &ws_pkg.dependencies {
                 if !is_normal_or_build(dep.kind.as_deref()) {
                     continue;
                 }
-                map.insert(dep.name.replace('-', "_"), dep.name.clone());
+                local_map.insert(dep.name.replace('-', "_"), dep.name.clone());
                 if let Some(alias) = &dep.rename {
-                    map.insert(alias.replace('-', "_"), dep.name.clone());
+                    local_map.insert(alias.replace('-', "_"), dep.name.clone());
                 }
             }
             if let Some(node) = resolve_nodes.get(ws_id) {
                 for nd in &node.deps {
                     if let Some(dep_pkg) = pkg_by_id.get(nd.pkg.as_str()) {
-                        map.insert(dep_pkg.name.replace('-', "_"), dep_pkg.name.clone());
+                        local_map.insert(dep_pkg.name.replace('-', "_"), dep_pkg.name.clone());
                         for t in &dep_pkg.targets {
                             if is_lib_like_target(&t.kind) {
-                                map.insert(t.name.replace('-', "_"), dep_pkg.name.clone());
+                                local_map.insert(t.name.replace('-', "_"), dep_pkg.name.clone());
                             }
                         }
                     }
                 }
+            }
+            for ws_crate in all_pkg_crate_names(ws_pkg) {
+                ws_crate_to_pkg
+                    .entry(ws_crate)
+                    .or_default()
+                    .extend(local_map.iter().map(|(k, v)| (k.clone(), v.clone())));
             }
         }
 
@@ -575,37 +577,69 @@ pub fn analyze_deps_with_metadata(
         }
 
         // 2. Per-component `[components.<name>].external_deps` checks.
+        let mut matched_closed_comps: BTreeSet<String> = BTreeSet::new();
+        let mut declared_ext_by_comp: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut matched_pkgs_by_comp: BTreeMap<String, Vec<String>> = BTreeMap::new();
+
         for &ws_id in &workspace_pkg_ids {
             let Some(ws_pkg) = pkg_by_id.get(ws_id).copied() else {
                 continue;
             };
             checked_packages += 1;
-            let ws_crate = primary_crate_name(ws_pkg);
+            let ws_crates = all_pkg_crate_names(ws_pkg);
 
-            // Determine all components claiming modules in this workspace crate.
+            // Direct normal+build external dependencies declared by this package.
+            let direct_ext_pkgs: BTreeSet<String> = ws_pkg
+                .dependencies
+                .iter()
+                .filter(|d| {
+                    is_normal_or_build(d.kind.as_deref()) && !workspace_pkg_names.contains(&d.name)
+                })
+                .map(|d| d.name.clone())
+                .collect();
+
+            // Determine all components claiming any target/module of this workspace package (#267.4).
             let mut claiming_comps: BTreeSet<String> = BTreeSet::new();
             let mut has_unclaimed_mod = false;
-            if let Some(mods) = crate_modules.get(&ws_crate) {
-                for m in mods {
-                    if let Some(c) = config.match_component(m) {
-                        claiming_comps.insert(c.to_owned());
-                    } else {
-                        has_unclaimed_mod = true;
+            for ws_crate in &ws_crates {
+                if let Some(mods) = crate_modules.get(ws_crate) {
+                    for m in mods {
+                        if let Some(c) = config.match_component(m) {
+                            claiming_comps.insert(c.to_owned());
+                        } else {
+                            has_unclaimed_mod = true;
+                        }
                     }
                 }
             }
-            if claiming_comps.is_empty()
-                && let Some(c) = config.match_component(&ws_crate)
-            {
-                claiming_comps.insert(c.to_owned());
+            if claiming_comps.is_empty() {
+                for ws_crate in &ws_crates {
+                    if let Some(c) = config.match_component(ws_crate) {
+                        claiming_comps.insert(c.to_owned());
+                    }
+                }
             }
 
             if claiming_comps.is_empty() {
                 continue;
             }
 
+            for comp_name in &claiming_comps {
+                if config.components[comp_name].external_deps.is_some() {
+                    matched_closed_comps.insert(comp_name.clone());
+                    declared_ext_by_comp
+                        .entry(comp_name.clone())
+                        .or_default()
+                        .extend(direct_ext_pkgs.iter().cloned());
+                    matched_pkgs_by_comp
+                        .entry(comp_name.clone())
+                        .or_default()
+                        .push(ws_pkg.name.clone());
+                }
+            }
+
             if claiming_comps.len() == 1 && !has_unclaimed_mod {
-                // Single crate-level component owns this entire workspace crate.
+                // Single crate-level component owns this entire workspace package.
                 let comp_name = claiming_comps.iter().next().unwrap().clone();
                 let Some(allowed) = &config.components[&comp_name].external_deps else {
                     continue;
@@ -627,17 +661,61 @@ pub fn analyze_deps_with_metadata(
             } else {
                 // Crate is partitioned across multiple intra-crate components:
                 // (a) Check each sub-component's MIR external crate references against its own list.
+                //     A transitive re-export crate (not a direct dep of `ws_pkg`, reachable in
+                //     `resolve` from one of the component's listed `external_deps`, e.g.
+                //     `serde -> serde_core`, `sha2 -> digest`, `parking_lot -> lock_api`) is
+                //     permitted without polluting `external_deps` (#267.3).
+                let direct_resolved_by_name: BTreeMap<String, Vec<&str>> = resolve_nodes
+                    .get(ws_id)
+                    .map(|node| {
+                        let mut m: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+                        for nd in &node.deps {
+                            let active = nd.dep_kinds.is_empty()
+                                || nd
+                                    .dep_kinds
+                                    .iter()
+                                    .any(|dk| is_normal_or_build(dk.kind.as_deref()));
+                            if active && let Some(p) = pkg_by_id.get(nd.pkg.as_str()) {
+                                m.entry(p.name.clone()).or_default().push(p.id.as_str());
+                            }
+                        }
+                        m
+                    })
+                    .unwrap_or_default();
+
                 for comp_name in &claiming_comps {
                     let Some(allowed) = &config.components[comp_name].external_deps else {
                         continue;
                     };
                     let allowed_ids: Vec<u32> =
                         allowed.iter().map(|p| interner.intern(p.trim())).collect();
-                    if let Some(ext_map) = mir_ext_refs.get(&(ws_crate.clone(), comp_name.clone()))
-                    {
+
+                    let mut allowed_transitive: BTreeSet<String> = BTreeSet::new();
+                    if !resolve_nodes.is_empty() {
+                        for listed in allowed {
+                            if let Some(pkg_ids) = direct_resolved_by_name.get(listed.trim()) {
+                                for &pid in pkg_ids {
+                                    let reach = collect_reachable_deps(
+                                        pid,
+                                        &resolve_nodes,
+                                        &pkg_by_id,
+                                        &workspace_pkg_ids,
+                                    );
+                                    allowed_transitive.extend(reach.into_keys());
+                                }
+                            }
+                        }
+                    }
+
+                    for ws_crate in &ws_crates {
+                        let Some(ext_map) =
+                            mir_ext_refs.get(&(ws_crate.clone(), comp_name.clone()))
+                        else {
+                            continue;
+                        };
                         for (ext_crate, (item_path, span)) in ext_map {
                             let pkg_name = ws_crate_to_pkg
-                                .get(&ws_crate)
+                                .get(ws_crate)
                                 .and_then(|m| m.get(ext_crate))
                                 .or_else(|| crate_to_pkg_global.get(ext_crate))
                                 .cloned()
@@ -645,8 +723,15 @@ pub fn analyze_deps_with_metadata(
                             if workspace_pkg_names.contains(&pkg_name) {
                                 continue;
                             }
+                            let is_allowed_reexport = !direct_ext_pkgs.contains(&pkg_name)
+                                && allowed_transitive.contains(&pkg_name);
                             let pkg_id = interner.intern(&pkg_name);
-                            match ext_dep_check(pkg_id, true, &allowed_ids, &denied_ids) {
+                            let verdict = if is_allowed_reexport {
+                                ext_dep_check(pkg_id, false, &[], &denied_ids)
+                            } else {
+                                ext_dep_check(pkg_id, true, &allowed_ids, &denied_ids)
+                            };
+                            match verdict {
                                 ExtDepVerdict::Allowed => {}
                                 ExtDepVerdict::NotInClosedList => {
                                     if seen_unlisted.insert((
@@ -750,6 +835,83 @@ pub fn analyze_deps_with_metadata(
                         &mut violations,
                         &mut diagnostics,
                     );
+                }
+            }
+        }
+
+        // 3. Fail-closed checks (#267.4 & #267.5):
+        //    - A component declaring `external_deps` that matched ZERO workspace packages
+        //      must fail instead of passing silently.
+        //    - A stale `external_deps` entry no longer declared by any matched package's
+        //      Cargo.toml (normal or build deps) must fail so allowances cannot linger.
+        for (comp_name, comp_cfg) in &config.components {
+            let Some(allowed) = &comp_cfg.external_deps else {
+                continue;
+            };
+            if !matched_closed_comps.contains(comp_name) {
+                violations.push(DepViolation {
+                    rule: "TAU-M004".into(),
+                    workspace_crate: comp_name.clone(),
+                    component: Some(comp_name.clone()),
+                    package: "<unmatched-component>".into(),
+                    section: "config".into(),
+                    transitive: false,
+                    via: None,
+                });
+                diagnostics.push(Diagnostic {
+                    rule: "TAU-M004".into(),
+                    severity: Severity::Error,
+                    claim_basis: ClaimBasis::CompilerMir,
+                    item: comp_name.clone(),
+                    span: SourceSpan::default(),
+                    message: format!(
+                        "component `{comp_name}` declares `external_deps` but matched no workspace package"
+                    ),
+                    detail: Some(format!("configured match patterns: {:?}", comp_cfg.patterns)),
+                    help: Some(
+                        "check `[components.<name>].match` against the package's lib/bin target names"
+                            .into(),
+                    ),
+                });
+                continue;
+            }
+            let declared = declared_ext_by_comp.get(comp_name);
+            let pkg_list = matched_pkgs_by_comp
+                .get(comp_name)
+                .map(|v| v.join(", "))
+                .unwrap_or_default();
+            for raw_pkg in allowed {
+                let pkg = raw_pkg.trim();
+                if pkg.is_empty() {
+                    continue;
+                }
+                if !declared.is_some_and(|s| s.contains(pkg)) {
+                    violations.push(DepViolation {
+                        rule: "TAU-M004".into(),
+                        workspace_crate: pkg_list.clone(),
+                        component: Some(comp_name.clone()),
+                        package: pkg.to_owned(),
+                        section: "stale".into(),
+                        transitive: false,
+                        via: None,
+                    });
+                    diagnostics.push(Diagnostic {
+                        rule: "TAU-M004".into(),
+                        severity: Severity::Error,
+                        claim_basis: ClaimBasis::CompilerMir,
+                        item: comp_name.clone(),
+                        span: SourceSpan::default(),
+                        message: format!(
+                            "stale `external_deps` entry `{pkg}` on component `{comp_name}` (`{pkg_list}`): no matched crate declares `{pkg}` in normal or build dependencies"
+                        ),
+                        detail: Some(
+                            "remove unused allowances from `external_deps` so closed dependency lists stay tight"
+                                .into(),
+                        ),
+                        help: Some(format!(
+                            "remove \"{pkg}\" from `[components.{comp_name}].external_deps`"
+                        )),
+                    });
                 }
             }
         }
@@ -940,9 +1102,40 @@ fn is_lib_like_target(kinds: &[String]) -> bool {
     })
 }
 
+fn is_lib_or_bin_target(kinds: &[String]) -> bool {
+    is_lib_like_target(kinds) || kinds.iter().any(|k| k == "bin")
+}
+
+/// All normalized Rust crate names produced by `pkg` (every lib/proc-macro/bin
+/// target plus the package name itself), so binary-only packages whose `[[bin]]`
+/// name differs from `package.name` (e.g. `gripsack` -> `grip`) are never
+/// skipped (`#267.4`).
+pub(crate) fn all_pkg_crate_names(pkg: &MetaPackage) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+    for t in &pkg.targets {
+        if is_lib_or_bin_target(&t.kind) {
+            let norm = t.name.replace('-', "_");
+            if seen.insert(norm.clone()) {
+                out.push(norm);
+            }
+        }
+    }
+    let pkg_norm = pkg.name.replace('-', "_");
+    if seen.insert(pkg_norm.clone()) {
+        out.push(pkg_norm);
+    }
+    out
+}
+
 fn primary_crate_name(pkg: &MetaPackage) -> String {
     for t in &pkg.targets {
         if is_lib_like_target(&t.kind) {
+            return t.name.replace('-', "_");
+        }
+    }
+    for t in &pkg.targets {
+        if t.kind.iter().any(|k| k == "bin") {
             return t.name.replace('-', "_");
         }
     }

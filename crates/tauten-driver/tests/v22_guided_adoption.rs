@@ -27,7 +27,7 @@ fn init_agent_guide_startup_ratchet_and_advise_end_to_end() {
         .expect("spawn init --agent-guide");
     assert!(guide.status.success());
     let guide_txt = String::from_utf8_lossy(&guide.stdout);
-    assert!(guide_txt.contains("Tauten 2.9 Agent Trigger Table"));
+    assert!(guide_txt.contains("Tauten 2.10 Agent Trigger Table"));
     assert!(guide_txt.contains("tauten::cap::"));
     assert!(guide_txt.contains("#[tauten::refined"));
 
@@ -897,6 +897,185 @@ external_deps = []
     assert!(
         out.contains("TAU-M002") && out.contains("star-stage-a") && out.contains("star-stage-b"),
         "unused disallowed workspace dep in Cargo.toml must trigger TAU-M002:\n{out}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn v210_external_deps_reexports_local_alias_bin_only_unmatched_and_stale() {
+    let tauten_v2 = env!("CARGO_BIN_EXE_tauten-v2");
+    let tauten_driver = env!("CARGO_BIN_EXE_tauten-driver");
+
+    let dir = scratch_dir("v210_ext_deps_267");
+    let inner = dir.join("vendor/ext-inner");
+    fs::create_dir_all(inner.join("src")).unwrap();
+    fs::write(
+        inner.join("Cargo.toml"),
+        "[package]\nname = \"ext-inner\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    fs::write(
+        inner.join("src/lib.rs"),
+        "pub struct InnerVal(pub u32);\npub fn inner_fn() -> InnerVal { InnerVal(42) }\n",
+    )
+    .unwrap();
+
+    let outer = dir.join("vendor/ext-outer");
+    fs::create_dir_all(outer.join("src")).unwrap();
+    fs::write(
+        outer.join("Cargo.toml"),
+        "[package]\nname = \"ext-outer\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\next-inner = { path = \"../ext-inner\" }\n",
+    )
+    .unwrap();
+    fs::write(
+        outer.join("src/lib.rs"),
+        "pub use ext_inner::{InnerVal, inner_fn};\n",
+    )
+    .unwrap();
+
+    let unlisted = dir.join("vendor/ext-unlisted");
+    fs::create_dir_all(unlisted.join("src")).unwrap();
+    fs::write(
+        unlisted.join("Cargo.toml"),
+        "[package]\nname = \"ext-unlisted\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    fs::write(unlisted.join("src/lib.rs"), "pub fn sneak() -> u32 { 7 }\n").unwrap();
+
+    let ws = dir.join("ws");
+    fs::create_dir_all(ws.join("crates/engine/src")).unwrap();
+    fs::create_dir_all(ws.join("crates/cli-pkg/src")).unwrap();
+    fs::write(
+        ws.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/engine\", \"crates/cli-pkg\"]\nresolver = \"2\"\n",
+    )
+    .unwrap();
+
+    fs::write(
+        ws.join("crates/engine/Cargo.toml"),
+        r#"[package]
+name = "demo-engine"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ext-outer = { path = "../../../vendor/ext-outer" }
+"#,
+    )
+    .unwrap();
+    fs::write(
+        ws.join("crates/engine/src/lib.rs"),
+        r#"
+pub mod update {
+    const _: () = {
+        #[allow(unused_extern_crates)]
+        extern crate ext_outer as _outer;
+        pub fn _touch() -> _outer::InnerVal { _outer::inner_fn() }
+    };
+    pub fn ping() -> u32 { 1 }
+}
+
+pub mod fetch {
+    fn id(v: u32) -> u32 { v }
+    pub fn run(flag: bool) -> ext_outer::InnerVal {
+        let f: fn(u32) -> u32 = id;
+        let _ = f(if flag { 1 } else { 2 });
+        ext_outer::inner_fn()
+    }
+}
+"#,
+    )
+    .unwrap();
+
+    fs::write(
+        ws.join("crates/cli-pkg/Cargo.toml"),
+        r#"[package]
+name = "cli-pkg"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "mybin"
+path = "src/main.rs"
+
+[dependencies]
+ext-unlisted = { path = "../../../vendor/ext-unlisted" }
+"#,
+    )
+    .unwrap();
+    fs::write(
+        ws.join("crates/cli-pkg/src/main.rs"),
+        "fn main() { let _ = ext_unlisted::sneak(); }\n",
+    )
+    .unwrap();
+
+    fs::write(
+        ws.join("tauten.v2.toml"),
+        r#"
+[components.engine_update]
+match = ["demo_engine::update"]
+effects = []
+external_deps = ["ext-outer", "stale-pkg"]
+
+[components.engine_fetch]
+match = ["demo_engine::fetch"]
+effects = []
+external_deps = ["ext-outer"]
+
+[components.mybin]
+match = ["mybin"]
+effects = []
+external_deps = []
+
+[components.ghost]
+match = ["nonexistent_crate"]
+effects = []
+external_deps = []
+"#,
+    )
+    .unwrap();
+
+    let target_dir = dir.join("target-v2");
+    let check = Command::new(tauten_v2)
+        .args(["check", "--manifest-path"])
+        .arg(ws.join("Cargo.toml"))
+        .arg("--target-dir")
+        .arg(&target_dir)
+        .env("TAUTEN_DRIVER_BIN", tauten_driver)
+        .output()
+        .expect("spawn v210 check");
+    assert!(
+        !check.status.success(),
+        "expected planted TAU-M004 failures"
+    );
+    let out = String::from_utf8_lossy(&check.stdout);
+
+    assert!(
+        !out.contains("<indirect>"),
+        "indirect call must not trigger TAU-M004:\n{out}"
+    );
+    assert!(
+        !out.contains("external package `update`"),
+        "local module alias must not be reported as external package:\n{out}"
+    );
+    assert!(
+        !out.contains("ext-inner") && !out.contains("ext_inner"),
+        "re-exported subcrate ext-inner through listed ext-outer must not trigger TAU-M004:\n{out}"
+    );
+    assert!(
+        out.contains("TAU-M004") && out.contains("cli-pkg") && out.contains("`ext-unlisted`"),
+        "binary-only package matched by [[bin]] name must catch undeclared ext-unlisted:\n{out}"
+    );
+    assert!(
+        out.contains("TAU-M004")
+            && out.contains("`ghost`")
+            && out.contains("matched no workspace package"),
+        "unmatched closed component must fail closed:\n{out}"
+    );
+    assert!(
+        out.contains("TAU-M004") && out.contains("stale") && out.contains("`stale-pkg`"),
+        "stale external_deps entry must be reported:\n{out}"
     );
 
     let _ = fs::remove_dir_all(&dir);
