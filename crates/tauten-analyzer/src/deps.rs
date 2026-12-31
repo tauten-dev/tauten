@@ -135,6 +135,44 @@ fn dep_section_label(dep: &MetaDependency) -> String {
     }
 }
 
+pub(crate) fn is_normal_or_build_dep(kind: Option<&str>) -> bool {
+    is_normal_or_build(kind)
+}
+
+pub(crate) fn dep_section_name(dep: &MetaDependency) -> String {
+    dep_section_label(dep)
+}
+
+pub(crate) fn primary_pkg_crate_name(pkg: &MetaPackage) -> String {
+    primary_crate_name(pkg)
+}
+
+/// Fast offline workspace-only metadata (`cargo metadata --no-deps --format-version 1`).
+pub(crate) fn load_workspace_manifest_metadata(repo_root: &Path) -> Result<CargoMetadata, String> {
+    let manifest = repo_root.join("Cargo.toml");
+    let output = Command::new("cargo")
+        .args([
+            "metadata",
+            "--no-deps",
+            "--format-version",
+            "1",
+            "--manifest-path",
+        ])
+        .arg(&manifest)
+        .output()
+        .map_err(|e| format!("failed to spawn `cargo metadata --no-deps`: {e}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "`cargo metadata --no-deps` failed ({}): {}",
+            output.status,
+            stderr.trim()
+        ));
+    }
+    serde_json::from_slice(&output.stdout)
+        .map_err(|e| format!("failed to parse `cargo metadata --no-deps` JSON: {e}"))
+}
+
 fn policy_is_active(config: &V2Config) -> bool {
     !config.dependencies_policy.deny.is_empty()
         || config
@@ -917,6 +955,8 @@ fn is_external_crate(
     workspace_crates: &BTreeSet<String>,
 ) -> bool {
     !crate_name.is_empty()
+        && !crate_name.starts_with('<')
+        && !crate_name.starts_with('{')
         && crate_name != current_crate
         && !is_sysroot_crate(crate_name)
         && !workspace_crates.contains(crate_name)

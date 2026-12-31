@@ -18,7 +18,7 @@ extern crate self as tauten;
 
 pub mod brand;
 pub mod cap;
-#[cfg(unix)]
+#[cfg(all(unix, feature = "dir-fd"))]
 mod dir_fd;
 pub mod durable;
 pub mod machine;

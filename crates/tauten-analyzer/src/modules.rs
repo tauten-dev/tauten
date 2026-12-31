@@ -464,6 +464,157 @@ pub fn analyze_modules(
             actual_counts.insert(key, v);
         }
 
+        // Also check declared Cargo.toml workspace dependencies against `allowed_deps`
+        // so unused workspace crate edges (star topology violations) are caught even
+        // when no MIR call reaches them yet (`#266`), delegating to Lean-proved `dep_allowed`.
+        if boundary_active
+            && let Some(root) = repo_root
+            && root.join("Cargo.toml").is_file()
+            && let Ok(meta) = crate::deps::load_workspace_manifest_metadata(root)
+        {
+            let mut crate_mods_map: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+            for m in &all_modules {
+                let c_name = m.split("::").next().unwrap_or(m).replace('-', "_");
+                crate_mods_map.entry(c_name).or_default().insert(m.clone());
+            }
+
+            let pkg_by_id: BTreeMap<&str, &crate::deps::MetaPackage> =
+                meta.packages.iter().map(|p| (p.id.as_str(), p)).collect();
+            let mut ws_pkg_by_name: BTreeMap<&str, &crate::deps::MetaPackage> = BTreeMap::new();
+            for id in &meta.workspace_members {
+                if let Some(&pkg) = pkg_by_id.get(id.as_str()) {
+                    ws_pkg_by_name.insert(pkg.name.as_str(), pkg);
+                }
+            }
+
+            let mut covered_crate_pairs: BTreeSet<(String, String)> = BTreeSet::new();
+            for v in &boundary_violations {
+                let fc = v
+                    .from_module
+                    .split("::")
+                    .next()
+                    .unwrap_or(&v.from_module)
+                    .replace('-', "_");
+                let tc = v
+                    .to_module
+                    .split("::")
+                    .next()
+                    .unwrap_or(&v.to_module)
+                    .replace('-', "_");
+                covered_crate_pairs.insert((fc, tc));
+            }
+            if let Some(ref baseline) = ratchet {
+                for key in baseline.violations.keys() {
+                    if let Some((lhs, rhs)) = key.split_once(" -> ") {
+                        let fc = lhs.split("::").next().unwrap_or(lhs).replace('-', "_");
+                        let tc = rhs.split("::").next().unwrap_or(rhs).replace('-', "_");
+                        covered_crate_pairs.insert((fc, tc));
+                    }
+                }
+            }
+
+            let claiming_components = |crate_name: &str| -> (BTreeSet<String>, bool) {
+                let mut comps = BTreeSet::new();
+                let mut has_unclaimed = false;
+                if let Some(mods) = crate_mods_map.get(crate_name) {
+                    for m in mods {
+                        if let Some(c) = config.match_component(m) {
+                            comps.insert(c.to_owned());
+                        } else {
+                            has_unclaimed = true;
+                        }
+                    }
+                }
+                if comps.is_empty()
+                    && let Some(c) = config.match_component(crate_name)
+                {
+                    comps.insert(c.to_owned());
+                }
+                (comps, has_unclaimed)
+            };
+
+            let mut seen_manifest_edges: BTreeSet<(String, String)> = BTreeSet::new();
+            for &ws_pkg in ws_pkg_by_name.values() {
+                let from_crate = crate::deps::primary_pkg_crate_name(ws_pkg);
+                let (from_comps, from_unclaimed) = claiming_components(&from_crate);
+                if from_comps.is_empty() || from_unclaimed {
+                    continue;
+                }
+                let all_enforced = from_comps.iter().all(|c| {
+                    config.components[c].allowed_deps.is_some()
+                        || config.modules.require_component_coverage
+                });
+                if !all_enforced {
+                    continue;
+                }
+                for dep in &ws_pkg.dependencies {
+                    if !crate::deps::is_normal_or_build_dep(dep.kind.as_deref()) {
+                        continue;
+                    }
+                    let Some(&dep_pkg) = ws_pkg_by_name.get(dep.name.as_str()) else {
+                        continue;
+                    };
+                    let to_crate = crate::deps::primary_pkg_crate_name(dep_pkg);
+                    if to_crate == from_crate
+                        || covered_crate_pairs.contains(&(from_crate.clone(), to_crate.clone()))
+                        || !seen_manifest_edges.insert((ws_pkg.name.clone(), dep_pkg.name.clone()))
+                    {
+                        continue;
+                    }
+                    let (to_comps, to_unclaimed) = claiming_components(&to_crate);
+                    let to_ids: Vec<(usize, &str)> = if to_comps.is_empty() || to_unclaimed {
+                        let mut v: Vec<(usize, &str)> = to_comps
+                            .iter()
+                            .map(|c| (comp_idx[c.as_str()], c.as_str()))
+                            .collect();
+                        if to_comps.is_empty() {
+                            v.push((unclaimed_id, "<unclaimed>"));
+                        }
+                        v
+                    } else {
+                        to_comps
+                            .iter()
+                            .map(|c| (comp_idx[c.as_str()], c.as_str()))
+                            .collect()
+                    };
+
+                    // Allowed if any claiming component of `from_crate` is allowed by
+                    // Lean-proved `dep_allowed` to depend on any component of `to_crate`.
+                    let permitted = from_comps.iter().any(|fc| {
+                        let from_id = comp_idx[fc.as_str()];
+                        to_ids
+                            .iter()
+                            .any(|&(to_id, _)| dep_allowed(from_id, to_id, &rules))
+                    });
+                    if !permitted {
+                        let section = crate::deps::dep_section_name(dep);
+                        let from_label = from_comps.iter().cloned().collect::<Vec<_>>().join("+");
+                        let to_label = if to_comps.is_empty() {
+                            "<unclaimed>".to_owned()
+                        } else {
+                            to_comps.iter().cloned().collect::<Vec<_>>().join("+")
+                        };
+                        diagnostics.push(Diagnostic {
+                            rule: "TAU-M002".into(),
+                            severity: Severity::Error,
+                            claim_basis: ClaimBasis::ProvedUnderAssumptions,
+                            item: ws_pkg.name.clone(),
+                            span: SourceSpan::default(),
+                            message: format!(
+                                "component `{from_label}` (`{}`) declares workspace dependency `{}` (`{to_label}`) in {section}, which is not in `allowed_deps`",
+                                ws_pkg.name, dep_pkg.name
+                            ),
+                            detail: Some(format!(
+                                "remove `{}` from `{}` or allow `{to_label}` in `[components.{from_label}].allowed_deps`",
+                                dep_pkg.name, ws_pkg.name
+                            )),
+                            help: None,
+                        });
+                    }
+                }
+            }
+        }
+
         match ratchet {
             None => {
                 for v in &boundary_violations {

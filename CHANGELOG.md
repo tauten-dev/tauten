@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.9.0 — 2026-12-31
+
+Optional Cargo feature gates for `getrandom` and `rustix` in `tauten`, `<indirect>` sentinel fix in `external_deps` / `unmodeled_external_in_pure`, and manifest-level `allowed_deps` enforcement for unused workspace dependencies (Closes #265, #266):
+
+- **Feature-gated `entropy`, `identity`, and `dir-fd` in `crates/tauten`** (#265):
+  - Added Cargo features `entropy` (`cap::Entropy` + `getrandom`), `identity`
+    (`cap::Identity` + `rustix/process` on Unix), and `dir-fd` (`cap::ReadDirFd`,
+    `cap::WriteDirFd`, `EntryName`, `DirFdError`, `DirStat`, `OpenBeneathFlags`
+    + `rustix/fs` on Unix).
+  - Enabled all three in `default` so existing adopters upgrading from `2.6`–`2.8`
+    experience zero breaking changes, while pure/deterministic crates setting
+    `default-features = false` get **zero** third-party runtime dependencies
+    (`tauten-macros` + `tauten-pool-kernel` only — no `getrandom`, `rustix`,
+    `libc`, `linux-raw-sys`, `bitflags`, or `cfg-if`), staying 100% compatible
+    with `[dependencies_policy].deny = ["getrandom"]` (`#262`).
+- **Skip `<indirect>` sentinel in `TAU-M004` & `unmodeled_external_in_pure`** (#266):
+  - Function-pointer and closure calls (emitted with `callee_crate: "<indirect>"`
+    in MIR facts) are no longer misclassified as an external crate named
+    `<indirect>` in partitioned multi-component crates (`deps.rs`) or reported
+    under `unmodeled_external_in_pure` (`effects.rs`).
+- **Check unused `Cargo.toml` workspace dependencies against `allowed_deps`** (#266):
+  - When a crate's claiming component(s) enforce `allowed_deps`, `modules.rs`
+    also checks normal and build workspace dependencies in `Cargo.toml` via
+    Lean-proved `dep_allowed` (`TAU-M002`, `ClaimBasis::ProvedUnderAssumptions`),
+    skipping pairs already covered by MIR violations or module ratchets so star
+    topologies are enforced even before code calls the disallowed crate.
+- **Documented checker/library version pairing in `docs/ADOPTING-2.0.md`** (#265):
+  - Within `2.x`, a newer `cargo-tauten` checker (`2.y`) checking a workspace on
+    an older `tauten` library (`2.x <= 2.y`) is supported; the reverse is not
+    guaranteed because newly added capabilities are recognized only by
+    `cargo-tauten >=` the version that introduced them.
+
 ## 2.8.0 — 2026-12-31
 
 Descriptor-held Unix directory capabilities (`ReadDirFd` / `WriteDirFd` with single-component `EntryName`, raw `errno` preservation, `O_PATH` traversal, and Linux `openat2`/`renameat2`) with `#![forbid(unsafe_code)]` on `crates/tauten` (Closes #261):

@@ -27,7 +27,7 @@ fn init_agent_guide_startup_ratchet_and_advise_end_to_end() {
         .expect("spawn init --agent-guide");
     assert!(guide.status.success());
     let guide_txt = String::from_utf8_lossy(&guide.stdout);
-    assert!(guide_txt.contains("Tauten 2.8 Agent Trigger Table"));
+    assert!(guide_txt.contains("Tauten 2.9 Agent Trigger Table"));
     assert!(guide_txt.contains("tauten::cap::"));
     assert!(guide_txt.contains("#[tauten::refined"));
 
@@ -761,6 +761,142 @@ end demo_kernel
         updated.contains("import Extracted.DemoKernel.Beta\n")
             && !updated.contains("import Extracted.DemoKernel\n"),
         "expected narrowed Beta import, got:\n{updated}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn v29_indirect_fn_pointer_ignored_by_external_deps_and_unused_workspace_dep_caught_by_allowed_deps()
+ {
+    let tauten_v2 = env!("CARGO_BIN_EXE_tauten-v2");
+    let tauten_driver = env!("CARGO_BIN_EXE_tauten-driver");
+
+    let dir = scratch_dir("v29_indirect_and_star");
+    let ws = dir.join("ws");
+    fs::create_dir_all(ws.join("crates/model/src")).unwrap();
+    fs::create_dir_all(ws.join("crates/stage-a/src")).unwrap();
+    fs::create_dir_all(ws.join("crates/stage-b/src")).unwrap();
+    fs::write(
+        ws.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/model\", \"crates/stage-a\", \"crates/stage-b\"]\nresolver = \"2\"\n",
+    )
+    .unwrap();
+
+    fs::write(
+        ws.join("crates/model/Cargo.toml"),
+        "[package]\nname = \"star-model\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    fs::write(
+        ws.join("crates/model/src/lib.rs"),
+        "pub fn unit() -> u32 { 1 }\n",
+    )
+    .unwrap();
+
+    // `stage-a` is split into two intra-crate components so MIR external_deps runs,
+    // calls through BOTH a function pointer AND a closure (`<indirect>` sentinel, #266),
+    // and declares an UNUSED workspace dependency on sibling `star-stage-b` in Cargo.toml!
+    fs::write(
+        ws.join("crates/stage-a/Cargo.toml"),
+        r#"[package]
+name = "star-stage-a"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+star-model = { path = "../model" }
+star-stage-b = { path = "../stage-b" }
+"#,
+    )
+    .unwrap();
+    fs::write(
+        ws.join("crates/stage-a/src/lib.rs"),
+        r#"
+pub mod core_part {
+    fn a(x: u32) -> u32 { x + 1 }
+    fn b(x: u32) -> u32 { x + 2 }
+
+    pub fn call_indirect(flag: bool, x: u32) -> u32 {
+        let f: fn(u32) -> u32 = if flag { a } else { b };
+        let g = |v: u32| v * 2;
+        g(f(x)) + star_model::unit()
+    }
+}
+
+pub mod extra_part {
+    pub fn helper() -> u32 { 7 }
+}
+"#,
+    )
+    .unwrap();
+
+    fs::write(
+        ws.join("crates/stage-b/Cargo.toml"),
+        "[package]\nname = \"star-stage-b\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    fs::write(
+        ws.join("crates/stage-b/src/lib.rs"),
+        "pub fn sibling() -> u32 { 99 }\n",
+    )
+    .unwrap();
+
+    fs::write(
+        ws.join("tauten.v2.toml"),
+        r#"
+[components.model]
+match = ["star_model"]
+effects = []
+allowed_deps = []
+external_deps = []
+
+[components.stage_a_core]
+match = ["star_stage_a::core_part"]
+effects = []
+allowed_deps = ["model"]
+external_deps = []
+
+[components.stage_a_extra]
+match = ["star_stage_a::extra_part"]
+effects = []
+allowed_deps = ["model"]
+external_deps = []
+
+[components.stage_b]
+match = ["star_stage_b"]
+effects = []
+allowed_deps = ["model"]
+external_deps = []
+"#,
+    )
+    .unwrap();
+
+    let target_dir = dir.join("target-v2");
+    let check = Command::new(tauten_v2)
+        .args(["check", "--manifest-path"])
+        .arg(ws.join("Cargo.toml"))
+        .arg("--target-dir")
+        .arg(&target_dir)
+        .env("TAUTEN_DRIVER_BIN", tauten_driver)
+        .output()
+        .expect("spawn v29 check");
+    assert!(
+        !check.status.success(),
+        "expected TAU-M002 for unused Cargo.toml workspace dep star-stage-b"
+    );
+    let out = String::from_utf8_lossy(&check.stdout);
+    assert!(
+        !out.contains("<indirect>"),
+        "function-pointer/closure `<indirect>` sentinel must never trigger TAU-M004:\n{out}"
+    );
+    assert!(
+        !out.contains("TAU-M004"),
+        "clean external_deps = [] with indirect calls must not trigger TAU-M004:\n{out}"
+    );
+    assert!(
+        out.contains("TAU-M002") && out.contains("star-stage-a") && out.contains("star-stage-b"),
+        "unused disallowed workspace dep in Cargo.toml must trigger TAU-M002:\n{out}"
     );
 
     let _ = fs::remove_dir_all(&dir);

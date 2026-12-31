@@ -1,24 +1,24 @@
 # Adopting tauten 2.0 (Agent & Developer Runbook)
 
 A step-by-step runbook for migrating an existing Rust workspace (from tauten
-0.12.x or from scratch) to **tauten 2.8.0**.
+0.12.x or from scratch) to **tauten 2.9.0**.
 
 ## 1. Choose your installation route
 
 ### Option A: Container image (recommended for CI & zero local nightly setup)
 
-- **MIR/HIR checks only (lighter image):** `ghcr.io/tauten-dev/tauten-cli:v2.8.0`
-- **MIR/HIR checks + Lean 4.35 / Aeneas / Charon proofs (with prebuilt `/opt/tauten-machine`):** `ghcr.io/tauten-dev/tauten-lean:v2.8.0`
+- **MIR/HIR checks only (lighter image):** `ghcr.io/tauten-dev/tauten-cli:v2.9.0`
+- **MIR/HIR checks + Lean 4.35 / Aeneas / Charon proofs (with prebuilt `/opt/tauten-machine`):** `ghcr.io/tauten-dev/tauten-lean:v2.9.0`
 
 ```console
-docker run --rm -v "$PWD:/workspace" ghcr.io/tauten-dev/tauten-cli:v2.8.0 cargo-tauten check
+docker run --rm -v "$PWD:/workspace" ghcr.io/tauten-dev/tauten-cli:v2.9.0 cargo-tauten check
 ```
 
 ### Option B: Local install (reuses Charon's pinned nightly)
 
 ```console
 rustup toolchain install nightly-2026-09-17 --component rustc-dev llvm-tools
-cargo +nightly-2026-09-17 install --locked --git https://github.com/tauten-dev/tauten --tag v2.8.0 tauten-driver
+cargo +nightly-2026-09-17 install --locked --git https://github.com/tauten-dev/tauten --tag v2.9.0 tauten-driver
 ```
 
 `cargo tauten` automatically invokes `nightly-2026-09-17` inside an isolated
@@ -169,11 +169,29 @@ cargo tauten effects --lock            # fails CI if workspace effects expand
 
 ## 4. Migrating from 0.12.x (`tauten` crate & macros)
 
-Update your `Cargo.toml` dependency to tag `v2.8.0` (or git pin):
+Update your `Cargo.toml` dependency to tag `v2.9.0` (or git pin):
 
 ```toml
-tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.8.0" }
+# Full capability surface (default enables `entropy`, `identity`, `dir-fd`):
+tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.9.0" }
+
+# Pure / deterministic crates (zero third-party runtime deps: no `getrandom` or `rustix`):
+tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.9.0", default-features = false }
 ```
+
+Optional features on `tauten`:
+- `entropy` *(default)*: `cap::Entropy` + `getrandom`.
+- `identity` *(default)*: `cap::Identity` + `rustix/process` (Unix).
+- `dir-fd` *(default)*: `cap::ReadDirFd` / `cap::WriteDirFd` + `rustix/fs` (Unix).
+- `serde`: validating Serde support for `#[tauten::refined(..., serde)]`.
+- `test-support`: test fakes (never enable in production; banned by `TAU-S051`).
+
+**Checker / library version pairing:** Within `2.x`, running a newer
+`cargo-tauten` checker (`2.y`) against an older `tauten` library (`2.x <= 2.y`)
+is supported — MIR `DefPath`s and marker attributes are additive across `2.x`
+minor releases. The reverse (library newer than checker) is not guaranteed
+because newly added capability types are recognized only by `cargo-tauten >=`
+the version that introduced them.
 
 | 0.12.x construct | 2.0 replacement |
 |---|---|
@@ -189,7 +207,7 @@ tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.8.0" }
 ## 5. Migrating Lean 4 proofs (`proofs/`)
 
 1. Depend on `lean/tauten-machine` (`TautenMachine`) in `proofs/lakefile.toml` at
-   tag `v2.8.0` (or inside `ghcr.io/tauten-dev/tauten-lean:v2.8.0`, point directly
+   tag `v2.9.0` (or inside `ghcr.io/tauten-dev/tauten-lean:v2.9.0`, point directly
    at the prebuilt offline package `path = "/opt/tauten-machine"` — also symlinked
    at `/opt/tauten/lean/tauten-machine` — for zero-network builds).
 2. Configure `[proofs]` in `tauten.v2.toml` (`crate = "crates/my-kernel"`,

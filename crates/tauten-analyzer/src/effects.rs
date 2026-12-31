@@ -1388,6 +1388,8 @@ pub fn analyze_effects(
                 && bits == 0
                 && !matched_extern
                 && !call.callee_crate.is_empty()
+                && !call.callee_crate.starts_with('<')
+                && !call.callee_crate.starts_with('{')
                 && !workspace_crates.contains(call.callee_crate.as_str())
                 && !matches!(
                     call.callee_crate.as_str(),

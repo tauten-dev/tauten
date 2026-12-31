@@ -29,9 +29,9 @@ use std::time::{Duration, Instant, SystemTime};
 #[cfg(unix)]
 use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "dir-fd"))]
 pub use crate::dir_fd::OpenBeneathFlags;
-#[cfg(unix)]
+#[cfg(all(unix, feature = "dir-fd"))]
 pub use crate::dir_fd::{DirFdError, DirStat, EntryName, ReadDirFd, WriteDirFd};
 
 use crate::durable::{PublishStorage, StorageError};
@@ -1169,7 +1169,7 @@ impl Subprocess {
     }
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(all(feature = "entropy", any(test, feature = "test-support")))]
 fn splitmix64_next(state: &AtomicU64) -> u64 {
     let prev = state.fetch_add(0x9e37_79b9_7f4a_7c15, Ordering::Relaxed);
     let mut z = prev.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -1178,7 +1178,7 @@ fn splitmix64_next(state: &AtomicU64) -> u64 {
     z ^ (z >> 31)
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(all(feature = "entropy", any(test, feature = "test-support")))]
 fn fill_from_splitmix64(state: &AtomicU64, mut buf: &mut [u8]) {
     while !buf.is_empty() {
         let word = splitmix64_next(state).to_le_bytes();
@@ -1188,19 +1188,20 @@ fn fill_from_splitmix64(state: &AtomicU64, mut buf: &mut [u8]) {
     }
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(all(feature = "entropy", any(test, feature = "test-support")))]
 #[derive(Clone, Copy)]
 enum EntropyInner {
     System,
     Seeded(&'static AtomicU64),
 }
 
-/// Kernel random-bytes capability (`#259`).
+/// Kernel random-bytes capability (`#259`, enabled by feature `entropy`).
 ///
 /// Intended to be minted once in `#[tauten::startup]` via [`Entropy::system`]
 /// (zero-syscall constructor; `TAU-S050` forbids minting outside startup).
 /// Calling [`Entropy::fill`] / [`Entropy::u64`] retries `EINTR` and short reads
 /// via `getrandom`, builds for static musl, and never panics.
+#[cfg(feature = "entropy")]
 #[derive(Clone, Copy)]
 pub struct Entropy {
     #[cfg(not(any(test, feature = "test-support")))]
@@ -1209,12 +1210,14 @@ pub struct Entropy {
     inner: EntropyInner,
 }
 
+#[cfg(feature = "entropy")]
 impl fmt::Debug for Entropy {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Entropy").finish_non_exhaustive()
     }
 }
 
+#[cfg(feature = "entropy")]
 impl Entropy {
     /// Mint a kernel entropy capability. Intended for `#[tauten::startup]`.
     pub const fn system() -> Self {
@@ -1353,7 +1356,7 @@ impl Environment {
     }
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(all(feature = "identity", any(test, feature = "test-support")))]
 #[derive(Debug, Clone, Copy)]
 enum IdentityInner {
     System,
@@ -1372,11 +1375,12 @@ enum IdentityInner {
     },
 }
 
-/// Read-only process identity capability (`#260`).
+/// Read-only process identity capability (`#260`, enabled by feature `identity`).
 ///
 /// Intended to be minted once in `#[tauten::startup]` via [`Identity::system`]
 /// (zero-syscall constructor; `TAU-S050` forbids minting outside startup).
 /// Methods query the OS anew so privilege changes (e.g. `seteuid`) are observed.
+#[cfg(feature = "identity")]
 #[derive(Debug, Clone, Copy)]
 pub struct Identity {
     #[cfg(not(any(test, feature = "test-support")))]
@@ -1385,6 +1389,7 @@ pub struct Identity {
     inner: IdentityInner,
 }
 
+#[cfg(feature = "identity")]
 impl Identity {
     /// Mint a process identity capability. Intended for `#[tauten::startup]`.
     pub const fn system() -> Self {
@@ -1543,12 +1548,14 @@ pub mod testing {
     }
 
     /// Stack-allocated, zero-heap deterministic entropy source for unit and
-    /// property tests (`#259`).
+    /// property tests (`#259`, enabled by feature `entropy`).
+    #[cfg(feature = "entropy")]
     #[derive(Debug)]
     pub struct DeterministicEntropy {
         state: super::AtomicU64,
     }
 
+    #[cfg(feature = "entropy")]
     impl DeterministicEntropy {
         pub const fn new(seed: u64) -> Self {
             Self {
@@ -1958,26 +1965,29 @@ mod tests {
 
     #[test]
     fn entropy_environment_and_identity_capabilities_work() {
-        // 1. Entropy: system + seeded + DeterministicEntropy (#259).
-        let sys_ent = Entropy::system();
-        let mut buf = [0u8; 32];
-        sys_ent.fill(&mut buf).unwrap();
-        assert_ne!(buf, [0u8; 32]);
-        let _ = sys_ent.u64().unwrap();
-        // Empty slice succeeds immediately.
-        sys_ent.fill(&mut []).unwrap();
+        // 1. Entropy: system + seeded + DeterministicEntropy (#259, feature = "entropy").
+        #[cfg(feature = "entropy")]
+        {
+            let sys_ent = Entropy::system();
+            let mut buf = [0u8; 32];
+            sys_ent.fill(&mut buf).unwrap();
+            assert_ne!(buf, [0u8; 32]);
+            let _ = sys_ent.u64().unwrap();
+            // Empty slice succeeds immediately.
+            sys_ent.fill(&mut []).unwrap();
 
-        let e1 = Entropy::seeded(42);
-        let e2 = Entropy::seeded(42);
-        assert_eq!(e1.u64().unwrap(), e2.u64().unwrap());
+            let e1 = Entropy::seeded(42);
+            let e2 = Entropy::seeded(42);
+            assert_eq!(e1.u64().unwrap(), e2.u64().unwrap());
 
-        let det1 = testing::DeterministicEntropy::new(99);
-        let det2 = testing::DeterministicEntropy::new(99);
-        let mut b1 = [0u8; 20];
-        let mut b2 = [0u8; 20];
-        det1.fill(&mut b1).unwrap();
-        det2.fill(&mut b2).unwrap();
-        assert_eq!(b1, b2);
+            let det1 = testing::DeterministicEntropy::new(99);
+            let det2 = testing::DeterministicEntropy::new(99);
+            let mut b1 = [0u8; 20];
+            let mut b2 = [0u8; 20];
+            det1.fill(&mut b1).unwrap();
+            det2.fill(&mut b2).unwrap();
+            assert_eq!(b1, b2);
+        }
 
         // 2. Environment: snapshot, from_pairs, redacted Debug, non-UTF-8 (#260).
         let snap = Environment::snapshot();
@@ -2010,25 +2020,28 @@ mod tests {
             assert_eq!(non_utf8.var_str(&raw_k), None);
         }
 
-        // 3. Identity: system + fake_unix (#260).
-        let id = Identity::system();
-        assert_eq!(id.pid(), std::process::id());
-        #[cfg(unix)]
+        // 3. Identity: system + fake_unix (#260, feature = "identity").
+        #[cfg(feature = "identity")]
         {
-            let _ = (
-                id.parent_pid(),
-                id.uid(),
-                id.effective_uid(),
-                id.gid(),
-                id.effective_gid(),
-            );
-            let fake = Identity::fake_unix(123, 1, 1000, 0, 1000, 0);
-            assert_eq!(fake.pid(), 123);
-            assert_eq!(fake.parent_pid(), 1);
-            assert_eq!(fake.uid(), 1000);
-            assert_eq!(fake.effective_uid(), 0);
-            assert_eq!(fake.gid(), 1000);
-            assert_eq!(fake.effective_gid(), 0);
+            let id = Identity::system();
+            assert_eq!(id.pid(), std::process::id());
+            #[cfg(unix)]
+            {
+                let _ = (
+                    id.parent_pid(),
+                    id.uid(),
+                    id.effective_uid(),
+                    id.gid(),
+                    id.effective_gid(),
+                );
+                let fake = Identity::fake_unix(123, 1, 1000, 0, 1000, 0);
+                assert_eq!(fake.pid(), 123);
+                assert_eq!(fake.parent_pid(), 1);
+                assert_eq!(fake.uid(), 1000);
+                assert_eq!(fake.effective_uid(), 0);
+                assert_eq!(fake.gid(), 1000);
+                assert_eq!(fake.effective_gid(), 0);
+            }
         }
     }
 }
