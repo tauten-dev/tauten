@@ -29,6 +29,11 @@ use std::time::{Duration, Instant, SystemTime};
 #[cfg(unix)]
 use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
 
+#[cfg(target_os = "linux")]
+pub use crate::dir_fd::OpenBeneathFlags;
+#[cfg(unix)]
+pub use crate::dir_fd::{DirFdError, DirStat, EntryName, ReadDirFd, WriteDirFd};
+
 use crate::durable::{PublishStorage, StorageError};
 
 static STAGE_COUNTER: AtomicU64 = AtomicU64::new(0);

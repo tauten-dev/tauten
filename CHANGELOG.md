@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.8.0 — 2026-12-31
+
+Descriptor-held Unix directory capabilities (`ReadDirFd` / `WriteDirFd` with single-component `EntryName`, raw `errno` preservation, `O_PATH` traversal, and Linux `openat2`/`renameat2`) with `#![forbid(unsafe_code)]` on `crates/tauten` (Closes #261):
+
+- **Descriptor-held Unix directory capabilities** (`#[cfg(unix)]`, `#261`):
+  - Added `tauten::cap::{ReadDirFd, WriteDirFd, EntryName, DirFdError, DirStat}`
+    and Linux `tauten::cap::OpenBeneathFlags`, backed by `Arc<OwnedFd>` and safe
+    `rustix::fs` (zero `unsafe` code in `crates/tauten`).
+  - `EntryName` validates single-component Unix filenames (rejects empty, `.`,
+    `..`, `/`, and `\0`, while preserving arbitrary non-UTF-8 byte names).
+  - `DirFdError` preserves raw OS `io::Error` and `raw_os_error()` (`EXDEV`,
+    `EEXIST`, `EACCES`, `ELOOP`, `ENOTEMPTY`, `EISDIR`, `ENOTDIR`, `ENOSYS`,
+    `ENOENT`).
+  - Startup-only root minters (`ReadDirFd::{open, open_search}`,
+    `WriteDirFd::{open, open_search}`) fall back to `O_PATH` on Linux `EACCES`
+    for `0711` search-only directories; child narrowing (`open_dir`,
+    `open_dir_rel`), `as_read_dir()`, `as_fd()`, and all `*at` operations
+    (`open_file` with FIFO/dir guard, `open_file_raw`, `stat`, `lstat`,
+    `read_link`, `read_dir`, `create_file_new`, `mkdir`, `rmdir`, `unlink`,
+    `symlink`, `link_to`, `rename_to`, Linux `rename_noreplace_to` /
+    `rename_exchange_to` / `open_beneath`, `set_mode`, `sync`) operate strictly
+    on the held descriptor without following path renames.
+  - Wired `ReadDirFd`/`WriteDirFd` into `tauten-analyzer` (`TAU-S050` on root
+    minters outside startup; `TAU-E001` effect + closure-capture classification
+    via Lean-proved `tauten-analyzer-kernel`).
+
 ## 2.7.0 — 2026-12-31
 
 Lean-proved closed third-party dependency allowlists (`external_deps` & `[dependencies_policy]`) and compiled Rust per-module Aeneas Lean splitter (`cargo tauten split-lean` / `cargo tauten proofs extract`), retiring custom Python dependency and proof-splitting scripts across adopters (Closes #262, #263):

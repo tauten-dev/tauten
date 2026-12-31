@@ -2366,4 +2366,152 @@ mod tests {
             "expected intra-crate MIR TAU-M004 for multi_pure -> toml: {diags:?}"
         );
     }
+
+    #[test]
+    fn descriptor_held_dir_fd_startup_minters_narrowing_and_capture_effects() {
+        // #261: Root minters (`ReadDirFd::open`, `WriteDirFd::open_search`) are
+        // startup-only (`TAU-S050`), while child narrowing (`open_dir`) and `*at`
+        // ops on held capabilities are non-ambient (`fs.read` / `fs.write` only),
+        // and capturing `WriteDirFd` in a pure component triggers `TAU-E001`.
+        let mut startup_fn = empty_item("app::main", "app");
+        startup_fn.attrs.push("tauten::startup".into());
+        startup_fn.calls.push(CallEdge {
+            callee: "tauten::dir_fd::ReadDirFd::open_search".into(),
+            callee_crate: "tauten".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        startup_fn.calls.push(CallEdge {
+            callee: "tauten::dir_fd::WriteDirFd::open".into(),
+            callee_crate: "tauten".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+
+        let mut worker_ok = empty_item("app::fs_worker::narrow_and_write", "app::fs_worker");
+        for callee in [
+            "tauten::dir_fd::EntryName::new",
+            "tauten::dir_fd::WriteDirFd::as_read_dir",
+            "tauten::dir_fd::ReadDirFd::open_dir",
+            "tauten::dir_fd::WriteDirFd::create_file_new",
+            "tauten::dir_fd::WriteDirFd::rename_to",
+        ] {
+            worker_ok.calls.push(CallEdge {
+                callee: callee.into(),
+                callee_crate: "tauten".into(),
+                kind: CallKind::Direct,
+                is_dyn_dispatch: false,
+                is_unsafe: false,
+                from_macro_expansion: false,
+                span: SourceSpan::default(),
+            });
+        }
+
+        let mut worker_bad_mint = empty_item("app::fs_worker::mint_root_bad", "app::fs_worker");
+        worker_bad_mint.calls.push(CallEdge {
+            callee: "tauten::dir_fd::ReadDirFd::open".into(),
+            callee_crate: "tauten".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+
+        let mut pure_capture = empty_item("app::pure::sneaky", "app::pure");
+        pure_capture.captures.push(CaptureFact {
+            parent_def_path: "app::pure::sneaky".into(),
+            ty: TypeRef {
+                display: "tauten::dir_fd::WriteDirFd".into(),
+                adt_paths: vec!["tauten::dir_fd::WriteDirFd".into()],
+                ..TypeRef::default()
+            },
+            capture_kind: CaptureKind::ByValue,
+            span: SourceSpan::default(),
+        });
+
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "app".into(),
+            unit_kind: "lib".into(),
+            rustc_version: "test".into(),
+            items: vec![startup_fn, worker_ok, worker_bad_mint, pure_capture],
+            adts: vec![],
+            files: vec![],
+        }];
+
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [startup]
+            enabled = true
+            strict_ambient = true
+
+            [components.entry]
+            match = ["app"]
+            effects = ["fs.read", "fs.write"]
+
+            [components.fs_worker]
+            match = ["app::fs_worker"]
+            effects = ["fs.read", "fs.write"]
+
+            [components.pure]
+            match = ["app::pure"]
+            effects = []
+            "#,
+        )
+        .unwrap();
+
+        let rep = analyze_workspace(&crates, &cfg, None);
+        assert!(
+            !rep.diagnostics
+                .iter()
+                .any(|d| d.item == "app::fs_worker::narrow_and_write"),
+            "child narrowing and *at ops on held DirFd must not trigger diagnostics: {:?}",
+            rep.diagnostics
+        );
+        assert!(
+            rep.diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-S050" && d.item == "app::fs_worker::mint_root_bad"),
+            "ReadDirFd::open outside startup must trigger TAU-S050: {:?}",
+            rep.diagnostics
+        );
+        assert!(
+            rep.diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-E001" && d.item == "app::pure::sneaky"),
+            "capturing WriteDirFd in pure component must trigger TAU-E001: {:?}",
+            rep.diagnostics
+        );
+        assert_eq!(
+            effects::classify_callee("tauten::dir_fd::EntryName::new", CallKind::Direct, false),
+            0
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "tauten::dir_fd::WriteDirFd::as_read_dir",
+                CallKind::Direct,
+                false
+            ),
+            0
+        );
+        assert_eq!(
+            effects::classify_callee("tauten::dir_fd::ReadDirFd::lstat", CallKind::Direct, false),
+            effects::EFF_FS_READ
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "tauten::dir_fd::WriteDirFd::rename_exchange_to",
+                CallKind::Direct,
+                false
+            ),
+            effects::EFF_FS_WRITE
+        );
+    }
 }

@@ -21,7 +21,7 @@ tauten-macros.workspace = true
 tauten-pool-kernel.workspace = true
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", default-features = false, features = ["std", "process"] }
+rustix = { version = "1", default-features = false, features = ["std", "process", "fs"] }
 
 [dev-dependencies]
 serde.workspace = true

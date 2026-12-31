@@ -855,7 +855,10 @@ pub fn is_ambient_rng_callee(callee: &str) -> bool {
 ///   enforces where minters may be called).
 /// - Syscall-performing constructors and capability usage methods return their exact effect bits.
 fn classify_tauten_cap_callee(callee: &str) -> Option<u32> {
-    let (ty, method) = if let Some(rest) = callee.strip_prefix("tauten::cap::") {
+    let (ty, method) = if let Some(rest) = callee
+        .strip_prefix("tauten::cap::")
+        .or_else(|| callee.strip_prefix("tauten::dir_fd::"))
+    {
         rest.rsplit_once("::")?
     } else {
         // Also support re-exported or short paths like `::Subprocess::command`.
@@ -864,7 +867,13 @@ fn classify_tauten_cap_callee(callee: &str) -> Option<u32> {
         if !matches!(
             ty,
             "ReadDir"
+                | "ReadDirFd"
                 | "WriteDir"
+                | "WriteDirFd"
+                | "EntryName"
+                | "DirStat"
+                | "DirFdError"
+                | "OpenBeneathFlags"
                 | "StagedWrite"
                 | "ReadStream"
                 | "HttpEndpoint"
@@ -881,8 +890,13 @@ fn classify_tauten_cap_callee(callee: &str) -> Option<u32> {
     };
 
     match ty {
+        "EntryName" | "DirStat" | "DirFdError" | "OpenBeneathFlags" => Some(0),
         "ReadDir" => match method {
             "root" => Some(0),
+            _ => Some(EFF_FS_READ),
+        },
+        "ReadDirFd" => match method {
+            "as_fd" => Some(0),
             _ => Some(EFF_FS_READ),
         },
         "WriteDir" => match method {
@@ -895,6 +909,12 @@ fn classify_tauten_cap_callee(callee: &str) -> Option<u32> {
             | "read"
             | "read_bounded"
             | "read_to_string_bounded" => Some(EFF_FS_READ),
+            _ => Some(EFF_FS_WRITE),
+        },
+        "WriteDirFd" => match method {
+            "as_fd" | "as_read_dir" => Some(0),
+            "open_dir" | "open_dir_rel" | "open_file" | "open_file_raw" | "stat" | "lstat"
+            | "read_link" | "read_dir" => Some(EFF_FS_READ),
             _ => Some(EFF_FS_WRITE),
         },
         "StagedWrite" => match method {
@@ -1083,12 +1103,14 @@ pub fn classify_callee_with_config(
 pub fn classify_capability_adt(adt_path: &str) -> u32 {
     let mut mask = 0u32;
     if adt_path.ends_with("::ReadDir")
+        || adt_path.ends_with("::ReadDirFd")
         || adt_path == "std::fs::ReadDir"
         || adt_path.ends_with("::ReadStream")
     {
         mask |= EFF_FS_READ;
     }
     if adt_path.ends_with("::WriteDir")
+        || adt_path.ends_with("::WriteDirFd")
         || adt_path == "std::fs::File"
         || adt_path == "tokio::fs::File"
     {
