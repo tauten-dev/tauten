@@ -153,7 +153,7 @@ chain = ["alloy.structural_lock"]
 
 [[task]]
 id = "TB12"
-title = "Refuse vacuous/contradictory .als facts or uncalibrated .als assertions lacking a SAT Mutant_*"
+title = "Refuse vacuous/contradictory .als facts, premise-restating tautological asserts, or fake inline/uncalibrated mutants"
 source_repos = ["gripsack", "tally", "haft", "collet", "alder", "kerf", "tympan"]
 adversary = "TAdv3"
 axioms = ["TA7", "TA8"]
@@ -166,7 +166,7 @@ chain = ["alloy.calibrate"]
 
 [[task]]
 id = "TB13"
-title = "Replay Alloy HappyPath witnesses & Mutant_* exploit traces live against Ring-2 Rust over MemFs"
+title = "Replay Alloy HappyPath witnesses & single-line perturbation (mutants/*.als) exploit traces live against Ring-2 Rust over MemFs"
 source_repos = ["gripsack", "tally", "haft", "collet", "alder", "kerf", "tympan"]
 adversary = "TAdv3"
 axioms = ["TA7", "TA8"]

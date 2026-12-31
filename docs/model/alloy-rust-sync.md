@@ -22,9 +22,11 @@ Extracting Alloy from Rust MIR is a category error for two reasons:
 Instead, $\mathcal{A}$ (Alloy 6 model) and $\mathcal{R}$ (Ring-0 + Ring-2 Rust over deterministic port fakes `MemFs` / `MemJournal` / `ScriptedPidfd`) stay mechanically synchronized via **three formal conditions**:
 
 1. **Compile-Time Vocabulary & Action Bijection ($\iota_{\text{sig}}, \iota_{\text{act}}$):** Bound Rust enum variants and Alloy subsigs/enum atoms are in exact 1-to-1 correspondence, every honest Alloy action binds to $\ge 1$ live Ring-0/Ring-2 Rust function, and every safety-critical Ring-2 driver routes through a Lean-proved Ring-0 kernel item.
-2. **Dual-Polarity Non-Vacuity Calibration:** Every `check <Inv>` is `expect 0` (`UNSAT`), $\ge 1$ `run HappyPath*` is `expect 1` (`SAT`) covering 100% of honest actions, and every `check <Inv>` is calibrated by $\ge 1$ `check Mutant_*` (`expect 1`, `SAT`).
+2. **Two-Law Non-Vacuity Calibration (`TAU-A104`, `TAU-A105`):** Every `check <Inv>` in the base model is `expect 0` (`UNSAT`), $\ge 1$ `run HappyPath*` is `expect 1` (`SAT`) covering 100% of honest actions (`TAU-A104`), **and `TAU-A105` enforces two strict anti-tautology & perturbation laws**:
+   - **Automated Non-Tautology Probe (`TAU-A105a`):** `cargo tauten alloy` strips `fact` blocks / operational transition axioms into a temporary probe and requires **100% of `check <Inv>` commands to flip from `UNSAT` to `SAT`** — mechanically catching premise-restating tautologies (`(P && Q) => Q`) and invariants baked into static `sig`/`fun` definitions!
+   - **True Single-Line Perturbation Mutants (`models/relational/mutants/*.als`, `TAU-A105b`):** Inline `assert Mutant_*` checks with custom weakened predicates are **forbidden** (an 8-repo adversarial audit proved inline `Mutant_*` predicates routinely stay `SAT` even when the bug is removed while failing to calibrate the real `assert <Inv>`). Instead, every `check <Inv>` must be calibrated by $\ge 1$ single-guard/single-rule perturbation mutant (`models/relational/mutants/*.als` with `//* calibrates: <Inv>`) whose `assert <Inv> { ... }` block is **byte-for-byte identical** to the base model and flips from `UNSAT` to `SAT` (`expect 1`).
 3. **Live Bidirectional Trace Refinement ($\alpha, \beta$):**
-   - **Forward (`Alloy -> Rust`, primary CI gate):** Every SAT `HappyPath*` trace commutes with real Rust ($\alpha(\delta_R(\sigma_{i-1}, \gamma(e_i))) = s_i$), and every SAT `Mutant_*` attack trace is **refused** or invariant-neutralized by unmutated shipped Rust!
+   - **Forward (`Alloy -> Rust`, primary CI gate):** Every SAT `HappyPath*` trace commutes with real Rust ($\alpha(\delta_R(\sigma_{i-1}, \gamma(e_i))) = s_i$), and every SAT perturbation mutant (`models/relational/mutants/*.als`) attack trace is **refused** or invariant-neutralized by unmutated shipped Rust!
    - **Reverse (`Rust -> Model`, complementary async/IPC E2E oracle):** Recorded JSONL execution/wire logs from multi-process runs satisfy $\beta(\ell) \in \text{Traces}(\mathcal{M})$ (e.g., Strop `BridgeTrace.tla`).
 
 ---
@@ -66,12 +68,16 @@ Consequently, Tauten needs **zero custom Java forks and zero full-Alloy grammar 
 │  [LAYER 3] `cargo tauten alloy` (Calibration & Solver Gate, Lean verdict)    │
 │    • TAU-A104: Every `check` UNSAT (`expect 0`); >=1 `HappyPath*` SAT        │
 │                covering 100% of bound honest `AlloyAction`s                  │
-│    • TAU-A105: Every `check <Inv>` calibrated by >=1 `Mutant_*` SAT          │
+│    • TAU-A105: (a) Automated `fact`-stripped Non-Tautology Probe flips       │
+│                100% of `check <Inv>` UNSAT -> SAT; (b) zero inline           │
+│                `Mutant_*` asserts — every `check <Inv>` calibrated by >=1    │
+│                single-line perturbation (`mutants/*.als`, byte-identical     │
+│                `assert <Inv>`, `expect 1` SAT)                               │
 │                                  │                                           │
 │                                  ▼                                           │
 │  [LAYER 2] `cargo tauten alloy --traces` (`RefinementDriver`, TAU-A106)      │
 │    • HappyPath replay (`-r N` diverse instances): `alpha(rust_i) == alloy_i` │
-│    • Mutant_* replay: unmutated Rust REFUSES exploit or preserves `<Inv>`!   │
+│    • `mutants/*.als` replay: unmutated Rust REFUSES exploit trace!           │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -130,7 +136,7 @@ pub trait RefinementDriver {
 ```
 
 - **`verify_happy_traces(&mut driver, &receipt)`:** Replays every `HappyPath*` witness (including `-r N` symmetry-broken diverse instances), asserting `execute_step == Ok(())` and `project_rust(&world) == decode_alloy(&inst[i])` at every step $i$.
-- **`verify_mutant_attacks(&mut driver, &receipt)`:** Replays every `Mutant_*` SAT counterexample trace against **unmutated shipped Rust**, asserting Rust either returns `Err(_)` (refusing the exploit step) or maintains `check_invariant(project_rust(&world), mutant_name) == true`. Every Alloy mutant becomes an automatic adversarial regression test against real Ring-2 Rust.
+- **`verify_mutant_attacks(&mut driver, &mutant_receipts)`:** Replays every SAT counterexample trace produced by `models/relational/mutants/*.als` against **unmutated shipped Rust**, asserting Rust either returns `Err(_)` (refusing the exploit step) or maintains `check_invariant(project_rust(&world), mutant_name) == true`. Every single-line perturbation mutant becomes an automatic adversarial regression test against real Ring-2 Rust.
 
 ---
 
@@ -147,7 +153,9 @@ pub trait RefinementDriver {
   conformance_test = "alloy_conformance"
   ```
 - **Lean-Proved Verdict (`tauten_analyzer_kernel::alloy_calibration_verdict`):**
-  - **`TAU-A104`:** Every non-mutant `check` has `expects == 0` and `found == 0` (`UNSAT`); $\ge 1$ `run HappyPath*` has `expects == 1` and `found >= 1` (`SAT`); and the union of `HappyPath*` traces covers 100% of declared honest actions.
-  - **`TAU-A105`:** Every `check <Inv>` is calibrated by $\ge 1$ `check Mutant_*` (`expects == 1`, `found >= 1` `SAT`) linked via `//* calibrates: <Inv>`.
+  - **`TAU-A104`:** Every `check <Inv>` in the base model has `expects == 0` and `found == 0` (`UNSAT`); $\ge 1$ `run HappyPath*` has `expects == 1` and `found >= 1` (`SAT`); and the union of `HappyPath*` traces covers 100% of declared honest actions.
+  - **`TAU-A105` (Two-Law Anti-Tautology & Single-Line Perturbation Gate):**
+    1. **Automated Non-Tautology Probe (`TAU-A105a`):** `cargo tauten alloy` strips `fact` blocks / transition axioms from `<Base>.als` into a temp probe and verifies that **every** `check <Inv>` flips from `UNSAT` to `SAT` (`found >= 1`). Premise-restating tautologies (`(P && Q) => Q`) or assertions baked into static `fun` definitions fail immediately.
+    2. **True Single-Line Perturbation Mutants (`TAU-A105b`):** Forbids inline `assert Mutant_*` / `check Mutant_*` definitions inside `<Base>.als`. Every `check <Inv>` must be calibrated by $\ge 1$ external perturbation mutant in `models/relational/mutants/*.als` (`//* calibrates: <Inv>`) whose `assert <Inv> { ... }` block is **byte-for-byte identical** to `<Base>.als`, differs from `<Base>.als` by a single dropped/weakened guard or rule, and evaluates to `SAT` (`expects == 1`, `found >= 1`). (Proven necessary by `M10_allow_inline_mutant_and_skip_nontautology_probe.als` and `M11_confounded_multi_guard_perturbation_mutant.als` in `models/relational/mutants/`!)
   - **`TAU-A106`:** Runs `cargo test --test <conformance_test>` with `TAUTEN_ALLOY_RECEIPT=<path>/receipt.json`.
   - **Epistemic Label (`TA8`):** Verdicts from `cargo tauten alloy` are always labelled **`bounded-model`** (and trace conformance **`tested`**), never `proved`.

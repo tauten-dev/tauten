@@ -1,7 +1,7 @@
 # First-Principles Mathematical Model of Tauten ($\mathcal{M}_{\text{tauten}}$)
 
 > **Status:** Canonical living model (`v2.11.1` audited baseline vs. proposed `v2.12 / v3.0` evolution).
-> **Executable Meta-Model:** [`models/relational/TautenVerifier.als`](../../models/relational/TautenVerifier.als) (Alloy 6.2.0, `13/13` commands verified).
+> **Executable Meta-Model:** [`models/relational/TautenVerifier.als`](../../models/relational/TautenVerifier.als) + [`models/relational/mutants/`](../../models/relational/mutants/) (Alloy 6.2.0, `5` UNSAT meta-theorems + `1` SAT 6-ring witness, `5/5` SAT `fact`-stripped Non-Tautology Probes, and `13/13` SAT single-line perturbation mutants).
 > **Completeness Basis:** [`docs/basis/tasks.toml`](../basis/tasks.toml) (`TB01–TB20`: `v2.11.1` passes **7/20**, partial **4/20**, fails **9/20** $\to$ proposed `v2.12 / v3.0` targets **20/20**).
 > **Companion Doc:** [`docs/model/alloy-rust-sync.md`](alloy-rust-sync.md) (mechanical Alloy 6 $\leftrightarrow$ Rust synchronization).
 
@@ -59,7 +59,7 @@ A tool that purports to enforce Rust architecture is a valid instance of $\mathc
    For every item $u \in V_{\text{item}}$, its inferred effect mask $\widehat{\varepsilon}(u)$ is the least fixed point over $(V, E_{\text{call}} \cup E_{\text{capture}} \cup E_{\text{dyn}}^{\text{scoped}})$:
    $$\widehat{\varepsilon}(u) = \varepsilon_{\text{direct}}(u) \cup \varepsilon_{\text{upvar}}(u) \cup \varepsilon_{\text{ext}}(u) \cup \bigcup_{(u, v) \in E^+} \widehat{\varepsilon}(v) \subseteq \text{Budget}(\text{comp}(u))$$
    In pure components ($\text{Budget} = \emptyset$), every external callee must be explicitly modeled (`TAU-E003`) and every indirect `FnPtr` call must carry zero capability ADTs.
-   - *Degenerate-Tool Stress Test:* A direct-call-only MIR pass or AST scanner ignores closure upvars and `dyn Trait` coercions, allowing `fn pure(f: impl Fn()) { f() }` capturing `WriteDir` to pass. Caught by `Mutant_ClosureOrDynSmugglesEffectPastNaiveDirectCheck` and `Mutant_UnmodeledExtCrateSmugglesAmbientEffect` in `TautenVerifier.als`.
+   - *Degenerate-Tool Stress Test:* A direct-call-only MIR pass or AST scanner ignores closure upvars and `dyn Trait` coercions, allowing `fn pure(f: impl Fn()) { f() }` capturing `WriteDir` to pass. Caught by single-line perturbation mutants `M01_direct_calls_only_no_closures_dyn.als` and `M02_allow_unmodeled_ext_in_pure.als` in `models/relational/mutants/`.
 
 2. **`TA2` — Strict Inward Ring Poset & Surface/Adapter Orthogonality:**
    Components form a strict partial order $(\mathcal{C}, \preceq_{\text{ring}})$ where $(u \to v) \implies \text{comp}(v) \in \{\text{comp}(u)\} \cup \text{Allowed}(\text{comp}(u))$ with $\text{ring}(\text{comp}(v)) \le \text{ring}(\text{comp}(u))$, **and** $\text{Ring4}_{\text{CLI/View}} \perp \text{Ring3}_{\text{Host}}$ (only $\text{Ring5}_{\text{Edge}}$ joins them).
@@ -67,7 +67,7 @@ A tool that purports to enforce Rust architecture is a valid instance of $\mathc
 
 3. **`TA3` — Single-Point Startup Minting & Subject-Bound Attenuated Capabilities:**
    Ambient authority constructors execute exclusively inside $\text{Ring5}_{\text{Edge}}$ items marked `#[tauten::startup]` (`TAU-S050`); production code invokes zero test/mock constructors (`TAU-S051`); and every stateful capability or stamp token binds **both** an unforgeable subject identity (`OwnedFd`, `(pid, start_ticks)`, `CellId`) **and** monotonic state/permissions.
-   - *Degenerate-Tool Stress Test:* Tauten `v2.11.1`'s `StateCell::commit` (`crates/tauten/src/stamped.rs:118-135`) checks `stamped.rev == actual` without `cell_id`, permitting cross-cell commits at equal `Rev`. Caught by `Mutant_V211RevOnlyStampAllowsCrossCellCommit` in `TautenVerifier.als`.
+   - *Degenerate-Tool Stress Test:* Tauten `v2.11.1`'s `StateCell::commit` (`crates/tauten/src/stamped.rs:118-135`) checks `stamped.rev == actual` without `cell_id`, permitting cross-cell commits at equal `Rev`. Caught by single-line perturbation mutant `M13_v211_rev_only_stamp_cross_cell_commit.als`.
 
 4. **`TA4` — Zero-Slack Shrink-Only Ratchet Semilattice:**
    For any ratcheted metric with target ceiling $L$ and optional baseline $B \in \text{Option}\ \mathbb{N}$:
@@ -77,7 +77,7 @@ A tool that purports to enforce Rust architecture is a valid instance of $\mathc
 
 5. **`TA5` — Mandatory Kernel Routing & Live Proof Liveness (Zero Verification Theater):**
    Every safety-critical Ring-2 driver/sink $d \in V_{\text{crit}}$ must transitively invoke at least one Lean-proved Ring-0 decision $k \in V_{\text{R0}}$ (`TAU-K001`), **and** every proved Ring-0 decision must be transitively reachable from at least one production $\text{Ring4}/\text{Ring5}$ entrypoint (`TAU-K002`).
-   - *Degenerate-Tool Stress Test:* Tympan `#502` (`Line::draw_free`) passes `TAU-E001`, `TAU-M002`, and `cargo tauten proofs` 100% while bypassing `CheckedScene`. Caught by `Mutant_DeadKernelDrawFreeBypass` in `TautenVerifier.als`.
+   - *Degenerate-Tool Stress Test:* Tympan `#502` (`Line::draw_free`) passes `TAU-E001`, `TAU-M002`, and `cargo tauten proofs` 100% while bypassing `CheckedScene`. Caught by single-line perturbation mutant `M07_draw_free_unconfined_critical_sink.als`.
 
 6. **`TA6` — Transitive Schema Lock & Decidable Boundary Refinement:**
    Every production ADT crossing $\mathcal{B}_{\text{serde}}$ is either transitively covered by a `#[tauten::persisted]` SHA-256 structural lock (`TAU-P001`/`TAU-P002`) or an audited read-only foreign DTO (`exempt_types`), and scalar/length invariants at $\mathcal{B}_{\text{serde}}$ use decidable `#[tauten::refined(expr, serde)]`.
@@ -86,9 +86,9 @@ A tool that purports to enforce Rust architecture is a valid instance of $\mathc
 7. **`TA7` — Bilateral Model–Code Homomorphism & Dual-Polarity Calibration:**
    Every formal claim (Lean 4 over Ring 0; Alloy 6 / TLC over $\mathcal{W}_{\text{adv}}$) must satisfy:
    1. **Structural Lock:** Bijection $\iota_{\text{sig}}$ between bound Rust variants/actions and model sigs/transitions (`TAU-A101..A103`).
-   2. **Dual-Polarity Non-Vacuity:** Positive reachability (`HappyPath*` SAT / total witness) **and** 100% negative-control kill (`Tauten.Calibrate` `0` failures; $\ge 1$ `Mutant_*` SAT counterexample per Alloy/TLC invariant, `TAU-A104..A105`).
-   3. **Behavioral Refinement ($\alpha$):** Concrete `HappyPath*` traces commute with real Ring-0/Ring-2 Rust (`alpha(step_Rust) == step_Model(alpha)`), and `Mutant_*` attack traces are refused by unmutated Rust (`TAU-A106`).
-   - *Degenerate-Tool Stress Test:* An over-constrained Alloy model (`factsConsistent = False`) passing every `check` vacuously, or a frozen shadow model passing `alloy exec` while Ring-2 Rust drops a guard. Caught by `Mutant_RustAddsVariantWithoutAlloyLock`, `Mutant_ContradictoryAlloyFactsVacuouslyPassWithoutHappyAndMutant`, and `Mutant_ShadowModelPassesWhileRustDriverFailsAttackTrace`.
+   2. **Two-Law Non-Vacuity & Anti-Tautology Calibration:** Positive reachability (`HappyPath*` SAT / total witness), **automated `fact`-stripped Non-Tautology Probe** (`TAU-A105a`: stripping `fact`s flips 100% of `check <Inv>` from `UNSAT` to `SAT`), **and** 100% true single-mechanism perturbation kill (`Tauten.Calibrate` `0` failures in Lean; $\ge 1$ byte-identical `assert <Inv>` perturbation mutant in `models/relational/mutants/*.als` per Alloy invariant with inline `Mutant_*` asserts banned, `TAU-A105b`).
+   3. **Behavioral Refinement ($\alpha$):** Concrete `HappyPath*` traces commute with real Ring-0/Ring-2 Rust (`alpha(step_Rust) == step_Model(alpha)`), and `mutants/*.als` attack traces are refused by unmutated Rust (`TAU-A106`).
+   - *Degenerate-Tool Stress Test:* An over-constrained Alloy model (`factsConsistent = False`), a premise-restating tautological `assert` paired with a fake inline `Mutant_*` predicate, a multi-guard confounded mutant, or a frozen shadow model passing `alloy exec` while Ring-2 Rust drops a guard. Caught by `M09_unmapped_rust_variant_drift.als`, `M10_allow_inline_mutant_and_skip_nontautology_probe.als`, `M11_confounded_multi_guard_perturbation_mutant.als`, and `M12_shadow_model_without_rust_trace_rejection.als`.
 
 8. **`TA8` — Honest Epistemic Verdict Stratification:**
    Verdicts form a strict lattice:
@@ -117,28 +117,27 @@ Alloy 6 + Electrum + `RefinementDriver` retires ~80% of historical single-writer
 
 ---
 
-## 6. Executable Meta-Model Index (`models/relational/TautenVerifier.als`)
+## 6. Executable Meta-Model Index (`models/relational/TautenVerifier.als` + `mutants/*.als`)
 
-[`models/relational/TautenVerifier.als`](../../models/relational/TautenVerifier.als) encodes $\mathcal{M}_{\text{tauten}}$ directly in Alloy 6.2.0 (`13/13` commands verified headlessly):
+[`models/relational/TautenVerifier.als`](../../models/relational/TautenVerifier.als) encodes $\mathcal{M}_{\text{tauten}}$ directly in Alloy 6.2.0 under `TAU-A105` hygiene (zero inline `Mutant_*` predicates; `5/5` assertions flip `UNSAT -> SAT` under both `fact AcceptedWorkspace`-stripped and all-`fact`s-stripped Non-Tautology Probes; `13/13` byte-identical `assert` single-line perturbation mutants in [`models/relational/mutants/`](../../models/relational/mutants/) evaluate to `SAT`):
 
-| # | Command | Polarity | Expected | Meta-Guarantee / Adversary Calibrated |
-| :-: | :--- | :---: | :---: | :--- |
-| 00 | `check SoundTransitiveEffectAndStartupConfinement` | `UNSAT` | `expect 0` | `TA1`, `TA3`: zero transitive ambient effects in Rings 0, 1, 2, 4; startup minting confined to Ring 5 |
-| 01 | `check SoundInwardRingDagAndHostIsolation` | `UNSAT` | `expect 0` | `TA2`: strict inward Ring DAG, `Ring4_Cli ⊥ Ring3_Host`, Ring 0 zero ext deps, global deny enforced |
-| 02 | `check ZeroDeadKernelAndNoUncheckedCriticalBypass` | `UNSAT` | `expect 0` | `TA5`: every critical Ring-2 driver routes through proved Ring-0 `AlloyAction`; every Ring-0 item is live |
-| 03 | `check SoundAlloyRustBijectionAndNonVacuousTraceRefinement` | `UNSAT` | `expect 0` | `TA7`: `#RustVariant = #AlloyAtomSig`, consistent base facts, 100% calibrated & trace-verified |
-| 04 | `run HappyPath_FullSixRingWorkspaceWithAlloySync` | `SAT` | `expect 1` | Positive witness: all 6 rings active simultaneously with `dyn Trait`, closure capture, pure ext crate, and synced Alloy bridge |
-| 05 | `check Mutant_ClosureOrDynSmugglesEffectPastNaiveDirectCheck` | `SAT` | `expect 1` | `TAdv1`: direct-call-only checker misses closure/`dyn` smuggling |
-| 06 | `check Mutant_UnmodeledExtCrateSmugglesAmbientEffect` | `SAT` | `expect 1` | `TAdv1b`: unmodeled external crate leaks ambient effects into Ring 2 |
-| 07 | `check Mutant_DeadKernelDrawFreeBypass` | `SAT` | `expect 1` | `TAdv5`: reproduces Tympan `#502` `Line::draw_free` bypass when `TAU-K001` is absent |
-| 08 | `check Mutant_RustAddsVariantWithoutAlloyLock` | `SAT` | `expect 1` | `TAdv3a`: unmapped `RustVariant` drifts past Alloy without Layer-1 bijection lock |
-| 09 | `check Mutant_ContradictoryAlloyFactsVacuouslyPassWithoutHappyAndMutant` | `SAT` | `expect 1` | `TAdv3b`: contradictory facts vacuously pass `check`-only Alloy runners |
-| 10 | `check Mutant_ShadowModelPassesWhileRustDriverFailsAttackTrace` | `SAT` | `expect 1` | `TAdv3c`: shadow model passes solver while real Ring-2 Rust accepts mutant exploit |
-| 11 | `check SoundStampRejectsCrossCellConfusedDeputy` | `UNSAT` | `expect 0` | `TA3`: `(CellId, RevNum)` binding rejects cross-`StateCell` commits |
-| 12 | `check Mutant_V211RevOnlyStampAllowsCrossCellCommit` | `SAT` | `expect 1` | `TAdv4`: reproduces real `v2.11.1` `crates/tauten/src/stamped.rs:118-135` cross-cell stamp bug |
+| Base Command / Perturbation Mutant | Polarity | Expected | Meta-Guarantee / Adversary Calibrated |
+| :--- | :---: | :---: | :--- |
+| `check SoundTransitiveEffectAndStartupConfinement` | `UNSAT` | `expect 0` | `TA1`, `TA3`: zero true runtime OS ambient effects in pure components/`#[pure]`; startup minting confined to non-mock Ring 5 |
+| `check SoundInwardRingDagAndHostIsolation` | `UNSAT` | `expect 0` | `TA2`: multi-hop inward Ring DAG, `Ring4_Cli ⊥ Ring3_Host`, Ring 0 zero ext deps, transitive global deny |
+| `check ZeroDeadKernelAndNoUncheckedCriticalBypass` | `UNSAT` | `expect 0` | `TA5`: every critical-sink writer confined to Ring-2 critical driver routed through calibrated Ring-0 `AlloyAction`; Ring 0 live |
+| `check SoundAlloyRustBijectionAndNonVacuousTraceRefinement` | `UNSAT` | `expect 0` | `TA7`: `#RustVariant = #AlloyAtomSig`, consistent base facts, every assertion non-tautological & backed by an active Rust guard |
+| `check SoundStampRejectsCrossCellConfusedDeputy` | `UNSAT` | `expect 0` | `TA3`, `TB08`: `(CellId, RevNum)` binding rejects cross-`StateCell` commits |
+| `run HappyPath_FullSixRingWorkspaceWithAlloySync` | `SAT` | `expect 1` | Unified 6-ring witness with `dyn Trait`, closure capture, pure ext crate, synced Alloy bridge, and 2-cell `StampCommitOp` |
+| `mutants/M01..M04_*.als` | `SAT` | `expect 1` | Calibrate `SoundTransitiveEffectAndStartupConfinement` (`TAU-E001` closures/dyn, `TAU-E003` unmodeled ext, `TAU-S050`, `TAU-S051`) |
+| `mutants/M05..M06_*.als` | `SAT` | `expect 1` | Calibrate `SoundInwardRingDagAndHostIsolation` (`Ring4 ⊥ Ring3` orthogonality, transitive `TAU-M005` global deny) |
+| `mutants/M07..M08_*.als` | `SAT` | `expect 1` | Calibrate `ZeroDeadKernelAndNoUncheckedCriticalBypass` (Tympan `#502` `Line::draw_free` bypass `TAU-K001a`, dead Ring 0 `TAU-K002`) |
+| `mutants/M09..M12_*.als` | `SAT` | `expect 1` | Calibrate `SoundAlloyRustBijectionAndNonVacuousTraceRefinement` (`TAU-A101`, `TAU-A105a/b` tautology+inline+multi-guard mutants, `TAU-A106`) |
+| `mutants/M13_v211_rev_only_stamp_cross_cell_commit.als` | `SAT` | `expect 1` | Calibrates `SoundStampRejectsCrossCellConfusedDeputy` (reproduces real `v2.11.1` `crates/tauten/src/stamped.rs:118-135` bug) |
 
 Headless execution:
 
 ```console
 env -u DISPLAY -u WAYLAND_DISPLAY alloy exec -f -o /tmp/alloy-tauten models/relational/TautenVerifier.als && rm -rf /tmp/alloy-tauten
+for m in models/relational/mutants/M*.als; do env -u DISPLAY -u WAYLAND_DISPLAY alloy exec -f -o /tmp/alloy-mut "$m" && rm -rf /tmp/alloy-mut; done
 ```

@@ -25,7 +25,7 @@ This RFC introduces a three-layer mechanical synchronization pipeline between op
 
 1. **Layer 1 — Static Structural Lock (`#284`, `TAU-A101..A103`):** `#[tauten::alloy(model, sig, action)]` (and declarative `[alloy.bindings]` in `tauten.v2.toml` for zero-dep `no_std` kernels) paired with a committed `tauten-alloy.lock` checked in `< 2 s` during `cargo tauten check` (zero JVM required) via Lean-proved `bijection_check`.
 2. **Layer 3 — Unified Solver & Calibration Gate (`#283`, `#285`, `TAU-A104..A105`):** Pinned Alloy `6.2.0` JAR (~52 MB, SHA-256) + headless JRE + `minisat` JNI in the `tauten-lean` container, invoked by `cargo tauten alloy` using Alloy 6.2.0's native `-t json` `receipt.json` output and judged by Lean-proved `alloy_calibration_verdict`.
-3. **Layer 2 — Live Witness & Adversary Trace Refinement (`#286`, `TAU-A106`):** `tauten::alloy_trace::RefinementDriver` replays `HappyPath*` witnesses (`-r N` diverse instances) against real Ring-0/Ring-2 Rust + `MemFs` asserting `alpha(step_Rust) == step_Alloy(alpha)`, and replays every `Mutant_*` SAT counterexample trace asserting unmutated shipped Rust **refuses** the exploit or preserves the target invariant.
+3. **Layer 2 — Live Witness & Adversary Trace Refinement (`#286`, `TAU-A106`):** `tauten::alloy_trace::RefinementDriver` replays `HappyPath*` witnesses (`-r N` diverse instances) against real Ring-0/Ring-2 Rust + `MemFs` asserting `alpha(step_Rust) == step_Alloy(alpha)`, and replays every single-line perturbation mutant (`models/relational/mutants/*.als`) SAT counterexample trace asserting unmutated shipped Rust **refuses** the exploit or preserves the target invariant.
 
 Alloy verdicts are always labelled **`bounded-model`** (and trace conformance **`tested`**), never `proved` (Axiom `TA8`). Full architecture rationale is in [`docs/model/alloy-rust-sync.md`](../model/alloy-rust-sync.md).
 
@@ -34,8 +34,8 @@ Alloy verdicts are always labelled **`bounded-model`** (and trace conformance **
 Seven of eight adopter repositories (`gripsack`, `tally`, `haft`, `collet`, `alder`, `kerf`, `tympan`) now author Alloy 6 adversary models in `models/relational/*.als`, yet three systemic failure modes recur:
 
 - **Silent enum/action drift (`TAdv3a`, `TB11`):** Rust adds `Mode::Seed` or `PrincipalRank::HostSession` while `.als` remains stale; `cargo tauten check` passes silently.
-- **Vacuous `check` passes (`TAdv3b`, `TB12`):** Over-constrained `fact` blocks make the world empty, so every `check ... expect 0` passes `UNSAT` with zero valid states when `HappyPath*` and per-invariant `Mutant_*` calibration are not enforced mechanically.
-- **Shadow-model divergence (`TAdv3c`, `TB13`):** Even a calibrated `.als` model proves nothing about shipped Ring-2 Rust if the driver drops a guard or miswires a Ring-0 decision (`Mutant_ShadowModelPassesWhileRustDriverFailsAttackTrace` in `TautenVerifier.als`).
+- **Vacuous `check` passes, premise-restating tautologies & fake inline mutants (`TAdv3b`, `TB12`):** An 8-repository adversarial Alloy audit (`gripsack`, `tally`, `haft`, `collet`, `alder`, `kerf`, `strop`, `tympan`) exposed three distinct calibration failures: (a) over-constrained `fact` blocks making the world empty, (b) **premise-restating tautological `assert`s** (`(P && Q) => Q` or invariants baked into static `fact`s) that remain `UNSAT` even when `fact Traces` is deleted, and (c) **fake/confounded inline `assert Mutant_*` predicates** that stay `SAT` even when the target bug is removed while leaving the real `assert <Inv>` completely uncalibrated.
+- **Shadow-model divergence (`TAdv3c`, `TB13`):** Even a calibrated `.als` model proves nothing about shipped Ring-2 Rust if the driver drops a guard or miswires a Ring-0 decision (`models/relational/mutants/M12_shadow_model_without_rust_trace_rejection.als`).
 
 Probing Alloy `6.2.0` revealed that `alloy exec -f -t json -o <dir> <model.als>` already emits a compiler-resolved `receipt.json` containing every `sig`, `enum`, `var` field, `command`, `expects`, and multi-step `solution[k].instances[0..T]` trace — eliminating any need for a Java fork or custom full-Alloy parser.
 
@@ -75,9 +75,9 @@ variants = { Link = "LinkMode", WholeDir = "WholeDirMode", Copy = "CopyMode", Ab
 | **`TAU-A101`** | `proved-under-assumptions` | Bound Rust enum variant is missing from its paired Alloy `sig`/`enum` (or stale `tauten-alloy.lock` hash). |
 | **`TAU-A102`** | `proved-under-assumptions` | Bound Alloy concrete subsig/enum atom has no mapped Rust variant. |
 | **`TAU-A103`** | `proved-under-assumptions` | Declared honest `AlloyAction` has no live Ring-0/Ring-2 Rust binding. |
-| **`TAU-A104`** | `bounded-model` | Any non-mutant `check` found a counterexample (`found > 0`), no `HappyPath*` witness is SAT, or `HappyPath*` witnesses fail to cover 100% of honest `AlloyAction`s. |
-| **`TAU-A105`** | `bounded-model` | A `check <Inv>` lacks at least one SAT `check Mutant_*` negative control linked via `//* calibrates: <Inv>`. |
-| **`TAU-A106`** | `tested` | `RefinementDriver` replay diverges on a `HappyPath*` step (`alpha(rust) != alloy`) or unmutated Rust accepts a `Mutant_*` attack trace. |
+| **`TAU-A104`** | `bounded-model` | Any base `check <Inv>` found a counterexample (`found > 0`), no `HappyPath*` witness is SAT, or `HappyPath*` witnesses fail to cover 100% of honest `AlloyAction`s. |
+| **`TAU-A105`** | `bounded-model` | **(a) Automated Non-Tautology Probe fails:** stripping `fact` blocks / transition axioms fails to flip any `check <Inv>` from `UNSAT` to `SAT` (catches premise-restating tautologies); OR **(b) Single-Line Perturbation Mutant fails:** base `.als` contains a banned inline `Mutant_*` predicate/check, or a `check <Inv>` lacks $\ge 1$ single-guard perturbation mutant in `models/relational/mutants/*.als` (`//* calibrates: <Inv>`) running the **byte-identical `assert <Inv>`** to `SAT` (`expect 1`). |
+| **`TAU-A106`** | `tested` | `RefinementDriver` replay diverges on a `HappyPath*` step (`alpha(rust) != alloy`) or unmutated Rust accepts a `mutants/*.als` attack trace. |
 
 Exit codes follow `cargo tauten check` (`0` clean, `1` violations found, `2` config/tool error).
 
@@ -87,13 +87,13 @@ New decision logic lives in `crates/tauten-analyzer-kernel` (`no_std`, zero depe
 
 - **Kernel (`crates/tauten-analyzer-kernel`):**
   1. `bijection_check(rust_variants: &[u32], alloy_atoms: &[u32], pairs: &[(u32, u32)]) -> BijectionVerdict` (`Ok | UnmappedRust(u32) | UnmappedAlloy(u32) | DuplicateMapping(u32)`).
-  2. `alloy_calibration_verdict(assertions: &[AssertionResult], happy_runs: &[HappyRunResult], mutants: &[MutantResult], honest_actions: &[u32]) -> CalibrationVerdict` (`Admitted | AssertionFailed(u32) | NoHappyWitness | UncoveredAction(u32) | UncalibratedAssertion(u32) | MutantDidNotFire(u32)`).
+  2. `alloy_calibration_verdict(assertions: &[AssertionResult], happy_runs: &[HappyRunResult], mutants: &[MutantResult], honest_actions: &[u32], has_inline_mutant: bool) -> CalibrationVerdict` (`Admitted | AssertionFailed(u32) | NoHappyWitness | UncoveredAction(u32) | TautologicalAssertion(u32) | InlineMutantForbidden | MutantAssertionDrifted(u32) | MultiGuardConfoundedMutant(u32) | UncalibratedAssertion(u32) | MutantDidNotFire(u32)`).
 - **Theorems (`proofs/Tauten/`):**
   1. `bijection_check_ok_iff`: `bijection_check` returns `Ok` iff `pairs` defines a total bijection between `rust_variants` and `alloy_atoms` (implies `#rust_variants = #alloy_atoms`).
   2. `bijection_unmapped_rust_rejected`: Any `rv` absent from `pairs` yields `UnmappedRust`.
   3. `bijection_unmapped_alloy_rejected`: Any `aa` absent from `pairs` yields `UnmappedAlloy`.
-  4. `calibration_admitted_iff`: `alloy_calibration_verdict` returns `Admitted` iff all non-mutant assertions are UNSAT, at least one `HappyPath` is SAT, every honest action is covered by a SAT `HappyPath`, and every assertion has at least one SAT calibrating mutant.
-  5. `calibration_vacuous_facts_rejected`: When all `HappyPath` runs and mutants are UNSAT, `alloy_calibration_verdict` never returns `Admitted`.
+  4. `calibration_admitted_iff`: `alloy_calibration_verdict` returns `Admitted` iff `has_inline_mutant == false`, all base assertions are UNSAT, every base assertion flips to SAT under the `fact`-stripped Non-Tautology Probe (`no_facts_probe_sat == true`), at least one `HappyPath` is SAT, every honest action is covered by a SAT `HappyPath`, and every assertion has at least one SAT single-guard perturbation mutant (`assertion_hash_matches == true && perturbed_guards == 1`).
+  5. `calibration_tautology_and_vacuous_facts_rejected`: Whenever base facts are inconsistent (all `HappyPath` UNSAT) or any assertion stays UNSAT under the `fact`-stripped Non-Tautology Probe, `alloy_calibration_verdict` never returns `Admitted`.
 - **Calibration (`TautenMachine.Calibrate` in `proofs/Audit.lean`):**
   - Single-session perturbation calibration (`0` failures) with explicit mutants dropping surjectivity, injectivity, `HappyPath` coverage, and `Mutant_*` requirement.
 - **Tested and unproved:**
@@ -138,4 +138,4 @@ All four deliverables belong to milestone **`v3.0-M3: Mechanical Alloy 6 <-> Rus
 
 ## Decision log
 
-- **2026-12-31:** Drafted following live verification of Alloy 6.2.0 `-t json` `receipt.json` output and `TautenVerifier.als` (`13/13` passing).
+- **2026-12-31:** Drafted following live verification of Alloy 6.2.0 `-t json` `receipt.json` output and `TautenVerifier.als`; upgraded `TAU-A105` and `TautenVerifier.als` (`6` base commands + `5/5` Non-Tautology Probes + `13/13` single-line perturbation mutants in `models/relational/mutants/`) following Fable's 8-model adversarial Alloy soundness audit.

@@ -2,27 +2,39 @@
  * TautenVerifier.als — Executable Alloy 6.2.0 Meta-Model of Tauten (M_tauten)
  * and the Multi-Layered Alloy 6 <-> Rust Synchronization & Trace-Refinement Architecture.
  *
- * Verifies four foundational meta-guarantees of Tauten (v2.11 + v2.12/v3.0 Alloy-Sync):
- *   1. Transitive Effect & Startup Authority Soundness (TAU-E001, TAU-E003, TAU-S050, TAU-S051):
- *      Fixed-point closure over direct calls, closure/coroutine upvar captures, reachable
- *      `dyn Trait` unsizing coercions, and closed modeled external crates guarantees zero
- *      ambient authority smuggling in pure components (`effects = []`).
- *   2. Strict Inward Ring-DAG & CLI/Host Isolation (TAU-M002..M005):
- *      Dependencies flow strictly inward (`Ring0 <= ... <= Ring5`), `Ring4_Cli` never reaches
- *      `Ring3_Host`, `Ring0_Kernel` has zero external crates, and global deny bans hold everywhere.
- *   3. Zero Dead-Kernel Bypass & Live Proof Routing (TAU-K001, TAU-K002):
- *      Defeats the Tympan `#502` `Line::draw_free` failure mode: every safety-critical Ring-2
- *      driver must transitively route through a Lean-proved, `Tauten.Calibrate`-calibrated
- *      `Ring0_Kernel` decision bound to an `AlloyAction`, and every proved `Ring0_Kernel`
- *      decision must be live-reachable from production entrypoints.
- *   4. Mechanical Alloy 6 <-> Rust Sync & Trace Refinement (TAU-A101..A106):
- *      Compile-time structural bijection between Rust variants/transitions and Alloy sigs/actions,
- *      mandatory non-vacuity calibration (`HappyPath` SAT + `Mutant_*` SAT per assertion),
- *      and concrete trace refinement replay (`RefinementDriver` commuting on `HappyPath` steps
- *      and rejecting every `Mutant_*` attack trace).
+ * Verifies five foundational meta-guarantees of Tauten (v2.11 + v2.12/v3.0 Alloy-Sync):
+ *   1. SoundTransitiveEffectAndStartupConfinement (TA1, TA3; TAU-E001, TAU-E003, TAU-S050, TAU-S051):
+ *      Fixed-point closure over direct calls, closure/coroutine upvars, reachable scoped
+ *      `dyn Trait` coercions, indirect `FnPtr` targets, and catalog-modeled external crates
+ *      guarantees zero true runtime OS ambient effects in pure components (`effects = []`)
+ *      and confines all capability minting to non-mock `Ring5_Edge` startup items.
+ *   2. SoundInwardRingDagAndHostIsolation (TA2; TAU-M002..M005):
+ *      Multi-hop reachability obeys `Ring0 <= ... <= Ring5`, `Ring4_Cli` never transitively
+ *      reaches `Ring3_Host`, `Ring0_Kernel` transitively reaches zero external crates, and
+ *      transitive external crate closures contain zero globally denied crates (`openssl-sys`).
+ *   3. ZeroDeadKernelAndNoUncheckedCriticalBypass (TA5; TAU-K001, TAU-K002):
+ *      Defeats Tympan `#502` (`Line::draw_free`): every item writing to a critical output sink
+ *      is confined to a `Ring2_Engine` critical driver routed through a Lean-proved,
+ *      perturbation-calibrated, trace-commuting `Ring0_Kernel` decision, and every `Ring0_Kernel`
+ *      decision lies on a live production entrypoint path.
+ *   4. SoundAlloyRustBijectionAndNonVacuousTraceRefinement (TA7; TAU-A101..A106):
+ *      Compile-time structural bijection (`#RustVariant = #AlloyAtomSig`), non-vacuous base facts,
+ *      automated Non-Tautology Probe (`TAU-A105a`), true single-guard perturbation mutants
+ *      banning inline custom `Mutant_*` predicates (`TAU-A105b`), and live `RefinementDriver`
+ *      replay (`TAU-A106`) deductively force every Alloy assertion to be non-tautological and
+ *      backed by a guard actively enforced in shipped Rust.
+ *   5. SoundStampRejectsCrossCellConfusedDeputy (TA3, TB08; `stamped.rs` `(CellId, RevNum)`):
+ *      Subject-bound `(CellId, RevNum)` stamp verification rejects cross-`StateCell` commits.
+ *
+ * Calibration (Two Non-Negotiable Alloy Soundness Laws, enforced by TAU-A105):
+ *   - Zero inline `Mutant_*` assertions in this file.
+ *   - Automated Non-Tautology Probe: removing `fact AcceptedWorkspace` (or all `fact` blocks)
+ *     flips 5/5 `check` assertions from UNSAT to SAT.
+ *   - True Single-Mechanism Perturbation Mutants (`models/relational/mutants/M01..M12_*.als`):
+ *     each drops/weakens one gate rule and runs the exact byte-identical `assert <Inv>` (`expect 1`).
  *
  * Headless execution (Alloy 6.2.0):
- *   env -u DISPLAY -u WAYLAND_DISPLAY /home/tarek/.local/bin/alloy exec -f -o /tmp/alloy-tauten TautenVerifier.als
+ *   env -u DISPLAY -u WAYLAND_DISPLAY /home/tarek/.local/bin/alloy exec -f -o /tmp/alloy-tauten models/relational/TautenVerifier.als
  */
 module TautenVerifier
 
@@ -38,6 +50,7 @@ enum Effect {
   EffFs,
   EffNet,
   EffProc,
+  EffTty,
   EffEnv,
   EffClock,
   EffUnsafeFfi
@@ -61,10 +74,16 @@ fact CanonicalRingOrder {
   RingOrd/next[Ring4_Cli]    = Ring5_Edge
 }
 
+// External third-party crate in Cargo's resolved dependency graph.
+// Distinguishes `catalogEffects` (what Tauten's static catalog knows) from `runtimeEffects`
+// (what actually executes at OS runtime): for unmodeled crates (`modeledInCatalog = False`),
+// `catalogEffects` is empty while `runtimeEffects` may carry arbitrary OS/FFI effects!
 sig ExtCrate {
   inGlobalDeny: one Bool,
   modeledInCatalog: one Bool,
-  extEffects: set Effect
+  catalogEffects: set Effect,
+  runtimeEffects: set Effect,
+  extDeps: set ExtCrate
 }
 
 sig Component {
@@ -77,11 +96,21 @@ sig Component {
 
 sig TraitObj {}
 
+// Runtime capability token minted inside the workspace (must originate from non-mock Ring5 startup).
+sig CapToken {
+  minter: one Item,
+  isMockCap: one Bool
+}
+
 sig Item {
   ownerComp: one Component,
   isStartup: one Bool,
+  isEntrypoint: one Bool,
   isCriticalDriver: one Bool,
-  isProvedInLean: one Bool,
+  writesCriticalSink: one Bool,
+  markedPure: one Bool,
+  hasLeanProof: one Bool,
+  killedByLeanCalibrate: one Bool,
 
   // Direct operations & authority sites in MIR
   directEffects: set Effect,
@@ -90,38 +119,46 @@ sig Item {
   usesRawAmbient: one Bool,
   callsTestMock: one Bool,
 
-  // MIR propagation edges: direct calls, parent->closure captures, dyn coercions, ext calls
+  // MIR propagation edges: direct calls, parent->closure captures, dyn coercions, FnPtrs, ext calls
   directCalls: set Item,
   closureChildren: set Item,
+  fnPtrTargets: set Item,
   coercesToDyn: set TraitObj,
   dispatchesDyn: set TraitObj,
   extCalls: set ExtCrate
 }
 
-fact WellFormedWorkspace {
-  // No self-loops on direct edges (simplifies witness traces without restricting cycles across >=2 items)
+fact WorkspacePhysics {
   no (iden & directCalls)
   no (iden & closureChildren)
+  no (iden & fnPtrTargets)
+  no e: ExtCrate | e in e.^extDeps
 
-  // Unmodeled external crates may carry arbitrary latent OS/FFI effects!
-  // Only catalog-modeled pure external crates (`modeledInCatalog = True` and `no extEffects`)
-  // are guaranteed effect-free.
-  all e: ExtCrate | e.modeledInCatalog = False implies some e.extEffects
+  // Assumption TH5 (Catalog Soundness for Modeled Crates, Blindness for Unmodeled Crates):
+  // Modeled catalog entries over-approximate true OS effects; unmodeled crates report `none`
+  // to a naive catalog lookup while potentially executing arbitrary `runtimeEffects`!
+  all e: ExtCrate |
+    (e.modeledInCatalog = True implies e.runtimeEffects in e.catalogEffects) and
+    (e.modeledInCatalog = False implies no e.catalogEffects)
 
-  // Capability minting or raw ambient calls intrinsically exercise at least one OS effect if executed,
-  // except zero-syscall startup capability tokens which are guarded by `TAU-S050`.
+  // Raw ambient syscalls intrinsically exercise at least one OS effect at runtime.
   all i: Item | i.usesRawAmbient = True implies some i.directEffects
+
+  // Physical origin of runtime capability tokens (`mintsCap` / `callsTestMock`):
+  all t: CapToken |
+    ((t.minter).mintsCap = True or (t.minter).callsTestMock = True) and
+    (t.isMockCap = True iff (t.minter).callsTestMock = True)
+  all i: Item |
+    (i.mintsCap = True or i.callsTestMock = True) implies (some t: CapToken | t.minter = i)
 }
 
-// Crate/component dependency closure (used by `tauten-analyzer` #226/#234 to scope `dyn Trait`
-// dispatch to coercions in reachable upstream/same components so downstream adapters do not
-// retroactively taint upstream pure crates that never depend on them).
+// Component dependency closure (`tauten-analyzer` #226/#234 scopes `dyn Trait` resolution to
+// upstream/same reachable components so `Ring5_Edge` dependency injection does not create false
+// reverse edges into pure `Ring2_Engine` / `Ring4_Cli` crates).
 fun reachableComps[c: Component]: set Component {
   c + c.^(allowedDeps)
 }
 
-// Scoped `dyn Trait` resolution edge: caller `i` dispatching dynamically on `tr` can reach
-// coercer `src` iff `src` coerces to `tr` AND `src.ownerComp` is in `reachableComps[i.ownerComp]`.
 fun dynDispatchEdges: Item -> Item {
   { caller, coercer: Item |
       some tr: TraitObj |
@@ -130,414 +167,136 @@ fun dynDispatchEdges: Item -> Item {
         coercer.ownerComp in reachableComps[caller.ownerComp] }
 }
 
-// Complete MIR propagation relation (calls + closure/coroutine construction + scoped dyn dispatch).
-fun mirEdges: Item -> Item {
-  directCalls + closureChildren + dynDispatchEdges
+// Physical execution edges in MIR at OS runtime (never mutated when testing weakened analyzers).
+fun runtimeMirEdges: Item -> Item {
+  directCalls + closureChildren + fnPtrTargets + dynDispatchEdges
 }
 
-// Direct effect footprint of a single item (including captured capability ADTs & external calls).
-fun itemDirectFootprint[i: Item]: set Effect {
-  i.directEffects + i.capturedCapEffects + (i.extCalls).extEffects
+// Edges traversed by Tauten's static effect & reachability analyzer.
+fun analyzerMirEdges: Item -> Item {
+  directCalls + closureChildren + fnPtrTargets + dynDispatchEdges
 }
 
-// Least fixed-point propagated effect set (relational equivalent of `tauten_analyzer_kernel::propagate`).
-fun propagatedEffects[i: Item]: set Effect {
-  itemDirectFootprint[i] + (i.^(mirEdges)).directEffects
-  + (i.^(mirEdges)).capturedCapEffects
-  + ((i.^(mirEdges)).extCalls).extEffects
+// What Tauten's static analyzer computes from MIR + `catalogEffects`:
+fun analyzerItemFootprint[i: Item]: set Effect {
+  i.directEffects + i.capturedCapEffects + ((i.extCalls).*(extDeps)).catalogEffects
 }
 
-// Naive syntax/direct-call-only effect check (used by Mutant 1 to demonstrate closure/dyn smuggling).
-fun naiveDirectCallEffects[i: Item]: set Effect {
-  i.directEffects + (i.^(directCalls)).directEffects
+fun analyzerPropagatedEffects[i: Item]: set Effect {
+  analyzerItemFootprint[i]
+  + (i.^(analyzerMirEdges)).directEffects
+  + (i.^(analyzerMirEdges)).capturedCapEffects
+  + (((i.^(analyzerMirEdges)).extCalls).*(extDeps)).catalogEffects
+}
+
+// What ACTUALLY executes at OS runtime (including unmodeled third-party crate effects!):
+fun trueRuntimeFootprint[i: Item]: set Effect {
+  i.directEffects + i.capturedCapEffects + ((i.extCalls).*(extDeps)).runtimeEffects
+}
+
+fun trueRuntimeEffects[i: Item]: set Effect {
+  trueRuntimeFootprint[i]
+  + (i.^(runtimeMirEdges)).directEffects
+  + (i.^(runtimeMirEdges)).capturedCapEffects
+  + (((i.^(runtimeMirEdges)).extCalls).*(extDeps)).runtimeEffects
 }
 
 // ============================================================================
-// 2. Alloy 6 Model & Rust <-> Alloy Synchronization / Trace-Refinement Substrate
+// 2. Alloy 6 Model & Rust <-> Alloy Synchronization / Calibration Substrate
 // ============================================================================
 
 sig RustVariant {}
-
 sig AlloyAtomSig {}
 
+// Load-bearing guard/rule in the domain `.als` model and whether shipped Rust enforces it.
+sig ModelGuard {
+  enforcedInRust: one Bool
+}
+
 sig AlloyAction {
-  // Whether concrete trace replay (`RefinementDriver`) verified `alpha(step_Rust) == step_Alloy(alpha)`
   rustCommutesOnAction: one Bool
 }
 
 sig AlloyAssertion {
-  // Result of `alloy exec` `check ... expect 0` (`True` iff UNSAT / 0 counterexamples)
-  unsatPassed: one Bool
+  unsatOnBase: one Bool,
+  // Semantic truth: whether the assertion holds even with all `fact`s / transitions stripped!
+  isTautology: one Bool,
+  // Result of `TAU-A105a` automated `fact`-stripped Non-Tautology Probe (`True` = flipped to SAT).
+  noFactsProbeSat: one Bool,
+  // The actual model guards whose presence makes this assertion hold.
+  relyingGuards: set ModelGuard
 }
 
 sig AlloyHappyRun {
-  // Result of `alloy exec` `run HappyPath* ... expect 1` (`True` iff SAT / witness found)
   satFound: one Bool,
   coveredActions: set AlloyAction
 }
 
 sig AlloyMutant {
-  // Result of `alloy exec` `check Mutant_* ... expect 1` (`True` iff SAT / attack trace found)
+  // `True` = legacy inline `assert Mutant_*` with its own custom weakened predicate (BANNED by TAU-A105b);
+  // `False` = external perturbation mutant running the exact byte-identical `targetAssert`.
+  usesCustomInlineAssert: one Bool,
+  targetAssert: one AlloyAssertion,
+  perturbedGuards: set ModelGuard,
   satFound: one Bool,
-  calibrates: set AlloyAssertion,
-  // Whether replaying the mutant's SAT counterexample attack trace against real Rust was REFUSED!
   rejectedByRealRust: one Bool
 }
 
 one sig SyncBridge {
-  // Layer 1 (`tauten-alloy.lock`): compile-time structural bindings extracted by `tauten-driver`
   variantBinding: RustVariant -> lone AlloyAtomSig,
   actionToRustItems: AlloyAction -> set Item
 }
 
-// Physical consistency of SAT solving: if the model's base facts are contradictory (unsatisfiable),
-// NO `HappyPath` run and NO `Mutant_*` over those facts can produce a SAT instance, while every
-// `AlloyAssertion` vacuously reports `unsatPassed = True`!
 one sig ModelConsistency {
   factsConsistent: one Bool
 }
 
 fact SatSolverPhysics {
+  // 1. Contradictory base facts (`factsConsistent = False`) make every `HappyPath` UNSAT
+  //    while making every `check` vacuously UNSAT!
   ModelConsistency.factsConsistent = False implies (
     (all h: AlloyHappyRun | h.satFound = False) and
-    (all m: AlloyMutant | m.satFound = False) and
-    (all a: AlloyAssertion | a.unsatPassed = True)
-  )
-}
-
-// ============================================================================
-// 3. Tauten Gate Predicates (v2.11 Core + v2.12/v3.0 Kernel-Routing & Alloy-Sync)
-// ============================================================================
-
-// Gate 1: Pure rings, transitive effect budgets (`TAU-E001`), external catalog coverage (`TAU-E003`),
-// startup capability confinement (`TAU-S050`), and zero test mocks in prod (`TAU-S051`).
-pred GateEffectsAndStartup {
-  // Pure architectural rings (`Ring0`, `Ring1`, `Ring2`, `Ring4`) MUST declare `effects = []`!
-  all c: Component |
-    c.ring in (Ring0_Kernel + Ring1_Model + Ring2_Engine + Ring4_Cli) implies no c.budget
-
-  // Transitive fixed-point budget check (`tauten_analyzer_kernel::budget_clean`)
-  all i: Item | propagatedEffects[i] in (i.ownerComp).budget
-
-  // Pure components cannot call unmodeled external crates without `[effects.extern]` (`TAU-E003`)
-  all i: Item |
-    no (i.ownerComp).budget implies (all e: i.extCalls | e.modeledInCatalog = True)
-
-  // `#[tauten::startup]` lives exclusively in `Ring5_Edge`, and minting/raw ambient outside it is `TAU-S050`
-  all i: Item | i.isStartup = True implies (i.ownerComp).ring = Ring5_Edge
-  all i: Item | (i.mintsCap = True or i.usesRawAmbient = True) implies i.isStartup = True
-
-  // Zero test/mock capability constructors in non-test production items (`TAU-S051`)
-  all i: Item | i.callsTestMock = False
-}
-
-// Gate 2: Strict inward Ring DAG (`TAU-M002`), `Ring4_Cli` isolated from `Ring3_Host`,
-// closed `external_deps` (`TAU-M004`), and global `[dependencies_policy].deny` (`TAU-M005`).
-pred GateRingDagAndExtDeps {
-  // Declared `allowedDeps` point strictly inward (or stay within the same ring, acyclic across components)
-  no c: Component | c in c.^(allowedDeps)
-  all cFrom: Component, cTo: cFrom.allowedDeps |
-    RingOrd/lte[cTo.ring, cFrom.ring]
-
-  // Architectural isolation law: Ring 4 (`*-cli` / `*-view`) NEVER depends on Ring 3 (`*-host`)!
-  all cCli, cHost: Component |
-    (cCli.ring = Ring4_Cli and cHost.ring = Ring3_Host) implies not (cHost in reachableComps[cCli])
-
-  // Every cross-component MIR edge (direct call, closure capture, or scoped dyn coercion) obeys `allowedDeps`
-  all i: Item, j: i.(directCalls + closureChildren) |
-    j.ownerComp = i.ownerComp or j.ownerComp in (i.ownerComp).allowedDeps
-  all caller, coercer: Item |
-    (caller -> coercer) in dynDispatchEdges implies
-      (coercer.ownerComp = caller.ownerComp or coercer.ownerComp in (caller.ownerComp).allowedDeps)
-
-  // Global deny (`TAU-M005`) & closed `external_deps` (`TAU-M004`); Ring 0 has `external_deps = []`
-  all c: Component | c.hasClosedExtList = True
-  all c: Component | c.ring = Ring0_Kernel implies no c.permittedExtCrates
-  all i: Item, e: i.extCalls |
-    e.inGlobalDeny = False and e in (i.ownerComp).permittedExtCrates
-}
-
-// Gate 3: Zero Dead-Kernel Bypass (`TAU-K001`) & Live Proved Ring-0 Reachability (`TAU-K002`).
-pred GateKernelRoutingAndLiveProofs {
-  // Every Ring-0 item is Lean-proved & calibrated via `Tauten.Calibrate` (`failures = 0`)
-  all k: Item | (k.ownerComp).ring = Ring0_Kernel implies k.isProvedInLean = True
-
-  // TAU-K001 (No `draw_free` bypass): Every safety-critical Ring-2 driver must transitively invoke
-  // at least one proved Ring-0 kernel decision that is bound to an `AlloyAction`!
-  all d: Item | d.isCriticalDriver = True implies (
-    (d.ownerComp).ring = Ring2_Engine and
-    some k: d.^(mirEdges), act: AlloyAction |
-      (k.ownerComp).ring = Ring0_Kernel and
-      k.isProvedInLean = True and
-      k in SyncBridge.actionToRustItems[act]
+    (all a: AlloyAssertion | a.unsatOnBase = True)
   )
 
-  // TAU-K002 (No dead proved kernel functions): Every Ring-0 kernel item must be transitively
-  // reachable from at least one `Ring5_Edge` / `Ring4_Cli` entrypoint!
-  all k: Item | (k.ownerComp).ring = Ring0_Kernel implies (
-    some entry: Item |
-      (entry.ownerComp).ring in (Ring4_Cli + Ring5_Edge) and
-      k in entry.^(mirEdges)
+  // 2. Monotonicity of First-Order Logic for Tautologies (`empty |= a ==> F' |= a`):
+  //    A premise-restating tautology (`isTautology = True`) passes `unsatOnBase`, FAILS the
+  //    `fact`-stripped Non-Tautology Probe (`noFactsProbeSat = False`), relies on ZERO model
+  //    guards (`no a.relyingGuards`), and can NEVER turn SAT under any true perturbation mutant
+  //    (`usesCustomInlineAssert = False`) that runs the exact same `assert a`!
+  all a: AlloyAssertion | a.isTautology = True implies (
+    a.unsatOnBase = True and
+    a.noFactsProbeSat = False and
+    no a.relyingGuards
   )
-}
-
-// Gate 4 (Layer 1): Static Structural Bijection (`tauten-alloy.lock`, `TAU-A101..A103`).
-pred GateAlloyStructuralSync {
-  // Total bijection between bound `RustVariant`s and `AlloyAtomSig`s:
-  // - Every `RustVariant` maps to exactly one `AlloyAtomSig` (`TAU-A101`: catches new unmodeled Rust variants!)
-  // - Distinct `RustVariant`s map to distinct `AlloyAtomSig`s (no silent enum collapse)
-  // - Every `AlloyAtomSig` is covered by a `RustVariant` (`TAU-A102`: catches phantom unimplemented model sigs!)
-  all rv: RustVariant | one SyncBridge.variantBinding[rv]
-  all disj rv1, rv2: RustVariant | SyncBridge.variantBinding[rv1] != SyncBridge.variantBinding[rv2]
-  RustVariant.(SyncBridge.variantBinding) = AlloyAtomSig
-
-  // Every `AlloyAction` binds to >= 1 live Ring-0 or Ring-2 Rust item (`TAU-A103`),
-  // and every Ring-0 kernel item participates in >= 1 `AlloyAction`.
-  all act: AlloyAction |
-    some SyncBridge.actionToRustItems[act] and
-    (all i: SyncBridge.actionToRustItems[act] | (i.ownerComp).ring in (Ring0_Kernel + Ring2_Engine))
-  all k: Item | (k.ownerComp).ring = Ring0_Kernel implies
-    (some act: AlloyAction | k in SyncBridge.actionToRustItems[act])
-}
-
-// Gate 5 (Layers 2 & 3): Calibration & Executable Trace Refinement (`cargo-tauten alloy`, `TAU-A104..A106`).
-pred GateAlloyCalibrationAndTraceRefinement {
-  // 1. Every real `check` assertion passes UNSAT (`expect 0`)
-  some AlloyAssertion
-  all a: AlloyAssertion | a.unsatPassed = True
-
-  // 2. Non-vacuity: >= 1 `HappyPath` run is SAT (`expect 1`), and SAT `HappyPath` runs cover all actions (`TAU-A104`)
-  some h: AlloyHappyRun | h.satFound = True
-  AlloyAction in { act: AlloyAction | some h: AlloyHappyRun | h.satFound = True and act in h.coveredActions }
-
-  // 3. Mutant calibration (`TAU-A105`): every `AlloyAssertion` is calibrated by >= 1 SAT `Mutant_*` (`expect 1`)
   all a: AlloyAssertion |
-    some m: AlloyMutant | m.satFound = True and a in m.calibrates
+    (ModelConsistency.factsConsistent = True and a.isTautology = False) implies
+      a.noFactsProbeSat = True
 
-  // 4. Executable Trace Conformance (`TAU-A106`):
-  //    - Every `AlloyAction` replayed from SAT `HappyPath` traces commutes with Rust (`alpha(step_R) == step_A(alpha)`)
-  //    - Every SAT `Mutant_*` counterexample trace is replayed against real Rust and REFUSED!
-  all act: AlloyAction | act.rustCommutesOnAction = True
-  all m: AlloyMutant | m.satFound = True implies m.rejectedByRealRust = True
-}
-
-pred TautenFullGateAccepts {
-  GateEffectsAndStartup
-  GateRingDagAndExtDeps
-  GateKernelRoutingAndLiveProofs
-  GateAlloyStructuralSync
-  GateAlloyCalibrationAndTraceRefinement
-}
-
-// ============================================================================
-// 4. Core Meta-Theorems of Tauten (ALL 4 MUST BE UNSAT -> expect 0)
-// ============================================================================
-
-// Theorem 1: Zero transitive ambient effect smuggling (via direct calls, closure captures,
-// `dyn Trait` coercions, or external crates) in Rings 0, 1, 2, and 4, and zero non-startup minting.
-assert SoundTransitiveEffectAndStartupConfinement {
-  TautenFullGateAccepts implies (
-    (all i: Item |
-      (i.ownerComp).ring in (Ring0_Kernel + Ring1_Model + Ring2_Engine + Ring4_Cli)
-        implies no propagatedEffects[i])
-    and
-    (all i: Item |
-      (i.mintsCap = True or i.usesRawAmbient = True)
-        implies (i.isStartup = True and (i.ownerComp).ring = Ring5_Edge))
-    and
-    (all i: Item | i.callsTestMock = False)
+  // 3. True Perturbation Mutant Physics (`usesCustomInlineAssert = False`):
+  //    Running the exact same `targetAssert` under perturbed guards can turn SAT ONLY if
+  //    `targetAssert` is non-tautological AND at least one perturbed guard is in `relyingGuards`
+  //    (when `unsatOnBase = True` and `factsConsistent = True`).
+  all m: AlloyMutant | m.usesCustomInlineAssert = False implies (
+    (ModelConsistency.factsConsistent = False implies m.satFound = False) and
+    ((m.targetAssert).isTautology = True implies m.satFound = False) and
+    ((m.targetAssert).unsatOnBase = True and no (m.perturbedGuards & (m.targetAssert).relyingGuards)
+      implies m.satFound = False)
   )
-}
-check SoundTransitiveEffectAndStartupConfinement for 5 but 0 CellId, 0 RevNum, 0 StateCellInstance, 0 StampToken expect 0
 
-// Theorem 2: Strict inward Ring-DAG reachability, complete isolation of `Ring4_Cli` from `Ring3_Host`,
-// zero third-party dependencies in `Ring0_Kernel`, and zero denied packages anywhere.
-assert SoundInwardRingDagAndHostIsolation {
-  TautenFullGateAccepts implies (
-    (all i: Item, j: i.^(mirEdges) |
-      RingOrd/lte[(j.ownerComp).ring, (i.ownerComp).ring])
-    and
-    (all i: Item, j: i.^(mirEdges) |
-      (i.ownerComp).ring = Ring4_Cli implies (j.ownerComp).ring != Ring3_Host)
-    and
-    (all k: Item | (k.ownerComp).ring = Ring0_Kernel implies no k.extCalls)
-    and
-    (all i: Item, e: i.extCalls | e.inGlobalDeny = False)
-  )
+  // 4. Layer-2 Trace Replay Physics (`TAU-A106`):
+  //    If a perturbation mutant produces a real attack trace (`satFound = True`) by dropping
+  //    guards `perturbedGuards`, and shipped Rust fails to enforce ALL of `perturbedGuards`,
+  //    replaying that attack trace against shipped Rust CANNOT be rejected (`rejectedByRealRust = False`)!
+  all m: AlloyMutant |
+    (m.usesCustomInlineAssert = False and m.satFound = True and
+     (all g: m.perturbedGuards | g.enforcedInRust = False))
+      implies m.rejectedByRealRust = False
 }
-check SoundInwardRingDagAndHostIsolation for 5 but 0 CellId, 0 RevNum, 0 StateCellInstance, 0 StampToken expect 0
-
-// Theorem 3: Zero dead-kernel bypass (`draw_free` impossible) and zero dead Ring-0 proofs.
-assert ZeroDeadKernelAndNoUncheckedCriticalBypass {
-  TautenFullGateAccepts implies (
-    (all d: Item | d.isCriticalDriver = True implies (
-      some k: d.^(mirEdges), act: AlloyAction |
-        (k.ownerComp).ring = Ring0_Kernel and
-        k.isProvedInLean = True and
-        k in SyncBridge.actionToRustItems[act] and
-        act.rustCommutesOnAction = True
-    ))
-    and
-    (all k: Item | (k.ownerComp).ring = Ring0_Kernel implies (
-      some entry: Item |
-        (entry.ownerComp).ring in (Ring4_Cli + Ring5_Edge) and
-        k in entry.^(mirEdges)
-    ))
-  )
-}
-check ZeroDeadKernelAndNoUncheckedCriticalBypass for 5 but 0 CellId, 0 RevNum, 0 StateCellInstance, 0 StampToken expect 0
-
-// Theorem 4: Mechanical Alloy <-> Rust structural lockstep, non-contradictory Alloy facts,
-// 100% mutant-calibrated invariants, and end-to-end trace conformance against real Rust.
-assert SoundAlloyRustBijectionAndNonVacuousTraceRefinement {
-  TautenFullGateAccepts implies (
-    ModelConsistency.factsConsistent = True and
-    #RustVariant = #AlloyAtomSig and
-    (all a: AlloyAssertion |
-      a.unsatPassed = True and
-      (some m: AlloyMutant | m.satFound = True and a in m.calibrates and m.rejectedByRealRust = True)) and
-    (all act: AlloyAction |
-      act.rustCommutesOnAction = True and
-      (some h: AlloyHappyRun | h.satFound = True and act in h.coveredActions))
-  )
-}
-check SoundAlloyRustBijectionAndNonVacuousTraceRefinement for 5 but 0 CellId, 0 RevNum, 0 StateCellInstance, 0 StampToken expect 0
 
 // ============================================================================
-// 5. Non-Vacuity HappyPath Witness (MUST BE SAT -> expect 1)
+// 3. Subject-Bound `StateCell` Stamp Substrate (`TA3`, `TB08`, `stamped.rs`)
 // ============================================================================
-
-pred HappyPath_FullSixRingWorkspaceWithAlloySync {
-  TautenFullGateAccepts
-  // Witness all 6 rings simultaneously active:
-  some c0, c1, c2, c3, c4, c5: Component |
-    c0.ring = Ring0_Kernel and
-    c1.ring = Ring1_Model and
-    c2.ring = Ring2_Engine and
-    c3.ring = Ring3_Host and
-    c4.ring = Ring4_Cli and
-    c5.ring = Ring5_Edge
-  // Witness a safety-critical Ring-2 driver routing through Ring-0, an active `dyn Trait` port
-  // coerced in Ring-3 Host, a closure capture in Ring-3, a pure modeled external crate in Ring-1,
-  // and >= 2 mapped Rust variants & Alloy actions!
-  some d: Item | d.isCriticalDriver = True
-  some caller, coercer: Item | (caller -> coercer) in dynDispatchEdges
-  some p, clos: Item | clos in p.closureChildren and some clos.capturedCapEffects
-  some i: Item, e: i.extCalls | (i.ownerComp).ring = Ring1_Model and no e.extEffects
-  #RustVariant >= 2
-  #AlloyAction >= 2
-}
-run HappyPath_FullSixRingWorkspaceWithAlloySync
-  for 6 but 6 Component, 7 Item, 2 ExtCrate, 1 TraitObj, 2 RustVariant, 2 AlloyAtomSig,
-            2 AlloyAction, 2 AlloyAssertion, 1 AlloyHappyRun, 2 AlloyMutant,
-            0 CellId, 0 RevNum, 0 StateCellInstance, 0 StampToken expect 1
-
-// ============================================================================
-// 6. Calibrating Verifier-Evasion Mutants (ALL 6 MUST BE SAT -> expect 1)
-// ============================================================================
-
-// Mutant 1 (Adversary TAdv1 — Closure / `dyn Trait` Smuggling):
-// If the effect checker only propagated along `directCalls` (ignoring `closureChildren`,
-// `capturedCapEffects`, and `dynDispatchEdges`), a pure `Ring2_Engine` function could
-// transitively reach `EffFs`/`EffNet` while passing the naive effect check!
-pred WeakDirectOnlyEffectGate {
-  all c: Component |
-    c.ring in (Ring0_Kernel + Ring1_Model + Ring2_Engine + Ring4_Cli) implies no c.budget
-  all i: Item | naiveDirectCallEffects[i] in (i.ownerComp).budget
-}
-
-assert Mutant_ClosureOrDynSmugglesEffectPastNaiveDirectCheck {
-  (WeakDirectOnlyEffectGate and GateRingDagAndExtDeps) implies (
-    all i: Item |
-      (i.ownerComp).ring = Ring2_Engine implies no propagatedEffects[i]
-  )
-}
-check Mutant_ClosureOrDynSmugglesEffectPastNaiveDirectCheck for 4 expect 1
-
-// Mutant 2 (Adversary TAdv1b — Unmodeled External Crate Smuggling):
-// If pure components were allowed to call unmodeled external crates (`modeledInCatalog = False`)
-// while assuming unknown external calls have `0` effects, ambient I/O or FFI leaks into Ring 2!
-pred WeakIgnoreUnmodeledExtGate {
-  all c: Component |
-    c.ring in (Ring0_Kernel + Ring1_Model + Ring2_Engine + Ring4_Cli) implies no c.budget
-  all i: Item | (i.directEffects + i.capturedCapEffects) in (i.ownerComp).budget
-}
-
-assert Mutant_UnmodeledExtCrateSmugglesAmbientEffect {
-  WeakIgnoreUnmodeledExtGate implies (
-    all i: Item |
-      (i.ownerComp).ring = Ring2_Engine implies no propagatedEffects[i]
-  )
-}
-check Mutant_UnmodeledExtCrateSmugglesAmbientEffect for 4 expect 1
-
-// Mutant 3 (Adversary TAdv5 — Dead-Kernel `draw_free` Bypass, Tympan #502):
-// With ONLY v2.11's `GateEffectsAndStartup` + `GateRingDagAndExtDeps` (omitting `GateKernelRoutingAndLiveProofs`),
-// `Ring0_Kernel` can be 100% Lean-proved and `Ring2_Engine` 100% effect-pure (`effects = []`),
-// YET a critical Ring-2 driver bypasses `Ring0_Kernel` completely!
-assert Mutant_DeadKernelDrawFreeBypass {
-  (GateEffectsAndStartup and GateRingDagAndExtDeps and GateAlloyStructuralSync and GateAlloyCalibrationAndTraceRefinement)
-    implies (
-      all d: Item | d.isCriticalDriver = True implies (
-        some k: d.^(mirEdges) | (k.ownerComp).ring = Ring0_Kernel
-      )
-    )
-}
-check Mutant_DeadKernelDrawFreeBypass for 5 but 0 CellId, 0 RevNum, 0 StateCellInstance, 0 StampToken expect 1
-
-// Mutant 4 (Adversary TAdv3a — Rust Adds Variant Without Updating Alloy):
-// Without `GateAlloyStructuralSync`, all Rust MIR checks and all Alloy checks pass individually,
-// while a newly added `RustVariant` (`Mode::Seed`, `Principal::HostSession`) has no `AlloyAtomSig`!
-assert Mutant_RustAddsVariantWithoutAlloyLock {
-  (GateEffectsAndStartup and GateRingDagAndExtDeps and GateAlloyCalibrationAndTraceRefinement)
-    implies (all rv: RustVariant | one SyncBridge.variantBinding[rv])
-}
-check Mutant_RustAddsVariantWithoutAlloyLock for 4 expect 1
-
-// Mutant 5 (Adversary TAdv3b — Contradictory Facts Pass `check` Vacuously):
-// If `cargo-tauten alloy` only checked `a.unsatPassed = True` without requiring a SAT `HappyPath`
-// and SAT `Mutant_*` negative controls, an over-constrained contradictory `.als` model (`factsConsistent = False`)
-// passes every `check` vacuously!
-pred WeakChecksOnlyAlloyGate {
-  some AlloyAssertion
-  all a: AlloyAssertion | a.unsatPassed = True
-}
-
-assert Mutant_ContradictoryAlloyFactsVacuouslyPassWithoutHappyAndMutant {
-  WeakChecksOnlyAlloyGate implies ModelConsistency.factsConsistent = True
-}
-check Mutant_ContradictoryAlloyFactsVacuouslyPassWithoutHappyAndMutant for 4 expect 1
-
-// Mutant 6 (Adversary TAdv3c — Shadow Model Passes While Real Rust Driver Diverges):
-// If structural bindings (`GateAlloyStructuralSync`) and Alloy solver checks (`unsatPassed`, `HappyPath`,
-// `Mutant_*`) pass, but Layer-2 Trace Conformance replay (`rustCommutesOnAction` & `rejectedByRealRust`)
-// is omitted, real Ring-2 Rust can still accept an exploit sequence that broke `Mutant_*`!
-pred GateWithoutTraceReplay {
-  GateEffectsAndStartup
-  GateRingDagAndExtDeps
-  GateKernelRoutingAndLiveProofs
-  GateAlloyStructuralSync
-  some AlloyAssertion
-  all a: AlloyAssertion | a.unsatPassed = True
-  some h: AlloyHappyRun | h.satFound = True
-  all a: AlloyAssertion | some m: AlloyMutant | m.satFound = True and a in m.calibrates
-}
-
-assert Mutant_ShadowModelPassesWhileRustDriverFailsAttackTrace {
-  GateWithoutTraceReplay implies (
-    (all act: AlloyAction | act.rustCommutesOnAction = True) and
-    (all m: AlloyMutant | m.satFound = True implies m.rejectedByRealRust = True)
-  )
-}
-check Mutant_ShadowModelPassesWhileRustDriverFailsAttackTrace for 5 but 0 CellId, 0 RevNum, 0 StateCellInstance, 0 StampToken expect 1
-
-// ============================================================================
-// 7. Subject-Bound `StateCell` Stamp Soundness (Catches Real v2.11.1 Bug in `stamped.rs`!)
-// ============================================================================
-// In `crates/tauten/src/stamped.rs` (v2.11.1 lines 36-39 & 113-135), `Stamped<P>` stores ONLY
-// `rev: Rev` without a per-`StateCell` incarnation/subject ID (`cell_id: u64` or `Brand<'id>`),
-// regressing v0.4.0 `#96` (`stamp::verify`): a stamp minted from `cell_a` at `Rev(0)` is
-// accepted by a distinct `cell_b` also at `Rev(0)`!
 
 sig CellId, RevNum {}
 
@@ -552,42 +311,268 @@ sig StampToken {
   stampedRev: one RevNum
 }
 
-fact MintedStampCarriesOrigin {
-  all st: StampToken |
-    st.stampedCellId = (st.mintedFrom).cellId and
-    st.stampedRev = (st.mintedFrom).currentRev
+sig StampCommitOp {
+  targetCell: one StateCellInstance,
+  presentedStamp: one StampToken
 }
 
-fact DistinctCellsHaveDistinctIds {
+fact StampOriginPhysics {
   all disj c1, c2: StateCellInstance | c1.cellId != c2.cellId
+  all st: StampToken |
+    st.stampedCellId = (st.mintedFrom).cellId
 }
 
-// Repaired v2.12 `StateCell::commit`: verifies BOTH `cellId` and `currentRev`!
-pred SoundStampCommit[target: StateCellInstance, st: StampToken] {
-  st.stampedCellId = target.cellId
-  st.stampedRev = target.currentRev
+// ============================================================================
+// 4. Tauten Gate Predicates (`fact AcceptedWorkspace`)
+// ============================================================================
+
+// Gate 1: Pure rings, transitive effect budgets (`TAU-E001`), closed external catalog (`TAU-E003`),
+// startup capability confinement (`TAU-S050`), and zero test mocks in prod (`TAU-S051`).
+pred GateEffectsAndStartup {
+  all c: Component |
+    c.ring in (Ring0_Kernel + Ring1_Model + Ring2_Engine + Ring4_Cli) implies no c.budget
+  all i: Item | analyzerPropagatedEffects[i] in (i.ownerComp).budget
+  all i: Item | i.markedPure = True implies no analyzerPropagatedEffects[i]
+  all i: Item |
+    (no (i.ownerComp).budget or i.markedPure = True) implies (
+      all e: (((i + i.^(analyzerMirEdges)).extCalls).*(extDeps)) | e.modeledInCatalog = True
+    )
+  all i: Item | i.isStartup = True implies (i.ownerComp).ring = Ring5_Edge
+  all i: Item | (i.mintsCap = True or i.usesRawAmbient = True) implies i.isStartup = True
+  all i: Item | i.callsTestMock = False
 }
 
-// Shipped v2.11.1 `crates/tauten/src/stamped.rs` `StateCell::commit`: checks `rev` ONLY!
-pred BuggyV211RevOnlyCommit[target: StateCellInstance, st: StampToken] {
-  st.stampedRev = target.currentRev
+// Gate 2: Local inward Ring-DAG rules (`TAU-M002`), `Ring4_Cli` direct orthgonality from `Ring3_Host`,
+// closed `external_deps` (`TAU-M004`), and transitive global deny (`TAU-M005`).
+pred GateRingDagAndExtDeps {
+  no c: Component | c in c.^(allowedDeps)
+  all cFrom: Component, cTo: cFrom.allowedDeps |
+    RingOrd/lte[cTo.ring, cFrom.ring]
+  all cFrom: Component, cTo: cFrom.allowedDeps |
+    cFrom.ring = Ring4_Cli implies cTo.ring != Ring3_Host
+
+  all i: Item, j: i.(directCalls + closureChildren + fnPtrTargets) |
+    j.ownerComp = i.ownerComp or j.ownerComp in (i.ownerComp).allowedDeps
+  all caller, coercer: Item |
+    (caller -> coercer) in dynDispatchEdges implies
+      (coercer.ownerComp = caller.ownerComp or coercer.ownerComp in (caller.ownerComp).allowedDeps)
+
+  all c: Component | c.hasClosedExtList = True
+  all c: Component | c.ring = Ring0_Kernel implies no c.permittedExtCrates
+  all i: Item, e: i.extCalls | e in (i.ownerComp).permittedExtCrates
+  all c: Component, e: (c.permittedExtCrates).*(extDeps) | e.inGlobalDeny = False
 }
 
+// Gate 3: Critical-sink confinement & Ring-0 routing (`TAU-K001`), Lean proof calibration,
+// and live entrypoint reachability (`TAU-K002`).
+pred GateKernelRoutingAndLiveProofs {
+  all i: Item | i.isEntrypoint = True implies (i.ownerComp).ring in (Ring4_Cli + Ring5_Edge)
+
+  // Every Ring-0 function must have a Lean proof calibrated by `Tauten.Calibrate` (`failures = 0`).
+  all k: Item | (k.ownerComp).ring = Ring0_Kernel implies (
+    k.hasLeanProof = True and
+    k.killedByLeanCalibrate = True
+  )
+
+  // TAU-K001a (No `Line::draw_free` direct sink write): only marked Ring-2 critical drivers may write to critical sinks.
+  all s: Item | s.writesCriticalSink = True implies (
+    s.isCriticalDriver = True and
+    (s.ownerComp).ring = Ring2_Engine
+  )
+
+  // TAU-K001b: Every Ring-2 critical driver routes through >= 1 Ring-0 kernel item bound to an `AlloyAction`.
+  all d: Item | d.isCriticalDriver = True implies (
+    (d.ownerComp).ring = Ring2_Engine and
+    some k: d.^(directCalls + closureChildren), act: AlloyAction |
+      (k.ownerComp).ring = Ring0_Kernel and
+      k in SyncBridge.actionToRustItems[act]
+  )
+
+  // TAU-K002: Every Ring-0 kernel item is reachable from >= 1 production entrypoint.
+  all k: Item | (k.ownerComp).ring = Ring0_Kernel implies (
+    some entry: Item |
+      entry.isEntrypoint = True and
+      k in entry.^(analyzerMirEdges)
+  )
+}
+
+// Gate 4 (Layer 1): Static Structural Bijection (`tauten-alloy.lock`, `TAU-A101..A103`).
+pred GateAlloyStructuralSync {
+  all rv: RustVariant | one SyncBridge.variantBinding[rv]
+  all disj rv1, rv2: RustVariant | SyncBridge.variantBinding[rv1] != SyncBridge.variantBinding[rv2]
+  RustVariant.(SyncBridge.variantBinding) = AlloyAtomSig
+
+  all act: AlloyAction |
+    some SyncBridge.actionToRustItems[act] and
+    (all i: SyncBridge.actionToRustItems[act] | (i.ownerComp).ring in (Ring0_Kernel + Ring2_Engine))
+  all k: Item | (k.ownerComp).ring = Ring0_Kernel implies
+    (some act: AlloyAction | k in SyncBridge.actionToRustItems[act])
+}
+
+// Gate 5 (Layers 2 & 3): Two-Law Calibration & Executable Trace Refinement (`TAU-A104..A106`).
+pred GateAlloyCalibrationAndTraceRefinement {
+  // TAU-A104: Base `check`s UNSAT + >= 1 SAT `HappyPath*` covering 100% of honest `AlloyAction`s.
+  some AlloyAssertion
+  all a: AlloyAssertion | a.unsatOnBase = True
+  some h: AlloyHappyRun | h.satFound = True
+  AlloyAction in { act: AlloyAction | some h: AlloyHappyRun | h.satFound = True and act in h.coveredActions }
+
+  // TAU-A105 (Upgraded Two-Law Alloy Soundness Calibration):
+  //   (a) Automated Non-Tautology Probe: stripping `fact`s / transitions MUST flip every `check` to SAT!
+  //   (b) True Single-Line Perturbation Mutants: inline custom `Mutant_*` predicates are banned;
+  //       every assertion must be flipped to SAT by >= 1 single-guard perturbation (`one m.perturbedGuards`)
+  //       running the exact byte-identical `targetAssert`!
+  all a: AlloyAssertion | a.noFactsProbeSat = True
+  all m: AlloyMutant | m.usesCustomInlineAssert = False
+  all a: AlloyAssertion |
+    some m: AlloyMutant |
+      m.targetAssert = a and
+      one m.perturbedGuards and
+      m.satFound = True
+
+  // TAU-A106: `HappyPath` steps commute with Rust and every SAT perturbation mutant is rejected by Rust.
+  all act: AlloyAction | act.rustCommutesOnAction = True
+  all m: AlloyMutant | m.satFound = True implies m.rejectedByRealRust = True
+}
+
+// Gate 6: Subject-Bound `(CellId, RevNum)` `StateCell::commit` (`TB08`, `stamped.rs`).
+pred GateSubjectBoundStamps {
+  all op: StampCommitOp |
+    (op.presentedStamp).stampedCellId = (op.targetCell).cellId and
+    (op.presentedStamp).stampedRev = (op.targetCell).currentRev
+}
+
+fact AcceptedWorkspace {
+  GateEffectsAndStartup
+  GateRingDagAndExtDeps
+  GateKernelRoutingAndLiveProofs
+  GateAlloyStructuralSync
+  GateAlloyCalibrationAndTraceRefinement
+  GateSubjectBoundStamps
+}
+
+// ============================================================================
+// 5. Core Meta-Theorems of Tauten (ALL 5 MUST BE UNSAT -> expect 0)
+// ============================================================================
+
+// Meta-Theorem 1 (TA1, TA3): Zero true runtime OS ambient effects (including unmodeled crates,
+// closures, FnPtrs, and scoped dyn coercions) in Rings 0, 1, 2, and 4; every runtime capability
+// token originates from a non-mock Ring-5 startup minter; zero raw ambient calls outside Ring 5.
+assert SoundTransitiveEffectAndStartupConfinement {
+  (all i: Item |
+    ((i.ownerComp).ring in (Ring0_Kernel + Ring1_Model + Ring2_Engine + Ring4_Cli)
+     or no (i.ownerComp).budget
+     or i.markedPure = True)
+      implies no trueRuntimeEffects[i])
+  and
+  (all t: CapToken |
+    ((t.minter).ownerComp).ring = Ring5_Edge and t.isMockCap = False)
+  and
+  (all i: Item |
+    (i.ownerComp).ring != Ring5_Edge implies (i.usesRawAmbient = False and i.mintsCap = False))
+}
+check SoundTransitiveEffectAndStartupConfinement for 4 expect 0
+
+// Meta-Theorem 2 (TA2): Multi-hop reachability never increases ring number, `Ring4_Cli` is
+// transitively isolated from `Ring3_Host`, `Ring0_Kernel` transitively reaches zero external
+// crates, and no item transitively reaches a globally denied crate (`openssl-sys`).
+assert SoundInwardRingDagAndHostIsolation {
+  (all i: Item, j: i.^(runtimeMirEdges) |
+    RingOrd/lte[(j.ownerComp).ring, (i.ownerComp).ring])
+  and
+  (all i: Item, j: i.^(runtimeMirEdges) |
+    (i.ownerComp).ring = Ring4_Cli implies (j.ownerComp).ring != Ring3_Host)
+  and
+  (all k: Item |
+    (k.ownerComp).ring = Ring0_Kernel implies no ((k + k.^(runtimeMirEdges)).extCalls))
+  and
+  (all i: Item, e: (((i + i.^(runtimeMirEdges)).extCalls).*(extDeps)) |
+    e.inGlobalDeny = False)
+}
+check SoundInwardRingDagAndHostIsolation for 4 expect 0
+
+// Meta-Theorem 3 (TA5): Every item writing a critical output sink sits outside pure kernel/model/CLI
+// rings and transitively invokes a calibrated, Lean-proved, trace-commuting, HappyPath-covered Ring-0
+// decision; and every Ring-0 item lies on a live Ring-4/Ring-5 entrypoint call chain.
+assert ZeroDeadKernelAndNoUncheckedCriticalBypass {
+  (all s: Item | s.writesCriticalSink = True implies (
+    not ((s.ownerComp).ring in (Ring0_Kernel + Ring1_Model + Ring4_Cli)) and
+    some k: s.^(runtimeMirEdges), act: AlloyAction, h: AlloyHappyRun |
+      (k.ownerComp).ring = Ring0_Kernel and
+      k.hasLeanProof = True and
+      k.killedByLeanCalibrate = True and
+      k in SyncBridge.actionToRustItems[act] and
+      act.rustCommutesOnAction = True and
+      h.satFound = True and
+      act in h.coveredActions
+  ))
+  and
+  (all k: Item | (k.ownerComp).ring = Ring0_Kernel implies (
+    k.hasLeanProof = True and
+    k.killedByLeanCalibrate = True and
+    some entry: Item |
+      (entry.ownerComp).ring in (Ring4_Cli + Ring5_Edge) and
+      k in entry.^(runtimeMirEdges)
+  ))
+}
+check ZeroDeadKernelAndNoUncheckedCriticalBypass for 4 expect 0
+
+// Meta-Theorem 4 (TA7): Base model facts are non-vacuous (`factsConsistent = True`), Rust variants
+// and Alloy atoms have equal cardinality (`#RustVariant = #AlloyAtomSig`), and EVERY Alloy assertion
+// is deductively non-tautological (`isTautology = False`) and relies on >= 1 guard actively enforced
+// in shipped Rust (`g.enforcedInRust = True`)!
+assert SoundAlloyRustBijectionAndNonVacuousTraceRefinement {
+  ModelConsistency.factsConsistent = True
+  and
+  #RustVariant = #AlloyAtomSig
+  and
+  (all a: AlloyAssertion |
+    a.isTautology = False and
+    (some g: a.relyingGuards | g.enforcedInRust = True))
+  and
+  (all act: AlloyAction |
+    act.rustCommutesOnAction = True and
+    (some h: AlloyHappyRun | h.satFound = True and act in h.coveredActions))
+}
+check SoundAlloyRustBijectionAndNonVacuousTraceRefinement for 4 expect 0
+
+// Meta-Theorem 5 (TA3, TB08): Every admitted `StampCommitOp` commits strictly on the exact
+// `StateCellInstance` from which its `StampToken` was originally minted (zero cross-cell deputy).
 assert SoundStampRejectsCrossCellConfusedDeputy {
-  all target: StateCellInstance, st: StampToken |
-    SoundStampCommit[target, st] implies target = st.mintedFrom
+  all op: StampCommitOp |
+    op.targetCell = (op.presentedStamp).mintedFrom
 }
-check SoundStampRejectsCrossCellConfusedDeputy
-  for 4 but 0 Component, 0 Item, 0 ExtCrate, 0 TraitObj, 0 RustVariant, 0 AlloyAtomSig,
-            0 AlloyAction, 0 AlloyAssertion, 0 AlloyHappyRun, 0 AlloyMutant expect 0
+check SoundStampRejectsCrossCellConfusedDeputy for 4 expect 0
 
-// Mutant 7 (Real Tauten v2.11.1 Bug in `crates/tauten/src/stamped.rs:122`):
-// Checking `stamped.rev == actual` without `cell_id` allows `cell_a`'s stamp to commit on `cell_b`!
-assert Mutant_V211RevOnlyStampAllowsCrossCellCommit {
-  all target: StateCellInstance, st: StampToken |
-    BuggyV211RevOnlyCommit[target, st] implies target = st.mintedFrom
+// ============================================================================
+// 6. Non-Vacuity HappyPath Witness (MUST BE SAT -> expect 1)
+// ============================================================================
+
+pred HappyPath_FullSixRingWorkspaceWithAlloySync {
+  // Witness all 6 architectural rings simultaneously populated:
+  some c0, c1, c2, c3, c4, c5: Component |
+    c0.ring = Ring0_Kernel and
+    c1.ring = Ring1_Model and
+    c2.ring = Ring2_Engine and
+    c3.ring = Ring3_Host and
+    c4.ring = Ring4_Cli and
+    c5.ring = Ring5_Edge
+  // Witness a critical sink writer routing through Ring 0, scoped `dyn Trait` dispatch,
+  // closure capability capture in Ring 3, pure modeled external crate in Ring 1,
+  // runtime `CapToken`, >= 2 mapped variants & actions, and >= 2 distinct `StateCellInstance`s
+  // with an admitted `StampCommitOp`!
+  some s: Item | s.writesCriticalSink = True
+  some caller, coercer: Item | (caller -> coercer) in dynDispatchEdges
+  some p, clos: Item | clos in p.closureChildren and some clos.capturedCapEffects
+  some i: Item, e: i.extCalls | (i.ownerComp).ring = Ring1_Model and no e.runtimeEffects
+  some CapToken
+  #RustVariant >= 2
+  #AlloyAction >= 2
+  #StateCellInstance >= 2
+  some StampCommitOp
 }
-check Mutant_V211RevOnlyStampAllowsCrossCellCommit
-  for 3 but 0 Component, 0 Item, 0 ExtCrate, 0 TraitObj, 0 RustVariant, 0 AlloyAtomSig,
-            0 AlloyAction, 0 AlloyAssertion, 0 AlloyHappyRun, 0 AlloyMutant expect 1
-
+run HappyPath_FullSixRingWorkspaceWithAlloySync
+  for 6 but 6 Component, 7 Item, 2 ExtCrate, 1 TraitObj, 1 CapToken,
+            2 RustVariant, 2 AlloyAtomSig, 2 ModelGuard, 2 AlloyAction,
+            2 AlloyAssertion, 1 AlloyHappyRun, 2 AlloyMutant,
+            2 CellId, 2 RevNum, 2 StateCellInstance, 2 StampToken, 1 StampCommitOp expect 1

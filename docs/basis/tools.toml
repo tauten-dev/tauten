@@ -256,7 +256,7 @@ axioms = ["TA7"]
 
 [[tool]]
 id = "alloy.calibrate"
-surface = "cargo tauten alloy (TAU-A104..A105, Alloy 6.2.0 receipt.json)"
+surface = "cargo tauten alloy (TAU-A104..A105 non-tautology probe & single-line mutants/*.als)"
 input_carrier = "model:alloy-als"
 output_carrier = "verdict:alloy-calibrated"
 epistemic_grade = "bounded-model"
@@ -280,31 +280,31 @@ axioms = ["TA7", "TA8"]
 
 [[degenerate_control]]
 id = "deg_direct_only_effect_checker"
-description = "Naive direct-call-only effect checker (drops closure upvar & scoped dyn propagation; Mutant_ClosureOrDynSmugglesEffectPastNaiveDirectCheck)"
+description = "Naive direct-call-only effect checker (drops closure upvar & scoped dyn propagation; mutants/M01_direct_calls_only_no_closures_dyn.als)"
 drop_tools = ["effects.closures_dyn"]
 must_fail_tasks = ["TB01"]
 
 [[degenerate_control]]
 id = "deg_uncalibrated_alloy_runner"
-description = "Check-only Alloy runner that omits HappyPath SAT + Mutant_* negative controls (Mutant_ContradictoryAlloyFactsVacuouslyPassWithoutHappyAndMutant)"
+description = "Check-only / inline-mutant Alloy runner omitting HappyPath SAT, fact-stripped Non-Tautology Probe, and byte-identical single-line mutants/*.als (mutants/M10..M11)"
 drop_tools = ["alloy.calibrate"]
 must_fail_tasks = ["TB12", "TB13"]
 
 [[degenerate_control]]
 id = "deg_rev_only_stamped_cell"
-description = "Shipped v2.11.1 StateCell::commit checking rev without cell_id (Mutant_V211RevOnlyStampAllowsCrossCellCommit)"
+description = "Shipped v2.11.1 StateCell::commit checking rev without cell_id (mutants/M13_v211_rev_only_stamp_cross_cell_commit.als)"
 drop_tools = ["cap.stamped_cell_id"]
 must_fail_tasks = ["TB08"]
 
 [[degenerate_control]]
 id = "deg_no_kernel_routing"
-description = "Pure-effects-only gate lacking TAU-K001/K002 dead-kernel routing (Tympan #502 draw_free; Mutant_DeadKernelDrawFreeBypass)"
+description = "Pure-effects-only gate lacking TAU-K001/K002 dead-kernel routing (Tympan #502 draw_free; mutants/M07_draw_free_unconfined_critical_sink.als)"
 drop_tools = ["kernel.route_critical", "kernel.live_callers"]
 must_fail_tasks = ["TB09", "TB10"]
 
 [[degenerate_control]]
 id = "deg_shadow_model_no_trace_replay"
-description = "Alloy structural lock + solver calibration without live Rust RefinementDriver replay (Mutant_ShadowModelPassesWhileRustDriverFailsAttackTrace)"
+description = "Alloy structural lock + solver calibration without live Rust RefinementDriver replay (mutants/M12_shadow_model_without_rust_trace_rejection.als)"
 drop_tools = ["alloy.trace_refinement"]
 must_fail_tasks = ["TB13"]
 

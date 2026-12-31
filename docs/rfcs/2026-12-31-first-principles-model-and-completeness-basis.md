@@ -23,7 +23,7 @@ blocked_on:
 This RFC establishes a first-principles mathematical specification of Tauten ($\mathcal{M}_{\text{tauten}}$) grounded in empirical findings across eight real adopter workspaces (`gripsack`, `tally`, `strop`, `haft`, `collet`, `alder`, `kerf`, `tympan`). It ships three durable artifacts directly in the repository:
 
 1. **Canonical Model Documentation** ([`docs/model/the-model.md`](../model/the-model.md)): six physical substrates ($\mathcal{S}_1..\mathcal{S}_6$), eight concrete verifier-evasion adversaries (`TAdv1..TAdv8`), five explicit TCB host assumptions (`TH1..TH5`), eight falsifiable axioms (`TA1..TA8`) each paired with a degenerate-tool stress test, and the Non-Overlapping Verification Boundary Theorem distinguishing Tauten MIR/HIR, Alloy 6, TLA+/TLC, Lean 4, Kani/libFuzzer, and port conformance.
-2. **Executable Alloy 6.2.0 Meta-Model** ([`models/relational/TautenVerifier.als`](../../models/relational/TautenVerifier.als)): `13/13` headlessly verified commands (`5` UNSAT meta-theorems, `1` SAT 6-ring witness, `7` SAT verifier-evasion mutants — including a live reproduction of the real `v2.11.1` `StateCell::commit` cross-cell bug and Tympan `#502` `Line::draw_free` dead-kernel bypass).
+2. **Executable Alloy 6.2.0 Meta-Model** ([`models/relational/TautenVerifier.als`](../../models/relational/TautenVerifier.als) + [`models/relational/mutants/`](../../models/relational/mutants/)): calibrated strictly under both `TAU-A105` Alloy Soundness Laws (`5` UNSAT meta-theorems + `1` SAT unified 6-ring witness in base with zero inline `Mutant_*` asserts, `5/5` SAT `fact`-stripped Non-Tautology Probes, and `13/13` SAT byte-identical `assert` single-line perturbation mutants — including live reproductions of the real `v2.11.1` `StateCell::commit` cross-cell bug, Tympan `#502` `Line::draw_free` bypass, and tautological-assert / fake-inline-mutant calibration evasion).
 3. **Executable Non-Circular Completeness Basis** ([`docs/basis/tools.toml`](../basis/tools.toml), [`docs/basis/tasks.toml`](../basis/tasks.toml), [`docs/basis/check_basis.py`](../basis/check_basis.py)): `TB01–TB20` real trench obligations scored honestly (`v2.11.1`: **7 PASS / 4 PARTIAL / 9 FAIL** $\to$ proposed `v2.12 / v3.0`: **20/20 PASS**), calibrated by six degenerate-verifier negative controls.
 
 No Rust code under `crates/`, `proofs/`, or `lean/` changes under this RFC; companion draft RFCs cover [`v2.12` soundness/capabilities/ergonomics](2026-12-31-v2-12-soundness-capabilities-and-ergonomics.md) and [`v3.0` mechanical Alloy 6 $\leftrightarrow$ Rust synchronization](2026-12-31-mechanical-alloy-rust-synchronization.md). Self-hosting `TautenVerifier.als` and gating the completeness basis in Tauten's own CI are tracked in [#288](https://github.com/tauten-dev/tauten/issues/288) and [#289](https://github.com/tauten-dev/tauten/issues/289).
@@ -43,8 +43,8 @@ Writing down $\mathcal{M}_{\text{tauten}}$ first—with an executable Alloy meta
 ## Behaviour
 
 - `docs/model/the-model.md` and `docs/model/alloy-rust-sync.md` serve as canonical architecture contracts alongside `docs/ROADMAP.md` and `proofs/TRUST.md`.
-- `env -u DISPLAY -u WAYLAND_DISPLAY alloy exec -f -o /tmp/alloy-tauten models/relational/TautenVerifier.als` verifies all 13 commands (`exit 0`).
-- `python3 docs/basis/check_basis.py` validates `TB01–TB20` carrier composition, honest `v2.11.1` vs `v2.12/v3.0` accounting, all six degenerate-verifier negative controls, and the `TautenVerifier.als` command inventory (`exit 0`).
+- `env -u DISPLAY -u WAYLAND_DISPLAY alloy exec -f -o /tmp/alloy-tauten models/relational/TautenVerifier.als` verifies all 6 base commands (`5` UNSAT meta-theorems + `1` SAT 6-ring witness, `exit 0`), and running `alloy exec` across `models/relational/mutants/M01..M13_*.als` verifies all 13 single-line perturbation mutants (`exit 0`).
+- `python3 docs/basis/check_basis.py` validates `TB01–TB20` carrier composition, honest `v2.11.1` vs `v2.12/v3.0` accounting, all six degenerate-verifier negative controls, zero inline `Mutant_*` hygiene, and byte-for-byte `assert <Inv>` identity across `models/relational/mutants/M01..M13_*.als` (`exit 0`).
 - As milestones `v2.12-M1`, `v2.12-M2`, and `v3.0-M3` ship, each completed issue updates its tool entry in `docs/basis/tools.toml` to shipped status with live evidence, advancing the shipped scorecard toward `20/20` (gated in [#288](https://github.com/tauten-dev/tauten/issues/288)).
 
 ## Proof obligations
@@ -54,7 +54,7 @@ None directly in this model/basis RFC: no Rust decision kernel code changes here
 - [`2026-12-31-mechanical-alloy-rust-synchronization.md`](2026-12-31-mechanical-alloy-rust-synchronization.md) (`bijection_check`, `alloy_calibration_verdict`).
 
 Self-verification of this RFC's own artifacts:
-- **Bounded Relational Meta-Model (`TH4`, `bounded-model`):** `models/relational/TautenVerifier.als` (`5` UNSAT assertions, `1` SAT 6-ring witness, `7` SAT mutants).
+- **Bounded Relational Meta-Model (`TH4`, `bounded-model`):** `models/relational/TautenVerifier.als` (`5` UNSAT assertions, `1` SAT 6-ring witness, `5/5` SAT Non-Tautology Probes, `13/13` SAT single-line perturbation mutants in `models/relational/mutants/`).
 - **Executable Basis Check (`tested`):** `docs/basis/check_basis.py` verifies `TB01–TB20` and `6/6` degenerate controls.
 
 ## Design
@@ -76,7 +76,7 @@ Purely additive documentation, Alloy model, and basis files. Zero breaking chang
 
 ## Evidence and tests
 
-- Live Alloy 6.2.0 execution of `models/relational/TautenVerifier.als`: `13/13` commands pass (`exit 0`).
+- Live Alloy 6.2.0 execution of `models/relational/TautenVerifier.als` (`6/6` base commands) + Non-Tautology Probes (`5/5` SAT) + `models/relational/mutants/M01..M13_*.als` (`13/13` SAT, `exit 0`).
 - Live execution of `python3 docs/basis/check_basis.py`: `TB01–TB20` validated, `6/6` degenerate controls killed (`exit 0`).
 - In `v3.0-M4` ([#288](https://github.com/tauten-dev/tauten/issues/288)), `TautenVerifier.als` becomes self-hosted under `cargo tauten alloy` with a live `RefinementDriver`.
 
@@ -92,4 +92,4 @@ Purely additive documentation, Alloy model, and basis files. Zero breaking chang
 
 ## Decision log
 
-- **2026-12-31:** Drafted from Carbon's 8-repo bedrock critique and live-verified `TautenVerifier.als` (`13/13` passing on Alloy 6.2.0).
+- **2026-12-31:** Drafted from Carbon's 8-repo bedrock critique and upgraded following Fable's 8-model Alloy soundness audit (`TautenVerifier.als` + `5/5` Non-Tautology Probes + `13/13` single-line perturbation mutants passing on Alloy 6.2.0).

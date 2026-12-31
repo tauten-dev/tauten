@@ -7,7 +7,9 @@ Validates:
      and honest v2.11.1 vs v2.12/v3.0 accounting (7 PASS / 4 PARTIAL / 9 FAIL -> 20/20 PASS).
   3. Degenerate-verifier negative controls: dropping weakened tools MUST cause
      the exact named TB obligations to fail.
-  4. Presence and command inventory of models/relational/TautenVerifier.als (13 commands).
+  4. Presence, zero-inline-mutant hygiene, and byte-identical single-line perturbation
+     mutant calibration (`models/relational/mutants/M01..M13_*.als`) of
+     `models/relational/TautenVerifier.als` (`TAU-A105`).
 
 Stdlib only (Python 3.11+ tomllib); zero external dependencies.
 """
@@ -23,6 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOLS_PATH = ROOT / "docs" / "basis" / "tools.toml"
 TASKS_PATH = ROOT / "docs" / "basis" / "tasks.toml"
 MODEL_PATH = ROOT / "models" / "relational" / "TautenVerifier.als"
+MUTANTS_DIR = ROOT / "models" / "relational" / "mutants"
 
 VALID_GRADES = {
     "proved",
@@ -44,21 +47,49 @@ VALID_AXIOMS = {f"TA{i}" for i in range(1, 9)}
 VALID_ADVERSARIES = {f"TAdv{i}" for i in range(1, 9)}
 VALID_TASK_STATUSES = {"PASS", "PARTIAL", "FAIL"}
 
-EXPECTED_ALLOY_COMMANDS = [
+EXPECTED_ALLOY_ASSERTIONS = [
     "SoundTransitiveEffectAndStartupConfinement",
     "SoundInwardRingDagAndHostIsolation",
     "ZeroDeadKernelAndNoUncheckedCriticalBypass",
     "SoundAlloyRustBijectionAndNonVacuousTraceRefinement",
-    "HappyPath_FullSixRingWorkspaceWithAlloySync",
-    "Mutant_ClosureOrDynSmugglesEffectPastNaiveDirectCheck",
-    "Mutant_UnmodeledExtCrateSmugglesAmbientEffect",
-    "Mutant_DeadKernelDrawFreeBypass",
-    "Mutant_RustAddsVariantWithoutAlloyLock",
-    "Mutant_ContradictoryAlloyFactsVacuouslyPassWithoutHappyAndMutant",
-    "Mutant_ShadowModelPassesWhileRustDriverFailsAttackTrace",
     "SoundStampRejectsCrossCellConfusedDeputy",
-    "Mutant_V211RevOnlyStampAllowsCrossCellCommit",
 ]
+
+EXPECTED_ALLOY_HAPPY_RUNS = [
+    "HappyPath_FullSixRingWorkspaceWithAlloySync",
+]
+
+EXPECTED_PERTURBATION_MUTANTS = {
+    "M01_direct_calls_only_no_closures_dyn": "SoundTransitiveEffectAndStartupConfinement",
+    "M02_allow_unmodeled_ext_in_pure": "SoundTransitiveEffectAndStartupConfinement",
+    "M03_allow_startup_outside_ring5": "SoundTransitiveEffectAndStartupConfinement",
+    "M04_allow_test_mock_caps_in_prod": "SoundTransitiveEffectAndStartupConfinement",
+    "M05_allow_cli_to_depend_on_host": "SoundInwardRingDagAndHostIsolation",
+    "M06_direct_only_global_deny_misses_transitive_ext": "SoundInwardRingDagAndHostIsolation",
+    "M07_draw_free_unconfined_critical_sink": "ZeroDeadKernelAndNoUncheckedCriticalBypass",
+    "M08_dead_uncalled_ring0_proof": "ZeroDeadKernelAndNoUncheckedCriticalBypass",
+    "M09_unmapped_rust_variant_drift": "SoundAlloyRustBijectionAndNonVacuousTraceRefinement",
+    "M10_allow_inline_mutant_and_skip_nontautology_probe": "SoundAlloyRustBijectionAndNonVacuousTraceRefinement",
+    "M11_confounded_multi_guard_perturbation_mutant": "SoundAlloyRustBijectionAndNonVacuousTraceRefinement",
+    "M12_shadow_model_without_rust_trace_rejection": "SoundAlloyRustBijectionAndNonVacuousTraceRefinement",
+    "M13_v211_rev_only_stamp_cross_cell_commit": "SoundStampRejectsCrossCellConfusedDeputy",
+}
+
+
+def extract_assert_blocks(als_text: str) -> dict[str, str]:
+    blocks: dict[str, str] = {}
+    for m in re.finditer(r"\bassert\s+(\w+)\s*\{", als_text):
+        name = m.group(1)
+        idx = m.end()
+        depth = 1
+        while idx < len(als_text) and depth > 0:
+            if als_text[idx] == "{":
+                depth += 1
+            elif als_text[idx] == "}":
+                depth -= 1
+            idx += 1
+        blocks[name] = als_text[m.start() : idx]
+    return blocks
 
 
 def load_toml(path: pathlib.Path) -> dict:
@@ -189,14 +220,52 @@ def main() -> int:
         else:
             control_results.append((cid, actual_failed))
 
-    # Alloy meta-model presence & command inventory
+    # Alloy meta-model presence, zero-inline-mutant rule, & byte-identical perturbation mutants (TAU-A105)
+    calibrated_by: dict[str, list[str]] = {a: [] for a in EXPECTED_ALLOY_ASSERTIONS}
     if not MODEL_PATH.is_file():
         errors.append(f"missing Alloy meta-model: {MODEL_PATH}")
     else:
         als_text = MODEL_PATH.read_text(encoding="utf-8")
-        for cmd in EXPECTED_ALLOY_COMMANDS:
-            if not re.search(rf"\b(check|run)\s+{re.escape(cmd)}\b", als_text):
-                errors.append(f"TautenVerifier.als missing expected command: {cmd}")
+        if re.search(r"\b(?:assert|check)\s+Mutant_\w+", als_text):
+            errors.append(
+                "TautenVerifier.als contains forbidden inline Mutant_* predicate/check (violates TAU-A105b)"
+            )
+        if re.search(r"\bTautenFullGateAccepts\s+implies\b", als_text):
+            errors.append(
+                "TautenVerifier.als wraps assert in Gate implies ... instead of named fact (violates TAU-A105a)"
+            )
+        base_asserts = extract_assert_blocks(als_text)
+        for a in EXPECTED_ALLOY_ASSERTIONS:
+            if a not in base_asserts:
+                errors.append(f"TautenVerifier.als missing expected assert block: {a}")
+            if not re.search(rf"^\s*check\s+{re.escape(a)}\b[^\n]*\bexpect\s+0\b", als_text, re.M):
+                errors.append(f"TautenVerifier.als missing `check {a} ... expect 0`")
+        for h in EXPECTED_ALLOY_HAPPY_RUNS:
+            if not re.search(rf"^\s*run\s+{re.escape(h)}\b[^;{{}}]*?\bexpect\s+1\b", als_text, re.M):
+                errors.append(f"TautenVerifier.als missing `run {h} ... expect 1`")
+
+        for mname, target_a in EXPECTED_PERTURBATION_MUTANTS.items():
+            mpath = MUTANTS_DIR / f"{mname}.als"
+            if not mpath.is_file():
+                errors.append(f"missing perturbation mutant: {mpath}")
+                continue
+            mtext = mpath.read_text(encoding="utf-8")
+            if f"//* calibrates: {target_a}" not in mtext:
+                errors.append(f"{mname}.als missing `//* calibrates: {target_a}` header")
+            m_asserts = extract_assert_blocks(mtext)
+            if target_a not in m_asserts or m_asserts.get(target_a) != base_asserts.get(target_a):
+                errors.append(
+                    f"{mname}.als `assert {target_a}` differs from base TautenVerifier.als (violates TAU-A105b)"
+                )
+            if not re.search(
+                rf"^\s*check\s+{re.escape(target_a)}\b[^\n]*\bexpect\s+1\b", mtext, re.M
+            ):
+                errors.append(f"{mname}.als missing `check {target_a} ... expect 1`")
+            calibrated_by[target_a].append(mname)
+
+        for a, muts in calibrated_by.items():
+            if not muts:
+                errors.append(f"assert {a} has zero calibrating perturbation mutants (TAU-A105b)")
 
     if errors:
         print("BASIS CHECK FAILED:", file=sys.stderr)
@@ -211,7 +280,10 @@ def main() -> int:
         f"  Proposed v2.12 / v3.0    : {target_pass}/20 PASS\n"
         f"  Tools cataloged          : {len(tools)} ({len(shipped_tools)} shipped, {len(tools) - len(shipped_tools)} planned)\n"
         f"  Degenerate controls      : {len(control_results)}/{len(controls)} killed as expected\n"
-        f"  TautenVerifier.als cmds  : {len(EXPECTED_ALLOY_COMMANDS)}/{len(EXPECTED_ALLOY_COMMANDS)} present"
+        f"  TautenVerifier.als base  : {len(EXPECTED_ALLOY_ASSERTIONS)} UNSAT assertions + "
+        f"{len(EXPECTED_ALLOY_HAPPY_RUNS)} SAT HappyPath (0 inline Mutant_*)\n"
+        f"  TAU-A105 mutants/*.als   : {len(EXPECTED_PERTURBATION_MUTANTS)}/{len(EXPECTED_PERTURBATION_MUTANTS)} "
+        f"byte-identical assert perturbations verified"
     )
     for cid, failed in control_results:
         print(f"    [KILLED] {cid} -> fails {', '.join(failed)}")
