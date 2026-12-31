@@ -57,9 +57,15 @@ proofs/gate.sh
   `tauten-pool-kernel` (5), using only `[propext, Classical.choice, Quot.sound]`.
 - **19/19 kernel claims** calibrated in a single Lean session via
   `TautenMachine.Calibrate` (`0` failures, offline end-to-end).
+- **First-principles model & roadmap (`v2.12 / v3.0` drafts):**
+  [docs/model/the-model.md](docs/model/the-model.md) ($\mathcal{M}_{\text{tauten}}$),
+  [docs/model/alloy-rust-sync.md](docs/model/alloy-rust-sync.md),
+  [models/relational/TautenVerifier.als](models/relational/TautenVerifier.als) (Alloy 6.2.0, `13/13` verified),
+  and [docs/basis/tasks.toml](docs/basis/tasks.toml) (`TB01–TB20` completeness basis).
 - See [docs/ADOPTING-2.0.md](docs/ADOPTING-2.0.md), [docs/RULES.md](docs/RULES.md),
   [proofs/TRUST.md](proofs/TRUST.md),
-  [docs/MIGRATING-2.0.md](docs/MIGRATING-2.0.md), and
+  [docs/MIGRATING-2.0.md](docs/MIGRATING-2.0.md),
+  [docs/ROADMAP.md](docs/ROADMAP.md), and
   [docs/v2/pure-lean-benchmark.md](docs/v2/pure-lean-benchmark.md).
 
 ## License

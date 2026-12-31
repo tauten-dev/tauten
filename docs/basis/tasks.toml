@@ -1,0 +1,269 @@
+# Non-Circular Completeness Basis for Tauten (TB01..TB20)
+#
+# Every obligation is harvested from real defects or architectural invariants
+# across eight real adopter workspaces (gripsack, tally, strop, haft, collet,
+# alder, kerf, tympan) — zero synthetic benchmarks.
+#
+# Honest scorecard:
+#   - Shipped v2.11.1: 7 PASS, 4 PARTIAL, 9 FAIL
+#   - Proposed v2.12 / v3.0: 20 PASS, 0 PARTIAL, 0 FAIL
+
+[[task]]
+id = "TB01"
+title = "Catch ambient I/O smuggled into effects=[] via closure upvar or Box<dyn Port> coercion"
+source_repos = ["gripsack", "writfold", "strop"]
+adversary = "TAdv1"
+axioms = ["TA1"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:transitive-effects"
+v2_11_1_status = "PASS"
+v2_11_1_note = "TAU-E001 captures + scoped dyn_coercions + Lean propagate"
+target_milestone = "shipped-v2.11.1"
+chain = ["effects.closures_dyn"]
+
+[[task]]
+id = "TB02"
+title = "Enforce inward crate & intra-crate sub-component DAG + closed external_deps + openssl ban"
+source_repos = ["gripsack", "tally", "strop", "haft", "collet", "alder", "kerf", "tympan"]
+adversary = "TAdv2"
+axioms = ["TA2"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:ring-ext-dag"
+v2_11_1_status = "PASS"
+v2_11_1_note = "TAU-M002..M005 via Lean dep_allowed & ext_dep_check"
+target_milestone = "shipped-v2.11.1"
+chain = ["deps.ring_ext_dag"]
+
+[[task]]
+id = "TB03"
+title = "Refuse silent drops of linear transactions (JournalIntent, SealTx) & detached JoinHandles across ?"
+source_repos = ["gripsack", "tally", "haft", "alder"]
+adversary = "TAdv4"
+axioms = ["TA3"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:linear-drops"
+v2_11_1_status = "PASS"
+v2_11_1_note = "TAU-R006 (#[must_finish]) & TAU-A020"
+target_milestone = "shipped-v2.11.1"
+chain = ["protocol.must_finish_join"]
+
+[[task]]
+id = "TB04"
+title = "Refuse holding non-suspendable guards (OwnerFrameGuard, MutexGuard) across .await"
+source_repos = ["haft", "strop", "alder"]
+adversary = "TAdv4"
+axioms = ["TA3"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:await-clean"
+v2_11_1_status = "PASS"
+v2_11_1_note = "TAU-A008 await_live_types"
+target_milestone = "shipped-v2.11.1"
+chain = ["protocol.await_guards"]
+
+[[task]]
+id = "TB05"
+title = "Lock transitive on-disk/JSONL wire schemas & flag unmarked serde boundary ADTs"
+source_repos = ["gripsack", "tally", "strop", "haft", "collet", "alder", "kerf", "tympan"]
+adversary = "TAdv2"
+axioms = ["TA6"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:schema-locked"
+v2_11_1_status = "PASS"
+v2_11_1_note = "TAU-P001 & TAU-P002 (tauten-persisted.lock)"
+target_milestone = "shipped-v2.11.1"
+chain = ["persisted.transitive_lock"]
+
+[[task]]
+id = "TB06"
+title = "Extract Ring-0 no_std Rust & calibrate 100% of Lean 4 theorems against perturbations in <2 min"
+source_repos = ["gripsack", "tympan", "strop", "tally", "haft", "kerf"]
+adversary = "TAdv3"
+axioms = ["TA7", "TA8"]
+start_carrier = "kernel:rust-no-std"
+goal_carrier = "verdict:lean-calibrated"
+v2_11_1_status = "PASS"
+v2_11_1_note = "cargo tauten proofs extract + single-session Tauten.Calibrate"
+target_milestone = "shipped-v2.11.1"
+chain = ["proofs.lean_calibrate"]
+
+[[task]]
+id = "TB07"
+title = "Pin held directory capability across directory rename (openat/openat2 O_NOFOLLOW) with forbid(unsafe_code)"
+source_repos = ["gripsack", "kerf", "tally"]
+adversary = "TAdv4"
+axioms = ["TA3"]
+start_carrier = "startup:root-path"
+goal_carrier = "cap:pinned-dir-fd"
+v2_11_1_status = "PASS"
+v2_11_1_note = "tauten::cap::{ReadDirFd, WriteDirFd} (#261, #270)"
+target_milestone = "shipped-v2.11.1"
+chain = ["cap.dir_fd"]
+
+[[task]]
+id = "TB08"
+title = "Reject cross-instance StateCell confused-deputy Stamped<P> commit at equal Rev"
+source_repos = ["strop", "haft", "alder"]
+adversary = "TAdv4"
+axioms = ["TA3"]
+start_carrier = "state:cell"
+goal_carrier = "verdict:subject-bound-stamp"
+v2_11_1_status = "FAIL"
+v2_11_1_note = "Real v2.11.1 bug in crates/tauten/src/stamped.rs:118-135 (rev checked without cell_id)"
+target_milestone = "v2.12-m1"
+chain = ["cap.stamped_cell_id"]
+
+[[task]]
+id = "TB09"
+title = "Catch safety-critical Ring-2 driver bypassing proved Ring-0 checker (Tympan #502 Line::draw_free)"
+source_repos = ["tympan", "gripsack", "tally"]
+adversary = "TAdv5"
+axioms = ["TA5"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:critical-routed-to-r0"
+v2_11_1_status = "FAIL"
+v2_11_1_note = "v2.11.1 has zero Ring-2 -> Ring-0 routing check"
+target_milestone = "v2.12-m1"
+chain = ["kernel.route_critical"]
+
+[[task]]
+id = "TB10"
+title = "Catch dead proved Ring-0 kernel functions never called by production Ring 2-5"
+source_repos = ["tympan", "gripsack"]
+adversary = "TAdv5"
+axioms = ["TA5"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:r0-live-reachable"
+v2_11_1_status = "FAIL"
+v2_11_1_note = "v2.11.1 allows unused proved Ring-0 functions"
+target_milestone = "v2.12-m1"
+chain = ["kernel.live_callers"]
+
+[[task]]
+id = "TB11"
+title = "Catch compile-time drift when Rust adds a Mode/Principal/OpKind variant missing from .als"
+source_repos = ["gripsack", "tally", "haft", "kerf", "alder"]
+adversary = "TAdv3"
+axioms = ["TA7"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:alloy-bijection"
+v2_11_1_status = "FAIL"
+v2_11_1_note = "No #[tauten::alloy] or tauten-alloy.lock bijection check in v2.11.1"
+target_milestone = "v3.0-m3"
+chain = ["alloy.structural_lock"]
+
+[[task]]
+id = "TB12"
+title = "Refuse vacuous/contradictory .als facts or uncalibrated .als assertions lacking a SAT Mutant_*"
+source_repos = ["gripsack", "tally", "haft", "collet", "alder", "kerf", "tympan"]
+adversary = "TAdv3"
+axioms = ["TA7", "TA8"]
+start_carrier = "model:alloy-als"
+goal_carrier = "verdict:alloy-calibrated"
+v2_11_1_status = "FAIL"
+v2_11_1_note = "Manual alloy exec runs only; no calibration gate in v2.11.1"
+target_milestone = "v3.0-m3"
+chain = ["alloy.calibrate"]
+
+[[task]]
+id = "TB13"
+title = "Replay Alloy HappyPath witnesses & Mutant_* exploit traces live against Ring-2 Rust over MemFs"
+source_repos = ["gripsack", "tally", "haft", "collet", "alder", "kerf", "tympan"]
+adversary = "TAdv3"
+axioms = ["TA7", "TA8"]
+start_carrier = "model:alloy-als"
+goal_carrier = "verdict:trace-refined"
+v2_11_1_status = "FAIL"
+v2_11_1_note = "No RefinementDriver or receipt.json replay harness in v2.11.1"
+target_milestone = "v3.0-m3"
+chain = ["alloy.calibrate", "alloy.trace_refinement"]
+
+[[task]]
+id = "TB14"
+title = "Catch primitive slice/array indexing slice[i] in production code under deny_indexing=true"
+source_repos = ["gripsack", "haft", "tally", "collet"]
+adversary = "TAdv4"
+axioms = ["TA1"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:no-primitive-indexing"
+v2_11_1_status = "FAIL"
+v2_11_1_note = "v2.11.1 checks Index::index trait calls only, missing MIR ProjectionElem::Index"
+target_milestone = "v2.12-m1"
+chain = ["structure.primitive_index"]
+
+[[task]]
+id = "TB15"
+title = "Forbid subprocess fork/exec in TUI binaries (seam, stride) that perform termios TTY ioctls"
+source_repos = ["collet", "haft", "strop"]
+adversary = "TAdv1"
+axioms = ["TA1"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:tty-without-process"
+v2_11_1_status = "FAIL"
+v2_11_1_note = "v2.11.1 lumps rustix::{pty,termios} into EFF_PROCESS"
+target_milestone = "v2.12-m1"
+chain = ["effects.tty_split"]
+
+[[task]]
+id = "TB16"
+title = "Block unmodeled external crate calls & FnPtr capability smuggling inside effects=[] components"
+source_repos = ["gripsack", "tally", "strop", "haft", "collet", "alder", "kerf", "tympan"]
+adversary = "TAdv1"
+axioms = ["TA1"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:closed-ext-fnptr"
+v2_11_1_status = "PARTIAL"
+v2_11_1_note = "v2.11.1 records unmodeled_external_in_pure as JSON info only; FnPtr unpropagated"
+target_milestone = "v2.12-m1"
+chain = ["effects.extern_fnptr_hard"]
+
+[[task]]
+id = "TB17"
+title = "Catch newly added struct fields / enum variants skipped by .. or _ in state remap/dispatch (POS-1)"
+source_repos = ["strop", "gripsack", "haft"]
+adversary = "TAdv6"
+axioms = ["TA6"]
+start_carrier = "workspace:mir-facts"
+goal_carrier = "verdict:exhaustive-projections"
+v2_11_1_status = "FAIL"
+v2_11_1_note = "No #[tauten::exhaustive] or deny_own_enum_wildcards check in v2.11.1"
+target_milestone = "v2.12-m1"
+chain = ["structure.exhaustive_patterns"]
+
+[[task]]
+id = "TB18"
+title = "Shared race-free 3-step Pidfd (pid, start_ticks, fdinfo) & SO_PEERCRED socket capability without strict_ambient=false"
+source_repos = ["collet", "alder", "strop"]
+adversary = "TAdv4"
+axioms = ["TA3"]
+start_carrier = "startup:ambient"
+goal_carrier = "cap:verified-peer-pidfd"
+v2_11_1_status = "PARTIAL"
+v2_11_1_note = "Custom per-repo implementations today; Strop requires strict_ambient=false"
+target_milestone = "v2.12-m2"
+chain = ["cap.pidfd_unix_socket"]
+
+[[task]]
+id = "TB19"
+title = "Shared descriptor-pinned WriteDirFd::stage_atomic + 0700/0600 FlockDir (pass_on_exec) + clean-env PGID child"
+source_repos = ["gripsack", "kerf", "tally", "haft"]
+adversary = "TAdv4"
+axioms = ["TA3"]
+start_carrier = "startup:root-path"
+goal_carrier = "cap:durable-flock-pgid"
+v2_11_1_status = "PARTIAL"
+v2_11_1_note = "WriteDirFd & basic Subprocess shipped; stage_atomic/FlockDir/clean_group custom per repo"
+target_milestone = "v2.12-m2"
+chain = ["cap.dir_fd", "cap.dir_fd_stage_atomic", "cap.flock_clean_group"]
+
+[[task]]
+id = "TB20"
+title = "Named const bounds in #[refined(value.len() <= MAX_BYTES, serde)] & multi-state linear typestate guards"
+source_repos = ["tally", "kerf", "haft", "alder"]
+adversary = "TAdv4"
+axioms = ["TA3", "TA6"]
+start_carrier = "boundary:wire-scalar"
+goal_carrier = "type:const-refined-linear"
+v2_11_1_status = "PARTIAL"
+v2_11_1_note = "#[refined] accepts literals only and #[must_finish] is single-step in v2.11.1"
+target_milestone = "v2.12-m2"
+chain = ["macros.refined_const_linear"]

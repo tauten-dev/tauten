@@ -1,0 +1,315 @@
+# Non-circular tool & verification-primitive catalog for Tauten (M_tauten).
+#
+# Every entry represents an actual shipped (`shipped-v2.11.1`) or planned
+# (`v2.12-m1`, `v2.12-m2`, `v3.0-m3`, `v3.0-m4`) enforcement mechanism,
+# runtime capability, or proof lane.
+#
+# Epistemic grades (strict lattice per Axiom TA8):
+#   proved > proved-under-assumptions > bounded-model > compiler-mir > tested > heuristic
+# Runtime OS capabilities carry `capability-runtime` (discharged via TH2 OS tests).
+
+# ============================================================================
+# Shipped in v2.11.1
+# ============================================================================
+
+[[tool]]
+id = "effects.closures_dyn"
+surface = "cargo tauten check (TAU-E001)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:transitive-effects"
+epistemic_grade = "proved-under-assumptions"
+status = "shipped-v2.11.1"
+evidence = "crates/tauten-analyzer-kernel (propagate, budget_clean) + effects.rs captures/scoped-dyn"
+axioms = ["TA1"]
+
+[[tool]]
+id = "deps.ring_ext_dag"
+surface = "cargo tauten check (TAU-M002..M005)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:ring-ext-dag"
+epistemic_grade = "proved-under-assumptions"
+status = "shipped-v2.11.1"
+evidence = "crates/tauten-analyzer-kernel (dep_allowed, ext_dep_check, ext_dep_permitted)"
+axioms = ["TA2"]
+
+[[tool]]
+id = "protocol.must_finish_join"
+surface = "cargo tauten check (TAU-R006, TAU-A020)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:linear-drops"
+epistemic_grade = "compiler-mir"
+status = "shipped-v2.11.1"
+evidence = "crates/tauten-analyzer/src/protocol.rs"
+axioms = ["TA3"]
+
+[[tool]]
+id = "protocol.await_guards"
+surface = "cargo tauten check (TAU-A008)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:await-clean"
+epistemic_grade = "compiler-mir"
+status = "shipped-v2.11.1"
+evidence = "crates/tauten-analyzer/src/protocol.rs (await_live_types)"
+axioms = ["TA3"]
+
+[[tool]]
+id = "persisted.transitive_lock"
+surface = "cargo tauten check / persisted (TAU-P001, TAU-P002)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:schema-locked"
+epistemic_grade = "compiler-mir"
+status = "shipped-v2.11.1"
+evidence = "crates/tauten-analyzer/src/persisted.rs + tauten-persisted.lock"
+axioms = ["TA6"]
+
+[[tool]]
+id = "proofs.lean_calibrate"
+surface = "cargo tauten proofs + TautenMachine.Calibrate"
+input_carrier = "kernel:rust-no-std"
+output_carrier = "verdict:lean-calibrated"
+epistemic_grade = "proved-under-assumptions"
+status = "shipped-v2.11.1"
+evidence = "proofs/Audit.lean (22 theorems, 19/19 calibrated, 0 failures) + Calibrate.lean"
+axioms = ["TA7", "TA8"]
+
+[[tool]]
+id = "cap.dir_fd"
+surface = "tauten::cap::{ReadDirFd, WriteDirFd}"
+input_carrier = "startup:root-path"
+output_carrier = "cap:pinned-dir-fd"
+epistemic_grade = "capability-runtime"
+status = "shipped-v2.11.1"
+evidence = "crates/tauten/src/dir_fd.rs (#261, #270, #![forbid(unsafe_code)])"
+axioms = ["TA3"]
+
+[[tool]]
+id = "cap.stamped_rev_only"
+surface = "tauten::stamped::StateCell (v2.11.1 rev-only)"
+input_carrier = "state:cell"
+output_carrier = "token:rev-only-stamp"
+epistemic_grade = "tested"
+status = "shipped-v2.11.1"
+evidence = "crates/tauten/src/stamped.rs (missing cell_id — known v2.11.1 bug)"
+axioms = []
+
+[[tool]]
+id = "effects.extern_info"
+surface = "cargo tauten effects ([effects.extern] + JSON info)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "report:unmodeled-ext-info"
+epistemic_grade = "compiler-mir"
+status = "shipped-v2.11.1"
+evidence = "crates/tauten-analyzer/src/effects.rs (unmodeled_external_in_pure JSON only)"
+axioms = ["TA1"]
+
+[[tool]]
+id = "cap.subprocess_basic"
+surface = "tauten::cap::Subprocess (basic command/any)"
+input_carrier = "startup:ambient"
+output_carrier = "cap:basic-subprocess"
+epistemic_grade = "capability-runtime"
+status = "shipped-v2.11.1"
+evidence = "crates/tauten/src/cap.rs (#249)"
+axioms = ["TA3"]
+
+[[tool]]
+id = "macros.refined_literals"
+surface = "#[tauten::refined(expr, serde)] (literals only)"
+input_carrier = "boundary:wire-scalar"
+output_carrier = "type:refined-literal"
+epistemic_grade = "compiler-mir"
+status = "shipped-v2.11.1"
+evidence = "crates/tauten-macros/src/lib.rs"
+axioms = ["TA6"]
+
+# ============================================================================
+# Planned: v2.12-M1 (Critical Soundness & MIR Closures)
+# ============================================================================
+
+[[tool]]
+id = "cap.stamped_cell_id"
+surface = "tauten::stamped::StateCell + Lean stamp_verify"
+input_carrier = "state:cell"
+output_carrier = "verdict:subject-bound-stamp"
+epistemic_grade = "proved-under-assumptions"
+status = "v2.12-m1"
+issue = "#273"
+axioms = ["TA3"]
+
+[[tool]]
+id = "structure.primitive_index"
+surface = "cargo tauten check (TAU-U004 ProjectionElem::Index)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:no-primitive-indexing"
+epistemic_grade = "compiler-mir"
+status = "v2.12-m1"
+issue = "#274"
+axioms = ["TA1"]
+
+[[tool]]
+id = "effects.tty_split"
+surface = "cargo tauten check (EFF_TTY vs EFF_PROCESS)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:tty-without-process"
+epistemic_grade = "proved-under-assumptions"
+status = "v2.12-m1"
+issue = "#275"
+axioms = ["TA1"]
+
+[[tool]]
+id = "effects.extern_fnptr_hard"
+surface = "cargo tauten check (hard TAU-E003 + FnPtr taint)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:closed-ext-fnptr"
+epistemic_grade = "proved-under-assumptions"
+status = "v2.12-m1"
+issue = "#276"
+axioms = ["TA1"]
+
+[[tool]]
+id = "kernel.route_critical"
+surface = "cargo tauten check (TAU-K001 #[tauten::critical_driver])"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:critical-routed-to-r0"
+epistemic_grade = "proved-under-assumptions"
+status = "v2.12-m1"
+issue = "#277"
+axioms = ["TA5"]
+
+[[tool]]
+id = "kernel.live_callers"
+surface = "cargo tauten check (TAU-K002 require_live_callers)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:r0-live-reachable"
+epistemic_grade = "proved-under-assumptions"
+status = "v2.12-m1"
+issue = "#277"
+axioms = ["TA5"]
+
+[[tool]]
+id = "structure.exhaustive_patterns"
+surface = "cargo tauten check (TAU-S060 #[tauten::exhaustive])"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:exhaustive-projections"
+epistemic_grade = "compiler-mir"
+status = "v2.12-m1"
+issue = "#278"
+axioms = ["TA6"]
+
+# ============================================================================
+# Planned: v2.12-M2 (Universal OS Capabilities & Macros)
+# ============================================================================
+
+[[tool]]
+id = "cap.dir_fd_stage_atomic"
+surface = "WriteDirFd::stage_atomic (#[must_finish] AtomicFileFdTx)"
+input_carrier = "cap:pinned-dir-fd"
+output_carrier = "cap:atomic-fd-tx"
+epistemic_grade = "capability-runtime"
+status = "v2.12-m2"
+issue = "#279"
+axioms = ["TA3"]
+
+[[tool]]
+id = "cap.flock_clean_group"
+surface = "cap::FlockDir + FlockGuard + Subprocess::clean_group_command"
+input_carrier = "cap:atomic-fd-tx"
+output_carrier = "cap:durable-flock-pgid"
+epistemic_grade = "capability-runtime"
+status = "v2.12-m2"
+issue = "#280"
+axioms = ["TA3"]
+
+[[tool]]
+id = "cap.pidfd_unix_socket"
+surface = "cap::Pidfd (3-step) + cap::UnixSocketCap / PeerCred"
+input_carrier = "startup:ambient"
+output_carrier = "cap:verified-peer-pidfd"
+epistemic_grade = "capability-runtime"
+status = "v2.12-m2"
+issue = "#281"
+axioms = ["TA3"]
+
+[[tool]]
+id = "macros.refined_const_linear"
+surface = "#[tauten::refined(const)] + #[tauten::linear]"
+input_carrier = "boundary:wire-scalar"
+output_carrier = "type:const-refined-linear"
+epistemic_grade = "compiler-mir"
+status = "v2.12-m2"
+issue = "#282"
+axioms = ["TA3", "TA6"]
+
+# ============================================================================
+# Planned: v3.0-M3 (Mechanical Alloy 6 <-> Rust Synchronization)
+# ============================================================================
+
+[[tool]]
+id = "alloy.structural_lock"
+surface = "cargo tauten check + #[tauten::alloy] + tauten-alloy.lock (TAU-A101..A103)"
+input_carrier = "workspace:mir-facts"
+output_carrier = "verdict:alloy-bijection"
+epistemic_grade = "proved-under-assumptions"
+status = "v3.0-m3"
+issue = "#284"
+axioms = ["TA7"]
+
+[[tool]]
+id = "alloy.calibrate"
+surface = "cargo tauten alloy (TAU-A104..A105, Alloy 6.2.0 receipt.json)"
+input_carrier = "model:alloy-als"
+output_carrier = "verdict:alloy-calibrated"
+epistemic_grade = "bounded-model"
+status = "v3.0-m3"
+issue = "#285"
+axioms = ["TA7", "TA8"]
+
+[[tool]]
+id = "alloy.trace_refinement"
+surface = "cargo tauten alloy --traces + tauten::alloy_trace::RefinementDriver (TAU-A106)"
+input_carrier = "verdict:alloy-calibrated"
+output_carrier = "verdict:trace-refined"
+epistemic_grade = "tested"
+status = "v3.0-m3"
+issue = "#286"
+axioms = ["TA7", "TA8"]
+
+# ============================================================================
+# Degenerate-Verifier Negative Controls (MUST fail named TB tasks!)
+# ============================================================================
+
+[[degenerate_control]]
+id = "deg_direct_only_effect_checker"
+description = "Naive direct-call-only effect checker (drops closure upvar & scoped dyn propagation; Mutant_ClosureOrDynSmugglesEffectPastNaiveDirectCheck)"
+drop_tools = ["effects.closures_dyn"]
+must_fail_tasks = ["TB01"]
+
+[[degenerate_control]]
+id = "deg_uncalibrated_alloy_runner"
+description = "Check-only Alloy runner that omits HappyPath SAT + Mutant_* negative controls (Mutant_ContradictoryAlloyFactsVacuouslyPassWithoutHappyAndMutant)"
+drop_tools = ["alloy.calibrate"]
+must_fail_tasks = ["TB12", "TB13"]
+
+[[degenerate_control]]
+id = "deg_rev_only_stamped_cell"
+description = "Shipped v2.11.1 StateCell::commit checking rev without cell_id (Mutant_V211RevOnlyStampAllowsCrossCellCommit)"
+drop_tools = ["cap.stamped_cell_id"]
+must_fail_tasks = ["TB08"]
+
+[[degenerate_control]]
+id = "deg_no_kernel_routing"
+description = "Pure-effects-only gate lacking TAU-K001/K002 dead-kernel routing (Tympan #502 draw_free; Mutant_DeadKernelDrawFreeBypass)"
+drop_tools = ["kernel.route_critical", "kernel.live_callers"]
+must_fail_tasks = ["TB09", "TB10"]
+
+[[degenerate_control]]
+id = "deg_shadow_model_no_trace_replay"
+description = "Alloy structural lock + solver calibration without live Rust RefinementDriver replay (Mutant_ShadowModelPassesWhileRustDriverFailsAttackTrace)"
+drop_tools = ["alloy.trace_refinement"]
+must_fail_tasks = ["TB13"]
+
+[[degenerate_control]]
+id = "deg_trait_only_index_checker"
+description = "Shipped v2.11.1 deny_indexing checking Index::index trait calls only while missing primitive MIR ProjectionElem::Index"
+drop_tools = ["structure.primitive_index"]
+must_fail_tasks = ["TB14"]
