@@ -1080,3 +1080,136 @@ external_deps = []
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn v211_1_workspace_reexported_external_package_allowed_when_workspace_dep_permitted() {
+    // #272: `ws-lsp` depends on `ext-async-lsp` -> `ext-lsp-types` and re-exports
+    // `ext_lsp_types::CompletionItem`. Partitioned `ws-engine` depends on `ws-lsp`
+    // (NOT directly on `ext-lsp-types`):
+    // - `engine_editor` (allowed_deps = ["ws_lsp"], external_deps = []) uses
+    //   `ws_lsp::CompletionItem` -> MUST PASS with zero TAU-M004 and zero stale errors!
+    // - `engine_pure` (allowed_deps = [], external_deps = []) uses a type from
+    //   `ws-other` (not in allowed_deps) -> MUST STILL BE REFUSED!
+    let tauten_v2 = env!("CARGO_BIN_EXE_tauten-v2");
+    let tauten_driver = env!("CARGO_BIN_EXE_tauten-driver");
+
+    let dir = scratch_dir("v211_1_ws_reexport_272");
+    let lsp_types = dir.join("vendor/ext-lsp-types");
+    fs::create_dir_all(lsp_types.join("src")).unwrap();
+    fs::write(
+        lsp_types.join("Cargo.toml"),
+        "[package]\nname = \"ext-lsp-types\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    fs::write(
+        lsp_types.join("src/lib.rs"),
+        "pub struct CompletionItem(pub u32);\npub fn make_item() -> CompletionItem { CompletionItem(1) }\n",
+    )
+    .unwrap();
+
+    let async_lsp = dir.join("vendor/ext-async-lsp");
+    fs::create_dir_all(async_lsp.join("src")).unwrap();
+    fs::write(
+        async_lsp.join("Cargo.toml"),
+        "[package]\nname = \"ext-async-lsp\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\next-lsp-types = { path = \"../ext-lsp-types\" }\n",
+    )
+    .unwrap();
+    fs::write(async_lsp.join("src/lib.rs"), "pub use ext_lsp_types;\n").unwrap();
+
+    let ws = dir.join("ws");
+    fs::create_dir_all(ws.join("crates/ws-lsp/src")).unwrap();
+    fs::create_dir_all(ws.join("crates/ws-engine/src")).unwrap();
+    fs::write(
+        ws.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/ws-lsp\", \"crates/ws-engine\"]\nresolver = \"2\"\n",
+    )
+    .unwrap();
+
+    fs::write(
+        ws.join("crates/ws-lsp/Cargo.toml"),
+        r#"[package]
+name = "ws-lsp"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ext-async-lsp = { path = "../../../vendor/ext-async-lsp" }
+"#,
+    )
+    .unwrap();
+    fs::write(
+        ws.join("crates/ws-lsp/src/lib.rs"),
+        "pub use ext_async_lsp::ext_lsp_types::{CompletionItem, make_item};\n",
+    )
+    .unwrap();
+
+    fs::write(
+        ws.join("crates/ws-engine/Cargo.toml"),
+        r#"[package]
+name = "ws-engine"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ws-lsp = { path = "../ws-lsp" }
+"#,
+    )
+    .unwrap();
+    fs::write(
+        ws.join("crates/ws-engine/src/lib.rs"),
+        r#"
+pub mod editor {
+    pub fn complete() -> ws_lsp::CompletionItem {
+        ws_lsp::make_item()
+    }
+}
+
+pub mod pure_core {
+    pub fn tick() -> u32 { 42 }
+}
+"#,
+    )
+    .unwrap();
+
+    fs::write(
+        ws.join("tauten.v2.toml"),
+        r#"
+[components.ws_lsp]
+match = ["ws_lsp"]
+effects = []
+allowed_deps = []
+external_deps = ["ext-async-lsp"]
+
+[components.engine_editor]
+match = ["ws_engine::editor"]
+effects = []
+allowed_deps = ["ws_lsp"]
+external_deps = []
+
+[components.engine_pure]
+match = ["ws_engine::pure_core"]
+effects = []
+allowed_deps = []
+external_deps = []
+"#,
+    )
+    .unwrap();
+
+    let target_dir = dir.join("target-v2");
+    let check = Command::new(tauten_v2)
+        .args(["check", "--manifest-path"])
+        .arg(ws.join("Cargo.toml"))
+        .arg("--target-dir")
+        .arg(&target_dir)
+        .env("TAUTEN_DRIVER_BIN", tauten_driver)
+        .output()
+        .expect("spawn v211.1 check");
+    let out = String::from_utf8_lossy(&check.stdout);
+    let err = String::from_utf8_lossy(&check.stderr);
+    assert!(
+        check.status.success(),
+        "workspace-reexported ext-lsp-types via allowed ws-lsp must pass cleanly (#272):\nstdout:\n{out}\nstderr:\n{err}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.11.1 — 2026-12-31
+
+Allow non-direct transitive external packages re-exported through a permitted workspace crate in partitioned `external_deps` checks (Closes #272):
+
+- **Workspace-crate transitive re-exports in `TAU-M004` (`#272`)**:
+  - In partitioned multi-component crates, non-direct external packages
+    reachable in `cargo metadata` `resolve` through a direct workspace
+    dependency that the component is permitted to use (decided by Lean-proved
+    `dep_allowed` when `allowed_deps` is active, e.g. `strop-engine` ->
+    `strop-lsp` -> `async-lsp` -> `lsp-types`) are now permitted without
+    triggering the unlisted/stale Catch-22.
+  - Direct dependencies of the crate still require explicit listing in
+    `external_deps`, disallowed workspace crates are excluded from transitive
+    reachability, and global `[dependencies_policy].deny` (`TAU-M005`) remains
+    enforced unconditionally.
+
 ## 2.11.0 — 2026-12-31
 
 Offline `charon` default in `proofs extract`, explicit symlink-following / `resolve` / `create_dir_all` on `ReadDirFd`/`WriteDirFd`, and `fs.read`-only effect classification for `WriteDirFd::{open, open_search}` (Closes #269, #270, #271):

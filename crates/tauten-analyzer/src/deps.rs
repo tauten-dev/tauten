@@ -13,7 +13,7 @@ use std::path::Path;
 use std::process::Command;
 
 use serde::{Deserialize, Serialize};
-use tauten_analyzer_kernel::{ExtDepVerdict, ext_dep_check};
+use tauten_analyzer_kernel::{DepRule, ExtDepVerdict, dep_allowed, ext_dep_check};
 use tauten_facts::{CrateFacts, SourceSpan};
 
 use crate::config::V2Config;
@@ -577,6 +577,52 @@ pub fn analyze_deps_with_metadata(
         }
 
         // 2. Per-component `[components.<name>].external_deps` checks.
+        let comp_names_list: Vec<String> = config.components.keys().cloned().collect();
+        let comp_idx: BTreeMap<&str, usize> = comp_names_list
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (n.as_str(), i))
+            .collect();
+        let mut dep_rules: Vec<DepRule> = Vec::new();
+        for (name, cfg) in &config.components {
+            let from_c = comp_idx[name.as_str()];
+            if let Some(deps) = &cfg.allowed_deps {
+                for dep in deps {
+                    if let Some(&to_c) = comp_idx.get(dep.as_str()) {
+                        dep_rules.push(DepRule {
+                            from_comp: from_c,
+                            to_comp: to_c,
+                        });
+                    }
+                }
+            }
+        }
+
+        let claiming_comps_of = |pkg: &MetaPackage| -> (BTreeSet<String>, bool) {
+            let mut comps: BTreeSet<String> = BTreeSet::new();
+            let mut has_unclaimed = false;
+            let cnames = all_pkg_crate_names(pkg);
+            for cname in &cnames {
+                if let Some(mods) = crate_modules.get(cname) {
+                    for m in mods {
+                        if let Some(c) = config.match_component(m) {
+                            comps.insert(c.to_owned());
+                        } else {
+                            has_unclaimed = true;
+                        }
+                    }
+                }
+            }
+            if comps.is_empty() {
+                for cname in &cnames {
+                    if let Some(c) = config.match_component(cname) {
+                        comps.insert(c.to_owned());
+                    }
+                }
+            }
+            (comps, has_unclaimed)
+        };
+
         let mut matched_closed_comps: BTreeSet<String> = BTreeSet::new();
         let mut declared_ext_by_comp: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut matched_pkgs_by_comp: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -599,26 +645,7 @@ pub fn analyze_deps_with_metadata(
                 .collect();
 
             // Determine all components claiming any target/module of this workspace package (#267.4).
-            let mut claiming_comps: BTreeSet<String> = BTreeSet::new();
-            let mut has_unclaimed_mod = false;
-            for ws_crate in &ws_crates {
-                if let Some(mods) = crate_modules.get(ws_crate) {
-                    for m in mods {
-                        if let Some(c) = config.match_component(m) {
-                            claiming_comps.insert(c.to_owned());
-                        } else {
-                            has_unclaimed_mod = true;
-                        }
-                    }
-                }
-            }
-            if claiming_comps.is_empty() {
-                for ws_crate in &ws_crates {
-                    if let Some(c) = config.match_component(ws_crate) {
-                        claiming_comps.insert(c.to_owned());
-                    }
-                }
-            }
+            let (claiming_comps, has_unclaimed_mod) = claiming_comps_of(ws_pkg);
 
             if claiming_comps.is_empty() {
                 continue;
@@ -692,11 +719,53 @@ pub fn analyze_deps_with_metadata(
 
                     let mut allowed_transitive: BTreeSet<String> = BTreeSet::new();
                     if !resolve_nodes.is_empty() {
+                        // (i) Non-direct packages re-exported through a listed external dep (#267.3).
                         for listed in allowed {
                             if let Some(pkg_ids) = direct_resolved_by_name.get(listed.trim()) {
                                 for &pid in pkg_ids {
                                     let reach = collect_reachable_deps(
                                         pid,
+                                        &resolve_nodes,
+                                        &pkg_by_id,
+                                        &workspace_pkg_ids,
+                                    );
+                                    allowed_transitive.extend(reach.into_keys());
+                                }
+                            }
+                        }
+
+                        // (ii) Non-direct packages re-exported through a workspace crate that
+                        //      this component is permitted to depend on (#272). The workspace
+                        //      crate's own `external_deps` governs what it may pull in.
+                        if let Some(node) = resolve_nodes.get(ws_id) {
+                            let from_cfg = &config.components[comp_name];
+                            let enforce_ws = from_cfg.allowed_deps.is_some()
+                                || config.modules.require_component_coverage;
+                            let from_id = comp_idx[comp_name.as_str()];
+                            for nd in &node.deps {
+                                let active = nd.dep_kinds.is_empty()
+                                    || nd
+                                        .dep_kinds
+                                        .iter()
+                                        .any(|dk| is_normal_or_build(dk.kind.as_deref()));
+                                if !active || !workspace_pkg_ids.contains(nd.pkg.as_str()) {
+                                    continue;
+                                }
+                                let Some(dep_ws_pkg) = pkg_by_id.get(nd.pkg.as_str()).copied()
+                                else {
+                                    continue;
+                                };
+                                let ws_permitted = if !enforce_ws {
+                                    true
+                                } else {
+                                    let (dep_comps, _) = claiming_comps_of(dep_ws_pkg);
+                                    dep_comps.iter().any(|tc| {
+                                        dep_allowed(from_id, comp_idx[tc.as_str()], &dep_rules)
+                                    })
+                                };
+                                if ws_permitted {
+                                    let reach = collect_reachable_deps(
+                                        dep_ws_pkg.id.as_str(),
                                         &resolve_nodes,
                                         &pkg_by_id,
                                         &workspace_pkg_ids,
