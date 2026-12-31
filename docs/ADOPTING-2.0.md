@@ -1,24 +1,24 @@
 # Adopting tauten 2.0 (Agent & Developer Runbook)
 
 A step-by-step runbook for migrating an existing Rust workspace (from tauten
-0.12.x or from scratch) to **tauten 2.6.0**.
+0.12.x or from scratch) to **tauten 2.7.0**.
 
 ## 1. Choose your installation route
 
 ### Option A: Container image (recommended for CI & zero local nightly setup)
 
-- **MIR/HIR checks only (lighter image):** `ghcr.io/tauten-dev/tauten-cli:v2.6.0`
-- **MIR/HIR checks + Lean 4.35 / Aeneas / Charon proofs (with prebuilt `/opt/tauten-machine`):** `ghcr.io/tauten-dev/tauten-lean:v2.6.0`
+- **MIR/HIR checks only (lighter image):** `ghcr.io/tauten-dev/tauten-cli:v2.7.0`
+- **MIR/HIR checks + Lean 4.35 / Aeneas / Charon proofs (with prebuilt `/opt/tauten-machine`):** `ghcr.io/tauten-dev/tauten-lean:v2.7.0`
 
 ```console
-docker run --rm -v "$PWD:/workspace" ghcr.io/tauten-dev/tauten-cli:v2.6.0 cargo-tauten check
+docker run --rm -v "$PWD:/workspace" ghcr.io/tauten-dev/tauten-cli:v2.7.0 cargo-tauten check
 ```
 
 ### Option B: Local install (reuses Charon's pinned nightly)
 
 ```console
 rustup toolchain install nightly-2026-09-17 --component rustc-dev llvm-tools
-cargo +nightly-2026-09-17 install --locked --git https://github.com/tauten-dev/tauten --tag v2.6.0 tauten-driver
+cargo +nightly-2026-09-17 install --locked --git https://github.com/tauten-dev/tauten --tag v2.7.0 tauten-driver
 ```
 
 `cargo tauten` automatically invokes `nightly-2026-09-17` inside an isolated
@@ -139,6 +139,27 @@ no longer fire. `--write-ratchet` on `modules`, `startup`, `persisted`, and
 `structure` refuses to raise or add entries to an existing ratchet file unless
 `--allow-increase` is explicitly passed.
 
+### Closed third-party dependency allowlists & global bans (`#262`)
+
+Lock any component to an explicit closed allowlist of third-party Cargo package
+names (`TAU-M004`) and ban unwanted crates transitively across the whole
+workspace (`TAU-M005`), both decided by Lean-proved `tauten-analyzer-kernel`:
+
+```toml
+[dependencies_policy]
+deny = ["openssl", "openssl-sys", "native-tls"]
+
+[components.kernel]
+match = ["my_kernel"]
+effects = []
+external_deps = []           # zero third-party normal/build crates allowed
+
+[components.adapter]
+match = ["my_adapter"]
+effects = ["fs.read", "fs.write"]
+external_deps = ["serde", "toml"]
+```
+
 ### Optional inferred effects lock
 
 ```console
@@ -148,10 +169,10 @@ cargo tauten effects --lock            # fails CI if workspace effects expand
 
 ## 4. Migrating from 0.12.x (`tauten` crate & macros)
 
-Update your `Cargo.toml` dependency to tag `v2.6.0` (or git pin):
+Update your `Cargo.toml` dependency to tag `v2.7.0` (or git pin):
 
 ```toml
-tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.6.0" }
+tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.7.0" }
 ```
 
 | 0.12.x construct | 2.0 replacement |
@@ -168,10 +189,14 @@ tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.6.0" }
 ## 5. Migrating Lean 4 proofs (`proofs/`)
 
 1. Depend on `lean/tauten-machine` (`TautenMachine`) in `proofs/lakefile.toml` at
-   tag `v2.6.0` (or inside `ghcr.io/tauten-dev/tauten-lean:v2.6.0`, point directly
+   tag `v2.7.0` (or inside `ghcr.io/tauten-dev/tauten-lean:v2.7.0`, point directly
    at the prebuilt offline package `path = "/opt/tauten-machine"` — also symlinked
    at `/opt/tauten/lean/tauten-machine` — for zero-network builds).
-2. Delete legacy `proofs/mutants.py` and keep a single `proofs/gate.sh` (see
+2. Configure `[proofs]` in `tauten.v2.toml` (`crate = "crates/my-kernel"`,
+   `extracted = "proofs/Extracted"`, `split = "module"`) and replace custom
+   `proofs/extract.sh` + `proofs/split.py` with `cargo tauten proofs extract`
+   (and `--check` for CI drift verification, or `cargo tauten split-lean DIR --narrow-imports ...`).
+3. Delete legacy `proofs/mutants.py` and keep a single `proofs/gate.sh` (see
    tauten's own `proofs/gate.sh`) that runs Charon + Aeneas drift check and
    `lake build` (with `Audit.lean` calling `runCalibration`, `runCalibrationMulti`,
    or `runCalibrationChunks`).

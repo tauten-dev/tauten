@@ -13,6 +13,7 @@
 
 pub mod advise;
 pub mod config;
+pub mod deps;
 pub mod effects;
 pub mod modules;
 pub mod persisted;
@@ -28,6 +29,7 @@ use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
 use tauten_facts::{CrateFacts, SourceSpan};
 
 use crate::config::V2Config;
+use crate::deps::DepsReport;
 use crate::effects::EffectsReport;
 use crate::modules::ModulesReport;
 use crate::persisted::PersistedReport;
@@ -81,6 +83,7 @@ pub struct AnalysisReport {
     pub audit: AuditReport,
     pub startup: StartupReport,
     pub modules: ModulesReport,
+    pub deps: DepsReport,
     pub persisted: PersistedReport,
     pub structure: StructureReport,
 }
@@ -141,6 +144,9 @@ pub fn analyze_workspace(
     let (modules_report, mod_diags) = modules::analyze_modules(crates, config, repo_root);
     diagnostics.extend(mod_diags);
 
+    let (deps_report, deps_diags) = deps::analyze_deps(crates, config, repo_root);
+    diagnostics.extend(deps_diags);
+
     let (structure_report, struct_diags) = structure::analyze_structure(crates, config, repo_root);
     diagnostics.extend(struct_diags);
 
@@ -169,6 +175,7 @@ pub fn analyze_workspace(
         audit: audit_report,
         startup: startup_report,
         modules: modules_report,
+        deps: deps_report,
         persisted: persisted_report,
         structure: structure_report,
     }
@@ -2075,6 +2082,288 @@ mod tests {
             s051_cnt, 3,
             "expected 3 TAU-S051 test fakes: {:?}",
             rep.diagnostics
+        );
+    }
+
+    #[test]
+    fn external_deps_closed_list_and_global_deny_use_proved_kernel() {
+        use crate::deps::{
+            CargoMetadata, MetaDepKind, MetaDependency, MetaNodeDep, MetaPackage, MetaResolve,
+            MetaResolveNode, MetaTarget, analyze_deps_with_metadata,
+        };
+
+        // Workspace has three members:
+        // - `kernel` (external_deps = []): clean except it declares a build-dep `cc`
+        //   and a dev-dep `proptest` (dev-deps are out of scope and allowed).
+        // - `adapter` (external_deps = ["serde"]): depends on `serde`, renamed
+        //   `alias -> regex`, and transitive `openssl-sys` via `reqwest`.
+        // - `multi` (partitioned into `multi_pure` with external_deps = [] and
+        //   `multi_io` with external_deps = ["toml"]): `multi_pure` calls `toml::from_str`.
+        let metadata = CargoMetadata {
+            workspace_members: vec![
+                "kernel#0.1.0".into(),
+                "adapter#0.1.0".into(),
+                "multi#0.1.0".into(),
+            ],
+            packages: vec![
+                MetaPackage {
+                    id: "kernel#0.1.0".into(),
+                    name: "kernel".into(),
+                    manifest_path: "crates/kernel/Cargo.toml".into(),
+                    dependencies: vec![
+                        MetaDependency {
+                            name: "cc".into(),
+                            kind: Some("build".into()),
+                            rename: None,
+                            target: None,
+                        },
+                        MetaDependency {
+                            name: "proptest".into(),
+                            kind: Some("dev".into()),
+                            rename: None,
+                            target: None,
+                        },
+                    ],
+                    targets: vec![MetaTarget {
+                        name: "kernel".into(),
+                        kind: vec!["lib".into()],
+                    }],
+                },
+                MetaPackage {
+                    id: "adapter#0.1.0".into(),
+                    name: "adapter".into(),
+                    manifest_path: "crates/adapter/Cargo.toml".into(),
+                    dependencies: vec![
+                        MetaDependency {
+                            name: "kernel".into(),
+                            kind: None,
+                            rename: None,
+                            target: None,
+                        },
+                        MetaDependency {
+                            name: "serde".into(),
+                            kind: None,
+                            rename: None,
+                            target: None,
+                        },
+                        MetaDependency {
+                            name: "regex".into(),
+                            kind: None,
+                            rename: Some("re_alias".into()),
+                            target: Some("cfg(unix)".into()),
+                        },
+                        MetaDependency {
+                            name: "reqwest".into(),
+                            kind: None,
+                            rename: None,
+                            target: None,
+                        },
+                    ],
+                    targets: vec![MetaTarget {
+                        name: "adapter".into(),
+                        kind: vec!["lib".into()],
+                    }],
+                },
+                MetaPackage {
+                    id: "multi#0.1.0".into(),
+                    name: "multi".into(),
+                    manifest_path: "crates/multi/Cargo.toml".into(),
+                    dependencies: vec![MetaDependency {
+                        name: "toml".into(),
+                        kind: None,
+                        rename: None,
+                        target: None,
+                    }],
+                    targets: vec![MetaTarget {
+                        name: "multi".into(),
+                        kind: vec!["lib".into()],
+                    }],
+                },
+                MetaPackage {
+                    id: "reqwest#0.12.0".into(),
+                    name: "reqwest".into(),
+                    manifest_path: "reqwest/Cargo.toml".into(),
+                    dependencies: vec![],
+                    targets: vec![MetaTarget {
+                        name: "reqwest".into(),
+                        kind: vec!["lib".into()],
+                    }],
+                },
+                MetaPackage {
+                    id: "openssl-sys#0.9.0".into(),
+                    name: "openssl-sys".into(),
+                    manifest_path: "openssl-sys/Cargo.toml".into(),
+                    dependencies: vec![],
+                    targets: vec![MetaTarget {
+                        name: "openssl_sys".into(),
+                        kind: vec!["lib".into()],
+                    }],
+                },
+                MetaPackage {
+                    id: "toml#0.8.0".into(),
+                    name: "toml".into(),
+                    manifest_path: "toml/Cargo.toml".into(),
+                    dependencies: vec![],
+                    targets: vec![MetaTarget {
+                        name: "toml".into(),
+                        kind: vec!["lib".into()],
+                    }],
+                },
+            ],
+            resolve: Some(MetaResolve {
+                nodes: vec![
+                    MetaResolveNode {
+                        id: "kernel#0.1.0".into(),
+                        deps: vec![],
+                    },
+                    MetaResolveNode {
+                        id: "adapter#0.1.0".into(),
+                        deps: vec![MetaNodeDep {
+                            pkg: "reqwest#0.12.0".into(),
+                            dep_kinds: vec![MetaDepKind { kind: None }],
+                        }],
+                    },
+                    MetaResolveNode {
+                        id: "reqwest#0.12.0".into(),
+                        deps: vec![MetaNodeDep {
+                            pkg: "openssl-sys#0.9.0".into(),
+                            dep_kinds: vec![MetaDepKind { kind: None }],
+                        }],
+                    },
+                    MetaResolveNode {
+                        id: "multi#0.1.0".into(),
+                        deps: vec![MetaNodeDep {
+                            pkg: "toml#0.8.0".into(),
+                            dep_kinds: vec![MetaDepKind { kind: None }],
+                        }],
+                    },
+                ],
+            }),
+        };
+
+        let mut pure_item = empty_item("multi::pure::parse", "multi::pure");
+        pure_item.calls.push(CallEdge {
+            callee: "toml::from_str".into(),
+            callee_crate: "toml".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        let io_item = empty_item("multi::io::load", "multi::io");
+
+        let crates = vec![
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "kernel".into(),
+                unit_kind: "lib".into(),
+                rustc_version: "test".into(),
+                items: vec![empty_item("kernel::step", "kernel")],
+                adts: vec![],
+                files: vec![],
+            },
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "adapter".into(),
+                unit_kind: "lib".into(),
+                rustc_version: "test".into(),
+                items: vec![empty_item("adapter::run", "adapter")],
+                adts: vec![],
+                files: vec![],
+            },
+            CrateFacts {
+                format_version: FORMAT_VERSION,
+                crate_name: "multi".into(),
+                unit_kind: "lib".into(),
+                rustc_version: "test".into(),
+                items: vec![pure_item, io_item],
+                adts: vec![],
+                files: vec![],
+            },
+        ];
+
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [dependencies_policy]
+            deny = ["openssl-sys"]
+
+            [components.kernel]
+            match = ["kernel"]
+            effects = []
+            external_deps = []
+
+            [components.adapter]
+            match = ["adapter"]
+            effects = ["net"]
+            external_deps = ["serde", "reqwest"]
+
+            [components.multi_pure]
+            match = ["multi::pure"]
+            effects = []
+            external_deps = []
+
+            [components.multi_io]
+            match = ["multi::io"]
+            effects = ["fs.read"]
+            external_deps = ["toml"]
+            "#,
+        )
+        .unwrap();
+
+        let (report, diags) = analyze_deps_with_metadata(&crates, &cfg, Some(&metadata));
+        assert!(report.active);
+        assert_eq!(report.checked_packages, 3);
+
+        // 1. kernel build-dep `cc` flagged as TAU-M004 (proptest dev-dep ignored!).
+        assert!(
+            diags.iter().any(|d| d.rule == "TAU-M004"
+                && d.item == "kernel"
+                && d.message.contains("`cc`")
+                && d.message.contains("build-dependencies")
+                && d.claim_basis == ClaimBasis::ProvedUnderAssumptions),
+            "expected TAU-M004 for kernel build-dep cc: {diags:?}"
+        );
+        assert!(
+            !diags.iter().any(|d| d.message.contains("proptest")),
+            "dev-dependencies must not trigger TAU-M004: {diags:?}"
+        );
+
+        // 2. adapter renamed target dep `re_alias -> regex` caught by real package name `regex`!
+        assert!(
+            diags.iter().any(|d| d.rule == "TAU-M004"
+                && d.item == "adapter"
+                && d.message.contains("`regex`")
+                && d.message.contains("re_alias")),
+            "expected TAU-M004 for renamed package regex: {diags:?}"
+        );
+        // Workspace dep `kernel` and allowed `serde` must NOT trigger TAU-M004.
+        assert!(
+            !diags.iter().any(|d| d.rule == "TAU-M004"
+                && d.item == "adapter"
+                && d.message.contains("`serde`")),
+            "allowed serde should pass: {diags:?}"
+        );
+
+        // 3. Transitive denied `openssl-sys` via `reqwest` caught as TAU-M005!
+        assert!(
+            diags.iter().any(|d| d.rule == "TAU-M005"
+                && d.item == "adapter"
+                && d.message.contains("transitively")
+                && d.message.contains("openssl-sys")
+                && d.detail
+                    .as_deref()
+                    .is_some_and(|s| s.contains("adapter -> reqwest -> openssl-sys"))
+                && d.claim_basis == ClaimBasis::ProvedUnderAssumptions),
+            "expected transitive TAU-M005 for openssl-sys: {diags:?}"
+        );
+
+        // 4. Intra-crate partitioned component `multi_pure` calling `toml` caught as TAU-M004!
+        assert!(
+            diags.iter().any(|d| d.rule == "TAU-M004"
+                && d.item == "multi::pure::parse"
+                && d.message.contains("`toml`")),
+            "expected intra-crate MIR TAU-M004 for multi_pure -> toml: {diags:?}"
         );
     }
 }

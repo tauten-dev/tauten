@@ -27,7 +27,7 @@ fn init_agent_guide_startup_ratchet_and_advise_end_to_end() {
         .expect("spawn init --agent-guide");
     assert!(guide.status.success());
     let guide_txt = String::from_utf8_lossy(&guide.stdout);
-    assert!(guide_txt.contains("Tauten 2.6 Agent Trigger Table"));
+    assert!(guide_txt.contains("Tauten 2.7 Agent Trigger Table"));
     assert!(guide_txt.contains("tauten::cap::"));
     assert!(guide_txt.contains("#[tauten::refined"));
 
@@ -521,6 +521,246 @@ pub mod worker {
     assert!(
         !out.contains("TAU-E001"),
         "std::process::id() must fit inside `env` budget (no process effect required):\n{out}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn v27_external_deps_and_deny_policy_end_to_end_via_cargo_metadata() {
+    let tauten_v2 = env!("CARGO_BIN_EXE_tauten-v2");
+    let tauten_driver = env!("CARGO_BIN_EXE_tauten-driver");
+
+    let dir = scratch_dir("v27_ext_deps");
+    // Place external crates outside `[workspace].members` so `cargo metadata` resolves
+    // them as real third-party packages completely offline.
+    for (name, extra_dep) in [
+        ("ext-a", ""),
+        ("ext-build", ""),
+        ("ext-dev", ""),
+        ("ext-renamed", ""),
+        ("ext-banned", ""),
+        ("ext-b", "ext-banned = { path = \"../ext-banned\" }\n"),
+    ] {
+        let p = dir.join("vendor").join(name);
+        fs::create_dir_all(p.join("src")).unwrap();
+        fs::write(
+            p.join("Cargo.toml"),
+            format!(
+                "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\n{extra_dep}"
+            ),
+        )
+        .unwrap();
+        fs::write(p.join("src/lib.rs"), "pub fn ping() -> u32 { 1 }\n").unwrap();
+    }
+
+    let ws = dir.join("ws");
+    fs::create_dir_all(ws.join("crates/kernel/src")).unwrap();
+    fs::create_dir_all(ws.join("crates/app/src")).unwrap();
+    fs::write(
+        ws.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/kernel\", \"crates/app\"]\nresolver = \"2\"\n",
+    )
+    .unwrap();
+    fs::write(
+        ws.join("crates/kernel/Cargo.toml"),
+        r#"[package]
+name = "ws-kernel"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ext-a = { path = "../../../vendor/ext-a" }
+
+[build-dependencies]
+ext-build = { path = "../../../vendor/ext-build" }
+
+[dev-dependencies]
+ext-dev = { path = "../../../vendor/ext-dev" }
+"#,
+    )
+    .unwrap();
+    fs::write(
+        ws.join("crates/kernel/src/lib.rs"),
+        "pub fn run() -> u32 { ext_a::ping() }\n",
+    )
+    .unwrap();
+    fs::write(ws.join("crates/kernel/build.rs"), "fn main() {}\n").unwrap();
+
+    fs::write(
+        ws.join("crates/app/Cargo.toml"),
+        r#"[package]
+name = "ws-app"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ws-kernel = { path = "../kernel" }
+ext-b = { path = "../../../vendor/ext-b" }
+my_alias = { package = "ext-renamed", path = "../../../vendor/ext-renamed" }
+"#,
+    )
+    .unwrap();
+    fs::write(
+        ws.join("crates/app/src/lib.rs"),
+        "pub fn main_fn() -> u32 { ws_kernel::run() + ext_b::ping() + my_alias::ping() }\n",
+    )
+    .unwrap();
+
+    fs::write(
+        ws.join("tauten.v2.toml"),
+        r#"
+[dependencies_policy]
+deny = ["ext-banned"]
+
+[components.kernel]
+match = ["ws_kernel"]
+effects = []
+external_deps = []
+
+[components.app]
+match = ["ws_app"]
+effects = []
+external_deps = ["ext-b"]
+"#,
+    )
+    .unwrap();
+
+    let target_dir = dir.join("target-v2");
+    let check = Command::new(tauten_v2)
+        .args(["check", "--manifest-path"])
+        .arg(ws.join("Cargo.toml"))
+        .arg("--target-dir")
+        .arg(&target_dir)
+        .env("TAUTEN_DRIVER_BIN", tauten_driver)
+        .output()
+        .expect("spawn v27 ext_deps check");
+    assert!(
+        !check.status.success(),
+        "expected TAU-M004/TAU-M005 failures"
+    );
+    let out = String::from_utf8_lossy(&check.stdout);
+    let err = String::from_utf8_lossy(&check.stderr);
+    assert!(
+        out.contains("TAU-M004") && out.contains("`ext-a`"),
+        "expected TAU-M004 for ext-a:\nstdout:\n{out}\nstderr:\n{err}"
+    );
+    assert!(
+        out.contains("TAU-M004") && out.contains("`ext-build`"),
+        "expected TAU-M004 for build-dep ext-build:\n{out}"
+    );
+    assert!(
+        !out.contains("ext-dev"),
+        "dev-dependency ext-dev must not be flagged:\n{out}"
+    );
+    assert!(
+        out.contains("TAU-M004") && out.contains("`ext-renamed`") && out.contains("my_alias"),
+        "renamed dependency must be caught under its real package name ext-renamed:\n{out}"
+    );
+    assert!(
+        out.contains("TAU-M005")
+            && out.contains("`ext-banned`")
+            && out.contains("ws-app -> ext-b -> ext-banned"),
+        "transitive denied package ext-banned must trigger TAU-M005 with chain:\n{out}"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn v27_split_lean_cli_split_check_and_narrow_imports() {
+    let tauten_v2 = env!("CARGO_BIN_EXE_tauten-v2");
+    let dir = scratch_dir("v27_split_lean");
+    let extracted = dir.join("Extracted");
+    fs::create_dir_all(&extracted).unwrap();
+
+    let single = "\
+-- THIS FILE WAS AUTOMATICALLY GENERATED BY AENEAS
+module
+public import Aeneas
+@[expose] public section
+namespace demo_kernel
+
+/-- [demo_kernel::alpha::Kind]
+    Source: 'crates/demo-kernel/src/alpha.rs', lines 1:0-3:1
+    Visibility: public -/
+@[discriminant isize]
+inductive alpha.Kind where
+| One : alpha.Kind
+
+/-- [demo_kernel::alpha::run]
+    Source: 'crates/demo-kernel/src/alpha.rs', lines 5:0-7:1
+    Visibility: public -/
+def alpha.run (k : alpha.Kind) : Result Bool := ok true
+
+/-- [demo_kernel::beta::call]
+    Source: 'crates/demo-kernel/src/beta.rs', lines 1:0-3:1
+    Visibility: public -/
+def beta.call (k : alpha.Kind) : Result Bool := alpha.run k
+
+end demo_kernel
+";
+    fs::write(extracted.join("DemoKernel.lean"), single).unwrap();
+
+    // 1. `--check` on single file succeeds without modifying the directory.
+    let dry = Command::new(tauten_v2)
+        .args(["split-lean"])
+        .arg(&extracted)
+        .arg("--check")
+        .output()
+        .expect("split-lean --check");
+    assert!(
+        dry.status.success(),
+        "split-lean --check failed: {}",
+        String::from_utf8_lossy(&dry.stderr)
+    );
+    assert!(
+        !extracted.join("DemoKernel").exists(),
+        "--check must not write split files"
+    );
+
+    // 2. Real split replaces single file with umbrella + module files.
+    let run = Command::new(tauten_v2)
+        .args(["split-lean"])
+        .arg(&extracted)
+        .output()
+        .expect("split-lean");
+    assert!(
+        run.status.success(),
+        "split-lean failed: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(extracted.join("DemoKernel/Alpha/Types.lean").is_file());
+    assert!(extracted.join("DemoKernel/Alpha.lean").is_file());
+    assert!(extracted.join("DemoKernel/Beta.lean").is_file());
+    let umbrella = fs::read_to_string(extracted.join("DemoKernel.lean")).unwrap();
+    assert!(umbrella.contains("public import Extracted.DemoKernel.Alpha"));
+    assert!(umbrella.contains("public import Extracted.DemoKernel.Beta"));
+
+    // 3. `--narrow-imports` narrows umbrella import to only the referenced module.
+    let thm = dir.join("Theorem.lean");
+    fs::write(
+        &thm,
+        "import Extracted.DemoKernel\ntheorem ok_beta : demo_kernel.beta.call .One = ok true := by rfl\n",
+    )
+    .unwrap();
+    let narrow = Command::new(tauten_v2)
+        .args(["split-lean"])
+        .arg(&extracted)
+        .arg("--narrow-imports")
+        .arg(&thm)
+        .output()
+        .expect("split-lean --narrow-imports");
+    assert!(
+        narrow.status.success(),
+        "narrow-imports failed: {}",
+        String::from_utf8_lossy(&narrow.stderr)
+    );
+    let updated = fs::read_to_string(&thm).unwrap();
+    assert!(
+        updated.contains("import Extracted.DemoKernel.Beta\n")
+            && !updated.contains("import Extracted.DemoKernel\n"),
+        "expected narrowed Beta import, got:\n{updated}"
     );
 
     let _ = fs::remove_dir_all(&dir);

@@ -12,13 +12,14 @@
 // - `modules`: intra-crate module dependency cycles & boundary ratchets (`#193`).
 // - `emit-lean`: idiomatic OCaml-style pure-Rust -> Lean 4 emitter (`#218`).
 
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::io::{BufRead, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::thread;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use tauten_analyzer::advise::{AdvisePhase, analyze_advise};
 use tauten_analyzer::config::{StructureRatchet, V2Config};
@@ -29,6 +30,10 @@ use tauten_analyzer::persisted::{
 };
 use tauten_analyzer::startup::{StartupRatchet, compute_startup_ratchet};
 use tauten_analyzer::{ClaimBasis, Diagnostic, Severity, analyze_workspace};
+use tauten_driver::split_lean::{
+    SplitOptions, collect_lean_tree, diff_lean_trees, find_single_lean_file, narrow_imports,
+    split_text, write_split_dir,
+};
 use tauten_facts::{CrateFacts, load_dir, summarize};
 
 fn find_driver_bin() -> Result<PathBuf, String> {
@@ -393,7 +398,7 @@ where
 }
 
 fn agent_guide_markdown() -> &'static str {
-    "# Tauten 2.6 Agent Trigger Table\n\
+    "# Tauten 2.7 Agent Trigger Table\n\
 \n\
 When writing or refactoring Rust in this repository, reach for the matching `tauten` primitive instead of plain stdlib patterns:\n\
 \n\
@@ -402,12 +407,14 @@ When writing or refactoring Rust in this repository, reach for the matching `tau
 | Filesystem, HTTP, clock, entropy, env, identity, or subprocess I/O | `tauten::cap::{ReadDir, ReadStream, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess, Entropy, Environment, Identity}` minted once in `#[tauten::startup]` | `TAU-E001`, `TAU-S050`, `TAU-S051` |\n\
 | Atomic crash-safe file writes | `WriteDir::write` (atomic temp+fsync+rename replacing symlink entries) or `tauten::durable::publish_atomic` with `WriteDir` (`FakeFs` + `SharedManualClock` in tests) | `TAU-S050`, `TAU-S051` |\n\
 | Custom syscall/DB/FFI crate effects | `[effects.extern]` in `tauten.v2.toml` (with `= []` carve-outs and optional `ambient = true`) | `TAU-E001`, `TAU-E003`, `TAU-S050` |\n\
+| Closed third-party crate allowlists or banned packages | `[components.<name>].external_deps` and `[dependencies_policy].deny` in `tauten.v2.toml` | `TAU-M004`, `TAU-M005` |\n\
 | Persisted / serialized config, ledger, or wire root | `#[tauten::persisted]` + `cargo tauten persisted --record` | `TAU-P001`, `TAU-P002` |\n\
 | Bounded numeric/string domain invariant at a boundary | `#[tauten::refined(expr, serde)]` (`const fn lit::<V>()`, validating Serde, `PREDICATE_LEAN`) | compile-time + `emit-lean` |\n\
 | Transaction, guard, or handle that must be explicitly closed | `#[tauten::must_finish]` (consuming finisher calling `core::mem::forget(self)`) | `TAU-R006` |\n\
 | Guard/handle that must not cross `.await` (or cross-`.await` workflow state) | `#[tauten::non_suspendable]`; for cross-`.await` state use `#[derive(tauten::Marked)]` + `tauten::stamped::{StateCell, Stamped}` | `TAU-A008` |\n\
 | Pure value-oriented domain math / pre- & postconditions | `#[tauten::pure]`, `#[tauten::requires(...)]`, `#[tauten::ensures(...)]` + `cargo tauten emit-lean` | `TAU-E001`, Lean 4 |\n\
 | Generational arena / slot table or stateful protocol loop | Lean-proved `tauten::pool::Pool<T>` (`edit_pair`), `Brand<'id>`, or `Machine` + `WorldDriver` + `#[derive(tauten::Conform)]` | Lean 4 / conformance |\n\
+| Per-module Charon/Aeneas Lean extraction | `[proofs]` in `tauten.v2.toml` + `cargo tauten proofs extract [--check]` / `cargo tauten split-lean` | conservation check + Lean |\n\
 \n\
 ### Quick Workflow\n\
 - Check everything: `cargo tauten check`\n\
@@ -420,18 +427,19 @@ fn usage() {
         "usage: tauten-v2 <subcommand> [options] [-- <cargo args>]\n\
          \n\
          subcommands:\n\
-           extract    Extract compiler-resolved MIR Fact Graphs (.facts.json)\n\
-           check      Run all v2 Lean-proved + MIR protocol/boundary/persisted checks\n\
-           audit      Transitive unsafe and extern \"C\" reachability audit (Sovel A40/A43)\n\
-           effects    Bottom-up effect/capability propagation (--lock [PATH], --record)\n\
-           startup    Startup boundary & ambient authority report (#243, --write-ratchet [PATH], --allow-increase)\n\
-           persisted  Transitive persisted ADT shape lock & TAU-P002 (#140, #244, --record, --write-ratchet [PATH], --allow-increase)\n\
-           modules    Intra-crate module cycles & component boundaries (#193, --write-ratchet [PATH], --allow-increase)\n\
-           structure  HIR/MIR structural health & complexity hotspots (#240, --top N, --write-ratchet [PATH], --allow-increase)\n\
-           advise     Non-blocking 3-phase \"Road to Valhalla\" MIR radar (#246, --markdown, --json, --top N)\n\
-           emit-lean  Emit idiomatic OCaml-style Lean 4 for pure Rust & contracts (#218, #245, --predicates-only)\n\
-           init       Infer workspace effects and generate starter tauten.v2.toml (--write, --force, --agent-guide)\n\
-           proofs     Run proofs/gate.sh (or --script PATH) and verify calibration summary\n\
+           extract     Extract compiler-resolved MIR Fact Graphs (.facts.json)\n\
+           check       Run all v2 Lean-proved + MIR protocol/boundary/persisted/deps checks\n\
+           audit       Transitive unsafe and extern \"C\" reachability audit (Sovel A40/A43)\n\
+           effects     Bottom-up effect/capability propagation (--lock [PATH], --record)\n\
+           startup     Startup boundary & ambient authority report (#243, --write-ratchet [PATH], --allow-increase)\n\
+           persisted   Transitive persisted ADT shape lock & TAU-P002 (#140, #244, --record, --write-ratchet [PATH], --allow-increase)\n\
+           modules     Intra-crate module cycles & component boundaries (#193, --write-ratchet [PATH], --allow-increase)\n\
+           structure   HIR/MIR structural health & complexity hotspots (#240, --top N, --write-ratchet [PATH], --allow-increase)\n\
+           advise      Non-blocking 3-phase \"Road to Valhalla\" MIR radar (#246, --markdown, --json, --top N)\n\
+           emit-lean   Emit idiomatic OCaml-style Lean 4 for pure Rust & contracts (#218, #245, --predicates-only)\n\
+           split-lean  Split single-file Aeneas Lean output into per-module files (#263, DIR [--check] [--narrow-imports FILES...])\n\
+           init        Infer workspace effects and generate starter tauten.v2.toml (--write, --force, --agent-guide)\n\
+           proofs      Run proofs/gate.sh (or `proofs extract [--check]` for Charon+Aeneas extraction, #263)\n\
          \n\
          common flags:\n\
            --manifest-path PATH   Path to workspace Cargo.toml\n\
@@ -443,6 +451,708 @@ fn usage() {
            --allow-increase       Explicitly permit --write-ratchet to raise or add entries\n\
            --json                 Emit machine-readable JSON"
     );
+}
+
+struct TempDirGuard(PathBuf);
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn copy_dir_skip_target(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name == "target" {
+            continue;
+        }
+        let src_path = entry.path();
+        let dst_path = dst.join(&name);
+        let ft = entry.file_type()?;
+        if ft.is_dir() {
+            copy_dir_skip_target(&src_path, &dst_path)?;
+        } else if ft.is_file() {
+            fs::copy(&src_path, &dst_path)?;
+        }
+    }
+    Ok(())
+}
+
+fn collect_scoped_lean_tree(
+    extracted_dir: &Path,
+    crate_pascal: &str,
+) -> Result<BTreeMap<String, String>, String> {
+    let mut out = BTreeMap::new();
+    let top_file = extracted_dir.join(format!("{crate_pascal}.lean"));
+    if top_file.is_file() {
+        let text = fs::read_to_string(&top_file)
+            .map_err(|e| format!("failed to read `{}`: {e}", top_file.display()))?;
+        out.insert(format!("{crate_pascal}.lean"), text);
+    }
+    let sub_dir = extracted_dir.join(crate_pascal);
+    if sub_dir.is_dir() {
+        let sub_tree = collect_lean_tree(&sub_dir).map_err(|e| e.to_string())?;
+        for (rel, content) in sub_tree {
+            out.insert(format!("{crate_pascal}/{rel}"), content);
+        }
+    }
+    Ok(out)
+}
+
+fn run_split_lean(args: &[String]) -> ExitCode {
+    let mut dir: Option<PathBuf> = None;
+    let mut check_only = false;
+    let mut strict_discriminant_names = false;
+    let mut import_root = String::from("Extracted");
+    let mut crate_pascal: Option<String> = None;
+    let mut narrow_files: Vec<PathBuf> = Vec::new();
+    let mut json = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-h" | "--help" => {
+                eprintln!(
+                    "usage: cargo tauten split-lean <DIR> [--check] [--strict-discriminant-names] [--import-root ROOT] [--crate-name NAME] [--narrow-imports <FILES...>]"
+                );
+                return ExitCode::SUCCESS;
+            }
+            "--check" => check_only = true,
+            "--strict-discriminant-names" => strict_discriminant_names = true,
+            "--json" => json = true,
+            "--import-root" => {
+                i += 1;
+                let Some(val) = args.get(i) else {
+                    eprintln!("tauten split-lean: --import-root requires a value");
+                    return ExitCode::from(2);
+                };
+                import_root = val.clone();
+            }
+            "--crate-name" => {
+                i += 1;
+                let Some(val) = args.get(i) else {
+                    eprintln!("tauten split-lean: --crate-name requires a value");
+                    return ExitCode::from(2);
+                };
+                crate_pascal = Some(val.clone());
+            }
+            "--narrow-imports" => {
+                i += 1;
+                while i < args.len() && !args[i].starts_with('-') {
+                    narrow_files.push(PathBuf::from(&args[i]));
+                    i += 1;
+                }
+                continue;
+            }
+            other if other.starts_with('-') => {
+                eprintln!("tauten split-lean: unknown flag `{other}`");
+                return ExitCode::from(2);
+            }
+            pos => {
+                if dir.is_none() {
+                    dir = Some(PathBuf::from(pos));
+                } else {
+                    eprintln!("tauten split-lean: unexpected extra argument `{pos}`");
+                    return ExitCode::from(2);
+                }
+            }
+        }
+        i += 1;
+    }
+
+    let Some(dir) = dir else {
+        eprintln!("tauten split-lean: missing <DIR> argument");
+        return ExitCode::from(2);
+    };
+    let opts = SplitOptions {
+        crate_pascal,
+        import_root,
+        strict_discriminant_names,
+    };
+
+    if !narrow_files.is_empty() {
+        match narrow_imports(&dir, &narrow_files, &opts) {
+            Ok(summary) => {
+                if json {
+                    let items: Vec<_> = summary
+                        .iter()
+                        .map(|(p, n)| serde_json::json!({ "file": p, "modules": n }))
+                        .collect();
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({ "narrowed": items }))
+                            .unwrap_or_default()
+                    );
+                } else {
+                    for (path, count) in &summary {
+                        println!(
+                            "tauten split-lean: {} imports {count} module(s)",
+                            path.display()
+                        );
+                    }
+                }
+                return ExitCode::SUCCESS;
+            }
+            Err(err) => {
+                eprintln!("tauten split-lean: FAIL: {err}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    if check_only {
+        let (source, stem) = match find_single_lean_file(&dir) {
+            Ok(v) => v,
+            Err(err) => {
+                eprintln!("tauten split-lean: FAIL: {err}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let text = match fs::read_to_string(&source) {
+            Ok(t) => t,
+            Err(err) => {
+                eprintln!(
+                    "tauten split-lean: failed to read `{}`: {err}",
+                    source.display()
+                );
+                return ExitCode::FAILURE;
+            }
+        };
+        let mut merged_opts = opts.clone();
+        if merged_opts.crate_pascal.is_none() {
+            merged_opts.crate_pascal = Some(stem);
+        }
+        let split_out = match split_text(&text, &merged_opts) {
+            Ok(o) => o,
+            Err(err) => {
+                eprintln!("tauten split-lean: FAIL: {err}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let sub_dir = dir.join(&split_out.crate_pascal);
+        let diffs = if sub_dir.is_dir() {
+            match collect_scoped_lean_tree(&dir, &split_out.crate_pascal) {
+                Ok(mut existing) => {
+                    // Only compare split module files if top-level file is still the single-file input.
+                    existing.insert(
+                        format!("{}.lean", split_out.crate_pascal),
+                        split_out.files[&format!("{}.lean", split_out.crate_pascal)].clone(),
+                    );
+                    diff_lean_trees(&split_out.files, &existing)
+                }
+                Err(err) => {
+                    eprintln!("tauten split-lean: {err}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        } else {
+            Vec::new()
+        };
+        if !diffs.is_empty() {
+            eprintln!(
+                "tauten split-lean --check: drift detected ({} difference(s)):",
+                diffs.len()
+            );
+            for d in &diffs {
+                eprintln!("  - {d}");
+            }
+            return ExitCode::FAILURE;
+        }
+        if json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "ok": true,
+                    "crate_snake": split_out.crate_snake,
+                    "crate_pascal": split_out.crate_pascal,
+                    "modules": split_out.files.len().saturating_sub(1),
+                }))
+                .unwrap_or_default()
+            );
+        } else {
+            println!(
+                "tauten split-lean --check: OK ({} modules verified for {})",
+                split_out.files.len().saturating_sub(1),
+                split_out.crate_pascal
+            );
+        }
+        return ExitCode::SUCCESS;
+    }
+
+    match write_split_dir(&dir, &opts) {
+        Ok(out) => {
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "ok": true,
+                        "crate_snake": out.crate_snake,
+                        "crate_pascal": out.crate_pascal,
+                        "modules": out.files.len().saturating_sub(1),
+                        "files": out.files.keys().collect::<Vec<_>>(),
+                    }))
+                    .unwrap_or_default()
+                );
+            } else {
+                println!(
+                    "tauten split-lean: wrote {} module(s) + {}.lean in {}",
+                    out.files.len().saturating_sub(1),
+                    out.crate_pascal,
+                    dir.display()
+                );
+            }
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("tauten split-lean: FAIL: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run_proofs_extract(args: &[String]) -> ExitCode {
+    let mut manifest_path: Option<PathBuf> = None;
+    let mut config_path: Option<PathBuf> = None;
+    let mut crate_arg: Option<PathBuf> = None;
+    let mut extracted_arg: Option<PathBuf> = None;
+    let mut split_arg: Option<String> = None;
+    let mut import_root = String::from("Extracted");
+    let mut check_only = false;
+    let mut no_sequential = false;
+    let mut json = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-h" | "--help" => {
+                eprintln!(
+                    "usage: cargo tauten proofs extract [--check] [--crate DIR] [--extracted DIR] [--split module|single] [--import-root ROOT] [--no-sequential] [--config PATH] [--manifest-path PATH] [--json]"
+                );
+                return ExitCode::SUCCESS;
+            }
+            "--check" => check_only = true,
+            "--no-sequential" => no_sequential = true,
+            "--json" => json = true,
+            "--manifest-path" => {
+                i += 1;
+                let Some(val) = args.get(i) else {
+                    eprintln!("tauten proofs extract: --manifest-path requires a value");
+                    return ExitCode::from(2);
+                };
+                manifest_path = Some(PathBuf::from(val));
+            }
+            "--config" => {
+                i += 1;
+                let Some(val) = args.get(i) else {
+                    eprintln!("tauten proofs extract: --config requires a value");
+                    return ExitCode::from(2);
+                };
+                config_path = Some(PathBuf::from(val));
+            }
+            "--crate" => {
+                i += 1;
+                let Some(val) = args.get(i) else {
+                    eprintln!("tauten proofs extract: --crate requires a value");
+                    return ExitCode::from(2);
+                };
+                crate_arg = Some(PathBuf::from(val));
+            }
+            "--extracted" => {
+                i += 1;
+                let Some(val) = args.get(i) else {
+                    eprintln!("tauten proofs extract: --extracted requires a value");
+                    return ExitCode::from(2);
+                };
+                extracted_arg = Some(PathBuf::from(val));
+            }
+            "--split" => {
+                i += 1;
+                let Some(val) = args.get(i) else {
+                    eprintln!(
+                        "tauten proofs extract: --split requires a value (`module` or `single`)"
+                    );
+                    return ExitCode::from(2);
+                };
+                split_arg = Some(val.clone());
+            }
+            "--import-root" => {
+                i += 1;
+                let Some(val) = args.get(i) else {
+                    eprintln!("tauten proofs extract: --import-root requires a value");
+                    return ExitCode::from(2);
+                };
+                import_root = val.clone();
+            }
+            other => {
+                eprintln!("tauten proofs extract: unknown argument `{other}`");
+                return ExitCode::from(2);
+            }
+        }
+        i += 1;
+    }
+
+    let root = manifest_path
+        .as_deref()
+        .and_then(Path::parent)
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+
+    let config = match &config_path {
+        Some(p) => V2Config::load_file(p),
+        None => V2Config::load_or_default(&root),
+    };
+    let config = match config {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("tauten proofs extract: failed to load config: {e}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let crate_rel = match crate_arg.or_else(|| config.proofs.crate_path.as_ref().map(PathBuf::from))
+    {
+        Some(p) => p,
+        None => {
+            eprintln!(
+                "tauten proofs extract: missing kernel crate path (set `[proofs].crate` in tauten.v2.toml or pass `--crate DIR`)"
+            );
+            return ExitCode::from(2);
+        }
+    };
+    let crate_abs = if crate_rel.is_absolute() {
+        crate_rel.clone()
+    } else {
+        root.join(&crate_rel)
+    };
+    if !crate_abs.join("Cargo.toml").is_file() {
+        eprintln!(
+            "tauten proofs extract: `{}` does not contain Cargo.toml",
+            crate_abs.display()
+        );
+        return ExitCode::from(2);
+    }
+
+    let extracted_rel = extracted_arg
+        .or_else(|| config.proofs.extracted.as_ref().map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("proofs/Extracted"));
+    let extracted_abs = if extracted_rel.is_absolute() {
+        extracted_rel
+    } else {
+        root.join(&extracted_rel)
+    };
+
+    let split_mode = split_arg
+        .or_else(|| config.proofs.split.clone())
+        .unwrap_or_else(|| "single".to_owned());
+    if !matches!(split_mode.as_str(), "module" | "single") {
+        eprintln!(
+            "tauten proofs extract: invalid split mode `{split_mode}` (expected `module` or `single`)"
+        );
+        return ExitCode::from(2);
+    }
+    let sequential = if no_sequential {
+        false
+    } else {
+        config.proofs.sequential
+    };
+
+    // Parse kernel Cargo.toml to detect package name and workspace-inherited fields.
+    let kernel_toml_text = match fs::read_to_string(crate_abs.join("Cargo.toml")) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("tauten proofs extract: failed to read kernel Cargo.toml: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let kernel_toml: toml::Value = match toml::from_str(&kernel_toml_text) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("tauten proofs extract: failed to parse kernel Cargo.toml: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let pkg_table = match kernel_toml.get("package").and_then(toml::Value::as_table) {
+        Some(t) => t,
+        None => {
+            eprintln!("tauten proofs extract: kernel Cargo.toml missing [package]");
+            return ExitCode::FAILURE;
+        }
+    };
+    let pkg_name = match pkg_table.get("name").and_then(toml::Value::as_str) {
+        Some(n) => n.to_owned(),
+        None => {
+            eprintln!("tauten proofs extract: kernel Cargo.toml missing package.name");
+            return ExitCode::FAILURE;
+        }
+    };
+    let llbc_name = pkg_name.replace('-', "_");
+
+    // Preserve relative path inside shadow workspace (e.g. `crates/gripsack-kernel`)
+    // so Aeneas emits identical `Source: 'crates/...'` comments.
+    let shadow_rel: PathBuf = crate_abs
+        .strip_prefix(&root)
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|_| {
+            PathBuf::from("crates").join(
+                crate_abs
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(&pkg_name),
+            )
+        });
+    let shadow_member = shadow_rel.to_string_lossy().replace('\\', "/");
+
+    let mut inherited_pkg_lines = Vec::new();
+    let root_manifest = root.join("Cargo.toml");
+    if root_manifest.is_file()
+        && let Ok(root_text) = fs::read_to_string(&root_manifest)
+        && let Ok(root_val) = toml::from_str::<toml::Value>(&root_text)
+        && let Some(ws_pkg) = root_val
+            .get("workspace")
+            .and_then(|w| w.get("package"))
+            .and_then(toml::Value::as_table)
+    {
+        for (k, v) in pkg_table {
+            if v.as_table()
+                .and_then(|t| t.get("workspace"))
+                .and_then(toml::Value::as_bool)
+                == Some(true)
+                && let Some(ws_val) = ws_pkg.get(k)
+            {
+                inherited_pkg_lines.push(format!("{k} = {ws_val}"));
+            }
+        }
+    }
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let work = env::temp_dir().join(format!(
+        "tauten-proofs-extract-{}-{nanos}",
+        std::process::id()
+    ));
+    let _guard = TempDirGuard(work.clone());
+
+    let shadow_crate = work.join(&shadow_rel);
+    if let Err(e) = copy_dir_skip_target(&crate_abs, &shadow_crate) {
+        eprintln!("tauten proofs extract: failed to prepare shadow workspace: {e}");
+        return ExitCode::FAILURE;
+    }
+
+    let mut shadow_toml =
+        format!("[workspace]\nmembers = [\"{shadow_member}\"]\nresolver = \"2\"\n");
+    if !inherited_pkg_lines.is_empty() {
+        shadow_toml.push_str("\n[workspace.package]\n");
+        for line in &inherited_pkg_lines {
+            shadow_toml.push_str(line);
+            shadow_toml.push('\n');
+        }
+    }
+    if let Err(e) = fs::write(work.join("Cargo.toml"), shadow_toml) {
+        eprintln!("tauten proofs extract: failed to write shadow Cargo.toml: {e}");
+        return ExitCode::FAILURE;
+    }
+
+    let started = Instant::now();
+    let llbc_path = work.join(format!("{llbc_name}.llbc"));
+    let out_dir = work.join("out");
+    if let Err(e) = fs::create_dir_all(&out_dir) {
+        eprintln!("tauten proofs extract: failed to create output dir: {e}");
+        return ExitCode::FAILURE;
+    }
+
+    let charon_status = Command::new("charon")
+        .args(["cargo", "--preset=aeneas", "--dest-file"])
+        .arg(&llbc_path)
+        .args(["--", "--lib"])
+        .current_dir(&shadow_crate)
+        .env("CARGO_TARGET_DIR", work.join("target"))
+        .status();
+    match charon_status {
+        Ok(s) if s.success() => {}
+        Ok(s) => {
+            eprintln!("tauten proofs extract: charon exited with {s}");
+            return ExitCode::FAILURE;
+        }
+        Err(e) => {
+            eprintln!("tauten proofs extract: failed to spawn `charon`: {e}");
+            return ExitCode::FAILURE;
+        }
+    }
+
+    let mut aeneas_cmd = Command::new("aeneas");
+    aeneas_cmd.args(["-backend", "lean", "-no-progress-bar", "-abort-on-error"]);
+    if sequential {
+        aeneas_cmd.arg("-sequential");
+    }
+    aeneas_cmd.arg("-dest").arg(&out_dir).arg(&llbc_path);
+    match aeneas_cmd.status() {
+        Ok(s) if s.success() => {}
+        Ok(s) => {
+            eprintln!("tauten proofs extract: aeneas exited with {s}");
+            return ExitCode::FAILURE;
+        }
+        Err(e) => {
+            eprintln!("tauten proofs extract: failed to spawn `aeneas`: {e}");
+            return ExitCode::FAILURE;
+        }
+    }
+
+    let crate_pascal = match find_single_lean_file(&out_dir) {
+        Ok((_, stem)) => stem,
+        Err(e) => {
+            eprintln!("tauten proofs extract: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if split_mode == "module" {
+        let split_opts = SplitOptions {
+            crate_pascal: Some(crate_pascal.clone()),
+            import_root,
+            strict_discriminant_names: false,
+        };
+        if let Err(err) = write_split_dir(&out_dir, &split_opts) {
+            eprintln!("tauten proofs extract: split-lean FAIL: {err}");
+            return ExitCode::FAILURE;
+        }
+    }
+
+    let expected = match collect_lean_tree(&out_dir) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("tauten proofs extract: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let elapsed_ms = started.elapsed().as_millis();
+
+    if check_only {
+        let actual = match collect_scoped_lean_tree(&extracted_abs, &crate_pascal) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("tauten proofs extract --check: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let diffs = diff_lean_trees(&expected, &actual);
+        if !diffs.is_empty() {
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "ok": false,
+                        "crate": pkg_name,
+                        "crate_pascal": crate_pascal,
+                        "split": split_mode,
+                        "diffs": diffs,
+                        "elapsed_ms": elapsed_ms,
+                    }))
+                    .unwrap_or_default()
+                );
+            } else {
+                eprintln!(
+                    "tauten proofs extract --check: DRIFT detected for `{pkg_name}` ({} difference(s)):",
+                    diffs.len()
+                );
+                for d in &diffs {
+                    eprintln!("  - {d}");
+                }
+            }
+            return ExitCode::FAILURE;
+        }
+        if json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "ok": true,
+                    "crate": pkg_name,
+                    "crate_pascal": crate_pascal,
+                    "split": split_mode,
+                    "files": expected.len(),
+                    "elapsed_ms": elapsed_ms,
+                }))
+                .unwrap_or_default()
+            );
+        } else {
+            println!(
+                "tauten proofs extract --check: OK for `{pkg_name}` ({} Lean file(s), 0 diffs in {:.2}s)",
+                expected.len(),
+                elapsed_ms as f64 / 1000.0
+            );
+        }
+        return ExitCode::SUCCESS;
+    }
+
+    if let Err(e) = fs::create_dir_all(&extracted_abs) {
+        eprintln!(
+            "tauten proofs extract: failed to create `{}`: {e}",
+            extracted_abs.display()
+        );
+        return ExitCode::FAILURE;
+    }
+    let old_top = extracted_abs.join(format!("{crate_pascal}.lean"));
+    if old_top.is_file() {
+        let _ = fs::remove_file(&old_top);
+    }
+    let old_dir = extracted_abs.join(&crate_pascal);
+    if old_dir.is_dir()
+        && let Err(e) = fs::remove_dir_all(&old_dir)
+    {
+        eprintln!(
+            "tauten proofs extract: failed to clean `{}`: {e}",
+            old_dir.display()
+        );
+        return ExitCode::FAILURE;
+    }
+    for (rel, content) in &expected {
+        let dest = extracted_abs.join(rel);
+        if let Some(parent) = dest.parent()
+            && let Err(e) = fs::create_dir_all(parent)
+        {
+            eprintln!(
+                "tauten proofs extract: failed to create `{}`: {e}",
+                parent.display()
+            );
+            return ExitCode::FAILURE;
+        }
+        if let Err(e) = fs::write(&dest, content) {
+            eprintln!(
+                "tauten proofs extract: failed to write `{}`: {e}",
+                dest.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    }
+
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "ok": true,
+                "crate": pkg_name,
+                "crate_pascal": crate_pascal,
+                "split": split_mode,
+                "extracted": extracted_abs,
+                "files": expected.len(),
+                "elapsed_ms": elapsed_ms,
+            }))
+            .unwrap_or_default()
+        );
+    } else {
+        println!(
+            "tauten proofs extract: wrote {} Lean file(s) for `{pkg_name}` to {} in {:.2}s",
+            expected.len(),
+            extracted_abs.display(),
+            elapsed_ms as f64 / 1000.0
+        );
+    }
+    ExitCode::SUCCESS
 }
 
 fn main() -> ExitCode {
@@ -461,6 +1171,12 @@ fn main() -> ExitCode {
     }
 
     let subcmd = args[0].as_str();
+    if subcmd == "split-lean" {
+        return run_split_lean(&args[1..]);
+    }
+    if subcmd == "proofs" && args.get(1).map(String::as_str) == Some("extract") {
+        return run_proofs_extract(&args[2..]);
+    }
     let before_dash: &[String] = match args[1..].iter().position(|a| a == "--") {
         Some(pos) => &args[1..1 + pos],
         None => &args[1..],

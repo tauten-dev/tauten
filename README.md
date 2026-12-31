@@ -16,10 +16,11 @@ warnings that never block CI).
 ## Commands
 
 ```console
-cargo tauten check       # Run all Lean-proved + MIR/HIR checks (effects, protocol, startup, persisted, modules, structure)
+cargo tauten check       # Run all Lean-proved + MIR/HIR checks (effects, protocol, startup, persisted, modules, deps, structure)
 cargo tauten init        # Infer workspace effects and generate starter tauten.v2.toml (--write, --agent-guide)
 cargo tauten advise      # Non-blocking 3-phase "Road to Valhalla" MIR opportunity radar (--markdown, --json, --top)
-cargo tauten proofs      # Run proofs/gate.sh and verify CALIBRATE_SUMMARY failures=0
+cargo tauten proofs      # Run proofs/gate.sh (or `proofs extract [--check]` for Charon+Aeneas extraction)
+cargo tauten split-lean  # Split single-file Aeneas Lean output into per-module files (--check, --narrow-imports)
 cargo tauten audit       # Transitive unsafe & extern "C" reachability audit (TAU-U003)
 cargo tauten effects     # Bottom-up MIR effect/capability propagation (--lock, --record)
 cargo tauten startup     # Startup boundary & ambient authority report (--write-ratchet)
@@ -34,16 +35,16 @@ cargo tauten extract     # Emit compiler-resolved .facts.json Fact Graphs
 
 | Crate / Package | Role |
 |---|---|
-| `crates/tauten-analyzer-kernel` | Lean-proved `no_std` fixed-point effect propagation, budget checking, component dependency & unified shrink-only ratchet kernel |
+| `crates/tauten-analyzer-kernel` | Lean-proved `no_std` fixed-point effect propagation, budget checking, component/external dependency policy & unified shrink-only ratchet kernel |
 | `crates/tauten-pool-kernel` | Lean-proved `no_std` generational slot/handle kernel (non-wrapping `u64` retirement, disjoint `valid_pair`) |
 | `crates/tauten-facts` | Zero-`rustc_private` serde Fact Graph schema (`.facts.json`, v3) |
-| `crates/tauten-analyzer` | Sovel MIR/HIR analyzer (`TAU-E001..E002`, `TAU-R006`, `TAU-A020`, `TAU-A008`, `TAU-U003..U004`, `TAU-S050..S051`, `TAU-P001..P002`, `TAU-M001..M003`, `TAU-C001..C004`) + `advise` radar |
-| `crates/tauten-driver` | `tauten-driver` (`rustc_driver` MIR extractor + `pure_lean` emitter) and `cargo-tauten` / `tauten-v2` CLI |
+| `crates/tauten-analyzer` | Sovel MIR/HIR analyzer (`TAU-E001..E003`, `TAU-R006`, `TAU-A020`, `TAU-A008`, `TAU-U003..U004`, `TAU-S050..S051`, `TAU-P001..P002`, `TAU-M001..M005`, `TAU-C001..C004`) + `advise` radar |
+| `crates/tauten-driver` | `tauten-driver` (`rustc_driver` MIR extractor + `pure_lean` emitter), compiled Rust `split_lean`, and `cargo-tauten` / `tauten-v2` CLI |
 | `crates/tauten-macros` | Sovel-DSL `#[refined(expr[, serde])]`, static-only `#[requires]`/`#[ensures]`, `#[derive(Marked)]`, `#[derive(Conform)]` |
-| `crates/tauten` | Narrow unforgeable capabilities (`cap`), Lean-proved `Pool<T>`, `Brand<'id>`, `Stamped`/`StateCell`, `Machine`/`Conform`, `durable`, `testing` |
+| `crates/tauten` | Narrow unforgeable capabilities (`cap`, `#![forbid(unsafe_code)]`), Lean-proved `Pool<T>`, `Brand<'id>`, `Stamped`/`StateCell`, `Machine`/`Conform`, `durable`, `testing` |
 | `crates/xtask` | Compiled Rust gate & repo checks (zero Python scripts) |
 | `lean/tauten-machine` | Standalone Lean 4 Lake package (`TautenMachine.{Machine,Assumption,Alloc,Total,Calibrate}`) |
-| `proofs/` | Charon/Aeneas extractions, Lean 4 proofs (19 theorems, standard 3 axioms only), and ~20s offline `proofs/gate.sh` |
+| `proofs/` | Charon/Aeneas extractions, Lean 4 proofs (22 theorems, standard 3 axioms only), and offline `proofs/gate.sh` |
 
 ## Proofs & verification
 
@@ -52,10 +53,10 @@ cargo +nightly-2026-09-17 run -p xtask -- gate
 proofs/gate.sh
 ```
 
-- **19 Lean 4 theorems** across `tauten-analyzer-kernel` (14) and
+- **22 Lean 4 theorems** across `tauten-analyzer-kernel` (17) and
   `tauten-pool-kernel` (5), using only `[propext, Classical.choice, Quot.sound]`.
-- **16/16 kernel claims** calibrated in a single Lean session via
-  `TautenMachine.Calibrate` (`0` failures, ~20s offline end-to-end).
+- **19/19 kernel claims** calibrated in a single Lean session via
+  `TautenMachine.Calibrate` (`0` failures, offline end-to-end).
 - See [docs/ADOPTING-2.0.md](docs/ADOPTING-2.0.md), [docs/RULES.md](docs/RULES.md),
   [proofs/TRUST.md](proofs/TRUST.md),
   [docs/MIGRATING-2.0.md](docs/MIGRATING-2.0.md), and

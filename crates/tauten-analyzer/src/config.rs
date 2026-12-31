@@ -17,6 +17,8 @@ use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
 #[serde(default)]
 pub struct V2Config {
     pub components: BTreeMap<String, ComponentConfig>,
+    pub dependencies_policy: DependenciesPolicyConfig,
+    pub proofs: ProofsConfig,
     pub effects: EffectsConfig,
     pub protocol: ProtocolConfig,
     pub startup: StartupConfig,
@@ -24,6 +26,45 @@ pub struct V2Config {
     pub modules: ModulesConfig,
     pub structure: StructureConfig,
     pub advise: AdviseConfig,
+}
+
+/// Workspace-wide third-party dependency policy (`[dependencies_policy]`, `#262`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DependenciesPolicyConfig {
+    /// Cargo package names forbidden anywhere in the resolved workspace
+    /// dependency graph (direct or transitive, normal or build dependencies).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deny: Vec<String>,
+}
+
+/// Configuration for `cargo tauten proofs extract` (`[proofs]`, `#263`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProofsConfig {
+    /// Relative path to the proof kernel crate (e.g. `"crates/gripsack-kernel"`).
+    #[serde(rename = "crate", default, skip_serializing_if = "Option::is_none")]
+    pub crate_path: Option<String>,
+    /// Relative path to the extracted Lean directory (e.g. `"proofs/Extracted"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extracted: Option<String>,
+    /// Layout mode: `"module"` (per-module split via `split-lean`) or `"single"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split: Option<String>,
+    /// Pass `-sequential` to Aeneas (default `true`, matching Gripsack/Writfold
+    /// to avoid parallel mode CPU blowup while keeping byte-identical output).
+    pub sequential: bool,
+}
+
+impl Default for ProofsConfig {
+    fn default() -> Self {
+        Self {
+            crate_path: None,
+            extracted: None,
+            split: None,
+            sequential: true,
+        }
+    }
 }
 
 /// Configuration for custom external-crate effect classification (`[effects.extern]`, `#256`).
@@ -125,6 +166,17 @@ pub struct ComponentConfig {
     ///   the listed components.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allowed_deps: Option<Vec<String>>,
+    /// Optional closed allowlist of third-party Cargo package names this
+    /// component is permitted to depend on (`TAU-M004`, `#262`).
+    ///
+    /// - `None` (omitted): third-party dependencies are unconstrained by this
+    ///   component (global `[dependencies_policy].deny` still applies).
+    /// - `Some(vec![])` (`external_deps = []`): forbids all third-party crates
+    ///   in normal and build dependencies.
+    /// - `Some(pkgs)`: permits only the listed third-party Cargo package names
+    ///   (plus workspace crates, which are governed by `allowed_deps` / `TAU-M002`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_deps: Option<Vec<String>>,
 }
 
 /// Configuration for Sovel MIR protocol checks (`#213`).

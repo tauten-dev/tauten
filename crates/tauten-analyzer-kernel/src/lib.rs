@@ -216,6 +216,66 @@ pub const fn ratchet_ok(v: RatchetVerdict) -> bool {
     matches!(v, RatchetVerdict::Clean | RatchetVerdict::Ratcheted)
 }
 
+/// Outcome of checking one third-party package dependency against a component's
+/// optional closed allowlist (`external_deps`) and the workspace global deny
+/// list (`[dependencies_policy].deny`, `#262`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExtDepVerdict {
+    /// Package is not denied and either no closed list is configured or it is listed.
+    Allowed,
+    /// Package appears in the global workspace deny list (`TAU-M005`).
+    Denied,
+    /// Component configured a closed `external_deps` list and package is absent (`TAU-M004`).
+    NotInClosedList,
+}
+
+/// Whether `target_id` appears in `list` (`#262`).
+#[must_use]
+pub fn id_in_list(target_id: u32, list: &[u32]) -> bool {
+    let mut found = false;
+    let mut i: usize = 0;
+    while i < list.len() {
+        if let Some(elem) = list.get(i)
+            && *elem == target_id
+        {
+            found = true;
+        }
+        i = i.saturating_add(1);
+    }
+    found
+}
+
+/// Decide whether third-party package `pkg` is permitted under a component's
+/// optional closed allowlist (`has_closed_list`, `allowed`) and workspace-wide
+/// `denied` list (`#262`).
+///
+/// Global `denied` always wins over `allowed`.
+#[must_use]
+pub fn ext_dep_check(
+    pkg: u32,
+    has_closed_list: bool,
+    allowed: &[u32],
+    denied: &[u32],
+) -> ExtDepVerdict {
+    if id_in_list(pkg, denied) {
+        ExtDepVerdict::Denied
+    } else if has_closed_list && !id_in_list(pkg, allowed) {
+        ExtDepVerdict::NotInClosedList
+    } else {
+        ExtDepVerdict::Allowed
+    }
+}
+
+/// Whether third-party package `pkg` passes both `[dependencies_policy].deny`
+/// and the component's optional closed `external_deps` list (`#262`).
+#[must_use]
+pub fn ext_dep_permitted(pkg: u32, has_closed_list: bool, allowed: &[u32], denied: &[u32]) -> bool {
+    matches!(
+        ext_dep_check(pkg, has_closed_list, allowed, denied),
+        ExtDepVerdict::Allowed
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -273,5 +333,33 @@ mod tests {
         assert!(!ratchet_ok(RatchetVerdict::ExceededLimit));
         assert!(!ratchet_ok(RatchetVerdict::Regressed));
         assert!(!ratchet_ok(RatchetVerdict::StaleBaseline));
+    }
+
+    #[test]
+    fn ext_dep_rules_check() {
+        assert!(id_in_list(7, &[3, 7, 11]));
+        assert!(!id_in_list(5, &[3, 7, 11]));
+
+        // Global deny beats allowlist.
+        assert_eq!(
+            ext_dep_check(7, true, &[7, 11], &[7]),
+            ExtDepVerdict::Denied
+        );
+        assert!(!ext_dep_permitted(7, true, &[7, 11], &[7]));
+
+        // Closed empty list rejects everything.
+        assert_eq!(
+            ext_dep_check(7, true, &[], &[]),
+            ExtDepVerdict::NotInClosedList
+        );
+        // Unconstrained (`has_closed_list = false`) allows non-denied packages.
+        assert_eq!(ext_dep_check(7, false, &[], &[]), ExtDepVerdict::Allowed);
+        assert!(ext_dep_permitted(7, false, &[], &[]));
+        // Closed allowlist accepts listed non-denied packages.
+        assert_eq!(
+            ext_dep_check(11, true, &[7, 11], &[99]),
+            ExtDepVerdict::Allowed
+        );
+        assert!(ext_dep_permitted(11, true, &[7, 11], &[99]));
     }
 }

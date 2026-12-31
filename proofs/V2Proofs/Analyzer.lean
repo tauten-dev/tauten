@@ -674,4 +674,97 @@ theorem ratchet_admit_iff (actual limit : Std.U32) (recorded : Option Std.U32) :
         · have heq : actual.val = baseline.val := by omega
           simp [hrat ⟨by omega, heq⟩, show limit.val < baseline.val by omega, heq]
 
+/-! ## `id_in_list`, `ext_dep_check`, and `ext_dep_permitted` (`#262`) -/
+
+theorem id_in_list_iff (target_id : Std.U32) (list : Slice Std.U32) :
+    id_in_list target_id list ⦃ r => r = true ↔ target_id ∈ list.val ⦄ := by
+  unfold id_in_list id_in_list_loop
+  apply loop.spec_decr_nat
+    (fun p : Bool × Std.Usize => list.val.length - p.2.val)
+    (fun p : Bool × Std.Usize =>
+      p.2.val ≤ list.val.length ∧
+      (p.1 = true ↔ ∃ j, j < p.2.val ∧ list.val[j]? = some target_id))
+  · rintro ⟨found, i⟩ ⟨hi, hf⟩
+    unfold id_in_list_loop.body
+    dsimp only at hi hf ⊢
+    split
+    · rename_i hlt
+      have hlt' : i.val < list.val.length := by scalar_tac
+      have hi2 := usize_sat_add_one i (by scalar_tac)
+      simp only [get_ok list i hlt', bind_ok, lift]
+      by_cases heq : list.val[i.val] = target_id
+      · simp only [heq, ↓reduceIte, bind_ok, WP.spec_ok]
+        refine ⟨⟨by omega, ?_⟩, by omega⟩
+        exact ⟨fun _ => ⟨i.val, by omega, by rw [List.getElem?_eq_getElem hlt', heq]⟩,
+          fun _ => trivial⟩
+      · simp only [heq, ↓reduceIte, bind_ok, WP.spec_ok]
+        refine ⟨⟨by omega, ?_⟩, by omega⟩
+        rw [hf]
+        constructor
+        · rintro ⟨j, hj, hget⟩; exact ⟨j, by omega, hget⟩
+        · rintro ⟨j, hj, hget⟩
+          rw [hi2] at hj
+          by_cases hji : j = i.val
+          · subst hji
+            rw [List.getElem?_eq_getElem hlt'] at hget
+            cases hget
+            exact absurd rfl heq
+          · exact ⟨j, by omega, hget⟩
+    · rename_i hge
+      simp only [WP.spec_ok]
+      have heq : i.val = list.val.length := by scalar_tac
+      rw [hf]
+      constructor
+      · rintro ⟨j, hj, hget⟩
+        exact List.mem_of_getElem? hget
+      · intro hmem
+        obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hmem
+        exact ⟨j, by omega, List.getElem?_eq_getElem hj⟩
+  · simp
+
+theorem ext_dep_check_spec (pkg : Std.U32) (has_closed_list : Bool)
+    (allowed denied : Slice Std.U32) :
+    ext_dep_check pkg has_closed_list allowed denied ⦃ v =>
+      (pkg ∈ denied.val → v = ExtDepVerdict.Denied) ∧
+      (pkg ∉ denied.val ∧ has_closed_list = true ∧ pkg ∉ allowed.val →
+        v = ExtDepVerdict.NotInClosedList) ∧
+      (pkg ∉ denied.val ∧ (has_closed_list = false ∨ pkg ∈ allowed.val) →
+        v = ExtDepVerdict.Allowed) ⦄ := by
+  unfold ext_dep_check
+  apply WP.spec_bind (id_in_list_iff pkg denied)
+  intro b hb
+  cases b
+  · have hnd : pkg ∉ denied.val := by
+      intro hmem; have := hb.mpr hmem; cases this
+    simp only [Bool.false_eq_true, ite_false]
+    cases has_closed_list
+    · simp [WP.spec_ok, hnd]
+    · simp only [ite_true]
+      apply WP.spec_bind (id_in_list_iff pkg allowed)
+      intro b1 hb1
+      cases b1
+      · have hna : pkg ∉ allowed.val := by
+          intro hmem; have := hb1.mpr hmem; cases this
+        simp [WP.spec_ok, hnd, hna]
+      · have ha : pkg ∈ allowed.val := hb1.mp rfl
+        simp [WP.spec_ok, hnd, ha]
+  · have hd : pkg ∈ denied.val := hb.mp rfl
+    simp [WP.spec_ok, hd]
+
+theorem ext_dep_permitted_iff (pkg : Std.U32) (has_closed_list : Bool)
+    (allowed denied : Slice Std.U32) :
+    ext_dep_permitted pkg has_closed_list allowed denied ⦃ r =>
+      r = true ↔ (pkg ∉ denied.val ∧ (has_closed_list = false ∨ pkg ∈ allowed.val)) ⦄ := by
+  unfold ext_dep_permitted
+  apply WP.spec_bind (ext_dep_check_spec pkg has_closed_list allowed denied)
+  intro edv ⟨hden, hnot, hall⟩
+  by_cases hd : pkg ∈ denied.val
+  · rw [hden hd]; simp [WP.spec_ok, hd]
+  · by_cases hc : has_closed_list = true
+    · by_cases ha : pkg ∈ allowed.val
+      · rw [hall ⟨hd, Or.inr ha⟩]; simp [WP.spec_ok, hd, ha]
+      · rw [hnot ⟨hd, hc, ha⟩]; simp [WP.spec_ok, hc, ha]
+    · have hcf : has_closed_list = false := by cases has_closed_list <;> simp_all
+      rw [hall ⟨hd, Or.inl hcf⟩]; simp [WP.spec_ok, hd, hcf]
+
 end V2Proofs.Analyzer

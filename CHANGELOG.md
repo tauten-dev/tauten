@@ -1,5 +1,42 @@
 # Changelog
 
+## 2.7.0 — 2026-12-31
+
+Lean-proved closed third-party dependency allowlists (`external_deps` & `[dependencies_policy]`) and compiled Rust per-module Aeneas Lean splitter (`cargo tauten split-lean` / `cargo tauten proofs extract`), retiring custom Python dependency and proof-splitting scripts across adopters (Closes #262, #263):
+
+- **Lean-proved closed third-party dependency lists & global deny policy** (#262):
+  - Added `ExtDepVerdict`, `id_in_list`, `ext_dep_check`, and `ext_dep_permitted` to
+    `crates/tauten-analyzer-kernel`, extracted via Charon/Aeneas, proved
+    `id_in_list_iff`, `ext_dep_check_spec`, and `ext_dep_permitted_iff` in
+    `proofs/V2Proofs/Analyzer.lean` using only `[propext, Classical.choice, Quot.sound]`,
+    and calibrated in `proofs/Audit.lean` (`22` Lean theorems, `19/19` kernel claims,
+    `failures=0`).
+  - Added `[components.<name>].external_deps` (closed allowlist of third-party Cargo
+    package names; `[]` forbids all third-party crates; normal + build + target-specific
+    tables checked, renamed deps resolved to their real Cargo package name;
+    `dev-dependencies` out of scope) emitting `TAU-M004` (`ClaimBasis::ProvedUnderAssumptions`).
+  - Added `[dependencies_policy].deny` checking direct and transitive resolved normal/build
+    dependencies across the workspace, emitting `TAU-M005` (`ClaimBasis::ProvedUnderAssumptions`)
+    with the shortest dependency chain.
+  - For crates partitioned into multiple intra-crate components, checks each component's
+    MIR external references (calls and type references) against its own `external_deps`
+    and checks `Cargo.toml` against the union when all components are closed.
+  - Invokes `cargo metadata --format-version 1` only when at least one component sets
+    `external_deps` or `[dependencies_policy].deny` is non-empty (0ms overhead otherwise).
+- **Compiled Rust per-module Aeneas splitter & `proofs extract` CLI** (#263):
+  - Implemented the complete per-module Aeneas Lean splitter in compiled Rust
+    (`tauten_driver::split_lean`, zero Python): auto-detects `<crate_snake>` /
+    `<CratePascal>`, splits per module/submodule, groups cyclic modules via Tarjan SCC,
+    places `@[discriminant]` enums into shared `Types.lean` or module-local `<Mod>/Types.lean`,
+    emits `Extern.lean` iff external `[alloc::...]`/`[core::...]` helpers exist, canonicalizes
+    declaration order by Rust source position, and runs fail-closed conservation checks
+    (byte-for-byte preservation, intra-file dependency order, acyclic module imports, and
+    discriminant instance uniqueness/preservation) before writing any file.
+  - Added `cargo tauten split-lean <DIR> [--check] [--strict-discriminant-names] [--import-root ROOT] [--narrow-imports <FILES...>]`
+    and `cargo tauten proofs extract [--check]` driven by `[proofs]` in `tauten.v2.toml`
+    (`crate`, `extracted`, `split = "module" | "single"`, `sequential = true`).
+  - Rehearsed byte-for-byte against both `writfold-core` and `gripsack-kernel` real extractions.
+
 ## 2.6.0 — 2026-12-31
 
 Pure capability constructor effects, startup-minted kernel `Entropy`, and `Environment`/`Identity` capabilities with `#![forbid(unsafe_code)]` on `crates/tauten` (Closes #264, #259, #260):

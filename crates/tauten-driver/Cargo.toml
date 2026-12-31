@@ -26,6 +26,4 @@ path = "src/bin/tauten-v2.rs"
 serde_json.workspace = true
 tauten-analyzer.workspace = true
 tauten-facts.workspace = true
-
-[dev-dependencies]
 toml.workspace = true

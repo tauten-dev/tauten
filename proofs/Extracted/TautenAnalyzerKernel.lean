@@ -631,4 +631,164 @@ def ratchet_ok (v : RatchetVerdict) : Result Bool := do
   | RatchetVerdict.Regressed => ok false
   | RatchetVerdict.StaleBaseline => ok false
 
+/-- [tauten_analyzer_kernel::ExtDepVerdict]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 223:0-230:1
+    Visibility: public -/
+@[discriminant isize]
+inductive ExtDepVerdict where
+| Allowed : ExtDepVerdict
+| Denied : ExtDepVerdict
+| NotInClosedList : ExtDepVerdict
+
+/-- [tauten_analyzer_kernel::{impl core::fmt::Debug for tauten_analyzer_kernel::ExtDepVerdict}::fmt]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 222:9-222:14
+    Visibility: public -/
+def ExtDepVerdict.Insts.CoreFmtDebug.fmt
+  (self : ExtDepVerdict) (f : core.fmt.Formatter) :
+  Result ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+  := do
+  match self with
+  | ExtDepVerdict.Allowed => core.fmt.Formatter.write_str f (toStr "Allowed")
+  | ExtDepVerdict.Denied => core.fmt.Formatter.write_str f (toStr "Denied")
+  | ExtDepVerdict.NotInClosedList =>
+    core.fmt.Formatter.write_str f (toStr "NotInClosedList")
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::fmt::Debug for tauten_analyzer_kernel::ExtDepVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 222:9-222:14 -/
+@[reducible]
+def ExtDepVerdict.Insts.CoreFmtDebug : core.fmt.Debug ExtDepVerdict := {
+  fmt := ExtDepVerdict.Insts.CoreFmtDebug.fmt
+}
+
+/-- [tauten_analyzer_kernel::{impl core::clone::Clone for tauten_analyzer_kernel::ExtDepVerdict}::clone]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 222:16-222:21
+    Visibility: public -/
+def ExtDepVerdict.Insts.CoreCloneClone.clone
+  (self : ExtDepVerdict) : Result ExtDepVerdict := do
+  ok self
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::clone::Clone for tauten_analyzer_kernel::ExtDepVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 222:16-222:21 -/
+@[reducible]
+def ExtDepVerdict.Insts.CoreCloneClone : core.clone.Clone ExtDepVerdict := {
+  clone := ExtDepVerdict.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::marker::Copy for tauten_analyzer_kernel::ExtDepVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 222:23-222:27 -/
+@[reducible]
+def ExtDepVerdict.Insts.CoreMarkerCopy : core.marker.Copy ExtDepVerdict := {
+  cloneInst := ExtDepVerdict.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::marker::StructuralPartialEq for tauten_analyzer_kernel::ExtDepVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 222:29-222:38 -/
+@[reducible]
+def ExtDepVerdict.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq ExtDepVerdict := {
+}
+
+/-- [tauten_analyzer_kernel::{impl core::cmp::PartialEq<tauten_analyzer_kernel::ExtDepVerdict> for tauten_analyzer_kernel::ExtDepVerdict}::eq]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 222:29-222:38
+    Visibility: public -/
+def ExtDepVerdict.Insts.CoreCmpPartialEqExtDepVerdict.eq
+  (self : ExtDepVerdict) (other : ExtDepVerdict) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::cmp::PartialEq<tauten_analyzer_kernel::ExtDepVerdict> for tauten_analyzer_kernel::ExtDepVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 222:29-222:38 -/
+@[reducible]
+def ExtDepVerdict.Insts.CoreCmpPartialEqExtDepVerdict : core.cmp.PartialEq
+  ExtDepVerdict ExtDepVerdict := {
+  eq := ExtDepVerdict.Insts.CoreCmpPartialEqExtDepVerdict.eq
+}
+
+/-- Trait implementation: [tauten_analyzer_kernel::{impl core::cmp::Eq for tauten_analyzer_kernel::ExtDepVerdict}]
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 222:40-222:42 -/
+@[reducible]
+impl_def ExtDepVerdict.Insts.CoreCmpEq : core.cmp.Eq ExtDepVerdict := {
+  partialEqInst := ExtDepVerdict.Insts.CoreCmpPartialEqExtDepVerdict
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    ExtDepVerdict.Insts.CoreCmpEq
+}
+
+/-- [tauten_analyzer_kernel::id_in_list]: loop body 0:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 237:4-244:5
+    Visibility: public -/
+@[rust_loop_body]
+def id_in_list_loop.body
+  (target_id : Std.U32) (list : Slice Std.U32) (found : Bool) (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := Slice.len list
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) list
+        i
+    let found1 ←
+      match o with
+      | none => ok found
+      | some elem => if elem = target_id
+                     then ok true
+                     else ok found
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [tauten_analyzer_kernel::id_in_list]: loop 0:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 237:4-244:5
+    Visibility: public -/
+@[rust_loop]
+def id_in_list_loop
+  (target_id : Std.U32) (list : Slice Std.U32) (found : Bool) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => id_in_list_loop.body target_id list found1 i1)
+    (found, i)
+
+/-- [tauten_analyzer_kernel::id_in_list]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 234:0-246:1
+    Visibility: public -/
+@[reducible]
+def id_in_list (target_id : Std.U32) (list : Slice Std.U32) : Result Bool := do
+  id_in_list_loop target_id list false 0#usize
+
+/-- [tauten_analyzer_kernel::ext_dep_check]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 254:0-267:1
+    Visibility: public -/
+def ext_dep_check
+  (pkg : Std.U32) (has_closed_list : Bool) (allowed : Slice Std.U32)
+  (denied : Slice Std.U32) :
+  Result ExtDepVerdict
+  := do
+  let b ← id_in_list pkg denied
+  if b
+  then ok ExtDepVerdict.Denied
+  else
+    if has_closed_list
+    then
+      let b1 ← id_in_list pkg allowed
+      if b1
+      then ok ExtDepVerdict.Allowed
+      else ok ExtDepVerdict.NotInClosedList
+    else ok ExtDepVerdict.Allowed
+
+/-- [tauten_analyzer_kernel::ext_dep_permitted]:
+    Source: 'crates/tauten-analyzer-kernel/src/lib.rs', lines 272:0-277:1
+    Visibility: public -/
+def ext_dep_permitted
+  (pkg : Std.U32) (has_closed_list : Bool) (allowed : Slice Std.U32)
+  (denied : Slice Std.U32) :
+  Result Bool
+  := do
+  let edv ← ext_dep_check pkg has_closed_list allowed denied
+  match edv with
+  | ExtDepVerdict.Allowed => ok true
+  | ExtDepVerdict.Denied => ok false
+  | ExtDepVerdict.NotInClosedList => ok false
+
 end tauten_analyzer_kernel
