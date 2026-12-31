@@ -393,13 +393,13 @@ where
 }
 
 fn agent_guide_markdown() -> &'static str {
-    "# Tauten 2.4 Agent Trigger Table\n\
+    "# Tauten 2.6 Agent Trigger Table\n\
 \n\
 When writing or refactoring Rust in this repository, reach for the matching `tauten` primitive instead of plain stdlib patterns:\n\
 \n\
 | When you are writing... | Reach for (`tauten` / `tauten-macros`) | Enforced by |\n\
 |---|---|---|\n\
-| Filesystem, HTTP, clock, or subprocess I/O | `tauten::cap::{ReadDir, ReadStream, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess}` (`ReadStream::open_or_stdin`, `Subprocess::command`, `ReadDir::read_bounded`, `WriteDir::stage`/`commit_all`/`remove_file`) minted once in `#[tauten::startup]` | `TAU-E001`, `TAU-S050`, `TAU-S051` |\n\
+| Filesystem, HTTP, clock, entropy, env, identity, or subprocess I/O | `tauten::cap::{ReadDir, ReadStream, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess, Entropy, Environment, Identity}` minted once in `#[tauten::startup]` | `TAU-E001`, `TAU-S050`, `TAU-S051` |\n\
 | Atomic crash-safe file writes | `WriteDir::write` (atomic temp+fsync+rename replacing symlink entries) or `tauten::durable::publish_atomic` with `WriteDir` (`FakeFs` + `SharedManualClock` in tests) | `TAU-S050`, `TAU-S051` |\n\
 | Custom syscall/DB/FFI crate effects | `[effects.extern]` in `tauten.v2.toml` (with `= []` carve-outs and optional `ambient = true`) | `TAU-E001`, `TAU-E003`, `TAU-S050` |\n\
 | Persisted / serialized config, ledger, or wire root | `#[tauten::persisted]` + `cargo tauten persisted --record` | `TAU-P001`, `TAU-P002` |\n\

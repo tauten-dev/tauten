@@ -778,6 +778,161 @@ fn classify_trait_impl_callee(self_ty: &str, trait_path: &str, method: &str) -> 
     classify_syscall_crate(&norm)
 }
 
+/// Returns `true` for OS / ambient randomness callees across `getrandom`,
+/// `rand`, and `rand_core` (`#259`), while leaving deterministic seeded PRNGs
+/// (`StdRng::seed_from_u64`, `ChaCha8Rng::from_seed`) and `getrandom::Error`
+/// pure (`false`).
+pub fn is_ambient_rng_callee(callee: &str) -> bool {
+    let norm = strip_inherent_impl_wrapper(callee);
+    let callee = norm.as_ref();
+    if let Some((self_ty, trait_path, method)) = split_trait_impl_callee(callee) {
+        if self_ty.ends_with("::OsRng") || self_ty.ends_with("::ThreadRng") {
+            return true;
+        }
+        if trait_path.ends_with("::SeedableRng")
+            && matches!(method, "from_os_rng" | "try_from_os_rng" | "from_entropy")
+        {
+            return true;
+        }
+        return false;
+    }
+    if callee.starts_with("getrandom::") {
+        // Pure error inspection/conversion stays pure.
+        if callee.starts_with("getrandom::error::")
+            || callee.contains("::Error::")
+            || callee.contains("::error::")
+        {
+            return false;
+        }
+        return true;
+    }
+    if callee.starts_with("rand_core::OsRng::")
+        || callee.starts_with("rand_core::os::OsRng::")
+        || callee.starts_with("rand::rngs::OsRng::")
+        || callee.starts_with("rand::rngs::os::OsRng::")
+        || callee.starts_with("rand::rngs::ThreadRng::")
+        || callee.starts_with("rand::rngs::thread::ThreadRng::")
+        || callee.starts_with("rand::rngs::thread::rng")
+    {
+        return true;
+    }
+    if let Some(rest) = callee.strip_prefix("rand::") {
+        let method = rest.rsplit("::").next().unwrap_or(rest);
+        if matches!(
+            method,
+            "rng"
+                | "thread_rng"
+                | "random"
+                | "random_iter"
+                | "random_range"
+                | "random_bool"
+                | "random_ratio"
+                | "fill"
+                | "from_os_rng"
+                | "try_from_os_rng"
+                | "from_entropy"
+        ) && !rest.contains("SeedableRng::seed_from_u64")
+            && !rest.contains("SeedableRng::from_seed")
+        {
+            return true;
+        }
+    }
+    if callee.ends_with("::from_os_rng")
+        || callee.ends_with("::try_from_os_rng")
+        || callee.ends_with("::from_entropy")
+    {
+        return true;
+    }
+    false
+}
+
+/// Fine-grained method classification for `tauten::cap::*` (`#264`, `#259`, `#260`):
+/// - Pure zero-syscall constructors (`Subprocess::{any, allow}`, `WallClock::system`,
+///   `MonotonicClock::system`, `HttpEndpoint::new`, `Entropy::system`, `Identity::system`)
+///   and pure in-memory accessors (`.root()`, `.is_allowed()`, `.label()`, `.origin()`,
+///   `Environment::{var, var_str, iter, len, is_empty}`) return `Some(0)` so minting a
+///   capability in `#[tauten::startup]` is never falsely charged as using it (`TAU-S050`
+///   enforces where minters may be called).
+/// - Syscall-performing constructors and capability usage methods return their exact effect bits.
+fn classify_tauten_cap_callee(callee: &str) -> Option<u32> {
+    let (ty, method) = if let Some(rest) = callee.strip_prefix("tauten::cap::") {
+        rest.rsplit_once("::")?
+    } else {
+        // Also support re-exported or short paths like `::Subprocess::command`.
+        let (prefix, method) = callee.rsplit_once("::")?;
+        let ty = prefix.rsplit("::").next()?;
+        if !matches!(
+            ty,
+            "ReadDir"
+                | "WriteDir"
+                | "StagedWrite"
+                | "ReadStream"
+                | "HttpEndpoint"
+                | "WallClock"
+                | "MonotonicClock"
+                | "Subprocess"
+                | "Entropy"
+                | "Environment"
+                | "Identity"
+        ) {
+            return None;
+        }
+        (ty, method)
+    };
+
+    match ty {
+        "ReadDir" => match method {
+            "root" => Some(0),
+            _ => Some(EFF_FS_READ),
+        },
+        "WriteDir" => match method {
+            "root" | "as_read_dir" => Some(0),
+            "open_existing"
+            | "resolve"
+            | "metadata"
+            | "symlink_metadata"
+            | "exists"
+            | "read"
+            | "read_bounded"
+            | "read_to_string_bounded" => Some(EFF_FS_READ),
+            _ => Some(EFF_FS_WRITE),
+        },
+        "StagedWrite" => match method {
+            "target" => Some(0),
+            _ => Some(EFF_FS_WRITE),
+        },
+        "ReadStream" => match method {
+            "label" | "from_bytes" => Some(0),
+            _ => Some(EFF_FS_READ),
+        },
+        "HttpEndpoint" => match method {
+            "new" | "origin" | "redirect_policy" => Some(0),
+            _ => Some(EFF_NET),
+        },
+        "WallClock" | "MonotonicClock" => match method {
+            "system" => Some(0),
+            _ => Some(EFF_CLOCK),
+        },
+        "Subprocess" => match method {
+            "any" | "allow" | "is_allowed" => Some(0),
+            _ => Some(EFF_PROCESS),
+        },
+        "Entropy" => match method {
+            "system" | "seeded" => Some(0),
+            _ => Some(EFF_ENV),
+        },
+        "Environment" => match method {
+            "snapshot" => Some(EFF_ENV),
+            _ => Some(0),
+        },
+        "Identity" => match method {
+            "system" | "fake_unix" => Some(0),
+            _ => Some(EFF_ENV),
+        },
+        _ => None,
+    }
+}
+
 /// Classify direct effect bits for a single canonical callee `DefPath`.
 pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
     let mut mask = 0u32;
@@ -790,6 +945,9 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
 
     // Resolved trait-impl calls `<SelfTy as TraitPath>::method` (`#256`).
     if let Some((self_ty, trait_path, method)) = split_trait_impl_callee(callee) {
+        if is_ambient_rng_callee(callee) {
+            mask |= EFF_ENV;
+        }
         mask |= classify_trait_impl_callee(self_ty, trait_path, method);
         return mask;
     }
@@ -797,6 +955,12 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
     // Normalize inherent-impl MIR paths like `rustix::fs::constants::<impl rustix::fs::FileType>::is_file` (`#258`).
     let norm = strip_inherent_impl_wrapper(callee);
     let callee = norm.as_ref();
+
+    // `tauten::cap::*` fine-grained constructor vs. usage classification (`#264`, `#259`, `#260`).
+    if let Some(cap_bits) = classify_tauten_cap_callee(callee) {
+        mask |= cap_bits;
+        return mask;
+    }
 
     // `std::os::*` extension traits & OS-specific syscalls (`#256`).
     if callee.starts_with("std::os::") {
@@ -808,6 +972,11 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
     if callee.starts_with("rustix::") || callee.starts_with("nix::") {
         mask |= classify_syscall_crate(callee);
         return mask;
+    }
+
+    // OS / ambient randomness (`getrandom`, `rand::rng`/`thread_rng`/`OsRng`, `#259`).
+    if is_ambient_rng_callee(callee) {
+        mask |= EFF_ENV;
     }
 
     // Filesystem read / write (excluding pure value accessors/builders `#251`,
@@ -837,17 +1006,8 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
         } else {
             mask |= EFF_FS_READ;
         }
-    } else if callee.starts_with("tauten::cap::WriteDir::")
-        || callee.contains("::WriteDir::")
-        || callee.starts_with("tempfile::")
-    {
+    } else if callee.starts_with("tempfile::") {
         mask |= EFF_FS_WRITE;
-    } else if callee.starts_with("tauten::cap::ReadDir::")
-        || callee.contains("::ReadDir::")
-        || callee.starts_with("tauten::cap::ReadStream::")
-        || callee.contains("::ReadStream::")
-    {
-        mask |= EFF_FS_READ;
     }
 
     // Network / HTTP (excluding pure value types like `IpAddr` / `SocketAddr`, `#243`)
@@ -856,8 +1016,6 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
         || callee.starts_with("reqwest::")
         || callee.starts_with("hyper::")
         || callee.starts_with("ureq::")
-        || callee.starts_with("tauten::cap::HttpEndpoint::")
-        || callee.contains("::HttpEndpoint::")
     {
         mask |= EFF_NET;
     }
@@ -869,10 +1027,6 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
         || callee.starts_with("chrono::Utc::now")
         || callee.starts_with("chrono::Local::now")
         || callee.starts_with("time::OffsetDateTime::now")
-        || callee.starts_with("tauten::cap::WallClock::")
-        || callee.starts_with("tauten::cap::MonotonicClock::")
-        || callee.contains("::WallClock::")
-        || callee.contains("::MonotonicClock::")
     {
         mask |= EFF_CLOCK;
     }
@@ -890,8 +1044,6 @@ pub fn classify_callee(callee: &str, kind: CallKind, is_unsafe: bool) -> u32 {
         || callee == "std::process::exit"
         || callee == "std::process::abort"
         || callee.starts_with("tokio::process::")
-        || callee.starts_with("tauten::cap::Subprocess::")
-        || callee.contains("::Subprocess::")
     {
         mask |= EFF_PROCESS;
     }
@@ -961,6 +1113,12 @@ pub fn classify_capability_adt(adt_path: &str) -> u32 {
     {
         mask |= EFF_PROCESS;
     }
+    if adt_path.ends_with("::Entropy") || adt_path.ends_with("::Identity") {
+        mask |= EFF_ENV;
+    }
+    // Note: `tauten::cap::Environment` is intentionally 0 (immutable in-memory
+    // snapshot with no syscall authority, so pure components may capture `&Environment`
+    // in closures, `#260`).
     mask
 }
 

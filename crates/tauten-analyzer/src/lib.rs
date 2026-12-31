@@ -1879,4 +1879,202 @@ mod tests {
                 .any(|d| d.rule == "TAU-E003" && d.message.contains("fs.raed"))
         );
     }
+
+    #[test]
+    fn pure_cap_constructors_entropy_environment_and_identity_rules() {
+        // 1. `#264`: pure constructors & accessors carry 0 effects; usage methods keep effects.
+        for pure_cap in [
+            "tauten::cap::Subprocess::any",
+            "tauten::cap::Subprocess::allow",
+            "tauten::cap::Subprocess::is_allowed",
+            "tauten::cap::WallClock::system",
+            "tauten::cap::MonotonicClock::system",
+            "tauten::cap::HttpEndpoint::new",
+            "tauten::cap::HttpEndpoint::origin",
+            "tauten::cap::ReadDir::root",
+            "tauten::cap::WriteDir::root",
+            "tauten::cap::WriteDir::as_read_dir",
+            "tauten::cap::StagedWrite::target",
+            "tauten::cap::ReadStream::label",
+            "tauten::cap::Entropy::system",
+            "tauten::cap::Identity::system",
+            "tauten::cap::Environment::var",
+            "tauten::cap::Environment::var_str",
+            "tauten::cap::Environment::iter",
+        ] {
+            assert_eq!(
+                effects::classify_callee(pure_cap, CallKind::Direct, false),
+                0,
+                "{pure_cap} must be effect-free (#264/#260)"
+            );
+        }
+        assert_eq!(
+            effects::classify_callee("tauten::cap::Subprocess::command", CallKind::Direct, false),
+            effects::EFF_PROCESS
+        );
+        assert_eq!(
+            effects::classify_callee("tauten::cap::WallClock::now", CallKind::Direct, false),
+            effects::EFF_CLOCK
+        );
+        assert_eq!(
+            effects::classify_callee("tauten::cap::Entropy::fill", CallKind::Direct, false),
+            effects::EFF_ENV
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "tauten::cap::Environment::snapshot",
+                CallKind::Direct,
+                false
+            ),
+            effects::EFF_ENV
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "tauten::cap::Identity::effective_uid",
+                CallKind::Direct,
+                false
+            ),
+            effects::EFF_ENV
+        );
+        assert_eq!(
+            effects::classify_capability_adt("tauten::cap::Environment"),
+            0,
+            "immutable Environment snapshot must be capturable in pure closures (#260)"
+        );
+        assert_eq!(
+            effects::classify_capability_adt("tauten::cap::Entropy"),
+            effects::EFF_ENV
+        );
+        assert_eq!(
+            effects::classify_capability_adt("tauten::cap::Identity"),
+            effects::EFF_ENV
+        );
+
+        // 2. `#259`: ambient OS RNGs vs deterministic PRNGs & Error inspection.
+        for ambient_rng in [
+            "getrandom::fill",
+            "rand::rng",
+            "rand::thread_rng",
+            "rand::random",
+            "<rand::rngs::OsRng as rand_core::RngCore>::fill_bytes",
+            "<rand::rngs::StdRng as rand_core::SeedableRng>::from_os_rng",
+        ] {
+            assert_eq!(
+                effects::classify_callee(ambient_rng, CallKind::Direct, false),
+                effects::EFF_ENV,
+                "{ambient_rng} must carry EFF_ENV (#259)"
+            );
+            assert!(
+                startup::is_ambient_authority(ambient_rng),
+                "{ambient_rng} must be ambient (#259)"
+            );
+            assert!(startup::suggest_capability_for(ambient_rng).contains("Entropy"));
+        }
+        for pure_rng in [
+            "getrandom::error::Error::raw_os_error",
+            "rand::rngs::StdRng::seed_from_u64",
+            "rand_chacha::ChaCha8Rng::from_seed",
+        ] {
+            assert_eq!(
+                effects::classify_callee(pure_rng, CallKind::Direct, false),
+                0,
+                "{pure_rng} must stay pure (#259)"
+            );
+            assert!(!startup::is_ambient_authority(pure_rng));
+        }
+
+        // 3. End-to-end workspace check: `#[tauten::startup]` minting `Subprocess::any()` in an
+        //    `effects = []` component passes TAU-E001, while minting outside startup fails TAU-S050,
+        //    and prod test-fake constructors fail TAU-S051.
+        let mut startup_fn = empty_item("app::main", "app");
+        startup_fn.attrs.push("tauten::startup".into());
+        startup_fn.calls.push(CallEdge {
+            callee: "tauten::cap::Subprocess::any".into(),
+            callee_crate: "tauten".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+        startup_fn.calls.push(CallEdge {
+            callee: "tauten::cap::Entropy::system".into(),
+            callee_crate: "tauten".into(),
+            kind: CallKind::Direct,
+            is_dyn_dispatch: false,
+            is_unsafe: false,
+            from_macro_expansion: false,
+            span: SourceSpan::default(),
+        });
+
+        let mut sneaky_mint = empty_item("app::worker::mint_bad", "app::worker");
+        for callee in [
+            "tauten::cap::Entropy::system",
+            "tauten::cap::Environment::snapshot",
+            "tauten::cap::Identity::system",
+            "tauten::cap::Entropy::seeded",
+            "tauten::cap::Environment::from_pairs",
+            "tauten::cap::Identity::fake_unix",
+        ] {
+            sneaky_mint.calls.push(CallEdge {
+                callee: callee.into(),
+                callee_crate: "tauten".into(),
+                kind: CallKind::Direct,
+                is_dyn_dispatch: false,
+                is_unsafe: false,
+                from_macro_expansion: false,
+                span: SourceSpan::default(),
+            });
+        }
+
+        let crates = vec![CrateFacts {
+            format_version: FORMAT_VERSION,
+            crate_name: "app".into(),
+            unit_kind: "lib".into(),
+            rustc_version: "test".into(),
+            items: vec![startup_fn, sneaky_mint],
+            adts: vec![],
+            files: vec![],
+        }];
+        let cfg: V2Config = toml::from_str(
+            r#"
+            [components.entry]
+            match = ["app"]
+            effects = []
+
+            [components.worker]
+            match = ["app::worker"]
+            effects = ["env"]
+            "#,
+        )
+        .unwrap();
+        let rep = analyze_workspace(&crates, &cfg, None);
+        assert!(
+            !rep.diagnostics
+                .iter()
+                .any(|d| d.rule == "TAU-E001" && d.item == "app::main"),
+            "minting Subprocess::any + Entropy::system in startup must not charge process/env: {:?}",
+            rep.diagnostics
+        );
+        let s050_cnt = rep
+            .diagnostics
+            .iter()
+            .filter(|d| d.rule == "TAU-S050" && d.item == "app::worker::mint_bad")
+            .count();
+        let s051_cnt = rep
+            .diagnostics
+            .iter()
+            .filter(|d| d.rule == "TAU-S051" && d.item == "app::worker::mint_bad")
+            .count();
+        assert_eq!(
+            s050_cnt, 3,
+            "expected 3 TAU-S050 minters: {:?}",
+            rep.diagnostics
+        );
+        assert_eq!(
+            s051_cnt, 3,
+            "expected 3 TAU-S051 test fakes: {:?}",
+            rep.diagnostics
+        );
+    }
 }

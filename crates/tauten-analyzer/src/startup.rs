@@ -21,9 +21,9 @@ use tauten_facts::{CrateFacts, SourceSpan};
 
 use crate::config::V2Config;
 use crate::effects::{
-    is_open_fs_handle_op, is_path_io_method, is_pure_fs_value_or_builder, is_pure_net_value_type,
-    is_pure_syscall_crate_value, is_readonly_process_identity_method, match_extern_rule,
-    strip_inherent_impl_wrapper,
+    is_ambient_rng_callee, is_open_fs_handle_op, is_path_io_method, is_pure_fs_value_or_builder,
+    is_pure_net_value_type, is_pure_syscall_crate_value, is_readonly_process_identity_method,
+    match_extern_rule, strip_inherent_impl_wrapper,
 };
 use crate::{ClaimBasis, Diagnostic, Severity};
 
@@ -34,6 +34,10 @@ const TEST_MOCK_PATTERNS: &[&str] = &[
     "::FakeClock::",
     "::FakeEnv::",
     "::Env::from_pairs",
+    "::Environment::from_pairs",
+    "::Entropy::seeded",
+    "::DeterministicEntropy::",
+    "::Identity::fake_unix",
     "::InMemoryFs::",
     "::ReadStream::from_bytes",
     "::test_support::",
@@ -53,6 +57,9 @@ const CAPABILITY_MINTERS: &[&str] = &[
     "tauten::cap::MonotonicClock::system",
     "tauten::cap::Subprocess::allow",
     "tauten::cap::Subprocess::any",
+    "tauten::cap::Entropy::system",
+    "tauten::cap::Environment::snapshot",
+    "tauten::cap::Identity::system",
     "tauten::Authority::acquire",
     "::ReadDir::open",
     "::ReadStream::open",
@@ -65,6 +72,9 @@ const CAPABILITY_MINTERS: &[&str] = &[
     "::MonotonicClock::system",
     "::Subprocess::allow",
     "::Subprocess::any",
+    "::Entropy::system",
+    "::Environment::snapshot",
+    "::Identity::system",
     "::Authority::acquire",
 ];
 
@@ -328,6 +338,7 @@ pub fn is_ambient_authority(callee: &str) -> bool {
     if is_path_io_method(callee)
         || is_ambient_std_os_call(callee)
         || is_ambient_syscall_crate_call(callee)
+        || is_ambient_rng_callee(callee)
     {
         return true;
     }
@@ -353,12 +364,15 @@ pub fn suggest_capability_for(callee: &str) -> &'static str {
     if callee == "rustix::fs::at_absolute_path" {
         return "pass a relative path under the held directory descriptor instead of an absolute `/...` path";
     }
+    if is_ambient_rng_callee(callee) || callee.starts_with("rustix::rand::") {
+        return "tauten::cap::Entropy (minted via Entropy::system() in #[tauten::startup])";
+    }
     let method = callee.rsplit("::").next().unwrap_or(callee);
     if is_readonly_process_identity_method(method)
         || callee == "std::os::unix::process::parent_id"
         || callee == "std::process::id"
     {
-        return "read process/user identity once in `#[tauten::startup]` and pass typed values";
+        return "tauten::cap::Identity (minted via Identity::system() in #[tauten::startup])";
     }
     if is_path_io_method(callee) {
         "tauten::cap::ReadDir (exists/metadata/resolve)"
@@ -412,10 +426,12 @@ pub fn suggest_capability_for(callee: &str) -> &'static str {
         || callee.starts_with("std::os::unix::process::")
     {
         "tauten::cap::Subprocess (or read process info in #[tauten::startup])"
+    } else if callee.starts_with("std::env::var") || callee.starts_with("std::env::vars") {
+        "tauten::cap::Environment::snapshot() minted in `#[tauten::startup]`"
     } else if callee.starts_with("std::env::") {
-        "read config/env once in `#[tauten::startup]` and pass typed values"
+        "read config/env once in `#[tauten::startup]` (or `tauten::cap::Environment::snapshot()`)"
     } else {
-        "tauten::cap::{ReadDir, ReadStream, WriteDir, HttpEndpoint, WallClock, Subprocess}"
+        "tauten::cap::{ReadDir, ReadStream, WriteDir, HttpEndpoint, WallClock, Subprocess, Entropy, Environment, Identity}"
     }
 }
 

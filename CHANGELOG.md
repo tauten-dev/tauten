@@ -1,5 +1,44 @@
 # Changelog
 
+## 2.6.0 — 2026-12-31
+
+Pure capability constructor effects, startup-minted kernel `Entropy`, and `Environment`/`Identity` capabilities with `#![forbid(unsafe_code)]` on `crates/tauten` (Closes #264, #259, #260):
+
+- **Separate capability minting from capability usage in `TAU-E001`** (#264):
+  - Pure zero-syscall constructors (`Subprocess::{any, allow}`, `WallClock::system`,
+    `MonotonicClock::system`, `HttpEndpoint::new`, `Entropy::system`,
+    `Identity::system`) and pure in-memory accessors (`Subprocess::is_allowed`,
+    `ReadDir::root`, `WriteDir::root`, `WriteDir::as_read_dir`,
+    `StagedWrite::target`, `ReadStream::label`, `HttpEndpoint::{origin, redirect_policy}`,
+    `Environment::{var, var_str, iter, len, is_empty}`) now carry `0` effect in
+    `TAU-E001` so startup wiring is never falsely charged with effects it only
+    mints and hands off.
+  - `TAU-S050` continues to enforce that minters are called only inside
+    `#[tauten::startup]`, and all capability usage methods + closure capture
+    tracking keep their effects.
+- **Startup-minted kernel randomness `tauten::cap::Entropy`** (#259):
+  - Added `Entropy` (`Copy + Clone + Send + Sync + Debug`, `const fn system()`,
+    `fill(&mut [u8]) -> Result<(), CapError>`, `u64() -> Result<u64, CapError>`)
+    backed by `getrandom 0.4` (zero `unsafe` in `tauten`, static-musl native,
+    retries `EINTR` and short reads, never panics), classified under `EFF_ENV`.
+  - Added test-only `Entropy::seeded(seed)` (same type in prod and tests,
+    banned in prod by `TAU-S051`) and zero-heap `cap::testing::DeterministicEntropy`.
+  - Extended `effects.rs` and `startup.rs` `strict_ambient` to cover
+    `getrandom::*` (excluding `Error`), `rand::{rng, thread_rng, random*, fill}`,
+    `OsRng`/`ThreadRng`, and `SeedableRng::{from_os_rng, try_from_os_rng, from_entropy}`
+    while keeping deterministic seeded PRNGs pure.
+- **Startup-minted `tauten::cap::Environment` & `tauten::cap::Identity`** (#260):
+  - Added `Environment` (`Clone + Send + Sync + PartialEq + Eq`, deduplicated
+    sorted `Arc<[(OsString, OsString)]>`, non-UTF-8 safe, redacted `Debug`
+    printing keys only — never values, `snapshot()`, `var`, `var_str`, `iter`,
+    `len`, `is_empty`, and test-only `Environment::from_pairs`). Reading or
+    capturing `&Environment` in closures is `0`-effect so pure components can
+    accept snapshots directly.
+  - Added `Identity` (`Copy + Clone + Send + Sync + Debug`, `const fn system()`,
+    `pid()`, and Unix `parent_pid`, `uid`, `effective_uid`, `gid`,
+    `effective_gid` via safe `rustix` `process` feature, plus test-only
+    `Identity::fake_unix`), enabling `#![forbid(unsafe_code)]` on `crates/tauten`.
+
 ## 2.5.0 — 2026-12-31
 
 Permission-preserving staged writes, `<impl T>` value-type normalization, descriptor-relative `*at` vs. `CWD`/absolute-path ambient detection, and read-only process identity under `env` (Closes #257, #258):

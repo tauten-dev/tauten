@@ -8,10 +8,17 @@ Order within a milestone is by return on investment: projects helped × strength
 
 **Released:** 0.3.0 on 2026-11-29 ([changelog](../CHANGELOG.md), [STATUS](STATUS.md)), after 0.2.1 (2026-11-28) and 0.2.2 (2026-11-29). Subsequent releases through `0.10.x` / `0.11.0` are recorded in [CHANGELOG.md](../CHANGELOG.md).
 
-## Completed: `2.2.0`–`2.5.0` Guided Adoption & Adopter Hardening (2026-12-30–2026-12-31)
+## Active Plan: `2.7.0`–`2.8.0` (Curated 2026-12-31 via Carbon Triage)
 
-> Accepted under owner delegation following Carbon's 7-repo empirical critique and real 2.2–2.4 adopter burn-downs.
-> Accepted RFCs: [guided adoption, ratchets, and Lean contracts](rfcs/2026-12-30-guided-adoption-ratchets-and-lean-contracts.md), [cap, durable, and ratchet hardening](rfcs/2026-12-30-cap-durable-and-ratchet-hardening.md), [symlink confinement, ReadStream, and extern effects](rfcs/2026-12-30-symlink-confinement-read-stream-and-extern-effects.md), [staged permissions and descriptor `*at` calls](rfcs/2026-12-31-staged-permissions-and-descriptor-at-calls.md).
+| Milestone | Goal | Issues |
+|---|---|---|
+| [2.7.0](https://github.com/tauten-dev/tauten/milestone/35) | **Closed third-party dependency lists & compiled Rust Aeneas splitter:** Lean-proved `id_in_list`/`ext_dep_permitted` in `tauten-analyzer-kernel` + `external_deps` / `[dependencies_policy]` (`TAU-M004`/`M005`), and compiled Rust `cargo tauten proofs extract` / `split-lean` retiring Gripsack & Writfold `split.py` forks | [#262](https://github.com/tauten-dev/tauten/issues/262), [#263](https://github.com/tauten-dev/tauten/issues/263) |
+| [2.8.0](https://github.com/tauten-dev/tauten/milestone/36) | **Descriptor-held Unix directory capabilities (dedicated RFC first):** `ReadDirFd`/`WriteDirFd` with single-component `EntryName`, raw OS `errno` preservation, `O_PATH` traversal, and Linux `openat2`/`renameat2` | [#261](https://github.com/tauten-dev/tauten/issues/261) |
+
+## Completed: `2.2.0`–`2.6.0` Guided Adoption & Adopter Hardening (2026-12-30–2026-12-31)
+
+> Accepted under owner delegation following Carbon's 7-repo empirical critique and real 2.2–2.5 adopter burn-downs.
+> Accepted RFCs: [guided adoption, ratchets, and Lean contracts](rfcs/2026-12-30-guided-adoption-ratchets-and-lean-contracts.md), [cap, durable, and ratchet hardening](rfcs/2026-12-30-cap-durable-and-ratchet-hardening.md), [symlink confinement, ReadStream, and extern effects](rfcs/2026-12-30-symlink-confinement-read-stream-and-extern-effects.md), [staged permissions and descriptor `*at` calls](rfcs/2026-12-31-staged-permissions-and-descriptor-at-calls.md), [entropy, environment, identity, and constructor effects](rfcs/2026-12-31-entropy-environment-identity-and-constructor-effects.md).
 
 | Milestone | Goal | Issues |
 |---|---|---|
@@ -19,6 +26,7 @@ Order within a milestone is by return on investment: projects helped × strength
 | [2.3.0](https://github.com/tauten-dev/tauten/milestone/31) | **Adopter hardening from 2.2 burn-downs:** truly atomic `WriteDir::write` + `PublishStorage` + bounded reads/staged batch commits, `Subprocess::command`/`any`, coherent `Path` I/O vs. open-handle `File`/`Metadata` ambient checks, Lean-backed shrink-only `--write-ratchet` guard (`--allow-increase`), and tightened/auditable `advise` (`[advise.accepted]`) | [#247](https://github.com/tauten-dev/tauten/issues/247), [#248](https://github.com/tauten-dev/tauten/issues/248), [#249](https://github.com/tauten-dev/tauten/issues/249), [#250](https://github.com/tauten-dev/tauten/issues/250), [#251](https://github.com/tauten-dev/tauten/issues/251), [#252](https://github.com/tauten-dev/tauten/issues/252), [#253](https://github.com/tauten-dev/tauten/issues/253), [#254](https://github.com/tauten-dev/tauten/issues/254) |
 | [2.4.0](https://github.com/tauten-dev/tauten/milestone/32) | **Symlink-safe `cap` confinement, `ReadStream`, & `[effects.extern]` soundness:** parent-confined final-entry symlink replacement + `WriteDir::remove_file`, startup-only `ReadStream` (`-`, `/dev/stdin`, `/dev/fd/N`, FIFOs), trait-impl normalization + `rustix`/`nix`/`std::os`/`InlineAsm` effects, `[effects.extern]` + `TAU-E003` + `unmodeled_external_in_pure`, and `ADV-PURE-LEAN` interior-mutability filter | [#255](https://github.com/tauten-dev/tauten/issues/255), [#256](https://github.com/tauten-dev/tauten/issues/256) |
 | [2.5.0](https://github.com/tauten-dev/tauten/milestone/33) | **Staged permissions & descriptor `*at` classification:** preserve permissions on existing regular files in `WriteDir::stage` + `stage_with_permissions` + `StagedWrite::set_permissions`, global `<impl T>` value-type normalization (`FileType::is_file`, `XattrFlags::empty`), held-fd `*at` vs. ambient `CWD`/abs-path detection, and read-only process identity under `env` | [#257](https://github.com/tauten-dev/tauten/issues/257), [#258](https://github.com/tauten-dev/tauten/issues/258) |
+| [2.6.0](https://github.com/tauten-dev/tauten/milestone/34) | **Core startup capabilities & pure constructor effects:** `0`-effect pure constructors/accessors in `TAU-E001`, startup-minted `Entropy` (`getrandom 0.4` + ambient RNG catalog), redacted non-UTF-8 `Environment`, safe `rustix` `Identity`, and `#![forbid(unsafe_code)]` on `crates/tauten` | [#264](https://github.com/tauten-dev/tauten/issues/264), [#259](https://github.com/tauten-dev/tauten/issues/259), [#260](https://github.com/tauten-dev/tauten/issues/260) |
 
 ## Completed: `0.12.0` Quick Wins & Clean-Slate `2.0`–`2.1.0` (2026-12-28 Reset)
 

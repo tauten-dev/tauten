@@ -27,7 +27,7 @@ fn init_agent_guide_startup_ratchet_and_advise_end_to_end() {
         .expect("spawn init --agent-guide");
     assert!(guide.status.success());
     let guide_txt = String::from_utf8_lossy(&guide.stdout);
-    assert!(guide_txt.contains("Tauten 2.4 Agent Trigger Table"));
+    assert!(guide_txt.contains("Tauten 2.6 Agent Trigger Table"));
     assert!(guide_txt.contains("tauten::cap::"));
     assert!(guide_txt.contains("#[tauten::refined"));
 

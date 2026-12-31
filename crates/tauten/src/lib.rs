@@ -12,6 +12,8 @@
 //! - Proc-macros: [`refined`], [`requires`], [`ensures`], [`Marked`],
 //!   [`startup`], [`must_finish`], [`non_suspendable`], [`persisted`], [`pure`] (`#215`).
 
+#![forbid(unsafe_code)]
+
 extern crate self as tauten;
 
 pub mod brand;

@@ -15,13 +15,14 @@
 //! - [`testing`]: deterministic fakes (`ManualClock`, `FakeEnv`) gated behind
 //!   `#[cfg(any(test, feature = "test-support"))]` (`Sovel A50`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -1163,6 +1164,320 @@ impl Subprocess {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+fn splitmix64_next(state: &AtomicU64) -> u64 {
+    let prev = state.fetch_add(0x9e37_79b9_7f4a_7c15, Ordering::Relaxed);
+    let mut z = prev.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
+
+#[cfg(any(test, feature = "test-support"))]
+fn fill_from_splitmix64(state: &AtomicU64, mut buf: &mut [u8]) {
+    while !buf.is_empty() {
+        let word = splitmix64_next(state).to_le_bytes();
+        let n = buf.len().min(word.len());
+        buf[..n].copy_from_slice(&word[..n]);
+        buf = &mut buf[n..];
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+#[derive(Clone, Copy)]
+enum EntropyInner {
+    System,
+    Seeded(&'static AtomicU64),
+}
+
+/// Kernel random-bytes capability (`#259`).
+///
+/// Intended to be minted once in `#[tauten::startup]` via [`Entropy::system`]
+/// (zero-syscall constructor; `TAU-S050` forbids minting outside startup).
+/// Calling [`Entropy::fill`] / [`Entropy::u64`] retries `EINTR` and short reads
+/// via `getrandom`, builds for static musl, and never panics.
+#[derive(Clone, Copy)]
+pub struct Entropy {
+    #[cfg(not(any(test, feature = "test-support")))]
+    _private: (),
+    #[cfg(any(test, feature = "test-support"))]
+    inner: EntropyInner,
+}
+
+impl fmt::Debug for Entropy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Entropy").finish_non_exhaustive()
+    }
+}
+
+impl Entropy {
+    /// Mint a kernel entropy capability. Intended for `#[tauten::startup]`.
+    pub const fn system() -> Self {
+        #[cfg(not(any(test, feature = "test-support")))]
+        {
+            Self { _private: () }
+        }
+        #[cfg(any(test, feature = "test-support"))]
+        {
+            Self {
+                inner: EntropyInner::System,
+            }
+        }
+    }
+
+    /// Deterministic seeded [`Entropy`] for tests only (`TAU-S051` bans this in
+    /// non-test production code). Allows code under test to accept a single
+    /// `Entropy` type in both production and tests (`#259`).
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn seeded(seed: u64) -> Self {
+        let state = Box::leak(Box::new(AtomicU64::new(seed)));
+        Self {
+            inner: EntropyInner::Seeded(state),
+        }
+    }
+
+    /// Fill all of `buf` with kernel random bytes, or return an error.
+    /// A short fill is never reported as success (`#259`).
+    pub fn fill(&self, buf: &mut [u8]) -> Result<(), CapError> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let EntropyInner::Seeded(state) = self.inner {
+            fill_from_splitmix64(state, buf);
+            return Ok(());
+        }
+        getrandom::fill(buf).map_err(|err| {
+            let io_err = io::Error::from(err);
+            CapError::Io {
+                kind: io_err.kind(),
+                message: err.to_string(),
+            }
+        })
+    }
+
+    /// Draw a random `u64` from the kernel entropy source (`#259`).
+    pub fn u64(&self) -> Result<u64, CapError> {
+        let mut bytes = [0u8; 8];
+        self.fill(&mut bytes)?;
+        Ok(u64::from_le_bytes(bytes))
+    }
+}
+
+/// Immutable, startup-captured snapshot of the process environment (`#260`).
+///
+/// Cheap to clone (`Arc` slice), preserves arbitrary non-UTF-8 variable names
+/// and values, and **redacts all values in [`fmt::Debug`]** so secrets/tokens
+/// are never leaked in logs. Reading from a held `Environment` is effect-free
+/// (`0` effects in `TAU-E001`), so pure components may accept and capture `&Environment`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Environment {
+    vars: Arc<[(OsString, OsString)]>,
+}
+
+impl fmt::Debug for Environment {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let keys: Vec<&OsStr> = self.vars.iter().map(|(k, _)| k.as_os_str()).collect();
+        f.debug_struct("Environment")
+            .field("keys", &keys)
+            .field("values", &"<redacted>")
+            .finish()
+    }
+}
+
+impl Environment {
+    /// Capture the current process environment once. Intended for `#[tauten::startup]`.
+    pub fn snapshot() -> Self {
+        Self::from_entries(std::env::vars_os())
+    }
+
+    fn from_entries<I, K, V>(pairs: I) -> Self
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<OsString>,
+        V: Into<OsString>,
+    {
+        let mut map = BTreeMap::new();
+        for (k, v) in pairs {
+            map.insert(k.into(), v.into());
+        }
+        let vec: Vec<(OsString, OsString)> = map.into_iter().collect();
+        Self {
+            vars: Arc::from(vec),
+        }
+    }
+
+    /// Build a deterministic [`Environment`] in tests only (`TAU-S051` bans
+    /// this in non-test production code, `#260`). Accepts `&str` or non-UTF-8 `OsString`.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn from_pairs<I, K, V>(pairs: I) -> Self
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<OsString>,
+        V: Into<OsString>,
+    {
+        Self::from_entries(pairs)
+    }
+
+    /// Look up `name` in the snapshot, preserving non-UTF-8 bytes (`#260`).
+    pub fn var(&self, name: impl AsRef<OsStr>) -> Option<&OsStr> {
+        let needle = name.as_ref();
+        self.vars
+            .binary_search_by(|(k, _)| k.as_os_str().cmp(needle))
+            .ok()
+            .map(|idx| self.vars[idx].1.as_os_str())
+    }
+
+    /// Look up `name` as UTF-8, returning `None` if absent or non-UTF-8 (`#260`).
+    pub fn var_str(&self, name: impl AsRef<OsStr>) -> Option<&str> {
+        self.var(name).and_then(OsStr::to_str)
+    }
+
+    /// Iterate all `(name, value)` entries in deterministic key order.
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&OsStr, &OsStr)> {
+        self.vars
+            .iter()
+            .map(|(k, v)| (k.as_os_str(), v.as_os_str()))
+    }
+
+    /// Number of variables captured in this snapshot.
+    pub fn len(&self) -> usize {
+        self.vars.len()
+    }
+
+    /// Returns `true` if the snapshot contains no variables.
+    pub fn is_empty(&self) -> bool {
+        self.vars.is_empty()
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+#[derive(Debug, Clone, Copy)]
+enum IdentityInner {
+    System,
+    Fake {
+        pid: u32,
+        #[cfg(unix)]
+        parent_pid: u32,
+        #[cfg(unix)]
+        uid: u32,
+        #[cfg(unix)]
+        effective_uid: u32,
+        #[cfg(unix)]
+        gid: u32,
+        #[cfg(unix)]
+        effective_gid: u32,
+    },
+}
+
+/// Read-only process identity capability (`#260`).
+///
+/// Intended to be minted once in `#[tauten::startup]` via [`Identity::system`]
+/// (zero-syscall constructor; `TAU-S050` forbids minting outside startup).
+/// Methods query the OS anew so privilege changes (e.g. `seteuid`) are observed.
+#[derive(Debug, Clone, Copy)]
+pub struct Identity {
+    #[cfg(not(any(test, feature = "test-support")))]
+    _private: (),
+    #[cfg(any(test, feature = "test-support"))]
+    inner: IdentityInner,
+}
+
+impl Identity {
+    /// Mint a process identity capability. Intended for `#[tauten::startup]`.
+    pub const fn system() -> Self {
+        #[cfg(not(any(test, feature = "test-support")))]
+        {
+            Self { _private: () }
+        }
+        #[cfg(any(test, feature = "test-support"))]
+        {
+            Self {
+                inner: IdentityInner::System,
+            }
+        }
+    }
+
+    /// Deterministic fake Unix identity for tests only (`TAU-S051` bans this in
+    /// non-test production code, `#260`).
+    #[cfg(all(unix, any(test, feature = "test-support")))]
+    pub const fn fake_unix(
+        pid: u32,
+        parent_pid: u32,
+        uid: u32,
+        effective_uid: u32,
+        gid: u32,
+        effective_gid: u32,
+    ) -> Self {
+        Self {
+            inner: IdentityInner::Fake {
+                pid,
+                parent_pid,
+                uid,
+                effective_uid,
+                gid,
+                effective_gid,
+            },
+        }
+    }
+
+    /// Current process ID (`getpid`).
+    pub fn pid(&self) -> u32 {
+        #[cfg(any(test, feature = "test-support"))]
+        if let IdentityInner::Fake { pid, .. } = self.inner {
+            return pid;
+        }
+        std::process::id()
+    }
+
+    /// Parent process ID (`getppid`).
+    #[cfg(unix)]
+    pub fn parent_pid(&self) -> u32 {
+        #[cfg(any(test, feature = "test-support"))]
+        if let IdentityInner::Fake { parent_pid, .. } = self.inner {
+            return parent_pid;
+        }
+        std::os::unix::process::parent_id()
+    }
+
+    /// Real user ID (`getuid`).
+    #[cfg(unix)]
+    pub fn uid(&self) -> u32 {
+        #[cfg(any(test, feature = "test-support"))]
+        if let IdentityInner::Fake { uid, .. } = self.inner {
+            return uid;
+        }
+        rustix::process::getuid().as_raw()
+    }
+
+    /// Effective user ID (`geteuid`), queried anew on each call.
+    #[cfg(unix)]
+    pub fn effective_uid(&self) -> u32 {
+        #[cfg(any(test, feature = "test-support"))]
+        if let IdentityInner::Fake { effective_uid, .. } = self.inner {
+            return effective_uid;
+        }
+        rustix::process::geteuid().as_raw()
+    }
+
+    /// Real group ID (`getgid`).
+    #[cfg(unix)]
+    pub fn gid(&self) -> u32 {
+        #[cfg(any(test, feature = "test-support"))]
+        if let IdentityInner::Fake { gid, .. } = self.inner {
+            return gid;
+        }
+        rustix::process::getgid().as_raw()
+    }
+
+    /// Effective group ID (`getegid`), queried anew on each call.
+    #[cfg(unix)]
+    pub fn effective_gid(&self) -> u32 {
+        #[cfg(any(test, feature = "test-support"))]
+        if let IdentityInner::Fake { effective_gid, .. } = self.inner {
+            return effective_gid;
+        }
+        rustix::process::getegid().as_raw()
+    }
+}
+
 /// Deterministic test fakes gated behind `#[cfg(any(test, feature = "test-support"))]`
 /// (`Sovel A50`: impossible to forge in production builds, and additionally
 /// banned in non-test MIR by `TAU-S051`).
@@ -1194,6 +1509,9 @@ pub mod testing {
     }
 
     /// Deterministic in-memory environment table for tests only.
+    ///
+    /// Prefer [`super::Environment::from_pairs`] in new code so production and
+    /// tests accept the same [`super::Environment`] type (`#260`).
     #[derive(Debug, Clone, Default)]
     pub struct FakeEnv {
         vars: BTreeMap<String, String>,
@@ -1216,6 +1534,32 @@ pub mod testing {
 
         pub fn get(&self, key: &str) -> Option<&str> {
             self.vars.get(key).map(String::as_str)
+        }
+    }
+
+    /// Stack-allocated, zero-heap deterministic entropy source for unit and
+    /// property tests (`#259`).
+    #[derive(Debug)]
+    pub struct DeterministicEntropy {
+        state: super::AtomicU64,
+    }
+
+    impl DeterministicEntropy {
+        pub const fn new(seed: u64) -> Self {
+            Self {
+                state: super::AtomicU64::new(seed),
+            }
+        }
+
+        pub fn fill(&self, buf: &mut [u8]) -> Result<(), super::CapError> {
+            super::fill_from_splitmix64(&self.state, buf);
+            Ok(())
+        }
+
+        pub fn u64(&self) -> Result<u64, super::CapError> {
+            let mut bytes = [0u8; 8];
+            self.fill(&mut bytes)?;
+            Ok(u64::from_le_bytes(bytes))
         }
     }
 }
@@ -1605,5 +1949,81 @@ mod tests {
         assert_eq!(tool_mode, 0o755);
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn entropy_environment_and_identity_capabilities_work() {
+        // 1. Entropy: system + seeded + DeterministicEntropy (#259).
+        let sys_ent = Entropy::system();
+        let mut buf = [0u8; 32];
+        sys_ent.fill(&mut buf).unwrap();
+        assert_ne!(buf, [0u8; 32]);
+        let _ = sys_ent.u64().unwrap();
+        // Empty slice succeeds immediately.
+        sys_ent.fill(&mut []).unwrap();
+
+        let e1 = Entropy::seeded(42);
+        let e2 = Entropy::seeded(42);
+        assert_eq!(e1.u64().unwrap(), e2.u64().unwrap());
+
+        let det1 = testing::DeterministicEntropy::new(99);
+        let det2 = testing::DeterministicEntropy::new(99);
+        let mut b1 = [0u8; 20];
+        let mut b2 = [0u8; 20];
+        det1.fill(&mut b1).unwrap();
+        det2.fill(&mut b2).unwrap();
+        assert_eq!(b1, b2);
+
+        // 2. Environment: snapshot, from_pairs, redacted Debug, non-UTF-8 (#260).
+        let snap = Environment::snapshot();
+        let _ = snap.len();
+        let env = Environment::from_pairs([
+            ("API_TOKEN", "super-secret-value-123"),
+            ("MODE", "first"),
+            ("MODE", "second"),
+        ]);
+        assert_eq!(env.len(), 2);
+        assert!(!env.is_empty());
+        assert_eq!(env.var_str("MODE"), Some("second"));
+        assert_eq!(
+            env.var("API_TOKEN"),
+            Some(OsStr::new("super-secret-value-123"))
+        );
+        let dbg = format!("{env:?}");
+        assert!(dbg.contains("API_TOKEN"));
+        assert!(
+            !dbg.contains("super-secret-value-123"),
+            "Environment Debug must never print values: {dbg}"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStringExt as _;
+            let raw_k = OsString::from_vec(vec![b'K', 0xff]);
+            let raw_v = OsString::from_vec(vec![b'V', 0xfe]);
+            let non_utf8 = Environment::from_pairs([(raw_k.clone(), raw_v.clone())]);
+            assert_eq!(non_utf8.var(&raw_k), Some(raw_v.as_os_str()));
+            assert_eq!(non_utf8.var_str(&raw_k), None);
+        }
+
+        // 3. Identity: system + fake_unix (#260).
+        let id = Identity::system();
+        assert_eq!(id.pid(), std::process::id());
+        #[cfg(unix)]
+        {
+            let _ = (
+                id.parent_pid(),
+                id.uid(),
+                id.effective_uid(),
+                id.gid(),
+                id.effective_gid(),
+            );
+            let fake = Identity::fake_unix(123, 1, 1000, 0, 1000, 0);
+            assert_eq!(fake.pid(), 123);
+            assert_eq!(fake.parent_pid(), 1);
+            assert_eq!(fake.uid(), 1000);
+            assert_eq!(fake.effective_uid(), 0);
+            assert_eq!(fake.gid(), 1000);
+            assert_eq!(fake.effective_gid(), 0);
+        }
     }
 }
