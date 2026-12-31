@@ -21,6 +21,8 @@ use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs::File;
 use std::io;
+#[cfg(target_os = "linux")]
+use std::os::fd::AsRawFd as _;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
 use std::path::{Component, Path, PathBuf};
@@ -368,6 +370,20 @@ fn parse_rel_components(rel: &Path) -> Result<Vec<EntryName>, DirFdError> {
     Ok(parts)
 }
 
+/// Validate a relative path for explicit symlink-following operations (`#270`):
+/// rejects empty paths and absolute paths (leading `/` would make `openat`
+/// ignore the held directory descriptor). Relative `..` segments are permitted
+/// here because symlink-following traversal explicitly allows crossing links.
+fn validate_following_rel(rel: &Path) -> Result<&Path, DirFdError> {
+    if rel.as_os_str().is_empty() {
+        return Err(DirFdError::InvalidEntryName("path is empty".into()));
+    }
+    if rel.is_absolute() {
+        return Err(DirFdError::PathEscape(rel.display().to_string()));
+    }
+    Ok(rel)
+}
+
 /// Descriptor-held read-only Unix directory capability (`#261`).
 ///
 /// Root minting via [`ReadDirFd::open`] or [`ReadDirFd::open_search`] is
@@ -454,6 +470,84 @@ impl ReadDirFd {
     /// fails with `EISDIR`) instead of blocking.
     pub fn open_file(&self, name: &EntryName) -> Result<File, DirFdError> {
         self.open_file_with_stat(name).map(|(file, _)| file)
+    }
+
+    /// Open a regular file relative to this held directory, explicitly
+    /// following symbolic links in intermediate and final components (`#270`).
+    ///
+    /// Rejects empty or absolute paths (so `openat` never ignores the held
+    /// descriptor), and verifies `fstat` is a regular file (`EISDIR` for
+    /// directories, `EINVAL` for FIFOs/special files).
+    pub fn open_file_with_stat_following(
+        &self,
+        rel: impl AsRef<Path>,
+    ) -> Result<(File, DirStat), DirFdError> {
+        let rel = validate_following_rel(rel.as_ref())?;
+        let fd = rustix::fs::openat(
+            &self.0,
+            rel,
+            OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            Mode::empty(),
+        )?;
+        let stat = DirStat::from_fd(&fd)?;
+        if stat.is_file {
+            Ok((File::from(fd), stat))
+        } else if stat.is_dir {
+            Err(Errno::ISDIR.into())
+        } else {
+            Err(Errno::INVAL.into())
+        }
+    }
+
+    /// Open a regular file relative to this held directory, explicitly
+    /// following symbolic links (`#270`).
+    pub fn open_file_following(&self, rel: impl AsRef<Path>) -> Result<File, DirFdError> {
+        self.open_file_with_stat_following(rel)
+            .map(|(file, _)| file)
+    }
+
+    /// Open a directory relative to this held directory, explicitly following
+    /// symbolic links (`#270`). On Linux, falls back to `O_PATH` on `EACCES`
+    /// for search-only (`0711`) directories.
+    pub fn open_dir_following(&self, rel: impl AsRef<Path>) -> Result<Self, DirFdError> {
+        let rel = validate_following_rel(rel.as_ref())?;
+        let fd = match rustix::fs::openat(&self.0, rel, DIR_READ_FLAGS, Mode::empty()) {
+            Ok(fd) => fd,
+            #[cfg(target_os = "linux")]
+            Err(Errno::ACCESS) => {
+                rustix::fs::openat(&self.0, rel, DIR_SEARCH_FLAGS, Mode::empty())?
+            }
+            Err(err) => return Err(err.into()),
+        };
+        Ok(Self(Arc::new(fd)))
+    }
+
+    /// `fstatat(2)` a relative path, explicitly following symbolic links (`#270`).
+    pub fn stat_following(&self, rel: impl AsRef<Path>) -> Result<DirStat, DirFdError> {
+        let rel = validate_following_rel(rel.as_ref())?;
+        let st = rustix::fs::statat(&self.0, rel, AtFlags::empty())?;
+        Ok(dir_stat_from_raw(st))
+    }
+
+    /// Resolve a relative path (crossing symbolic links) to the kernel's
+    /// canonical absolute path for the opened object via `/proc/self/fd/<fd>`,
+    /// verifying by `(st_dev, st_ino)` that the resolved path still names the
+    /// exact object opened and returning `ENOENT` if it was removed or
+    /// replaced in between (`#270`).
+    #[cfg(target_os = "linux")]
+    pub fn resolve(&self, rel: impl AsRef<Path>) -> Result<PathBuf, DirFdError> {
+        let rel = validate_following_rel(rel.as_ref())?;
+        let opened =
+            rustix::fs::openat(&self.0, rel, OFlags::PATH | OFlags::CLOEXEC, Mode::empty())?;
+        let held = rustix::fs::fstat(&opened)?;
+        let proc_link = format!("/proc/self/fd/{}", opened.as_raw_fd());
+        let raw_target = rustix::fs::readlink(&proc_link, Vec::new())?;
+        let target = PathBuf::from(OsString::from_vec(raw_target.into_bytes()));
+        let named = rustix::fs::lstat(&target)?;
+        if (named.st_dev, named.st_ino) != (held.st_dev, held.st_ino) {
+            return Err(Errno::NOENT.into());
+        }
+        Ok(target)
     }
 
     /// Open an immediate entry read-only without following symlinks, returning
@@ -615,6 +709,68 @@ impl WriteDirFd {
 
     pub fn open_file(&self, name: &EntryName) -> Result<File, DirFdError> {
         self.0.open_file(name)
+    }
+
+    /// Open a regular file relative to this held directory, explicitly
+    /// following symbolic links (`#270`), returning both the file and its stat.
+    pub fn open_file_with_stat_following(
+        &self,
+        rel: impl AsRef<Path>,
+    ) -> Result<(File, DirStat), DirFdError> {
+        self.0.open_file_with_stat_following(rel)
+    }
+
+    /// Open a regular file relative to this held directory, explicitly
+    /// following symbolic links (`#270`).
+    pub fn open_file_following(&self, rel: impl AsRef<Path>) -> Result<File, DirFdError> {
+        self.0.open_file_following(rel)
+    }
+
+    /// Open a writable directory relative to this held directory, explicitly
+    /// following symbolic links (`#270`).
+    pub fn open_dir_following(&self, rel: impl AsRef<Path>) -> Result<Self, DirFdError> {
+        Ok(Self(self.0.open_dir_following(rel)?))
+    }
+
+    /// `fstatat(2)` a relative path, explicitly following symbolic links (`#270`).
+    pub fn stat_following(&self, rel: impl AsRef<Path>) -> Result<DirStat, DirFdError> {
+        self.0.stat_following(rel)
+    }
+
+    /// Resolve a relative path (crossing symbolic links) to the kernel's
+    /// canonical path for the opened object (`#270`).
+    #[cfg(target_os = "linux")]
+    pub fn resolve(&self, rel: impl AsRef<Path>) -> Result<PathBuf, DirFdError> {
+        self.0.resolve(rel)
+    }
+
+    /// Create a relative directory path and any missing parent directories
+    /// beneath this held directory (`#270`).
+    ///
+    /// Rejects absolute paths and `..` components with [`DirFdError::PathEscape`].
+    /// Existing ancestor directories succeed even when their parent cannot be
+    /// written to (`EROFS`, `EACCES`). Existing non-directory components fail
+    /// with `ENOTDIR`.
+    pub fn create_dir_all(&self, rel: impl AsRef<Path>, mode: u32) -> Result<(), DirFdError> {
+        let parts = parse_rel_components(rel.as_ref())?;
+        let mut made = PathBuf::new();
+        for part in parts {
+            made.push(part.as_os_str());
+            match rustix::fs::mkdirat(&self.0.0, &made, Mode::from_raw_mode(mode)) {
+                Ok(()) => {}
+                Err(Errno::EXIST) => {
+                    if !self.0.stat_following(&made).is_ok_and(|st| st.is_dir) {
+                        return Err(Errno::NOTDIR.into());
+                    }
+                }
+                Err(err) => {
+                    if !self.0.stat_following(&made).is_ok_and(|st| st.is_dir) {
+                        return Err(err.into());
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     pub fn open_file_raw(&self, name: &EntryName) -> Result<OwnedFd, DirFdError> {
@@ -982,6 +1138,117 @@ mod tests {
             let list_err = search_root.read_dir().unwrap_err();
             assert_eq!(list_err.raw_os_error(), Some(Errno::ACCESS.raw_os_error()));
         }
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn following_methods_resolve_and_create_dir_all_handle_symlinks_and_readonly_ancestors() {
+        let base = fresh_dir("following");
+        let wd = WriteDirFd::open(&base).unwrap();
+        let rd = wd.as_read_dir();
+
+        // Build `real/file`, `real/odd (deleted)`, `dir -> real`, `link -> dir/file`, `dangling -> nowhere`.
+        wd.create_dir_all("real", 0o700).unwrap();
+        fs::write(base.join("real/file"), b"hello-link").unwrap();
+        fs::write(base.join("real/odd (deleted)"), b"odd").unwrap();
+        wd.symlink("real", &EntryName::new("dir").unwrap()).unwrap();
+        wd.symlink("dir/file", &EntryName::new("link").unwrap())
+            .unwrap();
+        wd.symlink("nowhere", &EntryName::new("dangling").unwrap())
+            .unwrap();
+
+        // 1. Absolute paths are rejected so `openat` never silently ignores the held root.
+        assert!(matches!(
+            rd.open_file_following("/etc/hosts"),
+            Err(DirFdError::PathEscape(_))
+        ));
+        assert!(matches!(
+            rd.open_dir_following("/tmp"),
+            Err(DirFdError::PathEscape(_))
+        ));
+        assert!(matches!(
+            rd.stat_following("/tmp"),
+            Err(DirFdError::PathEscape(_))
+        ));
+        assert!(matches!(
+            wd.create_dir_all("/tmp/nope", 0o700),
+            Err(DirFdError::PathEscape(_))
+        ));
+        assert!(matches!(
+            wd.create_dir_all("../escape", 0o700),
+            Err(DirFdError::PathEscape(_))
+        ));
+
+        // 2. Explicit `*_following` methods cross symlinks cleanly.
+        let (mut f, st) = rd.open_file_with_stat_following("link").unwrap();
+        assert!(st.is_file && st.len == 10);
+        let mut content = String::new();
+        f.read_to_string(&mut content).unwrap();
+        assert_eq!(content, "hello-link");
+
+        let followed_dir = rd.open_dir_following("dir").unwrap();
+        assert!(
+            followed_dir
+                .lstat(&EntryName::new("file").unwrap())
+                .unwrap()
+                .is_file
+        );
+        assert!(rd.stat_following("dir").unwrap().is_dir);
+        assert!(rd.stat_following("link").unwrap().is_file);
+        assert_eq!(
+            rd.stat_following("dangling").unwrap_err().io_kind(),
+            Some(io::ErrorKind::NotFound)
+        );
+
+        // 3. Linux `resolve` returns canonical path matching `canonicalize` (including `odd (deleted)`).
+        #[cfg(target_os = "linux")]
+        {
+            for rel in [
+                "real/file",
+                "dir/file",
+                "link",
+                "dir/../link",
+                "dir",
+                "real/odd (deleted)",
+            ] {
+                assert_eq!(
+                    rd.resolve(rel).unwrap(),
+                    base.join(rel).canonicalize().unwrap(),
+                    "resolve mismatch for `{rel}`"
+                );
+            }
+            assert_eq!(
+                rd.resolve("dangling").unwrap_err().io_kind(),
+                Some(io::ErrorKind::NotFound)
+            );
+            assert_eq!(
+                rd.resolve("absent").unwrap_err().io_kind(),
+                Some(io::ErrorKind::NotFound)
+            );
+        }
+
+        // 4. `create_dir_all` creates nested dirs, fails with ENOTDIR through a regular file,
+        //    and succeeds when an existing ancestor directory is read-only (0o555, EACCES, #270 #3).
+        wd.create_dir_all("a/b/c", 0o700).unwrap();
+        wd.create_dir_all("a/b/c", 0o700).unwrap();
+        assert!(rd.stat_following("a/b/c").unwrap().is_dir);
+        assert_eq!(
+            wd.create_dir_all("real/file/below", 0o700)
+                .unwrap_err()
+                .raw_os_error(),
+            Some(Errno::NOTDIR.raw_os_error())
+        );
+
+        // Read-only ancestor test: `ro/rw` exists, `ro` is 0o555, `create_dir_all("ro/rw/leaf")` succeeds!
+        wd.create_dir_all("ro/rw", 0o700).unwrap();
+        let ro_dir = wd.open_dir(&EntryName::new("ro").unwrap()).unwrap();
+        ro_dir.set_mode(0o555).unwrap();
+        let ro_res = wd.create_dir_all("ro/rw/leaf", 0o700);
+        // Restore writable mode before asserting/cleaning up so tempdir removal succeeds.
+        ro_dir.set_mode(0o700).unwrap();
+        ro_res.unwrap();
+        assert!(rd.stat_following("ro/rw/leaf").unwrap().is_dir);
 
         let _ = fs::remove_dir_all(&base);
     }

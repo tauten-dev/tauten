@@ -398,7 +398,7 @@ where
 }
 
 fn agent_guide_markdown() -> &'static str {
-    "# Tauten 2.10 Agent Trigger Table\n\
+    "# Tauten 2.11 Agent Trigger Table\n\
 \n\
 When writing or refactoring Rust in this repository, reach for the matching `tauten` primitive instead of plain stdlib patterns:\n\
 \n\
@@ -966,13 +966,25 @@ fn run_proofs_extract(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let charon_status = Command::new("charon")
+    let mut charon_cmd = Command::new("charon");
+    charon_cmd
         .args(["cargo", "--preset=aeneas", "--dest-file"])
         .arg(&llbc_path)
         .args(["--", "--lib"])
         .current_dir(&shadow_crate)
-        .env("CARGO_TARGET_DIR", work.join("target"))
-        .status();
+        .env("CARGO_TARGET_DIR", work.join("target"));
+    // Avoid ~4-minute stalls in `--network none` containers when `charon cargo`
+    // invokes `cargo miri setup` (#269): default `CARGO_NET_OFFLINE=true` unless
+    // the caller explicitly set it.
+    if env::var_os("CARGO_NET_OFFLINE").is_none() {
+        charon_cmd.env("CARGO_NET_OFFLINE", "true");
+        if !json {
+            eprintln!(
+                "tauten proofs extract: running charon offline (CARGO_NET_OFFLINE=true; any `cargo miri setup` / `cfg-if` fallback message below is expected)"
+            );
+        }
+    }
+    let charon_status = charon_cmd.status();
     match charon_status {
         Ok(s) if s.success() => {}
         Ok(s) => {

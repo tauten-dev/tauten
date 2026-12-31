@@ -2454,7 +2454,7 @@ mod tests {
 
             [components.entry]
             match = ["app"]
-            effects = ["fs.read", "fs.write"]
+            effects = ["fs.read"]
 
             [components.fs_worker]
             match = ["app::fs_worker"]
@@ -2468,6 +2468,11 @@ mod tests {
         .unwrap();
 
         let rep = analyze_workspace(&crates, &cfg, None);
+        assert!(
+            !rep.diagnostics.iter().any(|d| d.item == "app::main"),
+            "startup minting WriteDirFd::open must pass under effects = [\"fs.read\"] (#271): {:?}",
+            rep.diagnostics
+        );
         assert!(
             !rep.diagnostics
                 .iter()
@@ -2488,6 +2493,42 @@ mod tests {
                 .any(|d| d.rule == "TAU-E001" && d.item == "app::pure::sneaky"),
             "capturing WriteDirFd in pure component must trigger TAU-E001: {:?}",
             rep.diagnostics
+        );
+        assert_eq!(
+            effects::classify_callee("tauten::dir_fd::WriteDirFd::open", CallKind::Direct, false),
+            effects::EFF_FS_READ
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "tauten::dir_fd::WriteDirFd::open_search",
+                CallKind::Direct,
+                false
+            ),
+            effects::EFF_FS_READ
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "tauten::dir_fd::WriteDirFd::open_file_following",
+                CallKind::Direct,
+                false
+            ),
+            effects::EFF_FS_READ
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "tauten::dir_fd::WriteDirFd::resolve",
+                CallKind::Direct,
+                false
+            ),
+            effects::EFF_FS_READ
+        );
+        assert_eq!(
+            effects::classify_callee(
+                "tauten::dir_fd::WriteDirFd::create_dir_all",
+                CallKind::Direct,
+                false
+            ),
+            effects::EFF_FS_WRITE
         );
         assert_eq!(
             effects::classify_callee("tauten::dir_fd::EntryName::new", CallKind::Direct, false),

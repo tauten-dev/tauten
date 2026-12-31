@@ -917,15 +917,22 @@ fn classify_tauten_cap_callee(callee: &str) -> Option<u32> {
         },
         "WriteDirFd" => match method {
             "as_fd" | "as_read_dir" => Some(0),
-            "open_dir"
+            "open"
+            | "open_search"
+            | "open_dir"
             | "open_dir_rel"
+            | "open_dir_following"
             | "open_file"
             | "open_file_with_stat"
+            | "open_file_following"
+            | "open_file_with_stat_following"
             | "open_file_raw"
             | "stat"
             | "lstat"
+            | "stat_following"
             | "read_link"
-            | "read_dir" => Some(EFF_FS_READ),
+            | "read_dir"
+            | "resolve" => Some(EFF_FS_READ),
             _ => Some(EFF_FS_WRITE),
         },
         "StagedWrite" => match method {

@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.11.0 — 2026-12-31
+
+Offline `charon` default in `proofs extract`, explicit symlink-following / `resolve` / `create_dir_all` on `ReadDirFd`/`WriteDirFd`, and `fs.read`-only effect classification for `WriteDirFd::{open, open_search}` (Closes #269, #270, #271):
+
+- **Offline `charon` by default in `cargo tauten proofs extract` (`#269`)**:
+  - Sets `CARGO_NET_OFFLINE=true` on the `charon` subprocess when the caller has
+    not explicitly set `CARGO_NET_OFFLINE`, eliminating the ~4-minute stall in
+    `--network none` containers when `charon cargo` runs `cargo miri setup` and
+    printing a one-line note explaining that the `cfg-if` fallback message is expected.
+- **Explicit symlink-following, `resolve`, and `create_dir_all` on `ReadDirFd`/`WriteDirFd` (`#270`)**:
+  - Added `open_file_following`, `open_file_with_stat_following`, `open_dir_following`,
+    `stat_following`, and Linux `resolve` (canonical path via `/proc/self/fd/<fd>`
+    verified by `(st_dev, st_ino)` against removal/replacement) on `ReadDirFd`
+    and `WriteDirFd` (all rejecting leading `/` so `openat` never ignores the
+    held descriptor; keeping `#![forbid(unsafe_code)]`).
+  - Added `WriteDirFd::create_dir_all(rel, mode)` supporting read-only/unwritable
+    existing ancestor directories (`EROFS`/`EACCES`) and rejecting `..` / leading `/`.
+- **Classify `WriteDirFd::{open, open_search}` as `fs.read` (`#271`)**:
+  - `WriteDirFd::open` and `WriteDirFd::open_search` only execute read-only
+    `open(2)` (`O_RDONLY | O_DIRECTORY` / `O_PATH`) and now carry `EFF_FS_READ`
+    in `TAU-E001` (matching `WriteDir::open_existing`), while every mutating
+    method and closure capture of `WriteDirFd` retains `EFF_FS_WRITE` and
+    outside-startup calls remain `TAU-S050`.
+
 ## 2.10.0 — 2026-12-31
 
 Partitioned-crate `external_deps` fixes, binary-only package target matching, stale/unmatched `external_deps` checks, `Environment` first-entry-wins parity with `getenv`, and `open_file_with_stat` / `DirStat::from_fd` (Closes #267, #268):
