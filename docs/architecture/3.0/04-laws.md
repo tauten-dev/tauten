@@ -18,13 +18,13 @@ Map: [3.0](../3.0.md). Exact definitions: [wiki page 4](../../wiki/3.0/3.0-04-La
 
 Changes to the draft spine:
 
-1. **Strength is a partial order of coverage and assumptions**, not the chain "sampled, bounded, proved". Measured: the bounded engine reached one step where the sampler ran forty. Five labels: `sampled`, `explored`, `verified` (an SMT verifier on the Rust), `proved` (a proof kernel; the word is reserved for it). `verified` and `proved` are not ordered by the definition, since neither trusted base contains the other; ranking `proved` above is a stated policy.
+1. **Strength is a partial order of coverage and assumptions**, not the chain "sampled, bounded, proved". Measured: the bounded engine reached one step where the sampler ran forty. Four labels: `sampled`, `explored`, `verified` (an SMT verifier on the Rust), `proved` (a proof kernel; the word is reserved for it). `verified` and `proved` are not ordered by the definition, since neither trusted base contains the other; ranking `proved` above is a stated policy.
 2. **Non-vacuity is a statement about the laws**, not about the function: "some law is false of every function that never gives this outcome". Running the function on a case shows only that the function gives it.
-3. **Adequacy is one claim, determination, with several strengths**, and mutation testing is its sampled strength. Proved determination makes mutant runs unnecessary for that function.
+3. **Adequacy is one claim, determination, with several strengths**, and mutation testing is its sampled strength. Determination shown for all inputs makes mutant runs unnecessary for that function.
 4. **Search is outside the gate.** Cases, killing inputs and proofs are found by a command and committed; the gate checks them.
 5. **No preconditions.** The input domain is the parameter types.
 
-On the proposal to treat adequacy as a ladder with proofs at the top: it is right at the top and wrong as a chain. `determined` implies the other two grades. `mutants` and `outcomes` do not imply each other. And "determines" makes sense only for a promise that fixes the answer; for one that allows several answers the grade is relative to a stated observation, and for a step function it does not apply at all and the grade owed is `outcomes` over effect kinds plus `mutants` against the world's claims. Wiki page, 4.4.
+On the proposal to treat adequacy as a ladder with proofs at the top: it is right at the top and wrong as a chain. `determined` implies the other two grades. `mutants` and `outcomes` do not imply each other. And "determines" makes sense only for a promise that fixes the answer; for one that allows several answers the grade is relative to a stated observation, and for a step function it does not apply at all and the grade owed is `outcomes` over the kinds of request plus `mutants` against the world's claims. Wiki page, 4.4.
 
 ## Interface
 
@@ -58,7 +58,7 @@ Commands: `cargo tauten find` searches for cases, witnesses and proofs and write
 
 ## Tested against itself
 
-- The six controls of the tool comparison as an entry corpus: a planted fault in the decision (red); an always-refusing decision (red by a missing case, not by a safety law); a refactoring that keeps behaviour (green, no statement changed); the link between function and statement removed (red: the subject still owes its laws, by derivation); a false world assumption (counted and shown, see part 5); a weakened property (incomparable entry, part 7).
+- The six controls of the bake-off as an entry corpus: a planted fault in the decision (red); an always-refusing decision (red by a missing case, not by a safety law); a refactoring that keeps behaviour (green, no statement changed); the link between function and statement removed (red: the subject still owes its laws, by derivation); a false world assumption (counted and shown, see part 5); a weakened property (incomparable entry, part 7).
 - A law that is always true; a law that calls its function; a case whose function gives another outcome; a witness that no longer kills; a proof of another statement; a proof with an added axiom: each red.
 - The five wrong versions of `propagate` against its law.
 - Join 1: an engine adapter made to read another feature set produces an invalid record.

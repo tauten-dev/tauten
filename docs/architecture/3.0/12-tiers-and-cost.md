@@ -40,7 +40,7 @@ The cache is a directory of records named by key (wiki 12.3). Tier d reads only 
 
 ## Tested against itself
 
-- T1: a corpus green at d must be green at a, b and c.
+- Q1: a corpus green at d must be green at a, b and c.
 - A claim whose engine is made to sleep past the budget: red, "over budget", naming the claim.
 - Cache soundness: change one token in a function at the bottom of a call graph; every record above it must be recomputed. Change a comment; none may be.
 - A tier-b result offered to the release step: refused.
@@ -48,7 +48,7 @@ The cache is a directory of records named by key (wiki 12.3). Tier d reads only 
 
 ## Cost of adequacy
 
-0.x paid 87.7 s per mutant. 3.0 pays: nothing for a function whose laws are proved to determine it (480 of 649 existing decisions in a trial, with no change to any product); one call of the law per mutant for a replayed witness; an engine run only for a mutant with no witness. The search that finds witnesses is outside every tier.
+0.x paid 87.7 s per mutant. 3.0 pays: nothing for a function whose laws are shown, for all inputs, to determine it (480 of 649 existing decisions in a trial, with no change to any product); one call of the law per mutant for a replayed witness; an engine run only for a mutant with no witness. The search that finds witnesses is outside every tier.
 
 ## What is not measured
 

@@ -93,7 +93,7 @@ A shell that sequences effects today is rewritten: each position in a sequence b
 
 - The library kernel for publication, with the mutant that omits the sync of the data: red at a power loss after the rename. The mutants that omit the directory sync and that rename before writing: each red or shown equivalent.
 - The five planted kernel faults and the two planted order faults of the trial, with the order now in the kernel: all seven red by exploring.
-- The planted race of the tool comparison: red with no assumption; with the assumption, counted, and the excluded run recorded.
+- The planted race of the bake-off: red with no assumption; with the assumption, counted, and the excluded run recorded.
 - A kernel that does nothing: red by progress. A kernel that cannot be got going after some pair of crashes: red by progress from that state.
 - A bound of one command, or of one crash: an error.
 - A product function that calls a door; a `main` with a loop or a second effect; a product capability whose `perform` makes two calls in sequence or retries: each red by Rule I.

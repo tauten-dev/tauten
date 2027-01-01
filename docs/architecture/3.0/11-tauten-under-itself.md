@@ -2,7 +2,7 @@
 
 Map: [3.0](../3.0.md). Exact definitions: [wiki page 11](../../wiki/3.0/3.0-11-Tauten-under-itself.md).
 
-**Defined as.** tauten is a product under its own flow: charter, kernels with laws and adequacy, a shell under its own capability rules, a hostile world, and replay on the built `cargo tauten`. It takes no relaxation a product could not take. A release is stable when the previous release accepts the new source, the new tool accepts itself, the two agree claim by claim on tauten and on two adopters, and the entry tests pass. What breaks the circle is ranked by what only each check catches.
+**Defined as.** tauten is a product under its own flow: charter, kernels with laws and adequacy, a shell that only interprets, a hostile world, and replay on the built `cargo tauten`. It takes no relaxation a product could not take. A release is stable when the previous release accepts the new source, the new tool accepts itself, the two agree claim by claim on tauten and on two adopters, and the entry tests pass. What breaks the circle is ranked by what only each check catches.
 
 This part was not in the draft spine as a part; the spine had "self-check" as a line of the engineering frame.
 
@@ -19,9 +19,9 @@ This part was not in the draft spine as a part; the spine had "self-check" as a 
 | manifest comparison | `tauten-ratchet` | empty |
 | derivation of what is owed, the rules | `tauten-rules` | empty |
 | construct kernels (pool, stamp) | `tauten-pool-kernel`, in `tauten` | empty |
-| record and fact decoding, the run plan | `tauten-facts`, `tauten-plan` | empty |
+| record and fact decoding, the run plan | `tauten-facts`, `cargo-tauten` | empty |
 | the library | `tauten` | empty, except the doors and the interpreter, which are the code Rule I permits to perform effects |
-| the command-line program and engine adapters | `cargo-tauten` | empty: the run plan is a kernel that emits requests; `main` makes the capabilities |
+| the command-line program and engine adapters | `cargo-tauten`, `tauten-engines` | empty: the run plan is a kernel that emits requests; `main` makes the capabilities |
 | the reader | `tauten-reader` | relaxation "crate not analysed"; one |
 | procedural macros | `tauten-macros` | not an artifact; its output is checked wherever it is used |
 

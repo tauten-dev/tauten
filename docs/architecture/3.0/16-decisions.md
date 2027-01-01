@@ -28,7 +28,7 @@ The question: the four numbers of [part 12](12-tiers-and-cost.md), as the charte
 
 **Recommendation (not a decision; the owner decides).** 10 s after an edit and 90 s from nothing at every build; 60 s at every test run; 10 min before a merge; 60 min at qualification. Over budget is red.
 
-**The strongest point against.** Two of the figures behind these numbers are estimates, and the one for exhaustive exploration has no measurement at all. Signing now means that the first adopter may be red for cost on its first day, and the remedy then is a weaker bound, which is a loosening. Signing after the world trial would avoid that; it would also leave the agent's loop without a stated limit while 3.0 is being built, which is how 0.x reached 3 h 47 min.
+**The strongest point against.** Five of the figures behind these numbers are estimates (wiki 12.5), and the one for exhaustive exploration is measured on a reduced world only. Signing now means that the first adopter may be red for cost on its first day, and the remedy then is a weaker bound, which is a loosening. Signing after the trial on the full default world would avoid that; it would also leave the agent's loop without a stated limit while 3.0 is being built, which is how 0.x reached 3 h 47 min.
 
 ## 4. What a count above zero does at a release
 

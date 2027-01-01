@@ -12,10 +12,10 @@ Map: [3.0](../3.0.md).
 | **law engines** | adapters that hand each enumerated claim to a sampler, a verifier and a proof kernel, and turn each answer into a record with the claim's id | proptest or bolero; Verus; Lean over the Charon and Aeneas translation |
 | **explorer and replay** | runs the kernel against the capability models under the fixed composition; replays explored runs on the built artifact in a sandbox, in the same run | a sandbox; the sampler's shrinking |
 | **kernels** | the verdict function, effect propagation, manifest comparison, derivation of what is owed: small pure crates, each under its own laws | |
-| **command-line shell** | `cargo tauten …`; plans a run, starts engines, collects records, calls the verdict function | Cargo's metadata and build messages |
+| **command-line program** | `cargo tauten …`: a `main`, and the run plan, a kernel that asks for each engine to be started, takes the records and calls the verdict function | Cargo's metadata and build messages |
 | **build-server job** | runs the base's tool for the comparison and the candidate's for tier d; stores manifests | the owner's build server |
 
-What it is not: a translation of Rust to another language that a person then proves things in by hand. An engine may translate internally; its input is the compiled law and its output is a record. No file in a second language is a source of truth.
+What it is not: a translation of Rust to another language that a person then proves things in by hand. An engine may translate internally; its input is the law in Rust and its output is a record. No file in a second language is a source of truth.
 
 On the question which engine is open: the rule engine is decided (Datalog over facts). Adequacy is not an engine; it is a claim, shown by the same engines as any law. The engines for claims about all inputs have a position since the bake-off: Verus gives `verified` and is the default; the Lean route gives `proved` and is owed only for tauten's own kernels. Accepting that is the owner's decision 1.
 
@@ -67,8 +67,8 @@ The first seven lines contain every function whose error could make a result wro
 |---|---|---|
 | `target/tauten/facts/<unit>.facts` | reader | header, then sorted relations; schema-driven binary |
 | `target/tauten/run/<nonce>/records/*.rec` | engine adapters | one record each; binary; valid only with this run's header |
-| `target/tauten/result.json` | shell | the result of wiki 6.5; schema generated from the types |
-| `target/tauten/manifest.json` | shell | canonical JSON, sorted |
+| `target/tauten/result.json` | `cargo-tauten` | the result of wiki 6.5; schema generated from the types |
+| `target/tauten/manifest.json` | `cargo-tauten` | canonical JSON, sorted |
 | `tauten.toml` | author | relaxations, minimums and bounds, file registrations, tier budgets |
 | `charter.toml` | owner | objectives |
 | witnesses | `cargo tauten find` | Rust constants beside the laws, keyed by body hash |

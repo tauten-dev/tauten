@@ -1,6 +1,6 @@
 # 14 Every known fault of 2.x, and the part that answers it
 
-Map: [3.0](../3.0.md). The list is the one of [#403](https://github.com/tauten-dev/tauten/issues/403), "3.0 entry tests", in its order. It contains every open fault of the milestone "1 · Bedrock: a green result means something".
+Map: [3.0](../3.0.md). The list is the one of [#403](https://github.com/tauten-dev/tauten/issues/403), "3.0 entry tests", in its order, with [#407](https://github.com/tauten-dev/tauten/issues/407) added. It contains every open fault of the milestone "1 · Bedrock: a green result means something".
 
 **I** = the design makes the fault impossible: there is no place for it to occur. **V** = the design makes it visible: it can occur and is then red or counted. The last column is the mechanism, which is what an attack should aim at.
 
@@ -8,7 +8,7 @@ Map: [3.0](../3.0.md). The list is the one of [#403](https://github.com/tauten-d
 
 | Issue | Part | | Mechanism |
 |---|---|---|---|
-| #298 call or type reference lost through a re-export or a name | 1 | I | joins on compiler identity only (I1); an unresolved reference is the error F6 |
+| #298 call or type reference lost through a re-export or a name | 1 | I | joins on compiler identity only (ID1); an unresolved reference is the error F6 |
 | #318 effect through a passed function, trait object, type argument, `Drop`, static initializer | 2 | I | instances; drop calls; `reify`/`indirect`; `static` edges |
 | #276 unknown external crate or function pointer counts as no effect | 2 | I | `unknown` is in no budget |
 | #304 unknown part of a system-call crate, unnamed `std::os` function, unresolved generic call | 2 | I | opaque and uncatalogued is `unknown`; generic calls are resolved per instance |
@@ -77,7 +77,7 @@ Map: [3.0](../3.0.md). The list is the one of [#403](https://github.com/tauten-d
 | #389 a macro drops part of the item | 3 | V | the macro refuses what it does not keep; tested on every item form |
 | #369 arithmetic of a predicate differs between Rust and the statement | 2, 4 | I | one statement, the compiled one; overflow checking on in every build |
 | #368 construction or change around the constructor | 3 | I | closure condition 1 |
-| #379 a crate takes tauten's name | 1, 3 | I | package identity (I2) |
+| #379 a crate takes tauten's name | 1, 3 | I | package identity (ID2) |
 | #273 a stamp accepted by another cell, or after a change | 3 | I | issuer identity in the stamp |
 | #339 a handle accepted by another pool, a clone, a constant pool | 3 | I | issuer identity; no `Clone`; identity 0 excluded |
 | #367 an id accepted by another vector of its brand | 3 | I | the brand token is consumed by one vector |
