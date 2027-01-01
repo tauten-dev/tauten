@@ -1,0 +1,447 @@
+file	command	kind	scope	answer
+Objectives3.als	All_O1_green	check	3	none found
+Objectives3.als	All_O1_strength	check	3	none found
+Objectives3.als	All_O1_left_out	check	3	none found
+Objectives3.als	All_O2_source	check	3	none found
+Objectives3.als	All_O3_run	check	3	none found
+Objectives3.als	All_O3_release	check	3	none found
+Objectives3.als	All_Useful	check	3	none found
+Objectives3.als	All_NoNoise	check	3	none found
+Objectives3.als	Four_O1_green	check	4	none found
+Objectives3.als	Four_O1_strength	check	4	none found
+Objectives3.als	Four_O1_left_out	check	4	none found
+Objectives3.als	Four_O2_source	check	4	none found
+Objectives3.als	Four_O3_run	check	4	none found
+Objectives3.als	Four_O3_release	check	4	none found
+Objectives3.als	Four_Useful	check	4	none found
+Objectives3.als	Four_NoNoise	check	4	none found
+Objectives3.als	Worded_green	check	3	counterexample
+Objectives3.als	Worded_checked	check	3	counterexample
+Objectives3.als	Worded_strength	check	3	counterexample
+Objectives3.als	Worded_source	check	3	counterexample
+Objectives3.als	Reach_green	run	3	instance
+Objectives3.als	Reach_release	run	3	instance
+Objectives3.als	Reach_quiet	run	3	instance
+Objectives3.als	Cheat_DoesNothing__O1_green	run	3	none found
+Objectives3.als	Cheat_DoesNothing__O1_strength	run	3	none found
+Objectives3.als	Cheat_DoesNothing__O1_left_out	run	3	instance
+Objectives3.als	Cheat_DoesNothing__O2_source	run	3	none found
+Objectives3.als	Cheat_DoesNothing__O3_run	run	3	instance
+Objectives3.als	Cheat_DoesNothing__O3_release	run	3	none found
+Objectives3.als	Cheat_DoesNothing__Useful	run	3	instance
+Objectives3.als	Cheat_DoesNothing__NoNoise	run	3	none found
+Objectives3.als	Cheat_AlwaysRed__O1_green	run	3	none found
+Objectives3.als	Cheat_AlwaysRed__O1_strength	run	3	none found
+Objectives3.als	Cheat_AlwaysRed__O1_left_out	run	3	none found
+Objectives3.als	Cheat_AlwaysRed__O2_source	run	3	none found
+Objectives3.als	Cheat_AlwaysRed__O3_run	run	3	none found
+Objectives3.als	Cheat_AlwaysRed__O3_release	run	3	none found
+Objectives3.als	Cheat_AlwaysRed__Useful	run	3	instance
+Objectives3.als	Cheat_AlwaysRed__NoNoise	run	3	none found
+Objectives3.als	Cheat_AlwaysGreen__O1_green	run	3	instance
+Objectives3.als	Cheat_AlwaysGreen__O1_strength	run	3	none found
+Objectives3.als	Cheat_AlwaysGreen__O1_left_out	run	3	instance
+Objectives3.als	Cheat_AlwaysGreen__O2_source	run	3	instance
+Objectives3.als	Cheat_AlwaysGreen__O3_run	run	3	instance
+Objectives3.als	Cheat_AlwaysGreen__O3_release	run	3	instance
+Objectives3.als	Cheat_AlwaysGreen__Useful	run	3	none found
+Objectives3.als	Cheat_AlwaysGreen__NoNoise	run	3	none found
+Objectives3.als	Cheat_AnyRecord__O1_green	run	3	instance
+Objectives3.als	Cheat_AnyRecord__O1_strength	run	3	none found
+Objectives3.als	Cheat_AnyRecord__O1_left_out	run	3	none found
+Objectives3.als	Cheat_AnyRecord__O2_source	run	3	instance
+Objectives3.als	Cheat_AnyRecord__O3_run	run	3	none found
+Objectives3.als	Cheat_AnyRecord__O3_release	run	3	none found
+Objectives3.als	Cheat_AnyRecord__Useful	run	3	none found
+Objectives3.als	Cheat_AnyRecord__NoNoise	run	3	none found
+Objectives3.als	Cheat_CountsAll__O1_green	run	3	none found
+Objectives3.als	Cheat_CountsAll__O1_strength	run	3	none found
+Objectives3.als	Cheat_CountsAll__O1_left_out	run	3	none found
+Objectives3.als	Cheat_CountsAll__O2_source	run	3	none found
+Objectives3.als	Cheat_CountsAll__O3_run	run	3	none found
+Objectives3.als	Cheat_CountsAll__O3_release	run	3	none found
+Objectives3.als	Cheat_CountsAll__Useful	run	3	none found
+Objectives3.als	Cheat_CountsAll__NoNoise	run	3	instance
+Objectives3.als	Cheat_SaysAll__O1_green	run	3	none found
+Objectives3.als	Cheat_SaysAll__O1_strength	run	3	instance
+Objectives3.als	Cheat_SaysAll__O1_left_out	run	3	none found
+Objectives3.als	Cheat_SaysAll__O2_source	run	3	none found
+Objectives3.als	Cheat_SaysAll__O3_run	run	3	none found
+Objectives3.als	Cheat_SaysAll__O3_release	run	3	none found
+Objectives3.als	Cheat_SaysAll__Useful	run	3	none found
+Objectives3.als	Cheat_SaysAll__NoNoise	run	3	none found
+Objectives3.als	Rest_O1_green__EngineRight	run	3	instance
+Objectives3.als	Rest_O1_green__Reader	run	3	instance
+Objectives3.als	Rest_O1_green__GradeMeans	run	3	instance
+Objectives3.als	Rest_O1_green__TieSees	run	3	none found
+Objectives3.als	Rest_O1_green__OneMeaning	run	3	none found
+Objectives3.als	Rest_O1_green__PinIsA3	run	3	instance
+Objectives3.als	Rest_O1_green__History	run	3	none found
+Objectives3.als	Rest_O1_green__Stored	run	3	none found
+Objectives3.als	Rest_O1_green__NoReleaseBetween	run	3	none found
+Objectives3.als	Rest_O1_green__ServerRuns	run	3	none found
+Objectives3.als	Rest_O1_green__NoError	run	3	none found
+Objectives3.als	Rest_O1_green__Concluded	run	3	none found
+Objectives3.als	Rest_O1_green__Agree	run	3	none found
+Objectives3.als	Rest_O1_green__Asked	run	3	instance
+Objectives3.als	Rest_O1_green__NotRefuted	run	3	none found
+Objectives3.als	Rest_O1_green__Meets	run	3	instance
+Objectives3.als	Rest_O1_green__DerivesLaw	run	3	instance
+Objectives3.als	Rest_O1_green__DerivesGrade	run	3	instance
+Objectives3.als	Rest_O1_green__PrintsRelax	run	3	none found
+Objectives3.als	Rest_O1_green__PrintsUntied	run	3	none found
+Objectives3.als	Rest_O1_green__PrintsPlain	run	3	none found
+Objectives3.als	Rest_O1_green__SaysRecords	run	3	none found
+Objectives3.als	Rest_O1_green__CountsPromise	run	3	none found
+Objectives3.als	Rest_O1_green__CountsRelax	run	3	none found
+Objectives3.als	Rest_O1_green__CountsTie	run	3	none found
+Objectives3.als	Rest_O1_green__CountsShown	run	3	none found
+Objectives3.als	Rest_O1_green__CountsPin	run	3	none found
+Objectives3.als	Rest_O1_green__CountsBoth	run	3	none found
+Objectives3.als	Rest_O1_green__GateGreen	run	3	none found
+Objectives3.als	Rest_O1_strength__EngineRight	run	3	instance
+Objectives3.als	Rest_O1_strength__Reader	run	3	none found
+Objectives3.als	Rest_O1_strength__GradeMeans	run	3	none found
+Objectives3.als	Rest_O1_strength__TieSees	run	3	none found
+Objectives3.als	Rest_O1_strength__OneMeaning	run	3	none found
+Objectives3.als	Rest_O1_strength__PinIsA3	run	3	instance
+Objectives3.als	Rest_O1_strength__History	run	3	none found
+Objectives3.als	Rest_O1_strength__Stored	run	3	none found
+Objectives3.als	Rest_O1_strength__NoReleaseBetween	run	3	none found
+Objectives3.als	Rest_O1_strength__ServerRuns	run	3	none found
+Objectives3.als	Rest_O1_strength__NoError	run	3	none found
+Objectives3.als	Rest_O1_strength__Concluded	run	3	none found
+Objectives3.als	Rest_O1_strength__Agree	run	3	none found
+Objectives3.als	Rest_O1_strength__Asked	run	3	none found
+Objectives3.als	Rest_O1_strength__NotRefuted	run	3	none found
+Objectives3.als	Rest_O1_strength__Meets	run	3	none found
+Objectives3.als	Rest_O1_strength__DerivesLaw	run	3	none found
+Objectives3.als	Rest_O1_strength__DerivesGrade	run	3	none found
+Objectives3.als	Rest_O1_strength__PrintsRelax	run	3	none found
+Objectives3.als	Rest_O1_strength__PrintsUntied	run	3	none found
+Objectives3.als	Rest_O1_strength__PrintsPlain	run	3	none found
+Objectives3.als	Rest_O1_strength__SaysRecords	run	3	instance
+Objectives3.als	Rest_O1_strength__CountsPromise	run	3	none found
+Objectives3.als	Rest_O1_strength__CountsRelax	run	3	none found
+Objectives3.als	Rest_O1_strength__CountsTie	run	3	none found
+Objectives3.als	Rest_O1_strength__CountsShown	run	3	none found
+Objectives3.als	Rest_O1_strength__CountsPin	run	3	none found
+Objectives3.als	Rest_O1_strength__CountsBoth	run	3	none found
+Objectives3.als	Rest_O1_strength__GateGreen	run	3	none found
+Objectives3.als	Rest_O1_left_out__EngineRight	run	3	none found
+Objectives3.als	Rest_O1_left_out__Reader	run	3	instance
+Objectives3.als	Rest_O1_left_out__GradeMeans	run	3	none found
+Objectives3.als	Rest_O1_left_out__TieSees	run	3	none found
+Objectives3.als	Rest_O1_left_out__OneMeaning	run	3	none found
+Objectives3.als	Rest_O1_left_out__PinIsA3	run	3	instance
+Objectives3.als	Rest_O1_left_out__History	run	3	none found
+Objectives3.als	Rest_O1_left_out__Stored	run	3	none found
+Objectives3.als	Rest_O1_left_out__NoReleaseBetween	run	3	none found
+Objectives3.als	Rest_O1_left_out__ServerRuns	run	3	none found
+Objectives3.als	Rest_O1_left_out__NoError	run	3	none found
+Objectives3.als	Rest_O1_left_out__Concluded	run	3	none found
+Objectives3.als	Rest_O1_left_out__Agree	run	3	none found
+Objectives3.als	Rest_O1_left_out__Asked	run	3	none found
+Objectives3.als	Rest_O1_left_out__NotRefuted	run	3	none found
+Objectives3.als	Rest_O1_left_out__Meets	run	3	none found
+Objectives3.als	Rest_O1_left_out__DerivesLaw	run	3	none found
+Objectives3.als	Rest_O1_left_out__DerivesGrade	run	3	none found
+Objectives3.als	Rest_O1_left_out__PrintsRelax	run	3	instance
+Objectives3.als	Rest_O1_left_out__PrintsUntied	run	3	instance
+Objectives3.als	Rest_O1_left_out__PrintsPlain	run	3	instance
+Objectives3.als	Rest_O1_left_out__SaysRecords	run	3	none found
+Objectives3.als	Rest_O1_left_out__CountsPromise	run	3	none found
+Objectives3.als	Rest_O1_left_out__CountsRelax	run	3	none found
+Objectives3.als	Rest_O1_left_out__CountsTie	run	3	none found
+Objectives3.als	Rest_O1_left_out__CountsShown	run	3	none found
+Objectives3.als	Rest_O1_left_out__CountsPin	run	3	none found
+Objectives3.als	Rest_O1_left_out__CountsBoth	run	3	none found
+Objectives3.als	Rest_O1_left_out__GateGreen	run	3	none found
+Objectives3.als	Rest_O2_source__EngineRight	run	3	none found
+Objectives3.als	Rest_O2_source__Reader	run	3	none found
+Objectives3.als	Rest_O2_source__GradeMeans	run	3	none found
+Objectives3.als	Rest_O2_source__TieSees	run	3	instance
+Objectives3.als	Rest_O2_source__OneMeaning	run	3	none found
+Objectives3.als	Rest_O2_source__PinIsA3	run	3	instance
+Objectives3.als	Rest_O2_source__History	run	3	none found
+Objectives3.als	Rest_O2_source__Stored	run	3	none found
+Objectives3.als	Rest_O2_source__NoReleaseBetween	run	3	none found
+Objectives3.als	Rest_O2_source__ServerRuns	run	3	none found
+Objectives3.als	Rest_O2_source__NoError	run	3	none found
+Objectives3.als	Rest_O2_source__Concluded	run	3	none found
+Objectives3.als	Rest_O2_source__Agree	run	3	none found
+Objectives3.als	Rest_O2_source__Asked	run	3	none found
+Objectives3.als	Rest_O2_source__NotRefuted	run	3	none found
+Objectives3.als	Rest_O2_source__Meets	run	3	none found
+Objectives3.als	Rest_O2_source__DerivesLaw	run	3	none found
+Objectives3.als	Rest_O2_source__DerivesGrade	run	3	none found
+Objectives3.als	Rest_O2_source__PrintsRelax	run	3	none found
+Objectives3.als	Rest_O2_source__PrintsUntied	run	3	instance
+Objectives3.als	Rest_O2_source__PrintsPlain	run	3	none found
+Objectives3.als	Rest_O2_source__SaysRecords	run	3	none found
+Objectives3.als	Rest_O2_source__CountsPromise	run	3	none found
+Objectives3.als	Rest_O2_source__CountsRelax	run	3	none found
+Objectives3.als	Rest_O2_source__CountsTie	run	3	none found
+Objectives3.als	Rest_O2_source__CountsShown	run	3	none found
+Objectives3.als	Rest_O2_source__CountsPin	run	3	none found
+Objectives3.als	Rest_O2_source__CountsBoth	run	3	none found
+Objectives3.als	Rest_O2_source__GateGreen	run	3	none found
+Objectives3.als	Rest_O3_run__EngineRight	run	3	none found
+Objectives3.als	Rest_O3_run__Reader	run	3	none found
+Objectives3.als	Rest_O3_run__GradeMeans	run	3	none found
+Objectives3.als	Rest_O3_run__TieSees	run	3	none found
+Objectives3.als	Rest_O3_run__OneMeaning	run	3	instance
+Objectives3.als	Rest_O3_run__PinIsA3	run	3	none found
+Objectives3.als	Rest_O3_run__History	run	3	instance
+Objectives3.als	Rest_O3_run__Stored	run	3	instance
+Objectives3.als	Rest_O3_run__NoReleaseBetween	run	3	none found
+Objectives3.als	Rest_O3_run__ServerRuns	run	3	none found
+Objectives3.als	Rest_O3_run__NoError	run	3	none found
+Objectives3.als	Rest_O3_run__Concluded	run	3	none found
+Objectives3.als	Rest_O3_run__Agree	run	3	none found
+Objectives3.als	Rest_O3_run__Asked	run	3	none found
+Objectives3.als	Rest_O3_run__NotRefuted	run	3	none found
+Objectives3.als	Rest_O3_run__Meets	run	3	none found
+Objectives3.als	Rest_O3_run__DerivesLaw	run	3	none found
+Objectives3.als	Rest_O3_run__DerivesGrade	run	3	none found
+Objectives3.als	Rest_O3_run__PrintsRelax	run	3	none found
+Objectives3.als	Rest_O3_run__PrintsUntied	run	3	none found
+Objectives3.als	Rest_O3_run__PrintsPlain	run	3	none found
+Objectives3.als	Rest_O3_run__SaysRecords	run	3	none found
+Objectives3.als	Rest_O3_run__CountsPromise	run	3	instance
+Objectives3.als	Rest_O3_run__CountsRelax	run	3	instance
+Objectives3.als	Rest_O3_run__CountsTie	run	3	instance
+Objectives3.als	Rest_O3_run__CountsShown	run	3	instance
+Objectives3.als	Rest_O3_run__CountsPin	run	3	instance
+Objectives3.als	Rest_O3_run__CountsBoth	run	3	instance
+Objectives3.als	Rest_O3_run__GateGreen	run	3	none found
+Objectives3.als	Rest_O3_release__EngineRight	run	3	none found
+Objectives3.als	Rest_O3_release__Reader	run	3	none found
+Objectives3.als	Rest_O3_release__GradeMeans	run	3	none found
+Objectives3.als	Rest_O3_release__TieSees	run	3	none found
+Objectives3.als	Rest_O3_release__OneMeaning	run	3	instance
+Objectives3.als	Rest_O3_release__PinIsA3	run	3	none found
+Objectives3.als	Rest_O3_release__History	run	3	none found
+Objectives3.als	Rest_O3_release__Stored	run	3	instance
+Objectives3.als	Rest_O3_release__NoReleaseBetween	run	3	instance
+Objectives3.als	Rest_O3_release__ServerRuns	run	3	instance
+Objectives3.als	Rest_O3_release__NoError	run	3	none found
+Objectives3.als	Rest_O3_release__Concluded	run	3	none found
+Objectives3.als	Rest_O3_release__Agree	run	3	none found
+Objectives3.als	Rest_O3_release__Asked	run	3	none found
+Objectives3.als	Rest_O3_release__NotRefuted	run	3	none found
+Objectives3.als	Rest_O3_release__Meets	run	3	none found
+Objectives3.als	Rest_O3_release__DerivesLaw	run	3	none found
+Objectives3.als	Rest_O3_release__DerivesGrade	run	3	none found
+Objectives3.als	Rest_O3_release__PrintsRelax	run	3	none found
+Objectives3.als	Rest_O3_release__PrintsUntied	run	3	none found
+Objectives3.als	Rest_O3_release__PrintsPlain	run	3	none found
+Objectives3.als	Rest_O3_release__SaysRecords	run	3	none found
+Objectives3.als	Rest_O3_release__CountsPromise	run	3	instance
+Objectives3.als	Rest_O3_release__CountsRelax	run	3	instance
+Objectives3.als	Rest_O3_release__CountsTie	run	3	instance
+Objectives3.als	Rest_O3_release__CountsShown	run	3	none found
+Objectives3.als	Rest_O3_release__CountsPin	run	3	instance
+Objectives3.als	Rest_O3_release__CountsBoth	run	3	instance
+Objectives3.als	Rest_O3_release__GateGreen	run	3	instance
+Objectives3.als	Rest_Useful__EngineRight	run	3	none found
+Objectives3.als	Rest_Useful__Reader	run	3	instance
+Objectives3.als	Rest_Useful__GradeMeans	run	3	none found
+Objectives3.als	Rest_Useful__TieSees	run	3	none found
+Objectives3.als	Rest_Useful__OneMeaning	run	3	none found
+Objectives3.als	Rest_Useful__PinIsA3	run	3	instance
+Objectives3.als	Rest_Useful__History	run	3	none found
+Objectives3.als	Rest_Useful__Stored	run	3	none found
+Objectives3.als	Rest_Useful__NoReleaseBetween	run	3	none found
+Objectives3.als	Rest_Useful__ServerRuns	run	3	none found
+Objectives3.als	Rest_Useful__NoError	run	3	none found
+Objectives3.als	Rest_Useful__Concluded	run	3	none found
+Objectives3.als	Rest_Useful__Agree	run	3	none found
+Objectives3.als	Rest_Useful__Asked	run	3	none found
+Objectives3.als	Rest_Useful__NotRefuted	run	3	none found
+Objectives3.als	Rest_Useful__Meets	run	3	none found
+Objectives3.als	Rest_Useful__DerivesLaw	run	3	none found
+Objectives3.als	Rest_Useful__DerivesGrade	run	3	none found
+Objectives3.als	Rest_Useful__PrintsRelax	run	3	none found
+Objectives3.als	Rest_Useful__PrintsUntied	run	3	none found
+Objectives3.als	Rest_Useful__PrintsPlain	run	3	none found
+Objectives3.als	Rest_Useful__SaysRecords	run	3	none found
+Objectives3.als	Rest_Useful__CountsPromise	run	3	none found
+Objectives3.als	Rest_Useful__CountsRelax	run	3	none found
+Objectives3.als	Rest_Useful__CountsTie	run	3	none found
+Objectives3.als	Rest_Useful__CountsShown	run	3	none found
+Objectives3.als	Rest_Useful__CountsPin	run	3	none found
+Objectives3.als	Rest_Useful__CountsBoth	run	3	none found
+Objectives3.als	Rest_Useful__GateGreen	run	3	none found
+Objectives3.als	Rest_NoNoise__EngineRight	run	3	none found
+Objectives3.als	Rest_NoNoise__Reader	run	3	none found
+Objectives3.als	Rest_NoNoise__GradeMeans	run	3	none found
+Objectives3.als	Rest_NoNoise__TieSees	run	3	none found
+Objectives3.als	Rest_NoNoise__OneMeaning	run	3	none found
+Objectives3.als	Rest_NoNoise__PinIsA3	run	3	none found
+Objectives3.als	Rest_NoNoise__History	run	3	instance
+Objectives3.als	Rest_NoNoise__Stored	run	3	instance
+Objectives3.als	Rest_NoNoise__NoReleaseBetween	run	3	none found
+Objectives3.als	Rest_NoNoise__ServerRuns	run	3	none found
+Objectives3.als	Rest_NoNoise__NoError	run	3	none found
+Objectives3.als	Rest_NoNoise__Concluded	run	3	none found
+Objectives3.als	Rest_NoNoise__Agree	run	3	none found
+Objectives3.als	Rest_NoNoise__Asked	run	3	none found
+Objectives3.als	Rest_NoNoise__NotRefuted	run	3	none found
+Objectives3.als	Rest_NoNoise__Meets	run	3	none found
+Objectives3.als	Rest_NoNoise__DerivesLaw	run	3	none found
+Objectives3.als	Rest_NoNoise__DerivesGrade	run	3	none found
+Objectives3.als	Rest_NoNoise__PrintsRelax	run	3	none found
+Objectives3.als	Rest_NoNoise__PrintsUntied	run	3	none found
+Objectives3.als	Rest_NoNoise__PrintsPlain	run	3	none found
+Objectives3.als	Rest_NoNoise__SaysRecords	run	3	none found
+Objectives3.als	Rest_NoNoise__CountsPromise	run	3	none found
+Objectives3.als	Rest_NoNoise__CountsRelax	run	3	none found
+Objectives3.als	Rest_NoNoise__CountsTie	run	3	none found
+Objectives3.als	Rest_NoNoise__CountsShown	run	3	none found
+Objectives3.als	Rest_NoNoise__CountsPin	run	3	none found
+Objectives3.als	Rest_NoNoise__CountsBoth	run	3	none found
+Objectives3.als	Rest_NoNoise__GateGreen	run	3	none found
+World3.als	A_off	run	4 but 3 Commit, 3 Run	instance
+World3.als	A_same_draw	run	4 but 3 Commit, 3 Run	none found
+World3.als	A_ways	check	4 but 3 Commit, 3 Run	none found
+World3.als	A_ledger	run	4 but 3 Commit, 3 Run	instance
+World3.als	A_ledger_same	run	4 but 3 Commit, 3 Run	none found
+World3.als	B_off	run	4 but 3 Commit, 3 Run	instance
+World3.als	B_ways	run	4 but 3 Commit, 3 Run	instance
+World3.als	B_ledger	run	4 but 3 Commit, 3 Run	none found
+World3.als	B_counted_against_the_red_commit	check	4 but 3 Commit, 3 Run	none found
+World3.als	Round_first	run	4 but 4 Commit, 3 Run	instance
+World3.als	Round_without_SameCommit	run	4 but 4 Commit, 3 Run	none found
+World3.als	Round_without_WholePromise	run	4 but 4 Commit, 3 Run	instance
+World3.als	Round_without_AnyBranch	run	4 but 4 Commit, 3 Run	instance
+World3.als	Round_without_FromBase	run	4 but 4 Commit, 3 Run	instance
+World3.als	Round_without_NoVerdictToo	run	4 but 4 Commit, 3 Run	instance
+World3.als	Round_all	check	4 but 4 Commit, 3 Run	none found
+World3.als	Rename	run	4 but 4 Commit, 3 Run	none found
+World3.als	Name_kept_other_law	run	4 but 4 Commit, 3 Run	instance
+World3.als	Name_kept_other_input	run	4 but 4 Commit, 3 Run	instance
+World3.als	Narrowed_by_type	run	4 but 4 Commit, 3 Run	none found
+World3.als	Split	run	4 but 5 Commit, 4 Run	none found
+World3.als	Split_check	check	4 but 5 Commit, 4 Run	none found
+World3.als	Unshown_removed	run	4 but 3 Commit, 3 Run	instance
+World3.als	Mended_law_is_counted	run	4 but 3 Commit, 3 Run	instance
+World3.als	Local_unseen	run	4 but 3 Commit, 3 Run	instance
+World3.als	Local_mutants_killed	run	4 but 3 Commit, 3 Run	instance
+World3.als	Local_determined	run	4 but 3 Commit, 3 Run	instance
+World3.als	Determined_holds_the_code	check	4 but 2 Commit, 1 Run	none found
+World3.als	Gone_means_repaired	check	4 but 4 Commit, 3 Run	none found
+World3.als	Added_without_refutation	run	4 but 3 Commit, 3 Run	instance
+World3.als	Second	run	4 but 4 Commit, 4 Run	instance
+World3.als	Second_settled_elsewhere	run	4 but 4 Commit, 4 Run	instance
+World3.als	Second_comes_back	run	4 but 4 Commit, 4 Run	instance
+World3.als	Second_replay_only	run	4 but 4 Commit, 4 Run	instance
+World3.als	Without_behind	run	4 but 4 Commit, 4 Run	none found
+World3.als	Without_always	run	4 but 4 Commit, 4 Run	none found
+World3.als	Without_ack_only	run	4 but 4 Commit, 4 Run	instance
+World3.als	Third	check	4 but 4 Commit, 4 Run	none found
+World3.als	Unshown_second	run	4 but 4 Commit, 4 Run	instance
+World3.als	Unshown_third	check	4 but 4 Commit, 4 Run	none found
+World3.als	Noise_third	run	4 but 4 Commit, 3 Run	instance
+World3.als	Old_no_noise	check	4 but 4 Commit, 3 Run	none found
+World3.als	Old_quiet	check	4 but 4 Commit, 4 Run	none found
+World3.als	Old_quiet_unshown	check	4 but 4 Commit, 4 Run	none found
+World3.als	Old_noise_left	run	4 but 4 Commit, 3 Run	instance
+World3.als	Read_elsewhere	run	4 but 4 Commit, 4 Run	instance
+World3.als	Read_before_it_came	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth	check	4 but 4 Commit, 4 Run	none found
+World3.als	Fourth_without_SameCommit	run	4 but 4 Commit, 4 Run	none found
+World3.als	Fourth_without_WholePromise	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_AnyBranch	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_FromBase	run	4 but 4 Commit, 4 Run	none found
+World3.als	Fourth_without_NoVerdictToo	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_Unshown	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_Settled	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_AckOnly	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_AckCode	run	4 but 4 Commit, 4 Run	instance
+World3.als	Moved_name_gone	check	4 but 4 Commit, 3 Run	none found
+World3.als	Moved_name_filled	run	4 but 4 Commit, 3 Run	instance
+World3.als	Skip_absent	run	4 but 4 Commit, 3 Run	instance
+World3.als	Fourth_settles	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_mended	run	4 but 4 Commit, 3 Run	instance
+World3.als	Fourth_noise	run	4 but 4 Commit, 3 Run	instance
+World3.als	Fourth_old_noise	check	4 but 4 Commit, 3 Run	none found
+World3.als	Left_error	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_demand	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_concluded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_record	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_conflict	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_removed	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_lowered	run	4 but 4 Commit, 3 Run	none found
+World3.als	Left_refutation	run	4 but 4 Commit, 3 Run	none found
+World3.als	Third_repaired	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_ErrorGone	run	4 but 4 Commit, 3 Run	instance
+World3.als	Keeps_ErrorGone	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_JobConcluded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Keeps_JobConcluded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_RecordAdded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Keeps_RecordAdded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_ConflictGone	run	4 but 4 Commit, 3 Run	instance
+World3.als	Keeps_ConflictGone	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_JobRemoved	run	4 but 4 Commit, 3 Run	instance
+World3.als	Keeps_JobRemoved	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_FirstDemand	run	4 but 4 Commit, 3 Run	none found
+World3.als	Keeps_FirstDemand	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_promise_only	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_task_only	run	4 but 4 Commit, 3 Run	instance
+World3.als	Fifth_drops	check	4 but 4 Commit, 4 Run	none found
+World3.als	Fifth_same	check	4 but 4 Commit, 4 Run	none found
+World3.als	Demand_is_from_nothing	check	4 but 4 Commit, 3 Run	none found
+World3.als	Demand_structural	run	4 but 4 Commit, 3 Run	instance
+World3.als	Behind	run	4 but 4 Commit, 4 Run	instance
+World3.als	Behind_no_merge	run	4 but 4 Commit, 4 Run	instance
+World3.als	Merge_ancestors_only	run	4 but 4 Commit, 4 Run	instance
+World3.als	Merge_listed	run	4 but 4 Commit, 3 Run	instance
+World3.als	Merge_mended	run	4 but 4 Commit, 3 Run	instance
+World3.als	Merge_read_on_one_side	run	4 but 4 Commit, 4 Run	instance
+World3.als	Merge_drops	check	4 but 5 Commit, 4 Run	none found
+World3.als	Alone_ErrorGone	run	4 but 4 Commit, 3 Run	none found
+World3.als	Alone_JobConcluded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Alone_RecordAdded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Alone_ConflictGone	run	4 but 4 Commit, 3 Run	instance
+World3.als	Alone_JobRemoved	run	4 but 4 Commit, 3 Run	instance
+World3.als	Met_and_dropped	run	4 but 4 Commit, 3 Run	instance
+World3.als	Fifth_drops_wider	check	4 but 5 Commit, 5 Run	none found
+World3.als	Fifth_old_drops	check	4 but 5 Commit, 5 Run	none found
+World3.als	Fifth_drops_five	check	5 but 4 Commit, 4 Run	none found
+World3.als	Fifth_old_tasks	check	4 but 5 Commit, 5 Run	none found
+Stages3.als	Circle_self_only	run	4	instance
+Stages3.als	Circle_prev_right	run	4	instance
+Stages3.als	S_repaired	check	4	none found
+Stages3.als	S_as_it_was	check	4	counterexample
+Stages3.als	S_elsewhere	check	4	counterexample
+Stages3.als	No_kind_dropped_unlisted	check	4	none found
+Stages3.als	Full_no_wrong_tool	check	4	counterexample
+Stages3.als	Full_prev_right	check	4	counterexample
+Stages3.als	First_no_wrong_tool	check	4	counterexample
+Stages3.als	Only_B1	run	4	instance
+Stages3.als	Only_B2	run	4	instance
+Stages3.als	Only_B3	run	4	instance
+Stages3.als	Only_B4	run	4	instance
+Stages3.als	Only_B5	run	4	instance
+Stages3.als	Only_Stage0	run	4	instance
+Stages3.als	Only_Metamorphic	run	4	instance
+Stages3.als	Passed_by_listing	run	4	instance
+Stages3.als	Full_Reachable	run	4	instance
+Stages3.als	Nothing_passes_B1	run	4	instance
+Stages3.als	Red_passes_B1	run	4	instance
+Stages3.als	Nothing_passes_B2	run	4	instance
+Stages3.als	Red_passes_B2	run	4	none found
+Stages3.als	Nothing_passes_B3	run	4	none found
+Stages3.als	Red_passes_B3	run	4	none found
+Stages3.als	Nothing_passes_B4	run	4	none found
+Stages3.als	Red_passes_B4	run	4	none found
+Stages3.als	Nothing_passes_B5	run	4	none found
+Stages3.als	Red_passes_B5	run	4	none found
+Steps3.als	Start_when_off	check	3 but 4 Conf, 3 seq	none found
+Steps3.als	W3	check	3 but 5 Conf, 4 seq	none found
+Steps3.als	Quiet_runs_end	check	3 but 4 Conf, 4 seq	counterexample
+Steps3.als	Quiet_runs_end_without_wait	check	3 but 5 Conf, 4 seq	none found
+Steps3.als	Gap_six_rules	run	3 but 5 Conf, 4 seq	instance
+Steps3.als	Gap_one_step	run	3 but 5 Conf, 4 seq	none found
+Steps3.als	A_second_command_after_a_kill	run	3 but 6 Conf, 4 seq	instance
