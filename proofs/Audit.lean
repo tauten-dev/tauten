@@ -9,7 +9,9 @@ Checks:
 1. Every theorem in `V2Proofs.Analyzer`, `V2Proofs.Pool` and `V2Proofs.Stamp` uses ONLY Lean's
    standard three axioms (`propext`, `Classical.choice`, `Quot.sound` — no
    `sorry`, no `bv_decide`, no `native_decide`, no `ofReduceBool`).
-2. Runs `Tauten.Calibrate.runCalibration` across all 20 extracted kernel
+2. Every one of these theorems exists and is named by a claim, every theorem of a claim is
+   among them, and every kernel function has a claim (`#334`).
+3. Runs `Tauten.Calibrate.runCalibration` across all 20 extracted kernel
    functions (14 in `tauten-analyzer-kernel` + 6 in `tauten-pool-kernel`)
    in a single Lean session.
 -/
@@ -122,5 +124,7 @@ private def v2Specs : List ClaimSpec := [
       `V2Proofs.Stamp.stamp_refused_after_change],
     mutants := ["stamp-verify"] },
 ]
+
+run_cmd checkInventory `Extracted auditedTheorems v2Specs
 
 run_cmd runCalibration `Extracted `V2Proofs v2Specs

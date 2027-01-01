@@ -46,7 +46,8 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
   `proofs/V2Proofs/`, and only then is wired into the shell.
 - Every extracted kernel function has a claim in `proofs/Audit.lean` that
   lists its theorems, and every theorem is also in `auditedTheorems` there.
-  Both lists are kept by hand, so add to both. Calibration generates changes
+  Both lists are kept by hand, so add to both; the gate fails if they differ, or if a
+  function has no claim. Calibration generates changes
   to each function inside Lean and fails if a listed theorem survives all of
   them; passing shows that the theorem depends on the function, not that it
   says enough ([#301](https://github.com/tauten-dev/tauten/issues/301)). A theorem outside the lists is never "proved".

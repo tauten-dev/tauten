@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsString;
 use std::fs;
-use std::io::{BufRead, BufReader, Write as _};
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::thread;
@@ -33,6 +33,7 @@ use tauten_analyzer::persisted::{
 };
 use tauten_analyzer::startup::{StartupRatchet, compute_startup_ratchet};
 use tauten_analyzer::{AnalysisReport, ClaimBasis, Diagnostic, Severity, analyze_workspace};
+use tauten_driver::calibration::Calibration;
 use tauten_driver::split_lean::{
     SplitOptions, collect_lean_tree, diff_lean_trees, find_single_lean_file, narrow_imports,
     split_text, write_split_dir,
@@ -1005,6 +1006,28 @@ fn run_split_lean(args: &[String]) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Pass the output of a proof gate on as it comes, so that a long Lean build never appears
+/// to hang (#233), and collect the calibration lines in it.
+fn read_gate_output(
+    pipe: impl std::io::Read,
+    mut live: impl std::io::Write,
+    stream_live: bool,
+) -> std::io::Result<Calibration> {
+    let mut reader = BufReader::new(pipe);
+    let mut seen = Calibration::default();
+    let mut line = Vec::new();
+    while reader.read_until(b'\n', &mut line)? > 0 {
+        // Bytes that are not UTF-8 must not end the reading: a summary may follow.
+        seen.read(&String::from_utf8_lossy(&line));
+        if stream_live {
+            let _ = live.write_all(&line);
+            let _ = live.flush();
+        }
+        line.clear();
+    }
+    Ok(seen)
 }
 
 fn run_proofs_extract(args: &[String]) -> ExitCode {
@@ -2536,8 +2559,6 @@ fn main() -> ExitCode {
             }
             cmd.args(&opts.extra_cargo);
 
-            // Stream stdout/stderr live in non-JSON mode while scanning for
-            // `CALIBRATE_SUMMARY` so long Lean builds never appear hung (#233).
             let mut child = match cmd.spawn() {
                 Ok(c) => c,
                 Err(e) => {
@@ -2546,43 +2567,11 @@ fn main() -> ExitCode {
                 }
             };
             let stream_live = !opts.json;
-            let stdout_pipe = child.stdout.take();
-            let stderr_pipe = child.stderr.take();
-
-            let out_handle = thread::spawn(move || -> Option<String> {
-                let mut cal_line = None;
-                if let Some(pipe) = stdout_pipe {
-                    let reader = BufReader::new(pipe);
-                    for line in reader.lines().map_while(Result::ok) {
-                        if line.contains("CALIBRATE_SUMMARY") {
-                            cal_line = Some(line.trim().to_owned());
-                        }
-                        if stream_live {
-                            let mut out = std::io::stdout().lock();
-                            let _ = writeln!(out, "{line}");
-                            let _ = out.flush();
-                        }
-                    }
-                }
-                cal_line
+            let out_reader = child.stdout.take().map(|pipe| {
+                thread::spawn(move || read_gate_output(pipe, std::io::stdout(), stream_live))
             });
-
-            let err_handle = thread::spawn(move || -> Option<String> {
-                let mut cal_line = None;
-                if let Some(pipe) = stderr_pipe {
-                    let reader = BufReader::new(pipe);
-                    for line in reader.lines().map_while(Result::ok) {
-                        if line.contains("CALIBRATE_SUMMARY") {
-                            cal_line = Some(line.trim().to_owned());
-                        }
-                        if stream_live {
-                            let mut err = std::io::stderr().lock();
-                            let _ = writeln!(err, "{line}");
-                            let _ = err.flush();
-                        }
-                    }
-                }
-                cal_line
+            let err_reader = child.stderr.take().map(|pipe| {
+                thread::spawn(move || read_gate_output(pipe, std::io::stderr(), stream_live))
             });
 
             let status = match child.wait() {
@@ -2595,23 +2584,37 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            let out_cal = out_handle.join().ok().flatten();
-            let err_cal = err_handle.join().ok().flatten();
+            let mut calibration = Calibration::default();
+            let mut problems = Vec::new();
+            for reader in [out_reader, err_reader] {
+                match reader.map(thread::JoinHandle::join) {
+                    Some(Ok(Ok(seen))) => calibration.merge(seen),
+                    _ => problems.push("the output of the script could not be read".to_owned()),
+                }
+            }
             let elapsed_ms = started.elapsed().as_millis();
 
-            let cal_line = out_cal.or(err_cal);
-            let cal_failed = cal_line
-                .as_deref()
-                .is_some_and(|l| !l.contains("failures=0"));
-
-            let ok = status.success() && !cal_failed;
+            // A script that failed has said why itself.
+            if status.success() {
+                problems.extend(calibration.problems());
+            } else {
+                problems.push(format!("{} ended with {status}", script.display()));
+            }
+            let ok = problems.is_empty();
+            if !ok {
+                eprintln!("error: the proof gate does not show that the proofs hold");
+                for problem in &problems {
+                    eprintln!("{problem}");
+                }
+            }
             if opts.json {
                 let payload = serde_json::json!({
                     "ok": ok,
                     "script": script,
                     "elapsed_ms": elapsed_ms,
                     "exit_code": status.code(),
-                    "calibrate_summary": cal_line,
+                    "calibrate_summary": calibration.last_summary(),
+                    "problems": problems,
                 });
                 println!(
                     "{}",

@@ -268,9 +268,13 @@ the version that introduced them.
      `runCalibrationChunks `Extracted [`Writfold, `Calculus] [chunk0, chunk1, ...]`
      to avoid Lean's `maxRecDepth` limit, and optionally fan out across parallel
      processes with `TAUTEN_CALIBRATE_SHARD=0/4` .. `3/4` (`seq 0 3 | xargs -P4 -I{} env TAUTEN_CALIBRATE_SHARD={}/4 lake env lean Audit.lean`).
-3. Run via `cargo tauten proofs` (which executes `proofs/gate.sh` and asserts
-   `CALIBRATE_SUMMARY ... failures=0`).
-4. For pure value-oriented domain modules (`struct`, `enum`, `match`, no `&mut`),
+   - **Complete lists:** `checkInventory `Extracted auditedTheorems specs` fails if the
+     audited theorems, the claims and the extracted functions do not match.
+4. Run via `cargo tauten proofs`, which executes `proofs/gate.sh` and fails unless its output
+   has a `CALIBRATE_SUMMARY` line, and each such line has claims and `failures=0`. If you
+   calibrate in shards, all of them must run in the same gate
+   ([what is refused](RULES.md#when-proofs-refuses)).
+5. For pure value-oriented domain modules (`struct`, `enum`, `match`, no `&mut`),
    try `cargo tauten emit-lean -- -p <your-domain-crate>` to emit bare Lean 4 in
    under 1 second with zero Aeneas/Mathlib boilerplate — or pass
    `--predicates-only` to extract only `#[tauten::refined]` `*_check` and

@@ -530,8 +530,8 @@ Accepts multiple proof libraries (`proofLibs`, e.g. ``[`Writfold, `Calculus]``),
 chunked claim lists (avoiding Lean's `maxRecDepth` on >500-claim suites), and
 optional parallel sharding (`shardIdx`/`shardCount` or `TAUTEN_CALIBRATE_SHARD=k/n`).
 Prints `CALIBRATE_OK`, `CALIBRATE_FAIL`, `CALIBRATE_MUTANT`, and
-`CALIBRATE_SUMMARY` lines, and throws an error if any theorem is vacuous or
-survives all perturbations. -/
+`CALIBRATE_SUMMARY` lines, and throws an error if there is no claim at all, or if
+any theorem is missing, not a theorem, vacuous or survives all perturbations. -/
 def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
     (chunks : List (List ClaimSpec)) (shardIdx : Nat := 0) (shardCount : Nat := 1) :
     CommandElabM Unit := do
@@ -546,6 +546,8 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
       | some (k, n) => pure (k, n)
       | none => pure (0, 1)
   let totalAll := chunks.foldl (fun acc c => acc + c.length) 0
+  if totalAll == 0 then
+    throwError "zero claims: the proof inventory is empty, so there is nothing to calibrate"
   let env ← getEnv
   let idx := buildIndexMulti env extractedLib proofLibs
   let mut tag : Nat := 0
@@ -573,6 +575,10 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
           | failures := failures.push s!"{spec.fn}: theorem {thm} not found"
             claimVacuous := true
             continue
+        unless info matches .thmInfo _ do
+          failures := failures.push s!"{spec.fn}: {thm} is not a theorem"
+          claimVacuous := true
+          continue
         let allowTot := spec.total == some thm || spec.theorems.length > 1
         if let some reason ← liftTermElabM (vacuityError? info.type allowTot) then
           failures := failures.push s!"{spec.fn}: vacuous theorem {thm} ({reason})"
@@ -653,6 +659,43 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
   (← IO.getStdout).flush
   unless failures.isEmpty do
     throwError "in-Lean calibration failed ({failures.size} failure(s)):\n{"\n".intercalate failures.toList}"
+
+/-- The functions at the top level of the extracted crates, `crate.function`, without the
+loop and closure helpers of a function that has a claim. Functions in a module of the
+crate have a longer name and are not among them. -/
+def topLevelFunctions (env : Environment) (extractedLib : Name) (specs : List ClaimSpec) :
+    Array Name := Id.run do
+  let mut out : Array Name := #[]
+  for i in [:env.header.moduleNames.size] do
+    unless extractedLib.isPrefixOf env.header.moduleNames[i]! do continue
+    for decl in env.header.moduleData[i]!.constNames do
+      if decl.getNumParts == 2 && !specs.any (isOwnedHelper ·.fn decl) then
+        if let some (.defnInfo _) := env.find? decl then out := out.push decl
+  return out
+
+/-- Compare the two lists that a project keeps by hand, and both with the extraction (`#334`).
+`audited` are the theorems whose axioms it checks. Throws an error if there is no claim; if an
+audited name is not a theorem or is in no claim; if a theorem of a claim is not audited; or
+if a top-level function of `extractedLib` has no claim. -/
+def checkInventory (extractedLib : Name) (audited : List Name) (specs : List ClaimSpec) :
+    CommandElabM Unit := do
+  if specs.isEmpty then
+    throwError "zero claims: the proof inventory is empty"
+  let env ← getEnv
+  let claimed := specs.flatMap (·.theorems)
+  let mut errors : Array String := #[]
+  for thm in audited do
+    unless env.find? thm matches some (.thmInfo _) do
+      errors := errors.push s!"{thm} is audited, and there is no such theorem"
+    unless claimed.contains thm do
+      errors := errors.push s!"{thm} is audited, and no claim names it"
+  for thm in claimed do
+    unless audited.contains thm do
+      errors := errors.push s!"{thm} is in a claim, and its axioms are not audited"
+  for fn in topLevelFunctions env extractedLib specs do
+    errors := errors.push s!"{fn} is extracted, and has no claim"
+  unless errors.isEmpty do
+    throwError "the proof inventory is not complete ({errors.size} error(s)):\n{"\n".intercalate errors.toList}"
 
 /-- Calibrate every claim in `specs` across multiple proof libraries (`proofLibs`). -/
 def runCalibrationMulti (extractedLib : Name) (proofLibs : List Name) (specs : List ClaimSpec)

@@ -142,3 +142,26 @@ Targets that Cargo leaves out by itself are not an error. `note: not analysed: �
 names a target whose `required-features` are off and a member that has neither a
 library nor a binary. Tests, examples and benchmarks are analysed only with
 `--all-targets`.
+
+## When `proofs` refuses
+
+`cargo tauten proofs` runs the project's `proofs/gate.sh` and exits with 1 if the script
+fails, or if its output does not show that a calibration ran. It reads the lines that
+`TautenMachine.Calibrate` prints, on stdout and stderr. This is ordinary Rust code, with
+nothing proved in Lean; its tests are in `crates/tauten-driver/src/calibration.rs` and
+`crates/tauten-driver/tests/proofs_fails_closed.rs`.
+
+| Refused | Message |
+|---|---|
+| No `CALIBRATE_SUMMARY` line | `no calibration: …` |
+| A summary with zero claims, unless it is that of a shard to which no claim fell | `zero claims: …` |
+| A summary with failures, also if a later one has none | `… calibration failure(s)` |
+| A summary with fewer perturbations than claims | `fewer perturbations than claims …` |
+| A summary or shard line that does not have the expected form | `… tauten does not understand` |
+| Shards `k/n` of which not every `k` ran, or one that did not finish | `… shards ran …`, `… started and … finished` |
+
+It trusts the script: one that prints such a line itself, for example from an old log,
+passes. And it does not see which claims there should be. That is for the audit file of the
+project: `checkInventory` in `TautenMachine.Calibrate` fails if an audited theorem does not
+exist or is in no claim, if a theorem of a claim is not audited, or if an extracted
+function at the top level of its crate has no claim.

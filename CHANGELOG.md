@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+`cargo tauten proofs` passes only if a calibration with claims ran (#334). Before, a script
+that exited with 0 passed unless its last `CALIBRATE_SUMMARY` line reported failures.
+**A proof gate that passed can now fail** (exit 1, with the reason on stderr) if:
+
+- there is no `CALIBRATE_SUMMARY` line, because the Lean build did not run or does not
+  calibrate;
+- any such line has zero claims, has failures, has fewer perturbations than claims, or
+  cannot be parsed;
+- calibration was split into shards and not all of them ran and finished.
+
+With `--json`, the new key `problems` lists the reasons.
+
+In `TautenMachine.Calibrate`:
+
+- `runCalibration` and its variants fail on an empty list of claims, and on a claim that
+  names a definition where a theorem belongs.
+- The new `checkInventory` compares the audited theorems, the claims and the extracted
+  functions, and fails if one names something that the others do not.
+
 A stamp is accepted only by the cell that issued it, and only until its next change
 (#273, #335):
 

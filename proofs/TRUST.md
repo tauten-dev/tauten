@@ -103,6 +103,15 @@ whose trusted computing base is:
    can write to the facts directory can write a passing verdict. For everything else it
    trusts Cargo's decision what to compile again.
 
+7. **The verdict of `cargo tauten proofs` (`tauten-driver::calibration`)**: ordinary Rust
+   reads the calibration lines in the output of `proofs/gate.sh`, and refuses output without
+   claims ([list](../docs/RULES.md#when-proofs-refuses),
+   [#334](https://github.com/tauten-dev/tauten/issues/334)). It trusts the script not to
+   print such a line without a calibration. tauten's own `proofs/gate.sh` makes a simpler
+   check itself, because CI runs it directly. That the lists in `proofs/Audit.lean` are
+   complete is checked by `checkInventory`, a Lean program and not a theorem;
+   `proofs/AuditTest.lean` tests that it refuses.
+
 ### What the library assumes
 
 `stamp_only_issuer` and `stamp_refused_after_change` are about four numbers given to
