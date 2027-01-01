@@ -543,9 +543,26 @@ impl StructureRatchet {
 
 impl V2Config {
     /// Load `tauten.v2.toml` from `path`.
+    ///
+    /// A file without a single setting is an error: it is one that was never
+    /// written, or was emptied, and would check next to nothing.
     pub fn load_file(path: &Path) -> io::Result<Self> {
+        fn sets_something(table: &toml::Table) -> bool {
+            table.values().any(|value| match value {
+                toml::Value::Table(table) => sets_something(table),
+                _ => true,
+            })
+        }
+        let invalid = |e| io::Error::new(io::ErrorKind::InvalidData, e);
         let text = fs::read_to_string(path)?;
-        toml::from_str(&text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+        let config = toml::from_str(&text).map_err(invalid)?;
+        if !sets_something(&toml::from_str(&text).map_err(invalid)?) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "it sets nothing; to use the default policy, remove the file and pass `--no-config`",
+            ));
+        }
+        Ok(config)
     }
 
     /// The configuration file of a workspace: `tauten.v2.toml`, or else `tauten.toml`.

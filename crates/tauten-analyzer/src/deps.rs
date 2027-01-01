@@ -1285,3 +1285,21 @@ fn collect_reachable_deps<'a>(
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `check` refuses such a component before it gets here, unless a pattern names
+    /// a target outside the run.
+    #[test]
+    fn a_closed_list_for_no_package_is_an_error() {
+        let config: V2Config =
+            toml::from_str("[components.ghost]\nmatch = [\"nowhere\"]\nexternal_deps = []\n")
+                .expect("config");
+        let metadata = CargoMetadata::default();
+        let (_, found) = analyze_deps_with_metadata(&[], &config, Some(&metadata));
+        let found: Vec<_> = found.iter().map(|d| (&*d.rule, &*d.item)).collect();
+        assert_eq!(found, [("TAU-M004", "ghost")]);
+    }
+}

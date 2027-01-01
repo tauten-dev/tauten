@@ -433,6 +433,14 @@ pub fn analyze_structure(
                     norm_span.file = item_file.clone();
                     fns_by_path
                         .entry(item.def_path.clone())
+                        .and_modify(|f| {
+                            f.cognitive_complexity =
+                                f.cognitive_complexity.max(m.cognitive_complexity);
+                            f.cyclomatic_complexity =
+                                f.cyclomatic_complexity.max(m.cyclomatic_complexity);
+                            f.max_nesting = f.max_nesting.max(m.max_nesting);
+                            f.sloc = f.sloc.max(m.sloc);
+                        })
                         .or_insert_with(|| FunctionHotspot {
                             def_path: item.def_path.clone(),
                             crate_name: c.crate_name.clone(),
@@ -498,6 +506,10 @@ pub fn analyze_structure(
             norm_span.file = adt_file;
             adts_by_path
                 .entry(adt.def_path.clone())
+                .and_modify(|a| {
+                    a.fields = a.fields.max(fields);
+                    a.variants = a.variants.max(variants);
+                })
                 .or_insert_with(|| AdtHotspot {
                     def_path: adt.def_path.clone(),
                     crate_name: c.crate_name.clone(),

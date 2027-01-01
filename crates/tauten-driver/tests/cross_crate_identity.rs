@@ -436,7 +436,7 @@ fn gap_a_library_and_a_binary_of_one_name_share_a_lock_entry() {
         "",
         "pub fn work() { let _ = std::fs::write(\"f\", b\"\"); }\n",
     );
-    fx.write("tauten.v2.toml", "");
+    fx.write("tauten.v2.toml", "[structure]\ndeny_panics = false\n");
     let main = |body: &str| format!("pub fn work() {{ {body} }}\nfn main() {{}}\n");
     fx.write("crates/app/src/main.rs", &main(""));
     assert!(fx.run(&["effects", "--lock", "--record"]).0);
@@ -797,7 +797,7 @@ pub use inner::*;
 #[test]
 fn advice_follows_reexported_items() {
     let fx = reexport_workspace("advise");
-    fx.write("tauten.v2.toml", "")
+    fx.write("tauten.v2.toml", "[structure]\ndeny_panics = false\n")
         .write(
             "vendor/serde/src/lib.rs",
             "pub trait Deserialize { fn make() -> Self; }\n\

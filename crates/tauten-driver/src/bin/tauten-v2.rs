@@ -24,7 +24,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use tauten_analyzer::advise::{AdvisePhase, analyze_advise};
 use tauten_analyzer::config::{StructureRatchet, V2Config};
-use tauten_analyzer::coverage::{gaps, load_workspace, units_of_run};
+use tauten_analyzer::coverage::{gaps, load_workspace, units_of_run, unmatched_components};
 use tauten_analyzer::deps::CargoMetadata;
 use tauten_analyzer::effects::EffectsLock;
 use tauten_analyzer::modules::ModuleRatchet;
@@ -38,7 +38,8 @@ use tauten_driver::split_lean::{
     split_text, write_split_dir,
 };
 use tauten_facts::{
-    CrateFacts, TAUTEN_VERSION, discard_unusable, load_run, record_run, reported, summarize,
+    CrateFacts, TAUTEN_VERSION, Unit, discard_unusable, load_run, lock_dir, record_run, reported,
+    summarize,
 };
 
 fn find_driver_bin() -> Result<PathBuf, String> {
@@ -350,15 +351,18 @@ fn driver_toolchain() -> Option<OsString> {
 }
 
 /// Everything the facts depend on that Cargo does not track: which driver writes
-/// them, and where to. Cargo compiles again what was compiled under another stamp.
-fn facts_stamp(driver: &Path, facts_dir: &Path) -> std::io::Result<String> {
+/// them, where to, and for which checkout. Cargo compiles again what was compiled
+/// under another stamp. It takes two checkouts that share a build directory for one
+/// workspace, because it names packages by their path below the root.
+fn facts_stamp(driver: &Path, facts_dir: &Path, root: &Path) -> std::io::Result<String> {
     let meta = fs::metadata(driver)?;
     let modified = meta.modified()?.duration_since(UNIX_EPOCH);
     Ok(format!(
-        "{TAUTEN_VERSION} {} {} {}",
+        "{TAUTEN_VERSION} {} {} {} {}",
         meta.len(),
         modified.map_or(0, |d| d.as_nanos()),
-        std::path::absolute(facts_dir)?.display()
+        std::path::absolute(facts_dir)?.display(),
+        root.canonicalize()?.display()
     ))
 }
 
@@ -375,7 +379,7 @@ fn run_extract(
             return Err(ExitCode::from(2));
         }
     };
-    let prepared = facts_stamp(&driver, facts_dir).and_then(|stamp| {
+    let prepared = facts_stamp(&driver, facts_dir, &workspace.workspace_root).and_then(|stamp| {
         discard_unusable(facts_dir)?;
         Ok((stamp, std::path::absolute(facts_dir)?))
     });
@@ -420,9 +424,9 @@ fn run_extract(
     if !output.status.success() {
         return Err(ExitCode::from(output.status.code().unwrap_or(1) as u8));
     }
-    if let Err(e) = units_of_run(&output.stdout, workspace)
-        .and_then(|units| record_run(facts_dir, units).map_err(|e| e.to_string()))
-    {
+    if let Err(e) = units_of_run(&output.stdout, workspace).and_then(|units| {
+        record_run(facts_dir, &workspace.workspace_root, units).map_err(|e| e.to_string())
+    }) {
         eprintln!("tauten-v2: cannot record the units of this run: {e}");
         return Err(ExitCode::FAILURE);
     }
@@ -434,6 +438,7 @@ struct Extracted {
     root: PathBuf,
     facts_dir: PathBuf,
     crates: Vec<CrateFacts>,
+    units: Vec<Unit>,
     elapsed_ms: Option<u128>,
 }
 
@@ -457,13 +462,16 @@ fn find_workspace(opts: &CommonOpts) -> Result<CargoMetadata, ExitCode> {
 fn load_facts(opts: &CommonOpts, workspace: &CargoMetadata) -> Result<Extracted, ExitCode> {
     let root = workspace.workspace_root.clone();
     let (target_dir, facts_dir) = opts.resolve_dirs(&root);
+    // Until the facts are in memory: another run replaces them.
+    let _lock = lock_dir(&facts_dir, !opts.no_extract)
+        .map_err(|e| fail(format!("cannot lock the facts directory: {e}")))?;
     let elapsed_ms = if opts.no_extract {
         None
     } else {
         Some(run_extract(opts, workspace, &target_dir, &facts_dir)?)
     };
 
-    let (crates, units) = load_run(&facts_dir).map_err(|e| {
+    let (crates, units) = load_run(&facts_dir, Some(&root)).map_err(|e| {
         let help = if opts.no_extract {
             "run again without `--no-extract`; if that does not help, delete".to_owned()
         } else {
@@ -495,6 +503,7 @@ fn load_facts(opts: &CommonOpts, workspace: &CargoMetadata) -> Result<Extracted,
         root,
         facts_dir,
         crates,
+        units,
         elapsed_ms,
     })
 }
@@ -502,10 +511,19 @@ fn load_facts(opts: &CommonOpts, workspace: &CargoMetadata) -> Result<Extracted,
 /// The policy to check against: a file, or the default one if `--no-config` asks
 /// for it. Running with no rules by mistake looks the same as having no violations.
 fn load_config(opts: &CommonOpts, root: &Path) -> Result<V2Config, ExitCode> {
+    let found = V2Config::find(root);
     if opts.no_config {
-        return Ok(V2Config::default());
+        let Some(path) = found else {
+            return Ok(V2Config::default());
+        };
+        eprintln!(
+            "error: `--no-config` was given and {} exists\n  help: drop the flag to apply the \
+             file, or name another one with `--config PATH`",
+            path.display()
+        );
+        return Err(ExitCode::from(2));
     }
-    let Some(path) = opts.config_path.clone().or_else(|| V2Config::find(root)) else {
+    let Some(path) = opts.config_path.clone().or(found) else {
         eprintln!(
             "error: no configuration: {} does not exist\n  help: create it with `cargo tauten \
              init --write`, name another file with `--config PATH`, or pass `--no-config` to \
@@ -530,6 +548,17 @@ fn load_facts_and_config(
     // First, because extraction can take minutes.
     let config = load_config(opts, &workspace.workspace_root)?;
     let extracted = load_facts(opts, &workspace)?;
+    let unmatched = unmatched_components(&config, &extracted.crates, &workspace, &extracted.units);
+    if !unmatched.is_empty() {
+        for (name, patterns) in unmatched {
+            eprintln!("error: component `{name}` matches no module of the workspace: {patterns:?}");
+        }
+        eprintln!(
+            "  help: correct `match` in `[components.<name>]`, or remove the component; a \
+             pattern starts with the name of a crate, as in `my_crate::module`"
+        );
+        return Err(ExitCode::from(2));
+    }
     Ok((extracted.root, extracted.crates, config))
 }
 

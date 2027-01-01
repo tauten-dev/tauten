@@ -5,10 +5,11 @@
 //! not repeat a compilation that is fresh, so a later run may need a file written
 //! by an earlier one; facts are taken from here only by exact name. The
 //! directory itself holds exactly the facts of the last run, and `run.json` lists
-//! them. [`load_dir`] refuses it unless the two agree.
+//! them. [`load_dir`] refuses it unless the two agree. Runs that share the directory
+//! take turns ([`lock_dir`]).
 
 use std::collections::BTreeSet;
-use std::fs;
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -25,6 +26,9 @@ const VARIANTS_DIR: &str = "variants";
 
 /// Lists the compilations of the last run.
 const RUN_FILE: &str = "run.json";
+
+/// Held by a run from before Cargo starts until the facts are loaded.
+const LOCK_FILE: &str = ".lock";
 
 const SUFFIX: &str = ".facts.json";
 
@@ -93,6 +97,8 @@ struct Entry {
 struct Run {
     format_version: u32,
     tauten_version: String,
+    /// Root of the workspace that Cargo compiled, without symbolic links.
+    workspace_root: PathBuf,
     units: Vec<Entry>,
 }
 
@@ -130,6 +136,48 @@ fn check_origin(path: &Path, bytes: &[u8]) -> io::Result<()> {
             path.display()
         ))),
     }
+}
+
+/// Wait for other runs that use `dir`, and keep them out until the result is
+/// dropped. `write` is for a run that extracts facts; runs that only read them do
+/// not exclude each other. Without it there is no lock for a directory in which
+/// no run has extracted anything.
+pub fn lock_dir(dir: &Path, write: bool) -> io::Result<Option<File>> {
+    let path = dir.join(LOCK_FILE);
+    let at = |e: io::Error| io::Error::new(e.kind(), format!("{}: {e}", path.display()));
+    let file = if write {
+        fs::create_dir_all(dir).map_err(at)?;
+        let mut options = File::options();
+        options.create(true).truncate(false).write(true);
+        options.open(&path).map_err(at)?
+    } else {
+        match File::open(&path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(at(e)),
+        }
+    };
+    let free = if write {
+        file.try_lock()
+    } else {
+        file.try_lock_shared()
+    };
+    match free {
+        Ok(()) => {}
+        Err(TryLockError::Error(e)) => return Err(at(e)),
+        Err(TryLockError::WouldBlock) => {
+            eprintln!(
+                "note: waiting for another tauten run that uses {}",
+                dir.display()
+            );
+            if write {
+                file.lock().map_err(at)?;
+            } else {
+                file.lock_shared().map_err(at)?;
+            }
+        }
+    }
+    Ok(Some(file))
 }
 
 /// Create `dir/file_name` through a temporary file that `create` makes.
@@ -285,11 +333,11 @@ fn name_files(units: Vec<Unit>) -> Vec<Entry> {
 }
 
 /// Make `dir` hold the facts of `units`, the compilations Cargo reported for this
-/// run, and nothing of the run before.
+/// run in `workspace_root`, and nothing of the run before.
 ///
 /// Facts that are missing stay missing and files that no run recorded stay where
 /// they are: [`load_dir`] refuses both.
-pub fn record_run(dir: &Path, units: Vec<Unit>) -> io::Result<()> {
+pub fn record_run(dir: &Path, workspace_root: &Path, units: Vec<Unit>) -> io::Result<()> {
     // A list that cannot be read names no file that may be removed.
     if let Ok(previous) = read_run(dir) {
         for entry in previous.units {
@@ -302,6 +350,7 @@ pub fn record_run(dir: &Path, units: Vec<Unit>) -> io::Result<()> {
     let run = Run {
         format_version: FORMAT_VERSION,
         tauten_version: TAUTEN_VERSION.to_owned(),
+        workspace_root: workspace_root.canonicalize()?,
         units: name_files(units),
     };
     let json = serde_json::to_vec_pretty(&run).map_err(invalid)?;
@@ -321,18 +370,32 @@ pub fn record_run(dir: &Path, units: Vec<Unit>) -> io::Result<()> {
 
 /// The facts of the last run, and the units it consists of.
 ///
-/// Refused, with every reason in the message, unless there is exactly one file for
+/// Refused, with every reason in the message, unless it was a run in
+/// `workspace_root` (not checked if `None`) and there is exactly one file for
 /// each unit and no other, all written by this version of tauten from sources
 /// that have not changed since.
 ///
 /// Sorted by file name; compilations that are not reported on
 /// ([`CrateFacts::is_variant`]) come last.
-pub fn load_run(dir: &Path) -> io::Result<(Vec<CrateFacts>, Vec<Unit>)> {
+pub fn load_run(
+    dir: &Path,
+    workspace_root: Option<&Path>,
+) -> io::Result<(Vec<CrateFacts>, Vec<Unit>)> {
     let found = fact_files(dir)?;
     if found.is_empty() {
         return Err(invalid(format!("no facts in {}", dir.display())));
     }
     let run = read_run(dir)?;
+    if let Some(root) = workspace_root
+        && root.canonicalize()? != run.workspace_root
+    {
+        return Err(invalid(format!(
+            "{}: facts of another workspace, {}, and this is {}",
+            dir.display(),
+            run.workspace_root.display(),
+            root.display()
+        )));
+    }
     let mut problems = Vec::new();
     let listed: BTreeSet<&str> = run.units.iter().map(|e| e.file.as_str()).collect();
     for name in found.iter().filter(|name| !listed.contains(name.as_str())) {
@@ -386,7 +449,7 @@ pub fn load_run(dir: &Path) -> io::Result<(Vec<CrateFacts>, Vec<Unit>)> {
     Ok((facts, run.units.into_iter().map(|e| e.unit).collect()))
 }
 
-/// [`load_run`] without the units.
+/// [`load_run`] for whichever workspace, without the units.
 pub fn load_dir(dir: &Path) -> io::Result<Vec<CrateFacts>> {
-    load_run(dir).map(|(facts, _)| facts)
+    load_run(dir, None).map(|(facts, _)| facts)
 }

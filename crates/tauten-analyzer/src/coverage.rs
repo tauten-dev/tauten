@@ -11,8 +11,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde::Deserialize;
-use tauten_facts::{Unit, describe_target};
+use tauten_facts::{CrateFacts, Unit, describe_target};
 
+use crate::config::{V2Config, match_specificity, normalize_path};
 use crate::deps::{CargoMetadata, MetaPackage, is_lib_like_target, read_cargo_metadata};
 
 /// Describe the workspace of `manifest`, or of the current directory. Neither
@@ -188,6 +189,42 @@ pub fn gaps(workspace: &CargoMetadata, units: &[Unit]) -> Gaps {
     gaps
 }
 
+/// Components whose patterns match no module, which are therefore never applied.
+///
+/// Not those with a pattern for a target that is outside the run: a test without
+/// `--all-targets`, or a binary whose features are off.
+pub fn unmatched_components<'a>(
+    config: &'a V2Config,
+    crates: &[CrateFacts],
+    workspace: &CargoMetadata,
+    units: &[Unit],
+) -> Vec<(&'a str, &'a [String])> {
+    let modules: BTreeSet<String> = crates
+        .iter()
+        .flat_map(|c| &c.modules)
+        .map(|m| normalize_path(m))
+        .collect();
+    let in_run: BTreeSet<&str> = units.iter().map(|u| u.target.as_str()).collect();
+    let outside: BTreeSet<String> = members(workspace)
+        .flat_map(|p| &p.targets)
+        .filter(|t| !in_run.contains(t.name.as_str()))
+        .map(|t| normalize_path(&t.name))
+        .collect();
+    let matches = |pattern: &String| {
+        let krate = normalize_path(pattern.trim());
+        let krate = krate.split("::").next().unwrap_or_default();
+        outside.contains(krate)
+            || modules
+                .iter()
+                .any(|m| match_specificity(m, pattern).is_some())
+    };
+    let components = config.components.iter();
+    components
+        .filter(|(_, component)| !component.patterns.iter().any(matches))
+        .map(|(name, component)| (name.as_str(), component.patterns.as_slice()))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,6 +315,30 @@ mod tests {
         let gaps = gaps(&ws, &[]);
         assert_eq!(gaps.missing, ["lib `my-app` of package `my-app`"]);
         assert_eq!(gaps.left_out.len(), 1, "{gaps:?}");
+    }
+
+    /// A library and a binary may share a name, and so do a target and its tests.
+    #[test]
+    fn a_target_is_covered_only_by_its_own_compilation() {
+        let ws = workspace(vec![target("lib"), target("bin")]);
+        let unit = |kind: &str, test| Unit {
+            package: "my-app".into(),
+            target: "my-app".into(),
+            kind: kind.into(),
+            test,
+            artifact: "my_app-aa".into(),
+            is_variant: false,
+        };
+        let lib = "lib `my-app` of package `my-app`";
+        let bin = "bin `my-app` of package `my-app`";
+        for (units, missing) in [
+            (vec![unit("lib", false), unit("bin", false)], vec![]),
+            (vec![unit("lib", false)], vec![bin]),
+            (vec![unit("bin", false)], vec![lib]),
+            (vec![unit("lib", true), unit("bin", false)], vec![lib]),
+        ] {
+            assert_eq!(gaps(&ws, &units).missing, missing, "{units:?}");
+        }
     }
 
     /// A field that Cargo stops writing is an error, not an empty list.

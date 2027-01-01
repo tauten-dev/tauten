@@ -44,8 +44,15 @@ pub fn extract_crate<'tcx>(
     let mut line_map = FileLineMap::from_source_map(tcx);
 
     let mut adts = Vec::new();
+    let mut modules = vec![canonical_def_path(
+        tcx,
+        rustc_span::def_id::CRATE_DEF_ID.to_def_id(),
+    )];
     for local_def_id in tcx.hir_crate_items(()).definitions() {
         let def_kind = tcx.def_kind(local_def_id);
+        if def_kind == DefKind::Mod {
+            modules.push(canonical_def_path(tcx, local_def_id.to_def_id()));
+        }
         let adt_kind = match def_kind {
             DefKind::Struct => AdtKind::Struct,
             DefKind::Enum => AdtKind::Enum,
@@ -261,6 +268,7 @@ pub fn extract_crate<'tcx>(
         is_variant: false,
         unit_kind: unit_kind.to_owned(),
         rustc_version: rustc_version.to_owned(),
+        modules,
         items,
         adts,
         files,
@@ -339,8 +347,6 @@ fn has_body(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
     }
 }
 
-/// Root source file of a crate, absolute; as recorded by the compiler if it
-/// was remapped or is not on this machine.
 /// Every file this compilation read: modules, `include!` and the like, and files
 /// that a proc macro declares. Not the file in `facts_dir` that the driver declares.
 fn source_inputs(tcx: TyCtxt<'_>, facts_dir: &Path) -> Vec<Input> {
@@ -389,6 +395,8 @@ fn source_inputs(tcx: TyCtxt<'_>, facts_dir: &Path) -> Vec<Input> {
     inputs
 }
 
+/// Root source file of a crate, absolute; as recorded by the compiler if it
+/// was remapped or is not on this machine.
 fn crate_root(tcx: TyCtxt<'_>, krate: CrateNum) -> String {
     let sm = tcx.sess.source_map();
     let file = sm.span_to_filename(tcx.def_span(krate.as_def_id()));

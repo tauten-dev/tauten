@@ -53,23 +53,33 @@ What `cargo tauten init --write` generates in `tauten.v2.toml`:
 
 ### What makes `check` fail without a finding
 
-`check` exits 0 only if it applied your policy to every library and binary of every
-member. It stops with a message instead of a verdict when it could not
-([full list](RULES.md#when-there-is-no-verdict)). In practice:
+`check` stops with a message instead of a verdict when it knows that it did not apply
+your policy to a library or binary of a member
+([full list](RULES.md#when-there-is-no-verdict)). What a passing run has not looked at
+is in [TRUST.md](../proofs/TRUST.md#what-is-outside-the-run). In practice:
 
-- **Configuration:** `tauten.v2.toml` must be in the workspace root. To try tauten
-  before writing one, pass `--no-config`; do not use that flag in CI. A misspelt key
-  is an error that names the key.
+- **Configuration:** `tauten.v2.toml` must be in the workspace root, and set something.
+  To try tauten before writing one, pass `--no-config`; it is refused once there is a
+  file. A misspelt key is an error that names the key, and so is a component whose
+  patterns match no module.
 - **Flags:** a subcommand refuses flags it does not use, such as
   `cargo tauten persisted --lock` (plain `cargo tauten persisted` compares the lock).
 - **Arguments to Cargo:** `cargo tauten check -- --exclude my_crate` fails, because
   `my_crate` is then not checked.
-- **Cached builds:** you need not delete fact files. Facts are extracted again when a
-  source's content differs, when a file is missing, and after an upgrade between
-  versions that both record their version (the first is the one after 2.11.1). If
-  tauten still refuses the facts, delete its target directory, as the message says.
+- **Cached builds:** you need not delete fact files. Facts of a crate are extracted
+  again when a file that the compiler read for that crate has other content, when they
+  are missing, and after an upgrade between versions that both record their version (the
+  first is the one after 2.11.1). If tauten still refuses the facts, delete its target
+  directory, as the message says.
+- **Old file times:** Cargo decides everything else by time: whether to run a build
+  script again, and whether a path dependency outside the workspace has changed. If a
+  cache or a second checkout brings in such a file with an older date, `check` uses
+  the old result. In CI, start without `target/tauten-v2`.
 - **Several commands in one job:** run `cargo tauten check` first and pass
-  `--no-extract` to the others. They refuse the facts if a source changed in between.
+  `--no-extract` to the others. They refuse the facts of another checkout, and those of
+  a crate whose own source files changed in between. They do not notice a changed build
+  script, `Cargo.toml` or environment variable.
+- **Several jobs at once** may share a build directory; they wait for each other.
 
 ## 3. Lock in intra-crate module boundaries & persisted shapes
 

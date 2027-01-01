@@ -13,7 +13,7 @@ mod run;
 pub use identity::{CrateId, DefKey, DefRef, DefRefKind, Reference, Target};
 pub use run::{
     Input, TAUTEN_VERSION, Unit, cached_file, describe_target, discard_unusable, load_dir,
-    load_run, record_run,
+    load_run, lock_dir, record_run,
 };
 
 /// Current schema version of `.facts.json`.
@@ -53,6 +53,8 @@ pub struct CrateFacts {
     pub unit_kind: String,
     /// Compiler version string that produced these facts.
     pub rustc_version: String,
+    /// Path of every module, including those without any item or type below.
+    pub modules: Vec<String>,
     /// Extracted functions, methods, closures, coroutines, consts, and statics.
     pub items: Vec<ItemFacts>,
     /// Extracted local ADTs (`struct`, `enum`, `union`) with resolved field types.
@@ -508,6 +510,7 @@ mod tests {
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "rustc 1.100.0-nightly".into(),
+            modules: vec![],
             items: vec![ItemFacts {
                 def_key: DefKey::synthetic("demo::run"),
                 def_path: "demo::run".into(),
@@ -621,10 +624,10 @@ mod tests {
             artifact: artifact.into(),
             is_variant: false,
         };
-        record_run(&dir, vec![unit("demo-1"), unit("demo-2")]).expect("record_run");
+        record_run(&dir, &dir, vec![unit("demo-1"), unit("demo-2")]).expect("record_run");
         let err = load_dir(&dir).expect_err("no facts for demo-2").to_string();
         assert!(err.contains("no facts for lib `demo`"), "{err}");
-        record_run(&dir, vec![unit("demo-1")]).expect("record_run");
+        record_run(&dir, &dir, vec![unit("demo-1")]).expect("record_run");
         let all = load_dir(&dir).expect("load_dir");
         let sum = summarize(&all);
         assert_eq!(sum.crates, 1);

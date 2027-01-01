@@ -61,16 +61,22 @@ incomplete, `cargo tauten` reports no findings at all and fails
 These are not rules: they have no code, cannot be configured or ratcheted, and no
 finding is printed beside them. `check` and every other subcommand that reads the
 same input stop with a message on stderr. All are ordinary Rust code, with nothing
-proved in Lean, and are tested end to end in
-`crates/tauten-driver/tests/check_fails_closed.rs`.
+proved in Lean. Each has an end-to-end test, in
+`crates/tauten-driver/tests/check_fails_closed.rs` or, for another facts format, in
+`cross_crate_identity.rs` beside it.
 
 | Refused | Exit code |
 |---|---|
 | No `tauten.v2.toml` (or `tauten.toml`) in the workspace root, without `--config` or `--no-config` | 2 |
+| `--no-config` although that file exists | 2 |
+| A configuration that sets nothing: empty, only comments, or only empty tables | 2 |
 | An unknown key in the configuration, at any depth | 2 |
+| A component whose patterns match no module, unless one names a target outside the run | 2 |
 | An unknown flag, a flag the subcommand does not use, or one without the flag it needs | 2 |
-| The driver cannot write facts | Cargo's, 101 |
+| The driver cannot write facts, or a source changed while it was compiled | Cargo's, 101 |
+| The facts directory cannot be locked or updated | 1 |
 | No facts | 1 |
+| Facts of another checkout or workspace | 1 |
 | A library or binary of a workspace member that is not part of the last run of Cargo | 1 |
 | A compilation of that run without facts | 1 |
 | A fact file that belongs to no compilation of that run | 1 |
@@ -84,6 +90,12 @@ fact files therefore appear mostly with `--no-extract`.
 
 An unknown key in a ratchet file is a finding of the rule it belongs to
 (`TAU-C001`, `TAU-M002`, `TAU-S050` or `TAU-P002`).
+
+Every compilation of a target is checked. Cargo compiles a member for the host too if
+a build script or a proc macro needs it, and once for each `--target`, and features and
+`cfg` can differ between them. A finding that several have in common is printed once, and
+counts are those of the compilation with the most. If a persisted type has different shapes, the
+lock has an entry for each.
 
 Targets that Cargo leaves out by itself are not an error. `note: not analysed: …`
 names a target whose `required-features` are off and a member that has neither a
