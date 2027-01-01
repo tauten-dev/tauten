@@ -13,8 +13,8 @@ A handle is accepted only by the pool that issued it (#339):
   the handles from before the copy were valid in it. But a handle issued after the copy
   could find another entry there. Now insert clones of the values into a new pool. That gives
   new handles, so every handle that the program has stored has to be replaced. The
-  [RFC](docs/rfcs/2027-01-01-pool-bound-handles.md#unresolved-questions) asks the owner whether
-  it stays so.
+  owner accepted this ([RFC](docs/rfcs/2027-01-01-pool-bound-handles.md#decision-log)); a sound
+  snapshot may come later (#383).
 - Each use of a `const` pool is another pool. `mem::swap` and `mem::take` move the identity
   with the entries.
 - What existing code can also notice:
