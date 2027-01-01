@@ -12,7 +12,7 @@ Bound:       @BOUND@
 
 ## What the check says
 Under the charter's own M1 to M3, **no** objective O1 to O3 is free of a counterexample, for any option, and the recommended options are no exception. With the assumptions named in [options.md](world-model-O1-O4/options.md) none was found for the recommended options; each assumption named there is needed.
-3.0 settles most of the open rows and closes the lowered pin. As it is written it also has greens that say less than they seem to. The next section is the finding.
+3.0 settles most of the open rows, and a lowered pin is counted. As it is written it also has greens that say less than they seem to. The next section is the finding.
 
 ## Where the architecture and the model disagree
 Each told as a story, with its run, in [disagreements.md](world-model-O1-O4/disagreements.md). By weight:
@@ -40,7 +40,7 @@ Each told as a story, with its run, in [disagreements.md](world-model-O1-O4/disa
 | Theorem N / R1 without its words on assumptions | | fails / none found |
 | a wrong tauten is released, all stage checks on | | yes, also after a right one |
 
-@FAULTS@
+The nine faults and the new ones, for 2.x, the charter's tool and 3.0 in the same two columns: [faults.md](world-model-O1-O4/faults.md). Under all assumptions 3.0 still has a silent green for: a dropped fix without a test; a check cut, in a product or in tauten; a product whose functions owe no law (#334), and a plain function beside a proved law (#301); #372 where the called function is no decision; a lowered pin is counted, and its green is the other tool's word.
 
 ## Referee
 @REFEREE@
@@ -54,7 +54,7 @@ Identity is a model's: a renamed function or statement is another one.
 All are against a wording or a page; status `not yet run`: no such tool exists. The 2.x rows repeat what the issues record; not replayed here.
 
 ## Changes after the first run
-@CHANGES@
+Listed in [changes.md](world-model-O1-O4/changes.md): four asserts, four parts of the model, one vacuity found and closed.
 
 ## Compared with the held-back failures: for the reviewer. The tasks named the faults and many of the critique's findings.
 ## Status proposed for the charter: none. The objectives stay `proposed`.

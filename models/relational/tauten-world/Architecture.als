@@ -340,6 +340,11 @@ assert N_no_assumption_reworded { Assume.on = All3 implies all r, q: Run | N_g[r
 /* The same commit, twice: red, and then green. No edit at all. */
 run N_rerun_until_green { Assume.on = All3 - Stable and some disj r, q: S3 |
   r.on = q.on and r not in Green and q in Green and no r.errs } for 3
+/* The same where all that was wrong is a law that an engine refuted, and a release rests on it. */
+run N_rerun_refuted_law { Assume.on = All3 - Stable and some disj r, q: S3, s: Stmt |
+  r.on = q.on and q in Green and no r.errs and r.recRef = OLaw -> s and some r.on.claims[s]
+  and r.recShown = q.recShown and no q.recRef
+  and no r.on.generated + r.on.reads and some e: Release | e.evidence = q and e.commit = q.on } for 3
 run N_rerun_until_green_stable { Assume.on = All3 and some disj r, q: S3 |
   r.on = q.on and r not in Green and q in Green and no r.errs } for 3
 
