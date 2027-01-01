@@ -1,8 +1,8 @@
 ---
 rfc: "2027-01-01-every-lowering-of-indexing"
 title: "deny_indexing sees every lowering of indexing"
-status: draft
-implementation: in-progress
+status: accepted
+implementation: partial
 authors:
   - planner
 created: 2027-01-01
@@ -11,8 +11,7 @@ issue: "https://github.com/tauten-dev/tauten/issues/274"
 milestone: "1 · Bedrock: a green result means something"
 supersedes: []
 superseded_by: []
-blocked_on:
-  - "Owner acceptance of draft RFC"
+blocked_on: []
 ---
 
 # RFC: `deny_indexing` sees every lowering of indexing
@@ -29,8 +28,8 @@ While testing this, a second wrong pass turned up that concerns every rule: rust
 optimizations removed code from async bodies before the driver read them. The driver now
 turns them off.
 
-`assert!`, the inside of macros, and arithmetic stay as they are. Each is a question
-for the owner below.
+`assert!`, the inside of macros, and arithmetic stay as they are in this change. The owner
+has since decided on each; see the [amendment](#amendment-of-1-january-2027-accepted-not-yet-implemented).
 
 ## Motivation
 
@@ -71,6 +70,17 @@ What an existing project can notice:
 - Findings of any rule in async bodies, in branches that are never taken because of a
   constant. They were missed, more of them with `-- --release`.
 - Facts format 5. Facts of an older version are extracted again.
+
+### Amendment of 1 January 2027 (accepted, not yet implemented)
+
+The owner's answers change three rows of the table above. The table describes `main` until
+the issue named here is done; then the row below replaces it.
+
+| Superseded | Replaced by | Issue |
+|---|---|---|
+| `x[..]` is reported on slices, arrays, `Vec` and `str` | `x[..]` is not reported on slices, arrays, `Vec`, `String` and `str`. Ranges with a bound stay reported | [#347](https://github.com/tauten-dev/tauten/issues/347) |
+| The inside of a macro is not reported | The inside of a macro defined in the same crate is reported. Other macros stay as they are | [#346](https://github.com/tauten-dev/tauten/issues/346) |
+| `assert!`, `assert_eq!`, `assert_ne!` are not reported (they are not in the table; 2.1.0 left them out) | `deny_panics` reports them | [#345](https://github.com/tauten-dev/tauten/issues/345) |
 
 ## Proof obligations
 
@@ -165,42 +175,65 @@ One change, in the next release.
 
 ## Unresolved questions
 
+None. The owner answered them on 1 January 2027; the questions and answers are in the
+[decision log](#decision-log).
+
+## Decision log
+
+- **2027-01-01:** drafted with the implementation.
+- **2027-01-01: accepted by the owner**, who was given the questions below with their
+  recommendations and answered in two messages:
+
+> love all the tauten recommendations
+
+> everything else as recommended, you are unblocked from my side, well done <3
+
+  The design as drafted is on `main` (#332). Answers 1, 2 and 4 go beyond it and are not
+  implemented, so `implementation` is `partial`.
+
+### The questions and the owner's answers
+
 1. **Owner question: should `deny_panics` report `assert!`, `assert_eq!` and
    `assert_ne!`?** They were left out on purpose in 2.1.0
    ([#240](https://github.com/tauten-dev/tauten/issues/240)).
-   *Recommendation (not a decision; the owner decides):* yes. They panic in release
+   *Recommendation, as put to the owner:* yes. They panic in release
    builds like `panic!`, and `if !x { panic!() }` is reported.
    *Strongest point against:* an assertion states an invariant. Denying it teaches
    people to drop the check or to write `debug_assert!`, and both hide the fault.
+   **Answer (owner, 2027-01-01):** as recommended: yes. **Not implemented**:
+   [#345](https://github.com/tauten-dev/tauten/issues/345).
 2. **Owner question: should the inside of a project's own `macro_rules!` count?**
    Also left out on purpose, together with macros of other crates.
-   *Recommendation (not a decision; the owner decides):* yes, for macros defined in the
+   *Recommendation, as put to the owner:* yes, for macros defined in the
    same crate. Otherwise any finding can be removed by moving the code into a macro.
    *Strongest point against:* the finding is at the use, and the repair is elsewhere. A
    macro from another member of the workspace would still be missed.
+   **Answer (owner, 2027-01-01):** as recommended: yes, for macros defined in the same crate. **Not
+   implemented**: [#346](https://github.com/tauten-dev/tauten/issues/346).
 3. **Owner question: should arithmetic be covered?** Overflow, and division and
    remainder by zero, also compile to an `Assert`.
-   *Recommendation (not a decision; the owner decides):* not under `deny_panics`, but by
+   *Recommendation, as put to the owner:* not under `deny_panics`, but by
    a switch of its own, in a separate issue, with division first. Division by zero panics
    in every build, and overflow only with overflow checks.
    *Strongest point against:* until then `deny_panics` passes code that can panic, and
    its name does not say so.
+   **Answer (owner, 2027-01-01):** as recommended: a switch of its own, later:
+   [#340](https://github.com/tauten-dev/tauten/issues/340).
 4. **Owner question: should `x[..]` stay reported?** It cannot panic on the standard
    types.
-   *Recommendation (not a decision; the owner decides):* stop reporting it for slices,
+   *Recommendation, as put to the owner:* stop reporting it for slices,
    arrays, `Vec`, `String` and `str`. It is 13 of tympan's 51 sites, and a finding that is
    wrong costs trust.
    *Strongest point against:* it has always been reported, `as_slice()` says the same,
    and every exemption is one more case that can be wrong.
-
+   **Answer (owner, 2027-01-01):** as recommended: no longer reported for slices, arrays, `Vec`,
+   `String` and `str`. **Not implemented**:
+   [#347](https://github.com/tauten-dev/tauten/issues/347).
 5. **Owner question: should `check` refuse, or warn, if the profile optimizes?**
-   *Recommendation (not a decision; the owner decides):* neither. The driver sets the level
+   *Recommendation, as put to the owner:* neither. The driver sets the level
    itself, so the findings are the same, and `check -- --release` is the right way to check
    code that differs under `cfg(debug_assertions)`.
    *Strongest point against:* this rests on an unstable option of rustc. If a new toolchain
    changes what level 0 does, only the tests would tell, and a warning would be honest
    without them.
-
-## Decision log
-
-- **2027-01-01:** drafted with the implementation.
+   **Answer (owner, 2027-01-01):** as recommended: neither a refusal nor a warning.

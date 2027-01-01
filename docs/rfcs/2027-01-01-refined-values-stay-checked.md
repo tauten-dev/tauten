@@ -108,7 +108,8 @@ One change to `tauten`, `tauten-macros` and `tauten-driver`, in the next release
 
 ## Unresolved questions
 
-1. **Owner question: may `self.0` stop compiling in a 2.x release?**
+1. **Owner question: may `self.0` stop compiling in the next release?** It is a major version
+   ([#349](https://github.com/tauten-dev/tauten/issues/349)).
    *Recommendation (not a decision; the owner decides):* yes. It is the only way found that
    stops a derive above the attribute from changing the value, and it stops `Self(x)`, the
    easiest way to skip the check by mistake. The compiler names each place, and the

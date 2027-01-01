@@ -11,8 +11,9 @@ Order within a milestone is by return on investment: projects helped × strength
 ## Proposed (draft RFCs, not accepted): `v2.12`–`v3.0` First-Principles Model, Soundness Closures & Mechanical Alloy 6 Sync (2026-12-31)
 
 > **Status:** Draft RFCs pending owner acceptance — master tracking Epic [#290](https://github.com/tauten-dev/tauten/issues/290).
+> **Frozen** (owner, 2027-01-01): the new features here, #279 to #290, wait until #298 to #302 of the milestone [Bedrock](https://github.com/tauten-dev/tauten/milestones) are done. The next release is a major version made of Bedrock work ([#349](https://github.com/tauten-dev/tauten/issues/349)).
 > **Earlier model documents, not evidence** (no gate runs them)**:** [First-Principles Model ($\mathcal{M}_{\text{tauten}}$)](model/the-model.md), [Mechanical Alloy 6 $\leftrightarrow$ Rust Sync](model/alloy-rust-sync.md), [`models/relational/TautenVerifier.als`](../models/relational/TautenVerifier.als), and [`docs/basis/tasks.toml`](basis/tasks.toml) (`TB01–TB20`).
-> **Known defect it would have fixed:** the `StateCell` cross-cell stamp bug ([#273](https://github.com/tauten-dev/tauten/issues/273)), now in a [draft RFC of its own](rfcs/2027-01-01-cell-bound-stamps.md). The "Basis Closed" column below counts hand-written entries in `docs/basis/`; it does not measure the tool.
+> **Known defect it would have fixed:** the `StateCell` cross-cell stamp bug ([#273](https://github.com/tauten-dev/tauten/issues/273)), now fixed on `main` under an [accepted RFC of its own](rfcs/2027-01-01-cell-bound-stamps.md). The "Basis Closed" column below counts hand-written entries in `docs/basis/`; it does not measure the tool.
 > **Draft RFCs:** [First-Principles Model & Completeness Basis](rfcs/2026-12-31-first-principles-model-and-completeness-basis.md), [Mechanical Alloy 6 $\leftrightarrow$ Rust Synchronization](rfcs/2026-12-31-mechanical-alloy-rust-synchronization.md), [v2.12 / v3.0 Soundness Closures, Capabilities & Ergonomics](rfcs/2026-12-31-v2-12-soundness-capabilities-and-ergonomics.md).
 
 | Milestone | Goal | Issues | Basis Closed |

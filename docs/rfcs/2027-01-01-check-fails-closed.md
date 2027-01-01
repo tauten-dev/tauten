@@ -1,8 +1,8 @@
 ---
 rfc: "2027-01-01-check-fails-closed"
 title: "check fails closed on coverage, configuration and flags"
-status: draft
-implementation: in-progress
+status: accepted
+implementation: complete
 authors:
   - planner
 created: 2027-01-01
@@ -11,8 +11,7 @@ issue: "https://github.com/tauten-dev/tauten/issues/299"
 milestone: "Bedrock: a green result means something"
 supersedes: []
 superseded_by: []
-blocked_on:
-  - "Owner acceptance of draft RFC"
+blocked_on: []
 ---
 
 # RFC: `check` fails closed on coverage, configuration and flags
@@ -201,7 +200,7 @@ findings of #298 fail it with and without this change.
 **A file that sets nothing, a component that matches nothing:** *print a note.* Nobody reads it
 in a passing job. Both are errors, as no adopter has either. A pattern that names a
 test, example or binary outside the run is accepted. One for a module that `cfg` removes on
-this platform is not; see the questions.
+this platform is not; see the [decision log](#decision-log).
 
 **Stale facts:**
 
@@ -264,70 +263,14 @@ and dependency, and would be wrong in new ways. The tests in the module
 ## Rollout
 
 1. Merge after acceptance; no release is tied to it.
-2. Release together with #298, whose remedy (delete the build directory) is the same.
+2. Release together with #298, whose remedy (delete the build directory) is the same. The
+   release is a major version (owner, 2027-01-01; [#349](https://github.com/tauten-dev/tauten/issues/349)).
 3. Adopters change what the table above lists when they upgrade.
 
 ## Unresolved questions
 
-### Owner: may `--exclude` narrow a check?
-
-`cargo tauten check -- --exclude my_crate` fails on this branch, because a member was not checked.
-
-**Recommendation (not a decision; the owner decides):** keep it an error. An exclusion on
-the command line is invisible in the result, and no adopter uses one. If a project needs one, it
-belongs in `tauten.v2.toml`, with a reason.
-Strongest evidence against: Cargo users expect `--exclude` to work, and a workspace with a
-member that does not build under the pinned nightly has no way to check the rest.
-
-### Owner: should a target with `required-features` that are off be an error?
-
-This branch prints a note and passes.
-
-**Recommendation (not a decision; the owner decides):** keep the note. Cargo itself skips
-such targets without an error, and features can exclude each other, so that no single run could
-pass.
-Strongest evidence against: it is code of the workspace that a green result does not cover,
-and nobody reads notes in a passing job.
-
-### Owner: should `check` in CI always extract afresh?
-
-It is what closes the gap under Limits. It can be a rule for adopters or behaviour of the tool.
-
-**Recommendation (not a decision; the owner decides):** yes, as a documented rule: a CI job
-starts without `target/tauten-v2`, and neither restores it from a cache nor keeps it in a volume.
-No change to the tool, because deleting one directory does it, and locally Cargo's
-judgement is the one developers already live with. Strop would drop its shared volume or empty it first.
-Strongest evidence against: the cost. A clean `check` took 55 s on Strop and 11 s on collet, where
-a repeated one on collet takes 0.4 s. And a rule in a document is not enforced: a job that
-breaks it is green.
-
-### Owner: should a component for a module of another platform be accepted?
-
-A pattern such as `app::windows`, for a module under `#[cfg(windows)]`, is refused on Linux,
-because it looks like a typing error. So is one for a module under `#[cfg(test)]` without
-`--all-targets`.
-
-**Recommendation (not a decision; the owner decides):** refuse, and add a key to mark such
-a component when the first project needs it. No adopter has one.
-Strongest evidence against: until then such a project has no way out but to widen the pattern.
-
-### Owner: should `--no-config` be allowed for `check`?
-
-**Recommendation (not a decision; the owner decides):** yes. Some rules need no configuration
-(`TAU-R006`, `TAU-A008`, `TAU-A020`, `TAU-U003`), and the flag is explicit.
-It is refused once the project has a file.
-Strongest evidence against: it is the shortest way to silence the new error, and a job
-that uses it is green with no component checked.
-
-### Owner: does this need a major version?
-
-Commands that exit 0 today will exit 2. The same question is open for `TAU-I001` (question 4
-in [#310](https://github.com/tauten-dev/tauten/issues/310)).
-
-**Recommendation (not a decision; the owner decides):** a minor version, with the changelog
-entry under a heading of its own. What breaks are commands that did not do what they said.
-Strongest evidence against: of four adopters, one (collet) has a CI job that turns red
-on upgrade without any change to its code.
+None. The owner answered them on 1 January 2027; the questions and answers are in the
+[decision log](#decision-log).
 
 ## Decision log
 
@@ -335,3 +278,93 @@ on upgrade without any change to its code.
 - 2027-01-01: after an independent verification: every compilation is checked, facts are
   bound to a checkout, concurrent runs take turns, three more configuration mistakes
   are refused, and the limits of staleness are stated and pinned.
+- **2027-01-01: accepted by the owner**, who was given the questions below with their
+  recommendations and answered in two messages:
+
+> love all the tauten recommendations
+
+> everything else as recommended, you are unblocked from my side, well done <3
+
+  `main` already behaves as answered (#321). The version number of the release is the one
+  answer that differs from this RFC's recommendation.
+
+### The questions and the owner's answers
+
+#### Owner: may `--exclude` narrow a check?
+
+`cargo tauten check -- --exclude my_crate` fails on this branch, because a member was not checked.
+
+**Recommendation, as put to the owner:** keep it an error. An exclusion on
+the command line is invisible in the result, and no adopter uses one. If a project needs one, it
+belongs in `tauten.v2.toml`, with a reason.
+Strongest evidence against: Cargo users expect `--exclude` to work, and a workspace with a
+member that does not build under the pinned nightly has no way to check the rest.
+
+**Answer (owner, 2027-01-01):** as recommended: it stays an error.
+
+#### Owner: should a target with `required-features` that are off be an error?
+
+This branch prints a note and passes.
+
+**Recommendation, as put to the owner:** keep the note. Cargo itself skips
+such targets without an error, and features can exclude each other, so that no single run could
+pass.
+Strongest evidence against: it is code of the workspace that a green result does not cover,
+and nobody reads notes in a passing job.
+
+**Answer (owner, 2027-01-01):** as recommended: a note, not an error.
+
+#### Owner: should `check` in CI always extract afresh?
+
+It is what closes the gap under Limits. It can be a rule for adopters or behaviour of the tool.
+
+**Recommendation, as put to the owner:** yes, as a documented rule: a CI job
+starts without `target/tauten-v2`, and neither restores it from a cache nor keeps it in a volume.
+No change to the tool, because deleting one directory does it, and locally Cargo's
+judgement is the one developers already live with. Strop would drop its shared volume or empty it first.
+Strongest evidence against: the cost. A clean `check` took 55 s on Strop and 11 s on collet, where
+a repeated one on collet takes 0.4 s. And a rule in a document is not enforced: a job that
+breaks it is green.
+
+**Answer (owner, 2027-01-01):** as recommended: yes, as a documented rule and not as
+behaviour of the tool. The rule is in [RULES.md](../RULES.md#in-ci-extract-afresh) and
+[ADOPTING-2.0.md](../ADOPTING-2.0.md#what-makes-check-fail-without-a-finding).
+
+#### Owner: should a component for a module of another platform be accepted?
+
+A pattern such as `app::windows`, for a module under `#[cfg(windows)]`, is refused on Linux,
+because it looks like a typing error. So is one for a module under `#[cfg(test)]` without
+`--all-targets`.
+
+**Recommendation, as put to the owner:** refuse, and add a key to mark such
+a component when the first project needs it. No adopter has one.
+Strongest evidence against: until then such a project has no way out but to widen the pattern.
+
+**Answer (owner, 2027-01-01):** as recommended: refused, until a project needs a key for it.
+
+#### Owner: should `--no-config` be allowed for `check`?
+
+**Recommendation, as put to the owner:** yes. Some rules need no configuration
+(`TAU-R006`, `TAU-A008`, `TAU-A020`, `TAU-U003`), and the flag is explicit.
+It is refused once the project has a file.
+Strongest evidence against: it is the shortest way to silence the new error, and a job
+that uses it is green with no component checked.
+
+**Answer (owner, 2027-01-01):** as recommended: allowed.
+
+#### Owner: does this need a major version?
+
+Commands that exit 0 today will exit 2. The same question is open for `TAU-I001` (question 4
+in [#310](https://github.com/tauten-dev/tauten/issues/310)).
+
+**Recommendation of this RFC (not taken):** a minor version, with the changelog
+entry under a heading of its own. What breaks are commands that did not do what they said.
+Strongest evidence against: of four adopters, one (collet) has a CI job that turns red
+on upgrade without any change to its code.
+
+**Answer (owner, 2027-01-01):** a **major** version. The recommendation above was **not taken**.
+The same question was put to the owner as decision 4 of
+[#310](https://github.com/tauten-dev/tauten/issues/310), where the recommendation was a major version,
+and that is the one accepted. Further new errors ship behind an option that is off, with a
+count of what they would add, and their defaults flip together in a major version after the
+rehearsal ([#309](https://github.com/tauten-dev/tauten/issues/309)).
