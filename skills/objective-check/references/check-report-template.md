@@ -1,0 +1,35 @@
+# Check: O2 Safety (charter v1, signed 2027-01-09)
+
+Written by:  <agent, model>. Packet: <commit of the packet>. Had no access to: 2b, G, I, J.
+Tool:        Alloy 6.2.0 via alloy-capped | property test on <binary> <version>
+Bound:       scope 5, 8 steps | generator <G>, 10,000 cases, seed <s>
+
+## What the check says            (at most 5 lines, plain words)
+
+## Referee                        (models only; numbers, then the flags verbatim)
+clauses 41; dead 0; inert 2 (lines 88, 103); asserts 3; core sizes 7, 9, 4
+flags: <as printed>
+Raw report: ./O2-safety/referee.json
+
+## Counterexamples
+| CE | What happens, in one line | Replay on the binary | Issue |
+|----|---------------------------|----------------------|-------|
+| CE1 | actor A3 replaces the destination between the check and the rename | reproduced: <command>, <version> | #81 |
+| CE2 | ... | not reproduced: the model allows a move the kernel does not | — |
+| CE3 | ... | not yet run | #82 |
+
+## Nothing found for              (what was searched and to what bound; never "holds")
+
+## Changes to the model after the first run
+| Change | Why | Seen by the owner? |
+|---|---|---|
+
+## Compared with the held-back failures      (filled by the reviewer)
+Known open failures for this objective: 4. Found by this check: 2 (CE1 = G.Safety.1, ...).
+Not found: 2, because <reason>.
+
+## Status proposed for the charter: measured | replayed | failing (#81, #82)
+
+## Counterexample ledger      (added at step 5; not counted in the 60 lines)
+| CE | Test on the binary | Seen to fail at | Passes at | Decision lives in | Evidence for the decision |
+|----|--------------------|-----------------|-----------|-------------------|---------------------------|

@@ -1,32 +1,54 @@
 # Skills
 
-Two agent skills for starting or redesigning a project. These are the canonical copies.
+Agent skills for taking a project from "why build it" to checked and proved code. They follow
+[the six-step flow](project-flow/references/flow.md). Start with `project-flow`. These are the
+canonical copies.
 
-| Skill | Use it to |
-| --- | --- |
-| [world-first-modeling](world-first-modeling/SKILL.md) | describe a project's world, its adversaries and its laws before designing features |
-| [algebraic-architecture](algebraic-architecture/SKILL.md) | lay out a Rust workspace in rings and give each verification tool one boundary |
+| Skill | Use it to | Step |
+| --- | --- | --- |
+| [project-flow](project-flow/SKILL.md) | find the step a piece of work is at; write the decision brief, an RFC for a verb, an amendment | 1, 4, 6 |
+| [world-charter](world-charter/SKILL.md) | take the inventory and write the charter the owner signs | 2 |
+| [objective-check](objective-check/SKILL.md) | write, measure and replay one check for one signed objective; run Alloy safely | 3 |
+| [rust-architecture](rust-architecture/SKILL.md) | lay out Rust crates in rings and choose the evidence each can have | 5 |
+| [second-opinion](second-opinion/SKILL.md) | put a design, a charter or a critique to a model of another maker | 2, 4 |
 
-**Status: draft.** Both will be revised after a pilot of the
-[world-model method](../docs/method/world-model-objectives.md). Until then, the warning at the
-top of each `SKILL.md` names the parts that are superseded.
+Two old names remain as pointers, because instructions elsewhere use their paths:
+`world-first-modeling` (now the first three skills) and `algebraic-architecture` (now
+`rust-architecture`).
 
-## Using a skill
+Steps 3 to 6 have not yet been run end to end, so the skills that serve them are provisional until
+one objective check has been written, measured and replayed.
 
-A skill is a directory with a `SKILL.md` and its `references/`. Copy or symlink the whole
-directory to one of these places:
+## What is where
 
-- **One project:** `.claude/skills/` or `.agents/skills/` in the project.
+A `SKILL.md` is a short procedure: what to do, where to stop, what never to do. Each text has one
+home:
+
+- **The method** (the flow, the steps, the menu of objectives): `project-flow/references/`.
+  [`docs/method/`](../docs/method/README.md) is an index to it.
+- **Templates and their rules:** the `references/` of the skill that fills them in.
+
+## Installing
+
+A skill is a directory with a `SKILL.md` and, for most, `references/`. Install the skills **side by
+side**: they link to each other as `../<skill>/`. Copy or symlink the whole directories to one of:
+
 - **Every project of one person:** `~/.claude/skills/` or `~/.agents/skills/`.
+- **One project:** `.claude/skills/` or `.agents/skills/` in the project.
 
 For example, from the root of a project, with `TAUTEN_HOME` set to a tauten checkout:
 
 ```sh
 mkdir -p .claude/skills
-ln -s "$TAUTEN_HOME/skills/world-first-modeling" .claude/skills/
+for s in project-flow world-charter objective-check rust-architecture second-opinion; do
+  ln -s "$TAUTEN_HOME/skills/$s" .claude/skills/
+done
 ```
 
 A symlink follows the checkout; a copy has to be refreshed by hand. Use a copy for anything
-committed to the project, since an absolute symlink works on one machine only.
+committed to a project, since an absolute symlink works on one machine only. A project that follows
+the flow needs no copy: it names its brief, inventory, charter and the tauten tag in its `AGENTS.md`
+([example](project-flow/references/flow.md#where-things-live-in-a-project)).
 
-Skills for working on tauten itself are in `.claude/skills/`, not here.
+*Proposed, not yet decided by the owner:* a personal setup deploys these directories from a tauten
+pinned at a tag, so that nothing changes until the pin is raised.

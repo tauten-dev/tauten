@@ -1,0 +1,82 @@
+# An example of a ring layout written as allowed_deps (see ../SKILL.md). `cargo tauten init --write`
+# infers effects; it cannot infer the order you intend between crates. Rename the components, set the
+# limits to your project's own, and check every key against docs/ADOPTING-2.0.md for your version.
+# A new project needs no ratchet_file.
+
+[components.my_kernel]
+match = ["my_kernel"]
+effects = []
+allowed_deps = []
+external_deps = []
+
+[components.my_model]
+match = ["my_model"]
+effects = []
+allowed_deps = ["my_kernel"]
+external_deps = ["serde", "tauten"]
+
+[components.my_engine]
+match = ["my_engine"]
+effects = []
+allowed_deps = ["my_kernel", "my_model"]
+external_deps = ["thiserror", "tauten"]
+
+[components.host_pure]
+match = ["my_host::budget::**", "my_host::parse::**"]
+effects = []
+allowed_deps = ["my_kernel", "my_engine"]
+external_deps = ["tauten"]
+
+[components.my_host]
+match = ["my_host"]
+effects = ["fs.read", "fs.write", "clock", "env"]
+allowed_deps = ["my_kernel", "my_engine", "host_pure"]
+external_deps = ["rustix", "thiserror", "tauten"]
+
+[components.my_cli]
+match = ["my_cli"]
+effects = []
+allowed_deps = ["my_kernel", "my_model", "my_engine"]
+external_deps = ["clap", "tauten"]
+
+[components.my_bin]
+match = ["my_bin"]
+effects = ["fs.read", "clock", "env"]
+allowed_deps = ["my_kernel", "my_model", "my_engine", "my_host", "my_cli"]
+external_deps = ["clap", "tauten"]
+
+[dependencies_policy]
+deny = ["openssl", "openssl-sys", "native-tls"]
+
+[proofs]
+crate = "crates/my-kernel"
+extracted = "proofs/Extracted"
+split = "module"
+
+[protocol]
+deny_join_handle_drop = true
+deny_extern_c_unwind = true
+
+[startup]
+enabled = true
+strict_ambient = true
+deny_test_mocks_in_prod = true
+
+[persisted]
+lock_file = "tauten-persisted.lock"
+require_boundary_annotations = true
+exempt_types = []
+
+[modules]
+require_component_coverage = true
+
+[structure]
+max_cognitive_complexity = 20
+max_nesting_depth = 4
+max_file_prod_sloc = 500
+max_struct_fields = 12
+max_enum_variants = 16
+max_inherent_methods = 16
+deny_panics = true
+deny_indexing = true
+allow_expect = false
