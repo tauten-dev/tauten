@@ -1,0 +1,7 @@
+# label	status	source	statement	note
+S	refuted	lean:Bootstrap.s_false_on_adopters	31ce7f8879f2e96d	11.3: what agreement of stages gives. Finding F9.
+S.one-source	proved	lean:Bootstrap.s_one_source	c28c7cf625686d36	11.3: S for one source on which the old tool is right.
+S.repaired	proved	lean:Bootstrap.s_repaired	1b5330c0b43300ed	11.3: S, if the old tool is right about the candidate and about each adopter.
+B3-not-blind	refuted	lean:Bootstrap.blind_tool_agrees	8ff4c785376fb9fc	11.3 and 11.4: B3 shows that the new tool is not blind. Weaker than the sentence near it: finding F9.
+agreement-keeps-errors	proved	lean:Bootstrap.agreement_keeps_errors	510923b76afcfbde	11.3: if the old tool is wrong about a claim, a new tool that agrees with it is wrong too.
+B3-not-blind.repaired	proved	lean:Bootstrap.s_over_union	93e8e0dba0d90ce8	11.3: agreement over the union of claims rejects 1 wrong tool: one that knows no claim.

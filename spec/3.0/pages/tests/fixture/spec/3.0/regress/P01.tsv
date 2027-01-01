@@ -1,0 +1,6 @@
+# id	kind	name	old	new	statement
+R01-01	lean	Lamp.off_exists	breaks	excluded by lean:Lamp.bright	47a67fb92283a4f7
+R01-02	attack	e4-one	BREAKS	caught	-
+R01-03	attack	e4-two	caught	stopped	-
+R01-04	sketch	B-01	stuck	decided	-
+R01-05	run	sketch/expected/lamp.txt#level 0	off	kept	-

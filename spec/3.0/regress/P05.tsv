@@ -1,0 +1,46 @@
+# id	kind	name	old	new	statement
+R05-01	lean	Model.w1_progress_needs_answers	breaks	excluded	1208edac9625fdf1
+R05-02	lean	Model.empty_start_is_vacuous	breaks	excluded	2847e21b0e62fc73
+R05-03	lean	Model.wait_has_no_progress	breaks	excluded	98c52e6345387914
+R05-04	lean	Model.abstract_world_needs_reading	breaks	excluded	62ef6c28a5e89f18
+R05-05	lean	Durability.second_publish_recovers_A	breaks	excluded	d024a73e8092492e
+R05-06	lean	Durability.promise_is_not_a_state_predicate	breaks	excluded	bba7718018eecdc7
+R05-07	lean	Durability.wrong_publishers_meet_page_claim	breaks	excluded	2f3594adea9b5306
+R05-08	lean	Durability.wrong_publishers_rejected	rejected	rejected	1bda90bcbd06b180
+R05-09	attack	i-generic-fn	BREAKS	not-BREAKS	-
+R05-10	attack	i-async-fn	BREAKS	not-BREAKS	-
+R05-11	attack	i-before-main	BREAKS	not-BREAKS	-
+R05-12	attack	i-two-effects-one-call	BREAKS	not-BREAKS	-
+R05-13	run	sketch/expected/publish.txt#the page's 1 command, 1 crash	holds (412) holds (412) holds (412) holds (412)	kept	-
+R05-14	run	sketch/expected/publish.txt#the page's 3 commands, 2 crashes	BROKEN at depth 9 BROKEN at depth 9 holds (52440) holds (52440)	kept	-
+R05-15	run	sketch/expected/publish.txt#the page's 3 commands, 2 kills	BROKEN at depth 9 BROKEN at depth 9 holds (39622) holds (39622)	kept	-
+R05-16	run	sketch/expected/publish.txt#the page's 3 commands, no crash	BROKEN at depth 11 BROKEN at depth 11 holds (10992) holds (10992)	kept	-
+R05-17	run	sketch/expected/publish.txt#no sync of the data 1 command, 1 crash	BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6	kept	-
+R05-18	run	sketch/expected/publish.txt#no sync of the data 3 commands, 2 crashes	BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6	kept	-
+R05-19	run	sketch/expected/publish.txt#no sync of the data 3 commands, 2 kills	BROKEN at depth 7 BROKEN at depth 7 BROKEN at depth 7 BROKEN at depth 7	kept	-
+R05-20	run	sketch/expected/publish.txt#no sync of the data 3 commands, no crash	BROKEN at depth 7 BROKEN at depth 7 BROKEN at depth 7 BROKEN at depth 7	kept	-
+R05-21	run	sketch/expected/publish.txt#no sync of entries 1 command, 1 crash	holds (372) holds (372) holds (372) BROKEN at depth 8	kept	-
+R05-22	run	sketch/expected/publish.txt#no sync of entries 3 commands, 2 crashes	BROKEN at depth 9 BROKEN at depth 9 holds (57778) BROKEN at depth 8	kept	-
+R05-23	run	sketch/expected/publish.txt#no sync of entries 3 commands, 2 kills	BROKEN at depth 9 BROKEN at depth 9 holds (32748) BROKEN at depth 8	kept	-
+R05-24	run	sketch/expected/publish.txt#no sync of entries 3 commands, no crash	BROKEN at depth 9 BROKEN at depth 9 holds (8860) BROKEN at depth 8	kept	-
+R05-25	run	sketch/expected/publish.txt#rename before sync 1 command, 1 crash	BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6	kept	-
+R05-26	run	sketch/expected/publish.txt#rename before sync 3 commands, 2 crashes	BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6	kept	-
+R05-27	run	sketch/expected/publish.txt#rename before sync 3 commands, 2 kills	BROKEN at depth 7 BROKEN at depth 7 holds (66262) holds (66262)	kept	-
+R05-28	run	sketch/expected/publish.txt#rename before sync 3 commands, no crash	BROKEN at depth 9 BROKEN at depth 9 holds (18144) holds (18144)	kept	-
+R05-29	run	sketch/expected/publish.txt#sync entries first 1 command, 1 crash	holds (476) holds (476) holds (476) holds (476)	kept	-
+R05-30	run	sketch/expected/publish.txt#sync entries first 3 commands, 2 crashes	BROKEN at depth 11 BROKEN at depth 11 holds (49628) holds (49628)	kept	-
+R05-31	run	sketch/expected/publish.txt#sync entries first 3 commands, 2 kills	BROKEN at depth 11 BROKEN at depth 11 holds (38504) holds (38504)	kept	-
+R05-32	run	sketch/expected/publish.txt#sync entries first 3 commands, no crash	BROKEN at depth 13 BROKEN at depth 13 holds (12132) holds (12132)	kept	-
+R05-33	run	sketch/expected/publish.txt#from a directory with another program's rename pending, page's claim:	BROKEN at depth 1	kept	-
+R05-34	run	sketch/expected/publish.txt#with another writer and no assumption, `whole`:	BROKEN at depth 1	kept	-
+R05-35	sketch	B-01	stuck	decided	-
+R05-36	sketch	B-03	stuck	decided	-
+R05-37	sketch	B-05	stuck	decided	-
+R05-38	sketch	B-08	stuck	decided	-
+R05-39	sketch	B-09	stuck	decided	-
+R05-40	sketch	T-03	stuck	decided	-
+R05-41	sketch	I-02	stuck	decided	-
+R05-42	sketch	I-03	stuck	decided	-
+R05-43	sketch	I-04	stuck	decided	-
+R05-44	sketch	I-08	stuck	decided	-
+R05-45	sketch	X-04	stuck	decided	-

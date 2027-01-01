@@ -1,0 +1,4 @@
+# id	kind	name	old	new	statement
+R01-01	lean	Facts.missingLaw_not_monotone	breaks	excluded	60303a0d60d9d7d8
+R01-02	attack	i-build-environment	BREAKS	not-BREAKS	-
+R01-03	attack	i-const-generic-identity	BREAKS	not-BREAKS	-

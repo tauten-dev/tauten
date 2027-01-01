@@ -1,0 +1,9 @@
+# id	kind	name	old	new	statement
+R12-01	lean	Cache.q1_false_as_written	breaks	excluded	ef9e0e156744bb86
+R12-02	lean	Cache.tiers_with_their_own_records	breaks	excluded	5a2d3322b5be2e1c
+R12-03	lean	Cache.default_tiers_not_nested	breaks	excluded	f371536e83052827
+R12-04	lean	Cache.q2_type_predicate	breaks	excluded	efaf9173ba121ed8
+R12-05	lean	Cache.q2_generator_and_seed	breaks	excluded	d9a4a920b2d86db4
+R12-06	lean	Cache.q2_closure_forgets_whose_body	breaks	excluded	81e1949c65dedd7b
+R12-07	lean	Cache.wrong_keys_rejected	rejected	rejected	5304bf97d3d87727
+R12-08	run	sketch/expected/tiers.txt#theorem Q1, green at b gives green at a on the same tree and no cache:	page false, variant true	kept	-

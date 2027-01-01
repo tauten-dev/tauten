@@ -19,6 +19,10 @@ What it is not: a translation of Rust to another language that a person then pro
 
 On the question which engine is open: the rule engine is decided (Datalog over facts). Adequacy is not an engine; it is a claim, shown by the same engines as any law. The engines for claims about all inputs have a position since the bake-off: Verus gives `verified` and is the default; the Lean route gives `proved` and is owed only for tauten's own kernels. Accepting that is the owner's decision 1.
 
+## Where the design itself is checked
+
+Until the crates below exist, the definitions live in `spec/3.0/`, each once: the finite mathematics in `lean/`, the statements about Rust as programs that try to break them in `attacks/`, the interfaces in `sketch/`. A program fills the pages from them, and `spec/3.0/check.sh` runs everything. What each status means, what is planted to try the checks, and what they do not see is on [wiki page 13](../../wiki/3.0/3.0-13-The-design-under-its-own-rules.md). When a crate below is built, its Rust function becomes the source, and the Lean definition stays as a copy that is shown equal to the translated function.
+
 ## Crates, in dependency order
 
 ```text

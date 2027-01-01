@@ -1,0 +1,5 @@
+# label	status	source	statement	note
+N-principle	refuted	lean:Omission.owed_depends_on_statements	435d616a51ffa2d0	10.1, Principle N: no statement occurs in what is owed. 4.6 owes each law that is present.
+N	refuted	lean:Omission.n_false_error_gone; lean:Omission.n_false_evidence_removed	2520876b2cf05005	10.1: there is no way to green by omission but the four listed. Finding F10.
+N.repaired	proved	lean:Omission.red_to_green	f00d683cfdf51db8	10.1: the exact list of what can turn red to green, at the level of the verdict.
+local-closure	refuted	attack:l=3	-	10.4, the lemma: local closure suffices for kernel shape. About where a Rust function value can come from, type parameters included, so never a theorem here.

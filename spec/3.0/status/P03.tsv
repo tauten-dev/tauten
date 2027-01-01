@@ -1,0 +1,3 @@
+# label	status	source	statement	note
+C	refuted	attack:c=19	-	3.1: a closed program keeps the invariant of every construct, obligations and brands included. About every step of a Rust execution, so never a theorem here.
+rule-B	refuted	attack:b=6	-	3.4: every type at a boundary is a domain type. A rule over the facts; no proof is offered.

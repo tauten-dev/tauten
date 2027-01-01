@@ -1,0 +1,6 @@
+# label	status	source	statement	note
+others-anywhere	proved	lean:Model.others_anywhere	4d5606cde02cba83	The composition: a move of others can fire between any two requests.
+kill-then-power	proved	lean:Model.kill_then_power	4d0ea46caca308c4	Consequence 2: a kill can fall at every request boundary and be followed by a power loss.
+start-after-kill	refuted	lean:Model.blocked_reachable; lean:Model.event_while_off_blocks_start; lean:Model.blocked_until_power; lean:Model.after_kill_not_only_start	716e2d0003e1e689	Consequence 3: after a kill or a power loss, the next thing is a start with any command. Finding F12.
+start-after-kill.repaired	proved	lean:Model.repaired_start_enabled	b8ac3ca2eb1cebd7	Consequence 3, if an event that no process can read is lost.
+quiet-progress	refuted	lean:Model.reader_progress; lean:Model.lost_never_ends; lean:Model.progress_definitions_differ	66d0b1473a58a05b	A promise: the progress claim of page 5 gives quiet progress from every reachable configuration. Weaker than the sentence near it: page 5 claims less than page 0 promises, finding F6.

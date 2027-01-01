@@ -1,0 +1,27 @@
+# label	status	source	statement	note
+out-excludes	proved	lean:Laws.out_excludes	e8c306ed58a9d4ac	4.3: no function that never gives an outcome passes, if the laws force that outcome.
+NV	refuted	lean:Laws.out_vacuous; lean:Laws.lawFalse_passes_written_nv; attack:n=9	4d636f6a85409e5f	4.3: rule NV excludes laws that say nothing. Finding F18.
+NV.repaired	proved	lean:Laws.weak_laws_rejected_by_outcomes	809cdf5fdc1aacc2	4.3: with its case also run, rule NV rejects four laws that say too little.
+NV-is-determination	refuted	lean:Laws.nv_is_determination_needs_sat	4cd46022c1cdb3d8	4.4: determination by class on one case for each class is exactly rule NV. Finding F18.
+NV-is-determination.repaired	proved	lean:Laws.nv_is_determination	12f26ad5baf70442	4.4: the same, for a function that passes its laws.
+sat-singleton	refuted	lean:Laws.determined_by_false	62811290666b6b7a	4.4: if the laws determine a function, it is the only one that passes them. Finding F19.
+sat-singleton.repaired	proved	lean:Laws.sat_singleton	ac73299203297512	4.4: the same, if the function passes its laws.
+A1	proved	lean:Laws.a1	41bbdae727bc4153	4.4: nothing that differs from a determined function passes its laws.
+A2	proved	lean:Laws.a2	2f3d9644fcba21a0	4.4: behaviour cannot drift under fixed laws, read as one relation before and after.
+A2.by-text	refuted	lean:Laws.a2_fails_for_text	02cdf48ad2d3c0ae	4.4 and 7.1: A2 with "hash for hash" as the hash of the law's own text. Finding F19; a hash of all that the law reaches is needed, F8.
+det-implies-mut	proved	lean:Laws.det_implies_mut	13c44e53206cbf8f	4.4: determination implies that every mutant is killed, for every observation.
+mut-is-pointwise	refuted	lean:Laws.mut_is_not_pointwise	ea06ceeab24db5a5	4.4: killing mutants is determination restricted to the answers of mutants. The page's formula is a different and useful test.
+determined-implies-outcomes	proved	lean:Laws.determined_implies_out	c7ee11e17c063e1d	4.4: `determined` implies `outcomes` when each class has a case.
+mutants-outcomes-incomparable	proved	lean:Laws.mutants_outcomes_incomparable	0dee948f1e06f159	4.4: `mutants` and `outcomes` are incomparable.
+explored-determines	refuted	lean:Laws.bounded_determination_is_not_unique	6cb0a371e66814b2	4.4 and 12.4: `determined` needs no mutant, also when it was shown by `explored`. Finding F7.
+shape-functional	proved	lean:Laws.shape_is_functional	c12557082b3fa05a	4.7: a law of the form `out == e(x)` accepts one answer for each input.
+shape-determines	refuted	lean:Laws.shape_does_not_determine	f73208e752903f88	4.7: the form `out == e(x)` gives determination. Finding F7.
+shape-determines.repaired	proved	lean:Laws.g4_repaired	c4f8d3e85e03e8f8	4.7: the form and the law, both for all inputs, give determination.
+claims-force-requests	refuted	lean:Model.request_not_forced	d5cd059a5a655592	4.4, item 2: the claims force each kind of request of a step function. Finding F13.
+decision-owes-law	refuted	lean:Laws.law_of_law_regress	f95f23c4b221fd76	4.3 and 4.6: every decision owes a law. No finite set of functions can meet it, finding F14.
+laws.wrong	proved	lean:Laws.weak_laws_rejected_by_outcomes; lean:Laws.lawTwoPoints_needs_determination; lean:Laws.wrong_functions_rejected	f5a5b6bc90c8a6f0	4.3 and 4.4: rule NV, with its case run, and determination reject 9 wrong laws and functions. Laws: true; false; "what is accepted is valid"; one input only; two inputs only. Functions: always refuses; always accepts; never returns; wrong at one far input.
+law-restates-code	proved	lean:Laws.restated_code_is_determined	499b85e8d9289081	4.4: what no specification here rejects: a law that restates a wrong function determines it.
+pool-liveness	proved	lean:Pool.law_determines_liveness	f3e3f911302f20bb	4.7: the law of `free_slot` determines the table up to liveness.
+pool-law-rejects-wrap	refuted	lean:Pool.law_accepts_any_unoccupied; lean:Pool.right_and_wrap_both_pass; lean:Pool.wrap_differs_after_alloc; lean:Pool.wrap_breaks_promise; lean:Pool.liveness_is_not_preserved	04787526d9ea7813	4.7: the third part of the law rejects the mutant that wraps. Finding F11.
+pool-law-rejects-wrap.repaired	proved	lean:Pool.same_is_congruence; lean:Pool.same_is_coarsest	ec85b6a8043611e2	4.7: the observation to compare is the coarsest one that every sequence of operations keeps.
+pool-freed-stays-dead	proved	lean:Pool.freed_stays_dead	c2031803dbcfc2b5	Page 0, example A: a freed handle is never live again. Of a model of the shipped functions, for every history.

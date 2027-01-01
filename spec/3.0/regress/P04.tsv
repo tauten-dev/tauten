@@ -1,0 +1,39 @@
+# id	kind	name	old	new	statement
+R04-01	lean	Laws.out_vacuous	breaks	excluded	6ae06e3a97fbb1e0
+R04-02	lean	Laws.lawFalse_passes_written_nv	breaks	excluded	ced3786b40c4ea30
+R04-03	lean	Laws.nv_is_determination_needs_sat	breaks	excluded	4cd46022c1cdb3d8
+R04-04	lean	Laws.determined_by_false	breaks	excluded	62811290666b6b7a
+R04-05	lean	Laws.a2_fails_for_text	breaks	excluded	02cdf48ad2d3c0ae
+R04-06	lean	Laws.mut_is_not_pointwise	breaks	excluded	ea06ceeab24db5a5
+R04-07	lean	Laws.bounded_determination_is_not_unique	breaks	excluded	6cb0a371e66814b2
+R04-08	lean	Laws.shape_does_not_determine	breaks	excluded	f73208e752903f88
+R04-09	lean	Model.request_not_forced	breaks	excluded	d5cd059a5a655592
+R04-10	lean	Laws.law_of_law_regress	breaks	excluded	f95f23c4b221fd76
+R04-11	lean	Laws.weak_laws_rejected_by_outcomes	rejected	rejected	809cdf5fdc1aacc2
+R04-12	lean	Laws.lawTwoPoints_needs_determination	rejected	rejected	08abd23a89cde995
+R04-13	lean	Laws.wrong_functions_rejected	rejected	rejected	c55268d8e6b81f4f
+R04-14	lean	Pool.law_accepts_any_unoccupied	breaks	excluded	8b3348ddf6ae15d9
+R04-15	lean	Pool.right_and_wrap_both_pass	breaks	excluded	59cbb6aad282a4d7
+R04-16	lean	Pool.wrap_differs_after_alloc	breaks	excluded	b32a554f3b95567a
+R04-17	lean	Pool.wrap_breaks_promise	breaks	excluded	4263366ced7758ba
+R04-18	lean	Pool.liveness_is_not_preserved	breaks	excluded	8e3bd4ef5cdb9621
+R04-19	attack	e4-diverges	BREAKS	not-BREAKS	-
+R04-20	attack	n-result-bool	BREAKS	caught	-
+R04-21	attack	n-error-variants	BREAKS	caught	-
+R04-22	attack	n-tuple	BREAKS	caught	-
+R04-23	attack	n-struct-bool	BREAKS	caught	-
+R04-24	attack	n-out-parameter	BREAKS	caught	-
+R04-25	attack	n-async	BREAKS	unknown	-
+R04-26	attack	n-status-code	BREAKS	BREAKS	-
+R04-27	attack	n-derived-eq	BREAKS	passes	-
+R04-28	attack	n-lying-eq	BREAKS	caught	-
+R04-29	run	sketch/expected/pool.txt#free_slot (shipped)	ACCEPTS ACCEPTS ACCEPTS same same	kept	-
+R04-30	run	sketch/expected/pool.txt#wraps (the page's mutant)	ACCEPTS ACCEPTS rejects same differs	kept	-
+R04-31	run	sketch/expected/pool.txt#keeps the generation	ACCEPTS rejects rejects same differs	kept	-
+R04-32	run	sketch/expected/pool.txt#resets other free slots	ACCEPTS ACCEPTS rejects same differs	kept	-
+R04-33	run	sketch/expected/pool.txt#raises by two	ACCEPTS ACCEPTS ACCEPTS same differs	kept	-
+R04-34	run	sketch/expected/pool.txt#refuses	rejects rejects rejects differs differs	kept	-
+R04-35	sketch	B-12	stuck	decided	-
+R04-36	sketch	T-09	stuck	decided	-
+R04-37	sketch	X-02	stuck	decided	-
+R04-38	sketch	X-03	stuck	decided	-
