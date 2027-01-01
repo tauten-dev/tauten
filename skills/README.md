@@ -7,9 +7,8 @@ Two agent skills for starting or redesigning a project. These are the canonical 
 | [world-first-modeling](world-first-modeling/SKILL.md) | describe a project's world, its adversaries and its laws before designing features |
 | [algebraic-architecture](algebraic-architecture/SKILL.md) | lay out a Rust workspace in rings and give each verification tool one boundary |
 
-**Status: draft.** Both will be revised after a pilot of the
-[world-model method](../docs/method/world-model-objectives.md). Until then, the warning at the
-top of each `SKILL.md` names the parts that are superseded.
+**Interim:** the superseded parts are removed; the skills are being rebuilt around
+[the flow](project-flow/references/flow.md).
 
 ## Using a skill
 

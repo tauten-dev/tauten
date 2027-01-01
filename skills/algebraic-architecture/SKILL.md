@@ -2,8 +2,8 @@
 name: algebraic-architecture
 description: >-
   Architect Rust workspaces with Ring 0..N pure-core/port/adapter separation,
-  Tauten v2.11 zero-ratchet MIR/HIR enforcement, non-overlapping verification
-  boundaries (Alloy 6 relational adversary models, TLA+/TLC, Lean 4 via
+  Tauten MIR/HIR enforcement, non-overlapping verification
+  boundaries (TLA+/TLC, Lean 4 via
   Charon/Aeneas or native differential oracles, surgical Kani, libFuzzer,
   crash-exploring fakes), advisory SLOC scale bands, and zero-leftover epic
   decommissioning. Use when structuring crates, configuring tauten.v2.toml,
@@ -12,18 +12,8 @@ description: >-
 
 # Algebraic Architecture & Verification Boundaries
 
-> **Warning: the Alloy calibration instructions in this skill are superseded.** That covers
-> the "Alloy 6" entry in "Step 3: Assign Each Verification Tool One Exact Boundary", and in
-> `references/verification-boundaries-and-aeneas.md` the "Pre-RFC & Trust-Boundary Design"
-> row of the "Master Verification Boundary Matrix", with all `TAU-A105` probe and mutant
-> wording. The Lean calibration rules are not affected.
-> Models that passed these steps were found to restate their premises, and a probe that
-> strips the facts is passed by a fact and an assert with the same body.
-> Instead, measure every Alloy file with `tools/alloy-referee/referee.py` through its
-> `alloy-capped` runner, report its flags as measured, and follow
-> `docs/method/world-model-objectives.md` (draft). Both paths are in the tauten repository.
-> An agent does not mark an RFC accepted, close an issue as not planned, or schedule a
-> feature's removal.
+An agent does not mark an RFC accepted, close an issue as not planned, or schedule a feature's
+removal.
 
 Every decision is a pure function over data and is proved; every effect is a small
 command interpreted over narrow ports or capabilities. Code moves inward to gain
@@ -48,7 +38,7 @@ dependencies:
 `export`) depend on `*-model` (and `*-kernel`), never on each other; only `*-engine` wires
 stages together.
 
-## Step 2: Lock Everything with Tauten v2.11 (Zero-Ratchet Discipline)
+## Step 2: Lock Everything with Tauten v2.11 
 
 Use `tauten.v2.toml` (see starter blueprint and trigger table in
 [tauten-v2-blueprint.md](./references/tauten-v2-blueprint.md)):
@@ -76,9 +66,8 @@ Use `tauten.v2.toml` (see starter blueprint and trigger table in
    architecture docs as **flexible architectural scale bands**—never hard CI walls that
    trip implementers or incentivize code golfing. Let Tauten's per-function
    `max_cognitive_complexity` and `max_nesting_depth` checks enforce genuine modularity.
-7. **Zero-ratchet rule:** Never widen an effect budget, add a baseline/ratchet, use
-   `#[allow]` (only `#[expect(lint, reason = "...")]`, never in Ring 0), or mark a helper
-   `#[tauten::startup]` to silence `TAU-S050`. Split over-budget code in the same change.
+7. **Ratchets:** A new project starts with no ratchet; an existing one uses the shrink-only
+   ratchet of `docs/ADOPTING-2.0.md`; nobody widens a budget or a ratchet without the owner.
 8. **Prove the gate is live:** Maintain a separate non-workspace `tests/tauten-planted/`
    fixture planting one violation per load-bearing rule (`TAU-E001`, `TAU-M002`, `TAU-M004`,
    `TAU-M005`, `TAU-A020`, `TAU-U003`) and assert `cargo-tauten check` reports them exactly.
@@ -89,16 +78,7 @@ Never duplicate proofs across competing provers or build unverified hand-mirrore
 models. See the full matrix and Charon/Aeneas rules in
 [verification-boundaries-and-aeneas.md](./references/verification-boundaries-and-aeneas.md):
 
-- **Alloy 6 (`models/relational/*.als` + `models/relational/mutants/*.als`):** Bounded
-  multi-step relational & adversary design/trust-boundary counterexample hunting **before and
-  alongside code** (2-PR trust-root takeovers, key-rotation epoch history, paired-node
-  rewinds, tree-context ancestor escapes). Run headlessly via
-  `alloy exec -f -o /tmp/alloy-out models/relational/<name>.als`; every model must pass
-  both **`TAU-A105` calibration laws**: (1) **Non-Tautology Probe** (deleting `fact Traces` /
-  domain axioms flips 100% of `check <Inv>` from `UNSAT` to `SAT`) and (2) **True Single-Line
-  Perturbation Mutants** (`models/relational/mutants/*.als` running the **exact byte-identical
-  `assert <Inv>`** with `expect 1` against one dropped/weakened guard—never fake inline
-  `Mutant_*` predicates).
+- **Alloy 6:** see section 8 of [the method](../project-flow/references/objectives.md).
 - **TLA+ / TLC (`models/protocols/*.tla`):** Strictly for OS concurrency, crash
   interleavings, locks (`flock` inheritance across `exec`), timers, and liveness. Every
   property must have a failing mutant in `models/mutants/*.cfg`. Retire a TLA+ model once
@@ -118,7 +98,7 @@ models. See the full matrix and Charon/Aeneas rules in
   (`elf`, binary relocation, chunk/UTF-8 boundaries), Ring 1/2 $\to$ Ring 0 canonicalizers,
   capability `Name` checks, and `unsafe` FFI layouts (`ExecPayload`). Zero Cargo
   dependencies for Kani harnesses.
-- **Tauten v2.11 (`tauten.v2.toml`):** Zero-ratchet MIR/HIR enforcement of effect budgets,
+- **Tauten v2.11 (`tauten.v2.toml`):** MIR/HIR enforcement of effect budgets,
   ring DAGs, `#[tauten::startup]` authority, persisted schemas, linear `#[tauten::must_finish]`
   obligations, and per-function cognitive-complexity/nesting bounds.
 - **Crash-exploring fakes & OS conformance:** Run one shared conformance suite against both

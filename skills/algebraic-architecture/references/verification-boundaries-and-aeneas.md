@@ -3,11 +3,10 @@
 Synthesized from Gripsack RFC `2026-12-27-verification-boundaries`, Tympan `AGENTS.md`,
 Strop `AGENTS.md`, Writfold `AGENTS.md`, and Collet RFC-0006/0008.
 
-## 1. Master Verification Boundary Matrix (Pre-RFC & Rings 0–4)
+## 1. Master Verification Boundary Matrix (Rings 0–4)
 
 | Boundary | Failure Modes Ruled Out | Primary Tool | Calibration / Secondary Check |
 |---|---|---|---|
-| **Pre-RFC & Trust-Boundary Design** | Multi-step adversary exploits (2-PR trust-root takeover, key-rotation history downgrade, paired-node rewinds, tree-context ancestor escapes) | **Alloy 6** (`models/relational/*.als`, headless `alloy exec`) | **`TAU-A105` Two-Law Calibration:** (1) `fact`-stripped Non-Tautology Probe flips 100% of `check <Inv>` `UNSAT -> SAT`, (2) `models/relational/mutants/*.als` single-line perturbations run byte-identical `assert <Inv>` (`expect 1` = `SAT`; zero inline `Mutant_*` predicates) + `HappyPath_*` (`SAT`) |
 | **Cross-Process × OS Kernel World** | OS concurrency, crash interleavings, live-process UAF, multi-process lock deadlock, inherited `flock` races across `exec`, timers, liveness | **TLA+ / TLC** (`models/protocols/*.tla` / `models/*.tla`) | Mandatory failing mutant per property (`models/mutants/*.cfg`) + barrier-synced Linux e2e |
 | **Ring 0 (`*-kernel`)** | Unbounded algebraic & functional laws, edge refusals, overflow, slice OOB, order dependence, state-machine invariant breaks | **Lean 4** (Charon/Aeneas extraction *or* native differential oracle `*-calc`); axioms $\subseteq$ `{propext, Classical.choice, Quot.sound}` | **100% mutant kill** via in-Lean `Tauten.Calibrate` (`failures = 0`) |
 | **Ring 0 × Single-Writer Crash World** | User data loss, partial published objects, premature temp deletion across power-loss subsets | **Lean 4** (`Tauten.Machine` + `FsSemantics.lean`) | Exhaustive cut/power-loss trace replay (`MemFs::explore` + `MemFs::inject`) |
