@@ -10,9 +10,9 @@ mutants, no calibration scripts, no sibling files.
 Python 3.10+, standard library only. Needs the Alloy 6 command-line launcher.
 
 Status in tauten: a measurement aid, outside the proved kernel. Its flags are evidence
-for a reviewer, not verdicts, and nothing in `cargo tauten` calls it. Issue #285 plans a
-calibration gate whose verdict is decided by the kernel; until that exists this script is
-the reference measurement for a model's calibration, here and in adopter repositories.
+for a reviewer, not verdicts. No gate calls this tool. It is the reference measurement for a
+model's calibration, here and in adopter repositories. The
+[objective-check](../../skills/objective-check/SKILL.md) skill says when to use it.
 
 ```
 python3 referee.py MODEL.als --out DIR
@@ -57,8 +57,9 @@ unless you are alone on the machine.
 - **Why a cgroup.** Many Alloy processes at once exhaust memory, not CPU, and `nice` does
   not limit memory. The Alloy 6.2 native launcher ignores `-Xmx` in `JAVA_TOOL_OPTIONS`,
   and a limit per process does not bound their number.
-- **At most two Alloy processes per agent.** The cap protects the machine, not the other
-  runs in the slice: when it is reached, any of them may be slowed or killed.
+- **At most two Alloy processes per agent**, so `--jobs` at most 2 on a shared machine. The cap
+  protects the machine, not the other runs in the slice: when it is reached, any of them may be
+  slowed or killed.
 - **Keep output on disk.** `/tmp` is RAM-backed on many systems. The referee writes one
   mutant file and one Alloy output directory per clause, and refuses such a directory; with
   direct runs, choose `-o` yourself. Alloy also unpacks its solvers into the system
@@ -74,6 +75,12 @@ unless you are alone on the machine.
   line on stderr and runs Alloy with `nice`/`ionice` only. The result is as valid as any
   other; only the memory cap is missing, so the job's own container limit has to bound it.
   Set `ALLOY_CAPPED_STRICT=1` where an uncapped run is not acceptable.
+
+To see what each command of a direct run found:
+
+```
+jq '.commands | map_values({type, expects, found: ((.solution // []) | length)})' DIR/receipt.json
+```
 
 ## What is measured
 
@@ -239,7 +246,8 @@ stays a finding, to be justified with `--allow`, even when no clause is marked a
 
 ## Exit codes
 
-- `0`: no findings, or every one is allowed with a reason.
+- `0`: no findings, or every one is allowed with a reason. This means no flag was found, not that
+  the asserts test anything.
 - `1`: findings exist; they are printed one per line on stdout.
 - `2`: tool or parse error, the model does not compile, or the self-check failed.
 - `3`: something was inconclusive (a timeout, or an Alloy process that died). This wins
@@ -285,7 +293,8 @@ conjunct base/no-facts, paragraph-level core, kill matrix, clause-level core, re
 of dead core clauses, conjunct cores, the semantic test.
 
 Alloy runs under `nice -n 10` (19 through `alloy-capped`). `--jobs` defaults to 1 and is
-refused above a quarter of the cores, or above 4, without `--force`. `--solver NAME` is
+refused above a quarter of the cores, or above 4, without `--force`; on a shared machine keep it
+at 2 or less. `--solver NAME` is
 passed to Alloy (`alloy solvers` lists the names); the default is Alloy's own. The 1-minute
 load average is printed at start.
 

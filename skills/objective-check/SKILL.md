@@ -1,0 +1,65 @@
+---
+name: objective-check
+description: >-
+  Write one check for one signed objective, measure it, and replay its counterexamples on the
+  shipped tool. Use when a charter has a signed objective without a check, or before running Alloy
+  or the alloy-referee for any reason.
+---
+
+# Objective check
+
+Step 3 of [the flow](../project-flow/references/flow.md). The full specification is
+[step 3](../project-flow/references/step-3-objective-checks.md). No check has yet been taken through
+it end to end, so it is provisional: report what does not work.
+
+The deliverable is counterexamples, or a plain statement that none was found within a stated bound.
+A passing run is not a deliverable.
+
+**Before you start:** the objective is `parameter signed` in the charter. On an open row that is not
+contested a check may be written on the proposed answer, marked `provisional`. A contested or
+deferred row: no check.
+
+## The work, in order
+
+1. **Packet** (the coordinator). Fill [writers-packet-template.md](references/writers-packet-template.md).
+   It leaves out why the objective is here, known failures and earlier verdicts. These are the test
+   of the check.
+2. **Choose the tool** by the objective's stated form. The tool ships and cases can be generated: a
+   test on the binary. Outside actors moving in any order, or reachable states: a small Alloy model,
+   then replay. Combinations too many to run: a model that lists the pairs, then replay. Arithmetic:
+   property tests. Real threads: loom or an injected-fault fake. One check per objective.
+3. **Write it** from the packet alone.
+4. **Measure a model** with the referee (below). Report its numbers and flags as printed.
+5. **Replay** every counterexample on the binary, in temporary directories and on throwaway
+   processes: `reproduced`, `not reproduced: <why>` or `not yet run`. File an issue for each
+   reproduced one.
+6. **Report.** Fill [check-report-template.md](references/check-report-template.md), at most 60
+   lines, with the raw outputs beside it.
+7. **Review.** A second session reads the check against the charter and the code, and fills
+   "Compared with the held-back failures". A check that finds none of the known open failures has
+   told us about the check.
+8. Update the objective's status in the charter as a fact, with a link to the report.
+
+**Put to the owner** (as a [step 6](../project-flow/references/step-6-loop-back.md) proposal; go on
+with other work meanwhile): a model changed after a failing run; a real counterexample where the
+choice is between fixing the tool and narrowing the charter; a change to the referee's allow file.
+
+## Running Alloy
+
+- Only through `tools/alloy-referee/alloy-capped` of a tauten checkout, never the plain binary.
+- Output on disk in the work tree, never in `/tmp`.
+- At most two Alloy processes at a time, and `--jobs` at most 2.
+
+Details: [the referee's README](https://github.com/tauten-dev/tauten/blob/main/tools/alloy-referee/README.md).
+Alloy 6 idioms: [alloy-notes.md](references/alloy-notes.md). Exit status 0 from the referee means
+that no flag was found, not that the asserts test anything.
+
+## Never
+
+- Write a check and the result it is expected to give, or a gate and its expected count.
+- Pick the faults that show your own check can fail.
+- Weaken an assert, add a fact, restrict an actor or lower a scope after a failing run without
+  recording it in the report.
+- Write "verified", "proved", "holds", "sound" or "complete". Write "no counterexample found up to
+  <bound>".
+- Say something about the shipped tool from the model alone.
