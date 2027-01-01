@@ -164,14 +164,8 @@ One change to `tauten`, `tauten-macros` and `tauten-driver`, in the next release
 
 ## Unresolved questions
 
-1. **Owner question: may `self.0` stop compiling in the next release?** It is a major version
-   ([#349](https://github.com/tauten-dev/tauten/issues/349)).
-   *Recommendation (not a decision; the owner decides):* yes. It is the only way found that
-   stops a derive above the attribute from changing the value, and it stops `Self(x)`, the
-   easiest way to skip the check by mistake. The compiler names each place, and the
-   edit is one word.
-   *Strongest point against:* reading `self.0` was correct code, and 20 correct places in
-   one adopter must change for a hole that none of them has.
+1. May `self.0` stop compiling in the next release? Answered by the owner on 1 January 2027: yes, with
+   the rest of the closed form. The question and the answer are in the [decision log](#decision-log).
 2. **Owner question: should a project be able to declare its own type `Frozen`, refined types
    included?** Neither is possible now. It could be an `unsafe` trait, whose
    implementations a rule of `check` reports.
@@ -190,3 +184,24 @@ One change to `tauten`, `tauten-macros` and `tauten-driver`, in the next release
 ## Decision log
 
 - **2027-01-01:** drafted with the implementation.
+- **2027-01-01: the owner accepted the closed form**, with
+  [what it takes away from v2.11.1](#what-worked-in-v2111-and-does-not-now). In session, the owner was
+  asked about "Pool: Clone removal (#360) and the closed form of #[refined] (#342). I
+  recommend accepting both.", and answered:
+
+  > yes for both
+
+  This answers question 1. Questions 2 and 3 are open, and this RFC stays a draft. So a type of the
+  project or a refined type inside another is refused now, and whether there should be a way to
+  declare one `Frozen` is not decided.
+
+### Question 1, as this RFC had it
+
+**Owner question: may `self.0` stop compiling in the next release?** It is a major version
+([#349](https://github.com/tauten-dev/tauten/issues/349)).
+*Recommendation (not a decision; the owner decides):* yes. It is the only way found that
+stops a derive above the attribute from changing the value, and it stops `Self(x)`, the
+easiest way to skip the check by mistake. The compiler names each place, and the
+edit is one word.
+*Strongest point against:* reading `self.0` was correct code, and 20 correct places in
+one adopter must change for a hole that none of them has.
