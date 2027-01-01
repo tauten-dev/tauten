@@ -1,0 +1,93 @@
+# How to review the 3.0 design
+
+This is for somebody who did not write the design and can run commands. Reading alone is not the review. What helps most
+is a file that runs: a wrong implementation that a statement accepts, a program that a rule lets through, or a run that
+ends otherwise than a page says.
+
+**The commit.** Review the one that the request names, in a work tree of its own (`git worktree add --detach DIR COMMIT`),
+and give its hash with every finding. The pages, the sources and the outputs belong together at one commit only.
+
+## Read first
+
+1. [Wiki page 14](../../docs/wiki/3.0/3.0-14-One-change-from-start-to-release.md): one change, from start to release. It shows what 3.0 is for.
+2. [`STATUS.md`](STATUS.md): every statement with its status. It is computed, and no page may say more.
+3. [Engineering page 16](../../docs/architecture/3.0/16-decisions.md): what was decided for the owner, with the strongest point against each.
+4. [Wiki page 13](../../docs/wiki/3.0/3.0-13-The-design-under-its-own-rules.md), 13.6: what the checks do not see.
+
+## Run it
+
+Needed: Docker with the image `ghcr.io/tauten-dev/tauten-lean:v2.11.1`, Rust as `rust-toolchain.toml` names it, and the
+crates of the lock files in Cargo's registry. The first run fetches them (`cargo fetch` in `sketch/` and `pages/`).
+After that no part needs a network, and the containers have none. Nothing here pulls an image. Every command below
+starts at the top of the repository.
+
+| Command | What it runs |
+|---|---|
+| `spec/3.0/check.sh` | every part, and one line for each at the end |
+| `spec/3.0/check.sh --strict` | the same, and red while something is still owed: a page not converted, a repaired statement that was not yet seen to reject what broke the old one, an open row without an issue |
+| `spec/3.0/in-image.sh spec/3.0 ./check.sh` | Lean: builds the statements, audits the axioms, compares with what is recorded |
+| `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/attacks/run.sh` | the programs that test the rules about Rust; then each line of the lists and each condition turned round alone |
+| `spec/3.0/sketch/check.sh --strict` | the interfaces, the snippets of the pages, the example products, the skeleton of the tool |
+| `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/sketch/closed/check.sh` | the library's own constructs, under the rule about constructs |
+| `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/attacks/reached.sh` | what the kernels of the examples use, against the lists. After `sketch/check.sh` |
+| `spec/3.0/trace/check.sh` | one claim of the tool and one of a product, through every part |
+| `spec/3.0/pages/build.sh --check` | the pages against their sources, and their words against the status of each statement |
+
+Inside the image, for a look around with Lean and the pinned compiler at hand:
+
+```sh
+docker run --rm -it --pull never --network none -e HOME=/tmp -v "$PWD:/work/repo" -w /work/repo/spec/3.0 \
+  ghcr.io/tauten-dev/tauten-lean:v2.11.1 bash
+```
+
+With `SPEC3_IMAGE=none`, `check.sh` uses the tools of the machine it runs on and no container.
+
+## What a status means
+
+| Status | There is | There is not |
+|---|---|---|
+| proved | a statement that Lean's kernel accepted, with no axiom but its standard three | any check that the statement says what the sentence beside it says |
+| argued | reasons, and a set of programs or runs of which none breaks it | a proof; somebody may find the program that does |
+| assumed | a row of the trusted base, wiki page 9 | any check |
+| defined | its definition in a source that compiles | |
+| open | an issue, and a sentence on what would settle it | an answer |
+| refuted | a countermodel, run again each time so that the old wording stays wrong | a place for it on a page |
+
+## What to press on
+
+For each: a wrong implementation, a program or a run that passes, as a file that runs. The weakest place we know of is named.
+
+| | Statement | Where | Look here first |
+|---|---|---|---|
+| 1 | **The verdict.** The specification leaves one function | wiki 6.6, 6.8; `lean/Spec3/P06Verdict.lean` | what the proof does not speak of: how the plan is derived, and when a record is valid |
+| 2 | **Meeting a minimum.** What is shown is as strong as what was asked, with the engines that are admitted | wiki 6.3 | a change of the policy that lets weaker evidence through and that the ratchet does not count |
+| 3 | **A kernel is pure.** A function inside the four lists gives equal answers for equal values | wiki 2.7; `fragment/` | `fragment/entries.tsv`. For each listed function it is trusted that it depends on values only |
+| 4 | **Closed constructs.** Nobody outside sees a value that breaks its invariant | wiki 3.1, 3.2; `attacks/conditions.tsv` | safe code with every writer an operation, and no stop in between |
+| 5 | **Obligations.** None is lost on any path without a finisher | wiki 3.3; `attacks/owned.tsv` | lists, other crates, a path that gives up |
+| 6 | **Progress.** A kernel comes to rest, and has then done what it was for | wiki page 0 | a kernel that hangs or does nothing, and passes; one that waits for events |
+| 7 | **Publication.** A reader sees the old file or the new one, whatever happens | wiki 5.7 | a wrong publisher that meets all four parts, or a start inside the model that breaks them |
+| 8 | **The ratchet.** A count of 0 means that nothing was loosened | wiki 7.3, 7.4 | the entry for everything else, the hash of a cone, a commit that changes a pin, the ledger and a history with merges |
+| 9 | **Keys and tiers.** One key, one input. Green later means green earlier | wiki 12.3, 12.5, 12.6 | two inputs of an engine with one key; a tree green at the last tier and red at the first |
+| 10 | **Laws that say enough.** An outcome for each position, determination, and what is kept | wiki 4.3, 4.4, 4.6 | a wrong function that passes all three; a set of statements for which what is owed never ends |
+
+Two questions about the whole:
+
+- What on these pages is claimed more strongly than its row in `STATUS.md`?
+- Where is the trusted base too short? A condition of any statement that is neither a claim that a run owes nor a row of wiki 9.1 is a finding.
+
+What is known to be open needs no finding: every `open` row names its issue. That a proposed way to settle one cannot work is a finding.
+
+## Plant a fault and see it
+
+A check that only ever passed shows nothing. Each fault below was planted at the commit that added this file, and found by the
+command beside it. Undo each with `git checkout -- spec/3.0`.
+
+@@FAULTS@@
+
+`spec/3.0/check.sh` plants its own faults in the pages and in Lean in every run, in a copy. The lists and the conditions are
+turned round line by line by `attacks/lines.sh` and `attacks/conditions.sh`.
+
+## A finding
+
+Give the commit, the statement by its label, the file that runs, what you saw, and what the page says. If a page promises
+something that no statement carries, quote the sentence. Findings go into an issue of the milestone of the page's part.

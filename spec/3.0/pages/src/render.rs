@@ -260,9 +260,9 @@ pub fn status_page(s: &Sources) -> String {
          | defined | a definition | definition |\n\
          | open | none of these | open |\n\
          | refuted | a countermodel is kept as a test | nothing: it is removed or repaired |\n\n\
-         A label that ends in `.repaired` is a proposal for the refuted statement of the same name; the page does not have it \
-         yet. A label that ends in `.wrong` says which wrong implementations a specification rejects. A finding's number points to \
-         [FINDINGS](FINDINGS.md), and an attack to [its program](attacks/README.md).\n\n",
+         A label that ends in `.old`, or in a word such as `.early`, is a statement as it was first written; its countermodel stays as a test. \
+         A label that ends in `.wrong` says which wrong implementations a specification rejects. A finding's number points to \
+         [FINDINGS](FINDINGS.md), and an attack is [a program that tests a rule](attacks/README.md).\n\n",
     );
     out += &summary(s, &s.spec.join("STATUS.md"));
     for file in files(&s.spec.join("status"), "tsv") {
