@@ -37,17 +37,25 @@ def step.closure.Insts.CoreOpsFunctionFn.call (x : Std.U32) : Result Std.U32 := 
 
 /-! Functions with the names of what Aeneas and Lean make, without the text of one. -/
 
-/-- [fixture::is_even]:
-    Source: 'src/lib.rs', lines 1:0-1:1 -/
-def is_even (x : Std.U32) : Result Std.U32 := ok x
-
-/-- [fixture::is_even_loop]:
-    Source: 'src/lib.rs', lines 1:0-1:1 -/
-def is_even_loop (x : Std.U32) : Result Std.U32 := is_even x
-
 /-- [fixture::is_even_loop]: loop 0:
     Source: 'src/lib.rs', lines 1:0-1:1 -/
 def is_even_loop_loop (x : Std.U32) : Result Std.U32 := ok x
+
+/-- [fixture::is_even_loop]:
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+def is_even_loop (x : Std.U32) : Result Std.U32 := is_even_loop_loop x
+
+/-- [fixture::is_even]:
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+def is_even (x : Std.U32) : Result Std.U32 := is_even_loop x
+
+/-- [fixture::is_even::{impl core::ops::function::Fn<(u32,), u32> for fixture::is_even::{closure}}::call]:
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+def is_even.closure.Insts.CoreOpsFunctionFn.call (x : Std.U32) : Result Std.U32 := ok x
+
+/-- [fixture::step::{impl fixture::Inner for fixture::Counter}::inside]:
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+def step.Counter.inside (x : Std.U32) : Result Std.U32 := ok x
 
 /-- [fixture::step::closure]:
     Source: 'src/lib.rs', lines 1:0-1:1 -/

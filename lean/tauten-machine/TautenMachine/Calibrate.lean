@@ -753,7 +753,6 @@ def extractedKind (env : Environment) (items : NameMap RustItem) (decl : Name) :
   | some (.defnInfo _) | some (.opaqueInfo _) =>
     if let some item := items.find? decl then
       return if item.isFunction then .function else .other
-    if decl.isInternalDetail then return .other
     let info := (env.find? decl).get!
     let result ← liftTermElabM <| Meta.forallTelescope info.type fun _ r => pure r.getAppFn
     return if result.constName?.any (·.getString! == "Result") then .function else .other

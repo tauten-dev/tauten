@@ -76,11 +76,27 @@ run_cmd refuses "no imported module belongs to the library Extracted.TautenPoolK
 run_cmd refuses "fixture.foreign is not a theorem" <|
   calibrate [good, claim `tauten_pool_kernel.is_live [`fixture.foreign]]
 
--- A theorem about a loop of `is_even_loop` says nothing about `is_even`.
+-- `is_even` calls the function `is_even_loop`. A theorem about a loop of that one is not about
+-- `is_even`.
 run_cmd
   refuses "no claimed theorem depends on fixture.is_even" <|
     runCalibration `AuditFixture `AuditFixture
       [claim `fixture.is_even [`AuditFixture.is_even_loop_total]]
+
+-- What belongs to the function `k::f`, by the text of Aeneas.
+run_cmd
+  for (part, path, kind) in [(true, "k::f", ": loop 0:"), (true, "k::f", ": loop body 0:"),
+      (true, "k::f::{impl core::ops::function::Fn<(), u32> for k::f::{closure}}::call", ":"),
+      (false, "k::f", ""), (false, "k::g", ": loop 0:"), (false, "k::f::g", ":"),
+      (false, "k::f::{impl k::T for u8}::g", ":"), (false, "k::g::{closure}", ":")] do
+    unless (RustItem.mk path kind).isPartOf ⟨"k::f", ":"⟩ == part do
+      throwError "[{path}]{kind} is a part of [k::f]: should be {part}"
+
+-- Lean that Aeneas did not write has no text that says what a definition is. Names decide.
+run_cmd
+  for (part, decl) in [(true, `f), (true, `f_loop), (true, `f_loop0_loop1.body), (true, `f.closure),
+      (false, `f_loop_guard), (false, `f_loops), (false, `f_guard), (false, `g), (false, `f.g)] do
+    unless isOwnedHelper `f decl == part do throwError "{decl} is a part of f: should be {part}"
 
 -- A claim with nothing new would count twice. Another theorem for the same function is new.
 private def live (theorems : List Name) : ClaimSpec := claim `tauten_pool_kernel.is_live theorems
@@ -108,7 +124,8 @@ private def step : ClaimSpec := claim `fixture.step [`AuditFixture.step_total]
 private def others : List Name :=
   [`fixture.step_loop_guard, `fixture.Counter.bump, `fixture.inner.last, `fixture.untold,
    `fixture.foreign, `fixture.is_even, `fixture.is_even_loop, `fixture.step.closure, `fixture.mk,
-   `fixture.rec, `fixture._accept, `fixture.closed]
+   `fixture.rec, `fixture._accept, `fixture.closed, `fixture.step.Counter.inside,
+   `fixture.is_even.closure.Insts.CoreOpsFunctionFn.call]
 
 private def inventory (audited : List Name := [`AuditFixture.step_total])
     (specs : List ClaimSpec := [step]) (unclaimed : List Name := others) : CommandElabM Unit :=
@@ -118,14 +135,15 @@ private def refusesOnce (want : String) (cmd : CommandElabM Unit) : CommandElabM
   refuses s!"is not complete (1 error(s)):\n{want}" cmd
 
 -- Constants, and the loops and the closure of `step`, are not reported.
-run_cmd accepts "INVENTORY_OK theorems=1 claims=1 functions=14 unclaimed=12" inventory
+run_cmd accepts "INVENTORY_OK theorems=1 claims=1 functions=16 unclaimed=14" inventory
 
 run_cmd refuses "no imported module belongs to the library AuditFixtur" <|
   checkInventory `AuditFixtur [`AuditFixture.step_total] [step]
 
 -- Without one of them, each function is reported: one whose name starts like a loop of `step`,
 -- a method, one in a module of the crate and in a later Lean module, one without
--- documentation, an axiom, and those with the name of something that Aeneas or Lean makes.
+-- documentation, an axiom, those with the name of something that Aeneas or Lean makes, a method
+-- inside a function, and a closure of a function without a claim.
 run_cmd
   for fn in others do
     let what := if fn == `fixture.foreign then "is an axiom in the extraction, so nothing about it is proved"
