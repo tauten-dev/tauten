@@ -5,16 +5,16 @@ Map: [3.0](../3.0.md).
 
 **In short.** Some questions of this design are the owner's: they trade one good against another, or commit the owner's time. None of them waited. Each was decided on the evidence there is, and work went on from it. This page is the list, so that the owner can review it in one sitting.
 
-**Every row is provisional.** A row is a proposal that work rests on. It is not the owner's answer, and becomes one only when the owner rules on it. Nothing here is a release, a tag, a signature on a charter, the acceptance of an RFC, or anything that a security policy reserves. Those wait.
+**Every row is provisional.** A row is a proposal that work rests on. It is not the owner's answer, and becomes one only when the owner rules on it. Nothing here is a release, a tag, a signature on a charter, a removal, or anything that a security policy reserves. Those wait.
 
 ## On whose word
 
 | The owner's words | When, and to whom | What they cover |
 |---|---|---|
-| "please don't be blocked on me on anything" | 1 January 2027, to the coordinating session | as the session read it: the work on charters, models, the method and this design, with its merges. Not releases, tags, removals, or the acceptance of an RFC |
+| "please don't be blocked on rfcs or merges like you have my blessing for accepting / merging" | 1 January 2027, to the coordinating session | accepting RFCs and merging pull requests in this work. Not releases, tags, signatures on a charter, or removals |
 | questions should come with recommendations, written into the documents, "so that I can review everything later" | the same day, the same session | the form of this page |
 
-How far the first sentence reaches is the session's reading. If it reaches less far, every row below is a recommendation and nothing more, and the last column says how to go back.
+The first sentence lets this design be accepted and merged with the rows below in it. It does not answer them. If the owner sees a row otherwise, the last column says how to go back.
 
 ## The table
 
