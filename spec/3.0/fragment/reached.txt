@@ -1,18 +1,17 @@
 entries listed            184
 entries refused by name   12
-reached by a kernel       128
-  and not on the list     0
+reached by a kernel       197
+  and not on the list     60
 tried by a program        54
 constructs allowed        78
-used by a kernel          56
+used by a kernel          58
 used by a program         49
 
-sketch-batch 64 entries, 64 definitions, 49 constructs
+sketch-batch 64 entries, 64 definitions, 48 constructs
   unknown: an overflow check that may be the one of the crate `tauten_iface`, whose options nobody compared, in <usize as std::iter::Sum>::sum::{closure#0}
-sketch-cargo-tauten 82 entries, 86 definitions, 51 constructs
-  unknown: a local with the type `for<'a> fn(&'a std::string::String) -> bool`, TyKind::FnPtr, in sketch_proposed::RelPath::try_new
-sketch-interactive 47 entries, 47 definitions, 49 constructs
-  unknown: a local with the type `for<'a> fn(&'a std::string::String) -> bool`, TyKind::FnPtr, in kernel::Line::try_new
+sketch-cargo-tauten 177 entries, 183 definitions, 58 constructs
+  unknown: a local with the type `*const kernel::Work`, TyKind::RawPtr, in <kernel::CargoTauten<R> as tauten_iface::design::Kernel>::step
+sketch-interactive 47 entries, 47 definitions, 48 constructs
 
 listed, and no program tries it:
   <T as std::convert::Into<U>>::into

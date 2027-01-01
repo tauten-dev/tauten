@@ -34,6 +34,9 @@ nice -n 10 cargo check --locked --offline --target-dir "$work" "${corpus[@]/#/-p
 names() { sed -n "s/^ *$1 //p" "${@:2}" | cut -f1 | sort -u; } # entry or construct, accounts...
 kernels=("$out"/sketch-*.txt)
 programs=("$out"/e4-*.txt)
+for k in "${kernels[@]}"; do
+  grep -q '^answer  0 entries' "$k" && { echo "reached: nothing was read of $(basename "$k" .txt)" >&2; exit 1; }
+done
 listed() { grep -v '^#' ../fragment/entries.tsv | awk -F'\t' '$2 == "listed" { print $1 }' | sort -u; }
 allowed() { grep -v '^#' ../fragment/constructs.tsv | awk -F'\t' '$2 != "unknown" { print $1 }' | sort -u; }
 {
