@@ -75,10 +75,9 @@ While counterexamples are open, a generator in another language may live under
 
 Copy [check-report-template.md](../../objective-check/references/check-report-template.md). Its
 sections: what the check says; the referee's numbers and flags (a model) or the oracles (a test);
-counterexamples with their replay; limits (proposed, [#358](https://github.com/tauten-dev/tauten/issues/358));
-nothing found for; changes to the check after the first run; the comparison with the held-back
-failures; the status proposed for the charter. Step 5 adds the counterexample ledger to the same
-file; the 60 lines do not include it.
+counterexamples with their replay; limits; nothing found for; changes to the check after the first
+run; the comparison with the held-back failures; the status proposed for the charter. Step 5 adds
+the counterexample ledger to the same file; the 60 lines do not include it.
 
 ### What it must contain
 
@@ -89,8 +88,7 @@ file; the 60 lines do not include it.
 - Every change made to the model after its first run.
 - For a test: per family under "nothing found", what the result was compared with.
 - A skipped section fails the run or is listed in the status line.
-- *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))*
-  For a model: a `run Limit_<name>` for each thing the design as written does not prevent or cannot
+- For a model: a `run Limit_<name>` for each thing the design as written does not prevent or cannot
   tell apart, found satisfiable, with one line saying which decision row or RFC it bears on. A model
   with no limit run says so, and why.
 
@@ -183,7 +181,7 @@ every safety assert came out without a counterexample.
 
 | | |
 |---|---|
-| No code yet | Models only. There is nothing to replay on, so every counterexample has status `not yet run` and goes into the RFC for the verb it concerns (step 4) as a required test. The objective cannot pass `measured` until code exists. Tests on output formats are written against the RFC's specified format and marked as such. *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))* Limits first: they are the part of a model's result that can change a decision before code exists. |
+| No code yet | Limits first: they are the part of a model's result that can change a decision before code exists. Models only. There is nothing to replay on, so every counterexample has status `not yet run` and goes into the RFC for the verb it concerns (step 4) as a required test. The objective cannot pass `measured` until code exists. Tests on output formats are written against the RFC's specified format and marked as such. |
 | Shipped code, kernel extracted | Tests on the binary first. A counterexample in decision logic that lives in the kernel also becomes a Lean obligation at step 5. |
 | Shipped code, no extracted kernel | The same, without the Lean obligation. Most objectives are checked by tests; a model is used where an outside actor's timing cannot be generated. |
 
