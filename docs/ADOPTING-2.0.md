@@ -111,12 +111,17 @@ becomes stale after cleanup.
    `impl` blocks/files).
 2. Opt into budgets under `[structure]` in `tauten.v2.toml` (`max_cognitive_complexity`,
    `max_nesting_depth`, `max_file_prod_sloc`, `max_struct_fields`, `max_enum_variants`,
-   `max_inherent_methods`, `deny_panics`, `allow_expect`, `warn_only`) and lock
+   `max_inherent_methods`, `deny_panics`, `allow_expect`, `deny_indexing`, `warn_only`) and lock
    current exceedances into a shrink-only ratchet:
 
 ```console
 cargo tauten structure --write-ratchet tauten-structure-ratchet.toml
 ```
+
+`deny_indexing` reports `x[i]` and `x[a..b]` on every type. Use `.get(..)`, an iterator
+or a pattern instead. A constant index into an array is allowed if it is in bounds. What
+`deny_panics` and `deny_indexing` do and do not see is listed in
+[RULES.md](RULES.md#what-tau-u004-covers).
 
 ### Transitive persisted shapes & serialization boundary lock (`#140`, `#244`)
 

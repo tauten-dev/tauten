@@ -232,6 +232,7 @@ mod tests {
             attrs: vec![],
             signature: SignatureFacts::default(),
             calls: vec![],
+            index_sites: Vec::new(),
             captures: vec![],
             dyn_coercions: vec![],
             unsafe_sites: vec![],

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+`deny_indexing` reports `s[i]` on slices and arrays (#274). **`check` can report
+violations that were already there:**
+
+- `TAU-U004` saw only indexing that rustc compiles to a call, such as `v[i]` on a `Vec`
+  and all ranges. An element of a slice or array compiles to a bounds check and passed.
+  Every indexing expression is now reported, except a constant index into an array that
+  the compiler evaluates to one in bounds.
+- `deny_indexing = true` works without `deny_panics = true`. Before, it was ignored.
+- Two panics that start at the same place, as in `x.unwrap().unwrap()`, count as two.
+  A ratchet entry for such a function may have to grow.
+- The initializer of a `static` is no longer reported, like that of a `const`.
+- Facts format 5.
+
 Calls and types are followed between workspace crates however they are imported (#298):
 
 - A function or type used through a re-export was not matched with its definition,

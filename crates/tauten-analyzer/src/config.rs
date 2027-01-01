@@ -352,8 +352,9 @@ pub struct StructureConfig {
     pub deny_panics: bool,
     /// When `deny_panics = true`, allow `.expect()` / `.expect_err()`.
     pub allow_expect: bool,
-    /// When `deny_panics = true`, also flag `Index::index` / `IndexMut::index_mut`
-    /// trait method calls (does not cover primitive MIR `ProjectionElem::Index`).
+    /// `TAU-U004`: deny `x[i]` and `x[a..b]` on every type, whether or not
+    /// `deny_panics` is set. Allowed: a constant index that the compiler evaluates
+    /// to one within the bounds of an array.
     pub deny_indexing: bool,
     /// File path patterns excluded from all structural health checks.
     pub exclude_files: Vec<String>,
