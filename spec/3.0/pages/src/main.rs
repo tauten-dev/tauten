@@ -39,6 +39,9 @@ fn main() -> ExitCode {
         println!("not converted: {p}");
     }
     if strict {
+        for o in &report.open {
+            println!("open: {o}");
+        }
         for o in &report.owed {
             println!("owed: {o}");
         }

@@ -102,7 +102,7 @@ Nothing of this is built, so every line is a plan. A line becomes more than that
 
 | Item | Why no part covers it |
 |---|---|
-| a fix whose test was never written | reverting it changes no statement, subject or test; the count is zero ([wiki 7.8](../../wiki/3.0/3.0-07-Ratchet.md)). The model of tauten's charter finds the same. Only the habit "a fix comes with an entry test" closes it, and a habit is not a mechanism |
+| a fix whose test was never written | reverting it changes no statement, subject or test; the count is zero ([wiki 7.9](../../wiki/3.0/3.0-07-Ratchet.md)). The model of tauten's charter finds the same. Only the habit "a fix comes with an entry test" closes it, and a habit is not a mechanism |
 | [#343](https://github.com/tauten-dev/tauten/issues/343) enrolment in the build server; [#306](https://github.com/tauten-dev/tauten/issues/306) where it is about the server | the design assumes an honest server that keeps its store (T12). Making it so is operations |
 | [#309](https://github.com/tauten-dev/tauten/issues/309) rehearsal against two adopters | it is condition B5 of [part 11](11-tauten-under-itself.md), so the check is designed; running it is work |
 | [#349](https://github.com/tauten-dev/tauten/issues/349) the version and its notes; [#310](https://github.com/tauten-dev/tauten/issues/310) the record of what was done | process |

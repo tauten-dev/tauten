@@ -56,7 +56,7 @@ def owed : List Ob := [(1, .need point Strength.sampled.admits (.of [7])), (2, .
 def run : Run where
   nonce := 1
   cache := false
-  plan := plan (fun _ _ => [task]) owed
+  plan := plan (fun _ _ => [task]) owed []
   key _ := 0
   grant _ := ⟨point, Base.sampler, .of [7]⟩
 def found : List Found := [⟨⟨⟨1, task⟩, .held point Base.sampler (.of [7])⟩, 0, 1⟩]

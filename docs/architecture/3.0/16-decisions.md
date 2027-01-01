@@ -54,15 +54,15 @@ The design gives both, for what it defines: the judge's specification leaves one
 
 **What goes wrong without it.** A commit is red at qualification, and the same commit is run again until other samples make it green. Or a law is refuted on a branch, the law is taken out, and the release has a count of 0. In both, the tool knew and forgot.
 
-**Decided.** For every run at the last two tiers, however it ended, the server keeps each obligation that the run did not see met, whatever the reason: a counterexample, nothing shown, a job without an answer, records that conflict. An entry is kept with its whole promise, its tasks and the code of its function. It binds every later candidate, whatever commit it is on, until a qualified commit has listed it and the owner has acknowledged that list. The exact definition is on [wiki page 7](../../wiki/3.0/3.0-07-Ratchet.md).
+**Decided.** For every run at the last two tiers, however it ended, the server keeps each obligation that the run did not see met, whatever the reason: a counterexample, nothing shown, a job without an answer, records that conflict. An entry is kept with its whole promise, its tasks and the code of its function. It binds every later candidate, whatever commit it is on, until a qualified commit has listed it and the owner has acknowledged that list. The exact definition is in [wiki 7.8](../../wiki/3.0/3.0-07-Ratchet.md).
 
-**What it is worth.** A bounded search with merges found no counterexample for up to 5 commits and 5 runs, with at most 4 of everything else. The sentence that was searched: take an obligation that a server run at tier c or d did not see met, for whatever reason. It is not followed by a release with count 0 in which that function has the same code under the same name while the promise or its tasks were dropped or changed, unless the refuted code was in a commit whose list the owner acknowledged. That is a search and no proof, and larger histories were not looked at.
+**What it is worth.** A bounded search with merges found no counterexample for up to 5 commits and 5 runs, with at most 4 of everything else. The sentence that was searched: take an obligation that a server run at tier c or d did not see met, for whatever reason. It is not followed by a release with count 0 in which that function has the same code under the same name while the promise or its tasks were dropped or changed, unless the refuted code was in a commit whose list the owner acknowledged. That is a search and no proof, larger histories were not looked at, and the search is not among the checks here ([#464](https://github.com/tauten-dev/tauten/issues/464)).
 
 **What it costs.**
 
 - An author who mends a wrong law and not the code is counted, unless the code also passes the old law.
 - A branch that does not have the function at all gets the entry listed, and needs one acknowledgement. To exempt it would open the way by renaming again.
-- The ledger only grows until the owner acknowledges, and each mended entry stays as one replay at the last two tiers. What that takes of their time is not measured. It is open, for the build.
+- The ledger only grows until the owner acknowledges, and each mended entry stays as one replay at the last two tiers. What that takes of their time is not measured. It is open, for the build ([#463](https://github.com/tauten-dev/tauten/issues/463)).
 
 **What it does not do.**
 

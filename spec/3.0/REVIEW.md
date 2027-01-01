@@ -24,7 +24,7 @@ starts at the top of the repository.
 | Command | What it runs |
 |---|---|
 | `spec/3.0/check.sh` | every part, and one line for each at the end |
-| `spec/3.0/check.sh --strict` | the same, and red while something is still owed: a page not converted, a repaired statement that was not yet seen to reject what broke the old one, an open row without an issue |
+| `spec/3.0/check.sh --strict` | the same, and red while something is still owed: a page not converted, a repaired statement that was not yet seen to reject what broke the old one, an open row without an issue. It also lists every open row with its issue, which is not red |
 | `spec/3.0/in-image.sh spec/3.0 ./check.sh` | Lean: builds the statements, audits the axioms, compares with what is recorded |
 | `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/attacks/run.sh` | the programs that test the rules about Rust; then each line of the lists and each condition turned round alone |
 | `spec/3.0/sketch/check.sh --strict` | the interfaces, the snippets of the pages, the example products, the skeleton of the tool |
@@ -66,7 +66,8 @@ For each: a wrong implementation, a program or a run that passes, as a file that
 | 5 | **Obligations.** None is lost on any path without a finisher | wiki 3.3; `attacks/owned.tsv` | lists, other crates, a path that gives up |
 | 6 | **Progress.** A kernel comes to rest, and has then done what it was for | wiki page 0 | a kernel that hangs or does nothing, and passes; one that waits for events |
 | 7 | **Publication.** A reader sees the old file or the new one, whatever happens | wiki 5.7 | a wrong publisher that meets all four parts, or a start inside the model that breaks them |
-| 8 | **The ratchet.** A count of 0 means that nothing was loosened | wiki 7.3, 7.4 | the entry for everything else, the hash of a cone, a commit that changes a pin, the ledger and a history with merges |
+| 8 | **The ratchet.** A count of 0 means that nothing was loosened | wiki 7.3, 7.4; `lean/Spec3/P07Ratchet.lean` | the entry for everything else, the hash of a cone, a commit that changes a pin |
+| | **The ledger.** What a run of the server did not see met binds until the owner has read it | wiki 7.8; `lean/Spec3/P07Ledger.lean`; rows R07-18 to R07-36 of `regress/P07.tsv`; the block "the ledger" in `trace/controls.txt` | a history in which refuted code is released with a count of 0 and nobody acknowledged it. Try merges, a job that ends without an answer, and a new name. Rows R07-18 to R07-30 are the ways that were found, each against the rule that closes it; R07-31 to R07-36 are runs of the skeleton with a ledger and without. The search over histories was made elsewhere and is not run here (#464) |
 | 9 | **Keys and tiers.** One key, one input. Green later means green earlier | wiki 12.3, 12.5, 12.6 | two inputs of an engine with one key; a tree green at the last tier and red at the first |
 | 10 | **Laws that say enough.** An outcome for each position, determination, and what is kept | wiki 4.3, 4.4, 4.6 | a wrong function that passes all three; a set of statements for which what is owed never ends |
 

@@ -22,14 +22,14 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 0 | 0 | 10 | 0 | yes |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 24 | 2 | 0 | 9 | 9 | 0 | yes |
-| [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 33 | 1 | 1 | 12 | 1 | 16 | yes |
-| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 19 | 2 | 0 | 6 | 0 | 8 | yes |
+| [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 35 | 2 | 1 | 14 | 1 | 17 | yes |
+| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 28 | 3 | 2 | 11 | 11 | 20 | yes |
 | [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 10 | 1 | 0 | 4 | 2 | 5 | yes |
 | [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 7 | 0 | 23 | 1 | 5 | 3 | yes |
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 2 | 0 | 3 | 1 | 4 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
-| [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 14 | 0 | 1 | 6 | 3 | 10 | yes |
-| all | 175 | 28 | 34 | 65 | 39 | 48 |  |
+| [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 16 | 0 | 1 | 6 | 4 | 11 | yes |
+| all | 188 | 30 | 36 | 72 | 51 | 62 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -278,7 +278,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | only-waivers | proved | 6.7: a run in which everything owed is waived is red. | `Judge.only_waivers_is_red` |
 | verdict-wrong | proved | 6.8: the specification rejects 27 wrong judges: always red; always green; any result that held; a pass outweighs a counterexample; ignores errors; green on nothing; a waiver counts as something asked; compares the wrong way round; silence passes; first obligation only; one is enough; a record about any claim; coverage only; ignores assumptions; ignores the base; assumptions the wrong way round; any number of samples; counts points; a waiver forgives a refutation; no waivers; equality only; last record wins; a required job missing; one conclusion for all jobs of a claim; one for all jobs of an engine; two conclusions of one job; a record asked of a structural claim. | `Judge.Wrong.build_right`, `Judge.Wrong.alwaysRed_rejected`, `Judge.Wrong.alwaysGreen_rejected`, `Judge.Wrong.anyPositive_rejected`, `Judge.Wrong.ignoresRefutations_rejected`, `Judge.Wrong.ignoresErrors_rejected`, `Judge.Wrong.greenOnNothing_rejected`, `Judge.Wrong.waiverCountsAsAsked_rejected`, `Judge.Wrong.reversedStrength_rejected`, `Judge.Wrong.silencePasses_rejected`, `Judge.Wrong.firstOnly_rejected`, `Judge.Wrong.oneIsEnough_rejected`, `Judge.Wrong.anyClaim_rejected`, `Judge.Wrong.coverageOnly_rejected`, `Judge.Wrong.ignoresAssumptions_rejected`, `Judge.Wrong.ignoresBase_rejected`, `Judge.Wrong.reversedAssumptions_rejected`, `Judge.Wrong.ignoresCount_rejected`, `Judge.Wrong.countsPoints_rejected`, `Judge.Wrong.waiverForgives_rejected`, `Judge.Wrong.rejectsWaiver_rejected`, `Judge.Wrong.equalityOnly_rejected`, `Judge.Wrong.lastRecordWins_rejected`, `Judge.Wrong.missingJob_rejected`, `Judge.Wrong.jobsByClaim_rejected`, `Judge.Wrong.jobsByIssuer_rejected`, `Judge.Wrong.conflictPasses_rejected`, `Judge.Wrong.structuralNeedsRecord_rejected` |
 | worked-example | proved | 6.1: the worked example is green, and red in four ways. | `Judge.worked_example_green`, `Judge.verified_meets_sampled` |
-| verdict-in-rust | open | 6.10: the Rust function is the judge. Settled by the proof, in milestone 1, that the translation of the Rust function equals the definition here. #438. | nothing |
+| verdict-in-rust | open | 6.10: the Rust function is the judge. Settled by the proof, in milestone 1, that the translation of the Rust function equals the definition here. [#438](https://github.com/tauten-dev/tauten/issues/438). | nothing |
 | unchecked | defined | 6.9: the functions that owe nothing. | `Judge.unchecked` |
 | unchecked.exact | proved | 6.9: a function is on that list exactly when no claim about it is owed, or only waived ones. | `Judge.unchecked_exact` |
 | unchecked.named | argued | 6.9: the printed result of the skeleton names each function that owes nothing. Two products that differ in such a function only. | `trace/controls.txt#two commits that add a function with no statement about it, `total` and `average`:` |
@@ -344,17 +344,17 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | ledger.not-dropped | proved | 7.8: what a run did not see met for another reason is owed as before in a green candidate with a count of 0, and is satisfied there; or the owner acknowledged a list with it. | `Ledger.unmet_is_met`, `Ledger.no_silent_drop` |
 | ledger.way-out | proved | 7.8: in the small world, mended code has a count of 0, and so has a list that was acknowledged. | `Ledger.Trace.mended`, `Ledger.Trace.read_on_this_code` |
 | ledger.on-the-tool | argued | 7.8: the skeleton of the tool does it. One refuted law goes into the ledger and comes back as a job, and the same runs are made on a server that keeps nothing. Lean computes the ledger, the jobs and the list of each run again (row tie.conversion). | `trace/controls.txt#the ledger: a commit adds a function with a law that it breaks for one input, and a run draws one input for each law:`, `trace/controls.txt#a run that does not come to its end, on the commit that breaks its law:`, `trace/controls.txt#a run on the server that has no ledger, or one that cannot be read:` |
-| ledger.old-statement | open | 7.8: the skeleton does not run a counterexample under the law of its entry, and lists the entry. Settled when the built tool keeps that law with what it refers to, and builds it with a candidate. #463. | nothing |
-| ledger.searched | open | 7.8: no counterexample was found for up to 5 commits and 5 server runs, with at most 4 of everything else and commits of one or two parents: an obligation that a run at tier c or d did not see met is not dropped or changed, its tasks included, in a release with count 0 whose function has the same code under the same name, unless the owner acknowledged the list of a commit with that code. A search over the world model (pull request #404), which is not a part of the checks here. Settled when the model is merged and its search is run by them. #464. | nothing |
-| price.mended-law | open | 7.8, price: a law was wrong and its code was right. Mending the law is counted, unless the code passes the old law. Settled by the number of such acknowledgements in the first products. #463. | `Ledger.Trace.price` |
-| price.other-branch | open | 7.8, price: a branch that never had the function gets the entry of another branch on its list. It takes one acknowledgement. Settled as the row before. #463. | `Ledger.Trace.price` |
-| price.replays | open | 7.8, price: the ledger only grows until the owner acknowledges, and each mended entry stays as one job at tiers c and d. What that costs against the time of a tier is not measured. Settled by a measurement on the built tool. #463. | nothing |
-| limit.never-run | open | 7.8, limit: a law that no run of the server saw is taken out without a trace. The default minimum of a decision does not prevent it. Settled only by what the program owes without that law. #464. | `Ledger.Trace.never_run` |
-| limit.renamed | open | 7.8, limit: refuted code under a new name, while the old name gets code that passes, is not counted. Settled by a comparison of code under all names, if the noise of it can be borne. #464. | `Ledger.Trace.renamed` |
-| limit.met-and-dropped | open | 7.8, limit: a run is red for one claim, and another claim, which was met in it, is then taken out. It is in no ledger and the count is 0. Nothing that was not met is hidden by it. #464. | `Ledger.Trace.met_and_dropped` |
-| limit.first-demand | open | 7.8, limit: a tree with waivers only gets one structural claim and is green with a count of 0. What guards it is what the program itself owes (page 10). #461. | `Omission.first_demand_not_counted` |
-| limit.local-tiers | open | 7.8, limit: what fails at tiers a and b, on the machine of an author, is in no ledger. Those tiers are not in the world model either. Settled by a decision whether a local result may bind anybody. #464. | nothing |
-| limit.before-the-plan | open | 7.8, limit: a run that ends before it has a plan keeps nothing, for nothing is known yet to be owed. Settled by a decision whether such a run is an entry of its own. #464. | nothing |
+| ledger.old-statement | open | 7.8: the skeleton does not run a counterexample under the law of its entry, and lists the entry. Settled when the built tool keeps that law with what it refers to, and builds it with a candidate. [#463](https://github.com/tauten-dev/tauten/issues/463). | nothing |
+| ledger.searched | open | 7.8: no counterexample was found for up to 5 commits and 5 server runs, with at most 4 of everything else and commits of one or two parents: an obligation that a run at tier c or d did not see met is not dropped or changed, its tasks included, in a release with count 0 whose function has the same code under the same name, unless the owner acknowledged the list of a commit with that code. A search over the world model (pull request [#404](https://github.com/tauten-dev/tauten/issues/404)), which is not a part of the checks here. Settled when the model is merged and its search is run by them. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
+| price.mended-law | open | 7.8, price: a law was wrong and its code was right. Mending the law is counted, unless the code passes the old law. Settled by the number of such acknowledgements in the first products. [#463](https://github.com/tauten-dev/tauten/issues/463). | `Ledger.Trace.price` |
+| price.other-branch | open | 7.8, price: a branch that never had the function gets the entry of another branch on its list. It takes one acknowledgement. Settled as the row before. [#463](https://github.com/tauten-dev/tauten/issues/463). | `Ledger.Trace.price` |
+| price.replays | open | 7.8, price: the ledger only grows until the owner acknowledges, and each mended entry stays as one job at tiers c and d. What that costs against the time of a tier is not measured. Settled by a measurement on the built tool. [#463](https://github.com/tauten-dev/tauten/issues/463). | nothing |
+| limit.never-run | open | 7.8, limit: a law that no run of the server saw is taken out without a trace. The default minimum of a decision does not prevent it. Settled only by what the program owes without that law. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Ledger.Trace.never_run` |
+| limit.renamed | open | 7.8, limit: refuted code under a new name, while the old name gets code that passes, is not counted. Settled by a comparison of code under all names, if the noise of it can be borne. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Ledger.Trace.renamed` |
+| limit.met-and-dropped | open | 7.8, limit: a run is red for one claim, and another claim, which was met in it, is then taken out. It is in no ledger and the count is 0. Nothing that was not met is hidden by it. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Ledger.Trace.met_and_dropped` |
+| limit.first-demand | open | 7.8, limit: a tree with waivers only gets one structural claim and is green with a count of 0. What guards it is what the program itself owes (page 10). [#461](https://github.com/tauten-dev/tauten/issues/461). | `Omission.first_demand_not_counted` |
+| limit.local-tiers | open | 7.8, limit: what fails at tiers a and b, on the machine of an author, is in no ledger. Those tiers are not in the world model either. Settled by a decision whether a local result may bind anybody. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
+| limit.before-the-plan | open | 7.8, limit: a run that ends before it has a plan keeps nothing, for nothing is known yet to be owed. Settled by a decision whether such a run is an entry of its own. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
 | server-keeps-the-ledger | assumed | 7.8: the server keeps every obligation that a run did not see met, of a run that was stopped too, and every acknowledgement. | trusted T12 |
 | names-are-stable | assumed | 7.8: the reader gives a point that did not change the name that it had. | trusted T2 |
 | manifest-from-tree | argued | 7.9: the entries are what the tree says. The hash of a cone stays the same when something outside it is edited, when the version of the package rises and when items are put in another order. Pairs of commits, qualified by the skeleton of the tool. Its facts are read from the text of the sources; that the facts of the compiler are right is T2. | `trace/controls.txt#tool: commits that change nothing that is promised, qualified against the manifest before:`, `trace/controls.txt#draft: commits that change nothing that is promised, qualified against the manifest before:`, `trace/controls.txt#tool: commits that change what is promised:`, `trace/controls.txt#draft: commits that change what is promised:` |
@@ -413,13 +413,13 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
 | T1 | assumed | 9.1, compiler: it turns the source into the artifact by the meaning of the language, and its resolved form is that meaning. | trusted T1 |
-| T2 | assumed | 9.1, reader: the rows that the reader writes are complete and correct. Its count of sites is its own, so it is no second opinion. | trusted T2 |
+| T2 | assumed | 9.1, reader: the rows that the reader writes are complete and correct, and a point that did not change has the name that it had. Its count of sites is its own, so it is no second opinion. | trusted T2 |
 | T3 | assumed | 9.1, unit list: Cargo reports every unit it built. | trusted T3 |
 | T4 | assumed | 9.1, effects of listed functions: what an entry of list 3 says a function does is an upper bound on what it does. | trusted T4 |
 | T5 | assumed | 9.1, unsafe: the standard library and the crates that are trusted keep the rules of Rust. | trusted T5 |
 | T6 | assumed | 9.1, engines: each engine reads Rust as the compiler does, and what checks its result is correct. | trusted T6 |
 | T7 | assumed | 9.1, rule engine: it computes the least model. | trusted T7 |
-| T8 | assumed | 9.1, the other code of tauten: the driver, the adapters, the record reader. | trusted T8 |
+| T8 | assumed | 9.1, the other code of tauten: the driver, the adapters, the record reader; and the pinned tool of the candidate asks for the jobs of the ledger. | trusted T8 |
 | T9 | assumed | 9.1, world models: they allow everything that the real system can do. | trusted T9 |
 | T10 | assumed | 9.1, product assumptions: each is true where the product runs. | trusted T10 |
 | T11 | assumed | 9.1, hashes: no two different inputs in use have one hash. | trusted T11 |
@@ -469,7 +469,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | crates | defined | 10.5: the three classes of crate, and what each puts into the manifest. | `Omission.CrateClass`, `Omission.CrateClass.entries` |
 | crates.counted | proved | 10.5: a new dependency that is not qualified is counted. | `Omission.moving_out_is_counted` |
 | wrapper | argued | 10.5: the library compiles under the wrapper for all crates, and not without it or with the wrapper for the members of the workspace. The documentation tool has a setting of its own beside the wrapper, and the flag that it sets for the sources opens nothing when it is set by hand. Eight runs of Cargo on one small product. | `sketch/expected/wrapper.txt#the design's guard, with a documentation tool beside the wrapper:` |
-| instance-local | open | 10.5: each instance of a function is judged in the unit that creates it. Settled by the rules for instances over the programs l-generic-trait, l-generic-fn-pointer and l-panic-hook, which still break the rules that there are. #441. | nothing |
+| instance-local | open | 10.5: each instance of a function is judged in the unit that creates it. Settled by the rules for instances over the programs l-generic-trait, l-generic-fn-pointer and l-panic-hook, which still break the rules that there are. [#441](https://github.com/tauten-dev/tauten/issues/441). | nothing |
 | directions-on-the-tool | argued | 10.3: the built program behaves as the three rows named direction say. From green runs of the skeleton of the tool over two products, the answer of each engine, the file of facts and each statement is taken away, one at a time. | `trace/controls.txt#tool: from a green run, one thing at a time is taken away:`, `trace/controls.txt#draft: from a green run, one thing at a time is taken away:` |
 | N-principle.old | refuted | As first written, 10.1: no statement occurs in what is owed. Page 4 owes each law that is present. | `Omission.owed_depends_on_statements` |
 | N.old | refuted | As first written, 10.1: there is no way to green by omission but the four listed. Finding F10. | `Omission.n_false_error_gone`, `Omission.n_false_evidence_removed` |
@@ -503,7 +503,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | every-answer | proved | 12.2: at qualification a claim about every answer is met only by a result for all answers. | `Judge.Tiers.every_answer_needs_all` |
 | first-tier | proved | 12.2: at the first tier no job is required. | `Judge.Tiers.first_tier` |
 | default-is-the-floor | proved | 12.2: the default minimum of a claim is the floor of its kind, at the claim's own points. | `Judge.Tiers.default_is_the_floor` |
-| adequacy-claims | open | 12.2: the skeleton makes no claim that the laws are adequate; the table has the kind. Settled by the changed copies that the policy makes (page 4), derived by the built tool. #465. | nothing |
+| adequacy-claims | open | 12.2: the skeleton makes no claim that the laws are adequate; the table has the kind. Settled by the changed copies that the policy makes (page 4), derived by the built tool. [#465](https://github.com/tauten-dev/tauten/issues/465). | nothing |
 | Q0 | proved | 12.3: at the first tier the verdict is a function of the tree and the inputs of the build. | `Judge.Tiers.q0` |
 | Q1 | proved | 12.3: tiers are nested, for one ledger, one set of records and one of errors. | `Judge.Tiers.q1` |
 | clean-checkout | proved | 12.3: where some tier was green without an error, the first tier is green with no record. | `Judge.Tiers.clean_checkout` |
@@ -520,9 +520,9 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | Q2.necessary | proved | 12.6: no less will do: if two inputs that an engine can tell apart have one key, some engine gives them two answers. | `Cache.q2_necessary` |
 | key-wrong | proved | 12.6: 16 keys that each leave something out are unsound. | `Judge.Key.wrong_keys_rejected` |
 | no-collision | assumed | 12.6: no two inputs in use have one hash. | trusted T11 |
-| engine-reads-its-input | open | 12.6: the answer of an engine is a function of the input that the key stands for. Settled by an adapter that runs the engine on a directory made from the input and nothing else, and a row of the trusted base for what is left. #439. | nothing |
-| references-change-the-key | open | 12.5: a change of each kind of reference in Rust changes the key. Settled by one program for each kind of reference, two versions of each, and the cone of page 1. #442. | nothing |
-| budgets-hold | open | 12.4: each tier fits its budget. Settled by the measurements that 12.8 names. #458. | nothing |
+| engine-reads-its-input | open | 12.6: the answer of an engine is a function of the input that the key stands for. Settled by an adapter that runs the engine on a directory made from the input and nothing else, and a row of the trusted base for what is left. [#439](https://github.com/tauten-dev/tauten/issues/439). | nothing |
+| references-change-the-key | open | 12.5: a change of each kind of reference in Rust changes the key. Settled by one program for each kind of reference, two versions of each, and the cone of page 1. [#442](https://github.com/tauten-dev/tauten/issues/442). | nothing |
+| budgets-hold | open | 12.4: each tier fits its budget. Settled by the measurements that 12.8 names. [#458](https://github.com/tauten-dev/tauten/issues/458). | nothing |
 | every-answer.by-bound | refuted | 12.2, an earlier form: a search of the answers up to a bound shows what every accepted answer is. | `Judge.Tiers.every_answer_by_bound` |
 | Q0.tree-alone | refuted | 12.3, an earlier form: the verdict of the first tier is a function of the tree alone. | `Judge.Tiers.q0_tree_alone` |
 | Q0.budget-as-error | refuted | 12.4, an earlier form: a run over its budget is red. | `Judge.Tiers.q0_budget_as_error` |
@@ -547,8 +547,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 3 Constructs: invariants by construction | 0 | 80 | 16 | 2 |
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
 | 5 World as code | 14 | 4 | 11 | 35 |
-| 6 The verdict algebra | 77 | 0 | 4 | 5 |
-| 7 The ratchet | 14 | 0 | 0 | 3 |
+| 6 The verdict algebra | 78 | 0 | 4 | 5 |
+| 7 The ratchet | 27 | 0 | 0 | 9 |
 | 8 Derive and compare | 6 | 0 | 0 | 1 |
 | 9 The trusted base, and what green means | 1 | 0 | 0 | 0 |
 | 10 Nothing is opt-in | 4 | 3 | 2 | 2 |

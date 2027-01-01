@@ -246,6 +246,7 @@ fn an_open_row_names_its_issue() {
     t.edit(STATUS, "a lamp lasts.", "a lamp lasts. Settled by a clock: #7.");
     t.edit("spec/3.0/sketch/stops/decisions.tsv", "open: settled", "open: #8: settled");
     assert!(spec_pages::run(&t.0, true).no_issue.is_empty());
+    assert_eq!(spec_pages::run(&t.0, false).open, ["status/P01.tsv: L4 #7", "sketch/stops/decisions.tsv: B-01 #8"]);
     assert!(fs::read_to_string(t.0.join("spec/3.0/STATUS.md")).unwrap().contains("[#7](https://"));
 }
 

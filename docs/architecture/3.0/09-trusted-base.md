@@ -40,7 +40,7 @@ What will be checked on the built tool:
 - World models and the instruments of replay: replay against a real file system; a model with one outcome removed must fail ([#454](https://github.com/tauten-dev/tauten/issues/454)).
 - Explorer: a world whose number of configurations is known by counting, and two configurations whose hashes are made equal on purpose.
 - What is linked: a build script that links a library which nothing declares is refused ([#444](https://github.com/tauten-dev/tauten/issues/444)).
-- Build server: the hash of its job; a planted change on the server shows in every product as an entry that cannot be compared.
+- Build server: the hash of its job; a planted change on the server shows in every product as an entry that cannot be compared. That the server keeps its ledger has no test inside a product: a run is stopped after it found a counterexample, and the next run on the server has to ask for it again.
 
 ## Cost
 

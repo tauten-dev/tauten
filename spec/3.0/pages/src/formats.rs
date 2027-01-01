@@ -83,7 +83,13 @@ pub fn check(s: &Sources, report: &mut Report) {
     // Whatever is open has an issue, in which somebody can take it up.
     let rows = s.status.iter().filter(|r| r.status == "open").map(|r| (format!("status/{}.tsv: {}", r.page, r.label), &r.note));
     let stops = s.open.iter().map(|(id, text)| (format!("sketch/stops/decisions.tsv: {id}"), text));
-    report.no_issue = rows.chain(stops).filter(|(_, text)| issues(text).is_empty()).map(|(place, _)| place).collect();
+    for (place, text) in rows.chain(stops) {
+        let named: Vec<String> = issues(text).iter().map(|n| format!(" #{n}")).collect();
+        if named.is_empty() {
+            report.no_issue.push(place.clone());
+        }
+        report.open.push(place + &named.concat());
+    }
 }
 
 /// The statement behind a row is the one that was read when the row was written.
