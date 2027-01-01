@@ -1,0 +1,9 @@
+# id	kind	name	old	new	statement
+R10-01	lean	Omission.owed_depends_on_statements	breaks	excluded	435d616a51ffa2d0
+R10-02	lean	Omission.n_false_error_gone	breaks	excluded	e5bbf0fe178175c1
+R10-03	lean	Omission.n_false_evidence_removed	breaks	excluded	34ba0a0df5f30d41
+R10-04	attack	l-generic-trait	BREAKS	not-BREAKS	-
+R10-05	attack	l-generic-fn-pointer	BREAKS	not-BREAKS	-
+R10-06	attack	l-panic-hook	BREAKS	not-BREAKS	-
+R10-07	sketch	A-01	stuck	decided	-
+R10-08	sketch	A-02	stuck	decided	-

@@ -1,0 +1,3 @@
+{"axioms": [], "doc": null, "hash": "00000000000000a1", "kind": "def", "name": "Lamp.On", "text": "def On (l : Lamp) : Prop := l.level > 0"}
+{"axioms": [], "doc": null, "hash": "00000000000000b2", "kind": "theorem", "name": "Lamp.bright", "text": "theorem Lamp.bright (l : Lamp) (h : 5 < l.level) : On l"}
+{"axioms": [], "doc": null, "hash": "00000000000000c3", "kind": "theorem", "name": "Lamp.off_exists", "text": "theorem Lamp.off_exists : \u2203 l, \u00acOn l"}

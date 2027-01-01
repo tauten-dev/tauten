@@ -1,0 +1,9 @@
+# label	status	source	statement	note
+Q1	refuted	lean:Cache.q1_false_as_written	ef9e0e156744bb86	12.1: tiers are nested. Finding F15.
+Q1.repaired	proved	lean:Cache.q1_repaired	f36a7658638efbd9	12.1: the same, if no minimum is a refutation, for one set of records and one of errors.
+later-green-earlier-green	refuted	lean:Cache.tiers_with_their_own_records	5a2d3322b5be2e1c	12.1: green at a later tier means green at an earlier one. Weaker than the sentence near it: each tier has its own valid records and errors.
+default-tiers	refuted	lean:Cache.default_tiers_not_nested	f371536e83052827	12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2.
+default-tiers.repaired	proved	lean:Cache.default_tiers_nested_repaired	cd657d6b389fd7bf	12.1: the same, with the labels ranked and compared pointwise.
+Q2	refuted	lean:Cache.q2_type_predicate; lean:Cache.q2_generator_and_seed; lean:Cache.q2_closure_forgets_whose_body	13e48eea5db1d839	12.3: reuse by key is sound. Finding F4.
+Q2.repaired	proved	lean:Cache.q2_repaired; lean:Cache.q2_necessary; lean:Cache.closure_table_sound	3467df75e907ba94	12.3: reuse is sound for every deterministic engine exactly when equal keys give it equal inputs.
+key.wrong	proved	lean:Cache.wrong_keys_rejected	5304bf97d3d87727	12.3: soundness of a key rejects 4 wrong keys: engine, law, body, or bound left out.

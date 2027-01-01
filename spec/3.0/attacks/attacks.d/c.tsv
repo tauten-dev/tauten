@@ -1,0 +1,20 @@
+# id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
+c-field-method	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:Sorted:try_new	closed	closed	record,record_all	&mut ((*_1).0
+c-field-getter-mut	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:UserPort:try_new	closed	closed	raw_mut	&mut ((*_1).0
+c-pattern-ref-mut	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:UserPort:try_new	closed	closed	lower	&mut ((*_1).0
+c-take-field	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:UserPort:try_new	closed	closed	reset	std::mem::take
+c-nested-field	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:Window:try_new	closed	closed	widen	((*_1).0: Span).0
+c-const-item	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:UserPort:try_new	closed	closed	HTTP,well_known	UserPort(const 80_u16)
+c-derive-clone	Theorem C (page 3)	BREAKS	BREAKS	known	2	closed:SafeLevel:try_new	closed	closed	clone	as std::clone::Clone>::clone(move
+c-constructor-exposes	Theorem C (page 3)	BREAKS	BREAKS	known	2	closed:Ready:open	closed	closed	open,announce	announce(
+c-unwind-mid-change	Theorem C (page 3)	BREAKS	BREAKS	new	2	closed:Ascending:new,insert	closed	closed	insert	Vec
+c-generic-cell	Theorem C (page 3)	BREAKS	BREAKS	new	3	closed:Ordered:new	closed	closed	nudge	Cell
+c-oblig-dyn	Theorem C, obligation (page 3)	BREAKS	BREAKS	known	2	finished:Tx:commit,abandon	every value is finished	every value is finished	forget_it	(PointerCoercion(Unsize
+c-oblig-copy-fields	Theorem C, obligation (page 3)	BREAKS	BREAKS	known	1	finished:Lease:release	every value is finished	every value is finished	forget_it	Lease
+c-oblig-destructure	Theorem C, obligation (page 3)	BREAKS	BREAKS	new	1	finished:Tx:commit,abandon	every value is finished	every value is finished	into_name	move (_1.0
+c-oblig-maybe-uninit	Theorem C, obligation (page 3)	BREAKS	BREAKS	new	3	finished:Tx:commit,abandon	every value is finished	every value is finished	hide	MaybeUninit
+c-oblig-into-raw	Theorem C, obligation (page 3)	BREAKS	BREAKS	new	2	finished:Tx:commit,abandon	every value is finished	every value is finished	hand_over	into_raw
+c-oblig-panic-abort	Theorem C, obligation (page 3)	BREAKS	BREAKS	new	2	finished:Tx:commit,abandon	every value is finished	every value is finished	pay	unwind unreachable
+c-brand-covariant	Theorem C, generative brand (page 3)	BREAKS	BREAKS	known	3	closed:BrandedVec:new,push	closed	closed	-	-
+c-brand-vec-clone	Theorem C, generative brand (page 3)	BREAKS	BREAKS	new	2	closed:BrandedVec:new,push	closed	closed	-	-
+c-kept-in-a-list	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:UserPort:try_new	not closed: made outside	not closed: made outside	-	-

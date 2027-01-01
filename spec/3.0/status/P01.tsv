@@ -1,0 +1,14 @@
+# label	status	source	statement	note
+reach-least	proved	lean:Facts.reach_least; lean:Facts.reach_mono	f492a1ec229e2095	1.6: `reach` is the smallest relation closed under its two lines.
+rules-monotone	refuted	lean:Facts.missingLaw_not_monotone	60303a0d60d9d7d8	1.6: every rule is a monotone query. Finding F17.
+rules-monotone.repaired	proved	lean:Facts.missingLaw_stratified	642f9a5cb543f0bf	1.6: a rule may negate relations that are already computed.
+F1	assumed	trusted:T3	-	1.5: every unit that Cargo built has facts from this run. A condition on the reader, Cargo or the compiler; no proof is offered.
+F2	assumed	trusted:T2	-	1.5: every reachable instance has the rows of its body, or is opaque. A condition on the reader, Cargo or the compiler; no proof is offered.
+F3	assumed	trusted:T2	-	1.5: every call site and every function made a value has its row. A condition on the reader, Cargo or the compiler; no proof is offered.
+F4	assumed	trusted:T11	-	1.5: different definitions have different identities. A condition on the reader, Cargo or the compiler; no proof is offered.
+F5	assumed	trusted:T2	-	1.5: the facts were read from the files, flags and options of the shipped build. A condition on the reader, Cargo or the compiler; no proof is offered.
+F6	assumed	trusted:T2	-	1.5: a reference to a definition of a workspace crate finds it in the facts. A condition on the reader, Cargo or the compiler; no proof is offered.
+ID1	assumed	trusted:T2	-	1.1: tables are joined on identities and never on paths. A condition on the reader, Cargo or the compiler; no proof is offered.
+ID2	assumed	trusted:T2	-	1.1: a crate is the tauten library by its package and not by its name. A condition on the reader, Cargo or the compiler; no proof is offered.
+instance-identity	refuted	attack:i-const-generic-identity	-	1.1: two instances have two identities.
+facts-determined	refuted	attack:i-build-environment	-	1.5, Determinism: the facts are a function of the tree, the toolchain, the target and the configuration.

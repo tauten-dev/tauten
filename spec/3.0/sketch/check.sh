@@ -3,7 +3,8 @@
 # with the recorded one in `expected/`. Fails when one changed.
 #   check.sh            compare
 #   check.sh --update   record what is there now
-#   check.sh --strict   also fail while any snippet does not compile (the state to reach)
+#   check.sh --strict   also fail while a snippet does not compile as printed and is not marked `rust,elided` with
+#                       every ellipsis visible, or uses a guessed name (the state to reach)
 set -euo pipefail
 cd "$(dirname "$0")"
 mode=${1:-}
@@ -25,7 +26,10 @@ outcome() { # name, program...
     elif ! diff -u "expected/$name.txt" "$got/$name.txt"; then echo "CHANGED: $name" >&2; failed=1; fi
     if [ $status -ne 0 ]; then echo "FAILED: $name" >&2; failed=1; fi
 }
-outcome pages "$bin/sketch-tool" pages $([ "$mode" = --strict ] && echo --strict)
+# One recorded file for each page with a snippet, so that two changes to two pages do not meet in a file.
+"$bin/sketch-tool" pages "$got/pages" $([ "$mode" = --strict ] && echo --strict) >"$got/totals" || { echo "FAILED: pages" >&2; failed=1; }
+if [ "$mode" = --update ]; then rm -rf expected/pages; cp -r "$got/pages" expected/pages
+elif ! diff -ruN expected/pages "$got/pages"; then echo "CHANGED: pages" >&2; failed=1; fi
 outcome rule-b "$bin/sketch-tool" rule-b
 outcome cost "$bin/sketch-tool" cost
 outcome wrapper "$bin/sketch-tool" wrapper
@@ -39,7 +43,7 @@ outcome stops "$bin/sketch-tool" stops
     grep -qxF -- "$line" FINDINGS.md || { echo "FINDINGS.md lacks: $line" >&2; exit 1; }
 done || failed=1
 
-grep -E '^(rust blocks|toml blocks|items of blocks|names the)' "$got/pages.txt"
+grep -E '^(rust blocks|toml blocks|items of blocks|names the|reasons| )' "$got/totals"
 grep -E ' stops, ' "$got/stops.txt"
 grep -E '^(the page|no sync)' "$got/publish.txt" | head -3
 grep -E '^(free_slot|wraps|keeps)' "$got/pool.txt"

@@ -1,9 +1,11 @@
 //! The rules of the design pages, applied literally to one attack, by the compiler itself.
 //!
 //! This is a measuring instrument for the corpus and not a draft of the reader. It runs as the
-//! workspace wrapper of Cargo, looks up the crate in `attacks.tsv`, and writes what the page's rows
+//! workspace wrapper of Cargo, looks up the crate in `attacks.d/`, and writes what the page's rows
 //! and rules say about it, with the compiled form of the functions concerned. README.md lists the
 //! readings it had to choose where a page leaves one open.
+//!
+//! Cargo fixes its arguments, so `run.sh --rules old|new` reaches it as `ATTACKS_RULES`.
 #![feature(rustc_private)]
 extern crate rustc_driver;
 extern crate rustc_hir;
@@ -11,7 +13,7 @@ extern crate rustc_interface;
 extern crate rustc_middle;
 extern crate rustc_span;
 
-mod effects;
+mod graph;
 mod rules;
 mod types;
 mod variants;
@@ -24,26 +26,29 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::{env, fs};
 
-/// One line of `attacks.tsv`, as far as the probe needs it.
+/// One line of `attacks.d/<family>.tsv`, as far as the probe needs it.
 pub struct Attack {
     pub query: String,
     pub show: Vec<String>,
 }
 
 fn attack(id: &str) -> Option<Attack> {
-    let text = fs::read_to_string(env::var_os("ATTACKS_TSV")?).expect("attacks.tsv");
+    let family = id.split('-').next()?;
+    let table = PathBuf::from(env::var_os("ATTACKS_TABLES")?).join(format!("{family}.tsv"));
+    let text = fs::read_to_string(table).ok()?;
     text.lines()
         .filter(|l| !l.starts_with('#'))
         .map(|l| l.split('\t').collect::<Vec<_>>())
         .find_map(|c| {
-            (c.len() == 9 && c[0] == id).then(|| Attack {
-                query: c[5].to_owned(),
-                show: c[7].split(',').filter(|s| *s != "-").map(str::to_owned).collect(),
+            (c.len() == 11 && c[0] == id).then(|| Attack {
+                query: c[6].to_owned(),
+                show: c[9].split(',').filter(|s| *s != "-").map(str::to_owned).collect(),
             })
         })
 }
 
 struct Probe {
+    rules: rules::Rules,
     attack: Attack,
     out: PathBuf,
 }
@@ -58,7 +63,7 @@ impl rustc_driver::Callbacks for Probe {
         if tcx.dcx().has_errors().is_some() {
             return Compilation::Continue;
         }
-        let (answer, why) = rules::run(tcx, &self.attack.query);
+        let (answer, why) = rules::run(tcx, self.rules, &self.attack.query);
         let mut text = String::new();
         writeln!(text, "query   {}\nanswer  {answer}", self.attack.query).unwrap();
         for line in why {
@@ -124,7 +129,12 @@ fn main() -> ExitCode {
         }
         attack.query = attack.query.trim_start_matches("lib:").to_owned();
         let out = PathBuf::from(env::var_os("PROBE_OUT")?).join(format!("{id}.txt"));
-        Some(Probe { attack, out })
+        let rules = match env::var("ATTACKS_RULES").as_deref() {
+            Ok("old") => rules::Rules::Old,
+            Ok("new") => rules::Rules::New,
+            other => panic!("ATTACKS_RULES is `old` or `new`, not {other:?}"),
+        };
+        Some(Probe { rules, attack, out })
     });
     let sysroot = Command::new(&args[0])
         .args(["--print", "sysroot"])

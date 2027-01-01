@@ -1,0 +1,3 @@
+# id	kind	name	old	new	statement
+R08-01	lean	Derive.copies_generate_each_other	breaks	excluded	f559a50a1725a46b
+R08-02	lean	Derive.tie_to_itself	breaks	excluded	06fa8af1f88de003

@@ -1,0 +1,12 @@
+# id	kind	name	old	new	statement
+R07-01	lean	Ratchet.changed_reason_is_tighter	breaks	excluded	89c7217f639325e7
+R07-02	lean	Ratchet.lowering_reads_as_tighter	breaks	excluded	18afa09189efa70e
+R07-03	lean	Ratchet.worked_example_counts_three	breaks	excluded	059f92d16aae4296
+R07-04	lean	Ratchet.assumption_body_weakened	breaks	excluded	a01b28424762e84a
+R07-05	lean	Ratchet.catalog_entry_emptied	breaks	excluded	0523f0c53b7951b9
+R07-06	lean	Ratchet.helper_drift	breaks	excluded	88acb9eda618856f
+R07-07	lean	Ratchet.generator_lobotomy	breaks	excluded	98cd25a31f876c27
+R07-08	lean	Ratchet.assumptions_change_at_zero	breaks	excluded	2e78d160fb0754af
+R07-09	lean	Ratchet.shown_strength_falls_at_zero	breaks	excluded	43122b9093c0a557
+R07-10	lean	Ratchet.base_tool_may_not_read	breaks	excluded	37d89804f7d6893b
+R07-11	lean	Ratchet.wrong_comparers_rejected	rejected	rejected	11bccc657a6ddeb1

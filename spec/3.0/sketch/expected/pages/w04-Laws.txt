@@ -1,0 +1,1 @@
+w04-Laws:1                       as printed: compiles

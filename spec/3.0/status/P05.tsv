@@ -1,0 +1,25 @@
+# label	status	source	statement	note
+power-rule	proved	lean:Durability.downClosed_iff_perObject; lean:Durability.power_rule; lean:Durability.none_kept; lean:Durability.all_kept	4fbee18cf0ef2a7e	5.2: the power rule in words equals its formula. "Closed under chains" adds nothing.
+sync-view	proved	lean:Durability.sync_view	f69ecbf55d78c6bc	5.2: a sync moves changes and a reader sees no difference, for changes of one object each.
+W1	proved	lean:Model.w1_reach; lean:Model.w1_invariant	6a78ad8722366fe5	5.3: assumptions only weaken, for invariants.
+W1.converse	proved	lean:Model.w1_converse_false	014b30e6ddc2bbd3	5.3: the converse of W1 is false.
+W1.progress	refuted	lean:Model.w1_progress_needs_answers	1208edac9625fdf1	5.3: assumptions only weaken, read for progress claims. Weaker than the sentence near it: the page shows it of invariants.
+W1.progress.repaired	proved	lean:Model.w1_progress	be3f07e3a1d70e39	5.3: the same, if the narrowed world still answers every request.
+assumption-not-empty	refuted	lean:Model.empty_start_is_vacuous	2847e21b0e62fc73	5.3: the two checks keep an assumption from emptying a claim. Weaker than the sentence near it: finding F21.
+assumption-not-empty.repaired	proved	lean:Model.goal_not_free_excludes_empty_start	d1dd2fc197d671ed	5.3: the row "the goal is not free" catches it when it is read in the narrowed world.
+W2	proved	lean:Model.w2	fa4ed87993d90ca1	5.4: an invariant shown by induction holds in every reachable configuration.
+W3	proved	lean:Model.w3; lean:Model.w3_is_not_progress	238d6d60cfe8916e	5.4: no running process is stuck. It is enabledness and not progress.
+kernel-owes-progress	refuted	lean:Model.wait_has_no_progress	98c52e6345387914	5.4: a kernel owes a quiet-progress claim. No interactive kernel can meet one, finding F12.
+kernel-owes-progress.repaired	proved	lean:Model.waiter_is_reactive	915e7146f58268b6	5.4: a kernel that waits meets the claim that it comes to rest.
+abstract-world	refuted	lean:Model.abstract_world_needs_reading	62ef6c28a5e89f18	5.6: an invariant over the abstract world holds over the default one.
+abstract-world.repaired	proved	lean:Model.abstract_world	02c4efc2c1697a7a	5.6: the same, read through the map between the two worlds.
+publication-table	proved	lean:Durability.publication_table	d68f26f1cd021e72	5.7: the table of what a power loss leaves, from a start with nothing pending.
+publication-no-data-sync	proved	lean:Durability.publication_without_data_sync	bd752d869b6f5467	5.7: the mutant without request 2 can leave the destination empty or cut.
+publication-next-command	refuted	lean:Durability.second_publish_recovers_A	d024a73e8092492e	5.7: after a kill at any row the next command has the same choices. Finding F5.
+publication-next-command.repaired	proved	lean:Durability.publish_keeps_history; lean:Durability.publish_old_or_new	5b3f7d1e3985ad3e	5.7: until the last answer a power loss leaves a content that was possible at the start, or the new one.
+publication-invariant	refuted	lean:Durability.promise_is_not_a_state_predicate	bba7718018eecdc7	5.7 and page 0: "old or new" is an invariant on configurations. Finding F5.
+publication-claim	refuted	lean:Durability.wrong_publishers_meet_page_claim	2f3594adea9b5306	5.7: the invariant and the goal state what publication promises. Weaker than the sentence near it: finding F5.
+publication-claim.repaired	proved	lean:Durability.publish_acknowledged	6c601eb0bf5d7fc3	5.7: after the last answer only the new content can be found.
+publication.wrong	proved	lean:Durability.wrong_publishers_rejected	1bda90bcbd06b180	5.7: "acknowledged means durable" rejects 2 wrong publishers: does nothing; leaves out the last sync.
+rule-I	refuted	attack:i-generic-fn; attack:i-async-fn; attack:i-before-main; attack:i-two-effects-one-call	-	5.1: the shell decides nothing. About the artifact; no proof is offered.
+tied-by-replay	open	-	-	5.5: a world claim is tied when replay on a real host agrees. About the artifact and a real host; no proof is offered.

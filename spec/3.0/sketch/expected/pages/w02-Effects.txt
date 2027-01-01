@@ -1,0 +1,2 @@
+w02-Effects:1                    as printed: 2 errors, first: line 4 unexpected token: `...`
+                                 filled in:  compiles

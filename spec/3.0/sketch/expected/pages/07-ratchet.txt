@@ -1,0 +1,2 @@
+07-ratchet:1                     as printed: 2 errors, first: line 6 free function without a body
+                                 filled in:  compiles

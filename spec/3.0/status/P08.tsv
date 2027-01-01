@@ -1,0 +1,6 @@
+# label	status	source	statement	note
+generated-from-rust	refuted	lean:Derive.copies_generate_each_other	f559a50a1725a46b	8.1: a generated file comes from the Rust. Weaker than the sentence near it: finding F16.
+generated-from-rust.repaired	proved	lean:Derive.generated_in_order	7d063739a5e379d5	8.1: the same, if a generator reads only the Rust and files generated earlier.
+D	proved	lean:Derive.d	b32924abadd8f403	8.1: a tie detects its parting. It is the definition.
+tied-to-rust	refuted	lean:Derive.tie_to_itself	06fa8af1f88de003	8.1: a tied file is tied to the Rust. Weaker than the sentence near it: finding F16.
+tied-to-rust.repaired	proved	lean:Derive.two_sided_tie	45c4ab3251fd5b1d	8.1: the same, if the tie has a parting on each side.

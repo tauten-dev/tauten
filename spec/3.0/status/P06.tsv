@@ -1,0 +1,26 @@
+# label	status	source	statement	note
+coverage-partial	proved	lean:covLe_iff; lean:covLe_antisymm; lean:bounded_sampled_incomparable	24b76cd734b2b07f	4.2: the order on coverage is partial.
+more-samples-cover-more	refuted	lean:more_samples_can_see_less	135a3b3b2bc7b726	4.2 with 12.3: more samples cover more. Finding F20.
+more-samples-cover-more.repaired	proved	lean:covLe_sound	d30a7471304433bd	4.2: the order on coverage is sound when one generator has one seed for every count.
+verified-minimum	refuted	lean:piLe_shared_assumption_fails	6578561ac7653bb0	4.2: a minimum of `verified` is met by `verified` or `proved`. Finding F3.
+verified-minimum.repaired	proved	lean:piLe_iff; lean:atLeast_shared_assumption	84fe880ef9cfb109	4.2: the same, with the route and the extra assumptions compared apart.
+proved-minimum	refuted	lean:proved_met_by_verified	a0d71174c69fe9b5	4.2: a minimum of `proved` is met only by kernel-checked evidence. Weaker than the sentence near it: it holds while the assumptions of the verifier are not among those of the proof route, finding F24.
+proved-minimum.repaired	proved	lean:labelPolicy_chain	ce4aeac8824a89e6	4.2: the four labels are a chain when the policy ranks the routes.
+verdict-formula	proved	lean:Verdict.verdict_green_iff	ef1f8a2a531b2942	6.3: the verdict function is the formula.
+stated-record	refuted	lean:Verdict.Wrong.stated_record_invalid	3f90738240f541cd	6.2: a `stated` record written by the derivation can be valid. Finding F22.
+V1	proved	lean:Verdict.v1; lean:Verdict.v1_page; lean:Verdict.v1_general	71a0ff0f632e68c6	6.4: stronger evidence never turns green into red. Its relation may be weakened.
+V2	refuted	lean:Verdict.v2_false_empty; lean:Verdict.v2_false_refuted_minimum	e74fc91ca1c2851a	6.4: owing more never turns red into green. Finding F15.
+V2.repaired	proved	lean:Verdict.v2_subset; lean:Verdict.v2_page_fixed; lean:Verdict.V2'	37d2d779666da118	6.4: the same, if something was owed before and no minimum is a refutation.
+V3	proved	lean:Verdict.v3	eb28c71436d5b395	6.4: a run that checked nothing is not green.
+V4	proved	lean:Verdict.v4	a79585954e2013ad	6.4: silence is not success.
+V5	proved	lean:Verdict.v5	1e866957cb1f1c9b	6.4: one counterexample outweighs any number of passes.
+V6	proved	lean:Verdict.v6	c783d79c71eff870	6.4: an error never helps.
+six-laws-determine	refuted	lean:Verdict.v2_v3_force_red; lean:Verdict.alwaysRed_meets_all_six; lean:Verdict.laws_of_any_respecting_test; lean:Verdict.anyPositive_meets_repaired_laws; lean:Verdict.anyPositive_false_green; lean:Verdict.Wrong.admitted_by_six	5f524c698b2315c3	6.4 and 11.4: the six laws determine the function. Finding F1.
+six-laws-determine.repaired	proved	lean:Verdict.verdictR_spec; lean:Verdict.spec_unique	3d20340f47d17bf4	6.4: one specification with the comparison inside it has one solution.
+more-evidence-never-worse	refuted	lean:Verdict.more_records_can_be_worse	d0a49ea214ce49d1	Page 6, in plain words: more evidence never makes a result worse. A refutation is evidence; the true form is V1.
+more-evidence-never-worse.repaired	proved	lean:Verdict.V1'	7b2e14b5004ca545	6.4: V1 from the specification, with the weaker hypothesis on refutations.
+worked-example-row-2	refuted	lean:Verdict.worked_example_is_red; lean:verified_does_not_meet_sampled; lean:verified_does_not_meet_sampled_example	5a9484161d34f5b2	6.6: the second row of the worked example is satisfied. Finding F2.
+verdict.wrong	proved	lean:Verdict.Wrong.build_right; lean:Verdict.Wrong.alwaysRed_rejected; lean:Verdict.Wrong.alwaysGreen_rejected; lean:Verdict.Wrong.anyPositive_rejected; lean:Verdict.Wrong.ignoresRefutations_rejected; lean:Verdict.Wrong.ignoresErrors_rejected; lean:Verdict.Wrong.greenOnNothing_rejected; lean:Verdict.Wrong.reversedStrength_rejected; lean:Verdict.Wrong.silencePasses_rejected; lean:Verdict.Wrong.firstOnly_rejected; lean:Verdict.Wrong.oneIsEnough_rejected; lean:Verdict.Wrong.anyClaim_rejected; lean:Verdict.Wrong.coverageOnly_rejected; lean:Verdict.Wrong.ignoresAssumptions_rejected; lean:Verdict.Wrong.ignoresEngine_rejected; lean:Verdict.Wrong.reversedAssumptions_rejected; lean:Verdict.Wrong.waiverForgives_rejected; lean:Verdict.Wrong.rejectsWaiver_rejected; lean:Verdict.Wrong.equalityOnly_rejected; lean:Verdict.Wrong.lastRecordWins_rejected	deeb23d4f962e6f5	6.4: the specification rejects 19 wrong verdicts: always red; always green; any positive record; ignores refutations; ignores errors; green on nothing; compares the wrong way round; silence passes; first obligation only; one is enough; a record about any claim; coverage only; ignores assumptions; ignores the engine; assumptions the wrong way round; a waiver forgives a refutation; no waivers; equality only; last record wins.
+evidence.wrong	proved	lean:Verdict.Wrong.wrong_comparisons_rejected	826dc5484d806071	4.2: the order on evidence rejects 10 wrong comparisons: always; never; equality; reversed; coverage only; no engine; no assumptions; assumptions reversed; any generator; a sample as a bound.
+record.wrong	proved	lean:Verdict.Wrong.valid_wrong_rejected	fcc8930d6e8bea60	6.2: validity of a record rejects 4 wrong tests: key, pin, cache trust, or cache ignored.
+only-waivers	proved	lean:Verdict.only_waivers_is_green	1eaf43840e4ae836	6.4: what the specification still allows: a run in which everything owed is waived is green. A question for the design.

@@ -1,0 +1,12 @@
+# id	kind	name	old	new	statement
+R00-01	lean	Model.blocked_reachable	breaks	excluded	1350d1842aa9bdb8
+R00-02	lean	Model.event_while_off_blocks_start	breaks	excluded	6db6e15e1cda7674
+R00-03	lean	Model.blocked_until_power	breaks	excluded	52ded3cd3d7fa1f9
+R00-04	lean	Model.after_kill_not_only_start	breaks	excluded	1b91e428aadd57d9
+R00-05	lean	Model.reader_progress	breaks	excluded	255666bb012ee9b0
+R00-06	lean	Model.lost_never_ends	breaks	excluded	e323dc6575b61293
+R00-07	lean	Model.progress_definitions_differ	breaks	excluded	d6e0db7bfb828f20
+R00-08	sketch	T-10	stuck	decided	-
+R00-09	sketch	I-05	stuck	decided	-
+R00-10	sketch	I-06	stuck	decided	-
+R00-11	sketch	X-01	stuck	decided	-

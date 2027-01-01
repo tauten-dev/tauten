@@ -1,4 +1,4 @@
-//! `sketch-tool pages | stops | rule-b | cost | wrapper`. Each prints a table that `check.sh` compares with the recorded one.
+//! `sketch-tool pages DIR | stops | rule-b | cost | wrapper`. Each prints a table that `check.sh` compares with the recorded one.
 mod cost;
 mod pages;
 mod rule_b;
@@ -11,7 +11,11 @@ use std::process::Command;
 /// The sketch's own directory, from Cargo.
 pub fn sketch() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf() }
 /// Where this program was built, and so where the library is.
-pub fn built() -> PathBuf { std::env::current_exe().unwrap().parent().unwrap().to_path_buf() }
+pub fn built() -> PathBuf {
+    let dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
+    // A test runs from `deps/`, beside the program.
+    if dir.ends_with("deps") { dir.parent().unwrap().to_path_buf() } else { dir }
+}
 
 /// Compiles one file as a library against the interface crate, under the name `tauten`. Returns the errors.
 pub fn compile(file: &Path, proposed: bool) -> Vec<String> {
@@ -36,14 +40,14 @@ pub fn compile(file: &Path, proposed: bool) -> Vec<String> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ok = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["pages"] => pages::run(false),
-        ["pages", "--strict"] => pages::run(true),
+        ["pages", out] => pages::run(false, Path::new(out)),
+        ["pages", out, "--strict"] => pages::run(true, Path::new(out)),
         ["stops"] => stops::run(false),
         ["stops", "--markdown"] => stops::run(true),
         ["rule-b"] => rule_b::run(),
         ["cost"] => cost::run(),
         ["wrapper"] => wrapper::run(),
-        _ => { eprintln!("usage: sketch-tool pages [--strict] | stops [--markdown] | rule-b | cost | wrapper"); false }
+        _ => { eprintln!("usage: sketch-tool pages DIR [--strict] | stops [--markdown] | rule-b | cost | wrapper"); false }
     };
     std::process::exit(i32::from(!ok));
 }

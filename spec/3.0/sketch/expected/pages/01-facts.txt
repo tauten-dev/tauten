@@ -1,0 +1,3 @@
+01-facts:1                       as printed: 1 errors, first: line 12 free function without a body
+                                 filled in:  compiles
+01-facts:2                       as printed: compiles

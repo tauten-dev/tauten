@@ -1,0 +1,7 @@
+# id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
+i-generic-fn	Rule I2 (page 5), Principle N (page 10)	BREAKS	BREAKS	new	1	lib:instances:save	0 instances, 0 keys	0 instances, 0 keys	save	std::fs::write
+i-async-fn	Rule I2 (page 5)	BREAKS	BREAKS	new	1	lib:effect:save	{}	{}	save	coroutine
+i-before-main	Rule I2 and I3 (page 5), E3 (page 2)	BREAKS	BREAKS	new	4	reached:early	not reached from main	not reached from main	EARLY	ReifyFnPointer
+i-two-effects-one-call	Rule I4 (page 5)	BREAKS	BREAKS	new	1	one-effect:perform	rule I4 holds	rule I4 holds	perform	create_dir_all
+i-build-environment	Determinism of the facts (page 1, 1.5)	BREAKS	BREAKS	new	1	effect:channel	{}	{}	channel	const
+i-const-generic-identity	Identity of instances (page 1, 1.1)	BREAKS	BREAKS	known	2	instances:read	2 instances, 1 keys	2 instances, 1 keys	read	-
