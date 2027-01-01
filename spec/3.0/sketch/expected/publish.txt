@@ -1,0 +1,94 @@
+four starting directories; commands: publish bb, publish cc; failures of requests on; no other writer
+order of requests      bound                  old (as seen) or new     old (as durable) or new  whole                    acknowledged or later   
+the page's             1 command, 1 crash     holds (412)              holds (412)              holds (412)              holds (412)             
+the page's             3 commands, 2 crashes  BROKEN at depth 9        BROKEN at depth 9        holds (52440)            holds (52440)           
+the page's             3 commands, 2 kills    BROKEN at depth 9        BROKEN at depth 9        holds (39622)            holds (39622)           
+the page's             3 commands, no crash   BROKEN at depth 11       BROKEN at depth 11       holds (10992)            holds (10992)           
+no sync of the data    1 command, 1 crash     BROKEN at depth 6        BROKEN at depth 6        BROKEN at depth 6        BROKEN at depth 6       
+no sync of the data    3 commands, 2 crashes  BROKEN at depth 6        BROKEN at depth 6        BROKEN at depth 6        BROKEN at depth 6       
+no sync of the data    3 commands, 2 kills    BROKEN at depth 7        BROKEN at depth 7        BROKEN at depth 7        BROKEN at depth 7       
+no sync of the data    3 commands, no crash   BROKEN at depth 7        BROKEN at depth 7        BROKEN at depth 7        BROKEN at depth 7       
+no sync of entries     1 command, 1 crash     holds (372)              holds (372)              holds (372)              BROKEN at depth 8       
+no sync of entries     3 commands, 2 crashes  BROKEN at depth 9        BROKEN at depth 9        holds (57778)            BROKEN at depth 8       
+no sync of entries     3 commands, 2 kills    BROKEN at depth 9        BROKEN at depth 9        holds (32748)            BROKEN at depth 8       
+no sync of entries     3 commands, no crash   BROKEN at depth 9        BROKEN at depth 9        holds (8860)             BROKEN at depth 8       
+rename before sync     1 command, 1 crash     BROKEN at depth 6        BROKEN at depth 6        BROKEN at depth 6        BROKEN at depth 6       
+rename before sync     3 commands, 2 crashes  BROKEN at depth 6        BROKEN at depth 6        BROKEN at depth 6        BROKEN at depth 6       
+rename before sync     3 commands, 2 kills    BROKEN at depth 7        BROKEN at depth 7        holds (66262)            holds (66262)           
+rename before sync     3 commands, no crash   BROKEN at depth 9        BROKEN at depth 9        holds (18144)            holds (18144)           
+sync entries first     1 command, 1 crash     holds (476)              holds (476)              holds (476)              holds (476)             
+sync entries first     3 commands, 2 crashes  BROKEN at depth 11       BROKEN at depth 11       holds (49628)            holds (49628)           
+sync entries first     3 commands, 2 kills    BROKEN at depth 11       BROKEN at depth 11       holds (38504)            holds (38504)           
+sync entries first     3 commands, no crash   BROKEN at depth 13       BROKEN at depth 13       holds (12132)            holds (12132)           
+
+shortest run that breaks the page's claim, `old` as seen at the start of the command:
+  begin              reader sees "aa"     durable "aa"
+  start publish bb   reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  write tmp          reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  sync data          reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  rename over dst    reader sees "bb"     durable "aa"
+  KILL               reader sees "bb"     durable "aa"
+  start publish bb   reader sees "bb"     durable "aa"
+
+and with `old` as durable at the start of the command:
+  begin              reader sees "aa"     durable "aa"
+  start publish bb   reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  write tmp          reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  sync data          reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  rename over dst    reader sees "bb"     durable "aa"
+  KILL               reader sees "bb"     durable "aa"
+  start publish cc   reader sees "bb"     durable "aa"
+
+shortest run in which a reader sees neither old nor new after the second command began:
+  begin              reader sees "aa"     durable "aa"
+  start publish bb   reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  write tmp          reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  sync data          reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  rename over dst    reader sees "bb"     durable "aa"
+  KILL               reader sees "bb"     durable "aa"
+  start publish bb   reader sees "bb"     durable "aa"
+  POWER LOSS         reader sees "aa"     durable "aa"
+
+no sync of the data, page's claim, one command:
+  begin              reader sees "aa"     durable "aa"
+  start publish bb   reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  write tmp          reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  rename over dst    reader sees "bb"     durable "aa"
+  POWER LOSS         reader sees ""       durable ""
+
+no sync of the entries, one command, acknowledged value lost:
+  begin              reader sees "aa"     durable "aa"
+  start publish bb   reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  write tmp          reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  sync data          reader sees "aa"     durable "aa"
+  kernel             reader sees "aa"     durable "aa"
+  rename over dst    reader sees "bb"     durable "aa"
+  exit 0             reader sees "bb"     durable "aa"
+
+the page's table, from "aa" publishing "bb":
+  after write tmp        pending 3  a power loss leaves "aa"
+  after sync data        pending 1  a power loss leaves "aa"
+  after rename over dst  pending 2  a power loss leaves "aa" or "bb"
+  after sync entries     pending 0  a power loss leaves "bb"
+
+the same without the sync of the data:
+  after write tmp        pending 3  a power loss leaves "aa"
+  after rename over dst  pending 4  a power loss leaves "" or "aa" or "b" or "bb"
+  after sync entries     pending 2  a power loss leaves "" or "b" or "bb"
+
+quiet progress: 2126 distinct worlds with no process, longest quiet run 9 transitions, every one ends published: true
+from a directory with another program's rename pending, page's claim: BROKEN at depth 1
+with another writer and no assumption, `whole`: BROKEN at depth 1

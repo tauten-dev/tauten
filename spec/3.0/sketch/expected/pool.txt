@@ -1,0 +1,40 @@
+single calls: 157 tables of at most 2 slots, 12 handles each, generations 0, 1, MAX-1, MAX
+version of free_slot        page's law 1: dead after 1 alloc  2: spent grows   same live set as shipped next 2 allocations
+free_slot (shipped)         ACCEPTS    ACCEPTS                ACCEPTS          same                   same
+wraps (the page's mutant)   ACCEPTS    ACCEPTS                rejects          same                   differs
+keeps the generation        ACCEPTS    rejects                rejects          same                   differs
+resets other free slots     ACCEPTS    ACCEPTS                rejects          same                   differs
+raises by two               ACCEPTS    ACCEPTS                ACCEPTS          same                   differs
+refuses                     rejects    rejects                rejects          differs                differs
+the page's witness, shipped: Occupied -> SlotMeta { state: Retired, generation: 18446744073709551615 }, live [], law true
+the page's witness, wraps: Occupied -> SlotMeta { state: Free, generation: 0 }, live [], law true
+
+sequences: every run of alloc and free; promise: a freed handle is never live again
+from empty, depth 7:
+  free_slot (shipped)         holds, 128 states
+  wraps (the page's mutant)   holds, 128 states
+  keeps the generation        BROKEN at depth 3: [Alloc, Free(RawHandle { index: 0, generation: 0 }), Alloc] revives (0, 0)
+  resets other free slots     BROKEN at depth 5: [Alloc, Alloc, Free(RawHandle { index: 0, generation: 0 }), Free(RawHandle { index: 1, generation: 0 }), Alloc] revives (0, 0)
+  raises by two               holds, 128 states
+  refuses                     holds, 8 states
+from one slot, occupied at MAX, depth 5:
+  free_slot (shipped)         holds, 48 states
+  wraps (the page's mutant)   BROKEN at depth 2: [Free(RawHandle { index: 0, generation: 18446744073709551615 }), Alloc] revives (0, 0)
+  keeps the generation        BROKEN at depth 2: [Free(RawHandle { index: 0, generation: 18446744073709551615 }), Alloc] revives (0, 18446744073709551615)
+  resets other free slots     BROKEN at depth 4: [Alloc, Free(RawHandle { index: 1, generation: 0 }), Free(RawHandle { index: 0, generation: 18446744073709551615 }), Alloc] revives (1, 0)
+  raises by two               holds, 48 states
+  refuses                     holds, 6 states
+from one slot, occupied at MAX-1, depth 5:
+  free_slot (shipped)         holds, 60 states
+  wraps (the page's mutant)   BROKEN at depth 4: [Free(RawHandle { index: 0, generation: 18446744073709551614 }), Alloc, Free(RawHandle { index: 0, generation: 18446744073709551615 }), Alloc] revives (0, 0)
+  keeps the generation        BROKEN at depth 2: [Free(RawHandle { index: 0, generation: 18446744073709551614 }), Alloc] revives (0, 18446744073709551614)
+  resets other free slots     BROKEN at depth 4: [Alloc, Free(RawHandle { index: 0, generation: 18446744073709551614 }), Free(RawHandle { index: 1, generation: 0 }), Alloc] revives (0, 0)
+  raises by two               holds, 60 states
+  refuses                     holds, 6 states
+from free at 1, occupied at 0, depth 5:
+  free_slot (shipped)         holds, 59 states
+  wraps (the page's mutant)   holds, 59 states
+  keeps the generation        BROKEN at depth 3: [Alloc, Free(RawHandle { index: 0, generation: 1 }), Alloc] revives (0, 1)
+  resets other free slots     BROKEN at depth 2: [Free(RawHandle { index: 1, generation: 0 }), Alloc] revives (0, 0)
+  raises by two               holds, 59 states
+  refuses                     holds, 6 states

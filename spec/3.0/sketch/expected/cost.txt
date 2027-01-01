@@ -1,0 +1,10 @@
+sketch-batch: one behaviour, written twice; `cargo test -p sketch-batch` compares the two
+lines of code                                         direct  kernel
+types                                                      2      43
+decisions (parse, verify, render)                         27      49
+arguments, --help, --version                              23      27
+order of effects                                          26      87
+together                                                  78     206
+wrapper types that only Rule B asks for: 10 (2 refined, 8 plain, so 8 relaxations)
+unwrapping (`.get()`, `.into_inner()`, `.0`) in decisions and machine: 30
+effects in the direct program: 5 calls in sequence; positions in the kernel's state: 7

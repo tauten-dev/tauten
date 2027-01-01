@@ -1,0 +1,13 @@
+[package]
+name = "sketch-pool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tauten = { package = "tauten-iface", path = "../iface" }
+tauten-pool-kernel = { path = "../../../../crates/tauten-pool-kernel" }
+
+[lints]
+workspace = true
