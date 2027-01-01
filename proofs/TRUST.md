@@ -110,7 +110,9 @@ whose trusted computing base is:
    print such a line without a calibration. tauten's own `proofs/gate.sh` makes a simpler
    check itself, because CI runs it directly. That the lists in `proofs/Audit.lean` are
    complete is checked by `checkInventory`, a Lean program and not a theorem;
-   `proofs/AuditTest.lean` tests that it refuses.
+   `proofs/AuditTest.lean` tests that it refuses. It sees extracted functions only. Charon
+   extracts those that `start_from` in the kernel's `Cargo.toml` names, and the test
+   `every_kernel_function_is_extracted` compares that with the source.
 
 ### What the library assumes
 

@@ -269,7 +269,9 @@ the version that introduced them.
      to avoid Lean's `maxRecDepth` limit, and optionally fan out across parallel
      processes with `TAUTEN_CALIBRATE_SHARD=0/4` .. `3/4` (`seq 0 3 | xargs -P4 -I{} env TAUTEN_CALIBRATE_SHARD={}/4 lake env lean Audit.lean`).
    - **Complete lists:** `checkInventory `Extracted auditedTheorems specs` fails if the
-     audited theorems, the claims and the extracted functions do not match.
+     audited theorems, the claims and the extracted functions do not match. It cannot see a
+     function that Charon did not extract: if your kernel's `Cargo.toml` has a `start_from`
+     list, a function missing there has no proof and no error.
 4. Run via `cargo tauten proofs`, which executes `proofs/gate.sh` and fails unless its output
    has a `CALIBRATE_SUMMARY` line, and each such line has claims and `failures=0`. If you
    calibrate in shards, all of them must run in the same gate

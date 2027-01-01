@@ -108,11 +108,14 @@ stand-ins for the proof tools) and `proofs/AuditTest.lean`, which the proof gate
 ### Limits
 
 A script that prints a good summary without a calibration passes. What a theorem says is not
-judged ([#301](https://github.com/tauten-dev/tauten/issues/301)).
+judged ([#301](https://github.com/tauten-dev/tauten/issues/301)). `checkInventory` cannot see
+a Rust function that was not extracted because `start_from` in the kernel's `Cargo.toml` does
+not name it. For tauten's own kernels a test compares the two; an adopter needs its own.
 
 ## Rollout
 
-One change to `tauten-driver` and `lean/tauten-machine`, in the next release.
+One change to `tauten-driver` and `lean/tauten-machine`, in the next release, which is a major
+version ([#349](https://github.com/tauten-dev/tauten/issues/349)).
 
 ## Unresolved questions
 
@@ -128,6 +131,15 @@ One change to `tauten-driver` and `lean/tauten-machine`, in the next release.
    that they do not calibrate.
    *Strongest point against:* a check that a project must ask for is missing where it is
    needed most.
+3. **Owner question: do these refusals wait behind an option that is off?** On 1 January 2027
+   the owner decided that further new errors do, until the defaults flip together
+   ([#310](https://github.com/tauten-dev/tauten/issues/310), decision 4). The implementation
+   refuses without an option.
+   *Recommendation (not a decision; the owner decides):* no option. The decision is about
+   findings in an adopter's code. This is a missing verdict, as in the accepted RFC for
+   `check`, and the next release is a major version in any case.
+   *Strongest point against:* it is a new failure for adopters, no count over their gates
+   exists yet, because their gates were read and not run.
 
 ## Decision log
 

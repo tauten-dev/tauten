@@ -10,7 +10,7 @@ Checks:
    standard three axioms (`propext`, `Classical.choice`, `Quot.sound` — no
    `sorry`, no `bv_decide`, no `native_decide`, no `ofReduceBool`).
 2. Every one of these theorems exists and is named by a claim, every theorem of a claim is
-   among them, and every kernel function has a claim (`#334`).
+   among them, and every extracted function has a claim (`#334`).
 3. Runs `Tauten.Calibrate.runCalibration` across all 20 extracted kernel
    functions (14 in `tauten-analyzer-kernel` + 6 in `tauten-pool-kernel`)
    in a single Lean session.

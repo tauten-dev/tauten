@@ -241,3 +241,37 @@ fn the_gate_of_tauten_itself_needs_a_calibration() {
     assert_eq!(out.status.code(), Some(0), "{stdout}\n{stderr}");
     assert!(stdout.contains("proofs/gate.sh: PASSED"), "{stdout}");
 }
+
+/// Charon extracts only the functions in `start_from` of a kernel's `Cargo.toml`. One that is
+/// missing there has no proof, and nothing else in the gate notices.
+#[test]
+fn every_kernel_function_is_extracted() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |file: &str| fs::read_to_string(repo.join(file)).expect(file);
+    for (source, extracted) in [
+        (
+            "crates/tauten-analyzer-kernel/src/lib.rs",
+            "proofs/Extracted/TautenAnalyzerKernel.lean",
+        ),
+        (
+            "crates/tauten-pool-kernel/src/lib.rs",
+            "proofs/Extracted/TautenPoolKernel.lean",
+        ),
+    ] {
+        let (source, extracted) = (read(source), read(extracted));
+        let defs: Vec<&str> = extracted
+            .lines()
+            .filter_map(|line| line.strip_prefix("def ")?.split_whitespace().next())
+            .collect();
+        // Functions at the top level start in the first column; the tests do not.
+        let functions: Vec<&str> = source
+            .lines()
+            .filter(|line| !line.starts_with([' ', '/']))
+            .filter_map(|line| line.split_once("fn ")?.1.split(['(', '<']).next())
+            .collect();
+        assert!(functions.len() > 5, "{functions:?}");
+        for function in functions {
+            assert!(defs.contains(&function), "{function} is not extracted");
+        }
+    }
+}
