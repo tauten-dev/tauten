@@ -42,6 +42,7 @@ impl Kernel for Deaf {
     type Pass = Never;
     const ROOTS: &'static [Root] = &[];
     fn start(_: &Invocation) -> Start<()> { Start::Run { command: (), plan: Plan::default() } }
+    fn owes(_: &Self::Command) -> Owes { Owes::Nothing { because: "a control" } }
     fn decode(raw: RawEvent) -> Option<RawEvent> { Some(raw) }
     fn init(_: &mut Issuer) {}
     fn step((): (), input: Input<(), RawEvent>) -> ((), Action<Never>) {
@@ -57,6 +58,7 @@ impl Kernel for WaitsForChild {
     type Pass = Never;
     const ROOTS: &'static [Root] = &[Root::Program { slot: Slot("shell"), name: "sh" }];
     fn start(_: &Invocation) -> Start<()> { Start::Run { command: (), plan: Plan(vec![Open::root(0)]) } }
+    fn owes(_: &Self::Command) -> Owes { Owes::Nothing { because: "a control" } }
     fn decode(raw: RawEvent) -> Option<RawEvent> { Some(raw) }
     fn init(_: &mut Issuer) {}
     fn step((): (), input: Input<(), RawEvent>) -> ((), Action<Never>) {

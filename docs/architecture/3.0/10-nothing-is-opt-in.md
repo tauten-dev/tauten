@@ -52,7 +52,7 @@ The wrapper decides for each crate what to do, from the metadata of Cargo:
 
 The class is never read from the crate itself. A crate that says that it is qualified is in the class "other".
 
-**The guard of the library** is a compile error unless the reader has set its flag. The documentation tool is let through, because it does not go through the wrapper in every mode. So a person who sets that flag by hand gets a local build without facts. That is recorded in the same row, and the job of the server closes it.
+**The guard of the library** is a compile error unless the reader has set its flag. The documentation tool is another program, and no wrapper of Cargo covers it. Cargo has a setting of its own for it, beside that of the wrapper, and both name a program of the reader. So the reader knows a documentation build by the program that runs, and not by a flag that anyone can set.
 
 **The derivation** has two functions. One takes the facts and the relaxations, and gives what the subjects owe. It has no argument for statements, so it cannot depend on one. The other takes one statement and gives what that statement owes. The obligations are the two together.
 
@@ -94,7 +94,6 @@ What will be checked on the built tool:
 ## What is open
 
 - **Instances** (row instance-local). Three programs of the corpus still get through the rules as they are.
-- **The directions on the built tool** (row directions-on-the-tool).
 - **How many function items there are.** A reader that misses a function owes nothing for it. The number that the reader found has to be compared with one that comes from elsewhere: a second pass of the compiler that does not share the reader's code. Until there is one, the number is a row of the trusted base.
 
 ## Cost

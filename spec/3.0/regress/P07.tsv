@@ -13,3 +13,6 @@ R07-11	lean	Ratchet.wrong_comparers_rejected	rejected	rejected	d1bc204f597acf9c
 R07-12	lean	Ratchet.assumption_hidden	breaks	excluded by lean:Ratchet.r1b_shown	376cf2c26098a841
 R07-13	lean	Ratchet.new_claim_below_default	breaks	excluded by lean:Ratchet.below_default_counts	30f7176d35955fe4
 R07-14	lean	Ratchet.seed_from_the_body	breaks	excluded by lean:Ratchet.same_draws_kept	0b2357c69ec9301c
+R07-15	run	trace/controls.txt#  one that takes it for an empty base:	count 0	kept	-
+R07-16	run	trace/controls.txt#  the same with a seed that is made from the body:	status 0, count 1	kept	-
+R07-17	run	trace/controls.txt#  the same tree, with the fresh draws of each run in the manifest:	status 0, count 1	kept	-

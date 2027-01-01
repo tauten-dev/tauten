@@ -48,7 +48,7 @@ D-06  ok    by reading
 D-07  ok    by reading
 any product: 2 stops, 2 not in the reviews
 sketch-batch: 16 stops, 11 not in the reviews
-sketch-cargo-tauten: 10 stops, 7 not in the reviews
+sketch-first-tool: 10 stops, 7 not in the reviews
 sketch-interactive: 9 stops, 7 not in the reviews
 the two examples: 4 stops, 2 not in the reviews
 
@@ -96,14 +96,15 @@ X-03  compiles  now/x-03.rs compiles
 X-04  compiles  now/x-04.rs compiles
 D-01  open      the reader reports it; it is settled when the reader compiles this product without its law and names the function
 D-02  open      settled when the search finds the draft that the first attempt lets out, from the law alone
-D-03  open      settled when an engine runs the law on every draft, from the facts, and its record is the one that the verdict reads
+D-03  runs      trace/trace.tsv
 D-04  open      the explorer moves the kernel and no one else, and the model in memory has nothing pending; settled when the model of publication on page 5 is over these requests and this product's claim holds in it with a power loss at every request
 D-05  open      settled when the runs of D-04 are replayed on the built program
-D-06  open      settled when the tool's run plan judges this product and writes its result
+D-06  runs      trace/trace.tsv
 D-07  open      a publication never touches a name that is taken, so a file left by a killed run stays until somebody removes it, and after 1,000 of them for one page publishing fails; settled by a rule that tells a leftover from the file of a publisher at work
-in all: 34 compiles, 7 open, 7 runs
+in all: 34 compiles, 5 open, 9 runs
 what must not compile:
 bad-literal             E0080  A literal that is not in its type.
+command-without-a-check E0004  A second command was added, and nobody said what a run of it owes.
 copy-a-pool             E0277  Two pools that accept one handle.
 copy-a-state            E0423  A state copied outside the explorer.
 done-is-no-pass         E0308  What a tool was asked to check is judged, and the judgement is thrown away.
@@ -113,9 +114,10 @@ impossible-as-attribute not an attribute `impossible` put on an item, which is a
 impossible-of-nothing   E0432  An outcome of a function that does not exist.
 mint-a-host             E0603  A product that takes the real side for itself.
 mint-an-issuer          E0423  A product that makes an issuer, and so two pools with one number.
+nothing-said-of-commands E0046  A program that does not say what its commands owe.
 record-not-validated    E0308  The verdict on records as they were read.
 rename                  E0599  The primitives of publication, asked for by a product.
 run-by-hand             E0423  A pass for a run that never was.
 status-zero             E0423  A status made by hand.
-validated-by-hand       E0423  A record called valid by whoever read it.
+validated-by-hand       E0451  A record called valid by whoever read it.
 wait-for-ever           E0451  A wait that leaves out the user and has no deadline.

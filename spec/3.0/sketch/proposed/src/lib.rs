@@ -1,5 +1,5 @@
 //! The first probe of what the draft lacked: the smallest additions under which a skeleton could be written to its end.
-//! The design took its place, `tauten::design`; `sketch-cargo-tauten` alone still stands on the probe. Each item names the
+//! The design took its place, `tauten::design`; `sketch-first-tool` alone still stands on the probe. Each item names the
 //! stops of `stops/stops.toml` that it removes.
 //!
 //! [`testing`] is for the design: a world in memory.

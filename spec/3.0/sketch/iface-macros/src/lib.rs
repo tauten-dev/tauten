@@ -18,9 +18,9 @@ use syn::{DeriveInput, Expr, Fields, ItemStruct, Pat, parse_macro_input};
 pub fn refined(attr: TokenStream, item: TokenStream) -> TokenStream {
     let pred = match parse_macro_input!(attr as Expr) {
         Expr::Closure(closure) => closure,
-        named => return refined_text(&named, &parse_macro_input!(item as ItemStruct)),
+        named => return refined_text(&named, &through_try_new(parse_macro_input!(item as ItemStruct))),
     };
-    let item = parse_macro_input!(item as ItemStruct);
+    let item = through_try_new(parse_macro_input!(item as ItemStruct));
     let (name, vis) = (&item.ident, &item.vis);
     let inner = match &item.fields {
         Fields::Unnamed(f) if f.unnamed.len() == 1 => f.unnamed[0].ty.clone(),
@@ -30,15 +30,15 @@ pub fn refined(attr: TokenStream, item: TokenStream) -> TokenStream {
                 .into();
         }
     };
+    let (arg, body) = match pred.inputs.first() {
+        Some(Pat::Type(t)) if pred.inputs.len() == 1 => (&*t.pat, &pred.body),
+        Some(p) if pred.inputs.len() == 1 => (p, &pred.body),
+        _ => return syn::Error::new_spanned(&pred, "refined: the predicate takes the inner value, and nothing else").to_compile_error().into(),
+    };
     let scalar = quote!(#inner).to_string();
     let lit = ["u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "bool", "char"]
         .contains(&scalar.as_str())
         .then(|| {
-            let (arg, body) = match pred.inputs.first() {
-                Some(Pat::Type(t)) => (&*t.pat, &pred.body),
-                Some(p) => (p, &pred.body),
-                None => return quote!(),
-            };
             quote! {
                 #[allow(dead_code)]
                 #vis const fn lit<const V: #inner>() -> Self {
@@ -52,15 +52,26 @@ pub fn refined(attr: TokenStream, item: TokenStream) -> TokenStream {
         #[allow(dead_code)]
         impl #name {
             #vis fn try_new(inner: #inner) -> ::core::result::Result<Self, ::tauten::Refused> {
-                let pred: fn(&#inner) -> bool = #pred;
-                if pred(&inner) { Ok(Self(inner)) } else { Err(::tauten::Refused) }
+                if Self::admits(&inner) { Ok(Self(inner)) } else { Err(::tauten::Refused) }
             }
+            /// The predicate, as a function that is called by its name. Through a pointer, a reader of the compiled
+            /// form would not know what is called, and a verifier could not look into it.
+            #vis fn admits(#arg: &#inner) -> bool { #body }
             #vis fn get(&self) -> &#inner { &self.0 }
             #vis fn into_inner(self) -> #inner { self.0 }
             #lit
         }
     }
     .into()
+}
+
+/// Tells a `derive(Data)` below `refined` that it is on a refined type; the attribute itself is gone by then.
+fn through_try_new(mut item: ItemStruct) -> ItemStruct {
+    let data = item.attrs.iter().filter(|a| a.path().is_ident("derive")).any(|a| {
+        a.parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated).is_ok_and(|all| all.iter().any(|p| p.segments.last().is_some_and(|s| s.ident == "Data")))
+    });
+    if data { item.attrs.push(syn::parse_quote!(#[data(refined)])); }
+    item
 }
 
 fn refined_text(pred: &Expr, item: &ItemStruct) -> TokenStream {
@@ -84,8 +95,9 @@ fn refined_text(pred: &Expr, item: &ItemStruct) -> TokenStream {
     .into()
 }
 
-/// A value of the kernel's shape: its parts are data, and only the explorer can copy it.
-#[proc_macro_derive(Data)]
+/// A value of the kernel's shape: its parts are data, and only the explorer can copy it. The copy of a refined type goes
+/// through its constructor. So it makes no value by itself, and a part whose copy is another value is refused there.
+#[proc_macro_derive(Data, attributes(data))]
 pub fn data(item: TokenStream) -> TokenStream {
     let item = parse_macro_input!(item as DeriveInput);
     let name = &item.ident;
@@ -94,6 +106,7 @@ pub fn data(item: TokenStream) -> TokenStream {
         let held: Vec<_> = (0..names.len()).map(|i| quote::format_ident!("part{i}")).collect();
         quote!(#path { #(#names: #held),* } => #path { #(#names: ::tauten::design::Data::copy(#held, by)),* },)
     };
+    let refined = item.attrs.iter().any(|a| a.path().is_ident("data") || a.path().segments.last().is_some_and(|s| s.ident == "refined"));
     let arms: Vec<_> = match &item.data {
         syn::Data::Struct(s) => vec![copy(quote!(Self), &s.fields)],
         syn::Data::Enum(e) => e.variants.iter().map(|v| { let v1 = &v.ident; copy(quote!(Self::#v1), &v.fields) }).collect(),
@@ -102,7 +115,9 @@ pub fn data(item: TokenStream) -> TokenStream {
     let mut generics = item.generics.clone();
     for p in generics.type_params_mut() { p.bounds.push(syn::parse_quote!(::tauten::design::Data)); }
     let (here, args, bounds) = generics.split_for_impl();
-    let body = if arms.is_empty() { quote!(match *self {}) } else { quote!(match self { #(#arms)* }) };
+    let body = if refined {
+        quote!(match Self::try_new(::tauten::design::Data::copy(&self.0, by)) { Ok(copy) => copy, Err(_) => panic!("the copy of a part is another value") })
+    } else if arms.is_empty() { quote!(match *self {}) } else { quote!(match self { #(#arms)* }) };
     quote! {
         impl #here ::tauten::design::Data for #name #args #bounds {
             #[allow(unused_variables)]

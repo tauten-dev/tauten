@@ -4,3 +4,4 @@ R08-02	lean	Derive.tie_to_itself	breaks	excluded by lean:Derive.two_sided_tie	86
 R08-03	lean	Derive.saved_copies	breaks	excluded by lean:Derive.coordinated_tie	72ee5fbb2037316d
 R08-04	lean	Derive.chosen_parting	breaks	excluded	85c6af7c893ea860
 R08-05	lean	Derive.statement_from_the_function	rejected	rejected	26e584dfb86504fe
+R08-06	run	trace/lean.txt#  the same with the colour of one run turned:	refused	kept	-

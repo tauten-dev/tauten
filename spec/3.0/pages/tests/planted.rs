@@ -228,6 +228,15 @@ fn a_control_lost_or_changed() {
     t.red("recorded caught under the old rules");
 }
 
+/// A line that says a stop is open does not settle the stop.
+#[test]
+fn an_open_stop_is_owed() {
+    let t = Tree::fixture("open-stop");
+    t.edit("spec/3.0/sketch/stops/decisions.tsv", "B-01\tthe lamp", "B-01\topen: settled when the lamp");
+    let report = spec_pages::run(&t.0, false);
+    assert!(report.owed.iter().any(|o| o.contains("B-01")), "{:?}", report.owed);
+}
+
 /// The faults again, on the pages of this repository: on whichever row is proved there, so that the test does not hold
 /// on to one label.
 #[test]

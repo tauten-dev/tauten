@@ -46,7 +46,7 @@ claims: 214 owed, 0 waived; 83 structural only at this tier; 131 would be owed s
 - The adapter of an engine is given this value and nothing else. It writes a directory from it and runs the engine there. What is not in the value is then missing in the run, and not silently read.
 - The cone is the query of wiki page 1. No second walk over references exists.
 
-**The seed** of a sampler is the hash of the input without the number of samples.
+**The seed** of a sampler is the hash of the claim: its kind, its arguments, and the statement, the types and the generator with everything that they refer to, and the number of the draw. It leaves out the function, the number of samples, the engine, the toolchain and the unit. So an ordinary change of a function keeps its draws.
 
 ## Tested against itself
 
@@ -57,6 +57,8 @@ What is checked now, in Lean and in the sketch:
 | the default table rises; tier a requires no job; Q0, Q1, the clean checkout | `Spec3/P12Cache.lean`, part `Judge.Tiers` |
 | 16 wrong keys, each with an engine and two inputs | the same file, part `Judge.Key` |
 | the first form of the table on five situations, such as a clean checkout and an edit | `spec/3.0/sketch/expected/tiers.txt` |
+
+What is checked on the skeleton of the tool, by `spec/3.0/trace/check.sh`: the trees that are green at d are green at a to c; a run past its budget ends with status 2; a comment changes no key; a planted record changes nothing at tier d; a record of one run is refused in another.
 
 What will be checked on the built tool:
 
@@ -70,6 +72,7 @@ What will be checked on the built tool:
 
 ## What is open
 
+- **How long a job may take** belongs to the key, and so to the tier that adds the job. With the limit of the tier that runs, no record of tier b could be used at tier c, and the jobs would not add up.
 - **That an engine reads only its input.** The directory made from the input is the plan. What a sandbox does not stop, such as the clock, needs a row in the [trusted base](09-trusted-base.md).
 - **The list of the kinds of reference**, which belongs to [facts](01-facts.md).
 - **The budgets.** One figure decides whether they hold: how far exhaustive exploration reaches on the full default world. A reduced world of one adopter's protocol was explored to depth 8, 1.48 million states, in 7.4 s. The verifier's 9 s is one trial on one kernel. [Open measurements](15-open-measurements.md) gives the method for each, and what the design does if it fails.

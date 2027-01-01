@@ -27,6 +27,8 @@ fi
 part "lean: the statements and their axioms" ./in-image.sh . ./check.sh
 part "attacks: under the old and the new rules" env ATTACKS_IMAGE="$image" attacks/run.sh
 part "sketch: interfaces, snippets, examples, stops" sketch/check.sh "${strict[@]}"
+part "sketch: constructs of the library under the rule" env ATTACKS_IMAGE="$image" sketch/closed/check.sh
+part "trace: one claim of the tool and one of a product" trace/check.sh
 part "pages: tables, blocks and words" pages/build.sh --check "${strict[@]}"
 part "pages: faults planted in the tables and pages" bash -c 'cd pages && nice -n 10 cargo test --quiet --locked'
 part "pages: faults planted in Lean" pages/tests/lean.sh

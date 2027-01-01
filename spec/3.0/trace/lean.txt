@@ -1,0 +1,3 @@
+Lean computes the results of the runs again, from their plans, records and manifests:
+  113 runs, 858 equalities
+  the same with the colour of one run turned: refused

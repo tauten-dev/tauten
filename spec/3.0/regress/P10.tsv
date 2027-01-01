@@ -8,3 +8,5 @@ R10-06	attack	l-panic-hook	BREAKS	not-BREAKS	-
 R10-07	sketch	A-01	stuck	decided	-
 R10-08	sketch	A-02	stuck	decided	-
 R10-09	lean	Omission.first_repair_incomplete	breaks	excluded by lean:Omission.red_to_green	a8f7b0ec5dcd10be
+R10-10	run	sketch/expected/controls.txt#  planted Repair	REFUSED: no arm of `owes` names it	kept	-
+R10-11	run	sketch/expected/controls.txt#  as it was generated before:	through a pointer	kept	-

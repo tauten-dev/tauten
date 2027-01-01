@@ -4,7 +4,7 @@
 /// The kernel crates of the sketch, for Rule B.
 pub const KERNELS: &[(&str, &[&str])] = &[
     ("sketch-batch", &["batch/src/types.rs", "batch/src/decide.rs", "batch/src/kernel.rs"]),
-    ("sketch-cargo-tauten", &["cargo-tauten/src/types.rs", "cargo-tauten/src/verdict.rs", "cargo-tauten/src/kernel.rs"]),
+    ("sketch-first-tool", &["first-tool/src/types.rs", "first-tool/src/verdict.rs", "first-tool/src/kernel.rs"]),
     ("sketch-interactive", &["interactive/src/kernel.rs"]),
 ];
 

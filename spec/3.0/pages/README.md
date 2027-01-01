@@ -71,7 +71,7 @@ Everything that was ever shown against a statement, an interface or a program. N
 |---|---|---|---|---|
 | `lean` | a theorem | `breaks` (it is a countermodel) or `rejected` (it rejects a wrong implementation) | `excluded` or `rejected` | it says who excludes it: `excluded by lean:NAME`, or `by run:FILE#KEY` |
 | `attack` | an id | the column *old* of `attacks.d/` | an outcome of `attacks.d/`; `not-BREAKS`; or `stopped`: caught, refused or unknown | the column *new* agrees |
-| `sketch` | a stop | `stuck` | `decided` | `sketch/stops/decisions.tsv` (columns `id`, `decision`) has a line for it |
+| `sketch` | a stop | `stuck` | `decided` | `sketch/stops/decisions.tsv` (columns `id`, `decision`) has a line for it that does not begin with `open:` |
 | `run` | `FILE#KEY` | what the first such line says after the key | `kept` | always: the old outcome is the control |
 
 The old outcome is checked in every run. A new outcome that nothing shows yet is counted, listed by `--check --strict`, and

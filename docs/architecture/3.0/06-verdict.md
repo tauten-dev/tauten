@@ -63,10 +63,20 @@ pub struct Job { pub claim: ClaimId, pub issuer: Issuer, pub draw: u32, pub conf
 <!-- code sketch/iface/src/design/verdict.rs#Planned -->
 
 ```rust
-/// A job with what its record may say: the hash of the engine's whole input, the one base, and a coverage that the record
-/// may not exceed.
+/// A job with the hash of the engine's whole input.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
-pub struct Planned { pub job: Job, pub key: Hash256, pub base: Base, pub most: Coverage }
+pub struct Planned { pub job: Job, pub key: Hash256, pub grant: Grant }
+```
+
+<!-- end -->
+
+<!-- code sketch/iface/src/design/verdict.rs#Grant -->
+
+```rust
+/// The most that a job can show when it succeeds: what it was configured to cover, the one base its engine has, and the
+/// assumptions that its result carries in any case.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Grant { pub cover: Coverage, pub base: Base, pub assumes: BTreeSet<String> }
 ```
 
 <!-- end -->
@@ -74,9 +84,9 @@ pub struct Planned { pub job: Job, pub key: Hash256, pub base: Base, pub most: C
 <!-- code sketch/iface/src/design/verdict.rs#Plan -->
 
 ```rust
-/// Fixed before any engine starts.
+/// Fixed before any engine starts. `cache`: does this tier read a cache?
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
-pub struct Plan { pub header: Header, pub jobs: Vec<Planned> }
+pub struct Plan { pub header: Header, pub cache: bool, pub jobs: Vec<Planned> }
 ```
 
 <!-- end -->
@@ -84,9 +94,20 @@ pub struct Plan { pub header: Header, pub jobs: Vec<Planned> }
 <!-- code sketch/iface/src/design/verdict.rs#Record -->
 
 ```rust
-/// What an adapter read from an engine, or what a file held. It counts for nothing.
+/// The conclusion of a job.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
-pub struct Record { pub job: Job, pub key: Hash256, pub header: Header, pub evidence: Evidence }
+pub struct Record { pub job: Job, pub evidence: Evidence }
+```
+
+<!-- end -->
+
+<!-- code sketch/iface/src/design/verdict.rs#Found -->
+
+```rust
+/// A record as an adapter or a file gives it, before anybody trusts it. The run that wrote it is plain bytes, because
+/// nobody but the loop can make a [`RunId`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Found { pub record: Record, pub key: Hash256, pub run: [u8; 16] }
 ```
 
 <!-- end -->
@@ -94,9 +115,9 @@ pub struct Record { pub job: Job, pub key: Hash256, pub header: Header, pub evid
 <!-- code sketch/iface/src/design/verdict.rs#ValidRecord -->
 
 ```rust
-/// A record that fits a job of this run. Only [`validate`] makes one.
+/// A record that fits a job of a run, and the run that admitted it. Only [`validate`] makes one.
 #[derive(Debug, PartialEq, Eq, Hash, Data)]
-pub struct ValidRecord(Record);
+pub struct ValidRecord { found: Found, by: RunId }
 ```
 
 <!-- end -->
@@ -115,18 +136,15 @@ The function takes the plan, what is owed, the valid records and the errors, and
 | `judge` | the verdict function | it returns a green value, whose constructor is private, or a list of reasons. It takes valid records only |
 | `finish` | the end of a run | "over budget" is neither green nor red |
 
-**Where the compiled form still differs from the definition.** Four points, each to be closed before the crate is shown equal to the Lean function:
+**How the compiled form was brought in line.** It differed from the definition in four points, and each is now a test that is red on the old form: it dropped every record of another run, so that nothing was ever used again; it did not look whether a record names the assumptions that come with its job; a selection of no runs was a coverage; and there was no base for the replay of runs on the artifact. The old answers stay beside the new ones in `spec/3.0/trace/controls.txt`.
 
-- It drops every record of another run. The definition also admits one from a cache, at a tier that reads a cache, unless the job is a fresh draw. Without that, nothing is ever reused.
-- It does not look whether a record names the assumptions that come with its job. The definition drops a record that leaves one out.
-- A selection of no runs is a coverage there, and meets a minimum that asks for no runs. In the definition no coverage is empty.
-- It has no base for the replay of runs on the artifact.
+**What the crate adds to the definition.** A run is a value of the loop, and a file cannot make one. So a record that was read says by its bytes which run wrote it, and only the function that admits records compares them with the run. An admitted record holds the run that admitted it. The verdict of another run refuses it.
 
 **Comparing descriptions.** The definition compares sets of points, and the crate compares descriptions. It may say "at least as large" only in the cases that wiki 6.2 shows to be sound: the same sequence and no fewer draws; no smaller bound and no fewer representatives, both; a selection of runs that contains the other; or all inputs. For a sample within an explored domain the adapter looks up each draw and writes down that it did. In every other case the answer is no. A wrong no costs a job. A wrong yes is a false green.
 
 **What a job can show** is a table in the policy from the configuration of an engine to a base, a coverage and the assumptions that come with it. It is small, it is read by people, and it is trusted (row grant-true). An adapter cannot widen it.
 
-**The exit status.** The status of a run is a type of tauten with two ways to end with 0. One takes the green value. The other is for help and version, and can be reached only before a check was asked for. Which request is a check is decided apart from the start of the program, and the green value carries the number of its run, so that one from elsewhere does not fit.
+**The exit status.** The status of a run is a type of tauten with two ways to end with 0. One takes the green value. The other is for help and version, and can be reached only before a check was asked for. Each command of a program says what a run of it owes: a pass, or nothing, with the reason. Whatever the start of the program can return is a command, so the list is complete by type. A command that is left out does not compile, and one that only a last arm for all others covers is refused. The green value carries the number of its run, so that one from elsewhere does not fit.
 
 **The result** is one file, `target/tauten/result.json`, with a schema generated from the types. The printed summary is rendered from it by one function. Records are binary files in a directory made for the run and named by its number.
 
@@ -140,6 +158,12 @@ What is checked now, in Lean:
 - every wrong judge on the list is rejected, and so is every record that is wrong in one way (rows verdict-wrong and valid-wrong);
 - the countermodels to earlier forms still hold of those forms. Two of them are easy to fall into again: a job that is only a claim and an engine, and a coverage that is compared by size.
 
+What is checked now, on a skeleton of the tool (`spec/3.0/sketch/cargo-tauten`), by `spec/3.0/trace/check.sh`:
+
+- One claim of the tool and one of a product are followed through facts, obligation, plan, key, record, verdict, manifest and comparison, at each tier, in five states of the working copy. `trace.tsv` has a line for each step, with the definition that it uses.
+- What each run owed, planned, found and stored is written as values of Lean, and Lean computes the minimums, the plan, the colour, the end and the count again (row tie.conversion). Of a green run, each record that is lost on the way makes it red there.
+- A valid record is refused by the verdict of another run. A file of records is never read at tier d.
+
 What will be checked on the crate and the built tool:
 
 - The Rust function equals the Lean one, through the translation. This is the first measurement of milestone 1. If the proof takes more than about 1,000 lines, or the translator cannot read the crate, the law in Rust becomes the source and the Lean definitions are generated from it.
@@ -151,8 +175,8 @@ What will be checked on the crate and the built tool:
 ## What is open
 
 - **Equality with the Rust function** (row verdict-in-rust), as above.
-- **The exit status** (row exit-status), until the skeleton of the tool runs.
-- **The conversion of the program's data** into the four arguments. A caller that loses a record or an obligation on the way feeds a right function a wrong question. The conversion has to be part of what is tested, from files to result.
+- **What is never derived.** The test from the files to the result starts at the list of claims that the tool derived. A claim that is missing in that list is missing on both sides.
+- **The engines.** In the skeleton the verifier and the proof kernel are stand-ins that try every value of a small type.
 
 ## Cost
 

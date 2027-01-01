@@ -29,7 +29,7 @@ pub use data::{Data, Explorer, Never};
 pub use explore::{Config, History, Pending};
 pub use path::RelPath;
 pub use pool::{Handle, Issuer, Pool};
-pub use program::{Action, End, Exit, Failure, From, Input, Invocation, Kernel, Open, Pass, Plan, Rights, Root, RunId, Start, Status, World, drive, run};
+pub use program::{Action, End, Exit, Failure, From, Input, Invocation, Kernel, Open, Owes, Pass, Plan, Rights, Root, RunId, Start, Status, World, drive, run};
 pub use publication::Publish;
 pub use request::{Answer, Child, Ended, Entry, EntryKind, Error, Key, Kind, Order, RawEvent, Request, Signal, Size, Slot, Stream, Ticks, Wait};
 /// The derive, beside the trait of the same name.

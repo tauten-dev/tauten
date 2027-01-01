@@ -80,3 +80,8 @@ R06-78	lean	Judge.Wrong.jobsByIssuer_rejected	rejected	rejected	886fd4ddf3982058
 R06-79	lean	Judge.Wrong.conflictPasses_rejected	rejected	rejected	7f0d5dc032445979
 R06-80	lean	Judge.Wrong.structuralNeedsRecord_rejected	rejected	rejected	4b494eb630e23512
 R06-81	lean	Judge.Wrong.wrong_records_dropped	rejected	rejected	66b67af7859a1fbb
+R06-82	run	trace/controls.txt#  an end that gives the colour all the same:	status 0	kept	-
+R06-83	run	trace/controls.txt#  a record from the cache that the run reads:	refused, AnotherRun; now admitted	kept	-
+R06-84	run	trace/controls.txt#  a record that leaves out what its job assumes:	admitted; now refused, HidesAnAssumption	kept	-
+R06-85	run	trace/controls.txt#  a replay of no run, asked for and shown:	a coverage; now no coverage	kept	-
+R06-86	run	trace/controls.txt#  the same valid records, in the verdict of the next run on the same tree:	red, 4 records of another run	kept	-

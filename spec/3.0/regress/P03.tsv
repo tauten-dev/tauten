@@ -95,3 +95,5 @@ R03-93	attack	b-read-from-bytes	caught	stopped	-
 R03-94	attack	b-public-decoder	caught	stopped	-
 R03-95	attack	b-named-everywhere	BREAKS	passes	-
 R03-96	attack	s-cell-declared	caught	stopped	-
+R03-97	run	sketch/closed/expected.txt#  the vector with a brand, before:	not closed: stops-while-open	kept	-
+R03-98	run	sketch/closed/expected.txt#  a refined type that is data, before:	not closed: made	kept	-

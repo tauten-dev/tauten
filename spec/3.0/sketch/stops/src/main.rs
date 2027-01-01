@@ -1,6 +1,7 @@
 //! `sketch-stops decisions | controls | rule-b | cost | wrapper`: what became of each stop, and the design's figures. `check.sh`
 //! puts each table below the one that `sketch-tool` prints for the draft, and compares both with the recorded ones.
 mod boundary;
+mod commands;
 mod compile;
 mod controls;
 mod decisions;
@@ -16,7 +17,7 @@ pub fn built() -> PathBuf { std::env::current_exe().unwrap().parent().unwrap().t
 fn main() {
     let ok = match std::env::args().nth(1).as_deref() {
         Some("decisions") => decisions::run(),
-        Some("controls") => controls::run(),
+        Some("controls") => controls::run() & commands::run(),
         Some("rule-b") => boundary::run(),
         Some("cost") => steps::run(),
         Some("wrapper") => guard::run(),

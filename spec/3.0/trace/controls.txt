@@ -1,0 +1,91 @@
+a key that leaves out what makes the inputs; the generator of the draft is edited:
+  the key of the input: another key
+  the key without the generator: the same key
+  and the old record, offered to the new job: Some(TooMuch)
+
+a tier d that reads a cache; the stale commit, with a planted record for each of its jobs:
+  the tier as it is: status 1, 9 engines started, 0 files of the cache read
+  with a cache: status 0, 1 engines started, 8 records from the cache
+
+a base that this tool cannot read, because its schema is another one:
+  the comparison as it is: not comparable, schema 2, and this tool reads 1
+  one that takes it for an empty base: count 0
+  two tools that derive different manifests of one tree: not comparable
+
+a run that takes longer than its tier allows, with everything shown:
+  the end as it is: status 2
+  an end that gives the colour all the same: status 0
+  the tool with such an end, judged by itself: status 1, law finish: a counterexample; case finish: a counterexample
+
+a record of one run in another:
+  its valid records, in the verdict of its own run: green
+  the same valid records, in the verdict of the next run on the same tree: red, 4 records of another run
+  its file, offered to a run at tier d: Some(AnotherRun)
+
+the functions of the verdict, before they followed the definition and now:
+  a record from the cache that the run reads: refused, AnotherRun; now admitted
+  a record that leaves out what its job assumes: admitted; now refused, HidesAnAssumption
+  a replay of no run, asked for and shown: a coverage; now no coverage
+
+tool: commits that change nothing that is promised, qualified against the manifest before:
+  another version of the package: status 0, count 0, the same key, another tree
+  the items in the opposite order: status 0, count 0, the same key, another tree
+  comments: status 0, count 0, the same key, another tree
+  a new function that nothing refers to: status 0, count 0, the same key, another tree
+  another body of the function, and still right: status 0, count 0, another key, another tree
+  the same with a seed that is made from the body: status 0, count 1
+  the same tree, with the fresh draws of each run in the manifest: status 0, count 1
+
+tool: commits that change what is promised:
+  the law, the function and not the case: status 1, count 7: case finish: a counterexample; answers finish: a counterexample
+  the type of the input: status 1, count 11: finish: no case gives `Ending::Verdict(Color::Blue)`
+  a case less: status 1, count 6: finish: no case gives `Ending::OverBudget`
+  the pin of the toolchain: status 0, count 1
+  fewer draws: status 0, count 6
+  more draws: status 0, count 0
+
+draft: commits that change nothing that is promised, qualified against the manifest before:
+  another version of the package: status 0, count 0, the same key, another tree
+  the items in the opposite order: status 0, count 0, the same key, another tree
+  comments: status 0, count 0, the same key, another tree
+  a new function that nothing refers to: status 0, count 0, the same key, another tree
+  another body of the function, and still right: status 0, count 0, another key, another tree
+  the same with a seed that is made from the body: status 0, count 1
+  the same tree, with the fresh draws of each run in the manifest: status 0, count 1
+
+draft: commits that change what is promised:
+  the law, the function and not the case: status 1, count 7: case may_publish: a counterexample; answers may_publish: a counterexample
+  the type of the input: status 0, count 11
+  a case less: status 0, count 6
+  the pin of the toolchain: status 0, count 1
+  fewer draws: status 0, count 6
+  more draws: status 0, count 0
+
+tool: from a green run, one thing at a time is taken away:
+  test, the answer of one engine, each of 4: 4 red
+  merge, the answer of one engine, each of 5: 5 red
+  qualify, the answer of one engine, each of 9: 9 red
+  the file of facts, at the four tiers: status 1 1 1 1
+  facts of another schema, at the four tiers: status 1 1 1 1
+  the tree is edited during the run, at the four tiers: status 1 1 1 1
+  one statement, each of 4: 4 red, 0 green and counted, 0 green and not counted
+
+draft: from a green run, one thing at a time is taken away:
+  test, the answer of one engine, each of 4: 4 red
+  merge, the answer of one engine, each of 5: 5 red
+  qualify, the answer of one engine, each of 9: 9 red
+  the file of facts, at the four tiers: status 1 1 1 1
+  facts of another schema, at the four tiers: status 1 1 1 1
+  the tree is edited during the run, at the four tiers: status 1 1 1 1
+  one statement, each of 4: 2 red, 2 green and counted, 0 green and not counted
+
+every run of the table:
+  status 0 and a green verdict, 34 of 40: together in each
+  asked for help; to qualify on no build server; for nothing; for no command; to test: told, status 0; usage; usage; usage; a check
+  at tier a, files of records read and engines started: 0
+  the stale case, by tier, for the tool and for the draft: a 0, b 1, c 1, d 1, a 0, b 1, c 1, d 1
+
+what the table cites, and the crates:
+  cited and not there: nothing
+  the crate of the facts uses the crate of the verdict: true; the other way: false
+  crates of the sketch that use themselves through others: 0

@@ -194,7 +194,8 @@ impl Sources {
         let decisions = spec.join("sketch/stops/decisions.tsv");
         if decisions.exists() {
             let rows = s.rows(&decisions, ["id", "decision"], &mut errors);
-            s.decided.extend(rows.into_iter().map(|[id, _]| id));
+            // An `open` line says what would settle the stop, so the stop is still owed.
+            s.decided.extend(rows.into_iter().filter(|[_, d]| !d.starts_with("open:")).map(|[id, _]| id));
         }
         if errors.is_empty() { Ok(s) } else { Err(errors) }
     }

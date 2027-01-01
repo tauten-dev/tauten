@@ -38,7 +38,7 @@ outcome cost bash -c 'both cost cost'
 outcome wrapper bash -c 'both wrapper wrapper'
 outcome pool "$bin/sketch-pool"
 outcome publish "$bin/sketch-publish"
-outcome tiers "$bin/sketch-cargo-tauten"
+outcome tiers "$bin/sketch-first-tool"
 outcome stops bash -c 'both stops decisions'
 outcome controls "$bin/sketch-stops" controls
 outcome draft "$bin/sketch-draft-walkthrough"

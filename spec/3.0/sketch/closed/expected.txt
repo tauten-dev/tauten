@@ -1,0 +1,5 @@
+may anything but a type's own functions make or change a value, and can one of these stop half way:
+  the vector with a brand, before: not closed: stops-while-open
+  the vector with a brand, now: closed
+  a refined type that is data, before: not closed: made
+  a refined type that is data, now: closed

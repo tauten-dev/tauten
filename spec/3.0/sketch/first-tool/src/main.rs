@@ -1,6 +1,6 @@
 //! Prints the table of variant 2. `check.sh` compares it with the recorded one. (The program itself is the library,
 //! run by its tests in memory: its reader and its engine do not exist.)
-use sketch_cargo_tauten::tiers::*;
+use sketch_first_tool::tiers::*;
 fn main() {
     let c = |b: bool| if b { "green" } else { "RED" };
     println!("{:<27} {:<11} {:<13} {:<16} {:<8} `find` can compile the product (page, variant)", "situation", "function", "tier a, page", "tier a, variant", "tier b");

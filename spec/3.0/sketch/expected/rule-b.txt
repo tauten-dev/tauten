@@ -24,7 +24,7 @@ sketch-batch: 13 boundaries; red: 10; naming a type of the library: 5; refined t
   summary (collection, text)
   complaint (scalar, text)
   kernel's State (collection)
-sketch-cargo-tauten: 16 boundaries; red: 1; naming a type of the library: 13; refined types: 0, plain: 9; generated public methods that are red: 0
+sketch-first-tool: 16 boundaries; red: 1; naming a type of the library: 13; refined types: 0, plain: 9; generated public methods that are red: 0
   verdict (collection)
 sketch-interactive: 3 boundaries; red: 2; naming a type of the library: 2; refined types: 1, plain: 0; generated public methods that are red: 3
   kernel's State (collection, scalar, text)
