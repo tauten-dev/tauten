@@ -22,7 +22,7 @@ import sys
 import threading
 import time
 
-VERSION = "2"
+VERSION = "3"
 TRUE, FALSE = "(no none)", "(some none)"
 SUF = "__frz"  # suffix of frozen (assert-side) copies of predicates and functions
 INCONCLUSIVE = ("timeout", "aborted")
@@ -131,6 +131,28 @@ def alpha(toks):
     for b in bound:
         num.setdefault(b, f"_v{len(num) + 1}")
     return " ".join(num.get(t, t) for t in toks)
+
+
+def normal(toks):
+    """A comparison in one of its equal spellings: `b = a` as `a = b`, `no X` as `X = none`,
+    `some X` as `X != none`.  Anything else unchanged."""
+    depth, at, flat = 0, [], []
+    for i, t in enumerate(toks):
+        depth -= t in (")", "]", "}")
+        if depth == 0:
+            flat.append(t)
+            at += [i] if t in ("=", "!=") else []
+        depth += t in ("(", "[", "{")
+    if set(flat[1:]) & ((LOW_PREC | BINDERS | COMPARE | {"and", "&&", "not", "!", ":", "|"}) - {"="}) or len(at) > 1:
+        return toks
+    if toks and toks[0] in ("no", "some") and not at:
+        left, op, right = toks[1:], "=" if toks[0] == "no" else "!=", ["none"]
+    elif at and toks[0] not in NON_END | {"!"}:
+        left, op, right = toks[:at[0]], toks[at[0]], toks[at[0] + 1:]
+    else:
+        return toks
+    left, right = sorted([left, right])
+    return left + [op] + right
 
 
 def pad(old, new):
@@ -560,7 +582,23 @@ class Model:
                 break
             chain.append((seg[0], lo, seg[1] - 1))
             lo = seg[1]
-        return alpha(self.closed(chain, lo, hi))
+        # the piece itself, inside its chain, in one spelling of a comparison
+        toks, n = alpha(self.closed(chain, lo, hi)).split(), len(chain)
+        cut = len(toks) - n - (hi - lo + 1)
+        return " ".join(toks[:cut] + normal(toks[cut:len(toks) - n]) + toks[len(toks) - n:])
+
+    def statement(self, chain, lo, hi, leaves):
+        """A piece as a closed formula that names its clauses: "words" joined by spaces is the
+        formula, each word a (text, clause id or None); "single": one clause covers the piece."""
+        words = self.closed(chain, lo, hi)
+        first = len(words) - len(chain) - (hi - lo + 1)
+        out, i = words[:first], lo
+        out = [(" ".join(out), None)]
+        for cl in leaves:
+            out += [(" ".join(words[first + i - lo:first + cl["lo"] - lo]), None), (cl["text"], cl["id"])]
+            i = cl["hi"] + 1
+        out.append((" ".join(words[first + i - lo:]), None))
+        return {"words": [x for x in out if x[0]], "single": [(cl["lo"], cl["hi"]) for cl in leaves] == [(lo, hi)]}
 
     def is_wrapper(self, lo, hi):
         """A clause that only calls a predicate which has clauses of its own."""
@@ -603,6 +641,11 @@ class Model:
                           "text": self.norm(lo, hi), "canon": self.canon(chain, lo, hi)}
                     top["leaves"].append(cl)
                     self.clauses.append(cl)
+                # the conjuncts of the formula, each closed.  None for a sig-appended fact: it speaks
+                # of `this` and of bare field names, and has no closed form.
+                top["statements"] = None if bd["pkind"] == "sigfact" else [
+                    self.statement(chain, lo, hi, [cl for cl in top["leaves"] if lo <= cl["lo"] and cl["hi"] <= hi])
+                    for lo, hi, chain in self.leaves(a, b, [], CONJ_KINDS)]
                 bd["tops"].append(top)
         self.with_clauses = {bd["name"] for bd in self.bodies if bd["name"] and bd["tops"]}
         for cl in self.clauses:
@@ -734,6 +777,8 @@ class Model:
                 chunks.append(f"assert {fname} {self.render(*rng, c['reach'])}")
                 c["frozen"] = f"check {fname} {c['scope']}".strip()
             c["extra"] = tuple(chunks)
+            c["formula"], c["frozen_formula"] = self.render(*rng, ()), self.render(*rng, c["reach"])
+            c["formula_extra"] = tuple(self.clones(c["reach"]))
             side = [self.norm(*rng)] + self.body_texts(c["reach"])
             c["side_text"] = " " + " ".join(side) + " "
             # the assert's conjuncts, each a closed formula checked on its own
@@ -743,13 +788,14 @@ class Model:
             for n, (lo, hi, chain) in enumerate(pieces, 1):
                 direct = self.refs(lo, hi).union(*[self.refs(a, b) for _, a, b in chain])
                 reach = self.closure(direct)
-                text = " ".join(self.closed(chain, lo, hi))
+                text, frozen = " ".join(self.closed(chain, lo, hi)), " ".join(self.closed(chain, lo, hi, reach))
                 c["conjuncts"].append({
+                    "formula": text, "frozen_formula": frozen, "formula_extra": tuple(self.clones(reach)),
                     "id": f"{c['id']}/{n}", "n": n, "scope": c["scope"], "text": text,
                     "lines": [toks[lo].line, toks[hi].line], "direct": direct, "reach": reach,
                     "shared": sorted(reach & self.mech & self.with_clauses),
                     "plain": f"check {{ {text} }} {c['scope']}".strip(),
-                    "frozen": f"check {{ {' '.join(self.closed(chain, lo, hi, reach))} }} {c['scope']}".strip(),
+                    "frozen": f"check {{ {frozen} }} {c['scope']}".strip(),
                     "extra": tuple(self.clones(reach)), "side_text": " " + " ".join([text] + self.body_texts(reach)) + " ",
                     "canons": {self.canon(chain, lo, hi)}})
             c["canons"] = set().union(*[cj["canons"] for cj in c["conjuncts"]])
@@ -1062,6 +1108,7 @@ class Referee:
         self.body0 = m.body0()
         self.pool = cf.ThreadPoolExecutor(max_workers=args.jobs)
         self.phases, self.inconclusive, self.stale = [], set(), []
+        self.accepted = {}
         self.selfcheck = {"status": "skipped", "differences": []}
         self.vacuity = {}
         self.checks = [c for c in m.cmds if c["kind"] == "check"]
@@ -1143,6 +1190,9 @@ class Referee:
         diff = [f"{c['id']}: base {c['base']}, parenthesised {r['r']}" + (f" ({r['msg']})" if r["msg"] else "")
                 for c, r in zip(todo, res)
                 if r["r"] != c["base"] and r["r"] not in INCONCLUSIVE and c["base"] not in INCONCLUSIVE]
+        line = next((x for r in res if r["r"] == "uncompilable" for x in re.findall(r"at line (\d+)", r["msg"])), None)
+        if line:  # mutants keep the line numbers of the model
+            diff.append(f"look at line {line} of the model; two formulas on one line need `and` or a line break")
         # the frozen copy of an assert must say what the assert says
         todo = [c for c in self.active if c["shared"]]
         fres = self.runner.run("selfcheck-frozen", self.body0, [(c["frozen"], c["extra"]) for c in todo])
@@ -1248,8 +1298,9 @@ class Referee:
     # What a core leaves out is a list of units, st["gone"]: ("para", P) a whole paragraph,
     # ("top", P, i) a top-level formula of P, ("leaf", P, i, id) one clause.
 
-    def core_text(self, gone, false=()):
-        """The model with the units in `gone` made true, except those in `false`, made false."""
+    def core_text(self, gone, false=(), facts=True):
+        """The model with the units in `gone` made true, except those in `false`, made false;
+        without any fact if not `facts`."""
         m, repl, gone = self.m, [], set(gone)
 
         def put(u, a, b, true=TRUE):
@@ -1257,7 +1308,11 @@ class Referee:
                 repl.append((a, b, FALSE if u in false else true))
             return u in gone
 
+        if not facts:
+            repl += m.no_facts_repl()
         for bd in m.bodies:
+            if not facts and bd["pkind"] != "pred":
+                continue
             if put(("para", bd["para"]), *m.interior(bd["group"])):
                 continue
             for top in bd["tops"]:
@@ -1406,6 +1461,51 @@ class Referee:
             core["size"] = sum(1 for x in core["clauses"] if not x["wrapper"])
         c["core"] = core
 
+    # ---- does the assert imply its core?
+
+    def semantic(self, c):
+        """The core implies the assert.  If the assert alone, with no fact, also implies every
+        fact statement of the core, the two say the same thing, in whatever words."""
+        m, st, gone = self.m, c["_core"], set(c["_core"]["gone"])
+        parts, untestable = [], 0  # (clause ids, closed formula)
+        for bd in st["cand"]:
+            if bd["pkind"] == "pred" or ("para", bd["para"]) in gone:
+                continue
+            for top in bd["tops"]:
+                if ("top", bd["para"], top["idx"]) in gone:
+                    continue
+                if top["statements"] is None:
+                    untestable += 1
+                    continue
+                left_out = {cl["id"] for cl in top["leaves"]
+                            if ("leaf", bd["para"], top["idx"], cl["id"]) in gone}
+                for stm in top["statements"]:
+                    ids = [i for _, i in stm["words"] if i]
+                    if stm["single"] and ids[0] in left_out:
+                        continue
+                    parts.append(([i for i in ids if i not in left_out],
+                                  " ".join(TRUE if i in left_out else t for t, i in stm["words"])))
+        if not parts and not untestable:
+            return
+        form, extra = (c["frozen_formula"], c["formula_extra"]) if c["shared"] else (c["formula"], ())
+        res = self.runner.run(f"implied-{c['id']}", self.core_text(gone, facts=False),
+                              [(f"check {{ ({form}) implies ({t}) }} {c['scope']}".strip(), extra)
+                               for _, t in parts]) if parts else []
+        if any(r["r"] in INCONCLUSIVE for r in res):
+            self.inconclusive.add(f"does {c['id']} imply its core")
+        tested = [r["r"] for r in res if r["r"] in ("SAT", "UNSAT")]
+        c["core"]["semantic"] = {"statements": len(parts) + untestable, "testable": len(tested),
+                                 "implied": tested.count("UNSAT"),
+                                 "implied_clauses": [i for (ids, _), r in zip(parts, res) if r["r"] == "UNSAT"
+                                                     for i in ids]}
+
+    def phase_semantic(self):
+        todo = [x for c in self.active for x in [c] + self.conjs(c)
+                if x.get("_core") and x["core"]["level"] == "clause"]
+        list(self.pool.map(self.semantic, todo))
+        if todo:
+            self.phases.append("semantic")
+
     # ---- kill matrix
 
     def relevant(self, cl):
@@ -1471,6 +1571,10 @@ class Referee:
 
     # ---- verdicts and report
 
+    def implies_core(self, core):
+        t = core.get("semantic")
+        return bool(t and t["implied"] == t["testable"] == t["statements"])
+
     def finish_checks(self):
         m = self.m
         for c in self.active:
@@ -1493,8 +1597,13 @@ class Referee:
                 else:
                     if core["size"] <= self.args.max_core:
                         flags.append(f"core-size<={self.args.max_core}")
-                    if all(x["restates"] != "no" for x in cls):
+                    same = sum(1 for x in cls if x["restates"] != "no")
+                    if same == len(cls):
                         flags.append("core-restates-assert")
+                    elif same:
+                        flags.append(f"core-partly-restates-assert: {same} of {len(cls)} clauses")
+                    if self.implies_core(core):
+                        flags.append("assert-implies-core")
                     if c["temporal"] and m.has_transition and not any(x["kind"] == "transition" for x in cls):
                         flags.append("core-has-no-transition-clause")
             for cj in self.conjs(c):
@@ -1508,6 +1617,8 @@ class Referee:
                         cj["flags"].append(f"conjunct-core-size<={self.args.max_core}")
                     if cls and all(x["restates"] != "no" for x in cls):
                         cj["flags"].append("conjunct-core-restates-assert")
+                    if self.implies_core(core):
+                        cj["flags"].append("conjunct-implies-core")
             if c["reach"] & m.mech:
                 notes.append("shared-vocabulary")
             c["flags"], c["notes"] = flags, notes
@@ -1515,27 +1626,74 @@ class Referee:
                              if any(v == "SAT" for k, v in cl["kills"].get(c["id"], {}).items()
                                     if k in ("delete", "mechanism_only"))]
 
+    def allowed(self, match):
+        """The reason of the first --allow entry that matches; remembers that the entry was used."""
+        e = next((e for e in self.allow if match(e)), None)
+        if e:
+            e["used"] = True
+        return e
+
+    def accept(self, kind, what, match):
+        """True if an --allow entry covers the finding, which then goes to that entry's section."""
+        e = self.allowed(match)
+        if e:
+            self.accepted[kind if kind != "clauses" or "id" in e else "patterns"].append(
+                {"what": what, "entry": e["label"], "reason": e["reason"]})
+        return e
+
     def findings(self):
         m, out = self.m, []
-        ids = {cl["id"]: cl for cl in m.clauses}
+        self.accepted = {"clauses": [], "patterns": [], "flags": []}
+        for e in self.allow:
+            e["used"] = False
+
+        def text_ok(e, text):
+            return e.get("text") is None or " ".join(t.s for t in lex(str(e["text"]))) == text
+
         for cl in m.clauses:
-            if cl["status"] in ("dead", "inert"):
-                a = self.allow.get(cl["id"])
-                if a and (a.get("text") is None or " ".join(t.s for t in lex(str(a["text"]))) == cl["text"]):
-                    cl["allowed"] = a["reason"]
-                else:
-                    out.append(f"dead clause {cl['id']} (line {cl['lines'][0]})")
-        if "kill-matrix" in self.phases:
-            self.stale = sorted(k for k in self.allow if k not in ids or (
-                not ids[k].get("allowed") and ids[k]["status"] not in ("skipped", "inconclusive")))
-        out += [f"stale allow entry {k}" for k in self.stale]
+            if cl["status"] not in ("dead", "inert", "uncompilable"):
+                continue
+            e = self.accept("clauses", cl["id"], lambda e: (e.get("id") == cl["id"] and text_ok(e, cl["text"]))
+                            or ("re" in e and e["re"].fullmatch(cl["text"])))
+            if e:
+                cl["allowed"] = e["reason"]
+            elif cl["status"] == "uncompilable":
+                out.append(f"unmeasured clause {cl['id']} (line {cl['lines'][0]}): its mutant does not compile")
+            else:
+                out.append(f"dead clause {cl['id']} (line {cl['lines'][0]})")
+        roles = {cl["para"]: cl["role"] for cl in m.clauses if cl["role"] in ("unused", "run-only")}
+        for bd in m.bodies:
+            if bd["para"] in roles and not self.accept("clauses", bd["para"], lambda e: e.get("id") == bd["para"]):
+                out.append(f"{roles[bd['para']]} predicate {bd['para']} (line {bd['p']['line']})")
+        flags = []
         for c in self.active:
-            out += [f"assert {c['id']}: {f}" for f in c.get("flags", [])]
-            out += [f"assert {c['id']}: conjunct {cj['n']} (lines {cj['lines'][0]}-{cj['lines'][1]}): {f}"
-                    for cj in self.conjs(c) for f in cj["flags"]]
+            for f in c.get("flags", []):
+                if not self.accept("flags", f"{c['id']}: {f}", lambda e: e.get("assert") in (c["id"], c["name"])
+                                   and "conjunct" not in e and e["flag"] == f.split(":")[0]):
+                    flags.append(f"assert {c['id']}: {f}")
+            for cj in self.conjs(c):
+                for f in cj["flags"]:
+                    if not self.accept("flags", f"{cj['id']}: {f}", lambda e: e.get("assert") in (c["id"], c["name"])
+                                       and e.get("conjunct") == cj["n"] and e["flag"] == f
+                                       and text_ok(e, cj["text"])):
+                        flags.append(f"assert {c['id']}: conjunct {cj['n']} "
+                                     f"(lines {cj['lines'][0]}-{cj['lines'][1]}): {f}")
+        self.stale = [e["label"] for e in self.allow if not e["used"] and self.judged(e)]
+        out += [f"stale allow entry {k}" for k in self.stale] + flags
         for c in m.cmds:
             out += [f"command {c['id']}: {i}" for i in c.get("issues", [])]
         return out
+
+    def judged(self, e):
+        """Is this unused --allow entry stale, or was what it covers not measured in this run?"""
+        if "flag" in e:
+            if not {e["assert"]} & {x for c in self.checks for x in (c["id"], c["name"])}:
+                return True
+            mine = [c for c in self.selected if e["assert"] in (c["id"], c["name"])]
+            return bool(mine and "done" in self.phases and not self.inconclusive) and not (
+                self.args.skip_core or self.args.skip_semantic or self.args.skip_conjuncts)
+        hits = [cl for cl in self.m.clauses if cl["id"] == e.get("id") or ("re" in e and e["re"].fullmatch(cl["text"]))]
+        return "kill-matrix" in self.phases and not any(cl["status"] in ("skipped", "inconclusive") for cl in hits)
 
     def report(self):
         m, a = self.m, self.args
@@ -1548,7 +1706,7 @@ class Referee:
             "model_sha256": model_sha(m.text, self.opened), "opened": sorted(self.opened),
             "options": {"only_assert": a.only_assert, "only_clause": a.only_clause, "skip_core": a.skip_core,
                         "skip_kill": a.skip_kill, "skip_conjuncts": a.skip_conjuncts, "max_core": a.max_core,
-                        "timeout": a.timeout, "solver": a.solver},
+                        "timeout": a.timeout, "solver": a.solver, "skip_semantic": a.skip_semantic},
             "core_size_unit": "clauses",
             "phases_done": list(self.phases),
             "commands": [{k: c.get(k) for k in ("index", "id", "kind", "name", "label", "scope", "expect",
@@ -1574,7 +1732,7 @@ class Referee:
             "negative_position_clauses": by("negative-position"),
             "unused_clauses": by("unused"), "run_only_clauses": by("run-only"),
             "uncompilable_clauses": by("uncompilable"), "inconclusive": sorted(self.inconclusive),
-            "stale_allow_entries": self.stale,
+            "stale_allow_entries": self.stale, "allowed": self.accepted,
             "has_facts": m.has_facts, "has_transition_clauses": m.has_transition,
             "findings": findings,
         }
@@ -1613,18 +1771,29 @@ class Referee:
             self.phase_redundancy()
             self.write()
             self.phase_conjunct_cores()
+            if not a.skip_semantic:
+                self.write()
+                self.phase_semantic()
+        self.phases.append("done")
         rep = self.write()
         return (3 if rep["inconclusive"] else 1 if rep["findings"] else 0), rep
 
 
 def markdown(rep):
     cl = {c["id"]: c for c in rep["clauses"]}
+
+    def implied(core):
+        """`implied/testable`, and the number of statements when some could not be tested."""
+        t = (core or {}).get("semantic")
+        return "-" if not t else f"{t['implied']}/{t['testable']}" + (
+            f" of {t['statements']}" if t["testable"] != t["statements"] else "")
+
     L = [f"# alloy-referee: {rep['model']}", "",
          f"Phases done: {', '.join(rep['phases_done'])}. Clauses: {len(rep['clauses'])}. "
          f"Findings: {len(rep['findings'])}. Inconclusive: {len(rep['inconclusive'])}. "
          f"Splitter self-check: {rep['splitter_selfcheck']['status']}.", ""]
-    L += ["## Asserts", "", "| check | base | no facts | core (clauses) | transition in core | restating | critical | flags |",
-          "|---|---|---|---|---|---|---|---|"]
+    L += ["## Asserts", "", "| check | base | no facts | core (clauses) | transition in core | restating | implied back "
+          "| critical | flags |", "|---|---|---|---|---|---|---|---|---|"]
     for a in rep["asserts"]:
         core = a["core"]
         if not core:
@@ -1636,7 +1805,7 @@ def markdown(rep):
             size = str(core["size"])
             tr = str(sum(1 for x in cs if x["kind"] == "transition"))
             rs = str(sum(1 for x in cs if x["restates"] != "no"))
-        L.append(f"| {a['id']} | {a['base']} | {a['no_facts'] or '-'} | {size} | {tr} | {rs} | "
+        L.append(f"| {a['id']} | {a['base']} | {a['no_facts'] or '-'} | {size} | {tr} | {rs} | {implied(core)} | "
                  f"{len(a['critical_clauses'])} | {', '.join(a['flags'] + a['notes']) or '-'} |")
 
     def listing(title, ids, note=""):
@@ -1673,14 +1842,14 @@ def markdown(rep):
 
     cjs = [(a, cj) for a in rep["asserts"] for cj in a["conjuncts"]]
     if cjs:
-        L += ["", "## Assert conjuncts", "", "| conjunct | lines | base | no facts | core (clauses) | restating | flags |",
-              "|---|---|---|---|---|---|---|"]
+        L += ["", "## Assert conjuncts", "", "| conjunct | lines | base | no facts | core (clauses) | restating | implied back | flags |",
+              "|---|---|---|---|---|---|---|---|"]
         for a, cj in cjs:
             core = cj["core"]
             real = [x for x in core["clauses"] if not x["wrapper"]] if core and core["clauses"] is not None else None
             L.append(f"| {cj['id']} | {cj['lines'][0]}-{cj['lines'][1]} | {cj['base']} | {cj['no_facts']} | "
                      f"{'-' if real is None else core['size']} | "
-                     f"{'-' if real is None else sum(1 for x in real if x['restates'] != 'no')} | "
+                     f"{'-' if real is None else sum(1 for x in real if x['restates'] != 'no')} | {implied(core)} | "
                      f"{', '.join(cj['flags']) or '-'} |")
     cores = [a for a in rep["asserts"] if a["core"] and a["core"]["clauses"] is not None]
     if cores:
@@ -1711,6 +1880,12 @@ def markdown(rep):
         L += ["", "## Splitter self-check FAILED", ""] + [f"- {d}" for d in rep["splitter_selfcheck"]["differences"]]
     if rep["inconclusive"]:
         L += ["", "## Inconclusive", ""] + [f"- {x}" for x in rep["inconclusive"]]
+    for key, title in (("clauses", "Allowed clauses and predicates"), ("patterns", "Clauses allowed by pattern"),
+                       ("flags", "Allowed assert flags")):
+        if rep["allowed"][key]:
+            L += ["", f"## {title}", ""] + [
+                f"- {x['what']}: {x['reason']}" + (f" (pattern `{x['entry']}`)" if key == "patterns" else "")
+                for x in rep["allowed"][key]]
     if rep["stale_allow_entries"]:
         L += ["", "## Stale allow entries", ""] + [f"- `{x}`" for x in rep["stale_allow_entries"]]
     return "\n".join(L) + "\n"
@@ -1749,19 +1924,33 @@ def model_sha(text, opened):
     return hashlib.sha256((text + opened_sha(opened)).encode()).hexdigest()
 
 
+ALLOW_KEYS = ({"id", "reason", "text"}, {"pattern", "reason"}, {"assert", "flag", "reason", "conjunct", "text"})
+
+
 def load_allow(path):
+    """Entries of three kinds: {id[, text]}, {pattern}, {assert, flag[, conjunct[, text]]}, each with a reason."""
     if not path:
-        return {}
+        return []
     try:
         with open(path) as f:
             data = json.load(f)
-        out = {}
         for e in data:
-            if not isinstance(e, dict) or not str(e.get("id", "")).strip() or not str(e.get("reason", "")).strip():
-                raise ValueError(f"every entry needs a non-empty 'id' and 'reason': {e!r}")
-            out[e["id"]] = e
-        return out
-    except (OSError, ValueError, TypeError) as e:
+            if not isinstance(e, dict) or not str(e.get("reason") or "").strip():
+                raise ValueError(f"every entry needs a non-empty 'reason': {e!r}")
+            first = [k for k in ("id", "pattern", "assert") if str(e.get(k) or "").strip()]
+            if len(first) != 1 or not any(first[0] in ks and set(e) <= ks for ks in ALLOW_KEYS):
+                raise ValueError(f"an entry names one 'id', one 'pattern', or an 'assert' and its 'flag': {e!r}")
+            e["label"] = str(e[first[0]])
+            if first == ["pattern"]:
+                e["re"] = re.compile(e["pattern"])
+                if e["re"].fullmatch("") or e["re"].fullmatch("no such clause"):
+                    raise ValueError(f"the pattern matches any text: {e!r}")
+            if first == ["assert"]:
+                if not str(e.get("flag") or "").strip():
+                    raise ValueError(f"an 'assert' entry needs a 'flag': {e!r}")
+                e["label"] += (f"/{e['conjunct']}" if "conjunct" in e else "") + f": {e['flag']}"
+        return data
+    except (OSError, ValueError, TypeError, re.error) as e:
         raise ToolError(f"--allow {path}: {e}")
 
 
@@ -1782,8 +1971,9 @@ def main(argv=None):
     ap.add_argument("--skip-kill", action="store_true", help="skip the kill matrix")
     ap.add_argument("--skip-selfcheck", action="store_true")
     ap.add_argument("--skip-conjuncts", action="store_true", help="skip the per-conjunct analysis of asserts")
+    ap.add_argument("--skip-semantic", action="store_true", help="skip the test whether an assert implies its core")
     ap.add_argument("--max-core", type=int, default=3, help="flag cores of at most this many clauses")
-    ap.add_argument("--allow", metavar="FILE", help="JSON list of {id, reason[, text]} for accepted dead clauses")
+    ap.add_argument("--allow", metavar="FILE", help="JSON list of accepted findings, each with a reason; see README.md")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
     runner = None
