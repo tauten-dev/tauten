@@ -117,6 +117,8 @@ Nobody waits for ever:
 - **A direct run has no watchdog.** The referee kills a run that passes 4 GB; nothing does that for a
   direct one, and one was measured at 5.4 GB. It can push the slice over its limit, and then the kernel
   may kill the run of somebody else.
+- **A lock file that cannot be opened** ends the wrapper with status 2, before Alloy starts. It lies in
+  `$XDG_RUNTIME_DIR/alloy-capped/`. A lock that somebody holds for a minute ends it with status 75.
 - **CI, containers, macOS.** Without a systemd user manager (or without `flock`) the wrapper prints one warning
   line on stderr and runs Alloy at once with `nice`/`ionice` only. The result is as valid as any
   other; only the memory cap is missing, so the job's own container limit has to bound it.
@@ -470,6 +472,15 @@ every locally opened module, the command, the Alloy version and the solver, so a
 interrupted run resumes and a second run costs nothing. A timeout is cached with its limit
 and retried when the limit is raised, unless the shared slice was stalled on memory for more than a
 tenth of that time; that one, a kill, a crash and a solve that never started are not cached.
+
+**Caches from before the progress line was required are solved again, once.** Earlier versions of the
+referee took a command without that line for UNSAT, and with `--solver CNF`, `KK` or `electrod.elo` they cached every
+command that way. Nothing in those entries tells a good result from such a one. So each entry now names
+the rule by which its result was accepted (`rule`), and one without it, or with an older one, is not used. The same holds
+for old cached timeouts, which may have been spent waiting for memory. The log says how many entries are left
+out. Nothing has to be deleted. Reports made by earlier versions with these three solvers are wrong; run
+them again with a solver that solves. In old reports, `aborted` mostly means what is now `killed`.
+
 The report is rewritten after each phase, in this order: base, no-facts, self-check and
 conjunct base/no-facts, paragraph-level core, kill matrix, clause-level core, redundancy
 of dead core clauses, conjunct cores, the semantic test.
@@ -485,8 +496,7 @@ load average is printed at start.
 A result counts only when the Alloy process exits with 0, its `receipt.json` lists the command, and its
 progress log has the line that Alloy prints after solving that command, with the same result. The receipt
 alone is not enough: a command that was not solved stands in it like an UNSAT one. With `--solver CNF`,
-`KK` or `electrod.elo`, which only write a file, Alloy exits with 0 and no command has a result; earlier
-versions took all of them for UNSAT. Anything else is never a pass or a killed mutant, and is called
+`KK` or `electrod.elo`, which only write a file, Alloy exits with 0 and no command has a result. Anything else is never a pass or a killed mutant, and is called
 what it is:
 
 | `report.json` | What happened | What the referee does |

@@ -106,8 +106,17 @@ slice=$slice.slice
 # ---- the slice. Its limits live in the user manager, and with them go the files in $state: the locks
 # and `runs`. Both last until the user manager ends, normally at a restart of the machine.
 state=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/alloy-capped/$slice
-locked="the lock of $slice was not free within 60s; is a caller suspended? Alloy was not started"
+lock_wait=60 # seconds; it is held for an instant only
+[ "$patience" -ge 60 ] || lock_wait=$((patience > 2 ? patience : 2))
+locked="the lock of $slice was not free within ${lock_wait}s; is a caller suspended? Alloy was not started"
 stalled=10 # percent of the last 10 s in which all tasks of the slice stood still for memory
+
+# Hold the lock of $state on descriptor 7. `true` tries the file first: a failing exec would end the shell.
+lock_state() {
+  { true 7>>"$state/lock"; } 2>/dev/null || die 2 "cannot open $state/lock. Alloy was not started"
+  exec 7>>"$state/lock"
+  flock -w "$lock_wait" 7 || die 75 "$locked"
+}
 
 show() { systemctl --user show -p "$1" --value "$slice" 2>/dev/null; }
 
@@ -198,8 +207,7 @@ suspended() {
 
 take_turn() {
   began=$(date +%s) said=
-  exec 7>>"$state/lock"
-  flock -w 60 7 || die 75 "$locked"
+  lock_state
   ticket=$(($(cat "$state/tickets" 2>/dev/null || echo 0) + 1))
   echo "$ticket" >"$state/tickets"
   mine=$state/ticket.$ticket
@@ -245,11 +253,15 @@ take_turn() {
 
 # ---- --limits
 if [ -n "$limits" ]; then
-  mkdir -p "$state" && exec 7>>"$state/lock" || die 1 "cannot write to $state"
-  flock -w 60 7 || die 75 "$locked"
+  mkdir -p "$state" || die 1 "cannot write to $state"
+  lock_state
   set_once || die 1 "cannot set limits: no systemd user slice"
   if [ -n "${ALLOY_MEM_MAX:-}" ] && [ "$mem" != "$now" ]; then
-    used=$(($(field memory.stat anon || echo 0) + $(field memory.stat shmem || echo 0)))
+    # All but the file cache. memory.current is exact; the `anon` of memory.stat can be seconds old.
+    cg=$(show ControlGroup)
+    used=$(cat "/sys/fs/cgroup${cg:-/none}/memory.current" 2>/dev/null || echo 0)
+    cache=$(field memory.stat file) shmem=$(field memory.stat shmem)
+    used=$((used - ${cache:-0} + ${shmem:-0}))
     [ $((mem / 100 * 97)) -gt "$used" ] ||
       die 1 "ALLOY_MEM_MAX=$ALLOY_MEM_MAX is less than the $((used >> 20))M that runs in $slice use now, and would kill them; nothing was changed"
     set_mem || die 1 "cannot change $slice"
@@ -280,7 +292,7 @@ export ALLOY_CAPPED_ACTIVE=1
 probe='p=$(sed -n "s/^0:://p" /proc/self/cgroup) && p=/sys/fs/cgroup${p%/*} && read -r m <"$p/memory.max" &&
   [ "$m" != max ] && read -r quota period <"$p/cpu.max" && { [ "$quota" = max ] && echo no || echo $((quota * 100 / period)); }'
 if command -v flock >/dev/null && mkdir -p "$state" 2>/dev/null &&
-  exec 7>>"$state/lock" && { flock -w 60 7 || die 75 "$locked"; } && set_once; then
+  lock_state && set_once; then
   exec 7>&-
   now=$(show MemoryMax)
   if [ -z "$reader" ]; then

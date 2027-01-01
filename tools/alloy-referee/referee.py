@@ -29,11 +29,13 @@ import tree
 import treecheck
 
 VERSION = "4"  # of the report, and of the caches and --allow files that this version accepts
+RULE = 2  # by which a result is accepted (verdicts()); in every cache entry. Raise it when the rule gets stricter
 TRUE, FALSE = "(no none)", "(some none)"
 SUF = "__frz"  # suffix of frozen (assert-side) copies of predicates and functions
 # What a solve that gave no result is called: it ran out of time, a signal or the memory watchdog ended it, it
 # got no turn in alloy-capped and never started, or it ended by itself without a result.
 INCONCLUSIVE = ("timeout", "killed", "not-started", "aborted")
+CACHED = ("SAT", "UNSAT", "uncompilable", "timeout")
 RERUNS = 2  # of a solve that a signal from outside ended, each on its own and with a turn of its own
 STALLED = 0.1  # of its time: a timeout in a slice that stood still longer than this is not cached
 
@@ -221,7 +223,7 @@ class Runner:
         self.counts = dict.fromkeys(INCONCLUSIVE + ("rerun_to_an_end",), 0)
         self.slice, self.kills_before = None, 0  # cgroup of the shared slice, as alloy-capped tells it
         self.check = None  # called with each generated file before Alloy solves it
-        head = json.dumps({"cache": VERSION}) + "\n"
+        head, unproven = json.dumps({"cache": VERSION}) + "\n", 0
         if not os.path.exists(self.cache_path) or os.path.getsize(self.cache_path) < len(head):  # cut short: disk full
             with open(self.cache_path, "w") as f:
                 f.write(head)
@@ -233,9 +235,15 @@ class Runner:
                 for line in f:
                     try:
                         e = json.loads(line)
-                        self.cache[e["k"]] = e
-                    except (ValueError, KeyError):
+                        if e.get("rule") == RULE and e["r"] in CACHED:
+                            self.cache[e["k"]] = e
+                        else:
+                            unproven += 1
+                    except (ValueError, KeyError, AttributeError):
                         pass  # a line cut short by an interrupted run
+        if unproven:
+            log(f"{unproven} results in {self.cache_path} are from before this version asked for the solver's progress line; "
+                "they are not used, and what is needed of them is solved again")
         self.rss_limit = int((heap_gb + 1) * 2 ** 30)
         state = os.path.join(self.dir, "version.state")
         try:
@@ -279,7 +287,7 @@ class Runner:
         res, pend, kills = [None] * len(cmds), [], dict.fromkeys(range(len(cmds)), 0)
         for i, k in enumerate(keys):
             hit = self.cache.get(k)
-            if hit and (hit["r"] != "timeout" or (hit.get("t", 0) >= self.timeout and hit.get("calm"))):
+            if hit and (hit["r"] != "timeout" or hit["t"] >= self.timeout):
                 res[i] = {"r": hit["r"], "msg": hit.get("msg", "")}
                 if hit["r"] == "timeout" and k not in self.unfinished:
                     self.count(k, tag, cmds[i][0], res[i])
@@ -328,9 +336,7 @@ class Runner:
                         self.count(keys[i], tag, cmds[i][0], r)
                         if r["r"] in INCONCLUSIVE and (r["r"] != "timeout" or transient):
                             continue  # never cached: a rerun tries again
-                        e = {"k": keys[i], "r": r["r"], "t": self.timeout}
-                        if r["r"] == "timeout":
-                            e["calm"] = True  # its time limit was not spent waiting for memory
+                        e = {"k": keys[i], "r": r["r"], "t": self.timeout, "rule": RULE}
                         if r["msg"]:
                             e["msg"] = r["msg"]
                         self.cache[keys[i]] = e

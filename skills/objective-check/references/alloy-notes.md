@@ -40,3 +40,7 @@ Run Alloy only through `alloy-capped`. All its runs on the machine share one mem
    5.4 GB, and can get the runs of others killed. The wait for memory pressure to fall does not prevent
    that. Prefer the referee, and start a direct run under `timeout`.
 5. **Do not suspend a run** (Ctrl-Z). Waiting, it loses its place; solving, it keeps its turn from others.
+6. **The first run on an old `--out` solves again.** Results and timeouts cached before the referee
+   required a progress line are not used, because they do not show that the command was solved. This
+   happens once. Do not rely on an old report made with `--solver CNF`, `KK` or `electrod.elo`: these
+   solve nothing, and every check was reported as UNSAT.

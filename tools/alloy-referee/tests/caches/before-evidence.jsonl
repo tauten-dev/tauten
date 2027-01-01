@@ -1,0 +1,6 @@
+{"cache": "4"}
+{"k": "864dad65b0ca3c8787fb48813c025297ccc964d0", "r": "UNSAT", "t": 1.0}
+{"k": "6921bbc6774b6f2327023038aa35b3d56b2072aa", "r": "UNSAT", "t": 1.0}
+{"k": "5d7ce10d76fb4c3e484ecca4b13dd4e9b9b3c45e", "r": "SAT", "t": 1.0}
+{"k": "97cc8195182bf3ef40b22796865515b672b9ccfe", "r": "UNSAT", "t": 1.0}
+{"k": "3408fd4d72bd2c1ebd5986ada9b21e4682f46ae1", "msg": "no result within 1s", "r": "timeout", "t": 1.0}

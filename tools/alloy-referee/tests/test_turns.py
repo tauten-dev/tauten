@@ -10,7 +10,9 @@ Outputs go to a temporary directory under $TMPDIR, or under tests/out when it is
 """
 import argparse
 import contextlib
+import fcntl
 import glob
+import io
 import json
 import os
 import resource
@@ -37,7 +39,8 @@ MODEL = "sig A {}\nfact F {\nsome A\nA = A\n}\nassert T { some A }\ncheck T for 
 
 # `work NAME SECONDS` notes its start and end in $LOG; `exec` answers like Alloy: every run is SAT, every check
 # UNSAT unless its file has a clause replaced by `(no none)`; $0.say can change that for files of one name:
-# a word, a number of seconds to take, or {"log", "exit", "drop"}: other progress lines, status, no receipt entries.
+# a word, a number of seconds to take, or {"log", "exit", "drop"}: other progress lines, status, no receipt
+# entries, or "receipt": what it says instead.
 STUB = r'''#!/usr/bin/env python3
 import json, os, re, signal, subprocess, sys, time
 log = open(os.environ["LOG"], "a", buffering=1) if "LOG" in os.environ else None
@@ -55,6 +58,9 @@ elif sys.argv[1] == "hold":
     b = bytearray(b"x") * (int(sys.argv[2]) << 20)
     print("held", flush=True)
     sys.stdin.read()
+elif sys.argv[1] == "locks":
+    fds = [os.readlink(f"/proc/self/fd/{n}") for n in os.listdir("/proc/self/fd") if os.path.exists(f"/proc/self/fd/{n}")]
+    print(sorted(os.path.basename(x).split(".")[0] for x in fds if "/alloy-capped/" in x))
 elif sys.argv[1] == "family":  # a solver in a child, and a launcher that would outlive it
     subprocess.run([sys.executable, "-c", "b = bytearray(b'x') * (400 << 20)"])
     print("survived")
@@ -91,7 +97,7 @@ elif sys.argv[1] == "exec":
     print(odd.get("log", lines), end="")
     for c in odd.get("drop", ()):
         del res[c]
-    json.dump({"commands": res}, open(os.path.join(out, "receipt.json"), "w"))
+    json.dump(odd.get("receipt", {"commands": res}), open(os.path.join(out, "receipt.json"), "w"))
     sys.exit(odd.get("exit", 0))
 '''
 
@@ -108,11 +114,11 @@ def start(stub, *args, **env):
     return p
 
 
-def shim(out, answers):
-    """A PATH whose `systemctl show` gives these answers: {property: value}."""
+def shim(out, answers, rest=f'exec {shutil.which("systemctl")} "$@"'):
+    """A PATH whose `systemctl show` gives these answers, {property: value}, and does `rest` otherwise."""
     cases = "".join(f'*"-p {k} "*) echo "{v}" ;; ' for k, v in answers.items())
     script(os.path.join(out, "bin", "systemctl"),
-           f'#!/bin/sh\ncase "$*" in {cases}*) exec {shutil.which("systemctl")} "$@" ;; esac\n')
+           f'#!/bin/sh\ncase "$*" in {cases}*) {rest} ;; esac\n')
     return os.path.join(out, "bin") + os.pathsep + os.environ["PATH"]
 
 
@@ -180,6 +186,24 @@ def test_limits(out, stub, slice_):
     for gb, runs in ((1, 1), (5, 1), (9, 1), (12, 2), (16, 3), (24, 4)):
         so = capped("--limits", PATH=shim(out, {"MemoryMax": gb << 30}), **env)[1]
         expect("limits", f"runs at once in {gb} GB", f" {runs} runs at once" in so, True)
+    # the lock on all this is held for an instant; Alloy inherits none but its turn
+    for role, path, want in (("", os.environ["PATH"], ["turn"]), ("reader", os.environ["PATH"], []),
+                             ("", shim(out, {"MemoryMax": ""}, "exit 1"), [])):
+        code, so, se = capped("locks", ALLOY_CAPPED_ROLE=role, PATH=path, **env)
+        expect("limits", f"locks of a run, role '{role}'", (code, so), (0, f"{want}\n"))
+    expect("limits", "the last one ran without a cap", "cap is not in force" in se, True)
+    lock = os.path.join(RUN, slice_ + ".slice", "lock")
+    with open(lock, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)  # as a caller that was suspended at the wrong instant
+        for args in (["limits"], ["--limits"]):
+            began = time.time()
+            code, _, se = capped(*args, ALLOY_CAPPED_WAIT="2", **env)
+            expect("limits", f"{args[0]}: a lock that stays", (code, "was not free within 2s" in se, time.time() - began < 10), (75, True, True))
+    os.chmod(lock, 0)
+    if not os.access(lock, os.W_OK):  # else this is root
+        code, so, se = capped("limits", **env)
+        expect("limits", "a lock that cannot be opened", (code, so, "cannot open" in se), (2, "", True))
+    os.chmod(lock, 0o644)
     # a run is killed as a whole
     expect("limits", "no launcher outlives its solver", capped("family", **env)[:2], (-signal.SIGKILL, ""))
 
@@ -321,6 +345,7 @@ def test_evidence(out, stub, _):
             ("the other result", {"log": line(me, "SAT")}, "aborted"),
             ("both results", {"log": line(me, "SAT") + full}, "aborted"),
             ("no entry in the receipt", {"drop": [me]}, "aborted"),
+            ("a receipt of another shape", {"receipt": []}, "aborted"), ("no commands in it", {"receipt": {}}, "aborted"),
             ("exit 1", {"exit": 1}, "aborted"),
             ("exit 1, a compile error after solving", {"exit": 1, "log": full + "Type error in x\n at y\n"}, "aborted"),
             ("exit 1, a compile error", {"exit": 1, "log": "Type error in x\n at y\n"}, "uncompilable"),
@@ -333,6 +358,54 @@ def test_evidence(out, stub, _):
     r = new_runner(out, stub)
     res = r.run("a", "", check + [("run {}", ())])
     expect("evidence", "one of a batch", ([x["r"] for x in res], r.launched), (["UNSAT", "SAT"], 2))
+
+
+def test_cache(out, stub, _):
+    """A cached result without a sign of the rule that accepted it is no result."""
+    cmds = [("run {}", ()), ("check { no none }", ())]  # the stub says SAT and UNSAT
+
+    def again(path, body="", solver=None, lines=None):
+        """(results, Alloy runs, what the log says of old results) in a new directory with this cache."""
+        d = tempfile.mkdtemp(dir=out)
+        with open(path) as f, open(os.path.join(d, "cache.jsonl"), "w") as g:
+            g.write(f.read() if lines is None else "".join(lines))
+        log = []
+        r = referee.Runner(stub, "test", d, 1.0, "", 3, log.append, solver)
+        return [x["r"] for x in r.run("a", body, cmds)], r.launched, any("not used" in x for x in log), r
+
+    # written by the referee of 2.x before the progress line was asked for, with a stand-in for Alloy: with
+    # the solver CNF, which solves nothing, and with the usual one; the last entry is a timeout
+    old = os.path.join(HERE, "caches", "before-evidence.jsonl")
+    with open(old) as f:
+        said = [json.loads(x)["r"] for x in f.readlines()[1:]]
+    expect("cache", "the old file", said, ["UNSAT", "UNSAT", "SAT", "UNSAT", "timeout"])
+    for solver in ("CNF", None):
+        *got, r = again(old, solver=solver)
+        expect("cache", f"old, solver {solver}", got, [["SAT", "UNSAT"], 1, True])
+        keys = [r.key("", c, e) for c, e in cmds]
+        with open(old) as f:
+            held = f.read()
+        expect("cache", f"old, solver {solver}: it does hold these commands", [k in held for k in keys], [True, True])
+    res = r.run("slow", "", [("run { some univ }", ())])[0]["r"]
+    expect("cache", "an old timeout", (res, r.launched), ("SAT", 2))
+    # a new one is read back, and only with its rule
+    r = new_runner(out, stub)
+    r.run("a", "", cmds)
+    say(stub, {"b": [{"exit": 1, "log": "Type error in x\n at y\n"}]})
+    r.run("b", "", [("run { bad }", ())])
+    say(stub, {})
+    with open(r.cache_path) as f:
+        head, *entries = f.readlines()
+    expect("cache", "a new one", again(r.cache_path)[:3], (["SAT", "UNSAT"], 0, False))
+    for what, change in (("no rule", lambda e: e.pop("rule")), ("an older rule", lambda e: e.update(rule=referee.RULE - 1)),
+                         ("a result that is never cached", lambda e: e.update(r="killed"))):
+        for n in range(3):
+            e = json.loads(entries[n])
+            change(e)
+            lines = [head] + entries[:n] + [json.dumps(e) + "\n"] + entries[n + 1:]
+            *got, r = again(r.cache_path, lines=lines)
+            r.run("b", "", [("run { bad }", ())])
+            expect("cache", f"{what}, {json.loads(entries[n])['r']}", (got[0], r.launched, got[2]), (["SAT", "UNSAT"], 1, True))
 
 
 def test_no_result(out, stub, _):
@@ -373,13 +446,15 @@ def test_no_result(out, stub, _):
     expect("no-result", "a cached timeout is no result either", (res["r"], "raise --timeout" in res["msg"], again.launched, again.counts["timeout"],
                                                                  len(again.unfinished)), ("timeout", True, 0, 1, 1))
     r.slice = None
-    with open(r.cache_path) as f:  # one of an older version, which did not tell the two apart
-        text = f.read().replace('"calm": true, ', "")
-    with open(r.cache_path, "w") as f:
-        f.write(text)
-    say(stub, {})
-    again = referee.Runner(stub, "test", os.path.dirname(r.cache_path), 1.0, "", 3, lambda msg: None)
-    expect("no-result", "an older cached timeout is tried again", again.run("a", "", solve)[0]["r"], "SAT")
+    # an unexpected error is no finding
+    real, err = referee.find_alloy, io.StringIO()
+    try:
+        referee.find_alloy = lambda arg: 1 // 0
+        with contextlib.redirect_stderr(err):
+            code = referee.main([os.path.join(out, "x.als"), "--out", os.path.join(out, "x")])
+    finally:
+        referee.find_alloy = real
+    expect("no-result", "an unexpected error", (code, "ZeroDivisionError" in err.getvalue()), (2, True))
     # stopping does not run killed solves again
     say(stub, {"a": [30]})
     r, seen = new_runner(out, stub), []
@@ -545,7 +620,7 @@ def main():
         try:
             for name, test, possible in (
                     ("limits", test_limits, systemd), ("turns", test_turns, systemd), ("pressure", test_pressure, systemd),
-                    ("evidence", test_evidence, True), ("no-result", test_no_result, True), ("shared", test_shared, systemd), ("report", test_report, jar),
+                    ("evidence", test_evidence, True), ("cache", test_cache, True), ("no-result", test_no_result, True), ("shared", test_shared, systemd), ("report", test_report, jar),
                     ("reader", test_reader, jar)):
                 if args.only and args.only != name:
                     continue
@@ -554,7 +629,7 @@ def main():
                     continue
                 d, before = os.path.join(out, name), len(failures)
                 slice_ = SLICE + name.replace("-", "")
-                used.append(slice_)
+                used += [slice_, slice_ + "_readers"]
                 test(d, script(os.path.join(d, "stub", "alloy"), STUB), slice_)
                 print(f"{name}: {'FAIL' if len(failures) > before else 'ok'}", flush=True)
         finally:
