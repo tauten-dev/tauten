@@ -1,8 +1,9 @@
 # The two readers of a model, compared
 
-Written by `tests/compare_readers.py` (issue #296): the clauses of the tokenizer in `referee.py`
-against those read from the tree of Alloy's parser. The script's first lines define the reasons and
-say how each is checked. A model of another repository is named `repository@commit:path` and is not
+A record, not a test: version 3 of the referee read models with a tokenizer, version 4 reads them
+through Alloy's parser (issue #296). This table compared the two before the tokenizer was deleted.
+It was written by `tests/compare_readers.py` at commit 2ec24ac, whose first lines define the reasons
+and say how each was checked. A model of another repository is named `repository@commit:path` and is not
 copied here. A model without a row in the second table has equal inventories.
 
 | Model | SHA-256 | Clauses before | after | identical | lost | old-coarse | old-name | old-spelling | UNEXPLAINED |

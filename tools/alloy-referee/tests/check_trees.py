@@ -62,7 +62,7 @@ def main():
             try:
                 with tempfile.TemporaryDirectory(dir=base) as out, contextlib.redirect_stdout(io.StringIO()), \
                         contextlib.redirect_stderr(err):
-                    code = referee.main([model, "--out", out, "--quiet"] + READER)
+                    code = referee.main([model, "--out", out, "--quiet"])
             finally:
                 referee.Runner._exec, referee.tree_check = real
             name = os.path.basename(model)
@@ -79,8 +79,6 @@ def main():
     print(f"{files} generated files read back in {spent:.0f}s, {bad} runs failed")
     return 1 if bad else 0
 
-
-READER = ["--reader", "tree"]
 
 if __name__ == "__main__":
     sys.exit(main())

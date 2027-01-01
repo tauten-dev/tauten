@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """alloy-referee: measure whether an Alloy 6 model's `check` commands test anything.
 
-The referee reads one .als file, enumerates its clauses with its own tokenizer,
-generates every mutant itself and runs the Alloy CLI on them.  It trusts nothing
-the model's author supplies besides the model text.  See README.md.
+The referee reads one .als file through Alloy's own parser (reader.py, tree.py), generates every
+mutant itself, checks that Alloy reads each as it was meant (treecheck.py) and runs the Alloy CLI
+on them.  It trusts nothing the model's author supplies besides the model text.  See README.md.
 
 Exit codes: 0 clean, 1 findings, 2 tool or parse error, 3 something inconclusive.
 """
@@ -22,142 +22,18 @@ import sys
 import threading
 import time
 
-VERSION = "3"
+import reader
+import tree
+import treecheck
+
+VERSION = "4"  # of the report, and of the caches and --allow files that this version accepts
 TRUE, FALSE = "(no none)", "(some none)"
 SUF = "__frz"  # suffix of frozen (assert-side) copies of predicates and functions
 INCONCLUSIVE = ("timeout", "aborted")
 
-# --------------------------------------------------------------------------- lexer
-
-TOKEN_RE = re.compile(
-    r"""(?P<ws>\s+)
-      |(?P<c1>--[^\n]*|//[^\n]*)
-      |(?P<c2>/\*.*?\*/)
-      |(?P<str>"(?:\\.|[^"\\\n])*")
-      |(?P<num>\d+)
-      |(?P<id>[A-Za-z_][A-Za-z0-9_$]*)
-      |(?P<sym><=>|=>|>>>|<<|>>|->|&&|\|\||<=|>=|=<|!=|\+\+|<:|:>|[()\[\]{}|=<>+\-&.,:!\#~^*@/';])
-    """,
-    re.X | re.S,
-)
-
-UNARY_TEMPORAL = {"always", "eventually", "after", "before", "historically", "once"}
-BINARY_KW = {"and", "or", "implies", "iff", "in", "else", "until", "since", "releases", "triggered"}
-PREFIX_KW = {"not", "all", "some", "no", "one", "lone", "let", "sum", "set", "seq", "disj"} | UNARY_TEMPORAL
-NON_END = BINARY_KW | PREFIX_KW  # a line ending in one of these continues on the next line
-NON_START = BINARY_KW | {"set", "seq", "disj"}  # a line starting with one continues the previous
-START_SYMS = set("({@#~^*!")
-END_SYMS = set(")]}'")
-# operators that bind looser than `and`, or whose precedence the splitter does not rely on
-LOW_PREC = {";", "implies", "=>", "else", "or", "||", "iff", "<=>", "until", "since", "releases", "triggered"}
-BINDERS = {"all", "some", "no", "one", "lone", "sum", "let"}
-COMPARE = {"in", "=", "<", ">", "<=", "=<", ">="}  # `not in`, `!=`, ... are one comparison operator
-DECL_FORBIDDEN = LOW_PREC | {"and", "&&", "not", "!", "in", "="}
-PARA_KW = {"module", "open", "sig", "enum", "fact", "pred", "fun", "assert", "run", "check", "let"}
-SIG_QUAL = {"abstract", "one", "lone", "some", "var", "private"}
-TEMPORAL_KW = UNARY_TEMPORAL | {"until", "since", "releases", "triggered"}
-NEXT_STATE = {"'", "after", ";"}  # `a ; b` is `a and after b`
-# prefixes that distribute over `and`: an assert may be split into conjuncts through them
-CONJ_KINDS = {"all", "let", "implies", "always", "after", "before", "historically"}
-ID_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*$")
-
-
-class ParseError(Exception):
-    pass
-
 
 class ToolError(Exception):
     pass
-
-
-class Tok:
-    __slots__ = ("k", "s", "a", "b", "line")
-
-    def __init__(self, k, s, a, b, line):
-        self.k, self.s, self.a, self.b, self.line = k, s, a, b, line
-
-
-def lex(text):
-    toks, pos, line, n = [], 0, 1, len(text)
-    while pos < n:
-        m = TOKEN_RE.match(text, pos)
-        if not m:
-            raise ParseError(f"line {line}: cannot tokenize near {text[pos:pos + 20]!r}")
-        kind = m.lastgroup
-        if kind in ("str", "num", "id", "sym"):
-            toks.append(Tok(kind, m.group(), pos, m.end(), line))
-        line += m.group().count("\n")
-        pos = m.end()
-    return toks
-
-
-def token_text(text):
-    """The text as the inventory writes it: tokens separated by single spaces, no comments."""
-    return " ".join(t.s for t in lex(text))
-
-
-def is_end(t):
-    return t.k in ("num", "str") or (t.k == "id" and t.s not in NON_END) or (t.k == "sym" and t.s in END_SYMS)
-
-
-def is_start(t):
-    return t.k in ("num", "str") or (t.k == "id" and t.s not in NON_START) or (t.k == "sym" and t.s in START_SYMS)
-
-
-def alpha(toks):
-    """Token strings joined, with bound variable names numbered in order of declaration."""
-    bound, i, n = [], 0, len(toks)
-
-    def ident(j):
-        return j < n and ID_RE.match(toks[j]) and toks[j] not in NON_END
-
-    while i < n:
-        if (toks[i] in BINDERS or toks[i] == "{") and toks[i - 1:i] not in ([":"], ["->"]):
-            j = i + 1
-            while True:  # one declaration: [disj] name (, name)* (":" | "=") bound
-                if j < n and toks[j] == "disj":
-                    j += 1
-                names = []
-                while ident(j) and j + 1 < n and toks[j + 1] == ",":
-                    names.append(toks[j])
-                    j += 2
-                if not (ident(j) and j + 1 < n and toks[j + 1] in (":", "=")):
-                    break
-                bound += names + [toks[j]]
-                j, depth = j + 2, 0
-                while j < n and depth >= 0 and not (depth == 0 and toks[j] in (",", "|")):
-                    depth += (toks[j] in ("(", "[", "{")) - (toks[j] in (")", "]", "}"))
-                    j += 1
-                if not (j < n and toks[j] == ","):
-                    break
-                j += 1
-        i += 1
-    num = {}
-    for b in bound:
-        num.setdefault(b, f"_v{len(num) + 1}")
-    return " ".join(num.get(t, t) for t in toks)
-
-
-def normal(toks):
-    """A comparison in one of its equal spellings: `b = a` as `a = b`, `no X` as `X = none`,
-    `some X` as `X != none`.  Anything else unchanged."""
-    depth, at, flat = 0, [], []
-    for i, t in enumerate(toks):
-        depth -= t in (")", "]", "}")
-        if depth == 0:
-            flat.append(t)
-            at += [i] if t in ("=", "!=") else []
-        depth += t in ("(", "[", "{")
-    if set(flat[1:]) & ((LOW_PREC | BINDERS | COMPARE | {"and", "&&", "not", "!", ":", "|"}) - {"="}) or len(at) > 1:
-        return toks
-    if toks and toks[0] in ("no", "some") and not at:
-        left, op, right = toks[1:], "=" if toks[0] == "no" else "!=", ["none"]
-    elif at and toks[0] not in NON_END | {"!"}:
-        left, op, right = toks[:at[0]], toks[at[0]], toks[at[0] + 1:]
-    else:
-        return toks
-    left, right = sorted([left, right])
-    return left + [op] + right
 
 
 def pad(old, new):
@@ -192,7 +68,6 @@ class Inventory:
                     positively; it has clauses
     """
 
-    SETS = ("mech", "unclear", "with_clauses", "direct", "reach", "canons")
     FIELDS = ("text", "prefix", "opened", "clauses", "bodies", "cmds", "mech", "unclear", "with_clauses",
               "has_transition", "has_facts")
 
@@ -200,15 +75,8 @@ class Inventory:
         for k in self.FIELDS:
             setattr(self, k, fields.pop(k))
         assert not fields, sorted(fields)
-        self.tree = None  # the tree.Reading it came from, if it did
+        self.tree = None  # the tree.Reading it came from
         self.by_id = {cl["id"]: cl for cl in self.clauses}
-
-    def dumps(self):
-        return json.dumps({k: getattr(self, k) for k in self.FIELDS}, default=sorted, sort_keys=True)
-
-    @classmethod
-    def loads(cls, text):
-        return cls(**json.loads(text, object_hook=lambda d: {k: set(v) if k in cls.SETS else v for k, v in d.items()}))
 
     def leaves(self, top):
         return [self.by_id[i] for i in top["leaves"]]
@@ -232,692 +100,6 @@ class Inventory:
 
     def with_clause(self, cl, new):
         return self.mutate([(cl["a"], cl["b"], new, ("clause", cl["id"]))])
-
-
-# --------------------------------------------------------------------------- model
-
-
-class Model:
-    def __init__(self, text, opened=()):
-        """`opened`: Model objects of the locally opened modules."""
-        self.text, self.opened = text, opened
-        self.toks = lex(text)
-        self._match_brackets()
-        self._paragraphs()
-        self._scopes()
-        self._commands()
-        self._clauses()
-        self._graph()
-
-    # ---- structure
-
-    def _match_brackets(self):
-        self.match, stack = {}, []
-        pairs = {")": "(", "]": "[", "}": "{"}
-        for i, t in enumerate(self.toks):
-            if t.k != "sym":
-                continue
-            if t.s in "([{":
-                stack.append(i)
-            elif t.s in pairs:
-                if not stack or self.toks[stack[-1]].s != pairs[t.s]:
-                    raise ParseError(f"line {t.line}: unbalanced {t.s!r}")
-                self.match[stack.pop()] = i
-        if stack:
-            raise ParseError(f"line {self.toks[stack[-1]].line}: unclosed {self.toks[stack[-1]].s!r}")
-
-    def is_open(self, i):
-        t = self.toks[i]
-        return t.k == "sym" and t.s in "([{"
-
-    def items(self, lo, hi):
-        """Depth-0 items of a token range; a bracket group is one item."""
-        out, i = [], lo
-        while i <= hi:
-            j = self.match[i] if self.is_open(i) else i
-            out.append((i, j))
-            i = j + 1
-        return out
-
-    def src(self, lo, hi):
-        return self.text[self.toks[lo].a:self.toks[hi].b]
-
-    def norm(self, lo, hi):
-        return " ".join(t.s for t in self.toks[lo:hi + 1])
-
-    def one_line(self, lo, hi):
-        """Source of a token range on one line: no comments, a space wherever tokens were apart."""
-        ts = self.toks[lo:hi + 1]
-        return ts[0].s + "".join((" " if t.a > p.b else "") + t.s for p, t in zip(ts, ts[1:]))
-
-    def frozen(self, i, rename):
-        t = self.toks[i]
-        return t.s + SUF if i in self.sites and t.s in rename else t.s
-
-    def render(self, lo, hi, rename):
-        """Source of a token range with references to the names in `rename` given the frozen suffix."""
-        out, pos = [], self.toks[lo].a
-        for i in range(lo, hi + 1):
-            out.append(self.text[pos:self.toks[i].a])
-            out.append(self.frozen(i, rename))
-            pos = self.toks[i].b
-        return "".join(out)
-
-    def _paragraphs(self):
-        toks, n, starts, i = self.toks, len(self.toks), [], 0
-        while i < n:
-            t = toks[i]
-            if self.is_open(i):
-                i = self.match[i] + 1
-                continue
-            if t.k == "id" and t.s in PARA_KW:
-                s = i
-                floor = starts[-1][1] + 1 if starts else 0
-                if t.s == "sig":
-                    while s > floor and toks[s - 1].k == "id" and toks[s - 1].s in SIG_QUAL:
-                        s -= 1
-                elif t.s in ("run", "check") and i - 2 >= floor and toks[i - 1].s == ":" and toks[i - 2].k == "id":
-                    s = i - 2
-                if s > floor and toks[s - 1].s == "private":
-                    s -= 1
-                starts.append((s, i))
-            i += 1
-        self.paras, used = [], set()
-        for k, (s, kw) in enumerate(starts):
-            e = (starts[k + 1][0] if k + 1 < len(starts) else n) - 1
-            kind = toks[kw].s
-            groups = [(a, b) for a, b in self.items(kw + 1, e) if toks[a].s == "{"]
-            p = {"kind": "macro" if kind == "let" else kind, "i0": s, "kw": kw, "i1": e,
-                 "groups": groups, "line": toks[s].line, "body": None, "at": None}
-            name = None
-            if kind in ("pred", "fun", "let"):
-                for j in range(kw + 1, e + 1):
-                    if toks[j].k == "sym" and toks[j].s in ("[", "(", "{", ":", "="):
-                        break
-                    if toks[j].k == "id":
-                        name, p["at"] = toks[j].s, j
-            elif kind in ("fact", "assert"):
-                if kw + 1 <= e and toks[kw + 1].k in ("id", "str"):
-                    name = toks[kw + 1].s.strip('"')
-            elif kind == "sig":
-                ids = []
-                for j in range(kw + 1, e + 1):
-                    if toks[j].s in ("{", "extends", "in"):
-                        break
-                    if toks[j].k == "id":
-                        ids.append(toks[j].s)
-                name = "sig:" + ",".join(ids)
-            if kind in ("fact", "pred", "fun", "assert") and groups:
-                p["body"] = groups[-1]
-            # the id is unique in the file; the name is what references use, and overloads share it
-            at, again = f"{name or kind}@L{p['line']}", 1
-            p["id"] = at if name is None or name in used else name
-            while p["id"] in used:
-                again += 1
-                p["id"] = f"{at}.{again}"
-            p["name"] = name if name and kind not in ("fact", "assert") else p["id"]
-            used.add(p["id"])
-            self.paras.append(p)
-        self.asserts = {p["name"]: p for p in self.paras if p["kind"] == "assert" and p["body"]}
-        self.names = {}  # name -> every predicate, function or macro declared with it
-        for p in self.paras:
-            if p["kind"] in ("pred", "fun", "macro"):
-                self.names.setdefault(p["name"], []).append(p)
-
-    # ---- declarations and scopes
-
-    def at(self, i):
-        return self.toks[i].s if 0 <= i < len(self.toks) else ""
-
-    def decls(self, j, seps=(":", "=")):
-        """Parse `[disj] x, y: bound, z: bound ...` at j: [(name tokens, token after the bound)], end."""
-        out = []
-        while True:
-            while self.at(j) in ("disj", "private", "var"):
-                j += 1
-            names, k = [j], j
-            while self.at(k + 1) == ",":
-                k += 2
-                names.append(k)
-            if self.at(k + 1) not in seps or not all(
-                    i < len(self.toks) and self.toks[i].k == "id" and self.toks[i].s not in NON_END for i in names):
-                return out, j
-            e = k + 2
-            while e < len(self.toks) and self.at(e) not in (",", "|", ")", "]", "}"):
-                if self.at(e) == "{" and not self.is_comprehension(e):
-                    break
-                e = self.match[e] + 1 if self.is_open(e) else e + 1
-            out.append((names, e))
-            if self.at(e) != ",":
-                return out, e
-            j = e + 1
-
-    def header(self, i):
-        """Declarations and end (the `|` or `{`) of a quantifier, sum or let that starts at i, or None."""
-        if self.at(i) not in BINDERS or self.at(i - 1) in (":", "->"):
-            return None  # after `:` or `->` the word is a multiplicity
-        ds, e = self.decls(i + 1, ("=",) if self.at(i) == "let" else (":",))
-        return (ds, e) if ds and self.at(e) in ("|", "{") else None
-
-    def _scopes(self):
-        """Tell references to predicates and functions (self.sites) from other uses of the same
-        word: declarations, bound variables, names of other modules (`m/x`), module aliases."""
-        toks, self.bound, self.fields, var = self.toks, set(), [], set()
-
-        def bind(names, lo, hi):
-            self.bound.update(names)
-            words = {toks[i].s for i in names}
-            self.bound.update(i for i in range(lo, hi + 1) if toks[i].k == "id" and toks[i].s in words
-                              and self.at(i - 1) != "/")
-
-        macros = set()
-        for p in self.paras:
-            if p["kind"] == "sig":
-                sigs = p["name"][4:].split(",")
-                if any(t.s == "var" for t in toks[p["i0"]:p["kw"]]):
-                    var.update(sigs)
-                for names, _ in self.decls(p["groups"][0][0] + 1)[0] if p["groups"] else []:
-                    self.bound.update(names)
-                    self.fields += [(sig, toks[i].s) for sig in sigs for i in names]
-                    if "var" in (self.at(names[0] - 1), self.at(names[0] - 2)):
-                        var.update(toks[i].s for i in names)
-            elif p["at"] is not None:
-                g = p["at"] + 1
-                if p["kind"] == "macro":
-                    macros.add(p["kw"])
-                if self.at(g) in ("[", "(") and p["kind"] == "macro":
-                    bind([i for i in range(g + 1, self.match[g]) if toks[i].k == "id"], g, p["i1"])
-                elif self.at(g) in ("[", "("):
-                    for names, e in self.decls(g + 1)[0]:
-                        bind(names, e, p["i1"])
-
-        def body_end(i, e):
-            """Last token of the body after the bar e of the quantifier or let at i."""
-            stack = [g for g in self.match if g < i < self.match[g]]
-            if stack:
-                g = max(stack)
-                end = self.match[g] - 1
-                if toks[g].s == "{" and not self.is_comprehension(g):
-                    end = next(b for a, b in self.block_split(g + 1, end) if a <= i <= b)
-            else:
-                end = next(p["i1"] for p in self.paras if p["i0"] <= i <= p["i1"])
-            for a, b in self.items(e + 1, end):
-                if a == b and toks[a].s in (",", ";"):
-                    return a - 1
-            return end
-
-        for i, t in enumerate(toks):
-            if t.s == "{" and self.is_comprehension(i):
-                ds, hi = self.decls(i + 1, (":",))[0], self.match[i]
-            elif i not in macros and self.header(i):
-                ds, e = self.header(i)
-                hi = self.match[e] if toks[e].s == "{" else body_end(i, e)
-            else:
-                continue
-            for names, after in ds:
-                bind(names, after, hi)
-        for m in self.opened:
-            self.fields += [f for f in m.fields if f not in self.fields]
-            var |= m.var_names
-        self.var_names = var
-        self.sites = {i for i, t in enumerate(toks) if t.k == "id" and t.s in self.names and i not in self.bound
-                      and self.at(i - 1) != "@" and self.at(i + 1) != "/"
-                      and (self.at(i - 1) != "/" or (self.at(i - 2) == "this" and self.at(i - 3) != "/"))}
-
-    def _commands(self):
-        toks, self.cmds = self.toks, []
-        for p in self.paras:
-            if p["kind"] not in ("run", "check"):
-                continue
-            j, e = p["kw"] + 1, p["i1"]
-            label = toks[p["i0"]].s if p["kw"] - p["i0"] >= 2 else None
-            name = block = None
-            if j <= e and toks[j].k == "id" and toks[j].s not in ("for", "expect"):
-                name = toks[j].s
-                j += 1
-                while j + 1 <= e and toks[j].s == "/" and toks[j + 1].k == "id":
-                    name = toks[j + 1].s
-                    j += 2
-            if j <= e and toks[j].s == "{":
-                block = (j, self.match[j])
-                j = block[1] + 1
-            expect, k = None, j
-            while k <= e and toks[k].s != "expect":
-                k += 1
-            if k < e and toks[k + 1].k == "num":
-                expect = int(toks[k + 1].s)
-            scope = self.one_line(j, k - 1) if k > j else ""
-            if scope and not scope.startswith("for"):
-                raise ParseError(f"line {toks[j].line}: cannot parse command scope {scope!r}")
-            c = {"index": len(self.cmds), "kind": p["kind"], "label": label, "name": name, "block": block,
-                 "scope": scope, "expect": expect, "line": p["line"], "para": p}
-            target = self.src(*block) if block else name
-            if target is None:
-                raise ParseError(f"line {p['line']}: command without a target")
-            c["plain"] = f"{p['kind']} {target} {scope}".strip()
-            c["id"] = label or name or f"{p['kind']}@L{p['line']}"
-            self.cmds.append(c)
-        seen = {}
-        for c in self.cmds:
-            seen[c["id"]] = seen.get(c["id"], 0) + 1
-        for c in self.cmds:
-            if seen[c["id"]] > 1:
-                c["id"] = f"{c['id']}#{c['index']}"
-
-    # ---- clause splitting
-
-    def block_split(self, lo, hi):
-        """Split the inside of a formula block at line breaks that separate formulas."""
-        its = self.items(lo, hi)
-        if not its:
-            return []
-        out, start = [], its[0][0]
-        header_end = -1  # the `|` or `{` of the quantifier or let being read
-        for prev, nxt in zip(its, its[1:]):
-            pe, ns = self.toks[prev[1]], self.toks[nxt[0]]
-            header_end = max(header_end, (self.header(prev[0]) or (0, -1))[1])
-            if ns.line > pe.line and is_end(pe) and self.starts(nxt[0]) and header_end < nxt[0]:
-                out.append((start, prev[1]))
-                start = nxt[0]
-        out.append((start, its[-1][1]))
-        return out
-
-    def starts(self, i):
-        """Can a formula start at token i, the first on its line?"""
-        if self.at(i) in ("not", "!"):
-            return self.at(i + 1) not in COMPARE  # `not in S` continues the line above
-        return is_start(self.toks[i]) or (self.at(i) == "disj" and self.at(i + 1) == "[")
-
-    def and_split(self, lo, hi):
-        """Split at depth-0 `and`/`&&` when no looser operator can change the grouping."""
-        pre, its = [], self.items(lo, hi)
-        if any(a == b and self.toks[a].s == ";" for a, b in its):
-            return [(lo, hi)]  # looser than everything, even a quantifier before it
-        for a, b in its:
-            if a == b and self.toks[a].s == "|":
-                break  # everything after a quantifier or let bar is its body
-            pre.append((a, b))
-        singles = [a for a, b in pre if a == b]
-        if any(self.toks[a].s in LOW_PREC for a in singles):
-            return [(lo, hi)]
-        cuts = [a for a in singles if self.toks[a].s in ("and", "&&")]
-        if not cuts:
-            return [(lo, hi)]
-        if any(self.toks[a].s == ":" and a < cuts[-1] for a in singles):
-            return [(lo, hi)]  # a declaration before an `and`: block-bodied quantifier, stay coarse
-        out, start = [], lo
-        for c in cuts + [hi + 1]:
-            if c - 1 < start:
-                return [(lo, hi)]
-            out.append((start, c - 1))
-            start = c + 1
-        return out
-
-    def is_comprehension(self, lo):
-        j = lo + 1
-        if self.toks[j].s == "disj":
-            j += 1
-        while self.toks[j].k == "id" and self.toks[j + 1].s == ",":
-            j += 2
-        return self.toks[j].k == "id" and self.toks[j + 1].s == ":"
-
-    def prefix(self, lo, hi):
-        """Recognise one monotone prefix (all/some/let/temporal/implication); return (kind, body start)."""
-        toks, t = self.toks, self.toks[lo]
-        its = self.items(lo, hi)
-        if any(a == b and toks[a].s == ";" for a, b in its):
-            return None
-        low = []  # depth-0 operators that bind looser than a unary one, up to the first bar
-        for a, b in its:
-            if a == b and toks[a].s == "|":
-                break
-            if a == b and toks[a].s in LOW_PREC:
-                low.append(toks[a].s)
-        if t.s in UNARY_TEMPORAL and not low:
-            return (t.s, lo + 1) if lo + 1 <= hi else None
-        if t.s in ("all", "some", "let"):
-            bar = next((k for k, (a, b) in enumerate(its) if a == b and toks[a].s == "|"), None)
-            decl = its[1:bar] if bar is not None else its[1:-1]
-            ok = bool(decl) and all(toks[a].s != "{" for a, b in decl)
-            ok = ok and any(a == b and toks[a].s == ("=" if t.s == "let" else ":") for a, b in decl)
-            if t.s != "let":
-                ok = ok and not any(a == b and toks[a].s in DECL_FORBIDDEN for a, b in decl)
-            if ok and bar is not None and bar + 1 < len(its):
-                return (t.s, its[bar + 1][0])
-            if ok and bar is None and t.s != "let" and toks[its[-1][0]].s == "{":
-                return (t.s, its[-1][0])
-            if bar is not None:
-                return None
-        for k, (a, b) in enumerate(its):
-            if a != b:
-                continue
-            s = toks[a].s
-            if s in ("implies", "=>"):
-                rest = its[k + 1:]
-                if k == 0 or not rest or any(x == y and toks[x].s == "else" for x, y in rest):
-                    return None
-                if set(low) - {"implies", "=>"}:
-                    return None  # `a => b or c` is `(a => b) or c`
-                return ("implies", rest[0][0])
-            if s == "|" or s in LOW_PREC:
-                return None
-        return None
-
-    def leaves(self, lo, hi, chain, kinds=None):
-        """Finest conjuncts of a formula; coarser whenever the structure is unclear.
-
-        Returns (first token, last token, chain); the chain lists the prefixes the piece sits
-        under, outermost first, as (kind, first token, last token).  `kinds` limits the
-        prefixes that are entered.
-        """
-        parts = self.and_split(lo, hi)
-        if len(parts) > 1:
-            return [x for a, b in parts for x in self.leaves(a, b, chain, kinds)]
-        whole = [(lo, hi, chain)]
-        sub = None
-        if self.is_open(lo) and self.match[lo] == hi and self.toks[lo].s in "({":
-            if hi == lo + 1:
-                return whole
-            if self.toks[lo].s == "(":
-                sub = self.leaves(lo + 1, hi - 1, chain, kinds)
-            elif not self.is_comprehension(lo):
-                sub = [x for a, b in self.block_split(lo + 1, hi - 1) for x in self.leaves(a, b, chain, kinds)]
-        else:
-            seg = self.prefix(lo, hi)
-            if seg and seg[1] <= hi and (kinds is None or seg[0] in kinds):
-                sub = self.leaves(seg[1], hi, chain + [(seg[0], lo, seg[1] - 1)], kinds)
-        return sub if sub and len(sub) > 1 else whole
-
-    def closed(self, chain, lo, hi, rename=()):
-        """A piece wrapped back in its binders and guards: a closed formula, as token strings."""
-        def strs(a, b):
-            return [self.frozen(i, rename) for i in range(a, b + 1)]
-
-        out = []
-        for kind, a, b in chain:
-            out += strs(a, b)
-            if kind in ("all", "some") and self.toks[b].s != "|":
-                out.append("|")
-            out.append("(")
-        return out + strs(lo, hi) + [")"] * len(chain)
-
-    def canon(self, chain, lo, hi):
-        """Closed form with every prefix peeled the same way and bound names numbered: two
-        formulas that differ only in layout, redundant brackets or bound names get one text."""
-        chain = list(chain)
-        while True:
-            if self.is_open(lo) and self.match[lo] == hi and hi > lo + 1 and (
-                    self.toks[lo].s == "(" or (self.toks[lo].s == "{" and not self.is_comprehension(lo)
-                                               and len(self.block_split(lo + 1, hi - 1)) == 1)):
-                lo, hi = lo + 1, hi - 1
-                continue
-            seg = self.prefix(lo, hi) if len(self.and_split(lo, hi)) == 1 else None
-            if not seg or seg[1] > hi:
-                break
-            chain.append((seg[0], lo, seg[1] - 1))
-            lo = seg[1]
-        # the piece itself, inside its chain, in one spelling of a comparison
-        toks, n = alpha(self.closed(chain, lo, hi)).split(), len(chain)
-        cut = len(toks) - n - (hi - lo + 1)
-        return " ".join(toks[:cut] + normal(toks[cut:len(toks) - n]) + toks[len(toks) - n:])
-
-    def statement(self, chain, lo, hi, leaves):
-        """A piece as a closed formula that names its clauses: "words" joined by spaces is the
-        formula, each word a (text, clause id or None); "single": one clause covers the piece."""
-        words = self.closed(chain, lo, hi)
-        first = len(words) - len(chain) - (hi - lo + 1)
-        out, i = words[:first], lo
-        out = [(" ".join(out), None)]
-        for cl in leaves:
-            out += [(" ".join(words[first + i - lo:first + cl["lo"] - lo]), None), (cl["text"], cl["id"])]
-            i = cl["hi"] + 1
-        out.append((" ".join(words[first + i - lo:]), None))
-        return {"words": [x for x in out if x[0]], "single": [(cl["lo"], cl["hi"]) for cl in leaves] == [(lo, hi)]}
-
-    def is_wrapper(self, lo, hi):
-        """A clause that only calls a predicate which has clauses of its own."""
-        while True:
-            if self.toks[lo].s == "(" and self.match.get(lo) == hi and hi > lo + 1:
-                lo, hi = lo + 1, hi - 1
-                continue
-            seg = self.prefix(lo, hi)
-            if not (seg and seg[0] == "all" and seg[1] <= hi):
-                break
-            lo = seg[1]
-        its = self.items(lo, hi)
-        return bool(lo in self.sites and self.toks[lo].s in self.with_clauses
-                    and (len(its) == 1 or (len(its) == 2 and self.toks[its[1][0]].s == "[")))
-
-    def _clauses(self):
-        toks = self.toks
-        # clause-bearing blocks: facts, sig-appended facts, predicate bodies ("para" is the unique
-        # id of the paragraph, "name" what a call uses)
-        self.bodies = []
-        for p in self.paras:
-            if p["kind"] in ("fact", "pred") and p["body"]:
-                self.bodies.append({"para": p["id"], "name": p["name"] if p["kind"] == "pred" else None,
-                                    "pkind": p["kind"], "group": p["body"], "p": p})
-            elif p["kind"] == "sig" and len(p["groups"]) >= 2 and p["groups"][1][0] == p["groups"][0][1] + 1:
-                self.bodies.append({"para": p["id"], "name": None, "pkind": "sigfact",
-                                    "group": p["groups"][1], "p": p})
-        self.clauses = []
-        for bd in self.bodies:
-            glo, ghi = bd["group"]
-            bd["tops"], n = [], 0
-            for ti, (a, b) in enumerate(self.block_split(glo + 1, ghi - 1)):
-                top = {"para": bd["para"], "idx": ti, "a": toks[a].a, "b": toks[b].b, "leaves": []}
-                for lo, hi, chain in self.leaves(a, b, []):
-                    n += 1
-                    cl = {"id": f"{bd['para']}#{n}", "para": bd["para"], "name": bd["name"],
-                          "pkind": bd["pkind"], "top": ti,
-                          "lo": lo, "hi": hi, "a": toks[lo].a, "b": toks[hi].b,
-                          "lines": [toks[lo].line, toks[hi].line], "context": [k for k, _, _ in chain],
-                          "text": self.norm(lo, hi), "canon": self.canon(chain, lo, hi)}
-                    top["leaves"].append(cl)
-                    self.clauses.append(cl)
-                # the conjuncts of the formula, each closed.  None for a sig-appended fact: it speaks
-                # of `this` and of bare field names, and has no closed form.
-                top["statements"] = None if bd["pkind"] == "sigfact" else [
-                    self.statement(chain, lo, hi, [cl for cl in top["leaves"] if lo <= cl["lo"] and cl["hi"] <= hi])
-                    for lo, hi, chain in self.leaves(a, b, [], CONJ_KINDS)]
-                bd["tops"].append(top)
-        self.with_clauses = {bd["name"] for bd in self.bodies if bd["name"] and bd["tops"]}
-        for cl in self.clauses:
-            cl["wrapper"] = self.is_wrapper(cl["lo"], cl["hi"])
-
-    # ---- reference graph
-
-    def refs(self, lo, hi):
-        return {self.toks[i].s for i in range(lo, hi + 1) if i in self.sites}
-
-    def closure(self, seed):
-        out, todo = set(), list(seed)
-        while todo:
-            x = todo.pop()
-            if x not in out:
-                out.add(x)
-                todo.extend(self.para_refs[x] - out)
-        return out
-
-    def clones(self, reach):
-        """Frozen copies of the predicates and functions in `reach` (a closed set of names).
-
-        When a field has the name of a predicate, `n.valid` can mean either, by type. The field
-        then gets an alias with the frozen name too, and Alloy resolves the copy as it resolves
-        the original."""
-        return [self.render(p["i0"], p["i1"], reach) for p in self.paras
-                if p["kind"] in ("pred", "fun", "macro") and p["name"] in reach] + [
-            f"fun {f}{SUF}: ({sig} <: {f}) {{ {sig} <: {f} }}" for sig, f in self.fields if f in reach]
-
-    def calls(self, lo, hi):
-        """Tokens of the predicate calls that stand in a provably positive position of a formula:
-        making such a call false can only make the formula false.  Silent on anything unclear."""
-        its = self.items(lo, hi)
-        if self.is_open(lo) and self.match[lo] == hi:
-            if hi == lo + 1 or self.toks[lo].s == "[" or (self.toks[lo].s == "{" and self.is_comprehension(lo)):
-                return set()
-            parts = self.block_split(lo + 1, hi - 1) if self.toks[lo].s == "{" else [(lo + 1, hi - 1)]
-            return set().union(*[self.calls(a, b) for a, b in parts])
-
-        def cut(at):  # the operands between the operators at these tokens
-            ends = [lo - 1] + at + [hi + 1]
-            return set().union(*[self.calls(a + 1, b - 1) for a, b in zip(ends, ends[1:]) if b > a + 1])
-
-        seq = [a for a, b in its if a == b and self.toks[a].s == ";"]
-        if seq:
-            return cut(seq)
-        ops = {}  # operators before the first quantifier or let, whose body takes in the rest
-        for a, b in its:
-            if self.header(a):
-                break
-            if a == b and self.toks[a].s in LOW_PREC | {"and", "&&"}:
-                ops.setdefault({"||": "or", "&&": "and", "=>": "implies"}.get(self.toks[a].s, self.toks[a].s), []).append(a)
-        if "or" in ops:
-            return cut(ops["or"])
-        if "iff" in ops or "<=>" in ops:
-            return set()
-        if "implies" in ops:
-            k = ops["implies"][0]
-            if len(ops["implies"]) == len(ops.get("else", [])) == 1:
-                e = ops["else"][0]
-                return self.calls(k + 1, e - 1) | self.calls(e + 1, hi)
-            if any(a == b and self.toks[a].s == "else" for a, b in its):
-                return set()
-            return self.calls(k + 1, hi)
-        if "and" in ops:
-            return cut(ops["and"])
-        if ops:
-            return set()
-        seg = self.prefix(lo, hi)
-        if seg and seg[1] <= hi:
-            return self.calls(seg[1], hi)
-        if self.at(lo) == "this" and self.at(lo + 1) == "/":
-            lo, its = lo + 2, its[2:]
-        if lo in self.sites and (len(its) == 1 or (len(its) == 2 and self.toks[its[1][0]].s == "[")):
-            return {lo}
-        return set()
-
-    def is_temporal(self, lo, hi):
-        """Does the text look at more than one state, or at state that changes?"""
-        return any(t.s in TEMPORAL_KW | NEXT_STATE or (
-            t.k == "id" and i not in self.bound and (t.s in self.var_names or t.s in self.opened_temporal))
-            for i, t in enumerate(self.toks[lo:hi + 1], lo))
-
-    def body_texts(self, names):
-        return [self.norm(*p["groups"][-1]) for n in sorted(names) for p in self.names[n] if p["groups"]]
-
-    def _graph(self):
-        toks = self.toks
-        self.para_refs = {n: set().union(*[self.refs(p["kw"] + 1, p["i1"]) for p in ps]) - {n}
-                          for n, ps in self.names.items()}
-        seed = set()
-        for p in self.paras:
-            if p["kind"] in ("fact", "sig"):
-                seed |= self.refs(p["kw"], p["i1"])
-        self.mech = self.closure(seed)  # predicates and functions the facts depend on
-        # predicates the facts may use under a negation, `<=>`, a guard or the like, where
-        # deleting a clause can strengthen the model
-        positive = set().union(*[self.calls(*bd["group"]) for bd in self.bodies])
-        unclear = {toks[i].s for p in self.paras if p["kind"] in ("fact", "sig") or p["name"] in self.mech
-                   for i in range(p["kw"], p["i1"] + 1) if i in self.sites and i not in positive and i != p["at"]}
-        self.unclear = self.closure(unclear & self.mech)
-        self.opened_temporal = set().union(*[m.temporal_names for m in self.opened])
-        direct = {n for n, ps in self.names.items() if any(self.is_temporal(p["kw"], p["i1"]) for p in ps)}
-        self.temporal_names = {n for n in self.names if self.closure({n}) & direct} | self.opened_temporal
-        self.run_reach, self.assert_reach = set(), set()
-        for c in self.cmds:
-            if c["block"]:
-                rng = c["block"]
-            elif c["kind"] == "check":
-                if c["name"] not in self.asserts:
-                    raise ParseError(f"line {c['line']}: check of unknown assert {c['name']!r}")
-                rng = self.asserts[c["name"]]["body"]
-            else:
-                rng = None
-            c["direct"] = self.refs(*rng) if rng else ({c["name"]} & set(self.names))
-            c["reach"] = self.closure(c["direct"])
-            c["temporal"] = bool(c["reach"] & self.temporal_names or (rng and self.is_temporal(*rng)))
-            if c["kind"] == "run":
-                self.run_reach |= c["reach"]
-                continue
-            self.assert_reach |= c["reach"]
-            # predicates with clauses that both the facts and this assert depend on
-            c["shared"] = sorted(c["reach"] & self.mech & self.with_clauses)
-            chunks = self.clones(c["reach"])
-            if c["block"]:
-                c["frozen"] = f"check {self.render(*rng, c['reach'])} {c['scope']}".strip()
-            else:
-                fname = f"{c['name']}{SUF}"
-                chunks.append(f"assert {fname} {self.render(*rng, c['reach'])}")
-                c["frozen"] = f"check {fname} {c['scope']}".strip()
-            c["extra"] = tuple(chunks)
-            c["formula"], c["frozen_formula"] = self.render(*rng, ()), self.render(*rng, c["reach"])
-            c["formula_extra"] = tuple(self.clones(c["reach"]))
-            side = [self.norm(*rng)] + self.body_texts(c["reach"])
-            c["side_text"] = " " + " ".join(side) + " "
-            # the assert's conjuncts, each a closed formula checked on its own
-            c["conjuncts"] = []
-            pieces = [x for a, b in self.block_split(rng[0] + 1, rng[1] - 1)
-                      for x in self.leaves(a, b, [], CONJ_KINDS)]
-            for n, (lo, hi, chain) in enumerate(pieces, 1):
-                direct = self.refs(lo, hi).union(*[self.refs(a, b) for _, a, b in chain])
-                reach = self.closure(direct)
-                text, frozen = " ".join(self.closed(chain, lo, hi)), " ".join(self.closed(chain, lo, hi, reach))
-                c["conjuncts"].append({
-                    "formula": text, "frozen_formula": frozen, "formula_extra": tuple(self.clones(reach)),
-                    "id": f"{c['id']}/{n}", "n": n, "scope": c["scope"], "text": text,
-                    "lines": [toks[lo].line, toks[hi].line], "direct": direct, "reach": reach,
-                    "shared": sorted(reach & self.mech & self.with_clauses),
-                    "plain": f"check {{ {text} }} {c['scope']}".strip(),
-                    "frozen": f"check {{ {frozen} }} {c['scope']}".strip(),
-                    "extra": tuple(self.clones(reach)), "side_text": " " + " ".join([text] + self.body_texts(reach)) + " ",
-                    "canons": {self.canon(chain, lo, hi)}})
-            c["canons"] = set().union(*[cj["canons"] for cj in c["conjuncts"]])
-        nxt = {n for n, ps in self.names.items()
-               if any(t.s in NEXT_STATE for p in ps for t in toks[p["kw"]:p["i1"] + 1])}
-        self.transition_names = {n for n in self.names if self.closure({n}) & nxt}
-        for cl in self.clauses:
-            span = toks[cl["lo"]:cl["hi"] + 1]
-            cl["refs"] = sorted(self.refs(cl["lo"], cl["hi"]))
-            if (any(t.s in NEXT_STATE for t in span) or set(cl["refs"]) & self.transition_names
-                    or cl["name"] in nxt):
-                cl["kind"] = "transition"
-            elif any(t.k == "id" and t.s in TEMPORAL_KW for t in span):
-                cl["kind"] = "temporal"
-            else:
-                cl["kind"] = "static"
-            if cl["pkind"] != "pred" or cl["name"] in self.mech:
-                cl["role"] = "mechanism"
-            elif cl["name"] in self.assert_reach:
-                cl["role"] = "property"
-            elif cl["name"] in self.run_reach:
-                cl["role"] = "run-only"
-            else:
-                cl["role"] = "unused"
-        self.has_transition = any(cl["kind"] == "transition" for cl in self.clauses)
-        self.has_facts = any(bd["pkind"] != "pred" and bd["tops"] for bd in self.bodies)
-
-    # ---- the result
-
-    def inventory(self, prefix="", opened=()):
-        """Everything above without tokens and token numbers."""
-        def without(d, *keys):
-            return {k: v for k, v in d.items() if k not in keys}
-
-        bodies = []
-        for bd in self.bodies:
-            (lo, hi), p = bd["group"], bd["p"]
-            whole = {"fact": (p["i0"], p["i1"]), "sigfact": (lo, hi)}.get(bd["pkind"])
-            bodies.append({
-                "para": bd["para"], "pkind": bd["pkind"], "name": bd["name"], "line": p["line"],
-                "inside": (self.toks[lo].b, self.toks[hi].a),
-                "erase": whole and (self.toks[whole[0]].a, self.toks[whole[1]].b),
-                "tops": [{"idx": t["idx"], "a": t["a"], "b": t["b"], "leaves": [cl["id"] for cl in t["leaves"]],
-                          "statements": t["statements"]} for t in bd["tops"]]})
-        return Inventory(text=self.text, prefix=prefix, opened=dict(opened),
-                         clauses=[without(cl, "lo", "hi", "top") for cl in self.clauses], bodies=bodies,
-                         cmds=[without(c, "block", "para") for c in self.cmds], mech=self.mech, unclear=self.unclear,
-                         with_clauses=self.with_clauses, has_transition=self.has_transition, has_facts=self.has_facts)
 
 
 # --------------------------------------------------------------------------- environment
@@ -999,8 +181,15 @@ class Runner:
         self.cache, self.lock, self.procs = {}, threading.Lock(), set()
         self.launched = 0
         self.check = None  # called with each generated file before Alloy solves it
-        if os.path.exists(self.cache_path):
+        head = json.dumps({"cache": VERSION}) + "\n"
+        if not os.path.exists(self.cache_path):
+            with open(self.cache_path, "w") as f:
+                f.write(head)
+        else:
             with open(self.cache_path) as f:
+                if f.readline() != head:
+                    raise ToolError(f"{self.cache_path} was written by another version of this tool, which generated other "
+                                    f"files for the same model (this is version {VERSION}); delete it or use another --out")
                 for line in f:
                     try:
                         e = json.loads(line)
@@ -1228,7 +417,7 @@ class Referee:
             c["no_facts"], c["core"] = "pending", None
         self.phases.append("base")
 
-    # ---- phase 2: no facts, splitter self-check
+    # ---- phase 2: no facts, self-check
 
     def phase_nofacts(self):
         m = self.m
@@ -1241,26 +430,16 @@ class Referee:
         self.phases.append("no-facts")
 
     def phase_selfcheck(self):
-        """Parenthesise every clause; a wrong split fails to compile or changes a result."""
-        m = self.m
-        if self.args.skip_selfcheck or not m.clauses:
+        """The frozen copy of an assert must say what the assert says: it holds in the unchanged model.
+        (That each file is the one that was meant is the tree check, before each run.)"""
+        if self.args.skip_selfcheck or not self.m.clauses:
             return
-        body = m.mutate([(cl["a"], cl["b"], "(" + m.text[cl["a"]:cl["b"]] + ")", None) for cl in m.clauses])
-        todo = [c for c in m.cmds if c["kind"] == "run"] + self.active
-        res = self.runner.run("selfcheck", body, [(c["plain"], ()) for c in todo])
-        diff = [f"{c['id']}: base {c['base']}, parenthesised {r['r']}" + (f" ({r['msg']})" if r["msg"] else "")
-                for c, r in zip(todo, res)
-                if r["r"] != c["base"] and r["r"] not in INCONCLUSIVE and c["base"] not in INCONCLUSIVE]
-        line = next((x for r in res if r["r"] == "uncompilable" for x in re.findall(r"at line (\d+)", r["msg"])), None)
-        if line:  # mutants keep the line numbers of the model
-            diff.append(f"look at line {line} of the model; two formulas on one line need `and` or a line break")
-        # the frozen copy of an assert must say what the assert says
         todo = [c for c in self.active if c["shared"]]
-        fres = self.runner.run("selfcheck-frozen", m.text, [(c["frozen"], c["extra"]) for c in todo])
-        diff += [f"{c['id']}: base UNSAT, frozen copy {r['r']}" + (f" ({r['msg']})" if r["msg"] else "")
-                 for c, r in zip(todo, fres) if r["r"] not in ("UNSAT",) + INCONCLUSIVE]
-        if any(r["r"] in INCONCLUSIVE for r in res + fres):
-            self.inconclusive.add("splitter self-check")
+        res = self.runner.run("selfcheck-frozen", self.m.text, [(c["frozen"], c["extra"]) for c in todo])
+        diff = [f"{c['id']}: base UNSAT, frozen copy {r['r']}" + (f" ({r['msg']})" if r["msg"] else "")
+                for c, r in zip(todo, res) if r["r"] not in ("UNSAT",) + INCONCLUSIVE]
+        if any(r["r"] in INCONCLUSIVE for r in res):
+            self.inconclusive.add("self-check")
         self.selfcheck = {"status": "failed" if diff else "ok", "differences": diff}
         self.phases.append("selfcheck")
 
@@ -1552,8 +731,7 @@ class Referee:
         form, extra = (c["frozen_formula"], c["formula_extra"]) if c["shared"] else (c["formula"], ())
         cmds = [(f"check {{ ({form}) implies ({t}) }} {c['scope']}".strip(), extra) for _, t in parts]
         for (cmd, _), (piece, without) in zip(cmds, pieces):
-            if m.tree:
-                m.tree.intend_implied(cmd, c["id"], piece, without, bool(c["shared"]))
+            m.tree.intend_implied(cmd, c["id"], piece, without, bool(c["shared"]))
         res = self.runner.run(f"implied-{c['id']}", self.core_text(gone, facts=False), cmds) if parts else []
         if any(r["r"] in INCONCLUSIVE for r in res):
             self.inconclusive.add(f"does {c['id']} imply its core")
@@ -1712,7 +890,7 @@ class Referee:
             e["used"] = False
 
         def text_ok(e, text):
-            return e["text"] is None or e["text"] == text
+            return e["text"] is None or e["text"] == squeeze(text)
 
         for cl in m.clauses:
             if cl["status"] not in ("dead", "inert", "uncompilable"):
@@ -1776,7 +954,10 @@ class Referee:
             "commands": [{k: c.get(k) for k in ("index", "id", "kind", "name", "label", "scope", "expect",
                                                "line", "base", "issues")} for c in m.cmds],
             "vacuity": self.vacuity,
-            "splitter_selfcheck": self.selfcheck,
+            "selfcheck": self.selfcheck,
+            "parser": {"schema": m.tree.doc["schema"], **m.tree.doc["alloy"],
+                       "unresolved_names": len(m.tree.doc["unresolved"])},
+            "tree_check": "ok",  # a file that fails it ends the run
             "asserts": [{
                 "id": c["id"], "line": c["line"], "base": c["base"], "no_facts": c.get("no_facts"),
                 "temporal": c["temporal"],
@@ -1855,7 +1036,7 @@ def markdown(rep):
     L = [f"# alloy-referee: {rep['model']}", "",
          f"Phases done: {', '.join(rep['phases_done'])}. Clauses: {len(rep['clauses'])}. "
          f"Findings: {len(rep['findings'])}. Inconclusive: {len(rep['inconclusive'])}. "
-         f"Splitter self-check: {rep['splitter_selfcheck']['status']}.", ""]
+         f"Self-check: {rep['selfcheck']['status']}.", ""]
     L += ["## Asserts", "", "| check | base | no facts | core (clauses) | transition in core | restating | implied back "
           "| critical | flags |", "|---|---|---|---|---|---|---|---|---|"]
     for a in rep["asserts"]:
@@ -1940,8 +1121,8 @@ def markdown(rep):
     vac = [s for s, r in rep["vacuity"].items() if r == "UNSAT"]
     if vac:
         L += ["", "The facts are unsatisfiable, so every check is vacuous, at: " + "; ".join(vac)]
-    if rep["splitter_selfcheck"]["differences"]:
-        L += ["", "## Splitter self-check FAILED", ""] + [f"- {d}" for d in rep["splitter_selfcheck"]["differences"]]
+    if rep["selfcheck"]["differences"]:
+        L += ["", "## Self-check FAILED", ""] + [f"- {d}" for d in rep["selfcheck"]["differences"]]
     if rep["inconclusive"]:
         L += ["", "## Inconclusive", ""] + [f"- {x}" for x in rep["inconclusive"]]
     for key, title in (("clauses", "Allowed clauses and predicates"), ("patterns", "Clauses allowed by pattern"),
@@ -1956,17 +1137,6 @@ def markdown(rep):
 
 
 # --------------------------------------------------------------------------- main
-
-
-def read_opens(text, src_root, seen):
-    """Fill seen: open path -> text of every locally opened module, in the order first met."""
-    for name in re.findall(r"^\s*(?:private\s+)?open\s+([A-Za-z0-9_/$]+)", text, re.M):
-        src = os.path.join(src_root, name + ".als")
-        if name not in seen and os.path.isfile(src):
-            with open(src) as f:
-                seen[name] = f.read()
-            read_opens(seen[name], src_root, seen)
-    return seen
 
 
 def write_opens(opened, dst_root):
@@ -1988,29 +1158,8 @@ def model_sha(text, opened):
     return hashlib.sha256((text + opened_sha(opened)).encode()).hexdigest()
 
 
-def read_model(path):
-    """The Inventory of a model file and the local modules it opens."""
-    try:
-        with open(path) as f:
-            text = f.read()
-        mod = re.search(r"^\s*module\s+([A-Za-z0-9_/$]+)", text, re.M)
-        prefix = os.path.dirname(mod.group(1)) if mod else ""
-        src_root = os.path.abspath(os.path.dirname(path))
-        for _ in [p for p in prefix.split("/") if p]:
-            src_root = os.path.dirname(src_root)
-        opened, libs = read_opens(text, src_root, {}), []
-        for lib in reversed(opened.values()):  # a module is met before those it opens
-            libs.append(Model(lib, tuple(libs)))
-        return Model(text, tuple(libs)).inventory(prefix, opened)
-    except OSError as e:
-        raise ToolError(str(e))
-    except ParseError as e:
-        raise ToolError(f"{path}: {e}")
-
-
-def read_tree(path, r):
-    """The Inventory of a model as Alloy's own parser reads it, through the reader.Reader r."""
-    import tree
+def read_model(path, r):
+    """The Inventory of a model and the local modules it opens, read through the reader.Reader r."""
     try:
         doc = r.read(path)
         if "error" in doc:
@@ -2027,8 +1176,6 @@ def read_tree(path, r):
 def tree_check(m, r):
     """A function for Runner.check: reads each generated file back and compares its tree with the
     intended one (treecheck.py).  A difference is an error of this tool."""
-    import tree
-    import treecheck
     checker, lock = treecheck.Checker(m.tree), threading.Lock()
 
     def check(path, edits, copies, commands):
@@ -2047,6 +1194,10 @@ def tree_check(m, r):
 ALLOW_KEYS = ({"id", "reason", "text"}, {"pattern", "reason"}, {"assert", "flag", "reason", "conjunct", "text"})
 
 
+def squeeze(text):
+    return "".join(text.split())
+
+
 def load_allow(path):
     """Entries of three kinds: {id[, text]}, {pattern}, {assert, flag[, conjunct[, text]]}, each with a reason."""
     if not path:
@@ -2054,6 +1205,15 @@ def load_allow(path):
     try:
         with open(path) as f:
             data = json.load(f)
+        if isinstance(data, dict):
+            if set(data) != {"version", "allow"} or str(data["version"]) != VERSION:
+                raise ValueError(f'expected {{"version": {VERSION}, "allow": [...]}}')
+            data = data["allow"]
+        elif moved := [e for e in data if isinstance(e, dict) and "text" not in e
+                       and ("#" in str(e.get("id")) or "conjunct" in e)]:
+            raise ValueError(f"a list without a version is from version 3 or older, and since version 4 clauses can be finer and "
+                             f"numbered differently. These entries could cover another clause now: {json.dumps(moved)}. Check them "
+                             f'and give each its "text", or write the file as {{"version": {VERSION}, "allow": [...]}}')
         for e in data:
             if not isinstance(e, dict) or not str(e.get("reason") or "").strip():
                 raise ValueError(f"every entry needs a non-empty 'reason': {e!r}")
@@ -2061,7 +1221,7 @@ def load_allow(path):
             if len(first) != 1 or not any(first[0] in ks and set(e) <= ks for ks in ALLOW_KEYS):
                 raise ValueError(f"an entry names one 'id', one 'pattern', or an 'assert' and its 'flag': {e!r}")
             e["label"] = str(e[first[0]])
-            e["text"] = None if e.get("text") is None else token_text(str(e["text"]))
+            e["text"] = None if e.get("text") is None else squeeze(str(e["text"]))
             if first == ["pattern"]:
                 e["re"] = re.compile(e["pattern"])
                 if e["re"].fullmatch("") or e["re"].fullmatch("no such clause"):
@@ -2071,7 +1231,7 @@ def load_allow(path):
                     raise ValueError(f"an 'assert' entry needs a 'flag': {e!r}")
                 e["label"] += (f"/{e['conjunct']}" if "conjunct" in e else "") + f": {e['flag']}"
         return data
-    except (OSError, ValueError, TypeError, re.error, ParseError) as e:
+    except (OSError, ValueError, TypeError, re.error) as e:
         raise ToolError(f"--allow {path}: {e}")
 
 
@@ -2096,7 +1256,6 @@ def main(argv=None):
     ap.add_argument("--max-core", type=int, default=3, help="flag cores of at most this many clauses")
     ap.add_argument("--allow", metavar="FILE", help="JSON list of accepted findings, each with a reason; see README.md")
     ap.add_argument("--quiet", action="store_true")
-    ap.add_argument("--reader", choices=("text", "tree"), default="text", help=argparse.SUPPRESS)  # for the tests
     args = ap.parse_args(argv)
     runner = parser = None
 
@@ -2123,32 +1282,23 @@ def main(argv=None):
         alloy, origin = find_alloy(args.alloy)
         if not alloy:
             raise ToolError("no Alloy CLI: pass --alloy, set $ALLOY or put `alloy` on PATH")
-        if args.reader == "tree":
-            import reader
-            try:
-                parser = reader.Reader(alloy=alloy)
-                m = read_tree(args.model, parser)
-            except reader.ReaderError as e:
-                raise ToolError(str(e))
-        else:
-            m = read_model(args.model)
+        parser = reader.Reader(alloy=alloy)
+        m = read_model(args.model, parser)
         allow = load_allow(args.allow)
         os.makedirs(args.out, exist_ok=True)
         runner = Runner(alloy, origin, args.out, args.timeout, m.prefix, args.heap_gb, log, args.solver,
                         opened_sha(m.opened))
-        if parser:
-            runner.check = tree_check(m, parser)
+        runner.check = tree_check(m, parser)
         write_opens(m.opened, os.path.join(args.out, "mutants"))
         log(f"{len(m.cmds)} commands, {len(m.clauses)} clauses in {len(m.bodies)} blocks")
         code, rep = Referee(m, args, runner, args.model, allow).run()
-        if runner.check:
-            log(f"{runner.check.checker.count} generated files read back in {runner.check.seconds:.1f}s, each as it was meant")
+        log(f"{runner.check.checker.count} generated files read back in {runner.check.seconds:.1f}s, each as it was meant")
         log(f"{runner.launched} Alloy runs; {len(rep['findings'])} findings, "
             f"{len(rep['inconclusive'])} inconclusive; report in {os.path.join(args.out, 'report.md')}")
         for x in rep["findings"]:
             print(x)
         return code
-    except ToolError as e:
+    except (ToolError, reader.ReaderError) as e:
         print(f"alloy-referee: error: {e}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

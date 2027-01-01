@@ -2,7 +2,7 @@
 rfc: "2027-01-01-referee-reads-models-through-alloys-parser"
 title: "The Alloy referee reads models through Alloy's own parser"
 status: draft
-implementation: not-started
+implementation: in-progress
 authors:
   - planner
 created: 2027-01-01
@@ -13,7 +13,7 @@ supersedes: []
 superseded_by: []
 blocked_on:
   - "Owner acceptance of this draft"
-  - "Owner decision: a JDK on machines that run the referee (unresolved question 1)"
+  - "Owner decisions: the unresolved questions, each with a recommendation"
 ---
 
 # RFC: The Alloy referee reads models through Alloy's own parser
@@ -84,11 +84,11 @@ A throwaway probe answered them (under "Evidence and tests").
 
 What a user of the referee notices:
 
-- **A new requirement.** The referee needs a Java 17 or later `java` that
-  can run a source file (a JDK), or any Java 17 runtime plus the compiled
-  program, and the path of the Alloy JAR. It finds the JAR beside the
-  launcher it already uses. Without these it exits 2 and names what is
-  missing.
+- **A new requirement.** The referee needs the path of the Alloy JAR and a
+  Java 17 or later runtime, and finds both beside the launcher it already
+  uses. It also needs `AlsTree.java` compiled once: by a JDK if the machine
+  has one, otherwise with `reader.py build --docker`. Without these it
+  exits 2 and names what is missing. No JDK is needed at run time.
 - **Finer clauses in three constructs.** Two formulas on one line, the
   operands of `;`, and the body of a `let` without a bar become clauses of
   their own, because Alloy's tree has them as separate conjuncts. Where
@@ -101,15 +101,18 @@ What a user of the referee notices:
 - **The model's own commands are left in place.** The referee no longer
   blanks them; it appends its commands and selects them with
   `alloy exec -c 'referee_cmd_*'`.
-- **Report.** `report.json` records the JAR's SHA-256, Alloy's bundle
-  version and the tree file's schema version. `splitter_selfcheck` becomes
-  `tree_check` (status and number of files checked). The tool `version`
-  becomes `"3"`.
+- **Report.** `report.json` records, under `parser`, the JAR's SHA-256,
+  Alloy's bundle version, the tree file's schema version and the number of
+  names Alloy did not resolve. `tree_check` is `"ok"` in every report,
+  because a failed check ends the run; the number of files goes to the log,
+  since it depends on what was cached. `splitter_selfcheck` becomes
+  `selfcheck`, with the frozen copies only. The tool `version` becomes
+  `"4"` (`"3"` was used by a fix on `main` before this landed).
 - **Exit codes** keep their meaning. Exit 2 now also covers a missing JVM,
   an unlisted JAR and a failed tree check.
 
 What does not change: the kill matrix, the cores, the conjunct analysis,
-the flags, the cache, the resource limits, and the rule that the referee
+the flags, the cache's key, the resource limits, and the rule that the referee
 uses nothing the model's author supplies besides the model text.
 
 ## Proof obligations
@@ -237,13 +240,16 @@ would agree with Alloy where its author tested it.
   `alloy version -f` of the launcher that runs the commands and refuses a
   mismatch: the tree must come from the JAR that solves.
 - *JVM.* `--java`, then `$JAVA_HOME/bin/java`, then `java` on `PATH`; it
-  must report version 17 or later.
+  must report version 17 or later. Then the runtime bundled with Alloy.
 - *The program.* One source file with no package and no dependency besides
-  the JDK and the Alloy JAR. With a JDK it is started as a source file
-  (`java -cp JAR AlsTree.java`), so there is no build step and no compiled
-  artefact to trust. Where only a runtime exists (a container image), the
-  image build compiles it with `javac` and sets `ALS_TREE_CLASSES` to the
-  class directory. Compiled classes are never committed.
+  the Alloy JAR. It is compiled once into a directory that is stamped with a
+  hash of the source and the JAR; a stale directory is refused. The `javac`
+  is that of a JDK at hand, or, on the explicit command
+  `reader.py build --docker`, that of a JDK image pinned by digest, without
+  network. `ALS_TREE_CLASSES` names a directory compiled elsewhere. Compiled
+  classes are never committed. At run time the runtime bundled with Alloy is
+  enough: it has no `java` command, so a launcher of 80 lines
+  (`jvm.py`, standard library `ctypes`) starts its `libjvm.so`.
 - *CI.* The referee has no CI job today. This adds one: a pinned JDK 17,
   the JAR fetched and checked against the pin, then the reader tests and
   the tests that need no solver. Solver tests stay a local run, as now.
@@ -253,10 +259,20 @@ would agree with Alloy where its author tested it.
   `AlsTree.java` at build time and `alloy-pin.json` is checked against the
   image's lock. Nothing here waits for that.
 
-Every member of Alloy's classes the probe used is public, so the program
-needs no reflection, with one exception: `Macro.params` is private. The
-parameter names of a `let` macro are read from the lexer tokens between
-the macro's name and its body.
+Almost every member the program uses is public and checked by `javac`.
+Four are private and reached by reflection, because no public member gives
+the same: `Macro.params` (the parameters of a `let` macro),
+`Macro.isPrivate`, `CompModule.old2fields` (the declarations of fields as
+written) and `CompModule.old2appendedfacts` (the facts after a signature as
+written).
+
+If Alloy renames one of them, the program still compiles and then stops on
+the first model that reaches the lookup, with `NoSuchFieldException`: exit 2,
+no tree, no number. If Alloy kept a name and changed its meaning, the
+program would misread in silence. The pin is the protection against both: a
+JAR whose hash is not in `alloy-pin.json` is refused, and an entry is added
+only after `tests/test_reader.py` reproduces the committed trees with that
+JAR. `--unpinned-alloy` gives that protection up.
 
 ### What Alloy's tree is, and is not
 
@@ -299,6 +315,8 @@ clause-sized nodes in the probe's corpus, the raw span was wrong for 158.
   positions, whose child is the implicit conjunction of the items.
 - Nested conjunctions are one flat list, including those written in
   brackets: `(a or b) and c` inside a block contributes two items.
+- `!=` is two of the lexer's tokens (`!` and `=`), and a qualified name such
+  as `a/b` is one.
 - `x not in y` is one comparison, across a line break. (Read in source:
   a filter between lexer and parser merges `not` or `!` with the comparison
   that follows, for `in`, `=`, `<`, `>`, `=<` and `>=`.)
@@ -328,10 +346,12 @@ The **extent** of a node is the character range that is its text. The
 program computes it from Alloy's span and Alloy's tokens:
 
 1. take the first and last token inside the span;
-2. while the brackets `( ) [ ] { }` among the tokens of the range are not
+2. where a call ends in empty brackets (`p[]`), include them: Alloy keeps no
+   child there, so its span stops at the name;
+3. while the brackets `( ) [ ] { }` among the tokens of the range are not
    balanced, extend the range by one token: to the right for an unclosed
    opening bracket, to the left for an unopened closing one;
-3. for an `ExprLet` whose preceding token is `let`, include it.
+4. for an `ExprLet` whose preceding token is `let`, include it.
 
 Synthetic nodes (the AFTER of a `;`, an inner `ExprLet`, the implicit
 conjunction of a block) get no extent. In the probe this rule gave a
@@ -374,9 +394,18 @@ the solver. The referee then requires:
 3. each frozen paragraph has the shape of its original with the frozen
    names renamed, each renamed site refers to a frozen copy, and every other
    site refers to what it referred to before;
-4. each appended command has the kind, the target and the parsed scope
-   (`overall`, `bitwidth`, `maxseq`, steps, and each signature's bounds and
-   `exactly`) of the command it re-issues.
+4. each appended command has the kind, the target, `expect` and the parsed
+   scope (`overall`, `bitwidth`, `maxseq`, steps, and each signature's bounds
+   and `exactly`) of the command it re-issues;
+5. the model's own commands are unchanged, and every opened file has the
+   hash it had.
+
+One exception: Alloy gives the names in a `let` macro's body a meaning only
+where the macro is used. In a file without the last use they refer to
+nothing, so there a missing reference is accepted; another one is not.
+
+So a mutant that does not compile is a tool error too. Before, it was the
+finding "unmeasured clause".
 
 A file that fails is a tool error: exit 2, naming the file and the node,
 and nothing is run. Requirement 4 is the first of the review's defects
@@ -407,18 +436,19 @@ document   = { schema, alloy: { bundle_version, git_sha, jar_sha256 },
                files: [file], paragraphs: [paragraph], commands: [command],
                targets: [target], unresolved: [{ file, at, n }],
                warnings: [{ file, line, column, message }] }
-           | { schema, error: { kind: "syntax" | "type", file, line, column, message } }
+           | { schema, error: { kind: "syntax" | "type" | "fatal", file, line, column, message } }
 
 file       = { path, role: "root" | "local" | "library", module, text_sha256,
                tokens: [[start, end]] }              # tokens for root and local files only
 
 paragraph  = { id, file, kind: "sig" | "sigfact" | "fact" | "pred" | "fun"
                              | "assert" | "macro" | "enum" | "open",
-               name, at, name_at,                    # name_at: the name in the declaration
-               private, params: [{ n, at }],         # pred, fun, macro
-               fields: [{ name, at, var }], var,     # sig
+               name, at, name_at,                    # name_at: the name, where at does not start with it
+               private, params: [{ n, at, bound }],  # pred, fun, macro (a macro's have no bound)
+               returns: node,                        # fun
+               fields: [{ name, at, var, bound }], var,   # sig; at is the field's name
                sig,                                  # sigfact: id of its signature
-               module, alias, opens,                 # open: opens is a file index
+               module, alias, opens,                 # open: opens is a file index; module of a file is null without a module line
                body: node }                          # fact, sigfact, pred, fun, assert, macro
 
 node       = { c,                                    # Alloy's class: "ExprQt", "ExprList", ...
@@ -430,7 +460,7 @@ node       = { c,                                    # Alloy's class: "ExprQt", 
                seq: true,                            # the AFTER that a `;` produced
                n,                                    # the name, on ExprVar
                to: [target index],                   # what the name refers to; more than one if ambiguous
-               v,                                    # the number, on a numeric constant
+               v, s,                                 # the number, or the string, on a constant
                decls: [{ names: [{ n, at }], disj, bound: node }],   # ExprQt
                let: { n, at },                       # ExprLet
                kids: [node] }
@@ -568,8 +598,8 @@ need extra code whose only purpose is to be coarser.
 ### On a machine without the JVM side
 
 The referee refuses: exit 2, with a message that names what was looked for
-and not found (`java` 17 or later able to run a source file, or
-`ALS_TREE_CLASSES`; the Alloy JAR) and how to provide each.
+and not found (a Java 17 runtime, the compiled reader, the Alloy JAR) and
+how to provide each.
 
 A fallback to the tokenizer with a loud label was weighed and is not
 recommended:
@@ -584,10 +614,9 @@ recommended:
 
 The cost of refusing is real and bounded. A machine that can run Alloy
 already holds a Java runtime, because every Alloy distribution bundles
-one; what may be missing is a `java` command with a compiler. A machine
-with only the packaged Alloy, like the one the probe ran on, needs a JDK
-installed once, or the container image. Today "no Alloy" is already exit 2
-with a message; "no JDK" joins it. The tokenizer stays in the repository's
+one, and the program runs on it; what may be missing is the compiled
+program, which one command provides. Today "no Alloy" is already exit 2
+with a message; "no compiled reader" joins it. The tokenizer stays in the repository's
 history, and until the deletion step it stays in the tree for the
 differential run only, never as a user option.
 
@@ -597,11 +626,17 @@ differential run only, never as a user option.
   entries there become stale and are reported as such, which is the existing
   behaviour for an edited paragraph. The `text` field of an entry guards
   against an entry silently moving to another clause.
-- Cache entries stay valid: the key is the mutant text, the opened files,
-  the command, the Alloy version and the solver. Since commands are no
-  longer blanked, mutant texts differ and the first run after the change
-  recomputes.
-- Adopters call `referee.py` with the same options. They need a JDK.
+- A cache of version 3 is refused with a message, not reused. Commands are no
+  longer blanked, so every mutant text differs and no old entry would match.
+- An `--allow` file now has the form `{"version": 4, "allow": [...]}`. A
+  plain list is still accepted when none of its entries can have moved to
+  another clause, that is when each one that names a clause number or a
+  conjunct also has a `text`; otherwise it is refused and the entries are
+  listed. Texts are compared without white space.
+- Restatement findings can increase, because two spellings of one formula now
+  count as the same.
+- Adopters call `referee.py` with the same options. They compile the
+  reader once, or let a JDK do it on first use.
 - Reverting is reverting the commits: nothing outside `tools/alloy-referee/`
   and one CI job is touched, and no file format outside that directory
   changes.
@@ -672,7 +707,9 @@ acceptance evidence.
    `old-coarse` (the old splitter kept one clause where the tree has
    several: `;`, bar-less `let`, two formulas on a line, `and` beside a
    looser operator), `old-name` (a reference the old reader resolved by
-   name and Alloy resolves otherwise), `old-wrong` (the old range fails the
+   name and Alloy resolves otherwise), `old-spelling` (two texts that the old
+   reader held apart and that are one tree, such as `implies` and `=>`, so
+   that only the normal form differs), `old-wrong` (the old range fails the
    tree check). A difference with no reason fails the step. There must be
    no clause the old splitter had and the tree lost.
 2. *Same measurements.* On the test corpus, `report.json` under the new
@@ -736,7 +773,7 @@ positions. That list is the checklist for step 1.
    *Files:* `referee.py`, `tree.py`, tests.
 5. **Switch and delete.** The tree is the only reader; the tokenizer, the
    splitter, the hidden option and the parenthesised run are removed;
-   version `"3"`; README "Limits" rewritten. *Evidence:* items 4 and 5;
+   version `"4"`; README "Limits" rewritten. *Evidence:* items 4 and 5;
    the full test suite with Alloy. *Files:* `referee.py` (about 780 lines
    deleted), `README.md`, tests.
 6. **Blind spots, one at a time,** each under its own issue with a test
@@ -765,8 +802,8 @@ changes.
 - **More rewriting in the grammar than the list above.** An unknown
   rewrite shows as a failed tree check, which stops the run: a refusal, not
   a wrong number.
-- **A JDK on every machine that runs the referee.** See unresolved
-  question 1.
+- **The reader must be compiled once on every machine that runs the
+  referee.** See unresolved questions 1 and 7.
 - **Licences and distribution.** Alloy's manifest and distribution state
   MIT; the repository's `LICENSE` file carries an Apache-2.0 text under a
   note that the code is currently MIT. The JAR bundles third-party code
@@ -785,8 +822,8 @@ changes.
   release JAR differ in bytes, and the `v6.2.0` tag is not the commit either
   names. The pin lists hashes; whether the two JARs' parser classes are
   identical was not checked.
-- **Start-up cost.** Running a source file compiles it at each start (one
-  to two seconds). The serving mode makes that once per referee run.
+- **Cost.** One JVM per referee run. Reading a generated file back and
+  comparing it takes 25 to 50 ms for a model of 100 to 400 clauses.
 
 ## Unresolved questions
 
@@ -794,30 +831,48 @@ For the owner:
 
 1. **A JDK on machines that run the referee,** or route B (no JDK, a
    third-party Python package, the packaged JVM loaded in process)?
-   Recommended: a JDK.
+   *Recommendation (not a decision; the owner decides):* neither. The
+   program runs on the runtime bundled with Alloy, and compiling it once
+   needs a JDK only for that moment (question 7). This keeps the referee
+   free of third-party packages and asks nobody to install a JDK.
 2. **Refuse without the JVM side,** as proposed, or keep the tokenizer as a
    labelled fallback for a period?
+   *Recommendation (not a decision; the owner decides):* refuse. Since
+   question 1 needs no JDK, a machine that can solve a model can also read
+   it, and a fallback would keep 940 lines for no one.
 3. **An unlisted Alloy JAR** is refused unless `--unpinned-alloy` is given.
    Or is recording its hash enough?
+   *Recommendation (not a decision; the owner decides):* refuse. Four members
+   are reached by reflection, and only the pin with its tests says that they
+   still mean the same. A recorded hash is read after the numbers were used.
 4. **Step 5 makes the inventory finer** in three constructs and so changes
    some clause ids. Accept that with the swap, or hold the old boundaries
    there for one release?
+   *Recommendation (not a decision; the owner decides):* accept it. It
+   concerned 7 of 2,799 clauses on 49 models. An allow file that could now
+   cover another clause is refused, so nothing moves in silence.
 5. **Which blind spots to open after the swap, and are locally opened
    modules part of the model under test?**
+   *Recommendation (not a decision; the owner decides):* yes, they are part
+   of it: a fact in an opened file supports the asserts as much as one in
+   the root file, and moving a fact there should not hide it. Order: opened
+   modules, then both branches of `=> … else`, then facts of signatures in
+   the semantic test, then overloads. Leave macros, `fun` bodies and
+   operands of `or` until a model needs them.
 6. **Milestone.** This issue sits with #283 to #286. If those are dropped,
    it needs another home.
+   *Recommendation (not a decision; the owner decides):* detach it from them
+   now. Nothing here waits for them, and the work is done without them.
 7. **How does a user without a JDK get the compiled reader?** Found while
-   implementing step 2: the runtime bundled with Alloy can run the program
-   although it has no `java` command (a small `ctypes` launcher starts its
-   `libjvm.so`), so only the compiler is missing. The choices are to
+   implementing step 2: only the compiler is missing. The choices are to
    compile once in a JDK container pinned by digest, on an explicit
    command; to publish the classes with each release, with a checksum and
    the JAR hash they were built for; to commit them; or to require a JDK.
-   Recommended: the container command, which is what step 2 implements
-   (`reader.py build --docker`), with `$ALS_TREE_CLASSES` for classes built
-   elsewhere. It adds no artefact that must be trusted. Publish classes
-   only if users without both a JDK and Docker turn up. If accepted,
-   question 1 needs no JDK on machines that have Docker.
+   *Recommendation (not a decision; the owner decides):* the container
+   command, which is what step 2 implements (`reader.py build --docker`),
+   with `$ALS_TREE_CLASSES` for classes built elsewhere. It adds no artefact
+   that must be trusted. Publish classes only if users without both a JDK
+   and Docker turn up.
 
 For the implementer, to settle in step 2: whether the committed inventory
 files are enough or full tree files are needed for more models; the exact
@@ -828,3 +883,8 @@ wording of the serving protocol.
 - 2027-01-01: drafted after the review of the referee and the owner's
   decision to borrow Alloy's parser. Probe run the same day against the
   Alloy 6.2.0 Linux package; its scripts were not committed.
+- 2027-01-01: amended while steps 2 to 5 were implemented. No JDK at run
+  time; four private members by reflection; fields added to the tree file;
+  empty brackets in the extent rule; the reason `old-spelling`; version
+  `"4"`; more compared in the tree check; refused caches and allow files.
+  Recommendations written beside each open question. Status unchanged.

@@ -1,5 +1,5 @@
 -- `;` binds looser than every other operator: `a ; b and c` is `a ; (b and c)`, and
--- `all x: S | p ; q` is `(all x: S | p) ; q`. Each `;` formula is one transition clause.
+-- `all x: S | p ; q` is `(all x: S | p) ; q`. Each operand is a clause.
 sig Node {}
 one sig W { var x: set Node, var y: set Node }
 

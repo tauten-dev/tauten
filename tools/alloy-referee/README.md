@@ -2,12 +2,14 @@
 
 Measures whether the `check` commands of an Alloy 6 model test anything.
 
-The referee reads one `.als` file (and the local modules it `open`s), splits its facts and
-predicates into clauses with its own tokenizer, generates every mutant itself and runs the
-Alloy CLI on them. It uses nothing else the model's author supplies: no hand-written
-mutants, no calibration scripts, no sibling files.
+The referee reads one `.als` file (and the local modules it `open`s) with Alloy's own parser,
+splits its facts and predicates into clauses, generates every mutant itself, checks that Alloy
+reads each one as it was meant, and runs the Alloy CLI on them. It uses nothing else the model's
+author supplies: no hand-written mutants, no calibration scripts, no sibling files.
 
-Python 3.10+, standard library only. Needs the Alloy 6 command-line launcher.
+Python 3.10+, standard library only. Needs the Alloy 6 command-line launcher, and a small Java
+program that is compiled once: with a JDK 17 this happens by itself, without one run
+`python3 reader.py build --docker` ([details](#reading-a-model-with-alloys-own-parser)).
 
 Status in tauten: a measurement aid, outside the proved kernel. Its flags are evidence
 for a reviewer, not verdicts. No gate calls this tool. It is the reference measurement for a
@@ -20,23 +22,22 @@ python3 referee.py MODEL.als --out DIR
         [--only-assert NAME] [--only-clause REGEX]
         [--skip-core] [--skip-kill] [--skip-conjuncts] [--skip-semantic] [--skip-selfcheck]
         [--max-core N] [--allow FILE] [--allow-tmpfs] [--quiet]
-python3 tests/run_tests.py [--alloy PATH] [--no-alloy] [--reader text|tree]
-python3 tests/compare_reports.py OLD NEW MODEL.als... [--new-reader tree]
+python3 tests/run_tests.py [--alloy PATH] [--no-alloy]
+python3 tests/compare_reports.py OLD NEW MODEL.als...
 python3 reader.py read MODEL.als... [--pretty]
 python3 reader.py build [--docker] [--to DIR]
 python3 tests/test_reader.py [--java PATH] [--update]
-python3 tests/test_tree.py [--java PATH]
+python3 tests/test_tree.py [--java PATH] [--update]
 python3 tests/test_treecheck.py [--java PATH]
 python3 tests/check_trees.py MODEL.als... [--out DIR] [--seeds N]
-python3 tests/compare_readers.py [LABEL=]MODEL.als... [--table FILE]
 ```
 
-Reading the model and measuring it are separate. `Model` (the tokenizer and splitter) turns the
-text into one `Inventory`: strings, numbers, sets of names and character offsets, no tokens. The
-runner, the measurements and the report read only that. `tests/compare_reports.py` runs two
-versions of `referee.py` (files or git revisions) with a stand-in for the solver and compares
-every generated file, every request and every report byte by byte; use it for a change that must
-not alter a result.
+Reading the model and measuring it are separate. `tree.py` turns what Alloy's parser says into one
+`Inventory`: strings, numbers, sets of names and character offsets. The runner, the measurements
+and the report read only that. `tests/inventories.txt` has the clauses of every test model.
+`tests/compare_reports.py` runs two versions of `referee.py` (files or git revisions) with a
+stand-in for the solver and compares every generated file, every request and every report byte by
+byte; use it for a change that must not alter a result.
 
 The Alloy binary is `--alloy`, then `$ALLOY`, then `alloy-capped` next to `referee.py`, then
 `alloy` on `PATH`; the start-up log names the choice and says whether a cgroup cap is in
@@ -104,14 +105,13 @@ compile is an error (exit 2). For each scope used by a check, `run {}` is added:
 UNSAT the facts have no instance at that scope and every check there is vacuous.
 
 **Clause inventory.** A clause is a conjunct of a `fact`, of a sig-appended fact or of a
-`pred` body: formulas on separate lines of a block, and operands of `and`/`&&`. The
-splitter enters the bodies of `all`, `some` and `let`, the consequent of an implication,
+`pred` body: the formulas of a block, and operands of `and`, `&&` and `;`. The
+referee enters the bodies of `all`, `some` and `let`, the consequent of an implication,
 unary temporal operators, parentheses and nested blocks, so a guard line inside
 `all x | { ... }` is its own clause. `assert` bodies, `fun` bodies and command blocks are
-not clauses. A formula with the sequence operator `;` is one clause, because `;` binds
-looser than everything else, even a quantifier before it (`all x: S | p ; q` is
-`(all x: S | p) ; q`). `tests/models/precedence.als` records such readings as commands that
-Alloy decides. The id is `Paragraph#N` (N counts clauses in source order inside the
+not clauses. What the operands are is Alloy's answer: `all x: S | p ; q` is
+`(all x: S | p) ; q`, two clauses. `tests/models/precedence.als` records such readings as
+commands that Alloy decides. The id is `Paragraph#N` (N counts clauses in source order inside the
 paragraph; an anonymous fact is `fact@L<line>`, a sig-appended fact `sig:<Name>`, a
 second predicate of the same name `Name@L<line>`), with a line span. Each clause has a `role`:
 
@@ -120,8 +120,8 @@ second predicate of the same name `Name@L<line>`), with a line span. Each clause
 - `run-only`: in a predicate only `run` commands reach;
 - `unused`: in a predicate nothing reaches.
 
-and a `kind`: `transition` (mentions `'`, `after` or `;`, calls a predicate that does, or sits
-in one), `temporal` (another temporal operator) or `static`.
+and a `kind`: `transition` (mentions `'` or `after`, stands after a `;`, calls a predicate that
+speaks of the next state, or sits in one), `temporal` (another temporal operator) or `static`.
 
 **Kill matrix.** For each mechanism or property clause, one mutant with the clause
 replaced by `(no none)` (true), run against every check the clause can influence. `kills`
@@ -186,7 +186,7 @@ some values of the bound variable only, which neither constant shows. A core is 
 always minimal.
 
 **Assert conjuncts.** A restated conjunct hides inside an assert whose other conjuncts
-need many clauses. So each assert body is split into conjuncts with the clause splitter,
+need many clauses. So each assert body is split into conjuncts in the same way,
 entering only what distributes over `and` (`all`, `let`, the consequent of an implication,
 `always`, `after`, `before`, `historically`), and each piece is wrapped back in its
 quantifiers and guards. Every conjunct is checked as its own command at the scope of the
@@ -215,10 +215,10 @@ and transitively, and which of them the facts also reach. Reported as the note
 **Command sanity.** A `run` that is UNSAT, a result that contradicts `expect`, a check
 with a counterexample and no `expect 1`, a scope of `0`.
 
-**Self-check.** One mutant with every clause wrapped in parentheses. It must compile and
-reproduce the base results; otherwise a split was wrong. And the frozen copy of each assert
-that has one must hold in the unchanged model. If either fails, or a conjunct of a holding
-assert does not hold, the tool stops there and exits 2.
+**Self-check.** Before each run, [the tree check](#the-tree-check) compares the generated file with
+what was meant. In addition the frozen copy of each assert that has one must hold in the unchanged
+model. If either fails, or a conjunct of a holding assert does not hold, the tool stops there and
+exits 2.
 
 ## Reading the report
 
@@ -263,12 +263,8 @@ stays a finding, to be justified with `--allow`, even when no clause is marked a
 
 `reader.py` prints what Alloy's lexer, parser and type checker make of a model, as one JSON
 document: the *tree file*. `AlsTree.java` writes it; it calls the classes inside the Alloy JAR,
-serialises their structures and decides nothing about clauses. `tree.py` builds the referee's
-`Inventory` from it. **The referee does not use either by default yet**; the hidden option
-`--reader tree` selects them for the tests. `tests/reader-differences.md` lists every difference
-between the two inventories on the test models and on the real models of eight repositories, each
-with its reason; `tests/compare_readers.py` computes it and fails on one it cannot explain. The design, and the steps that remain, are in
-`docs/rfcs/2027-01-01-referee-reads-models-through-alloys-parser.md`.
+serialises their structures and decides nothing about clauses; that is the work of `tree.py`.
+The design is in `docs/rfcs/2027-01-01-referee-reads-models-through-alloys-parser.md`.
 
 What it needs, and where it looks:
 
@@ -346,7 +342,7 @@ becomes `next`). Treat such a name as unknown.
 
 ### The tree check
 
-With the tree reader, every file that the referee writes for Alloy (a mutant, a core, the model
+Every file that the referee writes for Alloy (a mutant, a core, the model
 without facts, the frozen copies and the appended commands) is read back by Alloy's parser before
 it is solved, and its tree is compared with what the referee meant. `treecheck.py` states the
 intention in nodes of the model's own tree: this clause is the constant `(no none)`, this paragraph
@@ -361,28 +357,55 @@ caught. `tests/check_trees.py MODEL.als...` runs the check on every file generat
 the solver replaced, and prints the time it takes: 10 ms a file for a toy model, 25 to 50 ms for a
 model of 100 to 400 clauses.
 
+## From version 3 to version 4
+
+Version 4 reads models through Alloy's parser; version 3 had a tokenizer. What changes for a user:
+
+- **Clauses can be finer**, and then the numbers after them in the same paragraph move: at `;`, in
+  a `let` without a bar, and for two formulas on one line.
+- **Restatement findings can increase.** Two formulas now count as the same when Alloy reads the same
+  tree: `implies` and `=>`, `s.held` and `held[s]`, `next[s]` and `this/next[s]`, an `else` with and
+  without braces. An assert that copies a clause in another spelling was missed before.
+- **A name is what Alloy says it is.** A field that shares its name with a predicate is no longer
+  read as a call of it.
+- **A cache of version 3 is refused** (exit 2): the generated files differ. Delete it or use another
+  `--out`. An `--allow` file without a version may be refused, as described below.
+- In `report.json`, `version` is `"4"`, `splitter_selfcheck` is now `selfcheck`, and `parser` (the
+  Alloy JAR that read the model) and `tree_check` are new.
+
+`tests/reader-differences.md` lists every difference between the two versions on 49 models.
+
 ## Exit codes
 
 - `0`: no findings, or every one is allowed with a reason. This means no flag was found, not that
   the asserts test anything.
 - `1`: findings exist; they are printed one per line on stdout.
-- `2`: tool or parse error, the model does not compile, or the self-check failed.
+- `2`: tool or parse error, the model does not compile, a part of the parser is missing or
+  unlisted, the tree check or the self-check failed, or the cache or the `--allow` file is from
+  another version.
 - `3`: something was inconclusive (a timeout, or an Alloy process that died). This wins
   over 1: findings may be listed, but the run is not complete.
 
-`--allow FILE` takes a JSON list of findings that are accepted. Every entry has a mandatory
-`reason`, and is one of:
+`--allow FILE` takes the findings that are accepted. Every entry has a mandatory `reason`, and is
+one of:
 
 ```json
-[{"id": "Enter#1", "text": "World.pc[p] = Idle", "reason": "..."},
+{"version": 4, "allow": [
+ {"id": "Enter#1", "text": "World.pc[p] = Idle", "reason": "..."},
  {"id": "ScenarioPredicate", "reason": "..."},
  {"pattern": "World \\. lastStep ' = \\w+", "reason": "trace label, read by the run commands"},
  {"assert": "Mutex", "flag": "core-size<=3", "reason": "..."},
- {"assert": "Mutex", "conjunct": 2, "flag": "conjunct-core-size<=3", "reason": "..."}]
+ {"assert": "Mutex", "conjunct": 2, "flag": "conjunct-core-size<=3", "reason": "..."}
+]}
 ```
 
+The version is that of the report. A plain list, as versions up to 3 took, is accepted when none of
+its entries can have moved to another clause, that is when every entry with a clause number
+(`Enter#1`) or a `conjunct` has a `text`. Otherwise it is refused, and the message lists the entries.
+
+
 - `id`: a clause, or an unused or run-only predicate. `text`, if given,
-  must match the clause, so an entry does not silently move to another clause when the
+  must match the clause (white space is ignored), so an entry does not silently move to another clause when the
   paragraph is edited.
 - `pattern`: a Python regular expression for the whole text of a dead, inert or unmeasured
   clause, as the report prints it (tokens separated by single spaces). A pattern that
@@ -455,31 +478,24 @@ What deletion cannot see:
   whole assert; only the conjunct analysis finds the restated part, if it is a conjunct.
 - **Opened local modules.** Their text is part of every run, but their clauses are not
   deleted or listed, and their facts stay in the no-facts runs.
-- **Guards inside coarse clauses.** A dead guard in a clause the splitter keeps whole (see
+- **Guards inside coarse clauses.** A dead guard in a clause that is kept whole (see
   below) is hidden by its neighbours: the clause as a whole is critical.
 
 Other limits:
 
-- The splitter is a tokenizer with bracket matching, not an Alloy parser. Where grouping
-  is unclear it keeps a coarser clause: `and` next to `or`, `implies`, `iff`, `else` or a
-  binary temporal operator, and anything next to `;`, is not split; `implies ... else`,
-  `no`, `one`, `lone` and `not` bodies are not entered, nor is a `let` body without a bar;
-  two formulas on one line without `and` stay one clause, which the self-check then
-  refuses (exit 2, naming the line);
-  quantifier declarations that contain braces are not entered.
+- `or`, `<=>`, `not`, `no`, `one`, `lone`, binary temporal operators and `implies ... else` are
+  not entered: what stands under them is one clause.
 - An assert conjunct under `some`, `eventually` or `once` is not split further, and a
   conjunct core of size at most N is flagged even when the conjunct is a narrow lemma.
-- `alpha-equivalent` compares texts after numbering bound names; of operands it reorders
-  only the sides of a single `=` or `!=`. A reworded copy is caught by the semantic test.
+- `alpha-equivalent` compares trees after numbering bound names; of operands it reorders
+  only the sides of `=` and `!=`. A reworded copy is caught by the semantic test.
 - Deleting a conjunct under `some x | ...` leaves `some x`; deleting every clause of a
   block leaves the enclosing quantifier or guard in place.
 - Guards (antecedents of implications), signature declarations, field multiplicities and
   `fun` bodies are not mutated. Only deletion and falsification are applied; there is no
   operator or constant mutation.
-- References are resolved by name and scope, not by type. Bound variables, declarations and
-  names of other modules (`ord/next`) are told apart, but where a field and a predicate
-  share a name, every use counts as a possible call, and overloaded predicates count as
-  one. The predicate can then look used, or shared with the assert, when it is not.
+- References are resolved by Alloy, with types, so a field and a predicate of one name are told
+  apart. Overloaded predicates still count as one in the reference graph and in the frozen copies.
 - Top-level `let` macros are followed for reachability but their bodies are not split, and
   a macro or function shared by the facts and the assert is not marked as restating.
 - A module declared with a path (`module a/b/C`) is written under `mutants/a/b/`, and

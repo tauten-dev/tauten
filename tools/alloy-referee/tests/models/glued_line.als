@@ -1,5 +1,5 @@
--- Two formulas on one line without `and`: the splitter keeps them as one clause, which
--- cannot be put in brackets. The self-check must stop the run there.
+-- Two formulas on one line without `and`: Alloy reads two, and so must the referee.
+-- `some B` is dead, which a clause `some A some B` would hide.
 sig A, B {}
 fact F { some A some B }
 assert T { some A }

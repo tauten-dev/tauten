@@ -53,7 +53,7 @@ def main():
             return path
 
         write("lib/rule.als", RULE)
-        m = referee.read_tree(write("m.als", MODEL), r)
+        m = referee.read_model(write("m.als", MODEL), r)
         check, by = referee.tree_check(m, r), {cl["text"]: cl for cl in m.clauses}
         a = next(c for c in m.cmds if c["id"] == "A")
         count, failures = [0, 0], []
@@ -90,7 +90,7 @@ def main():
 
         # a name in a macro's body has a meaning only where the macro is used, but never another one
         text = "sig A { r: set A }\nlet good = { no a: A | a in a.r }\nfact F { good }\nassert T { no A }\ncheck T for 2\n"
-        n = referee.read_tree(write("n.als", text), r)
+        n = referee.read_model(write("n.als", text), r)
         checks, run = (check, referee.tree_check(n, r)), n.cmds[0]["plain"]
         for what, want, body in (("the last use of a macro gone", None, n.mutate(n.no_facts_repl())),
                                  ("a macro with another body", "ALL", n.mutate(n.no_facts_repl()).replace("no a: A", "all a: A"))):

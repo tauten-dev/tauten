@@ -55,12 +55,10 @@ jobs:
         run: |
           rm -r build
           JAVA_HOME="$JAVA_HOME_17_X64" python3 tests/test_reader.py
-      - name: Referee tests that need no solver
+      - name: Referee tests that solve nothing
         run: python3 tests/run_tests.py --no-alloy
-      - name: The inventory from the tree, against the one from the tokenizer
-        run: |
-          python3 tests/test_tree.py
-          python3 tests/compare_readers.py tests/models/*.als tests/models/lib/*.als ../../models/relational/*.als ../../models/relational/mutants/*.als
+      - name: The inventory from the tree
+        run: python3 tests/test_tree.py
       - name: The tree check, on planted faults and on every file generated for the models here
         run: |
           python3 tests/test_treecheck.py

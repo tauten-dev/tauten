@@ -1,4 +1,4 @@
--- Input for the clause splitter; Alloy runs only its commands, to compare the results.
+-- One of each way that conjuncts can be written; see inventories.txt for the clauses.
 sig A { f: set A, g: lone A } {
   some f
   g != this
