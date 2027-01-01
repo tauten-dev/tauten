@@ -98,6 +98,7 @@ pred again[r, q: Run] {
   r.on = q.on and no r.errs and concluded[plan[r], r.records] and agree[r.records]
   some j: plan[r] | j.task.purpose = Fresh and some j.(r.records) & Refuted
   all j: plan[r] | some j.(r.records) & Refuted implies j.task.purpose = Fresh
+  all j: plan[q] | j.(q.records) in Held
   q in Good
   some b: Run | ancestor[b, q] and zero[b, q]
   some e: Release | e.rests = q and some e.last and zero[e.last.rests, q]
@@ -137,3 +138,6 @@ assert B_counted_if_a_base_had_it { all q, g: Run, k: Claim |
 check A_shown_for_all_is_true for 4 but 2 Commit, 2 Run, 0 Release
 check B_counted_against_the_red_commit for 4 but 2 Commit, 2 Run, 0 Release
 check B_counted_if_a_base_had_it for 4 but 2 Commit, 2 Run, 0 Release
+/* Which ways lie between the two runs of one commit: these two, and with another draw both. */
+assert A_ways_are_two { Sure.on = Assumption implies all disj r, q: Run | again[r, q] implies ways[r, q] = RefutationGone + RecordAdded }
+check A_ways_are_two for 4 but 3 Commit, 3 Run, 2 Release

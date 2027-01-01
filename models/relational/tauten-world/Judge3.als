@@ -53,6 +53,7 @@ abstract sig Purpose {} one sig Evidence, Fresh extends Purpose {}
 sig Draw {}
 sig Task { engine: one Base, purpose: one Purpose }      // issuer and configuration are the atom
 sig Job { claim: one Claim, task: one Task, draw: one Draw }
+fact Fresh_samples { engine.Base & purpose.Fresh in engine.Sampler }   // page 12.1: new samples
 fact Canonical_Job { all disj a, b: Job | a.claim != b.claim or a.task != b.task or a.draw != b.draw }
 
 /* `refutes`, `Sat`, `Green` (P06Verdict, `judge_spec`: the judge is this). `R` holds the admitted records. */
