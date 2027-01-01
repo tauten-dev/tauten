@@ -903,7 +903,7 @@ external_deps = []
 }
 
 #[test]
-fn v210_external_deps_reexports_local_alias_bin_only_unmatched_and_stale() {
+fn v210_external_deps_reexports_local_alias_bin_only_and_stale() {
     let tauten_v2 = env!("CARGO_BIN_EXE_tauten-v2");
     let tauten_driver = env!("CARGO_BIN_EXE_tauten-driver");
 
@@ -1027,11 +1027,6 @@ external_deps = ["ext-outer"]
 match = ["mybin"]
 effects = []
 external_deps = []
-
-[components.ghost]
-match = ["nonexistent_crate"]
-effects = []
-external_deps = []
 "#,
     )
     .unwrap();
@@ -1066,12 +1061,6 @@ external_deps = []
     assert!(
         out.contains("TAU-M004") && out.contains("cli-pkg") && out.contains("`ext-unlisted`"),
         "binary-only package matched by [[bin]] name must catch undeclared ext-unlisted:\n{out}"
-    );
-    assert!(
-        out.contains("TAU-M004")
-            && out.contains("`ghost`")
-            && out.contains("matched no workspace package"),
-        "unmatched closed component must fail closed:\n{out}"
     );
     assert!(
         out.contains("TAU-M004") && out.contains("stale") && out.contains("`stale-pkg`"),

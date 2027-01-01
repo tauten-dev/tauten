@@ -2,19 +2,22 @@
 //! protocol checks, startup boundaries, persisted shapes, and module cycles.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
+use serde::de::{MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
 use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
 
 /// Top-level `tauten.v2.toml` configuration.
 ///
-/// Every section is optional so zero-config `tauten-v2 audit`, `modules`, and
-/// `effects` work immediately on any existing Rust workspace.
+/// Every section is optional; an unknown key anywhere is an error, because it
+/// would otherwise switch off the rule that the key was meant to configure.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct V2Config {
     pub components: BTreeMap<String, ComponentConfig>,
     pub dependencies_policy: DependenciesPolicyConfig,
@@ -30,7 +33,7 @@ pub struct V2Config {
 
 /// Workspace-wide third-party dependency policy (`[dependencies_policy]`, `#262`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct DependenciesPolicyConfig {
     /// Cargo package names forbidden anywhere in the resolved workspace
     /// dependency graph (direct or transitive, normal or build dependencies).
@@ -40,7 +43,7 @@ pub struct DependenciesPolicyConfig {
 
 /// Configuration for `cargo tauten proofs extract` (`[proofs]`, `#263`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ProofsConfig {
     /// Relative path to the proof kernel crate (e.g. `"crates/gripsack-kernel"`).
     #[serde(rename = "crate", default, skip_serializing_if = "Option::is_none")]
@@ -69,7 +72,7 @@ impl Default for ProofsConfig {
 
 /// Configuration for custom external-crate effect classification (`[effects.extern]`, `#256`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct EffectsConfig {
     /// Map of callee path pattern (e.g. `"rusqlite::**"`, `"rusqlite::types::**"`,
     /// `"rusqlite::Connection::open*"`) to allowed/classified effect rule.
@@ -79,15 +82,38 @@ pub struct EffectsConfig {
 
 /// One `[effects.extern]` entry: either a concise effect list (`["fs.read", "fs.write"]`)
 /// or a detailed table (`{ effects = [...], ambient = true, suggest = "..." }`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum ExternEffectRule {
     Effects(Vec<String>),
     Detailed(ExternEffectDetail),
 }
 
+/// Written by hand because the derived form of an untagged enum does not say
+/// which key it did not know.
+impl<'de> Deserialize<'de> for ExternEffectRule {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Form;
+        impl<'de> Visitor<'de> for Form {
+            type Value = ExternEffectRule;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a list of effects or a table with `effects`")
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+                Deserialize::deserialize(SeqAccessDeserializer::new(seq))
+                    .map(ExternEffectRule::Effects)
+            }
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                Deserialize::deserialize(MapAccessDeserializer::new(map))
+                    .map(ExternEffectRule::Detailed)
+            }
+        }
+        d.deserialize_any(Form)
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ExternEffectDetail {
     pub effects: Vec<String>,
     pub ambient: bool,
@@ -120,7 +146,7 @@ impl ExternEffectRule {
 
 /// Configuration for `cargo tauten advise` audited acceptances (`#254`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct AdviseConfig {
     /// Audited deliberate exceptions keyed by advise target (e.g.
     /// `crate::TypeName` or `crate::module`), recording the rule ID and reason.
@@ -130,6 +156,7 @@ pub struct AdviseConfig {
 
 /// One audited `[advise.accepted."<target>"]` entry (`#254`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AcceptedAdviseEntry {
     /// Advisory rule ID (e.g. `ADV-STAMPED`, `ADV-REFINED`, `ADV-POOL`, `ADV-PURE-LEAN`).
     pub rule: String,
@@ -139,7 +166,7 @@ pub struct AcceptedAdviseEntry {
 
 /// A named architectural component matching crates or intra-crate module paths.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ComponentConfig {
     /// Patterns matching crate or module paths (`my_crate`, `my_crate::storage`,
     /// `my_crate::storage::*`, `my_crate::storage::**`). Hyphens are normalized
@@ -181,7 +208,7 @@ pub struct ComponentConfig {
 
 /// Configuration for Sovel MIR protocol checks (`#213`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ProtocolConfig {
     /// Additional canonical ADT paths requiring linear completion (`TAU-R006`).
     pub must_finish: Vec<String>,
@@ -206,7 +233,7 @@ impl Default for ProtocolConfig {
 
 /// Configuration for narrow startup boundary and anti-forging (`#214`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct StartupConfig {
     /// Enforce that capability minting occurs only inside `#[tauten::startup]`
     /// or `entry` items (`TAU-S050`). Automatically enabled if any `entry` or
@@ -241,7 +268,7 @@ impl Default for StartupConfig {
 /// Configuration for transitive persisted shape locks (`#140`) and MIR
 /// serialization boundary annotation enforcement (`TAU-P002`, `#244`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct PersistedConfig {
     /// Canonical ADT paths declared persisted (in addition to `#[tauten::persisted]`).
     pub types: Vec<String>,
@@ -274,7 +301,7 @@ impl Default for PersistedConfig {
 
 /// Configuration for intra-crate module cycles & boundary ratchets (`#193`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ModulesConfig {
     /// Heuristic warning threshold: crate non-test lines above which a large
     /// cycle emits `TAU-M001` warning (never an error).
@@ -301,9 +328,9 @@ impl Default for ModulesConfig {
 /// Configuration for compiler-native HIR/MIR structural health & complexity checks (`#240`).
 ///
 /// All numeric thresholds default to `None` and `deny_panics` defaults to `false`
-/// so zero-config `cargo tauten check` stays 100% backwards-compatible.
+/// so structural checks apply only where the configuration asks for them.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct StructureConfig {
     /// Emit `Severity::Warning` (`heuristic`) instead of `Severity::Error` (`compiler-mir`).
     pub warn_only: bool,
@@ -365,7 +392,7 @@ impl Default for StructureConfig {
 
 /// Shrink-only structural health ratchet baseline (`#240`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct StructureRatchet {
     /// Per-function/method max allowed cognitive complexity (`TAU-C001`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -386,7 +413,7 @@ pub struct StructureRatchet {
 
 /// Per-ADT shrink-only surface budget override (`TAU-C004`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct AdtRatchetEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fields: Option<u32>,
@@ -516,21 +543,34 @@ impl StructureRatchet {
 
 impl V2Config {
     /// Load `tauten.v2.toml` from `path`.
+    ///
+    /// A file without a single setting is an error: it is one that was never
+    /// written, or was emptied, and would check next to nothing.
     pub fn load_file(path: &Path) -> io::Result<Self> {
+        fn sets_something(table: &toml::Table) -> bool {
+            table.values().any(|value| match value {
+                toml::Value::Table(table) => sets_something(table),
+                _ => true,
+            })
+        }
+        let invalid = |e| io::Error::new(io::ErrorKind::InvalidData, e);
         let text = fs::read_to_string(path)?;
-        toml::from_str(&text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+        let config = toml::from_str(&text).map_err(invalid)?;
+        if !sets_something(&toml::from_str(&text).map_err(invalid)?) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "it sets nothing; to use the default policy, remove the file and pass `--no-config`",
+            ));
+        }
+        Ok(config)
     }
 
-    /// Load `tauten.v2.toml` (or fallback `tauten.toml`) from `repo_root` if present,
-    /// otherwise return defaults.
-    pub fn load_or_default(repo_root: &Path) -> io::Result<Self> {
-        for name in ["tauten.v2.toml", "tauten.toml"] {
-            let candidate = repo_root.join(name);
-            if candidate.is_file() {
-                return Self::load_file(&candidate);
-            }
-        }
-        Ok(Self::default())
+    /// The configuration file of a workspace: `tauten.v2.toml`, or else `tauten.toml`.
+    pub fn find(workspace_root: &Path) -> Option<PathBuf> {
+        ["tauten.v2.toml", "tauten.toml"]
+            .map(|name| workspace_root.join(name))
+            .into_iter()
+            .find(|path| path.is_file())
     }
 
     /// Resolve which declared component owns `module_path`, picking the most

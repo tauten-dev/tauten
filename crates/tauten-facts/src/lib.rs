@@ -5,26 +5,56 @@
 //! files on stable Rust.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+mod identity;
+mod run;
+pub use identity::{CrateId, DefKey, DefRef, DefRefKind, Reference, Target};
+pub use run::{
+    Input, TAUTEN_VERSION, Unit, cached_file, describe_target, discard_unusable, load_dir,
+    load_run, lock_dir, record_run,
+};
+
 /// Current schema version of `.facts.json`.
-pub const FORMAT_VERSION: u32 = 3;
+///
+/// 4: definitions and references carry a structural [`DefKey`]; printed paths
+/// are for messages and the effect catalog only.
+pub const FORMAT_VERSION: u32 = 4;
 
 /// Complete compiler-resolved facts extracted from a single crate compilation unit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CrateFacts {
     /// Schema version (`FORMAT_VERSION`).
     pub format_version: u32,
+    /// Version of tauten whose driver wrote this file ([`TAUTEN_VERSION`]).
+    pub tauten_version: String,
     /// Rust crate name (e.g. `gripsack_core`).
     pub crate_name: String,
+    /// The compiler's stable id of this compilation of the crate: the crate half
+    /// of every [`DefKey`] defined here.
+    pub crate_id: CrateId,
+    /// Name of Cargo's output for this compilation without prefix and extension
+    /// (`store-44a5de4a755940f7`): says whether a later run still contains it.
+    pub artifact: String,
+    /// Absolute path of the crate's root source file.
+    pub root: String,
+    /// Root source file of every other crate this one was compiled against, if
+    /// the compiler recorded one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub extern_roots: BTreeMap<CrateId, String>,
+    /// Every source file the compiler read, to detect that the facts are stale.
+    pub inputs: Vec<Input>,
+    /// True when another compilation of the same target is the one reported on and
+    /// this one supplies definitions that analysed code may refer to.
+    #[serde(skip)]
+    pub is_variant: bool,
     /// Compilation unit discriminator (`lib`, `bin:<name>`, `test`, etc.).
     pub unit_kind: String,
     /// Compiler version string that produced these facts.
     pub rustc_version: String,
+    /// Path of every module, including those without any item or type below.
+    pub modules: Vec<String>,
     /// Extracted functions, methods, closures, coroutines, consts, and statics.
     pub items: Vec<ItemFacts>,
     /// Extracted local ADTs (`struct`, `enum`, `union`) with resolved field types.
@@ -73,16 +103,16 @@ pub struct SourceSpan {
     pub end_col: u32,
 }
 
-/// A compiler-resolved Rust type, retaining every canonical ADT/trait/closure
-/// `DefPath` appearing anywhere inside it (with type aliases already expanded).
+/// A compiler-resolved Rust type, retaining every ADT, trait and closure
+/// appearing anywhere inside it (with type aliases already expanded).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TypeRef {
     /// Human-readable rendered type.
     pub display: String,
-    /// Sorted, deduplicated canonical `DefPath`s of all ADTs, traits, closures,
-    /// and coroutines referenced anywhere inside this type.
+    /// Every ADT, trait, closure and coroutine referenced anywhere inside this
+    /// type, deduplicated and sorted by printed path.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub adt_paths: Vec<String>,
+    pub defs: Vec<DefRef>,
     /// True if a raw pointer appears in this type.
     #[serde(default, skip_serializing_if = "is_false")]
     pub is_raw_ptr: bool,
@@ -122,7 +152,10 @@ pub struct SignatureFacts {
 /// Facts extracted from one MIR body.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemFacts {
-    /// Canonical compiler-resolved path (`<crate>::...`).
+    /// Structural identity: what references are joined on.
+    pub def_key: DefKey,
+    /// Canonical compiler-resolved path (`<crate>::...`), for messages,
+    /// configuration patterns and lock files.
     pub def_path: String,
     /// Enclosing module path (`<crate>::mod_a::mod_b`).
     pub module_path: String,
@@ -194,8 +227,26 @@ pub enum CallKind {
 /// One resolved call edge in MIR.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CallEdge {
-    /// Canonical resolved `DefPath` of the callee (or `<fn-ptr>` for indirect fn pointers).
+    /// Printed path of the callee as seen from the caller (or `<fn-ptr>` for
+    /// indirect calls). Read by the effect catalog and messages; never joined on.
     pub callee: String,
+    /// Structural identity of the callee. `None` for fn-pointer calls and for the
+    /// synthetic markers the driver adds (`rustix::fs::CWD`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub callee_key: Option<DefKey>,
+    /// Path of the callee rooted at its defining crate, if `callee` is rooted at
+    /// another crate that re-exports it. Also read by the effect catalog, which
+    /// names external functions by their own crate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub defining_path: Option<String>,
+    /// True if the callee is defined with a body, so that its crate's facts must
+    /// contain it. False for constructors, foreign functions, compiler
+    /// intrinsics and trait methods without a default.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub callee_has_body: bool,
+    /// For a method declared in a trait, the identity of that trait.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trait_key: Option<DefKey>,
     /// Defining crate of the callee (e.g. `std`, `core`, `tokio`, or workspace crate name).
     pub callee_crate: String,
     pub kind: CallKind,
@@ -212,6 +263,13 @@ pub struct CallEdge {
     pub span: SourceSpan,
 }
 
+impl CallEdge {
+    /// Every path by which the effect catalog may know the callee.
+    pub fn catalog_paths(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.callee.as_str()).chain(self.defining_path.as_deref())
+    }
+}
+
 /// How an upvar is captured by a closure or coroutine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -225,6 +283,8 @@ pub enum CaptureKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CaptureFact {
     /// Enclosing body that constructs this closure/coroutine.
+    pub parent_key: DefKey,
+    /// Printed path of that body.
     pub parent_def_path: String,
     /// Resolved upvar type (with type aliases expanded).
     pub ty: TypeRef,
@@ -237,8 +297,8 @@ pub struct CaptureFact {
 pub struct DynCoercionFact {
     /// Concrete type being coerced (may be a closure or capability-holding struct).
     pub source_ty: TypeRef,
-    /// Canonical `DefPath` of the target principal trait.
-    pub target_trait: String,
+    /// The target principal trait.
+    pub target_trait: DefRef,
     pub span: SourceSpan,
 }
 
@@ -301,7 +361,7 @@ pub struct SerdeBoundaryFact {
     pub callee: String,
     pub direction: SerdeDirection,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub adt_paths: Vec<String>,
+    pub defs: Vec<DefRef>,
     pub span: SourceSpan,
 }
 
@@ -317,6 +377,9 @@ pub enum AdtKind {
 /// One local ADT (`struct`, `enum`, `union`) with resolved field types.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AdtFacts {
+    /// Structural identity: what references are joined on.
+    pub def_key: DefKey,
+    /// Canonical path at the definition, for messages, configuration and locks.
     pub def_path: String,
     pub module_path: String,
     pub kind: AdtKind,
@@ -363,63 +426,15 @@ pub struct WorkspaceSummary {
     pub crate_names: Vec<String>,
 }
 
-impl CrateFacts {
-    /// Atomically write this fact file as JSON (`<dir>/<crate>-<unit>.facts.json`).
-    pub fn write_to_dir(&self, dir: &Path) -> io::Result<PathBuf> {
-        fs::create_dir_all(dir)?;
-        let safe_unit = self.unit_kind.replace([':', '/', '\\', ' '], "_");
-        let file_name = format!("{}-{safe_unit}.facts.json", self.crate_name);
-        let final_path = dir.join(&file_name);
-        let tmp_path = dir.join(format!(".{file_name}.{}.tmp", std::process::id()));
-        let json = serde_json::to_vec_pretty(self)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        fs::write(&tmp_path, json)?;
-        fs::rename(&tmp_path, &final_path)?;
-        Ok(final_path)
-    }
-
-    /// Read one `.facts.json` file.
-    pub fn read_file(path: &Path) -> io::Result<Self> {
-        let bytes = fs::read(path)?;
-        let facts: Self = serde_json::from_slice(&bytes)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        if facts.format_version != FORMAT_VERSION {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "{}: unsupported format_version {} (expected {FORMAT_VERSION})",
-                    path.display(),
-                    facts.format_version
-                ),
-            ));
-        }
-        Ok(facts)
-    }
-}
-
-/// Load every `*.facts.json` file in `dir`, sorted by path.
-pub fn load_dir(dir: &Path) -> io::Result<Vec<CrateFacts>> {
-    if !dir.exists() {
-        return Ok(Vec::new());
-    }
-    let mut paths: Vec<PathBuf> = fs::read_dir(dir)?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| {
-            p.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| n.ends_with(".facts.json"))
-        })
-        .collect();
-    paths.sort();
-    let mut out = Vec::with_capacity(paths.len());
-    for p in paths {
-        out.push(CrateFacts::read_file(&p)?);
-    }
-    Ok(out)
+/// The compilations to report on: `crates` without the trailing variants, which
+/// [`load_dir`] puts last.
+pub fn reported(crates: &[CrateFacts]) -> &[CrateFacts] {
+    &crates[..crates.partition_point(|c| !c.is_variant)]
 }
 
 /// Aggregate summary statistics across extracted crates.
 pub fn summarize(crates: &[CrateFacts]) -> WorkspaceSummary {
+    let crates = reported(crates);
     let mut s = WorkspaceSummary {
         crates: crates.len(),
         ..WorkspaceSummary::default()
@@ -443,44 +458,40 @@ pub fn summarize(crates: &[CrateFacts]) -> WorkspaceSummary {
     s
 }
 
-/// Build an index mapping canonical ADT `DefPath` -> transitive set of reachable ADT `DefPath`s.
+/// For every workspace ADT, every definition reachable through its fields
+/// (excluding itself unless it is recursive).
 /// Useful for M2 capability-holder propagation and transitive `tauten-persisted.lock` (#140).
-pub fn transitive_adt_graph(crates: &[CrateFacts]) -> BTreeMap<String, BTreeSet<String>> {
-    let mut direct: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for c in crates {
-        for adt in &c.adts {
-            let entry = direct.entry(adt.def_path.clone()).or_default();
-            for v in &adt.variants {
-                for f in &v.fields {
-                    for p in &f.ty.adt_paths {
-                        entry.insert(p.clone());
-                    }
-                }
-            }
-        }
+pub fn transitive_adt_graph(crates: &[CrateFacts]) -> BTreeMap<DefKey, BTreeSet<&DefRef>> {
+    let mut direct: BTreeMap<DefKey, Vec<&DefRef>> = BTreeMap::new();
+    for adt in crates.iter().flat_map(|c| &c.adts) {
+        let fields = adt.variants.iter().flat_map(|v| &v.fields);
+        direct
+            .entry(adt.def_key)
+            .or_default()
+            .extend(fields.flat_map(|f| &f.ty.defs));
     }
-    let mut closure: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for root in direct.keys() {
+    let mut closure = BTreeMap::new();
+    for (root, fields) in &direct {
         let mut visited = BTreeSet::new();
-        let mut stack: Vec<String> = direct.get(root).into_iter().flatten().cloned().collect();
+        let mut reach = BTreeSet::new();
+        let mut stack = fields.clone();
         while let Some(cur) = stack.pop() {
-            if visited.insert(cur.clone())
-                && let Some(nexts) = direct.get(&cur)
+            reach.insert(cur);
+            if visited.insert(cur.key)
+                && let Some(nexts) = direct.get(&cur.key)
             {
-                for n in nexts {
-                    if !visited.contains(n) {
-                        stack.push(n.clone());
-                    }
-                }
+                stack.extend(nexts);
             }
         }
-        closure.insert(root.clone(), visited);
+        closure.insert(*root, reach);
     }
     closure
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
@@ -490,9 +501,18 @@ mod tests {
         let sample = CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "demo".into(),
+            crate_id: CrateId::synthetic("demo"),
+            artifact: "demo-1".into(),
+            root: "/demo/src/lib.rs".into(),
+            extern_roots: BTreeMap::new(),
+            tauten_version: TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "rustc 1.100.0-nightly".into(),
+            modules: vec![],
             items: vec![ItemFacts {
+                def_key: DefKey::synthetic("demo::run"),
                 def_path: "demo::run".into(),
                 module_path: "demo".into(),
                 kind: ItemKind::Fn,
@@ -520,6 +540,10 @@ mod tests {
                 signature: SignatureFacts::default(),
                 calls: vec![CallEdge {
                     callee: "std::fs::write".into(),
+                    callee_key: Some(DefKey::synthetic("std::fs::write")),
+                    defining_path: None,
+                    callee_has_body: false,
+                    trait_key: None,
                     callee_crate: "std".into(),
                     kind: CallKind::Direct,
                     is_dyn_dispatch: false,
@@ -536,6 +560,7 @@ mod tests {
             }],
             adts: vec![
                 AdtFacts {
+                    def_key: DefKey::synthetic("demo::Outer"),
                     def_path: "demo::Outer".into(),
                     module_path: "demo".into(),
                     kind: AdtKind::Struct,
@@ -550,13 +575,14 @@ mod tests {
                             name: "inner".into(),
                             ty: TypeRef {
                                 display: "Inner".into(),
-                                adt_paths: vec!["demo::Inner".into()],
+                                defs: vec![DefRef::synthetic("demo::Inner")],
                                 ..TypeRef::default()
                             },
                         }],
                     }],
                 },
                 AdtFacts {
+                    def_key: DefKey::synthetic("demo::Inner"),
                     def_path: "demo::Inner".into(),
                     module_path: "demo".into(),
                     kind: AdtKind::Struct,
@@ -571,7 +597,7 @@ mod tests {
                             name: "dir".into(),
                             ty: TypeRef {
                                 display: "tauten::WriteDir".into(),
-                                adt_paths: vec!["tauten::WriteDir".into()],
+                                defs: vec![DefRef::synthetic("tauten::WriteDir")],
                                 ..TypeRef::default()
                             },
                         }],
@@ -590,6 +616,18 @@ mod tests {
         let path = sample.write_to_dir(&dir).expect("write");
         let loaded = CrateFacts::read_file(&path).expect("read");
         assert_eq!(sample, loaded);
+        let unit = |artifact: &str| Unit {
+            package: "demo".into(),
+            target: "demo".into(),
+            kind: "lib".into(),
+            test: false,
+            artifact: artifact.into(),
+            is_variant: false,
+        };
+        record_run(&dir, &dir, vec![unit("demo-1"), unit("demo-2")]).expect("record_run");
+        let err = load_dir(&dir).expect_err("no facts for demo-2").to_string();
+        assert!(err.contains("no facts for lib `demo`"), "{err}");
+        record_run(&dir, &dir, vec![unit("demo-1")]).expect("record_run");
         let all = load_dir(&dir).expect("load_dir");
         let sum = summarize(&all);
         assert_eq!(sum.crates, 1);
@@ -597,7 +635,8 @@ mod tests {
         assert_eq!(sum.items, 1);
         assert_eq!(sum.calls, 1);
         let graph = transitive_adt_graph(&all);
-        assert!(graph["demo::Outer"].contains("tauten::WriteDir"));
+        let reach = &graph[&DefKey::synthetic("demo::Outer")];
+        assert!(reach.iter().any(|r| r.path == "tauten::WriteDir"));
         let _ = fs::remove_dir_all(&dir);
     }
 }

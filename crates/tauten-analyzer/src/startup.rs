@@ -34,12 +34,12 @@ const TEST_MOCK_PATTERNS: &[&str] = &[
     "::FakeClock::",
     "::FakeEnv::",
     "::Env::from_pairs",
-    "::Environment::from_pairs",
-    "::Entropy::seeded",
+    "tauten::cap::Environment::from_pairs",
+    "tauten::cap::Entropy::seeded",
     "::DeterministicEntropy::",
-    "::Identity::fake_unix",
+    "tauten::cap::Identity::fake_unix",
     "::InMemoryFs::",
-    "::ReadStream::from_bytes",
+    "tauten::cap::ReadStream::from_bytes",
     "::test_support::",
     "tauten::cap::testing::",
 ];
@@ -68,26 +68,6 @@ const CAPABILITY_MINTERS: &[&str] = &[
     "tauten::cap::Entropy::system",
     "tauten::cap::Environment::snapshot",
     "tauten::cap::Identity::system",
-    "tauten::Authority::acquire",
-    "::ReadDir::open",
-    "::ReadDirFd::open",
-    "::ReadDirFd::open_search",
-    "::ReadStream::open",
-    "::ReadStream::stdin",
-    "::ReadStream::open_or_stdin",
-    "::WriteDir::open",
-    "::WriteDir::open_existing",
-    "::WriteDirFd::open",
-    "::WriteDirFd::open_search",
-    "::HttpEndpoint::new",
-    "::WallClock::system",
-    "::MonotonicClock::system",
-    "::Subprocess::allow",
-    "::Subprocess::any",
-    "::Entropy::system",
-    "::Environment::snapshot",
-    "::Identity::system",
-    "::Authority::acquire",
 ];
 
 /// Raw ambient authority entrypoints checked when `strict_ambient` is active (`#243`).
@@ -127,7 +107,7 @@ pub struct StartupReport {
 
 /// Shrink-only baseline of ambient authority counts per item (`tauten-startup-ratchet.toml`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct StartupRatchet {
     pub ambient: BTreeMap<String, u32>,
 }
@@ -166,9 +146,7 @@ fn is_test_mock_call(callee: &str) -> bool {
 }
 
 fn is_capability_minter(callee: &str) -> bool {
-    CAPABILITY_MINTERS
-        .iter()
-        .any(|pat| callee == *pat || callee.ends_with(pat))
+    CAPABILITY_MINTERS.contains(&callee)
 }
 
 fn is_ambient_std_os_call(callee: &str) -> bool {
@@ -492,6 +470,9 @@ pub fn analyze_startup(
     let mut diagnostics = Vec::new();
     let mut ambient_sites = Vec::new();
     let mut enforced_sites_by_item: BTreeMap<String, Vec<AmbientSite>> = BTreeMap::new();
+    // Calls of the compilations before this one. Variants come last, and add only
+    // the calls that no other compilation has.
+    let mut seen_calls: BTreeSet<(&str, &str, &SourceSpan)> = BTreeSet::new();
 
     for c in crates {
         // Never flag internal implementations inside the `tauten` capability crate itself.
@@ -512,6 +493,10 @@ pub fn analyze_startup(
             let item_strict_ambient = comp_strict.unwrap_or(config.startup.strict_ambient);
 
             for call in &item.calls {
+                let is_new = seen_calls.insert((&item.def_path, &call.callee, &call.span));
+                if c.is_variant && !is_new {
+                    continue;
+                }
                 // TAU-S051: forged/mock capability constructors in non-test code (A50).
                 if config.startup.deny_test_mocks_in_prod && is_test_mock_call(&call.callee) {
                     diagnostics.push(Diagnostic {
@@ -557,13 +542,16 @@ pub fn analyze_startup(
                                     .into(),
                             ),
                         });
-                    } else if is_ambient_authority_with_config(&call.callee, config) {
+                    } else if let Some(ambient) = call
+                        .catalog_paths()
+                        .find(|path| is_ambient_authority_with_config(path, config))
+                    {
                         let enforced = enforce_boundary && item_strict_ambient;
                         let site = AmbientSite {
                             item: item.def_path.clone(),
                             component: comp_name.map(str::to_owned),
                             callee: call.callee.clone(),
-                            suggested_cap: suggest_capability_for_with_config(&call.callee, config)
+                            suggested_cap: suggest_capability_for_with_config(ambient, config)
                                 .into_owned(),
                             enforced,
                             span: call.span.clone(),

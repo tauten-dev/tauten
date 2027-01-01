@@ -15,12 +15,13 @@ use tauten_analyzer_kernel::{
     violations,
 };
 use tauten_facts::{
-    CallEdge, CallKind, CaptureFact, CaptureKind, CrateFacts, FORMAT_VERSION, ItemFacts, ItemKind,
-    SignatureFacts, SourceSpan, TypeRef,
+    CallEdge, CallKind, CaptureFact, CaptureKind, CrateFacts, CrateId, DefKey, DefRef,
+    FORMAT_VERSION, ItemFacts, ItemKind, SignatureFacts, SourceSpan, TypeRef,
 };
 
 fn item(def_path: &str, module_path: &str) -> ItemFacts {
     ItemFacts {
+        def_key: DefKey::synthetic(def_path),
         def_path: def_path.into(),
         module_path: module_path.into(),
         kind: ItemKind::Fn,
@@ -49,6 +50,10 @@ fn fixture_with_transitive_leak() -> (Vec<CrateFacts>, V2Config) {
     let mut caller = item("app::domain::entry", "app::domain");
     caller.calls.push(CallEdge {
         callee: "app::domain::helper".into(),
+        callee_key: Some(DefKey::synthetic("app::domain::helper")),
+        defining_path: None,
+        callee_has_body: false,
+        trait_key: None,
         callee_crate: "app".into(),
         kind: CallKind::Direct,
         is_dyn_dispatch: false,
@@ -60,10 +65,11 @@ fn fixture_with_transitive_leak() -> (Vec<CrateFacts>, V2Config) {
     let mut helper = item("app::domain::helper", "app::domain");
     helper.kind = ItemKind::Closure;
     helper.captures.push(CaptureFact {
+        parent_key: DefKey::synthetic("app::domain::entry"),
         parent_def_path: "app::domain::entry".into(),
         ty: TypeRef {
             display: "tauten::cap::WriteDir".into(),
-            adt_paths: vec!["tauten::cap::WriteDir".into()],
+            defs: vec![DefRef::synthetic("tauten::cap::WriteDir")],
             ..TypeRef::default()
         },
         capture_kind: CaptureKind::ByValue,
@@ -73,8 +79,16 @@ fn fixture_with_transitive_leak() -> (Vec<CrateFacts>, V2Config) {
     let crates = vec![CrateFacts {
         format_version: FORMAT_VERSION,
         crate_name: "app".into(),
+        crate_id: CrateId::synthetic("app"),
+        artifact: String::new(),
+        root: String::new(),
+        extern_roots: Default::default(),
+        tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+        inputs: Vec::new(),
+        is_variant: false,
         unit_kind: "lib".into(),
         rustc_version: "test".into(),
+        modules: vec![],
         items: vec![caller, helper],
         adts: vec![],
         files: vec![],
@@ -138,8 +152,16 @@ fn clean_control_passes_with_zero_diagnostics() {
     let crates = vec![CrateFacts {
         format_version: FORMAT_VERSION,
         crate_name: "app".into(),
+        crate_id: CrateId::synthetic("app"),
+        artifact: String::new(),
+        root: String::new(),
+        extern_roots: Default::default(),
+        tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+        inputs: Vec::new(),
+        is_variant: false,
         unit_kind: "lib".into(),
         rustc_version: "test".into(),
+        modules: vec![],
         items: vec![pure_fn],
         adts: vec![],
         files: vec![],
@@ -172,6 +194,10 @@ fn ratchet_check_wiring_catches_dead_zero_entries_and_growth() {
     let mut svc = item("app::svc::read_it", "app::svc");
     svc.calls.push(CallEdge {
         callee: "std::fs::read".into(),
+        callee_key: Some(DefKey::synthetic("std::fs::read")),
+        defining_path: None,
+        callee_has_body: false,
+        trait_key: None,
         callee_crate: "std".into(),
         kind: CallKind::Direct,
         is_dyn_dispatch: false,
@@ -182,8 +208,16 @@ fn ratchet_check_wiring_catches_dead_zero_entries_and_growth() {
     let crates = vec![CrateFacts {
         format_version: FORMAT_VERSION,
         crate_name: "app".into(),
+        crate_id: CrateId::synthetic("app"),
+        artifact: String::new(),
+        root: String::new(),
+        extern_roots: Default::default(),
+        tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+        inputs: Vec::new(),
+        is_variant: false,
         unit_kind: "lib".into(),
         rustc_version: "test".into(),
+        modules: vec![],
         items: vec![svc],
         adts: vec![],
         files: vec![],

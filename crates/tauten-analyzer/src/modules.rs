@@ -13,7 +13,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use tauten_analyzer_kernel::{DepRule, RatchetVerdict, dep_allowed, ratchet_check};
-use tauten_facts::{CrateFacts, SourceSpan};
+use tauten_facts::{CrateFacts, CrateId, DefKey, SourceSpan};
 
 use crate::config::V2Config;
 use crate::{ClaimBasis, Diagnostic, Severity};
@@ -63,6 +63,7 @@ pub struct BoundaryViolation {
 
 /// Shrink-only baseline ratchet file (`tauten-modules-ratchet.toml`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ModuleRatchet {
     /// Map of `"<from_module> -> <to_module>"` to allowed violation count.
     #[serde(default)]
@@ -92,42 +93,28 @@ impl ModuleRatchet {
     }
 }
 
+/// `(from module, to module)` -> how many references, and where the first is.
+type ModEdges = BTreeMap<(String, String), (usize, SourceSpan)>;
+
 /// Analyze intra-crate module cycles and cross-component dependencies.
 pub fn analyze_modules(
     crates: &[CrateFacts],
     config: &V2Config,
     repo_root: Option<&Path>,
 ) -> (ModulesReport, Vec<Diagnostic>) {
-    // Map every workspace item & ADT -> owning module_path & crate_name.
-    // Key calls by `(crate_name, def_path)` as well as `def_path` so two crates
-    // defining identically named local types/impls never collide (#231).
-    let mut item_by_crate_and_path: BTreeMap<(String, String), (String, String)> = BTreeMap::new();
-    let mut item_to_mod: BTreeMap<String, (String, String)> = BTreeMap::new();
+    // Map every workspace item & ADT -> owning crate & module_path.
+    let mut owner: BTreeMap<DefKey, (CrateId, &str)> = BTreeMap::new();
     for c in crates {
         for item in &c.items {
             if !item.is_test {
-                item_by_crate_and_path.insert(
-                    (c.crate_name.clone(), item.def_path.clone()),
-                    (c.crate_name.clone(), item.module_path.clone()),
-                );
-                item_to_mod.insert(
-                    item.def_path.clone(),
-                    (c.crate_name.clone(), item.module_path.clone()),
-                );
+                owner.insert(item.def_key, (c.crate_id, &item.module_path));
             }
         }
         for adt in &c.adts {
             if adt.is_test {
                 continue;
             }
-            item_by_crate_and_path.insert(
-                (c.crate_name.clone(), adt.def_path.clone()),
-                (c.crate_name.clone(), adt.module_path.clone()),
-            );
-            item_to_mod.insert(
-                adt.def_path.clone(),
-                (c.crate_name.clone(), adt.module_path.clone()),
-            );
+            owner.insert(adt.def_key, (c.crate_id, &adt.module_path));
         }
     }
 
@@ -135,10 +122,13 @@ pub fn analyze_modules(
     let mut crate_reports = Vec::new();
 
     // Cross-component edge counts: (from_mod, to_mod) -> (count, sample_span).
-    let mut all_mod_edges: BTreeMap<(String, String), (usize, SourceSpan)> = BTreeMap::new();
+    // One map for each target. Its compilations have most edges in common, so the
+    // highest count of any of them is the one that stands.
+    let mut edges_by_unit: BTreeMap<(&str, &str), ModEdges> = BTreeMap::new();
     let mut all_modules: BTreeSet<String> = BTreeSet::new();
 
     for c in crates {
+        let mut all_mod_edges = ModEdges::new();
         let mut crate_mods: BTreeSet<String> = BTreeSet::new();
         let mut mod_lines: BTreeMap<String, usize> = BTreeMap::new();
         let mut intra_edges: BTreeMap<(String, String), usize> = BTreeMap::new();
@@ -157,25 +147,17 @@ pub fn analyze_modules(
             *mod_lines.entry(item.module_path.clone()).or_default() += span_lines;
 
             for call in &item.calls {
-                let target = item_by_crate_and_path
-                    .get(&(call.callee_crate.clone(), call.callee.clone()))
-                    .or_else(|| {
-                        if call.callee_crate.is_empty() {
-                            item_to_mod.get(&call.callee)
-                        } else {
-                            None
-                        }
-                    });
-                if let Some((dst_crate, dst_mod)) = target
-                    && dst_mod != &item.module_path
+                let target = call.callee_key.and_then(|key| owner.get(&key));
+                if let Some(&(dst_crate, dst_mod)) = target
+                    && dst_mod != item.module_path
                 {
-                    if dst_crate == &c.crate_name {
+                    if dst_crate == c.crate_id {
                         *intra_edges
-                            .entry((item.module_path.clone(), dst_mod.clone()))
+                            .entry((item.module_path.clone(), dst_mod.to_owned()))
                             .or_default() += 1;
                     }
                     let entry = all_mod_edges
-                        .entry((item.module_path.clone(), dst_mod.clone()))
+                        .entry((item.module_path.clone(), dst_mod.to_owned()))
                         .or_insert_with(|| (0, call.span.clone()));
                     entry.0 += 1;
                 }
@@ -197,23 +179,36 @@ pub fn analyze_modules(
 
             for v in &adt.variants {
                 for f in &v.fields {
-                    for p in &f.ty.adt_paths {
-                        if let Some((dst_crate, dst_mod)) = item_to_mod.get(p)
-                            && dst_mod != &adt.module_path
+                    for d in &f.ty.defs {
+                        if let Some(&(dst_crate, dst_mod)) = owner.get(&d.key)
+                            && dst_mod != adt.module_path
                         {
-                            if dst_crate == &c.crate_name {
+                            if dst_crate == c.crate_id {
                                 *intra_edges
-                                    .entry((adt.module_path.clone(), dst_mod.clone()))
+                                    .entry((adt.module_path.clone(), dst_mod.to_owned()))
                                     .or_default() += 1;
                             }
                             let entry = all_mod_edges
-                                .entry((adt.module_path.clone(), dst_mod.clone()))
+                                .entry((adt.module_path.clone(), dst_mod.to_owned()))
                                 .or_insert_with(|| (0, adt.span.clone()));
                             entry.0 += 1;
                         }
                     }
                 }
             }
+        }
+
+        let unit = edges_by_unit.entry((&c.root, &c.unit_kind)).or_default();
+        for (edge, (count, span)) in all_mod_edges {
+            let total = unit.entry(edge).or_insert((0, span));
+            total.0 = if c.is_variant {
+                total.0.max(count)
+            } else {
+                total.0 + count
+            };
+        }
+        if c.is_variant {
+            continue;
         }
 
         let mod_list: Vec<String> = crate_mods.into_iter().collect();
@@ -319,6 +314,11 @@ pub fn analyze_modules(
             cycle_line_share,
             cycles,
         });
+    }
+
+    let mut all_mod_edges = ModEdges::new();
+    for (edge, (count, span)) in edges_by_unit.into_values().flatten() {
+        all_mod_edges.entry(edge).or_insert((0, span)).0 += count;
     }
 
     // 2. Declared component boundary checks using Lean-proved `dep_allowed` (#193 #2, #212).
