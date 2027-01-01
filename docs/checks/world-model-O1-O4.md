@@ -1,4 +1,5 @@
 # Trial check: the world of tauten, O1 to O4 (charter draft, unsigned), and 3.0 as drawn
+**The 3.0 of this report is the design before its rewrite (`7f12dd5`).** The design after it has its own report: [world-model-3.0.md](world-model-3.0.md).
 
 Objective: O1, O2, O3 and the drafted O4, [charter](../world-charter.md) at `90e01a5`, all `proposed`. A trial of the wording: it informs an answer and is not one.
 Rests on:  no answered row. D2 to D7 are parameters; M1 to M3; and the assumptions named with each result. For 3.0: draft pull request #406 at `7f12dd5`, wiki pages 0, 4 to 12, as they are written, not as they may be repaired.
@@ -7,7 +8,7 @@ Inputs:    `models/relational/tauten-world/*.als`; SHA-256, and the answer of ev
 
 Written by:  an implementing agent; second version, after an independent critique of the first. Packet: charter, inventory, the architecture, the critique. Not blind.
 Tool:        Alloy 6.2.0 through `alloy-capped`, its default solver; referee 4. Command: `alloy-capped exec -f -t none -o DIR FILE.als`.
-Bound:       @BOUND@
+Bound:       scope 3 (4 for `VerdictLaws`, `Stages`), exact counts where a file says so. Every "none found" was run again at one more, and those of `TautenWorld`, `Architecture`, `VerdictLaws`, `Stages`, `Steps`, `Regressions` at two more; column by column in `results.tsv`. @LISTED@
 **Strength: argued, checked for the worlds listed (up to the bound).** A model of two drafts; it says nothing about the shipped tool.
 
 ## What the check says

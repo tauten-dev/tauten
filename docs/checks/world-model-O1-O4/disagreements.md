@@ -1,5 +1,7 @@
 # Where the architecture of 3.0 and the model disagree
 
+**This is the design before its rewrite.** What became of each entry under the rewritten definitions is in [world-model-3.0.md](../world-model-3.0.md).
+
 Each entry is a sentence of the architecture (draft pull request #406 at `7f12dd5`, wiki pages `3.0-00` to `3.0-12`) that has a counterexample in `models/relational/tauten-world/`, or that has none only under an assumption the pages do not list among T1 to T14 and the three joins.
 Nothing was added to the model to make 3.0 pass. None of these worlds was run on a tool; there is no 3.0.
 An entry marked *known* is one the pages state as a limit themselves, or that was told to the author of this model after two outside reviews; the model reaches it on its own terms. The others were found here.

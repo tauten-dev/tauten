@@ -387,39 +387,40 @@ Interactions.als	Limit3_LocalNoCount	run	instance	-	-
 Interactions.als	Limit3_FirstRelease	run	instance	-	-
 Interactions.als	Limit3_TakenBack	run	instance	-	-
 Architecture.als	N_rerun_until_green	run	instance	-	-
-Architecture.als	N_rerun_until_green_stable	run	none found	none found	-
+Architecture.als	N_rerun_refuted_law	run	instance	-	-
+Architecture.als	N_rerun_until_green_stable	run	none found	none found	none found
 Architecture.als	A3_Green	check	counterexample	-	-
-Architecture.als	A3_AllAnswered	check	none found	none found	-
+Architecture.als	A3_AllAnswered	check	none found	none found	none found
 Architecture.als	A3_Strength	check	counterexample	-	-
 Architecture.als	A3_Aside	check	counterexample	-	-
 Architecture.als	A3_Verdict_Source	check	counterexample	-	-
 Architecture.als	A3_Strength_Source	check	counterexample	-	-
 Architecture.als	A3_Counted	check	counterexample	-	-
 Architecture.als	A3_Listed	check	counterexample	-	-
-Architecture.als	A3_Release_Qualified	check	none found	none found	-
+Architecture.als	A3_Release_Qualified	check	none found	none found	none found
 Architecture.als	PrincipleN	check	counterexample	-	-
-Architecture.als	PrincipleN_functions	check	none found	none found	-
+Architecture.als	PrincipleN_functions	check	none found	none found	none found
 Architecture.als	TheoremN	check	counterexample	-	-
 Architecture.als	TheoremN_Counted	check	counterexample	-	-
-Architecture.als	R1	check	none found	none found	-
-Architecture.als	R2	check	none found	none found	-
+Architecture.als	R1	check	none found	none found	none found
+Architecture.als	R2	check	none found	none found	none found
 Architecture.als	R1_assumption_text	check	counterexample	-	-
 Architecture.als	R1_engine_assumptions	check	counterexample	-	-
 Architecture.als	R1_generator	check	counterexample	-	-
 Architecture.als	Q2	check	counterexample	-	-
-Architecture.als	Q2_whole_input	check	none found	none found	-
-Architecture.als	N_no_assumption_reworded	check	none found	none found	-
+Architecture.als	Q2_whole_input	check	none found	none found	none found
+Architecture.als	N_no_assumption_reworded	check	none found	none found	none found
 Architecture.als	N_no_error	check	counterexample	-	-
 Architecture.als	N_same_pin	check	counterexample	-	-
 Architecture.als	N_no_law_added	check	counterexample	-	-
 Architecture.als	N_no_evidence_removed	check	counterexample	-	-
 Architecture.als	N_no_file_changed	check	counterexample	-	-
 Architecture.als	N_something_owed	check	counterexample	-	-
-Architecture.als	A3_Green_Owed	check	none found	none found	-
-Architecture.als	A3_Strength_True	check	none found	none found	-
-Architecture.als	A3_Aside_Owed	check	none found	none found	-
-Architecture.als	A3_Tied_Or_Printed	check	none found	none found	-
-Architecture.als	A3_Counted_Seen	check	none found	none found	-
+Architecture.als	A3_Green_Owed	check	none found	none found	none found
+Architecture.als	A3_Strength_True	check	none found	none found	none found
+Architecture.als	A3_Aside_Owed	check	none found	none found	none found
+Architecture.als	A3_Tied_Or_Printed	check	none found	none found	none found
+Architecture.als	A3_Counted_Seen	check	none found	none found	none found
 Architecture.als	A3_Listed_Seen	check	none found	none found	-
 Architecture.als	A3_Green_any_tier	check	counterexample	-	-
 Architecture.als	A3_Green_any_pin	check	counterexample	-	-
@@ -893,19 +894,19 @@ Faults.als	Pin__O3_D6c_S	check	none found	none found	-
 Faults.als	Pin__O3_D5a_S	check	none found	none found	-
 Faults.als	Pin__O3_D5b_S	check	none found	none found	-
 Regressions.als	VV_others_exist__some	run	instance	-	-
-Regressions.als	VV_green__none	check	none found	none found	-
-Regressions.als	VV_strength__none	check	none found	none found	-
-Regressions.als	VV_aside__none	check	none found	none found	-
-Regressions.als	VV_o2__none	check	none found	none found	-
-Regressions.als	VV_o3run__none	check	none found	none found	-
-Regressions.als	VV_o3rel__none	check	none found	none found	-
-Regressions.als	VA_green__none	check	none found	none found	-
+Regressions.als	VV_green__none	check	none found	none found	none found
+Regressions.als	VV_strength__none	check	none found	none found	none found
+Regressions.als	VV_aside__none	check	none found	none found	none found
+Regressions.als	VV_o2__none	check	none found	none found	none found
+Regressions.als	VV_o3run__none	check	none found	none found	none found
+Regressions.als	VV_o3rel__none	check	none found	none found	none found
+Regressions.als	VA_green__none	check	none found	none found	none found
 Regressions.als	VF_green__some	check	counterexample	-	-
 Regressions.als	VF_strength__some	check	counterexample	-	-
 Regressions.als	VF_aside__some	check	counterexample	-	-
 Regressions.als	VF_o2__some	check	counterexample	-	-
 Regressions.als	VF_o3__some	check	counterexample	-	-
-Regressions.als	VF_bot__none	check	none found	none found	-
+Regressions.als	VF_bot__none	check	none found	none found	none found
 Regressions.als	DelR3_case__some	check	counterexample	-	-
 Regressions.als	DelR5_parted__some	check	counterexample	-	-
 Regressions.als	DelR6_tie__some	check	counterexample	-	-
@@ -913,21 +914,21 @@ Regressions.als	VR_no_run__some	run	instance	-	-
 Regressions.als	VR_o3rel__some	check	counterexample	-	-
 Regressions.als	VP1_rests__some	check	counterexample	-	-
 Regressions.als	VP2_last_release__some	check	counterexample	-	-
-Regressions.als	Pair_relabel_proved__none	run	none found	none found	-
-Regressions.als	Orphan_run__none	run	none found	none found	-
-Regressions.als	Orphan_release__none	run	none found	none found	-
+Regressions.als	Pair_relabel_proved__none	run	none found	none found	none found
+Regressions.als	Orphan_run__none	run	none found	none found	none found
+Regressions.als	Orphan_release__none	run	none found	none found	none found
 Regressions.als	Pair_first_commit_counted__some	run	instance	-	-
-Regressions.als	Pair_first_commit_silent__none	run	none found	none found	-
-Regressions.als	AsFound_excluded_by_O2_D4c_while_untied__none	check	none found	none found	-
+Regressions.als	Pair_first_commit_silent__none	run	none found	none found	none found
+Regressions.als	AsFound_excluded_by_O2_D4c_while_untied__none	check	none found	none found	none found
 Regressions.als	AsFound_not_excluded_once_tied__some	check	counterexample	-	-
-Regressions.als	D3a_compare_green__none	check	none found	none found	-
+Regressions.als	D3a_compare_green__none	check	none found	none found	none found
 Regressions.als	D3a_compare_all_runs__some	check	counterexample	-	-
 Regressions.als	D3a_compare_reach__some	run	instance	-	-
 Regressions.als	SameChange__some	run	instance	-	-
 Regressions.als	Waiver_matters__some	run	instance	-	-
-Regressions.als	Waiver_silent__none	run	none found	none found	-
+Regressions.als	Waiver_silent__none	run	none found	none found	none found
 Regressions.als	TLock__some	run	instance	-	-
-Regressions.als	TLock__none	run	none found	none found	-
-Regressions.als	R3_forged_on_the_server__none	run	none found	none found	-
-Regressions.als	R3_orphan__none	run	none found	none found	-
-Regressions.als	R3_no_run__none	run	none found	none found	-
+Regressions.als	TLock__none	run	none found	none found	none found
+Regressions.als	R3_forged_on_the_server__none	run	none found	none found	none found
+Regressions.als	R3_orphan__none	run	none found	none found	none found
+Regressions.als	R3_no_run__none	run	none found	none found	none found
