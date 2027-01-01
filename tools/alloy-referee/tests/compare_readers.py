@@ -124,7 +124,7 @@ def compare(path, doc):
                       "changes " + ", ".join(changed)))
 
     # clauses: same text range or cut into finer ones
-    for k in ("text", "body0", "mech", "unclear", "with_clauses", "has_facts"):
+    for k in ("text", "mech", "unclear", "with_clauses", "has_facts"):
         if old[k] != inv[k]:
             found.append(("UNEXPLAINED", k, "differs"))
     if (read.prefix, read.opened) != (inv["prefix"], inv["opened"]):

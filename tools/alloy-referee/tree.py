@@ -14,6 +14,7 @@ TEMPORAL_KW = {w.lower() for w in UNARY_TEMPORAL} | {"until", "since", "releases
 NEXT_STATE = {"'", "after", ";"}  # `a ; b` is `a and after b`
 # prefixes that distribute over `and`: an assert may be split into conjuncts through them
 CONJ_KINDS = {"all", "let", "implies", "always", "after", "before", "historically"}
+WRITTEN = {"(no none)": "NO", "(some none)": "SOME"}  # the constants that replace a formula, and their operators
 CALLED = ("pred", "fun", "macro")
 SIG_QUAL = {"abstract", "one", "lone", "some", "var", "private"}
 
@@ -88,6 +89,10 @@ class Reading:
         self.doc, self.folder, self.suf, self.targets = doc, folder, suffix, doc["targets"]
         self.files = [None if f["role"] == "library" else Source(os.path.join(folder, f["path"]), f) for f in doc["files"]]
         self.src = self.files[0]
+        # for treecheck.py: what a generated text was written for, in nodes of the model's tree
+        self.intended = {}  # command -> as in _intend
+        self.copies = {}  # appended paragraph -> the paragraph of the tree file that it copies
+        self.pieces = {}  # (paragraph id, top, n) -> one of the statements of a top: (node, chain, its clauses)
         self._paragraphs()
         self._references()
         self._commands()
@@ -319,7 +324,7 @@ class Reading:
         return {"words": [x for x in out if x[0]], "single": [(cl["lo"], cl["hi"]) for cl in leaves] == [(lo, hi)]}
 
     def _clauses(self):
-        src, self.bodies, self.clauses = self.src, [], []
+        src, self.bodies, self.clauses, self.units = self.src, [], [], {}
         for p in self.paras:
             body = p["fact"] if p["kind"] == "sig" and "fact" in p else p["body"] if p["kind"] in ("fact", "pred") else None
             if not body:
@@ -342,12 +347,17 @@ class Reading:
                         # a fact of a signature speaks of `this` and has no closed form
                         "canon": (f"in {p['id']}: " if kind == "sigfact" else "") + self.canon(chain, node)})
                 self.clauses += found
+                for k, (node, a, b, chain) in enumerate(self.top_leaves(top, CONJ_KINDS)):
+                    self.pieces[p["id"], ti, k] = node, chain
+                self.units["top", p["id"], ti] = top[2]
+                self.units.update({("clause", cl["id"]): [cl["node"]] for cl in found})
                 bd["tops"].append({
                     "idx": ti, "a": src.at[top[0]][0], "b": src.at[top[1]][1], "leaves": [cl["id"] for cl in found],
                     "statements": None if kind == "sigfact" else [
                         self.statement(chain, a, b, [cl for cl in found if a <= cl["lo"] and cl["hi"] <= b])
                         for _, a, b, chain in self.top_leaves(top, CONJ_KINDS)]})
             self.bodies.append(bd)
+            self.units["inside", p["id"]] = [body]
         self.with_clauses = {bd["name"] for bd in self.bodies if bd["name"] and bd["tops"]}
 
     # ---- one text for formulas that differ only in layout, brackets, bound names or the spelling of a comparison
@@ -443,7 +453,12 @@ class Reading:
 
     def clones(self, reach):
         """Frozen copies of the predicates and functions in `reach` (a closed set of names)."""
-        return [self.render(p["i0"], p["i1"], reach) for p in self.paras if p["kind"] in CALLED and p["name"] in reach]
+        out = []
+        for p in self.paras:
+            if p["kind"] in CALLED and p["name"] in reach:
+                out.append(self.render(p["i0"], p["i1"], reach))
+                self.copies[out[-1]] = p["parts"]
+        return out
 
     def is_temporal(self, lo, hi):
         """Does the text look at more than one state, or at state that changes?"""
@@ -467,12 +482,8 @@ class Reading:
                  "scope": self.one_line(scope[0], scope[-1]) if scope else "", "expect": d["expect"], "line": src.line(lo)}
             c["plain"] = f"{d['kind']} {src.text[slice(*d['target_at'])] if block else name} {c['scope']}".strip()
             c["id"] = c["label"] or name or f"{d['kind']}@L{c['line']}"
-            last = scope[-1] if scope else end
-            if src.word(last + 1) == "expect":
-                last += 2
-            if src.word(last + 1) == "=>":
-                last += 1
-            c["at"], c["block"], c["body"] = (src.at[lo][0], src.at[last][1]), block, d.get("body")
+            c["block"], c["body"] = block, d.get("body")
+            c["doc"] = d
             c["assert"] = self.by_doc.get(d["target"].get("para"))
             self.cmds.append(c)
         ids = [c["id"] for c in self.cmds]
@@ -504,6 +515,8 @@ class Reading:
             c["direct"] = self.refs(*rng) if rng else {c["name"]} & set(self.names)
             c["reach"] = closure(para_refs, c["direct"])
             c["temporal"] = bool(c["reach"] & temporal or (rng and self.is_temporal(*rng)))
+            self.intended[c["plain"]] = self.as_written(c["doc"])
+            self._intend(f"run {{}} {c['scope']}".strip(), c, [], kind="run")
             if c["kind"] == "run":
                 run_reach |= c["reach"]
                 continue
@@ -519,6 +532,11 @@ class Reading:
             else:
                 chunks.append(f"assert {c['name']}{self.suf} {frozen}")
                 c["frozen"] = f"check {c['name']}{self.suf} {c['scope']}".strip()
+                self.copies[chunks[-1]] = target["parts"]
+                self.intended[c["frozen"]] = {**self.as_written(c["doc"]), "frozen": True}
+            if block:
+                self._intend(c["frozen"], c, [(body, True, {})])
+            c["node"] = body
             c["shared"], c["extra"] = shared(c["reach"]), tuple(chunks)
             c["side_text"] = " " + " ".join([self.norm(*rng)] + self.body_texts(c["reach"])) + " "
             # the assert's conjuncts, each a closed formula checked on its own
@@ -528,13 +546,15 @@ class Reading:
                 direct = self.refs(lo, hi).union(*[self.refs(*span) for _, span, _ in chain if span])
                 reach = closure(para_refs, direct)
                 text, frozen = " ".join(self.closed(chain, lo, hi)), " ".join(self.closed(chain, lo, hi, reach))
-                extra = tuple(self.clones(reach))
+                extra, closed = tuple(self.clones(reach)), self.wrapped(chain, node)
                 c["conjuncts"].append({
                     "formula": text, "frozen_formula": frozen, "formula_extra": extra, "id": f"{c['id']}/{n}", "n": n,
                     "scope": c["scope"], "text": text, "lines": [src.line(lo), src.line(hi)], "direct": direct,
                     "reach": reach, "shared": shared(reach), "plain": f"check {{ {text} }} {c['scope']}".strip(),
                     "frozen": f"check {{ {frozen} }} {c['scope']}".strip(), "extra": extra,
-                    "side_text": " " + " ".join([text] + self.body_texts(reach)) + " ", "canons": {self.canon(chain, node)}, "chain": chain})
+                    "side_text": " " + " ".join([text] + self.body_texts(reach)) + " ", "canons": {self.canon(chain, node)}, "chain": chain, "node": closed})
+                self._intend(c["conjuncts"][-1]["plain"], c, [(closed, False, {})])
+                self._intend(c["conjuncts"][-1]["frozen"], c, [(closed, True, {})])
             c["canons"] = set().union(*[cj["canons"] for cj in c["conjuncts"]])
         stepping = {n for n, ps in self.names.items() if any(NEXT_STATE & set(src.words[p["kw"]:p["i1"] + 1]) for p in ps)}
         transitions = {n for n in self.names if closure(para_refs, {n}) & stepping}
@@ -553,14 +573,58 @@ class Reading:
                 cl["role"] = ("property" if cl["name"] in assert_reach else
                               "run-only" if cl["name"] in run_reach else "unused")
 
+    # ---- intentions, for the tree check
+
+    def _intend(self, text, c, parts, kind="check"):
+        """The command `text` has the scope of c and a block: one formula, or `first implies second`.
+        A part is (node, whether it is a frozen copy, replaced ranges as in treecheck.items)."""
+        empty = {"c": "ExprConstant", "op": "TRUE"}
+        self.intended[text] = {"kind": kind, "scope": c["doc"]["scope"], "frozen": False, "para": None,
+                               "parts": parts or [(empty, False, {})]}
+
+    def as_written(self, d):
+        """A command of the model file as an intention."""
+        block = d["target"].get("block")
+        return {"kind": d["kind"], "scope": d["scope"], "frozen": False, "para": None if block else d["target"]["para"],
+                "parts": [(d["body"], False, {})] if block else None}
+
+    def intend_implied(self, text, by, piece, left_out, frozen):
+        """`check { (by) implies (piece) }`: by, a command's or conjunct's id; left_out, clauses made true."""
+        c, cj = next((c, cj) for c in self.cmds if "conjuncts" in c for cj in [c] + c["conjuncts"] if cj["id"] == by)
+        node, chain = self.pieces[piece]
+        made = {at: (("clause", i), "(no none)") for i in left_out for at in self.unit(("clause", i))}
+        self._intend(text, c, [(cj["node"], frozen, {}), (self.wrapped(chain, node), False, made)])
+
+    def wrapped(self, chain, node):
+        """The tree of closed(): the node under the prefixes of its chain."""
+        for kind, _, n in reversed(chain):
+            if n is None or n["c"] == "ExprUnary":
+                node = {"c": "ExprUnary", "op": kind.upper(), "kids": [node]}
+                continue
+            heads = [n]
+            while heads[-1]["kids"][-1]["c"] == "ExprLet" and "at" not in heads[-1]["kids"][-1]:
+                heads.append(heads[-1]["kids"][-1])
+            for h in reversed(heads):
+                node = {**{k: v for k, v in h.items() if k not in ("at", "raw")}, "kids": h["kids"][:-1] + [node]}
+        return node
+
+    def unit(self, unit):
+        """Ranges of the nodes that a unit of the referee's edits consists of."""
+        def flat(n):
+            if "at" in n:
+                return [tuple(n["at"])]
+            return [x for k in n["kids"] for x in flat(k)]
+        return [x for n in self.units[unit] for x in flat(n)]
+
+    def erased(self, para):
+        """Paragraphs of the tree file that disappear when a fact is removed."""
+        p = next(p for p in self.paras if p["id"] == para)
+        return [d for d in p["parts"] if d["kind"] in ("fact", "sigfact")]
+
     # ---- the result
 
     def fields(self):
-        text, files = list(self.src.text), self.doc["files"]
-        for c in self.cmds:
-            for i in range(*c["at"]):
-                if text[i] != "\n":
-                    text[i] = " "
+        files = self.doc["files"]
         prefix = os.path.dirname(files[0]["module"] or "")
         root = os.path.normpath(os.path.join(self.folder, *[".." for p in prefix.split("/") if p]))
         opened = {}
@@ -571,10 +635,10 @@ class Reading:
                     raise TreeError(f"opens {f['path']}, outside the directory that the module name points to")
                 opened[name[:-len(".als")]] = src.text
         def data(xs):
-            return [{k: v for k, v in x.items() if k not in ("lo", "hi", "chain", "node", "at")} for x in xs]
+            return [{k: v for k, v in x.items() if k not in ("lo", "hi", "chain", "node", "doc")} for x in xs]
 
         cmds = [{**c, "conjuncts": data(c["conjuncts"])} if "conjuncts" in c else c for c in data(self.cmds)]
-        return dict(text=self.src.text, body0="".join(text), prefix=prefix, opened=opened,
+        return dict(text=self.src.text, prefix=prefix, opened=opened,
                     clauses=data(self.clauses), bodies=self.bodies, cmds=cmds, mech=self.mech, unclear=self.unclear, with_clauses=self.with_clauses,
                     has_transition=any(cl["kind"] == "transition" for cl in self.clauses),
                     has_facts=any(bd["pkind"] != "pred" and bd["tops"] for bd in self.bodies))

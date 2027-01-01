@@ -75,11 +75,10 @@ def test_splitter():
     expect("splitter", "multi-line clause span", by["fact@L8#15"]["lines"], [24, 28])
     expect("splitter", "context", by["fact@L8#18"]["context"], ["implies", "all"])
     expect("splitter", "commands", [(c["kind"], c["id"]) for c in m.cmds], [("check", "AlsoNot"), ("run", "run@L43")])
-    # every mutant keeps the line count, and the command-free body keeps every offset
-    body, inv = m.body0(), m.inventory()
-    expect("splitter", "body length", len(body), len(m.text))
+    # every mutant keeps the line count
+    inv = m.inventory()
     for c in m.clauses:
-        mut = inv.mutate(body, [(c["a"], c["b"], referee.TRUE)])
+        mut = inv.with_clause(c, referee.TRUE)
         expect("splitter", f"line count after deleting {c['id']}", mut.count("\n"), m.text.count("\n"))
     for bad in ("sig A { ", "fact { some A ) }", "sig A {}\ncheck Missing for 3"):
         try:

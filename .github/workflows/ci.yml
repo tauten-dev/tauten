@@ -61,3 +61,7 @@ jobs:
         run: |
           python3 tests/test_tree.py
           python3 tests/compare_readers.py tests/models/*.als tests/models/lib/*.als ../../models/relational/*.als ../../models/relational/mutants/*.als
+      - name: The tree check, on planted faults and on every file generated for the models here
+        run: |
+          python3 tests/test_treecheck.py
+          python3 tests/check_trees.py tests/models/*.als ../../models/relational/*.als
