@@ -9,7 +9,7 @@
 #   ALLOY_MEM_MAX        memory for all runs together: bytes or an integer with K, M, G or T
 #                        (default: a quarter of physical memory, at most 12G)
 #   ALLOY_CPU_QUOTA      CPU for all runs together, 100% is one core (default: a quarter of the cores)
-#   ALLOY_RUNS_MAX       runs at once (default: one per 3G of the slice's memory limit)
+#   ALLOY_RUNS_MAX       runs at once (default: one per 5G of the slice's memory limit, at least one)
 #       The first caller sets these three for the slice; a later caller's other value is ignored with a warning.
 #   ALLOY_CAPPED_WAIT    seconds to wait for a turn before giving up with status 75 (default: 3600)
 #   ALLOY_BIN            the real Alloy CLI (default: the first `alloy` on PATH that is not this file)
@@ -106,6 +106,7 @@ slice=$slice.slice
 # ---- the slice. Its limits live in the user manager, and with them go the files in $state: the locks
 # and `runs`. Both last until the user manager ends, normally at a restart of the machine.
 state=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/alloy-capped/$slice
+locked="the lock of $slice was not free within 60s; is a caller suspended? Alloy was not started"
 stalled=10 # percent of the last 10 s in which all tasks of the slice stood still for memory
 
 show() { systemctl --user show -p "$1" --value "$slice" 2>/dev/null; }
@@ -130,13 +131,14 @@ set_once() {
   esac
 }
 
+# One run per 5G: the referee's watchdog lets a run reach 4G, and the limit needs some room above that.
 runs_max() {
   if [ -s "$state/runs" ]; then
     cat "$state/runs"
   else
     bytes=$(show MemoryMax)
     case $bytes in '' | *[!0-9]*) bytes=0 ;; esac
-    if [ "$bytes" -lt $((3 * G)) ]; then echo 1; else echo $((bytes / (3 * G))); fi
+    if [ "$bytes" -lt $((5 * G)) ]; then echo 1; else echo $((bytes / (5 * G))); fi
   fi
 }
 
@@ -175,7 +177,8 @@ tell() {
 }
 
 # ---- turns. A caller draws a numbered ticket and holds a lock on it while it waits. It first waits
-# for the locks of all lower tickets, so turns are given in the order of arrival and nobody is passed.
+# for the locks of all lower tickets, so turns are given in the order of arrival. Nobody is passed but a
+# caller that is suspended (Ctrl-Z): it looks for a turn again when it is continued.
 # The one in front then waits for a free turn and for the memory pressure to fall, but not for the
 # pressure when no turn is in use: it goes on alone, so the queue always moves. A turn is a lock on
 # descriptor 9, which Alloy inherits. The kernel drops the locks of a process however it ends.
@@ -189,15 +192,20 @@ wait_more() {
   said=1
 }
 
+suspended() {
+  read -r pid <"$1" && IFS= read -r stat <"/proc/$pid/stat" && case ${stat##*) } in T*) true ;; *) false ;; esac
+} 2>/dev/null
+
 take_turn() {
   began=$(date +%s) said=
   exec 7>>"$state/lock"
-  flock 7
+  flock -w 60 7 || die 75 "$locked"
   ticket=$(($(cat "$state/tickets" 2>/dev/null || echo 0) + 1))
   echo "$ticket" >"$state/tickets"
   mine=$state/ticket.$ticket
   exec 8>"$mine"
   flock 8
+  echo $$ >&8
   exec 7>&-
 
   # Descriptor 8 is closed in the children: one that outlives a killed wrapper must not hold its ticket.
@@ -208,8 +216,10 @@ take_turn() {
       if { flock -w "$step" 7 8>&-; } 2>/dev/null 7<"$other"; then
         rm -f "$other" # its caller has its turn, gave up or was killed
       elif [ -e "$other" ]; then
+        ! suspended "$other" || break
         wait_more "others came first"
         step=$((patience - waited))
+        [ "$step" -le 5 ] || step=5 # then see whether it was suspended meanwhile
       fi
     done
   done
@@ -235,7 +245,9 @@ take_turn() {
 
 # ---- --limits
 if [ -n "$limits" ]; then
-  mkdir -p "$state" && exec 7>>"$state/lock" && flock 7 && set_once || die 1 "cannot set limits: no systemd user slice"
+  mkdir -p "$state" && exec 7>>"$state/lock" || die 1 "cannot write to $state"
+  flock -w 60 7 || die 75 "$locked"
+  set_once || die 1 "cannot set limits: no systemd user slice"
   if [ -n "${ALLOY_MEM_MAX:-}" ] && [ "$mem" != "$now" ]; then
     used=$(($(field memory.stat anon || echo 0) + $(field memory.stat shmem || echo 0)))
     [ $((mem / 100 * 97)) -gt "$used" ] ||
@@ -268,7 +280,8 @@ export ALLOY_CAPPED_ACTIVE=1
 probe='p=$(sed -n "s/^0:://p" /proc/self/cgroup) && p=/sys/fs/cgroup${p%/*} && read -r m <"$p/memory.max" &&
   [ "$m" != max ] && read -r quota period <"$p/cpu.max" && { [ "$quota" = max ] && echo no || echo $((quota * 100 / period)); }'
 if command -v flock >/dev/null && mkdir -p "$state" 2>/dev/null &&
-  (flock 7 && set_once) 7>>"$state/lock"; then
+  exec 7>>"$state/lock" && { flock -w 60 7 || die 75 "$locked"; } && set_once; then
+  exec 7>&-
   now=$(show MemoryMax)
   if [ -z "$reader" ]; then
     [ -z "${ALLOY_MEM_MAX:-}" ] || [ "$mem" = "$now" ] || ignored "ALLOY_MEM_MAX=$ALLOY_MEM_MAX" "$((now >> 20))M"
@@ -299,6 +312,7 @@ if command -v flock >/dev/null && mkdir -p "$state" 2>/dev/null &&
   done
 fi
 
+exec 7>&-
 [ "${ALLOY_CAPPED_STRICT:-}" != 1 ] || die 1 "no systemd user slice with a memory limit, and ALLOY_CAPPED_STRICT=1"
 warn "warning: no systemd user slice; the memory cap is not in force"
 tell running

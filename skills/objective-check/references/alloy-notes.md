@@ -31,6 +31,12 @@ Run Alloy only through `alloy-capped`. All its runs on the machine share one mem
    and what is running and waiting. With one of the variables set it changes the limit for everybody, so
    agree on that first.
 3. **A solve that was killed, timed out or never started is no result**, neither SAT nor UNSAT. In a
-   direct run that is any status but 0, such as 137 for a kill. The referee names these under "Solves
-   without a result" and exits 3 while one is left; run it again with the same `--out`. Never
-   report such a check as passed or its mutant as killed.
+   direct run that is any status but 0, such as 137 for a kill, and also status 0 without a progress line
+   for the command that ends in `SAT` or `UNSAT`. The referee names these under "Solves without a result"
+   and exits 3 while one is left. Run it again with the same `--out`, and with a higher `--timeout` if
+   one is a `timeout`: that is cached, and the same limit gives the same answer. Never report such a
+   check as passed or its mutant as killed.
+4. **A direct run has no memory watchdog.** The referee ends a run at 4 GB; a direct run has reached
+   5.4 GB, and can get the runs of others killed. The wait for memory pressure to fall does not prevent
+   that. Prefer the referee, and start a direct run under `timeout`.
+5. **Do not suspend a run** (Ctrl-Z). Waiting, it loses its place; solving, it keeps its turn from others.

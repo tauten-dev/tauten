@@ -63,7 +63,7 @@ slice share one set of caps, however many are started and by whom:
 | --- | --- | --- |
 | `ALLOY_MEM_MAX` | memory for all runs together, e.g. `8G` (no swap) | a quarter of RAM, at most `12G` |
 | `ALLOY_CPU_QUOTA` | CPU for all runs together; `100%` is one core | a quarter of the cores |
-| `ALLOY_RUNS_MAX` | runs at once | one per 3 GB of the memory limit, at least one |
+| `ALLOY_RUNS_MAX` | runs at once | one per 5 GB of the memory limit, at least one |
 | `ALLOY_CAPPED_WAIT` | seconds to wait for a turn, then give up with status 75 | `3600` |
 | `ALLOY_SLICE` | slice name | `alloy-capped.slice` |
 | `ALLOY_BIN` | the real Alloy CLI | the first other `alloy` on `PATH` |
@@ -85,12 +85,15 @@ A memory limit below what the runs use at that moment is refused.
 **Runs take turns.** At most the set number solve at once, and the next one also waits while the
 slice is stalled: while the kernel reports that all its tasks stood still for lack of memory for 10%
 or more of the last 10 seconds (`full avg10` in `memory.pressure`). A caller that has to wait says so
-on stderr, and again when its turn has come. `alloy version`, `solvers` and `help` do not wait.
+on stderr, and again when its turn has come. Passing a turn on takes up to a second. `alloy version`,
+`solvers` and `help` do not wait.
 
 Nobody waits for ever:
 
-- Turns are given strictly in the order of arrival. One solve is one turn, so a referee with hundreds
+- Turns are given in the order of arrival. One solve is one turn, so a referee with hundreds
   of them cannot keep out a caller with one.
+- A caller that is suspended while it waits (Ctrl-Z) is passed after at most 5 seconds, and looks for a
+  turn again when it is continued. One that is suspended while it solves keeps its turn.
 - A stalled slice holds the next run back only while another run has a turn. When none has, the next
   goes on alone, whatever the pressure is.
 - Places and turns are file locks, which the kernel drops when their process ends in any way.
@@ -111,6 +114,9 @@ Nobody waits for ever:
   together. A direct run ends with status 137 and an incomplete or missing `receipt.json`; that is no
   result, neither SAT nor UNSAT. What the referee does is under [Solves without a
   result](#solves-without-a-result).
+- **A direct run has no watchdog.** The referee kills a run that passes 4 GB; nothing does that for a
+  direct one, and one was measured at 5.4 GB. It can push the slice over its limit, and then the kernel
+  may kill the run of somebody else.
 - **CI, containers, macOS.** Without a systemd user manager (or without `flock`) the wrapper prints one warning
   line on stderr and runs Alloy at once with `nice`/`ionice` only. The result is as valid as any
   other; only the memory cap is missing, so the job's own container limit has to bound it.
@@ -121,6 +127,9 @@ To see what each command of a direct run found:
 ```
 jq '.commands | map_values({type, expects, found: ((.solution // []) | length)})' DIR/receipt.json
 ```
+
+`found: 0` means UNSAT only if Alloy exited with 0 and printed a line for the command that ends in `UNSAT`.
+The receipt lists a command that was not solved in the same way.
 
 ## What is measured
 
@@ -416,7 +425,7 @@ Version 4 reads models through Alloy's parser; version 3 had a tokenizer. What c
   unlisted, the tree check or the self-check failed, or the cache or the `--allow` file is from
   another version.
 - `3`: something was inconclusive: a solve has no result, because of a timeout, a kill, a crash or a turn
-  that did not come. This wins over 1: findings may be listed, but the run is not complete.
+  that did not come. Also when a file could not be written, as on a full disk. This wins over 1: findings may be listed, but the run is not complete.
 
 `--allow FILE` takes the findings that are accepted. Every entry has a mandatory `reason`, and is
 one of:
@@ -473,9 +482,12 @@ load average is printed at start.
 
 ### Solves without a result
 
-A result counts only when the Alloy process exits normally and its `receipt.json` lists
-the command, and the progress log does not contradict it. Anything else is never a pass or a killed
-mutant, and is called what it is:
+A result counts only when the Alloy process exits with 0, its `receipt.json` lists the command, and its
+progress log has the line that Alloy prints after solving that command, with the same result. The receipt
+alone is not enough: a command that was not solved stands in it like an UNSAT one. With `--solver CNF`,
+`KK` or `electrod.elo`, which only write a file, Alloy exits with 0 and no command has a result; earlier
+versions took all of them for UNSAT. Anything else is never a pass or a killed mutant, and is called
+what it is:
 
 | `report.json` | What happened | What the referee does |
 | --- | --- | --- |
@@ -488,7 +500,12 @@ mutant, and is called what it is:
 `unfinished` those that have no result in the end. While that list is not empty the exit status is 3,
 also when the clause or assert was decided by another command. The same counts are in `report.md` and,
 when they are not zero, on stderr, with the number of processes that the kernel killed in the
-shared slice during the run. Run the referee again with the same `--out` to solve what is missing.
+shared slice during the run.
+
+To solve what is missing, run the referee again with the same `--out`. **For a `timeout`, also raise
+`--timeout`**: it is cached, so the same limit gives the same answer and exit status 3 again. Only a
+timeout in a slice that was stalled on memory is not cached. A slice that is short of CPU is not noticed, so a solve
+that was only slow for that reason is cached as a timeout too.
 
 The time limit applies per command, and the wait for a turn does not count: a batch whose results stop
 arriving is killed and its commands are rerun one by one.
@@ -535,12 +552,14 @@ What deletion cannot see:
 Other limits:
 
 - **How many runs can share one cap.** Any number may be started; they solve a few at a time, one per
-  3 GB by default, so 4 in 12 GB, and the others wait. That number is a choice, not a guarantee: the
-  watchdog lets one run reach 4 GB, so four large ones can still pass the cap, and then the
-  pressure rule holds back further ones. Measured at a small scale with a program that uses 150 MB in
-  place of Alloy, eight at once under 512 MB: without turns the kernel killed 5 of 8; with three at a
-  time all 8 ended, with no kill and no stall, in 15 s. Not measured with eight referees on large
-  models.
+  5 GB by default, so 2 in 12 GB, and the others wait. The number leaves room for runs that reach the
+  watchdog's 4 GB; a larger `--heap-gb`, or direct runs, can still pass the cap. Measured with real solves of
+  about 3 GB each, three referees in a slice of 6 GB: three at once, 3 solves killed in 97 s; two at once, 1
+  killed in 74 s; one after another, which is now the default there, none killed in 78 s. The wait for
+  the memory pressure to fall did not prevent those kills: without swap, the kill comes before the
+  stall is long enough to be seen. It only helps against slow stalls. Eight referees on
+  `TautenVerifier.als` (at most 0.8 GB a solve), two at once: no kill and no stall. Not measured: large
+  models in 12 GB, and runs that are short of CPU.
 - **A turn has no time limit of its own.** The referee ends its solves at `--timeout`, and when it is
   interrupted or terminated. A direct run, or one whose referee was killed with SIGKILL, keeps its turn
   until Alloy ends; `alloy-capped --limits` shows how many run. Start direct runs under `timeout`.

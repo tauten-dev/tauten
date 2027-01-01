@@ -22,6 +22,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 
 import reader
 import tree
@@ -167,6 +168,15 @@ def cgroup_number(cgroup, file, field):
         return None
 
 
+def verdicts(receipt, log):
+    """{command: SAT or UNSAT} of the commands that Alloy solved to the end: its receipt lists the command and
+    its progress log has the line that it prints after solving, with the same result.  The receipt alone is no
+    evidence: it also lists, without a solution and so like an UNSAT one, a command that was not solved."""
+    lines = PROGRESS_RE.findall(log)
+    listed = {k: "SAT" if v.get("solution") else "UNSAT" for k, v in receipt["commands"].items()}
+    return {k: v for k, v in listed.items() if {r for name, r in lines if name == k} == {v}}
+
+
 def ended_by(returncode):
     """Name of the signal that ended a process, as subprocess or a shell reports it; None if it exited."""
     n = -returncode if returncode < 0 else returncode - 128
@@ -179,14 +189,15 @@ def ended_by(returncode):
 # --------------------------------------------------------------------------- runner
 
 COMPILE_RE = re.compile(r"((?:Syntax|Type) error[^\n]*\n\s*[^\n]*)")
-PROGRESS_RE = re.compile(r"^\s*\d+\.\s+(?:run|check)\s+(\S+)\s.*?\b(SAT|UNSAT)\s*$", re.M)
+# `01. check NAME    0    1/1    SAT`, all on one line and with no other word in it
+PROGRESS_RE = re.compile(r"^[ \t]*\d+\.[ \t]+(?:run|check)[ \t]+(\S+)[ \t][^A-Za-z\n]*(SAT|UNSAT)[ \t]*$", re.M)
 
 
 class Runner:
     """Runs Alloy on generated files; caches one result per (model text, opened files, command).
 
-    Results are SAT, UNSAT, uncompilable or one of INCONCLUSIVE.  Only a receipt written by a
-    process that exited normally counts as a result; anything else is inconclusive.  A solve that a
+    Results are SAT, UNSAT, uncompilable or one of INCONCLUSIVE.  Only what a process that exited
+    normally says twice, in its receipt and its progress log, counts as a result; anything else is inconclusive.  A solve that a
     signal from outside ended (out of memory in the shared slice) is run again.  `unfinished` has the
     solves that gave no result in the end, `counts` every time that happened.
 
@@ -211,7 +222,7 @@ class Runner:
         self.slice, self.kills_before = None, 0  # cgroup of the shared slice, as alloy-capped tells it
         self.check = None  # called with each generated file before Alloy solves it
         head = json.dumps({"cache": VERSION}) + "\n"
-        if not os.path.exists(self.cache_path):
+        if not os.path.exists(self.cache_path) or os.path.getsize(self.cache_path) < len(head):  # cut short: disk full
             with open(self.cache_path, "w") as f:
                 f.write(head)
         else:
@@ -294,8 +305,13 @@ class Runner:
                 queue.append(batch)
                 continue
             if status == "ok":
-                done = [(i, {"r": got[f"referee_cmd_{i}"], "msg": ""} if f"referee_cmd_{i}" in got
-                         else {"r": "aborted", "msg": "no result in receipt"}) for i in batch]
+                done = [(i, {"r": got[f"referee_cmd_{i}"], "msg": ""}) for i in batch if f"referee_cmd_{i}" in got]
+                missing = [i for i in batch if f"referee_cmd_{i}" not in got]
+                if len(batch) > 1:
+                    queue += [[i] for i in missing]
+                else:
+                    done += [(i, {"r": "aborted", "msg": "Alloy exited normally, but its receipt and progress log do not "
+                                                         "both give a result"}) for i in missing]
             elif status == "uncompilable":
                 done = [(i, {"r": "uncompilable", "msg": msg}) for i in batch]
             elif len(batch) > 1 and status != "not-started":
@@ -418,6 +434,8 @@ class Runner:
             if stall > STALLED:
                 transient = True
                 msg += f"; the shared slice was stalled on memory for {stall:.0%} of it"
+            else:
+                msg += "; cached: raise --timeout to try again"
         elif word == "waiting":
             lines = [x for x in err.splitlines() if x.startswith("alloy-capped: error:")][-1:]
             status, msg = "not-started", " ".join(lines) or f"alloy-capped ended while it waited, exit {proc.returncode}"
@@ -428,15 +446,13 @@ class Runner:
         elif proc.returncode == 0:
             try:
                 with open(receipt) as f:
-                    got = {k: ("SAT" if v.get("solution") else "UNSAT") for k, v in json.load(f)["commands"].items()}
-                # the progress log is a second witness: a command it contradicts gets no result
-                got = {k: v for k, v in got.items() if dict(PROGRESS_RE.findall(err)).get(k, v) == v}
+                    got = verdicts(json.load(f), err)
                 status = "ok"
-            except (OSError, ValueError, KeyError, AttributeError) as e:
+            except (OSError, ValueError, KeyError, AttributeError, TypeError) as e:
                 msg = f"unreadable receipt: {e}"
         else:
             m = COMPILE_RE.search(err)
-            if m and proc.returncode > 0:
+            if m and not PROGRESS_RE.search(err):  # Alloy reads the whole file before it solves anything
                 status = "uncompilable"
                 msg = " ".join(m.group(1).replace(os.path.dirname(path) + os.sep, "").split())
             else:
@@ -1433,6 +1449,12 @@ def main(argv=None):
         return code
     except (ToolError, reader.ReaderError) as e:
         print(f"alloy-referee: error: {e}", file=sys.stderr)
+        return 2
+    except OSError as e:  # a full disk, most likely; what was solved is in the cache
+        print(f"alloy-referee: error: {e}; the run is not complete, run it again when that is mended", file=sys.stderr)
+        return 3
+    except Exception:  # Python would exit with 1, which means findings
+        traceback.print_exc()
         return 2
     except KeyboardInterrupt:
         print("alloy-referee: interrupted; run again to resume from the cache", file=sys.stderr)

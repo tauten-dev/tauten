@@ -10,8 +10,10 @@ Outputs go to a temporary directory under $TMPDIR, or under tests/out when it is
 """
 import argparse
 import contextlib
+import glob
 import json
 import os
+import resource
 import shutil
 import signal
 import subprocess
@@ -29,13 +31,15 @@ import referee  # noqa: E402
 from run_tests import CAPPED, capped, expect, failures, script  # noqa: E402
 
 SLICE = f"alloytest{os.getpid()}"
+RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "alloy-capped")
 MODEL = "sig A {}\nfact F {\nsome A\nA = A\n}\nassert T { some A }\ncheck T for 2 expect 0\n" \
         "assert U { some A or no A }\ncheck U for 2 expect 0\n"
 
 # `work NAME SECONDS` notes its start and end in $LOG; `exec` answers like Alloy: every run is SAT, every check
-# UNSAT unless its file has a clause replaced by `(no none)`; $0.say can change that for files of one name.
+# UNSAT unless its file has a clause replaced by `(no none)`; $0.say can change that for files of one name:
+# a word, a number of seconds to take, or {"log", "exit", "drop"}: other progress lines, status, no receipt entries.
 STUB = r'''#!/usr/bin/env python3
-import json, os, re, signal, sys, time
+import json, os, re, signal, subprocess, sys, time
 log = open(os.environ["LOG"], "a", buffering=1) if "LOG" in os.environ else None
 cgroup = open("/proc/self/cgroup").read().split("::")[-1].strip()
 if sys.argv[1] == "version":
@@ -51,6 +55,9 @@ elif sys.argv[1] == "hold":
     b = bytearray(b"x") * (int(sys.argv[2]) << 20)
     print("held", flush=True)
     sys.stdin.read()
+elif sys.argv[1] == "family":  # a solver in a child, and a launcher that would outlive it
+    subprocess.run([sys.executable, "-c", "b = bytearray(b'x') * (400 << 20)"])
+    print("survived")
 elif sys.argv[1] == "exec":
     path, out = sys.argv[-1], sys.argv[sys.argv.index("-o") + 1]
     name, text = os.path.basename(path), open(path).read()
@@ -59,6 +66,7 @@ elif sys.argv[1] == "exec":
         say = json.load(open(sys.argv[0] + ".say"))
     except OSError:
         say = {}
+    odd = {}
     for start, todo in say.items():
         if name.startswith(start) and todo:
             what = todo.pop(0)
@@ -71,13 +79,20 @@ elif sys.argv[1] == "exec":
                 sys.exit("something broke")
             elif what == "exit137":
                 sys.exit(137)
+            elif isinstance(what, dict):
+                odd = what
             else:
                 time.sleep(what)
     os.makedirs(out)
     flip = "(no none)" in text
     res = {c: {"solution": [1] if kind == "run" or flip else []}
            for c, kind in re.findall(r"^(referee_cmd_\d+): (run|check)", text, re.M)}
+    lines = "".join(f"{n:02}. check {c}            0       {'SAT' if r['solution'] else 'UNSAT'}\n" for n, (c, r) in enumerate(res.items()))
+    print(odd.get("log", lines), end="")
+    for c in odd.get("drop", ()):
+        del res[c]
     json.dump({"commands": res}, open(os.path.join(out, "receipt.json"), "w"))
+    sys.exit(odd.get("exit", 0))
 '''
 
 
@@ -91,6 +106,14 @@ def start(stub, *args, **env):
                          stderr=subprocess.PIPE, text=True, start_new_session=True)
     callers.append(p)
     return p
+
+
+def shim(out, answers):
+    """A PATH whose `systemctl show` gives these answers: {property: value}."""
+    cases = "".join(f'*"-p {k} "*) echo "{v}" ;; ' for k, v in answers.items())
+    script(os.path.join(out, "bin", "systemctl"),
+           f'#!/bin/sh\ncase "$*" in {cases}*) exec {shutil.which("systemctl")} "$@" ;; esac\n')
+    return os.path.join(out, "bin") + os.pathsep + os.environ["PATH"]
 
 
 def finish(p, stdin=None):
@@ -152,6 +175,13 @@ def test_limits(out, stub, slice_):
     expect("limits", "the run lives on", finish(p, "")[0], 0)
     expect("limits", "unchanged", capped("limits", **env)[1], f"{320 << 20} 100000 100000\n")
     expect("limits", "below, once it is free", capped("--limits", ALLOY_MEM_MAX="128M", **env)[0], 0)
+    # the number of runs at once follows the limit, if nobody set it
+    os.remove(os.path.join(RUN, slice_ + ".slice", "runs"))
+    for gb, runs in ((1, 1), (5, 1), (9, 1), (12, 2), (16, 3), (24, 4)):
+        so = capped("--limits", PATH=shim(out, {"MemoryMax": gb << 30}), **env)[1]
+        expect("limits", f"runs at once in {gb} GB", f" {runs} runs at once" in so, True)
+    # a run is killed as a whole
+    expect("limits", "no launcher outlives its solver", capped("family", **env)[:2], (-signal.SIGKILL, ""))
 
 
 # ---------------------------------------------------------------- turns
@@ -191,11 +221,30 @@ def test_turns(out, stub, slice_):
     expect("turns", "a bounded wait", (code, "Alloy was not started" in se, 2 <= time.time() - began < 6), (75, True, True))
     dead = start(stub, "work", "dead", "0", **env)
     time.sleep(0.7)
+    held = []
+    for _ in range(50):  # what the children of a waiting wrapper have open
+        for pid in subprocess.run(["pgrep", "-P", str(dead.pid)], capture_output=True, text=True).stdout.split():
+            with contextlib.suppress(OSError):
+                if open(f"/proc/{pid}/comm").read().strip() == "sleep":
+                    held.append([x for x in map(os.readlink, glob.glob(f"/proc/{pid}/fd/*")) if "ticket" in x])
+        time.sleep(0.05)
+    expect("turns", "no child holds the ticket", (len(held) > 0, [x for x in held if x]), (True, []))
     last = start(stub, "work", "last", "0", **env)
     time.sleep(0.7)
     os.kill(dead.pid, signal.SIGKILL)  # the wrapper alone, its children live on
     os.kill(holder.pid, signal.SIGKILL)
     expect("turns", "killed callers block nobody", (finish(last)[0], started(log)), (0, ["holder", "last"]))
+    # a caller that is suspended in the queue is passed, and takes its turn when it goes on
+    holder2 = start(stub, "work", "holder2", "3", **env)
+    until(lambda: "holder2" in started(log))
+    asleep = start(stub, "work", "asleep", "0", **env)
+    time.sleep(0.7)
+    behind = start(stub, "work", "behind", "0", **env)
+    time.sleep(0.7)
+    os.killpg(asleep.pid, signal.SIGSTOP)
+    expect("turns", "a suspended caller is passed", (finish(behind)[0], started(log)[-1], asleep.poll()), (0, "behind", None))
+    os.killpg(asleep.pid, signal.SIGCONT)
+    expect("turns", "and goes on later", (finish(asleep)[0], started(log)[-1], finish(holder2)[0]), (0, "asleep", 0))
     for p in (dead, holder):
         with contextlib.suppress(ProcessLookupError):
             os.killpg(p.pid, signal.SIGKILL)
@@ -211,9 +260,7 @@ def test_pressure(out, stub, slice_):
         with open(os.path.join(cgroup, "memory.pressure"), "w") as f:
             f.write(f"some avg10=99.00 avg60=0.00 avg300=0.00 total=5\nfull avg10={percent} avg60=0.00 avg300=0.00 total=5\n")
 
-    script(os.path.join(out, "bin", "systemctl"),
-           f'#!/bin/sh\ncase "$*" in *ControlGroup*) echo "/../../..{cgroup}" ;; *) exec {shutil.which("systemctl")} "$@" ;; esac\n')
-    env = {"ALLOY_SLICE": slice_, "LOG": log, "PATH": os.path.join(out, "bin") + os.pathsep + os.environ["PATH"]}
+    env = {"ALLOY_SLICE": slice_, "LOG": log, "PATH": shim(out, {"ControlGroup": f"/../../..{cgroup}"})}
     capped("--limits", ALLOY_SLICE=slice_, ALLOY_MEM_MAX="512M", ALLOY_RUNS_MAX="3")
     press("80.12")
     first = start(stub, "work", "first", "4", **env)
@@ -250,6 +297,44 @@ def new_runner(out, alloy, timeout=20.0, log=lambda msg: None):
     return referee.Runner(alloy, "test", d, timeout, "", 3, log)
 
 
+def line(name, result, kind="check", n=0):
+    return f"{n:02}. {kind} {name}            0    1/1     {result}\n"
+
+
+def test_evidence(out, stub, _):
+    """A verdict needs a normal exit, a receipt entry and the command's own progress line, all in agreement."""
+    me, other, check = "referee_cmd_0", "referee_cmd_7", [("check { no none }", ())]
+    full = line(me, "UNSAT")
+    for name, odd, want in (
+            ("all three", {}, "UNSAT"),
+            ("with backspaces, as Alloy prints them", {"log": f"00. check {me}            0\b\b\b\b\b    1/1     UNSAT\n"}, "UNSAT"),
+            ("among other output", {"log": f"Picked up JAVA_TOOL_OPTIONS: -Xmx1g\n{full}c last restart\n"}, "UNSAT"),
+            ("no line", {"log": ""}, "aborted"),
+            ("out of memory, exit 0", {"log": f"00. check {me}        java.lang.OutOfMemoryError: Java heap space\n"}, "aborted"),
+            ("a line for another command", {"log": line(other, "UNSAT")}, "aborted"),
+            ("a line for a longer name", {"log": line(me + "1", "UNSAT")}, "aborted"),
+            ("a line cut before the result", {"log": full[:-6]}, "aborted"),
+            ("a line cut in the result", {"log": full[:-2]}, "aborted"),
+            ("a line cut short, then another command's", {"log": f"00. check {me}\n" + line(other, "UNSAT", n=1)}, "aborted"),
+            ("another word before the result", {"log": f"00. check {me}   0  error UNSAT\n"}, "aborted"),
+            ("a file instead of a result", {"log": f"00. check {me}          {me}.cnf\n"}, "aborted"),
+            ("the other result", {"log": line(me, "SAT")}, "aborted"),
+            ("both results", {"log": line(me, "SAT") + full}, "aborted"),
+            ("no entry in the receipt", {"drop": [me]}, "aborted"),
+            ("exit 1", {"exit": 1}, "aborted"),
+            ("exit 1, a compile error after solving", {"exit": 1, "log": full + "Type error in x\n at y\n"}, "aborted"),
+            ("exit 1, a compile error", {"exit": 1, "log": "Type error in x\n at y\n"}, "uncompilable"),
+            ("exit 0, a compile error", {"log": "Type error in x\n at y\n"}, "aborted")):
+        say(stub, {"a": [odd]})
+        r = new_runner(out, stub)
+        expect("evidence", name, (r.run("a", "", check)[0]["r"], cached(r)), (want, [] if want == "aborted" else [want]))
+    # in a batch, what has no result is solved again on its own
+    say(stub, {"a": [{"log": full}]})
+    r = new_runner(out, stub)
+    res = r.run("a", "", check + [("run {}", ())])
+    expect("evidence", "one of a batch", ([x["r"] for x in res], r.launched), (["UNSAT", "SAT"], 2))
+
+
 def test_no_result(out, stub, _):
     """Without alloy-capped: what the runner makes of each way to end."""
     solve, check = [("run {}", ())], "check { no none }"
@@ -283,6 +368,10 @@ def test_no_result(out, stub, _):
                    ("timeout", stalled, [] if stalled else ["timeout"]))
     finally:
         referee.cgroup_number = real
+    again = referee.Runner(stub, "test", os.path.dirname(r.cache_path), 1.0, "", 3, lambda msg: None)
+    res = again.run("a", "", solve)[0]
+    expect("no-result", "a cached timeout is no result either", (res["r"], "raise --timeout" in res["msg"], again.launched, again.counts["timeout"],
+                                                                 len(again.unfinished)), ("timeout", True, 0, 1, 1))
     r.slice = None
     with open(r.cache_path) as f:  # one of an older version, which did not tell the two apart
         text = f.read().replace('"calm": true, ', "")
@@ -332,6 +421,7 @@ def test_shared(out, stub, slice_):
         expect("shared", "out of memory", (res["r"], "killed by SIGKILL; out-of-memory kills" in res["msg"], cached(r)),
                ("killed", True, []))
         expect("shared", "kills of the slice", r.slice_kills() >= 3, True)
+        expect("shared", "but not those before the run", new_runner(out, CAPPED).slice_kills(), 0)
         # the wait for a turn is not part of the time limit
         say(stub, {})
         holder = start(stub, "work", "holder", "5", ALLOY_SLICE=slice_, LOG=log)
@@ -388,6 +478,17 @@ def test_report(out, stub, _):
     code, rep, md, err = go()
     expect("report", "the next run solves what was killed", (code == 3, rep["no_result"]["unfinished"], "without a result" in md + err),
            (False, [], False))
+    # a file that cannot be written (a size limit stands in for a full disk) is no finding
+    def small():
+        resource.setrlimit(resource.RLIMIT_FSIZE, (2000, 2000))
+
+    p = subprocess.run([sys.executable, os.path.join(ROOT, "referee.py"), os.path.join(out, "m.als"), "--out", d + "3", "--alloy", stub,
+                        "--quiet"], capture_output=True, text=True, preexec_fn=small,
+                       env={**os.environ, "ALLOY_JAR": jar, "STUB_VERSION": version})
+    expect("report", "disk full", (p.returncode, "the run is not complete" in p.stderr, "Traceback" in p.stderr, p.stdout), (3, True, False, ""))
+    with open(os.path.join(d, "cache.jsonl"), "w"):
+        pass  # as a full disk leaves it
+    expect("report", "goes on with an empty cache", go()[0] in (0, 1), True)
     # ended from outside, it takes its solve along
     say(stub, {"base": [50]})
     log = os.path.join(out, "log")
@@ -444,7 +545,7 @@ def main():
         try:
             for name, test, possible in (
                     ("limits", test_limits, systemd), ("turns", test_turns, systemd), ("pressure", test_pressure, systemd),
-                    ("no-result", test_no_result, True), ("shared", test_shared, systemd), ("report", test_report, jar),
+                    ("evidence", test_evidence, True), ("no-result", test_no_result, True), ("shared", test_shared, systemd), ("report", test_report, jar),
                     ("reader", test_reader, jar)):
                 if args.only and args.only != name:
                     continue
@@ -460,11 +561,10 @@ def main():
             for p in callers:  # a failed test may leave some that wait
                 if p.poll() is None:
                     os.killpg(p.pid, signal.SIGKILL)
-            run = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
             for s in used if shutil.which("systemctl") else ():
                 for verb in ("stop", "revert"):
                     subprocess.run(["systemctl", "--user", verb, s + ".slice"], capture_output=True)
-                shutil.rmtree(os.path.join(run, "alloy-capped", s + ".slice"), ignore_errors=True)
+                shutil.rmtree(os.path.join(RUN, s + ".slice"), ignore_errors=True)
     for f in failures:
         print("FAIL " + f)
     print(f"{len(failures)} failure(s)")
