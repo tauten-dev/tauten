@@ -1,38 +1,51 @@
 # World models and their objectives
 
-> **Status: Draft.** This document will be revised after a pilot on two projects. Only the
-> owner accepts it. Until then, treat it as the proposed method, not as settled policy.
+> **Status: accepted by the owner on 2027-01-01.** Steps 1 and 2 of [the flow](flow.md) have
+> been exercised on three projects. Steps 3 to 6 have not yet been run end to end: they are
+> provisional until one objective check has been written, measured and replayed. Only the owner
+> accepts a change to this document. A rule marked "proposed, not yet decided by the owner" is
+> not part of what was accepted.
 
 World-first modeling means writing down a project's world before designing its features:
 what exists, who can change it, what the tool can do to it, and what must always be true.
-Those statements are then checked, mostly with Alloy 6, a tool that searches every case up
-to a chosen size for one that breaks a stated property.
+Those statements are then checked. Where a tool ships, the first check is a test on it. A
+model is for questions a test cannot enumerate: moves of outside actors in any order, and which
+refusing states can be reached. Models here are mostly written for Alloy 6, a tool that searches
+every case up to a chosen size for one that breaks a stated property. When this document was
+accepted, no check had yet been written under this method.
 
 Nine models written this way turned out to certify themselves. Their assertions (the
 properties to be checked) repeated their own premises, their hand-picked "mutants" (copies
 with one deliberate fault, which a good check must catch) were not mutants, and their pass
-counts therefore meant nothing. The [alloy-referee](../../tools/alloy-referee/README.md)
+counts therefore meant nothing. The [alloy-referee](https://github.com/tauten-dev/tauten/blob/main/tools/alloy-referee/README.md)
 measures that problem in a given file. This document covers what comes before and around
 the file: what to state, which objectives to choose, and what a result allows you to say.
 
 ## 1. What a world model states
 
-Each project states four things in its own model document:
+Each project states five things in its own **world charter**, the document the owner signs
+([step 2](step-2-world-charter.md)):
 
 - **Entities:** the kinds of thing the tool reads, writes or reasons about.
 - **Outside actors:** who or what can change an entity without going through the tool: the
   user by hand, another program, a crash, an attacker.
 - **Verbs:** every operation a user can invoke. For each verb, record what it reads, what it
   writes, what it emits (its output), and whether it changes the world, observes it, or both.
+- **Assumptions:** what the host is trusted to provide, such as an atomic rename. Each is named
+  (`A1`, `A2`) and is carried by every claim that relies on it.
 - **Objectives:** properties the verbs must have. Each comes with its *parameter*, the
   project-specific choice that makes the property precise (section 3).
 
-Where code exists, take the verbs from the shipped code, not from the design prose. Where
-the two differ, record both.
+Where code exists, take the verbs from the shipped code, not from the design prose. Do not
+derive the goals from them: what the project is for comes from the decision brief
+([step 1](step-1-decision-brief.md)).
+
+Where prose and code differ, record both in the inventory and file an issue. A difference
+reaches the charter only if it changes an objective's parameter.
 
 ## 2. What a model can and cannot decide
 
-Given the world, a model can decide:
+Given the world, a model can show, for the model and up to a size:
 
 - whether a design contradicts itself;
 - whether a guard (a condition that must hold before a verb proceeds) or a verb is missing
@@ -83,10 +96,11 @@ fill, and it is not a closed list. Each entry gives:
 - **Form:** in every non-clean state, apart from the refusals meant to be permanent, some
   recovery verb is enabled (allowed to run) and strictly reduces a finite measure, a count
   that cannot go down forever.
-- **Trap:** "from every state there exists a path" asks the solver to find something for
-  every state. A bounded solver searches only among states that fit its scope (the size
-  limit of the search), so it reports failures that are not real. Use the
-  enabled-and-decreasing form.
+- **Trap:** this one concerns a model that lists the states as atoms and asks, for every state,
+  for a path or a successor among them. A bounded solver searches only among states that fit its
+  scope (the size limit of the search), so it reports failures that are not real. Use the
+  enabled-and-decreasing form. The trap does not apply in this form to a temporal check, where
+  the states are steps of a trace.
 
 ### Faithfulness
 
@@ -103,8 +117,10 @@ fill, and it is not a closed list. Each entry gives:
 - **Statement:** what one verb emits, the verbs meant to consume it accept.
 - **Ingredient:** verbs that consume the output of other verbs.
 - **Parameter:** which compositions (verbs used one after another) are intended.
-- **Form:** for each intended pairing, every output of the producer is in the accepted input
-  of the consumer.
+- **Form:** every output of the producer is in the accepted input of the consumer. Between
+  shipped verbs: run the real pipeline for each intended pairing. For a space of combinations
+  too large to run (which views may stand in which cells): a small model lists the pairs, and
+  each refused pair is replayed on the tool.
 - **Trap:** "every output feeds every consumer" is too strong. State the intended pairings.
 
 ### Idempotence and determinism
@@ -133,7 +149,9 @@ fill, and it is not a closed list. Each entry gives:
 - **Statement:** no verb's effect can be obtained from the other verbs.
 - **Ingredient:** a proposal to add or remove a verb. Use this entry as a question at that
   moment, not as a standing law: some redundancy is a legitimate choice, made for
-  convenience or for atomicity (one step that cannot be left half done).
+  convenience or for atomicity (one step that cannot be left half done). It never appears in a
+  charter; an RFC that adds or removes a verb answers it *(proposed, not yet decided by the
+  owner)*.
 - **Parameter:** which verbs are compared, and what counts as the same effect.
 - **Form:** to show that a verb is needed, name a property that every other verb preserves
   and this one does not.
@@ -148,8 +166,9 @@ verb leaves behind after a crash. Control theory pairs observability (faithfulne
 controllability, which is a different pairing from the mnemonic above, and a sign that the
 pairs are an aid and not structure.
 
-**A project uses a few entries, not all of them.** It normally carries safety plus two or
-three others.
+**A project uses a few entries, not all of them.** No number is a target. An objective enters a
+charter only with a named failure and a stake the owner has stated. The entries not chosen get
+one line each, at most.
 
 ## 4. Shapes of a checkable property
 
@@ -165,7 +184,7 @@ checked. The "Search for" column is a reading pointer, not something to cite as 
 | **Round trip.** Doing then undoing restores the stated aspects; reading back what was written returns it; a preview reports what the action then does. | Two candidate objectives, not yet on the menu: "exact undo" and "preview agrees with action" | bidirectional transformations, lens laws | Property tests on the shipped binary |
 | **Order independence.** Two steps applied in either order give the same result. | Determinism | rewriting theory, confluence | Alloy for small structural cases; property tests |
 | **Repeat changes nothing.** Running a verb a second time leaves the world as the first run left it. | Idempotence | idempotence | Property tests on the shipped binary |
-| **Producer within consumer.** Everything one verb can emit lies within what the consuming verb accepts. | Closure | set inclusion | Tests that run the real pipeline |
+| **Producer within consumer.** Everything one verb can emit lies within what the consuming verb accepts. | Closure | set inclusion | Tests that run the real pipeline; for a space of combinations too large to run, a small model that lists the pairs, each refused pair replayed on the tool |
 | **Recognizer agreement.** Input is fully recognized (checked against its format) before it is acted on, and two readers of one format accept the same inputs. | Safety, where a tool parses | language-theoretic security | Differential tests (the same input to both readers) and fuzzing (many generated inputs), not Alloy |
 | **Abstraction map.** A function from implementation states to model states under which every implementation step is a model step. | Conformance of code to model | refinement | Property tests against a small reference model; proof for kernel code |
 
@@ -184,17 +203,36 @@ Three rules apply to this table:
 
 ## 5. When an objective belongs in a project
 
-All five conditions must hold:
+Three conditions admit an objective to a signed charter:
 
 1. The project has the ingredient.
 2. A concrete failure the objective would catch can be named: a past bug, an issue, a
    suspected gap or a proposed change.
-3. Removing some verb or guard makes its check fail.
-4. The owner has signed off its parameter.
+3. The owner has signed off its parameter.
+
+Two more keep it there after its first check:
+
+4. Removing some verb or guard makes its check fail. The removals are generated by the referee,
+   or chosen by someone who did not write the check. A check whose core (the clauses its result
+   depends on) restates it does not count.
 5. Its counterexamples (the failing cases the tool finds) replay on the shipped
    implementation, where one exists.
 
-An objective whose check has never failed under any removal is deleted.
+An objective whose check has never failed under any removal is proposed to the owner for
+removal ([step 6](step-6-loop-back.md)). An agent does not delete it.
+
+An objective carries a **status**, so that "chosen" is not read as "checked":
+
+| Status | Reached when |
+| --- | --- |
+| `proposed` | it is written in a charter |
+| `parameter signed` | the owner has answered every decision it depends on |
+| `check written` | the check exists |
+| `measured` | the check was run and, for a model, refereed |
+| `replayed` | every counterexample has a final replay status |
+| `holding` | no counterexample is reproduced on the shipped tool, and the reviewer accepted the check ([step 3](step-3-objective-checks.md)) |
+| `failing (#issue)` | a counterexample is reproduced and not yet fixed |
+| `dropped` | the owner signed its removal |
 
 Adding objectives has a cost. Each one is a model to keep in step with the verbs, and one
 that nothing could violate passes trivially and then reads as evidence.
@@ -205,23 +243,24 @@ All four conditions must hold:
 
 1. It is a property of the world and its verbs, with a stated parameter.
 2. It has a checkable form.
-3. It found a real defect in at least one project.
+3. It has a real defect behind it. A failure in a project's history that a check of this kind
+   would have caught admits a *candidate*. A check of this kind that caught one *confirms* it.
 4. It is not an instance of an existing entry.
 
 ## 7. Strong statements
 
 A statement such as "X is closed" or "X can draw any diagram" may be made about a project
 only with three things attached: the **parameter** it is relative to, the **bound** (the
-largest size or number of cases examined), and the **tier** of evidence.
+largest size or number of cases examined), and the **evidence**, in the words of the flow
+([words for evidence](flow.md#words-for-evidence)). Those words say what the evidence is about,
+a model or the shipped code, and how many cases it covers. They are not rungs of one ladder.
 
-| Tier | What it supports |
-| --- | --- |
-| Bounded model check | the property holds in the model for every case up to a size |
-| Property test on the shipped binary | the real code agrees on the generated cases |
-| Proof | the property holds for all cases; in tauten this exists for extracted kernel code only |
+A proof is about either of two things, and the claim names which:
 
-Extracted kernel code is the small decision-making part of tauten that is translated from
-Rust to Lean, a proof checker, and proved there.
+- **the kernel function F, under assumptions A:** the small decision-making part of a project
+  that is translated from its shipped Rust to Lean, a proof checker, and proved there;
+- **a model M, tied to the code by differential tests:** a hand-written Lean model is proved, and
+  the Rust is compared with it on many generated inputs. This is Collet's route.
 
 The words "shipped", "proved" and "verified" are not used about unbuilt or bounded work.
 
@@ -230,42 +269,49 @@ The words "shipped", "proved" and "verified" are not used about unbuilt or bound
 | Claim | Tool |
 | --- | --- |
 | Relational structure, small what-if questions, and the section 3 objectives whose stated form is a model check | Alloy, in a small file separate from any large temporal model (one that describes sequences of steps) |
-| Protocols with interleavings (steps of several processes in any order), crashes and retries beyond about ten steps | TLA+ or a similar tool |
+| Protocols with interleavings (steps of several processes in any order), crashes and retries beyond about ten steps (a rule of thumb, not a measured limit) | TLA+ or a similar tool |
 | Arithmetic, geometry, timing | Property tests, benchmarks, or proof over extracted code; not Alloy, whose integers are a few bits wide |
 | Whether code conforms to the model | Tests generated from the model's counterexamples, and property tests against a small reference model |
 | Whether to build something | A decision record by the owner |
 
 ## 9. Who writes and who checks
 
-- **The owner signs off the world:** entities, verbs, objectives and parameters.
+- **The owner signs off the world:** entities, actors, verbs, assumptions, objectives and
+  parameters.
 - **The writer does not know the answer.** The agent that writes a check is given the
-  signed-off world and the real tool's output formats. It is not told the expected result.
+  signed-off world and the real tool's output formats. It is not told the expected result, and
+  it is not given the known failures. Those are kept back as the test of the check.
 - **Every Alloy file is measured** with the referee, through `alloy-capped`. The referee's
-  flags are reported as measured.
+  flags are reported as measured. A change to a model after a referee run is recorded with its
+  reason, like a change after a counterexample. The referee's allow file is changed only with
+  the owner's word. Exit status 0 means no flag was found, not that the checks test something.
 - **A different session reviews** the model against the prose and the code.
 
 A counterexample is a result to report, not an obstacle to remove. If, after a failing run,
 someone weakens an assert, adds a fact (a statement the model assumes to be true), restricts
-the adversary or lowers a scope, that change is recorded as a finding with its reason.
+the adversary or lowers a scope, that change is recorded as a finding with its reason and put
+to the owner ([step 6](step-6-loop-back.md)).
 
 An agent never does any of these on its own:
 
-- mark an RFC accepted;
+- mark a brief, a charter, a decision or an RFC accepted;
+- change a signed line of a charter: a revision is proposed to the owner;
 - close an issue as not planned;
 - remove a feature or schedule its removal;
 - write both a gate and its expected count.
 
+*Proposed, not yet decided by the owner:* an owner may delegate merges, releases and the
+acceptance of RFCs that change no entity, verb or objective. Never delegated: the brief, a
+charter's sign-off or amendment, an objective's parameter, the removal of a shipped feature, and
+an RFC that changes the world.
+
 ## 10. Order of work
 
-1. **Inventory:** entities, actors, verbs from code, refusing states and compositions, with
-   citations.
-2. **World charter:** the world, written down and signed off by the owner.
-3. **Objective checks.**
-4. **Replay:** each counterexample is replayed on the shipped implementation.
-5. **Follow-up:** each confirmed gap becomes an issue or a correction to the model.
-6. **RFCs** for new or changed verbs, with the model run attached as evidence.
+The order of work is [the flow](flow.md): six steps, from a decision brief to a built and
+checked verb and back. It replaces the list that stood here.
 
 ## 11. Pointers
 
-- [`tools/alloy-referee/README.md`](../../tools/alloy-referee/README.md): the referee, its
-  limits, and running Alloy on a shared machine.
+- [The flow](flow.md): the six steps, who does what, and the words for evidence.
+- [`tools/alloy-referee/README.md`](https://github.com/tauten-dev/tauten/blob/main/tools/alloy-referee/README.md):
+  the referee, its limits, and running Alloy on a shared machine.
