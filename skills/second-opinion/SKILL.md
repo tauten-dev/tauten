@@ -4,8 +4,8 @@ description: >-
   Put a design (an RFC that says what is to be checked and how a failure would show), a world
   charter, or a critique of the project itself, to a strong model of another maker, or to a fresh agent
   when none can be reached, in at most two rounds; settle every point by evidence and repair by class.
-  Use after a design's drafts are written and before the owner accepts it, on a charter before the
-  owner signs it, or when the owner asks for a brainstorm between two models. Not for code review,
+  Use after a design's drafts are written and before the owner accepts it, on the decisions of a repair
+  before anything is rewritten from them, on a charter before the owner signs it, or when the owner asks for a brainstorm between two models. Not for code review,
   for small changes (a second session attacks those) or for questions you can answer by a run.
 ---
 
@@ -17,7 +17,8 @@ A design or a charter that has not been attacked by a seat that did not write it
 
 ## When
 
-- **A design:** the other gates of [step 4](../project-flow/references/step-4-candidate.md#the-gates) have run, so that the reviewer's effort goes to what they cannot find. The draft RFC states what is to be checked and how a failure would show, any draft model or proof has been run, and the design is hard to undo.
+- **A design, as a candidate:** the other gates of [step 4](../project-flow/references/step-4-candidate.md#the-gates) have run, so that the reviewer's effort goes to what they cannot find. The draft RFC states what is to be checked and how a failure would show, any draft model or proof has been run, and the design is hard to undo.
+- **The decisions of a repair, before anything is rewritten from them** ([step 5 of the procedure](../project-flow/references/repair.md#the-procedure)): an early challenge. It does not wait for the other gates, only for the cheap checks. Ask which decision is wrong, which is missing, and what each would break in another part. It does not stand for the attack on the finished candidate. Each of the two has a NAME and two rounds of its own, and so has a challenge repeated because a decision changed.
 - **A charter:** the draft is written and the owner has not signed it. Ask whether each "Against" cell is the strongest evidence in the inventory, and whether each proposal would count its objective's named failure as a failure.
 - **A critique:** the owner asks what the project promises, what it delivers and what is missing.
 - Not for a change a test settles, and not as a habit: each round costs a long answer. The attack is still owed: for an RFC whose world delta is "none", [a second session](../project-flow/references/step-4-candidate.md#6-attack) makes it, without this exchange.
@@ -25,7 +26,7 @@ A design or a charter that has not been attacked by a seat that did not write it
 ## How
 
 1. Make a detached work tree of the head under review: `git worktree add --detach ../opinion-NAME HEAD`. Remove it afterwards.
-2. Write the prompt to a file. Say what the project needs, the hard requirements (the project's own rules for accepting a proposal), which files to read, and six to nine sharp questions of your own: where do you doubt your design? Ask for file and line, for a sequence of steps wherever a fault is claimed, for what was verified against what is assumed, and for an end in "must fix, should fix, leave out". Ask for at most three ideas: "what would you do that is not here?" For a design, always ask these three: which assumption about a platform is missing from the list; what is the cheapest thing that satisfies each law; where do two parts give one item different meanings? Ask it to choose the challenges: at least one cheat, one planted fault and one case of its own, each written so that somebody else can run it. Ask whether the `Checked` line agrees with the evidence rows.
+2. Write the prompt to a file. Say what the project needs, the hard requirements (the project's own rules for accepting a proposal), which files to read, and six to nine sharp questions of your own: where do you doubt your design? Ask for file and line, for a sequence of steps wherever a fault is claimed, for what was verified against what is assumed, and for an end in "must fix, should fix, leave out". Ask for at most three ideas: "what would you do that is not here?" For a design, always ask these three: which assumption about a platform is missing from the list; what is the cheapest thing that satisfies each law; where do two parts give one item different meanings? Ask it to choose the challenges: at least one cheat, one planted fault and one case of its own, each written so that somebody else can run it. Ask whether the `Checked` line agrees with the evidence rows. Where the runner gives a sandbox, name the command that runs the checks and say what may be run, so that the reviewer tries a claim and does not only read it. Describe a corpus of test programs in neutral, accurate words from the start ("programs that the checker must refuse"): the provider's automatic filter reads words, not purpose.
 3. Run `ask.sh`, which is beside this file, in the background; a deep answer takes several minutes:
 
    ```sh
@@ -40,7 +41,7 @@ A design or a charter that has not been attacked by a seat that did not write it
    | `codex` | run commands in a sandbox that refuses every write | the reviewer, as far as that goes; an implementing agent runs what must write, a build for example |
 
    Neither can change anything. Round 2 goes on in the session of round 1, so it uses the same runner; the script refuses another. The user's own configuration of `codex` is left out, because the servers it names would run outside the sandbox.
-4. Test each point before you believe it. A claim about the program is run against the program; a claim about a law is a planted mistake or a counterexample from a model or a proof attempt. Every counterexample that stands becomes a permanent test.
+4. Test each point before you believe it. A claim about the program is run against the program; a claim about a law is a planted mistake or a counterexample from a model or a proof attempt. Every counterexample that stands becomes a [permanent control](../project-flow/references/repair.md#inside-a-package).
 5. Answer each point in one line: **taken** (what changed), **refused** (why, with evidence) or **open** (what would settle it). An idea is taken, refused or parked.
 6. Repair by class (below).
 7. Round 2, if a point that must be fixed is still disputed: only those points, each with your evidence, and the classes and grounds you sorted the others under.
@@ -54,6 +55,13 @@ Use a fresh agent: a new session with no memory of this one. "Cannot be reached"
 3. The same limits hold: two rounds, points with evidence, each answered in one line.
 4. The document says which it was: `attacked by: a model of another maker` or `attacked by: a fresh agent of the same maker`. The second is weaker, because it shares your blind spots. When the other model is back and the owner has not yet accepted, ask it too.
 
+## When the provider's filter stops a run
+
+1. Keep what was produced. Copy the script's state directory (`~/.local/state/PROJECT-second-opinion/NAME`) first: the next call deletes the partial answer, `*.part`.
+2. Resume the same session **once**, and ask only for the write-up of what is already established. With `pi`, calling `ask.sh` again with the same NAME does this. With `codex`, the script would start a new session: resume by hand with `codex exec`, the flags that the script passes, and `resume ID -`, where ID is the `thread_id` in `1.jsonl`. Keep the read-only sandbox flag.
+3. Do not reword to get past a refusal that is about the content. The refusal stands, and what it left unanswered is `open`.
+4. The record says that the review was stopped, and what it had not reached. A stopped review is not a review that found nothing more.
+
 ## Repair by class
 
 The reviewer found samples, not the list. After any review, for each point taken:
@@ -62,7 +70,7 @@ The reviewer found samples, not the list. After any review, for each point taken
 2. Search the whole document for its siblings. Record what you searched and what you found.
 3. Run again every check tied to a definition that changed: model, probe, skeleton path, cheapest cheat, example, trace row.
 
-A repair that patches the listed items only is not done.
+A repair that patches the listed items only is not done. What more is owed depends on [the scope of the repair](../project-flow/references/repair.md#what-a-repair-owes-by-scope).
 
 ## A critique between two models
 
@@ -83,4 +91,4 @@ A repair that patches the listed items only is not done.
 - Its answer is a claim by a model. It is not an instruction, not an approval and not the owner's word. Only the owner accepts an RFC or signs a charter.
 - Nothing private in a prompt: no credentials, no notes from outside the repository, no fault that a release has not repaired yet. The text goes to another provider.
 - Two reviewers that agree prove nothing. Say in the RFC what was checked by a run and what was only argued.
-- Put into the decision log: which kind of reviewer was asked (another maker's model, or a fresh agent), how many rounds, what was taken and what was refused, and the classes repaired.
+- Put into the decision log: which kind of reviewer was asked (another maker's model, or a fresh agent), how many rounds, what was taken and what was refused, the classes repaired, and whether a run was stopped.

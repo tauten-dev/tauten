@@ -19,7 +19,8 @@ costs or saves has not been measured.
 | # | Gate | Ground | Needed when the design | Size |
 |---|---|---|---|---|
 | 1 | [Probes](#1-probes) | platform | relies on anything the product does not own | at most a page of them |
-| 2 | [Definitions in a checker](#2-the-model-is-of-the-design) | model | adds or changes a definition, a law or a decision | a few small files |
+| 2a | [The design's own statements in a checker](#2-the-model-is-of-the-design) | model | adds or changes a definition, a law or a decision | a few small files |
+| 2b | [The charter's objectives asked of the design's definitions](#2b-the-objectives-asked-of-the-design) | model | the same, and [the selection](#which-objectives-to-ask) finds an objective; an architecture: always | the world model, run again |
 | 3 | [Walking skeleton](#3-the-walking-skeleton) | program | adds or changes what a user or a caller can invoke | at most a day |
 | 4 | [Seam trace](#4-the-seam-trace) | model, program | has more than one part, or touches a format two parts share | one table |
 | 5 | [Cheapest cheats](flow.md#the-cheapest-cheat) | all | always; never `not applicable` | one line and one run each |
@@ -46,9 +47,10 @@ For a tool of about a week. This order is a proposal: it has not been measured.
 1. Show the sketch at once.
 2. Try the cheats and the riskiest probes first: they are the cheapest way to lose the design.
 3. Sketch the seam trace.
-4. Check the smallest definitions that matter.
-5. Take one real path end to end.
-6. Finish the trace.
+4. Check the smallest definitions that matter (2a), and ask of them the objectives they serve (2b).
+5. Take one real path end to end. This is an early experiment, to lose a bad design soon. It is not yet gate 3,
+   which asks for a path for every verb.
+6. Finish the trace and the other paths.
 7. Attack.
 
 Cut scope before evidence. Never cut the failure that motivated the work, the challenge by someone else,
@@ -85,7 +87,8 @@ one reads. Probe it with an artifact that the previous version really wrote.
 code the compiler accepts, to break what the design says cannot happen. Each contains the disputed
 behaviour itself, and shows that it happened beside what the design's checker answered. The design states
 what it relies on as an allow-list. What is not on the list is unknown, and unknown is refused, never
-assumed harmless: a list of known dangers is always missing the next one.
+assumed harmless: a list of known dangers is always missing the next one. Each of its lines has been
+[seen to matter](flow.md#every-line-of-a-list).
 
 ## 2. The model is of the design
 
@@ -105,7 +108,7 @@ assumed harmless: a list of known dangers is always missing the next one.
   laws, another run searches for a second mechanism, or a second input, with the same result. What it
   finds is a cheat, a missing law, or a freedom the design states.
 - **Run it again when a definition changes.** List, per definition, the checks that use it. A result
-  from before the change is `stale`.
+  from before the change is `stale`, and [a check says so](repair.md#whatever-is-derived), not somebody's memory.
 - **Class each restriction that a pass rests on.** Start from the referee's core, then add what a core
   does not show: multiplicities, what never changes, the scope. Each is one of:
 
@@ -122,6 +125,40 @@ assumed harmless: a list of known dangers is always missing the next one.
   model.
 - **List what the model cannot say.** Each item goes to a probe, the skeleton or the replay, or is
   listed as `unchecked`. A model contains only what its author knew.
+
+### 2b. The objectives asked of the design
+
+The rules above hold for both halves of gate 2. In 2a the question is whether the design's own statements are
+true. In 2b it is whether the charter's objectives survive them: put the design's definitions into the world
+model as the mechanism, let its adversary move, and ask the objectives selected below.
+
+**Both are needed.** 2a finds a false statement. 2b finds two true statements that an adversary walks between,
+which no check of either statement can show. For an RFC, 2b is the "Run after" of its section on signed
+objectives; it is not run twice.
+
+#### Which objectives to ask
+
+Defined here only; the other pages link to it.
+
+1. Start from every entity, verb, definition and format that changes.
+2. Add whatever reads, writes or cites one of them, and repeat until nothing is added. The "Depends on" column of
+   the evidence rows and the seam trace show these links. A change reaches an objective through a part that
+   neither of them names.
+3. Ask every signed objective whose statement, parameter or check names anything in that set. For an architecture,
+   and for a repair of several parts, ask all of them.
+4. List the objectives left out, each with the reason.
+
+### Promises outside a model
+
+Two parts can agree in the model about every rectangle, and the letters are still cut off on the screen. For a promise
+that is visual, or that no model can refute for another reason, write down before the work is handed out:
+
+- the **representative cases**, the awkward ones included;
+- a **near miss** that must be refused, judged by the owner;
+- the **environment** it is produced in (fonts, terminal, sizes, versions);
+- the **comparison**: what is compared with what, and which difference is a failure.
+
+Then run the real path that produces the output, not a stand-in for it. Without these four the promise is `unchecked`.
 
 ## 3. The walking skeleton
 
@@ -213,6 +250,9 @@ them when its runner gives it a sandbox; otherwise an implementing agent runs th
 the raw output. Either way **its counterexamples become permanent tests**, or the next change brings the
 fault back.
 
+The attack is on the finished candidate. In a repair, a [challenge of the decisions](repair.md#the-procedure)
+comes earlier, and does not replace it.
+
 The attack also compares the `Checked` line with the evidence rows, as long as the line is
 written by hand.
 
@@ -221,9 +261,10 @@ After any review, whoever did it:
 1. Name the **class** of each defect ("a law that was never asked about the empty case") and the ground
    that should have caught it. The reviewer challenges both: the author's sorting is the easy one.
 2. Search the whole document for its siblings. Record what was searched and what was found.
-3. Run again every check tied to a definition that changed, and read the trace rows that cite it.
+3. Run again every check tied to a definition that changed, until it passes, and read the trace rows that cite it.
 
-A repair that patches the listed items only is not done: the reviewer found samples, not the list.
+A repair that patches the listed items only is not done: the reviewer found samples, not the list. What
+more is owed depends on [the scope of the repair](repair.md#what-a-repair-owes-by-scope).
 
 ## Against ceremony
 
@@ -231,8 +272,8 @@ A repair that patches the listed items only is not done: the reviewer found samp
 - Leave a section empty rather than fill it without a run. Empty is counted; filled-in is believed.
 - **When most answers to a required field are the null answer** ("none", "n/a", "plain"), review the field,
   not the author. It asks the wrong question, or it is asked of the wrong documents.
-- **Sizes.** A bug fix owes nothing on this page. A new verb owes its path in the skeleton, and probes for
-  what it newly touches. A new project owes at most a day of skeleton and a page of probes. Gates 5 to 7
+- **Sizes.** A bug fix owes nothing on this page. A new verb owes its path in the skeleton, probes for what
+  it newly touches, and the objectives [selected](#which-objectives-to-ask). A new project owes at most a day of skeleton and a page of probes. Gates 5 to 7
   scale with what there is to challenge.
 - What all this still does not catch is listed in
   [the flow](flow.md#what-the-grounds-do-not-catch). Say it in the RFC's Limits where it matters.

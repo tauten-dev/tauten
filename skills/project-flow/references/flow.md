@@ -1,11 +1,53 @@
 # The flow: six steps from "why build it" to a proved kernel and back
 
-Each step has its own file with the full specification; this page is what an agent reads first.
+## The card
+
+Two minutes. The rest of this page, and every page it links, only elaborates this.
+
+**Ask three questions at every step.**
+
+1. **What could prove this wrong?** A *model* (a small formal description that a tool searches for a case that
+   breaks it), the *platform* (what we rely on and do not own: try it), a *real program* written against the
+   design, or the *shipped binary*. Use the one that could say no.
+2. **What is the cheapest cheat that would pass it?** "Always refuse", for example. If it passes, the statement is wrong.
+3. **What checked it?** Nothing, or not everything: it is a *sketch*, good for judging direction. All that its
+   step asks for: it is a *candidate*, and only a candidate can be accepted.
+
+| Step | The owner | The agent | What comes out |
+|---|---|---|---|
+| 1 Why | says why, for which tasks, and what would cancel it; signs | asks, and writes it in the owner's words | the *brief*, a page |
+| 2 What must hold | chooses the few properties that must hold (*objectives*); signs | lists what exists and who can interfere; proposes | the *charter* |
+| 3 Try to break it | nothing, unless a result questions the charter | looks for a case that breaks an objective; replays it on the binary, if there is one | such cases, or "none found up to this size" |
+| 4 Design | judges the sketch; accepts the candidate | designs a command or a change, and takes it through the gates below | an accepted design |
+| 5 Build | is asked before a promise or a check is weakened | builds it; every breaking case becomes a test | code, tests, proofs |
+| 6 Loop back | answers each proposed change to the charter | proposes one when evidence contradicts the charter | a changed charter, or a no |
+
+**The seven gates of step 4**
+
+1. Try out everything the design relies on and does not own.
+2. Check the design's own statements in a tool; then ask the objectives of it, while whoever can interfere does so.
+3. Write the thinnest real program, with a path for every command.
+4. Follow one item through every part, and look for the place where its meaning changes.
+5. Try the cheapest cheats on every statement.
+6. Mark every statement with what checked it, and run every example.
+7. Have someone who did not write it attack it.
+
+**The least that is owed.** Before any merge that guards something, someone other than the author breaks it and sees a check fail.
+- A bug fix: a test that failed before and passes after, a search for the same fault elsewhere, and which check missed it.
+- A new command: steps 4 and 5, with the gates that apply to it, and step 3 again for the objectives it touches.
+- A small new tool: all six steps, each kept small, with the cheats and the riskiest trials first.
+- A design of several parts: all seven gates on the whole; when a finding breaks it, the steps in [Repair](repair.md).
+
+Step 4's gates have been run once, on one design, and steps 5 and 6 have not yet been run under these rules; what proves too heavy for a small tool is cut after the first small rehearsal, not defended.
+
+## About this page
+
+Each step has its own file with the full specification.
 Steps 1 and 2 have been exercised on three projects. One check has been run under the method
 (Collet O1, 1 January 2027): 14 counterexamples, all replayed; its review proposed eleven changes.
-Steps 4 to 6 have not been run. Designs drafted on that day showed what step 4 lacked; the rules that
+Designs drafted on that day showed what step 4 lacked; the rules that
 answer it ([the four grounds](#the-four-grounds), [why](https://github.com/tauten-dev/tauten/blob/v3/docs/method/2027-01-01-four-grounds.md))
-are new and untried.
+are new.
 
 [1 Decision brief](step-1-decision-brief.md) ·
 [2 World charter](step-2-world-charter.md) ·
@@ -13,6 +55,7 @@ are new and untried.
 [4 RFCs for the verbs](step-4-rfcs.md) ·
 [5 Build under tauten](step-5-build.md) ·
 [6 Loop back](step-6-loop-back.md).
+When a review or a check breaks a design: [Repair](repair.md).
 The menu of objectives and the shapes of a checkable property are in
 [objectives.md](objectives.md).
 
@@ -105,6 +148,32 @@ statement rejects it. "It holds" never asks whether something else would satisfy
 6. **Replay the failure that motivated the statement** against it, as a case of its own. An objective can
    exclude, in how it is made executable, the very fault it was written for.
 
+### Every line of a list
+
+A probe and a cheat have to be seen to fail. So does **each line** of a list that a gate reads: an
+allow-list, a table of rules, a set of conditions, a configuration. The list as a whole can work while a line
+in it does nothing, and a reader takes that line for a guard.
+
+Flip each line alone (remove it, or turn its answer round), ask the gate, and record one of:
+
+| Record | Means |
+|---|---|
+| tried | the verdict that the line is about changes, on a recorded case. A changed checksum, a changed count of diagnostics or a list that no longer parses earns nothing |
+| shadowed by <lines> | alone it changes nothing; **with the lines named already flipped**, flipping it changes the verdict. The case that shows it is kept |
+| untried | neither. Add a case that needs the line, or delete it; until then it is not evidence |
+
+"Flipping them together changes an answer" is not enough for `shadowed`. Let line A be read by nobody, and
+line B be the only one that allows a case:
+
+| Flipped | nothing | A | B | A and B |
+|---|---|---|---|---|
+| Answer | allow | allow | refuse | refuse |
+
+Flipping both changes the answer, and A did none of it: with B flipped, A changes nothing. A is `untried`.
+
+A script does the flipping and runs with the gate. It asks the gate's own check, and not a command that starts
+the script again. The page that shows the list prints the three counts.
+
 ## What a document says about itself
 
 The first line under the title of every document handed to the owner is one of:
@@ -149,6 +218,18 @@ its rows are these rows; do not write them twice.
   ([#414](https://github.com/tauten-dev/tauten/issues/414)) the line is written by hand, and the
   [attack](step-4-candidate.md#6-attack) checks it against them.
 
+### Reported, or rerun
+
+**Every report to the owner separates what was verified from what was reported.** A result that the coordinator
+did not run again is named so: "reported by the author, not rerun". Written without that, somebody's claim
+reaches the owner as a fact.
+
+"Rerun" comes with its evidence: the id of the claim, the revision, the command, the inputs, the bound and the
+outcome. If the scope was smaller than the author's, or the outcome was different, the report says so. A rerun
+that failed is reported too.
+
+### When a document is a candidate
+
 | Document | Is a candidate when |
 |---|---|
 | Decision brief | its form is checked (step 1). Nobody attacks it: its content is the owner's |
@@ -165,6 +246,9 @@ its rows are these rows; do not write them twice.
 - **A planning agent** interviews, takes inventories, drafts charters, RFCs and
   amendments, and reviews. It does not implement.
 - **An implementing agent** writes checks, probes, the skeleton, tests, code and proofs.
+- **The coordinator** hands out the work, merges what others wrote and reports to the owner.
+- **Every agent** keeps its temporary files in a folder of its own. Two agents that shared one file name in a
+  common folder put one pull request's description on another.
 - **A second session**, with a model of another maker where it matters, reviews the charter before sign-off
   and each model against the charter and the code, and attacks a design before it is a candidate
   (`second-opinion`).
@@ -206,6 +290,24 @@ agent does not stop work to ask the owner in conversation what it can write down
 - **A proposal is never recorded as an answer.** An acceptance record is filled only from the
   owner's words.
 
+### Decisions taken for the owner
+
+When the owner has said not to wait, a decision that is theirs is taken on the evidence, and work goes on from
+it. Each is entered in **one table for the project**:
+
+| Decision, `provisional` | The owner's words, where they were said, and what they cover | Evidence | Work that rests on it | What would reverse it, and how it is undone |
+|---|---|---|---|---|
+
+- **The words must cover this decision.** "Do not wait", said about one batch of work, is not reused for another.
+- The table is what the owner reviews in a batch. A decision that is not in it was taken behind their back.
+- It **never** holds a release, a tag, a signature on a charter, or anything that a security policy reserves,
+  nothing under "What waits" above, and nothing for which a step says that the owner is asked first
+  ([step 5](step-5-build.md#who-writes-who-checks-what-the-owner-signs), for example). "Do not wait" does not
+  cover these.
+- A row is not the owner's answer. It becomes one when they rule on it, in their words.
+
+### Review in batches
+
 The owner reviews in batches. The two stops of step 2 and the rule for contested rows stand;
 between stops the agent keeps working and writes its proposals down.
 
@@ -215,7 +317,7 @@ between stops the agent keeps working and writes its proposals down.
 |---|---|---|
 | A bug fix that restores documented behaviour | 5 only; the failing case becomes a test, and the fix says [which ground missed it](step-6-loop-back.md#sort-every-escaped-fault) | nothing in the world changes |
 | A refactor that keeps behaviour; dependency upkeep; documentation | 5 only | the same |
-| A new verb, or a verb whose reads, writes or output change, serving a task already in the brief | 4, 5; step 3 again for each objective whose check names an entity or verb the RFC touches | the brief and the charter's choices stand; the RFC carries the world delta |
+| A new verb, or a verb whose reads, writes or output change, serving a task already in the brief | 4, 5; step 3 again for [the objectives it touches](step-4-candidate.md#which-objectives-to-ask) | the brief and the charter's choices stand; the RFC carries the world delta |
 | A new verb that serves no task in the brief | 1 (an amendment to the brief), then 4, 5 | what is worth building is decided at step 1 only |
 | A new entity or outside actor that comes with a verb serving a listed task | 4, 5; step 3 again as above | the RFC's world delta carries it, and the owner signs the RFC |
 | A new objective, a changed parameter, or a changed assumption | 6 (amendment), then 3, 4, 5 | these are the signed choices |

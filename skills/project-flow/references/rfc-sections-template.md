@@ -13,7 +13,7 @@ Does not:  <what it deliberately leaves out>
 | objective / parameter / assumption | —            | none                           |
 
 ## Effect on signed objectives
-| Objective | Does its check name anything in the delta? | Run before | Run after |
+| Objective | Found by the selection (step-4-candidate.md, 2b)? Through what? | Run before | Run after |
 |-----------|--------------------------------------------|------------|-----------|
 | O2 Safety | yes: `apply`                               | CE1, CE2 (report link) | CE1 gone; CE2 gone; none new, scope 5, 8 steps (report link) |
 | O1 Closure| no                                         | —          | —         |
@@ -39,7 +39,8 @@ projects); what replaces it; how a user finds out. The owner decides this sectio
 | Gate | Result, with its run | or `not applicable: <the condition that is false>; <row of the delta, or "world delta: none">` |
 |------|----------------------|----------------------------|
 | Probes | <how many; the rows are below; the list compared with what the skeleton touched> | |
-| Definitions in a checker | <file, at commit; result; scope> | |
+| 2a The design's statements in a checker | <file, at commit; result; scope> | |
+| 2b The objectives asked of its definitions | <world model, at commit; each objective with its result; scope> | |
 | Walking skeleton | <branch, command; verbs that could not be written; one behaviour directly and under the design: lines, time> | |
 | Seam trace | <link, or the table here; rows that differ> | |
 | Cheapest cheats | <each of the list, with its witness> | never |

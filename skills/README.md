@@ -4,9 +4,11 @@ Agent skills for taking a project from "why build it" to checked and proved code
 [the six-step flow](project-flow/references/flow.md). Start with `project-flow`. These are the
 canonical copies.
 
+One page to start with: [the card](project-flow/references/flow.md#the-card).
+
 | Skill | Use it to | Step |
 | --- | --- | --- |
-| [project-flow](project-flow/SKILL.md) | find the step a piece of work is at; write the decision brief, take a design or RFC from sketch to candidate, write an amendment | 1, 4, 6 |
+| [project-flow](project-flow/SKILL.md) | find the step a piece of work is at; write the decision brief, take a design or RFC from sketch to candidate, repair a design that broke, write an amendment | 1, 4, 6 |
 | [world-charter](world-charter/SKILL.md) | take the inventory and write the charter the owner signs | 2 |
 | [objective-check](objective-check/SKILL.md) | write, measure and replay one check for one signed objective; run Alloy safely | 3 |
 | [rust-architecture](rust-architecture/SKILL.md) | lay out Rust crates in rings and choose the evidence each can have | 5 |
@@ -16,7 +18,8 @@ Two old names remain as pointers, because instructions elsewhere use their paths
 `world-first-modeling` (now the first three skills) and `algebraic-architecture` (now
 `rust-architecture`).
 
-One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 have not been run, so
+One check has been run under step 3 (Collet O1, 1 January 2027). Step 4's gates have been run
+once, on one design; steps 5 and 6 have not yet been run under these rules, so
 the skills that serve them are provisional.
 
 ## What is where

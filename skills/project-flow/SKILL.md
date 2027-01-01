@@ -2,15 +2,17 @@
 name: project-flow
 description: >-
   Find which step of the six-step flow a piece of work is at; run step 1, the decision brief; and take
-  a design or RFC from sketch to candidate (step 4) before the owner accepts it. Use at the start of a
-  new project or tool, a new feature or verb, or a rewrite, when a design is to be put to the owner, or
-  when joining a project and unsure what exists. Not for a bug fix or a refactor that keeps behaviour.
+  a design or RFC from sketch to candidate (step 4) before the owner accepts it; repair a design that a
+  review broke. Use at the start of a new project or tool, a new feature or verb, or a rewrite, when a
+  design is to be put to the owner, when a review or a check breaks a design of several parts, or when
+  joining a project and unsure what exists. Not for a bug fix or a refactor that keeps behaviour.
 ---
 
 # Project flow
 
 The flow goes from "why build it" to checked and proved code, and back. Read
-[flow.md](references/flow.md) first; it has the whole table, what may be skipped, and the words
+[the card](references/flow.md#the-card) first: one page, and everything else elaborates it. The rest of
+[flow.md](references/flow.md) has the whole table, what may be skipped, and the words
 for evidence.
 
 Every claim is sorted by the thing that can refute it, one of
@@ -27,7 +29,8 @@ four: only the owner can judge it.
 | 5 Build under tauten | code, tests, proofs | 4; 2 and 3 in the gate | [step 5](references/step-5-build.md) and the [rust-architecture](../rust-architecture/SKILL.md) skill |
 | 6 Loop back | an amendment | sorts faults by all four | below |
 
-One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 have not been run.
+One check has been run under step 3 (Collet O1, 1 January 2027). Step 4's gates have been run
+once, on one design; steps 5 and 6 have not yet been run under these rules.
 
 ## Find the step
 
@@ -36,8 +39,9 @@ One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 ha
 2. No signed brief: step 1. Signed brief, no signed charter: step 2. An objective at
    `parameter signed`: step 3. A task or a counterexample that needs a verb: step 4. An accepted
    RFC: step 5. Evidence against the charter: step 6.
-3. Check the table "What may be skipped" in the flow. A bug fix goes straight to step 5.
-4. Say which step the work is at, and why, in one sentence.
+3. A review or a check broke a design: [repair](references/repair.md), at whatever step.
+4. Check the table "What may be skipped" in the flow. A bug fix goes straight to step 5.
+5. Say which step the work is at, and why, in one sentence.
 
 ## Every step
 
@@ -48,7 +52,12 @@ One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 ha
   on, its result, and for which revision. A promise over missing evidence is conditional on it, by id, or
   out of scope.
 - **The cheapest cheat.** Put every statement that will act as a gate through the fixed
-  [list of cheats](references/flow.md#the-cheapest-cheat), and keep the witness of each outcome.
+  [list of cheats](references/flow.md#the-cheapest-cheat), and keep the witness of each outcome. Flip
+  [every line of a list](references/flow.md#every-line-of-a-list) that a gate reads.
+- **Before changing a definition**, list [what is derived from it](references/repair.md#whatever-is-derived).
+- **Before a merge**, someone other than the author runs the gate on the combined tree and
+  [plants faults](references/step-5-build.md#before-a-merge).
+- **Reports to the owner** say [what was only reported](references/flow.md#reported-or-rerun).
 
 ## Step 1: the brief
 
@@ -69,11 +78,12 @@ One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 ha
    A design of several parts that RFCs will be cut from is an
    [architecture](references/step-4-rfcs.md#an-architecture).
 2. Make it a candidate by the [gates](references/step-4-candidate.md#the-gates), in order: a probe per
-   assumption, definitions in a checker, the walking skeleton, the seam trace, the cheapest cheats, marks
-   with every snippet and example run, the attack. `not applicable` names the condition of that table that is
-   false; the last three are never waived. A small tool has
-   [its own order](references/step-4-candidate.md#the-order-for-a-small-tool).
-3. Attach the run before and after for every objective whose check names something the RFC touches.
+   assumption, the design's statements in a checker, the charter's objectives asked of its definitions, the
+   walking skeleton, the seam trace, the cheapest cheats, marks with every snippet and example run, the attack.
+   `not applicable` names the condition of that table that is false; the last three are never waived. A small
+   tool has [its own order](references/step-4-candidate.md#the-order-for-a-small-tool).
+3. Attach the run before and after for every objective that
+   [the selection](references/step-4-candidate.md#which-objectives-to-ask) finds.
 4. **Stop:** the owner accepts the candidate, and answers a Removal section by itself. Nothing but the
    probes, models and skeleton is built, and nothing is scheduled, before that.
 
@@ -92,7 +102,8 @@ with why that ground missed it, and its fix adds what was missing there.
 
 Write them in the document the owner will review, with options, a proposed answer, its reason and
 the strongest evidence against it. Keep working on what does not depend on the answer
-([the rule](references/flow.md#questions-to-the-owner)).
+([the rule](references/flow.md#questions-to-the-owner)). When the owner has said not to wait, use
+[the table of decisions taken for them](references/flow.md#decisions-taken-for-the-owner).
 
 ## Never
 

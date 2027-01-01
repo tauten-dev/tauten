@@ -21,8 +21,8 @@ objective as its reason; it may still be written as an ordinary RFC.
 ## Inputs
 
 - The brief (task ids), the charter (objective ids, decision ids), the inventory.
-- The check reports of every objective whose check names an entity or verb the RFC touches. Which
-  reports: those whose `Names` line has a verb or entity of the world delta.
+- The check reports of every objective that [the selection](step-4-candidate.md#which-objectives-to-ask) finds. The
+  reports' `Names` lines help to find them.
 - For a fix: the counterexample's id and its replay command.
 
 ## The artifact: the project's RFC, plus five sections and its evidence
@@ -41,7 +41,7 @@ Questions to the owner go in the RFC's own "Open questions" section, in the form
 |---|---|---|
 | Why | a brief task id, or a counterexample id with its report | a task written by the RFC's author; "completeness"; a count of tasks moved to passing |
 | World delta | every verb, entity, actor, assumption or parameter added, changed or removed | a change to an objective, a parameter or an assumption hidden in the text: that row means step 6 first |
-| Effect on objectives | for each objective that names something in the delta, the model or test run on the design **before** and **after**, both linked as raw reports | "expect 0"; "all checks pass"; a run by the author of a model that the author then edited, without the change recorded |
+| Effect on objectives | for each objective that [the selection](step-4-candidate.md#which-objectives-to-ask) finds, the model or test run on the design **before** and **after**, both linked as raw reports | "expect 0"; "all checks pass"; a run by the author of a model that the author then edited, without the change recorded |
 | Limits | every limit of a check report that names a touched verb; and, for each verb whose answer rests on evidence made by another tool or an earlier step, who makes that evidence and what is reported when it is missing; and which workloads, schedules, old data and combinations of versions were exercised, since the rest were not | "cannot happen" without the id of the assumption that excludes it; a limit argued from a list of worlds with no statement of why the list is complete |
 | Tests owed | one test per counterexample the RFC claims to fix, and the cheapest cheat it rejects; for new behaviour with no failure behind it, a `planted` negative control: a faulty implementation that the reviewer chooses ([step 5](step-5-build.md#1-the-counterexample-ledger)) | a test with neither a failure before the change nor a planted one; a planted fault counted as a regression |
 | Evidence | one row per gate of [step 4](step-4-candidate.md#the-gates), with its run or `not applicable` with the condition that is false and the row of the delta that shows it; one [evidence row](flow.md#evidence-rows) per claim; every assumption with its probe or `unprobed`; every pass with what it rests on | a row with no run behind it; a theorem that exists only as prose; "too costly" as `not applicable`; an unconditional promise over missing evidence |
@@ -55,7 +55,8 @@ and without a name it goes round it: no single verb's RFC carries the definition
 
 - It is one document with the `Checked` line, Limits, Open questions and Evidence. Where a change to the
   charter's world is meant, it has the World delta too.
-- **It is a candidate when** its model has run on its own definitions, the skeleton walks through every
+- **It is a candidate when** its model has run on its own definitions and the charter's objectives have been
+  asked of them, the skeleton walks through every
   part, the seam trace crosses every part, its status table (one [evidence row](flow.md#evidence-rows) per
   claim) is complete, and the attack is settled. The other gates hold as for an RFC.
 - The owner accepts it as they accept an RFC. That accepts the parts and the definitions they share. Each
@@ -79,7 +80,7 @@ written in the future tense.
 | | |
 |---|---|
 | Writes | A planning agent. The models, probes and skeleton are written and run by an implementing agent. |
-| Checks | A second session asks: is the world delta complete (diff the RFC's verbs against charter section 1)? Is any objective that names a touched verb missing from the table? Is there a removal without the Removal section? For an RFC with a non-empty world delta, the [attack](step-4-candidate.md#6-attack) is by a model of another maker, or by a fresh agent when none can be reached (`second-opinion`). |
+| Checks | A second session asks: is the world delta complete (diff the RFC's verbs against charter section 1)? Is any objective of the selection missing from the table? Is there a removal without the Removal section? For an RFC with a non-empty world delta, the [attack](step-4-candidate.md#6-attack) is by a model of another maker, or by a fresh agent when none can be reached (`second-opinion`). |
 | The owner signs | The RFC, and only as a candidate. Acceptance of an RFC with a world delta is also the signature on that change to the charter's section 1; the agent then updates section 1 and logs it. A row of kind "objective / parameter" or "assumption" is never accepted this way: it needs its own step 6 amendment first. The Removal section is answered by itself. |
 | Delegation | Where the owner has delegated RFC acceptance to agents, the delegation covers RFCs whose world delta is "none" and that have no Removal section. Everything else waits for the owner. *(proposed, not yet decided by the owner)* Until it is decided, ask. |
 

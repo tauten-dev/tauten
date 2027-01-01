@@ -52,6 +52,7 @@ missing there, or the next fault of that class escapes too.
   signature.
 - The siblings are those of the fault's class, as after [a review](step-4-candidate.md#6-attack). Whoever
   reviews the fix challenges the ground and the class it was sorted under.
+- What the repair owes depends on [its scope](repair.md#what-a-repair-owes-by-scope).
 - If no ground could have caught it, write `Escaped: no ground`, and why. Several of these are the
   evidence for changing the method; one is not.
 
