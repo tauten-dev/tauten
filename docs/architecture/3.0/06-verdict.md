@@ -21,7 +21,88 @@ Map: [3.0](../3.0.md). Exact definitions and statements: [wiki page 6](../../wik
 
 ## How it will be built
 
-The crate `tauten-verdict` is the first one built. It is a kernel crate with no dependencies, so it also holds what its types need: the hash, the header of a run and the key of a subject. Its types and the signature of its function follow `spec/3.0/lean/Spec3/P06Interface.lean`, one for one. That file has definitions only, and it is the place to start reading. As compiled Rust the interfaces are in `spec/3.0/sketch/iface`.
+The crate `tauten-verdict` is the first one built. It is a kernel crate with no dependencies, so it also holds what its types need: the hash, the header of a run and the key of a subject. Its types and the signature of its function follow `spec/3.0/lean/Spec3/P06Interface.lean`. That file has definitions only, and it is the place to start reading. A first form of the crate compiles and is used by the skeletons:
+
+<!-- code sketch/iface/src/design/verdict.rs#Coverage -->
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub enum Coverage {
+    /// At least one drawn input. Two draws compare only with one generator and one seed.
+    Sampled { n: u64, generator: Hash256, seed: u64 },
+    /// Every input up to a size, with the finite set of values used for each scalar type named, and printed.
+    Bounded { size: u64, domain: Hash256 },
+    /// These runs, by name.
+    Replayed(BTreeSet<Hash256>),
+    All,
+}
+```
+
+<!-- end -->
+
+<!-- code sketch/iface/src/design/verdict.rs#Minimum -->
+
+```rust
+/// A refutation is no minimum, by type.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub enum Minimum { Waived, Structural, Need { cover: Coverage, bases: BTreeSet<Base>, assumes: BTreeSet<String> } }
+```
+
+<!-- end -->
+
+<!-- code sketch/iface/src/design/verdict.rs#Job -->
+
+```rust
+/// Two draws of one sampler for one claim are two jobs, and each has to end.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Job { pub claim: ClaimId, pub issuer: Issuer, pub draw: u32, pub configuration: Hash256, pub purpose: Purpose }
+```
+
+<!-- end -->
+
+<!-- code sketch/iface/src/design/verdict.rs#Planned -->
+
+```rust
+/// A job with what its record may say: the hash of the engine's whole input, the one base, and a coverage that the record
+/// may not exceed.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Planned { pub job: Job, pub key: Hash256, pub base: Base, pub most: Coverage }
+```
+
+<!-- end -->
+
+<!-- code sketch/iface/src/design/verdict.rs#Plan -->
+
+```rust
+/// Fixed before any engine starts.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Plan { pub header: Header, pub jobs: Vec<Planned> }
+```
+
+<!-- end -->
+
+<!-- code sketch/iface/src/design/verdict.rs#Record -->
+
+```rust
+/// What an adapter read from an engine, or what a file held. It counts for nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Record { pub job: Job, pub key: Hash256, pub header: Header, pub evidence: Evidence }
+```
+
+<!-- end -->
+
+<!-- code sketch/iface/src/design/verdict.rs#ValidRecord -->
+
+```rust
+/// A record that fits a job of this run. Only [`validate`] makes one.
+#[derive(Debug, PartialEq, Eq, Hash, Data)]
+pub struct ValidRecord(Record);
+```
+
+<!-- end -->
+
+The function takes the plan, what is owed, the valid records and the errors, and gives a green value or a list of reasons.
+
 
 | In the Lean file | In the crate | What the Rust type adds |
 |---|---|---|
@@ -33,6 +114,13 @@ The crate `tauten-verdict` is the first one built. It is a kernel crate with no 
 | `Found`, `Run.admit` | a record as read, and a valid record | the constructor of a valid record is private to the function that admits it |
 | `judge` | the verdict function | it returns a green value, whose constructor is private, or a list of reasons. It takes valid records only |
 | `finish` | the end of a run | "over budget" is neither green nor red |
+
+**Where the compiled form still differs from the definition.** Four points, each to be closed before the crate is shown equal to the Lean function:
+
+- It drops every record of another run. The definition also admits one from a cache, at a tier that reads a cache, unless the job is a fresh draw. Without that, nothing is ever reused.
+- It does not look whether a record names the assumptions that come with its job. The definition drops a record that leaves one out.
+- A selection of no runs is a coverage there, and meets a minimum that asks for no runs. In the definition no coverage is empty.
+- It has no base for the replay of runs on the artifact.
 
 **Comparing descriptions.** The definition compares sets of points, and the crate compares descriptions. It may say "at least as large" only in the cases that wiki 6.2 shows to be sound: the same sequence and no fewer draws; no smaller bound and no fewer representatives, both; a selection of runs that contains the other; or all inputs. For a sample within an explored domain the adapter looks up each draw and writes down that it did. In every other case the answer is no. A wrong no costs a job. A wrong yes is a false green.
 

@@ -22,14 +22,14 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 0 | 0 | 0 | 0 | 2 | no |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 15 | 0 | 0 | 0 | 1 | 8 | no |
-| [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 17 | 0 | 0 | 0 | 0 | 8 | no |
+| [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 33 | 0 | 1 | 12 | 2 | 16 | yes |
 | [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 7 | 0 | 0 | 0 | 0 | 5 | no |
 | [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 3 | 0 | 0 | 0 | 0 | 2 | no |
 | [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 2 | 0 | 14 | 0 | 5 | 2 | no |
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 1 | 0 | 0 | 0 | 0 | 3 | no |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 4 | 0 | 0 | 0 | 0 | 2 | no |
-| [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 4 | 0 | 0 | 0 | 0 | 4 | no |
-| all | 93 | 5 | 22 | 8 | 7 | 44 |  |
+| [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 12 | 0 | 1 | 5 | 3 | 9 | yes |
+| all | 117 | 5 | 24 | 25 | 12 | 57 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -161,31 +161,70 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| coverage-partial | proved | 4.2: the order on coverage is partial. | `covLe_iff`, `covLe_antisymm`, `bounded_sampled_incomparable` |
-| more-samples-cover-more | refuted | 4.2 with 12.3: more samples cover more. Finding F20. | `more_samples_can_see_less` |
-| more-samples-cover-more.repaired | proved | 4.2: the order on coverage is sound when one generator has one seed for every count. | `covLe_sound` |
-| verified-minimum | refuted | 4.2: a minimum of `verified` is met by `verified` or `proved`. Finding F3. | `piLe_shared_assumption_fails` |
-| verified-minimum.repaired | proved | 4.2: the same, with the route and the extra assumptions compared apart. | `piLe_iff`, `atLeast_shared_assumption` |
-| proved-minimum | refuted | 4.2: a minimum of `proved` is met only by kernel-checked evidence. Weaker than the sentence near it: it holds while the assumptions of the verifier are not among those of the proof route, finding F24. | `proved_met_by_verified` |
-| proved-minimum.repaired | proved | 4.2: the four labels are a chain when the policy ranks the routes. | `labelPolicy_chain` |
-| verdict-formula | proved | 6.3: the verdict function is the formula. | `Verdict.verdict_green_iff` |
-| stated-record | refuted | 6.2: a `stated` record written by the derivation can be valid. Finding F22. | `Verdict.Wrong.stated_record_invalid` |
-| V1 | proved | 6.4: stronger evidence never turns green into red. Its relation may be weakened. | `Verdict.v1`, `Verdict.v1_page`, `Verdict.v1_general` |
-| V2 | refuted | 6.4: owing more never turns red into green. Finding F15. | `Verdict.v2_false_empty`, `Verdict.v2_false_refuted_minimum` |
-| V2.repaired | proved | 6.4: the same, if something was owed before and no minimum is a refutation. | `Verdict.v2_subset`, `Verdict.v2_page_fixed`, `Verdict.V2'` |
-| V3 | proved | 6.4: a run that checked nothing is not green. | `Verdict.v3` |
-| V4 | proved | 6.4: silence is not success. | `Verdict.v4` |
-| V5 | proved | 6.4: one counterexample outweighs any number of passes. | `Verdict.v5` |
-| V6 | proved | 6.4: an error never helps. | `Verdict.v6` |
-| six-laws-determine | refuted | 6.4 and 11.4: the six laws determine the function. Finding F1. | `Verdict.v2_v3_force_red`, `Verdict.alwaysRed_meets_all_six`, `Verdict.laws_of_any_respecting_test`, `Verdict.anyPositive_meets_repaired_laws`, `Verdict.anyPositive_false_green`, `Verdict.Wrong.admitted_by_six` |
-| six-laws-determine.repaired | proved | 6.4: one specification with the comparison inside it has one solution. | `Verdict.verdictR_spec`, `Verdict.spec_unique` |
-| more-evidence-never-worse | refuted | Page 6, in plain words: more evidence never makes a result worse. A refutation is evidence; the true form is V1. | `Verdict.more_records_can_be_worse` |
-| more-evidence-never-worse.repaired | proved | 6.4: V1 from the specification, with the weaker hypothesis on refutations. | `Verdict.V1'` |
-| worked-example-row-2 | refuted | 6.6: the second row of the worked example is satisfied. Finding F2. | `Verdict.worked_example_is_red`, `verified_does_not_meet_sampled`, `verified_does_not_meet_sampled_example` |
-| verdict.wrong | proved | 6.4: the specification rejects 19 wrong verdicts: always red; always green; any positive record; ignores refutations; ignores errors; green on nothing; compares the wrong way round; silence passes; first obligation only; one is enough; a record about any claim; coverage only; ignores assumptions; ignores the engine; assumptions the wrong way round; a waiver forgives a refutation; no waivers; equality only; last record wins. | `Verdict.Wrong.build_right`, `Verdict.Wrong.alwaysRed_rejected`, `Verdict.Wrong.alwaysGreen_rejected`, `Verdict.Wrong.anyPositive_rejected`, `Verdict.Wrong.ignoresRefutations_rejected`, `Verdict.Wrong.ignoresErrors_rejected`, `Verdict.Wrong.greenOnNothing_rejected`, `Verdict.Wrong.reversedStrength_rejected`, `Verdict.Wrong.silencePasses_rejected`, `Verdict.Wrong.firstOnly_rejected`, `Verdict.Wrong.oneIsEnough_rejected`, `Verdict.Wrong.anyClaim_rejected`, `Verdict.Wrong.coverageOnly_rejected`, `Verdict.Wrong.ignoresAssumptions_rejected`, `Verdict.Wrong.ignoresEngine_rejected`, `Verdict.Wrong.reversedAssumptions_rejected`, `Verdict.Wrong.waiverForgives_rejected`, `Verdict.Wrong.rejectsWaiver_rejected`, `Verdict.Wrong.equalityOnly_rejected`, `Verdict.Wrong.lastRecordWins_rejected` |
-| evidence.wrong | proved | 4.2: the order on evidence rejects 10 wrong comparisons: always; never; equality; reversed; coverage only; no engine; no assumptions; assumptions reversed; any generator; a sample as a bound. | `Verdict.Wrong.wrong_comparisons_rejected` |
-| record.wrong | proved | 6.2: validity of a record rejects 4 wrong tests: key, pin, cache trust, or cache ignored. | `Verdict.Wrong.valid_wrong_rejected` |
-| only-waivers | proved | 6.4: what the specification still allows: a run in which everything owed is waived is green. A question for the design. | `Verdict.only_waivers_is_green` |
+| coverage | defined | 6.2: on which points a claim was shown. | `Judge.Cov`, `Judge.Cov.Has` |
+| coverage-order | proved | 6.2: coverage is ordered by inclusion of points, and the order is partial. | `Judge.covLe_iff`, `Judge.covLe_refl`, `Judge.covLe_trans`, `Judge.covLe_antisymm` |
+| coverage-sound | proved | 6.2: what holds on a coverage holds on every smaller one. | `Judge.covLe_sound` |
+| coverage-not-empty | proved | 6.2: no coverage is empty, so nothing was shown by zero samples. | `Judge.sampled_zero_excluded` |
+| more-draws | proved | 6.2: more draws of one sequence cover more, when the generator and the seed are the same and the count is no part of the seed. | `Judge.sampled_more` |
+| larger-bound | proved | 6.2: a larger bound over more representatives covers more. | `Judge.explored_more` |
+| evidence | defined | 6.2: what an engine found out. | `Judge.Ev` |
+| evidence-order | proved | 6.2: the order on evidence is partial, and no policy enters into it. | `Judge.evLe_held_iff`, `Judge.evLe_refl`, `Judge.evLe_trans`, `Judge.evLe_antisymm` |
+| minimum | defined | 6.3: what is owed for a claim. | `Judge.Min` |
+| meets | defined | 6.3: when evidence is enough for a minimum. | `Judge.Meets` |
+| meets-function | proved | 6.3: the function that compares is that definition. | `Judge.meets_iff` |
+| minimum-order | proved | 6.3: the order on minimums is partial. | `Judge.minLe_need_iff`, `Judge.minLe_refl`, `Judge.minLe_trans`, `Judge.minLe_antisymm` |
+| meets-stronger | proved | 6.3: stronger evidence meets whatever weaker evidence met. | `Judge.meets_mono` |
+| meets-lower | proved | 6.3: evidence that meets a minimum meets every lower need. | `Judge.meets_anti` |
+| admitted-bases | proved | 6.3: a proof and a verifier's result under a shared assumption meet a minimum that admits both; a minimum that admits the kernel alone rejects the verifier. | `Judge.admitted_bases` |
+| strength | defined | 6.3: the named strengths, each the set of bases that it admits. | `Judge.Strength`, `Judge.Strength.admits` |
+| strengths-nested | proved | 6.3: what meets a minimum of `proved` meets the same one of `verified`, then of `explored`, then of `sampled`. | `Judge.strengths_nested` |
+| label | defined | 6.3: the word that a result prints for an evidence. | `Judge.Label`, `Judge.Ev.label` |
+| label-means-all | proved | 6.3: the printed words `verified` and `proved` mean every point. | `Judge.label_means_all` |
+| bounded-misses-all | proved | 6.3: a result on stated points never meets a minimum for all points, whatever the engine. | `Judge.bounded_misses_all` |
+| job | defined | 6.4: what one engine is asked to do for one claim. | `Judge.Task`, `Judge.Job` |
+| plan | defined | 6.4: the required jobs, from what is owed and the policy, with no result in sight. | `Judge.plan` |
+| plan-exact | proved | 6.4: the plan has exactly the jobs that the table gives to what is needed. | `Judge.plan_exact`, `Judge.plan_mono`, `Judge.plan_nil` |
+| record | defined | 6.5: a conclusion, the most its job can show, a record as found, and a run. | `Judge.Record`, `Judge.Grant`, `Judge.Found`, `Judge.Run` |
+| valid | defined | 6.5: which record may be believed. | `Judge.Valid` |
+| valid-function | proved | 6.5: the function that admits records is that definition. | `Judge.valid_iff`, `Judge.mem_admit` |
+| valid-wrong | proved | 6.5: seven records that are each wrong in one way are dropped, and three right ones are kept. | `Judge.Wrong.wrong_records_dropped` |
+| admitted | proved | 6.5: an admitted record is about a claim that is owed, and meets nothing that the best result of its job would not meet. | `Judge.admitted_is_owed`, `Judge.admitted_meets` |
+| grant-true | assumed | 6.5: the table that says what each job can show is right, and each adapter writes what its engine found. | trusted T8 |
+| green | defined | 6.6: what green means. | `Judge.Sat`, `Judge.Green` |
+| judge | defined | 6.6: the function. | `Judge.judge` |
+| verdict | proved | 6.6: the function is green exactly when the five conditions hold, and it is the only such function. | `Judge.judge_spec`, `Judge.spec_unique` |
+| run-verdict | proved | 6.6: a run is judged on the valid records and on no others. | `Judge.run_spec` |
+| V1 | proved | 6.7: stronger evidence never turns green into red. | `Judge.V1` |
+| V2 | proved | 6.7: owing more never turns red into green, if something not waived was owed and no required job went away. | `Judge.V2` |
+| V3 | proved | 6.7: a run that asked for nothing is red. | `Judge.V3` |
+| V4 | proved | 6.7: silence is not success. | `Judge.V4` |
+| V5 | proved | 6.7: one counterexample outweighs any number of passes. | `Judge.V5` |
+| V6 | proved | 6.7: an error never helps. | `Judge.V6` |
+| V7 | proved | 6.7: nothing else is asked. | `Judge.V7` |
+| V8 | proved | 6.7: each minimum is met at its own strength. | `Judge.V8` |
+| V9 | proved | 6.7: a required job without a conclusion is red. | `Judge.V9` |
+| V10 | proved | 6.7: two different conclusions of one job are red. | `Judge.V10` |
+| only-waivers | proved | 6.7: a run in which everything owed is waived is red. | `Judge.only_waivers_is_red` |
+| verdict-wrong | proved | 6.8: the specification rejects 27 wrong judges: always red; always green; any result that held; a pass outweighs a counterexample; ignores errors; green on nothing; a waiver counts as something asked; compares the wrong way round; silence passes; first obligation only; one is enough; a record about any claim; coverage only; ignores assumptions; ignores the base; assumptions the wrong way round; any number of samples; counts points; a waiver forgives a refutation; no waivers; equality only; last record wins; a required job missing; one conclusion for all jobs of a claim; one for all jobs of an engine; two conclusions of one job; a record asked of a structural claim. | `Judge.Wrong.build_right`, `Judge.Wrong.alwaysRed_rejected`, `Judge.Wrong.alwaysGreen_rejected`, `Judge.Wrong.anyPositive_rejected`, `Judge.Wrong.ignoresRefutations_rejected`, `Judge.Wrong.ignoresErrors_rejected`, `Judge.Wrong.greenOnNothing_rejected`, `Judge.Wrong.waiverCountsAsAsked_rejected`, `Judge.Wrong.reversedStrength_rejected`, `Judge.Wrong.silencePasses_rejected`, `Judge.Wrong.firstOnly_rejected`, `Judge.Wrong.oneIsEnough_rejected`, `Judge.Wrong.anyClaim_rejected`, `Judge.Wrong.coverageOnly_rejected`, `Judge.Wrong.ignoresAssumptions_rejected`, `Judge.Wrong.ignoresBase_rejected`, `Judge.Wrong.reversedAssumptions_rejected`, `Judge.Wrong.ignoresCount_rejected`, `Judge.Wrong.countsPoints_rejected`, `Judge.Wrong.waiverForgives_rejected`, `Judge.Wrong.rejectsWaiver_rejected`, `Judge.Wrong.equalityOnly_rejected`, `Judge.Wrong.lastRecordWins_rejected`, `Judge.Wrong.missingJob_rejected`, `Judge.Wrong.jobsByClaim_rejected`, `Judge.Wrong.jobsByIssuer_rejected`, `Judge.Wrong.conflictPasses_rejected`, `Judge.Wrong.structuralNeedsRecord_rejected` |
+| worked-example | proved | 6.1: the worked example is green, and red in four ways. | `Judge.worked_example_green`, `Judge.verified_meets_sampled` |
+| verdict-in-rust | open | 6.10: the Rust function is the judge. Settled by the proof, in milestone 1, that the translation of the Rust function equals the definition here. | nothing |
+| exit-status | open | 6.9: the program ends with status 0 after a check was asked for only through a green verdict. Settled by compile-fail tests and a run of the skeleton of the tool. | nothing |
+| coverage-by-size | refuted | 6.2, an earlier form: a sample is within an explored bound when each draw is small enough. | `Judge.size_certifies_unexplored` |
+| coverage-by-count | refuted | 6.2, an earlier form: at least as many replayed runs is at least as much coverage. | `Judge.count_misses_selection` |
+| meets-lower.early | refuted | 6.3, an earlier form: evidence that meets a minimum meets every lower minimum. | `Judge.meets_anti_fails_below_need` |
+| plan-by-pair | refuted | 6.4 and 6.5, an earlier form: a job is a claim and an issuer, and a record is valid by key, issuer and run. | `Judge.Wrong.ByPair.two_draws_collapse`, `Judge.Wrong.ByPair.base_is_believed`, `Judge.Wrong.ByPair.conflict_is_green` |
+| V1.early | refuted | 6.7, an earlier form: V1 with no condition on the jobs. | `Judge.Wrong.v1_job_left_out` |
+| V2.early | refuted | 6.7, an earlier form: V2 for any old obligation, and with no condition on the jobs. | `Judge.Wrong.v2_from_waivers`, `Judge.Wrong.v2_job_removed` |
+| V4.early | refuted | 6.7, an earlier form: V4 for every minimum that is not waived. | `Judge.Wrong.v4_structural` |
+| more-samples-cover-more.old | refuted | As first written, 4.2 with 12.3: more samples cover more. Finding F20. | `more_samples_can_see_less` |
+| verified-minimum.old | refuted | As first written, 4.2: a minimum of `verified` is met by `verified` or `proved`. Finding F3. | `piLe_shared_assumption_fails` |
+| proved-minimum.old | refuted | As first written, 4.2: a minimum of `proved` is met only by kernel-checked evidence. Weaker than the sentence near it: it holds while the assumptions of the verifier are not among those of the proof route, finding F24. | `proved_met_by_verified` |
+| stated-record.old | refuted | As first written, 6.2: a `stated` record written by the derivation can be valid. Finding F22. | `Verdict.Wrong.stated_record_invalid` |
+| V2.old | refuted | As first written, 6.4: owing more never turns red into green. Finding F15. | `Verdict.v2_false_empty`, `Verdict.v2_false_refuted_minimum` |
+| six-laws-determine.old | refuted | As first written, 6.4 and 11.4: the six laws determine the function. Finding F1. | `Verdict.v2_v3_force_red`, `Verdict.alwaysRed_meets_all_six`, `Verdict.laws_of_any_respecting_test`, `Verdict.anyPositive_meets_repaired_laws`, `Verdict.anyPositive_false_green`, `Verdict.Wrong.admitted_by_six` |
+| more-evidence-never-worse.old | refuted | As first written, Page 6, in plain words: more evidence never makes a result worse. A refutation is evidence; the true form is V1. | `Verdict.more_records_can_be_worse` |
+| worked-example-row-2.old | refuted | As first written, 6.6: the second row of the worked example is satisfied. Finding F2. | `Verdict.worked_example_is_red`, `verified_does_not_meet_sampled`, `verified_does_not_meet_sampled_example` |
+| only-waivers.old | refuted | 6.4, a first repair: a run in which everything owed is waived is green. | `Verdict.only_waivers_is_green` |
 
 ## 7 The ratchet
 
@@ -266,14 +305,36 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| Q1 | refuted | 12.1: tiers are nested. Finding F15. | `Cache.q1_false_as_written` |
-| Q1.repaired | proved | 12.1: the same, if no minimum is a refutation, for one set of records and one of errors. | `Cache.q1_repaired` |
-| later-green-earlier-green | refuted | 12.1: green at a later tier means green at an earlier one. Weaker than the sentence near it: each tier has its own valid records and errors. | `Cache.tiers_with_their_own_records` |
-| default-tiers | refuted | 12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2. | `Cache.default_tiers_not_nested` |
-| default-tiers.repaired | proved | 12.1: the same, with the labels ranked and compared pointwise. | `Cache.default_tiers_nested_repaired` |
-| Q2 | refuted | 12.3: reuse by key is sound. Finding F4. | `Cache.q2_type_predicate`, `Cache.q2_generator_and_seed`, `Cache.q2_closure_forgets_whose_body` |
-| Q2.repaired | proved | 12.3: reuse is sound for every deterministic engine exactly when equal keys give it equal inputs. | `Cache.q2_repaired`, `Cache.q2_necessary`, `Cache.closure_table_sound` |
-| key.wrong | proved | 12.3: soundness of a key rejects 4 wrong keys: engine, law, body, or bound left out. | `Cache.wrong_keys_rejected` |
+| tiers | defined | 12.1: the four tiers, what is owed and which jobs are required at each. | `Judge.Tiers.Tier`, `Judge.Tiers.Tier.upTo`, `Judge.Tiers.owedAt`, `Judge.Tiers.tasksAt`, `Judge.Tiers.planAt` |
+| default-table | defined | 12.2: the default minimum of each kind of claim at each tier. | `Judge.Tiers.Kind`, `Judge.Tiers.defaultMin` |
+| rising | defined | 12.2: what Q1 asks of a table of minimums. | `Judge.Tiers.Rising` |
+| default-tiers | proved | 12.2: the default table rises from tier to tier, for every kind of claim. | `Judge.Tiers.default_tiers_nested` |
+| every-answer | proved | 12.2: at qualification a claim about every answer is met only by a result for all answers. | `Judge.Tiers.every_answer_needs_all` |
+| first-tier | proved | 12.2: at the first tier no job is required. | `Judge.Tiers.first_tier` |
+| Q0 | proved | 12.3: at the first tier the verdict is a function of the tree and the inputs of the build. | `Judge.Tiers.q0` |
+| Q1 | proved | 12.3: tiers are nested, for one set of records and one of errors. | `Judge.Tiers.q1` |
+| clean-checkout | proved | 12.3: where some tier was green without an error, the first tier is green with no record. | `Judge.Tiers.clean_checkout` |
+| over-budget | proved | 12.4: a run over its budget has no verdict, so it is not green. | `Judge.Tiers.over_budget_is_no_verdict` |
+| run-end | defined | 12.4: how a run ends. | `Judge.End`, `Judge.finish` |
+| key-input | defined | 12.5: everything that a key is the hash of. | `Judge.Key.Input` |
+| cone | proved | 12.5: the cone is the least set that has the roots and everything its members refer to. | `Judge.Key.cone_least` |
+| cone-table | proved | 12.5: a change outside the cone changes nothing in the table, and programs with one table compute the same. | `Judge.Key.outside_the_cone`, `Judge.Key.table_is_enough` |
+| Q2 | proved | 12.6: reuse is sound, if the hash does not confuse two inputs in use (T11) and the engine's answer is a function of the input. | `Judge.Key.q2` |
+| Q2.necessary | proved | 12.6: no less will do: if two inputs that an engine can tell apart have one key, some engine gives them two answers. | `Cache.q2_necessary` |
+| key-wrong | proved | 12.6: 16 keys that each leave something out are unsound. | `Judge.Key.wrong_keys_rejected` |
+| no-collision | assumed | 12.6: no two inputs in use have one hash. | trusted T11 |
+| engine-reads-its-input | open | 12.6: the answer of an engine is a function of the input that the key stands for. Settled by an adapter that runs the engine on a directory made from the input and nothing else, and a row of the trusted base for what is left. | nothing |
+| references-change-the-key | open | 12.5: a change of each kind of reference in Rust changes the key. Settled by one program for each kind of reference, two versions of each, and the cone of page 1. | nothing |
+| budgets-hold | open | 12.4: each tier fits its budget. Settled by the measurements that 12.8 names. | nothing |
+| every-answer.by-bound | refuted | 12.2, an earlier form: a search of the answers up to a bound shows what every accepted answer is. | `Judge.Tiers.every_answer_by_bound` |
+| Q0.tree-alone | refuted | 12.3, an earlier form: the verdict of the first tier is a function of the tree alone. | `Judge.Tiers.q0_tree_alone` |
+| Q0.budget-as-error | refuted | 12.4, an earlier form: a run over its budget is red. | `Judge.Tiers.q0_budget_as_error` |
+| Q1.jobs | refuted | 12.3, an earlier form: Q1 where a later tier need not repeat the jobs of an earlier one. | `Judge.Tiers.q1_jobs_not_repeated` |
+| key-without-parts | refuted | 12.5, an earlier form: the key holds the table and the settings, and not which definition plays which part, nor the artifact and the runs. | `Judge.Key.parts_forgotten`, `Judge.Key.artifact_forgotten` |
+| Q1.old | refuted | As first written, 12.1: tiers are nested. Finding F15. | `Cache.q1_false_as_written` |
+| later-green-earlier-green.old | refuted | As first written, 12.1: green at a later tier means green at an earlier one. Weaker than the sentence near it: each tier has its own valid records and errors. | `Cache.tiers_with_their_own_records` |
+| default-tiers.old | refuted | As first written, 12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2. | `Cache.default_tiers_not_nested` |
+| Q2.old | refuted | As first written, 12.3: reuse by key is sound. Finding F4. | `Cache.q2_type_predicate`, `Cache.q2_generator_and_seed`, `Cache.q2_closure_forgets_whose_body` |
 
 ## Controls
 
@@ -287,12 +348,12 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 3 Constructs: invariants by construction | 0 | 40 | 16 | 0 |
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
 | 5 World as code | 8 | 4 | 11 | 22 |
-| 6 The verdict algebra | 38 | 0 | 4 | 0 |
+| 6 The verdict algebra | 77 | 0 | 4 | 0 |
 | 7 The ratchet | 11 | 0 | 0 | 0 |
 | 8 Derive and compare | 2 | 0 | 0 | 0 |
 | 10 Nothing is opt-in | 3 | 3 | 2 | 0 |
 | 11 tauten under itself | 3 | 0 | 0 | 4 |
-| 12 Tiers and cost | 7 | 0 | 0 | 1 |
+| 12 Tiers and cost | 14 | 0 | 0 | 1 |
 | 13 The design under its own rules | 0 | 0 | 7 | 5 |
 
 ## Every theorem and the axioms it rests on
@@ -305,18 +366,16 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Bootstrap.s_one_source` | none | S.one-source |
 | `Bootstrap.s_over_union` | none | B3-not-blind.repaired |
 | `Bootstrap.s_repaired` | none | S.repaired |
-| `Cache.closure_table_sound` | propext | Q2.repaired |
-| `Cache.default_tiers_nested_repaired` | Quot.sound, propext | default-tiers.repaired |
-| `Cache.default_tiers_not_nested` | Classical.choice, Quot.sound, propext | default-tiers |
-| `Cache.q1_false_as_written` | Quot.sound, propext | Q1 |
-| `Cache.q1_repaired` | Classical.choice, Quot.sound, propext | Q1.repaired |
-| `Cache.q2_closure_forgets_whose_body` | Quot.sound, propext | Q2 |
-| `Cache.q2_generator_and_seed` | none | Q2 |
-| `Cache.q2_necessary` | Classical.choice, Quot.sound, propext | Q2.repaired |
-| `Cache.q2_repaired` | none | Q2.repaired |
-| `Cache.q2_type_predicate` | none | Q2 |
-| `Cache.tiers_with_their_own_records` | Classical.choice, Quot.sound, propext | later-green-earlier-green |
-| `Cache.wrong_keys_rejected` | none | key.wrong |
+| `Cache.closure_table_sound` | propext | - |
+| `Cache.default_tiers_not_nested` | Classical.choice, Quot.sound, propext | default-tiers.old |
+| `Cache.q1_false_as_written` | Quot.sound, propext | Q1.old |
+| `Cache.q2_closure_forgets_whose_body` | Quot.sound, propext | Q2.old |
+| `Cache.q2_generator_and_seed` | none | Q2.old |
+| `Cache.q2_necessary` | Classical.choice, Quot.sound, propext | Q2.necessary |
+| `Cache.q2_repaired` | none | - |
+| `Cache.q2_type_predicate` | none | Q2.old |
+| `Cache.tiers_with_their_own_records` | Classical.choice, Quot.sound, propext | later-green-earlier-green.old |
+| `Cache.wrong_keys_rejected` | none | - |
 | `Derive.copies_generate_each_other` | none | generated-from-rust |
 | `Derive.d` | none | D |
 | `Derive.generated_in_order` | Quot.sound, propext | generated-from-rust.repaired |
@@ -370,6 +429,132 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Facts.missingLaw_stratified` | none | rules-monotone.repaired |
 | `Facts.reach_least` | none | reach-least |
 | `Facts.reach_mono` | none | reach-least |
+| `Judge.Cov.has_of` | Quot.sound, propext | - |
+| `Judge.FSet.insert_rising` | Quot.sound, propext | - |
+| `Judge.FSet.mem_insert` | propext | - |
+| `Judge.FSet.mem_of` | Quot.sound, propext | - |
+| `Judge.FSet.missing` | Quot.sound, propext | - |
+| `Judge.FSet.sub_antisymm` | Quot.sound, propext | - |
+| `Judge.FSet.sub_iff` | Quot.sound, propext | - |
+| `Judge.FSet.sub_refl` | Quot.sound, propext | - |
+| `Judge.FSet.sub_trans` | Quot.sound, propext | - |
+| `Judge.Key.artifact_forgotten` | none | key-without-parts |
+| `Judge.Key.cone_least` | none | cone |
+| `Judge.Key.outside_the_cone` | none | cone-table |
+| `Judge.Key.parts_forgotten` | Quot.sound, propext | key-without-parts |
+| `Judge.Key.q2` | none | Q2 |
+| `Judge.Key.table_is_enough` | propext | cone-table |
+| `Judge.Key.unsound` | none | - |
+| `Judge.Key.wrong_keys_rejected` | Quot.sound, propext | key-wrong |
+| `Judge.Tiers.clean_checkout` | Classical.choice, Quot.sound, propext | clean-checkout |
+| `Judge.Tiers.defaultMin_rises` | Quot.sound, propext | - |
+| `Judge.Tiers.default_tiers_nested` | Quot.sound, propext | default-tiers |
+| `Judge.Tiers.every_answer_by_bound` | Quot.sound, propext | every-answer.by-bound |
+| `Judge.Tiers.every_answer_needs_all` | Quot.sound, propext | every-answer |
+| `Judge.Tiers.first_tier` | Classical.choice, Quot.sound, propext | first-tier |
+| `Judge.Tiers.mem_owedAt` | Quot.sound, propext | - |
+| `Judge.Tiers.over_budget_is_no_verdict` | propext | over-budget |
+| `Judge.Tiers.planAt_mono` | Quot.sound, propext | - |
+| `Judge.Tiers.q0` | Classical.choice, Quot.sound, propext | Q0 |
+| `Judge.Tiers.q0_budget_as_error` | Quot.sound, propext | Q0.budget-as-error |
+| `Judge.Tiers.q0_tree_alone` | Quot.sound, propext | Q0.tree-alone |
+| `Judge.Tiers.q1` | Classical.choice, Quot.sound, propext | Q1 |
+| `Judge.Tiers.q1_jobs_not_repeated` | Quot.sound, propext | Q1.jobs |
+| `Judge.Tiers.upTo_mono` | propext | - |
+| `Judge.V1` | Classical.choice, Quot.sound, propext | V1 |
+| `Judge.V10` | Classical.choice, Quot.sound, propext | V10 |
+| `Judge.V2` | Classical.choice, Quot.sound, propext | V2 |
+| `Judge.V3` | Classical.choice, Quot.sound, propext | V3 |
+| `Judge.V4` | Classical.choice, Quot.sound, propext | V4 |
+| `Judge.V5` | Classical.choice, Quot.sound, propext | V5 |
+| `Judge.V6` | Classical.choice, Quot.sound, propext | V6 |
+| `Judge.V7` | Classical.choice, Quot.sound, propext | V7 |
+| `Judge.V8` | Classical.choice, Quot.sound, propext | V8 |
+| `Judge.V9` | Classical.choice, Quot.sound, propext | V9 |
+| `Judge.Wrong.ByPair.base_is_believed` | Quot.sound, propext | plan-by-pair |
+| `Judge.Wrong.ByPair.conflict_is_green` | Quot.sound, propext | plan-by-pair |
+| `Judge.Wrong.ByPair.two_draws_collapse` | Quot.sound, propext | plan-by-pair |
+| `Judge.Wrong.alwaysGreen_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.alwaysRed_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.anyClaim_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.anyPositive_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.build_right` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.conflictPasses_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.countsPoints_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.coverageOnly_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.equalityOnly_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.firstOnly_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.greenOnNothing_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.ignoresAssumptions_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.ignoresBase_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.ignoresCount_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.ignoresErrors_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.ignoresRefutations_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.jobsByClaim_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.jobsByIssuer_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.lastRecordWins_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.missingJob_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.oneIsEnough_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.rejectsWaiver_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.reversedAssumptions_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.reversedStrength_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.silencePasses_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.structuralNeedsRecord_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.v1_job_left_out` | Quot.sound, propext | V1.early |
+| `Judge.Wrong.v2_from_waivers` | Quot.sound, propext | V2.early |
+| `Judge.Wrong.v2_job_removed` | Quot.sound, propext | V2.early |
+| `Judge.Wrong.v4_structural` | Quot.sound, propext | V4.early |
+| `Judge.Wrong.waiverCountsAsAsked_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.waiverForgives_rejected` | Classical.choice, Quot.sound, propext | verdict-wrong |
+| `Judge.Wrong.wrong_records_dropped` | Quot.sound, propext | valid-wrong |
+| `Judge.admitted_bases` | Quot.sound, propext | admitted-bases |
+| `Judge.admitted_is_owed` | Quot.sound, propext | admitted |
+| `Judge.admitted_meets` | Quot.sound, propext | admitted |
+| `Judge.bounded_misses_all` | Quot.sound, propext | bounded-misses-all |
+| `Judge.count_misses_selection` | Quot.sound, propext | coverage-by-count |
+| `Judge.covLe_antisymm` | Quot.sound, propext | coverage-order |
+| `Judge.covLe_iff` | Quot.sound, propext | coverage-order |
+| `Judge.covLe_refl` | Quot.sound, propext | coverage-order |
+| `Judge.covLe_sound` | Quot.sound, propext | coverage-sound |
+| `Judge.covLe_trans` | Quot.sound, propext | coverage-order |
+| `Judge.evLe_antisymm` | Quot.sound, propext | evidence-order |
+| `Judge.evLe_held_iff` | Quot.sound, propext | evidence-order |
+| `Judge.evLe_refl` | Classical.choice, Quot.sound, propext | evidence-order |
+| `Judge.evLe_trans` | Quot.sound, propext | evidence-order |
+| `Judge.explored_more` | Quot.sound, propext | larger-bound |
+| `Judge.green_or_red` | propext | - |
+| `Judge.judge_spec` | Classical.choice, Quot.sound, propext | verdict |
+| `Judge.label_means_all` | propext | label-means-all |
+| `Judge.meets_anti` | Quot.sound, propext | meets-lower |
+| `Judge.meets_anti_fails_below_need` | Quot.sound, propext | meets-lower.early |
+| `Judge.meets_iff` | Quot.sound, propext | meets-function |
+| `Judge.meets_mono` | Quot.sound, propext | meets-stronger |
+| `Judge.mem_admit` | Quot.sound, propext | valid-function |
+| `Judge.mem_plan` | Quot.sound, propext | - |
+| `Judge.minLe_antisymm` | Quot.sound, propext | minimum-order |
+| `Judge.minLe_need_iff` | Quot.sound, propext | minimum-order |
+| `Judge.minLe_refl` | Quot.sound, propext | minimum-order |
+| `Judge.minLe_trans` | Quot.sound, propext | minimum-order |
+| `Judge.not_spec` | Classical.choice, Quot.sound, propext | - |
+| `Judge.only_waivers_is_red` | Classical.choice, Quot.sound, propext | only-waivers |
+| `Judge.plan_exact` | Quot.sound, propext | plan-exact |
+| `Judge.plan_mono` | Quot.sound, propext | plan-exact |
+| `Judge.plan_nil` | Classical.choice, Quot.sound, propext | plan-exact |
+| `Judge.red_iff` | Classical.choice, Quot.sound, propext | - |
+| `Judge.refutes_iff` | Quot.sound, propext | - |
+| `Judge.rising_ext` | Quot.sound, propext | - |
+| `Judge.run_spec` | Classical.choice, Quot.sound, propext | run-verdict |
+| `Judge.sampled_has` | Quot.sound, propext | - |
+| `Judge.sampled_more` | Quot.sound, propext | more-draws |
+| `Judge.sampled_zero_excluded` | none | coverage-not-empty |
+| `Judge.sat_iff` | Quot.sound, propext | - |
+| `Judge.size_certifies_unexplored` | Quot.sound, propext | coverage-by-size |
+| `Judge.size_certifies_unexplored_excluded` | Quot.sound, propext | - |
+| `Judge.spec_unique` | Quot.sound, propext | verdict |
+| `Judge.strengths_nested` | Quot.sound, propext | strengths-nested |
+| `Judge.valid_iff` | Quot.sound, propext | valid-function |
+| `Judge.verified_meets_sampled` | Quot.sound, propext | worked-example |
+| `Judge.worked_example_green` | Quot.sound, propext | worked-example |
 | `Laws.a1` | Classical.choice, Quot.sound, propext | A1 |
 | `Laws.a2` | Quot.sound | - |
 | `Laws.a2_cone` | Quot.sound | A2 |
@@ -489,94 +674,94 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.wrong_comparers_rejected` | Quot.sound, propext | count.wrong |
 | `Verdict.Color.not_green` | propext | - |
 | `Verdict.Min.le_waived` | propext | - |
-| `Verdict.V1'` | Classical.choice, Quot.sound, propext | more-evidence-never-worse.repaired |
-| `Verdict.V2'` | Classical.choice, Quot.sound, propext | V2.repaired |
+| `Verdict.V1'` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.V2'` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.V3'` | Quot.sound, propext | - |
 | `Verdict.V4'` | propext | - |
 | `Verdict.V5'` | propext | - |
 | `Verdict.V6'` | propext | - |
 | `Verdict.V7'` | propext | - |
 | `Verdict.V8'` | propext | - |
-| `Verdict.Wrong.admitted_by_six` | Classical.choice, Quot.sound, propext | six-laws-determine |
-| `Verdict.Wrong.alwaysGreen_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.alwaysRed_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.anyClaim_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.anyPositive_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.build_right` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.coverageOnly_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.equalityOnly_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.firstOnly_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.greenOnNothing_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.ignoresAssumptions_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.ignoresEngine_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.ignoresErrors_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.ignoresRefutations_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.lastRecordWins_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.oneIsEnough_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.rejectsWaiver_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.reversedAssumptions_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.reversedStrength_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.silencePasses_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.stated_record_invalid` | none | stated-record |
-| `Verdict.Wrong.valid_wrong_rejected` | Quot.sound, propext | record.wrong |
-| `Verdict.Wrong.waiverForgives_rejected` | Classical.choice, Quot.sound, propext | verdict.wrong |
-| `Verdict.Wrong.wrong_comparisons_rejected` | Quot.sound, propext | evidence.wrong |
-| `Verdict.alwaysRed_meets_all_six` | propext | six-laws-determine |
-| `Verdict.anyPositive_false_green` | propext | six-laws-determine |
-| `Verdict.anyPositive_meets_repaired_laws` | Classical.choice, Quot.sound, propext | six-laws-determine |
+| `Verdict.Wrong.admitted_by_six` | Classical.choice, Quot.sound, propext | six-laws-determine.old |
+| `Verdict.Wrong.alwaysGreen_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.alwaysRed_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.anyClaim_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.anyPositive_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.build_right` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.coverageOnly_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.equalityOnly_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.firstOnly_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.greenOnNothing_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.ignoresAssumptions_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.ignoresEngine_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.ignoresErrors_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.ignoresRefutations_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.lastRecordWins_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.oneIsEnough_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.rejectsWaiver_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.reversedAssumptions_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.reversedStrength_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.silencePasses_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.stated_record_invalid` | none | stated-record.old |
+| `Verdict.Wrong.valid_wrong_rejected` | Quot.sound, propext | - |
+| `Verdict.Wrong.waiverForgives_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.wrong_comparisons_rejected` | Quot.sound, propext | - |
+| `Verdict.alwaysRed_meets_all_six` | propext | six-laws-determine.old |
+| `Verdict.anyPositive_false_green` | propext | six-laws-determine.old |
+| `Verdict.anyPositive_meets_repaired_laws` | Classical.choice, Quot.sound, propext | six-laws-determine.old |
 | `Verdict.evLe_unchecked` | Quot.sound, propext | - |
 | `Verdict.isRef_iff` | Quot.sound, propext | - |
-| `Verdict.laws_of_any_respecting_test` | Classical.choice, Quot.sound, propext | six-laws-determine |
+| `Verdict.laws_of_any_respecting_test` | Classical.choice, Quot.sound, propext | six-laws-determine.old |
 | `Verdict.meets_iff` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.meets_trans` | Classical.choice, Quot.sound, propext | - |
-| `Verdict.more_records_can_be_worse` | Classical.choice, Quot.sound, propext | more-evidence-never-worse |
+| `Verdict.more_records_can_be_worse` | Classical.choice, Quot.sound, propext | more-evidence-never-worse.old |
 | `Verdict.not_spec` | Classical.choice, Quot.sound, propext | - |
-| `Verdict.only_waivers_is_green` | Quot.sound, propext | only-waivers |
+| `Verdict.only_waivers_is_green` | Quot.sound, propext | only-waivers.old |
 | `Verdict.ref_iff` | Quot.sound, propext | - |
 | `Verdict.respects_self` | none | - |
 | `Verdict.sat_iff` | Quot.sound, propext | - |
-| `Verdict.spec_unique` | Quot.sound, propext | six-laws-determine.repaired |
-| `Verdict.v1` | Classical.choice, Quot.sound, propext | V1 |
-| `Verdict.v1_general` | Classical.choice, Quot.sound, propext | V1 |
-| `Verdict.v1_page` | Classical.choice, Quot.sound, propext | V1 |
-| `Verdict.v2_false_empty` | Quot.sound, propext | V2 |
-| `Verdict.v2_false_refuted_minimum` | Quot.sound, propext | V2 |
+| `Verdict.spec_unique` | Quot.sound, propext | - |
+| `Verdict.v1` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.v1_general` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.v1_page` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.v2_false_empty` | Quot.sound, propext | V2.old |
+| `Verdict.v2_false_refuted_minimum` | Quot.sound, propext | V2.old |
 | `Verdict.v2_fixed` | Classical.choice, Quot.sound, propext | - |
-| `Verdict.v2_page_fixed` | Classical.choice, Quot.sound, propext | V2.repaired |
-| `Verdict.v2_subset` | Classical.choice, Quot.sound, propext | V2.repaired |
-| `Verdict.v2_v3_force_red` | propext | six-laws-determine |
-| `Verdict.v3` | propext | V3 |
-| `Verdict.v4` | Classical.choice, Quot.sound, propext | V4 |
-| `Verdict.v5` | Classical.choice, Quot.sound, propext | V5 |
-| `Verdict.v6` | Classical.choice, Quot.sound, propext | V6 |
-| `Verdict.verdictR_spec` | Classical.choice, Quot.sound, propext | six-laws-determine.repaired |
-| `Verdict.verdict_green_iff` | Classical.choice, Quot.sound, propext | verdict-formula |
-| `Verdict.worked_example_is_red` | propext | worked-example-row-2 |
+| `Verdict.v2_page_fixed` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.v2_subset` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.v2_v3_force_red` | propext | six-laws-determine.old |
+| `Verdict.v3` | propext | - |
+| `Verdict.v4` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.v5` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.v6` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.verdictR_spec` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.verdict_green_iff` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.worked_example_is_red` | propext | worked-example-row-2.old |
 | `asmLe_iff` | Quot.sound, propext | - |
 | `atLeast_held_iff` | Classical.choice, Quot.sound, propext | - |
 | `atLeast_no_new_assumption` | Classical.choice, Quot.sound, propext | - |
 | `atLeast_refl` | Classical.choice, Quot.sound, propext | - |
-| `atLeast_shared_assumption` | Classical.choice, Quot.sound, propext | verified-minimum.repaired |
+| `atLeast_shared_assumption` | Classical.choice, Quot.sound, propext | - |
 | `atLeast_trans` | Classical.choice, Quot.sound, propext | - |
-| `bounded_sampled_incomparable` | Classical.choice, Quot.sound, propext | coverage-partial |
-| `covLe_antisymm` | Classical.choice, Quot.sound, propext | coverage-partial |
-| `covLe_iff` | Classical.choice, Quot.sound, propext | coverage-partial |
+| `bounded_sampled_incomparable` | Classical.choice, Quot.sound, propext | - |
+| `covLe_antisymm` | Classical.choice, Quot.sound, propext | - |
+| `covLe_iff` | Classical.choice, Quot.sound, propext | - |
 | `covLe_refl` | Classical.choice, Quot.sound, propext | - |
-| `covLe_sound` | Quot.sound, propext | more-samples-cover-more.repaired |
+| `covLe_sound` | Quot.sound, propext | - |
 | `covLe_trans` | Classical.choice, Quot.sound, propext | - |
 | `evLe_refl` | Classical.choice, Quot.sound, propext | - |
 | `evLe_trans` | Classical.choice, Quot.sound, propext | - |
-| `labelPolicy_chain` | Quot.sound, propext | proved-minimum.repaired |
-| `more_samples_can_see_less` | Quot.sound, propext | more-samples-cover-more |
-| `piLe_iff` | Classical.choice, Quot.sound, propext | verified-minimum.repaired |
+| `labelPolicy_chain` | Quot.sound, propext | - |
+| `more_samples_can_see_less` | Quot.sound, propext | more-samples-cover-more.old |
+| `piLe_iff` | Classical.choice, Quot.sound, propext | - |
 | `piLe_refl` | Classical.choice, Quot.sound, propext | - |
-| `piLe_shared_assumption_fails` | Classical.choice, Quot.sound, propext | verified-minimum |
+| `piLe_shared_assumption_fails` | Classical.choice, Quot.sound, propext | verified-minimum.old |
 | `piLe_trans` | Classical.choice, Quot.sound, propext | - |
 | `plainLe_refl` | Classical.choice, Quot.sound, propext | - |
 | `plainLe_trans` | Classical.choice, Quot.sound, propext | - |
-| `proved_met_by_verified` | Quot.sound, propext | proved-minimum |
+| `proved_met_by_verified` | Quot.sound, propext | proved-minimum.old |
 | `trustLe_refl` | Quot.sound, propext | - |
 | `trustLe_trans` | Quot.sound, propext | - |
-| `verified_does_not_meet_sampled` | Classical.choice, Quot.sound, propext | worked-example-row-2 |
-| `verified_does_not_meet_sampled_example` | propext | worked-example-row-2 |
+| `verified_does_not_meet_sampled` | Classical.choice, Quot.sound, propext | worked-example-row-2.old |
+| `verified_does_not_meet_sampled_example` | propext | worked-example-row-2.old |
 | `zero_samples_are_held` | propext | - |
