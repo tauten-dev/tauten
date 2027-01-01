@@ -1,5 +1,5 @@
 name = "tauten-proofs"
-defaultTargets = ["Extracted", "V2Proofs", "Audit"]
+defaultTargets = ["Extracted", "V2Proofs", "Audit", "AuditTest"]
 
 [[require]]
 name = "aeneas"
@@ -19,3 +19,10 @@ name = "V2Proofs"
 [[lean_lib]]
 name = "Audit"
 roots = ["Audit"]
+
+[[lean_lib]]
+name = "AuditFixture"
+
+[[lean_lib]]
+name = "AuditTest"
+roots = ["AuditTest"]

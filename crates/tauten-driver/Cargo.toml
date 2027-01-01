@@ -27,3 +27,6 @@ serde_json.workspace = true
 tauten-analyzer.workspace = true
 tauten-facts.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+syn = { workspace = true, features = ["visit"] }

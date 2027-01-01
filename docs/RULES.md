@@ -156,3 +156,51 @@ by file times whether a build script or a path dependency outside the workspace 
 so an old directory can give an old result
 ([what is outside the run](../proofs/TRUST.md#what-is-outside-the-run)). Nothing enforces
 this: a job that breaks the rule is green.
+
+## When `proofs` refuses
+
+`cargo tauten proofs` runs the project's `proofs/gate.sh` and exits with 1 if the script
+fails, or if its output does not show that a calibration ran. It reads the lines that
+`TautenMachine.Calibrate` prints, on stdout and stderr. This is ordinary Rust code, with
+nothing proved in Lean; its tests are in `crates/tauten-driver/src/calibration.rs` and
+`crates/tauten-driver/tests/proofs_fails_closed.rs`.
+
+| Refused | Message |
+|---|---|
+| No `CALIBRATE_SUMMARY` line. Only a line that starts with this word counts, or has only the position before it that Lake adds | `no calibration: …` |
+| A summary with zero claims, unless it is that of a shard to which no claim fell | `zero claims: …` |
+| A summary with failures, also if a later one has none | `… calibration failure(s)` |
+| A summary with fewer perturbations than claims | `fewer perturbations than claims …` |
+| A summary or shard line that does not have the expected form | `… tauten does not understand` |
+| Shards `k/n` of which not every `k` ran, or that together did not select every claim | `… shards ran …`, `… shards of … selected …` |
+| A shard without a summary of its own that has as many claims as it selected | `shard … started, and no summary …` |
+| A summary that names a shard which did not start, or started with another number of claims | `a summary of a shard …` |
+| Output that could not be read to its end | `… could not be read …` |
+
+Both lines of a shard have a number for the list of claims (`list=…`), and the summary names
+the shard. So each of two audits needs all its own shards, also if they have as many claims.
+An older `TautenMachine` prints neither. There a shard is matched with any summary that has its
+number of claims, and two audits with as many claims, each of which ran one half, pass as one.
+
+It trusts the script: one that prints such a line itself, for example from an old log,
+passes ([#370](https://github.com/tauten-dev/tauten/issues/370)). And it does not see which
+claims there should be. That is for the audit file of the project: `checkInventory` in
+`TautenMachine.Calibrate` fails if
+
+- an audited theorem does not exist, is in no claim, or uses an axiom other than `propext`,
+  `Classical.choice` and `Quot.sound`;
+- a theorem of a claim is not audited;
+- an extracted function or method has no claim and is not in the list of those without one
+  on purpose, or the extraction has an axiom in its place;
+- a claim or that list names something that is not an extracted function, or no module
+  belongs to the library;
+- a claim names no theorem beyond those of earlier claims of the same function.
+  `runCalibration` refuses this too.
+
+It finds functions by what Aeneas writes above each definition, and not by name. Lean code
+that Aeneas did not write has no such text; there only what returns a `Result` counts, so it is
+of no use for a project that calibrates its own Lean definitions.
+
+It does not judge the claims. A theorem that only says "does not panic" passes, and so
+does one theorem claimed for two functions
+([#301](https://github.com/tauten-dev/tauten/issues/301)).

@@ -103,6 +103,28 @@ whose trusted computing base is:
    can write to the facts directory can write a passing verdict. For everything else it
    trusts Cargo's decision what to compile again.
 
+7. **The verdict of `cargo tauten proofs` (`tauten-driver::calibration`)**: ordinary Rust
+   reads the calibration lines in the output of `proofs/gate.sh`, and refuses output without
+   claims ([list](../docs/RULES.md#when-proofs-refuses),
+   [#334](https://github.com/tauten-dev/tauten/issues/334)). Known limits:
+   - **One `echo` of a good summary line passes, and nothing detects it**
+     ([#370](https://github.com/tauten-dev/tauten/issues/370)). The tool trusts the script,
+     and the script can compute whatever the Lean build can.
+   - A theorem that only says "does not panic" passes, and so does one theorem claimed for
+     two functions ([#301](https://github.com/tauten-dev/tauten/issues/301)).
+   - tauten's own `proofs/gate.sh` makes a simpler check itself, because CI runs it directly.
+   - That the lists in `proofs/Audit.lean` are complete is checked by `checkInventory`, a
+     Lean program and not a theorem; `proofs/AuditTest.lean` tests that it refuses. It tells
+     a function from a constant, a loop and a closure by the text that Aeneas writes above each
+     definition, and never by its name. The 14 functions that Rust derives are listed there as unclaimed.
+   - It sees extracted functions only. Charon extracts those that `start_from` in the
+     kernel's `Cargo.toml` names, and the test `every_kernel_function_is_extracted`
+     compares that with the source, by path. It parses the source and does not expand macros:
+     it refuses a macro that stands where a function could, and does not see functions that a
+     derive or an attribute macro makes.
+   - With a `TautenMachine` from before this check, two audits with the same number of claims
+     that each ran half of their shards pass as one. Later versions print a number for the list.
+
 ### What the library assumes
 
 `stamp_only_issuer` and `stamp_refused_after_change` are about four numbers given to

@@ -53,6 +53,12 @@ def inLib (env : Environment) (lib : Name) (decl : Name) : Bool :=
 def inAnyLib (env : Environment) (libs : List Name) (decl : Name) : Bool :=
   libs.any fun lib => inLib env lib decl
 
+/-- Throws an error if no imported module has the prefix `lib`. With a misspelt name there
+would be nothing to check. -/
+def requireLib (env : Environment) (lib : Name) : CommandElabM Unit := do
+  unless env.header.moduleNames.any (lib.isPrefixOf ·) do
+    throwError "no imported module belongs to the library {lib}"
+
 /-- Constants in `scope` directly referenced by `info`'s type or value. -/
 def directDeps (inScope : Name → Bool) (info : ConstantInfo) : Array Name := Id.run do
   let mut out : Array Name := #[]
@@ -117,18 +123,67 @@ def isBoilerplate (c : Name) : Bool :=
     s.endsWith ".rec" || s.endsWith ".recOn" || s.endsWith ".noConfusion" ||
     s.endsWith ".mk" || s.endsWith ".ctorIdx"
 
+/-- Whether `rest` is what Aeneas appends to the name of a function for its loops: `_loop`
+with an optional number, again for an inner loop, and `.body`. `_loop_guard` is not: that is
+another function of the kernel. -/
+partial def isLoopSuffix (rest : String) : Bool :=
+  rest.startsWith "_loop" &&
+    let rest := ((rest.drop 5).toString.dropWhile Char.isDigit).toString
+    rest.isEmpty || rest == ".body" || isLoopSuffix rest
+
 /-- Whether `c` is `fn` itself or an Aeneas-generated loop/closure helper owned
-by `fn` (such as `fn_loop`, `fn_loop.body`, `fn.closure.*`). -/
+by `fn` (such as `fn_loop`, `fn_loop0_loop1.body`, `fn.closure.*`). -/
 def isOwnedHelper (fn c : Name) : Bool :=
   if c == fn then true
   else
     let fp := fn.toString
     let cp := c.toString
-    !isBoilerplate c &&
-      (cp.startsWith (fp ++ "_loop") || cp.startsWith (fp ++ ".closure"))
+    !isBoilerplate c && cp.startsWith fp &&
+      let rest := (cp.drop fp.length).toString
+      isLoopSuffix rest || rest == ".closure" || rest.startsWith ".closure." ||
+        rest.startsWith ".closure_loop"
+
+/-- What Aeneas writes above a definition: `[krate::f]:` for a function, `[krate::f]: loop 0:`
+for a loop of `f`, and `[krate::LIMIT]` for a constant or a type. -/
+structure RustItem where
+  /-- Between the brackets. A project cannot choose it freely, as it can a name: no Rust name
+  has a brace, and a loop has the path of its function. -/
+  path : String
+  /-- After them. -/
+  kind : String
+
+def RustItem.isFunction (item : RustItem) : Bool := item.kind == ":"
+
+/-- Whether `item` is a loop or a closure of the function `fn`. The path of a closure is
+`krate::f::{impl core::ops::function::Fn<…> for krate::f::{closure}}::call`. -/
+def RustItem.isPartOf (item fn : RustItem) : Bool :=
+  let inClosure := item.path.startsWith (fn.path ++ "::{") &&
+    (item.path.splitOn "::{closure").length > 1
+  inClosure || item.path == fn.path && item.kind.startsWith ": loop"
+
+/-- The Rust item of each definition of `lib` that has such a text. -/
+def rustItems (env : Environment) (lib : Name) : IO (NameMap RustItem) := do
+  let mut items : NameMap RustItem := {}
+  for i in [:env.header.moduleNames.size] do
+    unless lib.isPrefixOf env.header.moduleNames[i]! do continue
+    for decl in env.header.moduleData[i]!.constNames do
+      let some doc ← findDocString? env decl | continue
+      let head := (doc.splitOn "Source:").head!.trimAscii.toString
+      unless head.startsWith "[" do continue
+      let parts := (head.drop 1).toString.splitOn "]"
+      items := items.insert decl ⟨"]".intercalate parts.dropLast, parts.getLast!⟩
+  return items
+
+/-- Whether `c` is `fn` or a part of it. Names decide only in a library that Aeneas did not
+write: a project may have a function `f_loop` next to `f`. -/
+def belongsTo (items : NameMap RustItem) (fn c : Name) : Bool :=
+  match items.find? fn, items.find? c with
+  | some f, some item => c == fn || item.isPartOf f
+  | _, _ => isOwnedHelper fn c
 
 /-- Collect `seed` plus its owned Aeneas loop/closure helpers. -/
-def ownedCluster (env : Environment) (extractedLib : Name) (idx : Index) (seed : Name) : Array Name := Id.run do
+def ownedCluster (env : Environment) (extractedLib : Name) (items : NameMap RustItem)
+    (idx : Index) (seed : Name) : Array Name := Id.run do
   let mut seen : NameSet := {}
   let mut queue : Array Name := #[seed]
   let mut out : Array Name := #[]
@@ -138,20 +193,20 @@ def ownedCluster (env : Environment) (extractedLib : Name) (idx : Index) (seed :
     queue := queue.eraseIdxIfInBounds 0
     if seen.contains c then continue
     seen := seen.insert c
-    if inLib env extractedLib c && isOwnedHelper seed c then
+    if inLib env extractedLib c && belongsTo items seed c then
       if let some (.defnInfo _) := env.find? c then
         out := out.push c
         for d in idx.deps.getD c #[] do
-          if inLib env extractedLib d && isOwnedHelper seed d && !seen.contains d then
+          if inLib env extractedLib d && belongsTo items seed d && !seen.contains d then
             queue := queue.push d
   return out
 
 /-- Collect `spec.fn`'s owned cluster plus any sibling `Extracted` definitions
 directly named in `spec.theorems`'s types (e.g. `TryFrom::try_from`, `Clone`,
 or helper functions proven alongside `spec.fn`). -/
-def claimExtractedCluster (env : Environment) (extractedLib : Name) (idx : Index)
-    (spec : ClaimSpec) : Array Name := Id.run do
-  let mut out : Array Name := ownedCluster env extractedLib idx spec.fn
+def claimExtractedCluster (env : Environment) (extractedLib : Name)
+    (items : NameMap RustItem) (idx : Index) (spec : ClaimSpec) : Array Name := Id.run do
+  let mut out : Array Name := ownedCluster env extractedLib items idx spec.fn
   let mut seen : NameSet := {}
   for c in out do seen := seen.insert c
   for thm in spec.theorems do
@@ -160,7 +215,7 @@ def claimExtractedCluster (env : Environment) (extractedLib : Name) (idx : Index
       if out.size >= 16 then break
       if !seen.contains c && inLib env extractedLib c && !isBoilerplate c && !env.isProjectionFn c then
         if let some (.defnInfo _) := env.find? c then
-          for h in ownedCluster env extractedLib idx c do
+          for h in ownedCluster env extractedLib items idx c do
             if out.size < 16 && !seen.contains h && !env.isProjectionFn h then
               seen := seen.insert h
               out := out.push h
@@ -507,6 +562,19 @@ def vacuityError? (type : Expr) (allowTotalOnly : Bool) : MetaM (Option String) 
             return some "WP.spec postcondition ignores result and reduces to True"
     return none
 
+/-- The functions of claims that name no theorem beyond those of earlier claims of the same
+function. They would count twice. -/
+def repeatedClaims (specs : List ClaimSpec) : List Name :=
+  specs.zipIdx.filterMap fun (spec, i) =>
+    let earlier := (specs.take i).filter (·.fn == spec.fn)
+    let known := earlier.flatMap (·.theorems)
+    if !earlier.isEmpty && spec.theorems.all known.contains then some spec.fn else none
+
+/-- A number for a list of claims. The lines of its shards have it, so that two audits with
+the same number of claims are not taken for one. -/
+def listId (specs : List ClaimSpec) : UInt64 :=
+  hash (specs.map fun spec => (spec.fn, spec.theorems))
+
 /-- Parse `TAUTEN_CALIBRATE_SHARD=k/n` (`0 <= k < n`, `n >= 1`) when set. -/
 def parseShardEnv : IO (Option (Nat × Nat)) := do
   let some raw ← IO.getEnv "TAUTEN_CALIBRATE_SHARD" | return none
@@ -530,8 +598,8 @@ Accepts multiple proof libraries (`proofLibs`, e.g. ``[`Writfold, `Calculus]``),
 chunked claim lists (avoiding Lean's `maxRecDepth` on >500-claim suites), and
 optional parallel sharding (`shardIdx`/`shardCount` or `TAUTEN_CALIBRATE_SHARD=k/n`).
 Prints `CALIBRATE_OK`, `CALIBRATE_FAIL`, `CALIBRATE_MUTANT`, and
-`CALIBRATE_SUMMARY` lines, and throws an error if any theorem is vacuous or
-survives all perturbations. -/
+`CALIBRATE_SUMMARY` lines, and throws an error if there is no claim at all, or if
+any theorem is missing, not a theorem, vacuous or survives all perturbations. -/
 def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
     (chunks : List (List ClaimSpec)) (shardIdx : Nat := 0) (shardCount : Nat := 1) :
     CommandElabM Unit := do
@@ -546,8 +614,15 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
       | some (k, n) => pure (k, n)
       | none => pure (0, 1)
   let totalAll := chunks.foldl (fun acc c => acc + c.length) 0
+  if totalAll == 0 then
+    throwError "zero claims: the proof inventory is empty, so there is nothing to calibrate"
+  let specs := chunks.flatten
+  if let some fn := (repeatedClaims specs).head? then
+    throwError "{fn} is claimed again, with no other theorem"
   let env ← getEnv
+  for lib in extractedLib :: proofLibs do requireLib env lib
   let idx := buildIndexMulti env extractedLib proofLibs
+  let items ← rustItems env extractedLib
   let mut tag : Nat := 0
   let mut totalPerturbations : Nat := 0
   let mut selectedCount : Nat := 0
@@ -557,7 +632,7 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
     let mut sel : Nat := 0
     for j in [:totalAll] do
       if j % effShardCount == effShardIdx then sel := sel + 1
-    IO.println s!"CALIBRATE_SHARD {effShardIdx}/{effShardCount} total={totalAll} selected={sel}"
+    IO.println s!"CALIBRATE_SHARD {effShardIdx}/{effShardCount} total={totalAll} selected={sel} list={listId specs}"
     (← IO.getStdout).flush
   for chunk in chunks do
     for spec in chunk do
@@ -573,12 +648,16 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
           | failures := failures.push s!"{spec.fn}: theorem {thm} not found"
             claimVacuous := true
             continue
+        unless info matches .thmInfo _ do
+          failures := failures.push s!"{spec.fn}: {thm} is not a theorem"
+          claimVacuous := true
+          continue
         let allowTot := spec.total == some thm || spec.theorems.length > 1
         if let some reason ← liftTermElabM (vacuityError? info.type allowTot) then
           failures := failures.push s!"{spec.fn}: vacuous theorem {thm} ({reason})"
           claimVacuous := true
       -- 2. Anchor check: at least one theorem must transitively depend on `spec.fn`'s cluster
-      let anchorCluster := ownedCluster env extractedLib idx spec.fn
+      let anchorCluster := ownedCluster env extractedLib items idx spec.fn
       let anchored := spec.theorems.any fun t => anyReaches idx anchorCluster t
       if !anchored then
         let detail := s!"no claimed theorem depends on {spec.fn}"
@@ -588,7 +667,7 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
         failures := failures.push s!"{spec.fn}: {detail}"
         continue
       -- 3. Partition into extracted-dependent goals and pure-model companion goals
-      let cluster := claimExtractedCluster env extractedLib idx spec
+      let cluster := claimExtractedCluster env extractedLib items idx spec
       let extractedGoals := spec.theorems.filter fun t => anyReaches idx cluster t
       let modelGoals := spec.theorems.filter fun t => !anyReaches idx cluster t
       let mut killedThms : NameSet := {}
@@ -649,10 +728,101 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
         if !claimVacuous then
           failures := failures.push s!"{spec.fn}: {detail}"
       (← IO.getStdout).flush
-  IO.println s!"CALIBRATE_SUMMARY claims={selectedCount} perturbations={totalPerturbations} failures={failures.size}"
+  let shard := if effShardCount > 1 then s!" shard={effShardIdx}/{effShardCount} list={listId specs}" else ""
+  IO.println s!"CALIBRATE_SUMMARY claims={selectedCount} perturbations={totalPerturbations} failures={failures.size}{shard}"
   (← IO.getStdout).flush
   unless failures.isEmpty do
     throwError "in-Lean calibration failed ({failures.size} failure(s)):\n{"\n".intercalate failures.toList}"
+
+/-- What a declaration of an extracted library is for the inventory. -/
+inductive ExtractedKind where
+  /-- A function, also a method or one in a module of the crate. -/
+  | function
+  /-- An axiom: Aeneas has no translation of the function, and nothing about it is proved. -/
+  | untranslated
+  /-- A constant, a loop of a function, a type, a trait, or something that Lean made. -/
+  | other
+  deriving BEq
+
+/-- What `decl` is, by the text of Aeneas above it. Without one, it counts as a function if it
+returns a `Result`. Its name does not matter: a project may call a function `mk`. -/
+def extractedKind (env : Environment) (items : NameMap RustItem) (decl : Name) :
+    CommandElabM ExtractedKind := do
+  match env.find? decl with
+  | some (.axiomInfo _) => return .untranslated
+  | some (.defnInfo _) | some (.opaqueInfo _) =>
+    if let some item := items.find? decl then
+      return if item.isFunction then .function else .other
+    let info := (env.find? decl).get!
+    let result ← liftTermElabM <| Meta.forallTelescope info.type fun _ r => pure r.getAppFn
+    return if result.constName?.any (·.getString! == "Result") then .function else .other
+  | _ => return .other
+
+/-- Compare the lists that a project keeps by hand with each other and with the extraction
+(`#334`).
+
+`audited` are the theorems of the project, `specs` its claims, and `unclaimed` the extracted
+functions that have no claim on purpose, such as a derived `clone`. Throws an error if
+
+- there is no claim, or no imported module belongs to `extractedLib`;
+- an audited theorem does not exist, is in no claim, or uses an axiom other than `propext`,
+  `Classical.choice` and `Quot.sound`;
+- a theorem of a claim is not audited;
+- a function of `extractedLib` has no claim and is not in `unclaimed`, or is in both;
+- a claim or `unclaimed` names something that is not a function of `extractedLib`;
+- a claim has no theorem that an earlier claim of the same function does not have.
+
+It does not judge what a theorem says: one that only says "does not panic" counts, and so
+does one theorem in the claims of two functions (`#301`). At the end it prints an
+`INVENTORY_OK` line. -/
+def checkInventory (extractedLib : Name) (audited : List Name) (specs : List ClaimSpec)
+    (unclaimed : List Name := []) : CommandElabM Unit := do
+  if specs.isEmpty then
+    throwError "zero claims: the proof inventory is empty"
+  let env ← getEnv
+  requireLib env extractedLib
+  let items ← rustItems env extractedLib
+  let claimed := specs.flatMap (·.theorems)
+  let mut errors : Array String := #[]
+  for fn in repeatedClaims specs do
+    errors := errors.push s!"{fn} is claimed again, with no other theorem"
+  for thm in audited do
+    unless claimed.contains thm do
+      errors := errors.push s!"{thm} is audited, and no claim names it"
+    unless env.find? thm matches some (.thmInfo _) do
+      errors := errors.push s!"{thm} is audited, and there is no such theorem"
+      continue
+    let axioms ← liftCoreM (Lean.collectAxioms thm)
+    let bad := axioms.filter fun a => !([``propext, ``Classical.choice, ``Quot.sound].contains a)
+    unless bad.isEmpty do
+      errors := errors.push s!"{thm} uses disallowed axiom(s): {bad.toList}"
+  for thm in claimed.eraseDups do
+    unless audited.contains thm do
+      errors := errors.push s!"{thm} is in a claim, and its axioms are not audited"
+  let mut functions : NameSet := {}
+  for i in [:env.header.moduleNames.size] do
+    unless extractedLib.isPrefixOf env.header.moduleNames[i]! do continue
+    for decl in env.header.moduleData[i]!.constNames do
+      let kind ← extractedKind env items decl
+      if kind == .other then continue
+      functions := functions.insert decl
+      let isClaimed := specs.any (belongsTo items ·.fn decl)
+      if unclaimed.contains decl then
+        if isClaimed then errors := errors.push s!"{decl} has a claim, and is listed as unclaimed"
+      else if kind == .untranslated then
+        errors := errors.push s!"{decl} is an axiom in the extraction, so nothing about it is proved"
+      else if !isClaimed then
+        errors := errors.push s!"{decl} is extracted, and has no claim"
+  for spec in specs do
+    unless functions.contains spec.fn do
+      errors := errors.push s!"{spec.fn} has a claim, and is not an extracted function"
+  for fn in unclaimed do
+    unless functions.contains fn do
+      errors := errors.push s!"{fn} is listed as unclaimed, and is not an extracted function"
+  unless errors.isEmpty do
+    throwError "the proof inventory is not complete ({errors.size} error(s)):\n{"\n".intercalate errors.toList}"
+  IO.println s!"INVENTORY_OK theorems={audited.length} claims={specs.length} functions={functions.size} unclaimed={unclaimed.length}"
+  (← IO.getStdout).flush
 
 /-- Calibrate every claim in `specs` across multiple proof libraries (`proofLibs`). -/
 def runCalibrationMulti (extractedLib : Name) (proofLibs : List Name) (specs : List ClaimSpec)

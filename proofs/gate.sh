@@ -76,8 +76,29 @@ fi
 
 (
   cd "$TMP_DIR/work/proofs"
+  # One shard of the claims is not all of them.
+  unset TAUTEN_CALIBRATE_SHARD
   lake build
-)
+) | tee "$TMP_DIR/lake.log"
+
+# A build that checked nothing, or a list without claims, proves nothing (#334). Lake prints the
+# output of Audit.lean and AuditTest.lean also when it takes the result from its cache, and
+# puts a position in front of the first line of each.
+missing() {
+  echo "proofs/gate.sh: FAILED: lake build did not $1" >&2
+  exit 1
+}
+said() {
+  grep -Eq "^(info: [^ ]+:[0-9]+:[0-9]+: )?$1\$" "$TMP_DIR/lake.log"
+}
+calibrated='CALIBRATE_SUMMARY claims=[1-9][0-9]* perturbations=[1-9][0-9]* failures=0'
+if ! said "$calibrated" ||
+  grep -E 'CALIBRATE_(SUMMARY|SHARD)' "$TMP_DIR/lake.log" | grep -Ev "$calibrated\$"; then
+  missing "calibrate every claim of proofs/Audit.lean"
+fi
+said 'INVENTORY_OK theorems=[1-9][0-9]* claims=[1-9][0-9]* functions=[1-9][0-9]* unclaimed=[0-9]+' ||
+  missing "compare the lists of proofs/Audit.lean with the extraction"
+said AUDIT_TEST_OK || missing "run proofs/AuditTest.lean"
 
 if [[ -n "${TAUTEN_LAKE_CACHE:-}" ]]; then
   mkdir -p "$TAUTEN_LAKE_CACHE"
