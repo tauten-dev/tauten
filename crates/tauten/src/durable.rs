@@ -9,6 +9,10 @@
 //!   keeps the operation log** (never the driver!), plus conformance checks that
 //!   catch all three planted faults: `publish-before-sync`, `missing-dir-sync`,
 //!   and `failure-reported-as-success`.
+//!
+//! [`FakeFs`] and [`SharedManualClock`] are for tests. They are in every build of this
+//! crate, with or without the feature `test-support`; `TAU-S051` reports production code
+//! that makes one (`#361`).
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -97,7 +101,10 @@ pub struct FakeFs {
 
 impl FakeFs {
     pub fn new() -> Self {
-        Self::default()
+        // Not `Self::default()`, a call that `TAU-S051` reports outside of tests.
+        Self {
+            state: Arc::default(),
+        }
     }
 
     pub fn fail_next(&self, point: FailPoint) {

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+`TAU-S051` reports production code that makes a `tauten::durable::FakeFs` or a
+`tauten::durable::SharedManualClock` (#361). Three texts said so, and no code did it, so
+`publish_atomic(&FakeFs::new(), ..)` returned `Ok`, wrote nothing and passed.
+**`check` can report violations that were already there:**
+
+- Reported are calls of `FakeFs::new`, `FakeFs::default` and `SharedManualClock::at_secs`
+  outside of tests, unless `deny_test_mocks_in_prod = false`. What compiled still compiles:
+  the types stay public without the feature `test-support`.
+- With `--all-targets`, `TAU-S051` no longer reports test code in `tests/` and `benches/`
+  outside a module `tests`, and reports production code once instead of once more for the
+  unit tests of its crate.
+
 A stamp is accepted only by the cell that issued it, and only until its next change
 (#273, #335):
 
