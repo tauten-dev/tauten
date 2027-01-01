@@ -21,5 +21,8 @@ name = "Audit"
 roots = ["Audit"]
 
 [[lean_lib]]
+name = "AuditFixture"
+
+[[lean_lib]]
 name = "AuditTest"
 roots = ["AuditTest"]

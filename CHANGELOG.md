@@ -7,19 +7,26 @@ that exited with 0 passed unless its last `CALIBRATE_SUMMARY` line reported fail
 **A proof gate that passed can now fail** (exit 1, with the reason on stderr) if:
 
 - there is no `CALIBRATE_SUMMARY` line, because the Lean build did not run or does not
-  calibrate;
+  calibrate. The line counts only as the tool writes it: at the start of a line, or after
+  the position that Lake puts there;
 - any such line has zero claims, has failures, has fewer perturbations than claims, or
   cannot be parsed;
-- calibration was split into shards and not all of them ran and finished.
+- calibration was split into shards, and one of them did not run, did not finish, or
+  calibrated another number of claims than it selected.
 
 With `--json`, the new key `problems` lists the reasons.
 
 In `TautenMachine.Calibrate`:
 
 - `runCalibration` and its variants fail on an empty list of claims, and on a claim that
-  names a definition where a theorem belongs.
+  names a definition where a theorem belongs, and on a library name to which no imported
+  module belongs.
+- The summary of a shard ends in `shard=k/n`.
+- A theorem about a function such as `foo_loop_guard` no longer counts as one about `foo`.
+  Only the loops and closures of `foo` belong to it.
 - The new `checkInventory` compares the audited theorems, the claims and the extracted
-  functions, and fails if one names something that the others do not.
+  functions, methods included, and fails if one names something that the others do not. It
+  also checks the axioms of the audited theorems.
 
 A stamp is accepted only by the cell that issued it, and only until its next change
 (#273, #335):

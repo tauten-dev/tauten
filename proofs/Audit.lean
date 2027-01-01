@@ -10,16 +10,15 @@ Checks:
    standard three axioms (`propext`, `Classical.choice`, `Quot.sound` — no
    `sorry`, no `bv_decide`, no `native_decide`, no `ofReduceBool`).
 2. Every one of these theorems exists and is named by a claim, every theorem of a claim is
-   among them, and every extracted function has a claim (`#334`).
+   among them, and every extracted function has a claim or is in the list `unclaimed`
+   (`#334`). This counts claims. It does not judge them: a theorem that only says "does not
+   panic" is enough, and so is one theorem named in two claims (`#301`).
 3. Runs `Tauten.Calibrate.runCalibration` across all 20 extracted kernel
    functions (14 in `tauten-analyzer-kernel` + 6 in `tauten-pool-kernel`)
    in a single Lean session.
 -/
 
 open Lean Elab Command Tauten.Calibrate
-
-private def allowedAxioms : List Name :=
-  [``propext, ``Classical.choice, ``Quot.sound]
 
 private def auditedTheorems : List Name := [
   `V2Proofs.Analyzer.mask_at_spec,
@@ -51,13 +50,24 @@ private def auditedTheorems : List Name := [
   `V2Proofs.Stamp.stamp_refused_after_change,
 ]
 
-run_cmd do
-  for thm in auditedTheorems do
-    let axioms ← liftCoreM (Lean.collectAxioms thm)
-    let bad := axioms.toList.filter fun a => !allowedAxioms.contains a
-    unless bad.isEmpty do
-      throwError "theorem {thm} uses disallowed axiom(s): {bad}"
-    IO.println s!"AXIOMS {thm}: {axioms.toList}"
+/-- Extracted functions without a claim: what Rust derives for the types. That these do what
+the names say is the standard library's business. A function written by hand belongs into a claim. -/
+private def unclaimed : List Name := [
+  `tauten_analyzer_kernel.DepRule.Insts.CoreCloneClone.clone,
+  `tauten_analyzer_kernel.DepRule.Insts.CoreCmpEq.assert_fields_are_eq,
+  `tauten_analyzer_kernel.DepRule.Insts.CoreCmpPartialEqDepRule.eq,
+  `tauten_analyzer_kernel.DepRule.Insts.CoreFmtDebug.fmt,
+  `tauten_analyzer_kernel.Edge.Insts.CoreCloneClone.clone,
+  `tauten_analyzer_kernel.Edge.Insts.CoreCmpEq.assert_fields_are_eq,
+  `tauten_analyzer_kernel.Edge.Insts.CoreCmpPartialEqEdge.eq,
+  `tauten_analyzer_kernel.Edge.Insts.CoreFmtDebug.fmt,
+  `tauten_analyzer_kernel.ExtDepVerdict.Insts.CoreCloneClone.clone,
+  `tauten_analyzer_kernel.ExtDepVerdict.Insts.CoreCmpPartialEqExtDepVerdict.eq,
+  `tauten_analyzer_kernel.ExtDepVerdict.Insts.CoreFmtDebug.fmt,
+  `tauten_analyzer_kernel.RatchetVerdict.Insts.CoreCloneClone.clone,
+  `tauten_analyzer_kernel.RatchetVerdict.Insts.CoreCmpPartialEqRatchetVerdict.eq,
+  `tauten_analyzer_kernel.RatchetVerdict.Insts.CoreFmtDebug.fmt,
+]
 
 private def v2Specs : List ClaimSpec := [
   { fn := `tauten_analyzer_kernel.mask_at,
@@ -125,6 +135,6 @@ private def v2Specs : List ClaimSpec := [
     mutants := ["stamp-verify"] },
 ]
 
-run_cmd checkInventory `Extracted auditedTheorems v2Specs
+run_cmd checkInventory `Extracted auditedTheorems v2Specs unclaimed
 
 run_cmd runCalibration `Extracted `V2Proofs v2Specs

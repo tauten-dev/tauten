@@ -53,6 +53,12 @@ def inLib (env : Environment) (lib : Name) (decl : Name) : Bool :=
 def inAnyLib (env : Environment) (libs : List Name) (decl : Name) : Bool :=
   libs.any fun lib => inLib env lib decl
 
+/-- Throws an error if no imported module has the prefix `lib`. With a misspelt name there
+would be nothing to check. -/
+def requireLib (env : Environment) (lib : Name) : CommandElabM Unit := do
+  unless env.header.moduleNames.any (lib.isPrefixOf ·) do
+    throwError "no imported module belongs to the library {lib}"
+
 /-- Constants in `scope` directly referenced by `info`'s type or value. -/
 def directDeps (inScope : Name → Bool) (info : ConstantInfo) : Array Name := Id.run do
   let mut out : Array Name := #[]
@@ -117,15 +123,25 @@ def isBoilerplate (c : Name) : Bool :=
     s.endsWith ".rec" || s.endsWith ".recOn" || s.endsWith ".noConfusion" ||
     s.endsWith ".mk" || s.endsWith ".ctorIdx"
 
+/-- Whether `rest` is what Aeneas appends to the name of a function for its loops: `_loop`
+with an optional number, again for an inner loop, and `.body`. `_loop_guard` is not: that is
+another function of the kernel. -/
+partial def isLoopSuffix (rest : String) : Bool :=
+  rest.startsWith "_loop" &&
+    let rest := ((rest.drop 5).toString.dropWhile Char.isDigit).toString
+    rest.isEmpty || rest == ".body" || isLoopSuffix rest
+
 /-- Whether `c` is `fn` itself or an Aeneas-generated loop/closure helper owned
-by `fn` (such as `fn_loop`, `fn_loop.body`, `fn.closure.*`). -/
+by `fn` (such as `fn_loop`, `fn_loop0_loop1.body`, `fn.closure.*`). -/
 def isOwnedHelper (fn c : Name) : Bool :=
   if c == fn then true
   else
     let fp := fn.toString
     let cp := c.toString
-    !isBoilerplate c &&
-      (cp.startsWith (fp ++ "_loop") || cp.startsWith (fp ++ ".closure"))
+    !isBoilerplate c && cp.startsWith fp &&
+      let rest := (cp.drop fp.length).toString
+      isLoopSuffix rest || rest == ".closure" || rest.startsWith ".closure." ||
+        rest.startsWith ".closure_loop"
 
 /-- Collect `seed` plus its owned Aeneas loop/closure helpers. -/
 def ownedCluster (env : Environment) (extractedLib : Name) (idx : Index) (seed : Name) : Array Name := Id.run do
@@ -549,6 +565,7 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
   if totalAll == 0 then
     throwError "zero claims: the proof inventory is empty, so there is nothing to calibrate"
   let env ← getEnv
+  for lib in extractedLib :: proofLibs do requireLib env lib
   let idx := buildIndexMulti env extractedLib proofLibs
   let mut tag : Nat := 0
   let mut totalPerturbations : Nat := 0
@@ -655,47 +672,101 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
         if !claimVacuous then
           failures := failures.push s!"{spec.fn}: {detail}"
       (← IO.getStdout).flush
-  IO.println s!"CALIBRATE_SUMMARY claims={selectedCount} perturbations={totalPerturbations} failures={failures.size}"
+  let shard := if effShardCount > 1 then s!" shard={effShardIdx}/{effShardCount}" else ""
+  IO.println s!"CALIBRATE_SUMMARY claims={selectedCount} perturbations={totalPerturbations} failures={failures.size}{shard}"
   (← IO.getStdout).flush
   unless failures.isEmpty do
     throwError "in-Lean calibration failed ({failures.size} failure(s)):\n{"\n".intercalate failures.toList}"
 
-/-- The functions at the top level of the extracted crates, `crate.function`, without the
-loop and closure helpers of a function that has a claim. Functions in a module of the
-crate have a longer name and are not among them. -/
-def topLevelFunctions (env : Environment) (extractedLib : Name) (specs : List ClaimSpec) :
-    Array Name := Id.run do
-  let mut out : Array Name := #[]
-  for i in [:env.header.moduleNames.size] do
-    unless extractedLib.isPrefixOf env.header.moduleNames[i]! do continue
-    for decl in env.header.moduleData[i]!.constNames do
-      if decl.getNumParts == 2 && !specs.any (isOwnedHelper ·.fn decl) then
-        if let some (.defnInfo _) := env.find? decl then out := out.push decl
-  return out
+/-- What a declaration of an extracted library is for the inventory. -/
+inductive ExtractedKind where
+  /-- A function, also a method or one in a module of the crate. -/
+  | function
+  /-- An axiom: Aeneas has no translation of the function, and nothing about it is proved. -/
+  | untranslated
+  /-- A constant, a loop of a function, a type, a trait, or something that Lean made. -/
+  | other
+  deriving BEq
 
-/-- Compare the two lists that a project keeps by hand, and both with the extraction (`#334`).
-`audited` are the theorems whose axioms it checks. Throws an error if there is no claim; if an
-audited name is not a theorem or is in no claim; if a theorem of a claim is not audited; or
-if a top-level function of `extractedLib` has no claim. -/
-def checkInventory (extractedLib : Name) (audited : List Name) (specs : List ClaimSpec) :
-    CommandElabM Unit := do
+/-- Aeneas writes the name of the Rust item into the documentation of each definition:
+`[krate::item]:` for a function, `[krate::item]: loop 0:` for a loop of one, and
+`[krate::ITEM]` for a constant. A definition without this text counts as a function if it
+returns a `Result`. -/
+def extractedKind (env : Environment) (decl : Name) : CommandElabM ExtractedKind := do
+  match env.find? decl with
+  | some (.axiomInfo _) => return .untranslated
+  | some (.defnInfo _) | some (.opaqueInfo _) =>
+    if isBoilerplate decl || decl.isInternalDetail then return .other
+    let head := (((← findDocString? env decl).getD "").splitOn "Source:").head!.trimAscii.toString
+    if head.startsWith "[" then
+      return if head.endsWith "]:" then .function else .other
+    if head.startsWith "Trait " then return .other
+    let info := (env.find? decl).get!
+    let result ← liftTermElabM <| Meta.forallTelescope info.type fun _ r => pure r.getAppFn
+    return if result.constName?.any (·.getString! == "Result") then .function else .other
+  | _ => return .other
+
+/-- Compare the lists that a project keeps by hand with each other and with the extraction
+(`#334`).
+
+`audited` are the theorems of the project, `specs` its claims, and `unclaimed` the extracted
+functions that have no claim on purpose, such as a derived `clone`. Throws an error if
+
+- there is no claim, or no imported module belongs to `extractedLib`;
+- an audited theorem does not exist, is in no claim, or uses an axiom other than `propext`,
+  `Classical.choice` and `Quot.sound`;
+- a theorem of a claim is not audited;
+- a function of `extractedLib` has no claim and is not in `unclaimed`, or is in both;
+- a claim or `unclaimed` names something that is not a function of `extractedLib`.
+
+It does not judge what a theorem says: one that only says "does not panic" counts, and so
+does one theorem in the claims of two functions (`#301`). At the end it prints an
+`INVENTORY_OK` line. -/
+def checkInventory (extractedLib : Name) (audited : List Name) (specs : List ClaimSpec)
+    (unclaimed : List Name := []) : CommandElabM Unit := do
   if specs.isEmpty then
     throwError "zero claims: the proof inventory is empty"
   let env ← getEnv
+  requireLib env extractedLib
   let claimed := specs.flatMap (·.theorems)
   let mut errors : Array String := #[]
   for thm in audited do
-    unless env.find? thm matches some (.thmInfo _) do
-      errors := errors.push s!"{thm} is audited, and there is no such theorem"
     unless claimed.contains thm do
       errors := errors.push s!"{thm} is audited, and no claim names it"
-  for thm in claimed do
+    unless env.find? thm matches some (.thmInfo _) do
+      errors := errors.push s!"{thm} is audited, and there is no such theorem"
+      continue
+    let axioms ← liftCoreM (Lean.collectAxioms thm)
+    let bad := axioms.filter fun a => !([``propext, ``Classical.choice, ``Quot.sound].contains a)
+    unless bad.isEmpty do
+      errors := errors.push s!"{thm} uses disallowed axiom(s): {bad.toList}"
+  for thm in claimed.eraseDups do
     unless audited.contains thm do
       errors := errors.push s!"{thm} is in a claim, and its axioms are not audited"
-  for fn in topLevelFunctions env extractedLib specs do
-    errors := errors.push s!"{fn} is extracted, and has no claim"
+  let mut functions : NameSet := {}
+  for i in [:env.header.moduleNames.size] do
+    unless extractedLib.isPrefixOf env.header.moduleNames[i]! do continue
+    for decl in env.header.moduleData[i]!.constNames do
+      let kind ← extractedKind env decl
+      if kind == .other then continue
+      functions := functions.insert decl
+      let isClaimed := specs.any (isOwnedHelper ·.fn decl)
+      if unclaimed.contains decl then
+        if isClaimed then errors := errors.push s!"{decl} has a claim, and is listed as unclaimed"
+      else if kind == .untranslated then
+        errors := errors.push s!"{decl} is an axiom in the extraction, so nothing about it is proved"
+      else if !isClaimed then
+        errors := errors.push s!"{decl} is extracted, and has no claim"
+  for spec in specs do
+    unless functions.contains spec.fn do
+      errors := errors.push s!"{spec.fn} has a claim, and is not an extracted function"
+  for fn in unclaimed do
+    unless functions.contains fn do
+      errors := errors.push s!"{fn} is listed as unclaimed, and is not an extracted function"
   unless errors.isEmpty do
     throwError "the proof inventory is not complete ({errors.size} error(s)):\n{"\n".intercalate errors.toList}"
+  IO.println s!"INVENTORY_OK theorems={audited.length} claims={specs.length} functions={functions.size} unclaimed={unclaimed.length}"
+  (← IO.getStdout).flush
 
 /-- Calibrate every claim in `specs` across multiple proof libraries (`proofLibs`). -/
 def runCalibrationMulti (extractedLib : Name) (proofLibs : List Name) (specs : List ClaimSpec)

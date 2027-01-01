@@ -1,0 +1,56 @@
+import AuditFixture.Later
+
+/-!
+# A small library that looks like an extraction by Aeneas
+
+For `AuditTest.lean` only. It has an axiom that the tests have to see refused; no theorem
+of tauten imports it.
+-/
+
+open Aeneas Aeneas.Std Result
+
+namespace fixture
+
+/-- [fixture::LIMIT]
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+@[global_simps, irreducible] def LIMIT : Result Std.U32 := ok 1#u32
+
+/-- [fixture::step]: loop body 0:
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+def step_loop.body (x : Std.U32) : Result Std.U32 := ok x
+
+/-- [fixture::step]: loop 0:
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+def step_loop (x : Std.U32) : Result Std.U32 := step_loop.body x
+
+/-- [fixture::step]:
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+def step (x : Std.U32) : Result Std.U32 := step_loop x
+
+/-- [fixture::step_loop_guard]:
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+def step_loop_guard (x : Std.U32) : Result Std.U32 := ok x
+
+/-- [fixture::Counter] -/
+structure Counter where
+  value : Std.U32
+
+/-- [fixture::{fixture::Counter}::bump]:
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+def Counter.bump (c : Counter) : Result Counter := ok c
+
+def untold (x : Std.U32) : Result Std.U32 := ok x
+
+/-- [fixture::foreign]:
+    Source: 'src/lib.rs', lines 1:0-1:1 -/
+axiom foreign : Std.U32 → Result Std.U32
+
+end fixture
+
+namespace AuditFixture
+
+theorem step_total (x : Std.U32) : fixture.step x = ok x := rfl
+
+theorem extra (x : Std.U32) : fixture.step x = ok x := rfl
+
+end AuditFixture

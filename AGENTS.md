@@ -44,10 +44,13 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
   (`crates/tauten-analyzer-kernel` or `crates/tauten-pool-kernel`), is
   extracted with Charon/Aeneas into `proofs/Extracted/` and proved in
   `proofs/V2Proofs/`, and only then is wired into the shell.
-- Every extracted kernel function has a claim in `proofs/Audit.lean` that
+- Every kernel function that you write gets a claim in `proofs/Audit.lean` that
   lists its theorems, and every theorem is also in `auditedTheorems` there.
-  Both lists are kept by hand, so add to both; the gate fails if they differ, or if a
-  function has no claim. Calibration generates changes
+  Both lists are kept by hand, so add to both; the gate fails if they differ, or if an
+  extracted function has no claim and is not in the list `unclaimed`, which is for what
+  Rust derives. It counts claims and does not judge them: a theorem that only says "does
+  not panic" passes, and so does one theorem claimed for two functions
+  ([#301](https://github.com/tauten-dev/tauten/issues/301)). Calibration generates changes
   to each function inside Lean and fails if a listed theorem survives all of
   them; passing shows that the theorem depends on the function, not that it
   says enough ([#301](https://github.com/tauten-dev/tauten/issues/301)). A theorem outside the lists is never "proved".

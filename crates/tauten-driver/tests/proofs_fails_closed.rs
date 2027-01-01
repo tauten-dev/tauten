@@ -105,6 +105,19 @@ fn a_gate_that_does_not_show_a_calibration_is_refused() {
             &format!("echo 'CALIBRATE_SHARD 0/4 total=8 selected=2'; {good}"),
             "1 of 4 shards ran",
         ),
+        (
+            "dead-shard-and-another-audit",
+            &format!(
+                "echo 'CALIBRATE_SHARD 0/2 total=4 selected=2'; echo '{GOOD} shard=0/2'; \
+                 echo 'CALIBRATE_SHARD 1/2 total=4 selected=2'; {good}"
+            ),
+            "shard 1/2 started, and no summary",
+        ),
+        (
+            "traced",
+            "set -x; grep CALIBRATE_SUMMARY proofs.log || true",
+            "no calibration",
+        ),
         ("script-fails", &format!("{good}; exit 3"), "exit status: 3"),
     ] {
         let out = proofs(name, script, &[]);
@@ -134,6 +147,14 @@ fn a_calibration_with_claims_passes() {
         ),
         ("good-twice", format!("echo '{GOOD}'; echo '{GOOD}'")),
         ("good-shards", shards.to_owned()),
+        (
+            "good-shards-with-names",
+            shards.replace("failures=0'; done", "failures=0 shard='$k/2; done"),
+        ),
+        (
+            "good-traced",
+            format!("set -x; echo '{GOOD}' | grep CALIBRATE_SUMMARY"),
+        ),
         (
             "good-after-bad-utf8",
             format!("printf '\\377\\n'; echo '{GOOD}'"),
@@ -166,8 +187,8 @@ fn the_report_gives_the_reasons() {
 }
 
 /// tauten's own `proofs/gate.sh`, which CI runs without `cargo tauten proofs`, with stand-ins
-/// for the proof tools: `lake` prints `lake_says` and succeeds.
-fn own_gate(name: &str, lake_says: &str) -> Output {
+/// for the proof tools. `lake` is this shell script.
+fn own_gate(name: &str, lake: &str) -> Output {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let bin = scratch(name);
     let extracted = repo.join("proofs/Extracted");
@@ -178,7 +199,7 @@ fn own_gate(name: &str, lake_says: &str) -> Output {
             "aeneas",
             format!("while [ \"$1\" != -dest ]; do shift; done; cp {extracted:?}/*.lean \"$2\""),
         ),
-        ("lake", format!("cat <<'EOF'\n{lake_says}\nEOF")),
+        ("lake", lake.to_owned()),
     ] {
         let path = bin.0.join(tool);
         fs::write(&path, format!("#!/bin/sh\n{script}\n")).expect("write");
@@ -194,84 +215,142 @@ fn own_gate(name: &str, lake_says: &str) -> Output {
         .arg(repo.join("proofs/gate.sh"))
         .env("PATH", path)
         .env_remove("TAUTEN_LAKE_CACHE")
+        .env("TAUTEN_CALIBRATE_SHARD", "0/4")
         .output()
         .expect("spawn proofs/gate.sh")
 }
 
+const INVENTORY: &str = "INVENTORY_OK theorems=2 claims=2 functions=3 unclaimed=1";
+
 #[test]
-fn the_gate_of_tauten_itself_needs_a_calibration() {
-    for (name, lake_says) in [
-        ("own-silent", "Build completed successfully (0 jobs)."),
-        (
-            "own-zero",
-            "CALIBRATE_SUMMARY claims=0 perturbations=0 failures=0",
-        ),
-        (
-            "own-failed",
-            "CALIBRATE_SUMMARY claims=2 perturbations=2 failures=1",
-        ),
-        (
-            "own-zero-claims-only",
-            "CALIBRATE_SUMMARY claims=0 perturbations=1 failures=0",
-        ),
+fn the_gate_of_tauten_itself_needs_every_result() {
+    let calibration = "did not calibrate every claim";
+    let lists = "did not compare the lists";
+    let with = |line: &str| format!("{line}\n{INVENTORY}\nAUDIT_TEST_OK");
+    let bad = |claims, perturbations, failures: &str| {
+        with(&format!(
+            "CALIBRATE_SUMMARY claims={claims} perturbations={perturbations} failures={failures}"
+        ))
+    };
+    for (name, lake_says, reason) in [
+        ("own-silent", "Build completed.".to_owned(), calibration),
+        ("own-zero", bad(0, 0, "0"), calibration),
+        ("own-zero-claims", bad(0, 1, "0"), calibration),
+        ("own-zero-perturbations", bad(1, 0, "0"), calibration),
+        ("own-failed", bad(2, 2, "1"), calibration),
         (
             "own-failed-and-good",
-            &format!("CALIBRATE_SUMMARY claims=2 perturbations=2 failures=1\n{GOOD}"),
+            bad(2, 2, "1") + "\n" + GOOD,
+            calibration,
         ),
-        (
-            "own-garbled",
-            "CALIBRATE_SUMMARY claims=2 perturbations=2 failures=0x",
-        ),
+        ("own-garbled", bad(2, 2, "0x"), calibration),
         (
             "own-shard",
-            &format!("CALIBRATE_SHARD 0/4 total=8 selected=2\n{GOOD}"),
+            with(&format!("CALIBRATE_SHARD 0/4 total=8 selected=2\n{GOOD}")),
+            calibration,
+        ),
+        ("own-quoted", with(&format!("+ echo {GOOD}")), calibration),
+        ("own-no-lists", format!("{GOOD}\nAUDIT_TEST_OK"), lists),
+        (
+            "own-no-theorems",
+            with(GOOD).replace("theorems=2", "theorems=0"),
+            lists,
+        ),
+        (
+            "own-no-functions",
+            with(GOOD).replace("functions=3", "functions=0"),
+            lists,
+        ),
+        (
+            "own-no-audit-test",
+            format!("{GOOD}\n{INVENTORY}"),
+            "did not run proofs/AuditTest.lean",
         ),
     ] {
-        let out = own_gate(name, lake_says);
+        let out = own_gate(name, &format!("cat <<'EOF'\n{lake_says}\nEOF"));
         let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
         assert_eq!(out.status.code(), Some(1), "{name}\n{stdout}\n{stderr}");
-        assert!(
-            stderr.contains("did not calibrate every claim"),
-            "{name}\n{stderr}"
-        );
+        assert!(stderr.contains(reason), "{name}\n{stderr}");
         assert!(!stdout.contains("PASSED"), "{name}\n{stdout}");
     }
-    let out = own_gate("own-good", &format!("info: Audit.lean:9:0: {GOOD}"));
+
+    let good = format!(
+        "cat <<'EOF'\ninfo: Audit.lean:9:0: {INVENTORY}\n{GOOD}\n\
+         info: AuditTest.lean:9:0: AUDIT_TEST_OK\nEOF\n"
+    );
+    let out = own_gate("own-good", &good);
     let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
     assert_eq!(out.status.code(), Some(0), "{stdout}\n{stderr}");
     assert!(stdout.contains("proofs/gate.sh: PASSED"), "{stdout}");
+
+    // A build that fails at the end.
+    let out = own_gate("own-build-fails", &format!("{good}exit 3"));
+    assert_eq!(out.status.code(), Some(3), "{}", text(&out.stdout));
+    // `own_gate` sets a shard, and the build must not see it.
+    let out = own_gate(
+        "own-shard-in-environment",
+        &format!("{good}[ -z \"$TAUTEN_CALIBRATE_SHARD\" ] || exit 4"),
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stdout));
 }
 
-/// Charon extracts only the functions in `start_from` of a kernel's `Cargo.toml`. One that is
-/// missing there has no proof, and nothing else in the gate notices.
+/// The names of the functions and methods in Rust source, before its `#[cfg(test)]`.
+fn functions_in(source: &str) -> Vec<&str> {
+    let code = source.split("#[cfg(test)]").next().unwrap_or(source);
+    code.lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .filter_map(|line| {
+            let (before, after) = line.split_once("fn ")?;
+            let is_word = before.is_empty() || before.ends_with([' ', '(']);
+            is_word.then(|| after.split(['(', '<']).next()).flatten()
+        })
+        .collect()
+}
+
+/// Every Rust file below `dir`.
+fn sources(dir: &Path) -> String {
+    let mut all = String::new();
+    for entry in fs::read_dir(dir).expect("source directory") {
+        let path = entry.expect("entry").path();
+        if path.is_dir() {
+            all += &sources(&path);
+        } else {
+            let code = fs::read_to_string(&path).expect("source");
+            all += code.split("#[cfg(test)]").next().unwrap_or_default();
+        }
+    }
+    all
+}
+
+/// Charon extracts only the functions in `start_from` of a kernel's `Cargo.toml`, if it has
+/// that list. One that is missing there has no proof, and nothing else in the gate notices.
+/// Aeneas names the Rust item at the start of each definition: `[krate::module::f]:`, or
+/// `[krate::{krate::Type}::f]:` for a method.
 #[test]
 fn every_kernel_function_is_extracted() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let read = |file: &str| fs::read_to_string(repo.join(file)).expect(file);
-    for (source, extracted) in [
-        (
-            "crates/tauten-analyzer-kernel/src/lib.rs",
-            "proofs/Extracted/TautenAnalyzerKernel.lean",
-        ),
-        (
-            "crates/tauten-pool-kernel/src/lib.rs",
-            "proofs/Extracted/TautenPoolKernel.lean",
-        ),
+    for (kernel, extracted) in [
+        ("tauten-analyzer-kernel", "TautenAnalyzerKernel"),
+        ("tauten-pool-kernel", "TautenPoolKernel"),
     ] {
-        let (source, extracted) = (read(source), read(extracted));
-        let defs: Vec<&str> = extracted
-            .lines()
-            .filter_map(|line| line.strip_prefix("def ")?.split_whitespace().next())
-            .collect();
-        // Functions at the top level start in the first column; the tests do not.
-        let functions: Vec<&str> = source
-            .lines()
-            .filter(|line| !line.starts_with([' ', '/']))
-            .filter_map(|line| line.split_once("fn ")?.1.split(['(', '<']).next())
-            .collect();
+        let source = sources(&repo.join("crates").join(kernel).join("src"));
+        let extracted = repo.join(format!("proofs/Extracted/{extracted}.lean"));
+        let extracted = fs::read_to_string(extracted).expect("extraction");
+        let functions = functions_in(&source);
         assert!(functions.len() > 5, "{functions:?}");
-        for function in functions {
-            assert!(defs.contains(&function), "{function} is not extracted");
+        for name in &functions {
+            // Two functions can have one name, such as a method and a function.
+            let in_rust = functions.iter().filter(|f| f == &name).count();
+            let in_lean = extracted.matches(&format!("::{name}]:\n")).count();
+            assert!(in_lean >= in_rust, "{name} of {kernel} is not extracted");
         }
     }
+}
+
+#[test]
+fn methods_and_functions_of_modules_are_found_in_the_source() {
+    let source = "//! fn no()\npub fn a(x: u8) {}\nconst fn b<T>() {}\nimpl T {\n    /// fn no()\n    \
+                  pub const fn c(self) {}\n}\nmod m {\n    pub(crate) fn d() {}\n}\n\
+                  #[cfg(test)]\nmod tests {\n    fn no() {}\n}\n";
+    assert_eq!(functions_in(source), ["a", "b", "c", "d"]);
 }

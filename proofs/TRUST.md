@@ -106,13 +106,20 @@ whose trusted computing base is:
 7. **The verdict of `cargo tauten proofs` (`tauten-driver::calibration`)**: ordinary Rust
    reads the calibration lines in the output of `proofs/gate.sh`, and refuses output without
    claims ([list](../docs/RULES.md#when-proofs-refuses),
-   [#334](https://github.com/tauten-dev/tauten/issues/334)). It trusts the script not to
-   print such a line without a calibration. tauten's own `proofs/gate.sh` makes a simpler
-   check itself, because CI runs it directly. That the lists in `proofs/Audit.lean` are
-   complete is checked by `checkInventory`, a Lean program and not a theorem;
-   `proofs/AuditTest.lean` tests that it refuses. It sees extracted functions only. Charon
-   extracts those that `start_from` in the kernel's `Cargo.toml` names, and the test
-   `every_kernel_function_is_extracted` compares that with the source.
+   [#334](https://github.com/tauten-dev/tauten/issues/334)). Known limits:
+   - **One `echo` of a good summary line passes, and nothing detects it**
+     ([#370](https://github.com/tauten-dev/tauten/issues/370)). The tool trusts the script,
+     and the script can compute whatever the Lean build can.
+   - A theorem that only says "does not panic" passes, and so does one theorem claimed for
+     two functions ([#301](https://github.com/tauten-dev/tauten/issues/301)).
+   - tauten's own `proofs/gate.sh` makes a simpler check itself, because CI runs it directly.
+   - That the lists in `proofs/Audit.lean` are complete is checked by `checkInventory`, a
+     Lean program and not a theorem; `proofs/AuditTest.lean` tests that it refuses. It tells
+     a function from a constant and from a loop by the text that Aeneas writes above each
+     definition. The 14 functions that Rust derives are listed there as unclaimed.
+   - It sees extracted functions only. Charon extracts those that `start_from` in the
+     kernel's `Cargo.toml` names, and the test `every_kernel_function_is_extracted`
+     compares that with the source, by name.
 
 ### What the library assumes
 

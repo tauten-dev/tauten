@@ -45,6 +45,8 @@ a script that never started Lean.
 | a line with failures after bytes that are not UTF-8 | passed: reading stopped there |
 | a line that cannot be parsed but contains `failures=0` | passed |
 | one shard of four | passed |
+| a shard that started and did not finish, next to the summary of another audit | passed |
+| a shard whose summary has fewer claims than it selected | passed |
 
 An example:
 
@@ -58,15 +60,20 @@ In Lean, `runCalibration` fails on an empty list and on a claim that names a def
 its theorem. A theorem that does not exist was an error already; it now has a test. The new
 `checkInventory` fails if
 
-- an audited theorem does not exist (its list of axioms is empty, so it passed the audit);
+- an audited theorem does not exist (its list of axioms is empty, so it passed the audit), or
+  uses an axiom other than the standard three;
 - an audited theorem is in no claim, or a theorem of a claim is not audited;
-- an extracted function at the top level of its crate has no claim.
+- an extracted function or method has no claim and is not listed as having none on purpose,
+  or the extraction has an axiom in its place;
+- a claim or that list names something that is not an extracted function;
+- no imported module belongs to the library, for example because its name is misspelt.
 
 tauten's own `proofs/Audit.lean` uses it.
 
 Seven projects that calibrate were read. All have claims (between 8 and 988 written out, and
 one computes its list), all print the summary, the one that uses shards runs all of them, and
-no claim names a definition. So none should be refused. Their gates were not run.
+no claim names a definition. So none should be refused. The gates of two of them were run with
+the first version of this change, and passed.
 
 ## Proof obligations
 
@@ -80,16 +87,30 @@ no claim names a definition. So none should be refused. Their gates were not run
 the last. A shard with no claims is fine only if the shard line says that none fell to it.
 
 **Shards.** `CALIBRATE_SHARD k/n` lines tell which shards ran. Every `k` must be there, and
-there must be as many summaries as shards.
+together they must select every claim. The summary of a shard names it, and must have as
+many claims as the shard selected. So the summary of another audit in the same gate cannot
+stand in for a shard that died. An older library does not name the shard; there any summary
+with the right number of claims is accepted.
+
+**Only the tool's own line counts.** It starts with the keyword, or with the position that
+Lake puts before it. A script that traces its commands also prints the word.
+
+**Functions, constants and loops.** Aeneas turns each into a definition. It also writes the
+name of the Rust item above each, in three forms, and `checkInventory` reads these. A
+definition without such a text counts as a function if it returns a `Result`, so a change of
+the form reports too much and not too little. Derived functions such as `clone` look like those
+written by hand, so a project lists them.
 
 **Two places.** The command line tool checks the output because a project may use an older
 Lean library. The library checks the list because a project may run its gate without the
 tool, as tauten's CI does. `proofs/gate.sh` also looks for the summary, in case the audit
-file is not built at all.
+file is not built at all. It also wants the line of `checkInventory`, and one that
+`proofs/AuditTest.lean` prints at its end, so that leaving either out is noticed.
 
 ## Compatibility and reversibility
 
-An older Lean library prints the same lines, so its output is judged by the same rules.
+An older Lean library prints the same lines without the name of the shard, so its output is
+judged by the same rules, except as said above.
 `--json` has one key more. Reverting needs no change in adopters.
 
 ## Alternatives
@@ -107,8 +128,10 @@ stand-ins for the proof tools) and `proofs/AuditTest.lean`, which the proof gate
 
 ### Limits
 
-A script that prints a good summary without a calibration passes. What a theorem says is not
-judged ([#301](https://github.com/tauten-dev/tauten/issues/301)). `checkInventory` cannot see
+A script that prints a good summary without a calibration passes
+([#370](https://github.com/tauten-dev/tauten/issues/370)). What a theorem says is not judged: one
+that only says "does not panic" passes, and so does one theorem claimed for two functions
+([#301](https://github.com/tauten-dev/tauten/issues/301)). `checkInventory` cannot see
 a Rust function that was not extracted because `start_from` in the kernel's `Cargo.toml` does
 not name it. For tauten's own kernels a test compares the two; an adopter needs its own.
 
@@ -131,15 +154,25 @@ version ([#349](https://github.com/tauten-dev/tauten/issues/349)).
    that they do not calibrate.
    *Strongest point against:* a check that a project must ask for is missing where it is
    needed most.
-3. **Owner question: do these refusals wait behind an option that is off?** On 1 January 2027
-   the owner decided that further new errors do, until the defaults flip together
-   ([#310](https://github.com/tauten-dev/tauten/issues/310), decision 4). The implementation
-   refuses without an option.
-   *Recommendation (not a decision; the owner decides):* no option. The decision is about
-   findings in an adopter's code. This is a missing verdict, as in the accepted RFC for
-   `check`, and the next release is a major version in any case.
-   *Strongest point against:* it is a new failure for adopters, no count over their gates
-   exists yet, because their gates were read and not run.
+3. **Owner question: do these refusals come without an option to turn them on?** On 1 January
+   2027 the owner decided that new errors wait behind an option that is off until the
+   defaults flip together, in a major version
+   ([#310](https://github.com/tauten-dev/tauten/issues/310), decision 4). The next release is
+   that version, and [#349](https://github.com/tauten-dev/tauten/issues/349) lists this
+   change for it.
+   *Recommendation (not a decision; the owner decides):* no option. That follows from the
+   major release. If the change were released before it, it would need the option.
+   *Strongest point against:* it is a new failure for adopters, and the gates of only two
+   of them were run with it.
+4. **Owner question: is a printed summary good enough until tauten runs Lean itself?** A
+   script that prints the line by hand passes
+   ([#370](https://github.com/tauten-dev/tauten/issues/370)).
+   *Recommendation (not a decision; the owner decides):* yes, stated as the first known
+   limit in `proofs/TRUST.md`. A value in the line that the script cannot know does not
+   exist: whatever the build computes, the script can compute. A random value for each run
+   would reach Lean as a new input, so a gate could not use Lake's cache.
+   *Strongest point against:* "a green result means something" holds only for a project that
+   does not deceive itself, and an old log printed by mistake is such a deception.
 
 ## Decision log
 

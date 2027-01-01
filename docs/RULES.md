@@ -167,15 +167,32 @@ nothing proved in Lean; its tests are in `crates/tauten-driver/src/calibration.r
 
 | Refused | Message |
 |---|---|
-| No `CALIBRATE_SUMMARY` line | `no calibration: …` |
+| No `CALIBRATE_SUMMARY` line. Only a line that starts with this word counts, or has only the position before it that Lake adds | `no calibration: …` |
 | A summary with zero claims, unless it is that of a shard to which no claim fell | `zero claims: …` |
 | A summary with failures, also if a later one has none | `… calibration failure(s)` |
 | A summary with fewer perturbations than claims | `fewer perturbations than claims …` |
 | A summary or shard line that does not have the expected form | `… tauten does not understand` |
-| Shards `k/n` of which not every `k` ran, or one that did not finish | `… shards ran …`, `… started and … finished` |
+| Shards `k/n` of which not every `k` ran, or that together did not select every claim | `… shards ran …`, `… shards of … selected …` |
+| A shard without a summary of its own that has as many claims as it selected | `shard … started, and no summary …` |
+| A summary that names a shard which did not start, or started with another number of claims | `a summary of a shard …` |
+| Output that could not be read to its end | `… could not be read …` |
+
+The summary of a shard names it. With an older `TautenMachine` it does not, so there a shard is
+matched with any summary that has its number of claims.
 
 It trusts the script: one that prints such a line itself, for example from an old log,
-passes. And it does not see which claims there should be. That is for the audit file of the
-project: `checkInventory` in `TautenMachine.Calibrate` fails if an audited theorem does not
-exist or is in no claim, if a theorem of a claim is not audited, or if an extracted
-function at the top level of its crate has no claim.
+passes ([#370](https://github.com/tauten-dev/tauten/issues/370)). And it does not see which
+claims there should be. That is for the audit file of the project: `checkInventory` in
+`TautenMachine.Calibrate` fails if
+
+- an audited theorem does not exist, is in no claim, or uses an axiom other than `propext`,
+  `Classical.choice` and `Quot.sound`;
+- a theorem of a claim is not audited;
+- an extracted function or method has no claim and is not in the list of those without one
+  on purpose, or the extraction has an axiom in its place;
+- a claim or that list names something that is not an extracted function, or no module
+  belongs to the library.
+
+It does not judge the claims. A theorem that only says "does not panic" passes, and so
+does one theorem claimed for two functions
+([#301](https://github.com/tauten-dev/tauten/issues/301)).

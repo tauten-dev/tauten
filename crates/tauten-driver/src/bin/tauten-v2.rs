@@ -16,7 +16,6 @@ use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsString;
 use std::fs;
-use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::thread;
@@ -1006,28 +1005,6 @@ fn run_split_lean(args: &[String]) -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// Pass the output of a proof gate on as it comes, so that a long Lean build never appears
-/// to hang (#233), and collect the calibration lines in it.
-fn read_gate_output(
-    pipe: impl std::io::Read,
-    mut live: impl std::io::Write,
-    stream_live: bool,
-) -> std::io::Result<Calibration> {
-    let mut reader = BufReader::new(pipe);
-    let mut seen = Calibration::default();
-    let mut line = Vec::new();
-    while reader.read_until(b'\n', &mut line)? > 0 {
-        // Bytes that are not UTF-8 must not end the reading: a summary may follow.
-        seen.read(&String::from_utf8_lossy(&line));
-        if stream_live {
-            let _ = live.write_all(&line);
-            let _ = live.flush();
-        }
-        line.clear();
-    }
-    Ok(seen)
 }
 
 fn run_proofs_extract(args: &[String]) -> ExitCode {
@@ -2568,10 +2545,10 @@ fn main() -> ExitCode {
             };
             let stream_live = !opts.json;
             let out_reader = child.stdout.take().map(|pipe| {
-                thread::spawn(move || read_gate_output(pipe, std::io::stdout(), stream_live))
+                thread::spawn(move || Calibration::from_pipe(pipe, std::io::stdout(), stream_live))
             });
             let err_reader = child.stderr.take().map(|pipe| {
-                thread::spawn(move || read_gate_output(pipe, std::io::stderr(), stream_live))
+                thread::spawn(move || Calibration::from_pipe(pipe, std::io::stderr(), stream_live))
             });
 
             let status = match child.wait() {
@@ -2587,10 +2564,8 @@ fn main() -> ExitCode {
             let mut calibration = Calibration::default();
             let mut problems = Vec::new();
             for reader in [out_reader, err_reader] {
-                match reader.map(thread::JoinHandle::join) {
-                    Some(Ok(Ok(seen))) => calibration.merge(seen),
-                    _ => problems.push("the output of the script could not be read".to_owned()),
-                }
+                let seen = reader.and_then(|r| r.join().ok());
+                calibration.merge(seen.unwrap_or_else(Calibration::unread));
             }
             let elapsed_ms = started.elapsed().as_millis();
 

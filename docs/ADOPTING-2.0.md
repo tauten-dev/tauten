@@ -269,13 +269,15 @@ the version that introduced them.
      `runCalibrationChunks `Extracted [`Writfold, `Calculus] [chunk0, chunk1, ...]`
      to avoid Lean's `maxRecDepth` limit, and optionally fan out across parallel
      processes with `TAUTEN_CALIBRATE_SHARD=0/4` .. `3/4` (`seq 0 3 | xargs -P4 -I{} env TAUTEN_CALIBRATE_SHARD={}/4 lake env lean Audit.lean`).
-   - **Complete lists:** `checkInventory `Extracted auditedTheorems specs` fails if the
-     audited theorems, the claims and the extracted functions do not match. It cannot see a
+   - **Complete lists:** `checkInventory `Extracted auditedTheorems specs unclaimed` fails if
+     the audited theorems, the claims and the extracted functions and methods do not match, or
+     if a theorem uses an axiom other than the standard three. `unclaimed` lists the
+     functions that have no claim on purpose, such as a derived `clone`. It cannot see a
      function that Charon did not extract: if your kernel's `Cargo.toml` has a `start_from`
      list, a function missing there has no proof and no error.
 4. Run via `cargo tauten proofs`, which executes `proofs/gate.sh` and fails unless its output
    has a `CALIBRATE_SUMMARY` line, and each such line has claims and `failures=0`. If you
-   calibrate in shards, all of them must run in the same gate
+   calibrate in shards, all of them must run and finish in the same gate
    ([what is refused](RULES.md#when-proofs-refuses)).
 5. For pure value-oriented domain modules (`struct`, `enum`, `match`, no `&mut`),
    try `cargo tauten emit-lean -- -p <your-domain-crate>` to emit bare Lean 4 in
