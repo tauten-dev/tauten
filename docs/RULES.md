@@ -10,6 +10,7 @@ claim basis:
 
 | Rule | Severity | Claim basis | Title |
 |---|---|---|---|
+| `TAU-I001` | error | compiler-mir | Reference to a function or type of a workspace crate whose definition is not in the facts (missing, or from a different build) |
 | `TAU-E001` | error | proved-under-assumptions | Component effect budget violation (calls, closure/coroutine captures, `dyn Trait` coercions) |
 | `TAU-E002` | error | proved-under-assumptions | Inferred effects lock drift (`tauten-effects.lock`) |
 | `TAU-R006` | error | compiler-mir | Linear `#[must_finish]` type dropped on normal or `?` exit without completion |

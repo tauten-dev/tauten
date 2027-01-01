@@ -185,10 +185,16 @@ pub async fn drops_guard_before_await(m: &Mutex<u32>) {
 
     // 1. Transitive ADT graph resolves through type aliases (`AliasedCap` -> `WriteCap`).
     let adt_graph = transitive_adt_graph(&crates);
+    let outer = cf
+        .adts
+        .iter()
+        .find(|a| a.def_path == "mir_fixture::OuterConfig")
+        .expect("OuterConfig");
+    let reach = &adt_graph[&outer.def_key];
     assert!(
-        adt_graph["mir_fixture::OuterConfig"].contains("mir_fixture::WriteCap"),
+        reach.iter().any(|d| d.path == "mir_fixture::WriteCap"),
         "expected OuterConfig -> WriteCap via InnerConfig + AliasedCap, got {:?}",
-        adt_graph["mir_fixture::OuterConfig"]
+        reach
     );
 
     // 2. Monomorphic trait call resolves to concrete impl; generic stays at trait method.
@@ -228,7 +234,7 @@ pub async fn drops_guard_before_await(m: &Mutex<u32>) {
         parent
             .dyn_coercions
             .iter()
-            .any(|d| d.target_trait.ends_with("::Fn")),
+            .any(|d| d.target_trait.path.ends_with("::Fn")),
         "expected dyn Fn coercion, got {:?}",
         parent.dyn_coercions
     );
@@ -240,7 +246,7 @@ pub async fn drops_guard_before_await(m: &Mutex<u32>) {
     assert!(
         closure.captures.iter().any(|c| {
             c.capture_kind == CaptureKind::ByValue
-                && c.ty.adt_paths.iter().any(|p| p == "mir_fixture::WriteCap")
+                && c.ty.defs.iter().any(|d| d.path == "mir_fixture::WriteCap")
         }),
         "expected WriteCap ByValue capture, got {:?}",
         closure.captures
@@ -288,9 +294,9 @@ pub async fn drops_guard_before_await(m: &Mutex<u32>) {
         item(name).drops.iter().any(|d| {
             !d.is_unwind
                 && d.ty
-                    .adt_paths
+                    .defs
                     .iter()
-                    .any(|p| p == "mir_fixture::MustFinishTx")
+                    .any(|d| d.path == "mir_fixture::MustFinishTx")
         })
     };
     assert!(has_tx_drop("mir_fixture::drops_tx_normally"));
@@ -306,9 +312,9 @@ pub async fn drops_guard_before_await(m: &Mutex<u32>) {
     assert!(
         bad_coro.await_live_types.iter().any(|a| a
             .ty
-            .adt_paths
+            .defs
             .iter()
-            .any(|p| p.ends_with("MutexGuard"))),
+            .any(|d| d.path.ends_with("MutexGuard"))),
         "expected MutexGuard live across await, got {:?}",
         bad_coro.await_live_types
     );
@@ -320,9 +326,9 @@ pub async fn drops_guard_before_await(m: &Mutex<u32>) {
     assert!(
         !good_coro.await_live_types.iter().any(|a| a
             .ty
-            .adt_paths
+            .defs
             .iter()
-            .any(|p| p.ends_with("MutexGuard"))),
+            .any(|d| d.path.ends_with("MutexGuard"))),
         "expected no MutexGuard live across await, got {:?}",
         good_coro.await_live_types
     );

@@ -29,12 +29,12 @@ use tauten_analyzer::persisted::{
     PersistedRatchet, compute_persisted_ratchet, write_persisted_lock,
 };
 use tauten_analyzer::startup::{StartupRatchet, compute_startup_ratchet};
-use tauten_analyzer::{ClaimBasis, Diagnostic, Severity, analyze_workspace};
+use tauten_analyzer::{AnalysisReport, ClaimBasis, Diagnostic, Severity, analyze_workspace};
 use tauten_driver::split_lean::{
     SplitOptions, collect_lean_tree, diff_lean_trees, find_single_lean_file, narrow_imports,
     split_text, write_split_dir,
 };
-use tauten_facts::{CrateFacts, load_dir, summarize};
+use tauten_facts::{CrateFacts, load_dir, reported, summarize};
 
 fn find_driver_bin() -> Result<PathBuf, String> {
     if let Ok(explicit) = env::var("TAUTEN_DRIVER_BIN") {
@@ -298,6 +298,37 @@ fn load_facts_and_config(
     };
 
     Ok((root, facts_dir, crates, config, elapsed_ms))
+}
+
+/// Analyze for a subcommand that reports, locks or ratchets one part of the
+/// result. With an unresolved workspace reference (`TAU-I001`) every part is
+/// incomplete, so there is nothing to report or record. `check` lists the
+/// diagnostics itself.
+fn analyze_resolved(
+    crates: &[CrateFacts],
+    config: &V2Config,
+    root: &Path,
+) -> Result<AnalysisReport, ExitCode> {
+    let report = analyze_workspace(crates, config, Some(root));
+    let unresolved: Vec<&Diagnostic> = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.rule == "TAU-I001")
+        .collect();
+    if unresolved.is_empty() {
+        return Ok(report);
+    }
+    for d in &unresolved {
+        eprintln!("error[{}]: {}", d.rule, d.message);
+        if let Some(detail) = &d.detail {
+            eprintln!("  {detail}");
+        }
+    }
+    eprintln!(
+        "tauten-v2: {} unresolved workspace reference(s); nothing was reported or recorded",
+        unresolved.len()
+    );
+    Err(ExitCode::FAILURE)
 }
 
 fn basis_tag(b: ClaimBasis) -> &'static str {
@@ -1271,7 +1302,7 @@ fn main() -> ExitCode {
                     "tauten-v2 check: {} error(s), {} warning(s) across {} crate(s) (kernel budget_clean={})",
                     report.error_count,
                     report.warning_count,
-                    crates.len(),
+                    reported(&crates).len(),
                     report.effects.budget_clean,
                 );
             }
@@ -1287,7 +1318,10 @@ fn main() -> ExitCode {
                 Ok(v) => v,
                 Err(code) => return code,
             };
-            let report = analyze_workspace(&crates, &config, Some(&root));
+            let report = match analyze_resolved(&crates, &config, &root) {
+                Ok(r) => r,
+                Err(code) => return code,
+            };
             let unwind_errors: Vec<&Diagnostic> = report
                 .diagnostics
                 .iter()
@@ -1343,7 +1377,10 @@ fn main() -> ExitCode {
                 Ok(v) => v,
                 Err(code) => return code,
             };
-            let report = analyze_workspace(&crates, &config, Some(&root));
+            let report = match analyze_resolved(&crates, &config, &root) {
+                Ok(r) => r,
+                Err(code) => return code,
+            };
             let lock = report.effects.to_lock();
 
             if let Some(rel_lock) = &opts.lock_path {
@@ -1450,7 +1487,10 @@ fn main() -> ExitCode {
                 Ok(v) => v,
                 Err(code) => return code,
             };
-            let report = analyze_workspace(&crates, &config, Some(&root));
+            let report = match analyze_resolved(&crates, &config, &root) {
+                Ok(r) => r,
+                Err(code) => return code,
+            };
             if let Some(maybe_path) = &opts.write_ratchet {
                 let ratchet = compute_startup_ratchet(&report.startup);
                 let ratchet_path = maybe_path
@@ -1524,7 +1564,10 @@ fn main() -> ExitCode {
                 Ok(v) => v,
                 Err(code) => return code,
             };
-            let report = analyze_workspace(&crates, &config, Some(&root));
+            let report = match analyze_resolved(&crates, &config, &root) {
+                Ok(r) => r,
+                Err(code) => return code,
+            };
             if let Some(maybe_path) = &opts.write_ratchet {
                 let ratchet = compute_persisted_ratchet(&report.persisted);
                 let ratchet_path = maybe_path
@@ -1619,7 +1662,10 @@ fn main() -> ExitCode {
                 Ok(v) => v,
                 Err(code) => return code,
             };
-            let report = analyze_workspace(&crates, &config, Some(&root));
+            let report = match analyze_resolved(&crates, &config, &root) {
+                Ok(r) => r,
+                Err(code) => return code,
+            };
             if let Some(maybe_path) = &opts.write_ratchet {
                 let mut ratchet = ModuleRatchet::default();
                 for v in &report.modules.boundary_violations {
@@ -1718,7 +1764,10 @@ fn main() -> ExitCode {
                 Ok(v) => v,
                 Err(code) => return code,
             };
-            let report = analyze_workspace(&crates, &config, Some(&root));
+            let report = match analyze_resolved(&crates, &config, &root) {
+                Ok(r) => r,
+                Err(code) => return code,
+            };
             if let Some(maybe_path) = &opts.write_ratchet {
                 let ratchet = report.structure.build_ratchet(&config.structure);
                 let ratchet_path = maybe_path
@@ -1883,7 +1932,10 @@ fn main() -> ExitCode {
                 Ok(v) => v,
                 Err(code) => return code,
             };
-            let analysis = analyze_workspace(&crates, &config, Some(&root));
+            let analysis = match analyze_resolved(&crates, &config, &root) {
+                Ok(r) => r,
+                Err(code) => return code,
+            };
             let advise = analyze_advise(&crates, &config, &analysis, Some(&root));
             if opts.json {
                 println!(
@@ -2089,7 +2141,10 @@ fn main() -> ExitCode {
                 Ok(v) => v,
                 Err(code) => return code,
             };
-            let report = analyze_workspace(&crates, &V2Config::default(), Some(&root));
+            let report = match analyze_resolved(&crates, &V2Config::default(), &root) {
+                Ok(r) => r,
+                Err(code) => return code,
+            };
             let join_handle_drops = report
                 .diagnostics
                 .iter()

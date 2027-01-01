@@ -15,8 +15,9 @@ use rustc_middle::ty::{self, Ty, TyCtxt, TyKind};
 use rustc_span::Span;
 use tauten_facts::{
     AdtFacts, AdtKind, AwaitLiveFact, CallEdge, CallKind, CaptureFact, CaptureKind, CrateFacts,
-    DropFact, DynCoercionFact, FORMAT_VERSION, FieldFacts, ItemFacts, ItemKind, SerdeBoundaryFact,
-    SerdeDirection, SignatureFacts, SourceSpan, TypeRef, UnsafeKind, UnsafeSite, VariantFacts,
+    CrateId, DefKey, DefRef, DefRefKind, DropFact, DynCoercionFact, FORMAT_VERSION, FieldFacts,
+    ItemFacts, ItemKind, SerdeBoundaryFact, SerdeDirection, SignatureFacts, SourceSpan, TypeRef,
+    UnsafeKind, UnsafeSite, VariantFacts,
 };
 
 use crate::structure_extract::{
@@ -73,6 +74,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
         }
         let has_drop_impl = adt_def.has_dtor(tcx);
         adts.push(AdtFacts {
+            def_key: def_key(tcx, def_id),
             def_path: canonical_def_path(tcx, def_id),
             module_path: module_path_of(tcx, local_def_id),
             kind: adt_kind,
@@ -87,7 +89,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
     adts.sort_by(|a, b| a.def_path.cmp(&b.def_path));
 
     let mut items = Vec::new();
-    let mut captures_by_closure: BTreeMap<String, Vec<CaptureFact>> = BTreeMap::new();
+    let mut captures_by_closure: BTreeMap<DefKey, Vec<CaptureFact>> = BTreeMap::new();
 
     for &local_def_id in tcx.mir_keys(()) {
         let def_id = local_def_id.to_def_id();
@@ -163,6 +165,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
             tcx,
             body: &body,
             typing_env,
+            parent_key: def_key(tcx, def_id),
             parent_def_path: &def_path,
             local_names: build_local_names(&body),
             abs_str_locals: collect_abs_path_literal_locals(&body),
@@ -194,6 +197,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
         };
 
         items.push(ItemFacts {
+            def_key: def_key(tcx, def_id),
             def_path,
             module_path,
             kind: item_kind,
@@ -219,7 +223,7 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
     }
 
     for item in &mut items {
-        if let Some(caps) = captures_by_closure.remove(&item.def_path) {
+        if let Some(caps) = captures_by_closure.remove(&item.def_key) {
             item.captures = caps;
         }
     }
@@ -230,6 +234,8 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
     CrateFacts {
         format_version: FORMAT_VERSION,
         crate_name,
+        crate_id: CrateId(tcx.stable_crate_id(LOCAL_CRATE).as_u64()),
+        is_variant: false,
         unit_kind: unit_kind.to_owned(),
         rustc_version: rustc_version.to_owned(),
         items,
@@ -273,8 +279,85 @@ fn collect_hir_unsafe_blocks<'tcx>(tcx: TyCtxt<'tcx>, local_def_id: LocalDefId) 
     finder.sites
 }
 
+/// Structural identity of a definition: rustc computes the same `DefPathHash` for
+/// it in its own crate and in every dependent, whatever path it is reached by.
+fn def_key(tcx: TyCtxt<'_>, def_id: DefId) -> DefKey {
+    let hash = tcx.def_path_hash(def_id);
+    DefKey {
+        krate: CrateId(hash.stable_crate_id().as_u64()),
+        local: hash.local_hash().as_u64(),
+    }
+}
+
+fn def_ref(tcx: TyCtxt<'_>, def_id: DefId, kind: DefRefKind) -> DefRef {
+    DefRef {
+        path: canonical_def_path(tcx, def_id),
+        key: def_key(tcx, def_id),
+        crate_name: tcx.crate_name(def_id.krate).to_string(),
+        kind,
+    }
+}
+
+/// True if `def_id` is defined with a body, so that the facts of its crate
+/// contain an item for it.
+fn has_body(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
+    match tcx.def_kind(def_id) {
+        DefKind::Fn | DefKind::AssocFn => {
+            !tcx.is_foreign_item(def_id)
+                && !tcx
+                    .intrinsic(def_id)
+                    .is_some_and(|intrinsic| intrinsic.must_be_overridden)
+                && (tcx.trait_of_assoc(def_id).is_none() || tcx.defaultness(def_id).has_value())
+        }
+        DefKind::Closure | DefKind::SyntheticCoroutineBody => true,
+        _ => false,
+    }
+}
+
+/// Path of a definition of the `tauten` crate reached through another crate's
+/// re-export, rooted at `tauten`. The effect catalog lists tauten's capabilities
+/// by these paths, and it must recognise them however they are imported.
+fn foreign_tauten_path(tcx: TyCtxt<'_>, def_id: DefId, printed: &str) -> Option<String> {
+    if def_id.is_local()
+        || tcx.crate_name(def_id.krate).as_str() != "tauten"
+        || printed.starts_with("tauten::")
+    {
+        return None;
+    }
+    if tcx.def_kind(def_id) == DefKind::AssocFn
+        && let Some(impl_did) = tcx.impl_of_assoc(def_id)
+        && let TyKind::Adt(self_adt, _) = tcx
+            .type_of(impl_did)
+            .instantiate_identity()
+            .skip_normalization()
+            .kind()
+        && self_adt.did().krate == def_id.krate
+    {
+        let self_path = canonical_def_path(tcx, self_adt.did());
+        let method = tcx.item_name(def_id);
+        return Some(
+            if matches!(tcx.def_kind(impl_did), DefKind::Impl { of_trait: true }) {
+                let trait_did = tcx.impl_trait_ref(impl_did).skip_binder().def_id;
+                format!(
+                    "<{self_path} as {}>::{method}",
+                    canonical_def_path(tcx, trait_did)
+                )
+            } else {
+                format!("{self_path}::{method}")
+            },
+        );
+    }
+    let path = tcx.def_path(def_id).to_string_no_crate_verbose();
+    Some(format!("tauten{path}"))
+}
+
+/// Human-readable path of a definition as rustc prints it from the current crate.
+/// The same definition may print differently elsewhere: identity is [`def_key`].
 fn canonical_def_path<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> String {
     let raw = rustc_middle::ty::print::with_no_trimmed_paths!(tcx.def_path_str(def_id));
+    if let Some(path) = foreign_tauten_path(tcx, def_id, &raw) {
+        return path;
+    }
     if def_id.is_local() {
         let krate = tcx.crate_name(LOCAL_CRATE).to_string();
         if raw.is_empty() || raw == krate {
@@ -345,7 +428,7 @@ fn span_of<'tcx>(tcx: TyCtxt<'tcx>, span: Span) -> SourceSpan {
 }
 
 fn type_ref<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> TypeRef {
-    let mut adt_paths = BTreeSet::new();
+    let mut defs = BTreeSet::new();
     let mut is_raw_ptr = false;
     let mut is_fn_ptr = false;
     let mut is_dyn_trait = false;
@@ -356,16 +439,16 @@ fn type_ref<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> TypeRef {
         };
         match sub_ty.kind() {
             TyKind::Adt(adt_def, _) => {
-                adt_paths.insert(canonical_def_path(tcx, adt_def.did()));
+                defs.insert(def_ref(tcx, adt_def.did(), DefRefKind::Adt));
             }
             TyKind::Closure(def_id, _) | TyKind::Coroutine(def_id, _) => {
-                adt_paths.insert(canonical_def_path(tcx, *def_id));
+                defs.insert(def_ref(tcx, *def_id, DefRefKind::Closure));
             }
             TyKind::Dynamic(preds, _) => {
                 is_dyn_trait = true;
                 for pred in preds.iter() {
                     if let ty::ExistentialPredicate::Trait(tr) = pred.skip_binder() {
-                        adt_paths.insert(canonical_def_path(tcx, tr.def_id));
+                        defs.insert(def_ref(tcx, tr.def_id, DefRefKind::Trait));
                     }
                 }
             }
@@ -377,7 +460,7 @@ fn type_ref<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> TypeRef {
 
     TypeRef {
         display: format!("{ty}"),
-        adt_paths: adt_paths.into_iter().collect(),
+        defs: defs.into_iter().collect(),
         is_raw_ptr,
         is_fn_ptr,
         is_dyn_trait,
@@ -533,6 +616,7 @@ struct BodyCollector<'a, 'tcx> {
     tcx: TyCtxt<'tcx>,
     body: &'a Body<'tcx>,
     typing_env: ty::TypingEnv<'tcx>,
+    parent_key: DefKey,
     parent_def_path: &'a str,
     local_names: BTreeMap<Local, String>,
     abs_str_locals: BTreeSet<Local>,
@@ -545,7 +629,7 @@ struct BodyCollector<'a, 'tcx> {
     drops: Vec<DropFact>,
     serde_boundaries: Vec<SerdeBoundaryFact>,
     may_unwind: bool,
-    captures_by_closure: &'a mut BTreeMap<String, Vec<CaptureFact>>,
+    captures_by_closure: &'a mut BTreeMap<DefKey, Vec<CaptureFact>>,
 }
 
 impl<'a, 'tcx> BodyCollector<'a, 'tcx> {
@@ -594,7 +678,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
             match rvalue {
                 Rvalue::Aggregate(kind, operands) => match &**kind {
                     AggregateKind::Closure(def_id, args) => {
-                        let closure_path = canonical_def_path(self.tcx, *def_id);
+                        let closure_key = def_key(self.tcx, *def_id);
                         let upvars: Vec<CaptureFact> = args
                             .as_closure()
                             .upvar_tys()
@@ -616,6 +700,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                                     })
                                     .unwrap_or(upvar_ty);
                                 CaptureFact {
+                                    parent_key: self.parent_key,
                                     parent_def_path: self.parent_def_path.to_owned(),
                                     ty: type_ref(self.tcx, op_ty),
                                     capture_kind,
@@ -624,11 +709,11 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             })
                             .collect();
                         if !upvars.is_empty() {
-                            self.captures_by_closure.insert(closure_path, upvars);
+                            self.captures_by_closure.insert(closure_key, upvars);
                         }
                     }
                     AggregateKind::Coroutine(def_id, args) => {
-                        let coro_path = canonical_def_path(self.tcx, *def_id);
+                        let coro_key = def_key(self.tcx, *def_id);
                         let upvars: Vec<CaptureFact> = args
                             .as_coroutine()
                             .upvar_tys()
@@ -650,6 +735,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                                     })
                                     .unwrap_or(upvar_ty);
                                 CaptureFact {
+                                    parent_key: self.parent_key,
                                     parent_def_path: self.parent_def_path.to_owned(),
                                     ty: type_ref(self.tcx, op_ty),
                                     capture_kind,
@@ -658,7 +744,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             })
                             .collect();
                         if !upvars.is_empty() {
-                            self.captures_by_closure.insert(coro_path, upvars);
+                            self.captures_by_closure.insert(coro_key, upvars);
                         }
                     }
                     _ => {}
@@ -674,7 +760,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                     {
                         self.dyn_coercions.push(DynCoercionFact {
                             source_ty: type_ref(self.tcx, src_ty),
-                            target_trait: canonical_def_path(self.tcx, trait_def_id),
+                            target_trait: def_ref(self.tcx, trait_def_id, DefRefKind::Trait),
                             span: span_of(self.tcx, span),
                         });
                     }
@@ -699,9 +785,9 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
     fn visit_const_operand(&mut self, constant: &ConstOperand<'tcx>, location: Location) {
         let span = self.body.source_info(location).span;
         let is_borrowed_fd = type_ref(self.tcx, constant.ty())
-            .adt_paths
+            .defs
             .iter()
-            .any(|p| p.ends_with("::BorrowedFd"));
+            .any(|d| d.path.ends_with("::BorrowedFd"));
         let is_cwd = match constant.const_ {
             Const::Unevaluated(uv, _) => {
                 let p = canonical_def_path(self.tcx, uv.def);
@@ -739,6 +825,9 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
             {
                 self.calls.push(CallEdge {
                     callee: "rustix::fs::CWD".into(),
+                    callee_key: None,
+                    callee_has_body: false,
+                    trait_key: None,
                     callee_crate: "rustix".into(),
                     kind: CallKind::Direct,
                     is_dyn_dispatch: false,
@@ -852,6 +941,9 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                         {
                             self.calls.push(CallEdge {
                                 callee: "rustix::fs::at_absolute_path".into(),
+                                callee_key: None,
+                                callee_has_body: false,
+                                trait_key: None,
                                 callee_crate: "rustix".into(),
                                 kind: CallKind::Direct,
                                 is_dyn_dispatch: false,
@@ -877,6 +969,12 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
 
                         self.calls.push(CallEdge {
                             callee,
+                            callee_key: Some(def_key(self.tcx, resolved_id)),
+                            callee_has_body: has_body(self.tcx, resolved_id),
+                            trait_key: self
+                                .tcx
+                                .trait_of_assoc(resolved_id)
+                                .map(|t| def_key(self.tcx, t)),
                             callee_crate,
                             kind,
                             is_dyn_dispatch,
@@ -899,6 +997,9 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                         }
                         self.calls.push(CallEdge {
                             callee: "<fn-ptr>".to_owned(),
+                            callee_key: None,
+                            callee_has_body: false,
+                            trait_key: None,
                             callee_crate: "<indirect>".to_owned(),
                             kind: CallKind::FnPtr,
                             is_dyn_dispatch: false,
@@ -997,7 +1098,7 @@ fn collect_await_live_types<'tcx>(
                 }
                 let ty = saved.ty;
                 let tr = type_ref(tcx, ty);
-                if tr.adt_paths.is_empty() && !tr.is_dyn_trait {
+                if tr.defs.is_empty() && !tr.is_dyn_trait {
                     continue;
                 }
                 let key = (tr.display.clone(), suspend_span);
@@ -1067,7 +1168,7 @@ fn collect_await_live_types<'tcx>(
                 continue;
             }
             let tr = type_ref(tcx, ty);
-            if tr.adt_paths.is_empty() && !tr.is_dyn_trait {
+            if tr.defs.is_empty() && !tr.is_dyn_trait {
                 continue;
             }
             let key = (tr.display.clone(), yield_span);
@@ -1134,13 +1235,13 @@ fn is_non_owning_drop_wrapper(adt_path: &str) -> bool {
 /// actually owned and dropped by this value (not inner types behind references,
 /// `MutexGuard`, `RwLock*Guard`, `Ref`/`RefMut`, `Arc`/`Rc`, `ManuallyDrop`, #230).
 fn drop_type_ref<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> TypeRef {
-    fn walk_owned<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, out: &mut BTreeSet<String>) {
+    fn walk_owned<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, out: &mut BTreeSet<DefRef>) {
         match ty.kind() {
             TyKind::Ref(..) | TyKind::RawPtr(..) | TyKind::FnPtr(..) => {}
             TyKind::Adt(adt_def, args) => {
-                let path = canonical_def_path(tcx, adt_def.did());
-                let stop = is_non_owning_drop_wrapper(&path);
-                out.insert(path);
+                let adt = def_ref(tcx, adt_def.did(), DefRefKind::Adt);
+                let stop = is_non_owning_drop_wrapper(&adt.path);
+                out.insert(adt);
                 if !stop {
                     for arg in args.types() {
                         walk_owned(tcx, arg, out);
@@ -1154,17 +1255,17 @@ fn drop_type_ref<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> TypeRef {
             }
             TyKind::Array(elem, _) | TyKind::Slice(elem) => walk_owned(tcx, *elem, out),
             TyKind::Closure(def_id, _) | TyKind::Coroutine(def_id, _) => {
-                out.insert(canonical_def_path(tcx, *def_id));
+                out.insert(def_ref(tcx, *def_id, DefRefKind::Closure));
             }
             _ => {}
         }
     }
 
-    let mut adt_paths = BTreeSet::new();
-    walk_owned(tcx, ty, &mut adt_paths);
+    let mut defs = BTreeSet::new();
+    walk_owned(tcx, ty, &mut defs);
     TypeRef {
         display: format!("{ty}"),
-        adt_paths: adt_paths.into_iter().collect(),
+        defs: defs.into_iter().collect(),
         is_raw_ptr: false,
         is_fn_ptr: false,
         is_dyn_trait: find_dyn_trait(ty).is_some(),
@@ -1270,11 +1371,11 @@ fn qualify_io_trait_default_callee<'tcx>(
         return raw_callee;
     };
     let tref = type_ref(tcx, self_ty);
-    let io_adt = tref.adt_paths.iter().find(|p| {
+    let io_adt = tref.defs.iter().map(|d| &d.path).find(|p| {
         p.as_str() == "std::fs::File"
             || p.ends_with("::fs::File")
             || p.ends_with("::fs::file::File")
-            || p.ends_with("::ReadStream")
+            || p.as_str() == "tauten::cap::ReadStream"
             || p.starts_with("std::net::Tcp")
             || p.starts_with("std::net::Udp")
             || p.starts_with("tokio::net::")
@@ -1427,12 +1528,12 @@ fn collect_serde_boundaries<'tcx>(
     span: &SourceSpan,
     out: &mut Vec<SerdeBoundaryFact>,
 ) {
-    let mut by_dir: BTreeMap<SerdeDirection, BTreeSet<String>> = BTreeMap::new();
+    let mut by_dir: BTreeMap<SerdeDirection, BTreeSet<DefRef>> = BTreeMap::new();
 
     let mut record = |dir: SerdeDirection, self_ty: Ty<'tcx>| {
         let tr = type_ref(tcx, self_ty);
-        if !tr.adt_paths.is_empty() {
-            by_dir.entry(dir).or_default().extend(tr.adt_paths);
+        if !tr.defs.is_empty() {
+            by_dir.entry(dir).or_default().extend(tr.defs);
         }
     };
 
@@ -1458,12 +1559,12 @@ fn collect_serde_boundaries<'tcx>(
         }
     }
 
-    for (direction, adts) in by_dir {
-        if !adts.is_empty() {
+    for (direction, defs) in by_dir {
+        if !defs.is_empty() {
             out.push(SerdeBoundaryFact {
                 callee: callee.to_owned(),
                 direction,
-                adt_paths: adts.into_iter().collect(),
+                defs: defs.into_iter().collect(),
                 span: span.clone(),
             });
         }

@@ -34,12 +34,12 @@ const TEST_MOCK_PATTERNS: &[&str] = &[
     "::FakeClock::",
     "::FakeEnv::",
     "::Env::from_pairs",
-    "::Environment::from_pairs",
-    "::Entropy::seeded",
+    "tauten::cap::Environment::from_pairs",
+    "tauten::cap::Entropy::seeded",
     "::DeterministicEntropy::",
-    "::Identity::fake_unix",
+    "tauten::cap::Identity::fake_unix",
     "::InMemoryFs::",
-    "::ReadStream::from_bytes",
+    "tauten::cap::ReadStream::from_bytes",
     "::test_support::",
     "tauten::cap::testing::",
 ];
@@ -68,26 +68,6 @@ const CAPABILITY_MINTERS: &[&str] = &[
     "tauten::cap::Entropy::system",
     "tauten::cap::Environment::snapshot",
     "tauten::cap::Identity::system",
-    "tauten::Authority::acquire",
-    "::ReadDir::open",
-    "::ReadDirFd::open",
-    "::ReadDirFd::open_search",
-    "::ReadStream::open",
-    "::ReadStream::stdin",
-    "::ReadStream::open_or_stdin",
-    "::WriteDir::open",
-    "::WriteDir::open_existing",
-    "::WriteDirFd::open",
-    "::WriteDirFd::open_search",
-    "::HttpEndpoint::new",
-    "::WallClock::system",
-    "::MonotonicClock::system",
-    "::Subprocess::allow",
-    "::Subprocess::any",
-    "::Entropy::system",
-    "::Environment::snapshot",
-    "::Identity::system",
-    "::Authority::acquire",
 ];
 
 /// Raw ambient authority entrypoints checked when `strict_ambient` is active (`#243`).
@@ -166,9 +146,7 @@ fn is_test_mock_call(callee: &str) -> bool {
 }
 
 fn is_capability_minter(callee: &str) -> bool {
-    CAPABILITY_MINTERS
-        .iter()
-        .any(|pat| callee == *pat || callee.ends_with(pat))
+    CAPABILITY_MINTERS.contains(&callee)
 }
 
 fn is_ambient_std_os_call(callee: &str) -> bool {

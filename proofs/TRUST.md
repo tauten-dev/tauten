@@ -45,7 +45,13 @@ whose trusted computing base is:
 1. **`tauten-driver` (`rustc_driver` MIR/`TyCtxt` extractor)**: assumed to
    accurately extract call edges, closure/coroutine captures, `dyn Trait`
    coercions, `unsafe` sites, `Drop` sites, and coroutine `.await`-live types
-   from rustc's typed MIR.
+   from rustc's typed MIR. Calls and types are joined to their definitions by
+   rustc's `DefPathHash`, assumed free of collisions; a reference into the
+   workspace that does not resolve is an error (`TAU-I001`). Not followed:
+   methods chosen by the caller's caller, through a type parameter or a trait
+   object, and functions passed by name (pinned by
+   `gap_callees_bound_by_the_callers_caller_are_not_followed` in
+   `tauten-driver/tests/cross_crate_identity.rs`).
 2. **Effect catalog and configuration mapping (`tauten-analyzer`)**: assumed to
    map stdlib/capability canonical `DefPath`s and `[components.*]` patterns to
    the integer indices and bitmasks passed to `tauten-analyzer-kernel`.

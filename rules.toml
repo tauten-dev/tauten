@@ -6,6 +6,13 @@
 #   - "heuristic": advisory threshold warning (never blocks CI)
 
 [[rules]]
+id = "TAU-I001"
+title = "Unresolved reference to a workspace crate"
+severity = "error"
+basis = "compiler-mir"
+summary = "A crate refers to a function or type of a workspace crate whose definition is not in the extracted facts, so no rule can follow it (facts are missing or from different builds)."
+
+[[rules]]
 id = "TAU-E001"
 title = "Component effect budget violation"
 severity = "error"

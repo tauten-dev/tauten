@@ -14,7 +14,7 @@ use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 use tauten_analyzer_kernel::{DepRule, ExtDepVerdict, dep_allowed, ext_dep_check};
-use tauten_facts::{CrateFacts, SourceSpan};
+use tauten_facts::{CrateFacts, DefRef, SourceSpan};
 
 use crate::config::V2Config;
 use crate::{ClaimBasis, Diagnostic, Severity};
@@ -181,12 +181,28 @@ fn policy_is_active(config: &V2Config) -> bool {
             .any(|c| c.external_deps.is_some())
 }
 
+/// Names of the crates the workspace's library and binary targets compile to.
+/// Uses `--no-deps`, so it needs neither the network nor a lock file.
+pub(crate) fn workspace_crate_names(repo_root: &Path) -> Result<BTreeSet<String>, String> {
+    let meta = run_cargo_metadata(repo_root, &["--no-deps"])?;
+    let targets = meta.packages.iter().flat_map(|p| &p.targets);
+    Ok(targets
+        .filter(|t| is_lib_or_bin_target(&t.kind))
+        .map(|t| t.name.replace('-', "_"))
+        .collect())
+}
+
 /// Load workspace metadata via `cargo metadata --format-version 1`.
 fn load_cargo_metadata(repo_root: &Path) -> Result<CargoMetadata, String> {
+    run_cargo_metadata(repo_root, &[])
+}
+
+fn run_cargo_metadata(repo_root: &Path, extra: &[&str]) -> Result<CargoMetadata, String> {
     let manifest = repo_root.join("Cargo.toml");
     let mut cmd = Command::new("cargo");
     cmd.args(["metadata", "--format-version", "1", "--manifest-path"])
-        .arg(&manifest);
+        .arg(&manifest)
+        .args(extra);
     let output = cmd
         .output()
         .map_err(|e| format!("failed to spawn `cargo metadata`: {e}"))?;
@@ -370,9 +386,9 @@ pub fn analyze_deps_with_metadata(
                 }
             }
 
-            let mut record_type_ref = |paths: &[String], span: &SourceSpan| {
-                for p in paths {
-                    if let Some(ext) = leading_crate_segment(p)
+            let mut record_type_ref = |defs: &[DefRef], span: &SourceSpan| {
+                for d in defs {
+                    if let Some(ext) = leading_crate_segment(&d.path)
                         && is_external_crate(&ext, &norm_crate, &workspace_crate_names)
                     {
                         entry
@@ -382,22 +398,22 @@ pub fn analyze_deps_with_metadata(
                 }
             };
             for param in &item.signature.param_types {
-                record_type_ref(&param.adt_paths, &item.span);
+                record_type_ref(&param.defs, &item.span);
             }
             if let Some(ret) = &item.signature.return_type {
-                record_type_ref(&ret.adt_paths, &item.span);
+                record_type_ref(&ret.defs, &item.span);
             }
             for cap in &item.captures {
-                record_type_ref(&cap.ty.adt_paths, &cap.span);
+                record_type_ref(&cap.ty.defs, &cap.span);
             }
             for dc in &item.dyn_coercions {
-                record_type_ref(&dc.source_ty.adt_paths, &dc.span);
+                record_type_ref(&dc.source_ty.defs, &dc.span);
             }
             for drop_fact in &item.drops {
-                record_type_ref(&drop_fact.ty.adt_paths, &drop_fact.span);
+                record_type_ref(&drop_fact.ty.defs, &drop_fact.span);
             }
             for live in &item.await_live_types {
-                record_type_ref(&live.ty.adt_paths, &live.span);
+                record_type_ref(&live.ty.defs, &live.span);
             }
         }
 
@@ -413,8 +429,8 @@ pub fn analyze_deps_with_metadata(
                 .or_default();
             for v in &adt.variants {
                 for f in &v.fields {
-                    for p in &f.ty.adt_paths {
-                        if let Some(ext) = leading_crate_segment(p)
+                    for d in &f.ty.defs {
+                        if let Some(ext) = leading_crate_segment(&d.path)
                             && is_external_crate(&ext, &norm_crate, &workspace_crate_names)
                         {
                             entry
