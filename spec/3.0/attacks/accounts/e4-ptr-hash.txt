@@ -1,0 +1,45 @@
+query   effect:bucket
+answer  {panic,unknown}
+        eff(bucket) = {panic,unknown}
+          panic: a call that does not return in std::ptr::copy_nonoverlapping::precondition_check
+          unknown: no body: std::intrinsics::rotate_left
+          rests on no catalogue entry
+
+fn bucket(_1: &u8) -> u64 {
+    let mut _0: u64;
+    let mut _2: std::hash::DefaultHasher;
+    let _3: ();
+    let mut _4: &*const u8;
+    let _5: *const u8;
+    let mut _6: &u8;
+    let mut _7: &mut std::hash::DefaultHasher;
+    let mut _8: &mut std::hash::DefaultHasher;
+    let mut _9: &std::hash::DefaultHasher;
+    scope 1 {
+    }
+
+    bb0: {
+        _2 = std::hash::DefaultHasher::new() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _6 = &(*_1);
+        _5 = std::ptr::from_ref::<u8>(move _6) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _4 = &_5;
+        _8 = &mut _2;
+        _7 = &mut (*_8);
+        _3 = <*const u8 as std::hash::Hash>::hash::<std::hash::DefaultHasher>(move _4, move _7) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        _9 = &_2;
+        _0 = <std::hash::DefaultHasher as std::hash::Hasher>::finish(move _9) -> [return: bb4, unwind continue];
+    }
+
+    bb4: {
+        return;
+    }
+}

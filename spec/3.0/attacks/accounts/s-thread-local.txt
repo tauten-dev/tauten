@@ -1,0 +1,27 @@
+query   effect:f
+answer  {panic,unknown}
+        eff(f) = {panic,unknown}
+          panic: a call that does not return in std::thread::LocalKey::with
+          unknown: no body: std::thread::local::panic_access_error
+          rests on no catalogue entry
+
+fn f(_1: u32) -> u32 {
+    let mut _0: u32;
+    let mut _2: &std::thread::LocalKey<std::cell::Cell<u32>>;
+    let _3: std::thread::LocalKey<std::cell::Cell<u32>>;
+    let mut _4: {closure@corpus/s-thread-local/src/main.rs:14:12: 14:15};
+    let mut _5: &u32;
+    let mut _6: &std::thread::LocalKey<std::cell::Cell<u32>>;
+
+    bb0: {
+        _6 = const f::promoted[0];
+        _2 = &(*_6);
+        _5 = &_1;
+        _4 = {closure@corpus/s-thread-local/src/main.rs:14:12: 14:15} { x: move _5 };
+        _0 = std::thread::LocalKey::<std::cell::Cell<u32>>::with::<{closure@corpus/s-thread-local/src/main.rs:14:12: 14:15}, u32>(move _2, move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

@@ -1,0 +1,34 @@
+query   effect:room
+answer  {panic}
+        eff(room) = {panic}
+          panic: assert(Overflow) in room
+          rests on catalogue entries: std::vec::Vec::capacity
+
+fn room(_1: &std::vec::Vec<u8>) -> usize {
+    let mut _0: usize;
+    let mut _2: usize;
+    let mut _3: &std::vec::Vec<u8>;
+    let mut _4: usize;
+    let mut _5: &std::vec::Vec<u8>;
+    let mut _6: (usize, bool);
+
+    bb0: {
+        _3 = &(*_1);
+        _2 = std::vec::Vec::<u8>::capacity(move _3) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _5 = &(*_1);
+        _4 = std::vec::Vec::<u8>::len(move _5) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _6 = SubWithOverflow(copy _2, copy _4);
+        assert(!move (_6.1: bool), "attempt to compute `{} - {}`, which would overflow", move _2, move _4) -> [success: bb3, unwind continue];
+    }
+
+    bb3: {
+        _0 = move (_6.0: usize);
+        return;
+    }
+}

@@ -1,0 +1,4 @@
+query   shape-by-fields:propagate
+answer  not kernel shape {rawptr}
+        by the fields of every type, with no exception for the standard collections: not kernel shape {rawptr}
+        generic parameters that the signature's types do not show: 0

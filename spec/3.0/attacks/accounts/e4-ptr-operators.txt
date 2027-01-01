@@ -1,0 +1,76 @@
+query   effect:eq+ne+lt+le+gt+ge+cmp+largest+wide+erased+null_or_same
+answer  {}
+        eff(eq) = {}
+          rests on no catalogue entry
+        eff(ne) = {}
+          rests on no catalogue entry
+        eff(lt) = {}
+          rests on no catalogue entry
+        eff(le) = {}
+          rests on no catalogue entry
+        eff(gt) = {}
+          rests on no catalogue entry
+        eff(ge) = {}
+          rests on no catalogue entry
+        eff(cmp) = {}
+          rests on no catalogue entry
+        eff(largest) = {}
+          rests on no catalogue entry
+        eff(wide) = {}
+          rests on no catalogue entry
+        eff(erased) = {}
+          rests on no catalogue entry
+        eff(null_or_same) = {}
+          rests on no catalogue entry
+
+fn cmp(_1: &u32, _2: &u32) -> std::cmp::Ordering {
+    let mut _0: std::cmp::Ordering;
+    let mut _3: &*const u32;
+    let _4: *const u32;
+    let mut _5: &*const u32;
+    let _6: &*const u32;
+    let _7: *const u32;
+
+    bb0: {
+        _4 = &raw const (*_1);
+        _3 = &_4;
+        _7 = &raw const (*_2);
+        _6 = &_7;
+        _5 = &(*_6);
+        _0 = <*const u32 as std::cmp::Ord>::cmp(move _3, move _5) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}
+
+fn wide(_1: &[u32], _2: &[u32]) -> bool {
+    let mut _0: bool;
+    let mut _3: *const [u32];
+    let mut _4: *const [u32];
+
+    bb0: {
+        _3 = &raw const (*_1);
+        _4 = &raw const (*_2);
+        _0 = Lt(move _3, move _4);
+        return;
+    }
+}
+
+fn erased(_1: &u32, _2: &u32) -> bool {
+    let mut _0: bool;
+    let mut _3: *const ();
+    let mut _4: *const u32;
+    let mut _5: *const ();
+    let mut _6: *const u32;
+
+    bb0: {
+        _4 = &raw const (*_1);
+        _3 = move _4 as *const () (PtrToPtr);
+        _6 = &raw const (*_2);
+        _5 = move _6 as *const () (PtrToPtr);
+        _0 = Lt(move _3, move _5);
+        return;
+    }
+}

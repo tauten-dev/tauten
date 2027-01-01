@@ -1,0 +1,61 @@
+query   effect:is_inside
+answer  {}
+        eff(is_inside) = {}
+          rests on no catalogue entry
+
+fn is_inside(_1: &[u8], _2: &[u8]) -> bool {
+    let mut _0: bool;
+    let mut _3: &std::ops::Range<*const u8>;
+    let _4: std::ops::Range<*const u8>;
+    let mut _5: &[u8];
+    let mut _6: &*const u8;
+    let _7: &*const u8;
+    let _8: *const u8;
+    let mut _9: &[u8];
+
+    bb0: {
+        _5 = &(*_1);
+        _4 = core::slice::<impl [u8]>::as_ptr_range(move _5) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _3 = &_4;
+        _9 = &(*_2);
+        _8 = core::slice::<impl [u8]>::as_ptr(move _9) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _7 = &_8;
+        _6 = &(*_7);
+        _0 = std::ops::Range::<*const u8>::contains::<*const u8>(move _3, move _6) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        return;
+    }
+}
+
+fn core::slice::<impl [T]>::as_ptr_range(_1: &[T]) -> std::ops::Range<*const T> {
+    let mut _0: std::ops::Range<*const T>;
+    let _2: *const T;
+    let mut _4: usize;
+    scope 1 {
+        let _3: *const T;
+        scope 2 {
+        }
+        scope 4 (inlined #[track_caller] std::ptr::const_ptr::<impl *const T>::add) {
+        }
+    }
+    scope 3 (inlined core::slice::<impl [T]>::as_ptr) {
+        let mut _5: *const [T];
+    }
+
+    bb0: {
+        _5 = &raw const (*_1);
+        _2 = copy _5 as *const T (PtrToPtr);
+        _4 = PtrMetadata(copy _1);
+        _3 = Offset(copy _2, copy _4);
+        _0 = std::ops::Range::<*const T> { start: copy _2, end: copy _3 };
+        return;
+    }
+}

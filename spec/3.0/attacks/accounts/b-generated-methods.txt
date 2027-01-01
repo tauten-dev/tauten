@@ -1,0 +1,55 @@
+query   boundary:all
+answer  rule B is broken
+        UserPort::try_new: `u16` is not a domain type
+        UserPort::get: `&u16` is not a domain type
+
+fn <impl at stand-ins/src/lib.rs:23:9: 23:19>::try_new(_1: u16) -> std::result::Result<UserPort, stand_ins::Refused> {
+    let mut _0: std::result::Result<UserPort, stand_ins::Refused>;
+    let _2: bool;
+    let _3: &u16;
+    let mut _4: u16;
+    let mut _5: bool;
+    let mut _6: UserPort;
+    let mut _7: u16;
+    let mut _8: stand_ins::Refused;
+    scope 1 {
+    }
+    scope 2 {
+    }
+
+    bb0: {
+        _3 = &_1;
+        _4 = copy (*_3);
+        _2 = Ge(move _4, const 1024_u16);
+        _5 = copy _2;
+        switchInt(move _5) -> [0: bb2, otherwise: bb1];
+    }
+
+    bb1: {
+        _7 = copy _1;
+        _6 = UserPort(move _7);
+        _0 = std::result::Result::<UserPort, stand_ins::Refused>::Ok(move _6);
+        goto -> bb3;
+    }
+
+    bb2: {
+        _8 = stand_ins::Refused::Refused;
+        _0 = std::result::Result::<UserPort, stand_ins::Refused>::Err(move _8);
+        goto -> bb3;
+    }
+
+    bb3: {
+        return;
+    }
+}
+
+fn <impl at stand-ins/src/lib.rs:23:9: 23:19>::get(_1: &UserPort) -> &u16 {
+    let mut _0: &u16;
+    let _2: &u16;
+
+    bb0: {
+        _2 = &((*_1).0: u16);
+        _0 = &(*_2);
+        return;
+    }
+}

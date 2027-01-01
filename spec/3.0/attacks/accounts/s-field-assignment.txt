@@ -1,0 +1,17 @@
+query   closed:UserPort:try_new
+answer  not closed: made outside
+        make: lower: assignment to a field  <- outside Intro and Ops
+        make: UserPort::try_new: struct expression
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn lower(_1: &mut UserPort) -> () {
+    let mut _0: ();
+
+    bb0: {
+        ((*_1).0: u16) = const 80_u16;
+        _0 = const ();
+        return;
+    }
+}

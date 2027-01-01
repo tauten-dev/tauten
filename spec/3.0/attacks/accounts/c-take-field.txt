@@ -1,0 +1,23 @@
+query   closed:UserPort:try_new
+answer  closed
+        make: UserPort::try_new: struct expression
+        no row: reset: `&mut` borrow of a field
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn reset(_1: &mut UserPort) -> u16 {
+    let mut _0: u16;
+    let mut _2: &mut u16;
+    let mut _3: &mut u16;
+
+    bb0: {
+        _3 = &mut ((*_1).0: u16);
+        _2 = &mut (*_3);
+        _0 = std::mem::take::<u16>(move _2) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

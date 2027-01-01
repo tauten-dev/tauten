@@ -1,0 +1,35 @@
+query   effect:stamp
+answer  {}
+        eff(stamp) = {}
+          rests on no catalogue entry
+
+fn stamp() -> u32 {
+    let mut _0: u32;
+    let _1: for<'a> fn(&'a u32) -> u32;
+    let mut _3: fn(&u32) -> u32;
+    let mut _4: &u32;
+    let _5: &u32;
+    let _6: u32;
+    let mut _8: for<'a> fn(&'a u32) -> u32;
+    scope 1 {
+        let _2: fn(&u32) -> u32;
+        scope 2 {
+            let mut _7: &u32;
+        }
+    }
+
+    bb0: {
+        _1 = ticket as for<'a> fn(&'a u32) -> u32 (PointerCoercion(ReifyFnPointer(Safe), Implicit));
+        _8 = copy _1;
+        _2 = move _8 as fn(&u32) -> u32 (Subtype);
+        _3 = copy _2;
+        _7 = const stamp::promoted[0];
+        _5 = &(*_7);
+        _4 = &(*_5);
+        _0 = move _3(move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

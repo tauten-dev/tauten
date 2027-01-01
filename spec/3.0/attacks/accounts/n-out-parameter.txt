@@ -1,0 +1,4 @@
+query   decision:validate
+answer  not a decision
+        return type: ()
+        outcome classes: none

@@ -1,0 +1,13 @@
+query   effect:save
+answer  {}
+        eff(save) = {}
+          rests on no catalogue entry
+
+fn save() -> {async fn body of save()} {
+    let mut _0: {async fn body of save()};
+
+    bb0: {
+        _0 = {coroutine@corpus/i-async-fn/src/lib.rs:3:21: 5:2 (#0)};
+        return;
+    }
+}

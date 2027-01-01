@@ -1,0 +1,17 @@
+query   closed:Window:try_new
+answer  closed
+        make: Window::try_new: struct expression
+        no row: widen: assignment below a field
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn widen(_1: &mut Window) -> () {
+    let mut _0: ();
+
+    bb0: {
+        (((*_1).0: Span).0: u32) = const 99_u32;
+        _0 = const ();
+        return;
+    }
+}

@@ -1,0 +1,30 @@
+query   instances:save
+answer  0 instances, 0 keys
+
+fn save(_1: impl AsRef<Path>, _2: &[u8]) -> () {
+    let mut _0: ();
+    let mut _3: std::result::Result<(), std::io::Error>;
+    let mut _4: impl AsRef<Path>;
+    let mut _5: &[u8];
+    scope 1 {
+    }
+
+    bb0: {
+        _4 = move _1;
+        _5 = copy _2;
+        _3 = std::fs::write::<impl AsRef<Path>, &[u8]>(move _4, move _5) -> [return: bb1, unwind: bb3];
+    }
+
+    bb1: {
+        drop(_3) -> [return: bb2, unwind: bb3];
+    }
+
+    bb2: {
+        _0 = const ();
+        return;
+    }
+
+    bb3 (cleanup): {
+        resume;
+    }
+}

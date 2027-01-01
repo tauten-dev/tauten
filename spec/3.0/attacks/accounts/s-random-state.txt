@@ -1,0 +1,27 @@
+query   effect:f
+answer  {panic,unknown}
+        eff(f) = {panic,unknown}
+          panic: a call that does not return in std::ptr::copy_nonoverlapping::precondition_check
+          unknown: no body: std::intrinsics::rotate_left
+          rests on no catalogue entry
+
+fn f(_1: u32) -> u64 {
+    let mut _0: u64;
+    let mut _2: &std::hash::RandomState;
+    let _3: std::hash::RandomState;
+    let mut _4: u32;
+
+    bb0: {
+        _3 = std::hash::RandomState::new() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _2 = &_3;
+        _4 = copy _1;
+        _0 = <std::hash::RandomState as std::hash::BuildHasher>::hash_one::<u32>(move _2, move _4) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        return;
+    }
+}

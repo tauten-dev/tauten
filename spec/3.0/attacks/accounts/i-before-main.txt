@@ -1,0 +1,12 @@
+query   reached:early
+answer  not reached from main
+        instances reached from main: more than one
+
+static EARLY: extern "C" fn() = {
+    let mut _0: extern "C" fn();
+
+    bb0: {
+        _0 = early as extern "C" fn() (PointerCoercion(ReifyFnPointer(Safe), Implicit));
+        return;
+    }
+}

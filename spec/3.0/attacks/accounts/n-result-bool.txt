@@ -1,0 +1,4 @@
+query   decision:verify
+answer  a decision with 2 classes
+        return type: std::result::Result<bool, Malformed>
+        outcome classes: Ok, Err

@@ -1,0 +1,2 @@
+query   boundary:inherent
+answer  rule B holds

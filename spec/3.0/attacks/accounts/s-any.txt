@@ -1,0 +1,19 @@
+query   effect:f
+answer  {unknown}, not of kernel shape {dyn}
+        eff(f) = {unknown}, not of kernel shape {dyn}
+          unknown: transmute in <(dyn std::any::Any + 'static)>::is
+          rests on no catalogue entry
+
+fn f(_1: &dyn std::any::Any) -> bool {
+    let mut _0: bool;
+    let mut _2: &dyn std::any::Any;
+
+    bb0: {
+        _2 = &(*_1);
+        _0 = <(dyn std::any::Any + 'static)>::is::<u32>(move _2) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

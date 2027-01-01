@@ -1,0 +1,39 @@
+## RUSTC_WORKSPACE_WRAPPER
+app (app, bin)
+app (build_script_build, bin)
+kernel (kernel, lib)
+
+## RUSTC_WRAPPER
+app (app, bin)
+app (build_script_build, bin)
+beside (beside, lib)
+kernel (kernel, lib)
+leaf (build_script_build, bin)
+leaf (leaf, lib)
+leaf-macro (leaf_macro, proc-macro)
+
+## build.rustc-workspace-wrapper in the configuration
+app (app, bin)
+app (build_script_build, bin)
+kernel (kernel, lib)
+
+## the same, with an empty variable in the environment
+
+## RUSTC_WORKSPACE_WRAPPER, and a library that refuses to compile without the reader
+app (build_script_build, bin)
+kernel (kernel, lib)
+refused
+  must be built through the reader
+
+## RUSTC_WRAPPER, and the same library
+app (app, bin)
+app (build_script_build, bin)
+beside (beside, lib)
+kernel (kernel, lib)
+leaf (build_script_build, bin)
+leaf (leaf, lib)
+leaf-macro (leaf_macro, proc-macro)
+library (library, lib)
+
+## no wrapper, the same library, and the flag set by hand
+

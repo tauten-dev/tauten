@@ -1,0 +1,35 @@
+query   closed:Ordered:new
+answer  closed
+        make: Ordered::new: struct expression
+        flags reachable by part: {param}; with the standard collections read by their fields: {param}
+
+fn nudge(_1: &Ordered<std::cell::Cell<u8>>) -> () {
+    let mut _0: ();
+    let _2: ();
+    let mut _3: &std::cell::Cell<u8>;
+    let _4: &[std::cell::Cell<u8>; 2];
+    let mut _5: &Ordered<std::cell::Cell<u8>>;
+    let _6: usize;
+    let mut _7: bool;
+
+    bb0: {
+        _5 = &(*_1);
+        _4 = Ordered::<std::cell::Cell<u8>>::get(move _5) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _6 = const 0_usize;
+        _7 = Lt(copy _6, const 2_usize);
+        assert(move _7, "index out of bounds: the length is {} but the index is {}", const 2_usize, copy _6) -> [success: bb2, unwind continue];
+    }
+
+    bb2: {
+        _3 = &(*_4)[_6];
+        _2 = std::cell::Cell::<u8>::set(move _3, const 9_u8) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        _0 = const ();
+        return;
+    }
+}

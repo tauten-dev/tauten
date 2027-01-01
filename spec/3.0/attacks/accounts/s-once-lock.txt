@@ -1,0 +1,38 @@
+query   effect:f
+answer  {panic,state,unknown}
+        eff(f) = {panic,state,unknown}
+          panic: assert(Overflow) in main::{closure#0}
+          state: static HOOK in f
+          unknown: deref_raw in std::sync::OnceLock::get
+          rests on no catalogue entry
+
+fn f(_1: u32) -> u32 {
+    let mut _0: u32;
+    let mut _2: std::option::Option<&fn(u32) -> u32>;
+    let mut _3: &std::sync::OnceLock<fn(u32) -> u32>;
+    let _4: &std::sync::OnceLock<fn(u32) -> u32>;
+    let mut _5: u32;
+    let mut _6: {closure@corpus/s-once-lock/src/main.rs:10:26: 10:29};
+    let mut _7: &u32;
+
+    bb0: {
+        _4 = const {alloc1: &std::sync::OnceLock<fn(u32) -> u32>};
+        _3 = &(*_4);
+        _2 = std::sync::OnceLock::<fn(u32) -> u32>::get(move _3) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _5 = copy _1;
+        _7 = &_1;
+        _6 = {closure@corpus/s-once-lock/src/main.rs:10:26: 10:29} { x: move _7 };
+        _0 = std::option::Option::<&fn(u32) -> u32>::map_or::<u32, {closure@corpus/s-once-lock/src/main.rs:10:26: 10:29}>(move _2, move _5, move _6) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        return;
+    }
+}
+
+alloc1 (static: HOOK, size: 16, align: 8) {
+    __ __ __ __ __ __ __ __ 03 00 00 00 __ __ __ __ │ ░░░░░░░░....░░░░
+}

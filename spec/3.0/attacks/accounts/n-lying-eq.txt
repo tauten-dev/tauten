@@ -1,0 +1,4 @@
+query   decision:normalize
+answer  not a decision
+        return type: Parsed
+        outcome classes: none
