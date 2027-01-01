@@ -1,0 +1,4 @@
+constructs: 58 tried, 28 shadowed, 36 untried
+types: 77 tried, 4 shadowed, 23 untried
+items: 7 tried, 0 shadowed, 5 untried
+entries: 54 of 184 used by a program

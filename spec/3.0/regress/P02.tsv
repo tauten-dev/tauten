@@ -56,3 +56,6 @@ R02-54	attack	e4-code-under-a-format	caught	stopped	-
 R02-55	attack	e4-in-the-lists	BREAKS	passes	-
 R02-56	attack	e4-refused-by-type	BREAKS	unknown	-
 R02-57	lean	Effects.own_cycles_are_not_enough	breaks	excluded by lean:Effects.returns_by_rule	cee8881efd4033d2
+R02-58	attack	e4-one-line-each	holds	holds	-
+R02-59	attack	i-symbols	holds	holds	-
+R02-60	attack	i-open-parameter	holds	holds	-

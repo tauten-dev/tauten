@@ -4,7 +4,7 @@
 //! ones. A rule is found by asking each module in turn, so that a module can be changed without touching this file.
 mod boundary;
 mod constructs;
-mod effects;
+pub mod effects;
 mod lemma;
 mod nv;
 mod obligations;

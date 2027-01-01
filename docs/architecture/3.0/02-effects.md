@@ -39,6 +39,19 @@ Decisions, with reasons:
 
 `attacks/run.sh` compares the first two with the pinned compiler and fails when the compiler has a variant without a line, or a line has no variant. A control removes one line, and the comparison has to notice.
 
+The last columns of the first, second and fourth list say which program checks a line. `attacks/lines.sh` writes them, and `attacks/run.sh` compares them in every run. The probe turns the lines round while it compiles a program, so nothing is built again for a line. These are the counts; the two answers of a type count as two lines:
+
+<!-- out fragment/lines.txt -->
+
+```text
+constructs: 58 tried, 28 shadowed, 36 untried
+types: 77 tried, 4 shadowed, 23 untried
+items: 7 tried, 0 shadowed, 5 untried
+entries: 54 of 184 used by a program
+```
+
+<!-- end -->
+
 An entry is keyed by the printed path of the function in this prototype. One path can stand for several definitions, as `std::cmp::impls::cmp` does for each number type. In the tool the path is resolved by the compiler when the list is loaded, a path that does not resolve is an error, and the key is the identity.
 
 `attacks/reached.sh` measures what the kernels of the three example products use. This is its record:
@@ -152,7 +165,7 @@ Tier a. The passes are linear in the edges times the number of kinds. 2.x runs t
 
 | What | What would settle it |
 |---|---|
-| that each entry does what its line says | a program for each of the listed entries, and the tracer |
+| lines that no program tries, and entries that are only read | a program for each line that Rust lets one write, a program for each entry, and the tracer |
 | the example kernels are not inside the fragment | a macro that passes the check of a refined type by its type and not as a function pointer; and the rule over the options of all units |
 | a full stack | a row of the trusted base, or a bound on the depth of recursion |
 | floats as data | a decision on NaN and the two zeros, in a later version |

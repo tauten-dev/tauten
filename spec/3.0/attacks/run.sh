@@ -12,7 +12,8 @@ here=$PWD
 
 if [[ -n "${ATTACKS_IMAGE:-}" ]]; then
   exec docker run --init --network none --cpus 8 --memory 12g --user "$(id -u):$(id -g)" --rm \
-    -e HOME=/tmp -e CARGO_HOME=/tmp/cargo -v "$here:/work/attacks" -v "$here/../fragment:/work/fragment:ro" -w /work/attacks \
+    -e HOME=/tmp -e CARGO_HOME=/tmp/cargo -v "$here:/work/attacks" -v "$here/../fragment:/work/fragment:ro" \
+    -v "$here/../status:/work/status:ro" -w /work/attacks \
     "$ATTACKS_IMAGE" ./run.sh "$@"
 fi
 
@@ -143,6 +144,7 @@ if ! unlisted "$work/tmp/constructs.tsv" "${lists[1]}" | grep -q '^< BinOp::Offs
   red=1
 fi
 ./purity.sh || red=1
+./lines.sh || red=1
 
 if [[ $bless == yes ]]; then
   [[ ! -d $work/accounts/old ]] || cp "$work"/accounts/old/* accounts/

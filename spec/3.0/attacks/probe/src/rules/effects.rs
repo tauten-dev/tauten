@@ -31,7 +31,7 @@ fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
 
 /// Is a function in the fragment, and with which effects? A function with open parameters is read as written.
 fn inside(tcx: TyCtxt<'_>, names: &str) -> Answer {
-    let (mut answers, mut why) = (BTreeSet::new(), vec![]);
+    let (mut answers, mut why) = (vec![], vec![]);
     let items = fragment::items(tcx);
     for name in names.split('+') {
         for d in named(tcx, name) {
@@ -52,10 +52,14 @@ fn inside(tcx: TyCtxt<'_>, names: &str) -> Answer {
             why.push(format!("eff({name}) = {answer}"));
             why.extend(j.kinds.iter().map(|(k, w)| format!("  {k}: {w}")));
             why.extend(j.entries.keys().map(|e| format!("  entry: {e}")));
-            answers.insert(answer);
+            answers.push(answer);
         }
     }
-    (answers.into_iter().collect::<Vec<_>>().join(" | "), why)
+    // One answer if all agree, and otherwise one for each function, so that none hides behind another.
+    if answers.iter().all(|a| *a == answers[0]) {
+        answers.truncate(1);
+    }
+    (answers.join(" | "), why)
 }
 
 /// "Returns" needs no engine when neither `panic` nor `loops` is in the effect, which goes through every call.

@@ -20,11 +20,16 @@ use rustc_middle::ty::{
     self, EarlyBinder, GenericArgsRef, Instance, InstanceKind, Ty, TyCtxt, TyKind, TypeVisitableExt, TypingEnv,
 };
 use rustc_span::sym;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::LazyLock;
 
-/// The lines of a list, each cut at its tabs.
-fn list(text: &'static str) -> Vec<Vec<&'static str>> {
+/// The lines of a list, each cut at its tabs. `ATTACKS_FRAGMENT` names a folder with other lists, for a control.
+fn list(name: &str, built_in: &'static str) -> Vec<Vec<&'static str>> {
+    let text = match std::env::var_os("ATTACKS_FRAGMENT") {
+        Some(folder) => std::fs::read_to_string(std::path::Path::new(&folder).join(name)).expect(name).leak(),
+        None => built_in,
+    };
     let lines = text.lines().filter(|l| !l.starts_with("# ") && !l.is_empty());
     lines.map(|l| l.split('\t').collect()).collect()
 }
@@ -40,16 +45,62 @@ pub struct Entry {
 
 /// Of each construct: allowed (`yes`, `when`, `unknown`) and the name of the condition.
 static CONSTRUCTS: LazyLock<HashMap<&str, (&str, &str)>> = LazyLock::new(|| {
-    let lines = list(include_str!("../../../../../fragment/constructs.tsv"));
+    let lines = list("constructs.tsv", include_str!("../../../../../fragment/constructs.tsv"));
     lines.into_iter().map(|c| (c[0], (c[1], c[2]))).collect()
 });
+/// Of each item: whether the probe decides it. The others need Cargo or the whole program.
+static ITEMS: LazyLock<HashMap<&str, bool>> = LazyLock::new(|| {
+    let lines = list("items.tsv", include_str!("../../../../../fragment/items.tsv"));
+    lines.into_iter().map(|c| (c[0], c[2] == "probe")).collect()
+});
+
+thread_local! {
+    /// The lines that are turned round for now, and the lines that were asked with what they say: `true` refuses.
+    /// Only `lines.rs` turns a line round.
+    static TURNED: RefCell<BTreeSet<String>> = const { RefCell::new(BTreeSet::new()) };
+    static ASKED: RefCell<BTreeMap<String, bool>> = const { RefCell::new(BTreeMap::new()) };
+}
+
+/// Runs `f` with these lines turned round: what refuses allows, also without its condition, and what allows refuses.
+/// Returns also the lines that were asked, as `list:name`, and whether each refuses as it is written.
+pub fn with_turned<T>(lines: &BTreeSet<String>, f: impl FnOnce() -> T) -> (T, BTreeMap<String, bool>) {
+    TURNED.set(lines.clone());
+    ASKED.take();
+    let result = f();
+    TURNED.take();
+    (result, ASKED.take())
+}
+
+/// Is this line turned round? `refuses` is what it says as written.
+fn turned(list: &str, name: &str, refuses: bool) -> bool {
+    let key = format!("{list}:{name}");
+    let turned = TURNED.with_borrow(|t| t.contains(&key));
+    ASKED.with_borrow_mut(|a| a.insert(key, refuses));
+    turned
+}
+
+/// What the line of a type says in one of its two columns; `None` when there is no line.
+fn type_line(column: &str, name: &str) -> Option<bool> {
+    // A type of the standard library without a line is not data. That can be turned round like a line.
+    let Some(line) = TYPES.get(name) else {
+        return (column == "data" && turned(column, name, true)).then_some(true);
+    };
+    let allows = if column == "data" { line.0 } else { line.1 };
+    Some(allows != turned(column, name, !allows))
+}
+
+/// Every item that the probe finds is refused, as long as its line stands as it is written.
+fn item_refused(name: &'static str) -> bool {
+    assert!(ITEMS.get(name).is_some_and(|probe| *probe), "fragment/items.tsv does not say that the probe decides `{name}`");
+    !turned("item", name, true)
+}
 /// Of each kind of type, and of each listed type of the standard library: data, and allowed in a body.
 static TYPES: LazyLock<HashMap<&str, (bool, bool)>> = LazyLock::new(|| {
-    let lines = list(include_str!("../../../../../fragment/types.tsv"));
+    let lines = list("types.tsv", include_str!("../../../../../fragment/types.tsv"));
     lines.into_iter().map(|c| (c[0], (c[1] == "yes", c[2] == "yes"))).collect()
 });
 pub static ENTRIES: LazyLock<HashMap<&str, Entry>> = LazyLock::new(|| {
-    let lines = list(include_str!("../../../../../fragment/entries.tsv"));
+    let lines = list("entries.tsv", include_str!("../../../../../fragment/entries.tsv"));
     let entry = |c: Vec<&'static str>| Entry {
         kinds: if c[1] == "refused" { vec!["unknown"] } else { c[2].split(',').filter(|k| *k != "-").collect() },
         loops: c[3],
@@ -220,9 +271,9 @@ impl<'tcx> Walk<'tcx> {
                 let kind = format!("TyKind::{}", variants::ty(t.kind()));
                 let debug = derived && matches!(t.kind(), TyKind::Dynamic(..));
                 let refused = t.ty_adt_def().is_some_and(|a| {
-                    is_std(self.tcx, a.did()) && TYPES.get(path(self.tcx, a.did()).as_str()).is_some_and(|t| !t.1)
+                    is_std(self.tcx, a.did()) && type_line("body", &path(self.tcx, a.did())) == Some(false)
                 });
-                let listed = TYPES.get(kind.as_str()).is_some_and(|t| t.1) && !refused;
+                let listed = type_line("body", &kind) == Some(true) && !refused;
                 if !listed && !debug && !self.content_of_box(body, t) {
                     row.own.push(("unknown", format!("a local with the type `{t}`, {kind},")));
                 }
@@ -339,11 +390,14 @@ impl<'tcx> Reader<'_, 'tcx> {
             return;
         }
         let name = format!("{kind}::{name}");
-        let fine = match CONSTRUCTS.get(name.as_str()) {
-            Some(("yes", _)) => true,
-            Some(("when", condition)) => holds(condition),
-            Some(_) => false,
-            None => panic!("fragment/constructs.tsv has no line `{name}`"),
+        let Some((allowed, condition)) = CONSTRUCTS.get(name.as_str()) else {
+            panic!("fragment/constructs.tsv has no line `{name}`")
+        };
+        let turned = turned("construct", &name, *allowed != "yes");
+        let fine = match *allowed {
+            "yes" => !turned,
+            "when" => holds(condition) || turned,
+            _ => turned,
         };
         if !fine {
             self.row.own.push(("unknown", name.clone()));
@@ -587,6 +641,11 @@ impl<'tcx> Reader<'_, 'tcx> {
         let caller = path(self.walk.tcx, self.body.source.def_id());
         self.walk.judged.entries.entry(name.clone()).or_insert(caller);
         self.walk.judged.definitions.insert(i.def_id());
+        // A function that the list refuses, by a line or by the lack of one, allowed for now.
+        let refuses = ENTRIES.get(name.as_str()).is_none_or(|e| e.kinds.contains(&"unknown"));
+        if refuses && turned("entry", &name, true) {
+            return;
+        }
         let Some(e) = ENTRIES.get(name.as_str()) else {
             self.row.own.push(("unknown", format!("no entry for {name}, called")));
             return;
@@ -645,7 +704,7 @@ fn data<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static str
             continue;
         }
         let kind = format!("TyKind::{}", variants::ty(t.kind()));
-        if !TYPES.get(kind.as_str()).unwrap_or_else(|| panic!("fragment/types.tsv has no line `{kind}`")).0 {
+        if !type_line("data", &kind).unwrap_or_else(|| panic!("fragment/types.tsv has no line `{kind}`")) {
             flags.insert(match t.kind() {
                 TyKind::FnPtr(..) => "fnptr",
                 TyKind::Dynamic(..) => "dyn",
@@ -668,10 +727,8 @@ fn data<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static str
             TyKind::Tuple(ts) => todo.extend(ts.iter()),
             TyKind::Adt(a, args) if is_std(tcx, a.did()) => {
                 let name = path(tcx, a.did());
-                if a.is_unsafe_cell() {
-                    flags.insert("cell");
-                } else if !TYPES.get(name.as_str()).is_some_and(|t| t.0) {
-                    flags.insert("unlisted");
+                if type_line("data", &name) != Some(true) {
+                    flags.insert(if a.is_unsafe_cell() { "cell" } else { "unlisted" });
                 } else if !a.is_phantom_data() {
                     todo.extend(args.types());
                 }
@@ -694,7 +751,7 @@ fn data<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static str
 pub fn items(tcx: TyCtxt<'_>) -> Vec<&'static str> {
     let mut found = BTreeSet::new();
     if !tcx.sess.edition().at_least_rust_2024() {
-        found.insert("edition");
+        found.insert("edition-2024");
     }
     let items = tcx.hir_crate_items(());
     for d in items.definitions() {
@@ -722,5 +779,5 @@ pub fn items(tcx: TyCtxt<'_>) -> Vec<&'static str> {
     if std::iter::once(LOCAL_CRATE).chain(others).any(|c| tcx.has_global_allocator(c)) {
         found.insert("global_allocator");
     }
-    found.into_iter().collect()
+    found.into_iter().filter(|i| item_refused(i)).collect()
 }

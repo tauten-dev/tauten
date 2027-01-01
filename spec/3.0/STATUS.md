@@ -89,7 +89,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | types | defined | 2.2: list 2, the kinds of type, and the value of each. | `fragment/types.tsv` |
 | entries | defined | 2.2: list 3, the functions of the standard library that a kernel function may call. | `fragment/entries.tsv` |
 | items | defined | 2.2: list 4, items and attributes. | `fragment/items.tsv` |
-| entries.tried | open | 2.2: that each entry does what its line says. 54 of the 184 listed are used by a program of the corpus. Settled by a program for each entry, and by running each under a tracer of system calls. | nothing |
+| lists.tried | open | 2.2: that every line of the lists matters, as far as `attacks/lines.sh` can show. Turned round alone, a tried line changes the answer about a program; a shadowed line does so only when named others are loosened too. constructs: 58 tried, 28 shadowed, 36 untried. types: 77 tried, 4 shadowed, 23 untried. items: 7 tried, 0 shadowed, 5 untried. entries: 54 of 184 used by a program. Settled by a program for each untried line that Rust lets one write, by a program and a tracer of system calls for each entry, and by a rule for the items that nothing decides yet. | nothing |
 | skeletons | open | 2.2: that the kernels of the three products are in the fragment. Every function they call is listed; a function pointer that a generated constructor makes, and an overflow check shared between crates, still give "unknown". Settled by changing the macro, and by `unit-options`. | nothing |
 | E1 | proved | 2.4: the effect of a function is what the functions it can reach have as their own. | `Effects.e1`, `Effects.e1_unique` |
 | E2 | proved | 2.4: as many passes as there are functions compute it. | `Effects.e2` |
@@ -100,7 +100,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | returns.finite | proved | 2.5: why the graph has to be finite. Without that there is a chain of calls that never ends and never comes back. | `Effects.endless_without_a_cycle` |
 | returns.rust | argued | 2.5: the rule on compiled Rust, with a mark at each listed function that runs as long as an iterator it is given. | attack `e4-diverges`, attack `e4-endless-iterator` |
 | E3 | argued | 2.6: in the fragment, every effect that happens is in the computed set. | attack `e4-const-fn-table`, attack `e4-fnptr-subtype`, attack `e4-code-under-a-clone`, attack `e4-code-under-a-format`, attack `e4-refused-by-type`, attack `e4-global-allocator`, attack `i-before-main`, attack `i-async-fn` |
-| E4 | argued | 2.7: a function of the fragment with kernel shape, and at most `panic` and `loops` in its effect, depends on the values of its arguments and on nothing else. | 33 attacks `e4-*` |
+| E4 | argued | 2.7: a function of the fragment with kernel shape, and at most `panic` and `loops` in its effect, depends on the values of its arguments and on nothing else. | 34 attacks `e4-*` |
 | unique-references | argued | 2.7: a function that returns or passes on a mutable reference is outside kernel shape. | attack `e4-mut-returned`, attack `e4-mut-stored` |
 | stack | open | 2.9: what a deep recursion does when the stack is full, as in `e4-stack-depth`. No row of the trusted base covers it. Settled by such a row, or by a bound on the depth. | nothing |
 
@@ -454,7 +454,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 |---|---|---|---|---|
 | 0 The model: a product as a transition system | 9 | 0 | 4 | 0 |
 | 1 Facts | 2 | 4 | 0 | 0 |
-| 2 Effects and the fragment | 4 | 53 | 0 | 0 |
+| 2 Effects and the fragment | 4 | 56 | 0 | 0 |
 | 3 Constructs: invariants by construction | 0 | 40 | 16 | 0 |
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
 | 5 World as code | 14 | 4 | 11 | 35 |

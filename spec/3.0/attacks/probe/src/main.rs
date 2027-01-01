@@ -14,6 +14,7 @@ extern crate rustc_middle;
 extern crate rustc_span;
 
 mod graph;
+mod lines;
 mod rules;
 mod types;
 mod variants;
@@ -61,6 +62,11 @@ impl rustc_driver::Callbacks for Probe {
 
     fn after_analysis<'tcx>(&mut self, _: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
         if tcx.dcx().has_errors().is_some() {
+            return Compilation::Continue;
+        }
+        if env::var_os("ATTACKS_LINES").is_some() {
+            let text = lines::report(|| rules::run(tcx, self.rules, &self.attack.query).0);
+            fs::write(&self.out, text).expect("write the lines");
             return Compilation::Continue;
         }
         let (answer, why) = rules::run(tcx, self.rules, &self.attack.query);

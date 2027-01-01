@@ -3,7 +3,7 @@ constructs	defined	table:fragment/constructs.tsv	-	2.2: list 1, what the compile
 types	defined	table:fragment/types.tsv	-	2.2: list 2, the kinds of type, and the value of each.
 entries	defined	table:fragment/entries.tsv	-	2.2: list 3, the functions of the standard library that a kernel function may call.
 items	defined	table:fragment/items.tsv	-	2.2: list 4, items and attributes.
-entries.tried	open	-	-	2.2: that each entry does what its line says. 54 of the 184 listed are used by a program of the corpus. Settled by a program for each entry, and by running each under a tracer of system calls.
+lists.tried	open	-	-	2.2: that every line of the lists matters, as far as `attacks/lines.sh` can show. Turned round alone, a tried line changes the answer about a program; a shadowed line does so only when named others are loosened too. constructs: 58 tried, 28 shadowed, 36 untried. types: 77 tried, 4 shadowed, 23 untried. items: 7 tried, 0 shadowed, 5 untried. entries: 54 of 184 used by a program. Settled by a program for each untried line that Rust lets one write, by a program and a tracer of system calls for each entry, and by a rule for the items that nothing decides yet.
 skeletons	open	-	-	2.2: that the kernels of the three products are in the fragment. Every function they call is listed; a function pointer that a generated constructor makes, and an overflow check shared between crates, still give "unknown". Settled by changing the macro, and by `unit-options`.
 E1	proved	lean:Effects.e1; lean:Effects.e1_unique	e4160f75189df62c	2.4: the effect of a function is what the functions it can reach have as their own.
 E2	proved	lean:Effects.e2	df02b7004e08b8b8	2.4: as many passes as there are functions compute it.
@@ -14,6 +14,6 @@ returns.every-call	proved	lean:Effects.own_cycles_are_not_enough	6ab783e69bc3ba8
 returns.finite	proved	lean:Effects.endless_without_a_cycle	3276269864e5f652	2.5: why the graph has to be finite. Without that there is a chain of calls that never ends and never comes back.
 returns.rust	argued	attack:e4-diverges; attack:e4-endless-iterator	-	2.5: the rule on compiled Rust, with a mark at each listed function that runs as long as an iterator it is given.
 E3	argued	attack:e4-const-fn-table; attack:e4-fnptr-subtype; attack:e4-code-under-a-clone; attack:e4-code-under-a-format; attack:e4-refused-by-type; attack:e4-global-allocator; attack:i-before-main; attack:i-async-fn	-	2.6: in the fragment, every effect that happens is in the computed set.
-E4	argued	attack:e4=33	-	2.7: a function of the fragment with kernel shape, and at most `panic` and `loops` in its effect, depends on the values of its arguments and on nothing else.
+E4	argued	attack:e4=34	-	2.7: a function of the fragment with kernel shape, and at most `panic` and `loops` in its effect, depends on the values of its arguments and on nothing else.
 unique-references	argued	attack:e4-mut-returned; attack:e4-mut-stored	-	2.7: a function that returns or passes on a mutable reference is outside kernel shape.
 stack	open	-	-	2.9: what a deep recursion does when the stack is full, as in `e4-stack-depth`. No row of the trusted base covers it. Settled by such a row, or by a bound on the depth.
