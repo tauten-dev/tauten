@@ -1,8 +1,10 @@
+import Spec3.P05World
 /-!
-# Page 5, sections 5.2 and 5.7: what a power loss keeps, and atomic publication
+# Page 5: what a power loss keeps, and atomic publication
 
-First the power rule of 5.2 in general, for changes that belong to any number of objects. Then the
-publication of 5.7 in one directory with two names, `tmp` and `dst`.
+First the power rule in general, for changes that belong to any number of objects. Then publication in one
+directory with two names, `tmp` and `dst`: the old claim with its countermodels, the law of one call, and at
+the end the publishing kernel under the six rules of page 0, with a history.
 
 Readings chosen here: a file is an inode, and a name points to one, so a rename moves a pointer and the
 data stays where it is; `old` of a call is what a reader sees when the call starts.
@@ -151,10 +153,17 @@ inductive Change where
   | create (i : Nat)
   /-- `dst` names what `tmp` named; `tmp` is gone -/
   | rename
+  /-- the content of inode `i` is cut to nothing -/
+  | cut (i : Nat)
+  /-- the other way round: `tmp` names what `dst` named; `dst` is gone -/
+  | back
+  /-- `tmp` is gone -/
+  | unlink
 deriving DecidableEq
 
 def Change.obj : Change → Obj
   | .byte i _ => .data i
+  | .cut i => .data i
   | _ => .dir
 
 def isObj (x : Obj) (c : Change) : Bool := c.obj == x
@@ -168,6 +177,9 @@ def app (d : Disk) : Change → Disk
   | .byte i b => { d with data := fun j => if j = i then d.data j ++ [b] else d.data j }
   | .create i => { d with tmp := some i }
   | .rename => { d with dst := d.tmp, tmp := none }
+  | .cut i => { d with data := fun j => if j = i then [] else d.data j }
+  | .back => { d with tmp := d.dst, dst := none }
+  | .unlink => { d with tmp := none }
 
 def apps (d : Disk) (P : List Change) : Disk := P.foldl app d
 
@@ -275,6 +287,7 @@ structure Fresh (i : Nat) (st : St) : Prop where
   empty : st.D.data i = []
   create : .create i ∉ st.P
   byte : ∀ b, .byte i b ∉ st.P
+  cut : .cut i ∉ st.P
 
 def setData (d : Disk) (i : Nat) (bs : List Nat) : Disk :=
   { d with data := fun j => if j = i then bs else d.data j }
@@ -289,13 +302,14 @@ theorem apps_names {i} (P : List Change) : ∀ (d : Disk), d.tmp ≠ some i → 
     refine ih (app d c) ?_ ?_ h3.2 <;> cases c <;> simp_all [app]
     exact fun h => h3.1 h.symm
 
-theorem apps_setData {i bs} (P : List Change) : ∀ (d : Disk), (∀ b, .byte i b ∉ P) →
+theorem apps_setData {i bs} (P : List Change) : ∀ (d : Disk), (∀ b, .byte i b ∉ P) → .cut i ∉ P →
     apps (setData d i bs) P = setData (apps d P) i bs := by
   induction P with
-  | nil => intro d _; rfl
+  | nil => intro d _ _; rfl
   | cons c P ih =>
-    intro d h
+    intro d h hc
     have hP : ∀ b, .byte i b ∉ P := fun b hb => h b (List.mem_cons_of_mem _ hb)
+    have hP' : .cut i ∉ P := fun hb => hc (List.mem_cons_of_mem _ hb)
     have : app (setData d i bs) c = setData (app d c) i bs := by
       cases c with
       | byte j b =>
@@ -303,10 +317,14 @@ theorem apps_setData {i bs} (P : List Change) : ∀ (d : Disk), (∀ b, .byte i 
         simp only [app, setData, Disk.mk.injEq, true_and]
         funext k
         by_cases hk : k = j <;> by_cases hk' : k = i <;> simp_all
-      | create j => rfl
-      | rename => rfl
+      | cut j =>
+        have hj : i ≠ j := by rintro rfl; exact hc (List.mem_cons_self ..)
+        simp only [app, setData, Disk.mk.injEq, true_and]
+        funext k
+        by_cases hk : k = j <;> by_cases hk' : k = i <;> simp_all
+      | _ => rfl
     show apps (app (setData d i bs) c) P = _
-    rw [this, ih _ hP]; rfl
+    rw [this, ih _ hP hP']; rfl
 
 theorem apps_bytes (i) (bs : List Nat) : ∀ d, apps d (bs.map (.byte i)) = setData d i (d.data i ++ bs) := by
   induction bs with
@@ -385,8 +403,10 @@ theorem fresh_filter (h : Fresh i st) : st.P.filter (isObj (.data i)) = [] ∧
     | byte j b =>
       have : j ≠ i := by rintro rfl; exact h.byte _ hc
       simp [isObj, Change.obj, this]
-    | create => rfl
-    | rename => rfl
+    | cut j =>
+      have : j ≠ i := by rintro rfl; exact h.cut hc
+      simp [isObj, Change.obj, this]
+    | _ => rfl
   exact ⟨List.filter_eq_nil_iff.2 (by simpa using this), List.filter_eq_self.2 (by simpa using this)⟩
 
 theorem publish2 (h : Fresh i st) :
@@ -417,7 +437,7 @@ theorem publish_acknowledged (h : Fresh i st) : ∀ r ∈ (publish i bs 4 st).af
     List.filter_cons, hc1, hc2, ↓reduceIte, List.filter_nil, Bool.not_true, Bool.false_eq_true,
     List.append_nil] at hK ⊢
   have hs := losses_sub hK
-  have hkeep : ∀ (Q : List Change) (d : Disk), (∀ c ∈ Q, c.obj ≠ .dir ∧ ∀ b, c ≠ .byte i b) →
+  have hkeep : ∀ (Q : List Change) (d : Disk), (∀ c ∈ Q, c.obj ≠ .dir ∧ (∀ b, c ≠ .byte i b) ∧ c ≠ .cut i) →
       d.dst = some i → read (apps d Q) = some (d.data i) := by
     intro Q
     induction Q with
@@ -428,19 +448,55 @@ theorem publish_acknowledged (h : Fresh i st) : ∀ r ∈ (publish i bs 4 st).af
       have hQ' := fun x hx => hQ x (List.mem_cons_of_mem _ hx)
       cases c with
       | byte j b =>
-        have hj : i ≠ j := by rintro rfl; exact hc.2 b rfl
+        have hj : i ≠ j := by rintro rfl; exact hc.2.1 b rfl
         refine (ih (app d (.byte j b)) hQ' hd).trans ?_
         simp [app, hj]
-      | create j => exact absurd rfl hc.1
-      | rename => exact absurd rfl hc.1
+      | cut j =>
+        have hj : i ≠ j := by rintro rfl; exact hc.2.2 rfl
+        refine (ih (app d (.cut j)) hQ' hd).trans ?_
+        simp [app, hj]
+      | _ => exact absurd rfl hc.1
   rw [hkeep K]
   · rw [apps_append, apps_setData]
     · simp [apps, app, setData]
     · intro b hb; exact h.byte b (List.mem_filter.1 hb).1
+    · intro hb; exact h.cut (List.mem_filter.1 hb).1
   · intro c hc
     have := List.mem_filter.1 (hs hc)
-    exact ⟨by simpa [isObj] using this.2, fun b hb => h.byte b (hb ▸ this.1)⟩
+    exact ⟨by simpa [isObj] using this.2, fun b hb => h.byte b (hb ▸ this.1), fun hb => h.cut (hb ▸ this.1)⟩
   · rw [apps_append]; simp [apps, app]
+
+/-- While the fresh file is filled, also when only a part of the bytes was written, a power loss leaves what it
+could have left before. -/
+theorem opening_keeps_history (h : Fresh i st) : ∀ r ∈ (publish i bs 1 st).after, r ∈ st.after := by
+  intro r hr
+  obtain ⟨K, hK, rfl⟩ := mem_after.1 hr
+  obtain ⟨K1, K2, B', rfl, h1, h2⟩ := losses_append hK
+  obtain ⟨hm, ht, hd⟩ := kept_old (bs := bs) h h1
+  rw [read_setData hd] at hm
+  show read (apps st.D (K1 ++ K2)) ∈ _
+  rw [apps_append]
+  have hs := losses_sub h2
+  have only : ∀ (Q : List Change) (d : Disk), d.dst ≠ some i →
+      Q ⊆ .create i :: bs.map (.byte i) → read (apps d Q) = read d := by
+    intro Q
+    induction Q with
+    | nil => intros; rfl
+    | cons c Q ih =>
+      intro d hd hQ
+      have hc := hQ (List.mem_cons_self ..)
+      have hQ' : Q ⊆ _ := fun x hx => hQ (List.mem_cons_of_mem _ hx)
+      simp only [List.mem_cons, List.mem_map] at hc
+      rcases hc with rfl | ⟨b, _, rfl⟩
+      · exact ih (app d (.create i)) hd hQ'
+      · refine (ih (app d (.byte i b)) hd hQ').trans ?_
+        unfold read app
+        cases hd' : d.dst with
+        | none => rfl
+        | some j =>
+          have : j ≠ i := by rintro rfl; exact hd hd'
+          simp [this]
+  rw [only K2 _ hd hs]; exact hm
 
 /-- **What holds of every call, whatever was pending when it started**: until the last request has been
 answered, a power loss leaves one of the contents it could have left when the call began, or the new
@@ -454,8 +510,9 @@ theorem publish_keeps_history (h : Fresh i st) (n : Nat) (hn : n ≤ 4) :
     intro _ _ K hK
     obtain ⟨K1, K2, B', rfl, h1, h2⟩ := losses_append hK
     have hb : ∀ b, .byte i b ∉ K1 := fun b hb => h.byte b (losses_sub h1 hb)
+    have hb' : .cut i ∉ K1 := fun hb => h.cut (losses_sub h1 hb)
     obtain ⟨hm, _, hd⟩ := kept_old (bs := bs) h h1
-    rw [apps_append, apps_setData _ _ hb]
+    rw [apps_append, apps_setData _ _ hb hb']
     have : K2 = [] ∨ K2 = [.create i] := by
       simp only [losses, List.mem_append] at h2
       rcases h2 with h2 | h2
@@ -466,35 +523,7 @@ theorem publish_keeps_history (h : Fresh i st) (n : Nat) (hn : n ≤ 4) :
     · exact hm
   match n, hn with
   | 0, _ => exact .inl hr
-  | 1, _ =>
-    obtain ⟨K, hK, rfl⟩ := mem_after.1 hr
-    left
-    obtain ⟨K1, K2, B', rfl, h1, h2⟩ := losses_append hK
-    obtain ⟨hm, ht, hd⟩ := kept_old (bs := bs) h h1
-    rw [read_setData hd] at hm
-    show read (apps st.D (K1 ++ K2)) ∈ _
-    rw [apps_append]
-    have hs := losses_sub h2
-    have only : ∀ (Q : List Change) (d : Disk), d.dst ≠ some i →
-        Q ⊆ .create i :: bs.map (.byte i) → read (apps d Q) = read d := by
-      intro Q
-      induction Q with
-      | nil => intros; rfl
-      | cons c Q ih =>
-        intro d hd hQ
-        have hc := hQ (List.mem_cons_self ..)
-        have hQ' : Q ⊆ _ := fun x hx => hQ (List.mem_cons_of_mem _ hx)
-        simp only [List.mem_cons, List.mem_map] at hc
-        rcases hc with rfl | ⟨b, _, rfl⟩
-        · exact ih (app d (.create i)) hd hQ'
-        · refine (ih (app d (.byte i b)) hd hQ').trans ?_
-          unfold read app
-          cases hd' : d.dst with
-          | none => rfl
-          | some j =>
-            have : j ≠ i := by rintro rfl; exact hd hd'
-            simp [this]
-    rw [only K2 _ hd hs]; exact hm
+  | 1, _ => exact .inl (opening_keeps_history h r hr)
   | 2, _ =>
     rw [publish2 h] at hr
     obtain ⟨K, hK, rfl⟩ := mem_after.1 hr
@@ -506,9 +535,10 @@ theorem publish_keeps_history (h : Fresh i st) (n : Nat) (hn : n ≤ 4) :
     rw [List.append_assoc] at hK
     obtain ⟨K1, K2, B', rfl, h1, h2⟩ := losses_append hK
     have hb : ∀ b, .byte i b ∉ K1 := fun b hb => h.byte b (losses_sub h1 hb)
+    have hb' : .cut i ∉ K1 := fun hb => h.cut (losses_sub h1 hb)
     obtain ⟨hm, _, hd⟩ := kept_old (bs := bs) h h1
     show read (apps (setData st.D i bs) _) ∈ _ ∨ read (apps (setData st.D i bs) _) = _
-    rw [apps_append, apps_setData _ _ hb]
+    rw [apps_append, apps_setData _ _ hb hb']
     have : K2 = [] ∨ K2 = [.create i] ∨ K2 = [.create i, .rename] := by
       by_cases hB : Obj.dir ∈ B' <;> simp [losses, Change.obj, hB] at h2
       · exact .inl h2
@@ -534,9 +564,9 @@ theorem sync_view (x : Obj) (st : St) : (sync x st).view = st.view := by
   have comm : ∀ (d : Disk) (c c' : Change), c.obj ≠ c'.obj → app (app d c) c' = app (app d c') c := by
     intro d c c' h
     cases c <;> cases c' <;> simp_all [app, Change.obj]
-    rename_i i b j b'
-    funext k
-    by_cases h1 : k = i <;> by_cases h2 : k = j <;> simp_all
+    all_goals
+      funext k
+      (repeat' split) <;> simp_all
   have past : ∀ (Q : List Change) (c : Change) (d : Disk), (∀ c' ∈ Q, c'.obj ≠ c.obj) →
       apps (app d c) Q = app (apps d Q) c := by
     intro Q
@@ -586,9 +616,443 @@ theorem wrong_publishers_meet_page_claim :
     (have : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 := by omega) <;>
     rcases this with rfl | rfl | rfl | rfl | rfl <;> decide
 
-/-- `publish_acknowledged` as a requirement rejects both. -/
+/-- Leaves out the sync of the data: create, rename, sync of the directory. -/
+def noDataSync (i : Nat) (bs : List Nat) : Nat → St → St
+  | 0, st => st
+  | 1, st => request i bs 0 st
+  | 2, st => request i bs 2 (request i bs 0 st)
+  | _, st => request i bs 3 (request i bs 2 (request i bs 0 st))
+
+/-- **Control: an assumption about the power loss hides that fault.** If a power loss kept everything, it would
+leave what a reader sees, and that is old or new at every point. -/
+theorem narrowed_power_hides_the_fault : ∀ n, n ≤ 4 →
+    (noDataSync 1 [11] n startA).view = some [10] ∨ (noDataSync 1 [11] n startA).view = some [11] := by
+  intro n hn
+  have : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 := by omega
+  rcases this with rfl | rfl | rfl | rfl | rfl <;> decide
+
+/-- The old first request. It writes to the **name** `tmp`: a file that stands there is cut and used again. -/
+def writeByName (i : Nat) (bs : List Nat) (st : St) : St :=
+  match (apps st.D st.P).tmp with
+  | some j => ⟨st.D, st.P ++ .cut j :: bs.map (.byte j)⟩
+  | none => request i bs 0 st
+
+def byName (i : Nat) (bs : List Nat) : Nat → St → St
+  | 0, st => st
+  | n + 1, st => if n = 0 then writeByName i bs st else request i bs n (byName i bs n st)
+
+/-- `dst` holds A durably, and an earlier start left a pending rename from `dst` to `tmp`. -/
+def startRenamed : St := ⟨⟨none, some 0, fun i => if i = 0 then [10] else []⟩, [.back]⟩
+
+/-- **Countermodel: the law of one call needs a fresh inode.** From that start the two names are one inode.
+Before the call a power loss leaves A or no file. After the first request of the old kernel it can leave the
+file of `dst` cut to nothing, or with a part of the new bytes. And no fresh inode was used. -/
+theorem reused_name_breaks :
+    (∀ r ∈ startRenamed.after, r = some [10] ∨ r = none) ∧
+    some [] ∈ (byName 1 [11, 12] 1 startRenamed).after ∧ some [11] ∈ (byName 1 [11, 12] 1 startRenamed).after ∧
+    ¬ Fresh 0 startRenamed := by
+  refine ⟨by decide, by decide, by decide, fun h => h.dst rfl⟩
+
+/-- A publisher of this section: the state after `n` requests, and the number of requests after which it says
+that the value is published. -/
+structure Publisher where
+  run : Nat → St → St
+  saysDone : Nat
+
+/-- The law of one call, as `publish_keeps_history` and `publish_acknowledged` show it of the right kernel. -/
+def OneCall (p : Publisher) (st : St) (new : List Nat) : Prop :=
+  (∀ n, n ≤ 4 → ∀ r ∈ (p.run n st).after, r ∈ st.after ∨ r = some new) ∧
+  (∀ n, p.saysDone ≤ n → n ≤ 4 → ∀ r ∈ (p.run n st).after, r = some new)
+
+theorem publish_meets_one_call {i bs st} (h : Fresh i st) : OneCall ⟨publish i bs, 4⟩ st bs := by
+  refine ⟨fun n hn => publish_keeps_history h n hn, fun n h4 hn => ?_⟩
+  obtain rfl := Nat.le_antisymm hn h4
+  exact publish_acknowledged h
+
+/-- **The law of one call rejects** a publisher that does nothing, one that leaves out the last sync, one that
+leaves out the sync of the data, one that says "done" before the last answer, and one that writes by name. -/
 theorem wrong_publishers_rejected :
-    (¬ ∀ r ∈ (idlePublisher 4 startA).after, r = some [11]) ∧
-    (¬ ∀ r ∈ (noDirSync 1 [11] 4 startA).after, r = some [11]) := by decide
+    ¬ OneCall ⟨idlePublisher, 4⟩ startA [11] ∧
+    ¬ OneCall ⟨noDirSync 1 [11], 4⟩ startA [11] ∧
+    ¬ OneCall ⟨noDataSync 1 [11], 4⟩ startA [11] ∧
+    ¬ OneCall ⟨publish 1 [11], 3⟩ startA [11] ∧
+    ¬ OneCall ⟨byName 1 [11, 12], 4⟩ startRenamed [11, 12] := by
+  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+  · exact absurd (h.2 4 (by decide) (by decide)) (by decide)
+  · exact absurd (h.2 4 (by decide) (by decide)) (by decide)
+  · exact absurd (h.1 2 (by decide)) (by decide)
+  · exact absurd (h.2 3 (by decide) (by decide)) (by decide)
+  · exact absurd (h.1 1 (by decide)) (by decide)
+
+/-! ## The publishing kernel under the six rules -/
+
+open Spec3.Model
+
+inductive Rq where
+  /-- make `tmp` as a new file that did not exist, then write these bytes into it -/
+  | writeNew (bs : List Nat)
+  /-- what is left of `writeNew` once inode `i` exists; no kernel asks for it -/
+  | fill (i : Nat) (rest : List Nat)
+  | remove | syncTmp | rename | syncDir
+deriving DecidableEq
+
+inductive An where
+  | done
+  /-- `writeNew` only: the name `tmp` is taken, and nothing was changed -/
+  | exists
+  | failed
+deriving DecidableEq
+
+def St.tmp (st : St) : Option Nat := (apps st.D st.P).tmp
+def St.add (st : St) (c : Change) : St := ⟨st.D, st.P ++ [c]⟩
+
+/-- What a request does when it does not fail. Every byte of a file is a move of its own. -/
+def effect (st : St) : Rq → St → An ⊕ Rq → Prop
+  | .writeNew bs, st', o =>
+      (st.tmp ≠ none ∧ st' = st ∧ o = .inl .exists) ∨
+      (st.tmp = none ∧ ∃ i, Fresh i st ∧ st' = st.add (.create i) ∧ o = .inr (.fill i bs))
+  | .fill _ [], st', o => st' = st ∧ o = .inl .done
+  | .fill i (b :: bs), st', o => st' = st.add (.byte i b) ∧ o = .inr (.fill i bs)
+  | .remove, st', o => st' = st.add .unlink ∧ o = .inl .done
+  | .syncTmp, st', o => ∃ i, st.tmp = some i ∧ st' = sync (.data i) st ∧ o = .inl .done
+  | .rename, st', o => st.tmp ≠ none ∧ st' = st.add .rename ∧ o = .inl .done
+  | .syncDir, st', o => st' = sync .dir st ∧ o = .inl .done
+
+/-- The storage model of one directory. Any request can fail at any of its moves, and a move that is reported
+as failed may have happened. No other program writes `tmp` or `dst`: that is the one assumption. -/
+def disk (start : St → Prop) : World St Rq An Empty where
+  init := start
+  sem := fun st e st' o => effect st e st' o ∨ (o = .inl .failed ∧ (st' = st ∨ ∃ o', effect st e st' o'))
+  others := fun _ _ _ => False
+  power := fun st st' => ∃ K ∈ keeps st.P, st' = ⟨apps st.D K, []⟩
+
+/-- The same under the assumption that a request fails only when it can do nothing else. -/
+def calm (start : St → Prop) : World St Rq An Empty :=
+  { disk start with
+    sem := fun st e st' o => effect st e st' o ∨ (o = .inl .failed ∧ st' = st ∧ ∀ st' o, ¬ effect st e st' o) }
+
+inductive PS where
+  | idle
+  | opening (bs : List Nat) (again : Bool)
+  | removing (bs : List Nat)
+  | syncing (bs : List Nat)
+  | renaming (bs : List Nat)
+  | settling (bs : List Nat)
+  | ended (ok : Bool)
+deriving DecidableEq
+
+/-- The publishing kernel. A leftover `tmp` is removed, once; every failure ends it with status 1. -/
+def publisher : Kernel PS (List Nat) Rq An Empty where
+  s0 := .idle
+  step := fun s i => some <| match s, i with
+    | _, .start bs => (.opening bs false, .do (.writeNew bs))
+    | .opening bs _, .answer .done => (.syncing bs, .do .syncTmp)
+    | .opening bs false, .answer .exists => (.removing bs, .do .remove)
+    | .removing bs, .answer .done => (.opening bs true, .do (.writeNew bs))
+    | .syncing bs, .answer .done => (.renaming bs, .do .rename)
+    | .renaming bs, .answer .done => (.settling bs, .do .syncDir)
+    | .settling _, .answer .done => (.ended true, .exit 0)
+    | _, _ => (.ended false, .exit 1)
+
+/-- What is remembered: every value ever asked for, and the last acknowledged one with those asked for since. -/
+structure Asked where
+  asked : List (Option (List Nat))
+  since : List (Option (List Nat))
+  now : Option (List Nat)
+
+/-- At first, every content that a power loss can leave of the starting state counts as asked for. -/
+def publications : Fold St Asked (List Nat) Rq An Empty where
+  first := fun st => ⟨st.after, st.after, none⟩
+  told := fun h i r => match i, r with
+    | .start bs, _ => ⟨some bs :: h.asked, some bs :: h.since, some bs⟩
+    | _, .exit 0 => { h with since := [h.now] }
+    | _, _ => h
+
+/-- **The promise of publication**, P1 to P3. Contents are whole values, so "one of these" excludes a mixture. -/
+structure Promise (st : St) (h : Asked) : Prop where
+  /-- P1: what a reader sees was asked for -/
+  seen : st.view ∈ h.asked
+  /-- P2: what is durable was asked for -/
+  durable : read st.D ∈ h.asked
+  /-- P3: what is durable, and whatever a power loss can leave, is the last acknowledged value or a later one -/
+  since : read st.D ∈ h.since ∧ ∀ r ∈ st.after, r ∈ h.since
+
+theorem view_mem_after (st : St) : st.view ∈ st.after := mem_after.2 ⟨st.P, all_kept _ _, rfl⟩
+theorem durable_mem_after (st : St) : read st.D ∈ st.after := mem_after.2 ⟨[], none_kept _ _, rfl⟩
+
+theorem after_power {st : St} {K} (hK : K ∈ keeps st.P) : ∀ r ∈ St.after ⟨apps st.D K, []⟩, r ∈ st.after := by
+  intro r hr
+  simp only [St.after, keeps, losses, List.map_cons, List.map_nil, List.mem_singleton] at hr
+  subst hr
+  exact mem_after.2 ⟨K, hK, rfl⟩
+
+/-- Removing `tmp` changes nothing that a power loss can leave under `dst`. -/
+theorem after_unlink (st : St) : ∀ r ∈ (st.add .unlink).after, r ∈ st.after := by
+  intro r hr
+  obtain ⟨K, hK, rfl⟩ := mem_after.1 hr
+  obtain ⟨K1, K2, B', rfl, h1, h2⟩ := losses_append hK
+  have : K2 = [] ∨ K2 = [.unlink] := by
+    simp only [losses, List.mem_append] at h2
+    rcases h2 with h2 | h2
+    · split at h2 <;> simp_all
+    · simp_all
+  show read (apps st.D (K1 ++ K2)) ∈ _
+  rw [apps_append]
+  rcases this with rfl | rfl <;> exact mem_after.2 ⟨K1, h1, rfl⟩
+
+theorem tmp_opened {i bs st} : (publish i bs 1 st).tmp = some i := by
+  show (apps st.D (st.P ++ .create i :: bs.map (.byte i))).tmp = _
+  rw [apps_append]
+  show (apps (app _ _) _).tmp = _
+  rw [apps_bytes]; rfl
+
+/-- Where a call is. `st0` is the state in which the temporary file is opened; it follows from the answer to
+`writeNew`, and from nothing else, that the inode is fresh in it. -/
+inductive Stage (bs : List Nat) (st0 : St) : PS → St → Pend Rq → List (Inp (List Nat) An Empty) → Prop where
+  | create (a) : Stage bs st0 (.opening bs a) st0 (.busy (.writeNew bs)) []
+  | fill (a) {i pre rest} : Fresh i st0 → bs = pre ++ rest →
+      Stage bs st0 (.opening bs a) (publish i pre 1 st0) (.busy (.fill i rest)) []
+  | opened (a) {i} : Fresh i st0 → Stage bs st0 (.opening bs a) (publish i bs 1 st0) .idle [.answer .done]
+  | taken (a) : Stage bs st0 (.opening bs a) st0 .idle [.answer .exists]
+  | remove : Stage bs st0 (.removing bs) st0 (.busy .remove) []
+  | removed : Stage bs st0 (.removing bs) st0 .idle [.answer .done]
+  | sync {i} : Fresh i st0 → Stage bs st0 (.syncing bs) (publish i bs 1 st0) (.busy .syncTmp) []
+  | synced {i} : Fresh i st0 → Stage bs st0 (.syncing bs) (publish i bs 2 st0) .idle [.answer .done]
+  | rename {i} : Fresh i st0 → Stage bs st0 (.renaming bs) (publish i bs 2 st0) (.busy .rename) []
+  | renamed {i} : Fresh i st0 → Stage bs st0 (.renaming bs) (publish i bs 3 st0) .idle [.answer .done]
+  | settle {i} : Fresh i st0 → Stage bs st0 (.settling bs) (publish i bs 3 st0) (.busy .syncDir) []
+  | settled {i} : Fresh i st0 → Stage bs st0 (.settling bs) (publish i bs 4 st0) .idle [.answer .done]
+  | failed (s st) : Stage bs st0 s st .idle [.answer .failed]
+
+/-- The invariant that is carried through the rules. -/
+structure Going (c : Cfg PS St (List Nat) Rq An Empty) (h : Asked) : Prop where
+  sub : ∀ r ∈ h.since, r ∈ h.asked
+  after : ∀ r ∈ c.w.after, r ∈ h.since
+  stage : c.p = .off ∨ (∃ bs, c.p = .idle ∧ c.q = [.start bs]) ∨
+    ∃ bs st0, h.now = some bs ∧ some bs ∈ h.since ∧ (∀ r ∈ st0.after, r ∈ h.since) ∧ Stage bs st0 c.s c.w c.p c.q
+
+theorem going_kernel {s w i q h s' r} (g : Going ⟨s, w, .idle, i :: q⟩ h) (hk : publisher.step s i = some (s', r)) :
+    Going (Model.after s' w r q) (publications.told h i r) := by
+  obtain ⟨hsub, haft, hst⟩ := g
+  rcases hst with hst | ⟨bs, _, hst⟩ | ⟨bs, st0, hn, hb, h0, hst⟩
+  · cases hst
+  · cases hst; cases hk
+    refine ⟨?_, fun r hr => List.mem_cons_of_mem _ (haft r hr), .inr (.inr ⟨bs, w, rfl, List.mem_cons_self .., ?_, .create _⟩)⟩
+    · intro r hr
+      rcases List.mem_cons.1 hr with rfl | hr
+      · exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (hsub r hr)
+    · exact fun r hr => List.mem_cons_of_mem _ (haft r hr)
+  · cases hst with
+    | opened a hf => cases hk; exact ⟨hsub, haft, .inr (.inr ⟨bs, st0, hn, hb, h0, .sync hf⟩)⟩
+    | taken a =>
+      cases a
+      · cases hk; exact ⟨hsub, haft, .inr (.inr ⟨bs, w, hn, hb, h0, .remove⟩)⟩
+      · cases hk; exact ⟨hsub, haft, .inl rfl⟩
+    | removed => cases hk; exact ⟨hsub, haft, .inr (.inr ⟨bs, w, hn, hb, h0, .create _⟩)⟩
+    | synced hf => cases hk; exact ⟨hsub, haft, .inr (.inr ⟨bs, st0, hn, hb, h0, .rename hf⟩)⟩
+    | renamed hf => cases hk; exact ⟨hsub, haft, .inr (.inr ⟨bs, st0, hn, hb, h0, .settle hf⟩)⟩
+    | settled hf =>
+      cases hk
+      refine ⟨fun r hr => ?_, fun r hr => ?_, .inl rfl⟩
+      · obtain rfl := List.mem_singleton.1 hr; rw [hn]; exact hsub _ hb
+      · rw [publish_acknowledged hf r hr, ← hn]; exact List.mem_singleton.2 rfl
+    | failed =>
+      have : publisher.step s (.answer .failed) = some (.ended false, .exit 1) := by
+        cases s <;> first | rfl | (rename_i a; cases a <;> rfl)
+      rw [this] at hk; cases hk
+      exact ⟨hsub, haft, .inl rfl⟩
+
+theorem going_effect {s w e h w' o} (g : Going ⟨s, w, .busy e, []⟩ h) (he : effect w e w' o) :
+    Going (landed s w' o []) h := by
+  obtain ⟨hsub, _, hst⟩ := g
+  rcases hst with hst | ⟨bs, hst, _⟩ | ⟨bs, st0, hn, hb, h0, hst⟩
+  · cases hst
+  · cases hst
+  · have law : ∀ {i}, Fresh i st0 → ∀ n, n ≤ 4 → ∀ r ∈ (publish i bs n st0).after, r ∈ h.since := by
+      intro i hf n hn r hr
+      rcases publish_keeps_history hf n hn r hr with h | rfl
+      · exact h0 r h
+      · exact hb
+    have mk : ∀ {s w p q} (st0), (∀ r ∈ st0.after, r ∈ h.since) → (∀ r ∈ w.after, r ∈ h.since) →
+        Stage bs st0 s w p q → Going ⟨s, w, p, q⟩ h :=
+      fun st0 h0 ha hs => ⟨hsub, ha, .inr (.inr ⟨bs, st0, hn, hb, h0, hs⟩)⟩
+    cases hst with
+    | create a =>
+      rcases he with ⟨_, rfl, rfl⟩ | ⟨_, i, hf, rfl, rfl⟩
+      · exact mk _ h0 h0 (.taken a)
+      · exact mk _ h0 (fun r hr => h0 r (opening_keeps_history (bs := []) hf r hr)) (.fill a (pre := []) hf rfl)
+    | @fill a i pre rest hf hbs =>
+      cases rest with
+      | nil =>
+        obtain ⟨rfl, rfl⟩ := he
+        simp only [List.append_nil] at hbs; subst hbs
+        exact mk _ h0 (law hf 1 (by decide)) (.opened a hf)
+      | cons b rest =>
+        obtain ⟨rfl, rfl⟩ := he
+        have : (publish i pre 1 st0).add (.byte i b) = publish i (pre ++ [b]) 1 st0 := by
+          simp [St.add, publish, request]
+        show Going (landed _ ((publish i pre 1 st0).add (.byte i b)) _ []) h
+        rw [this]
+        exact mk _ h0 (fun r hr => h0 r (opening_keeps_history hf r hr)) (.fill a hf (by simp [hbs]))
+    | remove =>
+      obtain ⟨rfl, rfl⟩ := he
+      have := fun r hr => h0 r (after_unlink _ r hr)
+      exact mk _ this this .removed
+    | @sync i hf =>
+      obtain ⟨j, hj, rfl, rfl⟩ := he
+      have hj : (publish i bs 1 st0).tmp = some j := hj
+      rw [tmp_opened] at hj; cases hj
+      exact mk _ h0 (law hf 2 (by decide)) (.synced hf)
+    | rename hf => obtain ⟨_, rfl, rfl⟩ := he; exact mk _ h0 (law hf 3 (by decide)) (.renamed hf)
+    | settle hf => obtain ⟨rfl, rfl⟩ := he; exact mk _ h0 (law hf 4 (by decide)) (.settled hf)
+
+theorem going_step {start r p p'} (g : Going p.1 p.2) (hs : StepH whenRunning publisher (disk start) publications r p p') :
+    Going p'.1 p'.2 := by
+  cases hs with
+  | kernel w q h hk => exact going_kernel g hk
+  | keep h hn hs =>
+    cases hs with
+    | start s w c => exact ⟨g.sub, g.after, .inr (.inl ⟨c, rfl, rfl⟩)⟩
+    | kernel => exact absurd rfl hn
+    | @perform w e w' o s q he =>
+      have hq : q = [] := by
+        rcases g.stage with h | ⟨_, h, _⟩ | ⟨_, _, _, _, _, h⟩
+        · cases h
+        · cases h
+        · cases h <;> rfl
+      subst hq
+      rcases he with he | ⟨rfl, he⟩
+      · exact going_effect g he
+      · have ha : ∀ r ∈ w'.after, r ∈ h.since := by
+          rcases he with rfl | ⟨o', he⟩
+          · exact g.after
+          · have := (going_effect g he).after
+            cases o' <;> exact this
+        rcases g.stage with h | ⟨_, h, _⟩ | ⟨bs, st0, hn, hb, h0, _⟩
+        · cases h
+        · cases h
+        · exact ⟨g.sub, ha, .inr (.inr ⟨bs, st0, hn, hb, h0, .failed _ _⟩)⟩
+    | others _ _ _ h => exact h.elim
+    | kill => exact ⟨g.sub, g.after, .inl rfl⟩
+    | power s p q h =>
+      obtain ⟨K, hK, rfl⟩ := h
+      exact ⟨g.sub, fun r hr => g.after r (after_power hK r hr), .inl rfl⟩
+
+/-- **P1 to P3 hold in every reachable configuration**, from every starting state of the directory, with every
+request able to fail, kills and power losses at every point, and any publication after them. They follow from
+the law of one call. -/
+theorem history_invariant (start : St → Prop) :
+    InvariantH whenRunning publisher (disk start) publications (fun c h => Promise c.w h) := by
+  intro c h hr
+  have : ∀ p, ReachH whenRunning publisher (disk start) publications p → Going p.1 p.2 := by
+    intro p hp
+    induction hp with
+    | init h0 => exact ⟨fun _ h => h, fun _ h => h, .inl rfl⟩
+    | step _ hs ih => exact going_step ih hs
+  have g := this _ hr
+  exact ⟨g.sub _ (g.after _ (view_mem_after _)), g.sub _ (g.after _ (durable_mem_after _)),
+    g.after _ (durable_mem_after _), g.after⟩
+
+/-! ### P4: the goal -/
+
+/-- **P4**: the kernel ended with success, and only the new content can be found, now and after a power loss. -/
+def Published (bs : List Nat) (c : Cfg PS St (List Nat) Rq An Empty) : Prop :=
+  c.p = .off ∧ c.s = .ended true ∧ ∀ r ∈ c.w.after, r = some bs
+
+/-- "A request fails only when it can do nothing else" is an assumption in the sense of `Assumes`. -/
+theorem calm_is_an_assumption {start : St → Prop} (h : ∃ st, start st) :
+    Assumes (· = .failed) (calm start) (disk start) where
+  init := fun _ h => h
+  init_ne := h
+  others := fun _ _ _ h => h
+  sem := fun _ _ _ _ h => h.imp id fun ⟨h1, h2, _⟩ => ⟨h1, .inl h2⟩
+  sem_keeps := fun _ _ _ _ h hn => h.elim .inl fun h => absurd rfl (hn _ h.1)
+  sem_ne := fun st e => by
+    by_cases h : ∃ st' o, effect st e st' o
+    · obtain ⟨st', o, h⟩ := h; exact ⟨st', o, .inl h⟩
+    · exact ⟨st, _, .inr ⟨rfl, rfl, fun st' o h' => h ⟨st', o, h'⟩⟩⟩
+  power := fun _ _ => Iff.rfl
+
+theorem calm_step {start s st e n st1 o1} {done : Cfg PS St (List Nat) Rq An Empty → Prop} (h1 : effect st e st1 o1)
+    (h : ∀ st' o, effect st e st' o → EndsIn publisher (calm start) done n (landed s st' o [])) :
+    EndsIn publisher (calm start) done (n + 1) ⟨s, st, .busy e, []⟩ := by
+  refine .inr ⟨⟨_, quiet_busy.2 ⟨_, _, .inl h1, rfl⟩⟩, fun c hc => ?_⟩
+  obtain ⟨st', o, h2, rfl⟩ := quiet_busy.1 hc
+  rcases h2 with h2 | ⟨_, _, h2⟩
+  · exact h _ _ h2
+  · exact absurd h1 (h2 _ _)
+
+theorem calm_kernel {start s st i n s' r} {done : Cfg PS St (List Nat) Rq An Empty → Prop}
+    (hk : publisher.step s i = some (s', r)) (h : EndsIn publisher (calm start) done n (Model.after s' st r [])) :
+    EndsIn publisher (calm start) done (n + 1) ⟨s, st, .idle, [i]⟩ := by
+  refine .inr ⟨quiet_kernel hk, fun c hc => ?_⟩
+  rw [quiet_idle_eq hk hc]; exact h
+
+theorem published_from_open {start st0 i bs a} (hf : Fresh i st0) :
+    EndsIn publisher (calm start) (Published bs) 7 ⟨.opening bs a, publish i bs 1 st0, .idle, [.answer .done]⟩ := by
+  refine calm_kernel (s' := .syncing bs) rfl (calm_step (st1 := publish i bs 2 st0) ⟨i, tmp_opened, rfl, rfl⟩ ?_)
+  rintro _ _ ⟨j, hj, rfl, rfl⟩
+  rw [tmp_opened] at hj; cases hj
+  have h2 : (publish i bs 2 st0).tmp ≠ none := by
+    rw [publish2 hf]; show (apps _ (_ ++ [_])).tmp ≠ none
+    rw [apps_append]; exact fun h => nomatch h
+  refine calm_kernel (s' := .renaming bs) rfl (calm_step (st1 := publish i bs 3 st0) ⟨h2, rfl, rfl⟩ ?_)
+  rintro _ _ ⟨_, rfl, rfl⟩
+  refine calm_kernel (s' := .settling bs) rfl (calm_step (st1 := publish i bs 4 st0) ⟨rfl, rfl⟩ ?_)
+  rintro _ _ ⟨rfl, rfl⟩
+  exact calm_kernel (s' := .ended true) (r := .exit 0) (n := 0) rfl ⟨rfl, rfl, publish_acknowledged hf⟩
+
+theorem published_from_fill {start st0 i bs a} (hf : Fresh i st0) : ∀ rest pre, bs = pre ++ rest →
+    EndsIn publisher (calm start) (Published bs) (rest.length + 8)
+      ⟨.opening bs a, publish i pre 1 st0, .busy (.fill i rest), []⟩ := by
+  intro rest
+  induction rest with
+  | nil =>
+    intro pre h
+    simp only [List.append_nil] at h; subst h
+    refine calm_step (st1 := publish i bs 1 st0) ⟨rfl, rfl⟩ ?_
+    rintro _ _ ⟨rfl, rfl⟩
+    exact endsIn_mono (published_from_open hf) (by simp)
+  | cons b rest ih =>
+    intro pre h
+    have e : (publish i pre 1 st0).add (.byte i b) = publish i (pre ++ [b]) 1 st0 := by simp [St.add, publish, request]
+    refine calm_step (n := rest.length + 8) ⟨rfl, rfl⟩ ?_
+    rintro _ _ ⟨rfl, rfl⟩
+    rw [e]; exact ih _ (by simp [h])
+
+theorem published_from_create {start st bs a} (room : ∃ i, Fresh i st) (ht : st.tmp = none) :
+    EndsIn publisher (calm start) (Published bs) (bs.length + 9) ⟨.opening bs a, st, .busy (.writeNew bs), []⟩ := by
+  obtain ⟨i, hi⟩ := room
+  refine calm_step (.inr ⟨ht, i, hi, rfl, rfl⟩) ?_
+  rintro _ _ (⟨h, _⟩ | ⟨_, j, hj, rfl, rfl⟩)
+  · exact absurd ht h
+  · exact published_from_fill hj bs [] rfl
+
+/-- **P4 holds** from every state that earlier commands, kills and power losses left, also with a leftover
+`tmp`: if a request fails only when it must, and there is room for one more file, the kernel ends within
+`length + 14` steps, with success and with the new content durable. -/
+theorem publication_goal {start : St → Prop} {c : Cfg PS St (List Nat) Rq An Empty} (room : ∃ i, Fresh i c.w)
+    (bs : List Nat) :
+    EndsIn publisher (calm start) (Published bs) (bs.length + 14) (given publisher c (.start bs)) := by
+  refine calm_kernel (s' := .opening bs false) (r := .do (.writeNew bs)) (n := bs.length + 13) rfl ?_
+  by_cases ht : c.w.tmp = none
+  · exact endsIn_mono (published_from_create room ht) (by omega)
+  · refine calm_step (n := bs.length + 12) (.inl ⟨ht, rfl, rfl⟩) ?_
+    rintro _ _ (⟨_, rfl, rfl⟩ | ⟨h, _⟩)
+    · refine calm_kernel (s' := .removing bs) (n := bs.length + 11) rfl (calm_step (n := bs.length + 10) ⟨rfl, rfl⟩ ?_)
+      rintro _ _ ⟨rfl, rfl⟩
+      refine calm_kernel (s' := .opening bs true) (n := bs.length + 9) rfl (published_from_create ?_ ?_)
+      · obtain ⟨i, h⟩ := room
+        exact ⟨i, h.tmp, h.dst, h.empty, by simp [St.add, h.create], by simp [St.add, h.byte], by simp [St.add, h.cut]⟩
+      · show (apps _ (_ ++ [_])).tmp = none
+        rw [apps_append]; rfl
+    · exact absurd h ht
+
+/-- **P4 is not free**: the kernel that does nothing misses it. -/
+theorem publication_goal_not_free : NotFree whenRunning PS.idle (calm (· = startA))
+    (fun _ i c' => match i with | .start bs => Published bs c' | _ => True) ⟨.idle, startA, .off, []⟩ (.start [11]) := by
+  refine ⟨.init rfl, rfl, fun h => ?_⟩
+  cases h.1
 
 end Spec3.Durability

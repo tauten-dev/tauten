@@ -1,22 +1,42 @@
-//! The model of one writable directory, as w05:44-66 states it: a durable state `D`, the pending changes `P` in
-//! order, each belonging to one object (the data of a file, or the entries of the directory). A write of n bytes is n
-//! changes. A sync of an object moves its changes into `D`. A power loss keeps any down-closed part of `P`; a kill
-//! keeps all of it.
+//! The model of one writable directory: a durable state `D`, the pending changes `P` in order, each belonging to one
+//! object (the data of a file, or the entries of the directory). A write of n bytes is n changes. A sync of an object
+//! moves its changes into `D`. A power loss keeps any down-closed part of `P`; a kill keeps all of it.
 //!
-//! Left open by the page and chosen here: a write to a name that exists cuts that file to nothing first and then adds
-//! the bytes, and a failed request may have done any part of its work.
+//! The requests have their meaning here and in `world/requests.tsv`. The library's interface carries the same ones; this
+//! crate does not depend on it, so that the old and the present kernel run against one model that nothing else changes.
 
 use std::collections::BTreeMap;
-use tauten::cap::fs::{Answer, Request};
-use tauten::named_only::{Bytes, EntryName, FsError, Names, NonEmpty, Sandbox};
 
 pub type Ino = u8;
+pub type Name = &'static str;
+pub const DST: Name = "dst";
+pub const TMP: Name = "tmp";
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Request {
+    /// The old opening: to the file that has this name, cut to nothing first, or to a new one. One move.
+    Write { name: Name, bytes: Vec<u8> },
+    /// Makes a new file, exclusively, and writes the bytes. Answered `Exists`, and nothing changed, when the name is
+    /// taken. Several moves: the entry, then each byte.
+    WriteNew { name: Name, bytes: Vec<u8> },
+    /// What is left of `WriteNew` once the file is there. No kernel asks for it.
+    Fill { ino: Ino, rest: Vec<u8> },
+    SyncData { name: Name },
+    Rename { from: Name, to: Name },
+    Remove { name: Name },
+    SyncEntries,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Answer { Done, Exists, Failed }
+/// One move of a request: it is answered, or something of it is left.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Outcome { Answered(Answer), More(Request) }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Tree { pub entries: BTreeMap<EntryName, Ino>, pub data: BTreeMap<Ino, Vec<u8>> }
+pub struct Tree { pub entries: BTreeMap<Name, Ino>, pub data: BTreeMap<Ino, Vec<u8>> }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Change { Link(EntryName, Ino), Rename(EntryName, EntryName), Unlink(EntryName), Cut(Ino), Byte(Ino, u8) }
+pub enum Change { Link(Name, Ino), Rename(Name, Name), Unlink(Name), Cut(Ino), Byte(Ino, u8) }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Object { Entries, Data(Ino) }
@@ -30,15 +50,15 @@ impl Change {
 impl Tree {
     fn apply(&mut self, change: &Change) {
         match change {
-            Change::Link(n, i) => { self.entries.insert(n.clone(), *i); }
-            Change::Rename(from, to) => if let Some(i) = self.entries.remove(from) { self.entries.insert(to.clone(), i); },
+            Change::Link(n, i) => { self.entries.insert(n, *i); }
+            Change::Rename(from, to) => if let Some(i) = self.entries.remove(from) { self.entries.insert(to, i); },
             Change::Unlink(n) => { self.entries.remove(n); }
             Change::Cut(i) => { self.data.insert(*i, vec![]); }
             Change::Byte(i, b) => self.data.entry(*i).or_default().push(*b),
         }
     }
     /// What the entry holds; an entry whose data never reached the disk is empty.
-    pub fn content(&self, name: &EntryName) -> Option<Vec<u8>> {
+    pub fn content(&self, name: Name) -> Option<Vec<u8>> {
         self.entries.get(name).map(|i| self.data.get(i).cloned().unwrap_or_default())
     }
 }
@@ -73,81 +93,80 @@ impl Dir {
         self.durable.data.retain(|i, _| held.contains(i));
         self
     }
+    /// An inode that no entry, no data and no pending change mentions.
     fn fresh(&self) -> Ino {
         let used = |i: &Ino| self.durable.data.contains_key(i) || self.durable.entries.values().any(|j| j == i)
             || self.pending.iter().any(|c| matches!(c, Change::Link(_, j) | Change::Cut(j) | Change::Byte(j, _) if j == i));
         (0..).find(|i| !used(i)).unwrap()
     }
+    /// Every content that a power loss can leave as `name`.
+    pub fn after(&self, name: Name) -> std::collections::BTreeSet<Option<Vec<u8>>> {
+        power(self).iter().map(|w| w.durable.content(name)).collect()
+    }
 }
 
-pub struct ModelDir;
-impl tauten::Capability for ModelDir {
-    type Request = Request;
-    type Answer = Answer;
-    type Model = Dir;
-    fn perform(&self, _: Request) -> Answer { todo!("the real side is not part of this sketch") }
-    /// The first outcome is success where there is one.
-    fn sem(w: &Dir, request: &Request) -> NonEmpty<(Dir, Answer)> {
-        let failed = || Answer::Failed(FsError);
-        let seen = w.seen();
-        let change = |changes: Vec<Change>| {
-            let parts = (0..changes.len()).map(|n| (w.with(&changes[..n]), failed())).collect();
-            NonEmpty((w.with(&changes), Answer::Done), parts)
-        };
-        match request {
-            Request::Read { name, .. } => match seen.content(name) {
-                Some(b) => NonEmpty((w.clone(), Answer::Bytes(Bytes(b))), vec![(w.clone(), failed())]),
-                None => NonEmpty((w.clone(), failed()), vec![]),
-            },
-            Request::List { .. } => NonEmpty((w.clone(), Answer::Names(Names(seen.entries.into_keys().collect()))), vec![(w.clone(), failed())]),
-            Request::Write { name, bytes, .. } => {
-                let (first, ino) = match seen.entries.get(name) {
-                    Some(i) => (Change::Cut(*i), *i),
-                    None => { let i = w.fresh(); (Change::Link(name.clone(), i), i) }
-                };
-                change(std::iter::once(first).chain(bytes.0.iter().map(|b| Change::Byte(ino, *b))).collect())
+/// What one move of a request may do. Never empty; the first outcome is success where there is one.
+pub fn sem(w: &Dir, request: &Request) -> Vec<(Dir, Outcome)> {
+    use Outcome::{Answered, More};
+    let (done, failed) = (Answered(Answer::Done), Answered(Answer::Failed));
+    let seen = w.seen();
+    match request {
+        Request::Write { name, bytes } => {
+            let (first, ino) = match seen.entries.get(name) {
+                Some(i) => (Change::Cut(*i), *i),
+                None => { let i = w.fresh(); (Change::Link(name, i), i) }
+            };
+            let changes: Vec<Change> = std::iter::once(first).chain(bytes.iter().map(|b| Change::Byte(ino, *b))).collect();
+            let parts = (0..changes.len()).map(|n| (w.with(&changes[..n]), failed.clone()));
+            std::iter::once((w.with(&changes), done)).chain(parts).collect()
+        }
+        Request::WriteNew { name, .. } if seen.entries.contains_key(name) => vec![(w.clone(), Answered(Answer::Exists)), (w.clone(), failed)],
+        Request::WriteNew { name, bytes } => {
+            let ino = w.fresh();
+            vec![(w.with(&[Change::Link(name, ino)]), More(Request::Fill { ino, rest: bytes.clone() })), (w.clone(), failed)]
+        }
+        Request::Fill { ino, rest } => match rest.split_first() {
+            Some((b, rest)) => vec![(w.with(&[Change::Byte(*ino, *b)]), More(Request::Fill { ino: *ino, rest: rest.to_vec() })), (w.clone(), failed)],
+            None => vec![(w.clone(), done), (w.clone(), failed)],
+        },
+        Request::SyncData { name } => match seen.entries.get(name) {
+            Some(i) => vec![(w.synced(Object::Data(*i)), done), (w.clone(), failed)],
+            None => vec![(w.clone(), failed)],
+        },
+        Request::Rename { from, to } if seen.entries.contains_key(from) => vec![(w.with(&[Change::Rename(from, to)]), done), (w.clone(), failed)],
+        Request::Remove { name } if seen.entries.contains_key(name) => vec![(w.with(&[Change::Unlink(name)]), done), (w.clone(), failed)],
+        Request::Rename { .. } | Request::Remove { .. } => vec![(w.clone(), failed)],
+        Request::SyncEntries => vec![(w.synced(Object::Entries), done), (w.clone(), failed)],
+    }
+}
+
+/// Every change has one object, so a down-closed part is a prefix per object.
+pub fn power(w: &Dir) -> Vec<Dir> {
+    let mut kept: Vec<(Vec<Object>, Tree)> = vec![(vec![], w.durable.clone())];
+    for c in &w.pending {
+        kept = kept.into_iter().flat_map(|(cut, tree)| {
+            let mut keep = None;
+            if !cut.contains(&c.object()) {
+                let mut t = tree.clone();
+                t.apply(c);
+                keep = Some((cut.clone(), t));
             }
-            Request::SyncData { name, .. } => match seen.entries.get(name) {
-                Some(i) => NonEmpty((w.synced(Object::Data(*i)), Answer::Done), vec![(w.clone(), failed())]),
-                None => NonEmpty((w.clone(), failed()), vec![]),
-            },
-            Request::Rename { from, to, .. } if seen.entries.contains_key(from) => change(vec![Change::Rename(from.clone(), to.clone())]),
-            Request::Remove { name, .. } if seen.entries.contains_key(name) => change(vec![Change::Unlink(name.clone())]),
-            Request::Rename { .. } | Request::Remove { .. } => NonEmpty((w.clone(), failed()), vec![]),
-            Request::SyncEntries { .. } => NonEmpty((w.synced(Object::Entries), Answer::Done), vec![(w.clone(), failed())]),
-        }
+            let mut cut = cut;
+            if !cut.contains(&c.object()) { cut.push(c.object()); }
+            keep.into_iter().chain([(cut, tree)])
+        }).collect();
     }
-    /// Every change has one object, so a down-closed part is a prefix per object.
-    fn power(w: &Dir) -> NonEmpty<Dir> {
-        let mut kept: Vec<(Vec<Object>, Tree)> = vec![(vec![], w.durable.clone())];
-        for c in &w.pending {
-            kept = kept.into_iter().flat_map(|(cut, tree)| {
-                let mut keep = None;
-                if !cut.contains(&c.object()) {
-                    let mut t = tree.clone();
-                    t.apply(c);
-                    keep = Some((cut.clone(), t));
-                }
-                let mut cut = cut;
-                if !cut.contains(&c.object()) { cut.push(c.object()); }
-                keep.into_iter().chain([(cut, tree)])
-            }).collect();
-        }
-        let mut all: Vec<Dir> = kept.into_iter().map(|(_, durable)| Dir { durable, pending: vec![] }.tidy()).collect();
-        all.sort();
-        all.dedup();
-        NonEmpty(all.remove(0), all)
-    }
-    /// "another program may create, change or remove any entry at any moment" (w05:42), cut to one foreign value.
-    fn others(w: &Dir) -> Vec<Dir> {
-        let names = ["dst", "tmp"].map(crate::kernel::name);
-        names.iter().flat_map(|n| {
-            let write = <ModelDir as tauten::Capability>::sem(w, &Request::Write { dir: tauten::Slot::Store, name: n.clone(), bytes: Bytes(b"zz".to_vec()) }).0.0;
-            let gone = w.seen().entries.contains_key(n).then(|| w.with(&[Change::Unlink(n.clone())]));
-            std::iter::once(write).chain(gone)
-        }).collect()
-    }
-    fn read(_: &Sandbox) -> Dir { todo!() }
-    fn write(_: &Sandbox, _: &Dir) { todo!() }
-    const LEAVES_OUT: &'static [&'static str] = &["permissions", "links", "sub-directories", "sizes", "space"];
+    let mut all: Vec<Dir> = kept.into_iter().map(|(_, durable)| Dir { durable, pending: vec![] }.tidy()).collect();
+    all.sort();
+    all.dedup();
+    all
+}
+
+/// Another program may create, change or remove either entry at any moment; cut to one foreign value.
+pub fn others(w: &Dir) -> Vec<Dir> {
+    [DST, TMP].iter().flat_map(|n| {
+        let write = sem(w, &Request::Write { name: n, bytes: b"zz".to_vec() }).remove(0).0;
+        let gone = w.seen().entries.contains_key(n).then(|| w.with(&[Change::Unlink(n)]));
+        std::iter::once(write).chain(gone)
+    }).collect()
 }
