@@ -38,6 +38,8 @@ Instead, $\mathcal{A}$ (Alloy 6 model) and $\mathcal{R}$ (Ring-0 + Ring-2 Rust o
 - `receipt.json["sigs"]` enumerates **every resolved `sig` and `enum` atom** across all `open` modules, including `"cardinality"`, `"fields"`, `"arity"`, `"type"`, and `"var": true` for Electrum temporal relations.
 - `receipt.json["commands"][cmd]` records `"type"` (`"run"` / `"check"`), `"expects"` (`0` / `1`), `"scopes"`, and `"solution"[k]["instances"][0..T]` — exact step-by-step atom and relation valuations across Electrum time steps `0..T`.
 
+To run it on a shared machine, use [`tools/alloy-referee/alloy-capped`](../../tools/alloy-referee/README.md#running-alloy-on-a-shared-machine) in place of `alloy`.
+
 Consequently, Tauten needs **zero custom Java forks and zero full-Alloy grammar parsers**:
 - During fast `cargo tauten check` (`< 2 s`, no JVM), Tauten validates `.als` SHA-256 digests against committed `tauten-alloy.lock` and checks structural bijection in Lean-proved `tauten-analyzer-kernel`.
 - During `cargo tauten alloy`, Tauten invokes the pinned `alloy-6.2.0.jar` with `-t json` and deserializes `receipt.json` directly via `serde_json`.

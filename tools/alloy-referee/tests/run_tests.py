@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Tests for alloy-referee: the clause splitter, then toy models with a known verdict.
+"""Tests for alloy-referee: the splitter, alloy-capped and the tmpfs check (no Alloy needed),
+then toy models with a known verdict.
 
 Usage: run_tests.py [--alloy PATH] [--out DIR] [--only NAME] [--no-alloy]
 
+Outputs go to a temporary directory under $TMPDIR, or under tests/out when it is not set.
 Runs one Alloy process at a time.  Exits 0 when every expectation holds, 1 otherwise.
 """
 import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -82,6 +85,111 @@ def test_splitter():
             failures.append(f"splitter: no parse error for {bad!r}")
         except referee.ParseError:
             pass
+
+
+# ---------------------------------------------------------------- alloy-capped (stub Alloy)
+
+CAPPED = os.path.join(ROOT, "alloy-capped")
+STUB = """#!/bin/sh
+case ${1-} in
+  args) shift; printf '<%s>' "$@"; echo err >&2; exit 37 ;;
+  cat) cat ;;
+  die) kill -KILL $$ ;;
+  cgroup) p=$(sed -n 's/^0:://p' /proc/self/cgroup); cat "/sys/fs/cgroup${p%/*}/memory.max" \\
+          "/sys/fs/cgroup${p%/*}/cpu.max"; nice ;;
+  hog) exec python3 -c 'b = [bytearray(1 << 20) for _ in range(400)]' ;;
+  version) echo stub ;;
+  *) echo "$@" >>"$0.log"; exit 1 ;;
+esac
+"""
+WARNING = "alloy-capped: warning: no systemd user slice; the memory cap is not in force\n"
+
+
+def script(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+    os.chmod(path, 0o755)
+    return path
+
+
+def capped(*args, exe=CAPPED, stdin="", **env):
+    full = {k: v for k, v in os.environ.items() if not k.startswith("ALLOY")}
+    full.update(env)
+    p = subprocess.run([exe, *args], capture_output=True, text=True, input=stdin, env=full, timeout=120)
+    return p.returncode, p.stdout, p.stderr
+
+
+def test_capped(out):
+    stub = script(os.path.join(out, "real", "alloy"), STUB)
+    nosystemd = os.path.join(out, "nosystemd")
+    for name in ("systemctl", "systemd-run"):
+        script(os.path.join(nosystemd, name), "#!/bin/sh\nexit 1\n")
+    nosystemd += os.pathsep + os.environ["PATH"]
+    args = ["args", "a b", "", "*", "$HOME", "${HOME}", "run$1", "$$", "%h", "x\ny", "--flag"]
+    echoed = "".join(f"<{a}>" for a in args[1:])
+
+    # without systemd: runs, one warning; strict: does not run
+    fallback = {"ALLOY_BIN": stub, "PATH": nosystemd}
+    expect("fallback", "arguments and status", capped(*args, **fallback), (37, echoed, WARNING + "err\n"))
+    expect("fallback", "stdin", capped("cat", stdin="in", **fallback), (0, "in", WARNING))
+    expect("fallback", "signal", capped("die", **fallback)[0], -signal.SIGKILL)
+    code, so, se = capped(*args, ALLOY_CAPPED_STRICT="1", **fallback)
+    expect("strict", "fails without running", (code, so, "ALLOY_CAPPED_STRICT" in se), (1, "", True))
+
+    # recursion: installed on PATH as `alloy`, named by ALLOY_BIN, or copied
+    link = os.path.join(out, "link", "alloy")
+    os.makedirs(os.path.dirname(link))
+    os.symlink(CAPPED, link)
+    path = os.pathsep.join([os.path.dirname(link), os.path.dirname(stub), nosystemd])
+    expect("recursion", "skips itself on PATH", capped(*args, exe=link, PATH=path), (37, echoed, WARNING + "err\n"))
+    expect("recursion", "ALLOY_BIN is the wrapper", capped("args", ALLOY_BIN=link)[:2], (126, ""))
+    with open(CAPPED) as f:
+        copy = script(os.path.join(out, "copy", "alloy"), f.read())
+    expect("recursion", "a copy", capped("args", ALLOY_BIN=copy, PATH=nosystemd)[:2], (126, ""))
+    expect("wrapper", "no Alloy", capped("args", ALLOY_BIN="no-such-alloy")[:2], (127, ""))
+    for name, bad in (("ALLOY_MEM_MAX", ("0", "1.5G", "lots", "G")), ("ALLOY_CPU_QUOTA", ("0%", "400", "%"))):
+        for value in bad:
+            expect("wrapper", f"{name}={value}", capped("args", **{"ALLOY_BIN": stub, name: value})[:2], (2, ""))
+
+    # with systemd: silent, capped, and the kernel kills a run above the cap
+    slice_ = f"alloytest{os.getpid()}.slice"
+    real = {"ALLOY_BIN": stub, "ALLOY_SLICE": slice_, "ALLOY_MEM_MAX": "128M", "ALLOY_CPU_QUOTA": "100%"}
+    try:
+        if capped("version", ALLOY_CAPPED_STRICT="1", **real)[0] != 0:
+            return "ok; cgroup cases skipped (no systemd user slice here)"
+        expect("cgroup", "arguments and status", capped(*args, **real), (37, echoed, "err\n"))
+        expect("cgroup", "stdin", capped("cat", stdin="in", **real), (0, "in", ""))
+        expect("cgroup", "limits and niceness", capped("cgroup", **real),
+               (0, f"{128 << 20}\n100000 100000\n19\n", ""))
+        expect("cgroup", "killed above the cap", capped("hog", **real)[0], -signal.SIGKILL)
+    finally:
+        if shutil.which("systemctl"):
+            for verb in ("stop", "revert"):
+                subprocess.run(["systemctl", "--user", verb, slice_], capture_output=True)
+    return "ok"
+
+
+# ---------------------------------------------------------------- output on tmpfs (stub Alloy)
+
+
+def test_tmpfs(out):
+    expect("tmpfs", "test directory is on disk", referee.ram_mount(out), None)
+    shm = "/dev/shm"
+    if not (os.access(shm, os.W_OK) and referee.ram_mount(shm)):
+        return "skipped (no RAM-backed /dev/shm here)"
+    stub = script(os.path.join(out, "tmpfs", "alloy"), STUB)
+    with tempfile.TemporaryDirectory(dir=shm) as d:
+        target = os.path.join(d, "out")
+        cmd = [sys.executable, os.path.join(ROOT, "referee.py"), os.path.join(MODELS, "restate_single.als"),
+               "--out", target, "--alloy", stub]
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        expect("tmpfs", "refused", (p.returncode, p.stdout), (2, ""))
+        expect("tmpfs", "names the mount", referee.ram_mount(shm) in p.stderr, True)
+        expect("tmpfs", "nothing written", (os.path.exists(target), os.path.exists(stub + ".log")), (False, False))
+        subprocess.run(cmd + ["--allow-tmpfs"], capture_output=True, text=True)
+        expect("tmpfs", "--allow-tmpfs runs Alloy", os.path.exists(stub + ".log"), True)
+    return "ok"
 
 
 # ---------------------------------------------------------------- toy models (Alloy)
@@ -270,46 +378,62 @@ CASES = [
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--alloy", help="Alloy CLI; default $ALLOY, then `alloy` on PATH")
+    ap.add_argument("--alloy", help="Alloy CLI; default as in referee.py")
     ap.add_argument("--out", help="keep outputs in this directory (default: a temporary one)")
     ap.add_argument("--only", help="run only the case with this name")
-    ap.add_argument("--no-alloy", action="store_true", help="run only the splitter tests")
+    ap.add_argument("--no-alloy", action="store_true", help="run only the tests that need no Alloy")
     args = ap.parse_args()
-    test_splitter()
-    print(f"splitter: {'FAIL' if failures else 'ok'}", flush=True)
-    if not args.no_alloy:
-        out = os.path.abspath(args.out) if args.out else tempfile.mkdtemp(prefix="alloy-referee-tests-")
-        try:
-            for name, model, extra, allow, check in CASES:
-                if args.only and args.only != name:
-                    continue
-                d = os.path.join(out, name if name == "timeout" else model[:-4])
-                os.makedirs(d, exist_ok=True)
-                cmd = [sys.executable, os.path.join(ROOT, "referee.py"), os.path.join(MODELS, model), "--out", d,
-                       "--jobs", "1", "--heap-gb", "1", "--quiet"]
-                cmd += [] if "--timeout" in extra else ["--timeout", "900"]
-                cmd += extra + (["--alloy", args.alloy] if args.alloy else [])
-                if allow is not None:
-                    with open(os.path.join(d, "allow.json"), "w") as f:
-                        json.dump(allow, f)
-                    cmd += ["--allow", os.path.join(d, "allow.json")]
-                rep_path = os.path.join(d, "report.json")
-                if os.path.exists(rep_path):
-                    os.remove(rep_path)
-                before = len(failures)
-                p = subprocess.run(cmd, capture_output=True, text=True)
-                rep = None
-                if os.path.exists(rep_path):
-                    with open(rep_path) as f:
-                        rep = json.load(f)
-                try:
-                    check(p.returncode, rep)
-                except Exception as e:  # a missing report or key is a failure, not a crash
-                    failures.append(f"{name}: {type(e).__name__}: {e}; exit {p.returncode}; {p.stderr.strip()[-300:]}")
-                print(f"{name}: {'FAIL' if len(failures) > before else 'ok'}", flush=True)
-        finally:
-            if not args.out:
-                shutil.rmtree(out, ignore_errors=True)
+    base = os.environ.get("TMPDIR") or os.path.join(HERE, "out")
+    if args.out:
+        out = os.path.abspath(args.out)
+        os.makedirs(out, exist_ok=True)
+    else:
+        os.makedirs(base, exist_ok=True)
+        out = tempfile.mkdtemp(prefix="alloy-referee-tests-", dir=base)
+    try:
+        ram = referee.ram_mount(out)
+        if ram:
+            print(f"{out} is on {ram}; set TMPDIR or --out to a directory on disk", file=sys.stderr)
+            return 1
+        test_splitter()
+        print(f"splitter: {'FAIL' if failures else 'ok'}", flush=True)
+        for name, test in (("alloy-capped", test_capped), ("tmpfs", test_tmpfs)):
+            if args.only and args.only != name:
+                continue
+            before = len(failures)
+            with tempfile.TemporaryDirectory(dir=out) as d:
+                note = test(d)
+            print(f"{name}: {'FAIL' if len(failures) > before else note}", flush=True)
+        for name, model, extra, allow, check in [] if args.no_alloy else CASES:
+            if args.only and args.only != name:
+                continue
+            d = os.path.join(out, name if name == "timeout" else model[:-4])
+            os.makedirs(d, exist_ok=True)
+            cmd = [sys.executable, os.path.join(ROOT, "referee.py"), os.path.join(MODELS, model), "--out", d,
+                   "--jobs", "1", "--heap-gb", "1", "--quiet"]
+            cmd += [] if "--timeout" in extra else ["--timeout", "900"]
+            cmd += extra + (["--alloy", args.alloy] if args.alloy else [])
+            if allow is not None:
+                with open(os.path.join(d, "allow.json"), "w") as f:
+                    json.dump(allow, f)
+                cmd += ["--allow", os.path.join(d, "allow.json")]
+            rep_path = os.path.join(d, "report.json")
+            if os.path.exists(rep_path):
+                os.remove(rep_path)
+            before = len(failures)
+            p = subprocess.run(cmd, capture_output=True, text=True)
+            rep = None
+            if os.path.exists(rep_path):
+                with open(rep_path) as f:
+                    rep = json.load(f)
+            try:
+                check(p.returncode, rep)
+            except Exception as e:  # a missing report or key is a failure, not a crash
+                failures.append(f"{name}: {type(e).__name__}: {e}; exit {p.returncode}; {p.stderr.strip()[-300:]}")
+            print(f"{name}: {'FAIL' if len(failures) > before else 'ok'}", flush=True)
+    finally:
+        if not args.out:
+            shutil.rmtree(out, ignore_errors=True)
     for f in failures:
         print("FAIL " + f)
     print(f"{len(failures)} failure(s)")

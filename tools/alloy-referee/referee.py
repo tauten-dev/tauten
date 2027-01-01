@@ -597,6 +597,38 @@ class Model:
         return out
 
 
+# --------------------------------------------------------------------------- environment
+
+CAPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "alloy-capped")
+
+
+def find_alloy(arg):
+    """(path, where it came from) of the Alloy CLI, or (None, '')."""
+    if arg:
+        return arg, "--alloy"
+    if os.environ.get("ALLOY"):
+        return os.environ["ALLOY"], "$ALLOY"
+    if os.access(CAPPED, os.X_OK):
+        return CAPPED, "next to referee.py"
+    found = shutil.which("alloy")
+    return (found, "PATH") if found else (None, "")
+
+
+def ram_mount(path):
+    """'MOUNT (TYPE)' if path is on a RAM-backed filesystem, else None (also without /proc/mounts)."""
+    path, best, kind = os.path.realpath(path), "", ""
+    try:
+        with open("/proc/mounts") as f:
+            mounts = [line.split()[1:3] for line in f]
+    except OSError:
+        return None
+    for mnt, fs in mounts:
+        mnt = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), mnt)
+        if (path == mnt or path.startswith(mnt.rstrip("/") + "/")) and len(mnt) >= len(best):
+            best, kind = mnt, fs  # the longest mount point; of equal ones the last mounted
+    return f"{best} ({kind})" if kind in ("tmpfs", "ramfs") else None
+
+
 # --------------------------------------------------------------------------- runner
 
 COMPILE_RE = re.compile(r"((?:Syntax|Type) error[^\n]*\n\s*[^\n]*)")
@@ -614,7 +646,7 @@ class Runner:
     variable, so the watchdog is the limit that always holds (where /proc exists).
     """
 
-    def __init__(self, alloy, outdir, timeout, prefix, heap_gb, log):
+    def __init__(self, alloy, origin, outdir, timeout, prefix, heap_gb, log):
         self.alloy, self.timeout, self.log = alloy, timeout, log
         self.dir = os.path.join(outdir, "mutants", prefix) if prefix else os.path.join(outdir, "mutants")
         os.makedirs(self.dir, exist_ok=True)
@@ -635,9 +667,19 @@ class Runner:
         self.rss_limit = int((heap_gb + 1) * 2 ** 30)
         try:
             out = subprocess.run([alloy, "version"], capture_output=True, text=True, timeout=600, env=self.env)
-            self.salt = out.stdout.strip().splitlines()[0]
-        except (OSError, subprocess.SubprocessError, IndexError) as e:
+        except (OSError, subprocess.SubprocessError) as e:
             raise ToolError(f"cannot run Alloy at {alloy!r}: {e}")
+        if not out.stdout.strip():
+            raise ToolError(f"cannot run Alloy at {alloy!r}: no version printed, exit {out.returncode}; "
+                            + out.stderr.strip()[-300:])
+        self.salt = out.stdout.strip().splitlines()[0]
+        if os.path.basename(os.path.realpath(alloy)) != "alloy-capped":
+            cap = "not run through alloy-capped, so no cgroup cap is set here"
+        elif "cap is not in force" in out.stderr:
+            cap = "WARNING: the cgroup memory cap is not in force (no systemd user slice)"
+        else:
+            cap = "cgroup cap in force"
+        log(f"Alloy: {alloy} ({origin}); {cap}")
         xmx = "Picked up JAVA_TOOL_OPTIONS" in out.stderr + out.stdout
         watch = os.path.exists(f"/proc/{os.getpid()}/statm")
         log(("JVM heap limited to %gg through JAVA_TOOL_OPTIONS" % heap_gb if xmx else
@@ -1413,7 +1455,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("model")
     ap.add_argument("--out", required=True, help="output directory (report.json, report.md, mutants/, cache.jsonl)")
-    ap.add_argument("--alloy", help="Alloy CLI; default $ALLOY, then `alloy` on PATH")
+    ap.add_argument("--allow-tmpfs", action="store_true", help="accept an --out on a RAM-backed filesystem")
+    ap.add_argument("--alloy", help="Alloy CLI; default $ALLOY, then alloy-capped next to this file, then PATH")
     ap.add_argument("--jobs", type=int, default=1, help="parallel Alloy processes (default 1)")
     ap.add_argument("--force", action="store_true", help="allow --jobs above half the cores")
     ap.add_argument("--heap-gb", type=float, default=3, help="JVM heap limit per Alloy process (default 3)")
@@ -1444,7 +1487,11 @@ def main(argv=None):
                 + ("; WARNING: the machine is overloaded, expect slow runs and timeouts" if load > cores else ""))
         except OSError:
             pass
-        alloy = args.alloy or os.environ.get("ALLOY") or shutil.which("alloy")
+        ram = None if args.allow_tmpfs else ram_mount(args.out)
+        if ram:
+            raise ToolError(f"--out {args.out} is on {ram}, which is held in memory; use a directory on disk "
+                            "or pass --allow-tmpfs")
+        alloy, origin = find_alloy(args.alloy)
         if not alloy:
             raise ToolError("no Alloy CLI: pass --alloy, set $ALLOY or put `alloy` on PATH")
         try:
@@ -1462,7 +1509,7 @@ def main(argv=None):
         src_root = os.path.abspath(os.path.dirname(args.model))
         for _ in [p for p in prefix.split("/") if p]:
             src_root = os.path.dirname(src_root)
-        runner = Runner(alloy, args.out, args.timeout, prefix, args.heap_gb, log)
+        runner = Runner(alloy, origin, args.out, args.timeout, prefix, args.heap_gb, log)
         copy_opens(text, src_root, os.path.join(args.out, "mutants"), set())
         log(f"{len(m.cmds)} commands, {len(m.clauses)} clauses in {len(m.bodies)} blocks")
         code, rep = Referee(m, args, runner, args.model, allow).run()

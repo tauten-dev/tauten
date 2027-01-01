@@ -19,13 +19,61 @@ python3 referee.py MODEL.als --out DIR
         [--alloy PATH] [--jobs N] [--force] [--heap-gb G] [--timeout SECS]
         [--only-assert NAME] [--only-clause REGEX]
         [--skip-core] [--skip-kill] [--skip-conjuncts] [--skip-selfcheck]
-        [--max-core N] [--allow FILE] [--quiet]
-python3 tests/run_tests.py [--alloy PATH]
+        [--max-core N] [--allow FILE] [--allow-tmpfs] [--quiet]
+python3 tests/run_tests.py [--alloy PATH] [--no-alloy]
 ```
 
-The Alloy binary is `--alloy`, then `$ALLOY`, then `alloy` on `PATH`. Everything is written
-under `DIR`: `report.json`, `report.md`, `cache.jsonl` and `mutants/`. Nothing is written
-next to the model.
+The Alloy binary is `--alloy`, then `$ALLOY`, then `alloy-capped` next to `referee.py`, then
+`alloy` on `PATH`; the start-up log names the choice and says whether a cgroup cap is in
+force. Everything is written under `DIR`: `report.json`, `report.md`, `cache.jsonl` and
+`mutants/`. Nothing is written next to the model. `DIR` must be on disk: a `tmpfs` or
+`ramfs` mount is refused (exit 2) unless `--allow-tmpfs` is given.
+
+## Running Alloy on a shared machine
+
+Use `tools/alloy-referee/alloy-capped` for every Alloy invocation, not only through the
+referee. It takes the arguments of `alloy` and passes the streams and the exit status
+through:
+
+```
+tools/alloy-referee/alloy-capped exec -f -t none -o DIR MODEL.als
+```
+
+It runs Alloy under `nice -n 19` and `ionice -c3` in a systemd user slice. All runs in the
+slice share one set of caps, however many are started and by whom:
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `ALLOY_MEM_MAX` | memory for all runs together, e.g. `8G` (no swap) | a quarter of RAM, at most `12G` |
+| `ALLOY_CPU_QUOTA` | CPU for all runs together; `100%` is one core | a quarter of the cores |
+| `ALLOY_SLICE` | slice name | `alloy-capped.slice` |
+| `ALLOY_BIN` | the real Alloy CLI | the first other `alloy` on `PATH` |
+| `ALLOY_CAPPED_STRICT` | `1`: fail when the memory cap cannot be set | unset |
+
+Each start sets the caps of the slice again, so the last caller's values apply to every run
+in it. Lowering `ALLOY_MEM_MAX` while others run can kill their runs; use the defaults
+unless you are alone on the machine.
+
+- **Why a cgroup.** Many Alloy processes at once exhaust memory, not CPU, and `nice` does
+  not limit memory. The Alloy 6.2 native launcher ignores `-Xmx` in `JAVA_TOOL_OPTIONS`,
+  and a limit per process does not bound their number.
+- **At most two Alloy processes per agent.** The cap protects the machine, not the other
+  runs in the slice: when it is reached, any of them may be slowed or killed.
+- **Keep output on disk.** `/tmp` is RAM-backed on many systems. The referee writes one
+  mutant file and one Alloy output directory per clause, and refuses such a directory; with
+  direct runs, choose `-o` yourself. Alloy also unpacks its solvers into the system
+  temporary directory (about 16 MB per process, whatever `TMPDIR` says) and leaves them
+  there when it is killed: delete stale `alloy-*` entries after killed runs.
+- **Recognising a capped kill.** Close to the cap the kernel first slows all runs in the
+  slice, then kills one with SIGKILL. A direct run ends with status 137 and an incomplete or missing
+  `receipt.json`; that is no result, neither SAT nor UNSAT. The referee reports the command
+  as inconclusive (`aborted`, or `timeout` if it was slowed past its limit) and exits 3; it
+  never counts it as a pass or a killed mutant. Rerun it with fewer processes, a smaller
+  scope or a larger cap.
+- **CI, containers, macOS.** Without a systemd user manager the wrapper prints one warning
+  line on stderr and runs Alloy with `nice`/`ionice` only. The result is as valid as any
+  other; only the memory cap is missing, so the job's own container limit has to bound it.
+  Set `ALLOY_CAPPED_STRICT=1` where an uncapped run is not acceptable.
 
 ## What is measured
 
@@ -169,14 +217,14 @@ The report is rewritten after each phase, in this order: base, no-facts, self-ch
 conjunct base/no-facts, paragraph-level core, kill matrix, clause-level core, redundancy
 of dead core clauses, conjunct cores.
 
-Alloy runs under `nice -n 10`. `--jobs` defaults to 1 and is refused above half the
+Alloy runs under `nice -n 10` (19 through `alloy-capped`). `--jobs` defaults to 1 and is refused above half the
 cores without `--force`. The 1-minute load average is printed at start.
 
 Memory: `--heap-gb G` (default 3) sets `JAVA_TOOL_OPTIONS=-Xmx<G>g` for the child, and the
 referee kills any Alloy process whose resident memory passes G + 1 GB. Some Alloy launchers
 remove `JAVA_TOOL_OPTIONS` from the environment before starting the JVM (the Alloy 6.2
-native launcher does); then `-Xmx` has no effect and the watchdog is the only limit. The
-start-up log says which case applies. The watchdog reads `/proc` and is absent elsewhere.
+native launcher does); then `-Xmx` has no effect and the watchdog is the only limit per process;
+`alloy-capped` limits all of them together. The start-up log says which case applies. The watchdog reads `/proc` and is absent elsewhere.
 
 A result counts only when the Alloy process exits normally and its `receipt.json` lists
 the command, and the progress log does not contradict it. A timeout, a kill (by the

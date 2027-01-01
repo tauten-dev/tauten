@@ -27,7 +27,10 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
   cap it at half the cores (`taskset`/`--cpus`) under `nice`, and check
   `uptime` first. Measure costs from existing CI history before running
   anything locally; one local sample is enough unless an issue says
-  otherwise (owner, 2026-12-09).
+  otherwise (owner, 2026-12-09). Run Alloy only through
+  `tools/alloy-referee/alloy-capped`, which caps the memory and CPU of all
+  Alloy runs together, and keep its output off `/tmp`
+  ([how and why](tools/alloy-referee/README.md#running-alloy-on-a-shared-machine)).
 - Adopter repositories (Strop, Gripsack) are under heavy development: do
   not open pull requests there. Rehearse in a disposable copy and file an
   issue in that project's tracker, labelled `tauten`, with the finding or
