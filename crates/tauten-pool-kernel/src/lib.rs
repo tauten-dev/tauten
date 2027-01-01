@@ -1,5 +1,6 @@
 //! Pure `no_std` + `alloc` generational slot-table kernel for
-//! `tauten::pool::Pool<T>` (`#216`, Sovel `A05`/`A06`/`A07`).
+//! `tauten::pool::Pool<T>` (`#216`, Sovel `A05`/`A06`/`A07`), and the decision
+//! whether `tauten::stamped::StateCell` accepts a stamp (`#273`).
 //!
 //! Extracted with Charon + Aeneas and proved in `proofs/V2Proofs/Pool.lean`:
 //! - Non-wrapping `u64` generation counters: once a slot reaches `u64::MAX`,
@@ -8,6 +9,9 @@
 //!   handle (`is_live` becomes `false`).
 //! - Disjoint pair check (`valid_pair`): returns `true` iff both handles are
 //!   currently live AND refer to distinct slot indices (`A05` for `edit_pair`).
+//!
+//! and in `proofs/V2Proofs/Stamp.lean`:
+//! - `stamp_verify` accepts a stamp iff both its cell and its revision match.
 
 #![no_std]
 
@@ -133,6 +137,18 @@ pub fn valid_pair(slots: &[SlotMeta], a: RawHandle, b: RawHandle) -> bool {
     is_live(slots, a) && is_live(slots, b)
 }
 
+/// Whether a cell with identity `expected_cell`, now at `expected_rev`, accepts
+/// a stamp that the cell `stamp_cell` issued at `stamp_rev`.
+#[must_use]
+pub const fn stamp_verify(
+    expected_cell: u64,
+    expected_rev: u64,
+    stamp_cell: u64,
+    stamp_rev: u64,
+) -> bool {
+    expected_cell == stamp_cell && expected_rev == stamp_rev
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,5 +200,14 @@ mod tests {
         assert!(!valid_pair(&slots, a, a));
         assert!(free_slot(&mut slots, b));
         assert!(!valid_pair(&slots, a, b));
+    }
+
+    #[test]
+    fn stamp_needs_the_same_cell_and_revision() {
+        assert!(stamp_verify(1, 7, 1, 7));
+        assert!(!stamp_verify(1, 7, 2, 7));
+        assert!(!stamp_verify(1, 7, 1, 6));
+        assert!(!stamp_verify(1, 7, 1, 8));
+        assert!(!stamp_verify(1, 7, 7, 1));
     }
 }

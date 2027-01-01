@@ -1,5 +1,7 @@
 //! Integration tests for tauten v2 library primitives (`#215`, `#216`, `#13`).
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use tauten::stamped::{Rev, StaleStamp, StateCell};
 use tauten::{Marked, ensures, refined, requires};
 
@@ -41,7 +43,7 @@ fn returns_impl_trait(x: u32) -> impl core::fmt::Display {
     x
 }
 
-#[derive(Debug, Marked)]
+#[derive(Debug, Clone, Marked)]
 struct Account {
     balance: u64,
     revision: Rev,
@@ -128,6 +130,165 @@ fn derive_marked_and_state_cell_reject_stale_stamps() {
         }
     );
     assert_eq!(cell.read().balance, 60);
+}
+
+const fn account(balance: u64) -> Account {
+    Account {
+        balance,
+        revision: Rev::INITIAL,
+    }
+}
+
+#[test]
+fn a_stamp_is_refused_by_another_cell_at_the_same_revision() {
+    let alice = StateCell::new(account(100));
+    let mut bob = StateCell::new(account(5));
+    assert_eq!(alice.revision(), bob.revision());
+
+    // Bob's cell refuses Alice's stamp, whether or not it has issued one itself.
+    let from_alice = alice.stamp(|a| a.balance);
+    assert!(
+        bob.commit(from_alice.clone(), |b, seen| b.balance = seen)
+            .is_err()
+    );
+    let from_bob = bob.stamp(|b| b.balance);
+    let err = bob
+        .commit(from_alice.clone(), |b, seen| b.balance = seen)
+        .unwrap_err();
+    assert_eq!(err.expected, err.actual);
+    assert!(err.to_string().contains("another cell"), "{err}");
+    assert_eq!(bob.read().balance, 5);
+    assert_eq!(bob.revision(), Rev::INITIAL);
+
+    // Each cell accepts its own, also after it moved.
+    let mut moved = Box::new(alice);
+    assert!(
+        moved
+            .commit(from_alice, |a, seen| a.balance = seen - 1)
+            .is_ok()
+    );
+    assert!(bob.commit(from_bob, |b, seen| b.balance = seen + 1).is_ok());
+    assert_eq!((moved.read().balance, bob.read().balance), (99, 6));
+}
+
+#[test]
+fn a_clone_of_a_cell_is_another_cell() {
+    let mut cell = StateCell::new(account(100));
+    let before = cell.stamp(|a| a.balance);
+    let mut copy = cell.clone();
+    let of_copy = copy.stamp(|a| a.balance);
+
+    // One observation cannot be spent twice, once on each copy.
+    assert!(copy.commit(before.clone(), |a, _| a.balance = 0).is_err());
+    assert!(cell.commit(of_copy.clone(), |a, _| a.balance = 0).is_err());
+    assert!(cell.commit(before, |a, _| a.balance = 1).is_ok());
+    assert!(copy.commit(of_copy, |a, _| a.balance = 2).is_ok());
+}
+
+#[test]
+fn each_use_of_a_constant_cell_is_another_cell() {
+    const EMPTY: StateCell<Account> = StateCell::new(account(0));
+    let first = EMPTY;
+    let mut second = EMPTY;
+    let stamp = first.stamp(|a| a.balance);
+    assert!(second.commit(stamp, |a, _| a.balance = 1).is_err());
+}
+
+/// `#335`: what a mutation leaves behind does not decide whether stamps are stale.
+#[test]
+fn a_stamp_is_refused_after_an_older_state_is_put_back() {
+    let mut cell = StateCell::new(account(100));
+    let saved = cell.read().clone();
+    cell.mutate(|a| a.balance = 50);
+    let stamp = cell.stamp(|a| a.balance);
+    cell.mutate(|a| *a = saved);
+    assert_eq!(cell.revision(), stamp.revision());
+    let err = cell.commit(stamp, |a, seen| a.balance = seen).unwrap_err();
+    assert!(err.to_string().contains("replaced"), "{err}");
+    assert_eq!(cell.read().balance, 100);
+}
+
+#[test]
+fn a_stamp_is_refused_after_the_state_is_rebuilt_from_the_initial_revision() {
+    let mut cell = StateCell::new(account(100));
+    cell.mutate(|a| *a = account(50));
+    let stamp = cell.stamp(|a| a.balance);
+    cell.mutate(|a| *a = account(7));
+    assert_eq!(cell.revision(), stamp.revision());
+    assert!(cell.commit(stamp, |a, seen| a.balance = seen).is_err());
+}
+
+#[test]
+fn stamps_are_refused_after_two_cells_swap_their_states() {
+    let mut alice = StateCell::new(account(1));
+    let mut bob = StateCell::new(account(2));
+    alice.mutate(|_| ());
+    let (of_alice, of_bob) = (alice.stamp(|a| a.balance), bob.stamp(|b| b.balance));
+    alice.mutate(|a| bob.mutate(|b| std::mem::swap(a, b)));
+    assert_eq!(alice.revision(), of_alice.revision());
+    for stamp in [of_alice, of_bob] {
+        assert!(alice.commit(stamp.clone(), |_, _| ()).is_err());
+        assert!(bob.commit(stamp, |_, _| ()).is_err());
+    }
+}
+
+#[test]
+fn a_stamp_is_refused_after_a_mutation_that_unwinds() {
+    let mut cell = StateCell::new(account(100));
+    let stamp = cell.stamp(|a| a.balance);
+    let unwound = catch_unwind(AssertUnwindSafe(|| {
+        cell.mutate(|a| {
+            a.balance = 0;
+            panic!("half way")
+        })
+    }));
+    assert!(unwound.is_err());
+    assert_eq!(cell.revision(), stamp.revision());
+    assert!(cell.commit(stamp, |a, seen| a.balance = seen).is_err());
+    assert_eq!(cell.read().balance, 0);
+}
+
+#[test]
+fn a_commit_that_unwinds_cannot_be_replayed() {
+    let mut cell = StateCell::new(account(100));
+    let stamp = cell.stamp(|a| a.balance);
+    let unwound = catch_unwind(AssertUnwindSafe(|| {
+        cell.commit(stamp.clone(), |a, _| {
+            a.balance -= 1;
+            panic!("half way")
+        })
+    }));
+    assert!(unwound.is_err());
+    assert!(cell.commit(stamp, |a, _| a.balance -= 1).is_err());
+    assert_eq!(cell.read().balance, 99);
+
+    // The cell itself goes on.
+    let stamp = cell.stamp(|a| a.balance);
+    assert!(cell.commit(stamp, |a, seen| a.balance = seen - 1).is_ok());
+}
+
+/// A cell keeps its identity while nothing changes it.
+#[test]
+fn a_refused_stamp_leaves_the_others_valid() {
+    let other = StateCell::new(account(1));
+    let mut cell = StateCell::new(account(100));
+    let stamp = cell.stamp(|a| a.balance);
+    assert!(cell.commit(other.stamp(|_| ()), |_, ()| ()).is_err());
+    assert_eq!(cell.stamp(|a| a.balance), stamp);
+    assert!(cell.commit(stamp, |_, _| ()).is_ok());
+}
+
+/// Snapshot tests print cells and stamps.
+#[test]
+fn debug_output_does_not_depend_on_other_cells() {
+    let (one, two) = (StateCell::new(account(1)), StateCell::new(account(1)));
+    let unused = format!("{one:?}");
+    assert_eq!(
+        format!("{:?}", one.stamp(|a| a.balance)),
+        format!("{:?}", two.stamp(|a| a.balance))
+    );
+    assert_eq!(format!("{one:?}"), unused);
+    assert!(unused.contains("balance: 1"), "{unused}");
 }
 
 #[ensures(result <= limit)]
