@@ -27,8 +27,12 @@ deferred row: no check.
 2. **Choose the tool** by the objective's stated form. The tool ships and cases can be generated: a
    test on the binary. Outside actors moving in any order, or reachable states: a small Alloy model,
    then replay. Combinations too many to run: a model that lists the pairs, then replay. Arithmetic:
-   property tests. Real threads: loom or an injected-fault fake. One check per objective.
-3. **Write it** from the packet alone.
+   property tests. Real threads: loom or an injected-fault fake. One check per objective,
+   with one tool per outcome as the packet assigns it. The report gives Tool and Bound per outcome.
+3. **Write it** from the packet alone. For a model, the report says which came first. *Model first*:
+   no verb of the tool that changes the world is run before the model's first run is saved; the
+   coordinator hands over the binaries on receipt of that run. *Probes first*: the tool is explored,
+   then a model describes what was found. Both are allowed. Only the first is evidence about models.
 4. **Measure a model** with the referee (below). Report its numbers and flags as printed.
 5. **Replay** every counterexample on the binary, in temporary directories and on throwaway
    processes: `reproduced`, `not reproduced: <why>` or `not yet run`. File an issue for each
@@ -63,3 +67,6 @@ that no flag was found, not that the asserts test anything.
 - Write "verified", "proved", "holds", "sound" or "complete". Write "no counterexample found up to
   <bound>".
 - Say something about the shipped tool from the model alone.
+- Call a check model-first when a probe ran before the model's first saved run.
+- Add asserts to a model so that the referee has something to measure. When every honest assert has a
+  counterexample, the Referee section reads "nothing measured: all N asserts fail".

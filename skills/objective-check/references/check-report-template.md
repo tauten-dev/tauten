@@ -1,11 +1,13 @@
 # Check: O2 Safety (charter v1, signed 2027-01-09)
 
 Objective: <O-id>, charter <signed vN> at <commit>
+Order:     model first (first run <time>; binaries received <time>) | probes first
 Rests on:  <each decision with the answer in force, e.g. D2=c (provisional), F1; each assumption id>
 Names:     <the verbs and entities of charter section 1 that the check mentions>
 Inputs:    <model or test path, with its SHA-256>; <binary, version, commit>; <packet date>
 
 Written by:  <agent, model>. Packet: <date; commits of the project and of the method>. Had no access to: 2b, G, I, J.
+<Tool and Bound: one line each per outcome, when the packet assigns more than one tool>
 Tool:        Alloy 6.2.0 via alloy-capped | property test on <binary> <version>
 Bound:       scope 5, 8 steps | generator <G>, 10,000 cases, seed <s>
 
@@ -19,12 +21,16 @@ Raw report: ./O2-safety/referee.json
 ## Oracles                        (tests only; per family, compared with what)
 
 ## Counterexamples
-Against: tool, document, writer's reading, or objective <id>.
-| CE | What happens, in one line | Replay on the binary | Against | Issue |
-|----|---------------------------|----------------------|---------|-------|
-| CE1 | actor A3 replaces the destination between the check and the rename | reproduced: <command>, <version> | tool | #81 |
-| CE2 | ... | not reproduced: the model allows a move the kernel does not | — | — |
-| CE3 | ... | not yet run | document | #82 |
+Against: tool, document, writer's reading, or objective <id>. First seen: `model trace` or `probe`.
+| CE | What happens, in one line | Replay on the binary | First seen | Against | Issue |
+|----|---------------------------|----------------------|------------|---------|-------|
+| CE1 | actor A3 replaces the destination between the check and the rename | reproduced: <command>, <version> | model trace | tool | #81 |
+| CE2 | ... | not reproduced: the model allows a move the kernel does not | model trace | — | — |
+| CE3 | ... | not yet run | probe | document | #82 |
+
+## Moves each counterexample needs (models only)
+| CE | Restriction under which the assert has no counterexample | Bound |
+|----|----------------------------------------------------------|-------|
 
 ## Limits (what the design allows)
 | Limit | Run, with its command | Bears on (decision row, RFC) |

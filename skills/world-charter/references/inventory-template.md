@@ -49,6 +49,13 @@ An observer that writes is marked as such (Collet's `†`).
 |----|-------------------------|------------------------|-------------|----------|
 | X1 | ... | ... | `[run]` command / `[read]` | #N |
 
+**C4. Order of reads and writes.** One row per verb that writes, in the order in which it happens.
+"By" is `name` or `handle`. Where the code does not establish whether a read is repeated before the
+write, write `not established`.
+
+| id | Verb | Reads, in order (what, by) | Repeated before the write? | Writes, in order (what, by) | Mark |
+|---|---|---|---|---|---|
+
 ## D. Composition
 
 Which verb's output is meant to go into which verb, or into a named outside tool, and where the

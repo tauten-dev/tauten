@@ -28,7 +28,7 @@ answers ([questions to the owner](flow.md#questions-to-the-owner)).
 | The writer is given | The writer is not given |
 |---|---|
 | The charter's header, section 1 (the world) and the objective's Statement and Parameter, with the owner's answers | Section 2b (why the objective is here) |
-| The inventory sections A, B, C1, D, E, F (entities, actors, verbs, pairings, refusing states, converging verbs), without the "Tried?" column of D and the "Issue" column of E | Inventory sections C3, G, I, J (disagreements, failures, strong statements, earlier verdicts) |
+| The inventory sections A, B, C1, D, E, F (entities, actors, verbs, pairings, refusing states, converging verbs), without the "Tried?" column of D and the "Issue" column of E; and, as the packet's row C2, the order of reads and writes of each verb that writes (inventory C4) | Inventory sections C3, G, I, J (disagreements, failures, strong statements, earlier verdicts) |
 | Real output formats: captured output of the binary, schemas, `--help` | The issue tracker for this objective's failures |
 | The method: [objectives.md](objectives.md), sections 3, 4, 7, 8 | Earlier models of this project |
 | [The referee README](https://github.com/tauten-dev/tauten/blob/main/tools/alloy-referee/README.md) | Any statement of what the check is expected to show |
@@ -38,6 +38,12 @@ The coordinator prepares this packet from
 afterwards the reviewer compares what the check found with inventory G. A check that finds none
 of the known open failures has told us about the check. The coordinator notes, per held-back
 failure, whether facts kept in the packet imply it; a find of an implied failure is weak evidence.
+The row C2 has this cost: "membership: not re-read" can give a failure away.
+
+**Model first or probes first.** The packet says which. In a model-first check it is sent without the
+binaries, and the coordinator hands them over when the first run of the model is saved. In a
+probes-first check the tool is explored, then a model describes what was found. Both are allowed;
+only the first is evidence about models.
 
 Honest limit: an agent with access to the repository can read what was held back. The rule
 keeps the answers out of the prompt and out of the charter section the writer works from; it
@@ -58,7 +64,25 @@ By the objective's stated form ([objectives.md](objectives.md), section 8), in t
 4. **Arithmetic, sizes, bit patterns**: property tests, or Kani for a bounded pure function.
 5. **Orderings of real threads**: loom or an injected-fault fake, not a model.
 
-One check per objective at first. No second model "for completeness".
+One check per objective at first, with one tool per outcome as the packet assigns it. No second model
+"for completeness".
+
+### One tool per outcome
+
+A parameter can name outcomes of different shapes. The packet gives each outcome its shape and its
+tool, and an objective whose outcomes have different shapes is split. The example is Collet's
+objective 4.2, "whatever the named actors do between a tool's read and its write, none of the named
+bad outcomes happens":
+
+| Outcome | Shape | Tool |
+|---|---|---|
+| The wrong process signalled | invariant with the other actors' moves written out | explore the moves of other actors between the read and the write; replay each counterexample on the binary |
+| A user's file changed | the same | the same |
+| The terminal left unusable | `no shape` in the table of [objectives.md](objectives.md), section 4. It is a claim of progress: from every state in which the terminal is changed, a signal leads to exit with the restore done | a test on a pseudo-terminal, per view and per signal. A kill that cannot be caught is a named assumption |
+| A secret stored | recognizer agreement | sampling: generated spellings on the binary, and no claim beyond the generator; beside it a rule in the code, that the store accepts only values that passed the one function that removes secrets |
+
+The statement fits only the first two. The objective is three: one on interleaving, one on
+termination, one on recognition.
 
 ## The artifact
 
@@ -86,6 +110,8 @@ the counterexample ledger to the same file; the 60 lines do not include it.
 - For every counterexample: a replay status from the fixed list `reproduced`, `not reproduced:
   <why>`, `not yet run`, and an issue number when reproduced.
 - Every change made to the model after its first run.
+- `Order: model first | probes first`, and for a model-first check the time of the first run and the
+  time the binaries were received.
 - For a test: per family under "nothing found", what the result was compared with.
 - A skipped section fails the run or is listed in the status line.
 - For a model: a `run Limit_<name>` for each thing the design as written does not prevent or cannot

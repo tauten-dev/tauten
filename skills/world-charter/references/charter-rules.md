@@ -91,6 +91,10 @@ mathematics; the expected result of the check ("expected to fail today").
 3. it protects at least one task of the brief;
 4. its parameter can be settled in at most three rows of 3a.
 
+Every outcome that the parameter names fits the form of the statement and has its actor in the actor
+parameter. Otherwise the objective is split
+([an example](../../project-flow/references/step-3-objective-checks.md#one-tool-per-outcome)).
+
 Minimality is never an objective in a charter. It is a question an RFC answers. *(proposed, not yet decided by the owner)*
 
 ### 2b. Why each objective is here
