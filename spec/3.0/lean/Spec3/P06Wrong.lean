@@ -6,11 +6,81 @@ Each is what a hurried or dishonest author could write. Each theorem gives an in
 from the specification, so the repaired specification rejects it. `admitted_by_six` shows which of them
 the six laws of the page let through even with V2 repaired.
 
-The first part is about the first repair, part B of `P06Verdict`. The second, `Spec3.Judge.Wrong`, has the same wrong
+The first part is about the first repair, which stands here with them. The second, `Spec3.Judge.Wrong`, has the same wrong
 functions and new ones against the judge of 3.0, and countermodels to an earlier form of its plan and of its laws.
 -/
 namespace Spec3.Verdict.Wrong
 open Spec3 Spec3.Verdict
+
+/-! ## The first repair of the verdict
+
+Minimums that cannot be refutations, a ranking of engines, an exact specification. It knows no plan, counts a run of
+waivers as green, and asks a record for what is only `stated`. Nothing uses it but the controls below. -/
+
+/-- A minimum: a waiver, `stated`, or held evidence. It cannot be a refutation. -/
+inductive Min where
+  | waived
+  | stated
+  | held (k : Cov) (t : Trust)
+deriving DecidableEq, Repr
+
+/-- Evidence `e` meets minimum `m`. Written out, without the executable comparison. -/
+def Meets (P : Policy) : Min → Evidence → Prop
+  | .stated, .stated | .stated, .held _ _ => True
+  | .held k t, .held k' t' => CovLe P.size k k' ∧ P.rank t.base t'.base = true ∧ t'.extra ⊆ t.extra
+  | _, _ => False
+
+/-- `sat(c, m)` of the proposal. -/
+def Sat (P : Policy) (R : List (Rec Trust)) (c : Claim) (m : Min) : Prop :=
+  (∀ w, (c, .refuted w) ∉ R) ∧ (m = .waived ∨ ∃ e, (c, e) ∈ R ∧ Meets P m e)
+
+abbrev VFn := List (Claim × Min) → List (Rec Trust) → List Err → Color
+
+/-- **The exact specification of the verdict.** -/
+def Spec (P : Policy) (v : VFn) : Prop :=
+  ∀ Ob R X, v Ob R X = .green ↔ X = [] ∧ Ob ≠ [] ∧ ∀ c m, (c, m) ∈ Ob → Sat P R c m
+
+def Min.ev : Min → Evidence
+  | .waived => .unchecked
+  | .stated => .stated
+  | .held k t => .held k t
+
+/-- The executable function: the page's, on the pointwise order. -/
+def verdictR (P : Policy) : VFn := fun Ob R X => verdict (atLeast P) (Ob.map fun o => (o.1, o.2.ev)) R X
+
+theorem meets_iff {P m e} : Meets P m e ↔
+    m ≠ .waived ∧ shown e = true ∧ atLeast P m.ev e = true := by
+  cases m <;> cases e <;> simp [Meets, shown, Min.ev, atLeast, evLe, trustLe, asmLe_iff, covLe_iff]
+
+theorem verdictR_spec (P) : Spec P (verdictR P) := by
+  intro Ob R X
+  have key : ∀ c m, sat (atLeast P) R c (Min.ev m) = true ↔ Sat P R c m := by
+    intro c m
+    rw [sat_iff, Sat]
+    refine and_congr Iff.rfl ?_
+    by_cases hw : m = .waived
+    · subst hw; simp [Min.ev]
+    · have : m.ev ≠ .unchecked := by cases m <;> simp_all [Min.ev]
+      simp [hw, this, meets_iff]
+  rw [verdictR, verdict_green_iff]
+  refine and_congr Iff.rfl (and_congr (by simp) ⟨fun h c m hm => ?_, fun h c m hm => ?_⟩)
+  · exact (key c m).1 (h c m.ev (List.mem_map.2 ⟨(c, m), hm, rfl⟩))
+  · obtain ⟨⟨c', m'⟩, hm', h'⟩ := List.mem_map.1 hm
+    simp only [Prod.mk.injEq] at h'
+    obtain ⟨rfl, rfl⟩ := h'
+    exact (key c' m').2 (h c' m' hm')
+
+/-- The specification determines the function. -/
+theorem spec_unique {P v v'} (h : Spec P v) (h' : Spec P v') : v = v' := by
+  funext Ob R X
+  have := (h Ob R X).trans (h' Ob R X).symm
+  cases h1 : v Ob R X <;> cases h2 : v' Ob R X <;> simp_all
+
+/-- So one input on which a function differs from `verdictR` rejects it. -/
+theorem not_spec {P v} (Ob R X) (h : v Ob R X ≠ verdictR P Ob R X) : ¬ Spec P v := fun hs =>
+  h (by rw [spec_unique hs (verdictR_spec P)])
+
+/-! ## Wrong functions against it -/
 
 abbrev P := labelPolicy
 

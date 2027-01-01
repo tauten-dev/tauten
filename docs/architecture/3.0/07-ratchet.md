@@ -1,12 +1,13 @@
+<!-- converted -->
 # 7 The ratchet
 
-Map: [3.0](../3.0.md). Exact definitions: [wiki page 7](../../wiki/3.0/3.0-07-Ratchet.md).
+Map: [3.0](../3.0.md). Exact definitions and statements: [wiki page 7](../../wiki/3.0/3.0-07-Ratchet.md).
 
-**Defined as.** Everything that can make green easier is an entry of one manifest, computed from the source. The build server stores the manifest of each qualified commit. A candidate is compared with its base entry by entry, by the base's tool; every looser or incomparable entry is counted and shown.
+**In short.** Everything that can make green easier is an entry of one manifest, computed from the source. The build server stores the manifest of each qualified commit. A candidate is compared with its base entry by entry, by the tool of the base. Every entry that is looser or incomparable is counted and shown.
 
 ## What 2.x has, and what failed
 
-2.x has several lock and ratchet files in the repository (effects, persisted shapes, advice, calibration), each with its own "record again" flag, and a proved shrink-only check for one of them.
+2.x has several lock and ratchet files in the repository, for effects, persisted shapes, advice and calibration. Each has its own flag to record it again. One of them has a shrink-only check in Lean.
 
 | Fault | Cause |
 |---|---|
@@ -19,51 +20,75 @@ Map: [3.0](../3.0.md). Exact definitions: [wiki page 7](../../wiki/3.0/3.0-07-Ra
 | a lowered pin of tauten | caught by nothing: the pin was not an entry |
 | 9 of 14 planted faults in the build definition qualified | the gate's definition lived in the repository it gated |
 
-Changes to the draft spine:
+## How it will be built
 
-1. **The manifest is derived, not stored in the repository.** There is nothing to record again, and nothing to corrupt.
-2. **The base is held by the build server and the comparison is run by the base's tool.** Otherwise the one who is checked supplies both the base and the comparer.
-3. **Three marks become four**: "incomparable" is its own mark, for a changed statement, pin or gate definition. Calling those "looser" would be a guess; calling them "same" is the fault.
-4. **The pin of tauten and the engines, the gate definition, the ranking of the labels, the tier budgets and the charter's sentences are entries.**
-5. **Two counts**, against the fork point and against the last release.
+The crate `tauten-ratchet` is a kernel crate. Its types and its two functions follow `spec/3.0/lean/Spec3/P07Ratchet.lean`.
 
-## Interface
+| In the Lean file | In the crate | What the Rust adds |
+|---|---|---|
+| `Key` | the key of an entry | the kind, and the subject as the compiler identifies it. A key and its entry have one kind, by type |
+| `Entry` | the value of an entry | a variant for each kind, with digests and descriptions in place of functions |
+| `Man` | the manifest | a sorted map. It is written as canonical JSON |
+| `Tight` | a comparison for each kind | it is a total match, so a new kind without a comparison does not compile |
+| `mark` | the mark | computed from two answers, and never written by hand |
+| `counted` | the count | over the keys of both maps, in one merge |
 
-```rust
-// tauten-ratchet: a kernel crate
-pub struct Manifest { pub entries: BTreeMap<EntryKey, Entry> }
-pub enum   Mark { Same, Tighter, Looser, Incomparable }
-pub struct Change { pub key: EntryKey, pub base: Option<Entry>, pub candidate: Option<Entry>, pub mark: Mark }
-pub fn compare(base: &Manifest, candidate: &Manifest) -> Vec<Change>;
-pub fn count(changes: &[Change]) -> u32;                       // looser + incomparable
-```
+**An entry about what was shown** compares coverages as the verdict does, by their descriptions. When the crate cannot tell that one contains the other, it says no, and the entry is counted. That is the safe direction.
 
-The manifest is canonical JSON with sorted keys, written to `target/tauten/manifest.json` by every run and uploaded by the build server's job after a qualified run. The job is defined on the server:
+**The entry "rest"** is the hash of all that the derivation read from the policy and from the cones of the claims, minus what has a kind of its own. The derivation takes its input through one reader that records each read. So a new field of the policy lands in the rest without anyone adding it. The result names the texts behind that entry which differ.
+
+**Names of engines.** A task names the part that an engine plays, such as "the verifier". The digest is in the pin. If tasks held digests, a new version of an engine would count once for each claim.
+
+**The seed of a sampler** is a hash of the statement, the types and the generator. It leaves out the body of the function that the law is about, and the number of draws. Page 12 has to follow. Its key for the cache still holds the body, as it must: the claim is checked again when the body changes, on the same draws.
+
+**The manifest** is written to `target/tauten/manifest.json` by every run. The job of the build server uploads it after a qualified run. The job is defined on the server:
 
 ```text
-1 check out the commit        2 fetch the base manifests (fork point, last release) from the server's store
-3 run the BASE's pinned tauten binary: `tauten compare --base … --candidate-tree .`
-4 run the candidate's pinned tauten at tier d     5 store result and manifest under the commit
-6 a release tag is accepted only for a commit with a stored green tier-d result
+1 check out the commit
+2 fetch the base manifests (fork point, last release) from the server's store
+3 run the tauten pinned by the BASE: compare the base with the candidate's tree
+4 if a pin changed: both versions derive the manifest of the candidate, and the two are compared
+5 run the candidate's pinned tauten at tier d
+6 store the result and the manifest under the commit
+7 accept a release tag only for a commit with a stored green result of tier d
 ```
 
-Persisted shapes are entries: for each type that passes a serialization entry point, the hash of its encoded form as the facts describe it, attributes included ([#362](https://github.com/tauten-dev/tauten/issues/362)). Every artifact a release publishes is a subject that must have been built by the qualified run ([#398](https://github.com/tauten-dev/tauten/issues/398)).
+Step 4 gives a number only when both could read the tree and agree on all but pins. Otherwise the answer is "not comparable", which is a value of its own and not a count.
+
+**Persisted shapes.** For each type that passes a serializer, the hash of its encoded form as the facts describe it, attributes included, is part of a promise ([#362](https://github.com/tauten-dev/tauten/issues/362)). Every artifact that a release publishes is a subject, and must have been built by the qualified run ([#398](https://github.com/tauten-dev/tauten/issues/398)).
+
+**A release with a count above 0** is not blocked. It waits for one acknowledgement by the owner, which is stored with the hash of the list that was read. If the list changes, the acknowledgement does not fit any more.
 
 ## Tested against itself
 
-- `compare`: R1 as its law; determined, since the comparison is a formula.
-- One planted change per entry kind and direction: widen a budget; add each of the thirteen relaxations; lower a minimum; change the ranking of the labels; shrink a bound; change one law by one token; delete a law; delete a function with its laws; lower the pin of tauten; change the engine digest; ignore a test; change a serialization attribute; change an objective's sentence. Each must appear with the right mark, and none may appear as "same".
-- The fourteen planted faults in the build definition from the 2.x verification, run against the server's job: each must fail qualification or appear as an incomparable gate entry.
-- The candidate ships a comparer that returns no changes: the count is unaffected, because the base's tool ran.
+What is checked now, in Lean:
+
+- the mark and the count are the only functions that meet their descriptions (rows mark.exact and count.exact);
+- 16 wrong comparers are rejected (row count.wrong);
+- a count of 0 keeps the promises and what was shown, along a line of commits too (rows R1a, R1b and R2);
+- the countermodels to the earlier forms still hold of those forms.
+
+What will be checked on the crate and the built tool:
+
+- The Rust comparison equals the Lean one, through the translation. It is one of the three functions of stage 0 ([part 11](11-tauten-under-itself.md)).
+- One planted change for each kind of entry and each direction: a wider budget; each relaxation of the list; a lower minimum; a base more for a strength; a smaller bound; one token of a law; one token of a helper that a law calls; an emptied generator; a law deleted; a function deleted with its laws; a lower pin of tauten; another digest of an engine; an ignored test; an attribute of a serialized type; the sentence of an objective. Each appears with the right mark.
+- Pairs of commits that must have a count of 0: an edit of a body; an edit elsewhere in the crate; a new version number; items in another order.
+- The fourteen planted faults in the build definition from the verification of 2.x, run against the job of the server. Each fails qualification or is an incomparable entry.
+- A candidate that brings a comparer without any changes to report. The count is not affected, because the tool of the base ran.
+
+## What is open
+
+- **That the manifest says what the tree says** (row manifest-from-tree). The hash of a cone must not move when something outside the cone does. This needs the skeleton of the tool.
+- **That points keep their names** when a body changes (row points-keep-their-names). This needs the new seed, and two manifests.
 
 ## Cost
 
-Tier a for writing the manifest. The comparison is two file reads and a merge of sorted maps. Running the base's tool needs its binary: fetched once per base, by digest.
+Tier a for writing the manifest. The comparison is two file reads and a merge of sorted maps. The tool of the base is fetched once for each base, by digest. A commit that changes a pin derives the manifest twice.
 
 ## Limits
 
-No base at the first release; a rename is a removed and an added subject; a fix without a test can be lost at count zero; the count does not weigh; the server must be honest and keep its store. Wiki page, 7.6.
+There is no base at the first release. A rename is a claim lost and a claim gained. A fix without a test can be lost at a count of 0. The count does not weigh. The server has to be honest and keep its store. Wiki page, 7.8.
 
 ## If the author does not use it
 
-It is not the author's to use. A relaxation written anywhere is an entry; the comparison runs on the server.
+It is not the author's to use. A relaxation is an entry wherever it is written, and the comparison runs on the server.

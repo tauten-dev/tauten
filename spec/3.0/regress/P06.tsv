@@ -15,33 +15,33 @@ R06-13	lean	Verdict.more_records_can_be_worse	breaks	excluded by lean:Judge.V1	b
 R06-14	lean	Verdict.worked_example_is_red	breaks	excluded by lean:Judge.worked_example_green	2b6244789502daba
 R06-15	lean	verified_does_not_meet_sampled	breaks	excluded by lean:Judge.verified_meets_sampled	6de45df2a7cf3a02
 R06-16	lean	verified_does_not_meet_sampled_example	breaks	excluded by lean:Judge.verified_meets_sampled	00a18f03e039d51c
-R06-17	lean	Verdict.Wrong.alwaysRed_rejected	rejected	rejected	74fefdc0ec33404a
-R06-18	lean	Verdict.Wrong.alwaysGreen_rejected	rejected	rejected	6de7427970195664
-R06-19	lean	Verdict.Wrong.anyPositive_rejected	rejected	rejected	094122de88d5d8ed
-R06-20	lean	Verdict.Wrong.ignoresRefutations_rejected	rejected	rejected	9e86dcd7d4559466
-R06-21	lean	Verdict.Wrong.ignoresErrors_rejected	rejected	rejected	0ee5a77ec50e9b9d
-R06-22	lean	Verdict.Wrong.greenOnNothing_rejected	rejected	rejected	8ddc03e72019eb6d
-R06-23	lean	Verdict.Wrong.reversedStrength_rejected	rejected	rejected	4015d091a795876c
-R06-24	lean	Verdict.Wrong.silencePasses_rejected	rejected	rejected	862dcdf3484543ce
-R06-25	lean	Verdict.Wrong.firstOnly_rejected	rejected	rejected	7d167652b9af75e5
-R06-26	lean	Verdict.Wrong.oneIsEnough_rejected	rejected	rejected	5182326fad4b5a8c
-R06-27	lean	Verdict.Wrong.anyClaim_rejected	rejected	rejected	3de4b6934e396907
-R06-28	lean	Verdict.Wrong.coverageOnly_rejected	rejected	rejected	c7ad9364bf5349be
-R06-29	lean	Verdict.Wrong.ignoresAssumptions_rejected	rejected	rejected	e46044d98854b31c
-R06-30	lean	Verdict.Wrong.ignoresEngine_rejected	rejected	rejected	1767bc61fbf51b96
-R06-31	lean	Verdict.Wrong.reversedAssumptions_rejected	rejected	rejected	0eae11601fcf3f18
-R06-32	lean	Verdict.Wrong.waiverForgives_rejected	rejected	rejected	fff937c878398305
-R06-33	lean	Verdict.Wrong.rejectsWaiver_rejected	rejected	rejected	9b49ea545f25d52f
-R06-34	lean	Verdict.Wrong.equalityOnly_rejected	rejected	rejected	fd11612bbae3790d
-R06-35	lean	Verdict.Wrong.lastRecordWins_rejected	rejected	rejected	4ae209ca68b375fd
-R06-36	lean	Verdict.Wrong.wrong_comparisons_rejected	rejected	rejected	826dc5484d806071
+R06-17	lean	Verdict.Wrong.alwaysRed_rejected	rejected	rejected	96f8357b1f0256a4
+R06-18	lean	Verdict.Wrong.alwaysGreen_rejected	rejected	rejected	466de6a3b49d6231
+R06-19	lean	Verdict.Wrong.anyPositive_rejected	rejected	rejected	d86478e14256430f
+R06-20	lean	Verdict.Wrong.ignoresRefutations_rejected	rejected	rejected	d56a0a2d58fb26ea
+R06-21	lean	Verdict.Wrong.ignoresErrors_rejected	rejected	rejected	18f6d33350c5f8e6
+R06-22	lean	Verdict.Wrong.greenOnNothing_rejected	rejected	rejected	bee22ee7182879ea
+R06-23	lean	Verdict.Wrong.reversedStrength_rejected	rejected	rejected	a4860b7f2ab74946
+R06-24	lean	Verdict.Wrong.silencePasses_rejected	rejected	rejected	948c453e42df369e
+R06-25	lean	Verdict.Wrong.firstOnly_rejected	rejected	rejected	21f68a2729ff9036
+R06-26	lean	Verdict.Wrong.oneIsEnough_rejected	rejected	rejected	f8ec7d8aaf358b03
+R06-27	lean	Verdict.Wrong.anyClaim_rejected	rejected	rejected	2fdea4d154b4b73a
+R06-28	lean	Verdict.Wrong.coverageOnly_rejected	rejected	rejected	9a96c985e2fed6ad
+R06-29	lean	Verdict.Wrong.ignoresAssumptions_rejected	rejected	rejected	02bad9bea2608ac2
+R06-30	lean	Verdict.Wrong.ignoresEngine_rejected	rejected	rejected	e35553d0e69511cd
+R06-31	lean	Verdict.Wrong.reversedAssumptions_rejected	rejected	rejected	8263eff5f13540bd
+R06-32	lean	Verdict.Wrong.waiverForgives_rejected	rejected	rejected	312b8f325a67b362
+R06-33	lean	Verdict.Wrong.rejectsWaiver_rejected	rejected	rejected	67cb9bca27b34680
+R06-34	lean	Verdict.Wrong.equalityOnly_rejected	rejected	rejected	69a7a407c786648c
+R06-35	lean	Verdict.Wrong.lastRecordWins_rejected	rejected	rejected	3bdc70b187ac6aa9
+R06-36	lean	Verdict.Wrong.wrong_comparisons_rejected	rejected	rejected	a3c2f5ef136f6fc5
 R06-37	lean	Verdict.Wrong.valid_wrong_rejected	rejected	rejected	fcc8930d6e8bea60
 R06-38	lean	zero_samples_are_held	breaks	excluded by lean:Judge.sampled_zero_excluded	12ebc280aec5b0a7
 R06-39	sketch	T-05	stuck	decided	-
 R06-40	sketch	T-06	stuck	decided	-
 R06-41	sketch	T-07	stuck	decided	-
 R06-42	sketch	T-08	stuck	decided	-
-R06-43	lean	Verdict.only_waivers_is_green	breaks	excluded by lean:Judge.only_waivers_is_red	d114d2a4c4f03627
+R06-43	lean	Verdict.only_waivers_is_green	breaks	excluded by lean:Judge.only_waivers_is_red	e78abced2eebc0ae
 R06-44	lean	Judge.size_certifies_unexplored	breaks	excluded by lean:Judge.size_certifies_unexplored_excluded	7ad77e13b5b2e2b7
 R06-45	lean	Judge.count_misses_selection	breaks	excluded by lean:Judge.Wrong.countsPoints_rejected	0b09b49a59242def
 R06-46	lean	Judge.meets_anti_fails_below_need	breaks	excluded by lean:Judge.meets_anti	4cc6f889d80ec425

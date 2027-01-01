@@ -1,5 +1,8 @@
 /-!
-# Page 8, section 8.1: generated, tied, not tied; Theorem D
+# Page 8: generated, tied, not tied
+
+The definitions of "generated" and "tied" as first written come first, each with its countermodel. What is in force is
+`generated_in_order`, and the ties at the end.
 
 Readings chosen here: a tree is a Rust part and the other files, by name; a generator for file `d` is given
 the tree without `d`.
@@ -62,5 +65,75 @@ theorem two_sided_tie {check : Tree → Bool} {t : Tree} {rust'} (h : check t = 
     (h2 : check { t with rust := rust' } = false) : ∃ r r' f, check ⟨r, f⟩ ≠ check ⟨r', f⟩ := by
   refine ⟨t.rust, rust', t.file, ?_⟩
   rw [show (⟨t.rust, t.file⟩ : Tree) = t from rfl, h, h2]; decide
+
+/-! ## Ties of 3.0
+
+Here a tie looks at two things: the Rust, and the file that says something about it. -/
+
+/-- A check, given the Rust and the file. -/
+abbrev Check (Rust File : Type) := Rust → File → Bool
+
+/-- **What a tie is observed to do, in every run.** It passes on the tree; it fails when only the Rust is changed, and
+when only the file is; and it passes when both are changed in a way that keeps them in step. -/
+structure Observed {Rust File : Type} (check : Check Rust File) (r r' : Rust) (f f' : File) : Prop where
+  passes : check r f = true
+  seesRust : check r' f = false
+  seesFile : check r f' = false
+  keepsStep : check r' f' = true
+
+/-- **Countermodel: a parting on each side is not enough.** The check compares the Rust with a saved copy of the Rust,
+and the file with a saved copy of the file. Each change of one side is seen. The Rust says 1 and the file says 2. -/
+theorem saved_copies : ∃ check : Check Nat Nat, check 1 2 = true ∧ (∀ r, r ≠ 1 → check r 2 = false) ∧
+    (∀ f, f ≠ 2 → check 1 f = false) :=
+  ⟨fun r f => r == 1 && f == 2, rfl, fun r h => by simp [h], fun f h => by simp [h]⟩
+
+/-- **The change of both sides excludes it**: no check that looks at each side by itself, whatever it has saved, is
+observed to do all four. -/
+theorem coordinated_tie {Rust File : Type} {check : Check Rust File} {r r' f f'} (h : Observed check r r' f f') :
+    ¬ ∃ (a : Rust → Bool) (b : File → Bool), ∀ r f, check r f = (a r && b f) := by
+  rintro ⟨a, b, e⟩
+  have h1 := h.passes
+  have h2 := h.seesRust
+  have h4 := h.keepsStep
+  rw [e, Bool.and_eq_true] at h1 h4
+  rw [e, h4.1, h1.2] at h2; cases h2
+
+/-- The form that a tie has: what the Rust says, what the file says, and whether they are equal. -/
+def tie {Rust File Fact : Type} [DecidableEq Fact] (reads : Rust → Fact) (says : File → Fact) : Check Rust File :=
+  fun r f => decide (reads r = says f)
+
+/-- **A tie of this form passes exactly when the two say the same.** So it passes a change of both sides only if they
+still do. Whether `reads` and `says` read rightly is not shown by this. -/
+theorem tie_exact {Rust File Fact : Type} [DecidableEq Fact] {reads : Rust → Fact} {says : File → Fact} {r f} :
+    tie reads says r f = true ↔ reads r = says f := by simp [tie]
+
+/-- **And partings show that neither reader is deaf**: if a change of one side alone is seen, that side's reader gives
+another answer for it. -/
+theorem parting_shows_reader {Rust File Fact : Type} [DecidableEq Fact] {reads : Rust → Fact} {says : File → Fact}
+    {r r' f f'} (h : tie reads says r f = true) :
+    (tie reads says r' f = false → reads r' ≠ reads r) ∧ (tie reads says r f' = false → says f' ≠ says f) := by
+  simp only [tie, decide_eq_true_eq, decide_eq_false_iff_not] at *
+  exact ⟨fun h' e => h' (e.trans h), fun h' e => h' (h.trans e.symm)⟩
+
+/-- **Countermodel: readers that are both wrong.** All four observations, and the check wants the file to say one more
+than the Rust. No observation of a tie replaces reading what its two readers are. -/
+theorem wrong_reader_observed : ∃ check : Check Nat Nat, Observed check 1 2 2 3 ∧ check 1 1 = false :=
+  ⟨tie (· + 1) id, ⟨rfl, rfl, rfl, rfl⟩, rfl⟩
+
+/-- How many of the partings a check sees. -/
+def strength {Rust File : Type} (check : Check Rust File) (partings : List (Rust × File)) : Nat :=
+  (partings.filter fun p => !check p.1 p.2).length
+
+/-- **Countermodel: a parting that the author chose.** The check sees the one parting it was written for, and none of a
+hundred others. -/
+theorem chosen_parting : ∃ (check : Check Nat Nat) (chosen : Nat × Nat), check 0 0 = true ∧ strength check [chosen] = 1 ∧
+    strength check ((List.range 100).map fun n => (0, n + 1)) = 0 :=
+  ⟨fun _ f => f != 1000, (0, 1000), by decide, by decide, by decide⟩
+
+/-- **Countermodel: a statement made from the function it is about.** "It gives what it gives" is met by every function,
+a wrong one too. So where a definition in Lean is generated from the Rust, a statement written without it has to stay. -/
+theorem statement_from_the_function {In Out : Type} : ∃ statement : (In → Out) → (In → Out) → Prop,
+    (∀ shipped, statement shipped shipped) ∧ ∀ shipped f, statement shipped f → f = shipped :=
+  ⟨fun shipped f => ∀ x, f x = shipped x, fun _ _ => rfl, fun _ _ h => funext h⟩
 
 end Spec3.Derive

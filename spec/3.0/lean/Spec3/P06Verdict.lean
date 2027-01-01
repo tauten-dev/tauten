@@ -2,13 +2,12 @@ import Spec3.P04Evidence
 /-!
 # Page 6: the verdict
 
-Part C, `Spec3.Judge` at the end, is the verdict of 3.0: the specification that the judge of `P06Interface` meets,
+Part B, `Spec3.Judge` at the end, is the verdict of 3.0: the specification that the judge of `P06Interface` meets,
 that it is the only function that does, and the laws that follow.
 
-Part A is the page as first written: `ref`, `H`, `sat`, `verdict`, and V1 to V6, over any order on evidence.
-Part B is the first repair: minimums that cannot be refutations, a ranking of engines, an exact specification. It
-knows no plan, counts a run of waivers as green, and asks a record for what is only `stated`. Both are kept:
-countermodels speak about them, and the modules of pages 7 and 10 still use part B.
+Part A is the page as first written: `ref`, `H`, `sat`, `verdict`, and V1 to V6, over any order on evidence. It is kept
+because countermodels speak about it. The first repair, which knew no plan, is in `P06Wrong`, beside the controls that are
+about it.
 
 Readings chosen here: obligations, records and errors are finite lists read as sets; a claim is a number
 (it stands for kind, subject and statement hash together); `R` holds valid records only, as the page says;
@@ -292,161 +291,14 @@ theorem worked_example_is_red :
     verdict (piLe (fun _ => 3) [1] [2]) [(0, .held (.sampled 1000 0) [])] [(0, .held .all [1])] [] = .red := by
   decide
 
-/-! ## Part B: the first repair -/
-
-/-- A minimum: a waiver, `stated`, or held evidence. It cannot be a refutation. -/
-inductive Min where
-  | waived
-  | stated
-  | held (k : Cov) (t : Trust)
-deriving DecidableEq, Repr
-
-/-- Evidence `e` meets minimum `m`. Written out, without the executable comparison. -/
-def Meets (P : Policy) : Min → Evidence → Prop
-  | .stated, .stated | .stated, .held _ _ => True
-  | .held k t, .held k' t' => CovLe P.size k k' ∧ P.rank t.base t'.base = true ∧ t'.extra ⊆ t.extra
-  | _, _ => False
-
-/-- `sat(c, m)` of the proposal. -/
-def Sat (P : Policy) (R : List (Rec Trust)) (c : Claim) (m : Min) : Prop :=
-  (∀ w, (c, .refuted w) ∉ R) ∧ (m = .waived ∨ ∃ e, (c, e) ∈ R ∧ Meets P m e)
-
-abbrev VFn := List (Claim × Min) → List (Rec Trust) → List Err → Color
-
-/-- **The exact specification of the verdict.** -/
-def Spec (P : Policy) (v : VFn) : Prop :=
-  ∀ Ob R X, v Ob R X = .green ↔ X = [] ∧ Ob ≠ [] ∧ ∀ c m, (c, m) ∈ Ob → Sat P R c m
-
-def Min.ev : Min → Evidence
-  | .waived => .unchecked
-  | .stated => .stated
-  | .held k t => .held k t
-
-/-- The executable function: the page's, on the pointwise order. -/
-def verdictR (P : Policy) : VFn := fun Ob R X => verdict (atLeast P) (Ob.map fun o => (o.1, o.2.ev)) R X
-
-theorem meets_iff {P m e} : Meets P m e ↔
-    m ≠ .waived ∧ shown e = true ∧ atLeast P m.ev e = true := by
-  cases m <;> cases e <;> simp [Meets, shown, Min.ev, atLeast, evLe, trustLe, asmLe_iff, covLe_iff]
-
-theorem verdictR_spec (P) : Spec P (verdictR P) := by
-  intro Ob R X
-  have key : ∀ c m, sat (atLeast P) R c (Min.ev m) = true ↔ Sat P R c m := by
-    intro c m
-    rw [sat_iff, Sat]
-    refine and_congr Iff.rfl ?_
-    by_cases hw : m = .waived
-    · subst hw; simp [Min.ev]
-    · have : m.ev ≠ .unchecked := by cases m <;> simp_all [Min.ev]
-      simp [hw, this, meets_iff]
-  rw [verdictR, verdict_green_iff]
-  refine and_congr Iff.rfl (and_congr (by simp) ⟨fun h c m hm => ?_, fun h c m hm => ?_⟩)
-  · exact (key c m).1 (h c m.ev (List.mem_map.2 ⟨(c, m), hm, rfl⟩))
-  · obtain ⟨⟨c', m'⟩, hm', h'⟩ := List.mem_map.1 hm
-    simp only [Prod.mk.injEq] at h'
-    obtain ⟨rfl, rfl⟩ := h'
-    exact (key c' m').2 (h c' m' hm')
-
-/-- The specification determines the function. -/
-theorem spec_unique {P v v'} (h : Spec P v) (h' : Spec P v') : v = v' := by
-  funext Ob R X
-  have := (h Ob R X).trans (h' Ob R X).symm
-  cases h1 : v Ob R X <;> cases h2 : v' Ob R X <;> simp_all
-
-/-- So one input on which a function differs from `verdictR` rejects it. -/
-theorem not_spec {P v} (Ob R X) (h : v Ob R X ≠ verdictR P Ob R X) : ¬ Spec P v := fun hs =>
-  h (by rw [spec_unique hs (verdictR_spec P)])
-
-theorem meets_trans {P m e e'} (h : Meets P m e) (h' : atLeast P e e' = true) : Meets P m e' := by
-  rw [meets_iff] at h ⊢
-  refine ⟨h.1, ?_, atLeast_trans h.2.2 h'⟩
-  have h2 := h.2.1
-  cases e <;> cases e' <;> simp_all [shown, atLeast, evLe]
-
-/-- `m ≤ m'` between minimums. -/
-def Min.le (P : Policy) (m m' : Min) : Prop := atLeast P m.ev m'.ev = true
-
-/-- With refutations gone from the type, only a waiver can be raised to a waiver. -/
-theorem Min.le_waived {P m} (h : Min.le P m .waived) : m = .waived := by
-  cases m <;> simp_all [Min.le, Min.ev, atLeast, evLe]
-
-section Corollaries
-variable {P : Policy} {v : VFn} (hs : Spec P v)
-include hs
-
-/-- V1 from the specification, with the weaker hypothesis on refutations. -/
-theorem V1' {Ob R R' X}
-    (hpos : ∀ c e, (c, e) ∈ R → shown e = true → ∃ e', (c, e') ∈ R' ∧ atLeast P e e' = true)
-    (href : ∀ c w, (c, .refuted w) ∈ R' → ∃ w', (c, .refuted w') ∈ R) :
-    (v Ob R X).le (v Ob R' X) := by
-  intro h
-  rw [hs] at h ⊢
-  refine ⟨h.1, h.2.1, fun c m hm => ?_⟩
-  obtain ⟨h1, h2⟩ := h.2.2 c m hm
-  refine ⟨fun w hw => (href c w hw).elim h1, h2.imp id ?_⟩
-  rintro ⟨e, he, hme⟩
-  obtain ⟨e', he', hl⟩ := hpos c e he (meets_iff.1 hme).2.1
-  exact ⟨e', he', meets_trans hme hl⟩
-
-/-- V2 from the specification: something was owed, and every obligation is kept at least as high. -/
-theorem V2' {Ob Ob' R X} (hne : Ob ≠ [])
-    (hh : ∀ c m, (c, m) ∈ Ob → ∃ m', (c, m') ∈ Ob' ∧ Min.le P m m') : (v Ob' R X).le (v Ob R X) := by
-  intro h
-  rw [hs] at h ⊢
-  refine ⟨h.1, hne, fun c m hm => ?_⟩
-  obtain ⟨m', hm', hl⟩ := hh c m hm
-  obtain ⟨h1, h2⟩ := h.2.2 c m' hm'
-  refine ⟨h1, ?_⟩
-  by_cases hw : m = .waived
-  · exact .inl hw
-  · right
-    rcases h2 with rfl | ⟨e, he, hme⟩
-    · exact absurd (Min.le_waived hl) hw
-    · rw [meets_iff] at hme
-      exact ⟨e, he, meets_iff.2 ⟨hw, hme.2.1, atLeast_trans hl hme.2.2⟩⟩
-
-theorem V3' (R X) : v [] R X = .red := by
-  rw [← Color.not_green, Ne, hs]; simp
-
-theorem V4' {Ob R X c m} (hno : ∀ e, (c, e) ∉ R) (hm : (c, m) ∈ Ob) (hw : m ≠ .waived) :
-    v Ob R X = .red := by
-  rw [← Color.not_green, Ne, hs]
-  rintro ⟨_, _, h⟩
-  rcases (h c m hm).2 with h | ⟨e, he, _⟩
-  · exact hw h
-  · exact hno e he
-
-theorem V5' {Ob R X c m w} (hm : (c, m) ∈ Ob) (hr : (c, .refuted w) ∈ R) : v Ob R X = .red := by
-  rw [← Color.not_green, Ne, hs]
-  rintro ⟨_, _, h⟩
-  exact (h c m hm).1 w hr
-
-theorem V6' {Ob R X} (hX : X ≠ []) : v Ob R X = .red := by
-  rw [← Color.not_green, Ne, hs]; exact fun h => hX h.1
-
-/-- Enough strength gives green. -/
-theorem V7' {Ob R} (hne : Ob ≠ []) (h : ∀ c m, (c, m) ∈ Ob → Sat P R c m) : v Ob R [] = .green :=
-  (hs _ _ _).2 ⟨rfl, hne, h⟩
-
-/-- And what no law of the page states: green means each minimum was met at its own strength. -/
-theorem V8' {Ob R X c k t} (h : v Ob R X = .green) (hm : (c, Min.held k t) ∈ Ob) :
-    ∃ k' t', (c, Ev.held k' t') ∈ R ∧ CovLe P.size k k' ∧ P.rank t.base t'.base = true ∧
-      t'.extra ⊆ t.extra := by
-  obtain ⟨_, h | ⟨e, he, hme⟩⟩ := ((hs _ _ _).1 h).2.2 c _ hm
-  · cases h
-  · cases e <;> simp only [Meets] at hme
-    exact ⟨_, _, he, hme⟩
-
-end Corollaries
-
-/-- What the specification still allows: a run in which everything owed is waived is green with no record
-at all. Whether that is wanted is a question for the design, not for the function. -/
-theorem only_waivers_is_green (P) : verdictR P [(0, .waived), (1, .waived)] [] [] = .green := by
-  simp [verdictR, verdict, sat, ref, Min.ev]
+/-- What the first repair of this page still allowed: a run in which everything owed is waived is green with no record
+at all. The first repair itself is beside its controls, in `P06Wrong`. -/
+theorem only_waivers_is_green (P) : verdict (atLeast P) [(0, .unchecked), (1, .unchecked)] [] [] = .green := by
+  simp [verdict, sat, ref]
 
 end Spec3.Verdict
 
-/-! # Part C: the verdict of 3.0 -/
+/-! # Part B: the verdict of 3.0 -/
 namespace Spec3.Judge
 
 /-- The record says that its claim is false. -/

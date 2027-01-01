@@ -3,8 +3,8 @@ import Spec3.P06Interface
 # Coverage and evidence: the orders as first written, a first repair, and the orders of 3.0
 
 The last part, `Spec3.Judge`, has the laws of the orders that `P06Interface` defines; those are the ones in force.
-Everything before it is kept because countermodels speak about it, and because the modules of pages 7 and 10 still
-use the first repair (`Trust`, `Policy`, `atLeast`).
+Everything before it is kept because countermodels speak about it, the first repair (`Trust`, `Policy`, `atLeast`)
+included.
 
 The orders are first written the way the page writes them, as the least preorder with the listed
 generators (`CovLe`, `EvLe`, `PiLe`). Each then gets an executable comparison, proved equal to it.

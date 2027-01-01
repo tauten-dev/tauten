@@ -1,12 +1,15 @@
 # id	kind	name	old	new	statement
-R07-01	lean	Ratchet.changed_reason_is_tighter	breaks	excluded	89c7217f639325e7
-R07-02	lean	Ratchet.lowering_reads_as_tighter	breaks	excluded	18afa09189efa70e
-R07-03	lean	Ratchet.worked_example_counts_three	breaks	excluded	059f92d16aae4296
-R07-04	lean	Ratchet.assumption_body_weakened	breaks	excluded	a01b28424762e84a
-R07-05	lean	Ratchet.catalog_entry_emptied	breaks	excluded	0523f0c53b7951b9
-R07-06	lean	Ratchet.helper_drift	breaks	excluded	88acb9eda618856f
-R07-07	lean	Ratchet.generator_lobotomy	breaks	excluded	98cd25a31f876c27
-R07-08	lean	Ratchet.assumptions_change_at_zero	breaks	excluded	2e78d160fb0754af
-R07-09	lean	Ratchet.shown_strength_falls_at_zero	breaks	excluded	43122b9093c0a557
-R07-10	lean	Ratchet.base_tool_may_not_read	breaks	excluded	37d89804f7d6893b
-R07-11	lean	Ratchet.wrong_comparers_rejected	rejected	rejected	11bccc657a6ddeb1
+R07-01	lean	Ratchet.changed_reason_is_tighter	breaks	excluded by lean:Ratchet.tight_antisymm	09a4e0d0dc14deea
+R07-02	lean	Ratchet.lowering_reads_as_tighter	breaks	excluded by lean:Ratchet.tight_antisymm	30e36471af0dcd67
+R07-03	lean	Ratchet.worked_example_counts_three	breaks	excluded by lean:Ratchet.worked_example_counts_two	d78257ab3a812592
+R07-04	lean	Ratchet.assumption_body_weakened	breaks	excluded by lean:Ratchet.changed_content_is_counted	2e87b36225723b13
+R07-05	lean	Ratchet.catalog_entry_emptied	breaks	excluded by lean:Ratchet.changed_content_is_counted	b6629e45f12d8888
+R07-06	lean	Ratchet.helper_drift	breaks	excluded by lean:Ratchet.changed_content_is_counted	c27b919685c7418e
+R07-07	lean	Ratchet.generator_lobotomy	breaks	excluded by lean:Ratchet.changed_content_is_counted	288b4945fbb8fa66
+R07-08	lean	Ratchet.assumptions_change_at_zero	breaks	excluded by lean:Ratchet.r1b_shown	9c23943ffba84606
+R07-09	lean	Ratchet.shown_strength_falls_at_zero	breaks	excluded by lean:Ratchet.r1b_shown	d99fd22ec602faae
+R07-10	lean	Ratchet.base_tool_may_not_read	breaks	excluded by lean:Ratchet.pin_change_alone	6945e32011161b8c
+R07-11	lean	Ratchet.wrong_comparers_rejected	rejected	rejected	d1bc204f597acf9c
+R07-12	lean	Ratchet.assumption_hidden	breaks	excluded by lean:Ratchet.r1b_shown	376cf2c26098a841
+R07-13	lean	Ratchet.new_claim_below_default	breaks	excluded by lean:Ratchet.below_default_counts	30f7176d35955fe4
+R07-14	lean	Ratchet.seed_from_the_body	breaks	excluded by lean:Ratchet.same_draws_kept	0b2357c69ec9301c

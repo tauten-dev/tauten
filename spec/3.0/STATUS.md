@@ -23,13 +23,13 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 24 | 2 | 0 | 9 | 9 | 0 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 33 | 0 | 1 | 12 | 2 | 16 | yes |
-| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 7 | 0 | 0 | 0 | 0 | 5 | no |
-| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 3 | 0 | 0 | 0 | 0 | 2 | no |
+| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 19 | 0 | 0 | 6 | 2 | 8 | yes |
+| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 8 | 0 | 0 | 3 | 3 | 4 | yes |
 | [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 2 | 0 | 14 | 0 | 5 | 2 | no |
-| [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 1 | 0 | 0 | 0 | 0 | 3 | no |
-| [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 4 | 0 | 0 | 0 | 0 | 2 | no |
+| [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 1 | 0 | 3 | 2 | 4 | yes |
+| [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 0 | 0 | 1 | 2 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 12 | 0 | 1 | 5 | 3 | 9 | yes |
-| all | 133 | 7 | 24 | 42 | 21 | 47 |  |
+| all | 160 | 8 | 24 | 55 | 30 | 53 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -264,28 +264,64 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| count-zero | proved | 7.2: the count is 0 exactly when every mark is same or tighter. | `Ratchet.count_zero_iff` |
-| marks-order | refuted | 7.2: the four marks order the changes. Weaker than the sentence near it: tighter and looser can both apply, finding F23. | `Ratchet.changed_reason_is_tighter`, `Ratchet.lowering_reads_as_tighter` |
-| marks-order.repaired | proved | 7.2: exclusive marks, with a rule for an absent entry, have one solution. | `Ratchet.markR_spec`, `Ratchet.markSpec_unique` |
-| worked-example-count | refuted | 7.5: the worked example has count 2. Finding F23. | `Ratchet.worked_example_counts_three` |
-| worked-example-count.repaired | proved | 7.5: a changed relaxation, promise or pin is counted, each once. | `Ratchet.changed_content_is_counted` |
-| R1 | refuted | 7.3: with a count of 0, every promise of the base is kept at least as strongly. Finding F8. | `Ratchet.assumption_body_weakened`, `Ratchet.catalog_entry_emptied`, `Ratchet.helper_drift`, `Ratchet.generator_lobotomy`, `Ratchet.assumptions_change_at_zero`, `Ratchet.shown_strength_falls_at_zero` |
-| R1.part | proved | 7.3: the part of R1 that holds as written: every entry of the base is there unchanged. | `Ratchet.r1_what_holds` |
-| R1.repaired | proved | 7.3: with a count of 0 and a green candidate, every promise of the base is met at the minimum of the base. | `Ratchet.r1_repaired`, `Ratchet.r1_repaired_fixed` |
-| R2 | proved | 7.2: a count of 0 is transitive. A key must name its kind of entry. | `Ratchet.r2_transitive` |
-| R2.strength | refuted | 7.3, R2: no promise's strength falls. Finding F8. | `Ratchet.shown_strength_falls_at_zero` |
-| base-tool-compares | refuted | 7.4: the tool of the base computes the comparison. Weaker than the sentence near it: it may be unable to read the candidate. | `Ratchet.base_tool_may_not_read` |
-| count.wrong | proved | 7.2: the count rejects 12 wrong comparers: none; every key; looser only; incomparable only; removed entries unseen; new entries unseen; reversed; absent is same; changed is tighter; capped at one; presence only; difference of sizes. | `Ratchet.wrong_comparers_rejected` |
+| entry | defined | 7.2: the kinds of entry, and the value of each. | `Ratchet.Kind`, `Ratchet.Key`, `Ratchet.Entry` |
+| promise | defined | 7.2: what is owed for one claim. | `Ratchet.Promise` |
+| shown | defined | 7.2: what was shown for one claim when the commit was qualified. | `Ratchet.Apart`, `Ratchet.Shown` |
+| tight | defined | 7.3: when an entry of the candidate is at least as tight as the one of the base, absent entries included. | `Ratchet.Entry.relaxes`, `Ratchet.AtLeast`, `Ratchet.Tight` |
+| tight.partial | proved | 7.3: this order is partial. Two entries that are each at least as tight as the other say the same. | `Ratchet.tight_refl`, `Ratchet.atLeast_trans`, `Ratchet.tight_antisymm` |
+| mark | defined | 7.3: the four marks. | `Ratchet.Mark`, `Ratchet.mark` |
+| mark.exact | proved | 7.3: the four cases exclude one another and leave nothing out, and one function gives them. | `Ratchet.mark_spec`, `Ratchet.markSpec_unique` |
+| mark.absent | proved | 7.3: every absence has a mark, for an entry of any kind. | `Ratchet.delta_total` |
+| count | defined | 7.3: what the count has to be: the number of keys marked looser or incomparable. | `Ratchet.CountSpec` |
+| count.exact | proved | 7.3: the function that walks the keys of both manifests is the count, and no other function is. | `Ratchet.count_spec`, `Ratchet.countSpec_unique` |
+| count-zero | proved | 7.3: the count is 0 exactly when every entry is at least as tight. | `Ratchet.counted_zero_iff` |
+| no-base | proved | 7.3: without a base the count is the number of relaxations, budgets among them. | `Ratchet.empty_base` |
+| count.wrong | proved | 7.3: the count rejects 16 wrong comparers: none; every key; looser only; incomparable only; removed entries unseen; new entries unseen; reversed; absent is same; changed is tighter; capped at one; presence only; difference of sizes; every change is incomparable; what was shown is ignored; what was shown is compared by number; the rest is ignored. | `Ratchet.wrong_comparers_rejected` |
+| worked-example-count | proved | 7.1: the worked example has these marks, and count 2. | `Ratchet.worked_example_counts_two` |
+| content-counts | proved | 7.2: a change of a statement or what it refers to, of a type, of a generator or of the content of a relaxation is counted once. | `Ratchet.changed_content_is_counted` |
+| below-default | proved | 7.2: a minimum below the default of its kind is counted, for a new claim as for an old one. | `Ratchet.below_default_counts` |
+| shown.whole | proved | 7.2: the entry for what was shown loses nothing: each record has one in the entry that is at least as strong, and of two that are not comparable both are kept. | `Ratchet.shown_of`, `Ratchet.both_records_kept` |
+| R1a | proved | 7.4: with a count of 0 and a green candidate, every promise of the base is kept and satisfied at the minimum of the base. | `Ratchet.r1a` |
+| R1a.policy | proved | 7.4: and no part of the policy is looser. | `Ratchet.r1a_policy` |
+| R1b | proved | 7.4: with a count of 0 over all entries, nothing that was shown got weaker. | `Ratchet.r1b_shown` |
+| R2 | proved | 7.4: a count of 0 passes along a line of commits, where each key names the kind of its entry. | `Ratchet.r2` |
+| rest | proved | 7.5: a change in anything that has no kind of its own is counted, if the hash tells the two texts apart (T11). | `Ratchet.rest_counts` |
+| pin-change | proved | 7.6: across a change of a pin, a number is given only if both versions can read the candidate and agree on all but pins. The change is in it. If one cannot read the candidate there is no number. | `Ratchet.pin_change_alone` |
+| draws-kept | proved | 7.7: with draws that do not depend on the body of the function, as many draws or more are at least as tight. | `Ratchet.same_draws_kept` |
+| manifest-from-tree | open | 7.8: the entries are what the tree says. The hash of a cone stays the same when something outside it is edited, when the version of the package rises and when items are put in another order. Settled by a run of the skeleton of the tool over such pairs of commits. | nothing |
+| points-keep-their-names | open | 7.7: the points of a record have names that do not depend on the body of the function. Settled by two manifests, before and after an ordinary change of a body, with a count of 0. The seed of 12.5 depends on the body today. | nothing |
+| marks-order.old | refuted | As first written, 7.2: the four marks order the changes. Tighter and looser could both apply. Finding F23. | `Ratchet.changed_reason_is_tighter`, `Ratchet.lowering_reads_as_tighter` |
+| worked-example-count.old | refuted | As first written, 7.5: the worked example has count 2. Finding F23. | `Ratchet.worked_example_counts_three` |
+| R1.old | refuted | As first written, 7.3: with a count of 0, every promise of the base is kept at least as strongly. Finding F8. | `Ratchet.assumption_body_weakened`, `Ratchet.catalog_entry_emptied`, `Ratchet.helper_drift`, `Ratchet.generator_lobotomy`, `Ratchet.assumptions_change_at_zero`, `Ratchet.shown_strength_falls_at_zero` |
+| R1.part.old | proved | As first written, 7.3: the part of R1 that held: every entry of the base is there unchanged, or at least as high. | `Ratchet.r1_what_holds` |
+| R2.old | refuted | As first written, 7.3: along commits with a count of 0 no promise's strength falls. Finding F8. | `Ratchet.shown_strength_falls_at_zero` |
+| base-tool-compares.old | refuted | As first written, 7.4: the tool of the base computes the comparison. It may be unable to read the candidate. | `Ratchet.base_tool_may_not_read` |
+| shown-projected | refuted | 7.2, an earlier form: the entry for what was shown has the coverage and the base. | `Ratchet.assumption_hidden` |
+| new-is-tighter | refuted | 7.2, an earlier form: a new claim needs no second entry, whatever its minimum. | `Ratchet.new_claim_below_default` |
+| draws-from-the-input | refuted | 7.7, an earlier form: the seed of a sampler may be made from the whole input, the body of the function included, and what was shown still compares from commit to commit. | `Ratchet.seed_from_the_body` |
 
 ## 8 Derive and compare
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| generated-from-rust | refuted | 8.1: a generated file comes from the Rust. Weaker than the sentence near it: finding F16. | `Derive.copies_generate_each_other` |
-| generated-from-rust.repaired | proved | 8.1: the same, if a generator reads only the Rust and files generated earlier. | `Derive.generated_in_order` |
-| D | proved | 8.1: a tie detects its parting. It is the definition. | `Derive.d` |
-| tied-to-rust | refuted | 8.1: a tied file is tied to the Rust. Weaker than the sentence near it: finding F16. | `Derive.tie_to_itself` |
-| tied-to-rust.repaired | proved | 8.1: the same, if the tie has a parting on each side. | `Derive.two_sided_tie` |
+| generated | proved | 8.2: if each generator reads only the Rust and the files generated before it, every generated file is a function of the Rust. | `Derive.generated_in_order` |
+| tie | defined | 8.3: the form of a tie: what the Rust says, what the file says, and whether they are equal. | `Derive.Check`, `Derive.tie` |
+| tie.observed | defined | 8.3: what a tie is seen to do in every run. | `Derive.Observed` |
+| tie.exact | proved | 8.3: a tie of this form passes exactly when the two say the same. | `Derive.tie_exact` |
+| tie.both-sides | proved | 8.3: a check that is seen to do all four is none that looks at each side by itself. | `Derive.coordinated_tie` |
+| tie.readers | proved | 8.3: a parting that is seen shows that the reader of that side is not deaf to it. | `Derive.parting_shows_reader` |
+| tie.one-parting-each | proved | 8.3: with a parting of the Rust that is seen, the check depends on the Rust. | `Derive.two_sided_tie` |
+| tie.wrong-reader | proved | 8.7: what no observation shows. A check with a wrong reader is seen to do all four. | `Derive.wrong_reader_observed` |
+| tie.strength | defined | 8.3: how many of the partings on the list a check sees. | `Derive.strength` |
+| statement-apart | proved | 8.4: why a statement is kept that was not made from the function. One that was made from it is met by every function. | `Derive.statement_from_the_function` |
+| tie.conversion | open | 8.4: what turns the data of the program into the two arguments of a check, or into the input of a definition in Lean, is part of what is tied. Settled by a test from the files to the result, in the skeleton of the tool. | nothing |
+| extraction-bound | open | 8.4: the definition that Lean is given comes from the configuration that is shipped. Settled when the translation is run with the features, target and options of the shipped unit, and the record names them. | nothing |
+| partings-on-a-list | open | 8.3: the partings come from a fixed list of operators and not from the author of the tie. Settled by the list, and a planted check that sees only the parting of its author. | nothing |
+| generated.old | refuted | As first written, 8.1: a generated file comes from the Rust. Finding F16. | `Derive.copies_generate_each_other` |
+| tied.old | refuted | As first written, 8.1: a tied file is tied to the Rust. Finding F16. | `Derive.tie_to_itself` |
+| D.old | proved | As first written, 8.1: a tie detects its parting. It was the definition. | `Derive.d` |
+| tied.by-partings | refuted | 8.3, an earlier form: a check that sees a parting of each side compares the two. | `Derive.saved_copies` |
+| parting-by-the-author | refuted | 8.3, an earlier form: the author of a tie names its parting. | `Derive.chosen_parting` |
 
 ## 9 The trusted base, and what green means
 
@@ -313,27 +349,47 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | G.5 | open | 9.2, item 5, the world: each invariant holds in the composition. A statement about the artifact that rests on others, on an engine or on replay. | nothing |
 | G.6 | open | 9.2, item 6: the loop and the interpreter of the artifact are tauten's. A statement about the artifact that rests on others, on an engine or on replay. | nothing |
 | G.7 | refuted | 9.2, item 7, the gate. It is R1. | `Ratchet.shown_strength_falls_at_zero` |
-| G.7.repaired | proved | 9.2, item 7, in the repaired form of R1. | `Ratchet.r1_repaired` |
+| G.7.repaired | proved | 9.2, item 7, in the repaired form of R1. | `Ratchet.r1a`, `Ratchet.r1b_shown` |
 
 ## 10 Nothing is opt-in
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| N-principle | refuted | 10.1, Principle N: no statement occurs in what is owed. 4.6 owes each law that is present. | `Omission.owed_depends_on_statements` |
-| N | refuted | 10.1: there is no way to green by omission but the four listed. Finding F10. | `Omission.n_false_error_gone`, `Omission.n_false_evidence_removed` |
-| N.repaired | proved | 10.1: the exact list of what can turn red to green, at the level of the verdict. | `Omission.red_to_green` |
-| local-closure | refuted | 10.4, the lemma: local closure suffices for kernel shape. About where a Rust function value can come from, type parameters included, so never a theorem here. | 3 attacks `l-*` |
+| ways | defined | 10.3: the ways from a red run to a green one. | `Omission.Way`, `Omission.Way.Taken` |
+| N | proved | 10.3: from red to green there is no way but these eight. | `Omission.red_to_green` |
+| N.each | proved | 10.3: none of the eight can be left out. | `Omission.each_way_alone` |
+| N.counted | proved | 10.3: with a count of 0 no obligation was dropped or lowered and no required job was taken away. | `Omission.owing_less_is_counted` |
+| N.first-demand | proved | 10.3: a first demand in a tree that had none is an entry, and it is not counted. | `Omission.first_demand_not_counted` |
+| owed | defined | 10.2: what is owed has a part for the subjects and a part for the statements. | `Omission.Derivation`, `Omission.Derivation.owed` |
+| N-principle | proved | 10.2: no statement changes what a subject owes, a statement only adds, and a promise that is gone is counted. | `Omission.principle_n_subjects` |
+| direction.record | proved | 10.3: without the records of a required job the run is red. | `Omission.without_a_record` |
+| direction.refutation | proved | 10.3: without a counterexample its job has no answer, and the run stays red. | `Omission.without_a_refutation` |
+| direction.relaxation | proved | 10.3: one relaxation more, and the count against the commit before is 1. | `Omission.with_a_relaxation` |
+| crates | defined | 10.5: the three classes of crate, and what each puts into the manifest. | `Omission.CrateClass`, `Omission.CrateClass.entries` |
+| crates.counted | proved | 10.5: a new dependency that is not qualified is counted. | `Omission.moving_out_is_counted` |
+| wrapper | argued | 10.5: the library compiles under the wrapper for all crates, and not without it or with the wrapper for the members of the workspace. Eight runs of Cargo on one small product. The last one shows the hole: who sets the flag of the documentation tool by hand gets through. | `sketch/expected/wrapper.txt#the design's guard, which lets the documentation tool through:` |
+| instance-local | open | 10.5: each instance of a function is judged in the unit that creates it. Settled by the rules for instances over the programs l-generic-trait, l-generic-fn-pointer and l-panic-hook, which still break the rules that there are. | nothing |
+| directions-on-the-tool | open | 10.3: the built program behaves as the three rows named direction say. Settled by taking away each record, each fact file and each statement that a subject owes, one at a time, from a green run of the skeleton of the tool. | nothing |
+| N-principle.old | refuted | As first written, 10.1: no statement occurs in what is owed. Page 4 owes each law that is present. | `Omission.owed_depends_on_statements` |
+| N.old | refuted | As first written, 10.1: there is no way to green by omission but the four listed. Finding F10. | `Omission.n_false_error_gone`, `Omission.n_false_evidence_removed` |
+| N.first-repair | refuted | 10.3, an earlier form: an error went away, an obligation that failed was dropped or lowered, a refutation went away, or a record was added. | `Omission.first_repair_incomplete` |
+| local-closure.old | refuted | As first written, 10.4: every function value that a function of kernel shape can call was made in its crate or below it. | 3 attacks `l-*` |
 
 ## 11 tauten under itself
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| S | refuted | 11.3: what agreement of stages gives. Finding F9. | `Bootstrap.s_false_on_adopters` |
-| S.one-source | proved | 11.3: S for one source on which the old tool is right. | `Bootstrap.s_one_source` |
-| S.repaired | proved | 11.3: S, if the old tool is right about the candidate and about each adopter. | `Bootstrap.s_repaired` |
-| B3-not-blind | refuted | 11.3 and 11.4: B3 shows that the new tool is not blind. Weaker than the sentence near it: finding F9. | `Bootstrap.blind_tool_agrees` |
-| agreement-keeps-errors | proved | 11.3: if the old tool is wrong about a claim, a new tool that agrees with it is wrong too. | `Bootstrap.agreement_keeps_errors` |
-| B3-not-blind.repaired | proved | 11.3: agreement over the union of claims rejects 1 wrong tool: one that knows no claim. | `Bootstrap.s_over_union` |
+| tool | defined | 11.3: what a version of tauten answers, when it is right, and when two versions agree. | `Bootstrap.Tool`, `Bootstrap.Correct`, `Bootstrap.AgreeBut` |
+| S | proved | 11.3: for each source and each claim, where the old version is right and the two agree, the new one is right. | `Bootstrap.s_repaired` |
+| S.union | proved | 11.3: agreement on the claims of both keeps every claim that the old version knew. So it rejects a version that knows none. | `Bootstrap.s_over_union` |
+| S.one-sided | proved | 11.3: a claim that only one version knows has to be listed. | `Bootstrap.one_sided_is_listed` |
+| S.listed | proved | 11.3: about a listed difference nothing follows. | `Bootstrap.listed_gives_nothing` |
+| agreement-keeps-errors | proved | 11.3: if the old version is wrong about a claim, a new one that agrees with it is wrong too. | `Bootstrap.agreement_keeps_errors` |
+| stage-zero | open | 11.3: the three functions that decide are shown equal to their definitions without any version of tauten. Settled in milestone 1, by the translation of each Rust function and the proof that it equals the definition on pages 2, 6 and 7. | nothing |
+| tree-unchanged | open | 11.1: a run that ends with status 0 after a check judged one tree: the hash at its start is the hash at its end. Settled by the skeleton of the tool, with a tree that is edited during the run. | nothing |
+| S.old | refuted | As first written, 11.3: what agreement of stages gives. Finding F9. | `Bootstrap.s_false_on_adopters` |
+| S.one-source.old | proved | As first written, 11.3: the step of the argument that held, for one source on which the old tool is right. | `Bootstrap.s_one_source` |
+| B3-not-blind.old | refuted | As first written, 11.3 and 11.4: B3 shows that the new tool is not blind. Finding F9. | `Bootstrap.blind_tool_agrees` |
 
 ## 12 Tiers and cost
 
@@ -383,10 +439,10 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
 | 5 World as code | 14 | 4 | 11 | 35 |
 | 6 The verdict algebra | 77 | 0 | 4 | 0 |
-| 7 The ratchet | 11 | 0 | 0 | 0 |
-| 8 Derive and compare | 2 | 0 | 0 | 0 |
-| 10 Nothing is opt-in | 3 | 3 | 2 | 0 |
-| 11 tauten under itself | 3 | 0 | 0 | 4 |
+| 7 The ratchet | 14 | 0 | 0 | 0 |
+| 8 Derive and compare | 5 | 0 | 0 | 0 |
+| 10 Nothing is opt-in | 4 | 3 | 2 | 0 |
+| 11 tauten under itself | 4 | 0 | 0 | 5 |
 | 12 Tiers and cost | 14 | 0 | 0 | 1 |
 | 13 The design under its own rules | 0 | 0 | 7 | 5 |
 
@@ -395,11 +451,13 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | Theorem | Axioms | In a row of the tables above |
 |---|---|---|
 | `Bootstrap.agreement_keeps_errors` | none | agreement-keeps-errors |
-| `Bootstrap.blind_tool_agrees` | none | B3-not-blind |
-| `Bootstrap.s_false_on_adopters` | none | S |
-| `Bootstrap.s_one_source` | none | S.one-source |
-| `Bootstrap.s_over_union` | none | B3-not-blind.repaired |
-| `Bootstrap.s_repaired` | none | S.repaired |
+| `Bootstrap.blind_tool_agrees` | none | B3-not-blind.old |
+| `Bootstrap.listed_gives_nothing` | none | S.listed |
+| `Bootstrap.one_sided_is_listed` | Classical.choice, Quot.sound, propext | S.one-sided |
+| `Bootstrap.s_false_on_adopters` | none | S.old |
+| `Bootstrap.s_one_source` | none | S.one-source.old |
+| `Bootstrap.s_over_union` | none | S.union |
+| `Bootstrap.s_repaired` | none | S |
 | `Cache.closure_table_sound` | propext | - |
 | `Cache.default_tiers_not_nested` | Classical.choice, Quot.sound, propext | default-tiers.old |
 | `Cache.q1_false_as_written` | Quot.sound, propext | Q1.old |
@@ -410,11 +468,18 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Cache.q2_type_predicate` | none | Q2.old |
 | `Cache.tiers_with_their_own_records` | Classical.choice, Quot.sound, propext | later-green-earlier-green.old |
 | `Cache.wrong_keys_rejected` | none | - |
-| `Derive.copies_generate_each_other` | none | generated-from-rust |
-| `Derive.d` | none | D |
-| `Derive.generated_in_order` | Quot.sound, propext | generated-from-rust.repaired |
-| `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied-to-rust |
-| `Derive.two_sided_tie` | none | tied-to-rust.repaired |
+| `Derive.chosen_parting` | none | parting-by-the-author |
+| `Derive.coordinated_tie` | propext | tie.both-sides |
+| `Derive.copies_generate_each_other` | none | generated.old |
+| `Derive.d` | none | D.old |
+| `Derive.generated_in_order` | Quot.sound, propext | generated |
+| `Derive.parting_shows_reader` | propext | tie.readers |
+| `Derive.saved_copies` | Classical.choice, Quot.sound, propext | tied.by-partings |
+| `Derive.statement_from_the_function` | Quot.sound | statement-apart |
+| `Derive.tie_exact` | propext | tie.exact |
+| `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied.old |
+| `Derive.two_sided_tie` | none | tie.one-parting-each |
+| `Derive.wrong_reader_observed` | none | tie.wrong-reader |
 | `Durability.after_power` | Quot.sound, propext | - |
 | `Durability.after_unlink` | Quot.sound, propext | - |
 | `Durability.all_kept` | Classical.choice, Quot.sound, propext | power-rule |
@@ -723,10 +788,19 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.w3_is_not_progress` | none | W3 |
 | `Model.wait_has_no_progress` | none | - |
 | `Model.waiter_is_reactive` | propext | - |
-| `Omission.n_false_error_gone` | Quot.sound, propext | N |
-| `Omission.n_false_evidence_removed` | Quot.sound, propext | N |
-| `Omission.owed_depends_on_statements` | Quot.sound, propext | N-principle |
-| `Omission.red_to_green` | Classical.choice, Quot.sound, propext | N.repaired |
+| `Omission.each_way_alone` | Quot.sound, propext | N.each |
+| `Omission.first_demand_not_counted` | Quot.sound, propext | N.first-demand |
+| `Omission.first_repair_incomplete` | Quot.sound, propext | N.first-repair |
+| `Omission.moving_out_is_counted` | Classical.choice, Quot.sound, propext | crates.counted |
+| `Omission.n_false_error_gone` | Quot.sound, propext | N.old |
+| `Omission.n_false_evidence_removed` | Quot.sound, propext | N.old |
+| `Omission.owed_depends_on_statements` | Quot.sound, propext | N-principle.old |
+| `Omission.owing_less_is_counted` | Classical.choice, Quot.sound, propext | N.counted |
+| `Omission.principle_n_subjects` | Classical.choice, Quot.sound, propext | N-principle |
+| `Omission.red_to_green` | Classical.choice, Quot.sound, propext | N |
+| `Omission.with_a_relaxation` | Classical.choice, Quot.sound, propext | direction.relaxation |
+| `Omission.without_a_record` | Classical.choice, Quot.sound, propext | direction.record |
+| `Omission.without_a_refutation` | Classical.choice, Quot.sound, propext | direction.refutation |
 | `Pool.alloc_keeps_spent` | Quot.sound, propext | pool.laws |
 | `Pool.freed_stays_dead` | Classical.choice, Quot.sound, propext | pool.shipped |
 | `Pool.law_accepts_any_unoccupied` | Quot.sound, propext | - |
@@ -743,39 +817,63 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Pool.spent_not_live` | Quot.sound, propext | - |
 | `Pool.wrap_breaks_promise` | propext | pool.first-law-is-weak |
 | `Pool.wrap_differs_after_alloc` | propext | - |
-| `Ratchet.assumption_body_weakened` | propext | R1 |
-| `Ratchet.assumptions_change_at_zero` | propext | R1 |
-| `Ratchet.atR_none` | Quot.sound, propext | - |
+| `Ratchet.apart_eq` | propext | - |
+| `Ratchet.assumption_body_weakened` | propext | R1.old |
+| `Ratchet.assumption_hidden` | Quot.sound, propext | shown-projected |
+| `Ratchet.assumptions_change_at_zero` | propext | R1.old |
+| `Ratchet.atLeast_refl` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.atLeast_relaxes` | propext | - |
+| `Ratchet.atLeast_trans` | Quot.sound, propext | tight.partial |
 | `Ratchet.at_none` | Quot.sound, propext | - |
-| `Ratchet.base_tool_may_not_read` | propext | base-tool-compares |
-| `Ratchet.catalog_entry_emptied` | propext | R1 |
-| `Ratchet.changed_content_is_counted` | Quot.sound, propext | worked-example-count.repaired |
-| `Ratchet.changed_reason_is_tighter` | propext | marks-order |
-| `Ratchet.countR_zero_iff` | Classical.choice, Quot.sound, propext | - |
-| `Ratchet.count_zero_iff` | Classical.choice, Quot.sound, propext | count-zero |
-| `Ratchet.generator_lobotomy` | propext | R1 |
-| `Ratchet.helper_drift` | propext | R1 |
-| `Ratchet.lowering_reads_as_tighter` | propext | marks-order |
-| `Ratchet.markR_spec` | propext | marks-order.repaired |
-| `Ratchet.markSpec_unique` | Quot.sound, propext | marks-order.repaired |
+| `Ratchet.base_tool_may_not_read` | propext | base-tool-compares.old |
+| `Ratchet.below_default_counts` | Classical.choice, Quot.sound, propext | below-default |
+| `Ratchet.both_records_kept` | Quot.sound, propext | shown.whole |
+| `Ratchet.catalog_entry_emptied` | propext | R1.old |
+| `Ratchet.changed_content_is_counted` | Quot.sound, propext | content-counts |
+| `Ratchet.changed_reason_is_tighter` | propext | marks-order.old |
+| `Ratchet.countSpec_unique` | Quot.sound, propext | count.exact |
+| `Ratchet.count_spec` | Classical.choice, Quot.sound, propext | count.exact |
+| `Ratchet.count_zero_iff` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.counted_nodup` | Quot.sound, propext | - |
+| `Ratchet.counted_pos` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.counted_zero_iff` | Classical.choice, Quot.sound, propext | count-zero |
+| `Ratchet.counts_iff` | propext | - |
+| `Ratchet.delta_total` | Classical.choice, Quot.sound, propext | mark.absent |
+| `Ratchet.empty_base` | Classical.choice, Quot.sound, propext | no-base |
+| `Ratchet.fits_relaxes` | propext | - |
+| `Ratchet.generator_lobotomy` | propext | R1.old |
+| `Ratchet.helper_drift` | propext | R1.old |
+| `Ratchet.lowering_reads_as_tighter` | propext | marks-order.old |
+| `Ratchet.man_cons` | propext | - |
+| `Ratchet.man_none` | Quot.sound, propext | - |
+| `Ratchet.markSpec_unique` | Quot.sound, propext | mark.exact |
+| `Ratchet.mark_spec` | propext | mark.exact |
+| `Ratchet.mem_countedWith` | Quot.sound, propext | - |
+| `Ratchet.new_claim_below_default` | Quot.sound, propext | new-is-tighter |
+| `Ratchet.nodup_eraseDups` | Quot.sound, propext | - |
+| `Ratchet.not_counts` | propext | - |
 | `Ratchet.not_counts_iff` | propext | - |
-| `Ratchet.r1_repaired` | Classical.choice, Quot.sound, propext | R1.repaired, G.7.repaired |
-| `Ratchet.r1_repaired_fixed` | Classical.choice, Quot.sound, propext | R1.repaired |
-| `Ratchet.r1_what_holds` | Classical.choice, Quot.sound, propext | R1.part |
-| `Ratchet.r2_transitive` | Classical.choice, Quot.sound, propext | R2 |
-| `Ratchet.shown_strength_falls_at_zero` | propext | R1, R2.strength, G.7 |
-| `Ratchet.worked_example_counts_three` | propext | worked-example-count |
-| `Ratchet.wrong_comparers_rejected` | Quot.sound, propext | count.wrong |
+| `Ratchet.pin_change_alone` | Classical.choice, Quot.sound, propext | pin-change |
+| `Ratchet.policy_at` | Quot.sound, propext | - |
+| `Ratchet.policy_zero` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.r1_what_holds` | Classical.choice, Quot.sound, propext | R1.part.old |
+| `Ratchet.r1a` | Classical.choice, Quot.sound, propext | R1a, G.7.repaired |
+| `Ratchet.r1a_policy` | Classical.choice, Quot.sound, propext | R1a.policy |
+| `Ratchet.r1b_shown` | Classical.choice, Quot.sound, propext | R1b, G.7.repaired |
+| `Ratchet.r2` | Classical.choice, Quot.sound, propext | R2 |
+| `Ratchet.r2_transitive` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.rest_counts` | Classical.choice, Quot.sound, propext | rest |
+| `Ratchet.same_draws_kept` | Classical.choice, Quot.sound, propext | draws-kept |
+| `Ratchet.seed_from_the_body` | Classical.choice, Quot.sound, propext | draws-from-the-input |
+| `Ratchet.shown_of` | Classical.choice, Quot.sound, propext | shown.whole |
+| `Ratchet.shown_strength_falls_at_zero` | propext | R1.old, R2.old, G.7 |
+| `Ratchet.strongest_apart` | Quot.sound, propext | - |
+| `Ratchet.tight_antisymm` | Quot.sound, propext | tight.partial |
+| `Ratchet.tight_refl` | Classical.choice, Quot.sound, propext | tight.partial |
+| `Ratchet.worked_example_counts_three` | propext | worked-example-count.old |
+| `Ratchet.worked_example_counts_two` | Quot.sound, propext | worked-example-count |
+| `Ratchet.wrong_comparers_rejected` | Classical.choice, Quot.sound, propext | count.wrong |
 | `Verdict.Color.not_green` | propext | - |
-| `Verdict.Min.le_waived` | propext | - |
-| `Verdict.V1'` | Classical.choice, Quot.sound, propext | - |
-| `Verdict.V2'` | Classical.choice, Quot.sound, propext | - |
-| `Verdict.V3'` | Quot.sound, propext | - |
-| `Verdict.V4'` | propext | - |
-| `Verdict.V5'` | propext | - |
-| `Verdict.V6'` | propext | - |
-| `Verdict.V7'` | propext | - |
-| `Verdict.V8'` | propext | - |
 | `Verdict.Wrong.admitted_by_six` | Classical.choice, Quot.sound, propext | six-laws-determine.old |
 | `Verdict.Wrong.alwaysGreen_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.Wrong.alwaysRed_rejected` | Classical.choice, Quot.sound, propext | - |
@@ -791,13 +889,17 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Verdict.Wrong.ignoresErrors_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.Wrong.ignoresRefutations_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.Wrong.lastRecordWins_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.meets_iff` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.not_spec` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.Wrong.oneIsEnough_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.Wrong.rejectsWaiver_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.Wrong.reversedAssumptions_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.Wrong.reversedStrength_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.Wrong.silencePasses_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Verdict.Wrong.spec_unique` | Quot.sound, propext | - |
 | `Verdict.Wrong.stated_record_invalid` | none | stated-record.old |
 | `Verdict.Wrong.valid_wrong_rejected` | Quot.sound, propext | - |
+| `Verdict.Wrong.verdictR_spec` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.Wrong.waiverForgives_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.Wrong.wrong_comparisons_rejected` | Quot.sound, propext | - |
 | `Verdict.alwaysRed_meets_all_six` | propext | six-laws-determine.old |
@@ -806,15 +908,11 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Verdict.evLe_unchecked` | Quot.sound, propext | - |
 | `Verdict.isRef_iff` | Quot.sound, propext | - |
 | `Verdict.laws_of_any_respecting_test` | Classical.choice, Quot.sound, propext | six-laws-determine.old |
-| `Verdict.meets_iff` | Classical.choice, Quot.sound, propext | - |
-| `Verdict.meets_trans` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.more_records_can_be_worse` | Classical.choice, Quot.sound, propext | more-evidence-never-worse.old |
-| `Verdict.not_spec` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.only_waivers_is_green` | Quot.sound, propext | only-waivers.old |
 | `Verdict.ref_iff` | Quot.sound, propext | - |
 | `Verdict.respects_self` | none | - |
 | `Verdict.sat_iff` | Quot.sound, propext | - |
-| `Verdict.spec_unique` | Quot.sound, propext | - |
 | `Verdict.v1` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.v1_general` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.v1_page` | Classical.choice, Quot.sound, propext | - |
@@ -828,7 +926,6 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Verdict.v4` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.v5` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.v6` | Classical.choice, Quot.sound, propext | - |
-| `Verdict.verdictR_spec` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.verdict_green_iff` | Classical.choice, Quot.sound, propext | - |
 | `Verdict.worked_example_is_red` | propext | worked-example-row-2.old |
 | `asmLe_iff` | Quot.sound, propext | - |

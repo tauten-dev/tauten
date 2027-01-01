@@ -21,4 +21,4 @@ G.4.repaired	proved	lean:Laws.g4_repaired; lean:Laws.g4_full	2a8e916558438bef	9.
 G.5	open	-	-	9.2, item 5, the world: each invariant holds in the composition. A statement about the artifact that rests on others, on an engine or on replay.
 G.6	open	-	-	9.2, item 6: the loop and the interpreter of the artifact are tauten's. A statement about the artifact that rests on others, on an engine or on replay.
 G.7	refuted	lean:Ratchet.shown_strength_falls_at_zero	43122b9093c0a557	9.2, item 7, the gate. It is R1.
-G.7.repaired	proved	lean:Ratchet.r1_repaired	da260e2585015e81	9.2, item 7, in the repaired form of R1.
+G.7.repaired	proved	lean:Ratchet.r1a; lean:Ratchet.r1b_shown	5746e70dcb263c7b	9.2, item 7, in the repaired form of R1.
