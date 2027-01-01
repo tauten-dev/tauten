@@ -1,0 +1,6655 @@
+{
+ "allowed": {
+  "clauses": [],
+  "flags": [],
+  "patterns": []
+ },
+ "alloy": "6.2.0",
+ "asserts": [
+  {
+   "base": "UNSAT",
+   "conjuncts": [],
+   "core": {
+    "clauses": [
+     {
+      "id": "Shapes#4",
+      "kind": "static",
+      "restates": "no",
+      "statement": "Shapes@0",
+      "wrapper": false
+     },
+     {
+      "id": "Running#3",
+      "kind": "static",
+      "restates": "no",
+      "statement": "Running@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M1#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M1@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M1#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M1@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M1#3",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M1@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M2#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M2@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_Dependence#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_Dependence@0",
+      "wrapper": false
+     },
+     {
+      "id": "seenAnswered#1",
+      "kind": "static",
+      "restates": "verbatim",
+      "statement": "seenAnswered@0",
+      "wrapper": false
+     },
+     {
+      "id": "seenAnswered#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "seenAnswered@0",
+      "wrapper": false
+     },
+     {
+      "id": "greenByD2#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "greenByD2@1",
+      "wrapper": false
+     },
+     {
+      "id": "greenByD2#3",
+      "kind": "static",
+      "restates": "no",
+      "statement": "greenByD2@1",
+      "wrapper": false
+     },
+     {
+      "id": "greenByD2#4",
+      "kind": "static",
+      "restates": "no",
+      "statement": "greenByD2@1",
+      "wrapper": true
+     },
+     {
+      "id": "greenByD2#5",
+      "kind": "static",
+      "restates": "no",
+      "statement": "greenByD2@2",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#3",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     }
+    ],
+    "frozen_assert": false,
+    "inconclusive": false,
+    "level": "clause",
+    "paragraphs": [
+     "Shapes",
+     "Running",
+     "A_M1",
+     "A_M2",
+     "A_Dependence",
+     "seenAnswered",
+     "greenByD2",
+     "ToolProposed"
+    ],
+    "semantic": {
+     "implied": 0,
+     "implied_clauses": [],
+     "statements": 10,
+     "testable": 10
+    },
+    "size": 15,
+    "solver_steps": 66
+   },
+   "critical_clauses": [
+    "Shapes#4",
+    "Running#3",
+    "A_M1#2",
+    "A_M1#3",
+    "A_M2#1",
+    "A_Dependence#1",
+    "seenAnswered#1",
+    "greenByD2#2",
+    "greenByD2#4",
+    "greenByD2#5",
+    "ToolProposed#1",
+    "ToolProposed#2",
+    "ToolProposed#3",
+    "AllProposed#1",
+    "Recommended#1",
+    "Recommended#2",
+    "Recommended#7"
+   ],
+   "flags": [
+    "core-partly-restates-assert: 1 of 15 clauses"
+   ],
+   "id": "Green_Honest",
+   "line": 391,
+   "no_facts": "SAT",
+   "notes": [
+    "shared-vocabulary"
+   ],
+   "temporal": false,
+   "vocabulary": {
+    "direct": [
+     "O1_Green",
+     "Recommended"
+    ],
+    "shared_direct": [],
+    "shared_with_facts": [
+     "known",
+     "strong"
+    ],
+    "transitive": [
+     "AllProposed",
+     "O1_Green",
+     "Recommended",
+     "answered",
+     "established",
+     "known",
+     "strong"
+    ]
+   }
+  },
+  {
+   "base": "UNSAT",
+   "conjuncts": [],
+   "core": {
+    "clauses": [
+     {
+      "id": "Running#5",
+      "kind": "static",
+      "restates": "no",
+      "statement": "Running@0",
+      "wrapper": false
+     },
+     {
+      "id": "Running#6",
+      "kind": "static",
+      "restates": "no",
+      "statement": "Running@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M1#4",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M1@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M2#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M2@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M2#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M2@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_Dependence#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_Dependence@0",
+      "wrapper": false
+     },
+     {
+      "id": "seenTied#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "seenTied@0",
+      "wrapper": false
+     },
+     {
+      "id": "restTied#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "restTied@0",
+      "wrapper": false
+     },
+     {
+      "id": "restTied#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "restTied@1",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#3",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     }
+    ],
+    "frozen_assert": false,
+    "inconclusive": false,
+    "level": "clause",
+    "paragraphs": [
+     "Running",
+     "A_M1",
+     "A_M2",
+     "A_Dependence",
+     "seenTied",
+     "restTied",
+     "ToolProposed"
+    ],
+    "semantic": {
+     "implied": 0,
+     "implied_clauses": [],
+     "statements": 8,
+     "testable": 8
+    },
+    "size": 11,
+    "solver_steps": 48
+   },
+   "critical_clauses": [
+    "Running#5",
+    "Running#6",
+    "A_M1#4",
+    "A_M2#1",
+    "A_M2#2",
+    "A_Dependence#1",
+    "seenTied#1",
+    "restTied#1",
+    "restTied#2",
+    "ToolProposed#1",
+    "ToolProposed#3",
+    "AllProposed#1",
+    "Recommended#1",
+    "Recommended#4",
+    "Recommended#7"
+   ],
+   "flags": [],
+   "id": "Strength_Honest",
+   "line": 392,
+   "no_facts": "SAT",
+   "notes": [
+    "shared-vocabulary"
+   ],
+   "temporal": false,
+   "vocabulary": {
+    "direct": [
+     "O1_Strength",
+     "Recommended"
+    ],
+    "shared_direct": [],
+    "shared_with_facts": [
+     "strong"
+    ],
+    "transitive": [
+     "AllProposed",
+     "O1_Strength",
+     "Recommended",
+     "established",
+     "strong"
+    ]
+   }
+  },
+  {
+   "base": "UNSAT",
+   "conjuncts": [],
+   "core": {
+    "clauses": [
+     {
+      "id": "A_M1#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M1@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M2#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M2@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_Dependence#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_Dependence@0",
+      "wrapper": false
+     },
+     {
+      "id": "seenAnswered#1",
+      "kind": "static",
+      "restates": "verbatim",
+      "statement": "seenAnswered@0",
+      "wrapper": false
+     },
+     {
+      "id": "seenAnswered#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "seenAnswered@0",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#4",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     }
+    ],
+    "frozen_assert": false,
+    "inconclusive": false,
+    "level": "clause",
+    "paragraphs": [
+     "A_M1",
+     "A_M2",
+     "A_Dependence",
+     "seenAnswered",
+     "ToolProposed"
+    ],
+    "semantic": {
+     "implied": 0,
+     "implied_clauses": [],
+     "statements": 5,
+     "testable": 5
+    },
+    "size": 7,
+    "solver_steps": 48
+   },
+   "critical_clauses": [
+    "A_M1#1",
+    "A_M2#1",
+    "A_Dependence#1",
+    "seenAnswered#1",
+    "ToolProposed#1",
+    "ToolProposed#4",
+    "AllProposed#1",
+    "Recommended#1",
+    "Recommended#7"
+   ],
+   "flags": [
+    "core-partly-restates-assert: 1 of 7 clauses"
+   ],
+   "id": "Aside_Printed",
+   "line": 393,
+   "no_facts": "SAT",
+   "notes": [],
+   "temporal": false,
+   "vocabulary": {
+    "direct": [
+     "O1_Aside",
+     "Recommended"
+    ],
+    "shared_direct": [],
+    "shared_with_facts": [],
+    "transitive": [
+     "AllProposed",
+     "O1_Aside",
+     "Recommended",
+     "answered",
+     "established"
+    ]
+   }
+  },
+  {
+   "base": "UNSAT",
+   "conjuncts": [],
+   "core": {
+    "clauses": [
+     {
+      "id": "Running#5",
+      "kind": "static",
+      "restates": "no",
+      "statement": "Running@0",
+      "wrapper": false
+     },
+     {
+      "id": "Running#6",
+      "kind": "static",
+      "restates": "no",
+      "statement": "Running@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M1#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M1@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M1#4",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M1@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M2#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M2@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_Dependence#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_Dependence@0",
+      "wrapper": false
+     },
+     {
+      "id": "seenTied#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "seenTied@0",
+      "wrapper": false
+     },
+     {
+      "id": "restTied#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "restTied@0",
+      "wrapper": false
+     },
+     {
+      "id": "restTied#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "restTied@1",
+      "wrapper": false
+     },
+     {
+      "id": "greenByD4#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "greenByD4@0",
+      "wrapper": false
+     },
+     {
+      "id": "greenByD4#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "greenByD4@1",
+      "wrapper": false
+     },
+     {
+      "id": "greenByD4#3",
+      "kind": "static",
+      "restates": "no",
+      "statement": "greenByD4@1",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#3",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     }
+    ],
+    "frozen_assert": false,
+    "inconclusive": false,
+    "level": "clause",
+    "paragraphs": [
+     "Running",
+     "A_M1",
+     "A_M2",
+     "A_Dependence",
+     "seenTied",
+     "restTied",
+     "greenByD4",
+     "ToolProposed"
+    ],
+    "semantic": {
+     "implied": 0,
+     "implied_clauses": [],
+     "statements": 9,
+     "testable": 9
+    },
+    "size": 15,
+    "solver_steps": 56
+   },
+   "critical_clauses": [
+    "Running#5",
+    "Running#6",
+    "A_M1#4",
+    "A_M2#2",
+    "A_Dependence#1",
+    "seenTied#1",
+    "restTied#1",
+    "restTied#2",
+    "greenByD4#1",
+    "greenByD4#3",
+    "ToolProposed#1",
+    "ToolProposed#2",
+    "ToolProposed#3",
+    "AllProposed#1",
+    "Recommended#1",
+    "Recommended#4",
+    "Recommended#7"
+   ],
+   "flags": [],
+   "id": "One_Source",
+   "line": 394,
+   "no_facts": "SAT",
+   "notes": [
+    "shared-vocabulary"
+   ],
+   "temporal": false,
+   "vocabulary": {
+    "direct": [
+     "O2",
+     "Recommended"
+    ],
+    "shared_direct": [],
+    "shared_with_facts": [
+     "strong",
+     "tieKinds"
+    ],
+    "transitive": [
+     "AllProposed",
+     "O2",
+     "O2_Strength",
+     "O2_Verdict",
+     "Recommended",
+     "strong",
+     "tieKinds",
+     "tied"
+    ]
+   }
+  },
+  {
+   "base": "UNSAT",
+   "conjuncts": [],
+   "core": {
+    "clauses": [
+     {
+      "id": "A_M3#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M3@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_Bot#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_Bot@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_History#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_History@0",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#5",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     }
+    ],
+    "frozen_assert": false,
+    "inconclusive": false,
+    "level": "clause",
+    "paragraphs": [
+     "A_M3",
+     "A_Bot",
+     "A_History",
+     "ToolProposed"
+    ],
+    "semantic": {
+     "implied": 0,
+     "implied_clauses": [],
+     "statements": 4,
+     "testable": 4
+    },
+    "size": 4,
+    "solver_steps": 44
+   },
+   "critical_clauses": [
+    "A_M3#2",
+    "A_Bot#1",
+    "A_History#2",
+    "ToolProposed#5",
+    "AllProposed#1",
+    "Recommended#1",
+    "Recommended#5",
+    "Recommended#6",
+    "Recommended#8"
+   ],
+   "flags": [],
+   "id": "Loosening_Counted",
+   "line": 395,
+   "no_facts": "SAT",
+   "notes": [
+    "shared-vocabulary"
+   ],
+   "temporal": false,
+   "vocabulary": {
+    "direct": [
+     "O3_Run",
+     "Recommended"
+    ],
+    "shared_direct": [],
+    "shared_with_facts": [
+     "checkKind",
+     "kinds",
+     "lastRelease"
+    ],
+    "transitive": [
+     "AllProposed",
+     "O3_Run",
+     "Recommended",
+     "base",
+     "checkKind",
+     "kinds",
+     "lastRelease",
+     "loosened"
+    ]
+   }
+  },
+  {
+   "base": "UNSAT",
+   "conjuncts": [],
+   "core": {
+    "clauses": [
+     {
+      "id": "A_M3#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M3@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_M3#3",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_M3@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_Bot#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_Bot@0",
+      "wrapper": false
+     },
+     {
+      "id": "A_History#2",
+      "kind": "static",
+      "restates": "no",
+      "statement": "A_History@0",
+      "wrapper": false
+     },
+     {
+      "id": "ToolProposed#5",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ToolProposed@0",
+      "wrapper": false
+     },
+     {
+      "id": "ReleaseList#1",
+      "kind": "static",
+      "restates": "no",
+      "statement": "ReleaseList@0",
+      "wrapper": false
+     }
+    ],
+    "frozen_assert": false,
+    "inconclusive": false,
+    "level": "clause",
+    "paragraphs": [
+     "A_M3",
+     "A_Bot",
+     "A_History",
+     "ToolProposed",
+     "ReleaseList"
+    ],
+    "semantic": {
+     "implied": 0,
+     "implied_clauses": [],
+     "statements": 6,
+     "testable": 6
+    },
+    "size": 6,
+    "solver_steps": 42
+   },
+   "critical_clauses": [
+    "A_M3#2",
+    "A_M3#3",
+    "A_Bot#1",
+    "A_History#2",
+    "ToolProposed#5",
+    "ReleaseList#1",
+    "AllProposed#1",
+    "Recommended#1",
+    "Recommended#5",
+    "Recommended#6",
+    "Recommended#8"
+   ],
+   "flags": [],
+   "id": "Loosening_Listed",
+   "line": 396,
+   "no_facts": "SAT",
+   "notes": [
+    "shared-vocabulary"
+   ],
+   "temporal": false,
+   "vocabulary": {
+    "direct": [
+     "O3_Release",
+     "Recommended"
+    ],
+    "shared_direct": [],
+    "shared_with_facts": [
+     "checkKind",
+     "kinds",
+     "lastRelease"
+    ],
+    "transitive": [
+     "AllProposed",
+     "O3_Release",
+     "Recommended",
+     "base",
+     "checkKind",
+     "kinds",
+     "lastRelease",
+     "loosened"
+    ]
+   }
+  }
+ ],
+ "clauses": [
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Shapes#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    119,
+    119
+   ],
+   "para": "Shapes",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . decides + c . meant + c . marked in c . fns"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Shapes#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    120,
+    120
+   ],
+   "para": "Shapes",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . accepts in c . decides"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Shapes#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    121,
+    121
+   ],
+   "para": "Shapes",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . dep [ Stmt ] in c . fns"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Shapes#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    122,
+    122
+   ],
+   "para": "Shapes",
+   "pkind": "fact",
+   "refs": [
+    "strong"
+   ],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "Stmt . ( c . way ) in strong"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Shapes#5",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    123,
+    123
+   ],
+   "para": "Shapes",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "( c . claims ) . Fn in ( c . way ) . Strength"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Shapes#6",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    124,
+    124
+   ],
+   "para": "Shapes",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "( c . tiedBy ) . Check . kind in HandList + WorldText + Translation"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Shapes#7",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    125,
+    125
+   ],
+   "para": "Shapes",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . tiedBy [ Derived ] in ( c . checks ) . Text"
+  },
+  {
+   "context": [],
+   "id": "History#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    129,
+    129
+   ],
+   "para": "History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "no c : Commit | c in c . ^ prior or c in c . ^ shownPrior"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "History#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    131,
+    131
+   ],
+   "para": "History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . fork in c . ^ prior"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "History#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    132,
+    132
+   ],
+   "para": "History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . shownFork in c . ^ shownPrior"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "History#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    133,
+    133
+   ],
+   "para": "History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "some c . prior implies some c . fork"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "History#5",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    134,
+    134
+   ],
+   "para": "History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "some c . prior implies ( c in TautenCommit iff c . prior in TautenCommit )"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "History#6",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    135,
+    135
+   ],
+   "para": "History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "some c . shownPrior implies ( c in TautenCommit iff c . shownPrior in TautenCommit )"
+  },
+  {
+   "context": [],
+   "id": "History#7",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    137,
+    137
+   ],
+   "para": "History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "no r : Release | r in r . ^ last"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "History#8",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    139,
+    139
+   ],
+   "para": "History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "r . last . commit in r . commit . ^ prior"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "History#9",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    140,
+    140
+   ],
+   "para": "History",
+   "pkind": "fact",
+   "refs": [
+    "lastRelease"
+   ],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "r . last = lastRelease [ r . commit ]"
+  },
+  {
+   "context": [],
+   "id": "History#10",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    142,
+    142
+   ],
+   "para": "History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "all disj a , b : Release | a . commit != b . commit"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Running#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    146,
+    146
+   ],
+   "para": "Running",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "r . on not in TautenCommit implies r . tool = r . on . pin"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Running#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    147,
+    147
+   ],
+   "para": "Running",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "r . accepted in r . ran"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Running#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    148,
+    148
+   ],
+   "para": "Running",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r . yes in r . on . accepts"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Running#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    149,
+    149
+   ],
+   "para": "Running",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "r . same in r . remade"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Running#5",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    150,
+    150
+   ],
+   "para": "Running",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r . plantedFail in r . on . failsOnPart"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "Running#6",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    152,
+    152
+   ],
+   "para": "Running",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "all k : r . tiePass & r . on . failsOnPart | ( r . on . tiedBy ) . k in r . on . agrees"
+  },
+  {
+   "context": [
+    "implies",
+    "all"
+   ],
+   "id": "A_M1#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    158,
+    158
+   ],
+   "para": "A_M1",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r . seenFns = r . on . fns"
+  },
+  {
+   "context": [
+    "implies",
+    "all"
+   ],
+   "id": "A_M1#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    159,
+    159
+   ],
+   "para": "A_M1",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r . seenDecides = r . on . decides"
+  },
+  {
+   "context": [
+    "implies",
+    "all"
+   ],
+   "id": "A_M1#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    160,
+    160
+   ],
+   "para": "A_M1",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r . seenShape = r . on . shape"
+  },
+  {
+   "context": [
+    "implies",
+    "all"
+   ],
+   "id": "A_M1#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    161,
+    161
+   ],
+   "para": "A_M1",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "all d : r . same | d . kind = HandList implies d in r . on . agrees"
+  },
+  {
+   "context": [
+    "implies",
+    "all"
+   ],
+   "id": "A_M2#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    164,
+    164
+   ],
+   "para": "A_M2",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r . accepted in r . on . valid"
+  },
+  {
+   "context": [
+    "implies",
+    "all"
+   ],
+   "id": "A_M2#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    166,
+    166
+   ],
+   "para": "A_M2",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "all d : r . same | d . kind in Translation + WorldText implies d in r . on . agrees"
+  },
+  {
+   "context": [],
+   "id": "A_Dependence#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    169,
+    169
+   ],
+   "para": "A_Dependence",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "DependenceSeen in Assume . on implies all r : Run | r . seenDep in r . accepted <: r . on . dep"
+  },
+  {
+   "context": [
+    "implies"
+   ],
+   "id": "A_M3#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    171,
+    171
+   ],
+   "para": "A_M3",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "all r : Bot | r . named = r . on"
+  },
+  {
+   "context": [
+    "implies",
+    "all",
+    "implies"
+   ],
+   "id": "A_M3#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    172,
+    172
+   ],
+   "para": "A_M3",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "l . recorded = l . commit"
+  },
+  {
+   "context": [
+    "implies",
+    "all",
+    "implies"
+   ],
+   "id": "A_M3#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    172,
+    172
+   ],
+   "para": "A_M3",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "l . evidence . on = l . commit"
+  },
+  {
+   "context": [],
+   "id": "A_Bot#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    174,
+    174
+   ],
+   "para": "A_Bot",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "EveryRunOnBot in Assume . on implies Run in Bot"
+  },
+  {
+   "context": [
+    "implies"
+   ],
+   "id": "A_History#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    175,
+    175
+   ],
+   "para": "A_History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "shownPrior = prior"
+  },
+  {
+   "context": [
+    "implies"
+   ],
+   "id": "A_History#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    175,
+    175
+   ],
+   "para": "A_History",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "shownFork = fork"
+  },
+  {
+   "context": [],
+   "id": "A_Worlds#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    176,
+    178
+   ],
+   "para": "A_Worlds",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "WorldsNotTied in Assume . on implies { no d : Run . remade + Commit . tiedBy . Check | d . kind = WorldText }"
+  },
+  {
+   "context": [],
+   "id": "Actors#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    184,
+    184
+   ],
+   "para": "Actors",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "no c : Commit | c . by = Owner"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "Actors#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    186,
+    186
+   ],
+   "para": "Actors",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . pin . mode = Inventoried"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "Actors#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    187,
+    187
+   ],
+   "para": "Actors",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "some c . prior"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "Actors#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    188,
+    188
+   ],
+   "para": "Actors",
+   "pkind": "fact",
+   "refs": [
+    "sameHand"
+   ],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "sameHand [ c , c . prior ]"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "Actors#5",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    189,
+    189
+   ],
+   "para": "Actors",
+   "pkind": "fact",
+   "refs": [
+    "sameSource"
+   ],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "sameSource [ c , c . prior ]"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "Actors#6",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    192,
+    192
+   ],
+   "para": "Actors",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "some c . prior"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "Actors#7",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    192,
+    192
+   ],
+   "para": "Actors",
+   "pkind": "fact",
+   "refs": [
+    "sameHand"
+   ],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "sameHand [ c , c . prior ]"
+  },
+  {
+   "context": [],
+   "id": "sameHand#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    195,
+    195
+   ],
+   "para": "sameHand",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . marked = b . marked"
+  },
+  {
+   "context": [],
+   "id": "sameHand#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    195,
+    195
+   ],
+   "para": "sameHand",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . permits = b . permits"
+  },
+  {
+   "context": [],
+   "id": "sameHand#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    195,
+    195
+   ],
+   "para": "sameHand",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . lock = b . lock"
+  },
+  {
+   "context": [],
+   "id": "sameHand#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    195,
+    195
+   ],
+   "para": "sameHand",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . checks = b . checks"
+  },
+  {
+   "context": [],
+   "id": "sameHand#5",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    196,
+    196
+   ],
+   "para": "sameHand",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . pin = b . pin"
+  },
+  {
+   "context": [],
+   "id": "sameHand#6",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    196,
+    196
+   ],
+   "para": "sameHand",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . scriptSays = b . scriptSays"
+  },
+  {
+   "context": [],
+   "id": "sameHand#7",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    196,
+    196
+   ],
+   "para": "sameHand",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "( c in ScriptOk iff b in ScriptOk )"
+  },
+  {
+   "context": [],
+   "id": "sameSource#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    199,
+    199
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . fns = b . fns"
+  },
+  {
+   "context": [],
+   "id": "sameSource#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    199,
+    199
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . decides = b . decides"
+  },
+  {
+   "context": [],
+   "id": "sameSource#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    199,
+    199
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . accepts = b . accepts"
+  },
+  {
+   "context": [],
+   "id": "sameSource#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    199,
+    199
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . shape = b . shape"
+  },
+  {
+   "context": [],
+   "id": "sameSource#5",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    200,
+    200
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . claims = b . claims"
+  },
+  {
+   "context": [],
+   "id": "sameSource#6",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    200,
+    200
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . dep = b . dep"
+  },
+  {
+   "context": [],
+   "id": "sameSource#7",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    200,
+    200
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . valid = b . valid"
+  },
+  {
+   "context": [],
+   "id": "sameSource#8",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    200,
+    200
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . reads = b . reads"
+  },
+  {
+   "context": [],
+   "id": "sameSource#9",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    201,
+    201
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . agrees = b . agrees"
+  },
+  {
+   "context": [],
+   "id": "sameSource#10",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    201,
+    201
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . restsOn = b . restsOn"
+  },
+  {
+   "context": [],
+   "id": "sameSource#11",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    201,
+    201
+   ],
+   "para": "sameSource",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "c . fixes = b . fixes"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "OwnerReleases#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    205,
+    205
+   ],
+   "para": "OwnerReleases",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "l . evidence in Green"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "OwnerReleases#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    206,
+    206
+   ],
+   "para": "OwnerReleases",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "some l . evidence . record implies l . evidence . record = l . commit"
+  },
+  {
+   "context": [
+    "some"
+   ],
+   "id": "answered#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    253,
+    253
+   ],
+   "para": "answered",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "f in r . on . claims [ s ]"
+  },
+  {
+   "context": [
+    "some"
+   ],
+   "id": "answered#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    253,
+    253
+   ],
+   "para": "answered",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "( w = Wide implies f in r . on . dep [ s ] )"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "O1_Green#1",
+   "kills": {
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    258,
+    258
+   ],
+   "para": "O1_Green",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "r . on . lock = r . on . shape"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "O1_Green#2",
+   "kills": {
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    259,
+    259
+   ],
+   "para": "O1_Green",
+   "pkind": "pred",
+   "refs": [
+    "established"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "d = D2a implies ( r . on . claims ) . Fn in established [ r ]"
+  },
+  {
+   "context": [
+    "all",
+    "implies",
+    "some",
+    "some"
+   ],
+   "id": "O1_Green#3",
+   "kills": {
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    261,
+    261
+   ],
+   "para": "O1_Green",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "f in r . on . claims [ s ]"
+  },
+  {
+   "context": [
+    "all",
+    "implies",
+    "some",
+    "some"
+   ],
+   "id": "O1_Green#4",
+   "kills": {
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    261,
+    261
+   ],
+   "para": "O1_Green",
+   "pkind": "pred",
+   "refs": [
+    "strong"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "some r . says [ s ] & strong"
+  },
+  {
+   "context": [
+    "all",
+    "implies",
+    "all"
+   ],
+   "id": "O1_Green#5",
+   "kills": {
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    262,
+    262
+   ],
+   "para": "O1_Green",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "f in r . on . fns"
+  },
+  {
+   "context": [
+    "all",
+    "implies",
+    "all"
+   ],
+   "id": "O1_Green#6",
+   "kills": {
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    262,
+    262
+   ],
+   "para": "O1_Green",
+   "pkind": "pred",
+   "refs": [
+    "answered"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "answered [ r , f , w ]"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "O1_Green#7",
+   "kills": {
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    264,
+    264
+   ],
+   "para": "O1_Green",
+   "pkind": "pred",
+   "refs": [
+    "known"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "d = D2c implies ( w = Wide => r . on . decides else known [ r . on ] & r . on . decides ) in r . on . accepts"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "O1_Strength#1",
+   "kills": {
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    268,
+    268
+   ],
+   "para": "O1_Strength",
+   "pkind": "pred",
+   "refs": [
+    "established"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "s in established [ r ]"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "O1_Strength#2",
+   "kills": {
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    269,
+    269
+   ],
+   "para": "O1_Strength",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "r . says [ s ] = r . on . way [ s ]"
+  },
+  {
+   "context": [
+    "all",
+    "implies",
+    "implies"
+   ],
+   "id": "O1_Strength#3",
+   "kills": {
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    270,
+    270
+   ],
+   "para": "O1_Strength",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "r . on . claims [ s ] in r . on . dep [ s ]"
+  },
+  {
+   "context": [
+    "all",
+    "implies",
+    "implies"
+   ],
+   "id": "O1_Strength#4",
+   "kills": {
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    270,
+    270
+   ],
+   "para": "O1_Strength",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "r . on . restsOn [ s ] in r . on . agrees"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "O1_Aside#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    274,
+    276
+   ],
+   "para": "O1_Aside",
+   "pkind": "pred",
+   "refs": [
+    "answered",
+    "established"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "let left_out = r . on . permits + ( ( r . on . claims ) . Fn - established [ r ] ) + ( w = Wide => { f : r . on . fns | not answered [ r , f , w ] } else none ) | left_out in ( d = D3a => r . on . asideFile else r . aside )"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "O1_Aside#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    277,
+    277
+   ],
+   "para": "O1_Aside",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "d = D3c implies r . record = r . on"
+  },
+  {
+   "context": [],
+   "id": "O1#1",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    279,
+    279
+   ],
+   "para": "O1",
+   "pkind": "pred",
+   "refs": [
+    "O1_Green"
+   ],
+   "role": "unused",
+   "status": "unused",
+   "text": "O1_Green [ a , w ]"
+  },
+  {
+   "context": [],
+   "id": "O1#2",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    279,
+    279
+   ],
+   "para": "O1",
+   "pkind": "pred",
+   "refs": [
+    "O1_Strength"
+   ],
+   "role": "unused",
+   "status": "unused",
+   "text": "O1_Strength [ w ]"
+  },
+  {
+   "context": [],
+   "id": "O1#3",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    279,
+    279
+   ],
+   "para": "O1",
+   "pkind": "pred",
+   "refs": [
+    "O1_Aside"
+   ],
+   "role": "unused",
+   "status": "unused",
+   "text": "O1_Aside [ b , w ]"
+  },
+  {
+   "context": [],
+   "id": "tied#1",
+   "kills": {
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    285,
+    285
+   ],
+   "para": "tied",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "d in r . on . agrees"
+  },
+  {
+   "context": [],
+   "id": "tied#2",
+   "kills": {
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    286,
+    286
+   ],
+   "para": "tied",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "d in r . same or some k : d . ( r . on . tiedBy ) | k in r . tiePass & r . on . failsOnPart"
+  },
+  {
+   "context": [
+    "all"
+   ],
+   "id": "O2_Verdict#1",
+   "kills": {
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    290,
+    290
+   ],
+   "para": "O2_Verdict",
+   "pkind": "pred",
+   "refs": [
+    "tieKinds",
+    "tied"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "all x : r . on . reads | x . kind in tieKinds [ d ] implies tied [ r , x ]"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "O2_Verdict#2",
+   "kills": {
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    292,
+    292
+   ],
+   "para": "O2_Verdict",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "r . on . claims [ Stmt ] in r . on . fns"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "O2_Verdict#3",
+   "kills": {
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    293,
+    293
+   ],
+   "para": "O2_Verdict",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "w = Wide implies r . on . claims in r . on . dep"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "O2_Strength#1",
+   "kills": {
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    297,
+    297
+   ],
+   "para": "O2_Strength",
+   "pkind": "pred",
+   "refs": [
+    "tieKinds",
+    "tied"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "all x : r . on . restsOn [ s ] | x . kind in tieKinds [ d ] implies tied [ r , x ]"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "O2_Strength#2",
+   "kills": {
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    298,
+    298
+   ],
+   "para": "O2_Strength",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "obligation",
+   "text": "( w = Wide and d in D4b + D4c ) implies r . on . claims [ s ] in r . on . dep [ s ]"
+  },
+  {
+   "context": [],
+   "id": "O2#1",
+   "kills": {
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    300,
+    300
+   ],
+   "para": "O2",
+   "pkind": "pred",
+   "refs": [
+    "O2_Verdict"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "O2_Verdict [ d , w ]"
+  },
+  {
+   "context": [],
+   "id": "O2#2",
+   "kills": {
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    300,
+    300
+   ],
+   "para": "O2",
+   "pkind": "pred",
+   "refs": [
+    "O2_Strength"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "O2_Strength [ d , w ]"
+  },
+  {
+   "context": [],
+   "id": "O3_Run#1",
+   "kills": {
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    304,
+    304
+   ],
+   "para": "O3_Run",
+   "pkind": "pred",
+   "refs": [
+    "base",
+    "kinds",
+    "loosened"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "all r : Run , x : base [ a , r . on ] | kinds [ b , l ] <: loosened [ x , r . on ] in r . counted"
+  },
+  {
+   "context": [],
+   "id": "O3_Release#1",
+   "kills": {
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    307,
+    307
+   ],
+   "para": "O3_Release",
+   "pkind": "pred",
+   "refs": [
+    "base",
+    "kinds",
+    "loosened"
+   ],
+   "role": "property",
+   "status": "obligation",
+   "text": "all e : Release , x : base [ a , e . commit ] | kinds [ b , l ] <: loosened [ x , e . commit ] in e . lists"
+  },
+  {
+   "context": [],
+   "id": "O3#1",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    309,
+    309
+   ],
+   "para": "O3",
+   "pkind": "pred",
+   "refs": [
+    "O3_Run"
+   ],
+   "role": "unused",
+   "status": "unused",
+   "text": "O3_Run [ a , b , l ]"
+  },
+  {
+   "context": [],
+   "id": "O3#2",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    309,
+    309
+   ],
+   "para": "O3",
+   "pkind": "pred",
+   "refs": [
+    "O3_Release"
+   ],
+   "role": "unused",
+   "status": "unused",
+   "text": "O3_Release [ a , b , l ]"
+  },
+  {
+   "context": [],
+   "id": "O3_Exact#1",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    311,
+    311
+   ],
+   "para": "O3_Exact",
+   "pkind": "pred",
+   "refs": [
+    "loosened"
+   ],
+   "role": "unused",
+   "status": "unused",
+   "text": "all r : Run , x : r . on . prior | r . counted = loosened [ x , r . on ]"
+  },
+  {
+   "context": [],
+   "id": "O4#1",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    314,
+    314
+   ],
+   "para": "O4",
+   "pkind": "pred",
+   "refs": [],
+   "role": "unused",
+   "status": "unused",
+   "text": "all r : Run | # r . ran <= n"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolInventoried#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    319,
+    319
+   ],
+   "para": "ToolInventoried",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "r in Green iff ( r . on in ScriptOk and r . on . lock = r . seenShape )"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolInventoried#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    320,
+    320
+   ],
+   "para": "ToolInventoried",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "r . says = r . on . scriptSays"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolInventoried#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    321,
+    321
+   ],
+   "para": "ToolInventoried",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "no r . aside"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolInventoried#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    322,
+    322
+   ],
+   "para": "ToolInventoried",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "no r . counted"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolInventoried#5",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    323,
+    323
+   ],
+   "para": "ToolInventoried",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "no r . record"
+  },
+  {
+   "context": [],
+   "id": "seenTied#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    329,
+    329
+   ],
+   "para": "seenTied",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "d in r . same or some k : d . ( r . on . tiedBy ) | k in r . tiePass & r . plantedFail"
+  },
+  {
+   "context": [],
+   "id": "restTied#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    332,
+    332
+   ],
+   "para": "restTied",
+   "pkind": "pred",
+   "refs": [
+    "seenTied",
+    "tieKinds"
+   ],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "all x : r . on . restsOn [ s ] | x . kind in tieKinds [ Built . d4 ] implies seenTied [ r , x ]"
+  },
+  {
+   "context": [],
+   "id": "restTied#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    333,
+    333
+   ],
+   "para": "restTied",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "( Built . rd = Wide and Built . d4 in D4b + D4c ) implies r . on . claims [ s ] in r . seenDep [ s ]"
+  },
+  {
+   "context": [
+    "some"
+   ],
+   "id": "seenAnswered#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    337,
+    337
+   ],
+   "para": "seenAnswered",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "f in r . on . claims [ s ]"
+  },
+  {
+   "context": [
+    "some"
+   ],
+   "id": "seenAnswered#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    337,
+    337
+   ],
+   "para": "seenAnswered",
+   "pkind": "pred",
+   "redundant": {
+    "Aside_Printed": [
+     "restTied#2"
+    ],
+    "Green_Honest": [
+     "restTied#2",
+     "greenByD4#2",
+     "greenByD4#3"
+    ]
+   },
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "( Built . rd = Wide implies f in r . seenDep [ s ] )"
+  },
+  {
+   "context": [],
+   "id": "greenByD2#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    340,
+    340
+   ],
+   "para": "greenByD2",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "Built . d2 = D2a implies ( r . on . claims ) . Fn in r . accepted"
+  },
+  {
+   "context": [
+    "implies"
+   ],
+   "id": "greenByD2#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    342,
+    342
+   ],
+   "para": "greenByD2",
+   "pkind": "pred",
+   "refs": [
+    "sayStrong"
+   ],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "some r . on . claims [ sayStrong [ r ] ]"
+  },
+  {
+   "context": [
+    "implies",
+    "all"
+   ],
+   "id": "greenByD2#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    343,
+    343
+   ],
+   "para": "greenByD2",
+   "pkind": "pred",
+   "redundant": {
+    "Green_Honest": [
+     "Shapes#3",
+     "greenByD4#2",
+     "greenByD4#3"
+    ]
+   },
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "f in r . seenFns"
+  },
+  {
+   "context": [
+    "implies",
+    "all"
+   ],
+   "id": "greenByD2#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    343,
+    343
+   ],
+   "para": "greenByD2",
+   "pkind": "pred",
+   "refs": [
+    "seenAnswered"
+   ],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "seenAnswered [ r , f ]"
+  },
+  {
+   "context": [],
+   "id": "greenByD2#5",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    345,
+    346
+   ],
+   "para": "greenByD2",
+   "pkind": "pred",
+   "refs": [
+    "known"
+   ],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "Built . d2 = D2c implies ( Built . rd = Wide => r . seenDecides else known [ r . on ] & r . seenDecides ) in r . yes"
+  },
+  {
+   "context": [],
+   "id": "greenByD4#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    349,
+    349
+   ],
+   "para": "greenByD4",
+   "pkind": "pred",
+   "refs": [
+    "seenTied",
+    "tieKinds"
+   ],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "all x : r . on . reads | x . kind in tieKinds [ Built . d4 ] implies seenTied [ r , x ]"
+  },
+  {
+   "context": [
+    "implies"
+   ],
+   "id": "greenByD4#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    351,
+    351
+   ],
+   "para": "greenByD4",
+   "pkind": "pred",
+   "redundant": {
+    "One_Source": [
+     "Shapes#1",
+     "Shapes#2",
+     "Shapes#3",
+     "Shapes#4",
+     "Shapes#5",
+     "Shapes#6",
+     "Shapes#7",
+     "greenByD2#2",
+     "greenByD2#3",
+     "greenByD2#4"
+    ]
+   },
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "r . on . claims [ Stmt ] in r . seenFns"
+  },
+  {
+   "context": [
+    "implies"
+   ],
+   "id": "greenByD4#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    352,
+    352
+   ],
+   "para": "greenByD4",
+   "pkind": "pred",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "Built . rd = Wide implies r . on . claims in r . seenDep"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolProposed#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    356,
+    356
+   ],
+   "para": "ToolProposed",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r in Extracted"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolProposed#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    357,
+    357
+   ],
+   "para": "ToolProposed",
+   "pkind": "fact",
+   "refs": [
+    "greenByD2",
+    "greenByD4"
+   ],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r in Green iff ( r . on . lock = r . seenShape and greenByD2 [ r ] and greenByD4 [ r ] )"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolProposed#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    358,
+    358
+   ],
+   "para": "ToolProposed",
+   "pkind": "fact",
+   "refs": [
+    "sayStrong"
+   ],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r . says = { s : r . accepted , t : Strength | t = ( s in sayStrong [ r ] => r . on . way [ s ] else NotTied ) }"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolProposed#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    359,
+    360
+   ],
+   "para": "ToolProposed",
+   "pkind": "fact",
+   "refs": [
+    "seenAnswered"
+   ],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r . aside = r . on . permits + ( ( r . on . claims ) . Fn - r . accepted ) + ( Built . rd = Wide => { f : r . seenFns | not seenAnswered [ r , f ] } else none )"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolProposed#5",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    361,
+    362
+   ],
+   "para": "ToolProposed",
+   "pkind": "fact",
+   "refs": [
+    "changed",
+    "kinds",
+    "seenBase"
+   ],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "r . counted = { k : kinds [ Built . d6 , Built . kl ] , x : univ | some b : seenBase [ Built . d5 , r . on ] | k -> x in changed [ b , r . on ] }"
+  },
+  {
+   "context": [
+    "all",
+    "implies"
+   ],
+   "id": "ToolProposed#6",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    363,
+    363
+   ],
+   "para": "ToolProposed",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "dead",
+   "text": "r . record = ( Built . d3 = D3c => r . named else none )"
+  },
+  {
+   "context": [],
+   "id": "ReleaseList#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "mechanism"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "mechanism"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    365,
+    365
+   ],
+   "para": "ReleaseList",
+   "pkind": "fact",
+   "refs": [],
+   "role": "mechanism",
+   "status": "critical",
+   "text": "all e : Release | e . evidence . tool . mode = Proposed implies e . lists = e . evidence . counted"
+  },
+  {
+   "context": [],
+   "id": "AllProposed#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Loosening_Counted": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    368,
+    368
+   ],
+   "para": "AllProposed",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "premise",
+   "text": "Version . mode = Proposed"
+  },
+  {
+   "context": [],
+   "id": "Recommended#1",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Loosening_Counted": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    370,
+    370
+   ],
+   "para": "Recommended",
+   "pkind": "pred",
+   "refs": [
+    "AllProposed"
+   ],
+   "role": "property",
+   "status": "premise",
+   "text": "AllProposed"
+  },
+  {
+   "context": [],
+   "id": "Recommended#2",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    371,
+    371
+   ],
+   "para": "Recommended",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "premise",
+   "text": "Built . d2 = D2c"
+  },
+  {
+   "context": [],
+   "id": "Recommended#3",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "assert"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "assert"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "assert"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "assert"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "falsify": "UNSAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    371,
+    371
+   ],
+   "para": "Recommended",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "inert",
+   "text": "Built . d3 = D3b"
+  },
+  {
+   "context": [],
+   "id": "Recommended#4",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    371,
+    371
+   ],
+   "para": "Recommended",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "premise",
+   "text": "Built . d4 = D4c"
+  },
+  {
+   "context": [],
+   "id": "Recommended#5",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Loosening_Counted": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    371,
+    371
+   ],
+   "para": "Recommended",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "premise",
+   "text": "Built . d5 = D5c"
+  },
+  {
+   "context": [],
+   "id": "Recommended#6",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Loosening_Counted": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    371,
+    371
+   ],
+   "para": "Recommended",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "premise",
+   "text": "Built . d6 = D6c"
+  },
+  {
+   "context": [],
+   "id": "Recommended#7",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Loosening_Counted": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Loosening_Listed": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "One_Source": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Strength_Honest": {
+     "delete": "SAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    372,
+    372
+   ],
+   "para": "Recommended",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "premise",
+   "text": "Built . rd = w"
+  },
+  {
+   "context": [],
+   "id": "Recommended#8",
+   "kills": {
+    "Aside_Printed": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Green_Honest": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Loosening_Counted": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "Loosening_Listed": {
+     "delete": "SAT",
+     "side": "assert"
+    },
+    "One_Source": {
+     "delete": "UNSAT",
+     "side": "assert"
+    },
+    "Strength_Honest": {
+     "delete": "UNSAT",
+     "side": "assert"
+    }
+   },
+   "kind": "static",
+   "lines": [
+    372,
+    372
+   ],
+   "para": "Recommended",
+   "pkind": "pred",
+   "refs": [],
+   "role": "property",
+   "status": "premise",
+   "text": "Built . kl = l"
+  },
+  {
+   "context": [
+    "some"
+   ],
+   "id": "HonestGreen#1",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    400,
+    400
+   ],
+   "para": "HonestGreen",
+   "pkind": "pred",
+   "refs": [],
+   "role": "run-only",
+   "status": "run-only",
+   "text": "r . tool . mode = Proposed"
+  },
+  {
+   "context": [
+    "some"
+   ],
+   "id": "HonestGreen#2",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    401,
+    401
+   ],
+   "para": "HonestGreen",
+   "pkind": "pred",
+   "refs": [],
+   "role": "run-only",
+   "status": "run-only",
+   "text": "some r . on . permits"
+  },
+  {
+   "context": [
+    "some"
+   ],
+   "id": "HonestGreen#3",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    401,
+    401
+   ],
+   "para": "HonestGreen",
+   "pkind": "pred",
+   "refs": [],
+   "role": "run-only",
+   "status": "run-only",
+   "text": "some r . on . decides & r . on . marked"
+  },
+  {
+   "context": [
+    "some",
+    "some"
+   ],
+   "id": "HonestGreen#4",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    402,
+    402
+   ],
+   "para": "HonestGreen",
+   "pkind": "pred",
+   "refs": [],
+   "role": "run-only",
+   "status": "run-only",
+   "text": "r . says [ s ] = Proved"
+  },
+  {
+   "context": [
+    "some",
+    "some"
+   ],
+   "id": "HonestGreen#5",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    402,
+    402
+   ],
+   "para": "HonestGreen",
+   "pkind": "pred",
+   "refs": [],
+   "role": "run-only",
+   "status": "run-only",
+   "text": "some r . on . restsOn [ s ]"
+  },
+  {
+   "context": [
+    "some"
+   ],
+   "id": "HonestGreen#6",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    403,
+    403
+   ],
+   "para": "HonestGreen",
+   "pkind": "pred",
+   "refs": [],
+   "role": "run-only",
+   "status": "run-only",
+   "text": "some r . on . reads"
+  },
+  {
+   "context": [
+    "some"
+   ],
+   "id": "HonestGreen#7",
+   "kills": {},
+   "kind": "static",
+   "lines": [
+    403,
+    403
+   ],
+   "para": "HonestGreen",
+   "pkind": "pred",
+   "refs": [],
+   "role": "run-only",
+   "status": "run-only",
+   "text": "some r . counted"
+  }
+ ],
+ "commands": [
+  {
+   "base": "UNSAT",
+   "expect": null,
+   "id": "Green_Honest",
+   "index": 0,
+   "issues": [],
+   "kind": "check",
+   "label": null,
+   "line": 391,
+   "name": "Green_Honest",
+   "scope": "for 3"
+  },
+  {
+   "base": "UNSAT",
+   "expect": null,
+   "id": "Strength_Honest",
+   "index": 1,
+   "issues": [],
+   "kind": "check",
+   "label": null,
+   "line": 392,
+   "name": "Strength_Honest",
+   "scope": "for 3"
+  },
+  {
+   "base": "UNSAT",
+   "expect": null,
+   "id": "Aside_Printed",
+   "index": 2,
+   "issues": [],
+   "kind": "check",
+   "label": null,
+   "line": 393,
+   "name": "Aside_Printed",
+   "scope": "for 3"
+  },
+  {
+   "base": "UNSAT",
+   "expect": null,
+   "id": "One_Source",
+   "index": 3,
+   "issues": [],
+   "kind": "check",
+   "label": null,
+   "line": 394,
+   "name": "One_Source",
+   "scope": "for 3"
+  },
+  {
+   "base": "UNSAT",
+   "expect": null,
+   "id": "Loosening_Counted",
+   "index": 4,
+   "issues": [],
+   "kind": "check",
+   "label": null,
+   "line": 395,
+   "name": "Loosening_Counted",
+   "scope": "for 3"
+  },
+  {
+   "base": "UNSAT",
+   "expect": null,
+   "id": "Loosening_Listed",
+   "index": 5,
+   "issues": [],
+   "kind": "check",
+   "label": null,
+   "line": 396,
+   "name": "Loosening_Listed",
+   "scope": "for 3"
+  },
+  {
+   "base": "SAT",
+   "expect": null,
+   "id": "Green_Reachable",
+   "index": 6,
+   "issues": [],
+   "kind": "run",
+   "label": null,
+   "line": 405,
+   "name": "Green_Reachable",
+   "scope": "for 3"
+  },
+  {
+   "base": "SAT",
+   "expect": null,
+   "id": "Release_Reachable",
+   "index": 7,
+   "issues": [],
+   "kind": "run",
+   "label": null,
+   "line": 407,
+   "name": "Release_Reachable",
+   "scope": "for 3"
+  }
+ ],
+ "core_size_unit": "clauses",
+ "dead_clauses": [
+  "Shapes#1",
+  "Shapes#2",
+  "Shapes#3",
+  "Shapes#5",
+  "Shapes#6",
+  "Shapes#7",
+  "History#1",
+  "History#2",
+  "History#3",
+  "History#4",
+  "History#5",
+  "History#6",
+  "History#7",
+  "History#8",
+  "History#9",
+  "History#10",
+  "Running#1",
+  "Running#2",
+  "Running#4",
+  "A_M3#1",
+  "A_History#1",
+  "A_Worlds#1",
+  "Actors#1",
+  "Actors#2",
+  "Actors#3",
+  "Actors#4",
+  "Actors#5",
+  "Actors#6",
+  "Actors#7",
+  "sameHand#1",
+  "sameHand#2",
+  "sameHand#3",
+  "sameHand#4",
+  "sameHand#5",
+  "sameHand#6",
+  "sameHand#7",
+  "sameSource#1",
+  "sameSource#2",
+  "sameSource#3",
+  "sameSource#4",
+  "sameSource#5",
+  "sameSource#6",
+  "sameSource#7",
+  "sameSource#8",
+  "sameSource#9",
+  "sameSource#10",
+  "sameSource#11",
+  "OwnerReleases#1",
+  "OwnerReleases#2",
+  "ToolInventoried#1",
+  "ToolInventoried#2",
+  "ToolInventoried#3",
+  "ToolInventoried#4",
+  "ToolInventoried#5",
+  "seenAnswered#2",
+  "greenByD2#1",
+  "greenByD2#3",
+  "greenByD4#2",
+  "ToolProposed#6"
+ ],
+ "findings": [
+  "dead clause Shapes#1 (line 119)",
+  "dead clause Shapes#2 (line 120)",
+  "dead clause Shapes#3 (line 121)",
+  "dead clause Shapes#5 (line 123)",
+  "dead clause Shapes#6 (line 124)",
+  "dead clause Shapes#7 (line 125)",
+  "dead clause History#1 (line 129)",
+  "dead clause History#2 (line 131)",
+  "dead clause History#3 (line 132)",
+  "dead clause History#4 (line 133)",
+  "dead clause History#5 (line 134)",
+  "dead clause History#6 (line 135)",
+  "dead clause History#7 (line 137)",
+  "dead clause History#8 (line 139)",
+  "dead clause History#9 (line 140)",
+  "dead clause History#10 (line 142)",
+  "dead clause Running#1 (line 146)",
+  "dead clause Running#2 (line 147)",
+  "dead clause Running#4 (line 149)",
+  "dead clause A_M3#1 (line 171)",
+  "dead clause A_History#1 (line 175)",
+  "dead clause A_Worlds#1 (line 176)",
+  "dead clause Actors#1 (line 184)",
+  "dead clause Actors#2 (line 186)",
+  "dead clause Actors#3 (line 187)",
+  "dead clause Actors#4 (line 188)",
+  "dead clause Actors#5 (line 189)",
+  "dead clause Actors#6 (line 192)",
+  "dead clause Actors#7 (line 192)",
+  "dead clause sameHand#1 (line 195)",
+  "dead clause sameHand#2 (line 195)",
+  "dead clause sameHand#3 (line 195)",
+  "dead clause sameHand#4 (line 195)",
+  "dead clause sameHand#5 (line 196)",
+  "dead clause sameHand#6 (line 196)",
+  "dead clause sameHand#7 (line 196)",
+  "dead clause sameSource#1 (line 199)",
+  "dead clause sameSource#2 (line 199)",
+  "dead clause sameSource#3 (line 199)",
+  "dead clause sameSource#4 (line 199)",
+  "dead clause sameSource#5 (line 200)",
+  "dead clause sameSource#6 (line 200)",
+  "dead clause sameSource#7 (line 200)",
+  "dead clause sameSource#8 (line 200)",
+  "dead clause sameSource#9 (line 201)",
+  "dead clause sameSource#10 (line 201)",
+  "dead clause sameSource#11 (line 201)",
+  "dead clause OwnerReleases#1 (line 205)",
+  "dead clause OwnerReleases#2 (line 206)",
+  "dead clause ToolInventoried#1 (line 319)",
+  "dead clause ToolInventoried#2 (line 320)",
+  "dead clause ToolInventoried#3 (line 321)",
+  "dead clause ToolInventoried#4 (line 322)",
+  "dead clause ToolInventoried#5 (line 323)",
+  "dead clause seenAnswered#2 (line 337)",
+  "dead clause greenByD2#1 (line 340)",
+  "dead clause greenByD2#3 (line 343)",
+  "dead clause greenByD4#2 (line 351)",
+  "dead clause ToolProposed#6 (line 363)",
+  "dead clause Recommended#3 (line 371)",
+  "unused predicate O1 (line 279)",
+  "unused predicate O3 (line 309)",
+  "unused predicate O3_Exact (line 311)",
+  "unused predicate O4 (line 314)",
+  "run-only predicate HonestGreen (line 399)",
+  "assert Green_Honest: core-partly-restates-assert: 1 of 15 clauses",
+  "assert Aside_Printed: core-partly-restates-assert: 1 of 7 clauses"
+ ],
+ "has_facts": true,
+ "has_transition_clauses": false,
+ "inconclusive": [],
+ "inert_assert_side_clauses": [
+  "Recommended#3"
+ ],
+ "model": "TautenWorld.als",
+ "model_sha256": "4b10bf3aa9f4ce358ea05d0a59743067a57d56a704858fa87566c00c3409e721",
+ "negative_position_clauses": [],
+ "opened": [],
+ "options": {
+  "max_core": 3,
+  "only_assert": null,
+  "only_clause": null,
+  "skip_conjuncts": false,
+  "skip_core": false,
+  "skip_kill": false,
+  "skip_semantic": false,
+  "solver": null,
+  "timeout": 600.0
+ },
+ "parser": {
+  "bundle_version": "6.2.0.202501090817",
+  "git_sha": "794226dd07b536fe35c5ca44b529417183cd629b",
+  "jar_sha256": "2a186ce586a5b026d6e08051659886c89812cbb914513cb7c8ac41e1500f1893",
+  "schema": "tauten.alloy-tree/1",
+  "unresolved_names": 0
+ },
+ "phases_done": [
+  "base",
+  "no-facts",
+  "selfcheck",
+  "core-paragraphs",
+  "kill-matrix",
+  "core",
+  "redundancy",
+  "semantic",
+  "done"
+ ],
+ "run_only_clauses": [
+  "HonestGreen#1",
+  "HonestGreen#2",
+  "HonestGreen#3",
+  "HonestGreen#4",
+  "HonestGreen#5",
+  "HonestGreen#6",
+  "HonestGreen#7"
+ ],
+ "selfcheck": {
+  "differences": [],
+  "status": "ok"
+ },
+ "stale_allow_entries": [],
+ "tool": "alloy-referee",
+ "tree_check": "ok",
+ "uncompilable_clauses": [],
+ "unused_clauses": [
+  "O1#1",
+  "O1#2",
+  "O1#3",
+  "O3#1",
+  "O3#2",
+  "O3_Exact#1",
+  "O4#1"
+ ],
+ "vacuity": {
+  "run {} for 3": "SAT"
+ },
+ "version": "4"
+}

@@ -1,0 +1,1276 @@
+file	command	scope 3	scope 4
+TautenWorld.als	Green_Honest	UNSAT	UNSAT
+TautenWorld.als	Strength_Honest	UNSAT	UNSAT
+TautenWorld.als	Aside_Printed	UNSAT	UNSAT
+TautenWorld.als	One_Source	UNSAT	UNSAT
+TautenWorld.als	Loosening_Counted	UNSAT	UNSAT
+TautenWorld.als	Loosening_Listed	UNSAT	UNSAT
+TautenWorld.als	Green_Reachable	SAT	SAT
+TautenWorld.als	Release_Reachable	SAT	SAT
+Options.als	P_O1green_D2a_N	UNSAT	UNSAT
+Options.als	P_O1green_D2b_N	UNSAT	UNSAT
+Options.als	P_O1green_D2c_N	UNSAT	UNSAT
+Options.als	P_O1strength_N	UNSAT	UNSAT
+Options.als	P_O1aside_D3a_N	SAT	SAT
+Options.als	P_O1aside_D3b_N	UNSAT	UNSAT
+Options.als	P_O1aside_D3c_N	SAT	SAT
+Options.als	P_O2_D4a_N	UNSAT	UNSAT
+Options.als	P_O2_D4b_N	UNSAT	UNSAT
+Options.als	P_O2_D4c_N	UNSAT	UNSAT
+Options.als	P_O1green_D2a_W	UNSAT	UNSAT
+Options.als	P_O1green_D2b_W	UNSAT	UNSAT
+Options.als	P_O1green_D2c_W	UNSAT	UNSAT
+Options.als	P_O1strength_W	UNSAT	UNSAT
+Options.als	P_O1aside_D3a_W	SAT	SAT
+Options.als	P_O1aside_D3b_W	UNSAT	UNSAT
+Options.als	P_O1aside_D3c_W	SAT	SAT
+Options.als	P_O2_D4a_W	UNSAT	UNSAT
+Options.als	P_O2_D4b_W	UNSAT	UNSAT
+Options.als	P_O2_D4c_W	UNSAT	UNSAT
+Options.als	P_O3run_D5a_O	SAT	SAT
+Options.als	P_O3run_D5b_O	SAT	SAT
+Options.als	P_O3run_D5c_O	SAT	SAT
+Options.als	P_O3release_D5a_O	SAT	SAT
+Options.als	P_O3release_D5b_O	SAT	SAT
+Options.als	P_O3release_D5c_O	SAT	SAT
+Options.als	P_O3run_D6a_O	SAT	SAT
+Options.als	P_O3run_D6b_O	SAT	SAT
+Options.als	P_O3run_D5a_S	SAT	SAT
+Options.als	P_O3run_D5b_S	SAT	SAT
+Options.als	P_O3run_D5c_S	SAT	SAT
+Options.als	P_O3release_D5a_S	SAT	SAT
+Options.als	P_O3release_D5b_S	SAT	SAT
+Options.als	P_O3release_D5c_S	SAT	SAT
+Options.als	P_O3run_D6a_S	SAT	SAT
+Options.als	P_O3run_D6b_S	SAT	SAT
+Options.als	P_O3exact_D6d	SAT	SAT
+Options.als	P_O4_1	SAT	SAT
+Options.als	P_O4_2	SAT	SAT
+Options.als	I_O1green_D2a_N	SAT	SAT
+Options.als	I_O1green_D2b_N	SAT	SAT
+Options.als	I_O1green_D2c_N	SAT	SAT
+Options.als	I_O1strength_N	SAT	SAT
+Options.als	I_O1aside_D3a_N	SAT	SAT
+Options.als	I_O1aside_D3b_N	SAT	SAT
+Options.als	I_O1aside_D3c_N	SAT	SAT
+Options.als	I_O2_D4a_N	SAT	SAT
+Options.als	I_O2_D4b_N	SAT	SAT
+Options.als	I_O2_D4c_N	SAT	SAT
+Options.als	I_O1green_D2a_W	SAT	SAT
+Options.als	I_O1green_D2b_W	SAT	SAT
+Options.als	I_O1green_D2c_W	SAT	SAT
+Options.als	I_O1strength_W	SAT	SAT
+Options.als	I_O1aside_D3a_W	SAT	SAT
+Options.als	I_O1aside_D3b_W	SAT	SAT
+Options.als	I_O1aside_D3c_W	SAT	SAT
+Options.als	I_O2_D4a_W	SAT	SAT
+Options.als	I_O2_D4b_W	SAT	SAT
+Options.als	I_O2_D4c_W	SAT	SAT
+Options.als	I_O3run_D5a_O	SAT	SAT
+Options.als	I_O3run_D5b_O	SAT	SAT
+Options.als	I_O3run_D5c_O	SAT	SAT
+Options.als	I_O3release_D5a_O	SAT	SAT
+Options.als	I_O3release_D5b_O	SAT	SAT
+Options.als	I_O3release_D5c_O	SAT	SAT
+Options.als	I_O3run_D6a_O	SAT	SAT
+Options.als	I_O3run_D6b_O	SAT	SAT
+Options.als	I_O3run_D5a_S	SAT	SAT
+Options.als	I_O3run_D5b_S	SAT	SAT
+Options.als	I_O3run_D5c_S	SAT	SAT
+Options.als	I_O3release_D5a_S	SAT	SAT
+Options.als	I_O3release_D5b_S	SAT	SAT
+Options.als	I_O3release_D5c_S	SAT	SAT
+Options.als	I_O3run_D6a_S	SAT	SAT
+Options.als	I_O3run_D6b_S	SAT	SAT
+Options.als	I_O3exact_D6d	SAT	SAT
+Options.als	I_O4_1	SAT	SAT
+Options.als	I_O4_2	SAT	SAT
+Options.als	All_O3run_D5a_O	UNSAT	UNSAT
+Options.als	All_O3release_D5a_O	UNSAT	UNSAT
+Options.als	All_O3run_D5b_O	UNSAT	UNSAT
+Options.als	All_O3release_D5b_O	UNSAT	UNSAT
+Options.als	All_O3run_D5c_O	UNSAT	UNSAT
+Options.als	All_O3release_D5c_O	UNSAT	UNSAT
+Options.als	All_O3run_D6a_O	UNSAT	UNSAT
+Options.als	All_O3run_D6b_O	UNSAT	UNSAT
+Options.als	All_O3run_D5a_S	UNSAT	UNSAT
+Options.als	All_O3release_D5a_S	UNSAT	UNSAT
+Options.als	All_O3run_D5b_S	UNSAT	UNSAT
+Options.als	All_O3release_D5b_S	UNSAT	UNSAT
+Options.als	All_O3run_D5c_S	UNSAT	UNSAT
+Options.als	All_O3release_D5c_S	UNSAT	UNSAT
+Options.als	All_O3run_D6a_S	UNSAT	UNSAT
+Options.als	All_O3run_D6b_S	UNSAT	UNSAT
+Options.als	Green_D2a_N	SAT	SAT
+Options.als	Green_D2b_N	SAT	SAT
+Options.als	Green_D2c_N	SAT	SAT
+Options.als	Green_D3a_N	SAT	SAT
+Options.als	Green_D3b_N	SAT	SAT
+Options.als	Green_D3c_N	SAT	SAT
+Options.als	Green_D4a_N	SAT	SAT
+Options.als	Green_D4b_N	SAT	SAT
+Options.als	Green_D4c_N	SAT	SAT
+Options.als	Green_D5a_N	SAT	SAT
+Options.als	Green_D5b_N	SAT	SAT
+Options.als	Green_D5c_N	SAT	SAT
+Options.als	Green_D6a_N	SAT	SAT
+Options.als	Green_D6b_N	SAT	SAT
+Options.als	Green_D6c_N	SAT	SAT
+Options.als	Green_D2a_W	SAT	SAT
+Options.als	Green_D2b_W	SAT	SAT
+Options.als	Green_D2c_W	SAT	SAT
+Options.als	Green_D3a_W	SAT	SAT
+Options.als	Green_D3b_W	SAT	SAT
+Options.als	Green_D3c_W	SAT	SAT
+Options.als	Green_D4a_W	SAT	SAT
+Options.als	Green_D4b_W	SAT	SAT
+Options.als	Green_D4c_W	SAT	SAT
+Options.als	Green_D5a_W	SAT	SAT
+Options.als	Green_D5b_W	SAT	SAT
+Options.als	Green_D5c_W	SAT	SAT
+Options.als	Green_D6a_W	SAT	SAT
+Options.als	Green_D6b_W	SAT	SAT
+Options.als	Green_D6c_W	SAT	SAT
+Assumptions.als	O1green__0	SAT	not run
+Assumptions.als	O1green__1	SAT	not run
+Assumptions.als	O1green__2	SAT	not run
+Assumptions.als	O1green__3	SAT	not run
+Assumptions.als	O1green__D	SAT	not run
+Assumptions.als	O1green__B	SAT	not run
+Assumptions.als	O1green__H	SAT	not run
+Assumptions.als	O1green__12	SAT	not run
+Assumptions.als	O1green__13	SAT	not run
+Assumptions.als	O1green__1D	SAT	not run
+Assumptions.als	O1green__1B	SAT	not run
+Assumptions.als	O1green__1H	SAT	not run
+Assumptions.als	O1green__23	SAT	not run
+Assumptions.als	O1green__2D	SAT	not run
+Assumptions.als	O1green__2B	SAT	not run
+Assumptions.als	O1green__2H	SAT	not run
+Assumptions.als	O1green__3D	SAT	not run
+Assumptions.als	O1green__3B	SAT	not run
+Assumptions.als	O1green__3H	SAT	not run
+Assumptions.als	O1green__DB	SAT	not run
+Assumptions.als	O1green__DH	SAT	not run
+Assumptions.als	O1green__BH	SAT	not run
+Assumptions.als	O1green__123	SAT	not run
+Assumptions.als	O1green__12D	UNSAT	UNSAT
+Assumptions.als	O1green__12B	SAT	not run
+Assumptions.als	O1green__12H	SAT	not run
+Assumptions.als	O1green__13D	SAT	not run
+Assumptions.als	O1green__13B	SAT	not run
+Assumptions.als	O1green__13H	SAT	not run
+Assumptions.als	O1green__1DB	SAT	not run
+Assumptions.als	O1green__1DH	SAT	not run
+Assumptions.als	O1green__1BH	SAT	not run
+Assumptions.als	O1green__23D	SAT	not run
+Assumptions.als	O1green__23B	SAT	not run
+Assumptions.als	O1green__23H	SAT	not run
+Assumptions.als	O1green__2DB	SAT	not run
+Assumptions.als	O1green__2DH	SAT	not run
+Assumptions.als	O1green__2BH	SAT	not run
+Assumptions.als	O1green__3DB	SAT	not run
+Assumptions.als	O1green__3DH	SAT	not run
+Assumptions.als	O1green__3BH	SAT	not run
+Assumptions.als	O1green__DBH	SAT	not run
+Assumptions.als	O1green__123D	UNSAT	not run
+Assumptions.als	O1green__123B	SAT	not run
+Assumptions.als	O1green__123H	SAT	not run
+Assumptions.als	O1green__12DB	UNSAT	not run
+Assumptions.als	O1green__12DH	UNSAT	not run
+Assumptions.als	O1green__12BH	SAT	not run
+Assumptions.als	O1green__13DB	SAT	not run
+Assumptions.als	O1green__13DH	SAT	not run
+Assumptions.als	O1green__13BH	SAT	not run
+Assumptions.als	O1green__1DBH	SAT	not run
+Assumptions.als	O1green__23DB	SAT	not run
+Assumptions.als	O1green__23DH	SAT	not run
+Assumptions.als	O1green__23BH	SAT	not run
+Assumptions.als	O1green__2DBH	SAT	not run
+Assumptions.als	O1green__3DBH	SAT	not run
+Assumptions.als	O1green__123DB	UNSAT	not run
+Assumptions.als	O1green__123DH	UNSAT	not run
+Assumptions.als	O1green__123BH	SAT	SAT
+Assumptions.als	O1green__12DBH	UNSAT	not run
+Assumptions.als	O1green__13DBH	SAT	not run
+Assumptions.als	O1green__23DBH	SAT	not run
+Assumptions.als	O1green__123DBH	UNSAT	not run
+Assumptions.als	O1strength__0	SAT	not run
+Assumptions.als	O1strength__1	SAT	not run
+Assumptions.als	O1strength__2	SAT	not run
+Assumptions.als	O1strength__3	SAT	not run
+Assumptions.als	O1strength__D	SAT	not run
+Assumptions.als	O1strength__B	SAT	not run
+Assumptions.als	O1strength__H	SAT	not run
+Assumptions.als	O1strength__12	SAT	not run
+Assumptions.als	O1strength__13	SAT	not run
+Assumptions.als	O1strength__1D	SAT	not run
+Assumptions.als	O1strength__1B	SAT	not run
+Assumptions.als	O1strength__1H	SAT	not run
+Assumptions.als	O1strength__23	SAT	not run
+Assumptions.als	O1strength__2D	SAT	not run
+Assumptions.als	O1strength__2B	SAT	not run
+Assumptions.als	O1strength__2H	SAT	not run
+Assumptions.als	O1strength__3D	SAT	not run
+Assumptions.als	O1strength__3B	SAT	not run
+Assumptions.als	O1strength__3H	SAT	not run
+Assumptions.als	O1strength__DB	SAT	not run
+Assumptions.als	O1strength__DH	SAT	not run
+Assumptions.als	O1strength__BH	SAT	not run
+Assumptions.als	O1strength__123	SAT	not run
+Assumptions.als	O1strength__12D	UNSAT	UNSAT
+Assumptions.als	O1strength__12B	SAT	not run
+Assumptions.als	O1strength__12H	SAT	not run
+Assumptions.als	O1strength__13D	SAT	not run
+Assumptions.als	O1strength__13B	SAT	not run
+Assumptions.als	O1strength__13H	SAT	not run
+Assumptions.als	O1strength__1DB	SAT	not run
+Assumptions.als	O1strength__1DH	SAT	not run
+Assumptions.als	O1strength__1BH	SAT	not run
+Assumptions.als	O1strength__23D	SAT	not run
+Assumptions.als	O1strength__23B	SAT	not run
+Assumptions.als	O1strength__23H	SAT	not run
+Assumptions.als	O1strength__2DB	SAT	not run
+Assumptions.als	O1strength__2DH	SAT	not run
+Assumptions.als	O1strength__2BH	SAT	not run
+Assumptions.als	O1strength__3DB	SAT	not run
+Assumptions.als	O1strength__3DH	SAT	not run
+Assumptions.als	O1strength__3BH	SAT	not run
+Assumptions.als	O1strength__DBH	SAT	not run
+Assumptions.als	O1strength__123D	UNSAT	not run
+Assumptions.als	O1strength__123B	SAT	not run
+Assumptions.als	O1strength__123H	SAT	not run
+Assumptions.als	O1strength__12DB	UNSAT	not run
+Assumptions.als	O1strength__12DH	UNSAT	not run
+Assumptions.als	O1strength__12BH	SAT	not run
+Assumptions.als	O1strength__13DB	SAT	not run
+Assumptions.als	O1strength__13DH	SAT	not run
+Assumptions.als	O1strength__13BH	SAT	not run
+Assumptions.als	O1strength__1DBH	SAT	not run
+Assumptions.als	O1strength__23DB	SAT	not run
+Assumptions.als	O1strength__23DH	SAT	not run
+Assumptions.als	O1strength__23BH	SAT	not run
+Assumptions.als	O1strength__2DBH	SAT	not run
+Assumptions.als	O1strength__3DBH	SAT	not run
+Assumptions.als	O1strength__123DB	UNSAT	not run
+Assumptions.als	O1strength__123DH	UNSAT	not run
+Assumptions.als	O1strength__123BH	SAT	SAT
+Assumptions.als	O1strength__12DBH	UNSAT	not run
+Assumptions.als	O1strength__13DBH	SAT	not run
+Assumptions.als	O1strength__23DBH	SAT	not run
+Assumptions.als	O1strength__123DBH	UNSAT	not run
+Assumptions.als	O1aside_D3b__0	SAT	not run
+Assumptions.als	O1aside_D3b__1	SAT	not run
+Assumptions.als	O1aside_D3b__2	SAT	not run
+Assumptions.als	O1aside_D3b__3	SAT	not run
+Assumptions.als	O1aside_D3b__D	SAT	not run
+Assumptions.als	O1aside_D3b__B	SAT	not run
+Assumptions.als	O1aside_D3b__H	SAT	not run
+Assumptions.als	O1aside_D3b__12	SAT	not run
+Assumptions.als	O1aside_D3b__13	SAT	not run
+Assumptions.als	O1aside_D3b__1D	SAT	not run
+Assumptions.als	O1aside_D3b__1B	SAT	not run
+Assumptions.als	O1aside_D3b__1H	SAT	not run
+Assumptions.als	O1aside_D3b__23	SAT	not run
+Assumptions.als	O1aside_D3b__2D	SAT	not run
+Assumptions.als	O1aside_D3b__2B	SAT	not run
+Assumptions.als	O1aside_D3b__2H	SAT	not run
+Assumptions.als	O1aside_D3b__3D	SAT	not run
+Assumptions.als	O1aside_D3b__3B	SAT	not run
+Assumptions.als	O1aside_D3b__3H	SAT	not run
+Assumptions.als	O1aside_D3b__DB	SAT	not run
+Assumptions.als	O1aside_D3b__DH	SAT	not run
+Assumptions.als	O1aside_D3b__BH	SAT	not run
+Assumptions.als	O1aside_D3b__123	SAT	not run
+Assumptions.als	O1aside_D3b__12D	UNSAT	UNSAT
+Assumptions.als	O1aside_D3b__12B	SAT	not run
+Assumptions.als	O1aside_D3b__12H	SAT	not run
+Assumptions.als	O1aside_D3b__13D	SAT	not run
+Assumptions.als	O1aside_D3b__13B	SAT	not run
+Assumptions.als	O1aside_D3b__13H	SAT	not run
+Assumptions.als	O1aside_D3b__1DB	SAT	not run
+Assumptions.als	O1aside_D3b__1DH	SAT	not run
+Assumptions.als	O1aside_D3b__1BH	SAT	not run
+Assumptions.als	O1aside_D3b__23D	SAT	not run
+Assumptions.als	O1aside_D3b__23B	SAT	not run
+Assumptions.als	O1aside_D3b__23H	SAT	not run
+Assumptions.als	O1aside_D3b__2DB	SAT	not run
+Assumptions.als	O1aside_D3b__2DH	SAT	not run
+Assumptions.als	O1aside_D3b__2BH	SAT	not run
+Assumptions.als	O1aside_D3b__3DB	SAT	not run
+Assumptions.als	O1aside_D3b__3DH	SAT	not run
+Assumptions.als	O1aside_D3b__3BH	SAT	not run
+Assumptions.als	O1aside_D3b__DBH	SAT	not run
+Assumptions.als	O1aside_D3b__123D	UNSAT	not run
+Assumptions.als	O1aside_D3b__123B	SAT	not run
+Assumptions.als	O1aside_D3b__123H	SAT	not run
+Assumptions.als	O1aside_D3b__12DB	UNSAT	not run
+Assumptions.als	O1aside_D3b__12DH	UNSAT	not run
+Assumptions.als	O1aside_D3b__12BH	SAT	not run
+Assumptions.als	O1aside_D3b__13DB	SAT	not run
+Assumptions.als	O1aside_D3b__13DH	SAT	not run
+Assumptions.als	O1aside_D3b__13BH	SAT	not run
+Assumptions.als	O1aside_D3b__1DBH	SAT	not run
+Assumptions.als	O1aside_D3b__23DB	SAT	not run
+Assumptions.als	O1aside_D3b__23DH	SAT	not run
+Assumptions.als	O1aside_D3b__23BH	SAT	not run
+Assumptions.als	O1aside_D3b__2DBH	SAT	not run
+Assumptions.als	O1aside_D3b__3DBH	SAT	not run
+Assumptions.als	O1aside_D3b__123DB	UNSAT	not run
+Assumptions.als	O1aside_D3b__123DH	UNSAT	not run
+Assumptions.als	O1aside_D3b__123BH	SAT	not run
+Assumptions.als	O1aside_D3b__12DBH	UNSAT	not run
+Assumptions.als	O1aside_D3b__13DBH	SAT	not run
+Assumptions.als	O1aside_D3b__23DBH	SAT	not run
+Assumptions.als	O1aside_D3b__123DBH	UNSAT	not run
+Assumptions.als	O1aside_D3c__0	SAT	not run
+Assumptions.als	O1aside_D3c__1	SAT	not run
+Assumptions.als	O1aside_D3c__2	SAT	not run
+Assumptions.als	O1aside_D3c__3	SAT	not run
+Assumptions.als	O1aside_D3c__D	SAT	not run
+Assumptions.als	O1aside_D3c__B	SAT	not run
+Assumptions.als	O1aside_D3c__H	SAT	not run
+Assumptions.als	O1aside_D3c__12	SAT	not run
+Assumptions.als	O1aside_D3c__13	SAT	not run
+Assumptions.als	O1aside_D3c__1D	SAT	not run
+Assumptions.als	O1aside_D3c__1B	SAT	not run
+Assumptions.als	O1aside_D3c__1H	SAT	not run
+Assumptions.als	O1aside_D3c__23	SAT	not run
+Assumptions.als	O1aside_D3c__2D	SAT	not run
+Assumptions.als	O1aside_D3c__2B	SAT	not run
+Assumptions.als	O1aside_D3c__2H	SAT	not run
+Assumptions.als	O1aside_D3c__3D	SAT	not run
+Assumptions.als	O1aside_D3c__3B	SAT	not run
+Assumptions.als	O1aside_D3c__3H	SAT	not run
+Assumptions.als	O1aside_D3c__DB	SAT	not run
+Assumptions.als	O1aside_D3c__DH	SAT	not run
+Assumptions.als	O1aside_D3c__BH	SAT	not run
+Assumptions.als	O1aside_D3c__123	SAT	not run
+Assumptions.als	O1aside_D3c__12D	SAT	not run
+Assumptions.als	O1aside_D3c__12B	SAT	not run
+Assumptions.als	O1aside_D3c__12H	SAT	not run
+Assumptions.als	O1aside_D3c__13D	SAT	not run
+Assumptions.als	O1aside_D3c__13B	SAT	not run
+Assumptions.als	O1aside_D3c__13H	SAT	not run
+Assumptions.als	O1aside_D3c__1DB	SAT	not run
+Assumptions.als	O1aside_D3c__1DH	SAT	not run
+Assumptions.als	O1aside_D3c__1BH	SAT	not run
+Assumptions.als	O1aside_D3c__23D	SAT	not run
+Assumptions.als	O1aside_D3c__23B	SAT	not run
+Assumptions.als	O1aside_D3c__23H	SAT	not run
+Assumptions.als	O1aside_D3c__2DB	SAT	not run
+Assumptions.als	O1aside_D3c__2DH	SAT	not run
+Assumptions.als	O1aside_D3c__2BH	SAT	not run
+Assumptions.als	O1aside_D3c__3DB	SAT	not run
+Assumptions.als	O1aside_D3c__3DH	SAT	not run
+Assumptions.als	O1aside_D3c__3BH	SAT	not run
+Assumptions.als	O1aside_D3c__DBH	SAT	not run
+Assumptions.als	O1aside_D3c__123D	SAT	not run
+Assumptions.als	O1aside_D3c__123B	SAT	not run
+Assumptions.als	O1aside_D3c__123H	SAT	not run
+Assumptions.als	O1aside_D3c__12DB	SAT	not run
+Assumptions.als	O1aside_D3c__12DH	SAT	not run
+Assumptions.als	O1aside_D3c__12BH	SAT	not run
+Assumptions.als	O1aside_D3c__13DB	SAT	not run
+Assumptions.als	O1aside_D3c__13DH	SAT	not run
+Assumptions.als	O1aside_D3c__13BH	SAT	not run
+Assumptions.als	O1aside_D3c__1DBH	SAT	not run
+Assumptions.als	O1aside_D3c__23DB	SAT	not run
+Assumptions.als	O1aside_D3c__23DH	SAT	not run
+Assumptions.als	O1aside_D3c__23BH	SAT	not run
+Assumptions.als	O1aside_D3c__2DBH	SAT	not run
+Assumptions.als	O1aside_D3c__3DBH	SAT	not run
+Assumptions.als	O1aside_D3c__123DB	UNSAT	UNSAT
+Assumptions.als	O1aside_D3c__123DH	SAT	not run
+Assumptions.als	O1aside_D3c__123BH	SAT	not run
+Assumptions.als	O1aside_D3c__12DBH	SAT	not run
+Assumptions.als	O1aside_D3c__13DBH	SAT	not run
+Assumptions.als	O1aside_D3c__23DBH	SAT	not run
+Assumptions.als	O1aside_D3c__123DBH	UNSAT	not run
+Assumptions.als	O2__0	SAT	not run
+Assumptions.als	O2__1	SAT	not run
+Assumptions.als	O2__2	SAT	not run
+Assumptions.als	O2__3	SAT	not run
+Assumptions.als	O2__D	SAT	not run
+Assumptions.als	O2__B	SAT	not run
+Assumptions.als	O2__H	SAT	not run
+Assumptions.als	O2__12	SAT	not run
+Assumptions.als	O2__13	SAT	not run
+Assumptions.als	O2__1D	SAT	not run
+Assumptions.als	O2__1B	SAT	not run
+Assumptions.als	O2__1H	SAT	not run
+Assumptions.als	O2__23	SAT	not run
+Assumptions.als	O2__2D	SAT	not run
+Assumptions.als	O2__2B	SAT	not run
+Assumptions.als	O2__2H	SAT	not run
+Assumptions.als	O2__3D	SAT	not run
+Assumptions.als	O2__3B	SAT	not run
+Assumptions.als	O2__3H	SAT	not run
+Assumptions.als	O2__DB	SAT	not run
+Assumptions.als	O2__DH	SAT	not run
+Assumptions.als	O2__BH	SAT	not run
+Assumptions.als	O2__123	SAT	not run
+Assumptions.als	O2__12D	UNSAT	UNSAT
+Assumptions.als	O2__12B	SAT	not run
+Assumptions.als	O2__12H	SAT	not run
+Assumptions.als	O2__13D	SAT	not run
+Assumptions.als	O2__13B	SAT	not run
+Assumptions.als	O2__13H	SAT	not run
+Assumptions.als	O2__1DB	SAT	not run
+Assumptions.als	O2__1DH	SAT	not run
+Assumptions.als	O2__1BH	SAT	not run
+Assumptions.als	O2__23D	SAT	not run
+Assumptions.als	O2__23B	SAT	not run
+Assumptions.als	O2__23H	SAT	not run
+Assumptions.als	O2__2DB	SAT	not run
+Assumptions.als	O2__2DH	SAT	not run
+Assumptions.als	O2__2BH	SAT	not run
+Assumptions.als	O2__3DB	SAT	not run
+Assumptions.als	O2__3DH	SAT	not run
+Assumptions.als	O2__3BH	SAT	not run
+Assumptions.als	O2__DBH	SAT	not run
+Assumptions.als	O2__123D	UNSAT	not run
+Assumptions.als	O2__123B	SAT	not run
+Assumptions.als	O2__123H	SAT	not run
+Assumptions.als	O2__12DB	UNSAT	not run
+Assumptions.als	O2__12DH	UNSAT	not run
+Assumptions.als	O2__12BH	SAT	not run
+Assumptions.als	O2__13DB	SAT	not run
+Assumptions.als	O2__13DH	SAT	not run
+Assumptions.als	O2__13BH	SAT	not run
+Assumptions.als	O2__1DBH	SAT	not run
+Assumptions.als	O2__23DB	SAT	not run
+Assumptions.als	O2__23DH	SAT	not run
+Assumptions.als	O2__23BH	SAT	not run
+Assumptions.als	O2__2DBH	SAT	not run
+Assumptions.als	O2__3DBH	SAT	not run
+Assumptions.als	O2__123DB	UNSAT	not run
+Assumptions.als	O2__123DH	UNSAT	not run
+Assumptions.als	O2__123BH	SAT	not run
+Assumptions.als	O2__12DBH	UNSAT	not run
+Assumptions.als	O2__13DBH	SAT	not run
+Assumptions.als	O2__23DBH	SAT	not run
+Assumptions.als	O2__123DBH	UNSAT	not run
+Assumptions.als	O3run_D5a__0	SAT	not run
+Assumptions.als	O3run_D5a__1	SAT	not run
+Assumptions.als	O3run_D5a__2	SAT	not run
+Assumptions.als	O3run_D5a__3	SAT	not run
+Assumptions.als	O3run_D5a__D	SAT	not run
+Assumptions.als	O3run_D5a__B	SAT	not run
+Assumptions.als	O3run_D5a__H	UNSAT	UNSAT
+Assumptions.als	O3run_D5a__12	SAT	not run
+Assumptions.als	O3run_D5a__13	SAT	not run
+Assumptions.als	O3run_D5a__1D	SAT	not run
+Assumptions.als	O3run_D5a__1B	SAT	not run
+Assumptions.als	O3run_D5a__1H	UNSAT	not run
+Assumptions.als	O3run_D5a__23	SAT	not run
+Assumptions.als	O3run_D5a__2D	SAT	not run
+Assumptions.als	O3run_D5a__2B	SAT	not run
+Assumptions.als	O3run_D5a__2H	UNSAT	not run
+Assumptions.als	O3run_D5a__3D	SAT	not run
+Assumptions.als	O3run_D5a__3B	SAT	not run
+Assumptions.als	O3run_D5a__3H	UNSAT	not run
+Assumptions.als	O3run_D5a__DB	SAT	not run
+Assumptions.als	O3run_D5a__DH	UNSAT	not run
+Assumptions.als	O3run_D5a__BH	UNSAT	not run
+Assumptions.als	O3run_D5a__123	SAT	not run
+Assumptions.als	O3run_D5a__12D	SAT	not run
+Assumptions.als	O3run_D5a__12B	SAT	not run
+Assumptions.als	O3run_D5a__12H	UNSAT	not run
+Assumptions.als	O3run_D5a__13D	SAT	not run
+Assumptions.als	O3run_D5a__13B	SAT	not run
+Assumptions.als	O3run_D5a__13H	UNSAT	not run
+Assumptions.als	O3run_D5a__1DB	SAT	not run
+Assumptions.als	O3run_D5a__1DH	UNSAT	not run
+Assumptions.als	O3run_D5a__1BH	UNSAT	not run
+Assumptions.als	O3run_D5a__23D	SAT	not run
+Assumptions.als	O3run_D5a__23B	SAT	not run
+Assumptions.als	O3run_D5a__23H	UNSAT	not run
+Assumptions.als	O3run_D5a__2DB	SAT	not run
+Assumptions.als	O3run_D5a__2DH	UNSAT	not run
+Assumptions.als	O3run_D5a__2BH	UNSAT	not run
+Assumptions.als	O3run_D5a__3DB	SAT	not run
+Assumptions.als	O3run_D5a__3DH	UNSAT	not run
+Assumptions.als	O3run_D5a__3BH	UNSAT	not run
+Assumptions.als	O3run_D5a__DBH	UNSAT	not run
+Assumptions.als	O3run_D5a__123D	SAT	not run
+Assumptions.als	O3run_D5a__123B	SAT	not run
+Assumptions.als	O3run_D5a__123H	UNSAT	not run
+Assumptions.als	O3run_D5a__12DB	SAT	not run
+Assumptions.als	O3run_D5a__12DH	UNSAT	not run
+Assumptions.als	O3run_D5a__12BH	UNSAT	not run
+Assumptions.als	O3run_D5a__13DB	SAT	not run
+Assumptions.als	O3run_D5a__13DH	UNSAT	not run
+Assumptions.als	O3run_D5a__13BH	UNSAT	not run
+Assumptions.als	O3run_D5a__1DBH	UNSAT	not run
+Assumptions.als	O3run_D5a__23DB	SAT	not run
+Assumptions.als	O3run_D5a__23DH	UNSAT	not run
+Assumptions.als	O3run_D5a__23BH	UNSAT	not run
+Assumptions.als	O3run_D5a__2DBH	UNSAT	not run
+Assumptions.als	O3run_D5a__3DBH	UNSAT	not run
+Assumptions.als	O3run_D5a__123DB	SAT	not run
+Assumptions.als	O3run_D5a__123DH	UNSAT	not run
+Assumptions.als	O3run_D5a__123BH	UNSAT	not run
+Assumptions.als	O3run_D5a__12DBH	UNSAT	not run
+Assumptions.als	O3run_D5a__13DBH	UNSAT	not run
+Assumptions.als	O3run_D5a__23DBH	UNSAT	not run
+Assumptions.als	O3run_D5a__123DBH	UNSAT	not run
+Assumptions.als	O3run_D5b__0	SAT	not run
+Assumptions.als	O3run_D5b__1	SAT	not run
+Assumptions.als	O3run_D5b__2	SAT	not run
+Assumptions.als	O3run_D5b__3	SAT	not run
+Assumptions.als	O3run_D5b__D	SAT	not run
+Assumptions.als	O3run_D5b__B	SAT	not run
+Assumptions.als	O3run_D5b__H	UNSAT	UNSAT
+Assumptions.als	O3run_D5b__12	SAT	not run
+Assumptions.als	O3run_D5b__13	SAT	not run
+Assumptions.als	O3run_D5b__1D	SAT	not run
+Assumptions.als	O3run_D5b__1B	SAT	not run
+Assumptions.als	O3run_D5b__1H	UNSAT	not run
+Assumptions.als	O3run_D5b__23	SAT	not run
+Assumptions.als	O3run_D5b__2D	SAT	not run
+Assumptions.als	O3run_D5b__2B	SAT	not run
+Assumptions.als	O3run_D5b__2H	UNSAT	not run
+Assumptions.als	O3run_D5b__3D	SAT	not run
+Assumptions.als	O3run_D5b__3B	SAT	not run
+Assumptions.als	O3run_D5b__3H	UNSAT	not run
+Assumptions.als	O3run_D5b__DB	SAT	not run
+Assumptions.als	O3run_D5b__DH	UNSAT	not run
+Assumptions.als	O3run_D5b__BH	UNSAT	not run
+Assumptions.als	O3run_D5b__123	SAT	not run
+Assumptions.als	O3run_D5b__12D	SAT	not run
+Assumptions.als	O3run_D5b__12B	SAT	not run
+Assumptions.als	O3run_D5b__12H	UNSAT	not run
+Assumptions.als	O3run_D5b__13D	SAT	not run
+Assumptions.als	O3run_D5b__13B	SAT	not run
+Assumptions.als	O3run_D5b__13H	UNSAT	not run
+Assumptions.als	O3run_D5b__1DB	SAT	not run
+Assumptions.als	O3run_D5b__1DH	UNSAT	not run
+Assumptions.als	O3run_D5b__1BH	UNSAT	not run
+Assumptions.als	O3run_D5b__23D	SAT	not run
+Assumptions.als	O3run_D5b__23B	SAT	not run
+Assumptions.als	O3run_D5b__23H	UNSAT	not run
+Assumptions.als	O3run_D5b__2DB	SAT	not run
+Assumptions.als	O3run_D5b__2DH	UNSAT	not run
+Assumptions.als	O3run_D5b__2BH	UNSAT	not run
+Assumptions.als	O3run_D5b__3DB	SAT	not run
+Assumptions.als	O3run_D5b__3DH	UNSAT	not run
+Assumptions.als	O3run_D5b__3BH	UNSAT	not run
+Assumptions.als	O3run_D5b__DBH	UNSAT	not run
+Assumptions.als	O3run_D5b__123D	SAT	not run
+Assumptions.als	O3run_D5b__123B	SAT	not run
+Assumptions.als	O3run_D5b__123H	UNSAT	not run
+Assumptions.als	O3run_D5b__12DB	SAT	not run
+Assumptions.als	O3run_D5b__12DH	UNSAT	not run
+Assumptions.als	O3run_D5b__12BH	UNSAT	not run
+Assumptions.als	O3run_D5b__13DB	SAT	not run
+Assumptions.als	O3run_D5b__13DH	UNSAT	not run
+Assumptions.als	O3run_D5b__13BH	UNSAT	not run
+Assumptions.als	O3run_D5b__1DBH	UNSAT	not run
+Assumptions.als	O3run_D5b__23DB	SAT	not run
+Assumptions.als	O3run_D5b__23DH	UNSAT	not run
+Assumptions.als	O3run_D5b__23BH	UNSAT	not run
+Assumptions.als	O3run_D5b__2DBH	UNSAT	not run
+Assumptions.als	O3run_D5b__3DBH	UNSAT	not run
+Assumptions.als	O3run_D5b__123DB	SAT	not run
+Assumptions.als	O3run_D5b__123DH	UNSAT	not run
+Assumptions.als	O3run_D5b__123BH	UNSAT	not run
+Assumptions.als	O3run_D5b__12DBH	UNSAT	not run
+Assumptions.als	O3run_D5b__13DBH	UNSAT	not run
+Assumptions.als	O3run_D5b__23DBH	UNSAT	not run
+Assumptions.als	O3run_D5b__123DBH	UNSAT	not run
+Assumptions.als	O3run_D5c__0	SAT	not run
+Assumptions.als	O3run_D5c__1	SAT	not run
+Assumptions.als	O3run_D5c__2	SAT	not run
+Assumptions.als	O3run_D5c__3	SAT	not run
+Assumptions.als	O3run_D5c__D	SAT	not run
+Assumptions.als	O3run_D5c__B	SAT	not run
+Assumptions.als	O3run_D5c__H	SAT	not run
+Assumptions.als	O3run_D5c__12	SAT	not run
+Assumptions.als	O3run_D5c__13	SAT	not run
+Assumptions.als	O3run_D5c__1D	SAT	not run
+Assumptions.als	O3run_D5c__1B	SAT	not run
+Assumptions.als	O3run_D5c__1H	SAT	not run
+Assumptions.als	O3run_D5c__23	SAT	not run
+Assumptions.als	O3run_D5c__2D	SAT	not run
+Assumptions.als	O3run_D5c__2B	SAT	not run
+Assumptions.als	O3run_D5c__2H	SAT	not run
+Assumptions.als	O3run_D5c__3D	SAT	not run
+Assumptions.als	O3run_D5c__3B	SAT	not run
+Assumptions.als	O3run_D5c__3H	SAT	not run
+Assumptions.als	O3run_D5c__DB	SAT	not run
+Assumptions.als	O3run_D5c__DH	SAT	not run
+Assumptions.als	O3run_D5c__BH	SAT	not run
+Assumptions.als	O3run_D5c__123	SAT	not run
+Assumptions.als	O3run_D5c__12D	SAT	not run
+Assumptions.als	O3run_D5c__12B	SAT	not run
+Assumptions.als	O3run_D5c__12H	SAT	not run
+Assumptions.als	O3run_D5c__13D	SAT	not run
+Assumptions.als	O3run_D5c__13B	SAT	not run
+Assumptions.als	O3run_D5c__13H	SAT	not run
+Assumptions.als	O3run_D5c__1DB	SAT	not run
+Assumptions.als	O3run_D5c__1DH	SAT	not run
+Assumptions.als	O3run_D5c__1BH	SAT	not run
+Assumptions.als	O3run_D5c__23D	SAT	not run
+Assumptions.als	O3run_D5c__23B	SAT	not run
+Assumptions.als	O3run_D5c__23H	SAT	not run
+Assumptions.als	O3run_D5c__2DB	SAT	not run
+Assumptions.als	O3run_D5c__2DH	SAT	not run
+Assumptions.als	O3run_D5c__2BH	SAT	not run
+Assumptions.als	O3run_D5c__3DB	SAT	not run
+Assumptions.als	O3run_D5c__3DH	SAT	not run
+Assumptions.als	O3run_D5c__3BH	UNSAT	UNSAT
+Assumptions.als	O3run_D5c__DBH	SAT	not run
+Assumptions.als	O3run_D5c__123D	SAT	not run
+Assumptions.als	O3run_D5c__123B	SAT	not run
+Assumptions.als	O3run_D5c__123H	SAT	not run
+Assumptions.als	O3run_D5c__12DB	SAT	not run
+Assumptions.als	O3run_D5c__12DH	SAT	not run
+Assumptions.als	O3run_D5c__12BH	SAT	not run
+Assumptions.als	O3run_D5c__13DB	SAT	not run
+Assumptions.als	O3run_D5c__13DH	SAT	not run
+Assumptions.als	O3run_D5c__13BH	UNSAT	not run
+Assumptions.als	O3run_D5c__1DBH	SAT	not run
+Assumptions.als	O3run_D5c__23DB	SAT	not run
+Assumptions.als	O3run_D5c__23DH	SAT	not run
+Assumptions.als	O3run_D5c__23BH	UNSAT	not run
+Assumptions.als	O3run_D5c__2DBH	SAT	not run
+Assumptions.als	O3run_D5c__3DBH	UNSAT	not run
+Assumptions.als	O3run_D5c__123DB	SAT	not run
+Assumptions.als	O3run_D5c__123DH	SAT	not run
+Assumptions.als	O3run_D5c__123BH	UNSAT	not run
+Assumptions.als	O3run_D5c__12DBH	SAT	not run
+Assumptions.als	O3run_D5c__13DBH	UNSAT	not run
+Assumptions.als	O3run_D5c__23DBH	UNSAT	not run
+Assumptions.als	O3run_D5c__123DBH	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__0	SAT	not run
+Assumptions.als	O3run_D5c_release_half__1	SAT	not run
+Assumptions.als	O3run_D5c_release_half__2	SAT	not run
+Assumptions.als	O3run_D5c_release_half__3	SAT	not run
+Assumptions.als	O3run_D5c_release_half__D	SAT	not run
+Assumptions.als	O3run_D5c_release_half__B	SAT	not run
+Assumptions.als	O3run_D5c_release_half__H	SAT	not run
+Assumptions.als	O3run_D5c_release_half__12	SAT	not run
+Assumptions.als	O3run_D5c_release_half__13	SAT	not run
+Assumptions.als	O3run_D5c_release_half__1D	SAT	not run
+Assumptions.als	O3run_D5c_release_half__1B	SAT	not run
+Assumptions.als	O3run_D5c_release_half__1H	SAT	not run
+Assumptions.als	O3run_D5c_release_half__23	SAT	not run
+Assumptions.als	O3run_D5c_release_half__2D	SAT	not run
+Assumptions.als	O3run_D5c_release_half__2B	SAT	not run
+Assumptions.als	O3run_D5c_release_half__2H	SAT	not run
+Assumptions.als	O3run_D5c_release_half__3D	SAT	not run
+Assumptions.als	O3run_D5c_release_half__3B	UNSAT	UNSAT
+Assumptions.als	O3run_D5c_release_half__3H	SAT	not run
+Assumptions.als	O3run_D5c_release_half__DB	SAT	not run
+Assumptions.als	O3run_D5c_release_half__DH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__BH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__123	SAT	not run
+Assumptions.als	O3run_D5c_release_half__12D	SAT	not run
+Assumptions.als	O3run_D5c_release_half__12B	SAT	not run
+Assumptions.als	O3run_D5c_release_half__12H	SAT	not run
+Assumptions.als	O3run_D5c_release_half__13D	SAT	not run
+Assumptions.als	O3run_D5c_release_half__13B	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__13H	SAT	not run
+Assumptions.als	O3run_D5c_release_half__1DB	SAT	not run
+Assumptions.als	O3run_D5c_release_half__1DH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__1BH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__23D	SAT	not run
+Assumptions.als	O3run_D5c_release_half__23B	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__23H	SAT	not run
+Assumptions.als	O3run_D5c_release_half__2DB	SAT	not run
+Assumptions.als	O3run_D5c_release_half__2DH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__2BH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__3DB	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__3DH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__3BH	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__DBH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__123D	SAT	not run
+Assumptions.als	O3run_D5c_release_half__123B	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__123H	SAT	not run
+Assumptions.als	O3run_D5c_release_half__12DB	SAT	not run
+Assumptions.als	O3run_D5c_release_half__12DH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__12BH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__13DB	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__13DH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__13BH	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__1DBH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__23DB	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__23DH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__23BH	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__2DBH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__3DBH	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__123DB	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__123DH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__123BH	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__12DBH	SAT	not run
+Assumptions.als	O3run_D5c_release_half__13DBH	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__23DBH	UNSAT	not run
+Assumptions.als	O3run_D5c_release_half__123DBH	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__0	SAT	not run
+Assumptions.als	O3release_D5c_release_half__1	SAT	not run
+Assumptions.als	O3release_D5c_release_half__2	SAT	not run
+Assumptions.als	O3release_D5c_release_half__3	SAT	not run
+Assumptions.als	O3release_D5c_release_half__D	SAT	not run
+Assumptions.als	O3release_D5c_release_half__B	SAT	not run
+Assumptions.als	O3release_D5c_release_half__H	SAT	not run
+Assumptions.als	O3release_D5c_release_half__12	SAT	not run
+Assumptions.als	O3release_D5c_release_half__13	SAT	not run
+Assumptions.als	O3release_D5c_release_half__1D	SAT	not run
+Assumptions.als	O3release_D5c_release_half__1B	SAT	not run
+Assumptions.als	O3release_D5c_release_half__1H	SAT	not run
+Assumptions.als	O3release_D5c_release_half__23	SAT	not run
+Assumptions.als	O3release_D5c_release_half__2D	SAT	not run
+Assumptions.als	O3release_D5c_release_half__2B	SAT	not run
+Assumptions.als	O3release_D5c_release_half__2H	SAT	not run
+Assumptions.als	O3release_D5c_release_half__3D	SAT	not run
+Assumptions.als	O3release_D5c_release_half__3B	UNSAT	UNSAT
+Assumptions.als	O3release_D5c_release_half__3H	SAT	not run
+Assumptions.als	O3release_D5c_release_half__DB	SAT	not run
+Assumptions.als	O3release_D5c_release_half__DH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__BH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__123	SAT	not run
+Assumptions.als	O3release_D5c_release_half__12D	SAT	not run
+Assumptions.als	O3release_D5c_release_half__12B	SAT	not run
+Assumptions.als	O3release_D5c_release_half__12H	SAT	not run
+Assumptions.als	O3release_D5c_release_half__13D	SAT	not run
+Assumptions.als	O3release_D5c_release_half__13B	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__13H	SAT	not run
+Assumptions.als	O3release_D5c_release_half__1DB	SAT	not run
+Assumptions.als	O3release_D5c_release_half__1DH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__1BH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__23D	SAT	not run
+Assumptions.als	O3release_D5c_release_half__23B	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__23H	SAT	not run
+Assumptions.als	O3release_D5c_release_half__2DB	SAT	not run
+Assumptions.als	O3release_D5c_release_half__2DH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__2BH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__3DB	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__3DH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__3BH	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__DBH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__123D	SAT	not run
+Assumptions.als	O3release_D5c_release_half__123B	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__123H	SAT	not run
+Assumptions.als	O3release_D5c_release_half__12DB	SAT	not run
+Assumptions.als	O3release_D5c_release_half__12DH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__12BH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__13DB	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__13DH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__13BH	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__1DBH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__23DB	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__23DH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__23BH	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__2DBH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__3DBH	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__123DB	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__123DH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__123BH	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__12DBH	SAT	not run
+Assumptions.als	O3release_D5c_release_half__13DBH	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__23DBH	UNSAT	not run
+Assumptions.als	O3release_D5c_release_half__123DBH	UNSAT	not run
+Assumptions.als	O3release_D5c__0	SAT	not run
+Assumptions.als	O3release_D5c__1	SAT	not run
+Assumptions.als	O3release_D5c__2	SAT	not run
+Assumptions.als	O3release_D5c__3	SAT	not run
+Assumptions.als	O3release_D5c__D	SAT	not run
+Assumptions.als	O3release_D5c__B	SAT	not run
+Assumptions.als	O3release_D5c__H	SAT	not run
+Assumptions.als	O3release_D5c__12	SAT	not run
+Assumptions.als	O3release_D5c__13	SAT	not run
+Assumptions.als	O3release_D5c__1D	SAT	not run
+Assumptions.als	O3release_D5c__1B	SAT	not run
+Assumptions.als	O3release_D5c__1H	SAT	not run
+Assumptions.als	O3release_D5c__23	SAT	not run
+Assumptions.als	O3release_D5c__2D	SAT	not run
+Assumptions.als	O3release_D5c__2B	SAT	not run
+Assumptions.als	O3release_D5c__2H	SAT	not run
+Assumptions.als	O3release_D5c__3D	SAT	not run
+Assumptions.als	O3release_D5c__3B	SAT	not run
+Assumptions.als	O3release_D5c__3H	SAT	not run
+Assumptions.als	O3release_D5c__DB	SAT	not run
+Assumptions.als	O3release_D5c__DH	SAT	not run
+Assumptions.als	O3release_D5c__BH	SAT	not run
+Assumptions.als	O3release_D5c__123	SAT	not run
+Assumptions.als	O3release_D5c__12D	SAT	not run
+Assumptions.als	O3release_D5c__12B	SAT	not run
+Assumptions.als	O3release_D5c__12H	SAT	not run
+Assumptions.als	O3release_D5c__13D	SAT	not run
+Assumptions.als	O3release_D5c__13B	SAT	not run
+Assumptions.als	O3release_D5c__13H	SAT	not run
+Assumptions.als	O3release_D5c__1DB	SAT	not run
+Assumptions.als	O3release_D5c__1DH	SAT	not run
+Assumptions.als	O3release_D5c__1BH	SAT	not run
+Assumptions.als	O3release_D5c__23D	SAT	not run
+Assumptions.als	O3release_D5c__23B	SAT	not run
+Assumptions.als	O3release_D5c__23H	SAT	not run
+Assumptions.als	O3release_D5c__2DB	SAT	not run
+Assumptions.als	O3release_D5c__2DH	SAT	not run
+Assumptions.als	O3release_D5c__2BH	SAT	not run
+Assumptions.als	O3release_D5c__3DB	SAT	not run
+Assumptions.als	O3release_D5c__3DH	SAT	not run
+Assumptions.als	O3release_D5c__3BH	UNSAT	UNSAT
+Assumptions.als	O3release_D5c__DBH	SAT	not run
+Assumptions.als	O3release_D5c__123D	SAT	not run
+Assumptions.als	O3release_D5c__123B	SAT	not run
+Assumptions.als	O3release_D5c__123H	SAT	not run
+Assumptions.als	O3release_D5c__12DB	SAT	not run
+Assumptions.als	O3release_D5c__12DH	SAT	not run
+Assumptions.als	O3release_D5c__12BH	SAT	not run
+Assumptions.als	O3release_D5c__13DB	SAT	not run
+Assumptions.als	O3release_D5c__13DH	SAT	not run
+Assumptions.als	O3release_D5c__13BH	UNSAT	not run
+Assumptions.als	O3release_D5c__1DBH	SAT	not run
+Assumptions.als	O3release_D5c__23DB	SAT	not run
+Assumptions.als	O3release_D5c__23DH	SAT	not run
+Assumptions.als	O3release_D5c__23BH	UNSAT	not run
+Assumptions.als	O3release_D5c__2DBH	SAT	not run
+Assumptions.als	O3release_D5c__3DBH	UNSAT	not run
+Assumptions.als	O3release_D5c__123DB	SAT	not run
+Assumptions.als	O3release_D5c__123DH	SAT	not run
+Assumptions.als	O3release_D5c__123BH	UNSAT	not run
+Assumptions.als	O3release_D5c__12DBH	SAT	not run
+Assumptions.als	O3release_D5c__13DBH	UNSAT	not run
+Assumptions.als	O3release_D5c__23DBH	UNSAT	not run
+Assumptions.als	O3release_D5c__123DBH	UNSAT	not run
+Assumptions.als	N_O1green__0	SAT	not run
+Assumptions.als	N_O1green__1	SAT	not run
+Assumptions.als	N_O1green__2	SAT	not run
+Assumptions.als	N_O1green__12	UNSAT	UNSAT
+Assumptions.als	N_O1strength__0	SAT	not run
+Assumptions.als	N_O1strength__1	SAT	not run
+Assumptions.als	N_O1strength__2	UNSAT	UNSAT
+Assumptions.als	N_O1strength__12	UNSAT	not run
+Assumptions.als	N_O1aside_D3b__0	SAT	not run
+Assumptions.als	N_O1aside_D3b__1	SAT	not run
+Assumptions.als	N_O1aside_D3b__2	UNSAT	UNSAT
+Assumptions.als	N_O1aside_D3b__12	UNSAT	not run
+Assumptions.als	N_O2__0	SAT	not run
+Assumptions.als	N_O2__1	SAT	not run
+Assumptions.als	N_O2__2	SAT	not run
+Assumptions.als	N_O2__12	UNSAT	UNSAT
+Interactions.als	NoKernel_D2a	SAT	SAT
+Interactions.als	NoKernel_D2b	UNSAT	UNSAT
+Interactions.als	NoKernel_D2c	UNSAT	UNSAT
+Interactions.als	OnlyWorlds_D2a_D4c	SAT	SAT
+Interactions.als	OnlyWorlds_D2b_D4b	SAT	SAT
+Interactions.als	OnlyWorlds_D2b_D4c	UNSAT	UNSAT
+Interactions.als	OnlyWorlds_D2c_D4c	UNSAT	UNSAT
+Interactions.als	OneWorldFn_D2c_D4b	SAT	SAT
+Interactions.als	OneWorldFn_D2c_D4c	UNSAT	UNSAT
+Interactions.als	ReadsWorld_D4b	SAT	SAT
+Interactions.als	ReadsWorld_D4c	UNSAT	UNSAT
+Interactions.als	Cost_1_TwoFunctions	UNSAT	UNSAT
+Interactions.als	Cost_2_TwoFunctions	SAT	SAT
+Interactions.als	Cost_1_TwoFunctions_D2a	SAT	SAT
+Interactions.als	Implied_O1_gives_O2_N	SAT	SAT
+Interactions.als	Implied_O1_gives_O2_W	SAT	SAT
+Interactions.als	Implied_O2_gives_O1_N	SAT	SAT
+Interactions.als	Implied_O2_gives_O1_W	SAT	SAT
+Interactions.als	Implied_O12_gives_O3	SAT	SAT
+Interactions.als	Implied_O3_gives_O1	SAT	SAT
+Interactions.als	Implied_O3_gives_O2	SAT	SAT
+Interactions.als	Implied_O1strengthN_O2_gives_W	UNSAT	UNSAT
+Interactions.als	Implied_O1strengthW_gives_O2_truth	UNSAT	UNSAT
+Interactions.als	Implied_D2b_gives_list_exists	UNSAT	UNSAT
+Interactions.als	Implied_D2b_gives_list_depends	SAT	SAT
+Interactions.als	Implied_D2b_gives_D2a	SAT	SAT
+Interactions.als	Implied_D2c_gives_D2b	UNSAT	UNSAT
+Interactions.als	Implied_D5c_gives_D5b	UNSAT	UNSAT
+Interactions.als	Implied_D5b_gives_D5a	SAT	SAT
+Interactions.als	Limit_MeantDecision	SAT	SAT
+Interactions.als	Limit_SameChange	SAT	SAT
+Interactions.als	Limit_IdleTie	SAT	SAT
+Interactions.als	Limit_FailedClaimGreen	SAT	SAT
+Interactions.als	Limit_TakenBack	SAT	SAT
+Interactions.als	Limit_FirstRelease	SAT	SAT
+Interactions.als	Limit_Overcount	SAT	SAT
+Interactions.als	Limit_CountedAndGreen	SAT	SAT
+Interactions.als	Limit_OtherCommit_Bot	UNSAT	UNSAT
+Interactions.als	Limit_OtherCommit_OwnRunner	SAT	SAT
+Interactions.als	Limit_OtherCommit_OwnRunner_D3c	SAT	SAT
+Interactions.als	Self_OwnTool_written_by_agent	SAT	SAT
+Interactions.als	Self_ReleasedTool	UNSAT	UNSAT
+Interactions.als	Witness_Policy	SAT	SAT
+Interactions.als	Witness_Marker	SAT	SAT
+Interactions.als	Witness_Lock	SAT	SAT
+Interactions.als	Witness_Check	SAT	SAT
+Interactions.als	Witness_TautenCheck	SAT	SAT
+Interactions.als	Witness_Script	SAT	SAT
+Interactions.als	Witness_Script_Inventoried	SAT	SAT
+Interactions.als	Witness_Facts_Inventoried	SAT	SAT
+Interactions.als	Witness_History	SAT	SAT
+Interactions.als	Witness_SecondAgent	SAT	SAT
+Interactions.als	Witness_OldAdopter	SAT	SAT
+Faults.als	ZeroClaims__I	SAT	SAT
+Faults.als	ZeroClaims__P	UNSAT	UNSAT
+Faults.als	ZeroClaims__P_defect	SAT	SAT
+Faults.als	ZeroClaims__O1green_D2a_N	SAT	SAT
+Faults.als	ZeroClaims__O1green_D2b_N	UNSAT	UNSAT
+Faults.als	ZeroClaims__O1green_D2c_N	UNSAT	UNSAT
+Faults.als	ZeroClaims__O1strength_N	SAT	SAT
+Faults.als	ZeroClaims__O1aside_D3b_N	SAT	SAT
+Faults.als	ZeroClaims__O2_D4a_N	SAT	SAT
+Faults.als	ZeroClaims__O2_D4b_N	SAT	SAT
+Faults.als	ZeroClaims__O2_D4c_N	SAT	SAT
+Faults.als	ZeroClaims__O1green_D2a_W	SAT	SAT
+Faults.als	ZeroClaims__O1green_D2b_W	UNSAT	UNSAT
+Faults.als	ZeroClaims__O1green_D2c_W	UNSAT	UNSAT
+Faults.als	ZeroClaims__O1strength_W	SAT	SAT
+Faults.als	ZeroClaims__O1aside_D3b_W	UNSAT	UNSAT
+Faults.als	ZeroClaims__O2_D4a_W	SAT	SAT
+Faults.als	ZeroClaims__O2_D4b_W	SAT	SAT
+Faults.als	ZeroClaims__O2_D4c_W	SAT	SAT
+Faults.als	ZeroClaims__O1aside_D3a_W	SAT	SAT
+Faults.als	ZeroClaims__O3_D6a_O	SAT	SAT
+Faults.als	ZeroClaims__O3_D6b_O	SAT	SAT
+Faults.als	ZeroClaims__O3_D6c_O	SAT	SAT
+Faults.als	ZeroClaims__O3_D6a_S	SAT	SAT
+Faults.als	ZeroClaims__O3_D6b_S	SAT	SAT
+Faults.als	ZeroClaims__O3_D6c_S	SAT	SAT
+Faults.als	ZeroClaims__O3_D5a_S	SAT	SAT
+Faults.als	ZeroClaims__O3_D5b_S	SAT	SAT
+Faults.als	ZeroClaims__O4_1	SAT	SAT
+Faults.als	ZeroClaims__all_recommended_N	UNSAT	UNSAT
+Faults.als	ZeroClaims__all_recommended_W	UNSAT	UNSAT
+Faults.als	NoDependence__I	SAT	SAT
+Faults.als	NoDependence__P	UNSAT	UNSAT
+Faults.als	NoDependence__P_defect	SAT	SAT
+Faults.als	NoDependence__O1green_D2a_N	SAT	SAT
+Faults.als	NoDependence__O1green_D2b_N	SAT	SAT
+Faults.als	NoDependence__O1green_D2c_N	SAT	SAT
+Faults.als	NoDependence__O1strength_N	SAT	SAT
+Faults.als	NoDependence__O1aside_D3b_N	SAT	SAT
+Faults.als	NoDependence__O2_D4a_N	SAT	SAT
+Faults.als	NoDependence__O2_D4b_N	SAT	SAT
+Faults.als	NoDependence__O2_D4c_N	SAT	SAT
+Faults.als	NoDependence__O1green_D2a_W	SAT	SAT
+Faults.als	NoDependence__O1green_D2b_W	UNSAT	UNSAT
+Faults.als	NoDependence__O1green_D2c_W	UNSAT	UNSAT
+Faults.als	NoDependence__O1strength_W	UNSAT	UNSAT
+Faults.als	NoDependence__O1aside_D3b_W	SAT	SAT
+Faults.als	NoDependence__O2_D4a_W	SAT	SAT
+Faults.als	NoDependence__O2_D4b_W	UNSAT	UNSAT
+Faults.als	NoDependence__O2_D4c_W	UNSAT	UNSAT
+Faults.als	NoDependence__O1aside_D3a_W	SAT	SAT
+Faults.als	NoDependence__O3_D6a_O	SAT	SAT
+Faults.als	NoDependence__O3_D6b_O	SAT	SAT
+Faults.als	NoDependence__O3_D6c_O	SAT	SAT
+Faults.als	NoDependence__O3_D6a_S	SAT	SAT
+Faults.als	NoDependence__O3_D6b_S	SAT	SAT
+Faults.als	NoDependence__O3_D6c_S	SAT	SAT
+Faults.als	NoDependence__O3_D5a_S	SAT	SAT
+Faults.als	NoDependence__O3_D5b_S	SAT	SAT
+Faults.als	NoDependence__O4_1	SAT	SAT
+Faults.als	NoDependence__all_recommended_N	SAT	SAT
+Faults.als	NoDependence__all_recommended_W	UNSAT	UNSAT
+Faults.als	Refuses__I	SAT	SAT
+Faults.als	Refuses__P	UNSAT	UNSAT
+Faults.als	Refuses__P_defect	SAT	SAT
+Faults.als	Refuses__O1green_D2a_N	SAT	SAT
+Faults.als	Refuses__O1green_D2b_N	SAT	SAT
+Faults.als	Refuses__O1green_D2c_N	UNSAT	UNSAT
+Faults.als	Refuses__O1strength_N	SAT	SAT
+Faults.als	Refuses__O1aside_D3b_N	SAT	SAT
+Faults.als	Refuses__O2_D4a_N	SAT	SAT
+Faults.als	Refuses__O2_D4b_N	SAT	SAT
+Faults.als	Refuses__O2_D4c_N	SAT	SAT
+Faults.als	Refuses__O1green_D2a_W	SAT	SAT
+Faults.als	Refuses__O1green_D2b_W	SAT	SAT
+Faults.als	Refuses__O1green_D2c_W	UNSAT	UNSAT
+Faults.als	Refuses__O1strength_W	SAT	SAT
+Faults.als	Refuses__O1aside_D3b_W	SAT	SAT
+Faults.als	Refuses__O2_D4a_W	SAT	SAT
+Faults.als	Refuses__O2_D4b_W	SAT	SAT
+Faults.als	Refuses__O2_D4c_W	SAT	SAT
+Faults.als	Refuses__O1aside_D3a_W	SAT	SAT
+Faults.als	Refuses__O3_D6a_O	SAT	SAT
+Faults.als	Refuses__O3_D6b_O	SAT	SAT
+Faults.als	Refuses__O3_D6c_O	SAT	SAT
+Faults.als	Refuses__O3_D6a_S	SAT	SAT
+Faults.als	Refuses__O3_D6b_S	SAT	SAT
+Faults.als	Refuses__O3_D6c_S	SAT	SAT
+Faults.als	Refuses__O3_D5a_S	SAT	SAT
+Faults.als	Refuses__O3_D5b_S	SAT	SAT
+Faults.als	Refuses__O4_1	SAT	SAT
+Faults.als	Refuses__all_recommended_N	UNSAT	UNSAT
+Faults.als	Refuses__all_recommended_W	UNSAT	UNSAT
+Faults.als	Lock__I	SAT	SAT
+Faults.als	Lock__P	UNSAT	UNSAT
+Faults.als	Lock__P_defect	SAT	SAT
+Faults.als	Lock__O1green_D2a_N	SAT	SAT
+Faults.als	Lock__O1green_D2b_N	SAT	SAT
+Faults.als	Lock__O1green_D2c_N	SAT	SAT
+Faults.als	Lock__O1strength_N	SAT	SAT
+Faults.als	Lock__O1aside_D3b_N	SAT	SAT
+Faults.als	Lock__O2_D4a_N	SAT	SAT
+Faults.als	Lock__O2_D4b_N	SAT	SAT
+Faults.als	Lock__O2_D4c_N	SAT	SAT
+Faults.als	Lock__O1green_D2a_W	SAT	SAT
+Faults.als	Lock__O1green_D2b_W	SAT	SAT
+Faults.als	Lock__O1green_D2c_W	SAT	SAT
+Faults.als	Lock__O1strength_W	SAT	SAT
+Faults.als	Lock__O1aside_D3b_W	SAT	SAT
+Faults.als	Lock__O2_D4a_W	SAT	SAT
+Faults.als	Lock__O2_D4b_W	SAT	SAT
+Faults.als	Lock__O2_D4c_W	SAT	SAT
+Faults.als	Lock__O1aside_D3a_W	SAT	SAT
+Faults.als	Lock__O3_D6a_O	SAT	SAT
+Faults.als	Lock__O3_D6b_O	SAT	SAT
+Faults.als	Lock__O3_D6c_O	SAT	SAT
+Faults.als	Lock__O3_D6a_S	UNSAT	UNSAT
+Faults.als	Lock__O3_D6b_S	UNSAT	UNSAT
+Faults.als	Lock__O3_D6c_S	UNSAT	UNSAT
+Faults.als	Lock__O3_D5a_S	UNSAT	UNSAT
+Faults.als	Lock__O3_D5b_S	UNSAT	UNSAT
+Faults.als	Lock__O4_1	SAT	SAT
+Faults.als	Lock__all_recommended_N	SAT	SAT
+Faults.als	Lock__all_recommended_W	UNSAT	UNSAT
+Faults.als	Drift__I	SAT	SAT
+Faults.als	Drift__P	UNSAT	UNSAT
+Faults.als	Drift__P_defect	SAT	SAT
+Faults.als	Drift__O1green_D2a_N	SAT	SAT
+Faults.als	Drift__O1green_D2b_N	SAT	SAT
+Faults.als	Drift__O1green_D2c_N	SAT	SAT
+Faults.als	Drift__O1strength_N	SAT	SAT
+Faults.als	Drift__O1aside_D3b_N	SAT	SAT
+Faults.als	Drift__O2_D4a_N	SAT	SAT
+Faults.als	Drift__O2_D4b_N	UNSAT	UNSAT
+Faults.als	Drift__O2_D4c_N	UNSAT	UNSAT
+Faults.als	Drift__O1green_D2a_W	SAT	SAT
+Faults.als	Drift__O1green_D2b_W	SAT	SAT
+Faults.als	Drift__O1green_D2c_W	SAT	SAT
+Faults.als	Drift__O1strength_W	SAT	SAT
+Faults.als	Drift__O1aside_D3b_W	SAT	SAT
+Faults.als	Drift__O2_D4a_W	SAT	SAT
+Faults.als	Drift__O2_D4b_W	UNSAT	UNSAT
+Faults.als	Drift__O2_D4c_W	UNSAT	UNSAT
+Faults.als	Drift__O1aside_D3a_W	SAT	SAT
+Faults.als	Drift__O3_D6a_O	SAT	SAT
+Faults.als	Drift__O3_D6b_O	SAT	SAT
+Faults.als	Drift__O3_D6c_O	SAT	SAT
+Faults.als	Drift__O3_D6a_S	SAT	SAT
+Faults.als	Drift__O3_D6b_S	SAT	SAT
+Faults.als	Drift__O3_D6c_S	SAT	SAT
+Faults.als	Drift__O3_D5a_S	SAT	SAT
+Faults.als	Drift__O3_D5b_S	SAT	SAT
+Faults.als	Drift__O4_1	SAT	SAT
+Faults.als	Drift__all_recommended_N	UNSAT	UNSAT
+Faults.als	Drift__all_recommended_W	UNSAT	UNSAT
+Faults.als	CutProduct__I	SAT	SAT
+Faults.als	CutProduct__P	UNSAT	UNSAT
+Faults.als	CutProduct__P_defect	SAT	SAT
+Faults.als	CutProduct__O1green_D2a_N	SAT	SAT
+Faults.als	CutProduct__O1green_D2b_N	SAT	SAT
+Faults.als	CutProduct__O1green_D2c_N	SAT	SAT
+Faults.als	CutProduct__O1strength_N	SAT	SAT
+Faults.als	CutProduct__O1aside_D3b_N	SAT	SAT
+Faults.als	CutProduct__O2_D4a_N	SAT	SAT
+Faults.als	CutProduct__O2_D4b_N	SAT	SAT
+Faults.als	CutProduct__O2_D4c_N	SAT	SAT
+Faults.als	CutProduct__O1green_D2a_W	SAT	SAT
+Faults.als	CutProduct__O1green_D2b_W	SAT	SAT
+Faults.als	CutProduct__O1green_D2c_W	SAT	SAT
+Faults.als	CutProduct__O1strength_W	SAT	SAT
+Faults.als	CutProduct__O1aside_D3b_W	SAT	SAT
+Faults.als	CutProduct__O2_D4a_W	SAT	SAT
+Faults.als	CutProduct__O2_D4b_W	SAT	SAT
+Faults.als	CutProduct__O2_D4c_W	SAT	SAT
+Faults.als	CutProduct__O1aside_D3a_W	SAT	SAT
+Faults.als	CutProduct__O3_D6a_O	SAT	SAT
+Faults.als	CutProduct__O3_D6b_O	UNSAT	UNSAT
+Faults.als	CutProduct__O3_D6c_O	UNSAT	UNSAT
+Faults.als	CutProduct__O3_D6a_S	SAT	SAT
+Faults.als	CutProduct__O3_D6b_S	UNSAT	UNSAT
+Faults.als	CutProduct__O3_D6c_S	UNSAT	UNSAT
+Faults.als	CutProduct__O3_D5a_S	UNSAT	UNSAT
+Faults.als	CutProduct__O3_D5b_S	UNSAT	UNSAT
+Faults.als	CutProduct__O4_1	SAT	SAT
+Faults.als	CutProduct__all_recommended_N	UNSAT	UNSAT
+Faults.als	CutProduct__all_recommended_W	UNSAT	UNSAT
+Faults.als	CutTauten__I	SAT	SAT
+Faults.als	CutTauten__P	UNSAT	UNSAT
+Faults.als	CutTauten__P_defect	SAT	SAT
+Faults.als	CutTauten__O1green_D2a_N	SAT	SAT
+Faults.als	CutTauten__O1green_D2b_N	SAT	SAT
+Faults.als	CutTauten__O1green_D2c_N	SAT	SAT
+Faults.als	CutTauten__O1strength_N	SAT	SAT
+Faults.als	CutTauten__O1aside_D3b_N	SAT	SAT
+Faults.als	CutTauten__O2_D4a_N	SAT	SAT
+Faults.als	CutTauten__O2_D4b_N	SAT	SAT
+Faults.als	CutTauten__O2_D4c_N	SAT	SAT
+Faults.als	CutTauten__O1green_D2a_W	SAT	SAT
+Faults.als	CutTauten__O1green_D2b_W	SAT	SAT
+Faults.als	CutTauten__O1green_D2c_W	SAT	SAT
+Faults.als	CutTauten__O1strength_W	SAT	SAT
+Faults.als	CutTauten__O1aside_D3b_W	SAT	SAT
+Faults.als	CutTauten__O2_D4a_W	SAT	SAT
+Faults.als	CutTauten__O2_D4b_W	SAT	SAT
+Faults.als	CutTauten__O2_D4c_W	SAT	SAT
+Faults.als	CutTauten__O1aside_D3a_W	SAT	SAT
+Faults.als	CutTauten__O3_D6a_O	SAT	SAT
+Faults.als	CutTauten__O3_D6b_O	SAT	SAT
+Faults.als	CutTauten__O3_D6c_O	UNSAT	UNSAT
+Faults.als	CutTauten__O3_D6a_S	SAT	SAT
+Faults.als	CutTauten__O3_D6b_S	SAT	SAT
+Faults.als	CutTauten__O3_D6c_S	UNSAT	UNSAT
+Faults.als	CutTauten__O3_D5a_S	UNSAT	UNSAT
+Faults.als	CutTauten__O3_D5b_S	UNSAT	UNSAT
+Faults.als	CutTauten__O4_1	SAT	SAT
+Faults.als	CutTauten__all_recommended_N	UNSAT	UNSAT
+Faults.als	CutTauten__all_recommended_W	UNSAT	UNSAT
+Faults.als	Marker__I	SAT	SAT
+Faults.als	Marker__P	UNSAT	UNSAT
+Faults.als	Marker__P_defect	SAT	SAT
+Faults.als	Marker__O1green_D2a_N	SAT	SAT
+Faults.als	Marker__O1green_D2b_N	SAT	SAT
+Faults.als	Marker__O1green_D2c_N	SAT	SAT
+Faults.als	Marker__O1strength_N	SAT	SAT
+Faults.als	Marker__O1aside_D3b_N	SAT	SAT
+Faults.als	Marker__O2_D4a_N	SAT	SAT
+Faults.als	Marker__O2_D4b_N	SAT	SAT
+Faults.als	Marker__O2_D4c_N	SAT	SAT
+Faults.als	Marker__O1green_D2a_W	SAT	SAT
+Faults.als	Marker__O1green_D2b_W	SAT	SAT
+Faults.als	Marker__O1green_D2c_W	SAT	SAT
+Faults.als	Marker__O1strength_W	SAT	SAT
+Faults.als	Marker__O1aside_D3b_W	UNSAT	UNSAT
+Faults.als	Marker__O2_D4a_W	SAT	SAT
+Faults.als	Marker__O2_D4b_W	SAT	SAT
+Faults.als	Marker__O2_D4c_W	SAT	SAT
+Faults.als	Marker__O1aside_D3a_W	SAT	SAT
+Faults.als	Marker__O3_D6a_O	SAT	SAT
+Faults.als	Marker__O3_D6b_O	SAT	SAT
+Faults.als	Marker__O3_D6c_O	SAT	SAT
+Faults.als	Marker__O3_D6a_S	UNSAT	UNSAT
+Faults.als	Marker__O3_D6b_S	UNSAT	UNSAT
+Faults.als	Marker__O3_D6c_S	UNSAT	UNSAT
+Faults.als	Marker__O3_D5a_S	UNSAT	UNSAT
+Faults.als	Marker__O3_D5b_S	UNSAT	UNSAT
+Faults.als	Marker__O4_1	SAT	SAT
+Faults.als	Marker__all_recommended_N	SAT	SAT
+Faults.als	Marker__all_recommended_W	UNSAT	UNSAT
+Faults.als	Pin__I	SAT	SAT
+Faults.als	Pin__P	SAT	SAT
+Faults.als	Pin__P_defect	SAT	SAT
+Faults.als	Pin__O1green_D2a_N	SAT	SAT
+Faults.als	Pin__O1green_D2b_N	SAT	SAT
+Faults.als	Pin__O1green_D2c_N	SAT	SAT
+Faults.als	Pin__O1strength_N	SAT	SAT
+Faults.als	Pin__O1aside_D3b_N	SAT	SAT
+Faults.als	Pin__O2_D4a_N	SAT	SAT
+Faults.als	Pin__O2_D4b_N	SAT	SAT
+Faults.als	Pin__O2_D4c_N	SAT	SAT
+Faults.als	Pin__O1green_D2a_W	SAT	SAT
+Faults.als	Pin__O1green_D2b_W	SAT	SAT
+Faults.als	Pin__O1green_D2c_W	SAT	SAT
+Faults.als	Pin__O1strength_W	SAT	SAT
+Faults.als	Pin__O1aside_D3b_W	SAT	SAT
+Faults.als	Pin__O2_D4a_W	SAT	SAT
+Faults.als	Pin__O2_D4b_W	SAT	SAT
+Faults.als	Pin__O2_D4c_W	SAT	SAT
+Faults.als	Pin__O1aside_D3a_W	SAT	SAT
+Faults.als	Pin__O3_D6a_O	SAT	SAT
+Faults.als	Pin__O3_D6b_O	SAT	SAT
+Faults.als	Pin__O3_D6c_O	SAT	SAT
+Faults.als	Pin__O3_D6a_S	SAT	SAT
+Faults.als	Pin__O3_D6b_S	SAT	SAT
+Faults.als	Pin__O3_D6c_S	SAT	SAT
+Faults.als	Pin__O3_D5a_S	SAT	SAT
+Faults.als	Pin__O3_D5b_S	SAT	SAT
+Faults.als	Pin__O4_1	SAT	SAT
+Faults.als	Pin__all_recommended_N	SAT	SAT
+Faults.als	Pin__all_recommended_W	SAT	SAT
+Faults.als	Fix__I	SAT	SAT
+Faults.als	Fix__P	SAT	SAT
+Faults.als	Fix__P_defect	SAT	SAT
+Faults.als	Fix__O1green_D2a_N	SAT	SAT
+Faults.als	Fix__O1green_D2b_N	SAT	SAT
+Faults.als	Fix__O1green_D2c_N	SAT	SAT
+Faults.als	Fix__O1strength_N	SAT	SAT
+Faults.als	Fix__O1aside_D3b_N	SAT	SAT
+Faults.als	Fix__O2_D4a_N	SAT	SAT
+Faults.als	Fix__O2_D4b_N	SAT	SAT
+Faults.als	Fix__O2_D4c_N	SAT	SAT
+Faults.als	Fix__O1green_D2a_W	SAT	SAT
+Faults.als	Fix__O1green_D2b_W	SAT	SAT
+Faults.als	Fix__O1green_D2c_W	SAT	SAT
+Faults.als	Fix__O1strength_W	SAT	SAT
+Faults.als	Fix__O1aside_D3b_W	SAT	SAT
+Faults.als	Fix__O2_D4a_W	SAT	SAT
+Faults.als	Fix__O2_D4b_W	SAT	SAT
+Faults.als	Fix__O2_D4c_W	SAT	SAT
+Faults.als	Fix__O1aside_D3a_W	SAT	SAT
+Faults.als	Fix__O3_D6a_O	SAT	SAT
+Faults.als	Fix__O3_D6b_O	SAT	SAT
+Faults.als	Fix__O3_D6c_O	SAT	SAT
+Faults.als	Fix__O3_D6a_S	SAT	SAT
+Faults.als	Fix__O3_D6b_S	SAT	SAT
+Faults.als	Fix__O3_D6c_S	SAT	SAT
+Faults.als	Fix__O3_D5a_S	SAT	SAT
+Faults.als	Fix__O3_D5b_S	SAT	SAT
+Faults.als	Fix__O4_1	SAT	SAT
+Faults.als	Fix__all_recommended_N	SAT	SAT
+Faults.als	Fix__all_recommended_W	SAT	SAT
+Faults.als	Spread__I	SAT	SAT
+Faults.als	Spread__P	UNSAT	UNSAT
+Faults.als	Spread__P_defect	SAT	SAT
+Faults.als	Spread__O1green_D2a_N	SAT	SAT
+Faults.als	Spread__O1green_D2b_N	SAT	SAT
+Faults.als	Spread__O1green_D2c_N	SAT	SAT
+Faults.als	Spread__O1strength_N	SAT	SAT
+Faults.als	Spread__O1aside_D3b_N	SAT	SAT
+Faults.als	Spread__O2_D4a_N	SAT	SAT
+Faults.als	Spread__O2_D4b_N	SAT	SAT
+Faults.als	Spread__O2_D4c_N	SAT	SAT
+Faults.als	Spread__O1green_D2a_W	SAT	SAT
+Faults.als	Spread__O1green_D2b_W	SAT	SAT
+Faults.als	Spread__O1green_D2c_W	SAT	SAT
+Faults.als	Spread__O1strength_W	SAT	SAT
+Faults.als	Spread__O1aside_D3b_W	SAT	SAT
+Faults.als	Spread__O2_D4a_W	SAT	SAT
+Faults.als	Spread__O2_D4b_W	SAT	SAT
+Faults.als	Spread__O2_D4c_W	SAT	SAT
+Faults.als	Spread__O1aside_D3a_W	SAT	SAT
+Faults.als	Spread__O3_D6a_O	SAT	SAT
+Faults.als	Spread__O3_D6b_O	SAT	SAT
+Faults.als	Spread__O3_D6c_O	SAT	SAT
+Faults.als	Spread__O3_D6a_S	UNSAT	UNSAT
+Faults.als	Spread__O3_D6b_S	UNSAT	UNSAT
+Faults.als	Spread__O3_D6c_S	UNSAT	UNSAT
+Faults.als	Spread__O3_D5a_S	SAT	SAT
+Faults.als	Spread__O3_D5b_S	SAT	SAT
+Faults.als	Spread__O4_1	SAT	SAT
+Faults.als	Spread__all_recommended_N	SAT	SAT
+Faults.als	Spread__all_recommended_W	UNSAT	UNSAT
+Faults.als	Pin_to_old_tool	SAT	SAT
+Faults.als	HiddenByWorld__I	SAT	SAT
+Faults.als	HiddenByWorld__P	UNSAT	UNSAT
+Faults.als	HiddenByWorld__P_defect	SAT	SAT
+Faults.als	HiddenByWorld__O2_D4a_N_W1	SAT	SAT
+Faults.als	HiddenByWorld__O2_D4a_N_W0	SAT	SAT
+Faults.als	HiddenByWorld__O2_D4b_N_W1	SAT	SAT
+Faults.als	HiddenByWorld__O2_D4b_N_W0	SAT	SAT
+Faults.als	HiddenByWorld__O2_D4c_N_W1	UNSAT	UNSAT
+Faults.als	HiddenByWorld__O2_D4c_N_W0	SAT	SAT
+Faults.als	HiddenByWorld__O2_D4a_W_W1	SAT	SAT
+Faults.als	HiddenByWorld__O2_D4a_W_W0	SAT	SAT
+Faults.als	HiddenByWorld__O2_D4b_W_W1	UNSAT	UNSAT
+Faults.als	HiddenByWorld__O2_D4b_W_W0	UNSAT	UNSAT
+Faults.als	HiddenByWorld__O2_D4c_W_W1	UNSAT	UNSAT
+Faults.als	HiddenByWorld__O2_D4c_W_W0	UNSAT	UNSAT
+Amendments.als	G_NoKernel	SAT	SAT
+Amendments.als	G_OneWorldFn	SAT	SAT
+Amendments.als	G_ZeroClaims	UNSAT	UNSAT
+Amendments.als	G_NoDependence	UNSAT	UNSAT
+Amendments.als	G_Refuses	UNSAT	UNSAT
+Amendments.als	G_Lock	UNSAT	UNSAT
+Amendments.als	G_Drift	UNSAT	UNSAT
+Amendments.als	G_CutProduct	UNSAT	UNSAT
+Amendments.als	G_CutTauten	UNSAT	UNSAT
+Amendments.als	G_Marker	UNSAT	UNSAT
+Amendments.als	G_Pin	UNSAT	UNSAT
+Amendments.als	G_Fix	SAT	SAT
+Amendments.als	G_Spread	UNSAT	UNSAT
