@@ -1,8 +1,9 @@
+<!-- converted -->
 # 6 The verdict algebra
 
-Map: [3.0](../3.0.md). Exact definitions: [wiki page 6](../../wiki/3.0/3.0-06-Verdict.md).
+Map: [3.0](../3.0.md). Exact definitions and statements: [wiki page 6](../../wiki/3.0/3.0-06-Verdict.md).
 
-**Defined as.** One pure function from obligations (derived from the source), records (written by engines; valid when the key is the one this run computes, and written in this run or taken from a cache its tier trusts) and errors to a colour. Green needs: no error, something owed, everything owed satisfied at its minimum. Six laws say it cannot err towards green.
+**In short.** One pure function from four things to a colour: the obligations, derived from the source; the plan, which is the set of jobs that must come to a conclusion; the records that may be believed; and the errors. Green is one exact condition, and the function is the only one that meets it.
 
 ## What 2.x has, and what failed
 
@@ -18,43 +19,59 @@ Map: [3.0](../3.0.md). Exact definitions: [wiki page 6](../../wiki/3.0/3.0-06-Ve
 | [#392](https://github.com/tauten-dev/tauten/issues/392), [#393](https://github.com/tauten-dev/tauten/issues/393) | an unreadable model and checks that could not run counted as passed |
 | [#384](https://github.com/tauten-dev/tauten/issues/384) | a test that stopped running was invisible |
 
-Changes to the draft spine:
+## How it will be built
 
-1. **Obligations attach to subjects found by structure.** The draft had "every claim has a strength"; that leaves open where claims come from, and in 2.x they came from lists. Here laws and proofs are evidence for obligations that exist whether or not anybody wrote them.
-2. **Evidence is kept as a set per claim**, because the order is partial.
-3. **Monotonicity is six small laws of one function** (V1 to V6). "A later commit is not greener than its gate allows" is not among them: that is part 7, and it is a count, not a theorem.
+The crate `tauten-verdict` is the first one built. It is a kernel crate with no dependencies, so it also holds what its types need: the hash, the header of a run and the key of a subject. Its types and the signature of its function follow `spec/3.0/lean/Spec3/P06Interface.lean`, one for one. That file has definitions only, and it is the place to start reading. As compiled Rust the interfaces are in `spec/3.0/sketch/iface`.
 
-## Interface
+| In the Lean file | In the crate | What the Rust type adds |
+|---|---|---|
+| `Cov` | coverage | a description in place of a list of points: a generator, a seed and a count; a bound and the representatives of each scalar type; a selection of runs; or all. It cannot be empty |
+| `Ev` | evidence | there is no third case for "unchecked" or "stated" |
+| `Min` | minimum | a refutation cannot be written as a minimum |
+| `Job`, `plan` | job, plan | the plan is made by one function that is given no record |
+| `Found`, `Run.admit` | a record as read, and a valid record | the constructor of a valid record is private to the function that admits it |
+| `judge` | the verdict function | it returns a green value, whose constructor is private, or a list of reasons. It takes valid records only |
+| `finish` | the end of a run | "over budget" is neither green nor red |
 
-```rust
-// tauten-verdict: the first crate built, a kernel crate with no dependencies
-pub struct ClaimId   { pub kind: ClaimKind, pub subject: SubjectKey, pub statement: Hash256 }
-pub enum   Evidence  { Refuted(Witness), Unchecked, Stated, Held { cover: Coverage, assumes: AssumptionSet } }
-pub struct Obligation{ pub claim: ClaimId, pub minimum: Evidence }
-pub struct Record    { pub claim: ClaimId, pub evidence: Evidence, pub engine: Digest, pub header: Header }
-pub enum   Verdict   { Green(Green), Red(Vec<Reason>) }      // `Green` has a private constructor
-pub fn verdict(policy: &Policy, owed: &[Obligation], records: &[Record], errors: &[RunError]) -> Verdict;
-pub fn at_least(policy: &Policy, minimum: &Evidence, shown: &Evidence) -> bool;   // the policy's order of wiki 4.2
-```
+**Comparing descriptions.** The definition compares sets of points, and the crate compares descriptions. It may say "at least as large" only in the cases that wiki 6.2 shows to be sound: the same sequence and no fewer draws; no smaller bound and no fewer representatives, both; a selection of runs that contains the other; or all inputs. For a sample within an explored domain the adapter looks up each draw and writes down that it did. In every other case the answer is no. A wrong no costs a job. A wrong yes is a false green.
 
-The command-line program returns status 0 only from a function that takes a `Green` by value. The result is one file, `target/tauten/result.json`, with a schema generated from the types; the printed summary is rendered from that file by one function. Records are binary files in a directory created for the run and named by its nonce.
+**What a job can show** is a table in the policy from the configuration of an engine to a base, a coverage and the assumptions that come with it. It is small, it is read by people, and it is trusted (row grant-true). An adapter cannot widen it.
 
-Tests are subjects: the test inventory (each test, whether it is ignored, which feature guards it) is read from the facts, and an ignored test is a relaxation entry that needs a reason.
+**The exit status.** The status of a run is a type of tauten with two ways to end with 0. One takes the green value. The other is for help and version, and can be reached only before a check was asked for. Which request is a check is decided apart from the start of the program, and the green value carries the number of its run, so that one from elsewhere does not fit.
+
+**The result** is one file, `target/tauten/result.json`, with a schema generated from the types. The printed summary is rendered from it by one function. Records are binary files in a directory made for the run and named by its number.
+
+**Tests are subjects.** The list of tests (each test, whether it is ignored, which feature guards it) is read from the facts. An ignored test is a relaxation, and needs a reason.
 
 ## Tested against itself
 
-- The six laws, proved; the function is determined by them.
-- Entry tests for each row of the table above: an empty claim set; a wrong directory; a fact file from another run; a log containing a quoted summary line; output with an invalid byte; a missing shard; a script that prints success; an engine that exits 0 and writes no record. Each red.
-- Metamorphic, on the built binary: remove any one record, fact file or law from a green run; the verdict must not stay green unless the removed thing was owed by nothing, and the count must not fall.
-- The exit path: a search of the fact base of the command-line crate shows one call site of `std::process::exit` with status 0, inside the function that consumes `Green`.
+What is checked now, in Lean:
+
+- the function meets its specification, and no other function does (row verdict);
+- every wrong judge on the list is rejected, and so is every record that is wrong in one way (rows verdict-wrong and valid-wrong);
+- the countermodels to earlier forms still hold of those forms. Two of them are easy to fall into again: a job that is only a claim and an engine, and a coverage that is compared by size.
+
+What will be checked on the crate and the built tool:
+
+- The Rust function equals the Lean one, through the translation. This is the first measurement of milestone 1. If the proof takes more than about 1,000 lines, or the translator cannot read the crate, the law in Rust becomes the source and the Lean definitions are generated from it.
+- Entry tests for each row of the table of faults: an empty set of claims; a wrong directory; a fact file from another run; a log that contains a quoted summary line; output with an invalid byte; a missing shard; a script that prints success; an engine that ends with 0 and writes no record. Each is red.
+- On the built program: take any one record, fact file or law away from a green run. The run is not green any more, unless nothing owed it.
+- Tests that must not compile: status 0 without a green value; the verdict function on a record that was not admitted.
+- The facts of the command-line crate show one place that ends the process with status 0 after a check.
+
+## What is open
+
+- **Equality with the Rust function** (row verdict-in-rust), as above.
+- **The exit status** (row exit-status), until the skeleton of the tool runs.
+- **The conversion of the program's data** into the four arguments. A caller that loses a record or an obligation on the way feeds a right function a wrong question. The conversion has to be part of what is tested, from files to result.
 
 ## Cost
 
-Tier a. Linear in obligations plus records.
+Tier a. Comparing each record with each other one for the same job is done by sorting them by job. The rest is linear in obligations, jobs and records, apart from the comparison of coverages.
 
 ## Limits
 
-As good as the derivation of what is owed; says "shown at this strength under these assumptions" and no more; an engine binary with the pinned digest is trusted. Wiki page, 6.7.
+It is as good as the derivation of what is owed. It says "shown at this strength, under these assumptions" and no more. An engine with the pinned digest, its adapter and the table of what a job can show are trusted. Wiki page, 6.10.
 
 ## If the author does not use it
 
