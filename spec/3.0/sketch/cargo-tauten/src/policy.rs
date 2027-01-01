@@ -13,6 +13,8 @@ impl Tier {
     pub fn up_to(self) -> impl Iterator<Item = Tier> { Tier::ALL.into_iter().filter(move |t| *t <= self) }
     /// Only tier d qualifies, and it is the only one without a cache.
     pub fn reads_a_cache(self) -> bool { self != Tier::D }
+    /// Is it run by the server, which keeps a ledger? `Judge.Tiers.Tier.server`.
+    pub fn has_a_ledger(self) -> bool { self >= Tier::C }
 }
 
 /// What the functions of a unit are. The real tool finds it from the facts.
@@ -47,7 +49,15 @@ impl Engine {
 
 /// What decides the minimums of a claim, with the draws that the policy states for it. `Judge.Tiers.Kind`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
-pub enum Kind { Law(Coverage), Decision(Coverage), Own(Coverage), Case(Coverage), EveryAnswer }
+pub enum Kind {
+    Law(Coverage),
+    Decision(Coverage),
+    Own(Coverage),
+    Case(Coverage),
+    EveryAnswer,
+    /// Every changed copy of the function is rejected by a law. The points are the copies. Nothing derives such a claim yet.
+    Adequate(Coverage),
+}
 
 fn by(bases: &[Base]) -> BTreeSet<Base> { bases.iter().copied().collect() }
 /// `Strength.admits`: sampled, explored, verified, proved.
@@ -58,16 +68,36 @@ pub fn default_min(kind: &Kind, allows: &BTreeSet<String>, tier: Tier) -> Minimu
     let need = |cover: &Coverage, strength| Minimum::Need { cover: cover.clone(), bases: admits(strength), assumes: allows.clone() };
     match (tier, kind) {
         (Tier::A, _) | (Tier::B | Tier::C, Kind::EveryAnswer) => Minimum::Structural,
-        (Tier::B, Kind::Case(c) | Kind::Law(c) | Kind::Decision(c) | Kind::Own(c)) | (_, Kind::Case(c) | Kind::Law(c)) => need(c, 0),
+        (Tier::B, Kind::Case(c) | Kind::Law(c) | Kind::Decision(c) | Kind::Own(c)) | (_, Kind::Case(c) | Kind::Law(c) | Kind::Adequate(c)) => need(c, 0),
         (_, Kind::Decision(_)) => need(&Coverage::All, 2),
         (_, Kind::Own(_)) => need(&Coverage::All, 3),
         (Tier::D, Kind::EveryAnswer) => need(&Coverage::All, 1),
     }
 }
+/// How many points a floor asks for. Which ones is a matter of each claim: a generator and a seed belong to one claim.
+/// `Ratchet.Amount`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Data)]
+pub enum Amount {
+    Draws(u64),
+    /// One of the bounds that a claim states: 0 the smallest, 1 the next, 2 the full one.
+    Bound(u8),
+    All,
+}
+/// The default minimum of a kind at a tier, before a claim is known. `Ratchet.Floor`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub enum Floor { Waived, Structural, Need { amount: Amount, bases: BTreeSet<Base> } }
+/// What the table says of a kind, without the points and the assumptions of a claim. `Judge.Tiers.floorOf`.
+pub fn floor(kind: &Kind, tier: Tier) -> Floor {
+    match default_min(kind, &BTreeSet::new(), tier) {
+        Minimum::Waived => Floor::Waived,
+        Minimum::Structural => Floor::Structural,
+        Minimum::Need { cover, bases, .. } => Floor::Need { bases, amount: match (kind, cover) { (Kind::Adequate(_), _) => Amount::Bound(2), (_, Coverage::Sampled { n, .. }) => Amount::Draws(n), _ => Amount::All } },
+    }
+}
 /// The tasks that a tier adds: the part that an engine plays, and whether the draw is a fresh one.
 pub fn own_tasks(kind: &Kind, tier: Tier) -> Vec<(Engine, bool)> {
     match (tier, kind) {
-        (Tier::B, Kind::Law(_) | Kind::Decision(_) | Kind::Own(_) | Kind::Case(_)) => vec![(Engine::Sampler, false)],
+        (Tier::B, Kind::Law(_) | Kind::Decision(_) | Kind::Own(_) | Kind::Case(_) | Kind::Adequate(_)) => vec![(Engine::Sampler, false)],
         (Tier::C, Kind::Decision(_)) => vec![(Engine::Verifier, false)],
         (Tier::C, Kind::Own(_)) => vec![(Engine::Kernel, false)],
         (Tier::D, Kind::Law(_) | Kind::Decision(_) | Kind::Own(_)) => vec![(Engine::Sampler, true)],

@@ -1,16 +1,16 @@
 # label	status	source	statement	note
 T1	assumed	trusted:T1	-	9.1, compiler: the compiler turns the source into the artifact by the meaning of the language.
-T2	assumed	trusted:T2	-	9.1, reader: the rows that the reader writes are complete and correct.
+T2	assumed	trusted:T2	-	9.1, reader: the rows that the reader writes are complete and correct, and a point that did not change has the name that it had.
 T3	assumed	trusted:T3	-	9.1, unit list: Cargo reports every unit it built.
 T4	assumed	trusted:T4	-	9.1, catalog: each entry is an upper bound on what the function does.
 T5	assumed	trusted:T5	-	9.1, unsafe: catalogued and trusted crates keep the rules of Rust.
 T6	assumed	trusted:T6	-	9.1, engines: each engine reads Rust as the compiler does, and what checks its result is correct.
 T7	assumed	trusted:T7	-	9.1, rule engine: it computes the least model.
-T8	assumed	trusted:T8	-	9.1, the other code of tauten: the driver, the explorer, the adapters, the record reader.
+T8	assumed	trusted:T8	-	9.1, the other code of tauten: the driver, the explorer, the adapters, the record reader; and the pinned tool of the candidate asks for the jobs of the ledger.
 T9	assumed	trusted:T9	-	9.1, world models: they allow everything that the real system can do.
 T10	assumed	trusted:T10	-	9.1, product assumptions: each is true where the product runs.
 T11	assumed	trusted:T11	-	9.1, hashes: no two different inputs in use have one hash.
-T12	assumed	trusted:T12	-	9.1, build server: it runs the commit it names with the job it defines, and keeps the manifests.
+T12	assumed	trusted:T12	-	9.1, build server: it runs the commit it names with the job it defines, and keeps the manifests, every obligation that a run did not see met, of stopped runs too, and the acknowledgements.
 T13	assumed	trusted:T13	-	9.1, allocation: it succeeds.
 T14	assumed	trusted:T14	-	9.1, lifetimes: the lifetime of a brand is unique.
 G.1	open	-	-	9.2, item 1, effects: E3 and E4 for the artifact. A statement about the artifact that rests on others, on an engine or on replay.
@@ -21,4 +21,4 @@ G.4.repaired	proved	lean:Laws.g4_repaired; lean:Laws.g4_full	2a8e916558438bef	9.
 G.5	open	-	-	9.2, item 5, the world: each invariant holds in the composition. A statement about the artifact that rests on others, on an engine or on replay.
 G.6	open	-	-	9.2, item 6: the loop and the interpreter of the artifact are tauten's. A statement about the artifact that rests on others, on an engine or on replay.
 G.7	refuted	lean:Ratchet.shown_strength_falls_at_zero	43122b9093c0a557	9.2, item 7, the gate. It is R1.
-G.7.repaired	proved	lean:Ratchet.r1a; lean:Ratchet.r1b_shown	5746e70dcb263c7b	9.2, item 7, in the repaired form of R1.
+G.7.repaired	proved	lean:Ratchet.r1a; lean:Ratchet.r1b_shown	112e9836b762e3d8	9.2, item 7, in the repaired form of R1.

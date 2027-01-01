@@ -1,12 +1,13 @@
 //! The run plan: one request at a time, from the arguments to the status.
 //!
-//! clock, policy, tree, reader, facts, cached records, engines, tree again, clock, base, verdict, manifest, result.
+//! clock, policy, tree, reader, facts, ledger, what is owed and not met yet, cached records, engines, tree again, clock, base, verdict, manifest, result.
 use crate::claims::{Claim, derive};
 use crate::ending::{Color, Ending, finish};
 use crate::engines::Engines;
 use crate::key::{Input as EngineInput, Seed, seed};
 use crate::manifest::{Comparison, Manifest, Stored, across, manifest};
 use crate::policy::{Policy, Tier};
+use crate::ledger::{self, Book, Failed, What};
 use crate::{files, plan};
 use sketch_facts::{UnitFacts, hash_of};
 use std::collections::BTreeMap;
@@ -28,8 +29,10 @@ const ROOTS: &[Root] = &[Root::Dir { slot: TREE, from: From::Above { marker: "ta
 pub trait Rules: Data {
     const KEY: fn(&EngineInput) -> Hash256 = EngineInput::key;
     const SEED: Seed = seed;
-    /// Whether the manifest keeps what a fresh draw showed. Every run has another one, so each would be counted after it.
-    const FRESH_IS_SHOWN: bool = false;
+    /// What a fresh draw is for. A plan that calls it a showing puts it into the manifest, and every run has another one.
+    const FRESH: verdict::Purpose = verdict::Purpose::FreshDraw;
+    /// What the server kept of earlier runs, as the run takes it.
+    fn book(read: Book) -> Book { read }
     fn cache(tier: Tier) -> bool { tier.reads_a_cache() }
     fn finish(in_time: bool, color: Color) -> Ending { finish(in_time, color) }
     fn base(read: Stored) -> Stored { read }
@@ -58,6 +61,11 @@ pub struct Work {
     /// Records that a file held and that are not valid here. Printed.
     pub dropped: Vec<String>,
     pub errors: Vec<RunError>,
+    /// What earlier runs of the server did not see met, and what this one did not.
+    pub book: Book,
+    pub failed: Vec<Failed>,
+    /// The entries of the ledger that this tree parted from. Each counts 1.
+    pub listed: Vec<What>,
     pub base: Stored,
     pub manifest: Option<Manifest>,
     pub compared: Option<Comparison>,
@@ -77,6 +85,9 @@ pub enum Phase {
     Directories { left: Vec<RelPath> },
     Reader,
     Facts,
+    Ledger,
+    /// What is not met by now is written, for the server to keep.
+    Kept { then: Then },
     Cached { job: usize },
     Making { job: usize },
     Writing { job: usize, left: Vec<(RelPath, Vec<u8>)> },
@@ -89,6 +100,9 @@ pub enum Phase {
     Say { end: Exit<Green> },
     Complaining,
 }
+/// Where the run goes on when that is written.
+#[derive(Debug, PartialEq, Eq, Hash, Data)]
+pub enum Then { Plan, After { job: usize }, End { end: Exit<Green> } }
 #[derive(Debug, PartialEq, Eq, Hash, Data)]
 pub struct State { pub run: Option<RunId>, pub at: Phase, pub work: Box<Work> }
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
@@ -142,7 +156,7 @@ impl<R: Rules> Kernel for CargoTauten<R> {
         match raw { RawEvent::ChildEnded { ended, .. } => Some(Event::Ended(ended)), RawEvent::Deadline => Some(Event::Late), _ => None }
     }
     fn init(_: &mut Issuer) -> State {
-        let work = Work { tier: Tier::A, started: 0, late: false, tree: Hash256([0; 32]), policy: None, facts: None, claims: vec![], plan: None, inputs: vec![], found: vec![], dropped: vec![], errors: vec![], base: None, manifest: None, compared: None, reasons: vec![] };
+        let work = Work { tier: Tier::A, started: 0, late: false, tree: Hash256([0; 32]), policy: None, facts: None, claims: vec![], plan: None, inputs: vec![], found: vec![], dropped: vec![], errors: vec![], book: Book::default(), failed: vec![], listed: vec![], base: None, manifest: None, compared: None, reasons: vec![] };
         State { run: None, at: Phase::Ready, work: Box::new(work) }
     }
     fn step(mut s: State, input: Input<Check, Event>) -> Next {
@@ -183,7 +197,21 @@ impl<R: Rules> Kernel for CargoTauten<R> {
             }
             (Phase::Facts, Input::Answer(answer)) => {
                 match answer { Answer::Bytes(b) => match UnitFacts::decode(&b) { Ok(facts) => s.work.facts = Some(facts), Err(why) => s.error(why) }, _ => s.error("no facts".into()) }
+                if s.work.tier.has_a_ledger() { s.ask(Phase::Ledger, Request::Read { dir: TREE, path: below("tauten/ledger.json") }) } else { planned::<R>(s) }
+            }
+            (Phase::Ledger, Input::Answer(answer)) => {
+                match answer {
+                    Answer::Bytes(b) => match files::read_book(&b) { Ok(book) => s.work.book = R::book(book), Err(why) => s.error(format!("the ledger: {why}")) },
+                    // Only the server has it. At tier d nothing else will do.
+                    Answer::Failed(Error::NotFound) if s.work.tier != Tier::D => {}
+                    _ => s.error("no ledger".into()),
+                }
                 planned::<R>(s)
+            }
+            // What the server cannot keep is an error, and the run goes on to say so.
+            (Phase::Kept { then }, Input::Answer(answer)) => {
+                if answer != Answer::Done { s.error("what was not met could not be written".into()); }
+                go_on::<R>(s, then)
             }
             (Phase::Cached { job }, Input::Answer(answer)) => {
                 if let Answer::Bytes(b) = answer {
@@ -204,10 +232,9 @@ impl<R: Rules> Kernel for CargoTauten<R> {
                 let (run, planned) = (s.run.expect("a run has started"), &s.work.plan.as_ref().expect("the plan is made").jobs[job]);
                 match Engines::read(planned, run, &ended) {
                     Ok(found) => {
-                        let (path, bytes) = (below(&format!("tauten/cache/{}", files::cached_as(&planned.job, &planned.key))), files::write_record(&found));
-                        let keep = R::cache(s.work.tier) && planned.job.purpose != verdict::Purpose::FreshDraw;
+                        let refuted = matches!(found.record.evidence, Evidence::Refuted { .. });
                         s.work.found.push((found, false));
-                        if keep { s.ask(Phase::Storing { job }, Request::Publish(Publish { dir: TREE, path, bytes })) } else { engine::<R>(s, job + 1) }
+                        if refuted { keep::<R>(s, Then::After { job }) } else { go_on::<R>(s, Then::After { job }) }
                     }
                     Err(unread) => { s.error(unread.0); engine::<R>(s, job + 1) }
                 }
@@ -265,17 +292,43 @@ fn planned<R: Rules>(mut s: State) -> Next {
     if let (Some(facts), Some(policy)) = (&s.work.facts, &s.work.policy) {
         let header = Header { schema: files::SCHEMA, tree: s.work.tree, build: facts.build.clone(), run };
         let (claims, wrong) = derive(facts, policy, R::SEED);
-        let (plan, inputs) = plan::plan(facts, policy, &claims, header, tier, plan::Made { key: R::KEY, seed: R::SEED, cache: R::cache(tier) });
+        let (plan, inputs) = plan::plan(facts, policy, &claims, &s.work.book.replays(ledger::Tree { facts, claims: &claims }), header, tier, plan::Made { key: R::KEY, seed: R::SEED, cache: R::cache(tier), fresh: R::FRESH });
         if facts.build.toolchain != policy.toolchain { s.work.errors.push(RunError(format!("the facts are of the toolchain {} and the policy pins {}", facts.build.toolchain, policy.toolchain))); }
         (s.work.claims, s.work.plan, s.work.inputs) = (claims, Some(plan), inputs);
         s.work.errors.extend(wrong);
     }
-    cached::<R>(s, 0)
+    keep::<R>(s, Then::Plan)
+}
+/// Writes what is not met by the records that there are. The first time that is everything that needs one, so a run that is
+/// stopped later leaves no less than it should.
+fn keep<R: Rules>(mut s: State, then: Then) -> Next {
+    let (owed, work) = (s.work.owed(), &mut *s.work);
+    let (Some(plan), Some(facts), true) = (&work.plan, &work.facts, work.tier.has_a_ledger()) else { return go_on::<R>(s, then) };
+    let valid: Vec<_> = work.found.iter().filter_map(|(f, _)| validate(plan, f.clone()).ok()).collect();
+    work.failed = ledger::kept(&work.claims, &owed, facts, plan, &valid.iter().map(|v| v.record()).collect::<Vec<_>>());
+    let bytes = files::write_book(&Book { entries: work.failed.clone(), acks: vec![] });
+    s.ask(Phase::Kept { then }, Request::Publish(Publish { dir: TREE, path: below("tauten/failed.json"), bytes }))
+}
+fn go_on<R: Rules>(s: State, then: Then) -> Next {
+    match then {
+        Then::Plan => cached::<R>(s, 0),
+        Then::After { job } => {
+            let planned = &jobs(&s)[job];
+            if !R::cache(s.work.tier) || planned.job.purpose != verdict::Purpose::Show { return engine::<R>(s, job + 1) }
+            let found = &s.work.found.last().expect("the engine of this job has answered").0;
+            let (path, bytes) = (below(&format!("tauten/cache/{}", files::cached_as(&planned.job, &planned.key))), files::write_record(found));
+            s.ask(Phase::Storing { job }, Request::Publish(Publish { dir: TREE, path, bytes }))
+        }
+        Then::End { end } => {
+            let bytes = s.work.manifest.as_ref().map(files::write_manifest).unwrap_or_default();
+            s.ask(Phase::Manifest { end }, Request::Publish(Publish { dir: TREE, path: below("tauten/manifest.json"), bytes }))
+        }
+    }
 }
 fn jobs(s: &State) -> &[verdict::Planned] { s.work.plan.as_ref().map_or(&[], |p| &p.jobs) }
 fn cached<R: Rules>(s: State, job: usize) -> Next {
     if !R::cache(s.work.tier) { return engine::<R>(s, 0) }
-    let at = (job..jobs(&s).len()).find(|n| jobs(&s)[*n].job.purpose != verdict::Purpose::FreshDraw);
+    let at = (job..jobs(&s).len()).find(|n| jobs(&s)[*n].job.purpose == verdict::Purpose::Show);
     match at {
         Some(job) => { let path = below(&format!("tauten/cache/{}", files::cached_as(&jobs(&s)[job].job, &jobs(&s)[job].key))); s.ask(Phase::Cached { job }, Request::Read { dir: TREE, path }) }
         None => engine::<R>(s, 0),
@@ -300,17 +353,12 @@ fn write(s: State, job: usize, mut left: Vec<(RelPath, Vec<u8>)>) -> Next {
 /// The verdict, the manifest and the comparison, from values that the state holds.
 fn judge<R: Rules>(mut s: State) -> Next {
     let work = &mut *s.work;
-    let (valid, found): (Vec<_>, Vec<_>) = match &work.plan {
-        Some(plan) => work.found.iter().filter_map(|(f, _)| Some((validate(plan, f.clone()).ok()?, f))).unzip(),
-        None => (vec![], vec![]),
-    };
-    let owed = work.claims.iter().map(|c| c.owed(work.tier)).collect::<Vec<_>>();
+    let valid: Vec<_> = work.plan.iter().flat_map(|plan| work.found.iter().filter_map(|(f, _)| validate(plan, f.clone()).ok())).collect();
+    let owed = work.owed();
     let verdict = match &work.plan { Some(plan) => verdict(plan, &owed, &valid, &work.errors), None => Verdict::Red(work.errors.iter().cloned().map(verdict::Reason::Error).collect()) };
-    let mut shown: BTreeMap<String, Vec<Evidence>> = BTreeMap::new();
-    let lasting = |f: &&&verdict::Found| R::FRESH_IS_SHOWN || f.record.job.purpose != verdict::Purpose::FreshDraw;
-    for f in found.iter().filter(lasting) { for c in work.claims.iter().filter(|c| c.id == f.record.job.claim) { shown.entry(c.name.clone()).or_default().push(f.record.evidence.clone()); } }
     if let Some(policy) = &work.policy {
-        let now = manifest(&work.claims, policy, &shown);
+        let now = manifest(&work.claims, policy, &valid.iter().filter_map(|v| v.lasting()).collect::<Vec<_>>());
+        if let Some(facts) = &work.facts { work.listed = work.book.listed(ledger::Tree { facts, claims: &work.claims }, &now); }
         // One tool is here, so what the tool of the base derives from this tree is the same manifest.
         work.compared = Some(across(Ok(&now), &now, &work.base, work.tier == Tier::D));
         work.manifest = Some(now);
@@ -322,8 +370,7 @@ fn judge<R: Rules>(mut s: State) -> Next {
         (Ending::Verdict(_), _) => Exit::Failed(Failure::NO),
         (Ending::OverBudget, _) => Exit::Failed(Failure::ERROR),
     };
-    let bytes = work.manifest.as_ref().map(files::write_manifest).unwrap_or_default();
-    s.ask(Phase::Manifest { end }, Request::Publish(Publish { dir: TREE, path: below("tauten/manifest.json"), bytes }))
+    keep::<R>(s, Then::End { end })
 }
 fn reason(r: &verdict::Reason) -> String {
     use verdict::Reason::*;
@@ -338,16 +385,25 @@ fn reason(r: &verdict::Reason) -> String {
         NotShown(c) => format!("{}: not shown at its minimum", claim(c)),
     }
 }
-fn report(work: &Work, end: &Exit<Green>) -> String {
+/// The functions of the unit that state nothing themselves and owe nothing.
+fn owe_nothing(work: &Work) -> Vec<&str> {
+    let Some(facts) = &work.facts else { return vec![] };
+    let functions = facts.items.iter().filter(|(name, item)| item.is_function() && !facts.statements.iter().any(|s| s.name == **name)).map(|(name, _)| name.as_str());
+    verdict::unchecked(functions, &work.owed()).into_iter().collect()
+}
+pub fn report(work: &Work, end: &Exit<Green>) -> String {
     let word = match end { Exit::Passed(_) => "green", Exit::Failed(f) if *f == Failure::NO => "red", _ => "none, over budget" };
     let (qualified, started) = (if work.tier == Tier::D { "" } else { "   NOT a qualification" }, work.found.iter().filter(|(_, cached)| !cached).count());
     let compared = match &work.compared {
         Some(Comparison::NoBase(all)) => format!("no base, {} relaxations", all.len()),
-        Some(Comparison::Counted(all)) => format!("count {}", all.len()),
+        Some(Comparison::Counted(all)) => format!("count {}", all.len() + work.listed.len()),
         Some(Comparison::NotComparable(why)) => format!("not comparable: {why}"),
         None => "nothing to compare".into(),
     };
     let mut text = format!("verdict: {word}   tier: {}{qualified}\nclaims: {} owed; engines started {started}, records from the cache {}, dropped {}\nbase: {compared}\n", work.tier.letter(), work.claims.len(), work.found.len() - started, work.dropped.len());
+    let nothing = owe_nothing(work);
+    if !nothing.is_empty() { text += &format!("functions that owe nothing, {}: {}\n", nothing.len(), nothing.join(", ")); }
+    for w in &work.listed { text += &format!("  from the ledger: {}: {}\n", w.claim.name(), match &w.failure { ledger::Failure::Refuted(x) => format!("a counterexample, {}", String::from_utf8_lossy(x)), ledger::Failure::Unmet => "not met".into() }); }
     for r in &work.reasons { text += &format!("  {r}\n"); }
     text
 }

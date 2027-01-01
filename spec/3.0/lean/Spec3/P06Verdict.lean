@@ -467,11 +467,87 @@ theorem V10 {obs J R X r r'} (hr : r ∈ R) (hr' : r' ∈ R) (same : r.job = r'.
 theorem only_waivers_is_red (c c' : Claim) (J R X) : judge [(c, .waived), (c', .waived)] J R X = .red :=
   V3 fun _ _ h => by simp at h; rcases h with h | h <;> exact h.2
 
+/-! ## What a run did not see met -/
+
+/-- Every required job about this claim has a conclusion, and no two that differ. -/
+def Decided (J : Plan) (R : List Record) (c : Claim) : Prop := ∀ j ∈ J, j.claim = c →
+  (∃ r ∈ R, r.job = j) ∧ ∀ r ∈ R, ∀ r' ∈ R, r.job = j → r'.job = j → r.ev = r'.ev
+
+theorem decided_iff {J : Plan} {R : List Record} {c : Claim} : decided J R c = true ↔ Decided J R c := by
+  simp only [decided, Decided, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, Bool.and_eq_true, List.any_eq_true,
+    decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not]
+  refine forall_congr' fun j => forall_congr' fun _ => ?_
+  rw [Decidable.imp_iff_not_or]
+  refine or_congr Iff.rfl (and_congr Iff.rfl ?_)
+  refine forall_congr' fun r => forall_congr' fun _ => forall_congr' fun r' => forall_congr' fun _ => ?_
+  rw [Decidable.imp_iff_not_or, Decidable.imp_iff_not_or, or_assoc]
+
+/-- **Nothing that was not met is left out, and nothing else is in the list.** An entry is there exactly when its claim is
+owed, and it is a counterexample that a record has; or there is none, and the claim is not satisfied or a job about it is
+not decided. -/
+theorem failures_exact {obs : List Ob} {J : Plan} {R : List Record} {c : Claim} {f : Failure} : (c, f) ∈ failures obs J R ↔
+    ∃ m, (c, m) ∈ obs ∧ ((∃ w, f = .refuted w ∧ ∃ r ∈ R, r.job.claim = c ∧ r.ev = .refuted w) ∨
+      (f = .unmet ∧ (∀ r ∈ R, ¬ r.Refutes c) ∧ ¬ (Sat R c m ∧ Decided J R c))) := by
+  simp only [failures, List.mem_flatMap, Prod.exists]
+  constructor
+  · rintro ⟨c', m, hm, h⟩
+    split at h
+    · obtain ⟨r, hr, h⟩ := List.mem_filterMap.1 h
+      split at h
+      · rename_i w hw
+        split at h <;> cases h
+        rename_i hc
+        exact ⟨m, hm, .inl ⟨w, rfl, r, hr, hc, hw⟩⟩
+      · cases h
+    · rename_i hn
+      split at h
+      · cases h
+      · rename_i hs
+        cases List.mem_singleton.1 h
+        rw [Bool.and_eq_true, sat_iff, decided_iff] at hs
+        exact ⟨m, hm, .inr ⟨rfl, fun r hr hw => hn (refutes_iff.2 ⟨r, hr, hw⟩), hs⟩⟩
+  · rintro ⟨m, hm, h⟩
+    refine ⟨c, m, hm, ?_⟩
+    rcases h with ⟨w, rfl, r, hr, hc, hw⟩ | ⟨rfl, hn, hs⟩
+    · rw [ite_eq_left (refutes_iff.2 ⟨r, hr, hc, w, hw⟩)]
+      exact List.mem_filterMap.2 ⟨r, hr, by simp [hw, hc]⟩
+    · rw [ite_eq_right fun h => by obtain ⟨r, hr, hw⟩ := refutes_iff.1 h; exact hn r hr hw,
+        ite_eq_right (by rw [Bool.and_eq_true, sat_iff, decided_iff]; exact hs)]
+      exact List.mem_singleton.2 rfl
+
+/-- **A green run leaves nothing.** -/
+theorem green_leaves_nothing {obs J R X} (h : judge obs J R X = .green) : failures obs J R = [] := by
+  rw [List.eq_nil_iff_forall_not_mem]
+  rintro ⟨c, f⟩ hf
+  have g := (judge_spec _ _ _ _).1 h
+  obtain ⟨m, hm, hf⟩ := failures_exact.1 hf
+  have hs := g.allSatisfied c m hm
+  rcases hf with ⟨w, _, r, hr, hc, hw⟩ | ⟨_, _, hn⟩
+  · exact hs.1 r hr ⟨hc, w, hw⟩
+  · exact hn ⟨hs, fun j hj _ => ⟨g.allConcluded j hj, fun r hr r' hr' e e' => g.oneConclusion r hr r' hr' (e.trans e'.symm)⟩⟩
+
+/-! ## What a result says of what was not checked -/
+
+/-- **A function that owes nothing is named, and no other one is.** -/
+theorem unchecked_exact {functions : List Nat} {about : Claim → Nat} {obs : List Ob} {f : Nat} :
+    f ∈ unchecked functions about obs ↔ f ∈ functions ∧ ∀ c m, (c, m) ∈ obs → about c = f → m = .waived := by
+  simp only [unchecked, List.mem_filter, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, decide_eq_true_eq, Prod.forall]
+  exact and_congr Iff.rfl (forall_congr' fun c => forall_congr' fun m => forall_congr' fun _ => Decidable.imp_iff_not_or.symm)
+
+/-- **Countermodel: a result that gives numbers.** Two trees have the functions 1 and 2, and one structural claim. In the one it is
+about the function 1, and in the other about 2. Each number of the two results is the same: functions, claims, structural
+claims, functions that owe nothing. Another function was left unchecked. -/
+theorem numbers_do_not_name : ∃ (functions : List Nat) (about about' : Claim → Nat) (obs : List Ob),
+    judge obs [] [] [] = .green ∧ (unchecked functions about obs).length = (unchecked functions about' obs).length ∧
+      unchecked functions about obs ≠ unchecked functions about' obs :=
+  ⟨[1, 2], fun _ => 1, fun _ => 2, [(0, .structural)], by decide⟩
+
 /-! ## The plan -/
 
-theorem mem_plan {tasks obs j} : j ∈ plan tasks obs ↔
-    ∃ k b a, (j.claim, Min.need k b a) ∈ obs ∧ j.task ∈ tasks j.claim (.need k b a) := by
-  simp only [plan, List.mem_flatMap, Prod.exists]
+theorem mem_plan {tasks obs again j} : j ∈ plan tasks obs again ↔
+    (∃ k b a, (j.claim, Min.need k b a) ∈ obs ∧ j.task ∈ tasks j.claim (.need k b a)) ∨ j ∈ again := by
+  simp only [plan, List.mem_append, List.mem_flatMap, Prod.exists]
+  refine or_congr ?_ Iff.rfl
   constructor
   · rintro ⟨c, m, hm, hj⟩
     cases m <;> simp only [List.mem_map, List.not_mem_nil] at hj
@@ -480,34 +556,34 @@ theorem mem_plan {tasks obs j} : j ∈ plan tasks obs ↔
   · rintro ⟨k, b, a, hm, ht⟩
     exact ⟨_, _, hm, List.mem_map.2 ⟨j.task, ht, rfl⟩⟩
 
-/-- **The plan has exactly the jobs that the table gives to what is needed**, each about a claim that is owed. Tasks
+/-- **The plan has exactly the jobs that the table gives to what is needed, and those that are asked for again.** Tasks
 that differ in any part are different jobs. -/
-theorem plan_exact {tasks obs c t} : (⟨c, t⟩ : Job) ∈ plan tasks obs ↔
-    ∃ k b a, (c, Min.need k b a) ∈ obs ∧ t ∈ tasks c (.need k b a) := mem_plan
+theorem plan_exact {tasks obs again c t} : (⟨c, t⟩ : Job) ∈ plan tasks obs again ↔
+    (∃ k b a, (c, Min.need k b a) ∈ obs ∧ t ∈ tasks c (.need k b a)) ∨ ⟨c, t⟩ ∈ again := mem_plan
 
-/-- More obligations never take a job away. -/
-theorem plan_mono {tasks : Claim → Min → List Task} {obs obs' : List Ob} (h : obs ⊆ obs') :
-    plan tasks obs ⊆ plan tasks obs' := fun _ hj =>
-  let ⟨k, b, a, hm, ht⟩ := mem_plan.1 hj
-  mem_plan.2 ⟨k, b, a, h hm, ht⟩
+/-- More obligations, or more to run again, never take a job away. -/
+theorem plan_mono {tasks : Claim → Min → List Task} {obs obs' : List Ob} {again again' : List Job} (h : obs ⊆ obs')
+    (h' : again ⊆ again') : plan tasks obs again ⊆ plan tasks obs' again' := fun _ hj =>
+  mem_plan.2 ((mem_plan.1 hj).imp (fun ⟨k, b, a, hm, ht⟩ => ⟨k, b, a, h hm, ht⟩) (h' ·))
 
-/-- Where no claim needs an engine, no job is required. -/
+/-- Where no claim needs an engine and nothing is to be run again, no job is required. -/
 theorem plan_nil {tasks : Claim → Min → List Task} {obs : List Ob}
-    (h : ∀ c m, (c, m) ∈ obs → m = .waived ∨ m = .structural) : plan tasks obs = [] := by
+    (h : ∀ c m, (c, m) ∈ obs → m = .waived ∨ m = .structural) : plan tasks obs [] = [] := by
   rw [List.eq_nil_iff_forall_not_mem]
   intro j hj
-  obtain ⟨k, b, a, hm, _⟩ := mem_plan.1 hj
-  rcases h _ _ hm with h | h <;> cases h
+  rcases mem_plan.1 hj with ⟨k, b, a, hm, _⟩ | h
+  · rcases h _ _ hm with h | h <;> cases h
+  · cases h
 
 /-! ## Which records reach the judge -/
 
 /-- A record that may be believed: its job is required in this run; it was made for the input the job has now; it was
-written in this run, or read from a cache that this run reads, and then it is no fresh draw; and if it says the claim
-held, then on no point outside the job's, by the job's base, and naming every assumption that comes with the job. -/
+written in this run, or read from a cache that this run reads, and then it is neither a fresh draw nor a replay; and if
+it says the claim held, then on no point outside the job's, by the job's base, and naming every assumption that comes with the job. -/
 structure Valid (run : Run) (f : Found) : Prop where
   required : f.record.job ∈ run.plan
   sameInput : f.key = run.key f.record.job
-  source : f.nonce = run.nonce ∨ (run.cache = true ∧ f.record.job.task.purpose ≠ .fresh)
+  source : f.nonce = run.nonce ∨ (run.cache = true ∧ f.record.job.task.purpose = .evidence)
   noMore : ∀ k b a, f.record.ev = .held k b a →
     (∀ x, k.Has x → (run.grant f.record.job).cover.Has x) ∧ b = (run.grant f.record.job).base ∧
       (run.grant f.record.job).assumes ⊆ a
@@ -542,12 +618,14 @@ theorem run_spec {run : Run} {obs found X} : run.judge obs found X = .green ↔
       refine ⟨fun r hr => h1 r ((hm r).2 hr), h2.imp id (Or.imp id ?_)⟩
       rintro ⟨r, hr, e⟩; exact ⟨r, (hm r).1 hr, e⟩
 
-/-- Every admitted record is about a claim that is owed, when the plan was made from what is owed. -/
-theorem admitted_is_owed {run : Run} {tasks obs found r} (hp : run.plan = plan tasks obs)
-    (h : r ∈ run.admit found) : ∃ m, (r.job.claim, m) ∈ obs := by
+/-- Every admitted record is about a claim that is owed, when the plan was made from what is owed and what is run again
+is about such a claim. -/
+theorem admitted_is_owed {run : Run} {tasks obs again found r} (hp : run.plan = plan tasks obs again)
+    (ha : ∀ j ∈ again, ∃ m, (j.claim, m) ∈ obs) (h : r ∈ run.admit found) : ∃ m, (r.job.claim, m) ∈ obs := by
   obtain ⟨f, _, hv, rfl⟩ := mem_admit.1 h
-  obtain ⟨k, b, a, hm, _⟩ := mem_plan.1 (hp ▸ hv.required)
-  exact ⟨_, hm⟩
+  rcases mem_plan.1 (hp ▸ hv.required) with ⟨k, b, a, hm, _⟩ | h
+  · exact ⟨_, hm⟩
+  · exact ha _ h
 
 /-- A record never shows more than its job could: what it meets, its job's best result meets. -/
 theorem admitted_meets {run : Run} {found r m} (h : r ∈ run.admit found) (hm : meets r.ev m = true) :
@@ -585,7 +663,7 @@ def owed : List Ob := [(1, .structural), (2, .structural), (3, owedSample), (4, 
 def run : Run where
   nonce := 41
   cache := true
-  plan := plan tasks owed
+  plan := plan tasks owed []
   key j := j.claim
   grant j := if j.task = verifying then ⟨.all, Base.verifier, .of []⟩ else ⟨runs j.claim, Base.sampler, .of []⟩
 

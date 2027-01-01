@@ -1,4 +1,4 @@
-import Spec3.P07Ratchet
+import Spec3.P07Ledger
 /-!
 # Page 10: what can turn a red run green
 
@@ -251,19 +251,20 @@ theorem first_repair_incomplete : ∀ w ∈ [Way.firstDemand, .jobRemoved, .conf
 
 open Spec3.Ratchet (Man Key Entry Kind counted policy counted_zero_iff policy_at Tight AtLeast mark)
 
-/-- The manifest says what is owed in the run and which jobs are required, tasks by their names. -/
-structure Describes (M : Man) (name : Task → Nat) (g : Given) : Prop where
+/-- The manifest says what is owed in the run and which jobs are required, tasks by their names. The other required jobs
+are those that the ledger asks for again. They are no entries of the manifest: the tree does not say what they are. -/
+structure Describes (M : Man) (name : Task → Nat) (again : Plan) (g : Given) : Prop where
   owed : ∀ c m, (c, m) ∈ g.obs ↔ ∃ p, M.at ⟨.promise, c⟩ = some (.promise p) ∧ p.min = m
-  tasks : ∀ j : Job, j ∈ g.plan ↔ ∃ s, M.at ⟨.tasks, j.claim⟩ = some (.tasks s) ∧ name j.task ∈ s
+  tasks : ∀ j : Job, j ∈ g.plan ↔ (∃ s, M.at ⟨.tasks, j.claim⟩ = some (.tasks s) ∧ name j.task ∈ s) ∨ j ∈ again
 
 /-- **Owing less is counted.** If the count of the policies is 0, a red run does not become green by an obligation that
-was dropped or lowered, nor by a job that was taken from the plan. Neither way was taken, and one of the other six was. -/
-theorem owing_less_is_counted {A B : Man} {name : Task → Nat} {a b : Given} (ha : Describes A name a)
-    (hb : Describes B name b) (zero : counted (policy A) (policy B) = 0) (red : a.color = .red)
-    (green : b.color = .green) :
-    (∃ w : Way, w.Taken a b) ∧ ∀ w : Way, w.Taken a b → w ≠ .lowered ∧ w ≠ .jobRemoved := by
+was dropped or lowered, and a job that was taken from the plan is one that only the ledger asked for. -/
+theorem owing_less_is_counted {A B : Man} {name : Task → Nat} {again again' : Plan} {a b : Given}
+    (ha : Describes A name again a) (hb : Describes B name again' b) (zero : counted (policy A) (policy B) = 0)
+    (red : a.color = .red) (green : b.color = .green) :
+    (∃ w : Way, w.Taken a b) ∧ ¬ Way.lowered.Taken a b ∧ ∀ j ∈ a.plan, j ∉ b.plan → j ∈ again := by
   have ht := counted_zero_iff.1 zero
-  refine ⟨red_to_green red green, fun w hw => ⟨?_, ?_⟩⟩ <;> rintro rfl
+  refine ⟨red_to_green red green, fun hw => ?_, fun j hj h => ?_⟩
   · obtain ⟨⟨c, m⟩, ho, _, h⟩ := hw
     obtain ⟨p, hp, rfl⟩ := (ha.owed c m).1 ho
     have := ht ⟨.promise, c⟩
@@ -276,8 +277,9 @@ theorem owing_less_is_counted {A B : Man} {name : Task → Nat} {a b : Given} (h
       rename_i p'
       have hn := h (c, p'.min) ((hb.owed _ _).2 ⟨p', hc, rfl⟩) rfl
       rw [this.2.2.2.1] at hn; cases hn
-  · obtain ⟨j, hj, _, h⟩ := hw
-    obtain ⟨s, hs, hn⟩ := (ha.tasks j).1 hj
+  · rcases (ha.tasks j).1 hj with ⟨s, hs, hn⟩ | hj
+    case inr => exact hj
+    exfalso
     have := ht ⟨.tasks, j.claim⟩
     rw [policy_at (by simp), policy_at (by simp), hs] at this
     cases hc : B.at ⟨.tasks, j.claim⟩ with
@@ -286,12 +288,12 @@ theorem owing_less_is_counted {A B : Man} {name : Task → Nat} {a b : Given} (h
       rw [hc] at this
       cases e <;> simp only [Tight] at this <;> try exact this.elim
       rename_i s'
-      exact h ((hb.tasks j).2 ⟨s', hc, Judge.FSet.sub_iff.1 this _ hn⟩)
+      exact h ((hb.tasks j).2 (.inl ⟨s', hc, Judge.FSet.sub_iff.1 this _ hn⟩))
 
 /-- **The first demand is an entry and is not counted**: a new promise is tighter. So this one way from red to green shows
 no number, and the waivers are what a reader sees. -/
-theorem first_demand_not_counted : ∃ (A B : Man) (name : Task → Nat) (a b : Given), Describes A name a ∧
-    Describes B name b ∧ counted A B = 0 ∧ a.color = .red ∧ b.color = .green := by
+theorem first_demand_not_counted : ∃ (A B : Man) (name : Task → Nat) (a b : Given), Describes A name [] a ∧
+    Describes B name [] b ∧ counted A B = 0 ∧ a.color = .red ∧ b.color = .green := by
   let waived : Key × Entry := (⟨.promise, 0⟩, .promise ⟨1, 1, 1, .waived, (0, 0, 0)⟩)
   let asked : Key × Entry := (⟨.promise, 1⟩, .promise ⟨2, 1, 1, .structural, (0, 0, 0)⟩)
   refine ⟨[waived], [waived, asked], fun _ => 0, ⟨[(0, .waived)], [], [], []⟩,

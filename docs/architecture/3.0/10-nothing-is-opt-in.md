@@ -3,7 +3,7 @@
 
 Map: [3.0](../3.0.md). Exact definitions and statements: [wiki page 10](../../wiki/3.0/3.0-10-Nothing-is-opt-in.md).
 
-**In short.** What a function or a crate owes is computed from the compiled program and the relaxations alone. The author supplies statements and evidence. A statement can only add to what is owed. The only way to owe less is a relaxation, which is counted. The check is inside the compiler. From a red run to a green one there are exactly eight ways, and the two that owe less are in the count.
+**In short.** What a function or a crate owes is computed from the compiled program and the relaxations alone. The author supplies statements and evidence. A statement can only add to what is owed. The only way to owe less is a relaxation, which is counted. The check is inside the compiler. From a red run to a green one there are exactly eight ways, and the two that owe less are in the count. What a run on the server did not see met is kept there, so neither another run nor a deleted law makes it go away ([part 7](07-ratchet.md)).
 
 Every part of the design can be built as something that an author turns on, and 2.x built most of them that way. That is why this is a part of its own.
 

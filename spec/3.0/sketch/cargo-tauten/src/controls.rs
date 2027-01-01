@@ -1,7 +1,7 @@
 //! What goes wrong when one part is wrong, each beside what the skeleton does; and the changes that must not count.
 use crate::{Before, Kept, PRODUCTS, Product, Ran, before, literals::Literals, pinned, run, run_by, verb, with_base};
 use sketch_cargo_tauten::ending::{Color, Ending, finish};
-use sketch_cargo_tauten::{files, kernel::*, key, manifest::*, policy::Tier, site::*};
+use sketch_cargo_tauten::{files, kernel::*, key, ledger::{Ack, Book, Failure, code}, manifest::*, policy::Tier, site::*};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use tauten::design::{Data, End, Invocation, Kernel, Start, verdict::*};
@@ -17,7 +17,10 @@ pub fn replaced(files: &Files, file: &str, from: &str, to: &str) -> Files {
 macro_rules! wrong { ($($(#[$what:meta])* $name:ident { $($body:tt)* })*) => { $($(#[$what])* #[derive(Debug, PartialEq, Eq, Hash, Data)] pub struct $name; impl Rules for $name { $($body)* })* } }
 wrong! {
     ForgetsGenerator { const KEY: fn(&key::Input) -> Hash256 = key::key_without_generator; }
-    FreshIsShown { const FRESH_IS_SHOWN: bool = true; }
+    /// A plan that calls a fresh draw a showing.
+    FreshIsShown { const FRESH: Purpose = Purpose::Show; }
+    /// The server keeps nothing of a run that did not qualify.
+    NoLedger { fn book(_: Book) -> Book { Book::default() } }
     SeedFromBody { const SEED: key::Seed = key::seed_with_the_body; }
     CacheAtD { fn cache(_: Tier) -> bool { true } }
     /// A base that cannot be read is taken for an empty one.
@@ -50,7 +53,7 @@ impl Out {
     /// One line, and whether it is as it has to be.
     fn line(&mut self, what: &str, got: impl std::fmt::Display, fine: bool) { self.fine &= fine; writeln!(self.text, "  {what}: {got}{}", if fine { "" } else { "  WRONG" }).unwrap(); }
 }
-fn count(ran: &Ran) -> String { match ran.work.compared.as_ref().unwrap() { Comparison::Counted(all) => format!("count {}", all.len()), Comparison::NoBase(all) => format!("no base, {} relaxations", all.len()), Comparison::NotComparable(why) => format!("not comparable, {why}") } }
+fn count(ran: &Ran) -> String { match ran.work.compared.as_ref().unwrap() { Comparison::Counted(all) => format!("count {}", all.len() + ran.work.listed.len()), Comparison::NoBase(all) => format!("no base, {} relaxations", all.len()), Comparison::NotComparable(why) => format!("not comparable, {why}") } }
 fn started(ran: &Ran) -> (usize, usize) { let cached = ran.work.found.iter().filter(|(_, c)| *c).count(); (ran.work.found.len() - cached, cached) }
 fn law_key(ran: &Ran, name: &str) -> Hash256 {
     let c = ran.work.claims.iter().find(|c| c.name == name).unwrap();
@@ -66,6 +69,8 @@ pub fn all(runs: &[(&str, Tier, Ran)], literals: &mut Literals) -> (String, bool
     verdict_then_and_now(&mut o, draft);
     for (product, before) in PRODUCTS.iter().zip(&befores) { manifest_follows_the_tree(&mut o, product, before, literals); }
     for (product, before) in PRODUCTS.iter().zip(&befores) { taken_away(&mut o, product, before, literals); }
+    not_checked(&mut o, &befores[1].files);
+    the_ledger(&mut o, &befores[1].files, literals);
     statuses(&mut o, runs);
     (o.text, o.fine)
 }
@@ -250,6 +255,118 @@ fn taken_away(o: &mut Out, product: &Product, before: &Before, literals: &mut Li
 fn without(text: &str, name: &str) -> String {
     let file = syn::parse_file(text).unwrap();
     file.items.iter().filter(|i| !matches!(i, syn::Item::Fn(f) if f.sig.ident == name)).map(|i| quote::ToTokens::to_token_stream(i).to_string() + "\n").collect()
+}
+
+/// From which result can a reader tell which function was left unchecked?
+fn not_checked(o: &mut Out, files: &Files) {
+    o.title("two commits that add a function with no statement about it, `total` and `average`:");
+    let said = |name: &str| {
+        let mut f = files.clone();
+        f.get_mut("src/policy.rs").unwrap().push_str(&format!("\npub fn {name}(n: u8) -> u8 {{ if n > 9 {{ n / 2 }} else {{ n }} }}\n"));
+        let r = run(Tier::B, Site::of(&f, &Kept::new(), 3));
+        assert_eq!(r.status, 0);
+        String::from_utf8(r.site.written("result.txt").unwrap().clone()).unwrap()
+    };
+    let (a, b) = (said("total"), said("average"));
+    let named = |t: &str| t.lines().find(|l| l.starts_with("functions that owe nothing")).unwrap_or("nothing").to_owned();
+    let numbers = |t: &str| t.lines().filter(|l| !l.starts_with("functions that owe nothing")).collect::<Vec<_>>().join("\n");
+    o.line("the results, without the names", if numbers(&a) == numbers(&b) { "the same" } else { "different" }, numbers(&a) == numbers(&b));
+    o.line("the names in the first", named(&a), named(&a).contains("total") && !named(&a).contains("average"));
+    o.line("the names in the second", named(&b), named(&b).contains("average") && !named(&b).contains("total"));
+}
+
+/// A function that is wrong for a draft that is blocked and not approved, its law, and two cases that do not show it.
+const REMINDER: &str = "
+pub fn may_remind(draft: &Draft) -> bool { draft.approved != draft.blocked }
+#[tauten::law(of = may_remind)]
+pub fn reminds_of_what_goes_out(draft: &Draft, out: &bool) -> bool { *out == (draft.approved && !draft.blocked) }
+#[tauten::case(of = may_remind, gives = true)]
+pub fn remind_approved() -> Draft { Draft { approved: true, blocked: false } }
+#[tauten::case(of = may_remind, gives = false)]
+pub fn remind_waiting() -> Draft { Draft { approved: false, blocked: false } }
+";
+/// One refuted claim into the ledger, and back as a job of the next run.
+fn the_ledger(o: &mut Out, files: &Files, literals: &mut Literals) {
+    // One draw for each law, and no verifier, so that a run can miss the input.
+    let base = replaced(&replaced(files, "tauten.toml", "samples = 16", "samples = 1"), "tauten.toml", "class = \"decision\"", "class = \"law\"");
+    let with = |more: &str| { let mut f = base.clone(); f.get_mut("src/policy.rs").unwrap().push_str(more); f };
+    let qualified = run(Tier::D, Site::of(&base, &Kept::new(), 1));
+    let manifest = qualified.site.written("manifest.json").unwrap().clone();
+    let kept = |book: &Book| { let mut k = with_base(Kept::new(), &manifest); k.insert("ledger.json".into(), files::write_book(book)); k };
+    let none = Book::default();
+    let added = with(REMINDER);
+    let by = |status: u8| (2..=40).find(|n| run(Tier::D, Site::of(&added, &kept(&none), *n)).status == status).expect("one draw in four meets the input");
+    let (unlucky, lucky) = (by(1), by(0));
+    let first = run(Tier::D, Site::of(&added, &kept(&none), unlucky));
+    let (name, id) = { let c = first.work.claims.iter().find(|c| c.id.subject == "may_remind" && c.id.kind == "law").unwrap(); (c.name.clone(), c.id.clone()) };
+    let book = files::read_book(first.site.written("failed.json").unwrap()).unwrap();
+    let word = |f: &Failure| match f { Failure::Refuted(x) => format!("refuted by {}", String::from_utf8_lossy(x)), Failure::Unmet => "not met".into() };
+    let entries = |b: &Book| b.entries.iter().map(|e| format!("{}, {}", e.what.claim.name(), word(&e.what.failure))).collect::<Vec<_>>().join("; ");
+
+    o.title("the ledger: a commit adds a function with a law that it breaks for one input, and a run draws one input for each law:");
+    literals.run("the ledger: the run that draws the input", &first);
+    o.line("the run that draws it", format!("status {}, {}", first.status, count(&first)), first.status == 1);
+    o.line("what it leaves", entries(&book), book.entries.len() == 1 && matches!(book.entries[0].what.failure, Failure::Refuted(_)) && id == book.entries[0].what.claim);
+    let again = |r: &Ran| r.work.plan.as_ref().unwrap().jobs.iter().filter(|j| matches!(j.job.purpose, Purpose::Replay(_))).filter_map(|j| r.work.found.iter().find(|(f, _)| f.record.job == j.job)).map(|(f, _)| match &f.record.evidence { Evidence::Refuted { .. } => "again and fails", Evidence::Held { .. } => "again and holds" }).collect::<Vec<_>>().join("; ");
+    let got = |r: &Ran| { let a = again(r); format!("status {}, {}{}", r.status, count(r), if a.is_empty() { String::new() } else { format!(", the input is run {a}") }) };
+    // The law under its name asks for nothing where the draft is blocked.
+    let weak = replaced(&added, "src/policy.rs", "{ *out == (draft.approved && !draft.blocked) }", "{ draft.blocked || *out == draft.approved }");
+    let mended = replaced(&added, "src/policy.rs", "{ draft.approved != draft.blocked }", "{ draft.approved && !draft.blocked }");
+    let code_only = with("\npub fn may_remind(draft: &Draft) -> bool { draft.approved != draft.blocked }\n");
+    let typed = { let t = replaced(&added, "src/policy.rs", "pub struct Draft { pub approved: bool,", "pub struct Draft { pub old: bool, pub approved: bool,"); let mut t = t; let s = t.get_mut("src/policy.rs").unwrap(); *s = s.replace("Draft { approved", "Draft { old: false, approved"); t };
+    for (what, files, is) in [
+        ("the same commit, and the next run draws another", &added, "status 1, count 0, the input is run again and fails"),
+        ("the law is taken out and the code stays", &code_only, "status 0, count 1"),
+        ("the law asks for less under its name", &weak, "status 0, count 1, the input is run again and holds"),
+        ("the code is mended", &mended, "status 0, count 0, the input is run again and holds"),
+    ] {
+        let wrong = run_by::<NoLedger>(Tier::D, Site::of(files, &kept(&book), lucky));
+        let right = run(Tier::D, Site::of(files, &kept(&book), lucky));
+        literals.run(&format!("the ledger: {what}"), &right);
+        literals.run(&format!("no ledger: {what}"), &wrong);
+        o.line(&format!("{what}; on a server without a ledger"), got(&wrong), got(&wrong) == "status 0, count 0");
+        o.line(&format!("{what}; with the ledger"), got(&right), got(&right) == is);
+    }
+    let r = run(Tier::D, Site::of(&typed, &kept(&book), lucky));
+    literals.run("the ledger: the type of the input has another field", &r);
+    o.line("the type of the input has another field, so the input cannot be run", format!("{} from the ledger{}", r.work.listed.len(), again(&r)), r.work.listed.len() == 1 && again(&r).is_empty());
+
+    let removed = run(Tier::D, Site::of(&code_only, &kept(&book), lucky));
+    let read = |files: &Files| Book { acks: vec![Ack { code: code(run(Tier::A, Site::of(files, &Kept::new(), 1)).work.facts.as_ref().unwrap(), &id).map(|h| (name.clone(), h)).into_iter().collect(), list: book.entries.clone() }], ..book.clone() };
+    for (what, acks, is) in [("the owner acknowledged that list", read(&code_only), "status 0, count 0"), ("the owner acknowledged a list where the function was gone", read(&base), "status 0, count 1")] {
+        let r = run(Tier::D, Site::of(&code_only, &kept(&acks), lucky));
+        literals.run(&format!("the ledger: {what}"), &r);
+        o.line(&format!("the law is taken out; {what}"), got(&r), got(&r) == is);
+    }
+    assert_eq!(removed.work.listed.len(), 1);
+
+    o.title("a run that does not come to its end, on the commit that breaks its law:");
+    let engine = first.work.found.iter().position(|(f, _)| matches!(f.record.evidence, Evidence::Refuted { .. })).unwrap();
+    let left: Vec<usize> = first.site.left.iter().map(|b| files::read_book(b).unwrap().entries.len()).collect();
+    o.line("what is on the disk when its first engine starts", format!("{} claims not met, of {} that need an engine", left[0], first.work.owed().iter().filter(|o| matches!(o.minimum, Minimum::Need { .. })).count()), left[0] == first.work.owed().iter().filter(|o| matches!(o.minimum, Minimum::Need { .. })).count());
+    let after = first.site.left.get(engine + 1).map(|b| files::read_book(b).unwrap());
+    let has = after.as_ref().is_some_and(|b| b.entries.iter().any(|e| e.what.claim == id && matches!(e.what.failure, Failure::Refuted(_))));
+    o.line("and when it is killed after the one that found the input", if has { "the counterexample is there" } else { "nothing of it" }, has);
+    let mut site = Site::of(&added, &kept(&none), unlucky);
+    site.clock = vec![0, 7201];
+    let late = run(Tier::D, site);
+    literals.run("the ledger: a run over its budget", &late);
+    o.line("its time is over", format!("status {}, and it leaves: {}", late.status, entries(&Book { entries: late.work.failed.clone(), acks: vec![] })), late.status == 2 && late.work.failed.len() == 1);
+    let mut site = Site::of(&added, &kept(&none), lucky);
+    site.faults.silent = Some(engine);
+    let silent = run(Tier::D, site);
+    literals.run("the ledger: an engine without an answer", &silent);
+    o.line("the engine of the fresh draw gives no answer, and the other draw meets the minimum", format!("status {}, and it leaves: {}", silent.status, entries(&Book { entries: silent.work.failed.clone(), acks: vec![] })), silent.work.failed.len() == 1 && silent.work.failed[0].what.failure == Failure::Unmet);
+
+    o.title("a run on the server that has no ledger, or one that cannot be read:");
+    for (what, bytes) in [("none", None), ("with a field that is not known", Some(String::from_utf8(files::write_book(&none)).unwrap().replacen("{", "{ \"quiet\": 1,", 1)))] {
+        let status: Vec<String> = [Tier::C, Tier::D].iter().map(|t| {
+            let mut s = Site::of(&base, &with_base(Kept::new(), &manifest), 3);
+            match &bytes { None => s.memory.files.remove("./target/tauten/ledger.json"), Some(b) => s.memory.files.insert("./target/tauten/ledger.json".into(), b.clone().into_bytes()) };
+            format!("{} {}", t.letter(), run(*t, s).status)
+        }).collect();
+        o.line(what, status.join(", "), status[1] == "d 1");
+    }
 }
 
 fn statuses(o: &mut Out, runs: &[(&str, Tier, Ran)]) {

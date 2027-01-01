@@ -7,6 +7,7 @@
 //! | [`key`] | the input of an engine, its key and its seed | `Judge.Key.Input` |
 //! | [`plan`] | the jobs of a tier | `Judge.Tiers.planAt` |
 //! | [`engines`] | an adapter: a directory from the input, a record from the answer | `Judge.Grant` |
+//! | [`ledger`] | what earlier runs did not see met | `Ledger.Book` |
 //! | [`manifest`] | the manifest and the comparison with the base | `Ratchet.counted` |
 //! | [`ending`] | how the run ends | `Judge.finish` |
 //! | [`files`] | the written forms | |
@@ -20,6 +21,7 @@ pub mod engines;
 pub mod files;
 pub mod kernel;
 pub mod key;
+pub mod ledger;
 pub mod manifest;
 pub mod plan;
 pub mod policy;

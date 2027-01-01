@@ -1,4 +1,4 @@
-import Spec3.P06Verdict
+import Spec3.P07Ratchet
 /-!
 # Page 12: tiers (Q0, Q1) and reuse by key (Q2)
 
@@ -254,8 +254,14 @@ def owedAt (m : Tier → Claim → Min) (claims : List Claim) (t : Tier) : List 
 def tasksAt (own : Tier → Claim → List Task) (t : Tier) (c : Claim) (_ : Min) : List Task :=
   t.upTo.flatMap fun s => own s c
 
-def planAt (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (claims : List Claim) (t : Tier) : Plan :=
-  plan (tasksAt own t) (owedAt m claims t)
+/-- Is a run at this tier one of the server, which keeps a ledger and reads it? -/
+def Tier.server : Tier → Bool
+  | .c | .d => true
+  | _ => false
+
+/-- The jobs of a tier: what its tasks give, and, where the server runs it, what the ledger asks for again. -/
+def planAt (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (claims : List Claim) (again : List Job) (t : Tier) :
+    Plan := plan (tasksAt own t) (owedAt m claims t) (if t.server then again else [])
 
 /-- A table of minimums by tier: a later tier never asks for less, and a claim is waived at every tier or at none. -/
 structure Rising (m : Tier → Claim → Min) : Prop where
@@ -269,11 +275,12 @@ theorem mem_owedAt {m claims t c k} : (c, k) ∈ owedAt m claims t ↔ c ∈ cla
 theorem upTo_mono : ∀ t t' : Tier, t.le t' → t.upTo ⊆ t'.upTo := by
   intro t t' h; cases t <;> cases t' <;> revert h <;> decide
 
-/-- The jobs of a tier are jobs of every later one. -/
-theorem planAt_mono {own m claims t t'} (hr : Rising m) (ht : t.le t') :
-    planAt own m claims t ⊆ planAt own m claims t' := by
+/-- The jobs of a tier are jobs of every later one, for one ledger. -/
+theorem planAt_mono {own m claims again t t'} (hr : Rising m) (ht : t.le t') :
+    planAt own m claims again t ⊆ planAt own m claims again t' := by
   intro j hj
-  obtain ⟨k, b, a, hm, hk⟩ := mem_plan.1 hj
+  rcases mem_plan.1 hj with ⟨k, b, a, hm, hk⟩ | hj
+  case inr => exact mem_plan.2 (.inr (by cases t <;> cases t' <;> revert ht hj <;> simp [Tier.server, Tier.le, Tier.upTo]))
   obtain ⟨hc, e⟩ := mem_owedAt.1 hm
   have hl := hr.rises t t' j.claim ht
   rw [← e] at hl
@@ -281,16 +288,16 @@ theorem planAt_mono {own m claims t t'} (hr : Rising m) (ht : t.le t') :
   | waived => rw [e'] at hl; cases hl
   | structural => rw [e'] at hl; cases hl
   | need k' b' a' =>
-    refine mem_plan.2 ⟨k', b', a', mem_owedAt.2 ⟨hc, e'.symm⟩, ?_⟩
+    refine mem_plan.2 (.inl ⟨k', b', a', mem_owedAt.2 ⟨hc, e'.symm⟩, ?_⟩)
     simp only [tasksAt, List.mem_flatMap] at hk ⊢
     obtain ⟨s, hs, hk⟩ := hk
     exact ⟨s, upTo_mono t t' ht hs, hk⟩
 
-/-- **Q1. Tiers are nested**: on one tree, one set of records and one set of errors, a run that is green at a tier is
+/-- **Q1. Tiers are nested**: on one tree, one ledger, one set of records and one set of errors, a run that is green at a tier is
 green at every earlier one. -/
-theorem q1 {own m claims t t' R X} (hr : Rising m) (ht : t.le t')
-    (h : judge (owedAt m claims t') (planAt own m claims t') R X = .green) :
-    judge (owedAt m claims t) (planAt own m claims t) R X = .green := by
+theorem q1 {own m claims again t t' R X} (hr : Rising m) (ht : t.le t')
+    (h : judge (owedAt m claims t') (planAt own m claims again t') R X = .green) :
+    judge (owedAt m claims t) (planAt own m claims again t) R X = .green := by
   refine V2 ?_ (fun c k hk => ?_) (planAt_mono hr ht) h
   · obtain ⟨c, k, hk, hw⟩ := ((judge_spec _ _ _ _).1 h).somethingAsked
     obtain ⟨hc, rfl⟩ := mem_owedAt.1 hk
@@ -307,6 +314,16 @@ theorem q1_jobs_not_repeated : ∃ (claim : Claim) (smoke full : Min) (jobSmoke 
   refine ⟨0, .need (.of [1] (by simp)) (.of [Base.replayer]) (.of []),
     .need (.of [1, 2] (by simp)) (.of [Base.replayer]) (.of []), ⟨0, ⟨300, 0, 1, .evidence⟩⟩, ⟨0, ⟨300, 0, 2, .evidence⟩⟩,
     [⟨⟨0, ⟨300, 0, 2, .evidence⟩⟩, .held (.of [1, 2] (by simp)) Base.replayer (.of [])⟩], ?_, ?_, ?_⟩ <;> decide
+
+/-- **Countermodel: a job with the limits of the tier that runs.** The task is one, and its configuration holds the seconds of the
+running tier. Then the job of tier c is another job than the one of tier b: what tier b showed is no answer to it, and a run that
+is green at tier c is red at tier b. A limit is therefore that of the tier that adds the job. -/
+theorem limits_of_the_running_tier : ∃ (claim : Claim) (need : Min) (seconds : Tier → Nat),
+    let plan (limit : Tier) : Plan := [⟨claim, ⟨100, 0, seconds limit, .evidence⟩⟩]
+    let answer (limit : Tier) : List Record := (plan limit).map fun j => ⟨j, .held (.of [1] (by simp)) Base.sampler (.of [])⟩
+    judge [(claim, need)] (plan .c) (answer .c) [] = .green ∧ judge [(claim, need)] (plan .b) (answer .c) [] = .red ∧
+      judge [(claim, need)] (plan .c) (answer .b) [] = .red :=
+  ⟨0, .need (.of [1] (by simp)) (.of [Base.sampler]) (.of []), fun t => if t = .b then 60 else 600, by decide⟩
 
 /-! ## The default table -/
 
@@ -327,6 +344,9 @@ inductive Kind where
   | everyAnswer
   /-- a claim about the kernel in its world: at the required shape, at the stated bound, at the full bound -/
   | world (shape bound full : Cov)
+  /-- the laws are adequate: every changed copy of the function that the policy makes is rejected by one of them. The points
+  are the changed copies -/
+  | adequate (copies : Cov)
   /-- the explored runs conform on the artifact. It is a claim of its own, and never part of the world claim's record -/
   | conforms (smoke full : Cov)
 
@@ -344,12 +364,12 @@ def defaultMin (k : Kind) (allows : FSet) : Tier → Min
   | .b => match k with
     | .waived => .waived
     | .rule | .everyAnswer | .conforms _ _ => .structural
-    | .case s | .law s | .decision s | .own s => .need s anyEngine allows
+    | .case s | .law s | .decision s | .own s | .adequate s => .need s anyEngine allows
     | .world shape _ _ => .need shape explores allows
   | .c => match k with
     | .waived => .waived
     | .rule | .everyAnswer => .structural
-    | .case s | .law s => .need s anyEngine allows
+    | .case s | .law s | .adequate s => .need s anyEngine allows
     | .decision _ => .need .all forAll allows
     | .own _ => .need .all onlyKernel allows
     | .world _ bound _ => .need bound explores allows
@@ -357,7 +377,7 @@ def defaultMin (k : Kind) (allows : FSet) : Tier → Min
   | .d => match k with
     | .waived => .waived
     | .rule => .structural
-    | .case s | .law s => .need s anyEngine allows
+    | .case s | .law s | .adequate s => .need s anyEngine allows
     | .everyAnswer => .need .all explores allows
     | .decision _ => .need .all forAll allows
     | .own _ => .need .all onlyKernel allows
@@ -398,17 +418,17 @@ theorem default_tiers_nested {kind : Claim → Kind} {allows : Claim → FSet} (
   cases hk : kind c <;> cases t <;> cases t' <;> simp_all [defaultMin]
 
 /-- At the first tier no claim needs an engine, and so no job is required. -/
-theorem first_tier {kind : Claim → Kind} {allows : Claim → FSet} {own claims} :
-    planAt own (fun t c => defaultMin (kind c) (allows c) t) claims .a = [] :=
+theorem first_tier {kind : Claim → Kind} {allows : Claim → FSet} {own claims again} :
+    planAt own (fun t c => defaultMin (kind c) (allows c) t) claims again .a = [] :=
   plan_nil fun c m hm => by
     obtain ⟨_, rfl⟩ := mem_owedAt.1 hm
     cases hk : kind c <;> simp [defaultMin]
 
 /-- **A clean checkout of a qualified commit is green at the first tier.** A run with any records is green at some tier;
 then the first tier is green on the same tree with no record at all. -/
-theorem clean_checkout {kind : Claim → Kind} {allows : Claim → FSet} {own claims t R}
+theorem clean_checkout {kind : Claim → Kind} {allows : Claim → FSet} {own claims again t R}
     (h : judge (owedAt (fun t c => defaultMin (kind c) (allows c) t) claims t)
-      (planAt own (fun t c => defaultMin (kind c) (allows c) t) claims t) R [] = .green) :
+      (planAt own (fun t c => defaultMin (kind c) (allows c) t) claims again t) R [] = .green) :
     judge (owedAt (fun t c => defaultMin (kind c) (allows c) t) claims .a) [] [] [] = .green := by
   obtain ⟨c, k, hk, hw⟩ := ((judge_spec _ _ _ _).1 h).somethingAsked
   obtain ⟨hc, rfl⟩ := mem_owedAt.1 hk
@@ -417,6 +437,38 @@ theorem clean_checkout {kind : Claim → Kind} {allows : Claim → FSet} {own cl
     cases hk : kind c <;> rw [hk] at e <;> cases t <;> simp_all [defaultMin]
   · obtain ⟨_, rfl⟩ := mem_owedAt.1 hk
     cases hk : kind c <;> simp [defaultMin]
+
+/-- **The floor of a kind at a tier**: what the policy can say before it knows a claim. `more` is the number of its draws after
+the first. -/
+def floorOf (more : Nat) (k : Kind) (t : Tier) : Ratchet.Floor := match k, t with
+  | .waived, _ => .waived
+  | _, .a | .rule, _ => .structural
+  | .everyAnswer, .b | .everyAnswer, .c | .conforms _ _, .b => .structural
+  | .everyAnswer, .d => .need .all explores
+  | .case _, _ => .need (.draws 0) anyEngine
+  | .law _, _ | .decision _, .b | .own _, .b => .need (.draws more) anyEngine
+  | .decision _, _ => .need .all forAll
+  | .own _, _ => .need .all onlyKernel
+  | .adequate _, _ => .need (.bound 2) anyEngine
+  | .world _ _ _, .b => .need (.bound 0) explores
+  | .world _ _ _, .c => .need (.bound 1) explores
+  | .world _ _ _, .d => .need (.bound 2) explores
+  | .conforms _ _, .c => .need (.bound 0) replays
+  | .conforms _ _, .d => .need (.bound 2) replays
+
+/-- The points that a claim of this kind states are its own first draws, and its own bounds. -/
+def Kind.Of (o : Ratchet.Own) (more : Nat) : Kind → Prop
+  | .law s | .decision s | .own s => s = sampled o.draw more
+  | .case s => s = sampled o.draw 0
+  | .adequate s => s = o.bound 2
+  | .world a b c => a = o.bound 0 ∧ b = o.bound 1 ∧ c = o.bound 2
+  | .conforms a b => a = o.bound 0 ∧ b = o.bound 2
+  | _ => True
+
+/-- **The default minimum of a claim is the floor of its kind, at the claim's own points.** -/
+theorem default_is_the_floor {o : Ratchet.Own} {more : Nat} {k : Kind} (h : k.Of o more) (t : Tier) :
+    defaultMin k o.allows t = (floorOf more k t).at o := by
+  cases k <;> cases t <;> simp_all [Kind.Of, defaultMin, floorOf, Ratchet.Floor.at, Ratchet.Amount.cover]
 
 /-- **No search up to a bound is enough for a claim about every answer.** At qualification it is met only by a result
 for all answers. An explorer can give one where it tried every answer that the type has; a result on stated answers does
@@ -450,11 +502,11 @@ two runs on the same tree and the same inputs that end in a verdict end in the s
 around, whether a cache is read, and however long it takes. -/
 theorem q0 {Tree Build : Type} (derive : Tree → Build → List Ob × List Err) (tree : Tree) (build : Build)
     (structural : ∀ c m, (c, m) ∈ (derive tree build).1 → m = .waived ∨ m = .structural)
-    {tasks} {run run' : Run} (hp : run.plan = plan tasks (derive tree build).1)
-    (hp' : run'.plan = plan tasks (derive tree build).1) {found found' inTime inTime' v v'}
+    {tasks} {run run' : Run} (hp : run.plan = plan tasks (derive tree build).1 [])
+    (hp' : run'.plan = plan tasks (derive tree build).1 []) {found found' inTime inTime' v v'}
     (h : finish inTime (run.judge (derive tree build).1 found (derive tree build).2) = .verdict v)
     (h' : finish inTime' (run'.judge (derive tree build).1 found' (derive tree build).2) = .verdict v') : v = v' := by
-  have none : ∀ (run : Run) found, run.plan = plan tasks (derive tree build).1 → run.admit found = [] := by
+  have none : ∀ (run : Run) found, run.plan = plan tasks (derive tree build).1 [] → run.admit found = [] := by
     intro run found hp
     rw [List.eq_nil_iff_forall_not_mem]
     intro r hr
@@ -520,6 +572,15 @@ theorem q2 {Key Out : Type} {hash : Input → Key} {used : Input → Prop}
     (noCollision : ∀ i j, used i → used j → hash i = hash j → i = j) (engine : Input → Out)
     {i j : Input} (hi : used i) (hj : used j) (h : hash i = hash j) : engine i = engine j := by
   rw [noCollision i j hi hj h]
+
+/-- **A claim keeps its name, and its key does not.** The law under one name is changed. The claim is the same, so its job is the
+same and the ledger and the manifest find it. The record of the old law has the old key, and it is no record of this run. -/
+theorem changed_law_same_claim : ∃ (job : Job) (before after : Nat) (run : Run) (old : Found), before ≠ after ∧
+    run.plan = [job] ∧ old.record.job = job ∧ old.key = before ∧ run.key job = after ∧ run.valid old = false ∧
+    run.valid { old with key := after } = true :=
+  ⟨⟨1, ⟨100, 0, 0, .evidence⟩⟩, 10, 11,
+    ⟨2, true, [⟨1, ⟨100, 0, 0, .evidence⟩⟩], fun _ => 11, fun _ => ⟨.of [1] (by simp), Base.sampler, .of []⟩⟩,
+    ⟨⟨⟨1, ⟨100, 0, 0, .evidence⟩⟩, .held (.of [1] (by simp)) Base.sampler (.of [])⟩, 10, 1⟩, by decide⟩
 
 /-! ## The table -/
 

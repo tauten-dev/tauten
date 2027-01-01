@@ -5,7 +5,7 @@ Every type and function that another module needs in order to speak about a verd
 evidence, minimum, obligation, job, plan, record, run, and the signature of the judge. The orders are shown to be
 orders in `P04Evidence`, the judge to meet its specification in `P06Verdict`, and the table of tiers is in `P12Cache`.
 
-Numbers stand for everything the verdict only compares: a claim (its kind, its subject and the hash of its
+Numbers stand for everything the verdict only compares: a claim (its name: the kind, the subject and the name of the
 statement), an issuer (the digest of an engine, or of the running tool), a base, an assumption, a counterexample,
 and a **point**. A point is one input of a claim about inputs, and one run of a claim about runs.
 -/
@@ -178,8 +178,10 @@ abbrev Ob := Claim × Min
 inductive Purpose where
   /-- to meet the minimum -/
   | evidence
-  /-- to look where no earlier run looked; never read from a cache -/
+  /-- to look where no earlier run looked -/
   | fresh
+  /-- to run one input again, on which an earlier run of the server saw the claim fail -/
+  | replay (witness : Nat)
 deriving DecidableEq
 
 /-- What one engine is asked to do. -/
@@ -200,12 +202,13 @@ deriving DecidableEq
 /-- The jobs that have to come to a conclusion. -/
 abbrev Plan := List Job
 
-/-- The plan, from what is owed and the policy's table of tasks. It is given no result, so no result can change it.
-A claim that is waived or structural has no job. -/
-def plan (tasks : Claim → Min → List Task) (obs : List Ob) : Plan :=
-  obs.flatMap fun o => match o.2 with
+/-- The plan, from what is owed, the policy's table of tasks, and the jobs that the server's ledger asks for again
+(`Ledger.replays`). It is given no result of this run, so no result of this run can change it. A claim that is waived or
+structural has no job of its own. -/
+def plan (tasks : Claim → Min → List Task) (obs : List Ob) (again : List Job) : Plan :=
+  (obs.flatMap fun o => match o.2 with
     | .need _ _ _ => (tasks o.1 o.2).map (Job.mk o.1)
-    | _ => []
+    | _ => []) ++ again
 
 /-! ## Records -/
 
@@ -242,10 +245,11 @@ structure Run where
   grant : Job → Grant
 
 /-- The record answers a job of this plan, for the input the job has now; it was written in this run, or comes from a
-cache that this run reads and its job is no fresh draw; and it claims no more than its job can show. -/
+cache that this run reads and its job is neither a fresh draw nor a replay; and it claims no more than its job can
+show. -/
 def Run.valid (run : Run) (f : Found) : Bool :=
   decide (f.record.job ∈ run.plan) && f.key == run.key f.record.job &&
-  (f.nonce == run.nonce || (run.cache && decide (f.record.job.task.purpose ≠ .fresh))) &&
+  (f.nonce == run.nonce || (run.cache && decide (f.record.job.task.purpose = .evidence))) &&
   evLe f.record.ev (run.grant f.record.job).ev
 
 /-- The only way from a file to the judge. What is left out is printed as dropped. -/
@@ -264,6 +268,31 @@ def sat (R : List Record) (o : Ob) : Bool :=
   !refutes R o.1 && (match o.2 with
     | .need _ _ _ => R.any fun r => r.job.claim == o.1 && meets r.ev o.2
     | _ => true)
+
+/-- How an obligation was not met: by a counterexample, or in any other way. -/
+inductive Failure where
+  | refuted (witness : Nat)
+  /-- what was shown is not enough, or a job about the claim has no conclusion, or two that differ -/
+  | unmet
+deriving DecidableEq
+
+/-- Every required job about this claim has a conclusion, and no two that differ. -/
+def decided (J : Plan) (R : List Record) (c : Claim) : Bool := J.all fun j => j.claim != c ||
+  (R.any (fun r => decide (r.job = j)) &&
+    R.all fun r => R.all fun r' => !decide (r.job = j) || !decide (r'.job = j) || decide (r.ev = r'.ev))
+
+/-- **What a run did not see met**: for each obligation every counterexample to its claim, or else that it was not met,
+whatever the reason. The colour of the run, its errors and its end are not asked for. -/
+def failures (obs : List Ob) (J : Plan) (R : List Record) : List (Claim × Failure) := obs.flatMap fun o =>
+  if refutes R o.1 then R.filterMap fun r => match r.ev with
+    | .refuted w => if r.job.claim = o.1 then some (o.1, .refuted w) else none
+    | _ => none
+  else if sat R o && decided J R o.1 then [] else [(o.1, .unmet)]
+
+/-- **The functions that owe nothing**, for the result to name: no claim is owed about them, or only waived ones. `about` gives
+the function of a claim. -/
+def unchecked (functions : List Nat) (about : Claim → Nat) (obs : List Ob) : List Nat :=
+  functions.filter fun f => obs.all fun o => about o.1 != f || decide (o.2 = .waived)
 
 /-- Every required job has a conclusion. -/
 def concluded (J : Plan) (R : List Record) : Bool := J.all fun j => R.any fun r => r.job == j

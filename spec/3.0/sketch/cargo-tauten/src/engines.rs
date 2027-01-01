@@ -54,29 +54,43 @@ fn values(of: &syn::Type, types: &[syn::Item]) -> Option<Vec<String>> {
     })?
 }
 
+/// The types of the inputs of a function, and whether it takes each by reference.
+fn inputs_of(subject: &str, types: &[syn::Item]) -> Result<Vec<(syn::Type, bool)>, String> {
+    let signature = types.iter().find_map(|i| match i { syn::Item::Fn(f) if f.sig.ident == subject => Some(&f.sig), _ => None }).ok_or("the subject is not in the table")?;
+    signature.inputs.iter().map(|arg| match arg {
+        syn::FnArg::Typed(arg) => Ok(match &*arg.ty { syn::Type::Reference(r) => ((*r.elem).clone(), true), owned => (owned.clone(), false) }),
+        syn::FnArg::Receiver(_) => Err("a subject with a receiver".into()),
+    }).collect()
+}
+/// Every input of a function, each as an expression.
+fn every(inputs: &[(syn::Type, bool)], types: &[syn::Item]) -> Result<Vec<String>, String> {
+    let mut all = vec![String::new()];
+    for (ty, _) in inputs {
+        let each = values(ty, types).ok_or("a type with too many values to try")?;
+        all = all.iter().flat_map(|b| each.iter().map(move |v| if b.is_empty() { v.clone() } else { format!("{b}, {v}") })).collect();
+    }
+    Ok(all.into_iter().map(|v| if inputs.len() == 1 { v } else { format!("({v})") }).collect())
+}
+/// The input that an engine printed, as an expression of the types that the function has now. Nothing where they do not have
+/// it, or have too many values to look. The text is the one of `Debug`, which leaves out the paths of variants.
+pub fn input(subject: &str, table: &Table, printed: &[u8]) -> Option<String> {
+    let types = types(table);
+    let bare = |e: &str| e.split_inclusive(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':')).map(|w| w.rsplit_once("::").map_or(w, |(_, last)| last)).collect::<String>();
+    every(&inputs_of(subject, &types).ok()?, &types).ok()?.into_iter().find(|e| bare(e).as_bytes() == printed)
+}
+
 fn program(input: &Input) -> Result<String, String> {
     let part = |part: Part| input.roots.iter().filter(move |(p, _)| *p == part).map(|(_, n)| n.as_str());
     let types = types(&input.table);
     let subject = part(Part::Subject).next().ok_or("no subject")?;
     let signature = types.iter().find_map(|i| match i { syn::Item::Fn(f) if f.sig.ident == subject => Some(&f.sig), _ => None }).ok_or("the subject is not in the table")?;
-    let mut inputs = vec![];
-    for arg in &signature.inputs {
-        let syn::FnArg::Typed(arg) = arg else { return Err("a subject with a receiver".into()) };
-        inputs.push(match &*arg.ty { syn::Type::Reference(r) => ((*r.elem).clone(), true), owned => (owned.clone(), false) });
-    }
+    let inputs = inputs_of(subject, &types)?;
     let list = |each: &dyn Fn(usize) -> String| (0..inputs.len()).map(each).collect::<Vec<_>>().join(", ");
     let value = |i: usize| if inputs.len() == 1 { "x".to_owned() } else { format!("x.{i}") };
     let call = format!("{subject}({})", list(&|i| format!("{}{}.clone()", if inputs[i].1 { "&" } else { "" }, value(i))));
     let law = |law: &str, out: &str| format!("{law}({}, &{out})", list(&|i| format!("&{}", value(i))));
     let given = input.gives.clone().unwrap_or_else(|| "_".into());
-    let every = || -> Result<String, String> {
-        let mut all = vec![String::new()];
-        for (ty, _) in &inputs {
-            let each = values(ty, &types).ok_or("a type with too many values to try")?;
-            all = all.iter().flat_map(|b| each.iter().map(move |v| if b.is_empty() { v.clone() } else { format!("{b}, {v}") })).collect();
-        }
-        Ok(format!("vec![{}]", all.iter().map(|v| if inputs.len() == 1 { v.clone() } else { format!("({v})") }).collect::<Vec<_>>().join(", ")))
-    };
+    let every = || every(&inputs, &types).map(|all| format!("vec![{}]", all.join(", ")));
     let (from, holds) = match (input.kind.as_str(), input.engine.0) {
         ("law", engine) => {
             let holds = law(part(Part::Law).next().ok_or("no law")?, &call);
@@ -96,6 +110,22 @@ fn program(input: &Input) -> Result<String, String> {
         }
         (other, _) => return Err(format!("no engine for a claim of the kind {other}")),
     };
+    let from = input.only.as_ref().map_or(from, |x| format!("vec![{x}]"));
     let table = input.table.values().cloned().collect::<Vec<_>>().join("\n");
     Ok(format!("#![allow(warnings)]\n{table}\nfn mix(seed: u64, i: u64) -> u64 {{ let h = (seed ^ i).wrapping_mul(0x9e37_79b9_7f4a_7c15); h ^ (h >> 29) }}\nfn main() {{\n    for x in {from} {{\n        if !({holds}) {{ print!(\"{{x:?}}\"); std::process::exit(1) }}\n    }}\n    print!(\"held\");\n}}\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_printed_input_is_found_again_or_not_accepted() {
+        let table = |fields: &str| Table::from([("D".into(), format!("struct D {{ {fields} }}")), ("C".into(), "enum C { Red, Mix(bool) }".into()), ("f".into(), "fn f(d: &D, c: C) {}".into())]);
+        let now = table("a: bool");
+        assert_eq!(input("f", &now, b"(D { a: true }, Mix(false))").as_deref(), Some("(D { a: true }, C::Mix(false))"));
+        assert_eq!(input("f", &now, b"(D { a: true }, Green)"), None);
+        assert_eq!(input("f", &table("a: bool, b: bool"), b"(D { a: true }, Red)"), None);
+        assert_eq!(input("f", &table("a: u64"), b"(D { a: 1 }, Red)"), None);
+        assert_eq!(input("g", &now, b"true"), None);
+    }
 }

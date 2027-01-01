@@ -39,6 +39,7 @@ pub struct Statement { pub role: Role, pub of: String, pub name: String, pub giv
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Data, Serialize, Deserialize)]
 pub enum Role { Law, Case, Generator }
 
+impl Item { pub fn is_function(&self) -> bool { !self.output.is_empty() } }
 impl UnitFacts {
     /// The least set that has the roots and every definition that a member refers to, each with its text.
     /// `Judge.Key.Cone`.

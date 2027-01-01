@@ -1,9 +1,9 @@
 //! The manifest of a tree and the comparison with the base, after `Spec3.Ratchet` in `lean/Spec3/P07Ratchet.lean`.
 use crate::claims::Claim;
-use crate::policy::{Engine, Kind, Policy, Tier, admits, default_min};
+use crate::policy::{Amount, Engine, Floor, Kind, Policy, Tier, admits, floor};
 use sketch_facts::hash_of;
 use std::collections::{BTreeMap, BTreeSet};
-use tauten::design::{Data, verdict::{Base, Coverage, Evidence, Hash256, Minimum}};
+use tauten::design::{Data, verdict::{Base, Coverage, Evidence, Hash256, Lasting, Minimum}};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Data)]
 pub enum About { Promise, Floor, Admits, Tasks, Shown, Seconds, Pin, Rest, Relaxation }
@@ -12,7 +12,7 @@ pub struct EntryKey { pub about: About, pub subject: String }
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
 pub enum Entry {
     Promise { meaning: Hash256, domain: Hash256, generator: Hash256, min: Minimum },
-    Floor(Minimum),
+    Floor(Floor),
     Admits(BTreeSet<Base>),
     Tasks(BTreeSet<String>),
     /// The strongest records, whole.
@@ -25,19 +25,26 @@ pub type Manifest = BTreeMap<EntryKey, Entry>;
 
 fn key(about: About, subject: impl Into<String>) -> EntryKey { EntryKey { about, subject: subject.into() } }
 
-/// What the tree says. `shown` has the evidence of each claim, by its name.
-pub fn manifest(claims: &[Claim], policy: &Policy, shown: &BTreeMap<String, Vec<Evidence>>) -> Manifest {
+/// What is owed for a claim at qualification, and the names of its tasks: its two entries.
+pub fn promised(c: &Claim) -> (Entry, Entry) {
+    (Entry::Promise { meaning: c.meaning, domain: c.domain, generator: c.generator, min: c.minimum(Tier::D) },
+        Entry::Tasks(c.tasks(Tier::D).iter().map(|(t, e, fresh)| format!("{} {}{}", t.letter(), e.name(), if *fresh { ", fresh" } else { "" })).collect()))
+}
+/// What the tree says, and what was shown. A fresh draw cannot be among it, by type.
+pub fn manifest(claims: &[Claim], policy: &Policy, shown: &[Lasting]) -> Manifest {
     let mut m = Manifest::new();
     for c in claims {
-        m.insert(key(About::Promise, &c.name), Entry::Promise { meaning: c.meaning, domain: c.domain, generator: c.generator, min: c.minimum(Tier::D) });
-        m.insert(key(About::Tasks, &c.name), Entry::Tasks(c.tasks(Tier::D).iter().map(|(t, e, fresh)| format!("{} {}{}", t.letter(), e.name(), if *fresh { ", fresh" } else { "" })).collect()));
-        if let Some(all) = shown.get(&c.name).filter(|all| !all.is_empty()) { m.insert(key(About::Shown, &c.name), Entry::Shown(strongest(all))); }
+        let (promise, tasks) = promised(c);
+        m.insert(key(About::Promise, &c.name), promise);
+        m.insert(key(About::Tasks, &c.name), tasks);
+        let all: Vec<Evidence> = shown.iter().filter(|l| *l.claim() == c.id).map(|l| l.evidence().clone()).collect();
+        if !all.is_empty() { m.insert(key(About::Shown, &c.name), Entry::Shown(strongest(&all))); }
     }
-    // The draws of a claim are its own, so the floor of a kind has their number and a generator and a seed of zeros.
-    let any = || Coverage::Sampled { n: policy.samples, generator: Hash256([0; 32]), seed: 0 };
-    let one = Coverage::Sampled { n: 1, generator: Hash256([0; 32]), seed: 0 };
-    for (name, kind) in [("law", Kind::Law(any())), ("decision", Kind::Decision(any())), ("own", Kind::Own(any())), ("case", Kind::Case(one)), ("answers", Kind::EveryAnswer)] {
-        for tier in Tier::ALL { m.insert(key(About::Floor, format!("{name} {}", tier.letter())), Entry::Floor(default_min(&kind, &BTreeSet::new(), tier))); }
+    // The table wants the points of a claim. `floor` keeps their number.
+    let some = |n| Coverage::Sampled { n, generator: Hash256([0; 32]), seed: 0 };
+    let any = || some(policy.samples);
+    for (name, kind) in [("law", Kind::Law(any())), ("decision", Kind::Decision(any())), ("own", Kind::Own(any())), ("case", Kind::Case(some(1))), ("answers", Kind::EveryAnswer), ("adequate", Kind::Adequate(some(1)))] {
+        for tier in Tier::ALL { m.insert(key(About::Floor, format!("{name} {}", tier.letter())), Entry::Floor(floor(&kind, tier))); }
     }
     for (at, strength) in ["sampled", "explored", "verified", "proved"].into_iter().enumerate() { m.insert(key(About::Admits, strength), Entry::Admits(admits(at))); }
     for (tier, seconds) in &policy.seconds { m.insert(key(About::Seconds, tier.letter()), Entry::Seconds(*seconds)); }
@@ -74,12 +81,22 @@ pub fn no_higher(a: &Minimum, b: &Minimum) -> bool {
         (Minimum::Need { cover, bases, assumes }, Minimum::Need { cover: c, bases: b, assumes: a }) => c.includes(cover) && b.is_subset(bases) && a.is_subset(assumes),
     }
 }
+/// `Ratchet.Floor.noMore`.
+pub fn no_higher_floor(a: &Floor, b: &Floor) -> bool {
+    match (a, b) {
+        (Floor::Waived, _) => true,
+        (_, Floor::Waived) => false,
+        (Floor::Structural, _) => true,
+        (_, Floor::Structural) => false,
+        (Floor::Need { amount, bases }, Floor::Need { amount: n, bases: b }) => b.is_subset(bases) && match (amount, n) { (Amount::Draws(a), Amount::Draws(b)) => a <= b, (Amount::Bound(a), Amount::Bound(b)) => a <= b, (_, b) => *b == Amount::All },
+    }
+}
 /// `Ratchet.AtLeast`: the value `c` of the candidate is at least as tight as the value `b` of the base.
 pub fn at_least(c: &Entry, b: &Entry) -> bool {
     use Entry::*;
     match (c, b) {
         (Promise { meaning, domain, generator, min }, Promise { meaning: m, domain: d, generator: g, min: low }) => (meaning, domain, generator) == (m, d, g) && no_higher(low, min),
-        (Floor(c), Floor(b)) => no_higher(b, c),
+        (Floor(c), Floor(b)) => no_higher_floor(b, c),
         (Admits(c), Admits(b)) => c.is_subset(b),
         (Tasks(c), Tasks(b)) => b.is_subset(c),
         (Shown(c), Shown(b)) => b.iter().all(|e| c.iter().any(|k| no_stronger(e, k))),

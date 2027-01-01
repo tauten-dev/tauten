@@ -7,8 +7,12 @@ use tauten_iface_macros::Data;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Data)]
 pub struct Hash256(pub [u8; 32]);
+/// A claim is known by its name, and `statement` is the name of what states it. The hash of the statement is in the key of a
+/// record and in the manifest. Were it here, a law in other words would be another claim, and nothing that failed would be
+/// run again for it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Data)]
-pub struct ClaimId { pub kind: String, pub subject: String, pub statement: Hash256 }
+pub struct ClaimId { pub kind: String, pub subject: String, pub statement: String }
+impl ClaimId { pub fn name(&self) -> String { format!("{} {} {}", self.kind, self.subject, self.statement) } }
 
 /// What one run is about.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
@@ -77,11 +81,23 @@ pub enum Minimum { Waived, Structural, Need { cover: Coverage, bases: BTreeSet<B
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
 pub struct Obligation { pub claim: ClaimId, pub minimum: Minimum }
 
+/// The functions that owe nothing, by name. A result says so of each: a number does not tell a reader which one was left
+/// unchecked. `Judge.unchecked`.
+pub fn unchecked<'a>(functions: impl IntoIterator<Item = &'a str>, owed: &[Obligation]) -> BTreeSet<&'a str> {
+    functions.into_iter().filter(|f| owed.iter().all(|o| o.claim.subject != *f || o.minimum == Minimum::Waived)).collect()
+}
+
 /// Two draws of one sampler for one claim are two jobs, and each has to end.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
 pub struct Job { pub claim: ClaimId, pub issuer: Issuer, pub draw: u32, pub configuration: Hash256, pub purpose: Purpose }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Data)]
-pub enum Purpose { Show, FreshDraw, Replay }
+pub enum Purpose {
+    Show,
+    /// To look where no earlier run looked.
+    FreshDraw,
+    /// To run one input again, on which an earlier run of the server saw the claim fail. It is named by its hash.
+    Replay(Hash256),
+}
 /// The most that a job can show when it succeeds: what it was configured to cover, the one base its engine has, and the
 /// assumptions that its result carries in any case.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
@@ -103,7 +119,22 @@ pub struct Found { pub record: Record, pub key: Hash256, pub run: [u8; 16] }
 /// A record that fits a job of a run, and the run that admitted it. Only [`validate`] makes one.
 #[derive(Debug, PartialEq, Eq, Hash, Data)]
 pub struct ValidRecord { found: Found, by: RunId }
-impl ValidRecord { pub fn record(&self) -> &Record { &self.found.record } }
+impl ValidRecord {
+    pub fn record(&self) -> &Record { &self.found.record }
+    /// Nothing for a fresh draw or a replay.
+    pub fn lasting(&self) -> Option<Lasting> {
+        let Record { job, evidence } = self.record();
+        (job.purpose == Purpose::Show).then(|| Lasting { claim: job.claim.clone(), evidence: evidence.clone() })
+    }
+}
+/// What a valid record showed, if it lasts: what a fresh draw showed is another thing in each run. The manifest takes these and
+/// nothing else, and only [`ValidRecord::lasting`] makes one. `Ratchet.Lasting`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Lasting { claim: ClaimId, evidence: Evidence }
+impl Lasting {
+    pub fn claim(&self) -> &ClaimId { &self.claim }
+    pub fn evidence(&self) -> &Evidence { &self.evidence }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Data)]
 pub enum Invalid { NoSuchJob, AnotherKey, AnotherRun, AnotherBase, TooMuch, HidesAnAssumption }
 
@@ -111,7 +142,7 @@ pub enum Invalid { NoSuchJob, AnotherKey, AnotherRun, AnotherBase, TooMuch, Hide
 pub fn validate(plan: &Plan, found: Found) -> Result<ValidRecord, Invalid> {
     let job = plan.jobs.iter().find(|p| p.job == found.record.job).ok_or(Invalid::NoSuchJob)?;
     if job.key != found.key { return Err(Invalid::AnotherKey) }
-    let cached = plan.cache && job.job.purpose != Purpose::FreshDraw;
+    let cached = plan.cache && job.job.purpose == Purpose::Show;
     if found.run != plan.header.run.bytes() && !cached { return Err(Invalid::AnotherRun) }
     if let Evidence::Held { cover, base, assumes } = &found.record.evidence {
         if *base != job.grant.base { return Err(Invalid::AnotherBase) }
@@ -167,7 +198,7 @@ mod tests {
     use super::*;
     use crate::design::program::RunId;
 
-    fn claim() -> ClaimId { ClaimId { kind: "law".into(), subject: "f".into(), statement: Hash256([0; 32]) } }
+    fn claim() -> ClaimId { ClaimId { kind: "law".into(), subject: "f".into(), statement: "l".into() } }
     fn build() -> Build { Build { toolchain: "t".into(), target: "x".into(), features: vec![], cfg: vec![], overflow_checks: true, panic: Panic::Abort, profile: "dev".into(), env: vec![] } }
     fn header(run: u8) -> Header { Header { schema: 1, tree: Hash256([1; 32]), build: build(), run: RunId::numbered(run) } }
     fn sampled(n: u64) -> Coverage { Coverage::Sampled { n, generator: Hash256([2; 32]), seed: 7 } }
@@ -227,7 +258,7 @@ mod tests {
         assert!(runs(&[1, 2]).includes(&runs(&[2])) && !runs(&[1, 2, 3]).includes(&runs(&[4])));
         assert!(!sampled(0).includes(&sampled(0)) && !Coverage::All.includes(&sampled(0)));
     }
-    /// A cache that this run reads gives a record of an earlier run. A fresh draw is never read from one.
+    /// A cache that this run reads gives a record of an earlier run. A fresh draw is never read from one, and nor is a replay.
     #[test]
     fn a_cached_record_counts_where_the_tier_reads_a_cache() {
         let earlier = || Found { run: [7; 16], ..record(0, held(1000)) };
@@ -235,11 +266,14 @@ mod tests {
         assert_eq!(validate(&plan(1), earlier()).err(), Some(Invalid::AnotherRun));
         let valid = validate(&cached(), earlier()).expect("the key is the same");
         assert!(matches!(verdict(&cached(), &need(1000), &[valid], &[]), Verdict::Green(_)));
-        let mut fresh = cached();
-        fresh.jobs[0].job.purpose = Purpose::FreshDraw;
-        let mut found = earlier();
-        found.record.job.purpose = Purpose::FreshDraw;
-        assert_eq!(validate(&fresh, found).err(), Some(Invalid::AnotherRun));
+        for purpose in [Purpose::FreshDraw, Purpose::Replay(Hash256([8; 32]))] {
+            let mut plan = cached();
+            plan.jobs[0].job.purpose = purpose;
+            let mut found = earlier();
+            found.record.job.purpose = purpose;
+            assert_eq!(validate(&plan, found.clone()).err(), Some(Invalid::AnotherRun));
+            assert_eq!(validate(&plan, Found { run: [1; 16], ..found }).unwrap().lasting(), None);
+        }
     }
     /// What the job's result rests on in any case cannot be left out by its record.
     #[test]

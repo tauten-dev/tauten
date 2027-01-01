@@ -8,7 +8,7 @@ mod controls;
 mod literals;
 
 use controls::replaced;
-use sketch_cargo_tauten::{claims::Claim, files, kernel::*, manifest::{self, *}, policy::Tier, site::*};
+use sketch_cargo_tauten::{claims::Claim, files, kernel::*, ledger::Failure, manifest::{self, *}, policy::Tier, site::*};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use tauten::design::verdict::{Base, Coverage, Evidence, Minimum, Purpose};
@@ -85,13 +85,14 @@ fn site(product: &Product, before: &Before, mode: &str) -> Site {
 }
 
 /// Each step, with the item of the sketch that makes it and the definition that it has to follow.
-const STEPS: [(&str, &str, &str); 8] = [
+const STEPS: [(&str, &str, &str); 9] = [
     ("facts", "sketch/facts/src/lib.rs#read", "Judge.Key.Cone"),
     ("obligation", "sketch/cargo-tauten/src/policy.rs#default_min", "Judge.Tiers.defaultMin"),
     ("plan", "sketch/cargo-tauten/src/plan.rs#plan", "Judge.Tiers.planAt"),
     ("key", "sketch/cargo-tauten/src/key.rs#Input", "Judge.Key.Input"),
     ("record", "sketch/iface/src/design/verdict.rs#validate", "Judge.Run.valid"),
     ("verdict", "sketch/iface/src/design/verdict.rs#verdict", "Judge.judge"),
+    ("ledger", "sketch/cargo-tauten/src/ledger.rs#kept", "Ledger.kept"),
     ("manifest", "sketch/cargo-tauten/src/manifest.rs#manifest", "Ratchet.Entry"),
     ("comparison", "sketch/cargo-tauten/src/manifest.rs#compare", "Ratchet.counted"),
 ];
@@ -145,13 +146,18 @@ fn cells(product: &Product, before: &Before, ran: &Ran) -> Vec<String> {
         changed(w, &before.qualified.work, claim),
         list(records, if ran.site.cache_reads() == 0 { "none, and no file of records was read" } else { "none" }),
         match ran.status { 0 => "green, status 0".into(), s => format!("red, status {s}: {}", w.reasons.join("; ")) },
+        match w.failed.iter().filter(|f| f.what.claim == claim.id).map(|f| match f.what.failure { Failure::Refuted(_) => "a counterexample is kept", Failure::Unmet => "kept as not met" }).next() {
+            _ if !w.tier.has_a_ledger() => "no ledger".into(),
+            kept => kept.unwrap_or("nothing is kept").to_owned(),
+        },
         format!("{entry}; {shown} shown"),
         match w.compared.as_ref().unwrap() {
             Comparison::NoBase(all) => format!("no base; relaxations: {}", all.len()),
             Comparison::Counted(all) => {
                 let mut about: BTreeMap<String, usize> = BTreeMap::new();
+                if !w.listed.is_empty() { about.insert("from the ledger".into(), w.listed.len()); }
                 for (k, _) in all { *about.entry(match k.about { About::Pin => format!("pin {}", k.subject), a => format!("{a:?}").to_lowercase() }).or_default() += 1; }
-                format!("count {}{}", all.len(), if about.is_empty() { String::new() } else { format!(": {}", about.iter().map(|(a, n)| format!("{n} {a}")).collect::<Vec<_>>().join(", ")) })
+                format!("count {}{}", all.len() + w.listed.len(), if about.is_empty() { String::new() } else { format!(": {}", about.iter().map(|(a, n)| format!("{n} {a}")).collect::<Vec<_>>().join(", ")) })
             }
             Comparison::NotComparable(why) => format!("not comparable: {why}"),
         },
