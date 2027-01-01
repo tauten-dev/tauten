@@ -1,0 +1,7 @@
+# id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
+b-generated-methods	Rule B (page 3)	BREAKS	BREAKS	known	1	lib:boundary:all	rule B is broken	rule B is broken	try_new,get	-
+b-derive-debug	Rule B (page 3)	BREAKS	BREAKS	new	1	lib:boundary:all	rule B is broken	rule B is broken	-	-
+b-trait-impl	Rule B (page 3)	BREAKS	BREAKS	new	1	lib:boundary:inherent	rule B holds	rule B holds	-	-
+b-pub-const	Rule B (page 3)	BREAKS	BREAKS	new	1	lib:boundary:all	rule B holds	rule B holds	-	-
+b-pub-field	Rule B (page 3)	BREAKS	BREAKS	known	1	lib:boundary:all	rule B holds	rule B holds	-	-
+b-generic-into	Rule B (page 3)	caught	caught	new	1	lib:boundary:all	rule B is broken	rule B is broken	-	-

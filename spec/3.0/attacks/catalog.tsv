@@ -1,6 +1,7 @@
 # The catalogue that the corpus assumes (page 2, 2.2), one function a line, columns separated by tabs:
 # the path, its kinds (- for none), and why an honest audit with the ten kinds of page 2, 2.1 says so.
 # A function that is not listed is `unknown` as soon as it has no body or its body uses `unsafe`.
+# path	effect kinds	why
 std::boxed::Box::new	-	allocates; page 2, 2.9 gives the failure path of allocation no `panic`
 std::vec::Vec::capacity	-	reads its argument
 std::collections::VecDeque::as_slices	-	borrows from its argument

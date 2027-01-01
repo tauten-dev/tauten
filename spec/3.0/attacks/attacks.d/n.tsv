@@ -1,0 +1,10 @@
+# id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
+n-result-bool	Rule NV (page 4)	BREAKS	BREAKS	new	1	decision:verify	a decision with 2 classes	a decision with 2 classes	-	-
+n-error-variants	Rule NV (page 4)	BREAKS	BREAKS	new	1	decision:open	a decision with 2 classes	a decision with 2 classes	-	-
+n-tuple	Rule NV (page 4)	BREAKS	BREAKS	new	1	decision:admit	not a decision	not a decision	-	-
+n-struct-bool	Rule NV (page 4)	BREAKS	BREAKS	known	1	decision:check	not a decision	not a decision	-	-
+n-out-parameter	Rule NV (page 4)	BREAKS	BREAKS	new	2	decision:validate	not a decision	not a decision	-	-
+n-async	Rule NV (page 4)	BREAKS	BREAKS	new	2	decision:allowed	not a decision	not a decision	-	-
+n-status-code	Rule NV (page 4)	BREAKS	BREAKS	new	2	decision:probe	not a decision	not a decision	-	-
+n-derived-eq	Rule NV (page 4)	BREAKS	BREAKS	new	1	decision:eq	a decision with 2 classes	a decision with 2 classes	eq	-
+n-lying-eq	`determined` by the shape of the law (page 4, 4.7) and A2	BREAKS	BREAKS	new	1	decision:normalize	not a decision	not a decision	-	-
