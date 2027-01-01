@@ -336,6 +336,7 @@ name = "xtask"
 version = "2.11.1"
 dependencies = [
  "serde",
+ "serde_json",
  "toml",
 ]
 

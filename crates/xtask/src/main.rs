@@ -2,17 +2,21 @@
 //!
 //! Subcommands:
 //! - `gate`: run `cargo test --workspace`, workflow checks, rules consistency,
-//!   and binary size audit.
+//!   the CI profile check, and the size audit of release binaries that are already built.
+//! - `check-ci`: verify that `.ci/pilot.json` lists the gates of the project's own CI, with
+//!   their commands, for the workspace version (`ci_profile`, `#343`).
 //! - `check-rules`: verify every rule ID in `rules.toml` appears in
 //!   `crates/tauten-analyzer` and `docs/RULES.md`.
 //! - `check-workflows`: verify GitHub Actions workflow pins and no legacy
 //!   Python/mutants references remain.
 //! - `binary-size`: report release binary sizes of `cargo-tauten` and `tauten-driver`
-//!   against the `<15 MB` v2 budget (`#220`).
+//!   against the `<15 MB` v2 budget (`#220`); a binary that is not built is an error.
 //! - `package`: build release binaries, verify size budget, and create the
 //!   Linux x86_64 release tarball + `.sha256` under `dist/` (`#238`).
 //! - `release`: local-first release helper (`--tag vX.Y.Z`, `--images`,
 //!   `--push`, `--gh-release`, `#238`).
+
+mod ci_profile;
 
 use std::collections::BTreeSet;
 use std::env;
@@ -149,14 +153,18 @@ fn check_no_python_scripts(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn check_binary_size(root: &Path) -> Result<(), String> {
+/// Returns the release binaries that are not built, which were therefore not measured.
+fn check_binary_size(root: &Path) -> Result<Vec<&'static str>, String> {
     let target = env::var("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| root.join("target"));
     let release = target.join("release");
+    let mut missing = Vec::new();
     for bin in ["cargo-tauten", "tauten-driver"] {
         let p = release.join(bin);
-        if p.is_file() {
+        if !p.is_file() {
+            missing.push(bin);
+        } else {
             let bytes = fs::metadata(&p).map_err(|e| e.to_string())?.len();
             let mb = bytes as f64 / (1024.0 * 1024.0);
             println!("xtask binary-size: {bin} = {mb:.2} MiB ({bytes} bytes)");
@@ -165,10 +173,18 @@ fn check_binary_size(root: &Path) -> Result<(), String> {
             }
         }
     }
-    Ok(())
+    Ok(missing)
+}
+
+fn require_binary_size(root: &Path) -> Result<(), String> {
+    match check_binary_size(root)?.as_slice() {
+        [] => Ok(()),
+        missing => Err(format!("no release build of {missing:?} to measure")),
+    }
 }
 
 fn package_tarball(root: &Path, tag: &str) -> Result<PathBuf, String> {
+    ci_profile::check(root)?;
     let status = Command::new("cargo")
         .args(["build", "--release", "-p", "tauten-driver", "--bins"])
         .current_dir(root)
@@ -177,7 +193,7 @@ fn package_tarball(root: &Path, tag: &str) -> Result<PathBuf, String> {
     if !status.success() {
         return Err("cargo build --release -p tauten-driver --bins failed".into());
     }
-    check_binary_size(root)?;
+    require_binary_size(root)?;
 
     let target = env::var("CARGO_TARGET_DIR")
         .map(PathBuf::from)
@@ -337,7 +353,17 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        "binary-size" => match check_binary_size(&root) {
+        "check-ci" => match ci_profile::check(&root) {
+            Ok(()) => {
+                println!("xtask check-ci: OK");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("xtask check-ci: FAIL: {e}");
+                ExitCode::FAILURE
+            }
+        },
+        "binary-size" => match require_binary_size(&root) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("xtask binary-size: FAIL: {e}");
@@ -379,6 +405,10 @@ fn main() -> ExitCode {
                 eprintln!("xtask gate: check-no-python FAILED: {e}");
                 return ExitCode::FAILURE;
             }
+            if let Err(e) = ci_profile::check(&root) {
+                eprintln!("xtask gate: check-ci FAILED: {e}");
+                return ExitCode::FAILURE;
+            }
             let status = Command::new("cargo")
                 .args(["test", "--workspace"])
                 .current_dir(&root)
@@ -391,16 +421,24 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             }
-            if let Err(e) = check_binary_size(&root) {
-                eprintln!("xtask gate: binary-size FAILED: {e}");
-                return ExitCode::FAILURE;
+            match check_binary_size(&root) {
+                Ok(missing) if missing.is_empty() => {}
+                Ok(missing) => {
+                    println!(
+                        "xtask gate: binary-size not measured, no release build of {missing:?}"
+                    );
+                }
+                Err(e) => {
+                    eprintln!("xtask gate: binary-size FAILED: {e}");
+                    return ExitCode::FAILURE;
+                }
             }
             println!("xtask gate: PASSED");
             ExitCode::SUCCESS
         }
         other => {
             eprintln!(
-                "usage: cargo run -p xtask -- [gate|check-rules|check-workflows|binary-size|package|release] (got `{other}`)"
+                "usage: cargo run -p xtask -- [gate|check-rules|check-workflows|check-ci|binary-size|package|release] (got `{other}`)"
             );
             ExitCode::from(2)
         }

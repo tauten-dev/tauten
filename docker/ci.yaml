@@ -1,0 +1,19 @@
+# What the Buildbot gates of .ci/pilot.json change in compose.yaml: nothing but caches and load.
+#
+# Every run starts cold. The caches are anonymous volumes, which `run --rm` deletes, so a gate
+# cannot pass on what an earlier commit built and no run leaves a target directory behind.
+
+x-cold: &cold
+  cpus: 6
+  environment:
+    CARGO_BUILD_JOBS: "6"
+  volumes:
+    - { type: volume, target: /cache/target }
+    - { type: volume, target: /tmp/cargo/registry }
+    - { type: volume, target: /tmp/cargo/git }
+    - { type: volume, target: /cache/lake }
+
+services:
+  gate: *cold
+  proofs: *cold
+  dev: *cold  # the package gate: its checkout is writable, for dist/
