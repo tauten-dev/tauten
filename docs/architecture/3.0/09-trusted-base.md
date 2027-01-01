@@ -43,5 +43,5 @@ The table can be incomplete. Wiki page, 9.5.
 Where the whole can be unsound though each part is right, with the closing check and the limit of each: [wiki 9.3](../../wiki/3.0/3.0-09-Trusted-base.md#93-three-places-where-the-whole-can-be-unsound-though-each-part-is-right).
 
 1. **Facts and engines read different programs.** Closed by header equality on every record, no engine-dependent configuration in kernel crates, and witnesses evaluated on both sides. Limit: an engine on another compiler version.
-2. **The explored system is not the shipped program.** Closed by tauten's loop, one adapter source, a `main` that only mints and runs, reachability from the artifact's roots, and replay. Limit: the model's truth off the replayed traces; power loss.
+2. **The explored system is not the shipped program.** Closed by Rule I (the order of effects is kernel; the loop and interpreter are tauten's; `main` only makes capabilities and runs), reachability from the artifact's roots, and replay in the same run. Limit: the model's truth off the replayed traces; power loss.
 3. **tauten judges itself, and a gate its own definition.** Closed by the base's tool and the server's job, the entry tests, and stage agreement. Limit: no base at the first release; a shared blind spot.

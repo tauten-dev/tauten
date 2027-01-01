@@ -9,17 +9,18 @@ The design takes a position on each of these. The measurement can overturn the p
 | Open point | The position | The measurement | If it fails |
 |---|---|---|---|
 | the prover | Verus for new kernels; the existing Lean proofs stay until rewritten (decision 1) | the unfinished rows of the tool comparison ([#378](https://github.com/tauten-dev/tauten/issues/378)): the Lean column, the controls for Creusot, and bolero | the engine is an adapter; another is wired in. No definition changes |
-| how far the explorer reaches on the default world | far enough at tier c for machines of the size tried | a world trial: exhaustive depth reached in 10 min on the comparison's target, with the default world, with and without one assumption; states visited per second | an abstract world with a tie (wiki 5.5); the claim stays, its cost moves to the author |
+| how far the explorer reaches on the full default world | far enough for the required shape. Measured on a reduced world (one link, no kept files): depth 8, 1.48 million states, 7.4 s | the same trial on the derived world of the directory capability, with and without one assumption: depth reached in 10 min | an abstract world with a tie (wiki 5.6); the claim stays, its cost moves to the author |
+| what Rule I costs an adopter | the sequencing in a shell is about as many lines as kernel states as it was as shell code (268 lines for one protocol, as a copy) | run the query of Rule I4 over the 2.x facts of each adopter: count effectful call sites reachable from another | none: the rule stays; the count is the size of each adopter's move |
 | the bounded checker's memory | usable per function, not per run | per-function harnesses for one adopter's kernel under a 10 GB cap; count of those that finish | those claims go to the prover or stay `sampled` at a printed strength; the minimum decides whether that is green |
 | determination outside the trial's route | most decisions are determined by a short characterisation, provable automatically | repeat the trial's count (480 of 649) with the engine chosen in decision 1, on two adopters | the grade falls to `mutants` for those functions; witnesses are replayed |
 | mutants per function and witness replay time | one instrumented build, microseconds per mutant | count mutants under the operator list on one adopter's kernel; run the build | the fallback of wiki 12.4: branch coverage by cases, printed as `outcomes` |
 | the reader with instances | within tier a's budget | time the reader on the three largest adopters, from nothing and after an edit to one crate | per-crate summaries of instance effects, computed once per dependency |
 | Rule B on real code | the number of `plain` marks an adopter needs is small enough to read | run Rule B over the three largest adopters' public signatures; count boundary types that are bare | the rule stays; the count tells the owner what the first manifest of each adopter will look like |
-| closed-world resolution of indirect calls | few calls in shell crates end as `unknown` | count indirect call sites and their target sets on the same three | more catalog entries for callback-taking functions |
+| closed-world resolution of indirect calls | few calls outside kernel-shape functions end as `unknown` | count indirect call sites and their target sets on the same three | more catalog entries for callback-taking functions |
 | the entry tests' running time | under 2 min | run them once they exist | they move from tier c to d for the slow ones; B4 stays before every merge of tauten |
 | replay | seconds per trace | replay the staged write's 2.x failure-point tests through a sandbox | fewer traces at tier c; all at d |
 
-Two of these are not formalities. Nothing measured says that exhaustive exploration of a hostile file-system model reaches a useful depth, and nothing measured says an agent can live with Rule B. The design commits to both and names the first measurement that could refute each.
+Two of these are not formalities. Nothing measured says that exhaustive exploration of the **full** hostile file-system model reaches the required shape, and nothing measured says an agent can live with Rule B. The design commits to both and names the first measurement that could refute each.
 
 ## Where this differs from tauten's own world model
 

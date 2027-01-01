@@ -20,11 +20,11 @@ This part was not in the draft spine. It is added because every part of the spin
 
 | Candidate | Position |
 |---|---|
-| empty effect budget per crate by default | **Kept, and sharpened**: the ambient budget is empty for every crate without exception; only the total budget can be widened |
+| empty effect budget per crate by default | **Kept, and sharpened**: no product function performs an effect at all; an effect is a request the kernel returns; a non-empty budget exists only for a capability the product defines itself |
 | boundary types | **Kept, and made structural**: three sources of "boundary" read from the facts (wiki 3.4), collections included, with `plain` as the counted way out |
 | required laws computed from structure | **Kept**: public function with a branch, decision, step function. A function with no branch owes only "returns" |
 | law adequacy by mutation | **Changed**: the claim is determination; mutation is its sampled strength; proved determination needs no mutant; witnesses are committed and replayed. Cost and fallback: [part 12](12-tiers-and-cost.md) |
-| a world required for step machines, every effect taken, crash at every boundary | **Kept, and moved into tauten**: the composition and the default world are tauten's, so "every effect" and "every crash point" are not the product's to remember |
+| a world required for step machines, every effect taken, crash at every boundary | **Kept, and moved into tauten**: the composition and the default world are tauten's, so "every effect" and "every crash point" are not the product's to remember; and the order of effects is kernel by Rule I, so what is explored is the real order |
 | charter to code | **Kept for promise-level claims only**: invariants, progress, budgets and closure name an objective; function laws are lemmas and do not. Forcing every law to name an objective would produce noise that trains authors to write any id |
 | tauten as the compiler wrapper | **Kept**: facts and every crate-local rule at `cargo check`; the library does not compile without it |
 | guidance in every diagnostic | **Kept, and enforced by type**: a rule definition without a correction does not compile; the agent guide is generated from the same table |
@@ -75,4 +75,4 @@ Tier a; this part adds the derivation of what is owed to each crate's check.
 
 ## Limits: what cannot be forced
 
-An unstated invariant; a good law rather than a copy of the code; the right observation or goal; the truth of an assumption; a tauten construct where a product's own type plays the role; a thin adapter beyond a branch bound; the owner's signature; code that is not built. Each with what is done instead: wiki 10.6. The chain from objective to program, link by link, and the nine moves left to an author who wants green cheaply: wiki 10.7. The first of those, restating the code as its law, is not counted, and is the weakest point of the design.
+An unstated invariant; a good law rather than a copy of the code; the right observation or goal; the truth of an assumption; a tauten construct where a product's own type plays the role; the owner's signature; code that is not built. Each with what is done instead: wiki 10.6. The chain from objective to program, link by link, and the nine moves left to an author who wants green cheaply: wiki 10.7. The first of those, restating the code as its law, is not counted, and is the weakest point of the design.

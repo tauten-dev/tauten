@@ -6,7 +6,7 @@ Map: [3.0](../3.0.md). Exact definitions: [wiki page 3](../../wiki/3.0/3.0-03-Co
 
 ## What 2.x has, and what failed
 
-2.x has all six: `#[refined]`, the capability types, `#[must_finish]`, `Brand`, `Pool`/`Handle`, `StateCell`/`Stamped`, and the staged write. The inventory of 2.x found that several had a type and no check (brand, staged write, the machine traits), and two had a proof and no rule (pool, cell). The faults:
+2.x has all six: `#[refined]`, the capability types, `#[must_finish]`, `Brand`, `Pool`/`Handle`, `StateCell`/`Stamped`, and the staged write (in 3.0 a library kernel over the directory's requests). The inventory of 2.x found that several had a type and no check (brand, staged write, the machine traits), and two had a proof and no rule (pool, cell). The faults:
 
 | Fault | What was open |
 |---|---|
@@ -30,12 +30,17 @@ The library crate `tauten` (no dependency on the compiler), with `tauten-macros`
 #[tauten::plain("reason")]                  pub struct Raw(u64);       // a counted relaxation
 #[tauten::obligation(finish = [commit, abandon])] pub struct Tx { .. }
 
-pub mod cap {                                // capabilities; minted only in `main`
+pub mod cap {                                // capabilities; made only in `main`
     pub struct ReadDir; pub struct WriteDir; pub struct Subprocess; pub struct Clock; pub struct Entropy; pub struct Environment;
-    impl WriteDir { pub fn open_ambient(path: &Path) -> io::Result<WriteDir>;       // mint
-                    pub fn stage(&self, name: &EntryName) -> io::Result<StagedWrite>; }
-    impl StagedWrite { pub fn write(&mut self, bytes: &[u8]) -> io::Result<()>;
-                       pub fn commit(self) -> io::Result<()>; pub fn abandon(self) -> io::Result<()>; }
+    impl WriteDir { pub fn open_ambient(path: &Path) -> io::Result<WriteDir>; }     // the only way to get one
+    pub mod fs {                             // the vocabulary of a directory: data, returned by a kernel
+        pub enum Request { Read { dir: Slot, name: EntryName }, List { dir: Slot },
+                           Write { dir: Slot, name: EntryName, bytes: Bytes }, SyncData { dir: Slot, name: EntryName },
+                           Rename { dir: Slot, from: EntryName, to: EntryName }, Remove { dir: Slot, name: EntryName },
+                           SyncEntries { dir: Slot } }
+        pub enum Answer  { Done, Bytes(Bytes), Names(Names), Failed(FsError) }
+    }
+    pub mod publish { pub struct Publish { pub dir: Slot, pub name: EntryName, pub bytes: Bytes } }   // a library kernel over `fs`
 }
 pub mod brand { pub fn with_brand<R>(f: impl for<'b> FnOnce(Brand<'b>) -> R) -> R;
                 impl<'b, X> BrandedVec<'b, X> { pub fn new(brand: Brand<'b>) -> Self; pub fn push(&mut self, x: X) -> Id<'b>; } }

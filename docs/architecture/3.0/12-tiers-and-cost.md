@@ -15,9 +15,9 @@ This part was not in the draft spine as a part; the spine had "run-time budget p
 | Tier | When | Strength reached | Budget (proposed for signature) |
 |---|---|---|---|
 | a | every `cargo check` and `cargo build` | facts; every rule; closure; Rule B; what is owed is derived, and a missing law, case, invariant, witness or capability is red | 10 s after an edit to one crate; 90 s from nothing |
-| b | every test run and commit | every law and case sampled; witnesses replayed; explorer sampled and at a small bound; adequacy grade of changed functions | 60 s |
+| b | every test run and commit | every law and case sampled; witnesses replayed; explorer at the required shape (three commands, two crashes); adequacy grade of changed functions | 60 s |
 | c | before a merge | proofs and bounded checks for what changed and what depends on it; explorer at the stated bound; replay smoke set; for tauten, stages B1 to B4 | 10 min |
-| d | the build server, for a release or on demand | everything from nothing; replay with a kill at every door; all adequacy; ties with their partings; both ratchet counts; for tauten, B5 and the metamorphic set | 60 min |
+| d | the build server, for a release or on demand | everything from nothing; replay of the full set; all adequacy; ties with their partings; both ratchet counts; for tauten, B5 and the metamorphic set | 60 min |
 
 Tiers do not weaken anything: an obligation exists from tier a. What a tier decides is how strongly it must have been shown **by then**.
 
@@ -52,7 +52,7 @@ The cache is a directory of records named by key (wiki 12.3). Tier d reads only 
 
 ## What is not measured
 
-Two figures decide whether the budgets hold: how far exhaustive exploration of the default world reaches in 10 min, and the bounded checker's memory on real kernels (2 of 35 harnesses ran out at 10 GB). [Open measurements](15-open-measurements.md) gives the method for each and what the design does if it fails.
+Two figures decide whether the budgets hold: how far exhaustive exploration reaches on the **full** default world (a reduced world of one adopter's protocol was explored to depth 8, 1.48 million states, in 7.4 s), and the bounded checker's memory on real kernels (2 of 35 harnesses ran out at 10 GB). Replay is measured: 0.2 to 0.6 s per sequence, so a smoke set before a merge and the full set at qualification. [Open measurements](15-open-measurements.md) gives the method for each and what the design does if it fails.
 
 ## Limits
 

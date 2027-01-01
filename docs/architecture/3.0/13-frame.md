@@ -8,9 +8,9 @@ Map: [3.0](../3.0.md).
 |---|---|---|
 | **reader** | a driver that runs as the Rust compiler for workspace crates and writes facts from the compiler's resolved mid-level form (MIR) and its type tables | the compiler's own resolution, monomorphisation and stable hashes |
 | **rules** | Datalog queries over the facts, evaluated in process | an existing Datalog engine for Rust |
-| **library and macros** | the constructs a product writes with: refined values, capabilities with their models, obligations, brands, pools, staged writes, the `Kernel`/`Adapter` traits and the loop | the standard derives; the Rust type checker for brands |
+| **library and macros** | the constructs a product writes with: refined values, capabilities with their models, obligations, brands, pools, staged writes, the `Kernel` trait, the request vocabulary, the interpreter and the loop | the standard derives; the Rust type checker for brands |
 | **law engines** | adapters that hand one compiled law to a sampler, a bounded model checker and a prover, and turn the answer into a record | proptest or bolero; Kani; Verus, or Lean over the Charon and Aeneas translation (decision 1) |
-| **explorer and replay** | runs kernel, real adapter source and capability models under the fixed composition; replays traces on the built artifact in a sandbox | a sandbox; the sampler's shrinking |
+| **explorer and replay** | runs the kernel against the capability models under the fixed composition; replays explored runs on the built artifact in a sandbox, in the same run | a sandbox; the sampler's shrinking |
 | **kernels** | the verdict function, effect propagation, manifest comparison, derivation of what is owed: small pure crates, each under its own laws | |
 | **command-line shell** | `cargo tauten …`; plans a run, starts engines, collects records, calls the verdict function | Cargo's metadata and build messages |
 | **build-server job** | runs the base's tool for the comparison and the candidate's for tier d; stores manifests | the owner's build server |
@@ -28,12 +28,12 @@ tauten-effects        kernel: kinds, propagate, budgets               (facts)
 tauten-ratchet        kernel: manifest, compare, count                (verdict)
 tauten-rules          kernel: rule definitions, derivation of what is owed, the diagnostics table   (facts, effects, verdict)
 tauten-macros         procedural macros                               (none of the above at run time)
-tauten                the library: constructs, capabilities + models, Kernel/Adapter/run             (macros)
+tauten                the library: constructs, capabilities (real, model, read, write), vocabulary, interpreter, run   (macros)
 tauten-testing        fakes; test units only                          (tauten)
 tauten-reader         the compiler driver; the only crate on compiler internals                      (facts)
 tauten-engines        the Engine trait and the three adapters         (verdict, facts)
 tauten-world          explorer, replay                                (tauten, verdict, engines)
-cargo-tauten          the shell: plan, run, collect, print            (all)
+cargo-tauten          `main`, and the run plan as a kernel            (all)
 ```
 
 The first seven lines contain every function whose error could make a result wrong without an engine noticing, and all of them are kernel crates with the empty budget.
@@ -59,6 +59,7 @@ The first seven lines contain every function whose error could make a result wro
 | parsing of proof summaries from text; scripts that state a verdict | records (part 6) |
 | the hand-written machine library in Lean and product worlds written in it | the composition and the default world are tauten's, in Rust (part 5). Kept only as proof text for carried kernels if decision 1 keeps that prover |
 | the advisory radar and ratcheted advice | replaced by obligations and the count |
+| shells that hold the order of effects; the `WorldDriver` trait | the order of effects is kernel (part 5) |
 
 ## File formats
 

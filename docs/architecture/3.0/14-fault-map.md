@@ -12,7 +12,7 @@ Map: [3.0](../3.0.md). The list is the one of [#403](https://github.com/tauten-d
 | #318 effect through a passed function, trait object, type argument, `Drop`, static initializer | 2 | I | instances; drop calls; `reify`/`indirect`; `static` edges |
 | #276 unknown external crate or function pointer counts as no effect | 2 | I | `unknown` is in no budget |
 | #304 unknown part of a system-call crate, unnamed `std::os` function, unresolved generic call | 2 | I | opaque and uncatalogued is `unknown`; generic calls are resolved per instance |
-| #364 a write through a staged write is an effect of the caller | 2 | I | doors carry their kinds; the total budget |
+| #364 a write through a staged write is an effect of the caller | 2 | I | a write is a request the kernel returns; no product function performs it |
 | #274 every form of indexing that can panic | 1, 2 | I | bounds assertions are rows read from MIR, whatever the source form |
 | #347 `x[..]` is not reported | 1 | I | the compiler emits no assertion for it, so there is no row |
 | #345 `assert!` reported, `debug_assert!` not | 1 | I | assertions are rows of the build that ships; a debug assertion is absent from it. The result names the build mode |

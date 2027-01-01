@@ -20,12 +20,12 @@ This part was not in the draft spine as a part; the spine had "self-check" as a 
 | derivation of what is owed, the rules | `tauten-rules` | empty |
 | construct kernels (pool, stamp) | `tauten-pool-kernel`, in `tauten` | empty |
 | record and fact decoding, the run plan | `tauten-facts`, `tauten-plan` | empty |
-| the library | `tauten` | empty, except the capability module, which is the set of doors |
-| command-line shell and engine adapters | `cargo-tauten` | widened: `fs_read`, `fs_write`, `process`, `env`, `clock`; one relaxation |
+| the library | `tauten` | empty, except the doors and the interpreter, which are the code Rule I permits to perform effects |
+| the command-line program and engine adapters | `cargo-tauten` | empty: the run plan is a kernel that emits requests; `main` makes the capabilities |
 | the reader | `tauten-reader` | relaxation "crate not analysed"; one |
 | procedural macros | `tauten-macros` | not an artifact; its output is checked wherever it is used |
 
-tauten's manifest therefore starts with two relaxations for code, plus what its documents need. The list of relaxation kinds tauten may use is the list every product has; a rule compares.
+tauten's manifest therefore starts with one relaxation for code, the reader, plus what its documents need. The list of relaxation kinds tauten may use is the list every product has; a rule compares.
 
 tauten's world: the repository, which may change during a run; an author who wants green; engines and a compiler that may crash, hang or print anything; the build server. Its invariant: exit status 0 only with a green result for the tree hash taken at the start, equal to the hash at the end, every satisfied obligation backed by a valid record of this run. Its progress claim: with a quiet world, every run ends with a result within a bounded number of steps.
 
