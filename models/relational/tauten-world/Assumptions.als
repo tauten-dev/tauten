@@ -110,10 +110,12 @@ A_tied__without_M3: check { Assume.on = M1 + M2 + RestsSeen + PartSeen + TieCatc
 A_tied__without_RestsSeen: check { Assume.on = M1 + M2 + M3 + PartSeen + TieCatches implies { StrengthTied[S3] } } for 3
 A_tied__without_PartSeen: check { Assume.on = M1 + M2 + M3 + RestsSeen + TieCatches implies { StrengthTied[S3] } } for 3
 A_tied__without_TieCatches: check { Assume.on = M1 + M2 + M3 + RestsSeen + PartSeen implies { StrengthTied[S3] } } for 3
-A_aside__enough: check { Assume.on = M1 + M2 + M3 implies { AsideOwed[S3] } } for 3
-A_aside__without_M1: check { Assume.on = M2 + M3 implies { AsideOwed[S3] } } for 3
-A_aside__without_M2: check { Assume.on = M1 + M3 implies { AsideOwed[S3] } } for 3
-A_aside__without_M3: check { Assume.on = M1 + M2 implies { AsideOwed[S3] } } for 3
+A_aside__enough: check { Assume.on = M1 + M2 + M3 + DependenceSeen + OneProgram implies { AsideOwed[S3] } } for 3
+A_aside__without_M1: check { Assume.on = M2 + M3 + DependenceSeen + OneProgram implies { AsideOwed[S3] } } for 3
+A_aside__without_M2: check { Assume.on = M1 + M3 + DependenceSeen + OneProgram implies { AsideOwed[S3] } } for 3
+A_aside__without_M3: check { Assume.on = M1 + M2 + DependenceSeen + OneProgram implies { AsideOwed[S3] } } for 3
+A_aside__without_DependenceSeen: check { Assume.on = M1 + M2 + M3 + OneProgram implies { AsideOwed[S3] } } for 3
+A_aside__without_OneProgram: check { Assume.on = M1 + M2 + M3 + DependenceSeen implies { AsideOwed[S3] } } for 3
 A_printed__enough: check { Assume.on = M1 + M2 + M3 + PartSeen + TieCatches implies { TiedOrPrinted[S3] } } for 3
 A_printed__without_M1: check { Assume.on = M2 + M3 + PartSeen + TieCatches implies { TiedOrPrinted[S3] } } for 3
 A_printed__without_M2: check { Assume.on = M1 + M3 + PartSeen + TieCatches implies { TiedOrPrinted[S3] } } for 3
@@ -139,10 +141,10 @@ A_listed__without_ForkStored: check { Assume.on = M1 + M3 + StoreKept + NoReleas
 A_listed__without_KindsKnown: check { Assume.on = M1 + M3 + StoreKept + NoReleaseBetween + HistoryKept + HashesDiffer + ForkStored implies { Listed3[Seen3] } } for 3
 A_qualified__enough: check { Assume.on = M3 implies { all e: E3 | some r: Bot & Green | r.on = e.commit and r.tier = TD and r not in Forged } } for 3
 A_qualified__without_M3: check { Assume.on = none implies { all e: E3 | some r: Bot & Green | r.on = e.commit and r.tier = TD and r not in Forged } } for 3
-A_theoremN__enough: check { Assume.on = M1 + HashesDiffer + Stable implies { all r, q: Run | N_f[r, q] implies theoremN[r, q] } } for 3
-A_theoremN__without_M1: check { Assume.on = HashesDiffer + Stable implies { all r, q: Run | N_f[r, q] implies theoremN[r, q] } } for 3
-A_theoremN__without_HashesDiffer: check { Assume.on = M1 + Stable implies { all r, q: Run | N_f[r, q] implies theoremN[r, q] } } for 3
-A_theoremN__without_Stable: check { Assume.on = M1 + HashesDiffer implies { all r, q: Run | N_f[r, q] implies theoremN[r, q] } } for 3
+A_theoremN__enough: check { Assume.on = M1 + HashesDiffer + Stable implies { all r, q: Run | N_g[r, q] implies theoremN[r, q] } } for 3
+A_theoremN__without_M1: check { Assume.on = HashesDiffer + Stable implies { all r, q: Run | N_g[r, q] implies theoremN[r, q] } } for 3
+A_theoremN__without_HashesDiffer: check { Assume.on = M1 + Stable implies { all r, q: Run | N_g[r, q] implies theoremN[r, q] } } for 3
+A_theoremN__without_Stable: check { Assume.on = M1 + HashesDiffer implies { all r, q: Run | N_g[r, q] implies theoremN[r, q] } } for 3
 A_R1__enough: check { Assume.on = M1 + M2 + M3 + HashesDiffer + KindsKnown + PolicyFloor implies { all r: S3 & Green, b: forkBase[r] + releaseBase[r] | no r.jobCount implies { b.claims in r.on.claims and (all s: (b.claims).Fn | b.words[s] = r.on.words[s] and s in established[r]) and r.on.permits in b.permits and r.on.pin = b.pin } } } for 3
 A_R1__without_M1: check { Assume.on = M2 + M3 + HashesDiffer + KindsKnown + PolicyFloor implies { all r: S3 & Green, b: forkBase[r] + releaseBase[r] | no r.jobCount implies { b.claims in r.on.claims and (all s: (b.claims).Fn | b.words[s] = r.on.words[s] and s in established[r]) and r.on.permits in b.permits and r.on.pin = b.pin } } } for 3
 A_R1__without_M2: check { Assume.on = M1 + M3 + HashesDiffer + KindsKnown + PolicyFloor implies { all r: S3 & Green, b: forkBase[r] + releaseBase[r] | no r.jobCount implies { b.claims in r.on.claims and (all s: (b.claims).Fn | b.words[s] = r.on.words[s] and s in established[r]) and r.on.permits in b.permits and r.on.pin = b.pin } } } for 3

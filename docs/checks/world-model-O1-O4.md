@@ -1,59 +1,60 @@
-# Trial check: the world of tauten, O1 to O4 (charter draft, unsigned)
+# Trial check: the world of tauten, O1 to O4 (charter draft, unsigned), and 3.0 as drawn
 
 Objective: O1, O2, O3 and the drafted O4, [charter](../world-charter.md) at `90e01a5`, all `proposed`. A trial of the wording: it informs an answer and is not one.
-Rests on:  no answered row. Every option of D2 to D7 is a parameter (D2 d and D6 d: see Limits); Q1, Q2 as written; M1 to M3, and four assumptions that the charter does not have (below).
-Names:     every entity, actor and assumption of section 1; the verbs `check`, `proofs`, `effects`/`persisted --record`, `proofs extract` as what a run sees and prints; the others not.
-Inputs:    `models/relational/tauten-world/*.als`, SHA-256 and every result in [raw](world-model-O1-O4/); no binary was run.
+Rests on:  no answered row. D2 to D7 are parameters; M1 to M3; and the assumptions named with each result. For 3.0: draft pull request #406 at `7f12dd5`, wiki pages 0, 4 to 12, as they are written, not as they may be repaired.
+Names:     of the charter's section 1, the actors and what they write; one run of a check, its result, the build server, releases, products. Not: Join; Construct beyond markers; the single verbs; real prose, people reading, time.
+Inputs:    `models/relational/tauten-world/*.als`; SHA-256, and the answer of every command, in [raw](world-model-O1-O4/). No binary was run.
 
-Written by:  an implementing agent. Packet: the draft charter without 2b, and inventory A to F, joins, T1, T2, T5. Not blind: the task named nine faults, and sections 1, 2 of `objectives-tested.md` and inventory C3 were seen before the asserts were committed (`2d9263d`).
-Tool:        Alloy 6.2.0 through `alloy-capped`; referee 4. Command: `alloy-capped exec -f -t none -o DIR FILE.als`.
-Bound:       scope 3 for every command (at most 3 commits, runs and releases), because the largest named fault needs 3 commits, 1 run and 2 releases; repeated at scope 4 (572 commands, the assumption grid only in its deciding rows) with the same result for every command. Integers 4 bits.
-**Strength: argued, checked for the worlds listed (up to the bound).** A model of a draft; it says nothing about the shipped tool.
+Written by:  an implementing agent; second version, after an independent critique of the first. Packet: charter, inventory, the architecture, the critique. Not blind.
+Tool:        Alloy 6.2.0 through `alloy-capped`, its default solver; referee 4. Command: `alloy-capped exec -f -t none -o DIR FILE.als`.
+Bound:       @BOUND@
+**Strength: argued, checked for the worlds listed (up to the bound).** A model of two drafts; it says nothing about the shipped tool.
+
 ## What the check says
-A commit holds what a repository holds, truth and hand-kept files apart. A run sees observations only and prints a result. The objectives speak about the truth, the tools are written over observations, and only the assumptions join the two. The mode of the pinned version says which tool ran: as inventoried, as proposed, or any tool. The cheapest-green agent may write any commit and any history.
-Alloy hazards: no `lone sig` extends anything here ([#353](https://github.com/tauten-dev/tauten/issues/353)); instances were read from XML only ([#352](https://github.com/tauten-dev/tauten/issues/352)).
-Reused from `models/relational/`: nothing but the place. `TautenVerifier.als` models the analyzer's effects and rings, has no commits, actors, runs or releases, and states its own results as data; that directory has no README.
+Under the charter's own M1 to M3, **no** objective O1 to O3 is free of a counterexample, for any option, and the recommended options are no exception. With the assumptions named in [options.md](world-model-O1-O4/options.md) none was found for the recommended options; each assumption named there is needed.
+3.0 settles most of the open rows and closes the lowered pin. As it is written it also has greens that say less than they seem to. The next section is the finding.
+
+## Where the architecture and the model disagree
+Each told as a story, with its run, in [disagreements.md](world-model-O1-O4/disagreements.md). By weight:
+1. **A red result is forgotten.** At tier d the sampler draws fresh inputs and nothing keeps a refutation: qualify the same commit again until it is green. Count 0.
+2. **A refuted law can be taken out on the branch**; neither base of the count ever had it. Count 0.
+3. **The verdict comes from the tool the candidate pins.** Another tool's green is a green with one line about the pin.
+4. **Both bases lean on what no page lists**: that the repository shows where the branch began, that that commit was qualified, and that no release came between the run and the tag.
+5. **A check emptied of its content, and a proof that became a sample, are not entries.** Count 0. The first holds for tauten's own entry tests too.
+6. **Sentences false as worded**: V2 and V3 contradict each other where nothing is owed; the six laws do not say which function the verdict is; Theorem N misses seven ways; Theorem S, Q2, Principle N and R1's sentence on assumptions.
+7. **The stages**: agreement on tauten's own source refuses nothing that the two greens do not, and no agreement sees a kind of claim that was dropped.
+8. **#372** is closed for decisions only.
+
+## 3.0 against each objective and fault
+"M": under M1 to M3 only. "All": under every assumption except that no world can be tied. "silent": a green that does not say so exists.
+
+| Asked of the server's results | M | All |
+|---|---|---|
+| O1 green, as worded / for what is owed | fails | fails (functions that owe no law) / none found |
+| O1 strength, wide / the statement is true, on texts that agree | fails | fails (an empty law) / none found |
+| O1 left out is printed, as worded / for what is owed | fails | fails (functions that owe no law) / none found |
+| O2 verdict, as worded / tied or printed | fails | fails (untied, counted) / none found |
+| O3 in a run and at a release | fails | fails for a check's content, a reached strength, a dropped fix / none found for the other six kinds |
+| every release on a green tier-d run of its commit | none found | none found |
+| V1, V3 to V6 (no assumption) | | none found; V2, Q1 fail |
+| Theorem N / R1 without its words on assumptions | | fails / none found |
+| a wrong tauten is released, all stage checks on | | yes, also after a right one |
+
+@FAULTS@
+
 ## Referee
-clauses 138; dead 59 mechanism, inert 1; asserts 6; core sizes 15, 11, 7, 15, 4, 6; clauses whose deletion breaks the assert 17, 15, 9, 17, 9, 11; 540 runs, 0 inconclusive; exit 1
-flags: `Green_Honest: core-partly-restates-assert: 1 of 15 clauses`; `Aside_Printed: core-partly-restates-assert: 1 of 7 clauses`; 60 dead or inert clauses, 4 unused predicates and 1 run-only, listed in [referee.md](world-model-O1-O4/referee.md)
-Dead are all limits on the actors, the history, the owner and the inventoried tool, and a few clauses of the proposed tool that repeat another or serve an option not checked there: no assert leans on an actor being held back. The unused predicates are used by the other files. No allow file.
-## Options (table, needs and interactions: [options.md](world-model-O1-O4/options.md))
-- As inventoried, every option of every row has a counterexample. As proposed, green was reachable for every option of D2 to D6.
-- As proposed, under M1 to M3 and DependenceSeen: none found for O1 with D2 a to c and D3 b, and O2 with D4 a to c. Counterexamples: **D3 a** (the agent writes the file); **D3 c** (an adopter's own runner names another commit); **D5 a, b and c** (the agent rewrites the history, and the branch point is gone; for c its half "since the last release" has none where the Buildbot runs every run); **D6 d** (a harmless deletion is counted).
-- No green with the recommended options: a product that lists or marks no kernel function; one whose statements all rest on hand-written worlds; one with a single listed function of that sort; a verdict that reads a world (D2 b or c with D4 c). With D7 b: work that does not fit the number.
-- Redundant: O1 on strength in the wide reading, given its narrow reading and O2. No whole objective follows from the others.
-- Wording this suggests, as proposals: [wording.md](world-model-O1-O4/wording.md).
+@REFEREE@
 
-## The motivating faults
-"2.x": a green and silent run exists with the tool as inventoried. "Proposed": the same with the recommended options, wide, all assumptions. "Excluded by": no tool that meets the objective with that option can be green and silent. N, W: reading; O: D6 counts only the kinds its option names; S: also those in O3's sentence.
-| Fault | 2.x | Proposed | Excluded by |
-|---|---|---|---|
-| zero claims (#334) | yes | none | O1 with D2 b, c; D3 b (W). Not D2 a |
-| claimed, no theorem depends on it (#372) | yes | none | W only: O1 with D2 b, c; O1 strength; O2 with D4 b, c. As found, behind a hand-written world: also O2 with D4 c (N), until a world can be tied (Q4) |
-| always refuses (#373) | yes | none | O1 with D2 c only |
-| lock recorded again (#376) | yes | none | O3, any D6, in S. **In O by no option** |
-| drifted list | yes | none | O2 with D4 b, c |
-| check cut: in a product / in tauten (#301) | yes | none | O3 with D6 b, c / D6 c only; counted as "changed" |
-| removed marker | yes | none | O3 in S; O1 with D3 b (W). **In O by no option** |
-| lowered pin | yes | **yes** | **nothing** |
-| untested fix dropped | yes | **yes** | **nothing** |
-| added: lock recorded in an earlier branch, silent at the release | yes | none | O3 with D5 c (S). Not D5 a, b |
+## Limits (`run Limit_*`, `Limit3_*` in `Interactions.als`, all found)
+The charter: met by a tool that is never green; a listed claim may fail in a green run; a meant decision no type shows; a tie that is only declared; a loosening taken back between releases; drifted lists no longer read; more is counted than is loosened. 3.0: a law that restates nothing is proved; a function that owes nothing is not named; local runs count nothing; the first release is listed once.
+Not expressible here: time and cost (O4 is a number of statements); whether a law is a good one; whether people read a count; mutants that are all equivalent, and observations coarser than identity; the coverage of a sample; durability and power loss; the compiler, catalog and effects (T1, T3 to T5, T7, T9, T10, T13, T14); D2 d, D6 d as a tool; products without Rust. #407 is said in `Steps.als`: under the six rules a move falls between a decision and its effect, in one step it cannot.
+Identity is a model's: a renamed function or statement is another one.
 
-## Limits (what the design allows; all `run Limit_*` in `Interactions.als`, found)
-| Limit | Bears on |
-|---|---|
-| a listed claim fails, the function has another one, the run is green (the failure is printed) | D2 b, c |
-| a function meant as a decision, with no refusing value in its type, always gives one answer | D2 c |
-| a check declared as a tie passes although the two have parted | D4: a tie must be seen to fail once |
-| a loosening made and taken back between two releases is in no list; a first release has no base and does not say so | D5 c |
-| two changes look alike, one is weaker; harmless changes are counted; everything is counted and the run is green | D6, D5 |
-| a release rests on a run of another commit when the runner is the adopter's own, with a record too | D3, M3, seam 1 |
-| tauten checked by the tool built from the commit under test counts nothing; by the released one, none found | D6 c |
-
-Not expressible here: time, memory and real cost (O4 is a count of statements); whether a theorem says enough; whether people read a count; likeness of two texts; adopters' moves between versions; bugs in the rules themselves; D2 d; D1's products without Rust.
 ## Counterexamples
-All are against the objective's or the option's wording, status `not yet run`: no tool as proposed exists. The 2.x rows repeat what #334, #372, #373 and #376 record; they were not replayed here.
+All are against a wording or a page; status `not yet run`: no such tool exists. The 2.x rows repeat what the issues record; not replayed here.
+
 ## Changes after the first run
-None was seen by the owner. (1) M2 also covers a world made by a translator. (2) The two O3 asserts got EveryRunOnBot and HistoryKept, after M1 to M3 gave counterexamples; those stay in `Options.als`. (3) "Zero checked" in D2 b counts statements about a listed function, not any statement. (4) After #301 and #372 were read: DependenceSeen split from M2; the fault "behind a world" added. (5) A command with contradicting premises (D6 d) was empty and was rewritten. Solves: 1275 at scope 3, 572 at scope 4, 540 by the referee; none timed out, was killed by the cap or ended in error (three syntax errors came before the first solve). One early run of the assumption file was stopped by hand because the model had changed, and was run again in full, beside one other run.
-## Compared with the held-back failures: for the reviewer. The task named the nine faults, so finding them is weak evidence.
+@CHANGES@
+
+## Compared with the held-back failures: for the reviewer. The tasks named the faults and many of the critique's findings.
 ## Status proposed for the charter: none. The objectives stay `proposed`.

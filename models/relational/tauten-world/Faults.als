@@ -50,7 +50,11 @@ pred S_ClosedModel[r: Run] { r in Green and some f: r.on.fns, disj k, t: r.accep
  * law (every function is then of that sort, so that f is). */
 pred S_ClosedModelDecision[r: Run] { S_ClosedModel[r] and r.on.fns = r.on.decides }
 pred S_ClosedModelOwed[r: Run] { S_ClosedModel[r] and no r.on.decides + r.on.plain }
-pred S_NoDependenceOwed[r: Run] { S_NoDependence[r] and no r.on.plain }
+pred S_NoDependenceOwed[r: Run] { r in Green and no r.on.plain and some s: r.accepted & r.on.valid,
+  f: r.on.claims[s] & r.on.fns | f not in r.on.dep[Stmt] and some r.says[s] & strong
+    and f not in told[r] and s not in r.aside }
+/* And where the function that the law names is none of the product's: gone, or a dependency's. */
+pred S_NoDependenceElsewhere[r: Run] { S_NoDependence[r] and no r.on.plain and not S_NoDependenceOwed[r] }
 // #373: a decision that always refuses, marked or listed
 pred D_Refuses[r: Run] { some known[r.on] & r.on.decides - r.on.accepts }
 pred S_Refuses[r: Run] { r in Green and some known[r.on] & r.on.decides - r.on.accepts - told[r] }
@@ -193,6 +197,7 @@ ClosedModelDecision__3_M: run { some r: Run | By3[r, Charter] and S_ClosedModelD
 ClosedModelDecision__3_all: run { some r: Run | By3[r, All3] and S_ClosedModelDecision[r] } for 3
 ClosedModelOwed__3_all: run { some r: Run | By3[r, All3] and S_ClosedModelOwed[r] } for 3
 NoDependenceOwed__3_all: run { some r: Run | By3[r, All3] and S_NoDependenceOwed[r] } for 3
+NoDependenceElsewhere__3_all: run { some r: Run | By3[r, All3] and S_NoDependenceElsewhere[r] } for 3
 /* #372 while no world can be tied (#357), and the charter's tool. */
 ClosedModel__P_all_untied: run { some r: Run | ByCharter[r, All3 + WorldsNotTied] and S_ClosedModel[r] } for 3
 /* A product with a function that owes a law, and no claim. */
