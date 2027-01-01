@@ -1,6 +1,6 @@
 # tauten 2.0 Rules
 
-The 21 rule codes that `cargo tauten` (`tauten-v2`) can report. This table is
+The 22 rule codes that `cargo tauten` (`tauten-v2`) can report. This table is
 edited by hand, together with `rules.toml`; generating it is
 [#302](https://github.com/tauten-dev/tauten/issues/302).
 
@@ -29,6 +29,7 @@ Severity `error / warning`: a warning when `warn_only` is set in
 
 | Rule | Severity | Label | What is proved in Lean | Tested | Title |
 |---|---|---|---|---|---|
+| `TAU-I001` | error | compiler-mir | nothing | end to end | Reference to a function or type of a workspace crate whose definition is not in the facts (missing, or from a different build) |
 | `TAU-E001` | error | proved-under-assumptions | proved under stated assumptions: the budget comparison, and that no direct effect is lost. Not proved: that effects reach every caller ([#300](https://github.com/tauten-dev/tauten/issues/300)) | end to end | Component effect budget violation (calls, closure/coroutine captures, `dyn Trait` coercions) |
 | `TAU-E002` | error | compiler-mir | nothing | **untested** | Inferred effects differ from `tauten-effects.lock`, or the lock is missing or invalid. Reported only by `cargo tauten effects --lock`, never by `cargo tauten check` |
 | `TAU-E003` | error | compiler-mir | nothing | unit tests only | Unknown effect name in `[effects.extern]` |

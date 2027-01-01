@@ -10,7 +10,9 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
 use tauten_analyzer_kernel::{Edge, budget_clean, propagate, violations};
-use tauten_facts::{CallKind, CrateFacts, ItemFacts, UnsafeKind, transitive_adt_graph};
+use tauten_facts::{
+    CallKind, CrateFacts, DefKey, DefRef, ItemFacts, UnsafeKind, transitive_adt_graph,
+};
 
 use crate::config::{ComponentConfig, ExternEffectRule, V2Config, match_callee_pattern};
 use crate::{ClaimBasis, Diagnostic, Severity};
@@ -734,8 +736,7 @@ fn classify_trait_impl_callee(self_ty: &str, trait_path: &str, method: &str) -> 
     let is_file_self = self_ty == "std::fs::File"
         || self_ty.ends_with("::fs::File")
         || self_ty.ends_with("::fs::file::File");
-    let is_read_stream_self =
-        self_ty == "tauten::cap::ReadStream" || self_ty.ends_with("::ReadStream");
+    let is_read_stream_self = self_ty == "tauten::cap::ReadStream";
     let is_net_self = (self_ty.starts_with("std::net::") && !is_pure_net_value_type(self_ty))
         || self_ty.starts_with("tokio::net::")
         || (self_ty.starts_with("std::os::unix::net::") && !is_pure_std_os_net_value_type(self_ty));
@@ -846,6 +847,14 @@ pub fn is_ambient_rng_callee(callee: &str) -> bool {
     false
 }
 
+/// The part of a path below tauten's capability modules. The driver roots every
+/// reference to a tauten definition at `tauten`, however it is imported, so no
+/// other type is taken for a capability because of its name.
+fn tauten_cap_path(path: &str) -> Option<&str> {
+    path.strip_prefix("tauten::cap::")
+        .or_else(|| path.strip_prefix("tauten::dir_fd::"))
+}
+
 /// Fine-grained method classification for `tauten::cap::*` (`#264`, `#259`, `#260`):
 /// - Pure zero-syscall constructors (`Subprocess::{any, allow}`, `WallClock::system`,
 ///   `MonotonicClock::system`, `HttpEndpoint::new`, `Entropy::system`, `Identity::system`)
@@ -855,39 +864,7 @@ pub fn is_ambient_rng_callee(callee: &str) -> bool {
 ///   enforces where minters may be called).
 /// - Syscall-performing constructors and capability usage methods return their exact effect bits.
 fn classify_tauten_cap_callee(callee: &str) -> Option<u32> {
-    let (ty, method) = if let Some(rest) = callee
-        .strip_prefix("tauten::cap::")
-        .or_else(|| callee.strip_prefix("tauten::dir_fd::"))
-    {
-        rest.rsplit_once("::")?
-    } else {
-        // Also support re-exported or short paths like `::Subprocess::command`.
-        let (prefix, method) = callee.rsplit_once("::")?;
-        let ty = prefix.rsplit("::").next()?;
-        if !matches!(
-            ty,
-            "ReadDir"
-                | "ReadDirFd"
-                | "WriteDir"
-                | "WriteDirFd"
-                | "EntryName"
-                | "DirStat"
-                | "DirFdError"
-                | "OpenBeneathFlags"
-                | "StagedWrite"
-                | "ReadStream"
-                | "HttpEndpoint"
-                | "WallClock"
-                | "MonotonicClock"
-                | "Subprocess"
-                | "Entropy"
-                | "Environment"
-                | "Identity"
-        ) {
-            return None;
-        }
-        (ty, method)
-    };
+    let (ty, method) = tauten_cap_path(callee)?.rsplit_once("::")?;
 
     match ty {
         "EntryName" | "DirFdError" | "OpenBeneathFlags" => Some(0),
@@ -1120,22 +1097,25 @@ pub fn classify_callee_with_config(
 /// closure/coroutine capture tracking `Sovel A55/A68` and `dyn Trait` coercions).
 pub fn classify_capability_adt(adt_path: &str) -> u32 {
     let mut mask = 0u32;
-    if adt_path.ends_with("::ReadDir")
-        || adt_path.ends_with("::ReadDirFd")
-        || adt_path == "std::fs::ReadDir"
-        || adt_path.ends_with("::ReadStream")
-    {
+    match tauten_cap_path(adt_path) {
+        Some("ReadDir" | "ReadDirFd" | "ReadStream") => mask |= EFF_FS_READ,
+        Some("WriteDir" | "WriteDirFd") => mask |= EFF_FS_WRITE | EFF_FS_READ,
+        Some("HttpEndpoint") => mask |= EFF_NET,
+        Some("WallClock" | "MonotonicClock") => mask |= EFF_CLOCK,
+        Some("Subprocess") => mask |= EFF_PROCESS,
+        Some("Entropy" | "Identity") => mask |= EFF_ENV,
+        _ => {}
+    }
+    if matches!(
+        adt_path,
+        "std::fs::ReadDir" | "tokio::fs::ReadDir" | "tokio::fs::read_dir::ReadDir"
+    ) {
         mask |= EFF_FS_READ;
     }
-    if adt_path.ends_with("::WriteDir")
-        || adt_path.ends_with("::WriteDirFd")
-        || adt_path == "std::fs::File"
-        || adt_path == "tokio::fs::File"
-    {
+    if adt_path == "std::fs::File" || adt_path == "tokio::fs::File" {
         mask |= EFF_FS_WRITE | EFF_FS_READ;
     }
-    if adt_path.ends_with("::HttpEndpoint")
-        || adt_path.starts_with("std::net::Tcp")
+    if adt_path.starts_with("std::net::Tcp")
         || adt_path.starts_with("std::net::Udp")
         || adt_path.starts_with("tokio::net::Tcp")
         || adt_path.starts_with("tokio::net::Udp")
@@ -1144,17 +1124,8 @@ pub fn classify_capability_adt(adt_path: &str) -> u32 {
     {
         mask |= EFF_NET;
     }
-    if adt_path.ends_with("::WallClock") || adt_path.ends_with("::MonotonicClock") {
-        mask |= EFF_CLOCK;
-    }
-    if adt_path.ends_with("::Subprocess")
-        || adt_path == "std::process::Command"
-        || adt_path == "tokio::process::Command"
-    {
+    if adt_path == "std::process::Command" || adt_path == "tokio::process::Command" {
         mask |= EFF_PROCESS;
-    }
-    if adt_path.ends_with("::Entropy") || adt_path.ends_with("::Identity") {
-        mask |= EFF_ENV;
     }
     // Note: `tauten::cap::Environment` is intentionally 0 (immutable in-memory
     // snapshot with no syscall authority, so pure components may capture `&Environment`
@@ -1164,17 +1135,15 @@ pub fn classify_capability_adt(adt_path: &str) -> u32 {
 
 /// Compute transitive capability bits carried by any ADT path using the
 /// workspace `transitive_adt_graph`.
-fn adt_capability_mask(
-    adt_paths: &[String],
-    adt_closure: &BTreeMap<String, BTreeSet<String>>,
-) -> u32 {
+fn adt_capability_mask(defs: &[DefRef], adt_closure: &BTreeMap<DefKey, BTreeSet<&DefRef>>) -> u32 {
     let mut mask = 0u32;
-    for p in adt_paths {
-        mask |= classify_capability_adt(p);
-        if let Some(reach) = adt_closure.get(p) {
-            for r in reach {
-                mask |= classify_capability_adt(r);
-            }
+    for d in defs {
+        let reach = adt_closure.get(&d.key).into_iter().flatten().copied();
+        for path in std::iter::once(d)
+            .chain(reach)
+            .flat_map(DefRef::catalog_paths)
+        {
+            mask |= classify_capability_adt(path);
         }
     }
     mask
@@ -1221,24 +1190,25 @@ pub fn analyze_effects(
     let adt_closure = transitive_adt_graph(crates);
 
     // 1. Collect all non-test workspace items into a deterministic indexed table.
-    let mut all_items: Vec<(&str, &ItemFacts)> = Vec::new();
+    let mut all_items: Vec<(&CrateFacts, &ItemFacts)> = Vec::new();
     for c in crates {
         for item in &c.items {
             if !item.is_test {
-                all_items.push((c.crate_name.as_str(), item));
+                all_items.push((c, item));
             }
         }
     }
     all_items.sort_by(|a, b| a.1.def_path.cmp(&b.1.def_path));
 
-    let mut id_by_path: BTreeMap<String, usize> = BTreeMap::new();
+    // Nodes are joined by structural identity. Two nodes may have the same path
+    // (a library and a binary of the same name): paths here are for messages.
+    let mut id_by_key: BTreeMap<DefKey, usize> = BTreeMap::new();
     let mut node_names: Vec<String> = Vec::with_capacity(all_items.len());
     for (_, item) in &all_items {
-        if !id_by_path.contains_key(&item.def_path) {
-            let idx = node_names.len();
-            id_by_path.insert(item.def_path.clone(), idx);
+        id_by_key.entry(item.def_key).or_insert_with(|| {
             node_names.push(item.def_path.clone());
-        }
+            node_names.len() - 1
+        });
     }
 
     // Compute each workspace crate's transitive dependency closure so `dyn::<Trait>`
@@ -1262,11 +1232,9 @@ pub fn analyze_effects(
         for adt in &c.adts {
             for v in &adt.variants {
                 for f in &v.fields {
-                    for p in &f.ty.adt_paths {
-                        if let Some((head, _)) = p.split_once("::")
-                            && workspace_crates.contains(head)
-                        {
-                            deps.insert(head);
+                    for d in &f.ty.defs {
+                        if workspace_crates.contains(d.crate_name.as_str()) {
+                            deps.insert(d.crate_name.as_str());
                         }
                     }
                 }
@@ -1299,38 +1267,19 @@ pub fn analyze_effects(
     // Each coercing crate writes into its own `(coercer_crate, trait)` node; callers
     // performing real `dyn Trait` dispatch in `caller_crate` connect ONLY to
     // `(coercer_crate, trait)` nodes where `coercer_crate ∈ dep_closure[caller_crate]`.
-    let mut dyn_nodes: BTreeMap<(String, String), usize> = BTreeMap::new();
-    let mut dyn_crates_by_trait: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let ensure_dyn_node = |coercer_crate: &str,
-                           trait_path: &str,
-                           dyn_nodes: &mut BTreeMap<(String, String), usize>,
-                           dyn_crates_by_trait: &mut BTreeMap<String, BTreeSet<String>>,
-                           node_names: &mut Vec<String>|
-     -> usize {
-        let key = (coercer_crate.to_owned(), trait_path.to_owned());
-        if let Some(&idx) = dyn_nodes.get(&key) {
-            idx
-        } else {
-            let idx = node_names.len();
-            dyn_nodes.insert(key, idx);
-            dyn_crates_by_trait
-                .entry(trait_path.to_owned())
-                .or_default()
-                .insert(coercer_crate.to_owned());
-            node_names.push(format!("dyn::{coercer_crate}::{trait_path}"));
-            idx
-        }
-    };
-
-    for (crate_name, item) in &all_items {
+    let mut dyn_nodes: BTreeMap<(&str, DefKey), usize> = BTreeMap::new();
+    let mut dyn_crates_by_trait: BTreeMap<DefKey, BTreeSet<&str>> = BTreeMap::new();
+    for (c, item) in &all_items {
         for dc in &item.dyn_coercions {
-            ensure_dyn_node(
-                crate_name,
-                &dc.target_trait,
-                &mut dyn_nodes,
-                &mut dyn_crates_by_trait,
-                &mut node_names,
-            );
+            let (coercer, target) = (c.crate_name.as_str(), &dc.target_trait);
+            dyn_nodes.entry((coercer, target.key)).or_insert_with(|| {
+                dyn_crates_by_trait
+                    .entry(target.key)
+                    .or_default()
+                    .insert(coercer);
+                node_names.push(format!("dyn::{coercer}::{}", target.path));
+                node_names.len() - 1
+            });
         }
     }
 
@@ -1373,10 +1322,9 @@ pub fn analyze_effects(
     let mut unmodeled_ext_sets: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
 
     // 2. Populate direct effects and call/capture/dyn edges.
-    for (crate_name, item) in &all_items {
-        let Some(&idx) = id_by_path.get(&item.def_path) else {
-            continue;
-        };
+    for (c, item) in &all_items {
+        let crate_name = c.crate_name.as_str();
+        let idx = id_by_key[&item.def_key];
         let pure_comp = config.match_component(&item.module_path).and_then(|c| {
             config
                 .components
@@ -1399,8 +1347,14 @@ pub fn analyze_effects(
 
         // Direct effects & call graph edges.
         for call in &item.calls {
-            let (bits, matched_extern) =
-                classify_callee_with_config(&call.callee, call.kind, call.is_unsafe, config);
+            let (mut bits, mut matched_extern) = (0, false);
+            for path in call.catalog_paths() {
+                if !matched_extern {
+                    let (b, m) =
+                        classify_callee_with_config(path, call.kind, call.is_unsafe, config);
+                    (bits, matched_extern) = (bits | b, m);
+                }
+            }
             direct[idx] |= bits;
             if let Some(comp_name) = pure_comp
                 && bits == 0
@@ -1419,7 +1373,7 @@ pub fn analyze_effects(
                     .or_default()
                     .insert(call.callee_crate.clone());
             }
-            if let Some(&callee_idx) = id_by_path.get(&call.callee) {
+            if let Some(&callee_idx) = call.callee_key.and_then(|key| id_by_key.get(&key)) {
                 add_edge(idx, callee_idx);
             }
             // Only connect ACTUAL dynamic dispatch (`dyn Trait` receiver, not
@@ -1427,16 +1381,13 @@ pub fn analyze_effects(
             // in crates reachable from this crate's dependency closure (#226, #234).
             if call.kind == CallKind::TraitMethod
                 && call.is_dyn_dispatch
-                && let Some((trait_prefix, _)) = call.callee.rsplit_once("::")
-                && let Some(coercing_crates) = dyn_crates_by_trait.get(trait_prefix)
+                && let Some(trait_key) = call.trait_key
+                && let Some(coercing_crates) = dyn_crates_by_trait.get(&trait_key)
             {
                 let allowed = dep_closure.get(crate_name);
-                for coercer in coercing_crates {
-                    if allowed.is_some_and(|s| s.contains(coercer.as_str()))
-                        && let Some(&dyn_idx) =
-                            dyn_nodes.get(&(coercer.clone(), trait_prefix.to_owned()))
-                    {
-                        add_edge(idx, dyn_idx);
+                for &coercer in coercing_crates {
+                    if allowed.is_some_and(|s| s.contains(coercer)) {
+                        add_edge(idx, dyn_nodes[&(coercer, trait_key)]);
                     }
                 }
             }
@@ -1444,10 +1395,10 @@ pub fn analyze_effects(
 
         // Closure / coroutine capture tracking (Sovel A55/A68).
         for cap in &item.captures {
-            let cap_bits = adt_capability_mask(&cap.ty.adt_paths, &adt_closure);
+            let cap_bits = adt_capability_mask(&cap.ty.defs, &adt_closure);
             direct[idx] |= cap_bits;
             // Enclosing parent that constructs this closure inherits its effects.
-            if let Some(&parent_idx) = id_by_path.get(&cap.parent_def_path) {
+            if let Some(&parent_idx) = id_by_key.get(&cap.parent_key) {
                 add_edge(parent_idx, idx);
             }
         }
@@ -1458,13 +1409,13 @@ pub fn analyze_effects(
         // Formatting traits (`Debug`, `Display`, etc.) only format metadata — do NOT
         // attribute an ADT's I/O capabilities to `format!("{x:?}")` (#234).
         for dc in &item.dyn_coercions {
-            let dyn_idx = dyn_nodes[&((*crate_name).to_owned(), dc.target_trait.clone())];
-            if !is_formatting_trait(&dc.target_trait) {
-                let cap_bits = adt_capability_mask(&dc.source_ty.adt_paths, &adt_closure);
+            let dyn_idx = dyn_nodes[&(crate_name, dc.target_trait.key)];
+            if !is_formatting_trait(&dc.target_trait.path) {
+                let cap_bits = adt_capability_mask(&dc.source_ty.defs, &adt_closure);
                 direct[dyn_idx] |= cap_bits;
             }
-            for src_path in &dc.source_ty.adt_paths {
-                if let Some(&src_idx) = id_by_path.get(src_path) {
+            for src in &dc.source_ty.defs {
+                if let Some(&src_idx) = id_by_key.get(&src.key) {
                     add_edge(dyn_idx, src_idx);
                     add_edge(idx, src_idx);
                 }
@@ -1481,7 +1432,7 @@ pub fn analyze_effects(
     let mut comp_by_idx: Vec<Option<String>> = vec![None; n];
     let mut pure_by_idx: Vec<bool> = vec![false; n];
     for (_, item) in &all_items {
-        let idx = id_by_path[&item.def_path];
+        let idx = id_by_key[&item.def_key];
         if let Some(comp_name) = config.match_component(&item.module_path) {
             comp_by_idx[idx] = Some(comp_name.to_owned());
             if let Some(comp_cfg) = config.components.get(comp_name) {
@@ -1505,25 +1456,29 @@ pub fn analyze_effects(
 
     let mut by_component_masks: BTreeMap<String, u32> = BTreeMap::new();
     let mut by_crate_masks: BTreeMap<String, u32> = BTreeMap::new();
-    let mut item_effects: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut item_masks: BTreeMap<String, u32> = BTreeMap::new();
     let mut direct_masks: BTreeMap<String, u32> = BTreeMap::new();
 
-    for (crate_name, item) in &all_items {
-        let idx = id_by_path[&item.def_path];
+    // A variant compiles the same source as a reported unit: its violations are
+    // reported only where they differ (code under another feature set).
+    let mut reported_violations: BTreeSet<(&str, u32)> = BTreeSet::new();
+    let (main, variants): (Vec<_>, Vec<_>) = all_items.iter().partition(|(c, _)| !c.is_variant);
+    for (c, item) in main.into_iter().chain(variants) {
+        let idx = id_by_key[&item.def_key];
         let p = propagated[idx];
         let d = direct[idx];
-        item_masks.insert(item.def_path.clone(), p);
-        direct_masks.insert(item.def_path.clone(), d);
-        *by_crate_masks.entry((*crate_name).to_owned()).or_default() |= p;
-        if p != 0 {
-            item_effects.insert(item.def_path.clone(), mask_to_names(p));
-        }
+        *item_masks.entry(item.def_path.clone()).or_default() |= p;
+        *direct_masks.entry(item.def_path.clone()).or_default() |= d;
+        *by_crate_masks.entry(c.crate_name.clone()).or_default() |= p;
         if let Some(comp_name) = &comp_by_idx[idx] {
             *by_component_masks.entry(comp_name.clone()).or_default() |= p;
         }
         let forbidden = viol[idx];
-        if forbidden != 0 {
+        let is_new = forbidden != 0 && {
+            let first = reported_violations.insert((item.def_path.as_str(), forbidden));
+            first || !c.is_variant
+        };
+        if is_new {
             let forbidden_names = mask_to_names(forbidden).join(", ");
             let allowed_names = {
                 let names = mask_to_names(budgets[idx]);
@@ -1556,6 +1511,11 @@ pub fn analyze_effects(
         }
     }
 
+    let item_effects: BTreeMap<String, Vec<String>> = item_masks
+        .iter()
+        .filter(|&(_, &m)| m != 0)
+        .map(|(path, &m)| (path.clone(), mask_to_names(m)))
+        .collect();
     let by_component = by_component_masks
         .into_iter()
         .map(|(k, m)| (k, mask_to_names(m)))

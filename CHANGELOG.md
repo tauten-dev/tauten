@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+Calls and types are followed between workspace crates however they are imported (#298):
+
+- A function or type used through a re-export was not matched with its definition,
+  so its effects, `#[must_finish]`, `#[non_suspendable]` and persisted shape were
+  silently ignored, and so was the dependency on its component. Definitions and
+  references are now joined by rustc's `DefPathHash`. **`check` can report
+  violations that were already there.**
+- New error `TAU-I001`: a reference to a function or type of a workspace crate whose
+  definition is not in the facts. Subcommands that report, lock or ratchet refuse
+  to run on such facts.
+- An effect of an external function is found when a workspace crate re-exports the
+  function or its crate (`store::tokio::fs::write()`).
+- Facts of targets and features outside the current run are ignored. A deleted
+  integration test no longer leaves facts behind that `check` reads.
+- A type counts as a tauten capability only if `tauten` defines it, no longer
+  because its name ends in `ReadDir`, `Subprocess` and so on.
+- Facts format 4. Facts of an older version are refused: delete the tauten target
+  directory (`target/tauten-v2` by default) after upgrading.
+
 ## 2.11.1 — 2026-12-31
 
 Allow non-direct transitive external packages re-exported through a permitted workspace crate in partitioned `external_deps` checks (Closes #272):

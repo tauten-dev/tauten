@@ -15,6 +15,7 @@ pub mod advise;
 pub mod config;
 pub mod deps;
 pub mod effects;
+pub mod identity;
 pub mod modules;
 pub mod persisted;
 pub mod protocol;
@@ -127,7 +128,7 @@ pub fn analyze_workspace(
     config: &V2Config,
     repo_root: Option<&Path>,
 ) -> AnalysisReport {
-    let mut diagnostics = Vec::new();
+    let mut diagnostics = identity::unresolved_references(crates, repo_root);
 
     let (effects_report, eff_diags) = effects::analyze_effects(crates, config);
     diagnostics.extend(eff_diags);
@@ -135,7 +136,10 @@ pub fn analyze_workspace(
     let (audit_report, proto_diags) = protocol::analyze_protocol(crates, config, &effects_report);
     diagnostics.extend(proto_diags);
 
-    let (startup_report, startup_diags) = startup::analyze_startup(crates, config, repo_root);
+    // These rules look at one crate at a time and need no variants.
+    let reported = tauten_facts::reported(crates);
+
+    let (startup_report, startup_diags) = startup::analyze_startup(reported, config, repo_root);
     diagnostics.extend(startup_diags);
 
     let (persisted_report, pers_diags) = persisted::analyze_persisted(crates, config, repo_root);
@@ -144,10 +148,11 @@ pub fn analyze_workspace(
     let (modules_report, mod_diags) = modules::analyze_modules(crates, config, repo_root);
     diagnostics.extend(mod_diags);
 
-    let (deps_report, deps_diags) = deps::analyze_deps(crates, config, repo_root);
+    let (deps_report, deps_diags) = deps::analyze_deps(reported, config, repo_root);
     diagnostics.extend(deps_diags);
 
-    let (structure_report, struct_diags) = structure::analyze_structure(crates, config, repo_root);
+    let (structure_report, struct_diags) =
+        structure::analyze_structure(reported, config, repo_root);
     diagnostics.extend(struct_diags);
 
     diagnostics.sort_by(|a, b| {
@@ -185,13 +190,14 @@ pub fn analyze_workspace(
 mod tests {
     use super::*;
     use tauten_facts::{
-        AdtFacts, AdtKind, AwaitLiveFact, CallEdge, CallKind, CaptureFact, CaptureKind, DropFact,
-        DynCoercionFact, FORMAT_VERSION, FieldFacts, ItemFacts, ItemKind, SignatureFacts, TypeRef,
-        VariantFacts,
+        AdtFacts, AdtKind, AwaitLiveFact, CallEdge, CallKind, CaptureFact, CaptureKind, CrateId,
+        DefKey, DefRef, DropFact, DynCoercionFact, FORMAT_VERSION, FieldFacts, ItemFacts, ItemKind,
+        SignatureFacts, TypeRef, VariantFacts,
     };
 
     fn empty_item(def_path: &str, module_path: &str) -> ItemFacts {
         ItemFacts {
+            def_key: DefKey::synthetic(def_path),
             def_path: def_path.into(),
             module_path: module_path.into(),
             kind: ItemKind::Fn,
@@ -230,20 +236,21 @@ mod tests {
         pure_fn.dyn_coercions.push(DynCoercionFact {
             source_ty: TypeRef {
                 display: "{closure@src/lib.rs:5:9}".into(),
-                adt_paths: vec!["app::domain::compute::{closure#0}".into()],
+                defs: vec![DefRef::synthetic("app::domain::compute::{closure#0}")],
                 ..TypeRef::default()
             },
-            target_trait: "core::ops::function::Fn".into(),
+            target_trait: DefRef::synthetic("core::ops::function::Fn"),
             span: SourceSpan::default(),
         });
 
         let mut closure = empty_item("app::domain::compute::{closure#0}", "app::domain");
         closure.kind = ItemKind::Closure;
         closure.captures.push(CaptureFact {
+            parent_key: DefKey::synthetic("app::domain::compute"),
             parent_def_path: "app::domain::compute".into(),
             ty: TypeRef {
                 display: "tauten::cap::WriteDir".into(),
-                adt_paths: vec!["tauten::cap::WriteDir".into()],
+                defs: vec![DefRef::synthetic("tauten::cap::WriteDir")],
                 ..TypeRef::default()
             },
             capture_kind: CaptureKind::ByValue,
@@ -253,6 +260,11 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "app".into(),
+            crate_id: CrateId::synthetic("app"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
             items: vec![pure_fn, closure],
@@ -286,7 +298,7 @@ mod tests {
         fn_item.drops.push(DropFact {
             ty: TypeRef {
                 display: "app::Tx".into(),
-                adt_paths: vec!["app::Tx".into()],
+                defs: vec![DefRef::synthetic("app::Tx")],
                 ..TypeRef::default()
             },
             local_name: Some("tx".into()),
@@ -296,7 +308,7 @@ mod tests {
         fn_item.drops.push(DropFact {
             ty: TypeRef {
                 display: "tokio::task::JoinHandle<()>".into(),
-                adt_paths: vec!["tokio::task::JoinHandle".into()],
+                defs: vec![DefRef::synthetic("tokio::task::JoinHandle")],
                 ..TypeRef::default()
             },
             local_name: Some("jh".into()),
@@ -309,7 +321,7 @@ mod tests {
         async_item.await_live_types.push(AwaitLiveFact {
             ty: TypeRef {
                 display: "std::sync::MutexGuard<'_, u32>".into(),
-                adt_paths: vec!["std::sync::poison::mutex::MutexGuard".into()],
+                defs: vec![DefRef::synthetic("std::sync::poison::mutex::MutexGuard")],
                 ..TypeRef::default()
             },
             span: SourceSpan::default(),
@@ -323,10 +335,16 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "app".into(),
+            crate_id: CrateId::synthetic("app"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
             items: vec![fn_item, async_item, ffi_item],
             adts: vec![AdtFacts {
+                def_key: DefKey::synthetic("app::Tx"),
                 def_path: "app::Tx".into(),
                 module_path: "app".into(),
                 kind: AdtKind::Struct,
@@ -366,7 +384,7 @@ mod tests {
                     name: "k2".into(),
                     ty: TypeRef {
                         display: "String".into(),
-                        adt_paths: vec!["alloc::string::String".into()],
+                        defs: vec![DefRef::synthetic("alloc::string::String")],
                         ..TypeRef::default()
                     },
                 });
@@ -374,11 +392,17 @@ mod tests {
             vec![CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "strop".into(),
+                crate_id: CrateId::synthetic("strop"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
                 items: vec![],
                 adts: vec![
                     AdtFacts {
+                        def_key: DefKey::synthetic("strop::TapeSeed"),
                         def_path: "strop::TapeSeed".into(),
                         module_path: "strop".into(),
                         kind: AdtKind::Struct,
@@ -393,13 +417,14 @@ mod tests {
                                 name: "cfg".into(),
                                 ty: TypeRef {
                                     display: "strop::NestedCfg".into(),
-                                    adt_paths: vec!["strop::NestedCfg".into()],
+                                    defs: vec![DefRef::synthetic("strop::NestedCfg")],
                                     ..TypeRef::default()
                                 },
                             }],
                         }],
                     },
                     AdtFacts {
+                        def_key: DefKey::synthetic("strop::NestedCfg"),
                         def_path: "strop::NestedCfg".into(),
                         module_path: "strop".into(),
                         kind: AdtKind::Struct,
@@ -455,6 +480,10 @@ mod tests {
         let mut a_fn = empty_item("kb::a::f", "kb::a");
         a_fn.calls.push(CallEdge {
             callee: "kb::b::g".into(),
+            callee_key: Some(DefKey::synthetic("kb::b::g")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "kb".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -465,6 +494,10 @@ mod tests {
         let mut b_fn = empty_item("kb::b::g", "kb::b");
         b_fn.calls.push(CallEdge {
             callee: "kb::a::f".into(),
+            callee_key: Some(DefKey::synthetic("kb::a::f")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "kb".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -476,6 +509,11 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "kb".into(),
+            crate_id: CrateId::synthetic("kb"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
             items: vec![a_fn, b_fn],
@@ -533,6 +571,10 @@ mod tests {
         let mut bad_prod = empty_item("app::service::run", "app::service");
         bad_prod.calls.push(CallEdge {
             callee: "tauten::cap::testing::ManualClock::at".into(),
+            callee_key: Some(DefKey::synthetic("tauten::cap::testing::ManualClock::at")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -542,6 +584,10 @@ mod tests {
         });
         bad_prod.calls.push(CallEdge {
             callee: "tauten::cap::WriteDir::open".into(),
+            callee_key: Some(DefKey::synthetic("tauten::cap::WriteDir::open")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -554,6 +600,10 @@ mod tests {
         startup_fn.attrs.push("tauten::startup".into());
         startup_fn.calls.push(CallEdge {
             callee: "tauten::cap::WriteDir::open".into(),
+            callee_key: Some(DefKey::synthetic("tauten::cap::WriteDir::open")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -565,6 +615,11 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "app".into(),
+            crate_id: CrateId::synthetic("app"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "bin".into(),
             rustc_version: "test".into(),
             items: vec![bad_prod, startup_fn],
@@ -597,6 +652,10 @@ mod tests {
         let mut pure_generic = empty_item("pure_lib::rank::ordered", "pure_lib::rank");
         pure_generic.calls.push(CallEdge {
             callee: "core::ops::function::FnMut::call_mut".into(),
+            callee_key: Some(DefKey::synthetic("core::ops::function::FnMut::call_mut")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "core".into(),
             kind: CallKind::TraitMethod,
             is_dyn_dispatch: false,
@@ -607,6 +666,10 @@ mod tests {
         let mut pure_fmt = empty_item("pure_lib::fmt_msg", "pure_lib");
         pure_fmt.calls.push(CallEdge {
             callee: "core::fmt::Debug::fmt".into(),
+            callee_key: Some(DefKey::synthetic("core::fmt::Debug::fmt")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "core".into(),
             kind: CallKind::TraitMethod,
             is_dyn_dispatch: true,
@@ -619,25 +682,29 @@ mod tests {
         io_edge.dyn_coercions.push(DynCoercionFact {
             source_ty: TypeRef {
                 display: "{closure}".into(),
-                adt_paths: vec!["app_io::run::{closure#0}".into()],
+                defs: vec![DefRef::synthetic("app_io::run::{closure#0}")],
                 ..TypeRef::default()
             },
-            target_trait: "core::ops::function::FnMut".into(),
+            target_trait: DefRef::synthetic("core::ops::function::FnMut"),
             span: SourceSpan::default(),
         });
         io_edge.dyn_coercions.push(DynCoercionFact {
             source_ty: TypeRef {
                 display: "std::fs::File".into(),
-                adt_paths: vec!["std::fs::File".into()],
+                defs: vec![DefRef::synthetic("std::fs::File")],
                 ..TypeRef::default()
             },
-            target_trait: "core::fmt::Debug".into(),
+            target_trait: DefRef::synthetic("core::fmt::Debug"),
             span: SourceSpan::default(),
         });
         let mut io_closure = empty_item("app_io::run::{closure#0}", "app_io");
         io_closure.kind = ItemKind::Closure;
         io_closure.calls.push(CallEdge {
             callee: "std::fs::read".into(),
+            callee_key: Some(DefKey::synthetic("std::fs::read")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "std".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -650,6 +717,11 @@ mod tests {
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "pure_lib".into(),
+                crate_id: CrateId::synthetic("pure_lib"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
                 items: vec![pure_generic, pure_fmt],
@@ -659,6 +731,11 @@ mod tests {
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "app_io".into(),
+                crate_id: CrateId::synthetic("app_io"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
                 items: vec![io_edge, io_closure],
@@ -708,6 +785,10 @@ mod tests {
         let mut a_entry = empty_item("crate_a::main", "crate_a");
         a_entry.calls.push(CallEdge {
             callee: "<Cli as clap::Parser>::parse".into(),
+            callee_key: Some(DefKey::synthetic("<Cli as clap::Parser>::parse")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "crate_a".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -716,12 +797,18 @@ mod tests {
             span: SourceSpan::default(),
         });
         let a_impl = empty_item("<Cli as clap::Parser>::parse", "crate_a");
-        let b_impl = empty_item("<Cli as clap::Parser>::parse", "crate_b");
+        let mut b_impl = empty_item("<Cli as clap::Parser>::parse", "crate_b");
+        b_impl.def_key = DefKey::synthetic("crate_b::<Cli as clap::Parser>::parse");
 
         let crates = vec![
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "crate_a".into(),
+                crate_id: CrateId::synthetic("crate_a"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "bin".into(),
                 rustc_version: "test".into(),
                 items: vec![a_entry, a_impl],
@@ -731,6 +818,11 @@ mod tests {
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "crate_b".into(),
+                crate_id: CrateId::synthetic("crate_b"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "bin".into(),
                 rustc_version: "test".into(),
                 items: vec![b_impl],
@@ -766,6 +858,10 @@ mod tests {
         let mut world_fn = empty_item("strop_engine::world::tick", "strop_engine::world");
         world_fn.calls.push(CallEdge {
             callee: "strop_engine::reducers::apply".into(),
+            callee_key: Some(DefKey::synthetic("strop_engine::reducers::apply")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "strop_engine".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -776,6 +872,10 @@ mod tests {
         let mut red_fn = empty_item("strop_engine::reducers::apply", "strop_engine::reducers");
         red_fn.calls.push(CallEdge {
             callee: "strop_engine::world::tick".into(),
+            callee_key: Some(DefKey::synthetic("strop_engine::world::tick")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "strop_engine".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -786,6 +886,10 @@ mod tests {
         let mut app_fn = empty_item("strop_app::main", "strop_app");
         app_fn.calls.push(CallEdge {
             callee: "strop_engine::world::tick".into(),
+            callee_key: Some(DefKey::synthetic("strop_engine::world::tick")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "strop_engine".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -795,6 +899,10 @@ mod tests {
         });
         app_fn.calls.push(CallEdge {
             callee: "strop_engine::reducers::apply".into(),
+            callee_key: Some(DefKey::synthetic("strop_engine::reducers::apply")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "strop_engine".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -807,6 +915,10 @@ mod tests {
         // cannot leak into unclaimed modules.
         red_fn.calls.push(CallEdge {
             callee: "strop_engine::ui::draw".into(),
+            callee_key: Some(DefKey::synthetic("strop_engine::ui::draw")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "strop_engine".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -819,6 +931,11 @@ mod tests {
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "strop_engine".into(),
+                crate_id: CrateId::synthetic("strop_engine"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
                 items: vec![world_fn, red_fn, unclaimed_fn],
@@ -828,6 +945,11 @@ mod tests {
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "strop_app".into(),
+                crate_id: CrateId::synthetic("strop_app"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "bin".into(),
                 rustc_version: "test".into(),
                 items: vec![app_fn],
@@ -911,6 +1033,10 @@ mod tests {
         let mut parser_fn = empty_item("app::net_cfg::parse_addr", "app::net_cfg");
         parser_fn.calls.push(CallEdge {
             callee: "core::net::ip_addr::Ipv4Addr::new".into(),
+            callee_key: Some(DefKey::synthetic("core::net::ip_addr::Ipv4Addr::new")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "core".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -920,6 +1046,10 @@ mod tests {
         });
         parser_fn.calls.push(CallEdge {
             callee: "std::net::SocketAddr::new".into(),
+            callee_key: Some(DefKey::synthetic("std::net::SocketAddr::new")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "std".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -930,6 +1060,11 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "app".into(),
+            crate_id: CrateId::synthetic("app"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
             items: vec![parser_fn],
@@ -966,15 +1101,16 @@ mod tests {
             .push(tauten_facts::SerdeBoundaryFact {
                 callee: "serde_json::to_string".into(),
                 direction: tauten_facts::SerdeDirection::Serialize,
-                adt_paths: vec![
-                    "app::SchemaRoot".into(),
-                    "app::ChildCovered".into(),
-                    "app::UnmarkedWire".into(),
-                    "app::lsp::EphemeralMsg".into(),
+                defs: vec![
+                    DefRef::synthetic("app::SchemaRoot"),
+                    DefRef::synthetic("app::ChildCovered"),
+                    DefRef::synthetic("app::UnmarkedWire"),
+                    DefRef::synthetic("app::lsp::EphemeralMsg"),
                 ],
                 span: SourceSpan::default(),
             });
         let make_adt = |def_path: &str, attrs: Vec<String>, fields: Vec<FieldFacts>| AdtFacts {
+            def_key: DefKey::synthetic(def_path),
             def_path: def_path.into(),
             module_path: def_path
                 .rsplit_once("::")
@@ -995,6 +1131,11 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "app".into(),
+            crate_id: CrateId::synthetic("app"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
             items: vec![io_fn],
@@ -1006,7 +1147,7 @@ mod tests {
                         name: "child".into(),
                         ty: TypeRef {
                             display: "ChildCovered".into(),
-                            adt_paths: vec!["app::ChildCovered".into()],
+                            defs: vec![DefRef::synthetic("app::ChildCovered")],
                             ..TypeRef::default()
                         },
                     }],
@@ -1072,6 +1213,7 @@ mod tests {
 
         let adts = vec![
             AdtFacts {
+                def_key: DefKey::synthetic("app::Tx"),
                 def_path: "app::Tx".into(),
                 module_path: "app".into(),
                 kind: AdtKind::Struct,
@@ -1086,6 +1228,7 @@ mod tests {
                 }],
             },
             AdtFacts {
+                def_key: DefKey::synthetic("app::Guard"),
                 def_path: "app::Guard".into(),
                 module_path: "app".into(),
                 kind: AdtKind::Struct,
@@ -1100,6 +1243,7 @@ mod tests {
                 }],
             },
             AdtFacts {
+                def_key: DefKey::synthetic("app::Arena"),
                 def_path: "app::Arena".into(),
                 module_path: "app".into(),
                 kind: AdtKind::Struct,
@@ -1129,6 +1273,7 @@ mod tests {
                 }],
             },
             AdtFacts {
+                def_key: DefKey::synthetic("app::ArenaSeed"),
                 def_path: "app::ArenaSeed".into(),
                 module_path: "app".into(),
                 kind: AdtKind::Struct,
@@ -1158,6 +1303,7 @@ mod tests {
                 }],
             },
             AdtFacts {
+                def_key: DefKey::synthetic("app::Grid"),
                 def_path: "app::Grid".into(),
                 module_path: "app".into(),
                 kind: AdtKind::Struct,
@@ -1182,6 +1328,11 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "app".into(),
+            crate_id: CrateId::synthetic("app"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
             items: vec![finish_m, raii_m, arena_insert, arena_remove],
@@ -1336,6 +1487,10 @@ mod tests {
         ] {
             bad_fn.calls.push(CallEdge {
                 callee: callee.into(),
+                callee_key: Some(DefKey::synthetic(callee)),
+                defining_path: None,
+                callee_has_body: false,
+                trait_key: None,
                 callee_crate: "tauten".into(),
                 kind: CallKind::Direct,
                 is_dyn_dispatch: false,
@@ -1347,6 +1502,11 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "app".into(),
+            crate_id: CrateId::synthetic("app"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
             items: vec![bad_fn],
@@ -1371,10 +1531,10 @@ mod tests {
             .push(tauten_facts::SerdeBoundaryFact {
                 callee: "serde_json::from_str".into(),
                 direction: tauten_facts::SerdeDirection::Deserialize,
-                adt_paths: vec![
-                    "app::TraceRecord".into(),
-                    "app::WireFrame".into(),
-                    "app::NetConfig".into(),
+                defs: vec![
+                    DefRef::synthetic("app::TraceRecord"),
+                    DefRef::synthetic("app::WireFrame"),
+                    DefRef::synthetic("app::NetConfig"),
                 ],
                 span: SourceSpan::default(),
             });
@@ -1422,6 +1582,7 @@ mod tests {
         });
 
         let make_struct = |def_path: &str, fields: Vec<(&str, &str)>| AdtFacts {
+            def_key: DefKey::synthetic(def_path),
             def_path: def_path.into(),
             module_path: "app".into(),
             kind: AdtKind::Struct,
@@ -1449,6 +1610,11 @@ mod tests {
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "app".into(),
+                crate_id: CrateId::synthetic("app"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
                 items: vec![
@@ -1472,6 +1638,11 @@ mod tests {
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "my_kernel".into(),
+                crate_id: CrateId::synthetic("my_kernel"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
                 items: vec![kernel_fn],
@@ -1706,6 +1877,10 @@ mod tests {
         let mut db_open = empty_item("app::pure_mod::open_db", "app::pure_mod");
         db_open.calls.push(CallEdge {
             callee: "rusqlite::Connection::open_in_memory".into(),
+            callee_key: Some(DefKey::synthetic("rusqlite::Connection::open_in_memory")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "rusqlite".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -1716,6 +1891,10 @@ mod tests {
         let mut db_pure_val = empty_item("app::pure_mod::parse_val", "app::pure_mod");
         db_pure_val.calls.push(CallEdge {
             callee: "rusqlite::types::ValueRef::as_str".into(),
+            callee_key: Some(DefKey::synthetic("rusqlite::types::ValueRef::as_str")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "rusqlite".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -1725,6 +1904,10 @@ mod tests {
         });
         db_pure_val.calls.push(CallEdge {
             callee: "mystery_crate::compute".into(),
+            callee_key: Some(DefKey::synthetic("mystery_crate::compute")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "mystery_crate".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -1745,11 +1928,15 @@ mod tests {
         });
         remember.signature.param_types.push(TypeRef {
             display: "&app::io_mod::Cooldowns".into(),
-            adt_paths: vec!["app::io_mod::Cooldowns".into()],
+            defs: vec![DefRef::synthetic("app::io_mod::Cooldowns")],
             ..TypeRef::default()
         });
         remember.calls.push(CallEdge {
             callee: "lock_api::mutex::Mutex::try_lock_until".into(),
+            callee_key: Some(DefKey::synthetic("lock_api::mutex::Mutex::try_lock_until")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "lock_api".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -1767,11 +1954,15 @@ mod tests {
         });
         arc_pure.signature.param_types.push(TypeRef {
             display: "&std::sync::Arc<app::io_mod::PureCfg>".into(),
-            adt_paths: vec!["std::sync::Arc".into(), "app::io_mod::PureCfg".into()],
+            defs: vec![
+                DefRef::synthetic("std::sync::Arc"),
+                DefRef::synthetic("app::io_mod::PureCfg"),
+            ],
             ..TypeRef::default()
         });
 
         let cooldowns_adt = AdtFacts {
+            def_key: DefKey::synthetic("app::io_mod::Cooldowns"),
             def_path: "app::io_mod::Cooldowns".into(),
             module_path: "app::io_mod".into(),
             kind: AdtKind::Struct,
@@ -1786,9 +1977,9 @@ mod tests {
                     name: "inner".into(),
                     ty: TypeRef {
                         display: "parking_lot::Mutex<u64>".into(),
-                        adt_paths: vec![
-                            "lock_api::mutex::Mutex".into(),
-                            "parking_lot::raw_mutex::RawMutex".into(),
+                        defs: vec![
+                            DefRef::synthetic("lock_api::mutex::Mutex"),
+                            DefRef::synthetic("parking_lot::raw_mutex::RawMutex"),
                         ],
                         ..TypeRef::default()
                     },
@@ -1799,6 +1990,11 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "app".into(),
+            crate_id: CrateId::synthetic("app"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
             items: vec![db_open, db_pure_val, remember, arc_pure],
@@ -1997,6 +2193,10 @@ mod tests {
         startup_fn.attrs.push("tauten::startup".into());
         startup_fn.calls.push(CallEdge {
             callee: "tauten::cap::Subprocess::any".into(),
+            callee_key: Some(DefKey::synthetic("tauten::cap::Subprocess::any")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -2006,6 +2206,10 @@ mod tests {
         });
         startup_fn.calls.push(CallEdge {
             callee: "tauten::cap::Entropy::system".into(),
+            callee_key: Some(DefKey::synthetic("tauten::cap::Entropy::system")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -2025,6 +2229,10 @@ mod tests {
         ] {
             sneaky_mint.calls.push(CallEdge {
                 callee: callee.into(),
+                callee_key: Some(DefKey::synthetic(callee)),
+                defining_path: None,
+                callee_has_body: false,
+                trait_key: None,
                 callee_crate: "tauten".into(),
                 kind: CallKind::Direct,
                 is_dyn_dispatch: false,
@@ -2037,6 +2245,11 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "app".into(),
+            crate_id: CrateId::synthetic("app"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
             items: vec![startup_fn, sneaky_mint],
@@ -2126,6 +2339,7 @@ mod tests {
                     ],
                     targets: vec![MetaTarget {
                         name: "kernel".into(),
+                        src_path: None,
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2161,6 +2375,7 @@ mod tests {
                     ],
                     targets: vec![MetaTarget {
                         name: "adapter".into(),
+                        src_path: None,
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2176,6 +2391,7 @@ mod tests {
                     }],
                     targets: vec![MetaTarget {
                         name: "multi".into(),
+                        src_path: None,
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2186,6 +2402,7 @@ mod tests {
                     dependencies: vec![],
                     targets: vec![MetaTarget {
                         name: "reqwest".into(),
+                        src_path: None,
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2196,6 +2413,7 @@ mod tests {
                     dependencies: vec![],
                     targets: vec![MetaTarget {
                         name: "openssl_sys".into(),
+                        src_path: None,
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2206,6 +2424,7 @@ mod tests {
                     dependencies: vec![],
                     targets: vec![MetaTarget {
                         name: "toml".into(),
+                        src_path: None,
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2244,6 +2463,10 @@ mod tests {
         let mut pure_item = empty_item("multi::pure::parse", "multi::pure");
         pure_item.calls.push(CallEdge {
             callee: "toml::from_str".into(),
+            callee_key: Some(DefKey::synthetic("toml::from_str")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "toml".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -2257,6 +2480,11 @@ mod tests {
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "kernel".into(),
+                crate_id: CrateId::synthetic("kernel"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
                 items: vec![empty_item("kernel::step", "kernel")],
@@ -2266,6 +2494,11 @@ mod tests {
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "adapter".into(),
+                crate_id: CrateId::synthetic("adapter"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
                 items: vec![empty_item("adapter::run", "adapter")],
@@ -2275,6 +2508,11 @@ mod tests {
             CrateFacts {
                 format_version: FORMAT_VERSION,
                 crate_name: "multi".into(),
+                crate_id: CrateId::synthetic("multi"),
+                artifact: String::new(),
+                root: String::new(),
+                extern_roots: Default::default(),
+                is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
                 items: vec![pure_item, io_item],
@@ -2377,6 +2615,10 @@ mod tests {
         startup_fn.attrs.push("tauten::startup".into());
         startup_fn.calls.push(CallEdge {
             callee: "tauten::dir_fd::ReadDirFd::open_search".into(),
+            callee_key: Some(DefKey::synthetic("tauten::dir_fd::ReadDirFd::open_search")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -2386,6 +2628,10 @@ mod tests {
         });
         startup_fn.calls.push(CallEdge {
             callee: "tauten::dir_fd::WriteDirFd::open".into(),
+            callee_key: Some(DefKey::synthetic("tauten::dir_fd::WriteDirFd::open")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -2404,6 +2650,10 @@ mod tests {
         ] {
             worker_ok.calls.push(CallEdge {
                 callee: callee.into(),
+                callee_key: Some(DefKey::synthetic(callee)),
+                defining_path: None,
+                callee_has_body: false,
+                trait_key: None,
                 callee_crate: "tauten".into(),
                 kind: CallKind::Direct,
                 is_dyn_dispatch: false,
@@ -2416,6 +2666,10 @@ mod tests {
         let mut worker_bad_mint = empty_item("app::fs_worker::mint_root_bad", "app::fs_worker");
         worker_bad_mint.calls.push(CallEdge {
             callee: "tauten::dir_fd::ReadDirFd::open".into(),
+            callee_key: Some(DefKey::synthetic("tauten::dir_fd::ReadDirFd::open")),
+            defining_path: None,
+            callee_has_body: false,
+            trait_key: None,
             callee_crate: "tauten".into(),
             kind: CallKind::Direct,
             is_dyn_dispatch: false,
@@ -2426,10 +2680,11 @@ mod tests {
 
         let mut pure_capture = empty_item("app::pure::sneaky", "app::pure");
         pure_capture.captures.push(CaptureFact {
+            parent_key: DefKey::synthetic("app::pure::sneaky"),
             parent_def_path: "app::pure::sneaky".into(),
             ty: TypeRef {
                 display: "tauten::dir_fd::WriteDirFd".into(),
-                adt_paths: vec!["tauten::dir_fd::WriteDirFd".into()],
+                defs: vec![DefRef::synthetic("tauten::dir_fd::WriteDirFd")],
                 ..TypeRef::default()
             },
             capture_kind: CaptureKind::ByValue,
@@ -2439,6 +2694,11 @@ mod tests {
         let crates = vec![CrateFacts {
             format_version: FORMAT_VERSION,
             crate_name: "app".into(),
+            crate_id: CrateId::synthetic("app"),
+            artifact: String::new(),
+            root: String::new(),
+            extern_roots: Default::default(),
+            is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
             items: vec![startup_fn, worker_ok, worker_bad_mint, pure_capture],
