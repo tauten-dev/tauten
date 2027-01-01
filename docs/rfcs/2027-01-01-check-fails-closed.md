@@ -357,7 +357,7 @@ that uses it is green with no component checked.
 Commands that exit 0 today will exit 2. The same question is open for `TAU-I001` (question 4
 in [#310](https://github.com/tauten-dev/tauten/issues/310)).
 
-**Recommendation, as put to the owner:** a minor version, with the changelog
+**Recommendation of this RFC (not taken):** a minor version, with the changelog
 entry under a heading of its own. What breaks are commands that did not do what they said.
 Strongest evidence against: of four adopters, one (collet) has a CI job that turns red
 on upgrade without any change to its code.
