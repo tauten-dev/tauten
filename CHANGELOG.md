@@ -8,14 +8,19 @@ A handle is accepted only by the pool that issued it (#339):
   removed the entry of another pool in the same slot. `contains`, `get`, `get_mut`,
   `remove` and `edit_pair` now also compare the pools, with the Lean-proved
   `handle_verify`, and refuse as they do for a stale handle.
-- **`Pool` is no longer `Clone`**, so a structure that holds one cannot derive `Clone`. The
-  clone would be another pool and refuse every handle to the entries copied into it.
-  Insert clones of the values into a new pool instead, and keep the new handles.
+- **`Pool` is no longer `Clone`**, so a structure that holds one cannot derive `Clone`. This
+  takes away something that worked: a copy of the state, put back later, undid an edit, and
+  the handles from before the copy were valid in it. But a handle issued after the copy
+  could find another entry there. Now insert clones of the values into a new pool. That gives
+  new handles, so every handle that the program has stored has to be replaced. The
+  [RFC](docs/rfcs/2027-01-01-pool-bound-handles.md#unresolved-questions) asks the owner whether
+  it stays so.
 - Each use of a `const` pool is another pool. `mem::swap` and `mem::take` move the identity
   with the entries.
 - What existing code can also notice:
-  - Handles of different pools are no longer equal.
-  - A `Handle` is 8 bytes larger.
+  - Handles of different pools are no longer equal. Before, two with the same slot and
+    generation were.
+  - A `Handle` has 24 bytes and not 16.
   - The `Debug` output of `Pool` and `Handle` ends in `..`, for the identity. The
     number itself is left out.
 

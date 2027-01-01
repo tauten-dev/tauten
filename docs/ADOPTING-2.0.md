@@ -249,8 +249,10 @@ the version that introduced them.
 
 A `tauten::pool::Pool` accepts only handles that it issued itself, and cannot be cloned. To
 copy one, insert clones of its values into a new pool, and keep the handles that it
-returns. Ids of `tauten::brand` belong to a `with_brand` scope
-and not to one container; use one brand for each container.
+returns: the old ones are not valid in the copy, so replace each one that you have stored.
+Undo by a clone of the whole state, which worked up to v2.11.1, needs this too. Ids of
+`tauten::brand` belong to a `with_brand` scope and not to one container; use one brand for
+each container.
 
 ## 5. Migrating Lean 4 proofs (`proofs/`)
 

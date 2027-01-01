@@ -24,7 +24,8 @@
 //!
 //! A pool cannot be cloned. The clone would be another pool, so it would refuse every handle
 //! to the entries copied into it, and nothing else reaches an entry. To copy a pool, insert
-//! clones of its values into a new one, and keep the new handles:
+//! clones of its values into a new one, and replace the handles that you have stored by the
+//! new ones:
 //!
 //! ```
 //! use tauten::pool::Pool;
