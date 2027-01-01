@@ -41,7 +41,7 @@ fn returns_impl_trait(x: u32) -> impl core::fmt::Display {
     x
 }
 
-#[derive(Debug, Marked)]
+#[derive(Debug, Clone, Marked)]
 struct Account {
     balance: u64,
     revision: Rev,
@@ -128,6 +128,111 @@ fn derive_marked_and_state_cell_reject_stale_stamps() {
         }
     );
     assert_eq!(cell.read().balance, 60);
+}
+
+const fn account(balance: u64) -> Account {
+    Account {
+        balance,
+        revision: Rev::INITIAL,
+    }
+}
+
+#[test]
+fn a_stamp_is_refused_by_another_cell_at_the_same_revision() {
+    let alice = StateCell::new(account(100));
+    let mut bob = StateCell::new(account(5));
+    assert_eq!(alice.revision(), bob.revision());
+
+    // Bob's cell refuses Alice's stamp, whether or not it has issued one itself.
+    let from_alice = alice.stamp(|a| a.balance);
+    assert!(
+        bob.commit(from_alice.clone(), |b, seen| b.balance = seen)
+            .is_err()
+    );
+    let from_bob = bob.stamp(|b| b.balance);
+    let err = bob
+        .commit(from_alice.clone(), |b, seen| b.balance = seen)
+        .unwrap_err();
+    assert_eq!(err.expected, err.actual);
+    assert!(err.to_string().contains("another cell"), "{err}");
+    assert_eq!(bob.read().balance, 5);
+    assert_eq!(bob.revision(), Rev::INITIAL);
+
+    // Each cell accepts its own, also after it moved.
+    let mut moved = Box::new(alice);
+    assert!(
+        moved
+            .commit(from_alice, |a, seen| a.balance = seen - 1)
+            .is_ok()
+    );
+    assert!(bob.commit(from_bob, |b, seen| b.balance = seen + 1).is_ok());
+    assert_eq!((moved.read().balance, bob.read().balance), (99, 6));
+}
+
+#[test]
+fn a_clone_of_a_cell_is_another_cell() {
+    let mut cell = StateCell::new(account(100));
+    let before = cell.stamp(|a| a.balance);
+    let mut copy = cell.clone();
+    let of_copy = copy.stamp(|a| a.balance);
+
+    // One observation cannot be spent twice, once on each copy.
+    assert!(copy.commit(before.clone(), |a, _| a.balance = 0).is_err());
+    assert!(cell.commit(of_copy.clone(), |a, _| a.balance = 0).is_err());
+    assert!(cell.commit(before, |a, _| a.balance = 1).is_ok());
+    assert!(copy.commit(of_copy, |a, _| a.balance = 2).is_ok());
+}
+
+#[test]
+fn each_use_of_a_constant_cell_is_another_cell() {
+    const EMPTY: StateCell<Account> = StateCell::new(account(0));
+    let first = EMPTY;
+    let mut second = EMPTY;
+    let stamp = first.stamp(|a| a.balance);
+    assert!(second.commit(stamp, |a, _| a.balance = 1).is_err());
+}
+
+/// Known gap, in the documentation of `tauten::stamped`: within one cell a stamp
+/// is as good as the revision, and a restored state brings its old one back.
+#[test]
+fn gap_restoring_an_older_state_in_place_reuses_revisions() {
+    let mut cell = StateCell::new(account(100));
+    let saved = cell.read().clone();
+    cell.mutate(|a| a.balance = 50);
+    let stamp = cell.stamp(|a| a.balance);
+    cell.mutate(|a| *a = saved.clone());
+    assert!(
+        cell.commit(stamp.clone(), |a, seen| a.balance = seen)
+            .is_ok()
+    );
+
+    // The documented way: a new cell.
+    cell = StateCell::new(saved);
+    cell.mutate(|_| ());
+    assert_eq!(cell.revision(), stamp.revision());
+    assert!(cell.commit(stamp, |a, seen| a.balance = seen).is_err());
+}
+
+#[test]
+fn threads_that_stamp_a_new_cell_agree_on_its_identity() {
+    const THREADS: usize = 8;
+    for _ in 0..200 {
+        let cell = StateCell::new(account(7));
+        let barrier = std::sync::Barrier::new(THREADS);
+        let stamps: Vec<_> = std::thread::scope(|s| {
+            let handles: Vec<_> = (0..THREADS)
+                .map(|_| {
+                    s.spawn(|| {
+                        barrier.wait();
+                        cell.stamp(|a| a.balance)
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        // Stamps compare by cell, revision and payload.
+        assert!(stamps.iter().all(|s| *s == cell.stamp(|a| a.balance)));
+    }
 }
 
 #[ensures(result <= limit)]

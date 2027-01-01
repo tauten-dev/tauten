@@ -43,6 +43,13 @@ in-session via `TautenMachine.Calibrate` (`lean/tauten-machine`).
     `u64::MAX` (`A06`).
   * `valid_pair_iff`: exact disjointness and liveness precondition for
     `Pool::edit_pair(a, b)` (`A05`).
+* **`tauten-pool-kernel`, stamps** (`V2Proofs/Stamp.lean`, `#273`):
+  * `stamp_verify_iff`, `stamp_other_cell_refused`, `stamp_stale_rev_refused`: a
+    stamp is accepted iff its cell identity and its revision are both the expected
+    ones.
+  * `stamp_only_issuer`: so only the cell that issued a stamp accepts it, **proved
+    under the assumption** that distinct cells have distinct identities
+    ([below](#what-the-library-assumes)).
 
 ## What is trusted (NOT proved in Lean)
 
@@ -84,6 +91,18 @@ whose trusted computing base is:
    that the compiler read for a crate itself. This finds accidents and not forgery: whoever
    can write to the facts directory can write a passing verdict. For everything else it
    trusts Cargo's decision what to compile again.
+
+### What the library assumes
+
+`tauten::stamped::StateCell` takes its identity from a process-wide atomic counter.
+Charon and Aeneas do not extract it, so that two cells never share an identity is
+tested and not proved (`crates/tauten/tests/library_primitives.rs`). It would stop
+being true after 2^64 cells have issued stamps.
+
+Within one cell the theorems speak about revision numbers, not about changes. If
+`mutate` writes back an older copy of the state, its revision returns too, and a stamp
+issued since may be accepted. Pinned by
+`gap_restoring_an_older_state_in_place_reuses_revisions`.
 
 ### What is outside the run
 
@@ -154,6 +173,7 @@ confirm that a test fails ([#303](https://github.com/tauten-dev/tauten/issues/30
 | External dependency check (`TAU-M004`, `TAU-M005`) | `tauten-v2 check` (`tauten_analyzer::deps`) | Cargo metadata + MIR crate references -> `(pkg, has_closed_list, allowed, denied)` | `ext_dep_check_spec` | `tauten-driver/tests/v22_guided_adoption.rs` |
 | Unified shrink-only ratchet admission (`TAU-M002`, `TAU-C001..C004`, `TAU-U004`, `TAU-S050`, `TAU-P002`) | `tauten-v2 check` / `{modules,structure,startup,persisted}` | Observed counts + `[*.ratchet_file]` TOML baselines -> `(actual, limit, recorded)` | `ratchet_check_spec`, `ratchet_ok_iff`, `ratchet_admit_iff` | `tauten-analyzer/tests/wiring_miswires.rs` (`ratchet_check_wiring_catches_dead_zero_entries_and_growth`) |
 | Generational `Pool<T>` lifecycle & `edit_pair` | `tauten::pool::Pool::{insert, get, get_mut, remove, edit_pair}` | `Pool.meta: Vec<SlotMeta>` + `Handle.raw: RawHandle` | `alloc_slot_spec`, `free_slot_spec`, `is_live_iff`, `valid_pair_iff` | `tauten/src/pool.rs` unit tests, `tauten-pool-kernel` unit tests |
+| Stamp acceptance | `tauten::stamped::StateCell::commit` | The cell's identity and current revision, and those in the `Stamped` -> four `u64` | `stamp_verify_iff`, `stamp_only_issuer` (distinct identities assumed) | `tauten/tests/library_primitives.rs` (another cell, a clone, a constant cell, a stale stamp) |
 | State machine driver conformance (`#[derive(Conform)]`) | `tauten::machine::verify_driver_conformance` | `WorldDriver::drain_world_log` (world-owned log, never driver-reported) | Model invariants + world-log equality | `tauten/tests/conform_and_laws.rs` (`HonestDriver` vs `LyingDriver`), `tauten/src/durable.rs` (3 planted faults) |
 
 **What the miswire tests show:**

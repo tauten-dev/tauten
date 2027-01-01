@@ -21,14 +21,14 @@ set_option maxRecDepth 2048
 namespace tauten_pool_kernel
 
 /-- [tauten_pool_kernel::RawHandle]
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 20:0-23:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 24:0-27:1
     Visibility: public -/
 structure RawHandle where
   index : Std.Usize
   generation : Std.U64
 
 /-- [tauten_pool_kernel::SlotState]
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 27:0-31:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 31:0-35:1
     Visibility: public -/
 @[discriminant isize]
 inductive SlotState where
@@ -37,14 +37,14 @@ inductive SlotState where
 | Retired : SlotState
 
 /-- [tauten_pool_kernel::SlotMeta]
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 35:0-38:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 39:0-42:1
     Visibility: public -/
 structure SlotMeta where
   state : SlotState
   generation : Std.U64
 
 /-- [tauten_pool_kernel::AllocAction]
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 43:0-46:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 47:0-50:1
     Visibility: public -/
 @[discriminant isize]
 inductive AllocAction where
@@ -52,7 +52,7 @@ inductive AllocAction where
 | Push : RawHandle → AllocAction
 
 /-- [tauten_pool_kernel::find_free]: loop body 0:
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 1:0-61:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 1:0-65:1
     Visibility: public -/
 @[rust_loop_body]
 def find_free_loop.body
@@ -84,7 +84,7 @@ def find_free_loop.body
        ok (done i2)
 
 /-- [tauten_pool_kernel::find_free]: loop 0:
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 1:0-61:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 1:0-65:1
     Visibility: public -/
 @[rust_loop]
 def find_free_loop
@@ -94,14 +94,14 @@ def find_free_loop
     i
 
 /-- [tauten_pool_kernel::find_free]:
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 50:0-61:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 54:0-65:1
     Visibility: public -/
 @[reducible]
 def find_free (slots : Slice SlotMeta) : Result Std.Usize := do
   find_free_loop slots 0#usize
 
 /-- [tauten_pool_kernel::is_live]:
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 67:0-74:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 71:0-78:1
     Visibility: public -/
 def is_live (slots : Slice SlotMeta) (handle : RawHandle) : Result Bool := do
   let o ←
@@ -120,7 +120,7 @@ def is_live (slots : Slice SlotMeta) (handle : RawHandle) : Result Bool := do
     else ok false
 
 /-- [tauten_pool_kernel::alloc_slot]:
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 79:0-101:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 83:0-105:1
     Visibility: public -/
 def alloc_slot
   (slots : alloc.vec.Vec SlotMeta) :
@@ -148,7 +148,7 @@ def alloc_slot
       slots1)
 
 /-- [tauten_pool_kernel::free_slot]:
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 107:0-124:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 111:0-128:1
     Visibility: public -/
 def free_slot
   (slots : Slice SlotMeta) (handle : RawHandle) :
@@ -188,7 +188,7 @@ def free_slot
       ok (false, slots1)
 
 /-- [tauten_pool_kernel::valid_pair]:
-    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 129:0-134:1
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 133:0-138:1
     Visibility: public -/
 def valid_pair
   (slots : Slice SlotMeta) (a : RawHandle) (b : RawHandle) : Result Bool := do
@@ -198,5 +198,17 @@ def valid_pair
        if b1
        then is_live slots b
        else ok false
+
+/-- [tauten_pool_kernel::stamp_verify]:
+    Source: 'crates/tauten-pool-kernel/src/lib.rs', lines 143:0-150:1
+    Visibility: public -/
+def stamp_verify
+  (expected_cell : Std.U64) (expected_rev : Std.U64) (stamp_cell : Std.U64)
+  (stamp_rev : Std.U64) :
+  Result Bool
+  := do
+  if expected_cell = stamp_cell
+  then ok (expected_rev = stamp_rev)
+  else ok false
 
 end tauten_pool_kernel

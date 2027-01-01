@@ -27,7 +27,7 @@ jobs:
         run: |
           cargo +nightly-2026-09-17 build --release -p tauten-driver --bins
           cargo +nightly-2026-09-17 run -p xtask -- binary-size
-      - name: Run Lean 4 proof gate (Charon + Aeneas drift, axiom audit, 14-claim calibration)
+      - name: Run Lean 4 proof gate (Charon + Aeneas drift, axiom audit, calibration)
         run: proofs/gate.sh
 
   # tools/alloy-referee/reader.py: Alloy's own parser as a program. Nothing is solved here.

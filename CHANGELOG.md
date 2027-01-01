@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+A stamp is accepted only by the cell that issued it (#273):
+
+- `StateCell::commit` compared revisions only, so a stamp of one cell was accepted by
+  another cell at the same revision. It now also compares the cells, with the
+  Lean-proved `stamp_verify`, and returns `Err(StaleStamp)`. Version 0.4.0 had fixed
+  this (#96), and 2.0 lost it.
+- **A clone of a cell is another cell**, and so is each use of a `const` cell: stamps
+  do not carry over, including those issued before the clone.
+- No signature changes. `Stamped` values of different cells are no longer equal, and
+  `&StateCell::new(..)` can no longer be a constant; use a `static`.
+
 Calls and types are followed between workspace crates however they are imported (#298):
 
 - A function or type used through a re-export was not matched with its definition,
