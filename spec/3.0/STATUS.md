@@ -16,12 +16,12 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 
 | Page | proved | argued | assumed | defined | open | refuted | converted |
 |---|---|---|---|---|---|---|---|
-| [0 The model: a product as a transition system](../../docs/wiki/3.0/3.0-00-Model.md) | 3 | 0 | 0 | 0 | 0 | 2 | no |
+| [0 The model: a product as a transition system](../../docs/wiki/3.0/3.0-00-Model.md) | 10 | 0 | 0 | 8 | 1 | 0 | yes |
 | [1 Facts](../../docs/wiki/3.0/3.0-01-Facts.md) | 2 | 0 | 8 | 0 | 0 | 3 | no |
 | [2 Effects as a lattice](../../docs/wiki/3.0/3.0-02-Effects.md) | 3 | 0 | 0 | 0 | 0 | 3 | no |
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 0 | 0 | 0 | 0 | 2 | no |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
-| [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 15 | 0 | 0 | 0 | 1 | 8 | no |
+| [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 24 | 2 | 0 | 9 | 9 | 0 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 33 | 0 | 1 | 12 | 2 | 16 | yes |
 | [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 7 | 0 | 0 | 0 | 0 | 5 | no |
 | [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 3 | 0 | 0 | 0 | 0 | 2 | no |
@@ -29,17 +29,31 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 1 | 0 | 0 | 0 | 0 | 3 | no |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 4 | 0 | 0 | 0 | 0 | 2 | no |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 12 | 0 | 1 | 5 | 3 | 9 | yes |
-| all | 117 | 5 | 24 | 25 | 12 | 57 |  |
+| all | 133 | 7 | 24 | 42 | 21 | 47 |  |
 
 ## 0 The model: a product as a transition system
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| others-anywhere | proved | The composition: a move of others can fire between any two requests. | `Model.others_anywhere` |
-| kill-then-power | proved | Consequence 2: a kill can fall at every request boundary and be followed by a power loss. | `Model.kill_then_power` |
-| start-after-kill | refuted | Consequence 3: after a kill or a power loss, the next thing is a start with any command. Finding F12. | `Model.blocked_reachable`, `Model.event_while_off_blocks_start`, `Model.blocked_until_power`, `Model.after_kill_not_only_start` |
-| start-after-kill.repaired | proved | Consequence 3, if an event that no process can read is lost. | `Model.repaired_start_enabled` |
-| quiet-progress | refuted | A promise: the progress claim of page 5 gives quiet progress from every reachable configuration. Weaker than the sentence near it: page 5 claims less than page 0 promises, finding F6. | `Model.reader_progress`, `Model.lost_never_ends`, `Model.progress_definitions_differ` |
+| model.kernel | defined | the kernel: a starting state and a step, which is told one thing and does one thing. | `Model.Kernel`, `Model.Inp`, `Model.Act` |
+| model.world | defined | the world: starting states, what a request may do, what others may do, what a power loss may leave. | `Model.World`, `Model.World.Proper` |
+| model.configuration | defined | the configuration: kernel state, world, what the process is doing, and the inputs that wait. | `Model.Config`, `Model.Pend` |
+| model.rules | defined | the composition: the six rules. | `Model.Step`, `Model.after`, `Model.landed`, `Model.enqueue`, `Model.whenRunning` |
+| model.reach | defined | the composition: the configurations that a run can reach. | `Model.Reach` |
+| others-anywhere | proved | the composition: a move of others can fire between any two requests. | `Model.others_anywhere` |
+| kill-then-power | proved | the composition: a kill can fall at every request boundary and be followed by a power loss. | `Model.kill_then_power` |
+| request-in-parts | proved | the composition: a kill can fall between two parts of one request. | `Model.kill_inside_a_request` |
+| start-after-kill | proved | the composition: whenever no process runs, every command can start. An event that no process can read is lost. | `Model.repaired_start_enabled` |
+| model.rest | defined | coming to rest: from every reachable configuration, left in peace, the process ends or waits within a number of steps that depends on the configuration. | `Model.Rest`, `Model.Quiescent`, `Model.EndsIn`, `Model.Quiet` |
+| rest.runs | proved | coming to rest: what the claim says of runs. None is longer than the bound, and none is stuck. | `Model.rest_from_everywhere` |
+| rest.reader | proved | coming to rest: a kernel that one move of others sends round for ever has no such bound. | `Model.reader_has_no_rest` |
+| rest.measure | proved | coming to rest: a number that falls at every quiet step is a bound. | `Model.rest_by_measure` |
+| model.goals | defined | a goal for every input: from every configuration at rest, every command and every event, left in peace, leads to its goal. | `Model.Goals`, `Model.Takes`, `Model.given` |
+| goal-not-free | proved | a goal for every input: the kernel that ignores all it is told comes to rest, and is rejected by one input at which doing nothing misses the goal. | `Model.ignoring_kernel_rejected`, `Model.ignoring_kernel_rests` |
+| batch.at-rest | proved | batch products: when the step never answers "wait", at rest means ended. | `Model.batch_never_waits` |
+| model.history | defined | histories: a value folded over what the kernel was told and what it then did. | `Model.Fold`, `Model.StepH`, `Model.InvariantH` |
+| history.not-read | proved | histories: no rule reads the history, so the same configurations are reachable with it. | `Model.history_is_not_read` |
+| real-time | open | promises: "within a second" is not stated. Settled by a third form of claim, in which only the tick moves the clock, with a kernel that misses its deadline as the control. | nothing |
 
 ## 1 Facts
 
@@ -132,30 +146,50 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| power-rule | proved | 5.2: the power rule in words equals its formula. "Closed under chains" adds nothing. | `Durability.downClosed_iff_perObject`, `Durability.power_rule`, `Durability.none_kept`, `Durability.all_kept` |
-| sync-view | proved | 5.2: a sync moves changes and a reader sees no difference, for changes of one object each. | `Durability.sync_view` |
-| W1 | proved | 5.3: assumptions only weaken, for invariants. | `Model.w1_reach`, `Model.w1_invariant` |
-| W1.converse | proved | 5.3: the converse of W1 is false. | `Model.w1_converse_false` |
-| W1.progress | refuted | 5.3: assumptions only weaken, read for progress claims. Weaker than the sentence near it: the page shows it of invariants. | `Model.w1_progress_needs_answers` |
-| W1.progress.repaired | proved | 5.3: the same, if the narrowed world still answers every request. | `Model.w1_progress` |
-| assumption-not-empty | refuted | 5.3: the two checks keep an assumption from emptying a claim. Weaker than the sentence near it: finding F21. | `Model.empty_start_is_vacuous` |
-| assumption-not-empty.repaired | proved | 5.3: the row "the goal is not free" catches it when it is read in the narrowed world. | `Model.goal_not_free_excludes_empty_start` |
-| W2 | proved | 5.4: an invariant shown by induction holds in every reachable configuration. | `Model.w2` |
-| W3 | proved | 5.4: no running process is stuck. It is enabledness and not progress. | `Model.w3`, `Model.w3_is_not_progress` |
-| kernel-owes-progress | refuted | 5.4: a kernel owes a quiet-progress claim. No interactive kernel can meet one, finding F12. | `Model.wait_has_no_progress` |
-| kernel-owes-progress.repaired | proved | 5.4: a kernel that waits meets the claim that it comes to rest. | `Model.waiter_is_reactive` |
-| abstract-world | refuted | 5.6: an invariant over the abstract world holds over the default one. | `Model.abstract_world_needs_reading` |
-| abstract-world.repaired | proved | 5.6: the same, read through the map between the two worlds. | `Model.abstract_world` |
-| publication-table | proved | 5.7: the table of what a power loss leaves, from a start with nothing pending. | `Durability.publication_table` |
-| publication-no-data-sync | proved | 5.7: the mutant without request 2 can leave the destination empty or cut. | `Durability.publication_without_data_sync` |
-| publication-next-command | refuted | 5.7: after a kill at any row the next command has the same choices. Finding F5. | `Durability.second_publish_recovers_A` |
-| publication-next-command.repaired | proved | 5.7: until the last answer a power loss leaves a content that was possible at the start, or the new one. | `Durability.publish_keeps_history`, `Durability.publish_old_or_new` |
-| publication-invariant | refuted | 5.7 and page 0: "old or new" is an invariant on configurations. Finding F5. | `Durability.promise_is_not_a_state_predicate` |
-| publication-claim | refuted | 5.7: the invariant and the goal state what publication promises. Weaker than the sentence near it: finding F5. | `Durability.wrong_publishers_meet_page_claim` |
-| publication-claim.repaired | proved | 5.7: after the last answer only the new content can be found. | `Durability.publish_acknowledged` |
-| publication.wrong | proved | 5.7: "acknowledged means durable" rejects 2 wrong publishers: does nothing; leaves out the last sync. | `Durability.wrong_publishers_rejected` |
-| rule-I | refuted | 5.1: the shell decides nothing. About the artifact; no proof is offered. | attack `i-generic-fn`, attack `i-async-fn`, attack `i-before-main`, attack `i-two-effects-one-call` |
-| tied-by-replay | open | 5.5: a world claim is tied when replay on a real host agrees. About the artifact and a real host; no proof is offered. | nothing |
+| rule-I | open | 5.1: no code of the product performs an effect. Four programs break the rule as first written; settled when the rules for effects stop all four. | attack `i-generic-fn`, attack `i-async-fn`, attack `i-before-main`, attack `i-two-effects-one-call` |
+| main-is-one-call | open | 5.1: the main function is one call, written by a macro. Settled by the rule, and by a product with a second call in it that is refused. | nothing |
+| world.requests | defined | 5.2: the requests, their answers, and which have a model. | `world/requests.tsv` |
+| world.events | defined | 5.2: the events, which may come late or never. | `world/events.tsv` |
+| world.requests-left | open | 5.2: the requests and events marked open have no model. Settled by a model for each, and a run on a real host that it allows. | nothing |
+| world.storage | defined | 5.2: what is durable, what is pending, a sync, and what a power loss keeps. | `Durability.St`, `Durability.sync`, `Durability.keeps`, `Durability.losses` |
+| power-rule | proved | 5.2: a power loss keeps exactly the parts of the pending changes in which every kept change has all earlier changes of its object. | `Durability.downClosed_iff_perObject`, `Durability.power_rule`, `Durability.none_kept`, `Durability.all_kept` |
+| sync-view | proved | 5.2: a reader sees no difference when a sync happens. | `Durability.sync_view` |
+| directory-needs-its-parent | proved | 5.2: a file is durable when the entries of every directory on the way to it were synced, and only then. | `Durability.path_needs_every_parent` |
+| failed-sync | open | 5.2: a sync that fails may drop what was pending, and the next one may report success. The model keeps it pending. Settled by adding that outcome; the publishing kernel gives up at a failed sync and does not sync the same file again. | nothing |
+| world.assumption | defined | 5.3: what an assumption may take away from a world, and what it must leave. | `Model.Assumes` |
+| W1 | proved | 5.3: what holds without an assumption holds with it: invariants, coming to rest, goals. | `Model.w1` |
+| W1.converse | proved | 5.3: the converse is false. | `Model.w1_converse_false` |
+| assumption-not-empty | proved | 5.3: no assumption empties a claim, and every power loss stays. | `Model.assumption_is_not_empty`, `Model.empty_start_rejected` |
+| power-not-narrowed | proved | 5.3: why an assumption may not touch the power loss. If everything pending were kept, a publisher without the sync of the data would pass. | `Durability.narrowed_power_hides_the_fault` |
+| W2 | proved | 5.4: what holds at the start and is kept by every rule holds in every reachable configuration, with a history too. | `Model.w2`, `Model.w2_history` |
+| W3 | proved | 5.4: no running process is stuck. That is less than coming to rest. | `Model.w3`, `Model.w3_is_not_progress` |
+| world.waiting | defined | 5.4: what a kernel that waits owes, besides the next claim. | `Model.WaitingClaims` |
+| waiting.not-enough | proved | 5.4: a kernel that leaves its command unfinished for ever, after one move of others, meets them all. | `Model.giving_up_meets_the_other_claims` |
+| world.carried | defined | 5.4: what is begun is carried to its end, or cancelled by the event that says so. | `Model.Carried`, `Model.Round` |
+| carried.finished | proved | 5.4: while something is owed, no more of its events have come than its rank said. | `Model.carried_is_finished` |
+| carried.giving-up | proved | 5.4: the claim rejects the kernel that gives up and accepts the one that tries again. | `Model.giving_up_rejected`, `Model.trying_again_is_carried` |
+| obligation-discharged | proved | 5.4: an obligation that is handed back for ever. Nothing is lost and the kernel comes to rest; only the claim that it is carried to its end rejects it. | `Model.handing_back_rejected` |
+| waiting.deadline | defined | 5.4: the type of a wait. One that does not listen to the user is made with a deadline, and there is no other way to make one. | `sketch/iface/src/design/request.rs#Wait` |
+| decision-matters | open | 5.4: every decision of the step has a committed mutant and a run that breaks a claim, or is printed as internal. Settled by running it on a product of several functions. | nothing |
+| requests-matter | open | 5.4: for each kind of request a committed run that makes it, and a mutant without it that breaks a claim. Shown for the publishing kernel only; settled by the same on a product. | nothing |
+| abstract-world | proved | 5.6: an invariant of the smaller world holds of the default one, read through the map between them. The reading is owed: what the invariant says of the default world has to be shown to the owner. | `Model.abstract_world` |
+| tied-by-replay | open | 5.5: a claim is tied when the runs agree with a real host. Settled by a harness that runs the built program, and a model with one outcome removed that it must refuse. | nothing |
+| publication-table | proved | 5.7: what a power loss leaves after each request, from a start with nothing pending. | `Durability.publication_table` |
+| publication-no-data-sync | proved | 5.7: without the sync of the data, the destination can be empty or cut. | `Durability.publication_without_data_sync` |
+| publication-one-call | proved | 5.7: the law of one call. Until the last answer a power loss leaves what it could leave at the start, or the new value; after it, only the new value. | `Durability.publish_meets_one_call`, `Durability.publish_keeps_history`, `Durability.publish_acknowledged` |
+| publication-new-file | proved | 5.7: why the temporary file has to be a new one. Opened by its name, it can be the very file of the destination. | `Durability.reused_name_breaks` |
+| publication.wrong | proved | 5.7: the law of one call rejects 5 wrong publishers: does nothing; no sync of the entries; no sync of the data; says done before the last answer; opens the temporary file by name. | `Durability.wrong_publishers_rejected` |
+| publication.kernel | defined | 5.7: the publishing kernel in Rust. | `sketch/publish/src/kernel.rs#step` |
+| publication.promise | defined | 5.7: what publication promises, over the history. | `Durability.Promise`, `Durability.publications` |
+| P1 | proved | 5.7: what a reader sees was asked for, whole. From every starting directory, with failures, kills and power losses anywhere, if no other program writes the two names. | `Durability.history_invariant` |
+| P2 | proved | 5.7: what is durable was asked for, whole. Under the same conditions. | `Durability.history_invariant` |
+| P3 | proved | 5.7: what is durable, or can be after a power loss, is the last acknowledged value or one asked for since. Under the same conditions. | `Durability.history_invariant` |
+| P4 | proved | 5.7: left in peace, a publication ends with the new value durable. Assumes that a request fails only when it must, and that there is room for one more file. | `Durability.publication_goal`, `Durability.publication_goal_not_free`, `Durability.calm_is_an_assumption` |
+| publication-failed | proved | 5.7: a reported failure does not mean the old content. The new one can be visible, and a power loss can leave either. | `Durability.failure_may_have_published` |
+| publication.explored | argued | 5.7: P1 to P4 for the kernel in Rust, over 3 commands and 2 crashes from 7 starting directories: 554,518 configurations. | `sketch/expected/publish.txt#now: the kernel`, `sketch/expected/publish.txt#now: required shape:`, `sketch/expected/publish.txt#now: rest:`, `sketch/expected/publish.txt#now: goal:` |
+| publication.mutants | argued | 5.7: 9 wrong versions of the kernel in Rust, each rejected by the claims named for it and by no other. | `sketch/expected/publish.txt#now: opens tmp by name`, `sketch/expected/publish.txt#now: no creation`, `sketch/expected/publish.txt#now: no sync of the data`, `sketch/expected/publish.txt#now: no rename`, `sketch/expected/publish.txt#now: no sync of the entries`, `sketch/expected/publish.txt#now: done before the answer`, `sketch/expected/publish.txt#now: rename before the sync`, `sketch/expected/publish.txt#now: no removal of a leftover`, `sketch/expected/publish.txt#now: does nothing`, `sketch/expected/publish.txt#now: every version` |
+| publication.leftover | open | 5.7: a file left by a killed run. The kernel here removes it, which is right only when no other publisher is at work. The library's own sketch leaves it and takes the next name. Settled by a rule that tells a leftover from the file of a publisher at work. | nothing |
+| default-world | open | 5.8: how far the explorer reaches when other programs may change any entry. Settled by measuring it on that world. | nothing |
 
 ## 6 The verdict algebra
 
@@ -342,12 +376,12 @@ Everything that was ever shown against a statement or a program, from `regress/`
 
 | Page | Lean | attacks | stops of the sketch | recorded runs |
 |---|---|---|---|---|
-| 0 The model: a product as a transition system | 7 | 0 | 4 | 0 |
+| 0 The model: a product as a transition system | 9 | 0 | 4 | 0 |
 | 1 Facts | 1 | 2 | 0 | 0 |
 | 2 Effects as a lattice | 3 | 46 | 0 | 0 |
 | 3 Constructs: invariants by construction | 0 | 40 | 16 | 0 |
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
-| 5 World as code | 8 | 4 | 11 | 22 |
+| 5 World as code | 14 | 4 | 11 | 35 |
 | 6 The verdict algebra | 77 | 0 | 4 | 0 |
 | 7 The ratchet | 11 | 0 | 0 | 0 |
 | 8 Derive and compare | 2 | 0 | 0 | 0 |
@@ -381,33 +415,56 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Derive.generated_in_order` | Quot.sound, propext | generated-from-rust.repaired |
 | `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied-to-rust |
 | `Derive.two_sided_tie` | none | tied-to-rust.repaired |
+| `Durability.after_power` | Quot.sound, propext | - |
+| `Durability.after_unlink` | Quot.sound, propext | - |
 | `Durability.all_kept` | Classical.choice, Quot.sound, propext | power-rule |
 | `Durability.apps_append` | Quot.sound, propext | - |
 | `Durability.apps_bytes` | Quot.sound, propext | - |
 | `Durability.apps_names` | Quot.sound, propext | - |
 | `Durability.apps_setData` | Quot.sound, propext | - |
+| `Durability.calm_is_an_assumption` | Classical.choice, Quot.sound, propext | P4 |
+| `Durability.calm_kernel` | propext | - |
+| `Durability.calm_step` | propext | - |
 | `Durability.downClosed_iff_perObject` | propext | power-rule |
+| `Durability.durable_mem_after` | Classical.choice, Quot.sound, propext | - |
+| `Durability.failure_may_have_published` | Quot.sound, propext | publication-failed |
 | `Durability.filter_bytes` | Classical.choice, Quot.sound, propext | - |
 | `Durability.fresh_filter` | Classical.choice, Quot.sound, propext | - |
+| `Durability.going_effect` | Classical.choice, Quot.sound, propext | - |
+| `Durability.going_kernel` | Classical.choice, Quot.sound, propext | - |
+| `Durability.going_step` | Classical.choice, Quot.sound, propext | - |
+| `Durability.history_invariant` | Classical.choice, Quot.sound, propext | P1, P2, P3 |
 | `Durability.kept_old` | Quot.sound, propext | - |
 | `Durability.losses_append` | Quot.sound, propext | - |
 | `Durability.losses_iff` | Classical.choice, Quot.sound, propext | - |
 | `Durability.losses_sub` | Quot.sound, propext | - |
 | `Durability.mem_after` | Quot.sound, propext | - |
+| `Durability.narrowed_power_hides_the_fault` | Quot.sound, propext | power-not-narrowed |
 | `Durability.none_kept` | Classical.choice, Quot.sound, propext | power-rule |
+| `Durability.opening_keeps_history` | Quot.sound, propext | - |
+| `Durability.path_needs_every_parent` | Classical.choice, Quot.sound, propext | directory-needs-its-parent |
 | `Durability.power_rule` | Classical.choice, Quot.sound, propext | power-rule |
-| `Durability.promise_is_not_a_state_predicate` | propext | publication-invariant |
+| `Durability.promise_is_not_a_state_predicate` | propext | - |
+| `Durability.publication_goal` | Classical.choice, Quot.sound, propext | P4 |
+| `Durability.publication_goal_not_free` | propext | P4 |
 | `Durability.publication_table` | propext | publication-table |
 | `Durability.publication_without_data_sync` | Quot.sound, propext | publication-no-data-sync |
 | `Durability.publish2` | Classical.choice, Quot.sound, propext | - |
-| `Durability.publish_acknowledged` | Classical.choice, Quot.sound, propext | publication-claim.repaired |
-| `Durability.publish_keeps_history` | Classical.choice, Quot.sound, propext | publication-next-command.repaired |
-| `Durability.publish_old_or_new` | Classical.choice, Quot.sound, propext | publication-next-command.repaired |
+| `Durability.publish_acknowledged` | Classical.choice, Quot.sound, propext | publication-one-call |
+| `Durability.publish_keeps_history` | Classical.choice, Quot.sound, propext | publication-one-call |
+| `Durability.publish_meets_one_call` | Classical.choice, Quot.sound, propext | publication-one-call |
+| `Durability.publish_old_or_new` | Classical.choice, Quot.sound, propext | - |
+| `Durability.published_from_create` | Classical.choice, Quot.sound, propext | - |
+| `Durability.published_from_fill` | Classical.choice, Quot.sound, propext | - |
+| `Durability.published_from_open` | Classical.choice, Quot.sound, propext | - |
 | `Durability.read_setData` | propext | - |
-| `Durability.second_publish_recovers_A` | Quot.sound, propext | publication-next-command |
+| `Durability.reused_name_breaks` | Quot.sound, propext | publication-new-file |
+| `Durability.second_publish_recovers_A` | Quot.sound, propext | - |
 | `Durability.sync_view` | Quot.sound, propext | sync-view |
-| `Durability.wrong_publishers_meet_page_claim` | Quot.sound, propext | publication-claim |
-| `Durability.wrong_publishers_rejected` | propext | publication.wrong |
+| `Durability.tmp_opened` | Quot.sound, propext | - |
+| `Durability.view_mem_after` | Classical.choice, Quot.sound, propext | - |
+| `Durability.wrong_publishers_meet_page_claim` | Quot.sound, propext | - |
+| `Durability.wrong_publishers_rejected` | Quot.sound, propext | publication.wrong |
 | `Effects.closed_is_not_fixed` | none | E2.closed-is-fixed |
 | `Effects.closed_stays` | Quot.sound, propext | - |
 | `Effects.cnt_le` | propext | - |
@@ -596,39 +653,76 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.weak_laws_rejected_by_outcomes` | propext | laws.wrong |
 | `Laws.without_shorter` | Quot.sound, propext | - |
 | `Laws.wrong_functions_rejected` | propext | laws.wrong |
+| `Model.Assumes.narrows` | none | - |
+| `Model.Narrows.endsIn` | none | - |
 | `Model.Narrows.step` | none | - |
-| `Model.abstract_world` | none | abstract-world.repaired |
-| `Model.abstract_world_needs_reading` | propext | abstract-world |
-| `Model.after_kill_not_only_start` | none | start-after-kill |
-| `Model.blocked_reachable` | propext | start-after-kill |
-| `Model.blocked_until_power` | propext | start-after-kill |
-| `Model.empty_start_is_vacuous` | none | assumption-not-empty |
-| `Model.event_while_off_blocks_start` | none | start-after-kill |
-| `Model.goal_not_free_excludes_empty_start` | none | assumption-not-empty.repaired |
+| `Model.Reach.quiet` | none | - |
+| `Model.Rounds.owes` | propext | - |
+| `Model.abstract_world` | none | abstract-world |
+| `Model.abstract_world_needs_reading` | propext | - |
+| `Model.after_kill_not_only_start` | none | - |
+| `Model.answersNext_append` | propext | - |
+| `Model.assumption_is_not_empty` | none | assumption-not-empty |
+| `Model.batch_never_waits` | propext | batch.at-rest |
+| `Model.blocked_reachable` | propext | - |
+| `Model.blocked_until_power` | propext | - |
+| `Model.carried_is_finished` | Quot.sound, propext | carried.finished |
+| `Model.empty_start_is_vacuous` | none | - |
+| `Model.empty_start_rejected` | none | assumption-not-empty |
+| `Model.endsIn_mono` | none | - |
+| `Model.endsIn_runs` | Classical.choice, Quot.sound, propext | - |
+| `Model.endsIn_stuck` | none | - |
+| `Model.event_while_off_blocks_start` | none | - |
+| `Model.gives_up_reached` | propext | - |
+| `Model.giving_up_meets_the_other_claims` | Classical.choice, Quot.sound, propext | waiting.not-enough |
+| `Model.giving_up_rejected` | propext | carried.giving-up |
+| `Model.goal_not_free_excludes_empty_start` | none | - |
+| `Model.handed_back_rejected` | propext | - |
+| `Model.handing_back_rejected` | Classical.choice, Quot.sound, propext | obligation-discharged |
+| `Model.history_is_not_read` | none | history.not-read |
+| `Model.ignoring_kernel_rejected` | propext | goal-not-free |
+| `Model.ignoring_kernel_rests` | Classical.choice, Quot.sound, propext | goal-not-free |
+| `Model.kill_inside_a_request` | propext | request-in-parts |
 | `Model.kill_then_power` | propext | kill-then-power |
-| `Model.lost_never_ends` | propext | quiet-progress |
+| `Model.lost_never_ends` | propext | - |
 | `Model.others_anywhere` | none | others-anywhere |
-| `Model.progress_definitions_differ` | propext | quiet-progress |
+| `Model.patient_finishes` | propext | - |
+| `Model.patient_goals` | Quot.sound, propext | - |
+| `Model.patient_rests` | Classical.choice, Quot.sound, propext | - |
+| `Model.progress_definitions_differ` | propext | - |
+| `Model.quiescent_stops` | none | - |
 | `Model.quiet_busy` | none | - |
 | `Model.quiet_idle` | none | - |
 | `Model.quiet_idle_eq` | none | - |
 | `Model.quiet_kernel` | none | - |
 | `Model.quiet_off` | none | - |
+| `Model.quiet_or_quiescent` | none | - |
 | `Model.quiet_perform` | none | - |
 | `Model.quiet_waiting` | none | - |
-| `Model.reader_progress` | propext | quiet-progress |
-| `Model.repaired_start_enabled` | propext | start-after-kill.repaired |
+| `Model.reader_has_no_rest` | propext | rest.reader |
+| `Model.reader_progress` | propext | - |
+| `Model.repaired_start_enabled` | propext | start-after-kill |
 | `Model.request_not_forced` | propext | - |
+| `Model.rest_by_measure` | Classical.choice, Quot.sound, propext | rest.measure |
+| `Model.rest_from_everywhere` | Classical.choice, Quot.sound, propext | rest.runs |
+| `Model.runH_busy` | propext | - |
+| `Model.runH_idle` | propext | - |
+| `Model.runH_rest` | propext | - |
+| `Model.shared_answers` | none | - |
+| `Model.startsNext_append` | propext | - |
+| `Model.trying_again_is_carried` | Quot.sound, propext | carried.giving-up |
+| `Model.w1` | propext | W1 |
 | `Model.w1_converse_false` | propext | W1.converse |
-| `Model.w1_invariant` | none | W1 |
-| `Model.w1_progress` | none | W1.progress.repaired |
-| `Model.w1_progress_needs_answers` | propext | W1.progress |
-| `Model.w1_reach` | none | W1 |
+| `Model.w1_invariant` | none | - |
+| `Model.w1_progress` | none | - |
+| `Model.w1_progress_needs_answers` | propext | - |
+| `Model.w1_reach` | none | - |
 | `Model.w2` | none | W2 |
+| `Model.w2_history` | none | W2 |
 | `Model.w3` | none | W3 |
 | `Model.w3_is_not_progress` | none | W3 |
-| `Model.wait_has_no_progress` | none | kernel-owes-progress |
-| `Model.waiter_is_reactive` | propext | kernel-owes-progress.repaired |
+| `Model.wait_has_no_progress` | none | - |
+| `Model.waiter_is_reactive` | propext | - |
 | `Omission.n_false_error_gone` | Quot.sound, propext | N |
 | `Omission.n_false_evidence_removed` | Quot.sound, propext | N |
 | `Omission.owed_depends_on_statements` | Quot.sound, propext | N-principle |

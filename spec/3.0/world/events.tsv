@@ -1,0 +1,7 @@
+# event	carries	from	model	what there is to know
+Key	a key was pressed	the user	open	May never come.
+Resized	the new size of the terminal	the system	open	May never come.
+Tick	none	a timer that the product started	open	May come late. Ticks may be joined.
+Deadline	none	the wait itself	open	Ends a wait that does not listen to the user.
+Signalled	interrupt, terminate or hang up	anyone	open	Only the signals that a program can catch. The other kind is the rule kill.
+ChildEnded	child, exit code if there is one, output	a program that was started	open	May never come. Then the deadline of the wait ends it.

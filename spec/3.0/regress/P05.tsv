@@ -1,12 +1,12 @@
 # id	kind	name	old	new	statement
-R05-01	lean	Model.w1_progress_needs_answers	breaks	excluded	1208edac9625fdf1
-R05-02	lean	Model.empty_start_is_vacuous	breaks	excluded	2847e21b0e62fc73
-R05-03	lean	Model.wait_has_no_progress	breaks	excluded	98c52e6345387914
-R05-04	lean	Model.abstract_world_needs_reading	breaks	excluded	62ef6c28a5e89f18
-R05-05	lean	Durability.second_publish_recovers_A	breaks	excluded	d024a73e8092492e
-R05-06	lean	Durability.promise_is_not_a_state_predicate	breaks	excluded	bba7718018eecdc7
-R05-07	lean	Durability.wrong_publishers_meet_page_claim	breaks	excluded	2f3594adea9b5306
-R05-08	lean	Durability.wrong_publishers_rejected	rejected	rejected	1bda90bcbd06b180
+R05-01	lean	Model.w1_progress_needs_answers	breaks	excluded by lean:Model.w1	3cdc5587eda0b2c4
+R05-02	lean	Model.empty_start_is_vacuous	breaks	excluded by lean:Model.empty_start_rejected	7aad3d20999f353a
+R05-03	lean	Model.wait_has_no_progress	breaks	excluded by lean:Model.waiter_is_reactive	93beb9f32031f2fd
+R05-04	lean	Model.abstract_world_needs_reading	breaks	excluded by lean:Model.abstract_world	313af373f79763b6
+R05-05	lean	Durability.second_publish_recovers_A	breaks	excluded by lean:Durability.publish_keeps_history	f77df8520420b309
+R05-06	lean	Durability.promise_is_not_a_state_predicate	breaks	excluded by lean:Durability.history_invariant	6b804ff74fe2c8bb
+R05-07	lean	Durability.wrong_publishers_meet_page_claim	breaks	excluded by lean:Durability.wrong_publishers_rejected	db4fde1a228b5982
+R05-08	lean	Durability.wrong_publishers_rejected	rejected	rejected	af9cc11b026e7b02
 R05-09	attack	i-generic-fn	BREAKS	not-BREAKS	-
 R05-10	attack	i-async-fn	BREAKS	not-BREAKS	-
 R05-11	attack	i-before-main	BREAKS	not-BREAKS	-
@@ -44,3 +44,22 @@ R05-42	sketch	I-03	stuck	decided	-
 R05-43	sketch	I-04	stuck	decided	-
 R05-44	sketch	I-08	stuck	decided	-
 R05-45	sketch	X-04	stuck	decided	-
+R05-46	lean	Durability.narrowed_power_hides_the_fault	breaks	excluded by lean:Model.assumption_is_not_empty	ca829acba060d852
+R05-47	lean	Model.giving_up_meets_the_other_claims	breaks	excluded by lean:Model.giving_up_rejected	23d58d488683e2e9
+R05-48	lean	Durability.reused_name_breaks	breaks	excluded by lean:Durability.history_invariant; run:sketch/expected/publish.txt#now: start, a rename of dst to tmp is pending:	a1518db661704761
+R05-49	lean	Model.handing_back_rejected	rejected	rejected	c42f47c3e51debb5
+R05-50	lean	Model.giving_up_rejected	rejected	rejected	9003048dfaab733c
+R05-51	run	sketch/expected/publish.txt#now: opens tmp by name	P1 RED at 1+0 P2 RED at 1+1 P3 RED at 1+0 P4 holds configurations 14047, worlds 776	kept	-
+R05-52	run	sketch/expected/publish.txt#now: no creation	P1 RED at 1+0 P2 RED at 1+1 P3 RED at 1+0 P4 RED configurations 1763, worlds 14	kept	-
+R05-53	run	sketch/expected/publish.txt#now: no sync of the data	P1 RED at 1+1 P2 RED at 1+1 P3 RED at 1+0 P4 RED configurations 24785, worlds 1143	kept	-
+R05-54	run	sketch/expected/publish.txt#now: no rename	P1 holds P2 holds P3 RED at 1+0 P4 RED configurations 21775, worlds 890	kept	-
+R05-55	run	sketch/expected/publish.txt#now: no sync of the entries	P1 holds P2 holds P3 RED at 1+0 P4 RED configurations 26675, worlds 1269	kept	-
+R05-56	run	sketch/expected/publish.txt#now: done before the answer	P1 holds P2 holds P3 RED at 1+0 P4 holds configurations 30777, worlds 1321	kept	-
+R05-57	run	sketch/expected/publish.txt#now: rename before the sync	P1 RED at 1+1 P2 RED at 1+1 P3 RED at 1+0 P4 holds configurations 28389, worlds 1441	kept	-
+R05-58	run	sketch/expected/publish.txt#now: no removal of a leftover	P1 holds P2 holds P3 holds P4 RED configurations 6237, worlds 244	kept	-
+R05-59	run	sketch/expected/publish.txt#now: does nothing	P1 holds P2 holds P3 holds P4 RED configurations 303, worlds 9	kept	-
+R05-60	run	sketch/expected/publish.txt#now: start, another rename onto dst is pending:	opened by name P1 holds, P2 holds, P3 holds; created exclusively P1 holds, P2 holds, P3 holds	kept	-
+R05-61	run	sketch/expected/publish.txt#now: start, a rename of dst to tmp is pending:	opened by name P1 RED, P2 RED, P3 RED; created exclusively P1 holds, P2 holds, P3 holds	kept	-
+R05-62	run	sketch/expected/publish.txt#now: start, tmp and dst are one file:	opened by name P1 RED, P2 RED, P3 RED; created exclusively P1 holds, P2 holds, P3 holds	kept	-
+R05-63	run	sketch/expected/publish.txt#now: without the assumption "no other writer":	P1 RED	kept	-
+R05-64	lean	Durability.failure_may_have_published	breaks	excluded by lean:Durability.history_invariant	e79058abeb604b32

@@ -154,9 +154,6 @@ dependencies = [
 [[package]]
 name = "sketch-publish"
 version = "0.0.0"
-dependencies = [
- "tauten-iface",
-]
 
 [[package]]
 name = "sketch-stops"

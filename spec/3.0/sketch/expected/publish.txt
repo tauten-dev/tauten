@@ -92,3 +92,36 @@ the same without the sync of the data:
 quiet progress: 2126 distinct worlds with no process, longest quiet run 9 transitions, every one ends published: true
 from a directory with another program's rename pending, page's claim: BROKEN at depth 1
 with another writer and no assumption, `whole`: BROKEN at depth 1
+
+now: 7 starting directories; the kernel over 3 commands and 2 crashes, its mutants over 2 and 1; a request may fail before or after its move; `RED at c+x` is after c commands and x crashes
+now: the kernel                  P1 holds       P2 holds       P3 holds       P4 holds  configurations 554518, worlds 12991
+now: opens tmp by name           P1 RED at 1+0  P2 RED at 1+1  P3 RED at 1+0  P4 holds  configurations 14047, worlds 776
+now: no creation                 P1 RED at 1+0  P2 RED at 1+1  P3 RED at 1+0  P4 RED    configurations 1763, worlds 14
+now: no sync of the data         P1 RED at 1+1  P2 RED at 1+1  P3 RED at 1+0  P4 RED    configurations 24785, worlds 1143
+now: no rename                   P1 holds       P2 holds       P3 RED at 1+0  P4 RED    configurations 21775, worlds 890
+now: no sync of the entries      P1 holds       P2 holds       P3 RED at 1+0  P4 RED    configurations 26675, worlds 1269
+now: done before the answer      P1 holds       P2 holds       P3 RED at 1+0  P4 holds  configurations 30777, worlds 1321
+now: rename before the sync      P1 RED at 1+1  P2 RED at 1+1  P3 RED at 1+0  P4 holds  configurations 28389, worlds 1441
+now: no removal of a leftover    P1 holds       P2 holds       P3 holds       P4 RED    configurations 6237, worlds 244
+now: does nothing                P1 holds       P2 holds       P3 holds       P4 RED    configurations 303, worlds 9
+now: every version is rejected by the claims named for it, and by no other: true
+now: required shape: a crash at 20 of 20 kinds of point in the first command, at 20 in the second; a third command ran to its end: true; runs cut short: 0
+now: rest: from each of 554518 configurations the longest quiet run has 16 transitions
+now: goal: from each of 12991 worlds with no process a command ends published within 16 transitions: true
+now: start, another rename onto dst is pending: opened by name P1 holds, P2 holds, P3 holds; created exclusively P1 holds, P2 holds, P3 holds
+now: start, a rename of dst to tmp is pending: opened by name P1 RED, P2 RED, P3 RED; created exclusively P1 holds, P2 holds, P3 holds
+now: start, tmp and dst are one file: opened by name P1 RED, P2 RED, P3 RED; created exclusively P1 holds, P2 holds, P3 holds
+now: without the assumption "no other writer": P1 RED
+
+now: the run that breaks the kernel that opens tmp by name, when a rename of dst to tmp is pending:
+  begin              reader sees absent   durable "aa"
+  start publish bb   reader sees absent   durable "aa"
+  kernel             reader sees absent   durable "aa"
+  write tmp          reader sees absent   durable "aa"
+  POWER LOSS         reader sees ""       durable ""
+
+now: the table, from "aa" publishing "bb":
+  after fill tmp         pending 3  a power loss leaves "aa"
+  after sync data        pending 1  a power loss leaves "aa"
+  after rename over dst  pending 2  a power loss leaves "aa" or "bb"
+  after sync entries     pending 0  a power loss leaves "bb"

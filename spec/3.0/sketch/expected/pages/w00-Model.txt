@@ -1,2 +1,0 @@
-w00-Model:1                      as printed: 1 errors, first: line 3 expected one of `!`, `(`, `+`, `::`, `<`, `where`, or `{`, found keyword `pub`: unexpected token
-                                 filled in:  compiles

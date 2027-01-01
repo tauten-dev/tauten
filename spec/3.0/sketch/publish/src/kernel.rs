@@ -1,61 +1,69 @@
-//! The library kernel of w05:200-204, against the page's `Kernel` trait and vocabulary, with the wrong versions that
-//! the pages name.
+//! The publishing kernel, the kernel as it was first designed, and the wrong versions of both.
 
-use std::process::ExitCode;
-use tauten::cap::{self, fs::{Answer, Request}, publish::Publish};
-use tauten::named_only::EntryName;
-use tauten::{Action, Input, Kernel, Slot};
+use crate::model::{Answer, DST, Request, TMP};
 
-pub fn name(s: &str) -> EntryName { EntryName::try_new(s.into()).expect("a fixed name") }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Do { Write, SyncData, Rename, SyncEntries }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Do { Write, WriteNew, SyncData, Rename, SyncEntries }
 use Do::*;
 
-pub const PAGE: u8 = 0;
-pub const NO_DATA_SYNC: u8 = 1;
-pub const NO_ENTRY_SYNC: u8 = 2;
-pub const RENAME_FIRST: u8 = 3;
-pub const SYNC_ENTRIES_FIRST: u8 = 4;
-pub const fn order(version: u8) -> &'static [Do] {
-    match version {
-        PAGE => &[Write, SyncData, Rename, SyncEntries],
-        NO_DATA_SYNC => &[Write, Rename, SyncEntries],
-        NO_ENTRY_SYNC => &[Write, SyncData, Rename],
-        RENAME_FIRST => &[Write, Rename, SyncData, SyncEntries],
-        _ => &[SyncEntries, Write, SyncData, Rename, SyncEntries],
-    }
-}
+/// A version: its requests in order, and what it does with a taken name and with the last answer.
+#[derive(Debug, Clone, Copy)]
+pub struct Version { pub order: &'static [Do], pub synced: &'static str, pub removes_leftover: bool, pub reads_last_answer: bool, pub works: bool }
+const fn version(order: &'static [Do]) -> Version { Version { order, synced: TMP, removes_leftover: true, reads_last_answer: true, works: true } }
 
-/// The position in the order, and what is being published. `ended` repeats what `Action::Exit` carries, because an
-/// `ExitCode` cannot be hashed, and an explorer keeps what it has seen in a set.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct State { pub job: Option<Job>, pub at: u8, pub ended: Option<bool> }
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Job(pub Publish);
+// The first design: the temporary file is opened by name.
+pub const PAGE: Version = version(&[Write, SyncData, Rename, SyncEntries]);
+pub const NO_DATA_SYNC: Version = version(&[Write, Rename, SyncEntries]);
+pub const NO_ENTRY_SYNC: Version = version(&[Write, SyncData, Rename]);
+pub const RENAME_FIRST: Version = Version { synced: DST, ..version(&[Write, Rename, SyncData, SyncEntries]) };
+pub const SYNC_ENTRIES_FIRST: Version = version(&[SyncEntries, Write, SyncData, Rename, SyncEntries]);
 
-pub struct Publisher<const V: u8>;
-impl<const V: u8> Kernel for Publisher<V> {
-    type State = State;
-    type Command = Publish;
-    type Event = ();
-    fn init() -> State { State::default() }
-    fn step(s: &State, input: Input<Self>) -> (State, Action) {
-        let (job, at) = match (input, &s.job) {
-            (Input::Start(publish), _) => (Job(publish), 0),
-            (Input::Answer(cap::Answer::Fs(Answer::Done)), Some(job)) => (job.clone(), s.at + 1),
-            (Input::Answer(_), Some(job)) => return (State { job: Some(job.clone()), at: s.at, ended: Some(false) }, Action::Exit(ExitCode::FAILURE)),
-            _ => return (s.clone(), Action::Wait),
-        };
-        let (dir, tmp): (Slot, _) = (job.0.dir, name("tmp"));
-        let request = match order(V).get(at as usize) {
-            None => return (State { job: Some(job), at, ended: Some(true) }, Action::Exit(ExitCode::SUCCESS)),
-            Some(Write) => Request::Write { dir, name: tmp, bytes: job.0.bytes.clone() },
-            Some(SyncData) if V == RENAME_FIRST => Request::SyncData { dir, name: job.0.name.clone() },
-            Some(SyncData) => Request::SyncData { dir, name: tmp },
-            Some(Rename) => Request::Rename { dir, from: tmp, to: job.0.name.clone() },
-            Some(SyncEntries) => Request::SyncEntries { dir },
-        };
-        (State { job: Some(job), at, ended: None }, Action::Do(cap::Request::Fs(request)))
-    }
+/// The kernel: the temporary file is created exclusively.
+pub const PUBLISHER: Version = version(&[WriteNew, SyncData, Rename, SyncEntries]);
+/// Its mutants, each with the claims that have to reject it.
+pub const MUTANTS: [(&str, Version, &[&str]); 9] = [
+    ("opens tmp by name", PAGE, &["P1", "P2", "P3"]),
+    ("no creation", version(&[SyncData, Rename, SyncEntries]), &["P1", "P2", "P3", "P4"]),
+    ("no sync of the data", version(&[WriteNew, Rename, SyncEntries]), &["P1", "P2", "P3", "P4"]),
+    ("no rename", version(&[WriteNew, SyncData, SyncEntries]), &["P3", "P4"]),
+    ("no sync of the entries", version(&[WriteNew, SyncData, Rename]), &["P3", "P4"]),
+    ("done before the answer", Version { reads_last_answer: false, ..PUBLISHER }, &["P3"]),
+    ("rename before the sync", Version { synced: DST, ..version(&[WriteNew, Rename, SyncData, SyncEntries]) }, &["P1", "P2", "P3"]),
+    ("no removal of a leftover", Version { removes_leftover: false, ..PUBLISHER }, &["P4"]),
+    ("does nothing", Version { works: false, ..PUBLISHER }, &["P4"]),
+];
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Input { Start(Vec<u8>), Answer(Answer) }
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Action { Do(Request), Exit(bool) }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Leftover { #[default] NotMet, Removing, Removed }
+/// What is being published, the position in the order, and whether the name of the temporary file was taken.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub struct State { pub job: Option<Vec<u8>>, pub at: u8, pub leftover: Leftover, pub ended: Option<bool> }
+
+pub fn step(v: &Version, s: State, input: Input) -> (State, Action) {
+    let end = |s: State, ok| (State { ended: Some(ok), ..s }, Action::Exit(ok));
+    let s = match (input, s) {
+        (Input::Start(value), _) => State { job: Some(value), ..State::default() },
+        (Input::Answer(Answer::Done), s) if s.leftover == Leftover::Removing => State { leftover: Leftover::Removed, ..s },
+        (Input::Answer(Answer::Done), s) => State { at: s.at + 1, ..s },
+        (Input::Answer(Answer::Exists), s) if v.removes_leftover && s.leftover == Leftover::NotMet =>
+            return (State { leftover: Leftover::Removing, ..s }, Action::Do(Request::Remove { name: TMP })),
+        (Input::Answer(_), s) if !v.reads_last_answer && s.at as usize + 1 == v.order.len() => return end(s, true),
+        (Input::Answer(_), s) => return end(s, false),
+    };
+    if !v.works { return end(s, false) }
+    let bytes = s.job.clone().unwrap_or_default();
+    let request = match v.order.get(s.at as usize) {
+        None => return end(s, true),
+        Some(Write) => Request::Write { name: TMP, bytes },
+        Some(WriteNew) => Request::WriteNew { name: TMP, bytes },
+        Some(SyncData) => Request::SyncData { name: v.synced },
+        Some(Rename) => Request::Rename { from: TMP, to: DST },
+        Some(SyncEntries) => Request::SyncEntries,
+    };
+    (s, Action::Do(request))
 }
