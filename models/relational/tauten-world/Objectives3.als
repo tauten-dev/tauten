@@ -55,7 +55,7 @@ one sig NoError, Concluded, Agree, Asked, NotRefuted, Meets, DerivesLaw, Derives
   extends Clause {}
 one sig Design { on: set Clause }
 abstract sig Kind {}
-one sig Spec, DoesNothing, AlwaysRed, AlwaysGreen, AnyRecord, CountsAll extends Kind {}
+one sig Spec, DoesNothing, AlwaysRed, AlwaysGreen, AnyRecord, CountsAll, SaysAll extends Kind {}
 one sig Tool { kind: one Kind }
 
 // ---------------------------------------------------------------- the world
@@ -135,18 +135,18 @@ fun specPrints[r: Run]: set univ {
 }
 fact TheTool { all r: Run {
   r.on.pin = A3 implies {
-    Tool.kind in Spec + CountsAll implies (r in Good iff specGreen[r])
+    Tool.kind in Spec + CountsAll + SaysAll implies (r in Good iff specGreen[r])
     Tool.kind in DoesNothing + AlwaysRed implies r not in Good
     Tool.kind = AlwaysGreen implies r in Good
     Tool.kind = AnyRecord implies (r in Good iff (no r.errs and askedFor[owed[r.on]] and
       all k: r.on.min.Need | some claim.k.(r.records)))
     Tool.kind in DoesNothing + AlwaysGreen implies no r.says and no r.printed
-    Tool.kind in Spec + AlwaysRed + AnyRecord + CountsAll implies {
-      SaysRecords in Design.on implies r.says = strongest[r]
-      r.printed = specPrints[r] }
+    Tool.kind in Spec + AlwaysRed + AnyRecord + CountsAll implies (SaysRecords in Design.on implies r.says = strongest[r])
+    Tool.kind = SaysAll implies r.says = r.on.min.Need -> { e: Held | e.cover = Point }
+    Tool.kind in Spec + AlwaysRed + AnyRecord + CountsAll + SaysAll implies r.printed = specPrints[r]
   }
   // the base's tool compares, so the count does not depend on the pin of the candidate
-  Tool.kind in Spec + AlwaysRed + AnyRecord implies r.counted =
+  Tool.kind in Spec + AlwaysRed + AnyRecord + SaysAll implies r.counted =
     (some r.seenFork => entries[r, r.seenFork] else all0[r])
     + (CountsBoth in Design.on => (some r.seenLast => entries[r, r.seenLast] else all0[r]) else none)
   Tool.kind in DoesNothing + AlwaysGreen implies no r.counted
@@ -161,11 +161,13 @@ fun answered[r: Run]: set Fn { { f: Fn | some k: laws[r.on, f] & r.on.looks & r.
 fun excused[r: Run]: set Fn { r.on.subj[r.on.min.(Waived + Structural)] }
 /* O1, green: as the charter's D2 (c) has it, for what the design says is owed */
 pred O1_green[R: set Run] { all r: R & Good {
-  some r.on.min.Need                                          // zero claims is no green
+  some r.on.min.(Min - Waived)                                // zero claims is no green
   all k: r.on.min.Need | k.(r.on.min).owes in k.(r.on.real)   // what was owed is true
   r.on.decides in answered[r] + excused[r]
   r.on.owesLaw in r.on.subj[r.on.min.Need] + excused[r]
 } }
+/* The first form of it: something was owed that needs a record. Changed after a failing run; kept as Worded_checked. */
+pred O1_checked[R: set Run] { all r: R & Good | some r.on.min.Need }
 /* O1, green, as worded: every function of the product */
 pred O1_green_wide[R: set Run] { all r: R & Good | r.on.fns in answered[r] + excused[r] }
 /* O1, strength: no strength that the run did not establish */
@@ -213,6 +215,7 @@ Four_Useful: check { full and Tool.kind = Spec implies Useful[Run] } for 4
 Four_NoNoise: check { full and Tool.kind = Spec implies NoNoise[Run] } for 4
 /* As the charter words them, without the design's reading. */
 Worded_green: check { full and Tool.kind = Spec implies O1_green_wide[Run] } for 3
+Worded_checked: check { full and Tool.kind = Spec implies O1_checked[Run] } for 3
 Worded_strength: check { full and Tool.kind = Spec implies O1_strength_wide[Run] } for 3
 Worded_source: check { full and Tool.kind = Spec implies O2_worded[Run] } for 3
 /* None of it is vacuous. */
@@ -260,6 +263,14 @@ Cheat_CountsAll__O3_run: run { full and Tool.kind = CountsAll and not O3_run[Run
 Cheat_CountsAll__O3_release: run { full and Tool.kind = CountsAll and not O3_release } for 3
 Cheat_CountsAll__Useful: run { full and Tool.kind = CountsAll and not Useful[Run] } for 3
 Cheat_CountsAll__NoNoise: run { full and Tool.kind = CountsAll and not NoNoise[Run] } for 3
+Cheat_SaysAll__O1_green: run { full and Tool.kind = SaysAll and not O1_green[Run] } for 3
+Cheat_SaysAll__O1_strength: run { full and Tool.kind = SaysAll and not O1_strength[Run] } for 3
+Cheat_SaysAll__O1_left_out: run { full and Tool.kind = SaysAll and not O1_left_out[Run] } for 3
+Cheat_SaysAll__O2_source: run { full and Tool.kind = SaysAll and not O2_source[Run] } for 3
+Cheat_SaysAll__O3_run: run { full and Tool.kind = SaysAll and not O3_run[Run] } for 3
+Cheat_SaysAll__O3_release: run { full and Tool.kind = SaysAll and not O3_release } for 3
+Cheat_SaysAll__Useful: run { full and Tool.kind = SaysAll and not Useful[Run] } for 3
+Cheat_SaysAll__NoNoise: run { full and Tool.kind = SaysAll and not NoNoise[Run] } for 3
 // ---------------------------------------------------------------- what each rests on: one part taken out
 Rest_O1_green__EngineRight: run { Sure.on = Assumption - EngineRight and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3
 Rest_O1_green__Reader: run { Sure.on = Assumption - Reader and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3
