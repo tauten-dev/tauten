@@ -1,0 +1,4 @@
+query   decision:answer
+answer  a decision with 2 classes
+        return type: Nested<'_, bool>
+        outcome classes: One, Two

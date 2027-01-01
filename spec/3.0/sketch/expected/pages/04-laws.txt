@@ -1,3 +1,1 @@
-04-laws:1                        as printed: 4 errors, first: line 3 [E0308]: mismatched types: expected `bool`, found `RangeFull`
-                                 filled in:  compiles
-04-laws:2                        as printed: compiles
+04-laws:1                        taken from sketch/pool/src/lib.rs#live

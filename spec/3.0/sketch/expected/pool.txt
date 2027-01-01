@@ -38,3 +38,19 @@ from free at 1, occupied at 0, depth 5:
   resets other free slots     BROKEN at depth 2: [Free(RawHandle { index: 1, generation: 0 }), Alloc] revives (0, 0)
   raises by two               holds, 59 states
   refuses                     holds, 6 states
+
+cases of is_live: what it answers, and every answer that its law accepts there
+case live(): answers true, accepted [true]
+case stale(): answers false, accepted [false]
+
+the relation `spent`, one law of one call for each operation, on the same tables
+free, free_slot (shipped): ACCEPTS
+free, wraps (the page's mutant): rejects
+free, keeps the generation: rejects
+free, resets other free slots: rejects
+free, raises by two: ACCEPTS
+free, refuses: rejects
+alloc, alloc_slot (shipped): ACCEPTS
+alloc, reuses at generation 0: rejects
+alloc, reuses retired slots: rejects
+equal live sets, and not after one alloc: [] and [SlotMeta { state: Free, generation: 1 }]

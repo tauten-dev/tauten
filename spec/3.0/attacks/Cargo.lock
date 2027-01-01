@@ -283,11 +283,39 @@ name = "n-async"
 version = "0.0.0"
 
 [[package]]
+name = "n-below-boundary"
+version = "0.0.0"
+
+[[package]]
+name = "n-derived-by-hand"
+version = "0.0.0"
+
+[[package]]
 name = "n-derived-eq"
 version = "0.0.0"
 
 [[package]]
 name = "n-error-variants"
+version = "0.0.0"
+
+[[package]]
+name = "n-float-eq"
+version = "0.0.0"
+
+[[package]]
+name = "n-growing-type"
+version = "0.0.0"
+
+[[package]]
+name = "n-law-owes-no-law"
+version = "0.0.0"
+
+[[package]]
+name = "n-list-of-answers"
+version = "0.0.0"
+
+[[package]]
+name = "n-loan-through-parameter"
 version = "0.0.0"
 
 [[package]]
@@ -299,7 +327,15 @@ name = "n-out-parameter"
 version = "0.0.0"
 
 [[package]]
+name = "n-recursive-type"
+version = "0.0.0"
+
+[[package]]
 name = "n-result-bool"
+version = "0.0.0"
+
+[[package]]
+name = "n-returned-loan"
 version = "0.0.0"
 
 [[package]]
@@ -312,6 +348,10 @@ version = "0.0.0"
 
 [[package]]
 name = "n-tuple"
+version = "0.0.0"
+
+[[package]]
+name = "n-two-levels"
 version = "0.0.0"
 
 [[package]]

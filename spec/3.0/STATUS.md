@@ -20,7 +20,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | [1 Facts](../../docs/wiki/3.0/3.0-01-Facts.md) | 2 | 0 | 8 | 0 | 0 | 3 | no |
 | [2 Effects as a lattice](../../docs/wiki/3.0/3.0-02-Effects.md) | 3 | 0 | 0 | 0 | 0 | 3 | no |
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 0 | 0 | 0 | 0 | 2 | no |
-| [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 16 | 0 | 0 | 0 | 0 | 10 | no |
+| [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 15 | 0 | 0 | 0 | 1 | 8 | no |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 17 | 0 | 0 | 0 | 0 | 8 | no |
 | [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 7 | 0 | 0 | 0 | 0 | 5 | no |
@@ -29,7 +29,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 1 | 0 | 0 | 0 | 0 | 3 | no |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 4 | 0 | 0 | 0 | 0 | 2 | no |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 4 | 0 | 0 | 0 | 0 | 4 | no |
-| all | 77 | 0 | 22 | 0 | 6 | 54 |  |
+| all | 93 | 5 | 22 | 8 | 7 | 44 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -81,32 +81,52 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| out-excludes | proved | 4.3: no function that never gives an outcome passes, if the laws force that outcome. | `Laws.out_excludes` |
-| NV | refuted | 4.3: rule NV excludes laws that say nothing. Finding F18. | `Laws.out_vacuous`, `Laws.lawFalse_passes_written_nv`, 9 attacks `n-*` |
-| NV.repaired | proved | 4.3: with its case also run, rule NV rejects four laws that say too little. | `Laws.weak_laws_rejected_by_outcomes` |
-| NV-is-determination | refuted | 4.4: determination by class on one case for each class is exactly rule NV. Finding F18. | `Laws.nv_is_determination_needs_sat` |
-| NV-is-determination.repaired | proved | 4.4: the same, for a function that passes its laws. | `Laws.nv_is_determination` |
-| sat-singleton | refuted | 4.4: if the laws determine a function, it is the only one that passes them. Finding F19. | `Laws.determined_by_false` |
-| sat-singleton.repaired | proved | 4.4: the same, if the function passes its laws. | `Laws.sat_singleton` |
+| Sat | defined | 4.1: a function passes its laws when it returns on every input and the laws accept every answer. | `Laws.Sat` |
+| fragment | argued | 4.1: the rules put every function outside this page that hands out a mutable reference, in what it returns or through an argument. | attack `n-returned-loan`, attack `n-loan-through-parameter` |
+| loans | proved | 4.1: why they have to. Two functions are equal on every value and pass one law that determines each; a caller that writes through the answer tells them apart. | `Laws.loans_are_not_values` |
+| values-decide | proved | 4.1: for a function whose answer is a value, equal on every value means equal for every caller. | `Laws.values_decide_uses` |
+| NV | defined | 4.3: rule NV. At one committed input the function returns, the laws accept its answer, the answer has the choice at the position, and so has every answer the laws accept there. | `Laws.NV`, `Laws.OutAt` |
+| NV.run | proved | 4.3: why the function is run at the case. A law that accepts nothing forces every outcome; with the run, no such law shows one, and what is shown excludes every function that never gives the outcome. | `Laws.out_needs_sat` |
+| NV.every-answer | proved | 4.3: why "every answer" means every one. For each finite list of answers there is a law that forces the outcome on the list, and a function that passes it and never gives the outcome. | `Laws.out_on_some_answers_misses` |
+| NV.by-position | proved | 4.3: under rule NV, whatever passes the laws gives every choice of every position at some input. | `Laws.nv_by_position` |
+| NV.by-head | proved | 4.3: why positions and not the head of the type. A check that never says yes has a case for `Ok` and one for `Err`; by position it is rejected. | `Laws.head_classes_miss_the_answer` |
+| positions | defined | 4.3: the positions of a type, over the graph of the types inside it. | `Laws.positions` |
+| positions.exact | proved | 4.3: the positions are exactly the ways through the fields on which no type comes twice. | `Laws.positions_spec` |
+| positions.whole | proved | 4.3: no type is left out by the boundary. If a way leads to a type, some position does. | `Laws.every_type_has_a_position` |
+| positions.no-boundary | proved | 4.3: why there is a boundary. A type with a field of its own type has more ways than any list. | `Laws.all_positions_are_infinite` |
+| NV.rust | argued | 4.3: the rules find the positions of a compiled function, and say "unknown" where they cannot see into the type of an answer. | attack `n-result-bool`, attack `n-error-variants`, attack `n-tuple`, attack `n-struct-bool`, attack `n-out-parameter`, attack `n-recursive-type`, attack `n-async`, attack `n-growing-type` |
+| NV.not-asked | open | 4.3 and 4.8: outcomes that no position shows: a number used as an answer, an answer inside a collection, an answer below a type inside itself. Settled by a rule that finds them in the type, or by a decision that kernel functions may not answer so; the second needs a count of how many do. | attack `n-status-code`, attack `n-list-of-answers`, attack `n-below-boundary` |
+| NV-is-determination | proved | 4.4: for a function that passes its laws, an outcome is forced exactly when there is a case of it at which the laws determine the outcome. | `Laws.nv_is_determination` |
+| Determined | defined | 4.4: the laws determine a function: every answer they accept is the function's own, or looks the same through an observation. | `Laws.Determined`, `Laws.Det` |
+| sat-singleton | proved | 4.4: if a function passes its laws and they determine it, it is the only one that passes them. | `Laws.sat_singleton` |
 | A1 | proved | 4.4: nothing that differs from a determined function passes its laws. | `Laws.a1` |
-| A2 | proved | 4.4: behaviour cannot drift under fixed laws, read as one relation before and after. | `Laws.a2` |
-| A2.by-text | refuted | 4.4 and 7.1: A2 with "hash for hash" as the hash of the law's own text. Finding F19; a hash of all that the law reaches is needed, F8. | `Laws.a2_fails_for_text` |
-| det-implies-mut | proved | 4.4: determination implies that every mutant is killed, for every observation. | `Laws.det_implies_mut` |
-| mut-is-pointwise | refuted | 4.4: killing mutants is determination restricted to the answers of mutants. The page's formula is a different and useful test. | `Laws.mut_is_not_pointwise` |
-| determined-implies-outcomes | proved | 4.4: `determined` implies `outcomes` when each class has a case. | `Laws.determined_implies_out` |
-| mutants-outcomes-incomparable | proved | 4.4: `mutants` and `outcomes` are incomparable. | `Laws.mutants_outcomes_incomparable` |
-| explored-determines | refuted | 4.4 and 12.4: `determined` needs no mutant, also when it was shown by `explored`. Finding F7. | `Laws.bounded_determination_is_not_unique` |
-| shape-functional | proved | 4.7: a law of the form `out == e(x)` accepts one answer for each input. | `Laws.shape_is_functional` |
-| shape-determines | refuted | 4.7: the form `out == e(x)` gives determination. Finding F7. | `Laws.shape_does_not_determine` |
-| shape-determines.repaired | proved | 4.7: the form and the law, both for all inputs, give determination. | `Laws.g4_repaired` |
-| claims-force-requests | refuted | 4.4, item 2: the claims force each kind of request of a step function. Finding F13. | `Model.request_not_forced` |
-| decision-owes-law | refuted | 4.3 and 4.6: every decision owes a law. No finite set of functions can meet it, finding F14. | `Laws.law_of_law_regress` |
-| laws.wrong | proved | 4.3 and 4.4: rule NV, with its case run, and determination reject 9 wrong laws and functions. Laws: true; false; "what is accepted is valid"; one input only; two inputs only. Functions: always refuses; always accepts; never returns; wrong at one far input. | `Laws.weak_laws_rejected_by_outcomes`, `Laws.lawTwoPoints_needs_determination`, `Laws.wrong_functions_rejected` |
-| law-restates-code | proved | 4.4: what no specification here rejects: a law that restates a wrong function determines it. | `Laws.restated_code_is_determined` |
-| pool-liveness | proved | 4.7: the law of `free_slot` determines the table up to liveness. | `Pool.law_determines_liveness` |
-| pool-law-rejects-wrap | refuted | 4.7: the third part of the law rejects the mutant that wraps. Finding F11. | `Pool.law_accepts_any_unoccupied`, `Pool.right_and_wrap_both_pass`, `Pool.wrap_differs_after_alloc`, `Pool.wrap_breaks_promise`, `Pool.liveness_is_not_preserved` |
-| pool-law-rejects-wrap.repaired | proved | 4.7: the observation to compare is the coarsest one that every sequence of operations keeps. | `Pool.same_is_congruence`, `Pool.same_is_coarsest` |
-| pool-freed-stays-dead | proved | Page 0, example A: a freed handle is never live again. Of a model of the shipped functions, for every history. | `Pool.freed_stays_dead` |
+| A2 | proved | 4.4: behaviour cannot drift under fixed laws. If no definition that the law depends on changed, and the law holds of the new function, the new function is the old one. | `Laws.a2_cone` |
+| up-to-a-bound | proved | 4.4: determination tried on answers up to a bound is not determination: for every bound a second function passes the same law. | `Laws.bounded_determination_is_not_unique` |
+| Mut | defined | 4.4: each mutant fails a law at some input, or looks the same as the function at every input. | `Laws.Mut` |
+| det-implies-mut | proved | 4.4: determination implies that every mutant is killed or looks the same, for every observation. | `Laws.det_implies_mut` |
+| determined-implies-outcomes | proved | 4.4: where the laws determine a function, a run of a case is enough to show its outcome. | `Laws.determined_implies_out` |
+| mutants-outcomes-incomparable | proved | 4.4: neither of the grades `mutants` and `outcomes` implies the other. | `Laws.mutants_outcomes_incomparable` |
+| shape-functional | proved | 4.4: a law that says "the answer equals this expression of the input" accepts one answer for each input. | `Laws.shape_is_functional` |
+| shape-determines | proved | 4.4: such a law, held for all inputs, determines the function. | `Laws.g4_repaired` |
+| shape.rust | argued | 4.4: the rules take `==` for equality only where it is the language's own and not of a float, or derived for every part of the type. | attack `n-lying-eq`, attack `n-float-eq` |
+| Cong | defined | 4.4: every operation keeps an observation: what looks the same answers the same and goes on looking the same. | `Laws.Cong` |
+| up-to-needs-cong | proved | 4.4: with that, two functions whose laws determine them up to the observation cannot be told apart by any later use. Without it, there are two that can. | `Laws.cong_required` |
+| step-effects | proved | 4.4: a run that makes a promise true has made a request that can make it true. | `Laws.effect_forces_request` |
+| law-restates-code | proved | 4.4: what no grade shows. A law that restates a wrong function determines it. | `Laws.restated_code_is_determined` |
+| laws.wrong | proved | 4.3 and 4.4: rule NV and determination reject 9 wrong laws and functions. Laws: true; false; "what is accepted is valid"; one input only; two inputs only. Functions: always refuses; always accepts; never returns; wrong at one far input. | `Laws.weak_laws_rejected_by_outcomes`, `Laws.lawTwoPoints_needs_determination`, `Laws.wrong_functions_rejected` |
+| levels | defined | 4.6: a subject is what the artifact reaches from a root; everything else in a kernel crate is a statement. What each owes. | `Laws.Subject`, `Laws.owedBySubject`, `Laws.owedByStatement` |
+| levels.end | proved | 4.6: writing the laws and cases that are owed makes no new subject, and nothing owed for them asks for another function. So what is owed is derived in one pass. | `Laws.derivation_terminates` |
+| levels.roles | proved | 4.6: a case cannot owe an input at which it is false. By role, each statement can meet what it owes, and a predicate that is always true cannot pass for one with both outcomes. | `Laws.examples_by_role` |
+| levels.rust | argued | 4.6: the rules tell a subject from a statement by the calls that reach it, and a derived function by the compiler's record of the derive, never by a name or an attribute. | attack `n-law-owes-no-law`, attack `n-two-levels`, attack `n-derived-eq`, attack `n-derived-by-hand` |
+| pool.first-law | proved | 4.7: the first law of `free_slot` determines which handles are live after the call. | `Pool.law_determines_liveness` |
+| pool.first-law-is-weak | proved | 4.7: and that is not enough. The law accepts a version that never raises the generation; in it, and in the one that wraps, a freed handle is live again. | `Pool.law_accepts_never_raising`, `Pool.wrap_breaks_promise` |
+| pool.liveness-is-lost | proved | 4.7: the reason. Allocation does not keep the set of live handles: two tables look the same, and after one allocation they do not. | `Pool.liveness_is_not_preserved` |
+| pool.spent | defined | 4.7: a handle is spent when its slot is past its generation or retired; the laws of one call to `free_slot` that use it. | `Pool.Spent`, `Pool.FreeLaws` |
+| pool.laws | proved | 4.7: the shipped `free_slot` meets these laws, and so does one that raises by two. The three versions that bring an old handle back do not. Allocation keeps spent handles spent. | `Pool.spent_kept`, `Pool.alloc_keeps_spent` |
+| pool.promise | proved | 4.7: the promise of page 0 from laws of one call: whatever version of `free_slot` meets them, a freed handle is never live again, after any sequence of operations. | `Pool.laws_keep_promise` |
+| pool.shipped | proved | 4.7: the promise for a model of the shipped functions. | `Pool.freed_stays_dead` |
+| pool.coarsest | proved | 4.4: "equal now and after every sequence of operations" is kept by every operation, and is the coarsest observation that is. | `Pool.same_is_congruence`, `Pool.same_is_coarsest` |
+| pool.rust | argued | 4.7: the same laws in Rust, tried on the shipped kernel and on seven wrong or different versions, over every table of at most 2 slots with generations 0, 1 and the two largest. | `sketch/expected/pool.txt#free,`, `sketch/expected/pool.txt#alloc,` |
 
 ## 5 World as code
 
@@ -265,7 +285,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 1 Facts | 1 | 2 | 0 | 0 |
 | 2 Effects as a lattice | 3 | 46 | 0 | 0 |
 | 3 Constructs: invariants by construction | 0 | 40 | 16 | 0 |
-| 4 Laws: one statement, several strengths, and adequacy | 18 | 10 | 4 | 6 |
+| 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
 | 5 World as code | 8 | 4 | 11 | 22 |
 | 6 The verdict algebra | 38 | 0 | 4 | 0 |
 | 7 The ratchet | 11 | 0 | 0 | 0 |
@@ -350,28 +370,45 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Facts.reach_least` | none | reach-least |
 | `Facts.reach_mono` | none | reach-least |
 | `Laws.a1` | Classical.choice, Quot.sound, propext | A1 |
-| `Laws.a2` | Quot.sound | A2 |
-| `Laws.a2_fails_for_text` | propext | A2.by-text |
-| `Laws.bounded_determination_is_not_unique` | Quot.sound, propext | explored-determines, G.4 |
+| `Laws.a2` | Quot.sound | - |
+| `Laws.a2_cone` | Quot.sound | A2 |
+| `Laws.a2_fails_for_text` | propext | - |
+| `Laws.all_positions_are_infinite` | Quot.sound, propext | positions.no-boundary |
+| `Laws.bounded_determination_is_not_unique` | Quot.sound, propext | up-to-a-bound, G.4 |
+| `Laws.cong_required` | Classical.choice, Quot.sound, propext | up-to-needs-cong |
+| `Laws.cong_seen` | propext | - |
+| `Laws.derivation_terminates` | propext | levels.end |
 | `Laws.det_implies_mut` | Classical.choice, Quot.sound, propext | det-implies-mut |
-| `Laws.determined_by_false` | none | sat-singleton |
+| `Laws.determined_by_false` | none | - |
 | `Laws.determined_implies_out` | none | determined-implies-outcomes |
+| `Laws.effect_forces_request` | Classical.choice, Quot.sound, propext | step-effects |
+| `Laws.every_type_has_a_position` | Classical.choice, Quot.sound, propext | positions.whole |
+| `Laws.examples_by_role` | Quot.sound, propext | levels.roles |
 | `Laws.g4_full` | Quot.sound | G.4.repaired |
-| `Laws.g4_repaired` | Classical.choice, Quot.sound, propext | shape-determines.repaired, G.4.repaired |
-| `Laws.lawFalse_passes_written_nv` | none | NV |
+| `Laws.g4_repaired` | Classical.choice, Quot.sound, propext | shape-determines, G.4.repaired |
+| `Laws.head_classes_miss_the_answer` | propext | NV.by-head |
+| `Laws.lawFalse_passes_written_nv` | none | - |
 | `Laws.lawTwoPoints_needs_determination` | Classical.choice, Quot.sound, propext | laws.wrong |
-| `Laws.law_of_law_regress` | Quot.sound, propext | decision-owes-law |
-| `Laws.mut_is_not_pointwise` | propext | mut-is-pointwise |
+| `Laws.law_of_law_regress` | Quot.sound, propext | - |
+| `Laws.loans_are_not_values` | Quot.sound, propext | loans |
+| `Laws.mut_is_not_pointwise` | propext | - |
 | `Laws.mutants_outcomes_incomparable` | propext | mutants-outcomes-incomparable |
-| `Laws.nv_is_determination` | none | NV-is-determination.repaired |
-| `Laws.nv_is_determination_needs_sat` | propext | NV-is-determination |
-| `Laws.out_excludes` | none | out-excludes |
-| `Laws.out_vacuous` | none | NV |
+| `Laws.nv_by_position` | none | NV.by-position |
+| `Laws.nv_is_determination` | none | NV-is-determination |
+| `Laws.nv_is_determination_needs_sat` | propext | - |
+| `Laws.out_excludes` | none | - |
+| `Laws.out_needs_sat` | none | NV.run |
+| `Laws.out_on_some_answers_misses` | Quot.sound, propext | NV.every-answer |
+| `Laws.out_vacuous` | none | - |
+| `Laws.positions_spec` | Quot.sound, propext | positions.exact |
+| `Laws.rest_of_way` | Classical.choice, Quot.sound, propext | - |
 | `Laws.restated_code_is_determined` | none | law-restates-code |
-| `Laws.sat_singleton` | Classical.choice, Quot.sound, propext | sat-singleton.repaired |
-| `Laws.shape_does_not_determine` | Quot.sound, propext | shape-determines, G.4 |
+| `Laws.sat_singleton` | Classical.choice, Quot.sound, propext | sat-singleton |
+| `Laws.shape_does_not_determine` | Quot.sound, propext | G.4 |
 | `Laws.shape_is_functional` | none | shape-functional |
-| `Laws.weak_laws_rejected_by_outcomes` | propext | NV.repaired, laws.wrong |
+| `Laws.values_decide_uses` | Quot.sound | values-decide |
+| `Laws.weak_laws_rejected_by_outcomes` | propext | laws.wrong |
+| `Laws.without_shorter` | Quot.sound, propext | - |
 | `Laws.wrong_functions_rejected` | propext | laws.wrong |
 | `Model.Narrows.step` | none | - |
 | `Model.abstract_world` | none | abstract-world.repaired |
@@ -395,7 +432,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.quiet_waiting` | none | - |
 | `Model.reader_progress` | propext | quiet-progress |
 | `Model.repaired_start_enabled` | propext | start-after-kill.repaired |
-| `Model.request_not_forced` | propext | claims-force-requests |
+| `Model.request_not_forced` | propext | - |
 | `Model.w1_converse_false` | propext | W1.converse |
 | `Model.w1_invariant` | none | W1 |
 | `Model.w1_progress` | none | W1.progress.repaired |
@@ -410,19 +447,22 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Omission.n_false_evidence_removed` | Quot.sound, propext | N |
 | `Omission.owed_depends_on_statements` | Quot.sound, propext | N-principle |
 | `Omission.red_to_green` | Classical.choice, Quot.sound, propext | N.repaired |
-| `Pool.alloc_dead` | Quot.sound, propext | - |
-| `Pool.dead_not_live` | Quot.sound, propext | - |
-| `Pool.free_dead` | Quot.sound, propext | - |
-| `Pool.freed_stays_dead` | Quot.sound, propext | pool-freed-stays-dead |
-| `Pool.law_accepts_any_unoccupied` | Quot.sound, propext | pool-law-rejects-wrap |
-| `Pool.law_determines_liveness` | Quot.sound, propext | pool-liveness |
+| `Pool.alloc_keeps_spent` | Quot.sound, propext | pool.laws |
+| `Pool.freed_stays_dead` | Classical.choice, Quot.sound, propext | pool.shipped |
+| `Pool.law_accepts_any_unoccupied` | Quot.sound, propext | - |
+| `Pool.law_accepts_never_raising` | Quot.sound, propext | pool.first-law-is-weak |
+| `Pool.law_determines_liveness` | Quot.sound, propext | pool.first-law |
+| `Pool.laws_keep_promise` | Quot.sound, propext | pool.promise |
 | `Pool.live_iff` | Quot.sound, propext | - |
-| `Pool.liveness_is_not_preserved` | Quot.sound, propext | pool-law-rejects-wrap |
-| `Pool.right_and_wrap_both_pass` | Quot.sound, propext | pool-law-rejects-wrap |
-| `Pool.same_is_coarsest` | none | pool-law-rejects-wrap.repaired |
-| `Pool.same_is_congruence` | none | pool-law-rejects-wrap.repaired |
-| `Pool.wrap_breaks_promise` | propext | pool-law-rejects-wrap |
-| `Pool.wrap_differs_after_alloc` | propext | pool-law-rejects-wrap |
+| `Pool.liveness_is_not_preserved` | Quot.sound, propext | pool.liveness-is-lost |
+| `Pool.raising_meets_laws` | Quot.sound, propext | - |
+| `Pool.right_and_wrap_both_pass` | Quot.sound, propext | - |
+| `Pool.same_is_coarsest` | none | pool.coarsest |
+| `Pool.same_is_congruence` | none | pool.coarsest |
+| `Pool.spent_kept` | Classical.choice, Quot.sound, propext | pool.laws |
+| `Pool.spent_not_live` | Quot.sound, propext | - |
+| `Pool.wrap_breaks_promise` | propext | pool.first-law-is-weak |
+| `Pool.wrap_differs_after_alloc` | propext | - |
 | `Ratchet.assumption_body_weakened` | propext | R1 |
 | `Ratchet.assumptions_change_at_zero` | propext | R1 |
 | `Ratchet.atR_none` | Quot.sound, propext | - |
