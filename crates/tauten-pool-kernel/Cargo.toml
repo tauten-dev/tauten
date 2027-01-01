@@ -16,5 +16,6 @@ start_from = [
     "tauten_pool_kernel::alloc_slot",
     "tauten_pool_kernel::free_slot",
     "tauten_pool_kernel::valid_pair",
+    "tauten_pool_kernel::handle_verify",
     "tauten_pool_kernel::stamp_verify",
 ]

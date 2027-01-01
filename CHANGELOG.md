@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+A handle is accepted only by the pool that issued it (#339):
+
+- `Pool` compared slots and generations only, so a handle of one pool got, changed or
+  removed the entry of another pool in the same slot. `contains`, `get`, `get_mut`,
+  `remove` and `edit_pair` now also compare the pools, with the Lean-proved
+  `handle_verify`, and refuse as they do for a stale handle.
+- **`Pool` is no longer `Clone`**, so a structure that holds one cannot derive `Clone`. This
+  takes away something that worked: a copy of the state, put back later, undid an edit, and
+  the handles from before the copy were valid in it. But a handle issued after the copy
+  could find another entry there. Now insert clones of the values into a new pool. That gives
+  new handles, so every handle that the program has stored has to be replaced. The
+  owner accepted this ([RFC](docs/rfcs/2027-01-01-pool-bound-handles.md#decision-log)); a sound
+  snapshot may come later (#383).
+- Each use of a `const` pool is another pool. `mem::swap` and `mem::take` move the identity
+  with the entries.
+- What existing code can also notice:
+  - Handles of different pools are no longer equal. Before, two with the same slot and
+    generation were.
+  - A `Handle` has 24 bytes and not 16.
+  - The `Debug` output of `Pool` and `Handle` ends in `..`, for the identity. The
+    number itself is left out.
+
 A stamp is accepted only by the cell that issued it, and only until its next change
 (#273, #335):
 
