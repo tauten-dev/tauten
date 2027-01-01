@@ -63,7 +63,7 @@ recalibration, budget **hours**: `gh run list -w release.yml` and the
 `proofs / proofs` job rows in `actions.csv` show 9,710 s at v0.9.1
 (run 47529064443), 11,485 s at v0.8.0 (47433797007), and 7,183 s at
 v0.7.0 (47329888792). Those jobs run full proofs, not the incremental
-ship planner. With reuse the historical [D2 trial](../../STATUS.md) took
+ship planner. With reuse the historical [D2 trial](../../archive/STATUS.md) took
 about 1–2 min with zero or one mutant re-run.
 
 ## Negative rehearsals

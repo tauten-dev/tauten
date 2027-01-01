@@ -1,5 +1,7 @@
 # Migrating to tauten 0.12.0
 
+> **Archived.** Describes the move to 0.12.0. For 2.x see [MIGRATING-2.0.md](../MIGRATING-2.0.md). Kept for the record ([index](README.md)).
+
 `0.12.0` is the drop-in quick-win release for existing adopters (Writfold,
 Strop, Gripsack, Cadence, Tympan, etc.). It requires **zero changes to your
 Rust code or Lean proofs** to get the 100×–300× proof-gate speedup, cleaner

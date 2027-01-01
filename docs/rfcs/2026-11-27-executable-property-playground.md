@@ -309,7 +309,7 @@ steps 1 to 3.
 
 A local prototype was reported on 2026-11-27 (see Validation record). It is not
 in the repository, so `implementation` is `not-started` and nothing in
-[docs/STATUS.md](../STATUS.md) may cite it. #103 closes when the code is on
+[docs/STATUS.md](../archive/STATUS.md) may cite it. #103 closes when the code is on
 `main` and gated.
 
 | Order | Issue | What ships | Milestone |

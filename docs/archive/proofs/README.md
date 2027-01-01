@@ -1,5 +1,7 @@
 # Proofs over tauten's own decisions
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](../README.md)).
+
 Lean 4 theorems about the decision code of the checker, stated over the
 Charon/Aeneas translation of the shipped Rust. Plan: `docs/PROOF-PLAN.md`.
 P0 (toolchain probe): `docs/proofs/probe.md`. Reusing only the Lean

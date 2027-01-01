@@ -3,6 +3,8 @@
 
 # tauten as a discipline: code discipline + proofs (proposal, 2026-11-19)
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](README.md)).
+
 Planner output. Nothing was built, run or modified; every number is quoted from the cited files. Statements about prior-art tools (Flux, Creusot, Prusti, Kani, dylint, generativity) are from memory, not checked today. All Rust APIs shown as "after" are proposals, not existing code.
 
 ## 0. Recommendation in one paragraph
