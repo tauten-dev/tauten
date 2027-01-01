@@ -1,6 +1,7 @@
 //! Pure `no_std` + `alloc` generational slot-table kernel for
-//! `tauten::pool::Pool<T>` (`#216`, Sovel `A05`/`A06`/`A07`), and the decision
-//! whether `tauten::stamped::StateCell` accepts a stamp (`#273`).
+//! `tauten::pool::Pool<T>` (`#216`, Sovel `A05`/`A06`/`A07`), and the decisions
+//! whether a pool accepts a handle (`#339`) and whether
+//! `tauten::stamped::StateCell` accepts a stamp (`#273`).
 //!
 //! Extracted with Charon + Aeneas and proved in `proofs/V2Proofs/Pool.lean`:
 //! - Non-wrapping `u64` generation counters: once a slot reaches `u64::MAX`,
@@ -9,6 +10,9 @@
 //!   handle (`is_live` becomes `false`).
 //! - Disjoint pair check (`valid_pair`): returns `true` iff both handles are
 //!   currently live AND refer to distinct slot indices (`A05` for `edit_pair`).
+//!
+//! in `proofs/V2Proofs/Handle.lean`:
+//! - `handle_verify` accepts a handle iff its pool matches and it is live.
 //!
 //! and in `proofs/V2Proofs/Stamp.lean`:
 //! - `stamp_verify` accepts a stamp iff both its cell and its revision match.
@@ -137,6 +141,13 @@ pub fn valid_pair(slots: &[SlotMeta], a: RawHandle, b: RawHandle) -> bool {
     is_live(slots, a) && is_live(slots, b)
 }
 
+/// Whether a pool with identity `pool` and slots `slots` accepts `handle`, which the
+/// pool `handle_pool` issued.
+#[must_use]
+pub fn handle_verify(slots: &[SlotMeta], pool: u64, handle_pool: u64, handle: RawHandle) -> bool {
+    pool == handle_pool && is_live(slots, handle)
+}
+
 /// Whether a cell with identity `expected_cell`, now at `expected_rev`, accepts
 /// a stamp that the cell `stamp_cell` issued at `stamp_rev`.
 #[must_use]
@@ -200,6 +211,20 @@ mod tests {
         assert!(!valid_pair(&slots, a, a));
         assert!(free_slot(&mut slots, b));
         assert!(!valid_pair(&slots, a, b));
+    }
+
+    #[test]
+    fn handle_needs_the_same_pool_and_a_live_slot() {
+        let mut slots = Vec::new();
+        let AllocAction::Push(h) = alloc_slot(&mut slots) else {
+            panic!();
+        };
+        assert!(handle_verify(&slots, 3, 3, h));
+        assert!(!handle_verify(&slots, 3, 4, h));
+        assert!(!handle_verify(&slots, 4, 3, h));
+        assert!(!handle_verify(&slots, 3, 3 + (1 << 32), h));
+        assert!(free_slot(&mut slots, h));
+        assert!(!handle_verify(&slots, 3, 3, h));
     }
 
     #[test]

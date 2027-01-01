@@ -49,7 +49,7 @@ no configuration ([what it refuses](docs/RULES.md#when-there-is-no-verdict)).
 | `crates/tauten` | Narrow unforgeable capabilities (`cap`, `#![forbid(unsafe_code)]`), `Pool<T>` over the Lean-proved slot kernel, `Brand<'id>`, `Stamped`/`StateCell`, `Machine`/`Conform`, `durable`, `testing` |
 | `crates/xtask` | Compiled Rust gate & repo checks (no Python under `scripts/` or wherever a verdict of `check` is decided; it is allowed under `tools/` for measurement that is never labelled proved, with its tests in CI, as for the Alloy referee. `docs/basis/check_basis.py` and the measurement scripts under `docs/` are Python too and not part of the gate) |
 | `lean/tauten-machine` | Standalone Lean 4 Lake package (`TautenMachine.{Machine,Assumption,Alloc,Total,Calibrate}`) |
-| `proofs/` | Charon/Aeneas extractions, Lean 4 proofs (22 theorems, standard 3 axioms only), and offline `proofs/gate.sh` |
+| `proofs/` | Charon/Aeneas extractions, Lean 4 proofs (30 theorems, standard 3 axioms only), and offline `proofs/gate.sh` |
 
 ## Proofs & verification
 
@@ -58,9 +58,9 @@ cargo +nightly-2026-09-17 run -p xtask -- gate
 proofs/gate.sh
 ```
 
-- **22 Lean 4 theorems** across `tauten-analyzer-kernel` (17) and
-  `tauten-pool-kernel` (5), using only `[propext, Classical.choice, Quot.sound]`.
-- **19/19 kernel claims** calibrated in a single Lean session via
+- **30 Lean 4 theorems** across `tauten-analyzer-kernel` (17) and
+  `tauten-pool-kernel` (13), using only `[propext, Classical.choice, Quot.sound]`.
+- **21/21 kernel claims** calibrated in a single Lean session via
   `TautenMachine.Calibrate`: each theorem fails for at least one generated
   change to its function. That shows the theorem depends on the function, not
   that it says enough ([#301](https://github.com/tauten-dev/tauten/issues/301)).

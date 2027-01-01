@@ -3,6 +3,23 @@
 //! Prevents mixing indices or handles created for one container/session with a
 //! different container/session at compile time via an invariant existential
 //! lifetime `'id` (`PhantomData<fn(&'id ()) -> &'id ()>`).
+//!
+//! An id belongs to the scope of one [`with_brand`] call, not to one container:
+//!
+//! - Ids of two scopes do not mix:
+//!
+//!   ```compile_fail,E0521
+//!   use tauten::brand::{BrandedVec, with_brand};
+//!   with_brand(|a| with_brand(|b| {
+//!       let id = BrandedVec::new(a).push(1);
+//!       let mut other = BrandedVec::new(b);
+//!       other.push(2);
+//!       other.get(id);
+//!   }));
+//!   ```
+//! - Two containers with the same brand accept each other's ids, and so do a
+//!   [`BrandedVec`] and its clone. Use one brand per container.
+//! - [`Brand::tag`] makes an id from any value, so [`BrandedVec::get`] can panic.
 
 use std::marker::PhantomData;
 
