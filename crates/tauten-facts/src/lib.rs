@@ -24,6 +24,9 @@ pub const FORMAT_VERSION: u32 = 4;
 /// crate (see [`load_dir`]).
 const VARIANTS_DIR: &str = "variants";
 
+/// File of the facts directory that lists the units of the last run (see [`write_run`]).
+const RUN_FILE: &str = "run.json";
+
 /// Complete compiler-resolved facts extracted from a single crate compilation unit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CrateFacts {
@@ -34,6 +37,15 @@ pub struct CrateFacts {
     /// The compiler's stable id of this compilation of the crate: the crate half
     /// of every [`DefKey`] defined here.
     pub crate_id: CrateId,
+    /// Name of Cargo's output for this compilation without prefix and extension
+    /// (`store-44a5de4a755940f7`): says whether a later run still contains it.
+    pub artifact: String,
+    /// Absolute path of the crate's root source file.
+    pub root: String,
+    /// Root source file of every other crate this one was compiled against, if
+    /// the compiler recorded one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub extern_roots: BTreeMap<CrateId, String>,
     /// True when another compilation of the same unit is the one reported on and
     /// this one was loaded only because analysed code links against it.
     #[serde(skip)]
@@ -221,6 +233,11 @@ pub struct CallEdge {
     /// synthetic markers the driver adds (`rustix::fs::CWD`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub callee_key: Option<DefKey>,
+    /// Path of the callee rooted at its defining crate, if `callee` is rooted at
+    /// another crate that re-exports it. Also read by the effect catalog, which
+    /// names external functions by their own crate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub defining_path: Option<String>,
     /// True if the callee is defined with a body, so that its crate's facts must
     /// contain it. False for constructors, foreign functions, compiler
     /// intrinsics and trait methods without a default.
@@ -243,6 +260,13 @@ pub struct CallEdge {
     #[serde(default, skip_serializing_if = "is_false")]
     pub from_macro_expansion: bool,
     pub span: SourceSpan,
+}
+
+impl CallEdge {
+    /// Every path by which the effect catalog may know the callee.
+    pub fn catalog_paths(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.callee.as_str()).chain(self.defining_path.as_deref())
+    }
 }
 
 /// How an upvar is captured by a closure or coroutine.
@@ -411,7 +435,12 @@ impl CrateFacts {
     /// not overwrite each other.
     pub fn write_to_dir(&self, dir: &Path) -> io::Result<PathBuf> {
         let safe_unit = self.unit_kind.replace([':', '/', '\\', ' '], "_");
-        let stem = format!("{}-{safe_unit}", self.crate_name);
+        let mut stem = format!("{}-{safe_unit}", self.crate_name);
+        if self.unit_kind == "test" {
+            // Two packages may each have a `tests/it.rs`, and a library and a binary
+            // of one name each have unit tests: all of them are `it-test`.
+            stem = format!("{stem}-{:016x}", identity::fnv1a(&self.root));
+        }
         let json = serde_json::to_vec_pretty(self)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         let variant = replace_atomic(
@@ -492,16 +521,74 @@ fn fact_files(dir: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(paths)
 }
 
-/// Load the facts in `dir`: the last compilation of every unit, sorted by path,
-/// followed by every other compilation that loaded code refers to
-/// ([`CrateFacts::is_variant`]).
+/// Record which compilations the last run consists of, by the files Cargo
+/// reported for them. Cargo neither recompiles a fresh unit nor removes the facts
+/// of a unit that is gone, so the facts alone cannot say which of them are current.
+pub fn write_run(dir: &Path, outputs: impl IntoIterator<Item = PathBuf>) -> io::Result<()> {
+    let mut artifacts = BTreeSet::new();
+    for path in outputs {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let name = name.split('.').next().unwrap_or(name);
+        // Every library output but a Windows DLL has the prefix `lib`; a crate may
+        // also be called `lib…`. The hash in the name keeps the two readings apart.
+        artifacts.extend([name, name.strip_prefix("lib").unwrap_or(name)].map(str::to_owned));
+    }
+    let json = serde_json::to_vec(&artifacts)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    replace_atomic(dir, RUN_FILE, |tmp| fs::write(tmp, &json)).map(|_| ())
+}
+
+/// The compilations of the last run, or `None` if [`write_run`] never ran here.
+fn read_run(dir: &Path) -> io::Result<Option<BTreeSet<String>>> {
+    let path = dir.join(RUN_FILE);
+    match fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map(Some).map_err(|e| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}: {e}", path.display()),
+            )
+        }),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Load the facts in `dir`: one compilation of every unit of the last run, sorted
+/// by path, followed by every other compilation that loaded code refers to
+/// ([`CrateFacts::is_variant`]). Facts of units outside that run are left out.
 pub fn load_dir(dir: &Path) -> io::Result<Vec<CrateFacts>> {
+    let run = read_run(dir)?;
+    let in_run = |c: &CrateFacts| run.as_ref().is_none_or(|r| r.contains(&c.artifact));
+    let variants = fact_files(&dir.join(VARIANTS_DIR))?;
     let mut out = Vec::new();
     for p in fact_files(dir)? {
-        out.push(CrateFacts::read_file(&p)?);
+        let facts = CrateFacts::read_file(&p)?;
+        if in_run(&facts) {
+            out.push(facts);
+            continue;
+        }
+        // Another run compiled this unit last (say with other features), and Cargo
+        // did not repeat the compilation that this run uses.
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        let stem = name.strip_suffix(".facts.json").unwrap_or(name);
+        for v in &variants {
+            let is_same_unit = v
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|n| n.strip_prefix(stem)?.strip_prefix('-')?.split('.').next())
+                .is_some_and(|id| id.parse::<CrateId>().is_ok());
+            if is_same_unit {
+                let facts = CrateFacts::read_file(v)?;
+                if in_run(&facts) {
+                    out.push(facts);
+                    break;
+                }
+            }
+        }
     }
 
-    let variants = fact_files(&dir.join(VARIANTS_DIR))?;
     let mut settled: BTreeSet<CrateId> = out.iter().map(|c| c.crate_id).collect();
     let mut next = 0;
     while next < out.len() {
@@ -598,6 +685,9 @@ mod tests {
             format_version: FORMAT_VERSION,
             crate_name: "demo".into(),
             crate_id: CrateId::synthetic("demo"),
+            artifact: "demo-1".into(),
+            root: "/demo/src/lib.rs".into(),
+            extern_roots: BTreeMap::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "rustc 1.100.0-nightly".into(),
@@ -631,6 +721,7 @@ mod tests {
                 calls: vec![CallEdge {
                     callee: "std::fs::write".into(),
                     callee_key: Some(DefKey::synthetic("std::fs::write")),
+                    defining_path: None,
                     callee_has_body: false,
                     trait_key: None,
                     callee_crate: "std".into(),
@@ -705,6 +796,9 @@ mod tests {
         let path = sample.write_to_dir(&dir).expect("write");
         let loaded = CrateFacts::read_file(&path).expect("read");
         assert_eq!(sample, loaded);
+        write_run(&dir, ["/t/libother-2.rmeta".into()]).expect("write_run");
+        assert!(load_dir(&dir).expect("load_dir").is_empty());
+        write_run(&dir, ["/t/libdemo-1.rmeta".into()]).expect("write_run");
         let all = load_dir(&dir).expect("load_dir");
         let sum = summarize(&all);
         assert_eq!(sum.crates, 1);

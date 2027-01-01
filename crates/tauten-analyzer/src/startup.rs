@@ -535,13 +535,16 @@ pub fn analyze_startup(
                                     .into(),
                             ),
                         });
-                    } else if is_ambient_authority_with_config(&call.callee, config) {
+                    } else if let Some(ambient) = call
+                        .catalog_paths()
+                        .find(|path| is_ambient_authority_with_config(path, config))
+                    {
                         let enforced = enforce_boundary && item_strict_ambient;
                         let site = AmbientSite {
                             item: item.def_path.clone(),
                             component: comp_name.map(str::to_owned),
                             callee: call.callee.clone(),
-                            suggested_cap: suggest_capability_for_with_config(&call.callee, config)
+                            suggested_cap: suggest_capability_for_with_config(ambient, config)
                                 .into_owned(),
                             enforced,
                             span: call.span.clone(),

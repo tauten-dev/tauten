@@ -22,8 +22,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use tauten_facts::{
-    AdtFacts, AdtKind, CrateFacts, DefKey, DefRef, ItemFacts, ItemKind, SerdeDirection, SourceSpan,
-    reported, transitive_adt_graph,
+    AdtFacts, AdtKind, CallEdge, CrateFacts, DefKey, DefRef, ItemFacts, ItemKind, SerdeDirection,
+    SourceSpan, reported, transitive_adt_graph,
 };
 
 use crate::config::{StructureRatchet, V2Config};
@@ -830,7 +830,8 @@ pub fn analyze_advise(
                 || item
                     .calls
                     .iter()
-                    .any(|call| is_non_pure_lean_callee(&call.callee))
+                    .flat_map(CallEdge::catalog_paths)
+                    .any(is_non_pure_lean_callee)
             {
                 direct_non_pure_lean.insert(item.def_key);
             }

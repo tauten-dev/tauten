@@ -9,7 +9,7 @@
 //! non-empty, adding zero overhead otherwise.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde::{Deserialize, Serialize};
@@ -85,6 +85,8 @@ pub struct MetaDependency {
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct MetaTarget {
     pub name: String,
+    #[serde(default)]
+    pub src_path: Option<PathBuf>,
     #[serde(default)]
     pub kind: Vec<String>,
 }
@@ -181,15 +183,18 @@ fn policy_is_active(config: &V2Config) -> bool {
             .any(|c| c.external_deps.is_some())
 }
 
-/// Names of the crates the workspace's library and binary targets compile to.
-/// Uses `--no-deps`, so it needs neither the network nor a lock file.
-pub(crate) fn workspace_crate_names(repo_root: &Path) -> Result<BTreeSet<String>, String> {
+/// `(crate name, root source file)` of every workspace target that another crate
+/// can refer to. Uses `--no-deps`, so it needs neither the network nor a lock file.
+pub(crate) fn workspace_libraries(repo_root: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     let meta = run_cargo_metadata(repo_root, &["--no-deps"])?;
     let targets = meta.packages.iter().flat_map(|p| &p.targets);
-    Ok(targets
-        .filter(|t| is_lib_or_bin_target(&t.kind))
-        .map(|t| t.name.replace('-', "_"))
-        .collect())
+    targets
+        .filter(|t| is_lib_like_target(&t.kind))
+        .map(|t| match &t.src_path {
+            Some(path) => Ok((t.name.replace('-', "_"), path.clone())),
+            None => Err(format!("`cargo metadata` gives no source for `{}`", t.name)),
+        })
+        .collect()
 }
 
 /// Load workspace metadata via `cargo metadata --format-version 1`.

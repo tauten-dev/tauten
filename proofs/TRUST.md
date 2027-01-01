@@ -54,16 +54,13 @@ whose trusted computing base is:
    coercions, `unsafe` sites, `Drop` sites, and coroutine `.await`-live types
    from rustc's typed MIR. Calls and types are joined to their definitions by
    rustc's `DefPathHash`, assumed free of collisions; a reference into the
-   workspace that does not resolve is an error (`TAU-I001`). Not followed:
-   methods chosen by the caller's caller, through a type parameter or a trait
-   object, and functions passed by name (pinned by
-   `gap_callees_bound_by_the_callers_caller_are_not_followed` in
-   `tauten-driver/tests/cross_crate_identity.rs`).
+   workspace that does not resolve is an error (`TAU-I001`).
+   What it does not see is listed [below](#what-the-analyzer-does-not-see).
 2. **Effect catalog and configuration mapping (`tauten-analyzer`)**: assumed to
    map stdlib/capability canonical `DefPath`s and `[components.*]` patterns to
-   the integer indices and bitmasks passed to `tauten-analyzer-kernel`. This
-   includes matching the two ends of each call edge by name, which decides which
-   edges the kernel sees: an edge that does not match is missing from the graph
+   the integer indices and bitmasks passed to `tauten-analyzer-kernel`. The
+   catalog and the patterns match paths as text; the two ends of a call edge are
+   matched by identity
    ([#298](https://github.com/tauten-dev/tauten/issues/298)).
 3. **External crates & FFI**: calls into unanalyzed external code whose effects
    are not in the catalog count as having no effect. `cargo tauten effects` and
@@ -77,6 +74,29 @@ whose trusted computing base is:
    ordinary Rust turns kernel results into diagnostics, and `cargo tauten check`
    exits on the number of error diagnostics. The proved `budget_clean` value is
    printed; it does not decide the exit code.
+
+### What the analyzer does not see
+
+Each of these can make `cargo tauten check` pass although the effect happens. A
+test in `crates/tauten-driver/tests/cross_crate_identity.rs` pins each one, and
+fails when it is closed. In the examples a pure component calls into a crate
+`store` that writes files.
+
+Pinned by `gap_effects_reached_without_a_direct_call_are_not_followed`:
+
+| Not followed | Example |
+|---|---|
+| A function passed by name | `v.iter().for_each(store::write_one)` (the closure `\|x\| store::write_one(x)` is followed) |
+| A function pointer | `(store::HOOK)(&1)`, where `HOOK: fn(&u32) = write_one` |
+| A method chosen by a type argument | `store::Service(store::DiskRepo).run()`, where `run` calls `self.0.save()` |
+| A method behind a trait object | `let r: Box<dyn Repo> = Box::new(store::DiskRepo); r.save()` (followed only for closures and for types that hold a capability) |
+| `Drop` implementations | `let _guard = store::Guard;` |
+| Initialisers of `LazyLock` and the like | `*store::LAZY` |
+| A method that the standard library calls | `store::Rows.count()`, which calls `Rows::next` (a `for` loop is followed) |
+
+Pinned by `gap_a_library_and_a_binary_of_one_name_share_a_lock_entry`: the effects
+lock is keyed by crate name, so a library and a binary that are both called `app`
+share an entry. An effect new to one is hidden if the other already has it.
 
 ### `emit-lean` is a second translator, outside these proofs
 

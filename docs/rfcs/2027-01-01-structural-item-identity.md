@@ -91,8 +91,11 @@ closures and traits all carry one.
 whether a reference inside a type is an ADT, a closure or a trait. Callees with a
 body and closures must be items; ADTs must be ADT definitions. Constructors,
 foreign functions, intrinsics, trait methods without a default, and traits have no
-entry in the facts and need none. A crate belongs to the workspace if it has facts
-or `cargo metadata --no-deps` lists it.
+entry in the facts and need none. A crate belongs to the workspace if it has facts,
+or if its root source file is that of a library `cargo metadata --no-deps` lists. The
+name does not decide: a binary `frob` may use an external library `frob`. Only if the
+recorded root file is not on this machine does the name stand in, since a false error
+is better than a dropped reference.
 
 **Two compilations of one crate.** Cargo compiles a member twice when a proc macro
 or build script also depends on it. Each compilation has its own `StableCrateId`,
@@ -100,6 +103,20 @@ and a dependent refers to exactly one. The driver therefore also keeps each
 compilation under `facts/variants/`, and loading adds those that loaded code refers
 to. Rules report on the last compilation of each unit, as before; variants supply
 definitions, and effect violations that only they contain.
+
+**The current run.** Cargo neither recompiles a fresh unit nor removes the facts of a
+deleted one, so the directory holds facts of earlier runs. `cargo check` runs with
+`--message-format=json` and names the output of every unit of this run; those names
+are kept in `facts/run.json`, and loading ignores every other unit. If a unit was
+last compiled with other features, the compilation this run uses is loaded instead.
+Unit tests and integration tests of one name have separate files.
+
+**External functions.** The effect catalog lists external functions by path and keeps
+doing so. Reached through a workspace crate's re-export, `tokio::fs::write` prints as
+`store::tokio::fs::write`, which the catalog does not know. The driver then also
+records the path rooted at the defining crate, and the catalog is asked for both. The
+second answer can only add effects, unless an `[effects.extern]` rule matches the
+printed path.
 
 **Capabilities.** A definition of the `tauten` crate reached through another
 crate's re-export is printed rooted at `tauten`, so the catalog lists each
@@ -140,7 +157,24 @@ only another re-extraction.
 - a crate compiled for host and target;
 - `TAU-I001` for a definition missing from facts, facts of another compilation, and
   no facts; and that nothing is recorded;
-- facts of format 3 refused.
+- facts of format 3 refused;
+- an item re-exported twice, by name, by glob, under another name and as a module;
+  generics instantiated in the other crate;
+- `TAU-M002` through a call alone, a capability behind a re-exported trait object, and
+  `advise` across crates;
+- external functions, methods and captured types behind a re-export;
+- an external library with the name of a member, binary or library;
+- facts of a deleted test, of a test with the same name in another package, and of
+  other features, none of which may enter a run.
+
+Recording external functions by their own crate changed no finding and no effect in
+collet or tympan.
+
+Each of these source changes makes at least one of them fail: joining on printed
+paths for calls in `modules.rs`, for calls or types in `advise.rs`; dropping the
+trait-object edge, or the defining path of calls or captures, in `effects.rs`;
+deciding membership by name; loading units outside the run; one file for all tests of
+a name.
 
 **Findings in tympan.** All 16 use an item through a re-export whose defining
 crate the component does not list. Eight are in `tympan-source` and `tympan-text`,
@@ -154,11 +188,24 @@ project's decision.
 path were merged into one node of the effect graph: 159 in collet and 97 in tympan,
 the growth in node count (7,023 to 7,182 and 13,631 to 13,728). Each now has its own.
 
-**Known gap.** Effects do not flow through a callee that the caller's caller
-chooses: a trait method called on a type parameter or a trait object, or a function
-passed by name. Identity does not help, because at the call the callee is the
-bodiless trait method. `gap_callees_bound_by_the_callers_caller_are_not_followed`
-pins it.
+### Limits
+
+This change follows every call it can see. These can still give a wrong pass, and
+`proofs/TRUST.md` has an example of each:
+
+- a function passed by name, a function pointer, a method chosen by a type argument or
+  behind a trait object, `Drop`, initialisers of `LazyLock`, and methods that the
+  standard library calls, such as `Iterator::next` in an adapter. At the call the
+  callee is not in the facts or is a bodiless trait method, so identity does not help;
+- the effects lock, keyed by crate name, so that a library and a binary of one name
+  share an entry;
+- a unit of the run that has no facts at all
+  ([#299](https://github.com/tauten-dev/tauten/issues/299)).
+
+`external_deps` counts the dependencies a package declares. An external crate used only
+through a workspace crate's re-export is not counted, which is deliberate for a
+permitted workspace crate since 2.11.1
+([#272](https://github.com/tauten-dev/tauten/issues/272)).
 
 ## Rollout
 
@@ -195,6 +242,10 @@ The strongest evidence against: the strict reading shows real coupling to the
 defining crate's types that the lenient one hides, and `TAU-M002` already took the
 strict reading wherever the join did work.
 
+One precedent for the recommendation: `external_deps` already accepts an external crate
+re-exported by a permitted workspace crate
+([#272](https://github.com/tauten-dev/tauten/issues/272)).
+
 If the owner takes the recommendation:
 
 - **Switch:** `strict_reexports` under `[modules]`, default `false`; `true` keeps
@@ -216,3 +267,6 @@ If the owner takes the recommendation:
 - 2027-01-01: drafted with the implementation and its measurements.
 - 2027-01-01: recorded the project lead's recommendation on re-exports, which differs
   from the implementation. Undecided.
+- 2027-01-01: an independent verification found that membership by name and facts of
+  earlier runs gave false `TAU-I001`. Both fixed; its cases and the limits it showed are
+  in the tests.

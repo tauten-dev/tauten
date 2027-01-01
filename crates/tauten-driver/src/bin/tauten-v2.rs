@@ -34,7 +34,7 @@ use tauten_driver::split_lean::{
     SplitOptions, collect_lean_tree, diff_lean_trees, find_single_lean_file, narrow_imports,
     split_text, write_split_dir,
 };
-use tauten_facts::{CrateFacts, load_dir, reported, summarize};
+use tauten_facts::{CrateFacts, load_dir, reported, summarize, write_run};
 
 fn find_driver_bin() -> Result<PathBuf, String> {
     if let Ok(explicit) = env::var("TAUTEN_DRIVER_BIN") {
@@ -240,6 +240,9 @@ fn run_extract(opts: &CommonOpts, target_dir: &Path, facts_dir: &Path) -> Result
         cmd.arg("--all-targets");
     }
     cmd.args(&opts.extra_cargo);
+    // Cargo names the output of every unit of this run, compiled now or fresh.
+    cmd.arg("--message-format=json-render-diagnostics");
+    cmd.stderr(Stdio::inherit());
     cmd.env("RUSTC_WORKSPACE_WRAPPER", &driver);
     cmd.env("TAUTEN_FACTS_DIR", facts_dir);
     cmd.env("CARGO_TARGET_DIR", target_dir);
@@ -250,18 +253,38 @@ fn run_extract(opts: &CommonOpts, target_dir: &Path, facts_dir: &Path) -> Result
     }
 
     let started = Instant::now();
-    let status = match cmd.status() {
-        Ok(s) => s,
+    let output = match cmd.output() {
+        Ok(o) => o,
         Err(e) => {
             eprintln!("tauten-v2: failed to run cargo: {e}");
             return Err(ExitCode::FAILURE);
         }
     };
     let elapsed_ms = started.elapsed().as_millis();
-    if !status.success() {
-        return Err(ExitCode::from(status.code().unwrap_or(1) as u8));
+    if !output.status.success() {
+        return Err(ExitCode::from(output.status.code().unwrap_or(1) as u8));
+    }
+    if let Err(e) = unit_outputs(&output.stdout)
+        .and_then(|units| write_run(facts_dir, units).map_err(|e| e.to_string()))
+    {
+        eprintln!("tauten-v2: cannot record the units of this run: {e}");
+        return Err(ExitCode::FAILURE);
     }
     Ok(elapsed_ms)
+}
+
+/// The files of every `compiler-artifact` message of Cargo.
+fn unit_outputs(messages: &[u8]) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    for message in serde_json::Deserializer::from_slice(messages).into_iter::<serde_json::Value>() {
+        let message = message.map_err(|e| format!("unreadable message from cargo: {e}"))?;
+        if message["reason"] == "compiler-artifact" {
+            let names = message["filenames"].as_array();
+            let names = names.ok_or("an artifact message of cargo has no `filenames`")?;
+            files.extend(names.iter().filter_map(|n| n.as_str()).map(PathBuf::from));
+        }
+    }
+    Ok(files)
 }
 
 fn load_facts_and_config(

@@ -1138,9 +1138,12 @@ pub fn classify_capability_adt(adt_path: &str) -> u32 {
 fn adt_capability_mask(defs: &[DefRef], adt_closure: &BTreeMap<DefKey, BTreeSet<&DefRef>>) -> u32 {
     let mut mask = 0u32;
     for d in defs {
-        mask |= classify_capability_adt(&d.path);
-        for r in adt_closure.get(&d.key).into_iter().flatten() {
-            mask |= classify_capability_adt(&r.path);
+        let reach = adt_closure.get(&d.key).into_iter().flatten().copied();
+        for path in std::iter::once(d)
+            .chain(reach)
+            .flat_map(DefRef::catalog_paths)
+        {
+            mask |= classify_capability_adt(path);
         }
     }
     mask
@@ -1344,8 +1347,14 @@ pub fn analyze_effects(
 
         // Direct effects & call graph edges.
         for call in &item.calls {
-            let (bits, matched_extern) =
-                classify_callee_with_config(&call.callee, call.kind, call.is_unsafe, config);
+            let (mut bits, mut matched_extern) = (0, false);
+            for path in call.catalog_paths() {
+                if !matched_extern {
+                    let (b, m) =
+                        classify_callee_with_config(path, call.kind, call.is_unsafe, config);
+                    (bits, matched_extern) = (bits | b, m);
+                }
+            }
             direct[idx] |= bits;
             if let Some(comp_name) = pure_comp
                 && bits == 0

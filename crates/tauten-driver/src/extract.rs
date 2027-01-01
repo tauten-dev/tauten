@@ -1,8 +1,10 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::rc::Rc;
 
 use rustc_hir as hir;
 use rustc_hir::def::DefKind;
-use rustc_hir::def_id::{DefId, LOCAL_CRATE, LocalDefId};
+use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE, LocalDefId};
 use rustc_hir::intravisit as hir_visit;
 use rustc_middle::mir::visit::Visitor;
 use rustc_middle::mir::{
@@ -12,7 +14,7 @@ use rustc_middle::mir::{
 };
 use rustc_middle::ty::adjustment::PointerCoercion;
 use rustc_middle::ty::{self, Ty, TyCtxt, TyKind};
-use rustc_span::Span;
+use rustc_span::{FileName, Span};
 use tauten_facts::{
     AdtFacts, AdtKind, AwaitLiveFact, CallEdge, CallKind, CaptureFact, CaptureKind, CrateFacts,
     CrateId, DefKey, DefRef, DefRefKind, DropFact, DynCoercionFact, FORMAT_VERSION, FieldFacts,
@@ -233,8 +235,15 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
 
     CrateFacts {
         format_version: FORMAT_VERSION,
-        crate_name,
+        crate_name: crate_name.clone(),
         crate_id: CrateId(tcx.stable_crate_id(LOCAL_CRATE).as_u64()),
+        artifact: format!("{crate_name}{}", tcx.sess.opts.cg.extra_filename),
+        root: crate_root(tcx, LOCAL_CRATE),
+        extern_roots: tcx
+            .crates(())
+            .iter()
+            .map(|&c| (CrateId(tcx.stable_crate_id(c).as_u64()), crate_root(tcx, c)))
+            .collect(),
         is_variant: false,
         unit_kind: unit_kind.to_owned(),
         rustc_version: rustc_version.to_owned(),
@@ -290,8 +299,10 @@ fn def_key(tcx: TyCtxt<'_>, def_id: DefId) -> DefKey {
 }
 
 fn def_ref(tcx: TyCtxt<'_>, def_id: DefId, kind: DefRefKind) -> DefRef {
+    let path = canonical_def_path(tcx, def_id);
     DefRef {
-        path: canonical_def_path(tcx, def_id),
+        defining_path: path_behind_reexport(tcx, def_id, &path),
+        path,
         key: def_key(tcx, def_id),
         crate_name: tcx.crate_name(def_id.krate).to_string(),
         kind,
@@ -314,48 +325,147 @@ fn has_body(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
     }
 }
 
-/// Path of a definition of the `tauten` crate reached through another crate's
-/// re-export, rooted at `tauten`. The effect catalog lists tauten's capabilities
-/// by these paths, and it must recognise them however they are imported.
-fn foreign_tauten_path(tcx: TyCtxt<'_>, def_id: DefId, printed: &str) -> Option<String> {
-    if def_id.is_local()
-        || tcx.crate_name(def_id.krate).as_str() != "tauten"
-        || printed.starts_with("tauten::")
+/// Root source file of a crate, absolute; as recorded by the compiler if it
+/// was remapped or is not on this machine.
+fn crate_root(tcx: TyCtxt<'_>, krate: CrateNum) -> String {
+    let sm = tcx.sess.source_map();
+    let file = sm.span_to_filename(tcx.def_span(krate.as_def_id()));
+    if let FileName::Real(name) = &file
+        && let Some(path) = name.local_path()
+        && let Ok(path) = std::path::absolute(path)
     {
-        return None;
+        return path.display().to_string();
     }
-    if tcx.def_kind(def_id) == DefKind::AssocFn
-        && let Some(impl_did) = tcx.impl_of_assoc(def_id)
-        && let TyKind::Adt(self_adt, _) = tcx
-            .type_of(impl_did)
-            .instantiate_identity()
-            .skip_normalization()
-            .kind()
-        && self_adt.did().krate == def_id.krate
-    {
-        let self_path = canonical_def_path(tcx, self_adt.did());
+    file.prefer_remapped_unconditionally().to_string()
+}
+
+fn is_sysroot_name(krate: &str) -> bool {
+    matches!(krate, "std" | "core" | "alloc" | "proc_macro" | "test")
+}
+
+thread_local! {
+    /// Shortest public path of every item of a crate, by crate. Filled on demand:
+    /// few definitions are reached through another crate.
+    static PUBLIC_PATHS: RefCell<BTreeMap<CrateNum, Rc<HashMap<DefId, String>>>> =
+        RefCell::default();
+}
+
+fn public_paths(tcx: TyCtxt<'_>, krate: CrateNum) -> Rc<HashMap<DefId, String>> {
+    if let Some(paths) = PUBLIC_PATHS.with_borrow(|cache| cache.get(&krate).cloned()) {
+        return paths;
+    }
+    let root = (krate.as_def_id(), tcx.crate_name(krate).to_string());
+    let mut paths: HashMap<DefId, String> = HashMap::from([root.clone()]);
+    let mut queue = VecDeque::from([root]);
+    while let Some((module, path)) = queue.pop_front() {
+        for child in tcx.module_children(module) {
+            let Some(id) = child.res.opt_def_id() else {
+                continue;
+            };
+            if !child.vis.is_public() || child.ident.name.as_str() == "_" || paths.contains_key(&id)
+            {
+                continue;
+            }
+            let child_path = format!("{path}::{}", child.ident);
+            if tcx.def_kind(id) == DefKind::Mod {
+                queue.push_back((id, child_path.clone()));
+            }
+            paths.insert(id, child_path);
+        }
+    }
+    let paths = Rc::new(paths);
+    PUBLIC_PATHS.with_borrow_mut(|cache| cache.insert(krate, paths.clone()));
+    paths
+}
+
+/// Path of a foreign definition rooted at the crate that defines it (`std` for
+/// the whole standard library), as the effect catalog names it.
+fn defining_path(tcx: TyCtxt<'_>, def_id: DefId) -> String {
+    if tcx.def_kind(def_id) == DefKind::AssocFn {
         let method = tcx.item_name(def_id);
-        return Some(
-            if matches!(tcx.def_kind(impl_did), DefKind::Impl { of_trait: true }) {
-                let trait_did = tcx.impl_trait_ref(impl_did).skip_binder().def_id;
-                format!(
-                    "<{self_path} as {}>::{method}",
-                    canonical_def_path(tcx, trait_did)
-                )
-            } else {
-                format!("{self_path}::{method}")
-            },
-        );
+        if let Some(trait_did) = tcx.trait_of_assoc(def_id) {
+            return format!("{}::{method}", defining_path(tcx, trait_did));
+        }
+        if let Some(impl_did) = tcx.impl_of_assoc(def_id)
+            && let Some(self_adt) = impl_self_adt(tcx, impl_did)
+        {
+            let self_path = defining_path(tcx, self_adt);
+            return match impl_trait(tcx, impl_did) {
+                Some(t) => format!("<{self_path} as {}>::{method}", defining_path(tcx, t)),
+                None => format!("{self_path}::{method}"),
+            };
+        }
+    }
+    let krate = tcx.crate_name(def_id.krate);
+    let is_sysroot = is_sysroot_name(krate.as_str());
+    // The catalog lists functions and types by their public path, and the traits of
+    // other crates by the path of their definition, because rustc prints them so.
+    if krate.as_str() != "tauten" && (is_sysroot || tcx.def_kind(def_id) != DefKind::Trait) {
+        let std = tcx
+            .crates(())
+            .iter()
+            .copied()
+            .find(|&c| tcx.crate_name(c).as_str() == "std");
+        let root = std.filter(|_| is_sysroot).unwrap_or(def_id.krate);
+        if let Some(path) = public_paths(tcx, root).get(&def_id) {
+            return path.clone();
+        }
     }
     let path = tcx.def_path(def_id).to_string_no_crate_verbose();
-    Some(format!("tauten{path}"))
+    format!("{krate}{path}")
+}
+
+fn impl_self_adt(tcx: TyCtxt<'_>, impl_did: DefId) -> Option<DefId> {
+    let self_ty = tcx
+        .type_of(impl_did)
+        .instantiate_identity()
+        .skip_normalization();
+    match self_ty.kind() {
+        TyKind::Adt(adt, _) => Some(adt.did()),
+        _ => None,
+    }
+}
+
+fn impl_trait(tcx: TyCtxt<'_>, impl_did: DefId) -> Option<DefId> {
+    matches!(tcx.def_kind(impl_did), DefKind::Impl { of_trait: true })
+        .then(|| tcx.impl_trait_ref(impl_did).skip_binder().def_id)
+}
+
+/// The [`defining_path`] of a foreign definition that is printed through another
+/// crate's re-export: as `store::tokio::fs::write`, say, in a crate that does not
+/// itself depend on `tokio`.
+fn path_behind_reexport(tcx: TyCtxt<'_>, def_id: DefId, printed: &str) -> Option<String> {
+    if def_id.is_local() {
+        return None;
+    }
+    if printed.starts_with('<') {
+        let impl_did = tcx.impl_of_assoc(def_id)?;
+        let parts = [impl_self_adt(tcx, impl_did), impl_trait(tcx, impl_did)];
+        let behind = parts
+            .into_iter()
+            .flatten()
+            .any(|part| path_behind_reexport(tcx, part, &printed_def_path(tcx, part)).is_some());
+        return behind.then(|| defining_path(tcx, def_id));
+    }
+    let krate = tcx.crate_name(def_id.krate);
+    let root = printed.split("::").next().unwrap_or(printed);
+    let same = root == krate.as_str() || is_sysroot_name(root) && is_sysroot_name(krate.as_str());
+    (!same).then(|| defining_path(tcx, def_id))
+}
+
+fn printed_def_path(tcx: TyCtxt<'_>, def_id: DefId) -> String {
+    rustc_middle::ty::print::with_no_trimmed_paths!(tcx.def_path_str(def_id))
 }
 
 /// Human-readable path of a definition as rustc prints it from the current crate.
 /// The same definition may print differently elsewhere: identity is [`def_key`].
 fn canonical_def_path<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> String {
-    let raw = rustc_middle::ty::print::with_no_trimmed_paths!(tcx.def_path_str(def_id));
-    if let Some(path) = foreign_tauten_path(tcx, def_id, &raw) {
+    let raw = printed_def_path(tcx, def_id);
+    // The effect catalog lists tauten's capabilities, and must recognise them
+    // however they are imported, so these paths are always rooted at `tauten`.
+    if tcx.crate_name(def_id.krate).as_str() == "tauten"
+        && let Some(path) = path_behind_reexport(tcx, def_id, &raw)
+    {
         return path;
     }
     if def_id.is_local() {
@@ -826,6 +936,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                 self.calls.push(CallEdge {
                     callee: "rustix::fs::CWD".into(),
                     callee_key: None,
+                    defining_path: None,
                     callee_has_body: false,
                     trait_key: None,
                     callee_crate: "rustix".into(),
@@ -942,6 +1053,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             self.calls.push(CallEdge {
                                 callee: "rustix::fs::at_absolute_path".into(),
                                 callee_key: None,
+                                defining_path: None,
                                 callee_has_body: false,
                                 trait_key: None,
                                 callee_crate: "rustix".into(),
@@ -967,8 +1079,10 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             );
                         }
 
+                        let defining_path = path_behind_reexport(self.tcx, resolved_id, &callee);
                         self.calls.push(CallEdge {
                             callee,
+                            defining_path,
                             callee_key: Some(def_key(self.tcx, resolved_id)),
                             callee_has_body: has_body(self.tcx, resolved_id),
                             trait_key: self
@@ -998,6 +1112,7 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                         self.calls.push(CallEdge {
                             callee: "<fn-ptr>".to_owned(),
                             callee_key: None,
+                            defining_path: None,
                             callee_has_body: false,
                             trait_key: None,
                             callee_crate: "<indirect>".to_owned(),
@@ -1349,6 +1464,7 @@ fn qualify_io_trait_default_callee<'tcx>(
         return raw_callee;
     };
     let trait_path = canonical_def_path(tcx, trait_did);
+    let trait_path = path_behind_reexport(tcx, trait_did, &trait_path).unwrap_or(trait_path);
     let is_io_trait = matches!(
         trait_path.as_str(),
         "std::io::Read"
@@ -1371,7 +1487,9 @@ fn qualify_io_trait_default_callee<'tcx>(
         return raw_callee;
     };
     let tref = type_ref(tcx, self_ty);
-    let io_adt = tref.defs.iter().map(|d| &d.path).find(|p| {
+    let paths = tref.defs.iter().filter_map(|d| d.catalog_paths().last());
+    let mut paths = paths.map(str::to_owned);
+    let io_adt = paths.find(|p| {
         p.as_str() == "std::fs::File"
             || p.ends_with("::fs::File")
             || p.ends_with("::fs::file::File")

@@ -77,7 +77,7 @@ macro_rules! serde_as_text {
 serde_as_text!(CrateId);
 serde_as_text!(DefKey);
 
-fn fnv1a(s: &str) -> u64 {
+pub(crate) fn fnv1a(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
     })
@@ -119,6 +119,10 @@ pub struct DefRef {
     /// differently here and at its definition: for messages and for matching
     /// types outside the workspace by name, never for joining.
     pub path: String,
+    /// Path rooted at the defining crate, if `path` is rooted at another crate that
+    /// re-exports it. Also read by the effect catalog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub defining_path: Option<String>,
     pub key: DefKey,
     /// Name of the defining crate.
     pub crate_name: String,
@@ -126,10 +130,16 @@ pub struct DefRef {
 }
 
 impl DefRef {
+    /// Every path by which the effect catalog may know this type.
+    pub fn catalog_paths(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.path.as_str()).chain(self.defining_path.as_deref())
+    }
+
     /// A reference for facts written by hand in tests (see [`DefKey::synthetic`]).
     pub fn synthetic(path: &str) -> Self {
         Self {
             path: path.to_owned(),
+            defining_path: None,
             key: DefKey::synthetic(path),
             crate_name: path.split("::").next().unwrap_or(path).to_owned(),
             kind: if path.ends_with('}') {

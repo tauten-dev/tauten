@@ -6,11 +6,11 @@
 //! silence (an unmatched callee contributes no effects), so it is an error.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tauten_facts::{CrateFacts, CrateId, DefKey, DefRef, Reference, Target};
 
-use crate::deps::workspace_crate_names;
+use crate::deps::workspace_libraries;
 use crate::{ClaimBasis, Diagnostic, Severity};
 
 /// Paths at the definition, for naming what a reference resolved to.
@@ -37,16 +37,55 @@ impl<'a> Names<'a> {
     }
 }
 
+/// Which crates belong to the workspace.
+///
+/// A name does not decide it: a binary may be called like the external library it
+/// wraps, and a member like a crate from a registry. The root source file does.
+struct Members {
+    extracted: BTreeSet<CrateId>,
+    roots: BTreeSet<PathBuf>,
+    names: BTreeSet<String>,
+}
+
+impl Members {
+    fn contains(&self, from: &CrateFacts, r: &Reference<'_>) -> bool {
+        if self.extracted.contains(&r.key.krate) {
+            return true;
+        }
+        match from.extern_roots.get(&r.key.krate) {
+            Some(root) if self.roots.contains(&canonical(Path::new(root))) => true,
+            // The standard library, and sources that are here but not a member's.
+            Some(root) if root.starts_with("/rustc/") || Path::new(root).exists() => false,
+            // Remapped paths, or facts from another machine: better a false error
+            // than a reference that is dropped in silence.
+            _ => self.names.contains(r.crate_name),
+        }
+    }
+}
+
+fn canonical(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
+
 /// Report every reference from one analysed crate into the workspace whose
 /// definition is missing, once per referring crate and definition.
 pub fn unresolved_references(crates: &[CrateFacts], repo_root: Option<&Path>) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    let mut members: BTreeSet<String> = crates.iter().map(|c| c.crate_name.clone()).collect();
+    let mut members = Members {
+        extracted: crates.iter().map(|c| c.crate_id).collect(),
+        roots: BTreeSet::new(),
+        names: BTreeSet::new(),
+    };
     if let Some(root) = repo_root
         && root.join("Cargo.toml").is_file()
     {
-        match workspace_crate_names(root) {
-            Ok(names) => members.extend(names),
+        match workspace_libraries(root) {
+            Ok(libraries) => {
+                for (name, root) in libraries {
+                    members.names.insert(name);
+                    members.roots.insert(canonical(&root));
+                }
+            }
             Err(err) => diagnostics.push(Diagnostic {
                 rule: "TAU-I001".into(),
                 severity: Severity::Error,
@@ -63,7 +102,6 @@ pub fn unresolved_references(crates: &[CrateFacts], repo_root: Option<&Path>) ->
         }
     }
 
-    let extracted: BTreeSet<CrateId> = crates.iter().map(|c| c.crate_id).collect();
     let items: BTreeSet<DefKey> = crates
         .iter()
         .flat_map(|c| c.items.iter().map(|i| i.def_key))
@@ -81,12 +119,12 @@ pub fn unresolved_references(crates: &[CrateFacts], repo_root: Option<&Path>) ->
                 Target::Adt => adts.contains(&r.key),
                 Target::None => true,
             };
-            if !defined && (extracted.contains(&r.key.krate) || members.contains(r.crate_name)) {
+            if !defined && members.contains(c, &r) {
                 missing.entry(r.key).or_insert((r, 0)).1 += 1;
             }
         }
         for (r, count) in missing.into_values() {
-            let cause = if extracted.contains(&r.key.krate) {
+            let cause = if members.extracted.contains(&r.key.krate) {
                 "has facts that do not contain it"
             } else if crates.iter().any(|c| c.crate_name == r.crate_name) {
                 "has facts only from a different compilation"

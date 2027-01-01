@@ -12,6 +12,10 @@ Calls and types are followed between workspace crates however they are imported 
 - New error `TAU-I001`: a reference to a function or type of a workspace crate whose
   definition is not in the facts. Subcommands that report, lock or ratchet refuse
   to run on such facts.
+- An effect of an external function is found when a workspace crate re-exports the
+  function or its crate (`store::tokio::fs::write()`).
+- Facts of targets and features outside the current run are ignored. A deleted
+  integration test no longer leaves facts behind that `check` reads.
 - A type counts as a tauten capability only if `tauten` defines it, no longer
   because its name ends in `ReadDir`, `Subprocess` and so on.
 - Facts format 4. Facts of an older version are refused: delete the tauten target
