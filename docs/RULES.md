@@ -1,30 +1,52 @@
 # tauten 2.0 Rules
 
-Every diagnostic emitted by `cargo tauten` (`tauten-v2`) carries an honest
-claim basis:
+The 21 rule codes that `cargo tauten` (`tauten-v2`) can report. This table is
+edited by hand, together with `rules.toml`; generating it is
+[#302](https://github.com/tauten-dev/tauten/issues/302).
 
-- **proved-under-assumptions**: decided by the Lean-proved `tauten-analyzer-kernel`
-  over compiler-resolved MIR facts (`proofs/TRUST.md` states the exact TCB).
-- **compiler-mir**: decided directly over `rustc`'s typed MIR and `TyCtxt`.
+**Label** is the claim basis the tool prints with a finding:
+
+- **proved-under-assumptions**: a function of `tauten-analyzer-kernel` decided
+  the finding. What is proved about that function is in the next column, and
+  what it trusts is in [proofs/TRUST.md](../proofs/TRUST.md): among other
+  things, that the facts it is given are right and complete.
+- **compiler-mir**: ordinary Rust code decided it over facts from `rustc`, Cargo
+  or the configuration. No proof; the evidence is the tests.
 - **heuristic**: advisory warning threshold that never blocks CI.
 
-| Rule | Severity | Claim basis | Title |
-|---|---|---|---|
-| `TAU-E001` | error | proved-under-assumptions | Component effect budget violation (calls, closure/coroutine captures, `dyn Trait` coercions) |
-| `TAU-E002` | error | proved-under-assumptions | Inferred effects lock drift (`tauten-effects.lock`) |
-| `TAU-R006` | error | compiler-mir | Linear `#[must_finish]` type dropped on normal or `?` exit without completion |
-| `TAU-A020` | error | compiler-mir | Async or thread `JoinHandle` / `smol::Task` dropped silently |
-| `TAU-A008` | error | compiler-mir | `#[non_suspendable]` or lock guard held live across `.await` |
-| `TAU-U003` | error | compiler-mir | Exported `extern "C"` function may unwind across FFI boundary |
-| `TAU-S050` | error | compiler-mir / proved-under-assumptions | Narrow capability minted (or ambient authority under global/per-component `strict_ambient`) outside `#[tauten::startup]` boundary (with optional shrink-only ratchet) |
-| `TAU-S051` | error | compiler-mir | Test or mock capability constructor called in production code |
-| `TAU-P001` | error | compiler-mir | Transitive persisted ADT shape drift (`tauten-persisted.lock`) |
-| `TAU-P002` | error / warning | compiler-mir / proved-under-assumptions | Local ADT crosses serialization boundary without `#[tauten::persisted]` coverage or `[persisted].exempt_types` (opt-in via `require_boundary_annotations`, with shrink-only ratchet) |
-| `TAU-M001` | warning | heuristic | Large intra-crate module dependency cycle (with smallest breaking edges) |
-| `TAU-M002` | error | proved-under-assumptions | Cross-component dependency violation (`dep_allowed`) or stale shrink-only ratchet |
-| `TAU-M003` | error | compiler-mir | Unclaimed non-test module when `require_component_coverage = true` |
-| `TAU-C001` | error / warning | compiler-mir | Function Sonar cognitive complexity exceeds `[structure].max_cognitive_complexity` (inline closures roll up at `nesting + 1`; `?`/`.await` add `+0`) |
-| `TAU-C002` | error / warning | compiler-mir | Function control-flow nesting depth exceeds `[structure].max_nesting_depth` |
-| `TAU-C003` | error / warning | compiler-mir | File non-test production SLOC exceeds `[structure].max_file_prod_sloc` (with declarative-table exemptions) |
-| `TAU-C004` | error / warning | compiler-mir | ADT surface budget exceeded (`max_struct_fields`, `max_enum_variants`, or split-invariant `max_inherent_methods`) |
-| `TAU-U004` | error / warning | compiler-mir | Macro-aware production `panic!`/`unreachable!`/`todo!`/`unimplemented!`/`.unwrap()`/`.expect()` outside `#[tauten::startup]` |
+Where two labels are given, a finding judged against a ratchet file carries
+`proved-under-assumptions` and any other carries `compiler-mir`. `TAU-M002`
+and `TAU-M004` findings about the configuration itself carry `compiler-mir`.
+`TAU-E002` is printed without a label.
+
+**Tested** says how the rule firing is tested: *end to end* (a test compiles a
+fixture crate and expects the finding), *unit tests only* (over facts built by
+hand in the test), or *untested*.
+
+Severity `error / warning`: a warning when `warn_only` is set in
+`[structure]` or `[persisted]`. In `[structure]` it also changes the label to
+`heuristic`.
+
+| Rule | Severity | Label | What is proved in Lean | Tested | Title |
+|---|---|---|---|---|---|
+| `TAU-E001` | error | proved-under-assumptions | proved under stated assumptions: the budget comparison, and that no direct effect is lost. Not proved: that effects reach every caller ([#300](https://github.com/tauten-dev/tauten/issues/300)) | end to end | Component effect budget violation (calls, closure/coroutine captures, `dyn Trait` coercions) |
+| `TAU-E002` | error | compiler-mir | nothing | **untested** | Inferred effects differ from `tauten-effects.lock`, or the lock is missing or invalid. Reported only by `cargo tauten effects --lock`, never by `cargo tauten check` |
+| `TAU-E003` | error | compiler-mir | nothing | unit tests only | Unknown effect name in `[effects.extern]` |
+| `TAU-R006` | error | compiler-mir | nothing | end to end | Linear `#[must_finish]` type dropped on normal or `?` exit without completion |
+| `TAU-A020` | error | compiler-mir | nothing | end to end | Async or thread `JoinHandle` / `smol::Task` dropped silently |
+| `TAU-A008` | error | compiler-mir | nothing | end to end | `#[non_suspendable]` or lock guard held live across `.await` |
+| `TAU-U003` | error | compiler-mir | nothing | end to end | Exported `extern "C"` function may unwind across FFI boundary |
+| `TAU-U004` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | Macro-aware production `panic!`/`unreachable!`/`todo!`/`unimplemented!`/`.unwrap()`/`.expect()` outside `#[tauten::startup]` |
+| `TAU-S050` | error | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | Narrow capability minted (or ambient authority under global/per-component `strict_ambient`) outside `#[tauten::startup]` boundary (with optional shrink-only ratchet) |
+| `TAU-S051` | error | compiler-mir | nothing | unit tests only | Test or mock capability constructor called in production code |
+| `TAU-P001` | error | compiler-mir | nothing | end to end | Transitive persisted ADT shape drift (`tauten-persisted.lock`) |
+| `TAU-P002` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | unit tests only | Local ADT crosses serialization boundary without `#[tauten::persisted]` coverage or `[persisted].exempt_types` (opt-in via `require_boundary_annotations`, with shrink-only ratchet) |
+| `TAU-M001` | warning | heuristic | nothing | **untested** (the cycle detection has a unit test, the warning has none) | Large intra-crate module dependency cycle (with smallest breaking edges) |
+| `TAU-M002` | error | proved-under-assumptions | proved under stated assumptions: the allowed-dependency and ratchet decisions | end to end | Cross-component dependency violation (`dep_allowed`) or stale shrink-only ratchet |
+| `TAU-M003` | error | compiler-mir | nothing | unit tests only | Unclaimed non-test module when `require_component_coverage = true` |
+| `TAU-M004` | error | proved-under-assumptions | proved under stated assumptions: the list decision; stale entries and unreadable graphs are plain code | end to end | External package outside the closed `external_deps` list of a component, or a stale or unmatched list entry |
+| `TAU-M005` | error | proved-under-assumptions | proved under stated assumptions: the list decision | end to end | Package in `[dependencies_policy].deny` reached directly or transitively |
+| `TAU-C001` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | Function Sonar cognitive complexity exceeds `[structure].max_cognitive_complexity` (inline closures roll up at `nesting + 1`; `?`/`.await` add `+0`) |
+| `TAU-C002` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | Function control-flow nesting depth exceeds `[structure].max_nesting_depth` |
+| `TAU-C003` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | File non-test production SLOC exceeds `[structure].max_file_prod_sloc` (with declarative-table exemptions) |
+| `TAU-C004` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | ADT surface budget exceeded (`max_struct_fields`, `max_enum_variants`, or split-invariant `max_inherent_methods`) |
