@@ -38,6 +38,18 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
 - Rejected and parked ideas stay recorded with their reasons and what would
   reopen them (issue #30).
 
+## The flow, applied to tauten itself
+
+This project follows its own flow (`skills/project-flow`), for the foundation after 2.x
+([#323](https://github.com/tauten-dev/tauten/issues/323)). Nothing below is signed.
+
+- **Brief:** [docs/decision-brief.md](docs/decision-brief.md). Draft, awaiting the owner.
+- **Inventory:** [a dated snapshot](https://github.com/tauten-dev/tauten/blob/6f0488cc2a9ecf3ae6d37994d4e4fa86bbfd1a9a/docs/world-inventory.md)
+  on branch `charter/world-inventory-2027-01-01`, not kept on `main`.
+- **Charter:** [docs/world-charter.md](docs/world-charter.md). Draft, awaiting the owner.
+- **Checks:** none yet.
+- An agent never records a proposal as the owner's answer, and never marks either document signed.
+
 ## Proofs first
 
 - New decision logic goes into a kernel crate first
