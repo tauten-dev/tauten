@@ -53,9 +53,35 @@ is gone from what the macro receives, so it was never refused.
 | `.len()` of a type without a standard length | error: no length |
 | `impl Default` by hand with `lit` or `try_new` | accepted |
 
-Of four adopters, one stops compiling: 20 places in 7 files read `self.0` and have to
-say `self.get()`. None derives anything on a refined type, and all inner types are integers
-or `String`. With that edit, every crate of the four that defines a refined type compiles.
+### What worked in v2.11.1 and does not now
+
+| No longer compiles | Why | Write instead |
+|---|---|---|
+| `self.0` in the module of the type | a derive above the attribute can write it too, as `&mut self.0` | `self.get()` |
+| `P(x)` as an expression or a function, `Self(x)` | it builds a value without the check | `P::try_new(x)`, `P::lit::<X>()` |
+| `P(x)` as a pattern | there is no field `0` | `p.get()` |
+| a `pub` or `pub(crate)` field | the macro made it private without a word | no visibility, and `get` |
+| attributes on the field | they were dropped without a word | leave them out |
+| const generics, `struct P<const N: usize>(u8)` | they were dropped without a word | leave them out |
+| a refined type as, or in, the inner type of another | what the macro could write to allow it, a project could write for a type with a `Cell` | refine the plain type: `Vec<u8>` and not `Vec<Percent>`, or a struct of your own with a checking constructor |
+| a struct or enum of the project in the inner type | it can have a `Cell` inside, or a `Clone` that gives another value | a struct of your own with a checking constructor |
+| `LinkedList`, `Ordering`, `SystemTime` and other standard types that `Frozen` does not list | the list names what was looked at | a listed type, or ask for the type |
+| `Cell`, `RefCell`, atomics, locks | the value changes after the check | the plain type, and the lock around the refined type |
+| `derive(Default)`, `derive(Deserialize)` | they build a value without the check | `impl Default` with `lit`; `#[refined(.., serde)]` |
+| `derive(Deserialize)` with `#[serde(try_from = "u8")]`, which did check | the macro cannot tell it from the one that does not | `#[refined(.., serde)]`, which reads and writes the same form |
+| `derive(Serialize)`, and other derives that read the field | they write `self.0` | `#[refined(.., serde)]`, or the `impl` by hand with `get` |
+| other derives and attribute macros below the attribute, `#[clippy::..]` and `#[automatically_derived]` included | the list names what is harmless | the `impl` by hand; a lint level for Clippy |
+| a marker of tauten imported under another name | the macro knows it by name | `#[tauten::persisted]` |
+| tauten under another name in `Cargo.toml` | the expansion refers to `::tauten` ([#379](https://github.com/tauten-dev/tauten/issues/379)) | `extern crate other_name as tauten;` in the crate root |
+| `refined` through another crate, without a dependency on tauten | the same | the dependency |
+
+One thing compiles and means something else: `.len()` in a predicate no longer finds a method
+that the project adds to a standard type.
+
+Measured on two adopters. `collet` (19 refined types) needs 20 edits in 7 files, each
+`self.0` to `self.get()`; then its workspace compiles and `cargo tauten check` passes. `strop`
+(10 types in three crates) compiles unchanged. Five others were read: all their inner types
+are integers or `String`, and none puts one refined type into another.
 
 ## Proof obligations
 
@@ -81,10 +107,13 @@ the derived `Clone` would call and which could return another value.
 
 Its supertrait is private, so a project cannot implement it. That excludes refined types
 too. The macro expands in the project, so whatever it could write to call its own type
-`Frozen`, a project could write for a type with a `Cell` inside. 0.0.3 allowed it, and so
-did the first version of this change. An `unsafe` implementation by the macro would be
+`Frozen`, a project could write for a type with a `Cell` inside. 0.0.3 accepted refined types,
+and so did the first version of this change. An `unsafe` implementation by the macro would be
 refused in every crate with `#![forbid(unsafe_code)]`. None of seven adopters puts one
 refined type into another.
+
+`Frozen` has no trait objects. Otherwise `dyn Mine` with `trait Mine: Frozen` would be `Frozen`,
+and a project may write its own `Clone` for `Box<dyn Mine>`.
 
 **`.len()` is a trait of tauten**, sealed in the same way, and the macro calls it by its
 full path. As a method call it could find a method of the project first: for a `Box<str>`,
@@ -116,8 +145,15 @@ built. The persisted shape and the emitted Lean have tests in `tauten-driver`.
 ### Limits
 
 `unsafe` code, a derive above the attribute that writes `unsafe` code, an attribute macro
-above it that removes it, and code in the type's module, or a module inside it, that names
-the field on purpose. `proofs/TRUST.md` lists them, and a test pins each.
+above it that removes it, code in the type's module, or a module inside it, that names
+the field on purpose, and a crate that calls itself `tauten`. `proofs/TRUST.md` lists them, and a test pins each.
+
+**A crate that calls itself `tauten`.** The macro can refer to its own library by name only,
+`::tauten`. With `extern crate self as tauten;` and a module `refine` of its own, a crate
+replaces the checks ([#379](https://github.com/tauten-dev/tauten/issues/379)). This is written
+down and not closed: whatever the macro wrote to recognise the real library, it would
+again have to name it. `cargo tauten check` sees the compiled crate and could
+([#368](https://github.com/tauten-dev/tauten/issues/368)). Nobody does it by mistake.
 
 Arithmetic in a predicate can wrap in a release build, where the Lean predicate does not
 ([#369](https://github.com/tauten-dev/tauten/issues/369)). This change does not touch that.

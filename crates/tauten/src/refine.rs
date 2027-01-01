@@ -32,7 +32,7 @@ use private::Sealed;
 ///   arrays, slices, tuples of up to twelve, `&'static` references and
 ///   `Cow<'static, _>` of `str` and slices, if what they hold is `Frozen`.
 ///
-/// A project cannot implement it, and a refined type is not `Frozen` either: whatever the
+/// A project cannot implement it or use it as a trait object, and a refined type is not `Frozen` either: whatever the
 /// macro could write to say so, a project could write for a type with a `Cell` inside.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be the inner type of `#[refined]`, or part of it: it is not `tauten::refine::Frozen`",
@@ -40,7 +40,13 @@ use private::Sealed;
     note = "only standard types are: interior mutability (`Cell`, `RefCell`, atomics, locks) or a \
             `Clone` of the project's own could change the value after `try_new` checked it"
 )]
-pub trait Frozen: Sealed {}
+pub trait Frozen: Sealed {
+    /// No trait with a constant has trait objects, and neither has one above it. Otherwise
+    /// `dyn Mine` with `trait Mine: Frozen` would be `Frozen`, and a project may write a
+    /// `Clone` for `Box<dyn Mine>` that gives another value.
+    #[doc(hidden)]
+    const NOT_AN_OBJECT: () = ();
+}
 
 /// Fails to compile unless `T` is [`Frozen`].
 #[doc(hidden)]
@@ -53,7 +59,7 @@ pub const fn assert_frozen<T: Frozen + ?Sized>() {}
     message = "`{Self}` has no length that a `#[refined]` predicate can use",
     label = "`.len()` and `.is_empty()` need a standard string or collection"
 )]
-pub trait Length: Sealed {
+pub trait Length: Frozen {
     fn len(&self) -> usize;
 
     fn is_empty(&self) -> bool {
@@ -104,24 +110,19 @@ frozen!(
     [K: Frozen, V: Frozen] BTreeMap<K, V>, BTreeMap::len;
     [T: Frozen] [T], <[T]>::len;
     [T: Frozen, const N: usize] [T; N], |_| N;
-    [A: Frozen, B: Frozen] (A, B);
-    [A: Frozen, B: Frozen, C: Frozen] (A, B, C);
-    [A: Frozen, B: Frozen, C: Frozen, D: Frozen] (A, B, C, D);
-    [A: Frozen, B: Frozen, C: Frozen, D: Frozen, E: Frozen] (A, B, C, D, E);
-    [A: Frozen, B: Frozen, C: Frozen, D: Frozen, E: Frozen, F: Frozen] (A, B, C, D, E, F);
-    [A: Frozen, B: Frozen, C: Frozen, D: Frozen, E: Frozen, F: Frozen, G: Frozen]
-        (A, B, C, D, E, F, G);
-    [A: Frozen, B: Frozen, C: Frozen, D: Frozen, E: Frozen, F: Frozen, G: Frozen, H: Frozen]
-        (A, B, C, D, E, F, G, H);
-    [A: Frozen, B: Frozen, C: Frozen, D: Frozen, E: Frozen, F: Frozen, G: Frozen, H: Frozen,
-     I: Frozen] (A, B, C, D, E, F, G, H, I);
-    [A: Frozen, B: Frozen, C: Frozen, D: Frozen, E: Frozen, F: Frozen, G: Frozen, H: Frozen,
-     I: Frozen, J: Frozen] (A, B, C, D, E, F, G, H, I, J);
-    [A: Frozen, B: Frozen, C: Frozen, D: Frozen, E: Frozen, F: Frozen, G: Frozen, H: Frozen,
-     I: Frozen, J: Frozen, K: Frozen] (A, B, C, D, E, F, G, H, I, J, K);
-    [A: Frozen, B: Frozen, C: Frozen, D: Frozen, E: Frozen, F: Frozen, G: Frozen, H: Frozen,
-     I: Frozen, J: Frozen, K: Frozen, L: Frozen] (A, B, C, D, E, F, G, H, I, J, K, L);
 );
+
+/// Tuples of the given elements, and of fewer.
+macro_rules! frozen_tuples {
+    () => {};
+    ($first:ident $($rest:ident)*) => {
+        impl<$first: Frozen, $($rest: Frozen),*> Sealed for ($first, $($rest,)*) {}
+        impl<$first: Frozen, $($rest: Frozen),*> Frozen for ($first, $($rest,)*) {}
+        frozen_tuples!($($rest)*);
+    };
+}
+
+frozen_tuples!(A B C D E F G H I J K L);
 
 /// Pointers have the length of what they point to, if it has one.
 macro_rules! frozen_pointers {

@@ -27,6 +27,8 @@ const NO_TUPLE: &str = "error[E0423]";
 const NO_FIELD: &str = "error[E0609]";
 /// `impl Clone` and the like, twice.
 const TWICE: &str = "error[E0119]";
+/// A trait is not dyn-compatible.
+const NOT_AN_OBJECT: &str = "error[E0038]";
 const NOT_FROZEN: &str = "cannot be the inner type of `#[refined]`";
 
 /// Derives of a made-up third-party crate. They write the code that real ones write from
@@ -129,6 +131,7 @@ const ROUTES: &[(&str, &str, Expect)] = &[
     ("public_field", "USED pub struct P(pub u8);", Refused("field of a #[refined] type must be private")),
     ("crate_field", "USED pub struct P(pub(crate) u8);", Refused("field of a #[refined] type must be private")),
     ("field_attribute", "USED struct P(#[serde(default)] u8);", Refused("takes no attributes")),
+    ("field_attribute_after_doc", "USED struct P(/** Doc. */ #[serde(default)] u8);", Refused("takes no attributes")),
     ("where_clause", "USED struct P(u8) where u8: Copy;", Refused("does not support generic types")),
     ("generic", "USED struct P<const N: usize>(u8);", Refused("does not support generic types")),
     // Interior mutability, and a `Clone` of the project's own.
@@ -177,6 +180,19 @@ const ROUTES: &[(&str, &str, Expect)] = &[
      "struct Own(std::cell::Cell<u8>); impl tauten::refine::private::Sealed for Own {}", Refused("error[E0603]")),
     ("own_type_says_length",
      "struct Own(u8); impl tauten::refine::Length for Own { fn len(&self) -> usize { 1 } }", Refused("error[E0277]")),
+    // A trait object would be `Frozen` through its supertrait, and a project may write
+    // `impl Clone for Box<dyn Mine>`.
+    ("own_clone_of_a_trait_object",
+     "use tauten::refine::{Frozen, Length}; trait Mine: Frozen + Length + std::fmt::Debug {}
+      impl Mine for String {}
+      impl Clone for Box<dyn Mine> { fn clone(&self) -> Self { Box::new(String::new()) } }
+      impl PartialEq for dyn Mine { fn eq(&self, o: &Self) -> bool { self.len() == o.len() } } impl Eq for dyn Mine {}
+      impl PartialOrd for dyn Mine { fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> { Some(self.cmp(o)) } }
+      impl Ord for dyn Mine { fn cmp(&self, o: &Self) -> std::cmp::Ordering { self.len().cmp(&o.len()) } }
+      impl std::hash::Hash for dyn Mine { fn hash<H: std::hash::Hasher>(&self, h: &mut H) { self.len().hash(h) } }
+      LEN struct P(Box<Box<dyn Mine>>);", Refused(NOT_AN_OBJECT)),
+    ("frozen_as_an_object", "fn f(_: &dyn tauten::refine::Frozen) {}", Refused(NOT_AN_OBJECT)),
+    ("length_as_an_object", "fn f(_: &dyn tauten::refine::Length) {}", Refused(NOT_AN_OBJECT)),
     // So a refined type is not `Frozen` either.
     ("refined_in_refined", "USED struct P(u8); LEN struct Many(Vec<P>);", Refused(NOT_FROZEN)),
     // `.len()` is not a method of the project.
@@ -228,6 +244,17 @@ const ROUTES: &[(&str, &str, Expect)] = &[
      "USED struct P(u8); mod child { fn p() -> super::P { super::P { __set_only_by_try_new: 0 } } }", Accepted),
     ("gap_macro_above_drops_the_attribute",
      "#[forge::only_the_struct] USED struct P(u8); fn p() -> P { P(0) }", Accepted),
+    // The macro writes `::tauten::refine`, and a crate may call itself `tauten`.
+    ("gap_crate_calls_itself_tauten",
+     "extern crate tauten as real; extern crate self as tauten;
+      pub mod refine {
+          pub const fn assert_frozen<T: ?Sized>() {}
+          pub trait Length { fn len(&self) -> usize; }
+          impl Length for crate::Own { fn len(&self) -> usize { self.0.get() } }
+      }
+      #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)] pub struct Own(std::cell::Cell<usize>);
+      impl std::hash::Hash for Own { fn hash<H: std::hash::Hasher>(&self, _: &mut H) {} }
+      #[real::refined(value.len() >= 1)] pub struct P(Own);", Accepted),
     ("gap_field_named_on_purpose",
      "USED struct P(u8); fn p() -> P { P { __set_only_by_try_new: 0 } }", Accepted),
 ];

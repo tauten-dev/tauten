@@ -146,6 +146,10 @@ refused, and, with names that start with `gap_`, known ones that compile:
 - An attribute macro above `#[refined]` that changes or removes it. The macro cannot see
   this, and what is left may be a plain struct.
 
+- A crate that calls itself `tauten` (`extern crate self as tauten;`) and has a module
+  `refine` of its own, which then stands in for the checks
+  ([#379](https://github.com/tauten-dev/tauten/issues/379)).
+
 A hand-written `impl Default`, `From` or `Deserialize` is not refused and need not be: it
 has to get its value from `try_new` or `lit`, or be one of these. That a rule should report
 them is [#368](https://github.com/tauten-dev/tauten/issues/368).

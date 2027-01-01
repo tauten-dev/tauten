@@ -23,6 +23,34 @@ use syn::{
     parse_macro_input,
 };
 
+/// The arguments of [`macro@refined`].
+struct RefinedArgs {
+    pred: Expr,
+    with_serde: bool,
+}
+
+impl syn::parse::Parse for RefinedArgs {
+    fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
+        let pred: Expr = input.parse()?;
+        let mut with_serde = false;
+        if input.peek(syn::Token![,]) {
+            let _comma: syn::Token![,] = input.parse()?;
+            if !input.is_empty() {
+                let flag: syn::Ident = input.parse()?;
+                if flag == "serde" {
+                    with_serde = true;
+                } else {
+                    return Err(syn::Error::new(
+                        flag.span(),
+                        format!("unknown #[refined] option `{flag}` (supported: `serde`)"),
+                    ));
+                }
+            }
+        }
+        Ok(Self { pred, with_serde })
+    }
+}
+
 /// Sovel decidable refinement type attribute (`#215`, Sovel `A82`).
 ///
 /// Apply to a single-field tuple struct:
@@ -51,42 +79,22 @@ use syn::{
 /// - The inner type must be `tauten::refine::Frozen`: no interior mutability and no
 ///   `Clone` of the project's own, at any depth (`#336`). So it is made of standard
 ///   types only, and cannot be or hold another refined type.
-/// - Below the attribute, only the attributes and derives listed in
-///   [`checked_attrs`] are accepted, also if `cfg_attr` adds them (`#333`).
+/// - Below the attribute, only derives that copy, compare, hash or print, the lint levels,
+///   `doc`, `must_use`, `repr`, `deprecated`, `non_exhaustive`, `cfg`, `rustfmt::skip` and
+///   three markers of tauten are accepted, also if `cfg_attr` adds them (`#333`).
 /// - Derives and attribute macros *above* it run first, and the macro cannot see
 ///   them. They saw a tuple struct `P(u8)`, but the type is emitted with one named
 ///   field, so the usual code they write, `P(x)` and `&mut self.0`, does not compile.
 ///   For the same reason `Self(x)` does not compile in the module of the type.
 ///
 /// Not refused: `unsafe` code, also if a derive above the attribute writes it
-/// (`bytemuck`, `zerocopy`), and code that names the field on purpose.
-struct RefinedArgs {
-    pred: Expr,
-    with_serde: bool,
-}
-
-impl syn::parse::Parse for RefinedArgs {
-    fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
-        let pred: Expr = input.parse()?;
-        let mut with_serde = false;
-        if input.peek(syn::Token![,]) {
-            let _comma: syn::Token![,] = input.parse()?;
-            if !input.is_empty() {
-                let flag: syn::Ident = input.parse()?;
-                if flag == "serde" {
-                    with_serde = true;
-                } else {
-                    return Err(syn::Error::new(
-                        flag.span(),
-                        format!("unknown #[refined] option `{flag}` (supported: `serde`)"),
-                    ));
-                }
-            }
-        }
-        Ok(Self { pred, with_serde })
-    }
-}
-
+/// (`bytemuck`, `zerocopy`), code that names the field on purpose, and a crate that calls
+/// itself `tauten` (`#379`).
+///
+/// # The name `tauten`
+///
+/// The expansion refers to `::tauten`, so the crate needs the dependency under this name.
+/// If it has another one, write `extern crate other_name as tauten;` in the crate root.
 #[proc_macro_attribute]
 pub fn refined(attr: TokenStream, item: TokenStream) -> TokenStream {
     let args = parse_macro_input!(attr as RefinedArgs);
@@ -838,6 +846,70 @@ mod tests {
         let item: ItemStruct = syn::parse_quote! { #attrs struct P(u8); };
         let out = checked_attrs(&item.attrs, true)?;
         Ok(quote! { #(#out)* }.to_string())
+    }
+
+    /// Everything that a refined type offers. Another function could hand out the value
+    /// mutably or build one.
+    #[test]
+    fn a_refined_type_has_these_functions_only() {
+        let functions = |input: ItemStruct, pred: Expr| {
+            let out = expand_refined(pred, true, input).unwrap();
+            let file: syn::File = syn::parse2(out).unwrap();
+            let mut found = Vec::new();
+            for item in file.items {
+                let syn::Item::Impl(item) = item else {
+                    continue;
+                };
+                let of = item
+                    .trait_
+                    .map(|(_, path, _)| path.segments.last().unwrap().ident.to_string() + "::");
+                for part in item.items {
+                    if let syn::ImplItem::Fn(f) = part {
+                        let sig = f.sig.to_token_stream().to_string().replace(' ', "");
+                        found.push(of.clone().unwrap_or_default() + &sig);
+                    }
+                }
+            }
+            found
+        };
+        let traits = [
+            "Debug::fnfmt(&self,f:&mut::core::fmt::Formatter<'_>)->::core::fmt::Result",
+            "Display::fnfmt(&self,f:&mut::core::fmt::Formatter<'_>)->::core::fmt::Result",
+            "Serialize::fnserialize<S:::serde::Serializer>(&self,serializer:S)->::core::result::Result<S::Ok,S::Error>",
+            "Deserialize::fndeserialize<D:::serde::Deserializer<'de>>(deserializer:D)->::core::result::Result<Self,D::Error>",
+        ];
+        let all = |own: &[&str], from: &str| {
+            let mut all = vec![traits[0].to_owned()];
+            all.extend(own.iter().map(|f| (*f).to_owned()));
+            all.extend(traits[1..].iter().map(|f| (*f).to_owned()));
+            all.push(format!(
+                "TryFrom::fntry_from(value:{from})->::core::result::Result<Self,Self::Error>"
+            ));
+            all
+        };
+        let int = functions(
+            syn::parse_quote! { struct P(u8); },
+            syn::parse_quote! { value >= 1 },
+        );
+        let of_int = [
+            "constfncheck(value:u8)->bool",
+            "constfnlit<constV:u8>()->Self",
+            "constfntry_new(value:u8)->::core::option::Option<Self>",
+            "constfnget(self)->u8",
+            "constfninto_inner(self)->u8",
+        ];
+        assert_eq!(int, all(&of_int, "u8"));
+        let string = functions(
+            syn::parse_quote! { struct P(String); },
+            syn::parse_quote! { value.len() >= 1 },
+        );
+        let of_string = [
+            "fncheck(value:&String)->bool",
+            "fntry_new(value:String)->::core::option::Option<Self>",
+            "fnget(&self)->&String",
+            "fninto_inner(self)->String",
+        ];
+        assert_eq!(string, all(&of_string, "String"));
     }
 
     /// An attribute that is accepted must not get lost.

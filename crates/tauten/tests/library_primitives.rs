@@ -369,7 +369,7 @@ fn a_predicate_uses_the_standard_length() {
 fn standard_lengths() {
     use std::collections::{BTreeMap, BTreeSet, VecDeque};
     use tauten::refine::Length;
-    fn check(empty: &dyn Length, two: &dyn Length) {
+    fn check(empty: &impl Length, two: &impl Length) {
         assert_eq!((empty.len(), empty.is_empty()), (0, true));
         assert_eq!((two.len(), two.is_empty()), (2, false));
     }
