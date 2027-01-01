@@ -242,7 +242,7 @@ the version that introduced them.
 | `#[refined(\|v\| v >= 1 && v <= 100)]` | `#[tauten::refined(value >= 1 && value <= 100, serde)]` (`const fn lit::<50>()` + validating Serde). |
 | `#[requires]` / `#[ensures]` wrapping `Result<T, ContractViolation>` | Static-only `#[tauten::requires(...)]` / `#[tauten::ensures(...)]` — never alters your return type; works on `async fn`, `const fn`, and `impl Trait`. |
 | `Authority::acquire()` | Narrow capabilities in `tauten::cap::{ReadDir, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess}` minted inside `#[tauten::startup]`. |
-| `Evidence::redeem()` | `#[derive(tauten::Marked)]` + `tauten::stamped::{StateCell, Stamped, Rev}`. |
+| `Evidence::redeem()` | `#[derive(tauten::Marked)]` + `tauten::stamped::{StateCell, Stamped, Rev}`. Only the cell that issued a stamp accepts it, and only until the next `mutate` or accepted `commit`, whatever that leaves behind; a clone is another cell. A `const` or `static` of type `&StateCell<_>` cannot hold `&StateCell::new(..)`: make the cell itself a `static` and refer to that. |
 | `tauten::machine::replay` | `tauten::machine::{Machine, WorldDriver}` + `#[derive(tauten::Conform)]` (world keeps the command log). |
 | `ManualClock::advance(&mut self)` | `tauten::durable::SharedManualClock::advance(&self, delta)` (interior-mutable). |
 

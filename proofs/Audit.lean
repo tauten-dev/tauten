@@ -6,11 +6,11 @@ import TautenMachine.Calibrate
 # Axiom Audit & Single-Session In-Lean Calibration for tauten v2 Kernels
 
 Checks:
-1. Every theorem in `V2Proofs.Analyzer` and `V2Proofs.Pool` uses ONLY Lean's
+1. Every theorem in `V2Proofs.Analyzer`, `V2Proofs.Pool` and `V2Proofs.Stamp` uses ONLY Lean's
    standard three axioms (`propext`, `Classical.choice`, `Quot.sound` — no
    `sorry`, no `bv_decide`, no `native_decide`, no `ofReduceBool`).
-2. Runs `Tauten.Calibrate.runCalibration` across all 14 extracted kernel
-   functions (9 in `tauten-analyzer-kernel` + 5 in `tauten-pool-kernel`)
+2. Runs `Tauten.Calibrate.runCalibration` across all 20 extracted kernel
+   functions (14 in `tauten-analyzer-kernel` + 6 in `tauten-pool-kernel`)
    in a single Lean session.
 -/
 
@@ -42,6 +42,11 @@ private def auditedTheorems : List Name := [
   `V2Proofs.Pool.alloc_slot_spec,
   `V2Proofs.Pool.free_slot_spec,
   `V2Proofs.Pool.valid_pair_iff,
+  `V2Proofs.Stamp.stamp_verify_iff,
+  `V2Proofs.Stamp.stamp_other_cell_refused,
+  `V2Proofs.Stamp.stamp_stale_rev_refused,
+  `V2Proofs.Stamp.stamp_only_issuer,
+  `V2Proofs.Stamp.stamp_refused_after_change,
 ]
 
 run_cmd do
@@ -111,6 +116,11 @@ private def v2Specs : List ClaimSpec := [
   { fn := `tauten_pool_kernel.valid_pair,
     theorems := [`V2Proofs.Pool.valid_pair_iff],
     mutants := ["pool-valid-pair"] },
+  { fn := `tauten_pool_kernel.stamp_verify,
+    theorems := [`V2Proofs.Stamp.stamp_verify_iff, `V2Proofs.Stamp.stamp_other_cell_refused,
+      `V2Proofs.Stamp.stamp_stale_rev_refused, `V2Proofs.Stamp.stamp_only_issuer,
+      `V2Proofs.Stamp.stamp_refused_after_change],
+    mutants := ["stamp-verify"] },
 ]
 
 run_cmd runCalibration `Extracted `V2Proofs v2Specs
