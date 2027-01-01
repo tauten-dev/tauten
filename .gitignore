@@ -8,3 +8,4 @@
 /dist
 /bench/hosts/*/target
 __pycache__/
+/tools/alloy-referee/tests/out

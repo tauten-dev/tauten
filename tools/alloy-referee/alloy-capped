@@ -1,0 +1,107 @@
+#!/bin/sh
+# alloy-capped: run the Alloy CLI at idle priority inside a systemd user slice whose memory
+# and CPU caps are shared by every run started this way. Takes the arguments of `alloy`.
+# See "Running Alloy on a shared machine" in README.md.
+#
+#   ALLOY_BIN            the real Alloy CLI (default: the first `alloy` on PATH that is not this file)
+#   ALLOY_MEM_MAX        memory for all runs together: bytes or an integer with K, M, G or T
+#                        (default: a quarter of physical memory, at most 12G)
+#   ALLOY_CPU_QUOTA      CPU for all runs together, 100% is one core (default: a quarter of the cores)
+#   ALLOY_SLICE          slice name (default: alloy-capped.slice)
+#   ALLOY_CAPPED_STRICT  1: fail instead of running without the memory cap
+#
+# Every step ends in exec, so Alloy keeps this process's PID, streams and exit status.
+set -u
+
+die() {
+  echo "alloy-capped: error: $2" >&2
+  exit "$1"
+}
+
+# ---- the real Alloy. The variable catches loops the file comparison cannot see (a copy of this file).
+[ -z "${ALLOY_CAPPED_ACTIVE:-}" ] || die 126 "called by itself; set ALLOY_BIN to the real Alloy CLI"
+
+want=${ALLOY_BIN:-alloy}
+bin=
+case $want in
+  */*)
+    [ "$want" -ef "$0" ] && die 126 "ALLOY_BIN is alloy-capped itself; set it to the real Alloy CLI"
+    bin=$want
+    ;;
+  *)
+    old_ifs=$IFS
+    IFS=:
+    set -f
+    for dir in $PATH; do
+      file=${dir:-.}/$want
+      if [ -f "$file" ] && [ -x "$file" ] && ! [ "$file" -ef "$0" ]; then
+        bin=$file
+        break
+      fi
+    done
+    set +f
+    IFS=$old_ifs
+    ;;
+esac
+{ [ -f "$bin" ] && [ -x "$bin" ]; } || die 127 "no Alloy CLI ('$want'): set ALLOY_BIN or put alloy on PATH"
+
+# ---- caps. A malformed value is an error, not a reason to run uncapped.
+G=$((1024 * 1024 * 1024))
+if [ -n "${ALLOY_MEM_MAX:-}" ]; then
+  num=${ALLOY_MEM_MAX%[KMGT]}
+  case $num in '' | 0* | *[!0-9]*) die 2 "ALLOY_MEM_MAX='$ALLOY_MEM_MAX': expected bytes or an integer with K, M, G or T" ;; esac
+  case $ALLOY_MEM_MAX in
+    *K) mem=$((num * 1024)) ;;
+    *M) mem=$((num * 1024 * 1024)) ;;
+    *G) mem=$((num * G)) ;;
+    *T) mem=$((num * 1024 * G)) ;;
+    *) mem=$num ;;
+  esac
+else
+  kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null)
+  mem=$((${kb:-0} * 1024 / 4))
+  if [ "$mem" -eq 0 ] || [ "$mem" -gt $((12 * G)) ]; then mem=$((12 * G)); fi
+fi
+# MemoryHigh throttles instead of killing. Much below the maximum it stalls a run for
+# minutes before the kill, so it sits 3% under.
+high=$((mem / 100 * 97))
+
+cpu=${ALLOY_CPU_QUOTA:-}
+if [ -n "$cpu" ]; then
+  num=${cpu%\%}
+  case $num in '' | 0* | *[!0-9]*) num= ;; esac
+  [ -n "$num" ] && [ "$num%" = "$cpu" ] || die 2 "ALLOY_CPU_QUOTA='$cpu': expected a percentage such as 400%"
+else
+  cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || cores=1
+  cpu=$((cores * 25))%
+fi
+
+slice=${ALLOY_SLICE:-alloy-capped.slice}
+slice=${slice%.slice}.slice
+
+# ---- run
+ionice=
+ionice -c3 true >/dev/null 2>&1 && ionice="ionice -c3"
+export ALLOY_CAPPED_ACTIVE=1
+
+# The probe starts a scope in the slice and checks that the kernel has a limit on the slice.
+# shellcheck disable=SC2016
+probe='p=$(sed -n "s/^0:://p" /proc/self/cgroup) && read -r m <"/sys/fs/cgroup${p%/*}/memory.max" && [ "$m" != max ]'
+if systemctl --user set-property --runtime "$slice" "MemoryHigh=$high" "MemoryMax=$mem" \
+  MemorySwapMax=0 "CPUQuota=$cpu" >/dev/null 2>&1; then
+  # systemd 254 and later replace $NAME in the arguments of a scope unless told not to
+  # (Alloy names commands run$1); earlier versions do not, and do not know the option.
+  for expand in --expand-environment=no ''; do
+    # shellcheck disable=SC2086
+    if systemd-run --user --scope --quiet --collect --slice="$slice" $expand \
+      sh -c "$probe" </dev/null >/dev/null 2>&1; then
+      exec systemd-run --user --scope --quiet --collect --slice="$slice" $expand \
+        nice -n 19 $ionice "$bin" "$@"
+    fi
+  done
+fi
+
+[ "${ALLOY_CAPPED_STRICT:-}" != 1 ] || die 1 "no systemd user slice with a memory limit, and ALLOY_CAPPED_STRICT=1"
+echo "alloy-capped: warning: no systemd user slice; the memory cap is not in force" >&2
+# shellcheck disable=SC2086
+exec nice -n 19 $ionice "$bin" "$@"
