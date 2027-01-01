@@ -75,7 +75,6 @@ This part is the test. It has planted faults of its own:
 ## What is open
 
 - **Stage 0** (row stage-zero). It is the first work of milestone 1, with the judge first. If that proof is too large, [part 6](06-verdict.md) says what is done instead.
-- **One tree for one result** (row tree-unchanged).
 - **The cost of B5**, below.
 
 ## Cost

@@ -29,8 +29,8 @@ impl Kernel for Counted {
     type Event = Never;
     type Pass = <Batch as Kernel>::Pass;
     const ROOTS: &'static [Root] = Batch::ROOTS;
-    const CHECKS: &'static [&'static str] = Batch::CHECKS;
     fn start(inv: &Invocation) -> Start<Self::Command> { Batch::start(inv) }
+    fn owes(command: &Self::Command) -> Owes { Batch::owes(command) }
     fn decode(raw: RawEvent) -> Option<Never> { Batch::decode(raw) }
     fn init(issuer: &mut Issuer) -> State { Batch::init(issuer) }
     fn step(s: State, input: Input<Self::Command, Never>) -> (State, Action<Self::Pass>) {

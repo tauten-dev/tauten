@@ -65,8 +65,8 @@ impl Kernel for Batch {
     type Event = Never;
     type Pass = AllAccepted;
     const ROOTS: &'static [Root] = ROOTS;
-    const CHECKS: &'static [&'static str] = &["check"];
     fn start(inv: &Invocation) -> Start<Check> { start(inv) }
+    fn owes(_: &Check) -> Owes { Owes::APass }
     fn decode(_: RawEvent) -> Option<Never> { None }
     fn init(_: &mut Issuer) -> State { State { quiet: false, run: None, phase: Phase::Ready } }
     fn step(s: State, input: Input<Check, Never>) -> Next {

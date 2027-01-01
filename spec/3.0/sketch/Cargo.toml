@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["iface-macros", "iface", "proposed", "tool", "batch", "interactive", "cargo-tauten", "pool", "publish", "draft", "stops"]
+members = ["iface-macros", "iface", "proposed", "tool", "batch", "interactive", "first-tool", "facts", "cargo-tauten", "pool", "publish", "draft", "stops", "closed"]
 
 [workspace.package]
 version = "0.0.0"

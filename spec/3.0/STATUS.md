@@ -22,14 +22,14 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 0 | 0 | 10 | 0 | yes |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 24 | 2 | 0 | 9 | 9 | 0 | yes |
-| [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 33 | 0 | 1 | 12 | 2 | 16 | yes |
-| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 19 | 0 | 0 | 6 | 2 | 8 | yes |
-| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 8 | 0 | 0 | 3 | 3 | 4 | yes |
+| [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 33 | 1 | 1 | 12 | 1 | 16 | yes |
+| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 19 | 2 | 0 | 6 | 0 | 8 | yes |
+| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 8 | 1 | 0 | 3 | 2 | 4 | yes |
 | [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 2 | 0 | 14 | 0 | 5 | 2 | no |
-| [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 1 | 0 | 3 | 2 | 4 | yes |
-| [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 0 | 0 | 1 | 2 | 2 | yes |
-| [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 12 | 0 | 1 | 5 | 3 | 9 | yes |
-| all | 166 | 22 | 24 | 62 | 45 | 45 |  |
+| [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 2 | 0 | 3 | 1 | 4 | yes |
+| [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
+| [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 14 | 0 | 1 | 6 | 3 | 10 | yes |
+| all | 168 | 28 | 24 | 63 | 39 | 46 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -276,7 +276,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | verdict-wrong | proved | 6.8: the specification rejects 27 wrong judges: always red; always green; any result that held; a pass outweighs a counterexample; ignores errors; green on nothing; a waiver counts as something asked; compares the wrong way round; silence passes; first obligation only; one is enough; a record about any claim; coverage only; ignores assumptions; ignores the base; assumptions the wrong way round; any number of samples; counts points; a waiver forgives a refutation; no waivers; equality only; last record wins; a required job missing; one conclusion for all jobs of a claim; one for all jobs of an engine; two conclusions of one job; a record asked of a structural claim. | `Judge.Wrong.build_right`, `Judge.Wrong.alwaysRed_rejected`, `Judge.Wrong.alwaysGreen_rejected`, `Judge.Wrong.anyPositive_rejected`, `Judge.Wrong.ignoresRefutations_rejected`, `Judge.Wrong.ignoresErrors_rejected`, `Judge.Wrong.greenOnNothing_rejected`, `Judge.Wrong.waiverCountsAsAsked_rejected`, `Judge.Wrong.reversedStrength_rejected`, `Judge.Wrong.silencePasses_rejected`, `Judge.Wrong.firstOnly_rejected`, `Judge.Wrong.oneIsEnough_rejected`, `Judge.Wrong.anyClaim_rejected`, `Judge.Wrong.coverageOnly_rejected`, `Judge.Wrong.ignoresAssumptions_rejected`, `Judge.Wrong.ignoresBase_rejected`, `Judge.Wrong.reversedAssumptions_rejected`, `Judge.Wrong.ignoresCount_rejected`, `Judge.Wrong.countsPoints_rejected`, `Judge.Wrong.waiverForgives_rejected`, `Judge.Wrong.rejectsWaiver_rejected`, `Judge.Wrong.equalityOnly_rejected`, `Judge.Wrong.lastRecordWins_rejected`, `Judge.Wrong.missingJob_rejected`, `Judge.Wrong.jobsByClaim_rejected`, `Judge.Wrong.jobsByIssuer_rejected`, `Judge.Wrong.conflictPasses_rejected`, `Judge.Wrong.structuralNeedsRecord_rejected` |
 | worked-example | proved | 6.1: the worked example is green, and red in four ways. | `Judge.worked_example_green`, `Judge.verified_meets_sampled` |
 | verdict-in-rust | open | 6.10: the Rust function is the judge. Settled by the proof, in milestone 1, that the translation of the Rust function equals the definition here. | nothing |
-| exit-status | open | 6.9: the program ends with status 0 after a check was asked for only through a green verdict. Settled by compile-fail tests and a run of the skeleton of the tool. | nothing |
+| exit-status | argued | 6.9: the program ends with status 0 after a check was asked for only through a green verdict. Every run of the skeleton of the tool over two products, five states of the working copy and four tiers; a run over its budget; and two programs that make a status or a green value by hand and do not compile. | `trace/controls.txt#every run of the table:`, `trace/controls.txt#a run that takes longer than its tier allows, with everything shown:`, `sketch/expected/stops.txt#green-by-hand`, `sketch/expected/stops.txt#status-zero`, `sketch/expected/controls.txt#what each command owes` |
 | coverage-by-size | refuted | 6.2, an earlier form: a sample is within an explored bound when each draw is small enough. | `Judge.size_certifies_unexplored` |
 | coverage-by-count | refuted | 6.2, an earlier form: at least as many replayed runs is at least as much coverage. | `Judge.count_misses_selection` |
 | meets-lower.early | refuted | 6.3, an earlier form: evidence that meets a minimum meets every lower minimum. | `Judge.meets_anti_fails_below_need` |
@@ -322,8 +322,8 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | rest | proved | 7.5: a change in anything that has no kind of its own is counted, if the hash tells the two texts apart (T11). | `Ratchet.rest_counts` |
 | pin-change | proved | 7.6: across a change of a pin, a number is given only if both versions can read the candidate and agree on all but pins. The change is in it. If one cannot read the candidate there is no number. | `Ratchet.pin_change_alone` |
 | draws-kept | proved | 7.7: with draws that do not depend on the body of the function, as many draws or more are at least as tight. | `Ratchet.same_draws_kept` |
-| manifest-from-tree | open | 7.8: the entries are what the tree says. The hash of a cone stays the same when something outside it is edited, when the version of the package rises and when items are put in another order. Settled by a run of the skeleton of the tool over such pairs of commits. | nothing |
-| points-keep-their-names | open | 7.7: the points of a record have names that do not depend on the body of the function. Settled by two manifests, before and after an ordinary change of a body, with a count of 0. The seed of 12.5 depends on the body today. | nothing |
+| manifest-from-tree | argued | 7.8: the entries are what the tree says. The hash of a cone stays the same when something outside it is edited, when the version of the package rises and when items are put in another order. Pairs of commits, qualified by the skeleton of the tool. Its facts are read from the text of the sources; that the facts of the compiler are right is T2. | `trace/controls.txt#tool: commits that change nothing that is promised, qualified against the manifest before:`, `trace/controls.txt#draft: commits that change nothing that is promised, qualified against the manifest before:`, `trace/controls.txt#tool: commits that change what is promised:`, `trace/controls.txt#draft: commits that change what is promised:` |
+| points-keep-their-names | argued | 7.7: the points of a record have names that do not depend on the body of the function. Two manifests of two products, before and after an ordinary change of a body: the key is another one and the count is 0. With a seed that is made from the body it is not 0. | `trace/controls.txt#  another body of the function, and still right:`, `trace/controls.txt#  the same with a seed that is made from the body:` |
 | marks-order.old | refuted | As first written, 7.2: the four marks order the changes. Tighter and looser could both apply. Finding F23. | `Ratchet.changed_reason_is_tighter`, `Ratchet.lowering_reads_as_tighter` |
 | worked-example-count.old | refuted | As first written, 7.5: the worked example has count 2. Finding F23. | `Ratchet.worked_example_counts_three` |
 | R1.old | refuted | As first written, 7.3: with a count of 0, every promise of the base is kept at least as strongly. Finding F8. | `Ratchet.assumption_body_weakened`, `Ratchet.catalog_entry_emptied`, `Ratchet.helper_drift`, `Ratchet.generator_lobotomy`, `Ratchet.assumptions_change_at_zero`, `Ratchet.shown_strength_falls_at_zero` |
@@ -348,7 +348,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | tie.wrong-reader | proved | 8.7: what no observation shows. A check with a wrong reader is seen to do all four. | `Derive.wrong_reader_observed` |
 | tie.strength | defined | 8.3: how many of the partings on the list a check sees. | `Derive.strength` |
 | statement-apart | proved | 8.4: why a statement is kept that was not made from the function. One that was made from it is met by every function. | `Derive.statement_from_the_function` |
-| tie.conversion | open | 8.4: what turns the data of the program into the two arguments of a check, or into the input of a definition in Lean, is part of what is tied. Settled by a test from the files to the result, in the skeleton of the tool. | nothing |
+| tie.conversion | argued | 8.4: what turns the data of the program into the two arguments of a check, or into the input of a definition in Lean, is part of what is tied. The skeleton of the tool runs on files. What it owed, planned, found and stored is written as values of Lean, which computes the plan, the minimums, the colour, the end and the count from them. This sees a wrong function and a record that is lost on the way to it. It does not see a claim that was never derived. | `trace/lean.txt#Lean computes the results` |
 | extraction-bound | open | 8.4: the definition that Lean is given comes from the configuration that is shipped. Settled when the translation is run with the features, target and options of the shipped unit, and the record names them. | nothing |
 | partings-on-a-list | open | 8.3: the partings come from a fixed list of operators and not from the author of the tie. Settled by the list, and a planted check that sees only the parting of its author. | nothing |
 | generated.old | refuted | As first written, 8.1: a generated file comes from the Rust. Finding F16. | `Derive.copies_generate_each_other` |
@@ -401,9 +401,9 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | direction.relaxation | proved | 10.3: one relaxation more, and the count against the commit before is 1. | `Omission.with_a_relaxation` |
 | crates | defined | 10.5: the three classes of crate, and what each puts into the manifest. | `Omission.CrateClass`, `Omission.CrateClass.entries` |
 | crates.counted | proved | 10.5: a new dependency that is not qualified is counted. | `Omission.moving_out_is_counted` |
-| wrapper | argued | 10.5: the library compiles under the wrapper for all crates, and not without it or with the wrapper for the members of the workspace. Eight runs of Cargo on one small product. The last one shows the hole: who sets the flag of the documentation tool by hand gets through. | `sketch/expected/wrapper.txt#the design's guard, which lets the documentation tool through:` |
+| wrapper | argued | 10.5: the library compiles under the wrapper for all crates, and not without it or with the wrapper for the members of the workspace. The documentation tool has a setting of its own beside the wrapper, and the flag that it sets for the sources opens nothing when it is set by hand. Eight runs of Cargo on one small product. | `sketch/expected/wrapper.txt#the design's guard, with a documentation tool beside the wrapper:` |
 | instance-local | open | 10.5: each instance of a function is judged in the unit that creates it. Settled by the rules for instances over the programs l-generic-trait, l-generic-fn-pointer and l-panic-hook, which still break the rules that there are. | nothing |
-| directions-on-the-tool | open | 10.3: the built program behaves as the three rows named direction say. Settled by taking away each record, each fact file and each statement that a subject owes, one at a time, from a green run of the skeleton of the tool. | nothing |
+| directions-on-the-tool | argued | 10.3: the built program behaves as the three rows named direction say. From green runs of the skeleton of the tool over two products, the answer of each engine, the file of facts and each statement is taken away, one at a time. | `trace/controls.txt#tool: from a green run, one thing at a time is taken away:`, `trace/controls.txt#draft: from a green run, one thing at a time is taken away:` |
 | N-principle.old | refuted | As first written, 10.1: no statement occurs in what is owed. Page 4 owes each law that is present. | `Omission.owed_depends_on_statements` |
 | N.old | refuted | As first written, 10.1: there is no way to green by omission but the four listed. Finding F10. | `Omission.n_false_error_gone`, `Omission.n_false_evidence_removed` |
 | N.first-repair | refuted | 10.3, an earlier form: an error went away, an obligation that failed was dropped or lowered, a refutation went away, or a record was added. | `Omission.first_repair_incomplete` |
@@ -420,7 +420,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | S.listed | proved | 11.3: about a listed difference nothing follows. | `Bootstrap.listed_gives_nothing` |
 | agreement-keeps-errors | proved | 11.3: if the old version is wrong about a claim, a new one that agrees with it is wrong too. | `Bootstrap.agreement_keeps_errors` |
 | stage-zero | open | 11.3: the three functions that decide are shown equal to their definitions without any version of tauten. Settled in milestone 1, by the translation of each Rust function and the proof that it equals the definition on pages 2, 6 and 7. | nothing |
-| tree-unchanged | open | 11.1: a run that ends with status 0 after a check judged one tree: the hash at its start is the hash at its end. Settled by the skeleton of the tool, with a tree that is edited during the run. | nothing |
+| tree-unchanged | argued | 11.1: a run that ends with status 0 after a check judged one tree: the hash at its start is the hash at its end. The skeleton of the tool on two products, with a file that appears during the run, at each tier: red. An edit that is undone before the end is not seen. | `trace/controls.txt#  the tree is edited during the run` |
 | S.old | refuted | As first written, 11.3: what agreement of stages gives. Finding F9. | `Bootstrap.s_false_on_adopters` |
 | S.one-source.old | proved | As first written, 11.3: the step of the argument that held, for one source on which the old tool is right. | `Bootstrap.s_one_source` |
 | B3-not-blind.old | refuted | As first written, 11.3 and 11.4: B3 shows that the new tool is not blind. Finding F9. | `Bootstrap.blind_tool_agrees` |
@@ -443,6 +443,9 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | key-input | defined | 12.5: everything that a key is the hash of. | `Judge.Key.Input` |
 | cone | proved | 12.5: the cone is the least set that has the roots and everything its members refer to. | `Judge.Key.cone_least` |
 | cone-table | proved | 12.5: a change outside the cone changes nothing in the table, and programs with one table compute the same. | `Judge.Key.outside_the_cone`, `Judge.Key.table_is_enough` |
+| seed | defined | 12.5: what the seed of a sampler is the hash of. | `Judge.Key.Seed`, `Judge.Key.Input.seed` |
+| seed.body | proved | 12.5: a change of the function, the engine, the toolchain or the number of draws leaves the seed as it was. | `Judge.Key.seed_forgets_the_body` |
+| seed.claim | proved | 12.5: two claims with one seed have one kind, one statement with everything that it refers to, and one number of the draw. | `Judge.Key.seed_sees_the_claim` |
 | Q2 | proved | 12.6: reuse is sound, if the hash does not confuse two inputs in use (T11) and the engine's answer is a function of the input. | `Judge.Key.q2` |
 | Q2.necessary | proved | 12.6: no less will do: if two inputs that an engine can tell apart have one key, some engine gives them two answers. | `Cache.q2_necessary` |
 | key-wrong | proved | 12.6: 16 keys that each leave something out are unsound. | `Judge.Key.wrong_keys_rejected` |
@@ -455,6 +458,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | Q0.budget-as-error | refuted | 12.4, an earlier form: a run over its budget is red. | `Judge.Tiers.q0_budget_as_error` |
 | Q1.jobs | refuted | 12.3, an earlier form: Q1 where a later tier need not repeat the jobs of an earlier one. | `Judge.Tiers.q1_jobs_not_repeated` |
 | key-without-parts | refuted | 12.5, an earlier form: the key holds the table and the settings, and not which definition plays which part, nor the artifact and the runs. | `Judge.Key.parts_forgotten`, `Judge.Key.artifact_forgotten` |
+| seed-of-the-input | refuted | 12.5, an earlier form: the seed of a sampler is the hash of the whole input without the number of samples, and stays the same when only the function changes. | `Judge.Key.seed_of_everything` |
 | Q1.old | refuted | As first written, 12.1: tiers are nested. Finding F15. | `Cache.q1_false_as_written` |
 | later-green-earlier-green.old | refuted | As first written, 12.1: green at a later tier means green at an earlier one. Weaker than the sentence near it: each tier has its own valid records and errors. | `Cache.tiers_with_their_own_records` |
 | default-tiers.old | refuted | As first written, 12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2. | `Cache.default_tiers_not_nested` |
@@ -469,15 +473,15 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 0 The model: a product as a transition system | 9 | 0 | 4 | 0 |
 | 1 Facts | 2 | 4 | 0 | 0 |
 | 2 Effects and the fragment | 4 | 56 | 0 | 0 |
-| 3 Constructs: invariants by construction | 0 | 80 | 16 | 0 |
+| 3 Constructs: invariants by construction | 0 | 80 | 16 | 2 |
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
 | 5 World as code | 14 | 4 | 11 | 35 |
-| 6 The verdict algebra | 77 | 0 | 4 | 0 |
-| 7 The ratchet | 14 | 0 | 0 | 0 |
-| 8 Derive and compare | 5 | 0 | 0 | 0 |
-| 10 Nothing is opt-in | 4 | 3 | 2 | 0 |
+| 6 The verdict algebra | 77 | 0 | 4 | 5 |
+| 7 The ratchet | 14 | 0 | 0 | 3 |
+| 8 Derive and compare | 5 | 0 | 0 | 1 |
+| 10 Nothing is opt-in | 4 | 3 | 2 | 2 |
 | 11 tauten under itself | 4 | 0 | 0 | 5 |
-| 12 Tiers and cost | 14 | 0 | 0 | 1 |
+| 12 Tiers and cost | 15 | 0 | 0 | 4 |
 | 13 The design under its own rules | 0 | 0 | 7 | 5 |
 
 ## Every theorem and the axioms it rests on
@@ -609,6 +613,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Key.outside_the_cone` | none | cone-table |
 | `Judge.Key.parts_forgotten` | Quot.sound, propext | key-without-parts |
 | `Judge.Key.q2` | none | Q2 |
+| `Judge.Key.seed_forgets_the_body` | Classical.choice, Quot.sound, propext | seed.body |
+| `Judge.Key.seed_of_everything` | Classical.choice, Quot.sound, propext | seed-of-the-input |
+| `Judge.Key.seed_sees_the_claim` | Classical.choice, Quot.sound, propext | seed.claim |
 | `Judge.Key.table_is_enough` | propext | cone-table |
 | `Judge.Key.unsound` | none | - |
 | `Judge.Key.wrong_keys_rejected` | Quot.sound, propext | key-wrong |

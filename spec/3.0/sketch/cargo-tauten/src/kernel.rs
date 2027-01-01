@@ -1,241 +1,353 @@
-//! The run plan. One request at a time, from the arguments to the status.
-use crate::{types::*, verdict::{Green, Policy, Reason, RunError, Verdict, valid, verdict}};
-use sketch_proposed::*;
+//! The run plan: one request at a time, from the arguments to the status.
+//!
+//! clock, policy, tree, reader, facts, cached records, engines, tree again, clock, base, verdict, manifest, result.
+use crate::claims::{Claim, derive};
+use crate::ending::{Color, Ending, finish};
+use crate::engines::Engines;
+use crate::key::{Input as EngineInput, Seed, seed};
+use crate::manifest::{Comparison, Manifest, Stored, across, manifest};
+use crate::policy::{Policy, Tier};
+use crate::{files, plan};
+use sketch_facts::{UnitFacts, hash_of};
+use std::collections::BTreeMap;
+use std::marker::PhantomData;
+use tauten::design::engine::Adapter;
+use tauten::design::verdict::{Evidence, Found, Green, Hash256, Header, Obligation, RunError, Verdict, validate, verdict};
+use tauten::design::*;
+use tauten::text;
 
 pub const TREE: Slot = Slot("tree");
-pub const OUT: Slot = Slot("out");
-pub const CARGO: Slot = Slot("cargo");
+pub const READER: Slot = Slot("reader");
 pub const ENGINE: Slot = Slot("engine");
-const HELP: &str = "usage: cargo tauten test\n";
+pub const HELP: &str = "usage: cargo tauten build | test | merge | qualify\n";
+/// Set by the job of the build server.
+pub const SERVER: &str = "TAUTEN_SERVER";
+const ROOTS: &[Root] = &[Root::Dir { slot: TREE, from: From::Above { marker: "tauten.toml" }, rights: Rights::Write }, Root::Program { slot: READER, name: "tauten-rustc" }, Root::Program { slot: ENGINE, name: "tauten-engine" }];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Command { Test }
+/// Where the rules can be wrong. The program is [`Right`]; each of the others is a control of the trace.
+pub trait Rules: Data {
+    const KEY: fn(&EngineInput) -> Hash256 = EngineInput::key;
+    const SEED: Seed = seed;
+    /// Whether the manifest keeps what a fresh draw showed. Every run has another one, so each would be counted after it.
+    const FRESH_IS_SHOWN: bool = false;
+    fn cache(tier: Tier) -> bool { tier.reads_a_cache() }
+    fn finish(in_time: bool, color: Color) -> Ending { finish(in_time, color) }
+    fn base(read: Stored) -> Stored { read }
+}
+#[derive(Debug, PartialEq, Eq, Hash, Data)]
+pub struct Right;
+impl Rules for Right {}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Run { pub nonce: Nonce, pub tree: Hashing, pub policy: Policy, pub owed: Owed, pub shown: Shown, pub dropped: Work, pub errors: Errors }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Data)]
+pub struct Check { pub tier: Tier }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Everything that the run knows. The trace reads it at the end.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Work {
+    pub tier: Tier,
+    pub started: u64,
+    pub late: bool,
+    pub tree: Hash256,
+    pub policy: Option<Policy>,
+    pub facts: Option<UnitFacts>,
+    pub claims: Vec<Claim>,
+    pub plan: Option<verdict::Plan>,
+    pub inputs: Vec<EngineInput>,
+    /// What was found for the jobs: from the cache, or from an engine that this run started.
+    pub found: Vec<(Found, bool)>,
+    /// Records that a file held and that are not valid here. Printed.
+    pub dropped: Vec<String>,
+    pub errors: Vec<RunError>,
+    pub base: Stored,
+    pub manifest: Option<Manifest>,
+    pub compared: Option<Comparison>,
+    pub reasons: Vec<String>,
+}
+impl Work {
+    pub fn owed(&self) -> Vec<Obligation> { self.claims.iter().map(|c| c.owed(self.tier)).collect() }
+}
+
+#[derive(Debug, PartialEq, Eq, Hash, Data)]
 pub enum Phase {
     Ready,
-    Nonce,
-    Directories { nonce: Nonce, left: Work },
-    Policy { nonce: Nonce },
+    Clock,
+    Policy,
     /// Listing and reading the whole tree, one entry a step, before and after.
-    Tree { run: Run, before: bool, dirs: Work, files: Work, hash: Hashing },
-    Reader { run: Run },
-    ListFacts { run: Run },
-    Facts { run: Run, left: Work },
-    Engine { run: Run, at: Position },
-    Record { run: Run, at: Position },
-    ListRecords { run: Run },
-    Records { run: Run, reading: RelPath, left: Work },
-    Result { end: End },
-    Say { end: End },
+    Tree { before: bool, dirs: Vec<RelPath>, files: Vec<RelPath>, reading: Option<RelPath>, got: BTreeMap<String, Hash256> },
+    Directories { left: Vec<RelPath> },
+    Reader,
+    Facts,
+    Cached { job: usize },
+    Making { job: usize },
+    Writing { job: usize, left: Vec<(RelPath, Vec<u8>)> },
+    Engine { job: usize },
+    Storing { job: usize },
+    Stopped,
+    Base,
+    Manifest { end: Exit<Green> },
+    Result { end: Exit<Green> },
+    Say { end: Exit<Green> },
     Complaining,
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[tauten::plain("a position in the list of what is owed")]
-pub struct Position(pub usize);
-/// `Green` is not `Clone`, and the state is copied at every step, so the colour itself cannot wait in the state
-/// (T-05): what waits is a word, and `status` is called before the result is written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum End { Passed(Status), Failed }
+#[derive(Debug, PartialEq, Eq, Hash, Data)]
+pub struct State { pub run: Option<RunId>, pub at: Phase, pub work: Box<Work> }
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub enum Event { Ended(Ended), Late }
 
-/// Page 06 line 40: "returns status 0 only from a function that takes a `Green` by value".
-pub fn status(_: Green) -> Status { Status(0) }
+type Next = (State, Action<Green>);
+impl State {
+    fn ask(mut self, at: Phase, request: Request) -> Next { self.at = at; (self, Action::Do(request)) }
+    fn complain(self, why: &str) -> Next { self.ask(Phase::Complaining, Request::Print { to: Stream::Err, text: format!("cargo tauten: {why}\n") }) }
+    fn error(&mut self, why: String) { self.work.errors.push(RunError(why)); }
+    /// The time that the tier allows, for one thing that may take all of it.
+    fn wait(mut self, at: Phase) -> Next {
+        let seconds = self.work.policy.as_ref().map_or(0, |p| p.seconds[&self.work.tier]);
+        self.at = at;
+        (self, Action::Wait(Wait::until(Ticks(seconds), &[Kind::ChildEnded])))
+    }
+}
+fn below(path: &str) -> RelPath { RelPath::root().child("target").and_then(|t| path.split('/').try_fold(t, |p, e| p.child(e))).expect("names made here") }
+fn run_dir(run: RunId) -> String { format!("tauten/run/{}", files::hex(&run.bytes())) }
 
-type Next = (Phase, Action);
-fn go(phase: Phase, request: Request) -> Next { (phase, Action::Do(request)) }
-fn complain(what: &str) -> Next { go(Phase::Complaining, Request::Print { to: Stream::Err, text: Text(format!("{what}\n")) }) }
+#[derive(Debug, PartialEq, Eq, Hash, Data)]
+pub struct CargoTauten<R: Rules = Right>(Marker<R>);
+#[derive(Debug, PartialEq, Eq, Hash)]
+pub struct Marker<R>(PhantomData<R>);
+impl<R: Rules> Data for Marker<R> { fn copy(&self, _: &Explorer) -> Self { Marker(PhantomData) } }
 
-pub struct CargoTauten;
-impl Product for CargoTauten {
-    type State = Phase;
-    type Command = Command;
-    fn configure(args: &RawArgs, _: &RawEnv) -> Result<Plan<Command>, Early> {
-        let words: Vec<&str> = args.0.iter().map(|t| t.0.as_str()).collect();
-        match words[..] {
-            ["tauten", "test"] => Ok(Plan { command: Command::Test, grants: Grants(vec![
-                // T-04: the workspace is above the working directory, and where output goes is known to Cargo only.
-                (TREE, Root::ReadDirAbove { marker: Text("Cargo.toml".into()) }),
-                (OUT, Root::WriteDirBelow { slot: TREE, path: RelPath::fixed("target/tauten") }),
-                (CARGO, Root::Program(Text("cargo".into()))),
-                (ENGINE, Root::Program(Text("tauten-sampler".into()))),
-                (Slot("entropy"), Root::Entropy),
-            ]) }),
-            ["tauten", "--help"] => Err(Early { to: Stream::Out, text: Text(HELP.into()), status: Status(0) }),
-            _ => Err(Early { to: Stream::Err, text: Text(HELP.into()), status: Status(2) }),
+impl<R: Rules> Kernel for CargoTauten<R> {
+    type State = State;
+    type Command = Check;
+    type Event = Event;
+    type Pass = Green;
+    const ROOTS: &'static [Root] = ROOTS;
+    const VARIABLES: &'static [&'static str] = &[SERVER];
+    fn start(inv: &Invocation) -> Start<Check> {
+        let words: Vec<&str> = inv.args.iter().map(String::as_str).collect();
+        let usage = |why: &str| Start::End(End::Usage(format!("{why}\n{HELP}")));
+        let check = |tier| Start::Run { command: Check { tier }, plan: Plan((0..ROOTS.len()).map(Open::root).collect()) };
+        match words.strip_prefix(&["tauten"]).unwrap_or(&words) {
+            ["--help"] => Start::End(End::Told(HELP.into())),
+            ["--version"] => Start::End(End::Told("cargo-tauten 3.0.0-sketch\n".into())),
+            ["build"] => check(Tier::A),
+            ["test"] => check(Tier::B),
+            ["merge"] => check(Tier::C),
+            ["qualify"] if inv.vars.contains_key(SERVER) => check(Tier::D),
+            ["qualify"] => usage("qualify runs in the job of the build server"),
+            _ => usage("no such command"),
         }
     }
-    fn init() -> Phase { Phase::Ready }
-    fn step(s: &Phase, input: Input<Command>) -> Next {
-        match (s.clone(), input) {
-            (Phase::Ready, Input::Start(Command::Test)) => go(Phase::Nonce, Request::Random),
-            (Phase::Nonce, Input::Answer(Answer::Random(bytes))) => {
-                let (nonce, run) = (Nonce(bytes), run_dir(Nonce(bytes)));
-                let records = run.child("records").expect("a fixed name");
-                directories(nonce, Work(vec![records, run, RelPath::fixed("run")]))
+    fn owes(_: &Check) -> Owes { Owes::APass }
+    fn decode(raw: RawEvent) -> Option<Event> {
+        match raw { RawEvent::ChildEnded { ended, .. } => Some(Event::Ended(ended)), RawEvent::Deadline => Some(Event::Late), _ => None }
+    }
+    fn init(_: &mut Issuer) -> State {
+        let work = Work { tier: Tier::A, started: 0, late: false, tree: Hash256([0; 32]), policy: None, facts: None, claims: vec![], plan: None, inputs: vec![], found: vec![], dropped: vec![], errors: vec![], base: None, manifest: None, compared: None, reasons: vec![] };
+        State { run: None, at: Phase::Ready, work: Box::new(work) }
+    }
+    fn step(mut s: State, input: Input<Check, Event>) -> Next {
+        let at = std::mem::replace(&mut s.at, Phase::Ready);
+        match (at, input) {
+            (Phase::Ready, Input::Start { command, run }) => {
+                (s.run, s.work.tier) = (Some(run), command.tier);
+                s.ask(Phase::Clock, Request::Now)
             }
-            // `run` is there from an earlier run; the run's own directory must not be.
-            (Phase::Directories { nonce, left }, Input::Answer(Answer::Done)) => directories(nonce, left),
-            (Phase::Directories { nonce, left }, Input::Answer(Answer::Failed(FsError::Exists))) if left.0.len() == 2 => directories(nonce, left),
-            (Phase::Policy { nonce }, Input::Answer(Answer::Bytes(b))) => match read_policy(&Raw(b.0)) {
-                Some(policy) => {
-                    let run = Run { nonce, tree: start_hash(), policy, owed: Owed::default(), shown: Shown::default(), dropped: Work::default(), errors: Errors::default() };
-                    tree(run, true, Work(vec![RelPath::root()]), Work::default(), start_hash())
-                }
-                None => complain("tauten.toml: cannot be understood"),
+            (Phase::Ready, Input::Unopened { slot, .. }) => s.complain(&format!("{}: not found", slot.0)),
+            (Phase::Clock, Input::Answer(Answer::Time(now))) => { s.work.started = now; s.ask(Phase::Policy, Request::Read { dir: TREE, path: text!(RelPath, "tauten.toml") }) }
+            (Phase::Policy, Input::Answer(Answer::Bytes(b))) => match Policy::read(&b) {
+                Ok(policy) => { s.work.policy = Some(policy); tree::<R>(s, true, vec![RelPath::root()], vec![], BTreeMap::new()) }
+                Err(why) => s.complain(&format!("tauten.toml: {why}")),
             },
-            (Phase::Tree { run, before, mut dirs, mut files, hash: h }, Input::Answer(Answer::Entries(entries))) => {
-                for e in entries.0 {
+            (Phase::Tree { before, mut dirs, mut files, got, reading: None }, Input::Answer(Answer::Entries(entries))) => {
+                for e in entries {
                     match e.kind {
-                        EntryKind::Dir if e.path.get() != "target" && e.path.get() != ".git" => dirs.0.push(e.path),
-                        EntryKind::File => files.0.push(e.path),
-                        _ => {}
+                        EntryKind::Dir if !["target", ".git"].contains(&e.path.get()) => dirs.push(e.path),
+                        EntryKind::File => files.push(e.path),
+                        EntryKind::Dir => {}
+                        // What a link leads to, and what a device gives, is not in the hash of the tree.
+                        EntryKind::Link | EntryKind::Other => s.error(format!("{}: neither a file nor a directory", e.path.get())),
                     }
                 }
-                tree(run, before, dirs, files, h)
+                tree::<R>(s, before, dirs, files, got)
             }
-            (Phase::Tree { run, before, dirs, files, hash: h }, Input::Answer(Answer::Bytes(b))) => tree(run, before, dirs, files, hash(h, &Raw(b.0))),
-            (Phase::Reader { mut run }, Input::Answer(answer)) => {
-                if !matches!(answer, Answer::Ran { code: Some(0), .. }) { run.errors.0.push(RunError::ReaderFailed); }
-                go(Phase::ListFacts { run }, Request::List { dir: OUT, path: RelPath::fixed("facts") })
+            (Phase::Tree { before, dirs, files, mut got, reading: Some(path) }, Input::Answer(Answer::Bytes(b))) => {
+                got.insert(path.into_inner(), sketch_facts::hash(&b));
+                tree::<R>(s, before, dirs, files, got)
             }
-            (Phase::ListFacts { run }, Input::Answer(Answer::Entries(e))) => facts(run, Work(e.0.into_iter().map(|e| e.path).collect())),
-            (Phase::ListFacts { mut run }, Input::Answer(_)) => { run.errors.0.push(RunError::NoFacts); tree(run, false, Work(vec![RelPath::root()]), Work::default(), start_hash()) }
-            (Phase::Facts { mut run, left }, Input::Answer(Answer::Bytes(b))) => {
-                match derive_owed(&Raw(b.0), &run.policy) { Some(owed) => run.owed.0.extend(owed.0), None => run.errors.0.push(RunError::NoFacts) }
-                facts(run, left)
+            (Phase::Directories { left }, Input::Answer(Answer::Done | Answer::Failed(Error::Exists))) => directories(s, left),
+            (Phase::Reader, Input::Answer(Answer::Started(_))) => s.wait(Phase::Reader),
+            (Phase::Reader, Input::Event(Event::Ended(ended))) => {
+                if ended.code != Some(0) { s.error(format!("the reader failed: {}", String::from_utf8_lossy(&ended.out))); }
+                let path = below(&format!("{}/facts.json", run_dir(s.run.expect("a run has started"))));
+                s.ask(Phase::Facts, Request::Read { dir: TREE, path })
             }
-            (Phase::Engine { mut run, at }, Input::Answer(answer)) => {
-                let claim = run.owed.0[at.0].claim.clone();
-                let engine = *run.policy.pinned.0.first().expect("the policy pins one");
-                let record = match answer {
-                    Answer::Ran { code: Some(0), out } => adapt(&Raw(out.0), &claim, engine, &header(run.tree, run.nonce)),
-                    _ => None,
-                };
-                match record {
-                    Some(r) => {
-                        let path = run_dir(run.nonce).child("records").and_then(|d| d.child(&format!("{}.rec", at.0))).expect("a number is a name");
-                        go(Phase::Record { run, at }, Request::Write { dir: OUT, path, bytes: Bytes(encode(&r).0) })
+            (Phase::Facts, Input::Answer(answer)) => {
+                match answer { Answer::Bytes(b) => match UnitFacts::decode(&b) { Ok(facts) => s.work.facts = Some(facts), Err(why) => s.error(why) }, _ => s.error("no facts".into()) }
+                planned::<R>(s)
+            }
+            (Phase::Cached { job }, Input::Answer(answer)) => {
+                if let Answer::Bytes(b) = answer {
+                    let plan = s.work.plan.as_ref().expect("the plan is made");
+                    let read = files::read_record(&b).and_then(|f| validate(plan, f.clone()).map(|_| f).map_err(|why| format!("{why:?}")));
+                    match read { Ok(found) => s.work.found.push((found, true)), Err(why) => s.work.dropped.push(why) }
+                }
+                cached::<R>(s, job + 1)
+            }
+            (Phase::Making { job }, Input::Answer(Answer::Done)) => {
+                let plan = s.work.plan.as_ref().expect("the plan is made");
+                let left = Engines::ask(&plan.jobs[job], &s.work.inputs[job]).files;
+                write(s, job, left)
+            }
+            (Phase::Writing { job, left }, Input::Answer(Answer::Done)) => write(s, job, left),
+            (Phase::Engine { job }, Input::Answer(Answer::Started(_))) => s.wait(Phase::Engine { job }),
+            (Phase::Engine { job }, Input::Event(Event::Ended(ended))) => {
+                let (run, planned) = (s.run.expect("a run has started"), &s.work.plan.as_ref().expect("the plan is made").jobs[job]);
+                match Engines::read(planned, run, &ended) {
+                    Ok(found) => {
+                        let (path, bytes) = (below(&format!("tauten/cache/{}", files::cached_as(&planned.job, &planned.key))), files::write_record(&found));
+                        let keep = R::cache(s.work.tier) && planned.job.purpose != verdict::Purpose::FreshDraw;
+                        s.work.found.push((found, false));
+                        if keep { s.ask(Phase::Storing { job }, Request::Publish(Publish { dir: TREE, path, bytes })) } else { engine::<R>(s, job + 1) }
                     }
-                    None => { run.errors.0.push(RunError::EngineFailed(claim)); engine_from(run, Position(at.0 + 1)) }
+                    Err(unread) => { s.error(unread.0); engine::<R>(s, job + 1) }
                 }
             }
-            (Phase::Record { run, at }, Input::Answer(Answer::Done)) => engine_from(run, Position(at.0 + 1)),
-            (Phase::ListRecords { run }, Input::Answer(Answer::Entries(e))) => records(run, Work(e.0.into_iter().map(|e| e.path).collect())),
-            // An empty directory of records: no record, so what is owed is not shown.
-            (Phase::ListRecords { run }, Input::Answer(_)) => records(run, Work::default()),
-            (Phase::Records { mut run, reading, left }, Input::Answer(answer)) => {
-                let head = header(run.tree, run.nonce);
-                match answer {
-                    Answer::Bytes(b) => match decode(&Raw(b.0), &head) {
-                        Some(r) if valid(&head, &run.policy, &r) => run.shown.0.push(r),
-                        Some(_) => run.dropped.0.push(reading),
-                        None => run.errors.0.push(RunError::BadRecord),
-                    },
-                    _ => run.errors.0.push(RunError::BadRecord),
-                }
-                records(run, left)
+            // A record that could not be stored is made again by the next run.
+            (Phase::Storing { job }, Input::Answer(_)) => engine::<R>(s, job + 1),
+            (Phase::Reader | Phase::Engine { .. }, Input::Event(Event::Late)) => {
+                s.work.late = true;
+                tree::<R>(s, false, vec![RelPath::root()], vec![], BTreeMap::new())
             }
-            (Phase::Result { end }, Input::Answer(Answer::Done)) => {
-                let text = match end { End::Passed(_) => "verdict: green   tier: b (test)   NOT a qualification\n", End::Failed => "verdict: red   tier: b (test)\n" };
-                go(Phase::Say { end }, Request::Print { to: Stream::Out, text: Text(text.into()) })
+            (Phase::Stopped, Input::Answer(Answer::Time(now))) => {
+                let allowed = s.work.policy.as_ref().map_or(0, |p| u64::from(p.seconds[&s.work.tier]));
+                s.work.late |= now.saturating_sub(s.work.started) > allowed;
+                s.ask(Phase::Base, Request::Read { dir: TREE, path: below("tauten/base.json") })
             }
-            (Phase::Say { end: End::Passed(status) }, Input::Answer(Answer::Done)) => (s.clone(), Action::Exit(status)),
-            (Phase::Say { .. } | Phase::Complaining, _) => (s.clone(), Action::Exit(Status(1))),
-            (_, Input::Answer(_)) => complain("the run could not go on"),
-            (phase, _) => (phase, Action::Wait),
+            (Phase::Base, Input::Answer(answer)) => {
+                s.work.base = R::base(match answer { Answer::Bytes(b) => Some(files::read_manifest(&b)), Answer::Failed(Error::NotFound) => None, _ => Some(Err("the base cannot be read".into())) });
+                judge::<R>(s)
+            }
+            (Phase::Manifest { end }, Input::Answer(Answer::Done)) => {
+                let bytes = (report(&s.work, &end) + "\n").into_bytes();
+                s.ask(Phase::Result { end }, Request::Publish(Publish { dir: TREE, path: below("tauten/result.txt"), bytes }))
+            }
+            (Phase::Result { end }, Input::Answer(Answer::Done)) => { let text = report(&s.work, &end); s.ask(Phase::Say { end }, Request::Print { to: Stream::Out, text }) }
+            // A green result that nobody could be told is not one.
+            (Phase::Say { end }, Input::Answer(answer)) => { s.at = Phase::Complaining; (s, Action::Exit(if answer == Answer::Done { end } else { Exit::Failed(Failure::ERROR) })) }
+            (Phase::Complaining, _) => { s.at = Phase::Complaining; (s, Action::Exit(Exit::Failed(Failure::ERROR))) }
+            (at, _) => s.complain(&format!("the run could not go on: {}", format!("{at:?}").split([' ', '(', '{']).next().unwrap_or_default())),
         }
     }
 }
-fn directories(nonce: Nonce, mut left: Work) -> Next {
-    match left.0.pop() {
-        Some(path) => go(Phase::Directories { nonce, left }, Request::CreateDir { dir: OUT, path }),
-        None => go(Phase::Policy { nonce }, Request::Read { dir: TREE, path: RelPath::fixed("tauten.toml") }),
-    }
-}
-fn tree(mut run: Run, before: bool, mut dirs: Work, mut files: Work, hash: Hashing) -> Next {
-    if let Some(path) = files.0.pop() { return go(Phase::Tree { run, before, dirs, files, hash }, Request::Read { dir: TREE, path }) }
-    if let Some(path) = dirs.0.pop() { return go(Phase::Tree { run, before, dirs, files, hash }, Request::List { dir: TREE, path }) }
+
+fn tree<R: Rules>(mut s: State, before: bool, mut dirs: Vec<RelPath>, mut files: Vec<RelPath>, got: BTreeMap<String, Hash256>) -> Next {
+    if let Some(path) = files.pop() { return s.ask(Phase::Tree { before, dirs, files, reading: Some(path.clone()), got }, Request::Read { dir: TREE, path }) }
+    if let Some(path) = dirs.pop() { return s.ask(Phase::Tree { before, dirs, files, reading: None, got }, Request::List { dir: TREE, path }) }
+    let tree = hash_of(&got.iter().map(|(path, hash)| (path, files::hex(&hash.0))).collect::<Vec<_>>());
     if before {
-        run.tree = hash;
-        return go(Phase::Reader { run }, Request::Run { program: CARGO, args: Args(vec![Text("check".into())]) });
+        s.work.tree = tree;
+        let run = run_dir(s.run.expect("a run has started"));
+        return directories(s, vec![below(&run), below("tauten/run"), below("tauten/cache"), below("tauten"), text!(RelPath, "target")]);
     }
-    if run.tree != hash { run.errors.0.push(RunError::TreeChanged); }
-    let (end, text) = match verdict(&run.policy, &run.owed.0, &run.shown.0, &run.errors.0) {
-        Verdict::Green(green) => (End::Passed(status(green)), "{\"verdict\":\"green\"}\n".to_string()),
-        Verdict::Red(reasons) => (End::Failed, format!("{{\"verdict\":\"red\",\"reasons\":{}}}\n", reasons.iter().filter(|r| **r != Reason::NothingOwed).count())),
+    if s.work.tree != tree { s.error("the tree changed during the run".into()); }
+    s.ask(Phase::Stopped, Request::Now)
+}
+fn directories(s: State, mut left: Vec<RelPath>) -> Next {
+    let run = s.run.expect("a run has started");
+    match left.pop() {
+        Some(path) => s.ask(Phase::Directories { left }, Request::CreateDir { dir: TREE, path }),
+        None => s.ask(Phase::Reader, Request::Spawn { program: READER, args: vec![format!("target/{}/facts.json", run_dir(run))] }),
+    }
+}
+/// From the facts to the plan, in one step: no result is there yet.
+fn planned<R: Rules>(mut s: State) -> Next {
+    let (run, tier) = (s.run.expect("a run has started"), s.work.tier);
+    if let (Some(facts), Some(policy)) = (&s.work.facts, &s.work.policy) {
+        let header = Header { schema: files::SCHEMA, tree: s.work.tree, build: facts.build.clone(), run };
+        let (claims, wrong) = derive(facts, policy, R::SEED);
+        let (plan, inputs) = plan::plan(facts, policy, &claims, header, tier, plan::Made { key: R::KEY, seed: R::SEED, cache: R::cache(tier) });
+        if facts.build.toolchain != policy.toolchain { s.work.errors.push(RunError(format!("the facts are of the toolchain {} and the policy pins {}", facts.build.toolchain, policy.toolchain))); }
+        (s.work.claims, s.work.plan, s.work.inputs) = (claims, Some(plan), inputs);
+        s.work.errors.extend(wrong);
+    }
+    cached::<R>(s, 0)
+}
+fn jobs(s: &State) -> &[verdict::Planned] { s.work.plan.as_ref().map_or(&[], |p| &p.jobs) }
+fn cached<R: Rules>(s: State, job: usize) -> Next {
+    if !R::cache(s.work.tier) { return engine::<R>(s, 0) }
+    let at = (job..jobs(&s).len()).find(|n| jobs(&s)[*n].job.purpose != verdict::Purpose::FreshDraw);
+    match at {
+        Some(job) => { let path = below(&format!("tauten/cache/{}", files::cached_as(&jobs(&s)[job].job, &jobs(&s)[job].key))); s.ask(Phase::Cached { job }, Request::Read { dir: TREE, path }) }
+        None => engine::<R>(s, 0),
+    }
+}
+fn engine_dir(s: &State, job: usize) -> String { format!("{}/{job}", run_dir(s.run.expect("a run has started"))) }
+fn engine<R: Rules>(s: State, job: usize) -> Next {
+    let at = (job..jobs(&s).len()).find(|n| !s.work.found.iter().any(|(f, _)| f.record.job == jobs(&s)[*n].job));
+    match at {
+        Some(job) => { let path = below(&engine_dir(&s, job)); s.ask(Phase::Making { job }, Request::CreateDir { dir: TREE, path }) }
+        None => tree::<R>(s, false, vec![RelPath::root()], vec![], BTreeMap::new()),
+    }
+}
+fn write(s: State, job: usize, mut left: Vec<(RelPath, Vec<u8>)>) -> Next {
+    let dir = engine_dir(&s, job);
+    match left.pop() {
+        Some((name, bytes)) => s.ask(Phase::Writing { job, left }, Request::Append { dir: TREE, path: below(&format!("{dir}/{}", name.get())), bytes }),
+        None => s.ask(Phase::Engine { job }, Request::Spawn { program: ENGINE, args: vec![format!("target/{dir}")] }),
+    }
+}
+
+/// The verdict, the manifest and the comparison, from values that the state holds.
+fn judge<R: Rules>(mut s: State) -> Next {
+    let work = &mut *s.work;
+    let (valid, found): (Vec<_>, Vec<_>) = match &work.plan {
+        Some(plan) => work.found.iter().filter_map(|(f, _)| Some((validate(plan, f.clone()).ok()?, f))).unzip(),
+        None => (vec![], vec![]),
     };
-    go(Phase::Result { end }, Request::Publish { dir: OUT, path: RelPath::fixed("result.json"), bytes: Bytes(text.into_bytes()) })
+    let owed = work.claims.iter().map(|c| c.owed(work.tier)).collect::<Vec<_>>();
+    let verdict = match &work.plan { Some(plan) => verdict(plan, &owed, &valid, &work.errors), None => Verdict::Red(work.errors.iter().cloned().map(verdict::Reason::Error).collect()) };
+    let mut shown: BTreeMap<String, Vec<Evidence>> = BTreeMap::new();
+    let lasting = |f: &&&verdict::Found| R::FRESH_IS_SHOWN || f.record.job.purpose != verdict::Purpose::FreshDraw;
+    for f in found.iter().filter(lasting) { for c in work.claims.iter().filter(|c| c.id == f.record.job.claim) { shown.entry(c.name.clone()).or_default().push(f.record.evidence.clone()); } }
+    if let Some(policy) = &work.policy {
+        let now = manifest(&work.claims, policy, &shown);
+        // One tool is here, so what the tool of the base derives from this tree is the same manifest.
+        work.compared = Some(across(Ok(&now), &now, &work.base, work.tier == Tier::D));
+        work.manifest = Some(now);
+    }
+    let color = if matches!(verdict, Verdict::Green(_)) { Color::Green } else { Color::Red };
+    if let Verdict::Red(reasons) = &verdict { work.reasons = reasons.iter().map(reason).collect(); }
+    let end = match (R::finish(!work.late, color), verdict) {
+        (Ending::Verdict(Color::Green), Verdict::Green(green)) => Exit::Passed(green),
+        (Ending::Verdict(_), _) => Exit::Failed(Failure::NO),
+        (Ending::OverBudget, _) => Exit::Failed(Failure::ERROR),
+    };
+    let bytes = work.manifest.as_ref().map(files::write_manifest).unwrap_or_default();
+    s.ask(Phase::Manifest { end }, Request::Publish(Publish { dir: TREE, path: below("tauten/manifest.json"), bytes }))
 }
-fn facts(run: Run, mut left: Work) -> Next {
-    match left.0.pop() {
-        Some(path) => go(Phase::Facts { run, left }, Request::Read { dir: OUT, path }),
-        None => engine_from(run, Position(0)),
+fn reason(r: &verdict::Reason) -> String {
+    use verdict::Reason::*;
+    let claim = |c: &verdict::ClaimId| format!("{} {}", c.kind, c.subject);
+    match r {
+        Error(e) => e.0.clone(),
+        NothingAskedFor => "nothing was asked for".into(),
+        NotOfThisRun(j) => format!("{}: a record of another run", claim(&j.claim)),
+        NotConcluded(j) => format!("{}: a job without a conclusion", claim(&j.claim)),
+        Conflict(j) => format!("{}: two conclusions of one job", claim(&j.claim)),
+        Refuted(c) => format!("{}: a counterexample", claim(c)),
+        NotShown(c) => format!("{}: not shown at its minimum", claim(c)),
     }
 }
-fn engine_from(run: Run, at: Position) -> Next {
-    match run.owed.0.get(at.0) {
-        Some(o) => { let args = arguments(o); go(Phase::Engine { run, at }, Request::Run { program: ENGINE, args }) }
-        None => { let path = run_dir(run.nonce).child("records").expect("a fixed name"); go(Phase::ListRecords { run }, Request::List { dir: OUT, path }) }
-    }
-}
-fn records(run: Run, mut left: Work) -> Next {
-    match left.0.pop() {
-        Some(path) => go(Phase::Records { run, reading: path.clone(), left }, Request::Read { dir: OUT, path }),
-        None => tree(run, false, Work(vec![RelPath::root()]), Work::default(), start_hash()),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use sketch_proposed::mem::Mem;
-
-    fn world(laws: &'static str, engine: &'static str) -> Mem {
-        let mut w = Mem::default();
-        for (path, text) in [("tree/Cargo.toml", "[workspace]"), ("tree/src/lib.rs", "pub fn f() {}"), ("tree/tauten.toml", "sampled 1000\npin 9\n")] { w.files.insert(path.into(), text.into()); }
-        w.programs.insert("cargo", Box::new(move |_, files| { if !laws.is_empty() { files.insert("out/facts/f.facts".into(), laws.into()); } (Some(0), vec![]) }));
-        w.programs.insert("engine", Box::new(move |_, _| (Some(0), engine.into())));
-        w
-    }
-    fn test(w: &mut Mem) -> Option<Status> { run::<CargoTauten>(&RawArgs(["tauten", "test"].map(|s| Text(s.into())).to_vec()), &RawEnv(vec![]), w) }
-
-    #[test]
-    fn green_only_when_everything_owed_is_shown() {
-        let mut w = world("law f\nlaw g", "held 1000");
-        assert_eq!((test(&mut w), w.files["out/result.json"].as_slice()), (Some(Status(0)), &b"{\"verdict\":\"green\"}\n"[..]), "{}", w.err);
-        assert_eq!(w.files.keys().filter(|k| k.ends_with(".rec")).count(), 2);
-        for (laws, engine) in [("law f", "held 999"), ("law f", "refuted"), ("law f", "verdict: green"), ("", "held 1000"), ("what", "held 1000")] {
-            assert_eq!(test(&mut world(laws, engine)), Some(Status(1)), "{laws} {engine}");
-        }
-    }
-    #[test]
-    fn a_record_of_another_run_does_not_count() {
-        let mut first = world("law f", "held 1000");
-        assert_eq!(test(&mut first), Some(Status(0)));
-        let old = first.files.iter().find(|(k, _)| k.ends_with(".rec")).unwrap().1.clone();
-        let mut w = world("law f", "nothing");
-        w.random = 1;
-        w.files.insert(format!("out/run/{}/records/0.rec", "02".repeat(16)), old);
-        assert_eq!(test(&mut w), Some(Status(1)));
-    }
-    #[test]
-    fn a_tree_that_changes_during_the_run_is_red() {
-        let mut w = world("law f", "held 1000");
-        w.programs.insert("engine", Box::new(|_, files| { files.insert("tree/src/lib.rs".into(), "changed".into()); (Some(0), b"held 1000".to_vec()) }));
-        assert_eq!(test(&mut w), Some(Status(1)));
-    }
-    /// B-09. The page's progress claim has a constant number of steps; this program's steps grow with the tree.
-    #[test]
-    fn the_number_of_steps_grows_with_the_tree() {
-        let steps = |files: usize| {
-            let mut w = world("law f", "held 1000");
-            for i in 0..files { w.files.insert(format!("tree/src/m{i}.rs"), vec![]); }
-            assert_eq!(test(&mut w), Some(Status(0)));
-            w.log.len()
-        };
-        assert_eq!((steps(0), steps(10), steps(1000)), (24, 44, 2024));
-    }
+fn report(work: &Work, end: &Exit<Green>) -> String {
+    let word = match end { Exit::Passed(_) => "green", Exit::Failed(f) if *f == Failure::NO => "red", _ => "none, over budget" };
+    let (qualified, started) = (if work.tier == Tier::D { "" } else { "   NOT a qualification" }, work.found.iter().filter(|(_, cached)| !cached).count());
+    let compared = match &work.compared {
+        Some(Comparison::NoBase(all)) => format!("no base, {} relaxations", all.len()),
+        Some(Comparison::Counted(all)) => format!("count {}", all.len()),
+        Some(Comparison::NotComparable(why)) => format!("not comparable: {why}"),
+        None => "nothing to compare".into(),
+    };
+    let mut text = format!("verdict: {word}   tier: {}{qualified}\nclaims: {} owed; engines started {started}, records from the cache {}, dropped {}\nbase: {compared}\n", work.tier.letter(), work.claims.len(), work.found.len() - started, work.dropped.len());
+    for r in &work.reasons { text += &format!("  {r}\n"); }
+    text
 }

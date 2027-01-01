@@ -72,7 +72,6 @@ What will be checked on the built tool:
 ## What is open
 
 - **The list of operators** (row partings-on-a-list). It decides what the strength of a tie is worth.
-- **The conversion of the program's data** (row tie.conversion).
 - **That the shipped function is the one that was translated** (row extraction-bound).
 
 ## Cost

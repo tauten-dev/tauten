@@ -607,6 +607,70 @@ def lawOfA : Input where
 /-- The same law about `b`. -/
 def lawOfB : Input := { lawOfA with roots := [(subject, 1), (law, 2), (invariant, 3), (generator, 4)] }
 
+/-! ## The seed of a sampler -/
+
+/-- The definitions that the claim itself starts from: every part but the subject. -/
+def Input.stated (i : Input) : List (Nat × Nat) := i.roots.filter (·.1 != subject)
+
+/-- **What the seed of a sampler is the hash of**: the claim and the number of the draw. It has the kind, the arguments,
+the statement, the types and the generator with everything that these refer to. It leaves out the body of the subject, the
+number of draws, the engine, the toolchain and the unit. -/
+structure Seed where
+  kind : Nat
+  args : List Nat
+  roots : List (Nat × Nat)
+  table : Nat → Option Body
+  draw : Nat
+
+open Classical in
+noncomputable def Input.seed (i : Input) : Seed where
+  kind := i.kind
+  args := i.args
+  roots := i.stated
+  table := fun g => if Cone i.prog (i.stated.map (·.2)) g then some (i.prog g) else none
+  draw := i.draw
+
+/-- **A change of the function does not change the draws**, nor does a change of anything else that the claim does not
+refer to: another count, engine, toolchain or unit. -/
+theorem seed_forgets_the_body {i j : Input} (kind : i.kind = j.kind) (args : i.args = j.args)
+    (stated : i.stated = j.stated) (draw : i.draw = j.draw)
+    (same : ∀ g, Cone i.prog (i.stated.map (·.2)) g → i.prog g = j.prog g) : i.seed = j.seed := by
+  unfold Input.seed
+  rw [kind, args, draw, ← stated]
+  congr 1
+  funext g
+  have h := outside_the_cone same g
+  by_cases hi : Cone i.prog (i.stated.map (·.2)) g
+  · have hj := (h (i.prog g)).1 ⟨hi, rfl⟩
+    rw [ite_eq_left hi, ite_eq_left hj.1, hj.2]
+  · have hj : ¬ Cone j.prog (i.stated.map (·.2)) g := fun hj => hi ((h (j.prog g)).2 ⟨hj, rfl⟩).1
+    rw [ite_eq_right hi, ite_eq_right hj]
+
+/-- **And a change of the claim is never hidden**: equal seeds are of one claim. -/
+theorem seed_sees_the_claim {i j : Input} (h : i.seed = j.seed) :
+    i.kind = j.kind ∧ i.args = j.args ∧ i.stated = j.stated ∧ i.draw = j.draw ∧
+    ∀ g, Cone i.prog (i.stated.map (·.2)) g → Cone j.prog (j.stated.map (·.2)) g ∧ i.prog g = j.prog g := by
+  refine ⟨congrArg Seed.kind h, congrArg Seed.args h, congrArg Seed.roots h, congrArg Seed.draw h, fun g hg => ?_⟩
+  have ht := congrFun (congrArg Seed.table h) g
+  simp only [Input.seed, ite_eq_left hg] at ht
+  split at ht
+  · rename_i hj; exact ⟨hj, Option.some.inj ht⟩
+  · cases ht
+
+/-- **Countermodel: the seed made from the whole input without the number of draws.** The body of `a` changes and the law
+about it does not. The whole input differs, and so the draws would; the seed is the same. -/
+theorem seed_of_everything : ∃ i j : Input, i.seed = j.seed ∧ i.stated = j.stated ∧
+    ({ i with config := 0 } : Input) ≠ { j with config := 0 } := by
+  let j : Input := { lawOfA with table := (0, .const 10) :: lawOfA.table.tail }
+  refine ⟨lawOfA, j, seed_forgets_the_body rfl rfl rfl rfl fun g hg => ?_, rfl, by decide⟩
+  have : g ∈ [2, 3, 4] := by
+    refine cone_least.2.2 (· ∈ [2, 3, 4]) (fun f hf => ?_) (fun g h hg hh => ?_) g hg
+    · revert hf; simp [Input.stated, lawOfA]
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+      rcases hg with rfl | rfl | rfl <;> simp [Input.prog, lawOfA, List.lookup, Body.calls] at hh
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  rcases this with rfl | rfl | rfl <;> rfl
+
 /-- The input as it was first repaired: the table, the settings and the draw, and not what the definitions are for. -/
 def withoutParts (i : Input) :=
   (i.table, i.env, i.unit, i.toolchain, i.engine, i.tool, i.config, i.draw)

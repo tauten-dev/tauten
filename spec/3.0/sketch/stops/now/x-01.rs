@@ -1,11 +1,12 @@
 // "The last value that was acknowledged" is in the claim's own memory, and the claim reads the world beside it.
 use tauten::design::*;
 #[derive(Debug, PartialEq, Eq, Hash, Data)]
-pub struct Acknowledged(pub Option<Vec<u8>>);
-impl History for Acknowledged {
-    fn begin() -> Self { Acknowledged(None) }
-    fn then(self, request: &Request, answer: &Answer) -> Self {
-        match (request, answer) { (Request::Publish(p), Answer::Done) => Acknowledged(Some(p.bytes.clone())), _ => self }
+pub struct Acknowledged(pub Option<Vec<u8>>, pub Option<Vec<u8>>);
+impl<K: Kernel> History<K> for Acknowledged {
+    fn begin() -> Self { Acknowledged(None, None) }
+    fn told(self, input: &Input<K::Command, K::Event>, action: &Action<K::Pass>) -> Self {
+        let last = if *input == Input::Answer(Answer::Done) { self.1.or(self.0) } else { self.0 };
+        Acknowledged(last, match action { Action::Do(Request::Publish(p)) => Some(p.bytes.clone()), _ => None })
     }
 }
 #[tauten::invariant(of = Store, history = Acknowledged)]

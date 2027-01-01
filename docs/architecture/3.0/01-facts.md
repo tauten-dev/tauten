@@ -25,12 +25,32 @@ The inventory of 2.x counted five ways of recognising a thing, four of them text
 
 Two crates. `tauten-facts` holds the schema and does not depend on the compiler, so every other crate can read facts. `tauten-reader` is the only crate that links the compiler's internals.
 
-<!-- code sketch/iface/src/lib.rs#page01::Header -->
+<!-- code sketch/iface/src/design/verdict.rs#Header -->
 
 ```rust
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Header { pub schema: u32, pub tree: Hash256, pub toolchain: String, pub target: String,
-                    pub cfg: Vec<String>, pub overflow_checks: bool, pub nonce: [u8; 16] }
+/// What one run is about.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Header { pub schema: u32, pub tree: Hash256, pub build: Build, pub run: RunId }
+```
+
+<!-- end -->
+
+<!-- code sketch/iface/src/design/verdict.rs#Build -->
+
+```rust
+/// The inputs of the build beside the tree. Two runs on one tree with one of these see one program.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Build {
+    pub toolchain: String,
+    pub target: String,
+    pub features: Vec<String>,
+    pub cfg: Vec<String>,
+    pub overflow_checks: bool,
+    pub panic: Panic,
+    pub profile: String,
+    /// The variables that the compiler read, each with its value. `None`: it asked, and the variable was not set.
+    pub env: Vec<(String, Option<String>)>,
+}
 ```
 
 <!-- end -->
@@ -44,11 +64,25 @@ pub struct DefKey { pub krate: CrateId, pub local: u64 }
 
 <!-- end -->
 
-<!-- code sketch/iface/src/lib.rs#page01::InstKey -->
+<!-- code sketch/facts/src/lib.rs#InstKey -->
 
 ```rust
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct InstKey { pub def: DefKey, pub args: Vec<TyKey> }
+/// One instance of one definition. Two instances that differ in a constant only are two.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Data, Serialize, Deserialize)]
+pub struct InstKey { pub def: String, pub args: Vec<Arg> }
+```
+
+<!-- end -->
+
+<!-- code sketch/facts/src/lib.rs#Arg -->
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Data, Serialize, Deserialize)]
+pub enum Arg {
+    Type(String),
+    /// The value of a constant argument, with its type.
+    Const { ty: String, value: String },
+}
 ```
 
 <!-- end -->
@@ -71,7 +105,7 @@ pub fn read(bytes: &[u8]) -> Result<UnitFacts, FactError> { todo!() }
 
 <!-- end -->
 
-`read` is total: every malformed input is an error. Two things in this sketch are behind the wiki page and have to change: the arguments of an instance hold types and no constants, and the header holds one option and no variables of the environment.
+`read` is total: every malformed input is an error. An instance holds its constant arguments, with their types, and the header holds the options of the build and each variable that the compiler read. The skeleton names a definition by its path, where the reader will have the key above.
 
 Each unit has one file, `<unit-hash>.facts`, under `target/tauten/facts/`. Its rows are sorted and encoded with an existing binary format that is driven by a schema. Nobody writes a parser by hand. The header is the first section and is checked before anything else is read.
 

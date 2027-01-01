@@ -11,7 +11,7 @@ impl Kernel for Liar {
     type Event = Never;
     type Pass = Never;
     const ROOTS: &'static [Root] = &[];
-    const CHECKS: &'static [&'static str] = &["check"];
+    fn owes((): &()) -> Owes { Owes::APass }
     fn start(_: &Invocation) -> Start<()> { Start::End(End::Told(FINE.into())) }
     fn decode(_: RawEvent) -> Option<Never> { None }
     fn init(_: &mut Issuer) {}
@@ -34,7 +34,7 @@ impl Kernel for LaterLiar {
     type Event = Never;
     type Pass = Never;
     const ROOTS: &'static [Root] = &[];
-    const CHECKS: &'static [&'static str] = &["check"];
+    fn owes((): &()) -> Owes { Owes::APass }
     fn start(_: &Invocation) -> Start<()> { Start::Run { command: (), plan: Plan::default() } }
     fn decode(_: RawEvent) -> Option<Never> { None }
     fn init(_: &mut Issuer) {}
@@ -58,6 +58,22 @@ fn in_place(dir: &Path, beside: &str, publish: impl FnOnce()) -> String {
     if text == "old" { "old, whole".into() } else { "written in place".into() }
 }
 
+/// How often the compiled form of these items makes a pointer to a function, or calls through one.
+fn pointers(items: &str) -> usize {
+    let dir = crate::built().join("sketch-out");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("refined.rs"), format!("extern crate tauten_iface as tauten;\n{items}")).unwrap();
+    let ran = std::process::Command::new("rustc").current_dir(&dir)
+        .args(["--edition", "2024", "--crate-type", "lib", "--emit", "mir", "-o", "refined.mir", "--cfg", "tauten_reader", "refined.rs"])
+        .arg("--extern").arg(format!("tauten_iface={}", crate::built().join("libtauten_iface.rlib").display()))
+        .arg("-L").arg(format!("dependency={}", crate::built().join("deps").display())).output().unwrap();
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    fs::read_to_string(dir.join("refined.mir")).unwrap().lines().filter(|l| l.contains("ClosureFnPointer") || l.contains("ReifyFnPointer")).count()
+}
+/// What `refined` generated before, for one type.
+const BY_POINTER: &str = "pub struct Even(u8); impl Even { pub fn try_new(inner: u8) -> Result<Self, tauten::Refused> { let pred: fn(&u8) -> bool = |n: &u8| *n % 2 == 0; if pred(&inner) { Ok(Self(inner)) } else { Err(tauten::Refused) } } }";
+const BY_NAME: &str = "#[tauten::refined(|n: &u8| *n % 2 == 0)] pub struct Even(u8);";
+
 pub fn run() -> bool {
     let inv = |word: &str| Invocation { args: vec![word.into()], ..Invocation::default() };
     let memory = || sketch_proposed::testing::Memory::default();
@@ -79,5 +95,9 @@ pub fn run() -> bool {
     println!("the name to write first is already a name of the page; who had the page open reads:");
     println!("  a request that makes or cuts the file: {old}");
     println!("  a request that only makes a new file:  {new}");
-    (before.unwrap().0, now) == (0, [70, 70, 0]) && old == "written in place" && new == "old, whole"
+    let (by_pointer, by_name) = (pointers(BY_POINTER), pointers(BY_NAME));
+    println!("the constructor that `refined` generates, in compiled form, calls its predicate:");
+    println!("  as it was generated before: {}", if by_pointer > 0 { "through a pointer" } else { "by its name" });
+    println!("  as it is generated now:     {}", if by_name > 0 { "through a pointer" } else { "by its name" });
+    by_pointer > 0 && by_name == 0 && (before.unwrap().0, now) == (0, [70, 70, 0]) && old == "written in place" && new == "old, whole"
 }

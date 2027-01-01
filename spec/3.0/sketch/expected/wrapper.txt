@@ -3,7 +3,7 @@ rustc-wrapper            cargo check       builds
 rustc-wrapper            cargo doc         error: tauten must be built through its reader
 rustc-wrapper            cargo test --doc  builds
 
-the design's guard, which lets the documentation tool through:
+the design's first guard, which lets the documentation tool through by a flag that anyone can set:
   rustc-wrapper            cargo check                  builds
   rustc-wrapper            cargo build                  builds
   rustc-wrapper            cargo doc                    builds
@@ -12,3 +12,13 @@ the design's guard, which lets the documentation tool through:
   no wrapper               cargo check                  error: tauten must be built through its reader
   no wrapper               cargo doc                    error: tauten must be built through its reader
   no wrapper               cargo check       --cfg doc  builds
+
+the design's guard, with a documentation tool beside the wrapper:
+  rustc-wrapper            cargo check                  builds
+  rustc-wrapper            cargo build                  builds
+  rustc-wrapper            cargo doc                    builds
+  rustc-wrapper            cargo test --doc             builds
+  rustc-workspace-wrapper  cargo check                  error: tauten must be built through its reader
+  no wrapper               cargo check                  error: tauten must be built through its reader
+  no wrapper               cargo doc                    error: tauten must be built through its reader
+  no wrapper               cargo check       --cfg doc  error: tauten must be built through its reader

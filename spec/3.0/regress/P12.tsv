@@ -14,3 +14,7 @@ R12-12	lean	Judge.Key.parts_forgotten	breaks	excluded by lean:Judge.Key.wrong_ke
 R12-13	lean	Judge.Key.artifact_forgotten	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	3df30fa63b666669
 R12-14	lean	Judge.Key.wrong_keys_rejected	rejected	rejected	ab362deb9e29f292
 R12-15	lean	Judge.Tiers.every_answer_by_bound	breaks	excluded by lean:Judge.Tiers.every_answer_needs_all	b4f0ba8c8ac88311
+R12-16	lean	Judge.Key.seed_of_everything	breaks	excluded by lean:Judge.Key.seed_forgets_the_body	2aad2daed8f92825
+R12-17	run	trace/controls.txt#  the key without the generator:	the same key	kept	-
+R12-18	run	trace/controls.txt#  with a cache:	status 0, 1 engines started, 8 records from the cache	kept	-
+R12-19	run	trace/controls.txt#  the stale case, by tier, for the tool and for the draft:	a 0, b 1, c 1, d 1, a 0, b 1, c 1, d 1	kept	-

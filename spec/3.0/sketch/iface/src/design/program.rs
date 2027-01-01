@@ -18,10 +18,11 @@ pub trait Kernel: Sized + 'static {
     const ROOTS: &'static [Root];
     /// The environment variables `start` may read.
     const VARIABLES: &'static [&'static str] = &[];
-    /// The words that ask for a check: an invocation with one of them ends with 0 only through a [`Pass`].
-    const CHECKS: &'static [&'static str] = &[];
 
     fn start(inv: &Invocation) -> Start<Self::Command>;
+    /// What a run of this command owes before it may end with 0. Whatever `start` can return is a `Command`, and there is
+    /// no default, so a command that nobody thought of is an error of the compiler or a finding of the reader.
+    fn owes(command: &Self::Command) -> Owes;
     fn decode(raw: RawEvent) -> Option<Self::Event>;
     /// The issuer is the loop's. It is how a product comes to a pool.
     fn init(issuer: &mut Issuer) -> Self::State;
@@ -38,10 +39,18 @@ pub enum Start<C> { Run { command: C, plan: Plan }, End(End) }
 /// An end before anything was opened.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
 pub enum End {
-    /// Help, a version: to standard output, status 0. Refused when a check was asked for.
+    /// Help, a version: to standard output, status 0. Refused when the arguments do not ask for one of the two.
     Told(String),
     /// Arguments that say nothing: to standard error, status 2.
     Usage(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Data)]
+pub enum Owes {
+    /// The command says that something holds or was done: status 0 takes a [`Pass`] of its run.
+    APass,
+    /// Status 0 says only that the program came to its end. It is a relaxation, so it has a reason and is counted.
+    Nothing { because: &'static str },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Data)]
@@ -105,9 +114,9 @@ impl Pass for Green { fn run(&self) -> RunId { self.of() } }
 /// How a run ends.
 #[derive(Debug, PartialEq, Eq, Hash, Data)]
 pub enum Exit<P> {
-    /// Status 0 of a run that was not asked for a check.
+    /// Status 0 of a command that owes nothing.
     Done,
-    /// Status 0 of a check.
+    /// Status 0 of a command that owes a pass.
     Passed(P),
     Failed(Failure),
 }
@@ -128,19 +137,15 @@ impl Failure {
 pub struct Status(u8);
 impl Status { pub fn number(self) -> u8 { self.0 } }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Asked { Check, Other }
-/// Decided here, from the product's list of words and not by its `start`. A request for help is never a check.
-pub fn asked(checks: &[&str], inv: &Invocation) -> Asked {
-    let has = |words: &[&str]| inv.args.iter().any(|a| words.contains(&a.as_str()));
-    if has(checks) && !has(&["--help", "--version"]) { Asked::Check } else { Asked::Other }
-}
-/// The one place where a status is made. `None`: the product ended a check with 0 and has no pass for this run.
-pub fn settle<P: Pass>(asked: Asked, run: RunId, exit: &Exit<P>) -> Option<Status> {
+/// Decided here, from the words themselves and not by the product's `start`.
+pub fn asks_to_be_told(inv: &Invocation) -> bool { inv.args.iter().any(|a| ["--help", "-h", "help", "--version", "-V", "version"].contains(&a.as_str())) }
+/// The one place where a status is made. `None`: the product ended with 0 a command that owes a pass, and has none for
+/// this run.
+pub fn settle<P: Pass>(owes: Owes, run: RunId, exit: &Exit<P>) -> Option<Status> {
     match exit {
         Exit::Failed(Failure(code)) => Some(Status(code.get())),
         Exit::Passed(pass) if pass.run() == run => Some(Status(0)),
-        Exit::Done if asked == Asked::Other => Some(Status(0)),
+        Exit::Done if owes != Owes::APass => Some(Status(0)),
         Exit::Passed(_) | Exit::Done => None,
     }
 }
@@ -175,14 +180,14 @@ fn broken(world: &mut impl World, what: &str) -> Status {
     Status(Failure::BROKEN.0.get())
 }
 
-type Begun<K> = (Input<<K as Kernel>::Command, <K as Kernel>::Event>, RunId);
+type Begun<K> = (Input<<K as Kernel>::Command, <K as Kernel>::Event>, RunId, Owes);
 /// Up to the first input of `step`, or to the end of a program that needs none.
 pub(super) fn begin<K: Kernel>(inv: &Invocation, world: &mut impl World) -> Result<Begun<K>, Status> {
     let (command, plan) = match K::start(inv) {
         Start::Run { command, plan } => (command, plan),
         Start::End(End::Usage(text)) => { say(world, Stream::Err, text); return Err(Status(Failure::ERROR.0.get())) }
         Start::End(End::Told(text)) => {
-            if asked(K::CHECKS, inv) == Asked::Check { return Err(broken(world, "`start` ended a check with success")) }
+            if !asks_to_be_told(inv) { return Err(broken(world, "`start` ended with success a run that did not ask for help")) }
             let told = say(world, Stream::Out, text);
             return Err(Status(if told == Answer::Done { 0 } else { Failure::ERROR.0.get() }));
         }
@@ -191,7 +196,7 @@ pub(super) fn begin<K: Kernel>(inv: &Invocation, world: &mut impl World) -> Resu
         say(world, Stream::Err, "tauten: the system gives no random bytes\n".into());
         return Err(Status(Failure::ERROR.0.get()));
     };
-    let run = RunId(bytes);
+    let (run, owes) = (RunId(bytes), K::owes(&command));
     let mut next = match opening::start(K::ROOTS, &plan, inv) {
         Ok(next) => next,
         Err(why) => return Err(broken(world, &format!("the plan does not fit its roots, {why:?}"))),
@@ -199,15 +204,15 @@ pub(super) fn begin<K: Kernel>(inv: &Invocation, world: &mut impl World) -> Resu
     loop {
         next = match next {
             opening::Next::Do(opening, step) => opening.answer(world.open(&step)),
-            opening::Next::Opened => return Ok((Input::Start { command, run }, run)),
-            opening::Next::Unopened { slot, error } => return Ok((Input::Unopened { slot, error }, run)),
+            opening::Next::Opened => return Ok((Input::Start { command, run }, run, owes)),
+            opening::Next::Unopened { slot, error } => return Ok((Input::Unopened { slot, error }, run, owes)),
         }
     }
 }
 
 /// The loop, in any world: `run` gives it the real one, a test a model.
 pub fn drive<K: Kernel>(inv: &Invocation, world: &mut impl World) -> Status {
-    let (mut input, run) = match begin::<K>(inv, world) { Ok(begun) => begun, Err(status) => return status };
+    let (mut input, run, owes) = match begin::<K>(inv, world) { Ok(begun) => begun, Err(status) => return status };
     let mut state = K::init(&mut Issuer::of_the_loop());
     loop {
         let (next, action) = K::step(state, input);
@@ -220,7 +225,7 @@ pub fn drive<K: Kernel>(inv: &Invocation, world: &mut impl World) -> Status {
                     None => return broken(world, "it waits for what can never come"),
                 }
             },
-            Action::Exit(exit) => return settle(asked(K::CHECKS, inv), run, &exit).unwrap_or_else(|| broken(world, "a check ended with success and without a pass of this run")),
+            Action::Exit(exit) => return settle(owes, run, &exit).unwrap_or_else(|| broken(world, "a command that owes a pass ended with success and without one of this run")),
         };
     }
 }
@@ -245,19 +250,19 @@ mod tests {
     impl Pass for Mine { fn run(&self) -> RunId { self.0 } }
 
     #[test]
-    fn a_check_ends_with_0_only_through_a_pass_of_its_own_run() {
+    fn what_owes_a_pass_ends_with_0_only_through_one_of_its_own_run() {
         let (run, other) = (RunId([1; 16]), RunId([2; 16]));
-        let end = |asked, exit| settle::<Mine>(asked, run, &exit).map(Status::number);
-        assert_eq!(end(Asked::Check, Exit::Passed(Mine(run))), Some(0));
-        assert_eq!(end(Asked::Check, Exit::Passed(Mine(other))), None);
-        assert_eq!(end(Asked::Check, Exit::Done), None);
-        assert_eq!(end(Asked::Other, Exit::Done), Some(0));
-        assert_eq!(end(Asked::Check, Exit::Failed(Failure::NO)), Some(1));
+        let end = |owes, exit| settle::<Mine>(owes, run, &exit).map(Status::number);
+        assert_eq!(end(Owes::APass, Exit::Passed(Mine(run))), Some(0));
+        assert_eq!(end(Owes::APass, Exit::Passed(Mine(other))), None);
+        assert_eq!(end(Owes::APass, Exit::Done), None);
+        assert_eq!(end(Owes::Nothing { because: "it prints" }, Exit::Done), Some(0));
+        assert_eq!(end(Owes::APass, Exit::Failed(Failure::NO)), Some(1));
     }
     #[test]
-    fn what_is_a_check_is_read_from_the_words() {
+    fn a_run_is_told_only_what_it_asked_to_be_told() {
         let inv = |words: &str| Invocation { args: words.split(' ').map(str::to_owned).collect(), ..Invocation::default() };
-        assert_eq!(asked(&["check"], &inv("--repo d check")), Asked::Check);
-        for other in ["list", "check --help", "--version"] { assert_eq!(asked(&["check"], &inv(other)), Asked::Other); }
+        for told in ["--help", "check --help", "--version", "help"] { assert!(asks_to_be_told(&inv(told)), "{told}"); }
+        for other in ["--repo d check", "list", ""] { assert!(!asks_to_be_told(&inv(other)), "{other}"); }
     }
 }

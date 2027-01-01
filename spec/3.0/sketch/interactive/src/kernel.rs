@@ -40,6 +40,7 @@ impl Kernel for Pick {
         if !inv.vars.contains_key("HOME") { return Start::End(End::Usage("HOME is not set\n".into())) }
         Start::Run { command: Show, plan: Plan(vec![Open::root(0), Open::root(1), Open::root(2)]) }
     }
+    fn owes(_: &Show) -> Owes { Owes::Nothing { because: "it shows a list and starts what its user picks" } }
     fn decode(raw: RawEvent) -> Option<Event> {
         Some(match raw {
             RawEvent::Key(Key::Escape) => Event::Quit,

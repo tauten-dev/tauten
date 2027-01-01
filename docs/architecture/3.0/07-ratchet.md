@@ -39,7 +39,9 @@ The crate `tauten-ratchet` is a kernel crate. Its types and its two functions fo
 
 **Names of engines.** A task names the part that an engine plays, such as "the verifier". The digest is in the pin. If tasks held digests, a new version of an engine would count once for each claim.
 
-**The seed of a sampler** is a hash of the statement, the types and the generator. It leaves out the body of the function that the law is about, and the number of draws. Page 12 has to follow. Its key for the cache still holds the body, as it must: the claim is checked again when the body changes, on the same draws.
+**The seed of a sampler** is a hash of the statement, the types and the generator. It leaves out the body of the function that the law is about, and the number of draws (row seed.body on [wiki page 12](../../wiki/3.0/3.0-12-Tiers-and-cost.md)). The key for the cache still holds the body, as it must: the claim is checked again when the body changes, on the same draws.
+
+**A fresh draw is not part of what was shown.** At tier d the sampler also draws with a number of the run. That record can find a counterexample, and it goes to the verdict. In the manifest it would make each qualification differ from the one before, by 1 for each claim. The function that fills the entry has to leave it out; no type forbids it, and the skeleton had it wrong at first.
 
 **The manifest** is written to `target/tauten/manifest.json` by every run. The job of the build server uploads it after a qualified run. The job is defined on the server:
 
@@ -78,8 +80,8 @@ What will be checked on the crate and the built tool:
 
 ## What is open
 
-- **That the manifest says what the tree says** (row manifest-from-tree). The hash of a cone must not move when something outside the cone does. This needs the skeleton of the tool.
-- **That points keep their names** when a body changes (row points-keep-their-names). This needs the new seed, and two manifests.
+- **The facts of the compiler.** Pairs of commits with a count of 0, and pairs without, are run on the skeleton of the tool (rows manifest-from-tree and points-keep-their-names). Its facts are read from text. The same pairs have to be run when the reader exists.
+- **A floor for a kind of claim** has a number of draws and no generator and no seed, because those belong to one claim. The type of a coverage asks for all three. The skeleton writes zeros.
 
 ## Cost
 

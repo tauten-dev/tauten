@@ -1,9 +1,9 @@
 //! `decisions.tsv`: what became of each stop of `stops.toml`. None may be left without a line, and a line is one of:
 //!
 //! * `compiles: ..`: the thing that could not be written is in `now/<id>.rs`, and it compiles;
-//! * `runs: NAME: ..`: `expected/NAME.txt` shows it, or a test of that name does;
+//! * `runs: NAME: ..`: `expected/NAME.txt` shows it, or a test of that name does, or the recorded file `NAME` below `spec/3.0`;
 //! * `decided: ..`: it is out of reach of this crate, and the page that settles it is named;
-//! * `open: ..`: with what would settle it.
+//! * `open: ..`: with what would settle it. The stop is still owed.
 //!
 //! `refused/` holds what must not compile, each with the code of its error, or words of it where it has no code.
 use serde::Deserialize;
@@ -19,7 +19,7 @@ fn rust_files(dir: &Path) -> BTreeSet<String> {
 }
 fn tests() -> String {
     let mut all = String::new();
-    for member in ["iface", "batch", "interactive", "draft", "pool", "publish", "cargo-tauten"] {
+    for member in ["iface", "batch", "interactive", "draft", "pool", "publish", "facts", "cargo-tauten"] {
         for dir in ["src", "src/design", "tests"] {
             for f in fs::read_dir(crate::sketch().join(member).join(dir)).into_iter().flatten().flatten() { all += &fs::read_to_string(f.path()).unwrap_or_default(); }
         }
@@ -46,8 +46,9 @@ pub fn run() -> bool {
             }
             "runs" => {
                 let name = rest.split(':').next().unwrap();
-                let output = crate::sketch().join(format!("expected/{name}.txt")).exists();
-                (output || tests.contains(&format!("fn {name}(")), if output { format!("expected/{name}.txt") } else { format!("test `{name}`") })
+                let file = if name.contains('/') { format!("../{name}") } else { format!("expected/{name}.txt") };
+                let output = crate::sketch().join(&file).exists();
+                (output || tests.contains(&format!("fn {name}(")), if output { file.trim_start_matches("../").into() } else { format!("test `{name}`") })
             }
             "decided" | "open" => (!rest.is_empty(), rest.into()),
             _ => (false, String::new()),

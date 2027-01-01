@@ -1,4 +1,4 @@
-// E0423. A record called valid by whoever read it.
+// E0451. A record called valid by whoever read it.
 use tauten::design::*;
-use tauten::design::verdict::{Record, ValidRecord};
-pub fn valid(r: Record) -> ValidRecord { ValidRecord(r) }
+use tauten::design::verdict::{Found, ValidRecord};
+pub fn valid(found: Found, by: RunId) -> ValidRecord { ValidRecord { found, by } }

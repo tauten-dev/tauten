@@ -31,7 +31,7 @@ pub fn run(markdown: bool) -> bool {
     let dir = crate::sketch().join("stops");
     let stops: Stops = toml::from_str(&std::fs::read_to_string(dir.join("stops.toml")).unwrap()).unwrap();
     let mut sources = String::new();
-    for c in ["batch", "interactive", "cargo-tauten", "pool", "publish"] {
+    for c in ["batch", "interactive", "first-tool", "pool", "publish"] {
         for f in std::fs::read_dir(crate::sketch().join(c).join("src")).unwrap() { sources += &std::fs::read_to_string(f.unwrap().path()).unwrap(); }
     }
     let mut ok = true;
@@ -67,7 +67,7 @@ pub fn run(markdown: bool) -> bool {
         if f.ends_with(".rs") && !probes.contains(&f) { println!("{f} belongs to no stop"); ok = false; }
     }
     if !markdown {
-        for (p, t) in [("A", "any product"), ("B", "sketch-batch"), ("T", "sketch-cargo-tauten"), ("I", "sketch-interactive"), ("X", "the two examples")] {
+        for (p, t) in [("A", "any product"), ("B", "sketch-batch"), ("T", "sketch-first-tool"), ("I", "sketch-interactive"), ("X", "the two examples")] {
             let of: Vec<&Stop> = stops.stop.iter().filter(|s| s.id.starts_with(p)).collect();
             println!("{t}: {} stops, {} not in the reviews", of.len(), of.iter().filter(|s| !s.known).count());
         }

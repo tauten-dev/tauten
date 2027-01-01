@@ -34,17 +34,23 @@ fn blocks(docs: &Path) -> Vec<Block> {
         let mut number = 0;
         // The generator's mark above the block, if that is where it comes from; `pages/build.sh` checks that it is so.
         let mut from = None;
+        // The same for a whole statement, which can have several blocks.
+        let mut statement: Option<String> = None;
         for event in Parser::new(&text) {
             match event {
                 Event::Start(Tag::CodeBlock(kind)) => {
                     let info = match kind { CodeBlockKind::Fenced(l) => l.to_string(), CodeBlockKind::Indented => String::new() };
                     let (lang, rest) = info.split_once(',').unwrap_or((&info, ""));
                     number += usize::from(matches!(lang, "rust" | "toml"));
-                    open = Some(Block { page: page.clone(), number, lang: lang.into(), elided: rest == "elided", from: from.take(), text: String::new() });
+                    open = Some(Block { page: page.clone(), number, lang: lang.into(), elided: rest == "elided", from: from.take().or_else(|| statement.clone()), text: String::new() });
                 }
                 Event::Text(t) => if let Some(b) = &mut open { b.text += &t },
                 Event::End(TagEnd::CodeBlock) => all.extend(open.take()),
-                Event::Html(h) => from = h.trim().strip_prefix("<!-- code ").and_then(|h| h.strip_suffix(" -->")).map(str::to_owned),
+                Event::Html(h) => {
+                    let mark = |kind: &str| h.trim().strip_prefix(kind).and_then(|h| h.strip_suffix(" -->")).map(str::to_owned);
+                    from = mark("<!-- code ");
+                    statement = mark("<!-- stmt ").map(|label| format!("the statement {label}")).or(statement.filter(|_| h.trim() != "<!-- end -->"));
+                }
                 Event::Start(_) => from = None,
                 _ => {}
             }
@@ -294,4 +300,12 @@ mod tests {
 
     #[test]
     fn a_mark_with_nothing_left_out_is_red() { assert!(!strict("needless", "```rust,elided\npub fn one() -> u32 { 1 }\n```\n")); }
+
+    /// A statement can show an item of the sketch, which the generator put there. It was compiled where it stands.
+    #[test]
+    fn a_block_of_a_statement_is_not_compiled_again() {
+        let item = "```rust\npub fn same(e: NowhereDefined) -> NowhereDefined { e }\n```\n";
+        assert!(strict("statement", &format!("<!-- stmt same -->\n\n**same** (definition). 1.1: words.\n\n{item}\n<!-- end -->\n")));
+        assert!(!strict("after-it", &format!("<!-- stmt same -->\n\n**same** (definition).\n\n<!-- end -->\n\n{item}")));
+    }
 }

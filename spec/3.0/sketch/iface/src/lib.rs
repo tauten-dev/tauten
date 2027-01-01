@@ -17,10 +17,11 @@ extern crate self as tauten;
 
 pub use tauten_iface_macros::*;
 
-// The draft (10:42-43) had no exception for the documentation tool, which is not the compiler and which no wrapper of
-// Cargo covers, and it named the wrapper for members of the workspace, which does not cover this library.
-#[cfg(not(any(tauten_reader, doc)))]
-compile_error!("tauten must be built through its reader: add `rustc-wrapper = \"tauten-rustc\"` to .cargo/config.toml");
+// The draft (10:42-43) named the wrapper for members of the workspace, which does not cover this library, and nothing for
+// the documentation tool, which is not the compiler and which no wrapper of Cargo covers. That tool has a setting of its
+// own, so it is told apart by the program that runs, and not by the flag `doc`, which anyone can set.
+#[cfg(not(tauten_reader))]
+compile_error!("tauten must be built through its reader: add `rustc-wrapper = \"tauten-rustc\"` and `rustdoc = \"tauten-rustdoc\"` to .cargo/config.toml");
 
 pub mod design;
 pub mod named_only;
@@ -107,10 +108,11 @@ pub mod page03 {
         pub struct Brand<'b>(PhantomData<fn(&'b ()) -> &'b ()>);
         pub struct Id<'b>(usize, PhantomData<fn(&'b ()) -> &'b ()>);
         pub struct BrandedVec<'b, X>(Vec<X>, Brand<'b>);
+        // `push` counts before the change: after it, a subtraction could stop with the vector half done.
         pub fn with_brand<R>(f: impl for<'b> FnOnce(Brand<'b>) -> R) -> R { f(Brand(PhantomData)) }
         impl<'b, X> BrandedVec<'b, X> {
             pub fn new(brand: Brand<'b>) -> Self { Self(Vec::new(), brand) }
-            pub fn push(&mut self, x: X) -> Id<'b> { self.0.push(x); Id(self.0.len() - 1, PhantomData) }
+            pub fn push(&mut self, x: X) -> Id<'b> { let id = Id(self.0.len(), PhantomData); self.0.push(x); id }
         }
     }
 
@@ -126,8 +128,7 @@ pub mod page03 {
         }
     }
 
-    pub struct ConstructDef { pub marker_trait: DefPath, pub intro: &'static [Origin], pub ops: &'static [Origin],
-                              pub allowed_traits: &'static [DefPath], pub frozen: bool }
+    pub struct ConstructDef { pub marker_trait: DefPath, pub intro: &'static [Origin], pub ops: &'static [Origin], pub frozen: bool }
 }
 
 /// 04:46-51.

@@ -1,0 +1,15 @@
+# The policy of this crate, read by its own skeleton.
+tauten = "3.0.0-sketch"
+toolchain = "1.98.0"
+class = "own"
+samples = 16
+[seconds]
+a = 10
+b = 60
+c = 600
+d = 7200
+[engines]
+sampler = "sampler-1"
+explorer = "explorer-1"
+verifier = "verifier-1"
+kernel = "kernel-1"

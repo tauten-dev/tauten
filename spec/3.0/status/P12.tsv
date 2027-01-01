@@ -13,6 +13,9 @@ run-end	defined	lean:Judge.End; lean:Judge.finish	840ef2c33a560d05	12.4: how a r
 key-input	defined	lean:Judge.Key.Input	ba3c0bf9f6b34370	12.5: everything that a key is the hash of.
 cone	proved	lean:Judge.Key.cone_least	9cf7b20f084a8440	12.5: the cone is the least set that has the roots and everything its members refer to.
 cone-table	proved	lean:Judge.Key.outside_the_cone; lean:Judge.Key.table_is_enough	e5eaf8b54cde1278	12.5: a change outside the cone changes nothing in the table, and programs with one table compute the same.
+seed	defined	lean:Judge.Key.Seed; lean:Judge.Key.Input.seed	25c2da46a075aeb1	12.5: what the seed of a sampler is the hash of.
+seed.body	proved	lean:Judge.Key.seed_forgets_the_body	1dabd0d3bc1bc2be	12.5: a change of the function, the engine, the toolchain or the number of draws leaves the seed as it was.
+seed.claim	proved	lean:Judge.Key.seed_sees_the_claim	5459e44111726fcc	12.5: two claims with one seed have one kind, one statement with everything that it refers to, and one number of the draw.
 Q2	proved	lean:Judge.Key.q2	cee2db9bcc48d058	12.6: reuse is sound, if the hash does not confuse two inputs in use (T11) and the engine's answer is a function of the input.
 Q2.necessary	proved	lean:Cache.q2_necessary	92fd3071d4083512	12.6: no less will do: if two inputs that an engine can tell apart have one key, some engine gives them two answers.
 key-wrong	proved	lean:Judge.Key.wrong_keys_rejected	ab362deb9e29f292	12.6: 16 keys that each leave something out are unsound.
@@ -25,6 +28,7 @@ Q0.tree-alone	refuted	lean:Judge.Tiers.q0_tree_alone	6f5fc992a6a3c13d	12.3, an e
 Q0.budget-as-error	refuted	lean:Judge.Tiers.q0_budget_as_error	de0baa28c7a2f9a5	12.4, an earlier form: a run over its budget is red.
 Q1.jobs	refuted	lean:Judge.Tiers.q1_jobs_not_repeated	0b1602936fc87d62	12.3, an earlier form: Q1 where a later tier need not repeat the jobs of an earlier one.
 key-without-parts	refuted	lean:Judge.Key.parts_forgotten; lean:Judge.Key.artifact_forgotten	c0df1b8a1dd45c47	12.5, an earlier form: the key holds the table and the settings, and not which definition plays which part, nor the artifact and the runs.
+seed-of-the-input	refuted	lean:Judge.Key.seed_of_everything	554713df20585c9c	12.5, an earlier form: the seed of a sampler is the hash of the whole input without the number of samples, and stays the same when only the function changes.
 Q1.old	refuted	lean:Cache.q1_false_as_written	ef9e0e156744bb86	As first written, 12.1: tiers are nested. Finding F15.
 later-green-earlier-green.old	refuted	lean:Cache.tiers_with_their_own_records	9e2a4bf459e08141	As first written, 12.1: green at a later tier means green at an earlier one. Weaker than the sentence near it: each tier has its own valid records and errors.
 default-tiers.old	refuted	lean:Cache.default_tiers_not_nested	f371536e83052827	As first written, 12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2.

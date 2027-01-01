@@ -50,8 +50,8 @@ impl Kernel for Publisher {
         Root::Dir { slot: SITE, from: From::Fixed("."), rights: Rights::Write },
         Root::Dir { slot: SITE, from: From::Argument, rights: Rights::Write },
     ];
-    const CHECKS: &'static [&'static str] = &["publish"];
     fn start(inv: &Invocation) -> Start<Publication> { start(inv) }
+    fn owes(_: &Publication) -> Owes { Owes::APass }
     fn decode(_: RawEvent) -> Option<Never> { None }
     fn init(_: &mut Issuer) -> State { State::Ready }
     fn step(state: State, input: Input<Publication, Never>) -> (State, Action<Published>) {
@@ -94,13 +94,13 @@ impl Kernel for Publisher {
 /// What the claims remember of a run: the draft that was read, and every page that was asked for.
 #[derive(Debug, Default, PartialEq, Eq, Hash, Data)]
 pub struct Asked { pub read: Option<(Draft, Vec<u8>)>, pub pages: Vec<Vec<u8>>, pub changes: usize }
-impl History for Asked {
+impl History<Publisher> for Asked {
     fn begin() -> Asked { Asked::default() }
-    fn then(mut self, request: &Request, answer: &Answer) -> Asked {
-        match (request, answer) {
-            (Request::Read { .. }, Answer::Bytes(file)) => self.read = parse(file).map(|(draft, page)| (draft, page.to_vec())),
-            (Request::Publish(p), _) => { self.pages.push(p.bytes.clone()); self.changes += 1; }
-            (Request::CreateDir { .. }, _) => self.changes += 1,
+    fn told(mut self, input: &Input<Publication, Never>, action: &Action<Published>) -> Asked {
+        if let Input::Answer(Answer::Bytes(file)) = input { self.read = parse(file).map(|(draft, page)| (draft, page.to_vec())); }
+        match action {
+            Action::Do(Request::Publish(p)) => { self.pages.push(p.bytes.clone()); self.changes += 1; }
+            Action::Do(Request::CreateDir { .. }) => self.changes += 1,
             _ => {}
         }
         self

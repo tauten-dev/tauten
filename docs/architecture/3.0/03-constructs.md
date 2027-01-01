@@ -111,13 +111,30 @@ Two facts are missing for a wider rule, and the rule is strict in their place. W
 
 Tier a. Each body of a crate is read once for each construct that the crate defines. The effects of the calls are those of page 2, and are there already. Time was not measured.
 
+## The library under its own rule
+
+`spec/3.0/sketch/closed/check.sh` asks the rule about what the library writes, and about what it wrote before:
+
+<!-- out sketch/closed/expected.txt -->
+
+```text
+may anything but a type's own functions make or change a value, and can one of these stop half way:
+  the vector with a brand, before: not closed: stops-while-open
+  the vector with a brand, now: closed
+  a refined type that is data, before: not closed: made
+  a refined type that is data, now: closed
+```
+
+<!-- end -->
+
+The vector counted after the change, where a subtraction can stop. Now it counts first. The derive of `Data` built the copy of a refined type itself. Now the copy goes through the constructor, so no line for it is needed in the table of constructs, and no condition on the parts: a part whose copy is another value is refused by the predicate. The copy can then stop with a panic. Only the explorer copies, and no product does.
+
 ## Open
 
 | What | What would settle it |
 |---|---|
 | each function of a construct keeps the invariant | a law for each, shown by an engine |
 | the table of constructs, and the macros for the obligation and the brand | the library crate |
-| the library's derive of `Data` writes a function that copies a value, and the rule would refuse it on a refined type | that function as a line of the table, with the same condition on the parts as for `Clone` |
 | how a list of obligations ends, and a rollback | a collection of the library, and a declaration on the type |
 | obligations across crates | the same question in every crate that is given one |
 | whether a crate is published | the reader takes it from `cargo metadata` |
