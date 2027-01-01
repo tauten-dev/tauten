@@ -2,10 +2,10 @@ import Spec3.P06Verdict
 /-!
 # Page 7: the manifest, the four marks, the count, R1 and R2
 
-Part A is the page as written. Part B shows what a count of zero lets through. Part C is the proposal: the
-promise of a claim is one entry, every entry holds the hash of what it means, and the marks are exclusive.
+Part A is the page as first written. Part B shows what a count of zero lets through there. Part C is the ratchet of
+3.0, over the minimums, evidence and judge of `P06Interface`.
 
-Readings chosen here: a key names its kind, so two values under one key are of one kind; the two rules for
+Readings chosen in part A: a key names its kind, so two values under one key are of one kind; the two rules for
 absent entries are applied as written and every other absence falls under "otherwise"; `⊑_Π` is one order
 for both manifests (the page does not say whose ranking compares two minimums when the rankings differ).
 -/
@@ -281,214 +281,770 @@ theorem lowering_reads_as_tighter :
     delta (piLe (fun _ => 3) [1] [1, 2]) (some (.minimum (.held .all [1]))) (some (.minimum (.held .all [1, 2])))
       = .tighter := by decide
 
-/-! ## Part C: the proposal -/
+/-! ## Part C: the ratchet of 3.0 -/
 
-open Spec3.Verdict (Min)
+open Spec3.Judge (Min FSet Base)
 
-/-- What a claim promises, in one entry, with every hash taken over the closure of what it names. -/
+/-! ### Entries -/
+
+/-- What kind of thing an entry is about. It is part of the key, so entries of two kinds are never compared. -/
+inductive Kind where
+  /-- of a claim: what it promises -/
+  | promise
+  /-- of a kind of claim at a tier: the default minimum -/
+  | floor
+  /-- of a strength: the bases it admits -/
+  | admits
+  /-- of a claim: the tasks that its jobs come from -/
+  | tasks
+  /-- of a claim: what was shown when the commit was qualified -/
+  | shown
+  /-- of a tier: its budget in seconds -/
+  | seconds
+  /-- of tauten, the toolchain, an engine, an image -/
+  | pin
+  /-- of a job of the build server -/
+  | gate
+  /-- of a sentence of the charter -/
+  | objective
+  /-- of everything else -/
+  | rest
+  /-- of a crate: the effects it may have -/
+  | budget
+  /-- of a subject: one way in which less is owed for it -/
+  | relaxation
+deriving DecidableEq, Repr
+
+structure Key where
+  kind : Kind
+  subject : Nat
+deriving DecidableEq
+
+/-- What is owed for one claim. Each of the first three is the hash of a cone: a text with everything it refers to. -/
 structure Promise where
-  /-- the statement with its helpers, types, constants and domain -/
+  /-- the statement with its helpers, constants, observation and models -/
   meaning : Nat
+  /-- the types of its inputs, with their invariants -/
+  domain : Nat
+  /-- what makes inputs for a sampler -/
+  generator : Nat
+  /-- the minimum at qualification -/
   min : Min
-  bound : Nat × Nat × Nat
-  /-- the generator, for a sampled minimum -/
-  gen : Nat
+  /-- how large the explored world has to be: names, commands, steps -/
+  bounds : Nat × Nat × Nat
+deriving DecidableEq
+
+/-- None of the records is at least as strong as another. -/
+def Apart (records : List Judge.Ev) : Prop :=
+  records.Pairwise fun a b => Judge.evLe a b = false ∧ Judge.evLe b a = false
+
+/-- What was shown for a claim: the strongest records, whole, each with its points, its base and its assumptions. -/
+structure Shown where
+  records : List Judge.Ev
+  apart : Apart records
 deriving DecidableEq
 
 inductive Entry where
   | promise (p : Promise)
-  | budget (kinds : List Nat)
-  /-- the hash of the relaxation's content: an assumption's predicate, a catalog entry's effect set -/
-  | relaxation (content : Nat)
-  /-- ranking, pin, gate, objective: only equality is ordered -/
+  | floor (m : Min)
+  | admits (bases : FSet)
+  | tasks (names : FSet)
+  | shown (s : Shown)
+  | seconds (n : Nat)
+  /-- a hash that is only compared for equality: a pin, a gate, an objective, the rest -/
   | fixed (hash : Nat)
-  | tier (seconds : Nat)
+  /-- the effects that a crate may have; a crate that may have none has no entry -/
+  | budget (effects : FSet) (some : effects.items ≠ [])
+  /-- the hash of the content of a relaxation: the predicate of an assumption, the effects of a catalog entry -/
+  | relaxation (content : Nat)
 deriving DecidableEq
 
-abbrev Man := List (Nat × Entry)
-def Man.at (M : Man) (k : Nat) : Option Entry := (M.find? fun e => e.1 == k).map (·.2)
+/-- Its presence makes something easier. -/
+def Entry.relaxes : Entry → Bool
+  | .budget _ _ | .relaxation _ => true
+  | _ => false
 
-/-- `c` is at least as tight as `b`, absences included. A new promise is tighter, a lost one is not; an
-absent budget is the empty one. -/
-def Tight (P : Policy) : Option Entry → Option Entry → Prop
-  | none, none => True
-  | some (.promise p'), some (.promise p) => p'.meaning = p.meaning ∧ Min.le P p.min p'.min ∧
-      (p.bound.1 ≤ p'.bound.1 ∧ p.bound.2.1 ≤ p'.bound.2.1 ∧ p.bound.2.2 ≤ p'.bound.2.2) ∧ p'.gen = p.gen
-  | some (.promise _), none => True
-  | some (.budget v'), some (.budget v) => v' ⊆ v
-  | some (.budget v'), none => v' = []
-  | none, some (.budget _) => True
-  | some (.relaxation h'), some (.relaxation h) => h' = h
-  | none, some (.relaxation _) => True
-  | some (.fixed h'), some (.fixed h) => h' = h
-  | some (.tier s'), some (.tier s) => s' ≤ s
+/-- The value `c` of the candidate is at least as tight as the value `b` of the base. -/
+def AtLeast : (c b : Entry) → Prop
+  | .promise c, .promise b => c.meaning = b.meaning ∧ c.domain = b.domain ∧ c.generator = b.generator ∧
+      b.min.le c.min = true ∧ b.bounds.1 ≤ c.bounds.1 ∧ b.bounds.2.1 ≤ c.bounds.2.1 ∧ b.bounds.2.2 ≤ c.bounds.2.2
+  | .floor c, .floor b => b.le c = true
+  | .admits c, .admits b => c.sub b = true
+  | .tasks c, .tasks b => b.sub c = true
+  | .shown c, .shown b => ∀ e ∈ b.records, ∃ e' ∈ c.records, Judge.evLe e e' = true
+  | .seconds c, .seconds b => c ≤ b
+  | .fixed c, .fixed b => c = b
+  | .budget c _, .budget b _ => c.sub b = true
+  | .relaxation c, .relaxation b => c = b
   | _, _ => False
 
-instance (P : Policy) (c b) : Decidable (Tight P c b) := by
-  unfold Tight; split <;> (try unfold Min.le) <;> infer_instance
+/-- The same with entries that may be absent. What relaxes is tighter when it is absent, and everything else is
+tighter when it is present. -/
+def Tight : (c b : Option Entry) → Prop
+  | some c, some b => AtLeast c b
+  | none, some b => b.relaxes = true
+  | some c, none => c.relaxes = false
+  | none, none => True
 
-/-- The four marks, exclusive by construction: two entries each at least as tight as the other are `same`. -/
-def markR (P : Policy) (b c : Option Entry) : Mark :=
-  match decide (Tight P c b), decide (Tight P b c) with
+instance (c b) : Decidable (AtLeast c b) := by unfold AtLeast; split <;> infer_instance
+instance (c b) : Decidable (Tight c b) := by unfold Tight; split <;> infer_instance
+
+/-! ### Marks -/
+
+/-- The mark of a key, from the entry of the base and the entry of the candidate. -/
+def mark (b c : Option Entry) : Mark :=
+  match decide (Tight c b), decide (Tight b c) with
   | true, true => .same
   | true, false => .tighter
   | false, true => .looser
   | false, false => .incomparable
 
-/-- The exact specification of a mark function. -/
-def MarkSpec (P : Policy) (mark : Option Entry → Option Entry → Mark) : Prop := ∀ b c,
-  (mark b c = .same ↔ Tight P c b ∧ Tight P b c) ∧ (mark b c = .tighter ↔ Tight P c b ∧ ¬ Tight P b c) ∧
-  (mark b c = .looser ↔ ¬ Tight P c b ∧ Tight P b c) ∧
-  (mark b c = .incomparable ↔ ¬ Tight P c b ∧ ¬ Tight P b c)
+/-- What a mark function has to be. -/
+def MarkSpec (f : Option Entry → Option Entry → Mark) : Prop := ∀ b c,
+  (f b c = .same ↔ Tight c b ∧ Tight b c) ∧ (f b c = .tighter ↔ Tight c b ∧ ¬ Tight b c) ∧
+  (f b c = .looser ↔ ¬ Tight c b ∧ Tight b c) ∧ (f b c = .incomparable ↔ ¬ Tight c b ∧ ¬ Tight b c)
 
-theorem markR_spec (P) : MarkSpec P (markR P) := by
+/-- **The marks are exactly these four cases.** -/
+theorem mark_spec : MarkSpec mark := by
   intro b c
-  by_cases h1 : Tight P c b <;> by_cases h2 : Tight P b c <;> simp [markR, h1, h2]
+  by_cases h1 : Tight c b <;> by_cases h2 : Tight b c <;> simp [mark, h1, h2]
 
-theorem markSpec_unique {P m m'} (h : MarkSpec P m) (h' : MarkSpec P m') : m = m' := by
+/-- **And one function gives them.** -/
+theorem markSpec_unique {f g} (h : MarkSpec f) (h' : MarkSpec g) : f = g := by
   funext b c
   have h := h b c
   have h' := h' b c
-  by_cases h1 : Tight P c b <;> by_cases h2 : Tight P b c <;> simp_all
+  by_cases h1 : Tight c b <;> by_cases h2 : Tight b c <;> simp_all
 
-def keysR (B C : Man) : List Nat := (B.map (·.1) ++ C.map (·.1)).eraseDups
+theorem atLeast_refl (e : Entry) : AtLeast e e := by
+  cases e <;> simp [AtLeast, Judge.minLe_refl, Judge.FSet.sub_refl]
+  exact fun e he => ⟨e, he, Judge.evLe_refl e⟩
 
-def countWith (ks : List Nat) (mark : Option Entry → Option Entry → Mark) (B C : Man) : Nat :=
-  (ks.filter fun k => (mark (B.at k) (C.at k)).counts).length
+theorem tight_refl (e : Option Entry) : Tight e e := by
+  cases e
+  · trivial
+  · exact atLeast_refl _
 
-/-- The count: over every key of either manifest. -/
-def countR (P : Policy) (B C : Man) : Nat := countWith (keysR B C) (markR P) B C
+/-- **Every absence has a mark**, for an entry of any kind: a new relaxation or budget is looser and one that is gone is
+tighter; for everything else it is the other way round. -/
+theorem delta_total (e : Entry) :
+    mark none (some e) = (if e.relaxes then .looser else .tighter) ∧
+    mark (some e) none = (if e.relaxes then .tighter else .looser) ∧
+    mark (some e) (some e) = .same ∧ mark none none = .same := by
+  refine ⟨?_, ?_, ?_, rfl⟩
+  · cases h : e.relaxes <;> simp [mark, Tight, h]
+  · cases h : e.relaxes <;> simp [mark, Tight, h]
+  · simp [mark, tight_refl]
 
-theorem atR_none {M : Man} {k} (h : k ∉ M.map (·.1)) : M.at k = none := by
+theorem atLeast_trans {a b c : Entry} (h : AtLeast c b) (h' : AtLeast b a) : AtLeast c a := by
+  cases a <;> cases b <;> simp only [AtLeast] at h' <;> cases c <;> simp only [AtLeast] at h ⊢
+  case promise =>
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h'
+    exact ⟨h1.trans g1, h2.trans g2, h3.trans g3, Judge.minLe_trans g4 h4, Nat.le_trans g5 h5, Nat.le_trans g6 h6,
+      Nat.le_trans g7 h7⟩
+  case floor => exact Judge.minLe_trans h' h
+  case admits => exact Judge.FSet.sub_trans h h'
+  case tasks => exact Judge.FSet.sub_trans h' h
+  case shown =>
+    intro e he
+    obtain ⟨e', he', l⟩ := h' e he
+    obtain ⟨e'', he'', l'⟩ := h e' he'
+    exact ⟨e'', he'', Judge.evLe_trans l l'⟩
+  case seconds => exact Nat.le_trans h h'
+  case fixed => exact h.trans h'
+  case budget => exact Judge.FSet.sub_trans h h'
+  case relaxation => exact h.trans h'
+
+/-- Two entries that say the same: they are equal, or they have the same records in another order. -/
+def Same : Option Entry → Option Entry → Prop
+  | some (.shown s), some (.shown t) => ∀ e, e ∈ s.records ↔ e ∈ t.records
+  | b, c => b = c
+
+theorem apart_eq {s : List Judge.Ev} (h : Apart s) {a b} (ha : a ∈ s) (hb : b ∈ s) (l : Judge.evLe a b = true) :
+    a = b := by
+  induction s with
+  | nil => cases ha
+  | cons x s ih =>
+    obtain ⟨hx, hs⟩ := List.pairwise_cons.1 h
+    rcases List.mem_cons.1 ha with ha | ha <;> rcases List.mem_cons.1 hb with hb | hb
+    · exact ha.trans hb.symm
+    · rw [ha, (hx b hb).1] at l; cases l
+    · rw [hb, (hx a ha).2] at l; cases l
+    · exact ih hs ha hb
+
+/-- **The order is partial**: two entries that are each at least as tight as the other say the same. So `same` hides no
+change, and no change is both tighter and looser. -/
+theorem tight_antisymm {b c : Option Entry} (h : Tight c b) (h' : Tight b c) : Same b c := by
+  have half : ∀ {s t : Shown}, AtLeast (.shown t) (.shown s) → AtLeast (.shown s) (.shown t) →
+      ∀ e, e ∈ s.records → e ∈ t.records := by
+    intro s t h h' e he
+    obtain ⟨e', he', l⟩ := h e he
+    obtain ⟨e'', he'', l'⟩ := h' e' he'
+    cases apart_eq s.apart he he'' (Judge.evLe_trans l l')
+    cases Judge.evLe_antisymm l l'
+    exact he'
+  cases b with
+  | none => cases c with
+    | none => rfl
+    | some c => simp only [Tight] at h h'; rw [h] at h'; cases h'
+  | some b => cases c with
+    | none => simp only [Tight] at h h'; rw [h] at h'; cases h'
+    | some c =>
+      simp only [Tight] at h h'
+      cases b <;> cases c <;> simp only [AtLeast] at h h'
+      case promise.promise b c =>
+        obtain ⟨m, d, g, n, x, y, z⟩ := b
+        obtain ⟨m', d', g', n', x', y', z'⟩ := c
+        simp only at h h'
+        obtain ⟨rfl, rfl, rfl, h4, h5, h6, h7⟩ := h
+        obtain ⟨_, _, _, g4, g5, g6, g7⟩ := h'
+        cases Judge.minLe_antisymm h4 g4
+        cases Nat.le_antisymm h5 g5; cases Nat.le_antisymm h6 g6; cases Nat.le_antisymm h7 g7
+        rfl
+      case floor.floor => cases Judge.minLe_antisymm h h'; rfl
+      case admits.admits => cases Judge.FSet.sub_antisymm h h'; rfl
+      case tasks.tasks => cases Judge.FSet.sub_antisymm h h'; rfl
+      case shown.shown s t => exact fun e => ⟨half h h' e, half h' h e⟩
+      case seconds.seconds => cases Nat.le_antisymm h h'; rfl
+      case fixed.fixed => cases h; rfl
+      case budget.budget => cases Judge.FSet.sub_antisymm h h'; rfl
+      case relaxation.relaxation => cases h; rfl
+
+/-! ### What was shown -/
+
+/-- Puts a record into a set of strongest records. -/
+def strongest : List Judge.Ev → List Judge.Ev
+  | [] => []
+  | e :: l =>
+    let s := strongest l
+    if s.any (Judge.evLe e ·) then s else e :: s.filter fun x => !Judge.evLe x e
+
+theorem strongest_apart (l : List Judge.Ev) : Apart (strongest l) := by
+  induction l with
+  | nil => exact .nil
+  | cons e l ih =>
+    simp only [strongest]
+    split
+    · exact ih
+    · rename_i h
+      refine List.pairwise_cons.2 ⟨fun x hx => ?_, List.Pairwise.sublist List.filter_sublist ih⟩
+      obtain ⟨hx, hn⟩ := List.mem_filter.1 hx
+      refine ⟨?_, by simpa using hn⟩
+      cases hl : Judge.evLe e x
+      · rfl
+      · exact absurd (List.any_eq_true.2 ⟨x, hx, hl⟩) h
+
+def Shown.of (l : List Judge.Ev) : Shown := ⟨strongest l, strongest_apart l⟩
+
+/-- **Nothing that was shown is lost in the entry**: it has only records that there were, and for each of those one that
+is at least as strong. -/
+theorem shown_of (l : List Judge.Ev) : (∀ e ∈ (Shown.of l).records, e ∈ l) ∧
+    ∀ e ∈ l, ∃ e' ∈ (Shown.of l).records, Judge.evLe e e' = true := by
+  show (∀ e ∈ strongest l, e ∈ l) ∧ ∀ e ∈ l, ∃ e' ∈ strongest l, Judge.evLe e e' = true
+  induction l with
+  | nil => simp [strongest]
+  | cons x l ih =>
+    obtain ⟨ih1, ih2⟩ := ih
+    simp only [strongest]
+    split
+    · rename_i h
+      obtain ⟨y, hy, l'⟩ := List.any_eq_true.1 h
+      refine ⟨fun e he => List.mem_cons_of_mem _ (ih1 e he), fun e he => ?_⟩
+      rcases List.mem_cons.1 he with rfl | he
+      · exact ⟨y, hy, l'⟩
+      · exact ih2 e he
+    · refine ⟨fun e he => ?_, fun e he => ?_⟩
+      · rcases List.mem_cons.1 he with rfl | he
+        · exact List.mem_cons_self ..
+        · exact List.mem_cons_of_mem _ (ih1 e (List.mem_filter.1 he).1)
+      · rcases List.mem_cons.1 he with rfl | he
+        · exact ⟨e, List.mem_cons_self .., Judge.evLe_refl e⟩
+        · obtain ⟨y, hy, l'⟩ := ih2 e he
+          cases hxy : Judge.evLe y x
+          · exact ⟨y, List.mem_cons_of_mem _ (List.mem_filter.2 ⟨hy, by simp [hxy]⟩), l'⟩
+          · exact ⟨x, List.mem_cons_self .., Judge.evLe_trans l' hxy⟩
+
+/-! ### Manifests and the count -/
+
+/-- A manifest: a finite map from keys to entries. -/
+abbrev Man := List (Key × Entry)
+def Man.at (M : Man) (k : Key) : Option Entry := (M.find? fun e => e.1 == k).map (·.2)
+
+def keysOf (B C : Man) : List Key := (B.map (·.1) ++ C.map (·.1)).eraseDups
+
+/-- The keys that a reader has to look at, over the keys of both manifests. -/
+def countedWith (f : Option Entry → Option Entry → Mark) (B C : Man) : List Key :=
+  (keysOf B C).filter fun k => (f (B.at k) (C.at k)).counts
+
+/-- **The count.** -/
+def counted (B C : Man) : Nat := (countedWith mark B C).length
+
+theorem man_none {M : Man} {k} (h : k ∉ M.map (·.1)) : M.at k = none := by
   unfold Man.at
   rw [List.find?_eq_none.2]
   · rfl
   · intro e he hk; exact h (List.mem_map.2 ⟨e, he, by simpa using hk⟩)
 
-theorem countR_zero_iff {P} {B C : Man} : countR P B C = 0 ↔ ∀ k, Tight P (C.at k) (B.at k) := by
-  have hm : ∀ b c, (markR P b c).counts = false ↔ Tight P c b := by
-    intro b c
-    by_cases h1 : Tight P c b <;> by_cases h2 : Tight P b c <;> simp [markR, h1, h2, Mark.counts]
-  unfold countR countWith
-  rw [List.length_eq_zero_iff, List.filter_eq_nil_iff]
-  constructor
-  · intro h k
-    by_cases hk : k ∈ keysR B C
-    · exact (hm _ _).1 (by simpa using h k hk)
-    · have : k ∉ B.map (·.1) ∧ k ∉ C.map (·.1) := by
-        simpa [keysR, List.mem_eraseDups, not_or] using hk
-      rw [atR_none this.1, atR_none this.2]; trivial
-  · intro h k _; simp [(hm _ _).2 (h k)]
+theorem man_cons {M : Man} {k k' : Key} {e : Entry} :
+    Man.at ((k', e) :: M) k = if k' = k then some e else M.at k := by
+  unfold Man.at
+  rw [List.find?_cons]
+  by_cases h : k' = k
+  · simp [h]
+  · rw [ite_eq_right h, beq_false_of_ne h]
 
-/-- **R1, repaired.** With a count of zero and a green candidate, every promise of the base is owed by the
-candidate with the same meaning, generator and at least the bounds, and it is **met at the base's own
-minimum**: by evidence whose coverage is at least the base minimum's, whose engine base the policy ranks at
-least as high, and whose extra assumptions the base's minimum already listed. It says nothing of how
-strongly the base was in fact shown. `hOb` says what links a manifest to a run: every promise is owed. -/
-theorem r1_repaired {P : Policy} {v} (hs : Verdict.Spec P v) {B C : Man} (h0 : countR P B C = 0)
-    {Ob R X} (hg : v Ob R X = .green) (hOb : ∀ k p, C.at k = some (.promise p) → (k, p.min) ∈ Ob)
-    {k p} (hb : B.at k = some (.promise p)) :
-    ∃ p', C.at k = some (.promise p') ∧ p'.meaning = p.meaning ∧ p'.gen = p.gen ∧
-      (p.bound.1 ≤ p'.bound.1 ∧ p.bound.2.1 ≤ p'.bound.2.1 ∧ p.bound.2.2 ≤ p'.bound.2.2) ∧
-      Verdict.Sat P R k p.min := by
-  have ht := countR_zero_iff.1 h0 k
-  rw [hb] at ht
-  cases hc : C.at k with
-  | none => rw [hc] at ht; exact ht.elim
+theorem mem_countedWith {f} (hf : f none none = .same) {B C : Man} {k} :
+    k ∈ countedWith f B C ↔ (f (B.at k) (C.at k)).counts = true := by
+  simp only [countedWith, List.mem_filter, and_iff_right_iff_imp]
+  intro h
+  by_cases hk : k ∈ keysOf B C
+  · exact hk
+  · have : k ∉ B.map (·.1) ∧ k ∉ C.map (·.1) := by
+      simpa [keysOf, List.mem_eraseDups, not_or] using hk
+    rw [man_none this.1, man_none this.2, hf] at h; cases h
+
+/-- What a count has to be: the length of any list that has each key marked looser or incomparable once, and no other. -/
+def CountSpec (f : Man → Man → Nat) : Prop := ∀ B C (L : List Key), L.Nodup →
+  (∀ k, k ∈ L ↔ mark (B.at k) (C.at k) = .looser ∨ mark (B.at k) (C.at k) = .incomparable) → f B C = L.length
+
+theorem counts_iff {m : Mark} : m.counts = true ↔ m = .looser ∨ m = .incomparable := by cases m <;> simp [Mark.counts]
+
+theorem nodup_eraseDups (l : List Key) : l.eraseDups.Nodup := by
+  have : ∀ n, ∀ l : List Key, l.length ≤ n → l.eraseDups.Nodup := by
+    intro n
+    induction n with
+    | zero => intro l h; cases l <;> simp_all
+    | succ n ih =>
+      intro l h
+      cases l with
+      | nil => simp
+      | cons a l =>
+        rw [List.eraseDups_cons]
+        refine List.nodup_cons.2 ⟨by simp [List.mem_eraseDups], ih _ ?_⟩
+        exact Nat.le_trans (List.length_filter_le _ _) (Nat.le_of_succ_le_succ h)
+  exact this _ l (Nat.le_refl _)
+
+theorem counted_nodup (f) (B C : Man) : (countedWith f B C).Nodup :=
+  List.Nodup.sublist List.filter_sublist (nodup_eraseDups _)
+
+/-- **The count is exact.** -/
+theorem count_spec : CountSpec counted := by
+  intro B C L hL h
+  refine List.Perm.length_eq ((List.perm_ext_iff_of_nodup (counted_nodup mark B C) hL).2 fun k => ?_)
+  rw [mem_countedWith rfl, h, counts_iff]
+
+/-- **And one function gives it.** -/
+theorem countSpec_unique {f g} (h : CountSpec f) (h' : CountSpec g) : f = g := by
+  funext B C
+  have hk := fun k => (mem_countedWith (f := mark) rfl (B := B) (C := C) (k := k)).trans counts_iff
+  rw [h B C _ (counted_nodup mark B C) hk, h' B C _ (counted_nodup mark B C) hk]
+
+theorem not_counts {b c} : (mark b c).counts = false ↔ Tight c b := by
+  by_cases h1 : Tight c b <;> by_cases h2 : Tight b c <;> simp [mark, h1, h2, Mark.counts]
+
+/-- **The count is 0 exactly when every entry is at least as tight.** -/
+theorem counted_zero_iff {B C : Man} : counted B C = 0 ↔ ∀ k, Tight (C.at k) (B.at k) := by
+  rw [counted, List.length_eq_zero_iff, List.eq_nil_iff_forall_not_mem]
+  refine forall_congr' fun k => ?_
+  rw [mem_countedWith rfl, ← not_counts]; simp
+
+theorem counted_pos {B C : Man} {k} (h : ¬ Tight (C.at k) (B.at k)) : 0 < counted B C :=
+  Nat.pos_of_ne_zero fun h0 => h (counted_zero_iff.1 h0 k)
+
+/-- **Without a base the count is the number of relaxations**, budgets among them. -/
+theorem empty_base (C : Man) : counted [] C =
+    ((C.map (·.1)).eraseDups.filter fun k => (C.at k).any Entry.relaxes).length := by
+  unfold counted countedWith keysOf
+  congr 2; funext k
+  show (mark none (C.at k)).counts = _
+  cases C.at k with
+  | none => rfl
+  | some e => rw [(delta_total e).1]; cases h : e.relaxes <;> simp [Mark.counts, h]
+
+/-! ### What a count of zero means -/
+
+/-- What can be compared before qualification: everything but what was shown. -/
+def policy (M : Man) : Man := M.filter fun e => e.1.kind != .shown
+
+theorem policy_at {M : Man} {k : Key} (h : k.kind ≠ .shown) : (policy M).at k = M.at k := by
+  unfold policy Man.at
+  rw [List.find?_filter]
+  congr 1
+  refine congrArg (fun p => List.find? p M) (funext fun e => ?_)
+  by_cases he : e.1 = k
+  · subst he; simp [h]
+  · simp [he]
+
+theorem policy_zero {B C : Man} (h : counted B C = 0) : counted (policy B) (policy C) = 0 := by
+  rw [counted_zero_iff] at h ⊢
+  intro k
+  by_cases hk : k.kind = .shown
+  · have none : ∀ M : Man, (policy M).at k = none := fun M => man_none (by
+      intro hm; obtain ⟨e, he, rfl⟩ := List.mem_map.1 hm
+      have := (List.mem_filter.1 he).2
+      simp [hk] at this)
+    rw [none, none]; trivial
+  · rw [policy_at hk, policy_at hk]; exact h k
+
+/-- **R1a. Promises are kept.** Let the policies be compared with a count of 0, and let the candidate be green. Then each
+promise of the base is a promise of the candidate: the same statement over the same types with the same generator, at a
+minimum and bounds at least as high. And it is satisfied at the minimum of the base. `owed` is what ties a manifest to
+a run: each promise in it is owed there. -/
+theorem r1a {B C : Man} (zero : counted (policy B) (policy C) = 0) {obs J R X}
+    (owed : ∀ c p, C.at ⟨.promise, c⟩ = some (.promise p) → (c, p.min) ∈ obs)
+    (green : Judge.judge obs J R X = .green) {c : Nat} {p : Promise} (was : B.at ⟨.promise, c⟩ = some (.promise p)) :
+    ∃ p', C.at ⟨.promise, c⟩ = some (.promise p') ∧ AtLeast (.promise p') (.promise p) ∧ Judge.Sat R c p.min := by
+  have ht := counted_zero_iff.1 zero ⟨.promise, c⟩
+  rw [policy_at (by simp), policy_at (by simp), was] at ht
+  cases hc : C.at ⟨.promise, c⟩ with
+  | none => rw [hc] at ht; cases ht
   | some e =>
     rw [hc] at ht
-    cases e with
-    | promise p' =>
-      obtain ⟨h1, h2, h3, h4⟩ := ht
-      refine ⟨p', rfl, h1, h4, h3, ?_⟩
-      have hsat := ((hs _ _ _).1 hg).2.2 k p'.min (hOb k p' hc)
-      -- one claim owed alone: V2' carries satisfaction down to the lower minimum
-      have g' : v [(k, p'.min)] R [] = .green :=
-        (hs _ _ _).2 ⟨rfl, by simp, fun c m hm => by
-          simp only [List.mem_singleton, Prod.mk.injEq] at hm; obtain ⟨rfl, rfl⟩ := hm; exact hsat⟩
-      have g : v [(k, p.min)] R [] = .green :=
-        Verdict.V2' hs (by simp) (fun c m hm => by
-          simp only [List.mem_singleton, Prod.mk.injEq] at hm; obtain ⟨rfl, rfl⟩ := hm
-          exact ⟨p'.min, by simp, h2⟩) g'
-      exact ((hs _ _ _).1 g).2.2 k p.min (by simp)
-    | budget => exact ht.elim
-    | relaxation => exact ht.elim
-    | fixed => exact ht.elim
-    | tier => exact ht.elim
+    cases e <;> simp only [Tight] at ht <;> try exact ht.elim
+    rename_i p'
+    refine ⟨p', rfl, ht, ?_⟩
+    obtain ⟨h1, h2⟩ := ((Judge.judge_spec _ _ _ _).1 green).allSatisfied c p'.min (owed c p' hc)
+    refine ⟨h1, ?_⟩
+    have hl : p.min.le p'.min = true := ht.2.2.2.1
+    cases hm : p.min with
+    | waived => exact .inl rfl
+    | structural => exact .inr (.inl rfl)
+    | need k b a =>
+      rw [hm] at hl
+      rcases h2 with h2 | h2 | ⟨r, hr, e, h2⟩
+      · rw [h2] at hl; cases hl
+      · rw [h2] at hl; cases hl
+      · exact .inr (.inr ⟨r, hr, e, Judge.meets_iff.1 (Judge.meets_anti hl (Judge.meets_iff.2 h2))⟩)
 
-/-- No relaxation is new or has other content, and no pin, gate, ranking or objective changed. -/
-theorem r1_repaired_fixed {P : Policy} {B C : Man} (h0 : countR P B C = 0) (k : Nat) :
+/-- **R1a, the policy.** With a count of 0 no strength admits a further base, no default minimum is lower, no task is
+gone, no tier may take longer, no relaxation is new or has other content, no crate may have a further effect, and
+nothing that is compared by its hash has changed. -/
+theorem r1a_policy {B C : Man} (zero : counted (policy B) (policy C) = 0) {k : Key} (hk : k.kind ≠ .shown) :
+    (∀ s, B.at k = some (.admits s) → ∃ s', C.at k = some (.admits s') ∧ s'.sub s = true) ∧
+    (∀ m, B.at k = some (.floor m) → ∃ m', C.at k = some (.floor m') ∧ m.le m' = true) ∧
+    (∀ s, B.at k = some (.tasks s) → ∃ s', C.at k = some (.tasks s') ∧ s.sub s' = true) ∧
+    (∀ n, B.at k = some (.seconds n) → ∃ n', C.at k = some (.seconds n') ∧ n' ≤ n) ∧
+    (∀ h, B.at k = some (.fixed h) → C.at k = some (.fixed h)) ∧
     (∀ h, C.at k = some (.relaxation h) → B.at k = some (.relaxation h)) ∧
-    (∀ h, B.at k = some (.fixed h) → C.at k = some (.fixed h)) := by
-  have ht := countR_zero_iff.1 h0 k
+    (∀ s h, C.at k = some (.budget s h) → ∃ s' h', B.at k = some (.budget s' h') ∧ s.sub s' = true) := by
+  have ht := counted_zero_iff.1 zero k
+  rw [policy_at hk, policy_at hk] at ht
+  generalize B.at k = b at ht
+  generalize C.at k = c at ht
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  case refine_6 =>
+    rintro h rfl
+    cases b with
+    | none => cases ht
+    | some b => cases b <;> simp_all [Tight, AtLeast]
+  case refine_7 =>
+    rintro s h rfl
+    cases b with
+    | none => cases ht
+    | some b => cases b <;> simp_all [Tight, AtLeast]
+  all_goals
+    rintro x rfl
+    cases c with
+    | none => cases ht
+    | some c => cases c <;> simp_all [Tight, AtLeast]
+
+/-- **R1b. What was shown does not fall.** With a count of 0 over everything, each record shown for the base has one of
+the candidate's run that is at least as strong: it covers every point, by the same base, under no further assumption.
+`run` is what ties the entry to the run: its records are records of the run about the claim. -/
+theorem r1b_shown {B C : Man} (zero : counted B C = 0) {R : List Judge.Record}
+    (run : ∀ c s, C.at ⟨.shown, c⟩ = some (.shown s) → ∀ e ∈ s.records, ∃ r ∈ R, r.job.claim = c ∧ r.ev = e)
+    {c : Nat} {s : Shown} (was : B.at ⟨.shown, c⟩ = some (.shown s)) :
+    ∀ e ∈ s.records, ∃ r ∈ R, r.job.claim = c ∧ Judge.evLe e r.ev = true := by
+  intro e he
+  have ht := counted_zero_iff.1 zero ⟨.shown, c⟩
+  rw [was] at ht
+  cases hc : C.at ⟨.shown, c⟩ with
+  | none => rw [hc] at ht; cases ht
+  | some x =>
+    rw [hc] at ht
+    cases x <;> simp only [Tight] at ht <;> try exact ht.elim
+    rename_i t
+    obtain ⟨e', he', l⟩ := ht e he
+    obtain ⟨r, hr, h1, h2⟩ := run c t hc e' he'
+    exact ⟨r, hr, h1, h2 ▸ l⟩
+
+/-- The kind that the key of an entry has to name. -/
+def Entry.Fits : Entry → Kind → Prop
+  | .promise _, k => k = .promise
+  | .floor _, k => k = .floor
+  | .admits _, k => k = .admits
+  | .tasks _, k => k = .tasks
+  | .shown _, k => k = .shown
+  | .seconds _, k => k = .seconds
+  | .fixed _, k => k = .pin ∨ k = .gate ∨ k = .objective ∨ k = .rest
+  | .budget _ _, k => k = .budget
+  | .relaxation _, k => k = .relaxation
+
+/-- Each entry stands under a key of its kind. -/
+def Man.Keyed (M : Man) : Prop := ∀ k e, M.at k = some e → e.Fits k.kind
+
+theorem fits_relaxes {a b : Entry} {k} (ha : a.Fits k) (hb : b.Fits k) : a.relaxes = b.relaxes := by
+  cases a <;> cases b <;> simp_all [Entry.Fits, Entry.relaxes]
+
+theorem atLeast_relaxes {a b : Entry} (h : AtLeast a b) : a.relaxes = b.relaxes := by
+  cases a <;> cases b <;> simp_all [AtLeast, Entry.relaxes]
+
+/-- **R2. A count of 0 passes along a line of commits.** With R1a and R1b: along commits that are each green and each
+have a count of 0 against the one before, no promise is lost and nothing that was shown gets weaker. -/
+theorem r2 {A B C : Man} (ha : A.Keyed) (hc : C.Keyed) (h1 : counted A B = 0) (h2 : counted B C = 0) :
+    counted A C = 0 := by
+  rw [counted_zero_iff] at *
+  intro k
+  have h1 := h1 k
+  have h2 := h2 k
+  have ha := ha k
+  have hc := hc k
+  generalize A.at k = a at *
+  generalize B.at k = b at *
+  generalize C.at k = c at *
+  cases a with
+  | none => cases b with
+    | none => exact h2
+    | some b => cases c with
+      | none => trivial
+      | some c => exact (atLeast_relaxes h2).trans h1
+  | some a => cases b with
+    | none => cases c with
+      | none => exact h1
+      | some c =>
+        have e := fits_relaxes (ha a rfl) (hc c rfl)
+        simp only [Tight] at h1 h2
+        rw [e, h2] at h1; cases h1
+    | some b => cases c with
+      | none => exact (atLeast_relaxes h1).symm.trans h2
+      | some c => exact atLeast_trans h2 h1
+
+/-! ### Nothing is outside -/
+
+/-- What a commit says to tauten: the entries of the kinds that have an order, and everything else that the policy or
+the cone of a claim holds. -/
+structure Written where
+  ordered : Man
+  others : List (Nat × Nat)
+
+/-- Everything else is one entry, compared by its hash. -/
+def Written.manifest (hash : List (Nat × Nat) → Nat) (w : Written) : Man :=
+  (⟨.rest, 0⟩, .fixed (hash w.others)) :: w.ordered
+
+/-- **A change in anything that has no kind of its own is counted**, if the hash tells the two apart. So no list of what
+can make green easier has to be complete. -/
+theorem rest_counts {hash : List (Nat × Nat) → Nat} {b c : Written}
+    (noCollision : hash b.others = hash c.others → b.others = c.others) (changed : b.others ≠ c.others) :
+    mark ((b.manifest hash).at ⟨.rest, 0⟩) ((c.manifest hash).at ⟨.rest, 0⟩) = .incomparable ∧
+      0 < counted (b.manifest hash) (c.manifest hash) := by
+  have hb : (b.manifest hash).at ⟨.rest, 0⟩ = some (.fixed (hash b.others)) := by simp [Written.manifest, Man.at]
+  have hc : (c.manifest hash).at ⟨.rest, 0⟩ = some (.fixed (hash c.others)) := by simp [Written.manifest, Man.at]
+  have h : ¬ hash b.others = hash c.others := fun h => changed (noCollision h)
+  have h' : ¬ hash c.others = hash b.others := fun e => h e.symm
+  refine ⟨?_, counted_pos (k := ⟨.rest, 0⟩) ?_⟩
+  · rw [hb, hc]; simp [mark, Tight, AtLeast, h, h']
+  · rw [hb, hc]; exact h'
+
+/-! ### Two versions of tauten -/
+
+/-- A tool reads a tree and derives its manifest, or cannot read it. -/
+abbrev Reader := Nat → Option Man
+
+/-- The comparison across two versions. Both tools derive the manifest of the candidate. If one cannot, or if they
+differ in more than pins, there is no number, and the result says "incomparable". -/
+def across (old new : Reader) (B : Man) (tree : Nat) : Option Nat :=
+  match old tree, new tree with
+  | some o, some n =>
+    if (keysOf o n).all fun k => k.kind == .pin || o.at k == n.at k then some (counted B n) else none
+  | _, _ => none
+
+/-- **A change of a pin is counted, and hides nothing.** If there is a number, the old tool could read the candidate, and
+every mark that is not about a pin is the mark that the old tool gives. If a pin of the base is another one now, the
+number is not 0. If a tool cannot read the candidate, there is no number. -/
+theorem pin_change_alone {old new : Reader} {B : Man} {tree : Nat} :
+    (∀ n, across old new B tree = some n → ∃ o c, old tree = some o ∧ new tree = some c ∧ n = counted B c ∧
+      (∀ k, k.kind ≠ .pin → mark (B.at k) (c.at k) = mark (B.at k) (o.at k)) ∧
+      ∀ k p p', B.at k = some (.fixed p) → c.at k = some (.fixed p') → p ≠ p' → 0 < n) ∧
+    (old tree = none ∨ new tree = none → across old new B tree = none) := by
   constructor
-  · intro h hc; rw [hc] at ht
-    cases hb : B.at k with
-    | none => rw [hb] at ht; exact ht.elim
-    | some e => rw [hb] at ht; cases e <;> simp_all [Tight]
-  · intro h hb; rw [hb] at ht
-    cases hc : C.at k with
-    | none => rw [hc] at ht; exact ht.elim
-    | some e => rw [hc] at ht; cases e <;> simp_all [Tight]
+  · intro n h
+    unfold across at h
+    split at h
+    · rename_i o c ho hc
+      split at h
+      · rename_i hall
+        cases h
+        refine ⟨o, c, by assumption, by assumption, rfl, fun k hk => ?_, fun k p p' hp hp' hne => ?_⟩
+        · by_cases hm : k ∈ keysOf o c
+          · have := List.all_eq_true.1 hall k hm
+            simp only [Bool.or_eq_true, beq_iff_eq, hk, false_or] at this
+            rw [this]
+          · have : k ∉ o.map (·.1) ∧ k ∉ c.map (·.1) := by
+              simpa [keysOf, List.mem_eraseDups, not_or] using hm
+            rw [man_none this.1, man_none this.2]
+        · refine counted_pos (k := k) ?_
+          rw [hp, hp']; exact fun h => hne h.symm
+      · cases h
+    · cases h
+  · rintro (h | h) <;> unfold across <;> rw [h]
+    split <;> simp_all
+
+/-! ### Entries that are easy to get wrong -/
+
+/-- What a claim is derived into: its promise, and a relaxation when its minimum is below the default of its kind. -/
+def declared (default : Min) (c : Nat) (p : Promise) : Man :=
+  (⟨.promise, c⟩, .promise p) :: if default.le p.min then [] else [(⟨.relaxation, c⟩, .relaxation 1)]
+
+/-- **Countermodel: a new claim at a minimum of its own.** Only the promise is an entry. The default is "for all inputs,
+by the verifier"; the author adds a function and asks for nothing but that its law exists. A new promise is tighter, so
+the count is 0. -/
+theorem new_claim_below_default : let low : Promise := ⟨1, 1, 1, .structural, (0, 0, 0)⟩
+    counted [] [(⟨.promise, 1⟩, .promise low)] = 0 ∧
+      (Min.need .all Judge.Strength.verified.admits (.of [])).le low.min = false := by decide
+
+/-- **A minimum below the default is counted**, for a claim that is new as for one that is old. -/
+theorem below_default_counts {default : Min} {c : Nat} {p : Promise} {B C : Man}
+    (new : B.at ⟨.relaxation, c⟩ = none) (low : default.le p.min = false) :
+    0 < counted B (declared default c p ++ C) := by
+  refine counted_pos (k := ⟨.relaxation, c⟩) ?_
+  rw [new]
+  simp [declared, low, Man.at, Tight, Entry.relaxes]
+
+/-- What an entry would hold that keeps points and base and leaves the assumptions out. -/
+def withoutAssumptions : Judge.Ev → Option (Judge.Cov × Base)
+  | .held k b _ => some (k, b)
+  | .refuted _ => none
+
+/-- **Countermodel: an entry for what was shown, without the assumptions.** The verifier showed a law for all inputs; now
+it shows it under a further assumption. The short entries are equal, so nothing is marked. -/
+theorem assumption_hidden : let b : Judge.Ev := .held .all Base.verifier (.of [])
+    let c : Judge.Ev := .held .all Base.verifier (.of [7])
+    withoutAssumptions b = withoutAssumptions c ∧
+      mark (some (.shown (.of [b]))) (some (.shown (.of [c]))) = .looser := by decide
+
+/-- Two records where neither is stronger are both kept, and losing one of them is looser. A single "best" record would
+lose the other without a mark. -/
+theorem both_records_kept : let sampled : Judge.Ev := .held (.of [1, 2] (by simp)) Base.sampler (.of [])
+    let proof : Judge.Ev := .held .all Base.kernel (.of [7])
+    (Shown.of [sampled, proof]).records = [sampled, proof] ∧
+      mark (some (.shown (.of [sampled, proof]))) (some (.shown (.of [proof]))) = .looser := by decide
+
+/-- **Countermodel: draws that depend on the body of the function.** The seed is made from the whole input of the engine,
+the body of the function included. A repaired body then gives other draws, and what was shown is neither stronger nor
+weaker: each ordinary change of a sampled function is counted. -/
+theorem seed_from_the_body : ∃ draw : Nat → Nat → Nat, ∀ n,
+    mark (some (.shown (.of [.held (Judge.sampled (draw 0) n) Base.sampler (.of [])])))
+      (some (.shown (.of [.held (Judge.sampled (draw 1) n) Base.sampler (.of [])]))) = .incomparable := by
+  refine ⟨fun body _ => body, fun n => ?_⟩
+  have no : ∀ a b : Nat, a ≠ b →
+      Judge.covLe (Judge.sampled (fun _ => a) n) (Judge.sampled (fun _ => b) n) = false := by
+    intro a b hab
+    rw [Bool.eq_false_iff, Ne, Judge.covLe_iff]
+    intro h
+    obtain ⟨_, _, e⟩ := Judge.sampled_has.1 (h a (Judge.sampled_has.2 ⟨0, by omega, rfl⟩))
+    exact hab e.symm
+  simp [mark, Tight, AtLeast, Shown.of, strongest, Judge.evLe, no 0 1 (by decide), no 1 0 (by decide)]
+
+/-- **Draws that depend on the claim and not on the function are kept**: then the same number of them, or more, is at
+least as tight whatever happened to the body. -/
+theorem same_draws_kept {draw : Nat → Nat} {n n' : Nat} (h : n ≤ n') (b : Base) (a : FSet) :
+    Tight (some (.shown (.of [.held (Judge.sampled draw n') b a])))
+      (some (.shown (.of [.held (Judge.sampled draw n) b a]))) := by
+  simp [Tight, AtLeast, Shown.of, strongest, Judge.evLe, Judge.sampled_more h, Judge.FSet.sub_refl]
+
+/-! ### The worked example -/
+
+namespace Example
+/-- Entries: the law of `free_slot` (claim 1) and of `alloc_slot` (claim 2), the pin of the verifier, the rest. -/
+def owed : Min := .need .all Judge.Strength.verified.admits (.of [])
+def before : Man := [(⟨.promise, 1⟩, .promise ⟨10, 1, 1, owed, (0, 0, 0)⟩), (⟨.pin, 1⟩, .fixed 5), (⟨.rest, 0⟩, .fixed 9)]
+/-- The law of `free_slot` is rewritten, one outcome of it is called impossible, `alloc_slot` gets a law. -/
+def after : Man := [(⟨.promise, 1⟩, .promise ⟨11, 1, 1, owed, (0, 0, 0)⟩), (⟨.relaxation, 1⟩, .relaxation 3),
+  (⟨.promise, 2⟩, .promise ⟨12, 1, 1, owed, (0, 0, 0)⟩), (⟨.pin, 1⟩, .fixed 5), (⟨.rest, 0⟩, .fixed 9)]
+end Example
+
+open Example in
+/-- **The worked example**: a changed law is incomparable, a new relaxation is looser, a new law is tighter, and the rest
+is the same. The count is 2. -/
+theorem worked_example_counts_two :
+    (keysOf before after).map (fun k => (k, mark (before.at k) (after.at k))) =
+      [(⟨.promise, 1⟩, .incomparable), (⟨.pin, 1⟩, .same), (⟨.rest, 0⟩, .same), (⟨.relaxation, 1⟩, .looser),
+        (⟨.promise, 2⟩, .tighter)] ∧ counted before after = 2 := by decide
+
+/-- **A change of content is counted once**: of the statement or what it refers to, of a type, of the generator, of a
+relaxation. -/
+theorem changed_content_is_counted :
+    let p (m d g : Nat) : Man := [(⟨.promise, 1⟩, .promise ⟨m, d, g, Example.owed, (0, 0, 0)⟩)]
+    counted (p 1 1 1) (p 2 1 1) = 1 ∧ counted (p 1 1 1) (p 1 2 1) = 1 ∧ counted (p 1 1 1) (p 1 1 2) = 1 ∧
+    counted [(⟨.relaxation, 1⟩, .relaxation 1)] [(⟨.relaxation, 1⟩, .relaxation 2)] = 1 ∧
+    counted (p 1 1 1) (p 1 1 1) = 0 := by decide
 
 /-! ### Wrong comparers -/
 
 abbrev Cmp := Man → Man → Nat
-/-- The exact specification of the count. -/
-def CountSpec (P : Policy) (f : Cmp) : Prop := ∀ B C, f B C = countR P B C
-
-abbrev P := labelPolicy
 /-- replace the marks -/
-def cmpWith (mark : Option Entry → Option Entry → Mark) : Cmp := fun B C => countWith (keysR B C) mark B C
+def cmpWith (f : Option Entry → Option Entry → Mark) : Cmp := fun B C => (countedWith f B C).length
 
 def cNone : Cmp := fun _ _ => 0
-def cAll : Cmp := fun B C => (keysR B C).length
-def cLooserOnly : Cmp := cmpWith fun b c => if markR P b c = .looser then .looser else .same
-def cIncomparableOnly : Cmp := cmpWith fun b c => if markR P b c = .incomparable then .incomparable else .same
+def cAll : Cmp := fun B C => (keysOf B C).length
+def cLooserOnly : Cmp := cmpWith fun b c => if mark b c = .looser then .looser else .same
+def cIncomparableOnly : Cmp := cmpWith fun b c => if mark b c = .incomparable then .incomparable else .same
 /-- walks the candidate's keys: an entry that disappeared is not seen -/
-def cDropsAbsent : Cmp := fun B C => countWith (C.map (·.1)) (markR P) B C
+def cDropsAbsent : Cmp := fun B C => ((C.map (·.1)).filter fun k => (mark (B.at k) (C.at k)).counts).length
 /-- walks the base's keys: a new relaxation is not seen -/
-def cMissesNew : Cmp := fun B C => countWith (B.map (·.1)) (markR P) B C
-def cReversed : Cmp := fun B C => countR P C B
+def cMissesNew : Cmp := fun B C => ((B.map (·.1)).filter fun k => (mark (B.at k) (C.at k)).counts).length
+def cReversed : Cmp := fun B C => counted C B
 /-- an absence on either side is not a change -/
-def cAbsentIsSame : Cmp := cmpWith fun b c => if b.isNone || c.isNone then .same else markR P b c
+def cAbsentIsSame : Cmp := cmpWith fun b c => if b.isNone || c.isNone then .same else mark b c
 /-- a changed statement is taken for a better one -/
-def cChangedIsTighter : Cmp := cmpWith fun b c => if markR P b c = .incomparable then .tighter else markR P b c
+def cChangedIsTighter : Cmp := cmpWith fun b c => if mark b c = .incomparable then .tighter else mark b c
 /-- 0 or 1 -/
-def cCapped : Cmp := fun B C => min 1 (countR P B C)
-/-- presence only, as the page does for relaxations -/
-def cPresence : Cmp := cmpWith fun b c => if b.isSome == c.isSome then .same else markR P b c
+def cCapped : Cmp := fun B C => min 1 (counted B C)
+/-- presence only -/
+def cPresence : Cmp := cmpWith fun b c => if b.isSome == c.isSome then .same else mark b c
 /-- compares the lengths of the two manifests -/
 def cTotal : Cmp := fun B C => B.length - C.length
+/-- every change is called incomparable, a tighter one too -/
+def cAllIncomparable : Cmp := cmpWith fun b c => if b = c then .same else .incomparable
+/-- does not look at what was shown -/
+def cShownIgnored : Cmp := fun B C => counted (policy B) (policy C)
+/-- looks whether the records shown are as many -/
+def cShownByNumber : Cmp := cmpWith fun b c => match b, c with
+  | some (.shown s), some (.shown t) => if s.records.length ≤ t.records.length then .same else .looser
+  | b, c => mark b c
+/-- does not look at the rest -/
+def cRestIgnored : Cmp := fun B C => counted (B.filter (·.1.kind != .rest)) (C.filter (·.1.kind != .rest))
 
-abbrev p1 : Entry := .promise ⟨7, .held .all ⟨2, []⟩, (3, 2, 8), 0⟩
-abbrev p2 : Entry := .promise ⟨8, .held .all ⟨2, []⟩, (3, 2, 8), 0⟩
-abbrev pLow : Entry := .promise ⟨7, .held (.sampled 10 0) ⟨0, []⟩, (3, 2, 8), 0⟩
-
+/-- **Each wrong comparer gives a wrong number somewhere.** -/
 theorem wrong_comparers_rejected :
     ∀ f ∈ [cNone, cAll, cLooserOnly, cIncomparableOnly, cDropsAbsent, cMissesNew, cReversed, cAbsentIsSame,
-      cChangedIsTighter, cCapped, cPresence, cTotal], ¬ CountSpec P f := by
-  have no : ∀ {f : Cmp} (B C : Man), f B C ≠ countR P B C → ¬ CountSpec P f := fun B C h hs => h (hs B C)
+      cChangedIsTighter, cCapped, cPresence, cTotal, cAllIncomparable, cShownIgnored, cShownByNumber, cRestIgnored],
+      ¬ CountSpec f := by
+  have no : ∀ {f : Cmp} (B C : Man), f B C ≠ counted B C → ¬ CountSpec f := fun B C h hs =>
+    h (by rw [countSpec_unique hs count_spec])
+  let law (meaning : Nat) (m : Min) : Key × Entry := (⟨.promise, 0⟩, .promise ⟨meaning, 0, 0, m, (0, 0, 0)⟩)
+  let other : Key × Entry := (⟨.promise, 1⟩, .promise ⟨1, 0, 0, .structural, (0, 0, 0)⟩)
+  let relax (content : Nat) : Key × Entry := (⟨.relaxation, 0⟩, .relaxation content)
+  let shown (a : List Nat) : Key × Entry := (⟨.shown, 0⟩, .shown (.of [.held .all Base.verifier (.of a)]))
   intro f hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact no [(0, p1)] [] (by decide)
-  · exact no [(0, p1)] [(0, p1)] (by decide)
-  · exact no [(0, p1)] [(0, p2)] (by decide)
-  · exact no [(0, p1)] [(0, pLow)] (by decide)
-  · exact no [(0, p1)] [] (by decide)
-  · exact no [] [(0, .relaxation 1)] (by decide)
-  · exact no [] [(0, .relaxation 1)] (by decide)
-  · exact no [] [(0, .relaxation 1)] (by decide)
-  · exact no [(0, p1)] [(0, p2)] (by decide)
-  · exact no [(0, p1), (1, p1)] [] (by decide)
-  · exact no [(0, .relaxation 1)] [(0, .relaxation 2)] (by decide)
-  · exact no [(0, p1)] [(0, p2)] (by decide)
-
-/-- The proposal catches the countermodels 1 to 3: each changed content is an incomparable entry. -/
-theorem changed_content_is_counted :
-    countR P [(0, .relaxation 1)] [(0, .relaxation 2)] = 1 ∧ countR P [(0, p1)] [(0, p2)] = 1 ∧
-    countR P [(0, .promise ⟨7, .stated, (3, 2, 8), 0⟩)] [(0, .promise ⟨7, .stated, (3, 2, 8), 1⟩)] = 1 ∧
-    countR P [] [(0, p1)] = 0 := by decide
+  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact no [law 1 Example.owed] [] (by decide)
+  · exact no [law 1 Example.owed] [law 1 Example.owed] (by decide)
+  · exact no [law 1 Example.owed] [law 2 Example.owed] (by decide)
+  · exact no [law 1 Example.owed] [law 1 .structural] (by decide)
+  · exact no [law 1 Example.owed] [] (by decide)
+  · exact no [] [relax 1] (by decide)
+  · exact no [] [relax 1] (by decide)
+  · exact no [] [relax 1] (by decide)
+  · exact no [law 1 Example.owed] [law 2 Example.owed] (by decide)
+  · exact no [law 1 Example.owed, other] [] (by decide)
+  · exact no [relax 1] [relax 2] (by decide)
+  · exact no [law 1 Example.owed] [law 2 Example.owed] (by decide)
+  · exact no [] [law 1 Example.owed] (by decide)
+  · exact no [shown []] [shown [7]] (by decide)
+  · exact no [shown []] [shown [7]] (by decide)
+  · exact no [(⟨.rest, 0⟩, .fixed 1)] [(⟨.rest, 0⟩, .fixed 2)] (by decide)
 
 end Spec3.Ratchet

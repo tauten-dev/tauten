@@ -26,10 +26,10 @@ theorem q1_false_as_written : ∃ (m : Nat → Claim → Ev Asms),
 /-- **What Q1 does not say**: green at tier d does not give green at tier a of the same tree, because each
 tier has its own valid records (tier d trusts the server's cache, tier a the working copy's) and its own
 errors. Here the working copy has no record. -/
-theorem tiers_with_their_own_records : ∃ (m : Nat → Claim → Min) (valid : Nat → List (Rec Trust)),
-    (∀ t t' c, t ≤ t' → Min.le labelPolicy (m t c) (m t' c)) ∧
-    verdictR labelPolicy [(0, m 1 0)] (valid 1) [] = .green ∧
-    verdictR labelPolicy [(0, m 0 0)] (valid 0) [] = .red :=
+theorem tiers_with_their_own_records : ∃ (m : Nat → Claim → Evidence) (valid : Nat → List (Rec Trust)),
+    (∀ t t' c, t ≤ t' → atLeast labelPolicy (m t c) (m t' c) = true) ∧
+    verdict (atLeast labelPolicy) [(0, m 1 0)] (valid 1) [] = .green ∧
+    verdict (atLeast labelPolicy) [(0, m 0 0)] (valid 0) [] = .red :=
   ⟨fun _ _ => .stated, fun t => if t = 0 then [] else [(0, .stated)],
     fun _ _ _ _ => atLeast_refl _ _, by decide, by decide⟩
 
