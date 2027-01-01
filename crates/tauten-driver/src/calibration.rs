@@ -469,6 +469,31 @@ mod tests {
         );
     }
 
+    /// Two shards with the same number of claims, and two summaries of the first.
+    #[test]
+    fn a_summary_belongs_to_the_shard_it_names() {
+        let shards =
+            "CALIBRATE_SHARD 0/2 total=4 selected=2\nCALIBRATE_SHARD 1/2 total=4 selected=2\n";
+        let summary =
+            |k| format!("CALIBRATE_SUMMARY claims=2 perturbations=2 failures=0 shard={k}/2\n");
+        accepts(&(shards.to_owned() + &summary(0) + &summary(1)));
+        refuses(
+            &(shards.to_owned() + &summary(0) + &summary(0)),
+            &["a summary of a shard", "shard 1/2 started, and no"],
+        );
+    }
+
+    /// An empty shard excuses its own summary and not that of another audit.
+    #[test]
+    fn an_empty_audit_next_to_shards_is_refused() {
+        let zero = "CALIBRATE_SUMMARY claims=0 perturbations=0 failures=0\n";
+        for shard in [shard, old_shard] {
+            refuses(&(shard(0, 2) + &shard(1, 2) + zero), &["zero claims"]);
+            let with_empty: String = (0..6).map(|k| shard(k, 6)).collect();
+            refuses(&(with_empty + zero), &["zero claims"]);
+        }
+    }
+
     #[test]
     fn a_shard_has_to_calibrate_what_it_selected() {
         let fewer = |line: String| line.replace("claims=3 pert", "claims=1 pert");
