@@ -182,7 +182,10 @@ Pinned by `gap_effects_reached_without_a_direct_call_are_not_followed`:
 
 `TAU-U004` does not see arithmetic that overflows or divides by zero, library functions
 that panic, or a panicking function passed by name. It leaves out `assert!` and the
-inside of macros on purpose ([list](../docs/RULES.md#what-tau-u004-covers)). Pinned by
+inside of macros ([list](../docs/RULES.md#what-tau-u004-covers)); the owner decided on
+2027-01-01 that `assert!` ([#345](https://github.com/tauten-dev/tauten/issues/345)) and
+macros of the same crate ([#346](https://github.com/tauten-dev/tauten/issues/346)) are to be
+reported. Pinned by
 `gap_arithmetic_and_library_panics_are_not_found` and
 `asserts_and_the_inside_of_macros_are_not_reported` in
 `crates/tauten-driver/tests/panic_lowerings.rs`.
@@ -199,8 +202,11 @@ theorem here covers it, and none of tauten's own proofs use it. It maps every
 unsigned integer to `Nat` and every signed one to `Int`, so wrapping and
 overflow are absent, and `a - b` on unsigned values gives `0` in Lean where
 Rust panics or wraps. A theorem about its output is a theorem about a model of
-the Rust code, not about the compiled program
-([#308](https://github.com/tauten-dev/tauten/issues/308)).
+the Rust code, not about the compiled program. The owner decided on 2027-01-01 that the
+command stays as a modelling aid whose output is labelled "model"; the label is not
+printed yet ([#308](https://github.com/tauten-dev/tauten/issues/308)). Retiring the
+command is the direction, to be decided after
+[#300](https://github.com/tauten-dev/tauten/issues/300).
 
 ## Wiring Audit (`#133`)
 

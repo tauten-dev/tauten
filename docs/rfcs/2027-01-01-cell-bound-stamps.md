@@ -1,8 +1,8 @@
 ---
 rfc: "2027-01-01-cell-bound-stamps"
 title: "A stamp is accepted only by the cell that issued it"
-status: draft
-implementation: in-progress
+status: accepted
+implementation: complete
 authors:
   - planner
 created: 2027-01-01
@@ -11,8 +11,7 @@ issue: "https://github.com/tauten-dev/tauten/issues/273"
 milestone: "1 · Bedrock: a green result means something"
 supersedes: []
 superseded_by: []
-blocked_on:
-  - "Owner acceptance of draft RFC"
+blocked_on: []
 ---
 
 # RFC: A stamp is accepted only by the cell that issued it
@@ -178,29 +177,48 @@ One change to `tauten` and `tauten-pool-kernel`, in the next release.
 
 ## Unresolved questions
 
-1. **Owner question: is a clone another cell?**
-   *Recommendation (not a decision; the owner decides):* yes. Copies that can diverge
-   must not share stamps, and the error is visible where a wrong commit is not.
-   *Strongest point against:* a program that keeps `cell.clone()` as a backup and puts
-   it back finds its earlier stamps refused, although nothing changed.
-2. **Owner question: should the error say which of the two reasons applies?**
-   `StaleStamp` has two public fields, and a caller can tell a foreign stamp only if
-   the revisions are equal.
-   *Recommendation (not a decision; the owner decides):* leave it until 3.0. A new
-   field or an enum breaks code that builds or matches the struct, as one adopter's
-   test does.
-   *Strongest point against:* a foreign stamp at another revision is reported as
-   stale, which sends the reader to the wrong bug.
-3. **Owner question: should every change end the identity
-   ([#335](https://github.com/tauten-dev/tauten/issues/335))?** The implementation does.
-   It covers a state that is put back, rebuilt or swapped, a `mutate` or `commit` that
-   unwinds, and the last revision.
-   *Recommendation (not a decision; the owner decides):* yes. It is a wrong pass in
-   the same function, the fix is one line in one place, and it refuses only stamps that
-   the documentation already called stale.
-   *Strongest point against:* the revision no longer decides anything that the identity
-   does not, so the cell carries two mechanisms where one would do.
+None. The owner answered them on 1 January 2027; the questions and answers are in the
+[decision log](#decision-log).
 
 ## Decision log
 
 - **2027-01-01:** drafted with the implementation.
+- **2027-01-01: accepted by the owner**, who was given the questions below with their
+  recommendations and answered in two messages:
+
+> love all the tauten recommendations
+
+> everything else as recommended, you are unblocked from my side, well done <3
+
+  `main` already does all three (#324), so nothing is left to implement.
+
+### The questions and the owner's answers
+
+1. **Owner question: is a clone another cell?**
+   *Recommendation, as put to the owner:* yes. Copies that can diverge
+   must not share stamps, and the error is visible where a wrong commit is not.
+   *Strongest point against:* a program that keeps `cell.clone()` as a backup and puts
+   it back finds its earlier stamps refused, although nothing changed.
+   **Answer (owner, 2027-01-01):** as recommended. A clone is another cell.
+2. **Owner question: should the error say which of the two reasons applies?**
+   `StaleStamp` has two public fields, and a caller can tell a foreign stamp only if
+   the revisions are equal.
+   *Recommendation, as put to the owner:* leave it until 3.0. A new
+   field or an enum breaks code that builds or matches the struct, as one adopter's
+   test does.
+   *Strongest point against:* a foreign stamp at another revision is reported as
+   stale, which sends the reader to the wrong bug.
+   **Answer (owner, 2027-01-01):** as recommended. The error does not say which reason applies, until a
+   later major version. The next release is a major version too
+   ([#349](https://github.com/tauten-dev/tauten/issues/349)); this change is not
+   one of its conditions.
+3. **Owner question: should every change end the identity
+   ([#335](https://github.com/tauten-dev/tauten/issues/335))?** The implementation does.
+   It covers a state that is put back, rebuilt or swapped, a `mutate` or `commit` that
+   unwinds, and the last revision.
+   *Recommendation, as put to the owner:* yes. It is a wrong pass in
+   the same function, the fix is one line in one place, and it refuses only stamps that
+   the documentation already called stale.
+   *Strongest point against:* the revision no longer decides anything that the identity
+   does not, so the cell carries two mechanisms where one would do.
+   **Answer (owner, 2027-01-01):** as recommended. Every change ends the identity.

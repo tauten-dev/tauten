@@ -1,19 +1,17 @@
 ---
 rfc: "2027-01-01-referee-reads-models-through-alloys-parser"
 title: "The Alloy referee reads models through Alloy's own parser"
-status: draft
-implementation: in-progress
+status: accepted
+implementation: partial
 authors:
   - planner
 created: 2027-01-01
 updated: 2027-01-01
 issue: "https://github.com/tauten-dev/tauten/issues/296"
-milestone: "v3.0-M3: Mechanical Alloy 6 <-> Rust Synchronization"
+milestone: "4 · World model and Alloy tooling"
 supersedes: []
 superseded_by: []
-blocked_on:
-  - "Owner acceptance of this draft"
-  - "Owner decisions: the unresolved questions, each with a recommendation"
+blocked_on: []
 ---
 
 # RFC: The Alloy referee reads models through Alloy's own parser
@@ -803,7 +801,7 @@ changes.
   rewrite shows as a failed tree check, which stops the run: a refusal, not
   a wrong number.
 - **The reader must be compiled once on every machine that runs the
-  referee.** See unresolved questions 1 and 7.
+  referee.** See questions 1 and 7 in the decision log.
 - **Licences and distribution.** Alloy's manifest and distribution state
   MIT; the repository's `LICENSE` file carries an Apache-2.0 text under a
   note that the code is currently MIT. The JAR bundles third-party code
@@ -827,52 +825,8 @@ changes.
 
 ## Unresolved questions
 
-For the owner:
-
-1. **A JDK on machines that run the referee,** or route B (no JDK, a
-   third-party Python package, the packaged JVM loaded in process)?
-   *Recommendation (not a decision; the owner decides):* neither. The
-   program runs on the runtime bundled with Alloy, and compiling it once
-   needs a JDK only for that moment (question 7). This keeps the referee
-   free of third-party packages and asks nobody to install a JDK.
-2. **Refuse without the JVM side,** as proposed, or keep the tokenizer as a
-   labelled fallback for a period?
-   *Recommendation (not a decision; the owner decides):* refuse. Since
-   question 1 needs no JDK, a machine that can solve a model can also read
-   it, and a fallback would keep 940 lines for no one.
-3. **An unlisted Alloy JAR** is refused unless `--unpinned-alloy` is given.
-   Or is recording its hash enough?
-   *Recommendation (not a decision; the owner decides):* refuse. Four members
-   are reached by reflection, and only the pin with its tests says that they
-   still mean the same. A recorded hash is read after the numbers were used.
-4. **Step 5 makes the inventory finer** in three constructs and so changes
-   some clause ids. Accept that with the swap, or hold the old boundaries
-   there for one release?
-   *Recommendation (not a decision; the owner decides):* accept it. It
-   concerned 7 of 2,799 clauses on 49 models. An allow file that could now
-   cover another clause is refused, so nothing moves in silence.
-5. **Which blind spots to open after the swap, and are locally opened
-   modules part of the model under test?**
-   *Recommendation (not a decision; the owner decides):* yes, they are part
-   of it: a fact in an opened file supports the asserts as much as one in
-   the root file, and moving a fact there should not hide it. Order: opened
-   modules, then both branches of `=> … else`, then facts of signatures in
-   the semantic test, then overloads. Leave macros, `fun` bodies and
-   operands of `or` until a model needs them.
-6. **Milestone.** This issue sits with #283 to #286. If those are dropped,
-   it needs another home.
-   *Recommendation (not a decision; the owner decides):* detach it from them
-   now. Nothing here waits for them, and the work is done without them.
-7. **How does a user without a JDK get the compiled reader?** Found while
-   implementing step 2: only the compiler is missing. The choices are to
-   compile once in a JDK container pinned by digest, on an explicit
-   command; to publish the classes with each release, with a checksum and
-   the JAR hash they were built for; to commit them; or to require a JDK.
-   *Recommendation (not a decision; the owner decides):* the container
-   command, which is what step 2 implements (`reader.py build --docker`),
-   with `$ALS_TREE_CLASSES` for classes built elsewhere. It adds no artefact
-   that must be trusted. Publish classes only if users without both a JDK
-   and Docker turn up.
+For the owner: none. The seven questions were answered on 1 January 2027 and are in the
+[decision log](#decision-log).
 
 For the implementer, to settle in step 2: whether the committed inventory
 files are enough or full tree files are needed for more models; the exact
@@ -888,3 +842,68 @@ wording of the serving protocol.
   empty brackets in the extent rule; the reason `old-spelling`; version
   `"4"`; more compared in the tree check; refused caches and allow files.
   Recommendations written beside each open question. Status unchanged.
+- **2027-01-01: accepted by the owner**, who was given the questions below with their
+  recommendations and answered in two messages:
+
+> love all the tauten recommendations
+
+> everything else as recommended, you are unblocked from my side, well done <3
+
+  Steps 1 to 5 are on `main` (#314 to #317, #320). Step 6, the blind spots, is open
+  (#325 to #330), so `implementation` is `partial`.
+
+### The questions and the owner's answers
+
+1. **A JDK on machines that run the referee,** or route B (no JDK, a
+   third-party Python package, the packaged JVM loaded in process)?
+   *Recommendation, as put to the owner:* neither. The
+   program runs on the runtime bundled with Alloy, and compiling it once
+   needs a JDK only for that moment (question 7). This keeps the referee
+   free of third-party packages and asks nobody to install a JDK.
+   **Answer (owner, 2027-01-01):** as recommended. It runs on the Java bundled with Alloy.
+2. **Refuse without the JVM side,** as proposed, or keep the tokenizer as a
+   labelled fallback for a period?
+   *Recommendation, as put to the owner:* refuse. Since
+   question 1 needs no JDK, a machine that can solve a model can also read
+   it, and a fallback would keep 940 lines for no one.
+   **Answer (owner, 2027-01-01):** as recommended. No tokenizer fallback.
+3. **An unlisted Alloy JAR** is refused unless `--unpinned-alloy` is given.
+   Or is recording its hash enough?
+   *Recommendation, as put to the owner:* refuse. Four members
+   are reached by reflection, and only the pin with its tests says that they
+   still mean the same. A recorded hash is read after the numbers were used.
+   **Answer (owner, 2027-01-01):** as recommended. Refused without the flag.
+4. **Step 5 makes the inventory finer** in three constructs and so changes
+   some clause ids. Accept that with the swap, or hold the old boundaries
+   there for one release?
+   *Recommendation, as put to the owner:* accept it. It
+   concerned 7 of 2,799 clauses on 49 models. An allow file that could now
+   cover another clause is refused, so nothing moves in silence.
+   **Answer (owner, 2027-01-01):** as recommended. The finer inventory is accepted.
+5. **Which blind spots to open after the swap, and are locally opened
+   modules part of the model under test?**
+   *Recommendation, as put to the owner:* yes, they are part
+   of it: a fact in an opened file supports the asserts as much as one in
+   the root file, and moving a fact there should not hide it. Order: opened
+   modules, then both branches of `=> … else`, then facts of signatures in
+   the semantic test, then overloads. Leave macros, `fun` bodies and
+   operands of `or` until a model needs them.
+   **Answer (owner, 2027-01-01):** as recommended. Opened modules are part of the model, and
+   that blind spot comes first: [#325](https://github.com/tauten-dev/tauten/issues/325).
+6. **Milestone.** This issue sits with #283 to #286. If those are dropped,
+   it needs another home.
+   *Recommendation, as put to the owner:* detach it from them
+   now. Nothing here waits for them, and the work is done without them.
+   **Answer (owner, 2027-01-01):** as recommended. It is detached from #283 to #286 and waits for none
+   of them. The `milestone` above is the current one and still lists those issues too.
+7. **How does a user without a JDK get the compiled reader?** Found while
+   implementing step 2: only the compiler is missing. The choices are to
+   compile once in a JDK container pinned by digest, on an explicit
+   command; to publish the classes with each release, with a checksum and
+   the JAR hash they were built for; to commit them; or to require a JDK.
+   *Recommendation, as put to the owner:* the container
+   command, which is what step 2 implements (`reader.py build --docker`),
+   with `$ALS_TREE_CLASSES` for classes built elsewhere. It adds no artefact
+   that must be trusted. Publish classes only if users without both a JDK
+   and Docker turn up.
+   **Answer (owner, 2027-01-01):** as recommended. The container command compiles the reader.

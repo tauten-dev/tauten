@@ -17,7 +17,9 @@ edited by hand, together with `rules.toml`; generating it is
 Where two labels are given, a finding judged against a ratchet file carries
 `proved-under-assumptions` and any other carries `compiler-mir`. `TAU-M002`
 and `TAU-M004` findings about the configuration itself carry `compiler-mir`.
-`TAU-E002` is printed without a label.
+`TAU-E002` is printed without a label. `TAU-E001` and `TAU-M002` are to carry
+`compiler-mir` until #300 lands (owner, 2027-01-01; not implemented yet,
+[#348](https://github.com/tauten-dev/tauten/issues/348)).
 
 **Tested** says how the rule firing is tested: *end to end* (a test compiles a
 fixture crate and expects the finding), *unit tests only* (over facts built by
@@ -66,12 +68,14 @@ that are not reported.
 | `panic!`, `unreachable!`, `todo!`, `unimplemented!` | `deny_panics` |
 | `.unwrap()`, `.unwrap_err()`; `.expect()`, `.expect_err()` unless `allow_expect` is set | `deny_panics` |
 | `x[i]` on a slice, an array, a `Vec`, a map or any other type with `Index`, also through references and `Deref` | `deny_indexing` |
-| `x[a..b]`, `x[a..]`, `x[..b]`, `x[..]` on a slice, an array, a `Vec` or a `str` | `deny_indexing` |
+| `x[a..b]`, `x[a..]`, `x[..b]` on a slice, an array, a `Vec` or a `str` | `deny_indexing` |
+| `x[..]` on the same types, which cannot panic | `deny_indexing`, for now; accepted to be dropped ([#347](https://github.com/tauten-dev/tauten/issues/347)) |
 | `a[0]`, `a[LAST]` or `a[const { LAST - 1 }]` on an array: an index that is a literal, a named constant or a `const` block, and in bounds | not reported: cannot panic |
 | Any other index into an array, also if the compiler could compute it: `a[1 + 1]`, `a[LAST - 1]`, `a[Color::Green as usize]`, `let i = 0; a[i]` | `deny_indexing` |
 | The initializer of a `const` or `static`, `const { .. }` | not reported: a panic there is a compile error |
-| `assert!`, `assert_eq!`, `assert_ne!`, `debug_assert!` | not reported, on purpose |
-| Anything inside a macro other than the four panic macros, the crate's own macros included. Arguments of a macro are reported | not reported, on purpose |
+| `assert!`, `assert_eq!`, `assert_ne!` | not reported yet; accepted for `deny_panics` ([#345](https://github.com/tauten-dev/tauten/issues/345)) |
+| `debug_assert!` | not reported, on purpose |
+| Anything inside a macro other than the four panic macros, the crate's own macros included. Arguments of a macro are reported | not reported; accepted for the crate's own macros ([#346](https://github.com/tauten-dev/tauten/issues/346)) |
 | `a + b`, `-a`, `a << b` (overflow); `a / b`, `a % b` (zero) | **not seen** |
 | Library functions that panic, such as `split_at`, `copy_from_slice` or `RefCell::borrow_mut` | **not seen** |
 | A panicking function passed by name, such as `.map(Option::unwrap)` | **not seen** |
@@ -95,7 +99,8 @@ Two settings of a profile still count, because they change the program:
   is not checked.
 - `panic = "abort"`: nothing unwinds then, so `TAU-U003` has nothing to report.
 
-If these differ between your profiles, run `check` for each.
+If these differ between your profiles, run `check` for each. `check` neither refuses an
+optimised profile nor warns about one (owner, 2027-01-01).
 
 ## When there is no verdict
 
@@ -142,6 +147,15 @@ Targets that Cargo leaves out by itself are not an error. `note: not analysed: â
 names a target whose `required-features` are off and a member that has neither a
 library nor a binary. Tests, examples and benchmarks are analysed only with
 `--all-targets`.
+
+### In CI, extract afresh
+
+A CI job starts without tauten's target directory (`target/tauten-v2` by default). It
+neither restores it from a cache nor keeps it in a volume (owner, 2027-01-01). Cargo decides
+by file times whether a build script or a path dependency outside the workspace has changed,
+so an old directory can give an old result
+([what is outside the run](../proofs/TRUST.md#what-is-outside-the-run)). Nothing enforces
+this: a job that breaks the rule is green.
 
 ## When `proofs` refuses
 

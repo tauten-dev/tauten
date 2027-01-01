@@ -1,8 +1,8 @@
 ---
 rfc: "2027-01-01-structural-item-identity"
 title: "Structural item identity and unresolved references as errors"
-status: draft
-implementation: in-progress
+status: accepted
+implementation: partial
 authors:
   - claude
 created: 2027-01-01
@@ -11,8 +11,7 @@ issue: "https://github.com/tauten-dev/tauten/issues/298"
 milestone: "Bedrock: a green result means something"
 supersedes: []
 superseded_by: []
-blocked_on:
-  - "Owner acceptance of draft RFC"
+blocked_on: []
 ---
 
 # RFC: Structural item identity and unresolved references as errors
@@ -70,6 +69,17 @@ error[TAU-I001]: crate `app` refers to `store::checksum` of workspace crate `sto
 - A type is a tauten capability because tauten defines it, not because its name
   ends in `ReadDir`. Same-named types of a project are no longer charged, and
   tauten's own are recognised through any re-export.
+
+### Amendment of 1 January 2027 (accepted, not yet implemented)
+
+*Superseded:* `TAU-M002` counts a use through a re-export against the crate that defines
+the item. `main` does this until [#344](https://github.com/tauten-dev/tauten/issues/344) is done.
+
+*Replaced by:* `TAU-M002` counts a use through a public re-export against the crate that
+re-exports the item, which is the crate the source names. With `strict_reexports = true`
+under `[modules]` (default `false`) it counts against the defining crate. Effects, protocol
+obligations and persistence follow the definition in both cases. What the facts must
+record and which fixture is needed is in the [decision log](#decision-log).
 
 ## Proof obligations
 
@@ -216,12 +226,35 @@ permitted workspace crate since 2.11.1
 
 ## Unresolved questions
 
-### Owner: does use through a re-export count as depending on the defining crate?
+None. The owner answered them on 1 January 2027; the questions and answers are in the
+[decision log](#decision-log).
 
-The code on this branch implements the strict reading: yes, `TAU-M002` counts the
+## Decision log
+
+- 2027-01-01: drafted with the implementation and its measurements.
+- 2027-01-01: recorded the project lead's recommendation on re-exports, which differs
+  from the implementation. Undecided.
+- 2027-01-01: an independent verification found that membership by name and facts of
+  earlier runs gave false `TAU-I001`. Both fixed; its cases and the limits it showed are
+  in the tests.
+- **2027-01-01: accepted by the owner**, who was given the questions below with their
+  recommendations and answered in two messages:
+
+> love all the tauten recommendations
+
+> everything else as recommended, you are unblocked from my side, well done <3
+
+  The design as drafted is on `main` (#313). The answer on re-exports differs from it, so
+  `implementation` is `partial`.
+
+### The questions and the owner's answers
+
+#### Owner: does use through a re-export count as depending on the defining crate?
+
+The code as drafted implements the strict reading: yes, `TAU-M002` counts the
 use against the crate that defines the item.
 
-#### Recommendation (not a decision; the owner decides)
+##### Recommendation, as put to the owner
 
 Effects, protocol obligations and persistence always follow the definition,
 whatever path names it. That is the soundness fix and is not in question.
@@ -246,7 +279,7 @@ One precedent for the recommendation: `external_deps` already accepts an externa
 re-exported by a permitted workspace crate
 ([#272](https://github.com/tauten-dev/tauten/issues/272)).
 
-If the owner takes the recommendation:
+What the recommendation means for the code:
 
 - **Switch:** `strict_reexports` under `[modules]`, default `false`; `true` keeps
   what this branch does. The name is a proposal.
@@ -257,16 +290,14 @@ If the owner takes the recommendation:
   is needed: no `TAU-M002` by default, one with the switch on.
 - **Adopters:** tympan's 16 findings should disappear by default; re-measure.
 
-### Other questions
+**Answer (owner, 2027-01-01):** as recommended: the re-exporting crate by default, and
+`strict_reexports` for the strict reading. **Not implemented**; `main` has the strict
+reading: [#344](https://github.com/tauten-dev/tauten/issues/344).
+
+#### Other questions
 
 - **Owner:** does a new error that can turn a green project red need a major
   version (question 4 in #310)?
 
-## Decision log
-
-- 2027-01-01: drafted with the implementation and its measurements.
-- 2027-01-01: recorded the project lead's recommendation on re-exports, which differs
-  from the implementation. Undecided.
-- 2027-01-01: an independent verification found that membership by name and facts of
-  earlier runs gave false `TAU-I001`. Both fixed; its cases and the limits it showed are
-  in the tests.
+  **Answer (owner, 2027-01-01):** yes. The next release is a major version and its notes
+  name `TAU-I001`: [#349](https://github.com/tauten-dev/tauten/issues/349).
