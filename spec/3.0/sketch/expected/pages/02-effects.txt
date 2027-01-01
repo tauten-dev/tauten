@@ -1,0 +1,4 @@
+02-effects:1                     as printed: 2 errors, first: line 5 free function without a body
+                                 filled in:  compiles
+02-effects:2                     toml: parses
+02-effects:3                     toml: parses

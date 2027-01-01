@@ -1,0 +1,10 @@
+03-constructs:1                  as printed: 36 errors, first: line 5 expected identifier, found `..`: expected identifier
+                                 filled in:  7 errors
+                                   [E0425]: cannot find type `Brand` in this scope: not found in this scope
+                                   [E0425]: cannot find type `BrandedVec` in this scope: not found in this scope
+                                   [E0425]: cannot find type `Brand` in this scope: not found in this scope
+                                   [E0425]: cannot find type `Id` in this scope: not found in this scope
+                                   [E0425]: cannot find type `Pool` in this scope
+                                   [E0425]: cannot find type `Handle` in this scope: not found in this scope
+                                   [E0425]: cannot find type `Handle` in this scope: not found in this scope
+03-constructs:2                  as printed: compiles
