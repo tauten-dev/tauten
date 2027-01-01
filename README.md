@@ -47,7 +47,7 @@ no configuration ([what it refuses](docs/RULES.md#when-there-is-no-verdict)).
 | `crates/tauten-driver` | `tauten-driver` (`rustc_driver` MIR extractor + `pure_lean` emitter), compiled Rust `split_lean`, and `cargo-tauten` / `tauten-v2` CLI |
 | `crates/tauten-macros` | Sovel-DSL `#[refined(expr[, serde])]`, static-only `#[requires]`/`#[ensures]`, `#[derive(Marked)]`, `#[derive(Conform)]` |
 | `crates/tauten` | Narrow unforgeable capabilities (`cap`, `#![forbid(unsafe_code)]`), `Pool<T>` over the Lean-proved slot kernel, `Brand<'id>`, `Stamped`/`StateCell`, `Machine`/`Conform`, `durable`, `testing` |
-| `crates/xtask` | Compiled Rust gate & repo checks (no Python under `scripts/`; the Alloy referee in `tools/`, `docs/basis/check_basis.py` and the measurement scripts under `docs/` are Python and not part of the gate) |
+| `crates/xtask` | Compiled Rust gate & repo checks (no Python under `scripts/` or wherever a verdict of `check` is decided; it is allowed under `tools/` for measurement that is never labelled proved, with its tests in CI, as for the Alloy referee. `docs/basis/check_basis.py` and the measurement scripts under `docs/` are Python too and not part of the gate) |
 | `lean/tauten-machine` | Standalone Lean 4 Lake package (`TautenMachine.{Machine,Assumption,Alloc,Total,Calibrate}`) |
 | `proofs/` | Charon/Aeneas extractions, Lean 4 proofs (22 theorems, standard 3 axioms only), and offline `proofs/gate.sh` |
 

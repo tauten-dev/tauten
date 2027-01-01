@@ -74,7 +74,8 @@ is in [TRUST.md](../proofs/TRUST.md#what-is-outside-the-run). In practice:
 - **Old file times:** Cargo decides everything else by time: whether to run a build
   script again, and whether a path dependency outside the workspace has changed. If a
   cache or a second checkout brings in such a file with an older date, `check` uses
-  the old result. In CI, start without `target/tauten-v2`.
+  the old result. **In CI, always start without `target/tauten-v2`:** do not restore it
+  from a cache or keep it in a volume ([the rule](RULES.md#in-ci-extract-afresh)).
 - **Several commands in one job:** run `cargo tauten check` first and pass
   `--no-extract` to the others. They refuse the facts of another checkout, and those of
   a crate whose own source files changed in between. They do not notice a changed build

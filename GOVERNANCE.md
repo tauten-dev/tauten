@@ -9,12 +9,11 @@ writfold's).
 ## Who does what
 
 - **The owner** accepts or declines issues, accepts or rejects
-  [RFCs](docs/rfcs/README.md), and sets milestones. Agents may cut releases
-  under the standing approval in [AGENTS.md](AGENTS.md).
+  [RFCs](docs/rfcs/README.md), and sets milestones. What a release needs is in
+  [AGENTS.md](AGENTS.md#releases-and-pushing).
 - **Agents** (coding sessions working for the owner) may file issues, draft
   RFCs, implement accepted work, run the gates, push gated work to `main`,
-  close the issues their commits resolve, and tag and publish releases
-  whose commit passed the local gates. Planning agents explore and
+  close the issues their commits resolve, and prepare releases. Planning agents explore and
   write draft RFCs only. An agent never accepts its own RFC.
 - **Contributors** open issues. A pull request needs an `accepted` issue or
   RFC behind it, unless it is a trivial fix ([CONTRIBUTING.md](CONTRIBUTING.md)).

@@ -62,11 +62,25 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
 ## Releases and pushing
 
 - Push gated work to `main` regularly.
-- Agents cut releases without asking (owner, 2026-12-04): when a milestone or
-  change set is done, prepare the release on `main` and tag it once the local
-  gates pass on that exact commit: `docker compose run --rm gate` and
-  `docker compose run --rm proofs`. Do not wait
-  for GitHub CI (owner, 2026-12-05). The release run still runs its own gate
+- **A release needs, on the exact commit, a green run of the project's own Buildbot
+  CI, and an independent check, by someone other than the author, of every change
+  that alters a verdict** (owner, 2027-01-01). GitHub CI is not the gate. Once
+  [#309](https://github.com/tauten-dev/tauten/issues/309) exists, a release
+  also needs a soak with its rehearsal against the adopters. The owner accepted this
+  as recommended in [#310](https://github.com/tauten-dev/tauten/issues/310)
+  (decision 2), with one amendment: "for CI though can we have it our local
+  buildkit / buildbot CI not github CI? because the later is just broken now
+  honestly (like github is slow and broken for us)".
+- **Until tauten is enrolled in that CI
+  ([#343](https://github.com/tauten-dev/tauten/issues/343)), there is no release.**
+  Green local gates or a green GitHub run do not stand in for it.
+- This replaces the rules of 2026-12-04 (agents cut releases without asking) and
+  2026-12-05 (do not wait for GitHub CI). Whether an agent may tag without asking
+  once the conditions hold was not put to the owner again, so ask. The next release
+  is a major version and waits for the owner's word in any case
+  ([#349](https://github.com/tauten-dev/tauten/issues/349)).
+- Before pushing, the local gates are `docker compose run --rm gate` and
+  `docker compose run --rm proofs`. The release run on GitHub still runs its own gate
   and proofs before it publishes the GitHub release and the container images;
   it does not publish to crates.io. Adopters can install from the tag
   straight away (`cargo install --locked --git … --tag vX cargo-tauten`).
