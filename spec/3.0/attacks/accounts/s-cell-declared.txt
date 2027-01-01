@@ -1,0 +1,4 @@
+query   closed:Level:new
+answer  not closed: not frozen
+        make: Level::new: struct expression
+        flags reachable by part: {cell}; with the standard collections read by their fields: {cell}

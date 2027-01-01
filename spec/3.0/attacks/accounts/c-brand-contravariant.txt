@@ -1,0 +1,4 @@
+query   brand:BrandedVec+Brand+Id+with_brand:new,push
+answer  closed
+        make: BrandedVec::new: struct expression
+        flags reachable by part: {fnptr,param}; with the standard collections read by their fields: {fnptr,param,rawptr}

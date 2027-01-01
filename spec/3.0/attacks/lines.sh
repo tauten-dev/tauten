@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Does each line of the fragment matter? Asks the probe to turn every line round that a program of e4, i or l asks, one at
+# Does each line of the fragment matter? Asks the probe to turn every line round that a program of e4, i, l or s asks, one at
 # a time and without building anything again, and compares what follows with the last columns of the lists:
 #   tried by PROGRAM                turned round alone, the line changes the new answer about the program
 #   shadowed by LINES in PROGRAM    alone it does not; with these other lines loosened it does
@@ -22,11 +22,11 @@ work=$(mktemp -d "$here/target/runs/lines-XXXXXX")
 mkdir "$work/fragment"
 (cd probe && nice -n 10 cargo build --locked --offline)
 programs=()
-for p in corpus/{e4,i,l}-*; do programs+=(-p "${p#corpus/}"); done
+for p in corpus/{e4,i,l,s}-*; do programs+=(-p "${p#corpus/}"); done
 
 ask() { # the folder with the lists, the folder for what the programs say
   mkdir "$2"
-  find corpus/{e4,i,l}-* -name '*.rs' -exec touch {} + # the probe answers while it compiles
+  find corpus/{e4,i,l,s}-* -name '*.rs' -exec touch {} + # the probe answers while it compiles
   if ! ATTACKS_LINES=1 ATTACKS_FRAGMENT=$1 ATTACKS_RULES=new ATTACKS_TABLES=$here/attacks.d ATTACKS_CATALOG=$here/catalog.tsv \
     PROBE_OUT=$2 RUSTC_WORKSPACE_WRAPPER=$here/probe/target/debug/probe \
     nice -n 10 cargo check "${programs[@]}" --locked --offline --target-dir target/probe >"$work/log" 2>&1; then

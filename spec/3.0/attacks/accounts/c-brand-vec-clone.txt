@@ -1,4 +1,4 @@
-query   closed:BrandedVec:new,push
+query   brand:BrandedVec+Brand+Id+with_brand:new,push
 answer  closed
         make: <BrandedVec<'b, X> as std::clone::Clone>::clone: struct expression (standard derive)
         make: BrandedVec::new: struct expression

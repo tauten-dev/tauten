@@ -1,0 +1,17 @@
+query   closed:Port:new,number_mut
+answer  closed
+        make: Port::new: struct expression
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at corpus/c-loan-returned/src/main.rs:9:1: 9:10>::number_mut(_1: &mut Port) -> &mut u16 {
+    let mut _0: &mut u16;
+    let mut _2: &mut u16;
+    let mut _3: &mut u16;
+
+    bb0: {
+        _3 = &mut ((*_1).0: u16);
+        _2 = &mut (*_3);
+        _0 = &mut (*_2);
+        return;
+    }
+}

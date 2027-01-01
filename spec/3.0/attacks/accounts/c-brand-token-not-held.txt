@@ -1,0 +1,51 @@
+query   brand:BrandedVec+Brand+Id+with_brand:new,push,pair
+answer  closed
+        make: BrandedVec::pair: struct expression
+        flags reachable by part: {fnptr,param}; with the standard collections read by their fields: {fnptr,param,rawptr}
+
+fn <impl at corpus/c-brand-token-not-held/src/main.rs:19:1: 19:30>::pair(_1: Brand<'_>) -> (BrandedVec<'_, X>, BrandedVec<'_, X>) {
+    let mut _0: (BrandedVec<'_, X>, BrandedVec<'_, X>);
+    let _2: std::vec::Vec<X>;
+    let _3: std::vec::Vec<X>;
+    let mut _4: [std::vec::Vec<X>; 2];
+    let mut _5: std::vec::Vec<X>;
+    let mut _6: std::vec::Vec<X>;
+    let mut _7: BrandedVec<'_, X>;
+    let mut _8: std::vec::Vec<X>;
+    let mut _9: std::marker::PhantomData<fn(&()) -> &()>;
+    let mut _10: BrandedVec<'_, X>;
+    let mut _11: std::vec::Vec<X>;
+    let mut _12: std::marker::PhantomData<fn(&()) -> &()>;
+    scope 1 {
+    }
+
+    bb0: {
+        _5 = std::vec::Vec::<X>::new() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _6 = std::vec::Vec::<X>::new() -> [return: bb2, unwind: bb3];
+    }
+
+    bb2: {
+        _4 = [move _5, move _6];
+        _2 = move _4[0 of 2];
+        _3 = move _4[1 of 2];
+        _8 = move _2;
+        _9 = copy (_1.0: std::marker::PhantomData<fn(&()) -> &()>);
+        _7 = BrandedVec::<'_, X> { items: move _8, _brand: move _9 };
+        _11 = move _3;
+        _12 = copy (_1.0: std::marker::PhantomData<fn(&()) -> &()>);
+        _10 = BrandedVec::<'_, X> { items: move _11, _brand: move _12 };
+        _0 = (move _7, move _10);
+        return;
+    }
+
+    bb3 (cleanup): {
+        drop(_5) -> [return: bb4, unwind terminate(cleanup)];
+    }
+
+    bb4 (cleanup): {
+        resume;
+    }
+}

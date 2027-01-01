@@ -1,4 +1,4 @@
-query   effect:f
+query   fragment:f
 answer  {panic,unknown}
         eff(f) = {panic,unknown}
           panic: assert(Overflow) in f

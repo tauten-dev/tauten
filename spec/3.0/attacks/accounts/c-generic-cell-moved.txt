@@ -1,0 +1,4 @@
+query   closed:Ordered:new
+answer  closed
+        make: Ordered::new: struct expression
+        flags reachable by part: {param}; with the standard collections read by their fields: {param}

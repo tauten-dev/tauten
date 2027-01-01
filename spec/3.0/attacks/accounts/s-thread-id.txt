@@ -1,4 +1,4 @@
-query   effect:f
+query   fragment:f
 answer  {panic,unknown}
         eff(f) = {panic,unknown}
           panic: a call that does not return in std::alloc::Layout::from_size_alignment_unchecked::precondition_check

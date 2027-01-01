@@ -1,0 +1,21 @@
+query   closed:UserPort:try_new
+answer  not closed: made outside
+        make: UserPort: struct expression  <- outside Intro and Ops
+        make: UserPort::try_new: struct expression
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn ports() -> [UserPort; 1] {
+    let mut _0: [UserPort; 1];
+    let mut _1: [u16; 1];
+
+    bb0: {
+        _1 = [const 80_u16];
+        _0 = std::array::<impl [u16; 1]>::map::<fn(u16) -> UserPort {UserPort}, UserPort>(move _1, UserPort) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

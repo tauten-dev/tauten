@@ -1,6 +1,8 @@
 //! Page 3, Rule B. Family `b`.
 //!
-//! `old` is the rules of commit `7f12dd5`, frozen. `new` starts as `old`; whoever repairs a rule changes `new` only.
+//! `old` is the rules of commit `7f12dd5`, frozen. `new` is in [`enters`].
+mod enters;
+
 use super::{Answer, Query, Rules, signature};
 use crate::types::{is_collection, path};
 use rustc_hir::def::DefKind;
@@ -15,7 +17,7 @@ pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answe
 }
 
 fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
-    old(tcx, q)
+    (q.rule == "boundary").then(|| enters::named(tcx, q.listed.contains(&"published")))
 }
 
 fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {

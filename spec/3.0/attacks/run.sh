@@ -145,6 +145,7 @@ if ! unlisted "$work/tmp/constructs.tsv" "${lists[1]}" | grep -q '^< BinOp::Offs
 fi
 ./purity.sh || red=1
 ./lines.sh || red=1
+./conditions.sh || red=1
 
 if [[ $bless == yes ]]; then
   [[ ! -d $work/accounts/old ]] || cp "$work"/accounts/old/* accounts/

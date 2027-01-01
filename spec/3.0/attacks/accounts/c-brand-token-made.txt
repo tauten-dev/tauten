@@ -1,0 +1,15 @@
+query   brand:BrandedVec+Brand+Id+with_brand:new,push
+answer  closed
+        make: BrandedVec::new: struct expression
+        flags reachable by part: {fnptr,param}; with the standard collections read by their fields: {fnptr,param,rawptr}
+
+fn again(_1: &BrandedVec<'_, X>) -> Brand<'_> {
+    let mut _0: Brand<'_>;
+    let mut _2: std::marker::PhantomData<fn(&()) -> &()>;
+
+    bb0: {
+        _2 = std::marker::PhantomData::<fn(&()) -> &()>;
+        _0 = Brand::<'_>(move _2);
+        return;
+    }
+}

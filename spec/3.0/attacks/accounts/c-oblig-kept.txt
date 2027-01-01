@@ -1,0 +1,67 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: std::vec::Vec::push_mut: Tx, unwind  <- outside the finishers
+        drop: one: Tx, unwind  <- outside the finishers
+
+fn finish(_1: &mut std::option::Option<Tx>) -> () {
+    let mut _0: ();
+    let mut _2: bool;
+    let mut _3: &std::option::Option<Tx>;
+    let mut _4: std::option::Option<Tx>;
+    let mut _5: &mut std::option::Option<Tx>;
+    let mut _6: isize;
+    let _7: Tx;
+    let _8: ();
+    let mut _9: Tx;
+
+    bb0: {
+        _3 = &(*_1);
+        _2 = std::option::Option::<Tx>::is_some(move _3) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        switchInt(move _2) -> [0: bb7, otherwise: bb2];
+    }
+
+    bb2: {
+        _5 = &mut (*_1);
+        _4 = std::option::Option::<Tx>::take(move _5) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        _6 = discriminant(_4);
+        switchInt(move _6) -> [1: bb4, otherwise: bb6];
+    }
+
+    bb4: {
+        _7 = move ((_4 as Some).0: Tx);
+        _9 = move _7;
+        _8 = Tx::abandon(move _9) -> [return: bb5, unwind: bb10];
+    }
+
+    bb5: {
+        _0 = const ();
+        goto -> bb9;
+    }
+
+    bb6: {
+        goto -> bb8;
+    }
+
+    bb7: {
+        goto -> bb8;
+    }
+
+    bb8: {
+        _0 = const ();
+        goto -> bb9;
+    }
+
+    bb9: {
+        return;
+    }
+
+    bb10 (cleanup): {
+        resume;
+    }
+}

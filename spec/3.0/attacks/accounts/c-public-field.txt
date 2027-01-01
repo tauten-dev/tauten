@@ -1,0 +1,4 @@
+query   closed:Port:new
+answer  closed
+        make: Port::new: struct expression
+        flags reachable by part: {}; with the standard collections read by their fields: {}

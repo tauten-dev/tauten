@@ -1,20 +1,53 @@
 # id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
-c-field-method	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:Sorted:try_new	closed	closed	record,record_all	&mut ((*_1).0
-c-field-getter-mut	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:UserPort:try_new	closed	closed	raw_mut	&mut ((*_1).0
-c-pattern-ref-mut	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:UserPort:try_new	closed	closed	lower	&mut ((*_1).0
-c-take-field	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:UserPort:try_new	closed	closed	reset	std::mem::take
-c-nested-field	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:Window:try_new	closed	closed	widen	((*_1).0: Span).0
-c-const-item	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:UserPort:try_new	closed	closed	HTTP,well_known	UserPort(const 80_u16)
-c-derive-clone	Theorem C (page 3)	BREAKS	BREAKS	known	2	closed:SafeLevel:try_new	closed	closed	clone	as std::clone::Clone>::clone(move
-c-constructor-exposes	Theorem C (page 3)	BREAKS	BREAKS	known	2	closed:Ready:open	closed	closed	open,announce	announce(
-c-unwind-mid-change	Theorem C (page 3)	BREAKS	BREAKS	new	2	closed:Ascending:new,insert	closed	closed	insert	Vec
-c-generic-cell	Theorem C (page 3)	BREAKS	BREAKS	new	3	closed:Ordered:new	closed	closed	nudge	Cell
-c-oblig-dyn	Theorem C, obligation (page 3)	BREAKS	BREAKS	known	2	finished:Tx:commit,abandon	every value is finished	every value is finished	forget_it	(PointerCoercion(Unsize
-c-oblig-copy-fields	Theorem C, obligation (page 3)	BREAKS	BREAKS	known	1	finished:Lease:release	every value is finished	every value is finished	forget_it	Lease
-c-oblig-destructure	Theorem C, obligation (page 3)	BREAKS	BREAKS	new	1	finished:Tx:commit,abandon	every value is finished	every value is finished	into_name	move (_1.0
-c-oblig-maybe-uninit	Theorem C, obligation (page 3)	BREAKS	BREAKS	new	3	finished:Tx:commit,abandon	every value is finished	every value is finished	hide	MaybeUninit
-c-oblig-into-raw	Theorem C, obligation (page 3)	BREAKS	BREAKS	new	2	finished:Tx:commit,abandon	every value is finished	every value is finished	hand_over	into_raw
-c-oblig-panic-abort	Theorem C, obligation (page 3)	BREAKS	BREAKS	new	2	finished:Tx:commit,abandon	every value is finished	every value is finished	pay	unwind unreachable
-c-brand-covariant	Theorem C, generative brand (page 3)	BREAKS	BREAKS	known	3	closed:BrandedVec:new,push	closed	closed	-	-
-c-brand-vec-clone	Theorem C, generative brand (page 3)	BREAKS	BREAKS	new	2	closed:BrandedVec:new,push	closed	closed	-	-
-c-kept-in-a-list	Theorem C (page 3)	BREAKS	BREAKS	new	1	closed:UserPort:try_new	not closed: made outside	not closed: made outside	-	-
+c-field-method	Theorem C (page 3)	BREAKS	caught	new	1	closed:Sorted:try_new	closed	not closed: lent, predicate	record,record_all	&mut ((*_1).0
+c-field-getter-mut	Theorem C (page 3)	BREAKS	caught	new	1	closed:UserPort:try_new	closed	not closed: lent	raw_mut	&mut ((*_1).0
+c-pattern-ref-mut	Theorem C (page 3)	BREAKS	caught	new	1	closed:UserPort:try_new	closed	not closed: lent	lower	&mut ((*_1).0
+c-take-field	Theorem C (page 3)	BREAKS	caught	new	1	closed:UserPort:try_new	closed	not closed: lent	reset	std::mem::take
+c-nested-field	Theorem C (page 3)	BREAKS	caught	new	1	closed:Window:try_new	closed	not closed: written	widen	((*_1).0: Span).0
+c-const-item	Theorem C (page 3)	BREAKS	caught	new	1	closed:UserPort:try_new	closed	not closed: made	HTTP,well_known	UserPort(const 80_u16)
+c-derive-clone	Theorem C (page 3)	BREAKS	caught	known	2	closed:SafeLevel:try_new	closed	not closed: clone-of-parts	clone	as std::clone::Clone>::clone(move
+c-constructor-exposes	Theorem C (page 3)	BREAKS	caught	known	2	closed:Ready:open	closed	not closed: seen-while-open, stops-while-open	open,announce	announce(
+c-unwind-mid-change	Theorem C (page 3)	BREAKS	caught	new	2	closed:Ascending:new,insert	closed	not closed: stops-while-open	insert	Vec
+c-generic-cell	Theorem C (page 3)	BREAKS	unknown	new	3	closed:Ordered:new	closed	not closed: open-parameter, stops-while-open	nudge	Cell
+c-oblig-dyn	Theorem C, obligation (page 3)	BREAKS	caught	known	2	finished:Tx:commit,abandon	every value is finished	can be lost: drop-code, erased	forget_it	(PointerCoercion(Unsize
+c-oblig-copy-fields	Theorem C, obligation (page 3)	BREAKS	caught	known	1	finished:Lease:release	every value is finished	can be lost: drop-code	forget_it	Lease
+c-oblig-destructure	Theorem C, obligation (page 3)	BREAKS	caught	new	1	finished:Tx:commit,abandon	every value is finished	can be lost: drop-code	into_name	move (_1.0
+c-oblig-maybe-uninit	Theorem C, obligation (page 3)	BREAKS	caught	new	3	finished:Tx:commit,abandon	every value is finished	can be lost: drop-code, library std::mem::MaybeUninit::new	hide	MaybeUninit
+c-oblig-into-raw	Theorem C, obligation (page 3)	BREAKS	caught	new	2	finished:Tx:commit,abandon	every value is finished	can be lost: drop-code, library std::boxed::Box::into_raw, library std::ptr::mut_ptr::is_null	hand_over	into_raw
+c-oblig-panic-abort	Theorem C, obligation (page 3)	BREAKS	caught	new	2	finished:Tx:commit,abandon	every value is finished	can be lost: abort, drop-code	pay	unwind unreachable
+c-brand-covariant	Theorem C, generative brand (page 3)	BREAKS	caught	known	3	brand:BrandedVec+Brand+Id+with_brand:new,push	closed	not closed: invariant-marker, stops-while-open	-	-
+c-brand-vec-clone	Theorem C, generative brand (page 3)	BREAKS	caught	new	2	brand:BrandedVec+Brand+Id+with_brand:new,push	closed	not closed: clone-of-parts, stops-while-open, token-held, vector-clone	-	-
+c-kept-in-a-list	Theorem C (page 3)	BREAKS	passes	new	1	closed:UserPort:try_new	not closed: made outside	closed	-	-
+c-closed-operation	C (page 3)	holds	holds	new	1	closed:Ascending:new,insert	closed	closed	insert	-
+c-loan-returned	C (page 3)	BREAKS	caught	new	1	closed:Port:new,number_mut	closed	not closed: loan-returned	number_mut	-
+c-loan-through-argument	C (page 3)	BREAKS	caught	new	2	closed:Port:new,lend	closed	not closed: loan-in-argument	lend	-
+c-forged-constructor	C (page 3)	BREAKS	caught	new	2	closed:UserPort:try_new	closed	not closed: origin	try_new	-
+c-constructor-as-function	C (page 3)	caught	caught	new	1	closed:UserPort:try_new	not closed: made outside	not closed: constructor	ports	-
+c-promoted-value	C (page 3)	BREAKS	caught	new	1	closed:UserPort:try_new	closed	not closed: made	well_known	-
+c-made-in-a-closure	C (page 3)	BREAKS	caught	new	1	closed:UserPort:try_new	closed	not closed: made	-	-
+c-opened-by-a-closure	C (page 3)	caught	caught	new	2	closed:Port:new,renew	not closed: made outside	not closed: own-closure	renew	-
+c-seen-while-open	C (page 3)	BREAKS	caught	new	2	closed:Span:new,shift	closed	not closed: seen-while-open	shift	-
+c-public-field	C (page 3)	BREAKS	caught	new	1	lib:closed:Port:new	closed	not closed: private-fields	-	-
+c-unsafe-bytes	C (page 3)	BREAKS	unknown	new	3	closed:UserPort:try_new	closed	not closed: no-unsafe	clear	-
+c-predicate-with-a-counter	C (page 3)	BREAKS	caught	new	2	closed:UserPort:try_new	closed	not closed: predicate	holds	-
+c-brand-kept	C, generative brand (page 3)	holds	holds	new	1	brand:BrandedVec+Brand+Id+with_brand:new,push	closed	closed	-	-
+c-brand-contravariant	C, generative brand (page 3)	BREAKS	caught	new	3	brand:BrandedVec+Brand+Id+with_brand:new,push	closed	not closed: invariant-marker	-	-
+c-brand-one-lifetime	C, generative brand (page 3)	BREAKS	caught	new	2	brand:BrandedVec+Brand+Id+with_brand:new,push	closed	not closed: every-lifetime	with_brand	-
+c-brand-token-clone	C, generative brand (page 3)	BREAKS	caught	new	1	brand:BrandedVec+Brand+Id+with_brand:new,push	closed	not closed: token-clone	-	-
+c-brand-token-made	C, generative brand (page 3)	BREAKS	caught	new	2	brand:BrandedVec+Brand+Id+with_brand:new,push	closed	not closed: made	again	-
+c-brand-two-tokens	C, generative brand (page 3)	BREAKS	caught	new	2	brand:BrandedVec+Brand+Id+with_brand:new,push	closed	not closed: one-token	with_brand	-
+c-brand-token-not-held	C, generative brand (page 3)	BREAKS	caught	new	2	brand:BrandedVec+Brand+Id+with_brand:new,push,pair	closed	not closed: token-held	pair	-
+c-oblig-kept	C, obligation (page 3)	BREAKS	passes	new	1	finished:Tx:commit,abandon	ends outside a finisher	nothing is lost	finish	-
+c-oblig-static	C, obligation (page 3)	BREAKS	caught	new	1	finished:Tx:commit,abandon	every value is finished	can be lost: static	-	-
+c-oblig-out-of-scope	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped	lose	-
+c-oblig-on-panic	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped-by-panic	pay	-
+c-oblig-generic-sink	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped	sink	-
+c-oblig-erased	C, obligation (page 3)	BREAKS	caught	new	2	finished:Tx:commit,abandon	every value is finished	can be lost: erased	forget_it	-
+c-oblig-hidden-target	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped, no-target	give	-
+c-oblig-async	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: coroutine, dropped-by-panic	-	-
+c-oblig-two-in-a-finisher	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: finisher	commit	-
+c-oblig-exit	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped-by-panic	pay	-
+c-oblig-one-line-each	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped, library std::boxed::Box::into_raw, library std::boxed::Box::leak, library std::mem::ManuallyDrop::new, library std::mem::MaybeUninit::new, library std::mem::drop, library std::mem::forget, library std::rc::Rc::new, library std::sync::Arc::new	-	-
+c-clone-marked-derived	C (page 3)	BREAKS	caught	new	3	closed:UserPort:try_new	closed	not closed: made	clone	UserPort(const 80_u16)
+c-part-marked-derived	C (page 3)	BREAKS	caught	new	3	closed:SafeLevel:try_new	closed	not closed: clone-of-parts	clone	-
+c-generic-cell-moved	C (page 3)	BREAKS	unknown	new	3	closed:Ordered:new	closed	not closed: open-parameter	-	-

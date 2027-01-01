@@ -1,0 +1,4 @@
+query   boundary:all:published
+answer  rule B is broken
+        decode: `&[u8]` is not a domain type
+        decode: `std::option::Option<Order>` is not a domain type

@@ -1,4 +1,4 @@
-query   effect:f
+query   fragment:f
 answer  {}
         eff(f) = {}
           rests on catalogue entries: std::any::type_name, std::mem::size_of_val

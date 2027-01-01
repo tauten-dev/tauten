@@ -1,6 +1,8 @@
-//! Page 3, Theorem C: is the set of functions that make or change a T closed? Families `c` and `s`.
+//! Page 3, statement C: is the set of functions that make or change a T closed? Families `c` and `s`.
 //!
-//! `old` is the rules of commit `7f12dd5`, frozen. `new` starts as `old`; whoever repairs a rule changes `new` only.
+//! `old` is the rules of commit `7f12dd5`, frozen. `new` is in [`closure`].
+pub mod closure;
+
 use super::{Answer, Query, Rules, adt_named, set};
 use crate::graph::Graph;
 use crate::types::{flags, path};
@@ -20,12 +22,18 @@ pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answe
 }
 
 fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
-    old(tcx, q)
+    Some(match q.rule {
+        "closed" => closure::closed(tcx, q.subject, &q.listed),
+        "brand" => closure::brand(tcx, q.subject, &q.listed),
+        _ => return None,
+    })
 }
 
 fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
     Some(match q.rule {
         "closed" => closed(tcx, q.subject, &q.listed),
+        // `brand:VECTOR+TOKEN+INDEX+SCOPE:..` under the old rules is the question about the vector alone.
+        "brand" => closed(tcx, q.subject.split('+').next().unwrap(), &q.listed),
         _ => return None,
     })
 }
