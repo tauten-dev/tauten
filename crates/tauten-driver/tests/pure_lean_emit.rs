@@ -124,6 +124,15 @@ tauten = {{ path = {:?} }}
 #[tauten::refined(value >= 1 && value <= 100)]
 pub struct Pct(u8);
 
+impl Pct {
+    pub fn same(self) -> Pct {
+        Pct { __set_only_by_try_new: self.__set_only_by_try_new }
+    }
+}
+
+#[tauten::refined(value.len() <= 9 && !value.is_empty())]
+pub struct Name(String);
+
 pub struct Diag {
     pub at: Option<u32>,
     pub end: u32,
@@ -186,6 +195,14 @@ pub fn remaining_budget(total: u32) -> u32 {
     assert!(
         lean.contains("structure Pct where\n  f0 : Nat"),
         "the field of a refined type is `f0`, as in any tuple struct:\n{lean}"
+    );
+    assert!(
+        lean.contains("({ f0 := "),
+        "a struct literal names the field as the structure does:\n{lean}"
+    );
+    assert!(
+        lean.contains("(value.length)") && lean.contains("(value.isEmpty)"),
+        "the length in a predicate:\n{lean}"
     );
     assert!(
         !lean.contains("set_only_by_try_new"),

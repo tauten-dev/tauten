@@ -36,7 +36,8 @@ use syn::{
 ///
 /// Allowed predicate DSL (checked at macro expansion time):
 /// - Identifier `value` (or `v`)
-/// - Method calls `.len()` and `.is_empty()` on `value`
+/// - Method calls `.len()` and `.is_empty()` on `value`, which always mean those of
+///   `tauten::refine::Length` and never a method of the project
 /// - Integer, boolean, or char literals
 /// - Unary `!`, `-`
 /// - Binary `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `+`, `-`, `*`, `%`
@@ -48,7 +49,8 @@ use syn::{
 /// # What keeps a value checked
 ///
 /// - The inner type must be `tauten::refine::Frozen`: no interior mutability and no
-///   `Clone` of the project's own, at any depth (`#336`).
+///   `Clone` of the project's own, at any depth (`#336`). So it is made of standard
+///   types only, and cannot be or hold another refined type.
 /// - Below the attribute, only the attributes and derives listed in
 ///   [`checked_attrs`] are accepted, also if `cfg_attr` adds them (`#333`).
 /// - Derives and attribute macros *above* it run first, and the macro cannot see
@@ -187,6 +189,21 @@ fn validate_sovel_predicate(expr: &Expr) -> syn::Result<String> {
     }
 }
 
+/// Turns `x.len()` and `x.is_empty()` of a validated predicate into calls of
+/// `tauten::refine::Length`. As a method call, `len` could be one that the project added to
+/// the type, and give another answer later.
+struct StandardLength;
+
+impl VisitMut for StandardLength {
+    fn visit_expr_mut(&mut self, expr: &mut Expr) {
+        visit_mut::visit_expr_mut(self, expr);
+        if let Expr::MethodCall(call) = expr {
+            let (receiver, method) = (&call.receiver, &call.method);
+            *expr = syn::parse_quote! { ::tauten::refine::Length::#method(#receiver) };
+        }
+    }
+}
+
 fn is_const_int_scalar(ty: &Type) -> bool {
     let s = ty.to_token_stream().to_string().replace(' ', "");
     matches!(
@@ -212,16 +229,34 @@ fn is_copy_scalar(ty: &Type) -> bool {
 
 /// Derives that only copy, compare, hash or print a value. Apart from `Copy`, every
 /// refined type has them already.
-const VALUE_DERIVES: [&str; 8] = [
-    "Clone",
-    "Copy",
-    "Debug",
-    "PartialEq",
-    "Eq",
-    "PartialOrd",
-    "Ord",
-    "Hash",
+const VALUE_DERIVES: [(&str, &str); 8] = [
+    ("clone", "Clone"),
+    ("marker", "Copy"),
+    ("fmt", "Debug"),
+    ("cmp", "PartialEq"),
+    ("cmp", "Eq"),
+    ("cmp", "PartialOrd"),
+    ("cmp", "Ord"),
+    ("hash", "Hash"),
 ];
+
+/// The derive of [`VALUE_DERIVES`] that `path` names, alone or through its module in
+/// `std` or `core`.
+fn value_derive(path: &syn::Path) -> Option<&'static str> {
+    let segments = segments(path);
+    VALUE_DERIVES.iter().find_map(|(module, name)| {
+        let names_it = match segments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+            [n] => n == *name,
+            ["std" | "core", m, n] => m == *module && n == *name,
+            _ => false,
+        };
+        names_it.then_some(*name)
+    })
+}
+
+fn segments(path: &syn::Path) -> Vec<String> {
+    path.segments.iter().map(|s| s.ident.to_string()).collect()
+}
 
 /// Built-in attributes that neither add code nor change the struct.
 const INERT_ATTRS: [&str; 11] = [
@@ -267,7 +302,7 @@ fn checked_meta(meta: &syn::Meta, is_copy: bool) -> syn::Result<Vec<TokenStream2
             .require_list()?
             .parse_args_with(List::<syn::Path>::parse_terminated)?
         {
-            if !VALUE_DERIVES.iter().any(|d| derive.is_ident(d)) {
+            let Some(name) = value_derive(&derive) else {
                 return Err(syn::Error::new(
                     derive.span(),
                     "this derive could build or change a #[refined] value without checking the \
@@ -275,14 +310,19 @@ fn checked_meta(meta: &syn::Meta, is_copy: bool) -> syn::Result<Vec<TokenStream2
                      Hash are always there). Implement the trait by hand through `try_new` or \
                      `lit`; for Serde use `#[refined(.., serde)]`",
                 ));
-            }
-            if derive.is_ident("Copy") && !is_copy {
+            };
+            if name == "Copy" && !is_copy {
                 out.push(quote! { derive(::core::marker::Copy) });
             }
         }
         return Ok(out);
     }
-    let segments: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+    let segments = segments(path);
+    // It speaks to rustfmt, which reads the source. Not emitted again: `rustfmt` could be
+    // a module of the project.
+    if segments == ["rustfmt", "skip"] {
+        return Ok(Vec::new());
+    }
     let marker = match segments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [name] | ["tauten", name] => MARKER_ATTRS.iter().find(|m| **m == name),
         _ => None,
@@ -295,7 +335,7 @@ fn checked_meta(meta: &syn::Meta, is_copy: bool) -> syn::Result<Vec<TokenStream2
         path.span(),
         "this attribute is not allowed below #[refined]: it could build or change a value \
          without checking the predicate (allowed: doc, must_use, repr, deprecated, \
-         non_exhaustive, cfg, the lint levels, tauten's persisted, must_finish and \
+         non_exhaustive, cfg, the lint levels, rustfmt::skip, tauten's persisted, must_finish and \
          non_suspendable, and derives that only copy, compare, hash or print)",
     ))
 }
@@ -305,11 +345,12 @@ fn checked_meta(meta: &syn::Meta, is_copy: bool) -> syn::Result<Vec<TokenStream2
 const REFINED_FIELD: &str = "__set_only_by_try_new";
 
 fn expand_refined(
-    pred_expr: Expr,
+    mut pred_expr: Expr,
     with_serde: bool,
     input: ItemStruct,
 ) -> syn::Result<TokenStream2> {
     let lean_pred = validate_sovel_predicate(&pred_expr)?;
+    StandardLength.visit_expr_mut(&mut pred_expr);
 
     let Fields::Unnamed(ref fields) = input.fields else {
         return Err(syn::Error::new(
@@ -491,9 +532,6 @@ fn expand_refined(
         }
 
         const _: () = ::tauten::refine::assert_frozen::<#inner_ty>();
-
-        impl ::tauten::refine::Sealed for #ident {}
-        impl ::tauten::refine::Frozen for #ident {}
 
         impl ::core::fmt::Debug for #ident {
             fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
@@ -790,4 +828,54 @@ pub fn persisted(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn pure(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_marker("pure", false, attr, item)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn below(attrs: TokenStream2) -> syn::Result<String> {
+        let item: ItemStruct = syn::parse_quote! { #attrs struct P(u8); };
+        let out = checked_attrs(&item.attrs, true)?;
+        Ok(quote! { #(#out)* }.to_string())
+    }
+
+    /// An attribute that is accepted must not get lost.
+    #[test]
+    fn accepted_attributes_are_emitted_again() {
+        let attrs = quote! {
+            #[doc = "x"] #[must_use] #[repr(transparent)] #[deprecated] #[non_exhaustive]
+            #[cfg(all())] #[allow(dead_code)] #[warn(dead_code)] #[deny(dead_code)]
+            #[forbid(dead_code)] #[expect(dead_code)]
+        };
+        assert_eq!(below(attrs.clone()).unwrap(), attrs.to_string());
+    }
+
+    #[test]
+    fn accepted_markers_are_emitted_under_their_full_path() {
+        let full = quote! {
+            #[::tauten::persisted] #[::tauten::must_finish] #[::tauten::non_suspendable]
+        };
+        let short = quote! { #[persisted] #[must_finish] #[tauten::non_suspendable] };
+        assert_eq!(below(short).unwrap(), full.to_string());
+        assert_eq!(below(full.clone()).unwrap(), full.to_string());
+    }
+
+    #[test]
+    fn other_attributes_are_refused() {
+        for attrs in [
+            quote! { #[derive_where] },
+            quote! { #[serde(transparent)] },
+            quote! { #[forge::persisted] },
+            quote! { #[persisted(x)] },
+            quote! { #[startup] },
+            quote! { #[rustfmt::other] },
+            quote! { #[forge::skip] },
+            quote! { #[derive(forge::fmt::Debug)] },
+            quote! { #[derive(std::clone::Debug)] },
+            quote! { #[derive(std::default::Default)] },
+        ] {
+            assert!(below(attrs.clone()).is_err(), "{attrs}");
+        }
+    }
 }

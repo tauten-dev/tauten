@@ -14,9 +14,12 @@ A `#[refined]` value is built and changed only through its predicate (#333, #336
 - **The struct no longer has a field `0`.** `Self(x)` and `self.0` do not compile, also in
   the module of the type. Use `Self::try_new(x)` and `self.get()`; both are `const` for
   integers, `bool` and `char`.
-- The inner type must be `tauten::refine::Frozen`: integers, `bool`, `char`, strings, and
-  standard collections and pointers of these, and refined types. `Cell`, `RefCell`, atomics, locks
-  and a project's own types are refused, at any depth.
+- The inner type must be `tauten::refine::Frozen`: integers, `bool`, `char`, strings, paths,
+  and standard collections and pointers of these. `Cell`, `RefCell`, atomics, locks and a
+  project's own types are refused, at any depth. So are other refined types: refine
+  the plain type instead.
+- `.len()` and `.is_empty()` in a predicate always mean the standard ones. A method of the
+  same name that the project adds to a standard type was used before.
 - A `pub` field, which was silently made private, attributes on the field, and generic
   types are errors.
 - Persisted shapes, emitted Lean and `Debug` output are the same as before. The shape

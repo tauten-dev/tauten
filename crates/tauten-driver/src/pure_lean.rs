@@ -1059,6 +1059,26 @@ fn emit_expr<'tcx>(
                     };
                     return Some(format!("({head} {})", a.join(" ")));
                 }
+                // `.len()` of a refinement predicate (`#333`).
+                if let hir::def::Res::Def(DefKind::AssocFn, fn_did) = res
+                    && let [of] = args
+                    && let Some(field) = match tcx.def_path_str(fn_did).as_str() {
+                        "tauten::refine::Length::len" => Some("length"),
+                        "tauten::refine::Length::is_empty" => Some("isEmpty"),
+                        _ => None,
+                    }
+                {
+                    let of = emit_expr(
+                        tcx,
+                        typeck,
+                        of,
+                        adt_names,
+                        fn_names,
+                        emitted_fn_dids,
+                        depth + 1,
+                    )?;
+                    return Some(format!("({of}.{field})"));
+                }
                 // Local pure helper calls (`#245`).
                 if let hir::def::Res::Def(DefKind::Fn | DefKind::AssocFn, fn_did) = res
                     && emitted_fn_dids.contains(&fn_did)

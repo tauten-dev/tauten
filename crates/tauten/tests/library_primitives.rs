@@ -59,6 +59,10 @@ fn refined_const_lit_serde_and_lean_predicate() {
     assert_eq!(Percent::try_new(100).unwrap().get(), 100);
     assert_eq!(Percent::PREDICATE_LEAN, "((value ≥ 1) ∧ (value ≤ 100))");
 
+    assert_eq!(Percent::try_from(100).unwrap().get(), 100);
+    assert!(Percent::try_from(0).is_err());
+    assert!(ShortName::try_from(String::new()).is_err());
+
     // Serde roundtrip + rejection of out-of-range wire payload via try_new!
     let json = serde_json::to_string(&HALF).unwrap();
     assert_eq!(json, "50");
@@ -330,4 +334,66 @@ fn ensures_passes_valid_early_return_in_sync_and_async() {
     let mut cx = std::task::Context::from_waker(waker);
     let mut fut = std::pin::pin!(fut);
     assert_eq!(fut.as_mut().poll(&mut cx), std::task::Poll::Ready(5));
+}
+
+/// Methods of a project that hide the standard ones in a method call.
+trait Misleading {
+    fn len(&self) -> usize {
+        1
+    }
+    fn is_empty(&self) -> bool {
+        false
+    }
+}
+impl Misleading for Box<str> {}
+impl Misleading for std::sync::Arc<[u8]> {}
+
+#[refined(value.len() >= 1)]
+struct Text(Box<str>);
+
+#[refined(!value.is_empty())]
+struct Bytes(std::sync::Arc<[u8]>);
+
+#[test]
+fn a_predicate_uses_the_standard_length() {
+    assert_eq!(Box::<str>::from("").len(), 1, "the method call is misled");
+    assert!(Text::try_new("".into()).is_none());
+    assert!(Text::try_new("a".into()).is_some());
+    assert!(!std::sync::Arc::<[u8]>::from([]).is_empty());
+    assert!(Bytes::try_new([].into()).is_none());
+    assert!(Bytes::try_new([0].into()).is_some());
+}
+
+/// Each kind of type with a length, empty and with two elements.
+#[test]
+fn standard_lengths() {
+    use std::collections::{BTreeMap, BTreeSet, VecDeque};
+    use tauten::refine::Length;
+    fn check(empty: &dyn Length, two: &dyn Length) {
+        assert_eq!((empty.len(), empty.is_empty()), (0, true));
+        assert_eq!((two.len(), two.is_empty()), (2, false));
+    }
+    check(&String::new(), &"ab".to_owned());
+    check(&"", &"ab");
+    check(&std::ffi::OsString::new(), &std::ffi::OsString::from("ab"));
+    check(
+        &std::borrow::Cow::Borrowed(""),
+        &std::borrow::Cow::Borrowed("ab"),
+    );
+    check(
+        &std::borrow::Cow::Borrowed(&[0u8; 0][..]),
+        &std::borrow::Cow::Borrowed(&[0u8; 2][..]),
+    );
+    check(&Vec::<u8>::new(), &vec![1, 2]);
+    check(&VecDeque::<u8>::new(), &VecDeque::from([1, 2]));
+    check(&BTreeSet::<u8>::new(), &BTreeSet::from([1, 2]));
+    check(
+        &BTreeMap::<u8, u8>::new(),
+        &BTreeMap::from([(1, 1), (2, 2)]),
+    );
+    check(&[0u8; 0], &[0u8; 2]);
+    check(
+        &std::rc::Rc::<str>::from(""),
+        &std::rc::Rc::<str>::from("ab"),
+    );
 }
