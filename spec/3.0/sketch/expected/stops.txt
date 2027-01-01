@@ -39,8 +39,83 @@ X-01  ok    ask-the-world.rs fails with E0609
 X-02  ok    output `expected/pool.txt`
 X-03  ok    by reading
 X-04  ok    explore-any-kernel.rs fails with E0599
+D-01  ok    by reading
+D-02  ok    by reading
+D-03  ok    by reading
+D-04  ok    by reading
+D-05  ok    by reading
+D-06  ok    by reading
+D-07  ok    by reading
 any product: 2 stops, 2 not in the reviews
 sketch-batch: 16 stops, 11 not in the reviews
 sketch-cargo-tauten: 10 stops, 7 not in the reviews
 sketch-interactive: 9 stops, 7 not in the reviews
 the two examples: 4 stops, 2 not in the reviews
+
+what became of each stop:
+A-01  runs      expected/wrapper.txt
+A-02  runs      expected/wrapper.txt
+B-01  compiles  now/b-01.rs compiles
+B-02  compiles  now/b-02.rs compiles
+B-03  compiles  now/b-03.rs compiles
+B-04  compiles  now/b-04.rs compiles
+B-05  compiles  now/b-05.rs compiles
+B-06  compiles  now/b-06.rs compiles
+B-07  compiles  now/b-07.rs compiles
+B-08  compiles  now/b-08.rs compiles
+B-09  compiles  now/b-09.rs compiles
+B-10  compiles  now/b-10.rs compiles
+B-11  compiles  now/b-11.rs compiles
+B-12  compiles  now/b-12.rs compiles
+B-13  compiles  now/b-13.rs compiles
+B-14  compiles  now/b-14.rs compiles
+B-15  runs      expected/rule-b.txt
+B-16  runs      expected/rule-b.txt
+T-01  compiles  now/t-01.rs compiles
+T-02  compiles  now/t-02.rs compiles
+T-03  compiles  now/t-03.rs compiles
+T-04  compiles  now/t-04.rs compiles
+T-05  compiles  now/t-05.rs compiles
+T-06  compiles  now/t-06.rs compiles
+T-07  compiles  now/t-07.rs compiles
+T-08  compiles  now/t-08.rs compiles
+T-09  compiles  now/t-09.rs compiles
+T-10  compiles  now/t-10.rs compiles
+I-01  compiles  now/i-01.rs compiles
+I-02  compiles  now/i-02.rs compiles
+I-03  runs      test `the_program_has_progress_and_its_goals_are_not_free`
+I-04  compiles  now/i-04.rs compiles
+I-05  compiles  now/i-05.rs compiles
+I-06  runs      test `told_to_end_it_gives_the_terminal_back`
+I-07  compiles  now/i-07.rs compiles
+I-08  compiles  now/i-08.rs compiles
+I-09  compiles  now/i-09.rs compiles
+X-01  compiles  now/x-01.rs compiles
+X-02  runs      expected/pool.txt
+X-03  compiles  now/x-03.rs compiles
+X-04  compiles  now/x-04.rs compiles
+D-01  open      the reader reports it; it is settled when the reader compiles this product without its law and names the function
+D-02  open      settled when the search finds the draft that the first attempt lets out, from the law alone
+D-03  open      settled when an engine runs the law on every draft, from the facts, and its record is the one that the verdict reads
+D-04  open      the explorer moves the kernel and no one else, and the model in memory has nothing pending; settled when the model of publication on page 5 is over these requests and this product's claim holds in it with a power loss at every request
+D-05  open      settled when the runs of D-04 are replayed on the built program
+D-06  open      settled when the tool's run plan judges this product and writes its result
+D-07  open      a publication never touches a name that is taken, so a file left by a killed run stays until somebody removes it, and after 1,000 of them for one page publishing fails; settled by a rule that tells a leftover from the file of a publisher at work
+in all: 34 compiles, 7 open, 7 runs
+what must not compile:
+bad-literal             E0080  A literal that is not in its type.
+copy-a-pool             E0277  Two pools that accept one handle.
+copy-a-state            E0423  A state copied outside the explorer.
+done-is-no-pass         E0308  What a tool was asked to check is judged, and the judgement is thrown away.
+float-in-a-state        E0277  A number without an identity of values in a state.
+green-by-hand           E0451  A check that ends with 0 through a `Green` of its own making.
+impossible-as-attribute not an attribute `impossible` put on an item, which is about something else.
+impossible-of-nothing   E0432  An outcome of a function that does not exist.
+mint-a-host             E0603  A product that takes the real side for itself.
+mint-an-issuer          E0423  A product that makes an issuer, and so two pools with one number.
+record-not-validated    E0308  The verdict on records as they were read.
+rename                  E0599  The primitives of publication, asked for by a product.
+run-by-hand             E0423  A pass for a run that never was.
+status-zero             E0423  A status made by hand.
+validated-by-hand       E0423  A record called valid by whoever read it.
+wait-for-ever           E0451  A wait that leaves out the user and has no deadline.

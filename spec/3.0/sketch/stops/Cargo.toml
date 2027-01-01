@@ -1,0 +1,17 @@
+[package]
+name = "sketch-stops"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tauten = { package = "tauten-iface", path = "../iface" }
+sketch-proposed = { path = "../proposed" }
+sketch-batch = { path = "../batch" }
+serde = { version = "1", features = ["derive"] }
+syn = { version = "2", features = ["full"] }
+toml = "1"
+
+[lints]
+workspace = true

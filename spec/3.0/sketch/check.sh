@@ -30,21 +30,26 @@ outcome() { # name, program...
 "$bin/sketch-tool" pages "$got/pages" $([ "$mode" = --strict ] && echo --strict) >"$got/totals" || { echo "FAILED: pages" >&2; failed=1; }
 if [ "$mode" = --update ]; then rm -rf expected/pages; cp -r "$got/pages" expected/pages
 elif ! diff -ruN expected/pages "$got/pages"; then echo "CHANGED: pages" >&2; failed=1; fi
-outcome rule-b "$bin/sketch-tool" rule-b
-outcome cost "$bin/sketch-tool" cost
-outcome wrapper "$bin/sketch-tool" wrapper
+# What the draft's interfaces gave, and below it what the design's give.
+both() { local a=0 b=0; "$bin/sketch-tool" "$1" || a=1; echo; "$bin/sketch-stops" "$2" || b=1; [ $a = 0 ] && [ $b = 0 ]; }
+export -f both; export bin
+outcome rule-b bash -c 'both rule-b rule-b'
+outcome cost bash -c 'both cost cost'
+outcome wrapper bash -c 'both wrapper wrapper'
 outcome pool "$bin/sketch-pool"
 outcome publish "$bin/sketch-publish"
 outcome tiers "$bin/sketch-cargo-tauten"
-outcome stops "$bin/sketch-tool" stops
+outcome stops bash -c 'both stops decisions'
+outcome controls "$bin/sketch-stops" controls
+outcome draft "$bin/sketch-draft-walkthrough"
 
-# The tables of stops in FINDINGS.md are the output of the tool.
-"$bin/sketch-tool" stops --markdown | grep -v '^$' | while IFS= read -r line; do
+# The tables of stops in FINDINGS.md are the output of the tool. They are about the draft; the walkthrough's stops are not in them.
+"$bin/sketch-tool" stops --markdown | grep -v -e '^$' -e '^| D-' | while IFS= read -r line; do
     grep -qxF -- "$line" FINDINGS.md || { echo "FINDINGS.md lacks: $line" >&2; exit 1; }
 done || failed=1
 
 grep -E '^(rust blocks|toml blocks|items of blocks|names the|reasons| )' "$got/totals"
-grep -E ' stops, ' "$got/stops.txt"
+grep -E ' stops, |^in all' "$got/stops.txt"
 grep -E '^(the page|no sync)' "$got/publish.txt" | head -3
 grep -E '^(free_slot|wraps|keeps)' "$got/pool.txt"
 grep -E '^(together|wrapper types)' "$got/cost.txt"

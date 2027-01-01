@@ -1,37 +1,37 @@
-//! The decisions, as pure functions over domain types.
+//! The decisions, as pure functions.
 use crate::types::*;
-use tauten::Refused;
+use tauten::design::{Data, Pass, Refused, RunId};
 
-pub fn parse_policy(file: &RawFile) -> Result<Keys, PolicyError> {
-    let text = std::str::from_utf8(&file.0).map_err(|_| PolicyError::NotText)?;
+pub fn parse_policy(file: &[u8]) -> Result<Keys, PolicyError> {
+    let text = std::str::from_utf8(file).map_err(|_| PolicyError::NotText)?;
     let mut keys = vec![];
     for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.is_empty()) {
-        let bad = PolicyError::BadLine(LineNumber(n + 1));
+        let bad = PolicyError::BadLine(n + 1);
         let (id, secret) = line.strip_prefix("allow ").and_then(|l| l.split_once(' ')).ok_or(bad)?;
-        keys.push(Key { id: KeyId::try_new(id.into()).map_err(|_| bad)?, secret: Secret(secret.into()) });
+        keys.push(Key { id: KeyId::try_new(id).map_err(|_| bad)?, secret: secret.into() });
     }
     keys.sort_by(|a, b| a.id.cmp(&b.id));
     Keys::try_new(keys).map_err(|Refused| PolicyError::KeyTwice)
 }
 
-pub fn parse_claim(file: &RawFile) -> Result<Claim, Malformed> {
-    let text = std::str::from_utf8(&file.0).map_err(|_| Malformed)?;
+pub fn parse_claim(file: &[u8]) -> Result<Claim, Malformed> {
+    let text = std::str::from_utf8(file).map_err(|_| Malformed)?;
     let (key, rest) = text.strip_prefix("key ").and_then(|t| t.split_once('\n')).ok_or(Malformed)?;
     let (sig, body) = rest.strip_prefix("sig ").and_then(|t| t.split_once('\n')).ok_or(Malformed)?;
     Ok(Claim {
-        key: KeyId::try_new(key.into()).map_err(|Refused| Malformed)?,
-        signature: Signature(u64::from_str_radix(sig, 16).map_err(|_| Malformed)?),
-        body: Body(body.into()),
+        key: KeyId::try_new(key).map_err(|Refused| Malformed)?,
+        signature: u64::from_str_radix(sig, 16).map_err(|_| Malformed)?,
+        body: body.into(),
     })
 }
 
 /// A stand-in with the shape of a signature check: a keyed hash, and no security.
-pub fn sign(secret: &Secret, body: &Body) -> Signature {
-    let bytes = secret.0.bytes().chain(body.0.bytes()).chain(secret.0.bytes());
-    Signature(bytes.fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)))
+pub fn sign(secret: &str, body: &str) -> u64 {
+    let bytes = secret.bytes().chain(body.bytes()).chain(secret.bytes());
+    bytes.fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
 }
 
-pub fn judge(keys: &Keys, file: &RawFile) -> Outcome {
+pub fn judge(keys: &Keys, file: &[u8]) -> Outcome {
     let Ok(claim) = parse_claim(file) else { return Outcome::Malformed };
     match keys.get().iter().find(|k| k.id == claim.key) {
         None => Outcome::UnknownKey,
@@ -40,17 +40,22 @@ pub fn judge(keys: &Keys, file: &RawFile) -> Outcome {
     }
 }
 
-pub fn ledger(rows: &Rows) -> Rendered {
-    Rendered(rows.0.iter().map(|r| format!("{:?} {}\n", r.outcome, r.path.get())).collect())
+/// The pass of `check`: every claim of this run was accepted.
+#[derive(Debug, PartialEq, Eq, Hash, Data)]
+pub struct AllAccepted(RunId);
+impl Pass for AllAccepted { fn run(&self) -> RunId { self.0 } }
+pub fn all_accepted(rows: &[Row], run: RunId) -> Option<AllAccepted> {
+    rows.iter().all(|r| r.outcome == Outcome::Accepted).then_some(AllAccepted(run))
 }
-pub fn all_accepted(rows: &Rows) -> bool { rows.0.iter().all(|r| r.outcome == Outcome::Accepted) }
-pub fn summary(rows: &Rows) -> Rendered {
-    Rendered(format!("{} claims, {} accepted\n", rows.0.len(), rows.0.iter().filter(|r| r.outcome == Outcome::Accepted).count()))
+
+pub fn ledger(rows: &[Row]) -> String { rows.iter().map(|r| format!("{:?} {}\n", r.outcome, r.path.get())).collect() }
+pub fn summary(rows: &[Row]) -> String {
+    format!("{} claims, {} accepted\n", rows.len(), rows.iter().filter(|r| r.outcome == Outcome::Accepted).count())
 }
-pub fn complaint(error: &PolicyError) -> Rendered {
-    Rendered(match error {
-        PolicyError::BadLine(n) => format!("policy: line {} is not `allow <key> <secret>`\n", n.0),
+pub fn complaint(error: PolicyError) -> String {
+    match error {
+        PolicyError::BadLine(n) => format!("policy: line {n} is not `allow <key> <secret>`\n"),
         PolicyError::KeyTwice => "policy: a key is allowed twice\n".into(),
         PolicyError::NotText => "policy: not text\n".into(),
-    })
+    }
 }

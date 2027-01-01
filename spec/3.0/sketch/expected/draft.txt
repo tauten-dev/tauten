@@ -1,0 +1,35 @@
+1. the decision, tried by hand on all four drafts
+   approved blocked  first attempt  accepted by the law   now    accepted   answers the law allows
+   no       no       no             yes                   no     yes        no
+   yes      no       yes            yes                   yes    yes        yes
+   no       yes      no             yes                   no     yes        no
+   yes      yes      yes            no                    no     yes        no
+   the three cases give: yes, no, no
+   a function that lets nothing out: the law refuses it, the weak law accepts it
+2. the program, built and started
+   help            status 0  out: usage: draft [--in DIR] publish NAME   err: -                                    public: no directory
+   a bad argument  status 2  out: -                                      err: say which draft to publish           public: no directory
+   first run       status 0  out: published                              err: -                                    public: note "one\n"
+   second run      status 0  out: published                              err: -                                    public: note "two\n"
+   not approved    status 1  out: -                                      err: not published: the draft is not approved public: note "two\n"
+   blocked         status 1  out: -                                      err: not published: the draft is blocked  public: note "two\n"
+3. the same kernel in memory, over an old page: killed, or refused, at each request
+   request                      killed: reader sees  next run               it fails: status, reader sees
+   Random                       old                  status 0, new          2, old              
+   Dir                          old                  status 0, new          2, old              
+   Read                         old                  status 0, new          2, old              
+   publication MakeDir          old                  status 0, new          2, old              
+   publication SyncEntries      old                  status 0, new          2, old              
+   publication WriteNew         old                  status 0, new          2, old              
+   publication SyncData         old                  status 0, new          2, old              
+   publication Rename           old                  status 0, new          2, old              
+   publication SyncEntries      new                  status 0, new          2, new              
+   Print                        new                  status 0, new          0, new              
+4. the steps that nothing runs yet, by the stop that says what is missing
+   `cargo check` names a decision without a law           D-01
+   `find` proposes cases                                  D-02
+   `test` runs the law on the function                    D-03
+   a power loss between any two requests                  D-04
+   the runs of the model replayed on the built program    D-05
+   `merge` and `qualify`, the result and the manifest     D-06
+   the file that a killed run leaves is removed           D-07

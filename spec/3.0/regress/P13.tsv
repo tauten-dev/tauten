@@ -1,0 +1,13 @@
+# id	kind	name	old	new	statement
+R13-01	sketch	D-01	stuck	decided	-
+R13-02	sketch	D-02	stuck	decided	-
+R13-03	sketch	D-03	stuck	decided	-
+R13-04	sketch	D-04	stuck	decided	-
+R13-05	sketch	D-05	stuck	decided	-
+R13-06	sketch	D-06	stuck	decided	-
+R13-07	sketch	D-07	stuck	decided	-
+R13-08	run	sketch/expected/controls.txt#first probe, at its start:	status 0	kept	-
+R13-09	run	sketch/expected/controls.txt#design, at its start:	status 70	kept	-
+R13-10	run	sketch/expected/controls.txt#design, in its run:	status 70	kept	-
+R13-11	run	sketch/expected/controls.txt#a request that makes or cuts the file:	written in place	kept	-
+R13-12	run	sketch/expected/controls.txt#a request that only makes a new file:	old, whole	kept	-

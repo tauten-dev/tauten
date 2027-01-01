@@ -1,11 +1,15 @@
-//! PROPOSED, and on no page. The smallest additions under which the three skeletons can be written to their end.
-//! Each item names the stops of `stops/stops.toml` that it removes. This is a probe of what is missing, not a design.
+//! The first probe of what the draft lacked: the smallest additions under which a skeleton could be written to its end.
+//! The design took its place, `tauten::design`; `sketch-cargo-tauten` alone still stands on the probe. Each item names the
+//! stops of `stops/stops.toml` that it removes.
+//!
+//! [`testing`] is for the design: a world in memory.
 
 use std::collections::VecDeque;
 use tauten::Refused;
 
 pub mod mem;
 pub mod real;
+pub mod testing;
 
 /// B-04. A slot that the product names; `tauten::Slot` has the one name of page 05.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

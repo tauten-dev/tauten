@@ -1,4 +1,4 @@
-//! The same tool against the pages' interfaces alone.
+//! The same tool against the draft's interfaces alone.
 use std::process::ExitCode;
 use tauten::{Action, Input, Kernel};
 
