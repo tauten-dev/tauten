@@ -3,6 +3,8 @@
 A step-by-step runbook for migrating an existing Rust workspace (from tauten
 0.12.x or from scratch) to **tauten 2.11.1**.
 
+Starting a new project? See [`skills/`](../skills/README.md) and the draft [world-model method](method/world-model-objectives.md) first.
+
 ## 1. Choose your installation route
 
 ### Option A: Container image (recommended for CI & zero local nightly setup)
