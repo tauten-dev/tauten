@@ -1,0 +1,217 @@
+# alloy-referee
+
+Measures whether the `check` commands of an Alloy 6 model test anything.
+
+The referee reads one `.als` file (and the local modules it `open`s), splits its facts and
+predicates into clauses with its own tokenizer, generates every mutant itself and runs the
+Alloy CLI on them. It uses nothing else the model's author supplies: no hand-written
+mutants, no calibration scripts, no sibling files.
+
+Python 3.10+, standard library only. Needs the Alloy 6 command-line launcher.
+
+Status in tauten: a measurement aid, outside the proved kernel. Its flags are evidence
+for a reviewer, not verdicts, and nothing in `cargo tauten` calls it. Issue #285 plans a
+calibration gate whose verdict is decided by the kernel; until that exists this script is
+the reference measurement for a model's calibration, here and in adopter repositories.
+
+```
+python3 referee.py MODEL.als --out DIR
+        [--alloy PATH] [--jobs N] [--force] [--heap-gb G] [--timeout SECS]
+        [--only-assert NAME] [--only-clause REGEX]
+        [--skip-core] [--skip-kill] [--skip-conjuncts] [--skip-selfcheck]
+        [--max-core N] [--allow FILE] [--quiet]
+python3 tests/run_tests.py [--alloy PATH]
+```
+
+The Alloy binary is `--alloy`, then `$ALLOY`, then `alloy` on `PATH`. Everything is written
+under `DIR`: `report.json`, `report.md`, `cache.jsonl` and `mutants/`. Nothing is written
+next to the model.
+
+## What is measured
+
+**Base run.** Every command with its kind, result and `expect`. A model that does not
+compile is an error (exit 2). For each scope used by a check, `run {}` is added: if it is
+UNSAT the facts have no instance at that scope and every check there is vacuous.
+
+**Clause inventory.** A clause is a conjunct of a `fact`, of a sig-appended fact or of a
+`pred` body: formulas on separate lines of a block, and operands of `and`/`&&`. The
+splitter enters the bodies of `all`, `some` and `let`, the consequent of an implication,
+unary temporal operators, parentheses and nested blocks, so a guard line inside
+`all x | { ... }` is its own clause. `assert` bodies, `fun` bodies and command blocks are
+not clauses. The id is `Paragraph#N` (N counts clauses in source order inside the
+paragraph; an anonymous fact is `fact@L<line>`, a sig-appended fact `sig:<Name>`), with a
+line span. Each clause has a `role`:
+
+- `mechanism`: in a fact, or in a predicate the facts reach;
+- `property`: in a predicate only asserts reach;
+- `run-only`: in a predicate only `run` commands reach;
+- `unused`: in a predicate nothing reaches.
+
+and a `kind`: `transition` (mentions `'` or `after`, calls a predicate that does, or sits
+in one), `temporal` (another temporal operator) or `static`.
+
+**Kill matrix.** For each mechanism or property clause, one mutant with the clause
+replaced by `(no none)` (true), run against every check the clause can influence. `kills`
+records the result per check. The clause `status` is:
+
+- `critical`: some check flipped from UNSAT to SAT;
+- `dead`: no check flipped, and none flipped when the clause was replaced by `(some none)`
+  (false) either;
+- `negative-position`: only the false replacement flipped a check, so the clause is used
+  under a negation and deleting it strengthens the model;
+- `premise`, `obligation`, `inert`: for property clauses, deleting it flips a check (it is
+  a hypothesis of the assert), only falsifying it does (the assert checks it), or neither;
+- `uncompilable`, `inconclusive`, `skipped` (`--only-clause`), `not-relevant`.
+
+A dead clause can still sit in a core. Dead says the clause is deletable on its own; the
+core is what is left after other clauses were deleted first, and the clause may be needed
+once those are gone (two clauses that each imply the same thing: either can go, not both).
+For every such clause the referee searches the clauses the core dropped for a smallest set
+that makes the assert fail when deleted together with it, each step checked by the solver.
+The clause gets `"redundant": {assert: [partners]}` and the report line reads
+`redundant: in the core of A; deletable alone, not together with X`. It stays a finding:
+one of the two is unnecessary.
+
+A clause in a predicate that both the facts and the assert reach changes both sides at
+once. Its entry has `"side": "both"` and two results: `delete` (both sides changed) and
+`mechanism_only` (the assert runs against frozen copies of its predicates, suffix
+`__frz`, so only the facts see the deletion). Either flip makes the clause critical; read
+the pair to see which side the evidence comes from.
+
+**Minimal sufficient core.** Per assert, a greedy deletion: empty whole facts, then whole
+predicates, then top-level clauses, then inner clauses, keeping a removal when the assert
+is still UNSAT and `run {}` is still SAT. What cannot be removed is the core. The assert
+itself is held fixed (frozen copies, as above), so the core is a set of mechanism clauses
+from which the unchanged assert follows. Each core clause is marked `restates`:
+`verbatim` (its tokens occur in the assert or in a predicate the assert reaches),
+`alpha-equivalent` (wrapped in its quantifiers and guards it equals a conjunct of the
+assert up to layout, redundant brackets and bound names), `shared-pred` (it lives in a
+predicate the assert reaches), `calls-assert-pred` (it calls a predicate the assert calls
+directly) or `no`. A clause that only calls a predicate with clauses of its own
+(`fact F { Gate }`) is marked `wrapper`. The core `size` counts statements, that is
+top-level formulas of a block that hold a core clause, without wrappers; flags use this
+number and ignore wrappers. Deletions are tried in halves, and a clause whose
+single deletion flipped the assert in the kill matrix is kept without a solver call; every
+accepted removal is verified by the solver, so the core is always sufficient, and minimal
+when deletion only weakens the model.
+
+**Assert conjuncts.** A restated conjunct hides inside an assert whose other conjuncts
+need many clauses. So each assert body is split into conjuncts with the clause splitter,
+entering only what distributes over `and` (`all`, `let`, the consequent of an implication,
+`always`, `after`, `before`, `historically`), and each piece is wrapped back in its
+quantifiers and guards. Every conjunct is checked as its own command at the scope of the
+check: in the model (it must be UNSAT, since the assert is; otherwise the tool exits 2),
+with every fact removed, and for its own core, reduced further from the core of the whole
+assert. An assert with one conjunct is not analysed twice. `--skip-conjuncts` turns this
+off.
+
+**Shared vocabulary.** Per assert, the predicates and functions it references directly
+and transitively, and which of them the facts also reach. Reported as the note
+`shared-vocabulary`; it is not a finding.
+
+**No-facts diagnostic.** Every fact removed: the asserts that stay UNSAT.
+
+**Command sanity.** A `run` that is UNSAT, a result that contradicts `expect`, a check
+with a counterexample and no `expect 1`, a scope of `0`.
+
+**Splitter self-check.** One mutant with every clause wrapped in parentheses. It must
+compile and reproduce the base results; otherwise a split was wrong and the tool exits 2.
+
+## Reading the report
+
+`report.md` has one table row per check: base result, no-facts result, core size, how many
+core clauses are transition clauses, how many restate the assert, how many clauses are
+critical for it, and its flags. A second table has one row per conjunct: line span, base
+and no-facts result, core size, restating clauses and flags. Then the dead clauses with
+line numbers, the other clause lists, the cores (conjunct cores indented under their
+assert) and the commands. `report.json` has the same and the full kill matrix.
+It contains no timings or absolute paths, so two runs on the same model give the same file.
+
+Flags on an assert (each is a finding):
+
+- `holds-without-facts`: UNSAT with every fact removed;
+- `core-empty`: no fact or mechanism predicate is needed;
+- `core-size<=N`: the core size is at most `--max-core` (default 3);
+- `core-restates-assert`: every core clause that is not a wrapper is marked as restating;
+- `core-has-no-transition-clause`: the model has transition clauses and the core has none;
+- `vacuous-scope`: the facts are unsatisfiable at the check's scope.
+
+Flags on a conjunct (each is a finding that names the conjunct and its lines):
+`conjunct-holds-without-facts`, `conjunct-core-size<=N` and
+`conjunct-core-restates-assert`, with the same meaning for that conjunct alone.
+
+The flags are measurements, not verdicts. A small core is expected for a narrow lemma, and
+a static model has no transition clauses at all (the last flag is then never raised).
+
+## Exit codes
+
+- `0`: no dead or inert clause, no flagged assert, no command issue.
+- `1`: findings exist; they are printed one per line on stdout.
+- `2`: tool or parse error, the model does not compile, or the splitter self-check failed.
+- `3`: something was inconclusive (a timeout, or an Alloy process that died). This wins
+  over 1: findings may be listed, but the run is not complete.
+
+`--allow FILE` takes a JSON list of `{"id": "Enter#1", "reason": "...", "text": "..."}`.
+`reason` is mandatory. A dead or inert clause on the list is not a finding; it stays in the
+report with the reason. `text`, if given, must match the clause, so an entry does not
+silently move to another clause when the paragraph is edited. An entry that names no
+clause, or a clause that is not dead, is reported as stale and is a finding.
+
+With `--only-assert` or `--only-clause` the verdicts cover only the selected part: a
+clause is then dead with respect to the selected checks.
+
+## Running it
+
+Results are cached in `DIR/cache.jsonl`, keyed by a hash of the mutant text and the
+command, so an interrupted run resumes and a second run costs nothing. A timeout is
+cached with its limit and retried when the limit is raised; a crash is never cached.
+The report is rewritten after each phase, in this order: base, no-facts, self-check and
+conjunct base/no-facts, paragraph-level core, kill matrix, clause-level core, redundancy
+of dead core clauses, conjunct cores.
+
+Alloy runs under `nice -n 10`. `--jobs` defaults to 1 and is refused above half the
+cores without `--force`. The 1-minute load average is printed at start.
+
+Memory: `--heap-gb G` (default 3) sets `JAVA_TOOL_OPTIONS=-Xmx<G>g` for the child, and the
+referee kills any Alloy process whose resident memory passes G + 1 GB. Some Alloy launchers
+remove `JAVA_TOOL_OPTIONS` from the environment before starting the JVM (the Alloy 6.2
+native launcher does); then `-Xmx` has no effect and the watchdog is the only limit. The
+start-up log says which case applies. The watchdog reads `/proc` and is absent elsewhere.
+
+A result counts only when the Alloy process exits normally and its `receipt.json` lists
+the command, and the progress log does not contradict it. A timeout, a kill (by the
+watchdog or by anyone else) or an abnormal exit is `inconclusive`, never a pass or a kill.
+The time limit applies per command: a batch whose results stop arriving is killed and its
+commands are rerun one by one.
+
+Cost: one Alloy process per clause for the kill matrix (two for a dead clause), with all
+checks in the same process, plus roughly `2 x (core size) x log(clauses)` single-check
+runs per assert for the core, and about `2 x (assert core size)` runs per conjunct. A model
+with 150 clauses and a 60-second check takes hours. Use `--only-assert`, `--only-clause`,
+`--skip-conjuncts` and `--skip-core` to cut a run down.
+
+## Limits
+
+- The splitter is a tokenizer with bracket matching, not an Alloy parser. Where grouping
+  is unclear it keeps a coarser clause: `and` next to `or`, `implies`, `iff`, `else` or a
+  binary temporal operator is not split; `implies ... else`, `no`, `one`, `lone` and `not`
+  bodies are not entered; two formulas on one line without `and` stay one clause;
+  quantifier declarations that contain braces are not entered.
+- An assert conjunct under `some`, `eventually` or `once` is not split further, and a
+  conjunct core of size at most N is flagged even when the conjunct is a narrow lemma.
+- `alpha-equivalent` compares texts after numbering bound names; it does not reorder
+  operands or decide logical equivalence. A reworded copy is caught by the core size only.
+- Deleting a conjunct under `some x | ...` leaves `some x`; deleting every clause of a
+  block leaves the enclosing quantifier or guard in place.
+- Guards (antecedents of implications), signature declarations, field multiplicities and
+  `fun` bodies are not mutated. Only deletion and falsification are applied; there is no
+  operator or constant mutation.
+- References are resolved by name: any identifier equal to a predicate or function name
+  counts as a use. A local variable with such a name makes a predicate look used.
+- Top-level `let` macros are followed for reachability but their bodies are not split.
+- A module declared with a path (`module a/b/C`) is written under `mutants/a/b/`, and
+  locally opened modules are copied to `mutants/` by their open path; parametrised local
+  modules and opens outside the model's root are not handled.
+- `transition` is a syntactic notion (`'`, `after`). The tool does not know which
+  transition is the adversary.
+- Dead means dead at the scopes of the model's own commands.
