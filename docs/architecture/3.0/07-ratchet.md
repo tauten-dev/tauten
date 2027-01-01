@@ -52,7 +52,7 @@ Persisted shapes are entries: for each type that passes a serialization entry po
 ## Tested against itself
 
 - `compare`: R1 as its law; determined, since the comparison is a formula.
-- One planted change per entry kind and direction: widen a budget; add each of the twelve relaxations; lower a minimum; shrink a bound; change one law by one token; delete a law; delete a function with its laws; lower the pin of tauten; change the engine digest; ignore a test; change a serialization attribute; change an objective's sentence. Each must appear with the right mark, and none may appear as "same".
+- One planted change per entry kind and direction: widen a budget; add each of the thirteen relaxations; lower a minimum; shrink a bound; change one law by one token; delete a law; delete a function with its laws; lower the pin of tauten; change the engine digest; ignore a test; change a serialization attribute; change an objective's sentence. Each must appear with the right mark, and none may appear as "same".
 - The fourteen planted faults in the build definition from the 2.x verification, run against the server's job: each must fail qualification or appear as an incomparable gate entry.
 - The candidate ships a comparer that returns no changes: the count is unaffected, because the base's tool ran.
 

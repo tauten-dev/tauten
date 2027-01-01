@@ -18,7 +18,7 @@ Map: [3.0](../3.0.md). Exact definitions: [wiki page 4](../../wiki/3.0/3.0-04-La
 
 Changes to the draft spine:
 
-1. **Strength is a partial order of coverage and assumptions**, not the chain "sampled, bounded, proved". Measured: the bounded engine reached one step where the sampler ran forty.
+1. **Strength is a partial order of coverage and assumptions**, not the chain "sampled, bounded, proved". Measured: the bounded engine reached one step where the sampler ran forty. Five labels: `sampled`, `explored`, `verified` (an SMT verifier on the Rust), `proved` (a proof kernel; the word is reserved for it). `verified` and `proved` are not ordered by the definition, since neither trusted base contains the other; ranking `proved` above is a stated policy.
 2. **Non-vacuity is a statement about the laws**, not about the function: "some law is false of every function that never gives this outcome". Running the function on a case shows only that the function gives it.
 3. **Adequacy is one claim, determination, with several strengths**, and mutation testing is its sampled strength. Proved determination makes mutant runs unnecessary for that function.
 4. **Search is outside the gate.** Cases, killing inputs and proofs are found by a command and committed; the gate checks them.
@@ -52,7 +52,7 @@ pub struct Record { pub claim: ClaimId, pub evidence: Evidence, pub engine: Dige
                     pub witnesses_agree: bool }    // every case and witness evaluated inside the engine gave the compiled result
 ```
 
-Three adapters at the start: a sampler (proptest), a bounded model checker (Kani), and a prover. Which prover is decision 1.
+Three adapters: a sampler (proptest), a verifier (Verus), and the proof-kernel route (Charon, Aeneas, Lean). The position, its grounds and what would overturn it are in wiki 4.2; accepting it is decision 1. A bounded model checker is not a required engine.
 
 Commands: `cargo tauten find` searches for cases, witnesses and proofs and writes them into the source; it is never part of a gate. The gate reads and checks.
 
@@ -62,10 +62,13 @@ Commands: `cargo tauten find` searches for cases, witnesses and proofs and write
 - A law that is always true; a law that calls its function; a case whose function gives another outcome; a witness that no longer kills; a proof of another statement; a proof with an added axiom: each red.
 - The five wrong versions of `propagate` against its law.
 - Join 1: an engine adapter made to read another feature set produces an invalid record.
+- The link: delete the attribute that ties a function to its second text; the claim "the function equals its text" has no record, so the run is red. A verifier report whose total is right and in which one id is missing: red.
+- A verifier told to trust one more item: the count of relaxations rises by one.
+- A time-out under load followed by a clean run: the time-out is not found in the cache.
 
 ## Cost
 
-Sampler: tier b; build 7 s, 21 to 26 s per million runs (measured). Bounded: tier c; about 43 s per harness, memory-bound (measured). Prover: tier c; 8 to 9.5 s for one kernel property with an SMT-based prover, about 606 s for the largest adopter by the 2.x route (measured). Adequacy: [part 12](12-tiers-and-cost.md). Search: unbounded, outside the gate; 67 to 431 s per product at 5 s per outcome (measured).
+Sampler: tier b; build 7 s, 21 to 26 s per million runs (measured). Verifier: tier b; 8 to 9.5 s for one kernel's invariant at any run length, the same after a change (measured, one trial). Proof kernel: tier c; 22 s and 459 s for that kernel, about 606 s for the largest adopter's gate by the 2.x route (measured); owed by default only for tauten's own kernels. Adequacy: [part 12](12-tiers-and-cost.md). Search: unbounded, outside the gate; 67 to 431 s per product at 5 s per outcome (measured).
 
 What adopters would owe under rule NV as they stand: 34 to 48 new statements across seven products, against 1,298 under a fixed-shape rule (measured).
 

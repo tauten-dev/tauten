@@ -57,7 +57,8 @@ Map: [3.0](../3.0.md). The list is the one of [#403](https://github.com/tauten-d
 |---|---|---|---|
 | #300 the propagation theorem is too weak | 2, 4 | I | the law is exactness; five wrong algorithms are committed witnesses |
 | #301 every kernel function has a claim, whatever its name or place | 6, 10 | I | subjects by structure (Principle N) |
-| #372 a function that a closed model calls matters to no theorem | 4, 5 | V | every function with a branch owes an adequacy grade; the default world cannot be stricter than the code, since it is not written by the product |
+| #372 a function that a closed model calls matters to no theorem | 4, 5 | I | every decision that `step` reaches owes a committed mutant and run that break a world claim; the default world cannot be stricter than the code, since it is not written by the product |
+| #407 the machine library delivers, decides and acts in one step over one world value | 5 | I | six fixed rules; each request is its own transition and an outside move is enabled between any two |
 | #373 a decision that always refuses | 4 | I | rule NV |
 | #401 a definition accepted as a theorem; a library that does not exist | 4, 6 | I | a record names the hash of the generated statement; nothing is matched by name |
 | #402 belonging decided by name prefix | 1, 4 | I | a law names its function by path resolved by the compiler |

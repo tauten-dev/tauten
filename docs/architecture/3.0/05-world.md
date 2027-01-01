@@ -98,6 +98,8 @@ A shell that sequences effects today is rewritten: each position in a sequence b
 - A bound of one command, or of one crash: an error.
 - A product function that calls a door; a `main` with a loop or a second effect; a product capability whose `perform` makes two calls in sequence or retries: each red by Rule I.
 - A contradictory assumption; an unused assumption: each an error.
+- The weakened property of the bake-off (one disjunct that makes it true of every state, one conjunct taken from the invariant, a fault planted in a decision): red twice, because the invariant has no configuration in which it fails and because no mutant of the decision breaks any claim.
+- A hand-written model that joins two real operations into one step: red in replay at the first injected move between them ([#407](https://github.com/tauten-dev/tauten/issues/407) is this fault in the machine library of 2.x).
 - Replay: a model that allows less than the real file system does must fail conformance. A world claim with no replay record in the run: not tied, so not satisfied at tiers c and d.
 
 ## Cost

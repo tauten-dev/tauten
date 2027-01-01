@@ -9,15 +9,15 @@ Map: [3.0](../3.0.md).
 | **reader** | a driver that runs as the Rust compiler for workspace crates and writes facts from the compiler's resolved mid-level form (MIR) and its type tables | the compiler's own resolution, monomorphisation and stable hashes |
 | **rules** | Datalog queries over the facts, evaluated in process | an existing Datalog engine for Rust |
 | **library and macros** | the constructs a product writes with: refined values, capabilities with their models, obligations, brands, pools, staged writes, the `Kernel` trait, the request vocabulary, the interpreter and the loop | the standard derives; the Rust type checker for brands |
-| **law engines** | adapters that hand one compiled law to a sampler, a bounded model checker and a prover, and turn the answer into a record | proptest or bolero; Kani; Verus, or Lean over the Charon and Aeneas translation (decision 1) |
+| **law engines** | adapters that hand each enumerated claim to a sampler, a verifier and a proof kernel, and turn each answer into a record with the claim's id | proptest or bolero; Verus; Lean over the Charon and Aeneas translation |
 | **explorer and replay** | runs the kernel against the capability models under the fixed composition; replays explored runs on the built artifact in a sandbox, in the same run | a sandbox; the sampler's shrinking |
 | **kernels** | the verdict function, effect propagation, manifest comparison, derivation of what is owed: small pure crates, each under its own laws | |
 | **command-line shell** | `cargo tauten …`; plans a run, starts engines, collects records, calls the verdict function | Cargo's metadata and build messages |
 | **build-server job** | runs the base's tool for the comparison and the candidate's for tier d; stores manifests | the owner's build server |
 
-What it is not: a translation of Rust to another language that a person then proves things in by hand. A prover may translate internally; its input is the compiled law and its output is a record. No file in a second language is a source of truth.
+What it is not: a translation of Rust to another language that a person then proves things in by hand. An engine may translate internally; its input is the compiled law and its output is a record. No file in a second language is a source of truth.
 
-The engine that is still open is the **prover**, the engine for the strength `proved`. The rule engine is decided (Datalog over facts). Adequacy is not an engine: it is a claim, shown by the same three engines.
+On the question which engine is open: the rule engine is decided (Datalog over facts). Adequacy is not an engine; it is a claim, shown by the same engines as any law. The engines for claims about all inputs have a position since the bake-off: Verus gives `verified` and is the default; the Lean route gives `proved` and is owed only for tauten's own kernels. Accepting that is the owner's decision 1.
 
 ## Crates, in dependency order
 
@@ -84,7 +84,7 @@ Each step ends when its entry tests of [#403](https://github.com/tauten-dev/taut
 | 1 Verdict | `tauten-verdict`; record and result formats; the stage 0 script; the entry-test harness with every line of #403 as a failing test | none | nothing yet |
 | 2 Reader | facts; rules; effects; Rule B; the wrapper, so `cargo check` fails | a | **tally** and **kerf**, which have no code, start their kernel crates under the empty budget and domain types from the first line. **collet**, which has 86 thousand lines on 2.11.1, is the measurement target for cross-crate resolution (it is where 3,080 of 3,125 calls went unmatched) and is read but not yet moved |
 | 3 Constructs | the library; the closure rule; capabilities with real implementation and model side by side | a | **kerf** gets the staged write for its edits and refined types for positions and ranges. **tally** gets refined identifiers, pools for its records, obligations for open gates |
-| 4 Laws | sampler adapter; cases, witnesses, `find`; adequacy grades; then the bounded adapter; the prover after decision 1 | a, b, part of c | **tally** and **kerf** write laws for their decisions; kerf's "same input, same output" holds by kernel shape without a law. **collet**'s existing theorems are the test of what rule NV and determination ask of an adopter |
+| 4 Laws | sampler adapter; cases, witnesses, `find`; adequacy grades; then the verifier adapter; the proof-kernel adapter for tauten's own kernels | a, b, part of c | **tally** and **kerf** write laws for their decisions; kerf's "same input, same output" holds by kernel shape without a law. **collet**'s existing theorems are the test of what rule NV and determination ask of an adopter |
 | 5 World | capability models complete; explorer; replay | a, b, c | **kerf**: a crash leaves the old or the new file, and only what was asked changes, under a hostile directory. **tally**: a stored record is never rewritten, under crash and other writers |
 | 6 Ratchet | manifest; comparison; the server's job and store | a to d | a first release of each; all three have no base the first time |
 | 7 Kits and first products | what products share above tauten | | **collet** moves. Its promises about layout, colour and what the screen shows are outside parts 1 to 12: they are laws of a drawing kernel that a kit states, and this document does not design that kit |
