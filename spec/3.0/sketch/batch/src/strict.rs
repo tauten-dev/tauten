@@ -1,5 +1,5 @@
-//! The same tool against the pages' interfaces alone. It compiles; the comments say where it had to stop.
-use crate::types::{Keys, RawFile};
+//! The same tool against the draft's interfaces alone. It compiles; the comments say where it had to stop.
+use crate::types::Keys;
 use crate::decide;
 use std::process::ExitCode;
 use tauten::cap::{self, Ambient, fs::{Answer, Request}};
@@ -38,7 +38,7 @@ impl Kernel for Batch {
                 Ok(name) => (State::ReadingPolicy, Action::Do(cap::Request::Fs(Request::Read { dir, name }))),
                 Err(_) => (State::Stuck, Action::Exit(ExitCode::FAILURE)),
             },
-            (State::ReadingPolicy, Input::Answer(cap::Answer::Fs(Answer::Bytes(b)))) => match decide::parse_policy(&RawFile(b.0)) {
+            (State::ReadingPolicy, Input::Answer(cap::Answer::Fs(Answer::Bytes(b)))) => match decide::parse_policy(&b.0) {
                 Ok(keys) => (State::Listing(keys), Action::Do(cap::Request::Fs(Request::List { dir }))),
                 Err(_) => (State::Stuck, Action::Exit(ExitCode::FAILURE)),
             },

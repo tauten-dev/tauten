@@ -13,7 +13,24 @@ the pool kernel, wiki 00: 3 boundaries; red: 3; naming a type of the library: 0;
   is_live (collection, scalar)
   alloc_slot (collection, scalar)
   free_slot (collection, scalar)
-sketch-batch: 11 boundaries; red: 0; naming a type of the library: 3; refined types: 2, plain: 8; generated public methods that are red: 6
+sketch-batch: 13 boundaries; red: 10; naming a type of the library: 5; refined types: 2, plain: 0; generated public methods that are red: 6
+  is_key (text)
+  parse_policy (collection, scalar)
+  parse_claim (collection, scalar, text)
+  sign (scalar, text)
+  judge (collection)
+  all_accepted (collection)
+  ledger (collection, text)
+  summary (collection, text)
+  complaint (scalar, text)
+  kernel's State (collection)
 sketch-cargo-tauten: 16 boundaries; red: 1; naming a type of the library: 13; refined types: 0, plain: 9; generated public methods that are red: 0
   verdict (collection)
-sketch-interactive: 2 boundaries; red: 0; naming a type of the library: 1; refined types: 1, plain: 3; generated public methods that are red: 3
+sketch-interactive: 3 boundaries; red: 2; naming a type of the library: 2; refined types: 1, plain: 0; generated public methods that are red: 3
+  kernel's State (collection, scalar, text)
+  kernel's Event (scalar)
+
+the design: a value has to be named only where it comes in from outside
+sketch-batch: positions in commands and events: 3; with a bare value: 0; types that state something: 2
+sketch-interactive: positions in commands and events: 3; with a bare value: 1 (Typed); types that state something: 1
+sketch-draft: positions in commands and events: 2; with a bare value: 0; types that state something: 0

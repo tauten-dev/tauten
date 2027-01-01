@@ -121,6 +121,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sketch-draft"
+version = "0.0.0"
+dependencies = [
+ "sketch-proposed",
+ "tauten-iface",
+]
+
+[[package]]
 name = "sketch-interactive"
 version = "0.0.0"
 dependencies = [
@@ -148,6 +156,18 @@ name = "sketch-publish"
 version = "0.0.0"
 dependencies = [
  "tauten-iface",
+]
+
+[[package]]
+name = "sketch-stops"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "sketch-batch",
+ "sketch-proposed",
+ "syn 2.0.119",
+ "tauten-iface",
+ "toml",
 ]
 
 [[package]]

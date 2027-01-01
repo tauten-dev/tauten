@@ -293,6 +293,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 10 Nothing is opt-in | 3 | 3 | 2 | 0 |
 | 11 tauten under itself | 3 | 0 | 0 | 4 |
 | 12 Tiers and cost | 7 | 0 | 0 | 1 |
+| 13 The design under its own rules | 0 | 0 | 7 | 5 |
 
 ## Every theorem and the axioms it rests on
 

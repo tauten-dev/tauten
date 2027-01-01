@@ -1,4 +1,8 @@
-//! Every Rust item that the pages of 3.0 show, copied as shown, so that the design's interfaces type-check.
+//! The interfaces of 3.0.
+//!
+//! * [`design`] is the design: what a product is written against, and what tauten's own crates exchange.
+//! * Everything else is the draft: every Rust item that the pages of 3.0 showed, copied as shown. The stops in `../stops`
+//!   are about the draft, and a page that still shows a snippet typed by hand is compared with it.
 //!
 //! * `NN` in a citation is `docs/architecture/3.0/NN-*.md`; `wNN` is `docs/wiki/3.0/3.0-NN-*.md`; then the line.
 //! * A module per page. `tool pages` compares each item here with its block in the page and fails on a difference,
@@ -13,10 +17,12 @@ extern crate self as tauten;
 
 pub use tauten_iface_macros::*;
 
-// 10:42-43
-#[cfg(not(tauten_reader))]
-compile_error!("tauten must be built through its reader: add `rustc-workspace-wrapper = \"tauten-rustc\"` to .cargo/config.toml");
+// The draft (10:42-43) had no exception for the documentation tool, which is not the compiler and which no wrapper of
+// Cargo covers, and it named the wrapper for members of the workspace, which does not cover this library.
+#[cfg(not(any(tauten_reader, doc)))]
+compile_error!("tauten must be built through its reader: add `rustc-wrapper = \"tauten-rustc\"` to .cargo/config.toml");
 
+pub mod design;
 pub mod named_only;
 
 /// 01:28-38, 01:46-47.

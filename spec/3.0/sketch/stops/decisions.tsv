@@ -1,0 +1,50 @@
+# What became of each stop of stops.toml. `sketch-stops decisions` checks each line: the forms are in src/decisions.rs.
+# id	decision
+A-01	runs: wrapper: Cargo's `rustc-wrapper` covers the library too; with the wrapper for members of the workspace the build still fails
+A-02	runs: wrapper: the guard lets the documentation tool through by the flag that the tool itself sets; whoever sets that flag by hand gets past the guard, as with the reader's own flag, and has a build without facts
+B-01	compiles: the start of a program is a pure function of its arguments; help and bad arguments end there, before anything is opened
+B-02	compiles: `Print`, which can fail
+B-03	compiles: `Kernel::start` makes the command
+B-04	compiles: a slot is a name that the product gives
+B-05	compiles: one constant list of roots, of any kind; `main` has no table
+B-06	compiles: a path of several entries in every request
+B-07	compiles: a kind beside each name, a symbolic link being one
+B-08	compiles: `Status` is the library's own type, with equality, a hash and a number that can be read
+B-09	compiles: the bound of a progress claim is a function of the starting configuration
+B-10	compiles: `text!` evaluates the predicate while the product compiles
+B-11	compiles: a value about which nothing is stated stays bare inside a program, so no wrapper is needed
+B-12	compiles: a case is a function without arguments that returns an input, so it can build a text or a list; an outcome that no input gives is stated with `impossible!`
+B-13	compiles: a closed list of errors
+B-14	compiles: every composite request can answer `Failed`
+B-15	runs: rule-b: a value needs a named type only where it comes in from outside, so what the macro generates is at no boundary
+B-16	runs: rule-b: the library's own types count as named
+T-01	compiles: `CreateDir`, which says when the directory was there
+T-02	compiles: `Spawn`, answered at once; the end is an event
+T-03	compiles: `Random`; and the loop draws the name of each run
+T-04	compiles: a root can be the nearest directory above that has an entry; `OpenBelow` opens one below a root during the run
+T-05	compiles: a check ends with 0 only through a pass of its own run; which words ask for a check is a constant beside `start`, and that the list is complete is the author's word, seen in the comparison with the release before
+T-06	compiles: a minimum that asks only that the statement is there needs no record
+T-07	compiles: `validate` alone makes a `ValidRecord`, from a record that fits a job of this run, and `verdict` takes nothing else
+T-08	compiles: the header, the hash and the claim's name belong to the verdict
+T-09	compiles: an adapter is two pure functions, from a job to what to run and from what came back to a record; the program itself is started by the one kernel that runs the plan
+T-10	compiles: no request lasts for ever; the wait for an engine's end has a deadline
+I-01	compiles: raw mode, draw, and back
+I-02	compiles: the loop makes raw events and `Kernel::decode` the product's
+I-03	runs: the_program_has_progress_and_its_goals_are_not_free: a goal for each event, a quit event from every rest, and a goal that doing nothing misses; a program that only waits is red
+I-04	compiles: `TickEvery`, answered at once; a tick is an event
+I-05	compiles: a child is started and not waited for; its end is an event, and it can be sent a signal
+I-06	runs: told_to_end_it_gives_the_terminal_back: signals that can be caught are events. After the one that cannot, the terminal stays raw: no kernel can do otherwise, and the claim says so
+I-07	compiles: `Append`
+I-08	compiles: the state moves through `step`, so a pool or an open obligation can be in it
+I-09	compiles: the loop lends its one issuer to `init`
+X-01	compiles: a claim may read a history that it folds over requests and answers
+X-02	runs: pool: a promise about later calls is a relation that every operation keeps. Here it is "this handle is spent", with laws of one call for `free_slot` and `alloc_slot`, on wiki page 4
+X-03	compiles: a bound names the finite set of values used for each scalar type, and what was covered is printed with it; the pool's run uses generations 0, 1 and the two largest
+X-04	compiles: `Data` has equality and a hash, and a copy that the explorer alone can make
+D-01	open: the reader reports it; it is settled when the reader compiles this product without its law and names the function
+D-02	open: settled when the search finds the draft that the first attempt lets out, from the law alone
+D-03	open: settled when an engine runs the law on every draft, from the facts, and its record is the one that the verdict reads
+D-04	open: the explorer moves the kernel and no one else, and the model in memory has nothing pending; settled when the model of publication on page 5 is over these requests and this product's claim holds in it with a power loss at every request
+D-05	open: settled when the runs of D-04 are replayed on the built program
+D-06	open: settled when the tool's run plan judges this product and writes its result
+D-07	open: a publication never touches a name that is taken, so a file left by a killed run stays until somebody removes it, and after 1,000 of them for one page publishing fails; settled by a rule that tells a leftover from the file of a publisher at work

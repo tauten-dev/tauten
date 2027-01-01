@@ -2,3 +2,13 @@ rustc-workspace-wrapper  cargo check       error: tauten must be built through i
 rustc-wrapper            cargo check       builds
 rustc-wrapper            cargo doc         error: tauten must be built through its reader
 rustc-wrapper            cargo test --doc  builds
+
+the design's guard, which lets the documentation tool through:
+  rustc-wrapper            cargo check                  builds
+  rustc-wrapper            cargo build                  builds
+  rustc-wrapper            cargo doc                    builds
+  rustc-wrapper            cargo test --doc             builds
+  rustc-workspace-wrapper  cargo check                  error: tauten must be built through its reader
+  no wrapper               cargo check                  error: tauten must be built through its reader
+  no wrapper               cargo doc                    error: tauten must be built through its reader
+  no wrapper               cargo check       --cfg doc  builds

@@ -337,3 +337,55 @@ add = "give `Data` those supertraits"
 known = false
 probe = "explore-any-kernel.rs"
 code = "E0599"
+
+# The walkthrough of `sketch-draft`, a small product from its first decision to its release. Found after the design was
+# written, and about the design, so the tables of FINDINGS.md do not have them.
+
+[[stop]]
+id = "D-01"
+must = "be told at `cargo check` that a decision has no law"
+forbids = "no reader exists; `law` and `case` give their item back unchanged, so a wrong name in them is not seen either"
+add = "the reader, which derives what is owed from the compiled crate"
+known = false
+
+[[stop]]
+id = "D-02"
+must = "have missing cases proposed"
+forbids = "no search exists"
+add = "`find`, outside the gate"
+known = false
+
+[[stop]]
+id = "D-03"
+must = "have the law tried on the function"
+forbids = "no engine and no generator of inputs exist; the tests of the skeleton try all four drafts by hand"
+add = "the sampler and its generators, one for each type of data"
+known = false
+
+[[stop]]
+id = "D-04"
+must = "know what a power loss between two requests leaves of the page"
+forbids = "the model with pending changes is over the draft's requests, and the explorer of the design has neither crashes nor another program"
+add = "one model over the design's requests, and an explorer that crashes"
+known = false
+
+[[stop]]
+id = "D-05"
+must = "see the explored runs on the built program"
+forbids = "no replay exists"
+add = "the replay harness"
+known = false
+
+[[stop]]
+id = "D-06"
+must = "merge and qualify the change"
+forbids = "no run plan, no result and no manifest exist for a product"
+add = "the tool itself"
+known = false
+
+[[stop]]
+id = "D-07"
+must = "remove the file that a killed publication leaves"
+forbids = "the next publication must not reuse or remove a name that is taken, since another publisher may be at work"
+add = "a request that removes a leftover, with a rule that says when it is one"
+known = false
