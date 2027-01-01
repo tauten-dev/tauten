@@ -10,14 +10,19 @@ Usage: reader.py read MODEL.als... [--pretty] [--alloy PATH] [--alloy-jar FILE] 
 Exit codes: 0 done, 1 a model that Alloy refuses, 2 something is missing, unlisted or broken.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+
+import jvm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "AlsTree.java")
@@ -214,9 +219,12 @@ def find_classes(jar, jar_sha, java):
 
 
 class Reader:
-    """One JVM that reads any number of models: a path per line in, a tree file per line out."""
+    """A JVM that reads any number of models: a path per line in, a tree file per line out.
 
-    def __init__(self, alloy=None, jar=None, java=None, unpinned=False):
+    It holds up to 0.5 GB and starts in half a second, so it ends after `idle` seconds without a
+    request, and the next read starts another."""
+
+    def __init__(self, alloy=None, jar=None, java=None, unpinned=False, idle=3):
         self.jar = find_jar(jar, alloy)
         self.jar_sha = check_pin(self.jar, unpinned)
         self.java = find_java(self.jar, java)
@@ -224,17 +232,18 @@ class Reader:
         self.launcher = real_alloy(alloy)
         self.proc = self.errors = None
         self.checked = False
+        self.idle, self.timer, self.lock = idle, None, threading.RLock()
 
     def command(self, *args):
-        """(argv, environment) of the program, under the shared memory cap like every other Alloy run."""
+        """(argv, environment) of the program, in the slice for readers, whose cap is not that of the solves."""
         path = os.pathsep.join([self.jar, self.classes])
         if os.path.basename(self.java) == "libjvm.so":
             argv = [sys.executable, "-I", JVM, self.java, path, "AlsTree", *args]
         else:
-            argv = [self.java, "-Xmx512m", "-Xss16m", "-Djava.awt.headless=true", "-cp", path, "AlsTree", *args]
+            argv = [self.java, *jvm.OPTIONS, "-cp", path, "AlsTree", *args]
         env = {k: v for k, v in os.environ.items() if k not in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "CLASSPATH")}
         if os.access(CAPPED, os.X_OK):
-            env["ALLOY_BIN"] = argv[0]
+            env["ALLOY_BIN"], env["ALLOY_CAPPED_ROLE"] = argv[0], "reader"
             argv[0] = CAPPED
         return argv, env
 
@@ -243,6 +252,27 @@ class Reader:
         path = os.path.abspath(path)
         if "\n" in path or not os.path.isfile(path):
             raise ReaderError(f"no such model: {path!r}")
+        with self.lock:
+            self.rest_later(False)
+            line, code, said = self.ask(path)
+            if code == -signal.SIGKILL:  # for lack of memory, most likely; reading again changes nothing
+                line, code, said = self.ask(path)
+            if code is not None:
+                raise ReaderError(f"the reader died on {path} (exit {code}): {said}")
+            self.rest_later(True)
+        doc = json.loads(line)
+        if doc.get("schema") != SCHEMA:
+            raise ReaderError(f"tree file of schema {doc.get('schema')!r}, this is for {SCHEMA}")
+        if "error" not in doc:
+            if doc["alloy"]["jar_sha256"] != self.jar_sha:
+                raise ReaderError(f"the reader ran on a JAR with SHA-256 {doc['alloy']['jar_sha256']}, not on {self.jar}")
+            if not self.checked and self.launcher:
+                check_launcher(self.launcher, doc["alloy"]["bundle_version"])
+            self.checked = True
+        return doc
+
+    def ask(self, path):
+        """(answer, None, ''), or ('', exit status, messages) when the JVM died."""
         if not self.proc:
             argv, env = self.command("--serve")
             self.errors = tempfile.TemporaryFile("w+")
@@ -255,28 +285,39 @@ class Reader:
             line = self.proc.stdout.readline()
         except BrokenPipeError:
             pass
-        if not line.endswith("\n"):
-            code = self.proc.wait()
-            self.errors.seek(0)
-            raise ReaderError(f"the reader died on {path} (exit {code}): {self.errors.read().strip()[-2000:]}")
-        doc = json.loads(line)
-        if doc.get("schema") != SCHEMA:
-            raise ReaderError(f"tree file of schema {doc.get('schema')!r}, this is for {SCHEMA}")
-        if "error" not in doc:
-            if doc["alloy"]["jar_sha256"] != self.jar_sha:
-                raise ReaderError(f"the reader ran on a JAR with SHA-256 {doc['alloy']['jar_sha256']}, not on {self.jar}")
-            if not self.checked and self.launcher:
-                check_launcher(self.launcher, doc["alloy"]["bundle_version"])
-            self.checked = True
-        return doc
+        if line.endswith("\n"):
+            return line, None, ""
+        code = self.proc.wait()
+        self.errors.seek(0)
+        said = self.errors.read().strip()[-2000:]
+        self.close()
+        return "", code, said
+
+    def rest_later(self, on):
+        """Set the timer that ends an idle JVM, or stop it."""
+        if self.timer:
+            self.timer.cancel()
+            self.timer = None
+        if on:
+            self.timer = threading.Timer(self.idle, self.rest)
+            self.timer.daemon = True
+            self.timer.start()
+
+    def rest(self):
+        with self.lock:
+            if threading.current_thread() is self.timer:  # else a read came first
+                self.close()
 
     def close(self):
-        if self.proc:
-            self.proc.stdin.close()
-            self.proc.wait()
-            self.proc.stdout.close()
-            self.errors.close()
-            self.proc = None
+        with self.lock:
+            self.rest_later(False)
+            if self.proc:
+                with contextlib.suppress(BrokenPipeError):
+                    self.proc.stdin.close()
+                self.proc.wait()
+                self.proc.stdout.close()
+                self.errors.close()
+                self.proc = None
 
     def __enter__(self):
         return self

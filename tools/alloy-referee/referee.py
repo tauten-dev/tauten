@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import contextlib
 import hashlib
 import json
 import os
@@ -29,7 +30,11 @@ import treecheck
 VERSION = "4"  # of the report, and of the caches and --allow files that this version accepts
 TRUE, FALSE = "(no none)", "(some none)"
 SUF = "__frz"  # suffix of frozen (assert-side) copies of predicates and functions
-INCONCLUSIVE = ("timeout", "aborted")
+# What a solve that gave no result is called: it ran out of time, a signal or the memory watchdog ended it, it
+# got no turn in alloy-capped and never started, or it ended by itself without a result.
+INCONCLUSIVE = ("timeout", "killed", "not-started", "aborted")
+RERUNS = 2  # of a solve that a signal from outside ended, each on its own and with a turn of its own
+STALLED = 0.1  # of its time: a timeout in a slice that stood still longer than this is not cached
 
 
 class ToolError(Exception):
@@ -153,6 +158,24 @@ def ram_mount(path):
     return f"{best} ({kind})" if kind in ("tmpfs", "ramfs") else None
 
 
+def cgroup_number(cgroup, file, field):
+    """A number in a file of a cgroup, such as oom_kill in memory.events; None if it cannot be read."""
+    try:
+        with open(f"/sys/fs/cgroup{cgroup}/{file}") as f:
+            return int(re.search(rf"^{field}\b.*?(\d+)$", f.read(), re.M).group(1))
+    except (OSError, AttributeError):
+        return None
+
+
+def ended_by(returncode):
+    """Name of the signal that ended a process, as subprocess or a shell reports it; None if it exited."""
+    n = -returncode if returncode < 0 else returncode - 128
+    try:
+        return signal.Signals(n).name if returncode else None
+    except ValueError:
+        return None
+
+
 # --------------------------------------------------------------------------- runner
 
 COMPILE_RE = re.compile(r"((?:Syntax|Type) error[^\n]*\n\s*[^\n]*)")
@@ -162,11 +185,13 @@ PROGRESS_RE = re.compile(r"^\s*\d+\.\s+(?:run|check)\s+(\S+)\s.*?\b(SAT|UNSAT)\s
 class Runner:
     """Runs Alloy on generated files; caches one result per (model text, opened files, command).
 
-    Results are SAT, UNSAT, uncompilable, timeout or aborted.  Only a receipt written by a
-    process that exited normally counts as a result; anything else is inconclusive.
+    Results are SAT, UNSAT, uncompilable or one of INCONCLUSIVE.  Only a receipt written by a
+    process that exited normally counts as a result; anything else is inconclusive.  A solve that a
+    signal from outside ended (out of memory in the shared slice) is run again.  `unfinished` has the
+    solves that gave no result in the end, `counts` every time that happened.
 
     Memory: JAVA_TOOL_OPTIONS=-Xmx is set for launchers that honour it, and a run whose
-    processes together pass heap + 1 GB resident is killed (aborted).  Some launchers discard the
+    processes together pass heap + 1 GB resident is killed, and not run again.  Some launchers discard the
     variable, so the watchdog is the limit that always holds (where /proc exists).
     """
 
@@ -179,7 +204,11 @@ class Runner:
         self.env["JAVA_TOOL_OPTIONS"] = (self.env.get("JAVA_TOOL_OPTIONS", "") + f" -Xmx{int(heap_gb * 1024)}m").strip()
         self.cache_path = os.path.join(outdir, "cache.jsonl")
         self.cache, self.lock, self.procs = {}, threading.Lock(), set()
-        self.launched = 0
+        self.launched, self.stopping = 0, False
+        self.account = threading.Lock()  # of the next two
+        self.unfinished = {}  # key -> {"solve", "result", "msg"}
+        self.counts = dict.fromkeys(INCONCLUSIVE + ("rerun_to_an_end",), 0)
+        self.slice, self.kills_before = None, 0  # cgroup of the shared slice, as alloy-capped tells it
         self.check = None  # called with each generated file before Alloy solves it
         head = json.dumps({"cache": VERSION}) + "\n"
         if not os.path.exists(self.cache_path):
@@ -197,13 +226,18 @@ class Runner:
                     except (ValueError, KeyError):
                         pass  # a line cut short by an interrupted run
         self.rss_limit = int((heap_gb + 1) * 2 ** 30)
+        state = os.path.join(self.dir, "version.state")
         try:
-            out = subprocess.run([alloy, "version"], capture_output=True, text=True, timeout=600, env=self.env)
+            out = subprocess.run([alloy, "version"], capture_output=True, text=True, timeout=600,
+                                 env={**self.env, "ALLOY_CAPPED_STATE": state})
         except (OSError, subprocess.SubprocessError) as e:
             raise ToolError(f"cannot run Alloy at {alloy!r}: {e}")
         if not out.stdout.strip():
             raise ToolError(f"cannot run Alloy at {alloy!r}: no version printed, exit {out.returncode}; "
                             + out.stderr.strip()[-300:])
+        self.turn(state)
+        with contextlib.suppress(OSError):
+            os.remove(state)
         self.version = out.stdout.strip().splitlines()[0]
         self.salt = "\0".join([self.version] + [x for x in (opened_sha, solver and f"solver {solver}") if x])
         if os.path.basename(os.path.realpath(alloy)) != "alloy-capped":
@@ -213,6 +247,9 @@ class Runner:
         else:
             cap = "cgroup cap in force"
         log(f"Alloy: {alloy} ({origin}); {cap}")
+        for line in out.stderr.splitlines():
+            if line.startswith("alloy-capped: warning:") and "cap is not in force" not in line:
+                log(line)
         xmx = "Picked up JAVA_TOOL_OPTIONS" in out.stderr + out.stdout
         watch = os.path.exists(f"/proc/{os.getpid()}/stat")
         log(("JVM heap limited to %gg through JAVA_TOOL_OPTIONS" % heap_gb if xmx else
@@ -228,11 +265,13 @@ class Runner:
     def run(self, tag, body, cmds):
         """cmds: [(command text, extra paragraphs)] -> [{'r': result, 'msg': detail}]"""
         keys = [self.key(body, c, e) for c, e in cmds]
-        res, pend = [None] * len(cmds), []
+        res, pend, kills = [None] * len(cmds), [], dict.fromkeys(range(len(cmds)), 0)
         for i, k in enumerate(keys):
             hit = self.cache.get(k)
-            if hit and (hit["r"] != "timeout" or hit.get("t", 0) >= self.timeout):
+            if hit and (hit["r"] != "timeout" or (hit.get("t", 0) >= self.timeout and hit.get("calm"))):
                 res[i] = {"r": hit["r"], "msg": hit.get("msg", "")}
+                if hit["r"] == "timeout" and k not in self.unfinished:
+                    self.count(k, tag, cmds[i][0], res[i])
             else:
                 pend.append(i)
         tag = re.sub(r"[^A-Za-z0-9_.-]", "_", tag)
@@ -248,47 +287,101 @@ class Runner:
                 f.write(text)
             if self.check:
                 self.check(path, getattr(body, "units", ()), extras, [(f"referee_cmd_{i}", cmds[i][0]) for i in batch])
-            status, got, msg = self._exec(path)
+            status, got, msg, transient = self._exec(path)
+            if status == "killed" and transient and len(batch) == 1 and kills[batch[0]] < RERUNS:
+                kills[batch[0]] += 1
+                self.count(keys[batch[0]], tag, cmds[batch[0]][0], {"r": status, "msg": msg})
+                queue.append(batch)
+                continue
             if status == "ok":
                 done = [(i, {"r": got[f"referee_cmd_{i}"], "msg": ""} if f"referee_cmd_{i}" in got
                          else {"r": "aborted", "msg": "no result in receipt"}) for i in batch]
             elif status == "uncompilable":
                 done = [(i, {"r": "uncompilable", "msg": msg}) for i in batch]
-            elif len(batch) > 1:
+            elif len(batch) > 1 and status != "not-started":
+                for i in batch if status == "killed" else ():
+                    self.count(keys[i], tag, cmds[i][0], {"r": status, "msg": msg})
                 queue += [[i] for i in batch]  # one slow or crashing command: retry each on its own
                 continue
             else:
-                done = [(batch[0], {"r": status, "msg": msg})]
+                done = [(i, {"r": status, "msg": msg}) for i in batch]
             with self.lock:
                 with open(self.cache_path, "a") as f:
                     for i, r in done:
                         res[i] = r
-                        if r["r"] == "aborted":
+                        self.count(keys[i], tag, cmds[i][0], r)
+                        if r["r"] in INCONCLUSIVE and (r["r"] != "timeout" or transient):
                             continue  # never cached: a rerun tries again
                         e = {"k": keys[i], "r": r["r"], "t": self.timeout}
+                        if r["r"] == "timeout":
+                            e["calm"] = True  # its time limit was not spent waiting for memory
                         if r["msg"]:
                             e["msg"] = r["msg"]
                         self.cache[keys[i]] = e
                         f.write(json.dumps(e, sort_keys=True) + "\n")
         return res
 
+    def count(self, key, tag, cmd, r):
+        """Keep account of the solves that gave no result; one that gives a result later is struck off."""
+        with self.account:
+            if r["r"] in INCONCLUSIVE:
+                self.counts[r["r"]] += 1
+                self.unfinished[key] = {"solve": f"{tag}: {cmd}", "result": r["r"], "msg": r["msg"]}
+            elif self.unfinished.pop(key, None):
+                self.counts["rerun_to_an_end"] += 1
+
+    def slice_kills(self):
+        """Processes that the kernel killed for lack of memory in the shared slice since this run began."""
+        now = cgroup_number(self.slice, "memory.events", "oom_kill") if self.slice else None
+        return max(0, (now or 0) - self.kills_before)
+
+    def turn(self, state):
+        """What alloy-capped says in its state file: "waiting", "running" or, without it, ""."""
+        try:
+            with open(state) as f:
+                word, _, cgroup = f.read().strip().partition(" ")
+        except OSError:
+            return ""
+        with self.lock:
+            if cgroup and not self.slice:
+                self.slice = cgroup
+                self.kills_before = cgroup_number(cgroup, "memory.events", "oom_kill") or 0
+        return word
+
     def _exec(self, path):
-        out, logp = path[:-4] + ".out", path[:-4] + ".log"
+        """(status, {command: result}, message, transient): transient if it says nothing about the solve itself,
+        because a signal from outside or a stalled slice was the reason."""
+        out, logp, state = path[:-4] + ".out", path[:-4] + ".log", path[:-4] + ".state"
         receipt = os.path.join(out, "receipt.json")
         shutil.rmtree(out, ignore_errors=True)
         argv = ([self.nice, "-n", "10"] if self.nice else []) + [self.alloy, "exec", "-f", "-t", "none"]
         argv += (["-s", self.solver] if self.solver else []) + ["-c", "referee_cmd_*", "-o", out, path]
         t0 = last = time.time()
-        with open(logp, "w") as lf:
-            proc = subprocess.Popen(argv, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                    start_new_session=True, env=self.env)
+        word, waited, stall0 = "", 0, None
         with self.lock:
+            if self.stopping:
+                raise ToolError("stopped")
+            with contextlib.suppress(OSError):
+                os.remove(state)
+            with open(logp, "w") as lf:
+                proc = subprocess.Popen(argv, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                        start_new_session=True, env={**self.env, "ALLOY_CAPPED_STATE": state})
             self.procs.add(proc)
             self.launched += 1
-        stamp, timed_out, too_big = None, False, False
+        stamp, timed_out, too_big, said, stall = None, False, False, False, 0
         try:
             while proc.poll() is None:
                 time.sleep(0.2)
+                if word != "running":
+                    word, before = self.turn(state) or word, word
+                    if word:  # the time limit starts with the turn, not with the wait for it
+                        waited = time.time() - t0
+                        last = time.time()
+                    if word == "waiting" == before and waited > 5 and not said:
+                        said = True
+                        self.log(f"alloy {os.path.basename(path)}: waiting for a turn in the shared slice")
+                    if word == "running" and self.slice:
+                        stall0 = cgroup_number(self.slice, "memory.pressure", "full")
                 try:
                     st = os.stat(receipt)
                     now = (st.st_mtime_ns, st.st_size)
@@ -296,23 +389,42 @@ class Runner:
                     now = None
                 if now != stamp:  # the receipt grows as commands finish: each command gets a full budget
                     stamp, last = now, time.time()
-                if time.time() - last > self.timeout:
+                if time.time() - last > self.timeout and not timed_out:
                     timed_out = True
+                    if stall0 is not None:  # microseconds in which every task of the slice waited for memory
+                        stall1 = cgroup_number(self.slice, "memory.pressure", "full") or stall0
+                        stall = (stall1 - stall0) / 1e6 / (time.time() - t0 - waited)
                     self._kill(proc)
                 if not timed_out and group_rss(proc.pid) > self.rss_limit:
                     too_big = True
                     self._kill(proc)
             proc.wait()
         finally:
+            if proc.poll() is None:  # interrupted
+                self._kill(proc)
             with self.lock:
                 self.procs.discard(proc)
-        got, status, msg = {}, "aborted", ""
+        if self.stopping:
+            raise ToolError("stopped")
+        word = self.turn(state) or word
+        by = ended_by(proc.returncode)
+        got, status, msg, transient = {}, "aborted", "", False
         with open(logp) as f:
             err = f.read()
         if too_big:
-            msg = f"killed: resident memory above {self.rss_limit / 2 ** 30:g} GB"
+            status, msg = "killed", f"tool error: killed by SIGKILL: resident memory above {self.rss_limit / 2 ** 30:g} GB"
         elif timed_out:
             status, msg = "timeout", f"no result within {self.timeout:g}s"
+            if stall > STALLED:
+                transient = True
+                msg += f"; the shared slice was stalled on memory for {stall:.0%} of it"
+        elif word == "waiting":
+            lines = [x for x in err.splitlines() if x.startswith("alloy-capped: error:")][-1:]
+            status, msg = "not-started", " ".join(lines) or f"alloy-capped ended while it waited, exit {proc.returncode}"
+        elif by:
+            status, msg, transient = "killed", f"tool error: killed by {by}", True
+            if kills := self.slice_kills():
+                msg += f"; out-of-memory kills in the shared slice since this run began: {kills}"
         elif proc.returncode == 0:
             try:
                 with open(receipt) as f:
@@ -333,8 +445,12 @@ class Runner:
         shutil.rmtree(out, ignore_errors=True)
         if status in ("ok", "uncompilable"):
             os.remove(logp)
-        self.log(f"alloy {os.path.basename(path)}: {status} in {time.time() - t0:.1f}s")
-        return status, got, msg
+        with contextlib.suppress(OSError):
+            os.remove(state)
+        self.log(f"alloy {os.path.basename(path)}: {status} in {time.time() - t0 - waited:.1f}s"
+                 + (f" after {waited:.0f}s of waiting for a turn" if waited > 5 else "")
+                 + (f" ({msg})" if status in INCONCLUSIVE and msg else ""))
+        return status, got, msg, transient
 
     def _kill(self, proc):
         try:
@@ -344,6 +460,7 @@ class Runner:
 
     def kill_all(self):
         with self.lock:
+            self.stopping = True
             procs = list(self.procs)
         for p in procs:
             self._kill(p)
@@ -977,6 +1094,8 @@ class Referee:
             "negative_position_clauses": by("negative-position"),
             "unused_clauses": by("unused"), "run_only_clauses": by("run-only"),
             "uncompilable_clauses": by("uncompilable"), "inconclusive": sorted(self.inconclusive),
+            "no_result": {**self.runner.counts, "unfinished": sorted(self.runner.unfinished.values(),
+                                                                     key=lambda u: (u["solve"], u["result"]))},
             "stale_allow_entries": self.stale, "allowed": self.accepted,
             "has_facts": m.has_facts, "has_transition_clauses": m.has_transition,
             "findings": findings,
@@ -1021,7 +1140,7 @@ class Referee:
                 self.phase_semantic()
         self.phases.append("done")
         rep = self.write()
-        return (3 if rep["inconclusive"] else 1 if rep["findings"] else 0), rep
+        return (3 if rep["inconclusive"] or rep["no_result"]["unfinished"] else 1 if rep["findings"] else 0), rep
 
 
 def markdown(rep):
@@ -1125,6 +1244,11 @@ def markdown(rep):
         L += ["", "## Self-check FAILED", ""] + [f"- {d}" for d in rep["selfcheck"]["differences"]]
     if rep["inconclusive"]:
         L += ["", "## Inconclusive", ""] + [f"- {x}" for x in rep["inconclusive"]]
+    counts = [f"{n} {k.replace('_', ' ')}" for k, n in rep["no_result"].items() if k != "unfinished" and n]
+    if counts:
+        left = rep["no_result"]["unfinished"]
+        L += ["", "## Solves without a result", "", f"{', '.join(counts)}. Still without a result: {len(left)}."]
+        L += [""] * bool(left) + [f"- {u['result']}: `{u['solve']}` ({u['msg']})" for u in left]
     for key, title in (("clauses", "Allowed clauses and predicates"), ("patterns", "Clauses allowed by pattern"),
                        ("flags", "Allowed assert flags")):
         if rep["allowed"][key]:
@@ -1258,6 +1382,8 @@ def main(argv=None):
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
     runner = parser = None
+    # ended by `kill` or `timeout`, it must not leave runs behind that hold or wait for a turn
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
 
     def log(msg):
         if not args.quiet:
@@ -1295,6 +1421,13 @@ def main(argv=None):
         log(f"{runner.check.checker.count} generated files read back in {runner.check.seconds:.1f}s, each as it was meant")
         log(f"{runner.launched} Alloy runs; {len(rep['findings'])} findings, "
             f"{len(rep['inconclusive'])} inconclusive; report in {os.path.join(args.out, 'report.md')}")
+        counts = [f"{n} {k.replace('_', ' ')}" for k, n in runner.counts.items() if n]
+        if counts:  # also with --quiet
+            print(f"alloy-referee: solves without a result: {', '.join(counts)}; still without one: {len(runner.unfinished)}",
+                  file=sys.stderr)
+        if kills := runner.slice_kills():
+            print(f"alloy-referee: {kills} processes in the shared slice were killed for lack of memory during this run",
+                  file=sys.stderr)
         for x in rep["findings"]:
             print(x)
         return code

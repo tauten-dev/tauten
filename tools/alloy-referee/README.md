@@ -23,6 +23,7 @@ python3 referee.py MODEL.als --out DIR
         [--skip-core] [--skip-kill] [--skip-conjuncts] [--skip-semantic] [--skip-selfcheck]
         [--max-core N] [--allow FILE] [--allow-tmpfs] [--quiet]
 python3 tests/run_tests.py [--alloy PATH] [--no-alloy]
+python3 tests/test_turns.py [--only NAME]
 python3 tests/compare_reports.py OLD NEW MODEL.als...
 python3 reader.py read MODEL.als... [--pretty]
 python3 reader.py build [--docker] [--to DIR]
@@ -62,13 +63,38 @@ slice share one set of caps, however many are started and by whom:
 | --- | --- | --- |
 | `ALLOY_MEM_MAX` | memory for all runs together, e.g. `8G` (no swap) | a quarter of RAM, at most `12G` |
 | `ALLOY_CPU_QUOTA` | CPU for all runs together; `100%` is one core | a quarter of the cores |
+| `ALLOY_RUNS_MAX` | runs at once | one per 3 GB of the memory limit, at least one |
+| `ALLOY_CAPPED_WAIT` | seconds to wait for a turn, then give up with status 75 | `3600` |
 | `ALLOY_SLICE` | slice name | `alloy-capped.slice` |
 | `ALLOY_BIN` | the real Alloy CLI | the first other `alloy` on `PATH` |
 | `ALLOY_CAPPED_STRICT` | `1`: fail when the memory cap cannot be set | unset |
 
-Each start sets the caps of the slice again, so the last caller's values apply to every run
-in it. Lowering `ALLOY_MEM_MAX` while others run can kill their runs; use the defaults
-unless you are alone on the machine.
+**The limits are set once.** The first caller gives the slice its memory, CPU and number of runs, and
+they stay until the user's systemd manager ends, normally at a restart of the machine. A later caller
+whose variable says something else gets a warning on stderr, and runs under the limits that are there:
+they are shared, and lowering them could kill the runs of others. To see them, or to change them for
+all callers while runs are going on:
+
+```
+tools/alloy-referee/alloy-capped --limits
+ALLOY_MEM_MAX=16G tools/alloy-referee/alloy-capped --limits     # also ALLOY_CPU_QUOTA, ALLOY_RUNS_MAX
+```
+
+A memory limit below what the runs use at that moment is refused.
+
+**Runs take turns.** At most the set number solve at once, and the next one also waits while the
+slice is stalled: while the kernel reports that all its tasks stood still for lack of memory for 10%
+or more of the last 10 seconds (`full avg10` in `memory.pressure`). A caller that has to wait says so
+on stderr, and again when its turn has come. `alloy version`, `solvers` and `help` do not wait.
+
+Nobody waits for ever:
+
+- Turns are given strictly in the order of arrival. One solve is one turn, so a referee with hundreds
+  of them cannot keep out a caller with one.
+- A stalled slice holds the next run back only while another run has a turn. When none has, the next
+  goes on alone, whatever the pressure is.
+- Places and turns are file locks, which the kernel drops when their process ends in any way.
+- After `ALLOY_CAPPED_WAIT` seconds the caller gives up with status 75, and Alloy was not started.
 
 - **Why a cgroup.** Many Alloy processes at once exhaust memory, not CPU, and `nice` does
   not limit memory. The Alloy 6.2 native launcher ignores `-Xmx` in `JAVA_TOOL_OPTIONS`,
@@ -81,14 +107,12 @@ unless you are alone on the machine.
   direct runs, choose `-o` yourself. Alloy also unpacks its solvers into the system
   temporary directory (about 16 MB per process, whatever `TMPDIR` says) and leaves them
   there when it is killed: delete stale `alloy-*` entries after killed runs.
-- **Recognising a capped kill.** Close to the cap the kernel first slows all runs in the
-  slice, then kills one with SIGKILL. A direct run ends with status 137 and an incomplete or missing
-  `receipt.json`; that is no result, neither SAT nor UNSAT. The referee reports the command
-  as inconclusive (`aborted`, or `timeout` if it was slowed past its limit) and exits 3; it
-  never counts it as a pass or a killed mutant. Rerun it with fewer processes, a smaller
-  scope or a larger cap.
-- **CI, containers, macOS.** Without a systemd user manager the wrapper prints one warning
-  line on stderr and runs Alloy with `nice`/`ionice` only. The result is as valid as any
+- **Recognising a capped kill.** At the cap the kernel kills a run with SIGKILL, all its processes
+  together. A direct run ends with status 137 and an incomplete or missing `receipt.json`; that is no
+  result, neither SAT nor UNSAT. What the referee does is under [Solves without a
+  result](#solves-without-a-result).
+- **CI, containers, macOS.** Without a systemd user manager (or without `flock`) the wrapper prints one warning
+  line on stderr and runs Alloy at once with `nice`/`ionice` only. The result is as valid as any
   other; only the memory cap is missing, so the job's own container limit has to bound it.
   Set `ALLOY_CAPPED_STRICT=1` where an uncapped run is not acceptable.
 
@@ -229,7 +253,8 @@ critical for it, and its flags. A second table has one row per conjunct: line sp
 and no-facts result, core size, restating clauses and flags. Then the dead clauses with
 line numbers, the other clause lists, the cores (conjunct cores indented under their
 assert) and the commands. `report.json` has the same and the full kill matrix.
-It contains no timings or absolute paths, so two runs on the same model give the same file.
+It contains no timings or absolute paths, so two runs on the same model give the same file, unless
+solves were [killed or ran out of time](#solves-without-a-result).
 
 Flags on an assert (each is a finding):
 
@@ -287,8 +312,15 @@ What it needs, and where it looks:
   source and the JAR; a stale directory is refused.
 - **The runtime bundled with Alloy** has no `java` command; `jvm.py` starts it through
   `libjvm.so` with Python's `ctypes`. So a machine that can run Alloy needs no other Java.
-- It runs through `alloy-capped`, with at most 512 MB of heap. `read` starts one JVM for all its
-  models (`AlsTree --serve`: one path per line in, one document per line out).
+- `read` starts one JVM for all its models (`AlsTree --serve`: one path per line in, one document per
+  line out). It starts in half a second and ends after 3 seconds without a request; the referee's next
+  file starts another.
+- It runs through `alloy-capped`, with at most 512 MB of heap, but in a slice of its own
+  (`alloy-capped_readers.slice`, 3 GB for all readers together) and without turns, so readers take
+  nothing from the solves. Measured with eight referees at once on a model of this repository, with a
+  stand-in for the solver: before, the eight readers held 3.9 GB of the solves' slice, idle or not.
+  Now they hold nothing there; in their own slice they use 2.3 GB (0.3 GB each) while they read one
+  file after another, and nothing 3 seconds later.
 
 Exit codes of `reader.py`: 0; 1 when Alloy refuses a model (the document then has an `error`);
 2 when something is missing, unlisted or broken, with a message that says what to do.
@@ -383,8 +415,8 @@ Version 4 reads models through Alloy's parser; version 3 had a tokenizer. What c
 - `2`: tool or parse error, the model does not compile, a part of the parser is missing or
   unlisted, the tree check or the self-check failed, or the cache or the `--allow` file is from
   another version.
-- `3`: something was inconclusive (a timeout, or an Alloy process that died). This wins
-  over 1: findings may be listed, but the run is not complete.
+- `3`: something was inconclusive: a solve has no result, because of a timeout, a kill, a crash or a turn
+  that did not come. This wins over 1: findings may be listed, but the run is not complete.
 
 `--allow FILE` takes the findings that are accepted. Every entry has a mandatory `reason`, and is
 one of:
@@ -427,7 +459,8 @@ clause is then dead with respect to the selected checks.
 Results are cached in `DIR/cache.jsonl`, keyed by a hash of the mutant text, the text of
 every locally opened module, the command, the Alloy version and the solver, so an
 interrupted run resumes and a second run costs nothing. A timeout is cached with its limit
-and retried when the limit is raised; a crash is never cached.
+and retried when the limit is raised, unless the shared slice was stalled on memory for more than a
+tenth of that time; that one, a kill, a crash and a solve that never started are not cached.
 The report is rewritten after each phase, in this order: base, no-facts, self-check and
 conjunct base/no-facts, paragraph-level core, kill matrix, clause-level core, redundancy
 of dead core clauses, conjunct cores, the semantic test.
@@ -438,18 +471,34 @@ at 2 or less. `--solver NAME` is
 passed to Alloy (`alloy solvers` lists the names); the default is Alloy's own. The 1-minute
 load average is printed at start.
 
+### Solves without a result
+
+A result counts only when the Alloy process exits normally and its `receipt.json` lists
+the command, and the progress log does not contradict it. Anything else is never a pass or a killed
+mutant, and is called what it is:
+
+| `report.json` | What happened | What the referee does |
+| --- | --- | --- |
+| `killed` | a signal ended Alloy (named in the message), or the watchdog below did | after a signal, solves it again, up to twice, each time with a new turn |
+| `timeout` | no result within `--timeout`; the message says if the slice was stalled on memory meanwhile | |
+| `not-started` | no turn in `alloy-capped` | |
+| `aborted` | Alloy ended by itself without a result | |
+
+`no_result` in `report.json` counts them, with how many were `rerun_to_an_end`, and lists under
+`unfinished` those that have no result in the end. While that list is not empty the exit status is 3,
+also when the clause or assert was decided by another command. The same counts are in `report.md` and,
+when they are not zero, on stderr, with the number of processes that the kernel killed in the
+shared slice during the run. Run the referee again with the same `--out` to solve what is missing.
+
+The time limit applies per command, and the wait for a turn does not count: a batch whose results stop
+arriving is killed and its commands are rerun one by one.
+
 Memory: `--heap-gb G` (default 3) sets `JAVA_TOOL_OPTIONS=-Xmx<G>g` for the child, and the
 referee kills any Alloy run whose processes together pass G + 1 GB resident, so a launcher
 that waits for the JVM in a child process is covered. Some Alloy launchers
 remove `JAVA_TOOL_OPTIONS` from the environment before starting the JVM (the Alloy 6.2
 native launcher does); then `-Xmx` has no effect and the watchdog is the only limit per process;
 `alloy-capped` limits all of them together. The start-up log says which case applies. The watchdog reads `/proc` and is absent elsewhere.
-
-A result counts only when the Alloy process exits normally and its `receipt.json` lists
-the command, and the progress log does not contradict it. A timeout, a kill (by the
-watchdog or by anyone else) or an abnormal exit is `inconclusive`, never a pass or a kill.
-The time limit applies per command: a batch whose results stop arriving is killed and its
-commands are rerun one by one.
 
 Cost: one Alloy process per clause for the kill matrix (two for a dead clause), with all
 checks in the same process, plus roughly `2 x (core size) x log(clauses)` single-check
@@ -485,6 +534,16 @@ What deletion cannot see:
 
 Other limits:
 
+- **How many runs can share one cap.** Any number may be started; they solve a few at a time, one per
+  3 GB by default, so 4 in 12 GB, and the others wait. That number is a choice, not a guarantee: the
+  watchdog lets one run reach 4 GB, so four large ones can still pass the cap, and then the
+  pressure rule holds back further ones. Measured at a small scale with a program that uses 150 MB in
+  place of Alloy, eight at once under 512 MB: without turns the kernel killed 5 of 8; with three at a
+  time all 8 ended, with no kill and no stall, in 15 s. Not measured with eight referees on large
+  models.
+- **A turn has no time limit of its own.** The referee ends its solves at `--timeout`, and when it is
+  interrupted or terminated. A direct run, or one whose referee was killed with SIGKILL, keeps its turn
+  until Alloy ends; `alloy-capped --limits` shows how many run. Start direct runs under `timeout`.
 - Both branches of `implies ... else` are one clause with their condition, although each could be
   entered. A dead line in a branch is not reported.
 - The operands of `or` are one clause, and so is what stands under `not`, `no`, `one`, `lone`, `<=>`
