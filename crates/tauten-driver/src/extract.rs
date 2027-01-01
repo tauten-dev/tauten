@@ -1215,8 +1215,11 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             && (trait_id == lang.index_trait()
                                 || trait_id == lang.index_mut_trait())
                         {
-                            let indexed = args.skip_binder().type_at(0).to_string();
-                            self.push_index_site(indexed, span);
+                            let indexed = args.skip_binder().type_at(0);
+                            let index = args.skip_binder().type_at(1);
+                            if !is_whole_range(self.tcx, indexed, index) {
+                                self.push_index_site(indexed.to_string(), span);
+                            }
                         }
 
                         let defining_path = path_behind_reexport(self.tcx, resolved_id, &callee);
@@ -1319,6 +1322,25 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
 
         self.super_terminator(terminator, location);
     }
+}
+
+/// Whether indexing `indexed` by `index` is `x[..]` on a slice, an array, a `str`, a
+/// `Vec` or a `String`, which cannot panic. On any other type it runs code that can.
+fn is_whole_range<'tcx>(tcx: TyCtxt<'tcx>, indexed: Ty<'tcx>, index: Ty<'tcx>) -> bool {
+    let lang = tcx.lang_items();
+    let is_lang = |ty: Ty<'tcx>, item: Option<DefId>| {
+        item.is_some() && ty.ty_adt_def().map(|adt| adt.did()) == item
+    };
+    let is_std = match indexed.kind() {
+        TyKind::Slice(_) | TyKind::Array(..) | TyKind::Str => true,
+        // `Vec` is no lang item. rustc marks it for diagnostics, wherever it is named.
+        TyKind::Adt(adt, _) => {
+            is_lang(indexed, lang.string())
+                || tcx.is_diagnostic_item(rustc_span::sym::Vec, adt.did())
+        }
+        _ => false,
+    };
+    is_std && is_lang(index, lang.range_full_struct())
 }
 
 fn find_dyn_trait<'tcx>(ty: Ty<'tcx>) -> Option<DefId> {

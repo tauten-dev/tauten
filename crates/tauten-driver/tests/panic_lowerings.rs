@@ -127,7 +127,6 @@ pub mod found {
     pub fn range_of_array(a: &[u32; 4], b: usize) -> &[u32] { &a[..b] }
     pub fn range_of_vec(v: &Vec<u32>, a: usize) -> &[u32] { &v[a..] }
     pub fn range_of_str(s: &str, a: usize) -> &str { &s[a..] }
-    pub fn range_full(s: &[u32]) -> &[u32] { &s[..] }
 
     pub struct Board { pub rows: Vec<[u32; 3]> }
     pub fn nested_arrays(m: &[[u32; 3]; 3], i: usize, j: usize) -> u32 { m[i][j] }
@@ -210,7 +209,6 @@ const INDEXING_FOUND: &[&str] = &[
     "range_of_array",
     "range_of_vec",
     "range_of_str",
-    "range_full",
     "nested_arrays",
     "nested_vecs",
     "nested_fields",
@@ -240,6 +238,125 @@ fn every_lowering_of_indexing_is_found() {
             message.contains(&format!("({sites} site(s))")),
             "{item}: {message}"
         );
+    }
+}
+
+/// `x[..]` cannot panic on the standard types (`#347`). Other ranges can, and so can
+/// `x[..]` on any other type, which runs the code of its `Index`.
+#[test]
+fn the_whole_range_of_a_standard_type_is_not_reported() {
+    let lib = r#"
+pub mod found {
+    use std::ops::{Deref, Index, IndexMut, RangeFull};
+    use std::slice::SliceIndex;
+
+    pub fn slice_from(s: &[u32], a: usize) -> &[u32] { &s[a..] }
+    pub fn slice_to(s: &[u32], b: usize) -> &[u32] { &s[..b] }
+    pub fn slice_between(s: &[u32], a: usize, b: usize) -> &[u32] { &s[a..b] }
+    pub fn slice_through(s: &[u32], b: usize) -> &[u32] { &s[..=b] }
+    pub fn slice_between_through(s: &[u32], a: usize, b: usize) -> &[u32] { &s[a..=b] }
+    pub fn slice_from_zero(s: &[u32]) -> &[u32] { &s[0..] }
+    pub fn array_from(x: &[u32; 4], a: usize) -> &[u32] { &x[a..] }
+    pub fn array_to(x: &[u32; 4], b: usize) -> &[u32] { &x[..b] }
+    pub fn array_between(x: &[u32; 4], a: usize, b: usize) -> &[u32] { &x[a..b] }
+    pub fn array_through(x: &mut [u32; 4], b: usize) -> &mut [u32] { &mut x[..=b] }
+    pub fn vec_from(v: &Vec<u32>, a: usize) -> &[u32] { &v[a..] }
+    pub fn vec_to(v: &mut Vec<u32>, b: usize) -> &mut [u32] { &mut v[..b] }
+    pub fn vec_between(v: &Vec<u32>, a: usize, b: usize) -> &[u32] { &v[a..b] }
+    pub fn vec_through(v: &Vec<u32>, b: usize) -> &[u32] { &v[..=b] }
+    pub fn string_from(s: &String, a: usize) -> &str { &s[a..] }
+    pub fn string_to(s: &String, b: usize) -> &str { &s[..b] }
+    pub fn string_between(s: &String, a: usize, b: usize) -> &str { &s[a..b] }
+    pub fn string_through(s: &String, b: usize) -> &str { &s[..=b] }
+    pub fn str_from(s: &str, a: usize) -> &str { &s[a..] }
+    pub fn str_to(s: &str, b: usize) -> &str { &s[..b] }
+    pub fn str_between(s: &str, a: usize, b: usize) -> &str { &s[a..b] }
+    pub fn str_through(s: &str, b: usize) -> &str { &s[..=b] }
+    pub fn bounds(s: &[u32], b: (std::ops::Bound<usize>, std::ops::Bound<usize>)) -> &[u32] { &s[b] }
+    pub fn whole_then_element(s: &[u32], i: usize) -> u32 { s[..][i] }
+
+    pub fn generic_index<I: SliceIndex<[u32], Output = [u32]>>(s: &[u32], i: I) -> &[u32] { &s[i] }
+    pub fn generic_value<T: Index<RangeFull, Output = [u32]>>(t: &T) -> &[u32] { &t[..] }
+
+    // Names of the standard library, on a project's own types.
+    pub struct Vec2(pub Vec<u32>);
+    impl Index<RangeFull> for Vec2 {
+        type Output = [u32];
+        fn index(&self, _: RangeFull) -> &[u32] { self.0.get(1..).expect("x") }
+    }
+    impl IndexMut<RangeFull> for Vec2 {
+        fn index_mut(&mut self, _: RangeFull) -> &mut [u32] { self.0.get_mut(1..).expect("x") }
+    }
+    pub fn own_type(v: &Vec2) -> &[u32] { &v[..] }
+    pub fn own_type_write(v: &mut Vec2) { v[..].reverse() }
+    pub struct Wraps(pub Vec2);
+    impl Deref for Wraps { type Target = Vec2; fn deref(&self) -> &Vec2 { &self.0 } }
+    pub fn own_type_by_deref(w: &Wraps) -> &[u32] { &w[..] }
+    pub mod own_range {
+        pub struct RangeFull;
+        impl std::ops::Index<RangeFull> for super::Vec2 {
+            type Output = [u32];
+            fn index(&self, _: RangeFull) -> &[u32] { self.0.get(2..).unwrap_or(&[]) }
+        }
+        pub mod string {
+            pub struct String(pub [u32; 2]);
+            impl std::ops::Index<std::ops::RangeFull> for String {
+                type Output = [u32];
+                fn index(&self, _: std::ops::RangeFull) -> &[u32] { self.0.get(1..).unwrap_or(&[]) }
+            }
+        }
+    }
+    pub fn own_range_type(v: &Vec2) -> &[u32] { &v[own_range::RangeFull] }
+    pub fn own_string_type(s: &own_range::string::String) -> &[u32] { &s[..] }
+}
+
+pub mod clean {
+    use std::ops::{Deref, Index, RangeFull};
+    use std::rc::Rc;
+    use std::vec::Vec as Renamed;
+
+    pub fn slice(s: &[u32]) -> &[u32] { &s[..] }
+    pub fn slice_mut(s: &mut [u32]) -> &mut [u32] { &mut s[..] }
+    pub fn slice_method(s: &mut [u32]) { s[..].reverse() }
+    pub fn array(a: &[u32; 4]) -> &[u32] { &a[..] }
+    pub fn array_mut(a: &mut [u32; 4]) -> &mut [u32] { &mut a[..] }
+    pub fn array_generic<T, const N: usize>(a: &[T; N]) -> &[T] { &a[..] }
+    pub fn vec(v: &Vec<u32>) -> &[u32] { &v[..] }
+    pub fn vec_mut(v: &mut Vec<u32>) -> &mut [u32] { &mut v[..] }
+    pub fn vec_generic<T>(v: &Vec<T>) -> &[T] { &v[..] }
+    pub fn vec_renamed(v: &Renamed<u32>) -> &[u32] { &v[..] }
+    pub fn string(s: &String) -> &str { &s[..] }
+    pub fn string_mut(s: &mut String) -> &mut str { &mut s[..] }
+    pub fn str(s: &str) -> &str { &s[..] }
+    pub fn str_mut(s: &mut str) -> &mut str { &mut s[..] }
+    pub fn by_reference<'a>(s: &&'a mut &[u32]) -> &'a [u32] { let _ = &s[..]; &[] }
+    pub fn by_box(s: &Box<[u32]>) -> &[u32] { &s[..] }
+    pub fn by_rc(s: &Rc<str>) -> &str { &s[..] }
+    pub struct Bytes(Vec<u8>);
+    impl Deref for Bytes { type Target = Vec<u8>; fn deref(&self) -> &Vec<u8> { &self.0 } }
+    pub fn by_deref(b: &Bytes) -> &[u8] { &b[..] }
+    pub fn by_variable(s: &[u32]) -> &[u32] { let whole = ..; &s[whole] }
+    pub fn by_name(s: &[u32]) -> &[u32] { &s[RangeFull] }
+    pub fn by_trait(s: &[u32]) -> &[u32] { Index::index(s, ..) }
+    pub fn closure() -> impl Fn(&Vec<u32>) -> usize { |v| v[..].len() }
+    pub async fn future(v: Vec<u32>) -> usize { v[..].len() }
+    pub fn get(s: &[u32], a: usize, b: usize) -> Option<&[u32]> { s.get(a..b) }
+    pub fn get_str(s: &str, a: usize) -> Option<&str> { s.get(a..) }
+    pub fn get_mut(s: &mut [u32], b: usize) -> Option<&mut [u32]> { s.get_mut(..=b) }
+}
+"#;
+    let found = check("whole-range", "[structure]\ndeny_indexing = true\n", lib);
+    let expected: Vec<&str> = lib
+        .split("pub mod clean")
+        .next()
+        .expect("module found")
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("pub fn "))
+        .filter_map(|rest| rest.split(['(', '<']).next())
+        .collect();
+    assert_found(&found, &expected);
+    for (item, message) in &found {
+        assert!(message.contains("(1 site(s))"), "{item}: {message}");
     }
 }
 
