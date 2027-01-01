@@ -125,6 +125,22 @@ The `rust-architecture` skill carries the detail. The invariants:
 | Checks | The project's gates (`cargo tauten check`, the Lean gate, tests). A reviewing session checks the ledger: was each test seen to fail; does each evidence line name its object. It chooses the planted faults: the faulty implementation for new behaviour, and the wiring fault. |
 | The owner signs | Nothing in the normal case. The owner is asked before: widening a ratchet or an effect budget; adding an axiom; weakening a theorem statement; removing or skipping an owed test; any wording change that strengthens a public claim. The question is an issue labelled for the owner, with a proposal ([questions to the owner](flow.md#questions-to-the-owner)); other work continues. |
 
+## Before a merge
+
+"Green", reported by the author, is a claim. This holds for every merge, at step 4 too. The one who merges is
+not the author, and:
+
+1. runs the whole check, not the part that the author names;
+2. breaks one thing that the change claims to guard: a rule loosened, a theorem weakened under its old name, an
+   example's code changed. The author does not choose it;
+3. sees the check go red for that reason, and restores it;
+4. writes in the pull request what was broken and the run that went red.
+
+**A change whose check stays green under the planted fault is not merged.** The check is repaired first, and as a
+class: the other rules, theorems or examples that it reads are tried too, and
+[each line of a list](flow.md#every-line-of-a-list). A change that claims to guard nothing (prose, a refactor)
+owes only item 1.
+
 ## Exit condition (observable)
 
 1. Every "Tests owed" row of the RFC is in the ledger with both commits filled, or, for `planted`, with the
@@ -132,7 +148,8 @@ The `rust-architecture` skill carries the detail. The invariants:
 2. For each decision behind a public verdict, the wired program agreed with the reference decision on the
    generated cases, and a wiring fault chosen by someone other than the author was seen caught. For a tool
    that builds other things: it was built with itself, and the adopter's rehearsal ran.
-3. `cargo tauten check` and the project's proof gate pass in CI on the merge commit.
+3. `cargo tauten check` and the project's proof gate pass in CI on the merge commit, and the pull request
+   names the fault planted [before the merge](#before-a-merge).
 4. The charter's objective status is updated as a fact: `holding` when every reproduced
    counterexample has a passing test and the check, re-run on the new design, finds none; else
    `failing (#issues)`.

@@ -6,7 +6,7 @@ canonical copies.
 
 | Skill | Use it to | Step |
 | --- | --- | --- |
-| [project-flow](project-flow/SKILL.md) | find the step a piece of work is at; write the decision brief, take a design or RFC from sketch to candidate, write an amendment | 1, 4, 6 |
+| [project-flow](project-flow/SKILL.md) | find the step a piece of work is at; write the decision brief, take a design or RFC from sketch to candidate, repair a design that broke, write an amendment | 1, 4, 6 |
 | [world-charter](world-charter/SKILL.md) | take the inventory and write the charter the owner signs | 2 |
 | [objective-check](objective-check/SKILL.md) | write, measure and replay one check for one signed objective; run Alloy safely | 3 |
 | [rust-architecture](rust-architecture/SKILL.md) | lay out Rust crates in rings and choose the evidence each can have | 5 |

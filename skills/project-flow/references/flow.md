@@ -13,6 +13,7 @@ are new and untried.
 [4 RFCs for the verbs](step-4-rfcs.md) ·
 [5 Build under tauten](step-5-build.md) ·
 [6 Loop back](step-6-loop-back.md).
+When a review or a check breaks a design of several parts: [Repair](repair.md).
 The menu of objectives and the shapes of a checkable property are in
 [objectives.md](objectives.md).
 
@@ -105,6 +106,22 @@ statement rejects it. "It holds" never asks whether something else would satisfy
 6. **Replay the failure that motivated the statement** against it, as a case of its own. An objective can
    exclude, in how it is made executable, the very fault it was written for.
 
+### Every line of a list
+
+A probe and a cheat have to be seen to fail. So does **each line** of a list that a gate reads: an
+allow-list, a table of rules, a set of conditions, a configuration. The list as a whole can work while a line
+in it does nothing, and a reader takes that line for a guard.
+
+Flip each line alone (remove it, or turn its answer round), run the gate, and record one of:
+
+| Record | Means |
+|---|---|
+| tried | a recorded answer changes |
+| shadowed by <lines> | nothing changes, but flipping it together with the lines named changes an answer |
+| untried | neither. Add a case that needs the line, or delete it; until then it is not evidence |
+
+A script does the flipping and runs with the gate. The page that shows the list prints the three counts.
+
 ## What a document says about itself
 
 The first line under the title of every document handed to the owner is one of:
@@ -149,6 +166,14 @@ its rows are these rows; do not write them twice.
   ([#414](https://github.com/tauten-dev/tauten/issues/414)) the line is written by hand, and the
   [attack](step-4-candidate.md#6-attack) checks it against them.
 
+### Reported, or rerun
+
+**Every report to the owner separates what was verified from what was reported.** A result that the coordinator
+did not run again is named so: "reported by the author, not rerun". Written without that, somebody's claim
+reaches the owner as a fact.
+
+### When a document is a candidate
+
 | Document | Is a candidate when |
 |---|---|
 | Decision brief | its form is checked (step 1). Nobody attacks it: its content is the owner's |
@@ -165,6 +190,7 @@ its rows are these rows; do not write them twice.
 - **A planning agent** interviews, takes inventories, drafts charters, RFCs and
   amendments, and reviews. It does not implement.
 - **An implementing agent** writes checks, probes, the skeleton, tests, code and proofs.
+- **The coordinator** hands out the work, merges it and reports to the owner.
 - **A second session**, with a model of another maker where it matters, reviews the charter before sign-off
   and each model against the charter and the code, and attacks a design before it is a candidate
   (`second-opinion`).
@@ -205,6 +231,21 @@ agent does not stop work to ask the owner in conversation what it can write down
   removal, a closure as not planned, accepting an RFC, publishing outside the repository.
 - **A proposal is never recorded as an answer.** An acceptance record is filled only from the
   owner's words.
+
+### Decisions taken for the owner
+
+When the owner has said not to wait, a decision that is theirs is taken on the evidence, and work goes on from
+it. Each is entered in **one table for the project**, under a quotation of the words that said so:
+
+| Decision | Evidence | What would reverse it |
+|---|---|---|
+
+- The table is what the owner reviews in a batch. A decision that is not in it was taken behind their back.
+- It **never** holds a release, a tag, a signature on a charter, or anything that a security policy reserves,
+  and nothing else under "What waits" above. "Do not wait" does not cover these, however it was worded.
+- A row is not the owner's answer. It becomes one when they rule on it, in their words.
+
+### Review in batches
 
 The owner reviews in batches. The two stops of step 2 and the rule for contested rows stand;
 between stops the agent keeps working and writes its proposals down.

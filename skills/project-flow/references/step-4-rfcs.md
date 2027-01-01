@@ -55,7 +55,8 @@ and without a name it goes round it: no single verb's RFC carries the definition
 
 - It is one document with the `Checked` line, Limits, Open questions and Evidence. Where a change to the
   charter's world is meant, it has the World delta too.
-- **It is a candidate when** its model has run on its own definitions, the skeleton walks through every
+- **It is a candidate when** its model has run on its own definitions and the charter's objectives have been
+  asked of them, the skeleton walks through every
   part, the seam trace crosses every part, its status table (one [evidence row](flow.md#evidence-rows) per
   claim) is complete, and the attack is settled. The other gates hold as for an RFC.
 - The owner accepts it as they accept an RFC. That accepts the parts and the definitions they share. Each

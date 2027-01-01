@@ -75,6 +75,27 @@ the model; the product's own past counts as a platform; a second mechanism is se
 trace has empty rows; the skeleton measures what the design costs; an architecture has a name and an exit; an
 escaped fault records why its ground missed it.
 
+## What the repair itself taught
+
+A design of several parts was then repaired in one day, by a procedure that nobody had written down. It
+worked, and it is now [a page of the flow](../../skills/project-flow/references/repair.md). Three
+rules were found by tripping:
+
+- **Whatever is derived says what it is derived from.** The rule "run the model again when a definition changes"
+  existed. A model still ran for hours on definitions that a rewrite had replaced, because nothing told it. A
+  rule that needs somebody to remember is now a hash and a check.
+- **Someone other than the author plants a fault before a merge.** "Green" from the author of a package says
+  that the check passed, not that the check can fail. Only breaking something shows that.
+- **Every line of a list must be able to fail.** Each list had been tested as a whole. Flipped one line at a time,
+  one list had about twenty lines that claimed a test which another line was doing, a dozen that nothing tried,
+  eight conditions that could never fail, and one line that was never read.
+
+All three have one shape: something was believed because it had been stated, and nothing would have spoken up had
+it been false. That is the question of the four grounds, asked of our own tools.
+
+The order of the gates was corrected too. "Definitions in a checker" can be met by the design's own statements
+alone, and a hole between two true statements then shows only at the end. Gate 2 now asks both questions.
+
 ## What was deliberately not done
 
 - No seventh step. The grounds run through the six that exist.

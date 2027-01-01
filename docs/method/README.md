@@ -15,8 +15,11 @@ Start with [the flow](../../skills/project-flow/references/flow.md).
 | [step 3](../../skills/project-flow/references/step-3-objective-checks.md) | one check for one signed objective |
 | [step 4](../../skills/project-flow/references/step-4-rfcs.md) | RFCs for new or changed verbs, and architectures |
 | [step 4, from sketch to candidate](../../skills/project-flow/references/step-4-candidate.md) | what must have been run before the owner can accept a design: the model of it, probes, the walking skeleton, the seam trace, the attack |
-| [step 5](../../skills/project-flow/references/step-5-build.md) | building under tauten, counterexamples as tests, the wired program compared with its decisions |
+| [step 5](../../skills/project-flow/references/step-5-build.md) | building under tauten, counterexamples as tests, the wired program compared with its decisions, the fault planted before a merge |
 | [step 6](../../skills/project-flow/references/step-6-loop-back.md) | amendments to the charter; sorting every escaped fault by its ground |
+
+[Repair](../../skills/project-flow/references/repair.md) serves every step: what to do when a design of several
+parts breaks, and how a derived thing says what it is derived from.
 
 Why a rule is there, when it came from a review of the flow itself:
 

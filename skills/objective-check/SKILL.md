@@ -37,7 +37,9 @@ deferred row: no check.
    ([the rule](../project-flow/references/step-3-objective-checks.md#inputs-and-what-is-held-back)).
    Once a design exists, build the model on
    [its definitions](../project-flow/references/step-4-candidate.md#2-the-model-is-of-the-design), and run it
-   again when one changes. Before that, list every mechanism you had to guess as an unlisted premise.
+   again when one changes: this is
+   [gate 2b](../project-flow/references/step-4-candidate.md#2b-the-objectives-asked-of-the-design) of the design.
+   Before that, list every mechanism you had to guess as an unlisted premise.
 4. **Measure a model** with the referee (below). Report its numbers and flags as printed. For each assert
    that passed, list all it rests on, from the referee's core and your own reading, and class each
    restriction: a definition of the design, a signed assumption about the environment, or a search bound.
