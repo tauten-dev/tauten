@@ -1,6 +1,6 @@
 //! Prints what each law and each exploration says. `check.sh` compares the output with the recorded one.
 use sketch_pool::*;
-use tauten_pool_kernel::{RawHandle, SlotMeta, SlotState, free_slot};
+use tauten_pool_kernel::{RawHandle, SlotMeta, SlotState, free_slot, is_live};
 
 fn show(o: bool) -> &'static str { if o { "rejects" } else { "ACCEPTS" } }
 
@@ -35,4 +35,18 @@ fn main() {
             }
         }
     }
+
+    println!("\ncases of is_live: what it answers, and every answer that its law accepts there");
+    for (name, case) in [("live()", live()), ("stale()", stale())] {
+        println!("case {name}: answers {}, accepted {:?}", is_live(&case.0, case.1), accepted(&case));
+    }
+    println!("\nthe relation `spent`, one law of one call for each operation, on the same tables");
+    for (name, free) in VERSIONS {
+        println!("free, {name}: {}", show(rejected(spent_only_grows, free, 2).is_some()));
+    }
+    for (name, alloc) in ALLOCS {
+        println!("alloc, {name}: {}", show(alloc_rejected(alloc, 2).is_some()));
+    }
+    let (a, b) = liveness_is_lost(2).expect("two tables");
+    println!("equal live sets, and not after one alloc: {a:?} and {b:?}");
 }

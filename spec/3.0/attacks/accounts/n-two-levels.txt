@@ -1,0 +1,4 @@
+query   decision:fits:admit
+answer  a decision with 2 classes
+        return type: bool
+        outcome classes: false, true

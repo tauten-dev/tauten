@@ -62,6 +62,220 @@ theorem nv_is_determination_needs_sat : ∃ (L : Bool → Bool → Prop) (f : Bo
     Out L id c ∧ ¬ ∃ x, (∃ y, f x = some y ∧ id y = c) ∧ Det L id (fun x' => x' = x) f :=
   ⟨fun _ _ => False, const false, true, ⟨true, fun _ h => h.elim⟩, by rintro ⟨x, ⟨y, h, h'⟩, _⟩; simp_all [const]⟩
 
+/-- **The rule with its run.** Without the run, a law that accepts nothing has every outcome forced; with it, no
+function has an outcome shown under such a law. And what was shown still excludes every function that never gives
+the outcome. -/
+theorem out_needs_sat :
+    (∃ L : Bool → Bool → Prop, (∀ c, Out L id c) ∧ ∀ f c, ¬ OutRun L id f c) ∧
+    ∀ {X Y C : Type} (L : X → Y → Prop) (cls : Y → C) (f : X → Option Y) (c : C), OutRun L cls f c →
+      ∀ g : X → Option Y, (∀ x y, g x = some y → cls y ≠ c) → ¬ Sat L g :=
+  ⟨⟨fun _ _ => False, fun _ => ⟨true, fun _ h => h.elim⟩, fun _ _ ⟨_, ⟨_, _, h, _⟩, _⟩ => h⟩,
+    fun _ _ _ _ ⟨x, _, h⟩ _ hg => out_excludes ⟨x, h⟩ hg⟩
+
+/-- **Countermodel: the claim about every answer, tried on a list of answers.** Whatever finite list a sampler or a
+bounded search draws, there is a law that forces the outcome among the answers of the list, and a function that
+passes the law and never gives the outcome. -/
+theorem out_on_some_answers_misses (tried : List Nat) : ∃ (L : Unit → Nat → Prop) (f g : Unit → Option Nat),
+    Sat L f ∧ f () = some 0 ∧ (∀ y ∈ tried, L () y → (y == 0) = true) ∧
+    Sat L g ∧ ∀ y, g () = some y → (y == 0) ≠ true := by
+  obtain ⟨b, hb⟩ : ∃ b, ∀ y ∈ tried, y ≤ b := by
+    induction tried with
+    | nil => exact ⟨0, by simp⟩
+    | cons a l ih =>
+      obtain ⟨b, hb⟩ := ih
+      refine ⟨max a b, fun y hy => ?_⟩
+      rcases List.mem_cons.1 hy with rfl | hy
+      · omega
+      · have := hb y hy; omega
+  refine ⟨fun _ y => y = 0 ∨ y = b + 1, const 0, const (b + 1), fun _ => ⟨0, rfl, .inl rfl⟩, rfl, ?_,
+    fun _ => ⟨b + 1, rfl, .inr rfl⟩, ?_⟩
+  · rintro y hy (rfl | rfl)
+    · rfl
+    · have := hb _ hy; omega
+  · rintro y h; cases h; simp
+
+/-! ## Outcomes by position -/
+
+/-- A place in an answer where a choice shows: the choice made there, or nothing when this answer has no such place. -/
+abbrev Position (Y C : Type) := Y → Option C
+
+/-- `c` is shown at the position `p`: at one input the function returns, the law accepts the answer, the answer has `c`
+at `p`, and every answer that the law accepts there has it. -/
+def OutAt (L : X → Y → Prop) (p : Position Y C) (f : X → Option Y) (c : C) : Prop :=
+  ∃ x, (∃ y, f x = some y ∧ L x y ∧ p y = some c) ∧ ∀ y, L x y → p y = some c
+
+/-- Rule NV: each choice of each position is shown. -/
+def NV (L : X → Y → Prop) (positions : List (Position Y C × List C)) (f : X → Option Y) : Prop :=
+  ∀ p ∈ positions, ∀ c ∈ p.2, OutAt L p.1 f c
+
+/-- Under rule NV, whatever passes the laws gives every choice of every position at some input. -/
+theorem nv_by_position {L : X → Y → Prop} {positions : List (Position Y C × List C)} {f g : X → Option Y}
+    (h : NV L positions f) (hg : Sat L g) :
+    ∀ p ∈ positions, ∀ c ∈ p.2, ∃ x y, g x = some y ∧ p.1 y = some c := by
+  intro p hp c hc
+  obtain ⟨x, _, all⟩ := h p hp c hc
+  obtain ⟨y, hy, hl⟩ := hg x
+  exact ⟨x, y, hy, all y hl⟩
+
+/-- A check that answers "malformed", "no" or "yes" as `Result<bool, Malformed>`. The first part of the input says
+whether it is well formed, the second whether the answer should be yes. This one never says yes. -/
+def neverYes (x : Bool × Bool) : Option (Except Unit Bool) := some (if x.1 then .ok false else .error ())
+def neverYesLaw (x : Bool × Bool) (y : Except Unit Bool) : Prop :=
+  (y = .ok true → x.2 = true) ∧ (y = .error () ↔ x.1 = false)
+def headOf : Position (Except Unit Bool) Bool := fun y => some (match y with | .ok _ => true | .error _ => false)
+def insideOk : Position (Except Unit Bool) Bool := fun y => match y with | .ok b => some b | .error _ => none
+
+/-- **Countermodel: classes by the head of the return type.** A function that never says yes passes its laws and has a
+case for `Ok` and one for `Err`. By position it is rejected. -/
+theorem head_classes_miss_the_answer :
+    Sat neverYesLaw neverYes ∧ NV neverYesLaw [(headOf, [true, false])] neverYes ∧
+    (∀ x, neverYes x ≠ some (.ok true)) ∧
+    ¬ NV neverYesLaw [(headOf, [true, false]), (insideOk, [true, false])] neverYes := by
+  have never : ∀ x, neverYes x ≠ some (.ok true) := by rintro ⟨a, b⟩; cases a <;> simp [neverYes]
+  have sat : Sat neverYesLaw neverYes := by
+    rintro ⟨a, b⟩; cases a <;> exact ⟨_, rfl, by simp [neverYesLaw]⟩
+  refine ⟨sat, ?_, never, ?_⟩
+  · intro p hp c hc
+    cases List.mem_singleton.1 hp
+    cases c
+    · refine ⟨(false, false), ⟨_, rfl, by simp [neverYesLaw], rfl⟩, fun y h => ?_⟩
+      rw [h.2.2 rfl]; rfl
+    · refine ⟨(true, false), ⟨_, rfl, by simp [neverYesLaw], rfl⟩, fun y h => ?_⟩
+      cases y with
+      | ok b => rfl
+      | error u => cases h.2.1 rfl
+  · intro h
+    obtain ⟨x, y, hy, hp⟩ := nv_by_position h sat (insideOk, [true, false]) (by simp) true (by simp)
+    cases y with
+    | error u => simp [insideOk] at hp
+    | ok b => simp only [insideOk, Option.some.injEq] at hp; exact never x (hp ▸ hy)
+
+/-! ## The positions of a type
+
+A type is a node, with an edge for each field of each variant. A position is a way from the type of the answer to a
+type inside it. -/
+
+abbrev Types (N : Type) := N → List (Nat × N)
+
+/-- `Way g a p ns c`: the fields `p`, one after the other, lead from `a` to `c`, through the types `ns`. -/
+inductive Way {N : Type} (g : Types N) : N → List Nat → List N → N → Prop
+  | here (a) : Way g a [] [a] a
+  | step {a b c field p ns} : (field, b) ∈ g a → Way g b p ns c → Way g a (field :: p) (a :: ns) c
+
+/-- **Countermodel: every way is a position.** A type with a field of its own type has more ways than any list. -/
+theorem all_positions_are_infinite : ∃ g : Types Unit, ∀ listed : List (List Nat), ∃ p ns, Way g () p ns () ∧ p ∉ listed := by
+  refine ⟨fun _ => [(0, ())], fun listed => ?_⟩
+  have long : ∀ k, ∃ p ns, Way (fun _ : Unit => [(0, ())]) () p ns () ∧ p.length = k := by
+    intro k
+    induction k with
+    | zero => exact ⟨_, _, .here _, rfl⟩
+    | succ k ih => obtain ⟨p, ns, h, e⟩ := ih; exact ⟨_, _, .step (List.mem_singleton.2 rfl) h, by simp [e]⟩
+  obtain ⟨b, hb⟩ : ∃ b, ∀ p ∈ listed, p.length ≤ b := by
+    induction listed with
+    | nil => exact ⟨0, by simp⟩
+    | cons a l ih =>
+      obtain ⟨b, hb⟩ := ih
+      refine ⟨max a.length b, fun y hy => ?_⟩
+      rcases List.mem_cons.1 hy with rfl | hy
+      · omega
+      · have := hb y hy; omega
+  obtain ⟨p, ns, h, e⟩ := long (b + 1)
+  exact ⟨p, ns, h, fun hp => by have := hb p hp; omega⟩
+
+variable {N : Type} [DecidableEq N]
+
+def without (closed : List N) (a : N) : List N := closed.filter (· ≠ a)
+
+theorem without_shorter {closed : List N} {a : N} (h : a ∈ closed) : (without closed a).length < closed.length :=
+  List.length_filter_lt_length_iff_exists.2 ⟨a, h, by simp⟩
+
+/-- The positions that are owed. `closed` are the types not yet entered on this way: a type is not entered again
+inside itself. -/
+def positions (g : Types N) (closed : List N) (a : N) : List (List Nat × N) :=
+  if _h : a ∈ closed then
+    ([], a) :: (g a).flatMap fun e => (positions g (without closed a) e.2).map fun p => (e.1 :: p.1, p.2)
+  else []
+termination_by closed.length
+decreasing_by exact without_shorter ‹_›
+
+/-- They are exactly the ways on which no type comes twice. `positions` returns a list, so they are finitely many. -/
+theorem positions_spec (g : Types N) (closed : List N) (a : N) (p : List Nat) (c : N) :
+    (p, c) ∈ positions g closed a ↔ ∃ ns, Way g a p ns c ∧ ns.Nodup ∧ ∀ n ∈ ns, n ∈ closed := by
+  induction p generalizing closed a with
+  | nil =>
+    rw [positions]
+    constructor
+    · intro h
+      split at h
+      · rename_i ha
+        simp only [List.mem_cons, Prod.mk.injEq, true_and, List.mem_flatMap, List.mem_map, reduceCtorEq, false_and,
+          and_false, exists_false, or_false] at h
+        subst h; exact ⟨[c], .here _, by simp, by simpa using ha⟩
+      · cases h
+    · rintro ⟨ns, h, _, hc⟩
+      cases h
+      rw [dite_eq_left (hc _ (by simp))]; exact List.mem_cons_self ..
+  | cons l p ih =>
+    rw [positions]
+    constructor
+    · intro h
+      split at h
+      · rename_i ha
+        simp only [List.mem_cons, Prod.mk.injEq, reduceCtorEq, false_and, false_or, List.mem_flatMap, List.mem_map] at h
+        obtain ⟨⟨l', b⟩, he, ⟨p', c'⟩, hp, e⟩ := h
+        simp only [List.cons.injEq] at e
+        obtain ⟨⟨rfl, rfl⟩, rfl⟩ := e
+        obtain ⟨ns, hw, hn, hc⟩ := (ih _ _).1 hp
+        refine ⟨a :: ns, .step he hw, List.nodup_cons.2 ⟨fun h => ?_, hn⟩, fun n hm => ?_⟩
+        · have := List.mem_filter.1 (hc a h); simp at this
+        · rcases List.mem_cons.1 hm with rfl | hm
+          · exact ha
+          · exact (List.mem_filter.1 (hc n hm)).1
+      · cases h
+    · rintro ⟨ns, h, hn, hc⟩
+      cases h with
+      | step he hw =>
+        rename_i b ns
+        have hn := List.nodup_cons.1 hn
+        rw [dite_eq_left (hc a (by simp))]
+        refine List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨(l, b), he, List.mem_map.2 ⟨(p, c), ?_, rfl⟩⟩)
+        refine (ih _ _).2 ⟨ns, hw, hn.2, fun n hm => List.mem_filter.2 ⟨hc n (List.mem_cons_of_mem _ hm), ?_⟩⟩
+        have : n ≠ a := fun e => hn.1 (e ▸ hm)
+        simpa using this
+
+omit [DecidableEq N] in
+/-- The rest of a way from a type on it. -/
+theorem rest_of_way {g : Types N} {a b c : N} {q ms} (hw : Way g b q ms c) : ms.Nodup → a ∈ ms →
+    ∃ q' ms', Way g a q' ms' c ∧ ms'.Nodup ∧ ∀ m ∈ ms', m ∈ ms := by
+  induction hw with
+  | here d => intro _ h; cases List.mem_singleton.1 h; exact ⟨_, _, .here _, by simp, fun _ h => h⟩
+  | @step d _ _ _ _ _ he hw ih =>
+    intro hn h
+    by_cases hd : a = d
+    · subst hd; exact ⟨_, _, .step he hw, hn, fun _ h => h⟩
+    · obtain ⟨q', ms', h1, h2, h3⟩ := ih (List.nodup_cons.1 hn).2 ((List.mem_cons.1 h).resolve_left hd)
+      exact ⟨q', ms', h1, h2, fun m hm => List.mem_cons_of_mem _ (h3 m hm)⟩
+
+/-- What the boundary leaves out is never a whole type: each type that the answer can hold has a position. -/
+theorem every_type_has_a_position {g : Types N} {closed : List N} {a c : N} {p ns} (h : Way g a p ns c)
+    (hc : ∀ n ∈ ns, n ∈ closed) : ∃ q, (q, c) ∈ positions g closed a := by
+  have short : ∃ q ms, Way g a q ms c ∧ ms.Nodup ∧ ∀ m ∈ ms, m ∈ ns := by
+    clear hc
+    induction h with
+    | here a => exact ⟨_, _, .here a, by simp, fun _ h => h⟩
+    | @step a b c l p ns he _ ih =>
+      obtain ⟨q, ms, hw, hn, hs⟩ := ih
+      by_cases ha : a ∈ ms
+      · -- the way comes back to `a`: take the rest from there
+        obtain ⟨q', ms', h1, h2, h3⟩ := rest_of_way hw hn ha
+        exact ⟨q', ms', h1, h2, fun m hm => List.mem_cons_of_mem _ (hs m (h3 m hm))⟩
+      · refine ⟨_, _, .step he hw, List.nodup_cons.2 ⟨ha, hn⟩, fun m hm => ?_⟩
+        rcases List.mem_cons.1 hm with rfl | hm
+        · exact List.mem_cons_self ..
+        · exact List.mem_cons_of_mem _ (hs m hm)
+  obtain ⟨q, ms, hw, hn, hs⟩ := short
+  exact ⟨q, (positions_spec ..).2 ⟨ms, hw, hn, fun m hm => hc m (hs m hm)⟩⟩
+
 /-! ## Determination -/
 
 /-- **A1, as written.** -/
@@ -102,6 +316,93 @@ theorem a2_fails_for_text : ∃ (meaning : (Bool → Bool) → Bool → Bool →
   ⟨fun h x y => y = h x, id, not, fun x => some x, fun x => some !x,
     fun x _ y h => ⟨x, rfl, h⟩, fun x => ⟨x, rfl, rfl⟩, fun x _ y h => ⟨!x, rfl, h⟩, fun x => ⟨_, rfl, rfl⟩,
     fun h => by simpa using congrFun h true⟩
+
+/-- `meaning defs` is the law when names stand for the definitions `defs`; `cone` holds every name it depends on. -/
+def ReadsOnly {Name Def : Type} (meaning : (Name → Def) → X → Y → Prop) (cone : Name → Prop) : Prop :=
+  ∀ defs defs', (∀ n, cone n → defs n = defs' n) → meaning defs = meaning defs'
+
+/-- **A2.** The law determined the function, no definition in the law's cone changed, and the law holds of the new
+function: then the new function is the old one. -/
+theorem a2_cone {Name Def : Type} {meaning : (Name → Def) → X → Y → Prop} {cone : Name → Prop}
+    (hr : ReadsOnly meaning cone) {defs defs' : Name → Def} (same : ∀ n, cone n → defs n = defs' n)
+    {f f' : X → Option Y} (hd : Determined (meaning defs) f) (hf' : Sat (meaning defs') f') : f' = f :=
+  a2 hd (hr defs defs' same ▸ hf')
+
+/-! ## Functions that hand out a mutable reference
+
+Two numbers `a` and `b` are lent to a function that returns one of the two loans. `true` stands for the loan of `a`.
+Its answer as values is the number behind the loan and both numbers after the call. What a caller can do with the
+answer is more: write through it. -/
+
+def asValues (pick : Nat × Nat → Bool) (s : Nat × Nat) : Option (Nat × Nat × Nat) :=
+  some (if pick s then s.1 else s.2, s)
+def writeThrough (pick : Nat × Nat → Bool) (s : Nat × Nat) (v : Nat) : Nat × Nat :=
+  if pick s then (v, s.2) else (s.1, v)
+
+/-- **Countermodel: determination for a function that returns a loan.** One law determines the function, by values;
+another function passes the same law; a caller that writes through the answer tells them apart. The second gives the
+other loan exactly when both numbers are equal. -/
+theorem loans_are_not_values : ∃ (L : Nat × Nat → Nat × Nat × Nat → Prop) (f g : Nat × Nat → Bool),
+    Determined L (asValues f) ∧ Sat L (asValues f) ∧ Sat L (asValues g) ∧ asValues g = asValues f ∧
+    ∃ s v, writeThrough f s v ≠ writeThrough g s v := by
+  have e : asValues (fun s => s.1 != s.2) = asValues (fun _ => true) := by
+    funext ⟨a, b⟩
+    by_cases h : a = b <;> simp [asValues, h]
+  refine ⟨fun s y => y = (s.1, s), fun _ => true, fun s => s.1 != s.2, fun s _ y h => ⟨_, rfl, h⟩,
+    fun s => ⟨_, rfl, rfl⟩, ?_, e, (0, 0), 1, by decide⟩
+  rw [e]; exact fun s => ⟨_, rfl, rfl⟩
+
+/-- Inside the fragment: a caller that has the answer as a value, and nothing else of it, cannot tell two functions
+apart that are equal on every value. -/
+theorem values_decide_uses {f g : X → Option Y} (h : ∀ x, f x = g x) (use : X → Option Y → Z) :
+    (fun x => use x (f x)) = fun x => use x (g x) := by
+  funext x; rw [h x]
+
+/-! ## Determination up to an observation -/
+
+section Cong
+variable {S Op R : Type} (step : S → Op → S × R) (α : S → Z)
+
+/-- Every operation keeps the observation: states that look the same give the same answers and go on looking the same. -/
+def Cong : Prop := ∀ s s' op, α s = α s' → (step s op).2 = (step s' op).2 ∧ α (step s op).1 = α (step s' op).1
+
+/-- The answers of a sequence of operations, and how the state looks at the end. -/
+def seen (s : S) : List Op → List R × Z
+  | [] => ([], α s)
+  | op :: ops => let r := step s op; (r.2 :: (seen r.1 ops).1, (seen r.1 ops).2)
+
+theorem cong_seen (hc : Cong step α) : ∀ ops s s', α s = α s' → seen step α s ops = seen step α s' ops := by
+  intro ops
+  induction ops with
+  | nil => intro s s' h; simp [seen, h]
+  | cons op ops ih =>
+    intro s s' h
+    obtain ⟨h1, h2⟩ := hc s s' op h
+    simp only [seen, h1, ih _ _ h2]
+
+/-- **What the grade "up to `α`" needs.** If every operation keeps `α`, then two functions that pass laws which
+determine up to `α` cannot be told apart by any later use. If one operation does not keep it, there are laws that
+determine up to `α` and two functions that pass them, and that operation tells them apart. -/
+theorem cong_required :
+    (Cong step α → ∀ {X : Type} (L : X → S → Prop) (f g : X → Option S), Sat L f → Det L α (fun _ => True) f → Sat L g →
+      ∀ x s s', f x = some s → g x = some s' → ∀ ops, seen step α s ops = seen step α s' ops) ∧
+    (¬ Cong step α → ∃ (L : Unit → S → Prop) (s s' : S) (op : Op), Det L α (fun _ => True) (const s) ∧
+      Sat L (const s) ∧ Sat L (const s') ∧ seen step α s [op] ≠ seen step α s' [op]) := by
+  constructor
+  · intro hc X L f g _ hd hg x s s' hs hs' ops
+    obtain ⟨y, hy, hl⟩ := hg x
+    obtain ⟨z, hz, e⟩ := hd x trivial y hl
+    rw [hs'] at hy; rw [hs] at hz; cases hy; cases hz
+    exact cong_seen step α hc ops s s' e.symm
+  · intro hc
+    apply Classical.byContradiction
+    intro none
+    refine hc fun s s' op h => Classical.byContradiction fun differ => none ?_
+    refine ⟨fun _ y => α y = α s, s, s', op, fun _ _ y hy => ⟨s, rfl, hy⟩, fun _ => ⟨s, rfl, rfl⟩,
+      fun _ => ⟨s', rfl, h.symm⟩, fun e => differ ?_⟩
+    simpa [seen] using e
+
+end Cong
 
 /-! ## The grades -/
 
@@ -205,6 +506,19 @@ theorem restated_code_is_determined (f : X → Y) :
     Determined (fun x y => y = f x) (fun x => some (f x)) ∧ Sat (fun x y => y = f x) (fun x => some (f x)) :=
   ⟨fun x _ _ h => ⟨f x, rfl, h⟩, fun x => ⟨f x, rfl, rfl⟩⟩
 
+/-- What a claim about runs does force of a step function: a run that makes `φ` true has made a request that can
+make it true. `perform` is what the world does with a request, and only the requests in `can` change whether `φ` holds. -/
+theorem effect_forces_request {W Req : Type} (perform : W → Req → W) (φ : W → Prop) (can : Req → Prop)
+    (others : ∀ w r, ¬ can r → φ (perform w r) → φ w) (run : List Req) (w : W)
+    (before : ¬ φ w) (after : φ (run.foldl perform w)) : ∃ r ∈ run, can r := by
+  induction run generalizing w with
+  | nil => exact absurd after before
+  | cons r rest ih =>
+    by_cases hc : can r
+    · exact ⟨r, List.mem_cons_self .., hc⟩
+    · obtain ⟨r', hm, h⟩ := ih (perform w r) (fun h => before (others w r hc h)) after
+      exact ⟨r', List.mem_cons_of_mem _ hm, h⟩
+
 /-! ## Wrong laws and wrong functions against the adequacy criteria
 
 `right` says whether a number is even. Each pair is what an author who wants green would write. -/
@@ -290,5 +604,92 @@ theorem law_of_law_regress {F : Type} (size : F → Nat) (decisions : List F)
   rcases climb (b + 1) with ⟨f, hf, hn⟩ | h
   · have := hb f hf; omega
   · exact h
+
+/-! ## Two levels
+
+A function is a **subject** when the artifact reaches it from a root. Every other function of a kernel crate is a
+**statement**: a law, a case, a generator and so on. -/
+
+section Levels
+variable {F : Type}
+
+inductive Reaches (calls : F → F → Prop) : F → F → Prop
+  | refl (f) : Reaches calls f f
+  | step {f g h} : Reaches calls f g → calls g h → Reaches calls f h
+
+def Subject (calls : F → F → Prop) (root : F → Prop) (f : F) : Prop := ∃ r, root r ∧ Reaches calls r f
+
+/-- What a statement is for. A predicate that is meant to be false somewhere says so. -/
+inductive Role where
+  | case | generator | predicate (bothOutcomes : Bool)
+deriving DecidableEq
+
+inductive Claim where
+  | returns | aLaw | outcomes | adequacy          -- owed for a subject
+  | kernelShape | apartFromSubject                -- owed for every statement, with `returns`
+  | acceptedByLaws                                -- a case: its subject returns there and the laws accept
+  | draws                                         -- a generator: it gives an input
+  | trueSomewhere | falseSomewhere                -- a predicate: committed inputs
+deriving DecidableEq
+
+/-- Which claims can only be met by writing one more function: a law, or the cases of the outcomes. -/
+def Claim.asksForFunction : Claim → Bool
+  | .aLaw | .outcomes => true
+  | _ => false
+
+def owedBySubject : List Claim := [.returns, .aLaw, .outcomes, .adequacy]
+
+def owedByStatement (role : Role) : List Claim :=
+  [.kernelShape, .returns, .apartFromSubject] ++ match role with
+    | .case => [.acceptedByLaws]
+    | .generator => [.draws]
+    | .predicate true => [.trueSomewhere, .falseSomewhere]
+    | .predicate false => [.trueSomewhere]
+
+/-- **The derivation ends after one pass.** Add functions that no earlier function calls and that are no roots, as
+laws and cases are. Then the subjects are the same as before, no added function is one, and nothing owed for an
+added function asks for another function. -/
+theorem derivation_terminates (calls calls' : F → F → Prop) (root added : F → Prop)
+    (notRoot : ∀ f, added f → ¬ root f) (unchanged : ∀ f g, ¬ added f → (calls' f g ↔ calls f g))
+    (notCalled : ∀ f g, ¬ added f → calls f g → ¬ added g) :
+    (∀ f, added f → ¬ Subject calls' root f) ∧
+    (∀ f, ¬ added f → (Subject calls' root f ↔ Subject calls root f)) ∧
+    ∀ role, ∀ c ∈ owedByStatement role, c.asksForFunction = false := by
+  have there : ∀ {r f}, Reaches calls' r f → root r → ¬ added f ∧ Reaches calls r f := by
+    intro r f h hr
+    induction h with
+    | refl => exact ⟨fun ha => notRoot _ ha hr, .refl _⟩
+    | step _ hc ih =>
+      obtain ⟨ha, h⟩ := ih
+      have hc := (unchanged _ _ ha).1 hc
+      exact ⟨notCalled _ _ ha hc, .step h hc⟩
+  have back : ∀ {r f}, Reaches calls r f → root r → ¬ added f ∧ Reaches calls' r f := by
+    intro r f h hr
+    induction h with
+    | refl => exact ⟨fun ha => notRoot _ ha hr, .refl _⟩
+    | step _ hc ih =>
+      obtain ⟨ha, h⟩ := ih
+      exact ⟨notCalled _ _ ha hc, .step h ((unchanged _ _ ha).2 hc)⟩
+  refine ⟨fun f ha ⟨r, hr, h⟩ => (there h hr).1 ha, fun f _ => ?_, ?_⟩
+  · exact ⟨fun ⟨r, hr, h⟩ => ⟨r, hr, (there h hr).2⟩, fun ⟨r, hr, h⟩ => ⟨r, hr, (back h hr).2⟩⟩
+  · intro role; cases role with
+    | predicate b => cases b <;> decide
+    | _ => decide
+
+/-- The committed inputs that a predicate owes. -/
+def Examples {I : Type} (bothOutcomes : Bool) (f : I → Bool) : Prop :=
+  (∃ i, f i = true) ∧ (bothOutcomes = true → ∃ i, f i = false)
+
+/-- **Countermodel: one false and one true input for every statement.** A case has no arguments and holds, so it has no
+input at which it is false. By role: a predicate meant to hold everywhere can meet what it owes, one meant to have
+both outcomes can too, and a predicate that is always true cannot pass for the second kind. -/
+theorem examples_by_role :
+    (∀ case : Unit → Bool, ¬ Examples true case) ∧ Examples false (fun _ : Unit => true) ∧
+    Examples true (id : Bool → Bool) ∧ ∀ (I : Type), ¬ Examples true (fun _ : I => true) := by
+  refine ⟨fun case ⟨⟨u, h⟩, h'⟩ => ?_, ⟨⟨(), rfl⟩, by simp⟩, ⟨⟨true, rfl⟩, fun _ => ⟨false, rfl⟩⟩, fun I ⟨_, h⟩ => ?_⟩
+  · obtain ⟨u', h'⟩ := h' rfl; cases u; cases u'; rw [h] at h'; cases h'
+  · obtain ⟨_, h⟩ := h rfl; cases h
+
+end Levels
 
 end Spec3.Laws

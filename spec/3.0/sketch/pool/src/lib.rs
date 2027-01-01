@@ -4,6 +4,9 @@
 //! The page's laws are functions here, the mutant it names is a function here, and a bounded check asks each law which
 //! of the wrong versions it rejects. Then an explorer over sequences of operations asks the promise of page 0:
 //! "a handle that was freed is never live again, even after its slot is reused".
+//!
+//! The page's first law does not imply that promise. What does is a relation that every operation keeps, `spent`, with
+//! one law of one call for each operation. Places such as w04:266 are lines of the page at commit `7f12dd5`.
 
 use std::collections::{BTreeSet, VecDeque};
 use tauten_pool_kernel::{AllocAction, RawHandle, SlotMeta, SlotState, alloc_slot, free_slot, is_live};
@@ -12,9 +15,9 @@ pub const MAX: u64 = u64::MAX;
 pub type Free = fn(&mut [SlotMeta], RawHandle) -> bool;
 pub type Table = Vec<SlotMeta>;
 
-// --- the page's laws -------------------------------------------------------------------------------------------------
+// --- the page's first laws (w04:235-266) -------------------------------------------------------------------------------------------------
 
-/// w04:235-242, as shown (the attribute and the signature); `handle` by reference as there.
+/// A handle is live exactly when its slot is occupied and has the handle's generation.
 #[tauten::law(of = is_live)]
 pub fn live_iff_occupied_at_same_generation(slots: &[SlotMeta], handle: &RawHandle, out: &bool) -> bool {
     let expected = match slots.get(handle.index) {
@@ -24,20 +27,31 @@ pub fn live_iff_occupied_at_same_generation(slots: &[SlotMeta], handle: &RawHand
     *out == expected
 }
 
+/// A case is a function without arguments, so it can also build a value that owns memory.
+#[tauten::case(of = is_live, gives = true)]
+pub fn live() -> (Table, RawHandle) {
+    (vec![SlotMeta { generation: 3, state: SlotState::Occupied }], RawHandle { index: 0, generation: 3 })
+}
+
+#[tauten::case(of = is_live, gives = false)]
+pub fn stale() -> (Table, RawHandle) {
+    (vec![SlotMeta { generation: 4, state: SlotState::Occupied }], RawHandle { index: 0, generation: 3 })
+}
+
 /// The observation of w04:271: the set of handles that are live. Finite, since a slot has at most one live handle.
 #[tauten::observe(of = free_slot)]
 pub fn liveness(slots: &[SlotMeta]) -> Vec<(usize, u64)> {
     slots.iter().enumerate().filter(|(_, s)| s.state == SlotState::Occupied).map(|(i, s)| (i, s.generation)).collect()
 }
 
-/// w04:266: `r = live(t, h)`, `not live(t', h)`, and for every other handle `live(t', h') = live(t, h')`.
+/// The answer says whether the handle was live; it is not live afterwards; the other live handles are the same.
 #[tauten::law(of = free_slot)]
 pub fn frees_exactly_this(before: &[SlotMeta], handle: &RawHandle, after: &[SlotMeta], out: &bool) -> bool {
     let others = |t: &[SlotMeta]| liveness(t).into_iter().filter(|h| *h != (handle.index, handle.generation)).collect::<Vec<_>>();
     *out == is_live(before, *handle) && !is_live(after, *handle) && others(before) == others(after)
 }
 
-// --- three candidates for what was missing ---------------------------------------------------------------------------
+// --- three candidates for what was missing; the second is the page's now ---------------------------------------------
 
 /// Candidate 1, a law of two calls (w04:280 gives the form: a wrapper that makes both): after a free and one
 /// allocation, the freed handle is not live.
@@ -47,21 +61,42 @@ pub fn freed_stays_dead_after_one_alloc(before: &[SlotMeta], handle: &RawHandle,
     frees_exactly_this(before, handle, after, out) && (!*out || !is_live(&next, *handle))
 }
 
-/// The handles of slot `i` that were issued once and are not live, as "every generation below this one"
-/// (`None`: every generation). A handle is spent for good.
+/// Can this handle never be live again? Its slot is past its generation, or retired.
+pub fn spent(slots: &[SlotMeta], handle: &RawHandle) -> bool {
+    match slots.get(handle.index) {
+        Some(slot) => slot.state == SlotState::Retired || handle.generation < slot.generation,
+        None => false,
+    }
+}
+
+/// The spent handles of one slot, as "every generation below this one" (`None`: every generation). `spent` asked of all
+/// handles at once: a law can compare these, and could not try every handle.
 pub fn spent_below(s: &SlotMeta) -> Option<u64> {
     match s.state { SlotState::Free | SlotState::Occupied => Some(s.generation), SlotState::Retired => None }
+}
+/// Is everything that was spent before still spent?
+pub fn still_spent(before: &[SlotMeta], after: &[SlotMeta]) -> bool {
+    before.len() <= after.len() && before.iter().zip(after).all(|(b, a)| covers(spent_below(a), spent_below(b)))
 }
 fn covers(wider: Option<u64>, than: Option<u64>) -> bool {
     match (wider, than) { (None, _) => true, (Some(_), None) => false, (Some(a), Some(b)) => a >= b }
 }
 
-/// Candidate 2, a law of one call over a richer view: no spent handle becomes issuable, and the freed one is spent.
+/// Candidate 2, a law of one call: the handle it freed is spent, and what was spent stays spent.
+#[tauten::law(of = free_slot)]
 pub fn spent_only_grows(before: &[SlotMeta], handle: &RawHandle, after: &[SlotMeta], out: &bool) -> bool {
     frees_exactly_this(before, handle, after, out)
         && before.len() == after.len()
-        && before.iter().zip(after).all(|(b, a)| covers(spent_below(a), spent_below(b)))
-        && (!*out || match spent_below(&after[handle.index]) { None => true, Some(g) => g > handle.generation })
+        && still_spent(before, after)
+        && (!*out || spent(after, handle))
+}
+
+/// The same relation for the other operation that changes a table: what was spent stays spent, and the handle it
+/// issues is live now and was neither live nor spent before.
+#[tauten::law(of = alloc_slot)]
+pub fn issues_a_fresh_handle(before: &[SlotMeta], after: &[SlotMeta], out: &AllocAction) -> bool {
+    let (AllocAction::Reuse(h) | AllocAction::Push(h)) = out;
+    still_spent(before, after) && is_live(after, *h) && !is_live(before, *h) && !spent(before, h)
 }
 
 /// Candidate 3, the observation that survives later operations: what is live now, and what each of the next `k`
@@ -110,6 +145,23 @@ pub const VERSIONS: [(&str, Free); 6] = [
     ("resets other free slots", resets_other_free_slots), ("raises by two", raises_by_two), ("refuses", refuses),
 ];
 
+/// An `alloc_slot` that starts every slot it reuses at generation 0.
+pub fn reuses_at_zero(slots: &mut Table) -> AllocAction {
+    match alloc_slot(slots) {
+        AllocAction::Reuse(h) => { slots[h.index].generation = 0; AllocAction::Reuse(RawHandle { generation: 0, ..h }) }
+        push => push,
+    }
+}
+/// An `alloc_slot` that takes a retired slot when it finds one.
+pub fn reuses_retired(slots: &mut Table) -> AllocAction {
+    match slots.iter().position(|s| s.state == SlotState::Retired) {
+        Some(index) => { slots[index].state = SlotState::Occupied; AllocAction::Reuse(RawHandle { index, generation: slots[index].generation }) }
+        None => alloc_slot(slots),
+    }
+}
+pub type Alloc = fn(&mut Table) -> AllocAction;
+pub const ALLOCS: [(&str, Alloc); 3] = [("alloc_slot (shipped)", alloc_slot), ("reuses at generation 0", reuses_at_zero), ("reuses retired slots", reuses_retired)];
+
 // --- the bounded check -----------------------------------------------------------------------------------------------
 
 /// Four generations stand for 2^64. "Every table of at most 4 slots" (w04:256) cannot be enumerated: w04:50 measures
@@ -146,6 +198,26 @@ pub fn told_apart(free: Free, slots: usize, k: usize) -> Option<(Table, RawHandl
         let (ra, rb) = (free(&mut a, *h), free_slot(&mut b, *h));
         ra != rb || liveness_and_next(&a, k) != liveness_and_next(&b, k)
     })
+}
+
+/// The first table at which the law of `alloc_slot` rejects this version.
+pub fn alloc_rejected(alloc: Alloc, slots: usize) -> Option<Table> {
+    tables(slots).into_iter().find(|t| {
+        let mut after = t.clone();
+        let out = alloc(&mut after);
+        !issues_a_fresh_handle(t, &after, &out)
+    })
+}
+/// Is `liveness` kept by `alloc_slot`? Two tables that look the same and do not after one allocation.
+pub fn liveness_is_lost(slots: usize) -> Option<(Table, Table)> {
+    let all = tables(slots);
+    let next = |t: &Table| { let mut t = t.clone(); alloc_slot(&mut t); liveness(&t) };
+    all.iter().flat_map(|a| all.iter().map(move |b| (a, b))).find(|(a, b)| liveness(a) == liveness(b) && next(a) != next(b))
+        .map(|(a, b)| (a.clone(), b.clone()))
+}
+/// The answers that the law of `is_live` accepts at a case. One answer: the law forces it.
+pub fn accepted((slots, handle): &(Table, RawHandle)) -> Vec<bool> {
+    [false, true].into_iter().filter(|out| live_iff_occupied_at_same_generation(slots, handle, out)).collect()
 }
 
 // --- the promise, over sequences -------------------------------------------------------------------------------------

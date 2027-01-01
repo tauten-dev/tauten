@@ -1,0 +1,4 @@
+query   decision:choose
+answer  not a decision
+        return type: ()
+        outcome classes: none

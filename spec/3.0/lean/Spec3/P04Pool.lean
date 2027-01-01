@@ -119,83 +119,128 @@ theorem wrap_breaks_promise :
     live (run (nextWrap 1) [] ops) (0, 0) = false ∧
     live (run (nextWrap 1) [] (ops ++ [.alloc, .free (0, 1), .alloc])) (0, 0) = true := by decide
 
-/-- `h` can never be live again: its slot is past its generation, or retired at it. -/
-def Dead (h : Handle) (t : Table) : Prop :=
-  ∃ s, t[h.1]? = some s ∧ (h.2 < s.gen ∨ (h.2 = s.gen ∧ s.state = .retired))
+/-! ## The repair: a relation that every operation keeps -/
 
-theorem dead_not_live {h t} (hd : Dead h t) : live t h = false := by
+/-- `h` is spent: its slot is past its generation, or retired. -/
+def Spent (h : Handle) (t : Table) : Prop := ∃ s, t[h.1]? = some s ∧ (h.2 < s.gen ∨ s.state = .retired)
+
+theorem spent_not_live {h t} (hd : Spent h t) : live t h = false := by
   cases hl : live t h
   · rfl
   · obtain ⟨s, hs, hd⟩ := hd
     rw [live_iff, hs] at hl
     cases Option.some.inj hl
-    rcases hd with hd | ⟨_, hd⟩
+    rcases hd with hd | hd
     · exact absurd hd (Nat.lt_irrefl _)
     · cases hd
 
-theorem alloc_dead : ∀ (t : Table) (i g : Nat), Dead (i, g) t → Dead (i, g) (alloc t).1 := by
-  intro t
-  induction t with
-  | nil => rintro i g ⟨s, hs, _⟩; simp at hs
+/-- Allocation keeps spent handles spent. -/
+theorem alloc_keeps_spent : ∀ (t : Table) (h : Handle), Spent h t → Spent h (alloc t).1 := by
+  rintro t ⟨i, g⟩
+  induction t generalizing i with
+  | nil => rintro ⟨s, hs, _⟩; simp at hs
   | cons a t ih =>
-    rintro i g ⟨s, hs, hd⟩
+    rintro ⟨s, hs, hd⟩
     unfold alloc
     cases i with
     | zero =>
       simp only [List.getElem?_cons_zero, Option.some.injEq] at hs; subst hs
       split
       · rename_i hf
-        refine ⟨_, rfl, ?_⟩
-        rcases hd with hd | ⟨_, hd⟩
-        · exact .inl hd
+        refine ⟨_, rfl, .inl ?_⟩
+        rcases hd with hd | hd
+        · exact hd
         · rw [hf] at hd; cases hd
       · exact ⟨_, rfl, hd⟩
     | succ i =>
       simp only [List.getElem?_cons_succ] at hs
       split
       · exact ⟨s, by simpa using hs, hd⟩
-      · obtain ⟨s', hs', hd'⟩ := ih i g ⟨s, hs, hd⟩
+      · obtain ⟨s', hs', hd'⟩ := ih i ⟨s, hs, hd⟩
         exact ⟨s', by simpa using hs', hd'⟩
 
-theorem free_dead {M h h' t} (hd : Dead h t) : Dead h (freeWith (nextRight M) t h').1 := by
-  unfold freeWith
-  split
-  · rename_i hl
-    have hh := live_iff.1 hl
-    obtain ⟨s, hs, hd⟩ := hd
-    by_cases he : h'.1 = h.1
-    · rw [he, hs] at hh
-      cases Option.some.inj hh
-      have hlt : h'.1 < t.length := by
-        rcases Nat.lt_or_ge h'.1 t.length with hlt | hge
-        · exact hlt
-        · rw [← he, List.getElem?_eq_none hge] at hs; cases hs
-      refine ⟨nextRight M h'.2, by show (t.set h'.1 _)[h.1]? = _; rw [← he, List.getElem?_set_self hlt], ?_⟩
-      rcases hd with hd | ⟨_, hd⟩
-      · left; simp only at hd; unfold nextRight; split
-        · exact hd
-        · exact Nat.lt_succ_of_lt hd
-      · cases hd
-    · exact ⟨s, by show (t.set h'.1 _)[h.1]? = _; rw [List.getElem?_set_ne he]; exact hs, hd⟩
-  · exact hd
+abbrev Free := Table → Handle → Table × Bool
 
-/-- **The promise of page 0, proved of the shipped function for every history**: a handle that was live and
-is freed is never live again. -/
-theorem freed_stays_dead {M t h} (hl : live t h = true) (ops : List Op) :
-    live (run (nextRight M) t (.free h :: ops)) h = false := by
-  have hh := live_iff.1 hl
-  have hlt : h.1 < t.length := by
+/-- The laws of one call to `free_slot`: the law of 4.7, the handle it freed is spent, and spent handles stay spent. -/
+def FreeLaws (free : Free) : Prop :=
+  ∀ t h, Law t h (free t h) ∧ (live t h = true → Spent h (free t h).1) ∧ ∀ h', Spent h' t → Spent h' (free t h).1
+
+/-- Raises the generation by two, or as far as it goes. -/
+def nextTwo (M g : Nat) : Slot := if g = M then ⟨.retired, g⟩ else if g + 1 = M then ⟨.free, M⟩ else ⟨.free, g + 2⟩
+/-- Leaves the generation alone. -/
+def nextSame (g : Nat) : Slot := ⟨.free, g⟩
+/-- The shipped function, and every other free slot goes back to generation 0. -/
+def freeResetting (M : Nat) : Free := fun t h =>
+  let r := freeWith (nextRight M) t h
+  if r.2 then ((r.1.zipIdx).map fun (s, i) => if i ≠ h.1 ∧ s.state = .free then ⟨.free, 0⟩ else s, true) else r
+
+theorem raising_meets_laws {next : Nat → Slot}
+    (hn : ∀ g, (next g).state ≠ .occupied ∧ (g < (next g).gen ∨ (g ≤ (next g).gen ∧ (next g).state = .retired))) :
+    FreeLaws (freeWith next) := by
+  have slot : ∀ {t h}, live t h = true → (freeWith next t h).1[h.1]? = some (next h.2) := by
+    intro t h hl
+    have hh := live_iff.1 hl
+    unfold freeWith; rw [ite_eq_left hl]
+    refine List.getElem?_set_self ?_
     rcases Nat.lt_or_ge h.1 t.length with hlt | hge
     · exact hlt
     · rw [List.getElem?_eq_none hge] at hh; cases hh
-  have start : Dead h (apply (nextRight M) t (.free h)) := by
-    refine ⟨nextRight M h.2, ?_, ?_⟩
-    · show (freeWith _ t h).1[h.1]? = _
-      unfold freeWith; rw [ite_eq_left hl]; exact List.getElem?_set_self hlt
-    · unfold nextRight; split
-      · exact .inr ⟨rfl, rfl⟩
-      · exact .inl (Nat.lt_succ_self _)
-  have keep : ∀ (ops : List Op) t, Dead h t → Dead h (run (nextRight M) t ops) := by
+  refine fun t h => ⟨law_accepts_any_unoccupied next (fun g => (hn g).1) t h, fun hl => ?_, fun h' hd => ?_⟩
+  · exact ⟨_, slot hl, (hn h.2).2.imp id (·.2)⟩
+  · by_cases hl : live t h = true
+    · obtain ⟨s, hs, hd⟩ := hd
+      by_cases he : h.1 = h'.1
+      · have hh := live_iff.1 hl
+        rw [he, hs] at hh
+        cases Option.some.inj hh
+        refine ⟨_, he ▸ slot hl, ?_⟩
+        rcases hd with hd | hd
+        · rcases (hn h.2).2 with hg | hg
+          · exact .inl (Nat.lt_trans hd hg)
+          · exact .inr hg.2
+        · cases hd
+      · refine ⟨s, ?_, hd⟩
+        unfold freeWith; rw [ite_eq_left hl]
+        show (t.set h.1 _)[h'.1]? = _
+        rw [List.getElem?_set_ne he]; exact hs
+    · unfold freeWith; rw [ite_eq_right hl]; exact hd
+
+/-- **The laws of one call, tried on right and wrong versions.** The shipped function meets them, and so does the one
+that raises by two: the laws do not fix the number. The three that bring an old handle back do not. -/
+theorem spent_kept (M : Nat) :
+    FreeLaws (freeWith (nextRight M)) ∧ FreeLaws (freeWith (nextTwo M)) ∧
+    ¬ FreeLaws (freeWith (nextWrap M)) ∧ ¬ FreeLaws (freeWith nextSame) ∧ ¬ FreeLaws (freeResetting (M + 1)) := by
+  refine ⟨raising_meets_laws fun g => ?_, raising_meets_laws fun g => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+  · unfold nextRight; split <;> simp
+  · unfold nextTwo; split
+    · simp
+    · split
+      · simp; omega
+      · simp
+  · obtain ⟨s, hs, hd⟩ := (h [⟨.occupied, M⟩] (0, M)).2.1 (by simp [live])
+    simp [freeWith, live, nextWrap] at hs; subst hs; simp at hd
+  · obtain ⟨s, hs, hd⟩ := (h [⟨.occupied, 0⟩] (0, 0)).2.1 (by simp [live])
+    simp [freeWith, live, nextSame] at hs; subst hs; simp at hd
+  · obtain ⟨s, hs, hd⟩ := (h [⟨.occupied, 0⟩, ⟨.free, 1⟩] (0, 0)).2.2 (1, 0) ⟨_, rfl, .inl (by simp)⟩
+    simp [freeResetting, freeWith, live, nextRight, List.zipIdx] at hs; subst hs; simp at hd
+
+/-- **Countermodel: the law of 4.7 accepts a function that never raises the generation.** One allocation later the
+freed handle is live again. -/
+theorem law_accepts_never_raising :
+    (∀ t h, Law t h (freeWith nextSame t h)) ∧
+    live (run nextSame [] [.alloc, .free (0, 0)]) (0, 0) = false ∧
+    live (run nextSame [] [.alloc, .free (0, 0), .alloc]) (0, 0) = true :=
+  ⟨law_accepts_any_unoccupied _ (by intro g; simp [nextSame]), by decide, by decide⟩
+
+def applyWith (free : Free) (t : Table) : Op → Table
+  | .alloc => (alloc t).1
+  | .free h => (free t h).1
+
+/-- **The promise follows from laws of one call**, for any function that meets them and for every history: a handle
+that was live and is freed is never live again. -/
+theorem laws_keep_promise {free : Free} (laws : FreeLaws free) {t h} (hl : live t h = true) (ops : List Op) :
+    live (ops.foldl (applyWith free) (free t h).1) h = false := by
+  have keep : ∀ (ops : List Op) t, Spent h t → Spent h (ops.foldl (applyWith free) t) := by
     intro ops
     induction ops with
     | nil => intro t h; exact h
@@ -203,9 +248,16 @@ theorem freed_stays_dead {M t h} (hl : live t h = true) (ops : List Op) :
       intro t hd
       refine ih _ ?_
       cases op with
-      | alloc => exact alloc_dead t h.1 h.2 hd
-      | free h' => exact free_dead hd
-  exact dead_not_live (keep ops _ start)
+      | alloc => exact alloc_keeps_spent t h hd
+      | free h' => exact (laws t h').2.2 h hd
+  exact spent_not_live (keep ops _ ((laws t h).2.1 hl))
+
+/-- **The promise of page 0, for the shipped function and every history.** -/
+theorem freed_stays_dead {M t h} (hl : live t h = true) (ops : List Op) :
+    live (run (nextRight M) t (.free h :: ops)) h = false := by
+  have same : apply (nextRight M) = applyWith (freeWith (nextRight M)) := by funext t op; cases op <;> rfl
+  have := laws_keep_promise (spent_kept M).1 hl ops
+  rw [← same] at this; exact this
 
 /-! ## The repair for observations in general -/
 

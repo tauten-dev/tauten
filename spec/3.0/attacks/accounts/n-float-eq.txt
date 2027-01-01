@@ -1,0 +1,4 @@
+query   decision:round
+answer  not a decision
+        return type: f64
+        outcome classes: none
