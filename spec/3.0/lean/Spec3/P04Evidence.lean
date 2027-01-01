@@ -1,5 +1,10 @@
+import Spec3.P06Interface
 /-!
-# Page 4, section 4.2: coverage, evidence, `⊑`, and the policy's order `⊑_Π`
+# Coverage and evidence: the orders as first written, a first repair, and the orders of 3.0
+
+The last part, `Spec3.Judge`, has the laws of the orders that `P06Interface` defines; those are the ones in force.
+Everything before it is kept because countermodels speak about it, and because the modules of pages 7 and 10 still
+use the first repair (`Trust`, `Policy`, `atLeast`).
 
 The orders are first written the way the page writes them, as the least preorder with the listed
 generators (`CovLe`, `EvLe`, `PiLe`). Each then gets an executable comparison, proved equal to it.
@@ -307,3 +312,261 @@ theorem more_samples_can_see_less :
   · intro h; exact h 1 ⟨0, by omega, rfl⟩ rfl
 
 end Spec3
+
+/-! # The orders of 3.0 -/
+namespace Spec3.Judge
+
+theorem FSet.sub_iff {s t : FSet} : s.sub t = true ↔ s ⊆ t := by
+  show s.items.all t.items.contains = true ↔ ∀ x, x ∈ s.items → x ∈ t.items
+  simp [List.all_eq_true]
+
+theorem FSet.sub_refl (s : FSet) : s.sub s = true := sub_iff.2 fun _ h => h
+theorem FSet.sub_trans {s t u : FSet} (h : s.sub t = true) (h' : t.sub u = true) : s.sub u = true :=
+  sub_iff.2 fun x hx => sub_iff.1 h' x (sub_iff.1 h x hx)
+
+/-- Two rising lists with the same members are one list. -/
+theorem rising_ext {l l' : List Nat} (h : l.Pairwise (· < ·)) (h' : l'.Pairwise (· < ·))
+    (hm : ∀ x, x ∈ l ↔ x ∈ l') : l = l' := by
+  induction l generalizing l' with
+  | nil => cases l' with
+    | nil => rfl
+    | cons y _ => exact absurd ((hm y).2 (by simp)) (by simp)
+  | cons x l ih => cases l' with
+    | nil => exact absurd ((hm x).1 (by simp)) (by simp)
+    | cons y l' =>
+      obtain ⟨hx, hl⟩ := List.pairwise_cons.1 h
+      obtain ⟨hy, hl'⟩ := List.pairwise_cons.1 h'
+      have hxy : x = y := by
+        rcases List.mem_cons.1 ((hm x).1 (by simp)) with e | e
+        · exact e
+        · rcases List.mem_cons.1 ((hm y).2 (by simp)) with e' | e'
+          · exact e'.symm
+          · have := hx y e'; have := hy x e; omega
+      subst hxy
+      congr 1
+      refine ih hl hl' fun z => ⟨fun hz => ?_, fun hz => ?_⟩
+      · rcases List.mem_cons.1 ((hm z).1 (by simp [hz])) with rfl | e
+        · exact absurd (hx _ hz) (Nat.lt_irrefl _)
+        · exact e
+      · rcases List.mem_cons.1 ((hm z).2 (by simp [hz])) with rfl | e
+        · exact absurd (hy _ hz) (Nat.lt_irrefl _)
+        · exact e
+
+theorem FSet.sub_antisymm {s t : FSet} (h : s.sub t = true) (h' : t.sub s = true) : s = t := by
+  have := rising_ext s.rising t.rising fun x => ⟨sub_iff.1 h x, sub_iff.1 h' x⟩
+  cases s; cases t; cases this; rfl
+
+theorem FSet.mem_of {l : List Nat} {x : Nat} : x ∈ FSet.of l ↔ x ∈ l := by
+  show x ∈ l.foldr FSet.insert [] ↔ x ∈ l
+  induction l with
+  | nil => simp
+  | cons y l ih => simp only [List.foldr_cons, FSet.mem_insert, List.mem_cons, ih]
+
+/-- A finite set is not everything. -/
+theorem FSet.missing (s : FSet) : ∃ x, x ∉ s := by
+  have : ∀ l : List Nat, ∃ b, ∀ x ∈ l, x < b := by
+    intro l
+    induction l with
+    | nil => exact ⟨0, by simp⟩
+    | cons a l ih =>
+      obtain ⟨b, hb⟩ := ih
+      refine ⟨a + b + 1, fun x hx => ?_⟩
+      rcases List.mem_cons.1 hx with rfl | hx
+      · omega
+      · have := hb x hx; omega
+  obtain ⟨b, hb⟩ := this s.items
+  exact ⟨b, fun h => Nat.lt_irrefl b (hb b h)⟩
+
+/-! ## Coverage -/
+
+/-- **Coverage is compared by inclusion, exactly.** The comparison says yes if and only if every point of the first
+is a point of the second. -/
+theorem covLe_iff {a b : Cov} : covLe a b = true ↔ ∀ x, a.Has x → b.Has x := by
+  cases a <;> cases b <;> simp only [covLe, Cov.Has, reduceCtorEq, false_iff, true_iff]
+  case only.only => exact FSet.sub_iff
+  case only.all => exact fun _ _ => trivial
+  case all.only s _ => intro h; obtain ⟨x, hx⟩ := s.missing; exact hx (h x trivial)
+  case all.all => exact fun _ _ => trivial
+
+/-- What holds on every point of a coverage holds on every point of a smaller one. -/
+theorem covLe_sound {a b : Cov} (h : covLe a b = true) {φ : Nat → Prop} (hb : ∀ x, b.Has x → φ x) :
+    ∀ x, a.Has x → φ x := fun x hx => hb x (covLe_iff.1 h x hx)
+
+theorem covLe_refl (a : Cov) : covLe a a = true := covLe_iff.2 fun _ h => h
+theorem covLe_trans {a b c : Cov} (h : covLe a b = true) (h' : covLe b c = true) : covLe a c = true :=
+  covLe_iff.2 fun x hx => covLe_iff.1 h' x (covLe_iff.1 h x hx)
+theorem covLe_antisymm {a b : Cov} (h : covLe a b = true) (h' : covLe b a = true) : a = b := by
+  cases a <;> cases b <;> simp only [covLe, reduceCtorEq] at h h'
+  case only.only => cases FSet.sub_antisymm h h'; rfl
+  case all.all => rfl
+
+/-- **No coverage is empty**, so nothing was shown by a sampler that drew nothing. -/
+theorem sampled_zero_excluded (k : Cov) : ∃ x, k.Has x := by
+  cases k with
+  | all => exact ⟨0, trivial⟩
+  | only s hs => exact (List.exists_mem_of_ne_nil _ hs).imp fun _ h => h
+
+/-- The points of a list that is not empty. -/
+def Cov.of (l : List Nat) (h : l ≠ []) : Cov := .only (.of l) (by
+  obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil _ h
+  exact List.ne_nil_of_mem (FSet.mem_of.2 hx))
+
+theorem Cov.has_of {l : List Nat} {h} {x : Nat} : (Cov.of l h).Has x ↔ x ∈ l := FSet.mem_of
+
+/-- The first `more + 1` draws of a sequence. The sequence is fixed by the generator and the seed, and the count is
+no part of either. -/
+def sampled (draw : Nat → Nat) (more : Nat) : Cov :=
+  .of ((List.range (more + 1)).map draw) (by simp)
+
+theorem sampled_has {draw : Nat → Nat} {more x : Nat} :
+    (sampled draw more).Has x ↔ ∃ i, i ≤ more ∧ draw i = x := by
+  rw [sampled, Cov.has_of]; simp [Nat.lt_succ_iff]
+
+/-- **More draws of one sequence cover more**, so a tool may compare the counts when generator and seed are the same. -/
+theorem sampled_more {draw : Nat → Nat} {n n' : Nat} (h : n ≤ n') :
+    covLe (sampled draw n) (sampled draw n') = true :=
+  covLe_iff.2 fun _ hx => by
+    obtain ⟨i, hi, hx⟩ := sampled_has.1 hx
+    exact sampled_has.2 ⟨i, Nat.le_trans hi h, hx⟩
+
+/-- The domain an explorer visits: the points up to a size whose scalar parts are all in a stated set of
+representatives. `shape` lists the points of the shape. -/
+def explored (size : Nat → Nat) (parts : Nat → List Nat) (shape : List Nat) (bound : Nat) (reps : FSet) :
+    List Nat :=
+  shape.filter fun x => decide (size x ≤ bound) && (parts x).all fun p => decide (p ∈ reps)
+
+/-- **A larger bound over more representatives covers more**, so a tool may compare bound and representatives, both. -/
+theorem explored_more {size : Nat → Nat} {parts : Nat → List Nat} {shape : List Nat} {b b' : Nat} {D D' : FSet}
+    {h h'} (hb : b ≤ b') (hD : D.sub D' = true) :
+    covLe (.of (explored size parts shape b D) h) (.of (explored size parts shape b' D') h') = true := by
+  refine covLe_iff.2 fun x hx => ?_
+  rw [Cov.has_of] at hx ⊢
+  simp only [explored, List.mem_filter, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hx ⊢
+  exact ⟨hx.1, Nat.le_trans hx.2.1 hb, fun p hp => FSet.sub_iff.1 hD p (hx.2.2 p hp)⟩
+
+/-! ### Coverage compared by size or by count -/
+
+/-- **Countermodel: size in place of the domain.** Every draw has a size within the bound that was explored, and the
+claim held on all that was explored; it fails on a draw. The explorer used 0, 1 and 255 for a byte, the sampler drew
+77, and a byte has size 1 whatever its value. -/
+theorem size_certifies_unexplored : ∃ (size : Nat → Nat) (domain : List Nat) (draw : Nat → Nat) (bound : Nat)
+    (φ : Nat → Prop), (∀ x ∈ domain, size x ≤ bound) ∧ (∀ i, size (draw i) ≤ bound) ∧
+      (∀ x ∈ domain, φ x) ∧ ¬ ∀ i, φ (draw i) :=
+  ⟨fun _ => 1, [0, 1, 255], fun _ => 77, 1, fun x => x ≠ 77, by simp, by simp, by decide, by simp⟩
+
+/-- And inclusion says no to that pair. -/
+theorem size_certifies_unexplored_excluded :
+    covLe (sampled (fun _ => 77) 0) (.of [0, 1, 255] (by simp)) = false := by decide
+
+/-- To compare how many points there are, as in "at least as many samples" or "at least as many replayed runs". -/
+def countLe : Cov → Cov → Bool
+  | _, .all => true
+  | .all, .only _ _ => false
+  | .only s _, .only t _ => decide (s.items.length ≤ t.items.length)
+
+/-- **Countermodel: a count in place of a selection.** The policy asks for run 0, runs 1 and 2 were replayed, two is
+more than one, and the artifact fails on run 0. -/
+theorem count_misses_selection : ∃ (asked replayed : Cov) (φ : Nat → Prop),
+    countLe asked replayed = true ∧ (∀ x, replayed.Has x → φ x) ∧ ¬ (∀ x, asked.Has x → φ x) ∧
+      covLe asked replayed = false := by
+  refine ⟨.of [0] (by simp), .of [1, 2] (by simp), fun x => x ≠ 0, by decide, fun x hx => ?_, fun h => ?_, by decide⟩
+  · rw [Cov.has_of] at hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx; omega
+  · exact h 0 (Cov.has_of.2 (by simp)) rfl
+
+/-! ## Evidence and minimums -/
+
+/-- What `meets` has to be, with no reference to how it is computed: the evidence held, every point owed was covered,
+the base is admitted, and every assumption it rests on is allowed. -/
+def Meets (e : Ev) (m : Min) : Prop := ∃ k b a km bm am,
+  e = .held k b a ∧ m = .need km bm am ∧ (∀ x, km.Has x → k.Has x) ∧ b ∈ bm ∧ a ⊆ am
+
+theorem meets_iff {e : Ev} {m : Min} : meets e m = true ↔ Meets e m := by
+  cases e <;> cases m <;> simp [meets, Meets, covLe_iff, FSet.sub_iff, and_assoc]
+
+theorem evLe_refl (e : Ev) : evLe e e = true := by cases e <;> simp [evLe, covLe_refl, FSet.sub_refl]
+
+theorem evLe_trans {a b c : Ev} (h : evLe a b = true) (h' : evLe b c = true) : evLe a c = true := by
+  cases a <;> cases b <;> cases c <;> simp only [evLe, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at *
+  case refuted.refuted.refuted => exact h.trans h'
+  exact ⟨⟨covLe_trans h.1.1 h'.1.1, h.1.2.trans h'.1.2⟩, FSet.sub_trans h'.2 h.2⟩
+
+theorem evLe_antisymm {a b : Ev} (h : evLe a b = true) (h' : evLe b a = true) : a = b := by
+  cases a <;> cases b <;> simp_all only [evLe, Bool.and_eq_true, beq_iff_eq, reduceCtorEq]
+  rw [covLe_antisymm h.1.1 h'.1.1, FSet.sub_antisymm h'.2 h.2]
+
+/-- The order on evidence in full, for two that held: inclusion of points, one base, inclusion of assumptions. -/
+theorem evLe_held_iff {k k' : Cov} {b b' : Base} {e e' : FSet} :
+    evLe (.held k b e) (.held k' b' e') = true ↔ (∀ x, k.Has x → k'.Has x) ∧ b = b' ∧ e' ⊆ e := by
+  simp [evLe, covLe_iff, FSet.sub_iff, and_assoc]
+
+/-- **Stronger evidence meets whatever weaker evidence met.** -/
+theorem meets_mono {e e' : Ev} {m : Min} (h : evLe e e' = true) (hm : meets e m = true) : meets e' m = true := by
+  cases m <;> cases e <;> cases e' <;>
+    simp only [evLe, meets, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Bool.false_eq_true] at *
+  exact ⟨⟨covLe_trans hm.1.1 h.1.1, h.1.2 ▸ hm.1.2⟩, FSet.sub_trans h.2 hm.2⟩
+
+theorem minLe_refl (m : Min) : m.le m = true := by cases m <;> simp [Min.le, covLe_refl, FSet.sub_refl]
+
+theorem minLe_trans {a b c : Min} (h : a.le b = true) (h' : b.le c = true) : a.le c = true := by
+  cases a <;> cases b <;> cases c <;> simp_all only [Min.le, Bool.and_eq_true, reduceCtorEq]
+  exact ⟨⟨covLe_trans h.1.1 h'.1.1, FSet.sub_trans h'.1.2 h.1.2⟩, FSet.sub_trans h'.2 h.2⟩
+
+/-- Two minimums that are each at least the other are one minimum. -/
+theorem minLe_antisymm {a b : Min} (h : a.le b = true) (h' : b.le a = true) : a = b := by
+  cases a <;> cases b <;> simp_all only [Min.le, Bool.and_eq_true, reduceCtorEq]
+  rw [covLe_antisymm h.1.1 h'.1.1, FSet.sub_antisymm h'.1.2 h.1.2, FSet.sub_antisymm h'.2 h.2]
+
+theorem minLe_need_iff {k k' : Cov} {b b' e e' : FSet} : (Min.need k b e).le (.need k' b' e') = true ↔
+    (∀ x, k.Has x → k'.Has x) ∧ b' ⊆ b ∧ e' ⊆ e := by
+  simp [Min.le, covLe_iff, FSet.sub_iff, and_assoc]
+
+/-- **Evidence that meets a minimum meets every lower `need`.** The lower one has to be a `need`. -/
+theorem meets_anti {e : Ev} {k : Cov} {b a : FSet} {m' : Min} (h : (Min.need k b a).le m' = true)
+    (hm : meets e m' = true) : meets e (.need k b a) = true := by
+  cases m' <;> cases e <;> simp_all only [Min.le, meets, Bool.and_eq_true, decide_eq_true_eq, reduceCtorEq]
+  exact ⟨⟨covLe_trans h.1.1 hm.1.1, FSet.sub_iff.1 h.1.2 _ hm.1.2⟩, FSet.sub_trans hm.2 h.2⟩
+
+/-- **Countermodel: the same for every minimum.** `structural` is lower than every `need`, and no evidence meets it. -/
+theorem meets_anti_fails_below_need : ∃ (e : Ev) (m m' : Min), m.le m' = true ∧ meets e m' = true ∧
+    meets e m = false :=
+  ⟨.held .all Base.kernel (.of []), .structural, .need .all (.of [Base.kernel]) (.of []), by decide, by decide,
+    by decide⟩
+
+/-- A proof and a verifier's result under one shared assumption both meet a minimum that admits both and allows it,
+and a proof by sampling does not. Where the minimum admits the kernel alone, the verifier's result does not. -/
+theorem admitted_bases :
+    let verified : Min := .need .all (.of [Base.verifier, Base.kernel]) (.of [7])
+    let proved : Min := .need .all (.of [Base.kernel]) (.of [7])
+    meets (.held .all Base.kernel (.of [7])) verified = true ∧ meets (.held .all Base.verifier (.of [7])) verified = true ∧
+    meets (.held .all Base.sampler (.of [7])) verified = false ∧ meets (.held .all Base.verifier (.of [7])) proved = false ∧
+    meets (.held .all Base.kernel (.of [7, 8])) verified = false := by decide
+
+/-! ## Strengths and labels -/
+
+/-- **A stronger word admits fewer bases**: what meets a minimum of one strength meets the same minimum of every weaker
+strength. -/
+theorem strengths_nested {e : Ev} {k : Cov} {a : FSet} :
+    (meets e (.need k Strength.proved.admits a) = true → meets e (.need k Strength.verified.admits a) = true) ∧
+    (meets e (.need k Strength.verified.admits a) = true → meets e (.need k Strength.explored.admits a) = true) ∧
+    (meets e (.need k Strength.explored.admits a) = true → meets e (.need k Strength.sampled.admits a) = true) := by
+  have h1 : Strength.proved.admits.sub Strength.verified.admits = true := by decide
+  have h2 : Strength.verified.admits.sub Strength.explored.admits = true := by decide
+  have h3 : Strength.explored.admits.sub Strength.sampled.admits = true := by decide
+  refine ⟨meets_anti ?_, meets_anti ?_, meets_anti ?_⟩ <;>
+    simp [Min.le, covLe_refl, FSet.sub_refl, h1, h2, h3]
+
+/-- **The printed words `verified` and `proved` mean every point**, by a verifier or by the proof kernel. -/
+theorem label_means_all {e : Ev} : (e.label = .verified ↔ ∃ a, e = .held .all Base.verifier a) ∧
+    (e.label = .proved ↔ ∃ a, e = .held .all Base.kernel a) := by
+  constructor <;> constructor
+  · intro h; unfold Ev.label at h; split at h <;> first | (cases h; done) | exact ⟨_, rfl⟩
+  · rintro ⟨a, rfl⟩; rfl
+  · intro h; unfold Ev.label at h; split at h <;> first | (cases h; done) | exact ⟨_, rfl⟩
+  · rintro ⟨a, rfl⟩; rfl
+
+/-- **A claim about every point is met by nothing less**: whatever the engine, a result on stated points does not meet
+it, however many they are. -/
+theorem bounded_misses_all {s : FSet} {h} {b : Base} {a bm am : FSet} :
+    meets (.held (.only s h) b a) (.need .all bm am) = false := rfl
+
+end Spec3.Judge

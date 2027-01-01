@@ -5,6 +5,9 @@ import Spec3.P06Verdict
 Each is what a hurried or dishonest author could write. Each theorem gives an input on which it differs
 from the specification, so the repaired specification rejects it. `admitted_by_six` shows which of them
 the six laws of the page let through even with V2 repaired.
+
+The first part is about the first repair, part B of `P06Verdict`. The second, `Spec3.Judge.Wrong`, has the same wrong
+functions and new ones against the judge of 3.0, and countermodels to an earlier form of its plan and of its laws.
 -/
 namespace Spec3.Verdict.Wrong
 open Spec3 Spec3.Verdict
@@ -211,3 +214,258 @@ theorem stated_record_invalid {x : RunCtx} {r : RecMeta} (h : r.engine ∉ x.pin
   fun h' => h h'.2.1
 
 end Spec3.Verdict.Wrong
+
+/-! # Against the judge of 3.0 -/
+namespace Spec3.Judge.Wrong
+
+/-- A judge with its parts replaceable. -/
+def build (errors : List Err → Bool) (jobs : Plan → List Record → Bool) (one : List Record → Bool)
+    (something : List Ob → Bool) (test : List Record → Ob → Bool) : JudgeFn := fun obs J R X =>
+  if errors X && jobs J R && one R && something obs && obs.all (test R) then .green else .red
+
+/-- With its parts right, `build` is the judge; so each fault below is the one it names. -/
+theorem build_right : Spec (build List.isEmpty concluded agree asked sat) := judge_spec
+
+/-- Only the test of one obligation is wrong. -/
+def testing (test : List Record → Ob → Bool) : JudgeFn := build List.isEmpty concluded agree asked test
+/-- Only the comparison of one record with a `need` is wrong. -/
+def comparing (enough : Ev → Min → Bool) : JudgeFn := testing fun R o =>
+  !refutes R o.1 && (match o.2 with
+    | .need _ _ _ => R.any fun r => r.job.claim == o.1 && enough r.ev o.2
+    | _ => true)
+def held : Ev → Bool
+  | .held _ _ _ => true
+  | _ => false
+
+def alwaysRed : JudgeFn := fun _ _ _ _ => .red
+def alwaysGreen : JudgeFn := fun _ _ _ _ => .green
+/-- ignores strength -/
+def anyPositive : JudgeFn := comparing fun e _ => held e
+/-- a pass outweighs a counterexample -/
+def ignoresRefutations : JudgeFn := testing fun R o => match o.2 with
+  | .need _ _ _ => R.any fun r => r.job.claim == o.1 && meets r.ev o.2
+  | _ => true
+def ignoresErrors : JudgeFn := build (fun _ => true) concluded agree asked sat
+def greenOnNothing : JudgeFn := build List.isEmpty concluded agree (fun obs => obs.isEmpty || asked obs) sat
+def waiverCountsAsAsked : JudgeFn := build List.isEmpty concluded agree (fun obs => !obs.isEmpty) sat
+/-- asks that the evidence cover no more than the minimum -/
+def reversedStrength : JudgeFn := comparing fun e m => match e, m with
+  | .held k b a, .need km bm am => covLe k km && decide (b ∈ bm) && a.sub am
+  | _, _ => false
+/-- a claim nobody reported on passes -/
+def silencePasses : JudgeFn := testing fun R o => sat R o || R.all fun r => r.job.claim != o.1
+def firstOnly : JudgeFn := fun obs J R X =>
+  if X.isEmpty && concluded J R && agree R && asked obs && (obs.take 1).all (sat R) then .green else .red
+def oneIsEnough : JudgeFn := fun obs J R X =>
+  if X.isEmpty && concluded J R && agree R && asked obs && obs.any (sat R) then .green else .red
+/-- does not look which claim a record is about -/
+def anyClaim : JudgeFn := testing fun R o => !refutes R o.1 && (match o.2 with
+  | .need _ _ _ => R.any fun r => meets r.ev o.2
+  | _ => true)
+def coverageOnly : JudgeFn := comparing fun e m => match e, m with
+  | .held k _ _, .need km _ _ => covLe km k
+  | _, _ => false
+def ignoresAssumptions : JudgeFn := comparing fun e m => match e, m with
+  | .held k b _, .need km bm _ => covLe km k && decide (b ∈ bm)
+  | _, _ => false
+/-- a verifier's record passes where only the kernel is admitted -/
+def ignoresBase : JudgeFn := comparing fun e m => match e, m with
+  | .held k _ a, .need km _ am => covLe km k && a.sub am
+  | _, _ => false
+/-- counts an assumption that the minimum allows as one that it requires -/
+def reversedAssumptions : JudgeFn := comparing fun e m => match e, m with
+  | .held k b a, .need km bm am => covLe km k && decide (b ∈ bm) && am.sub a
+  | _, _ => false
+/-- accepts any sample for a sample, however few -/
+def ignoresCount : JudgeFn := comparing fun e m => match e, m with
+  | .held (.only _ _) b a, .need (.only _ _) bm am => decide (b ∈ bm) && a.sub am
+  | _, _ => meets e m
+/-- compares how many points there are, and not which -/
+def countsPoints : JudgeFn := comparing fun e m => match e, m with
+  | .held k b a, .need km bm am => countLe km k && decide (b ∈ bm) && a.sub am
+  | _, _ => false
+def waiverForgives : JudgeFn := testing fun R o => o.2 == .waived || sat R o
+def rejectsWaiver : JudgeFn := testing fun R o => !(o.2 == .waived) && sat R o
+/-- demands exactly the minimum, so a stronger result is red -/
+def equalityOnly : JudgeFn := comparing fun e m => match e, m with
+  | .held k b a, .need km bm am => k == km && decide (b ∈ bm) && a == am
+  | _, _ => false
+/-- merges the records about a claim into the last one -/
+def lastRecordWins : JudgeFn := testing fun R o =>
+  match (R.filter fun r => r.job.claim == o.1).getLast? with
+  | none => sat [] o
+  | some r => sat [r] o
+/-- does not look whether the plan was carried out -/
+def missingJob : JudgeFn := build List.isEmpty (fun _ _ => true) agree asked sat
+/-- takes one conclusion about the claim for the conclusions of all its jobs -/
+def jobsByClaim : JudgeFn := build List.isEmpty (fun J R => J.all fun j => R.any fun r => r.job.claim == j.claim)
+  agree asked sat
+/-- takes one conclusion of an engine about the claim for all the jobs of that engine -/
+def jobsByIssuer : JudgeFn := build List.isEmpty
+  (fun J R => J.all fun j => R.any fun r => r.job.claim == j.claim && r.job.task.issuer == j.task.issuer) agree asked sat
+/-- does not notice that one job has two conclusions -/
+def conflictPasses : JudgeFn := build List.isEmpty concluded (fun _ => true) asked sat
+/-- asks for a record also where only the structure is owed -/
+def structuralNeedsRecord : JudgeFn := testing fun R o => sat R o &&
+  (!(o.2 == .structural) || R.any fun r => r.job.claim == o.1)
+
+abbrev sampler : Task := ⟨100, 0, 0, .evidence⟩
+/-- the second draw of the same sampler -/
+abbrev sampler2 : Task := ⟨100, 1, 0, .evidence⟩
+abbrev none' : FSet := .of []
+abbrev proof : Ev := .held .all Base.kernel none'
+abbrev verified : Ev := .held .all Base.verifier none'
+/-- the claim is owed for all inputs, by the verifier or the kernel -/
+abbrev strong : Min := .need .all (.of [Base.verifier, Base.kernel]) none'
+abbrev rec (c : Claim) (e : Ev) : Record := ⟨⟨c, sampler⟩, e⟩
+def points (l : List Nat) (h : l ≠ [] := by decide) : Cov := .of l h
+/-- these points are owed, by a sampler -/
+abbrev owes (k : Cov) : Min := .need k (.of [Base.sampler]) none'
+abbrev drew (k : Cov) : Ev := .held k Base.sampler none'
+
+theorem alwaysRed_rejected : ¬ Spec alwaysRed := not_spec [(0, .structural)] [] [] [] (by decide)
+theorem alwaysGreen_rejected : ¬ Spec alwaysGreen := not_spec [] [] [] [] (by decide)
+theorem anyPositive_rejected : ¬ Spec anyPositive :=
+  not_spec [(0, strong)] [] [rec 0 (drew (points [1]))] [] (by decide)
+theorem ignoresRefutations_rejected : ¬ Spec ignoresRefutations :=
+  not_spec [(0, strong)] [] [rec 0 proof, ⟨⟨0, sampler2⟩, .refuted 5⟩] [] (by decide)
+theorem ignoresErrors_rejected : ¬ Spec ignoresErrors := not_spec [(0, .structural)] [] [] [1] (by decide)
+theorem greenOnNothing_rejected : ¬ Spec greenOnNothing := not_spec [] [] [] [] (by decide)
+theorem waiverCountsAsAsked_rejected : ¬ Spec waiverCountsAsAsked := not_spec [(0, .waived)] [] [] [] (by decide)
+theorem reversedStrength_rejected : ¬ Spec reversedStrength :=
+  not_spec [(0, owes (points [1, 2]))] [] [rec 0 (drew (points [1]))] [] (by decide)
+theorem silencePasses_rejected : ¬ Spec silencePasses := not_spec [(0, strong)] [] [] [] (by decide)
+theorem firstOnly_rejected : ¬ Spec firstOnly := not_spec [(0, .structural), (1, strong)] [] [] [] (by decide)
+theorem oneIsEnough_rejected : ¬ Spec oneIsEnough := not_spec [(0, .structural), (1, strong)] [] [] [] (by decide)
+theorem anyClaim_rejected : ¬ Spec anyClaim := not_spec [(0, strong)] [] [rec 1 proof] [] (by decide)
+theorem coverageOnly_rejected : ¬ Spec coverageOnly :=
+  not_spec [(0, strong)] [] [rec 0 (.held .all Base.sampler (.of [7]))] [] (by decide)
+theorem ignoresAssumptions_rejected : ¬ Spec ignoresAssumptions :=
+  not_spec [(0, strong)] [] [rec 0 (.held .all Base.kernel (.of [7]))] [] (by decide)
+theorem ignoresBase_rejected : ¬ Spec ignoresBase :=
+  not_spec [(0, .need .all (.of [Base.kernel]) none')] [] [rec 0 verified] [] (by decide)
+theorem reversedAssumptions_rejected : ¬ Spec reversedAssumptions :=
+  not_spec [(0, strong)] [] [rec 0 (.held .all Base.kernel (.of [7]))] [] (by decide)
+theorem ignoresCount_rejected : ¬ Spec ignoresCount :=
+  not_spec [(0, owes (points [1, 2]))] [] [rec 0 (drew (points [1]))] [] (by decide)
+theorem countsPoints_rejected : ¬ Spec countsPoints :=
+  not_spec [(0, owes (points [0]))] [] [rec 0 (drew (points [1, 2]))] [] (by decide)
+theorem waiverForgives_rejected : ¬ Spec waiverForgives :=
+  not_spec [(0, .waived), (1, .structural)] [] [rec 0 (.refuted 5)] [] (by decide)
+theorem rejectsWaiver_rejected : ¬ Spec rejectsWaiver :=
+  not_spec [(0, .waived), (1, .structural)] [] [] [] (by decide)
+theorem equalityOnly_rejected : ¬ Spec equalityOnly :=
+  not_spec [(0, owes (points [1]))] [] [rec 0 (drew (points [1, 2]))] [] (by decide)
+theorem lastRecordWins_rejected : ¬ Spec lastRecordWins :=
+  not_spec [(0, strong)] [] [⟨⟨0, sampler2⟩, .refuted 5⟩, rec 0 proof] [] (by decide)
+theorem missingJob_rejected : ¬ Spec missingJob :=
+  not_spec [(0, strong)] [⟨0, sampler2⟩] [rec 0 proof] [] (by decide)
+theorem jobsByClaim_rejected : ¬ Spec jobsByClaim :=
+  not_spec [(0, strong)] [⟨0, ⟨200, 0, 0, .evidence⟩⟩] [rec 0 proof] [] (by decide)
+theorem jobsByIssuer_rejected : ¬ Spec jobsByIssuer :=
+  not_spec [(0, strong)] [⟨0, sampler⟩, ⟨0, sampler2⟩] [rec 0 proof] [] (by decide)
+theorem conflictPasses_rejected : ¬ Spec conflictPasses :=
+  not_spec [(0, strong)] [] [rec 0 proof, rec 0 verified] [] (by decide)
+theorem structuralNeedsRecord_rejected : ¬ Spec structuralNeedsRecord :=
+  not_spec [(0, .structural)] [] [] [] (by decide)
+
+/-! ## Wrong tests of a record
+
+Each leaves one condition of `Run.valid` out, and admits a record that is not valid. -/
+
+def R0 : Run := ⟨41, true, [⟨0, sampler⟩, ⟨0, ⟨100, 9, 0, .fresh⟩⟩], fun _ => 1, fun _ => ⟨points [1], Base.sampler, .of [7]⟩⟩
+def good : Found := ⟨rec 0 (.held (points [1]) Base.sampler (.of [7])), 1, 41⟩
+
+/-- The right record is admitted. So is one from the cache, and a counterexample. Nothing else here is: a job that is
+not in the plan; an older input; another run's record where no cache is read, which also keeps a file copied in from
+another run out of the last tier; a fresh draw from a cache; a wider coverage, another base, or a missing assumption
+than the job can show. -/
+theorem wrong_records_dropped :
+    R0.valid good = true ∧ R0.valid { good with nonce := 40 } = true ∧
+    R0.valid { good with record := rec 0 (.refuted 5) } = true ∧
+    R0.valid { good with record := rec 1 good.record.ev } = false ∧
+    R0.valid { good with key := 2 } = false ∧
+    ({ R0 with cache := false } : Run).valid { good with nonce := 40 } = false ∧
+    R0.valid ⟨⟨⟨0, ⟨100, 9, 0, .fresh⟩⟩, good.record.ev⟩, 1, 40⟩ = false ∧
+    R0.valid { good with record := rec 0 (.held .all Base.sampler (.of [7])) } = false ∧
+    R0.valid { good with record := rec 0 (.held (points [1]) Base.kernel (.of [7])) } = false ∧
+    R0.valid { good with record := rec 0 (.held (points [1]) Base.sampler none') } = false := by decide
+
+/-! ## An earlier form of the plan: a set of pairs of a claim and an issuer
+
+In it a record named a claim and an issuer, a required job was such a pair, and a record was valid by its key, its
+issuer and its run. -/
+namespace ByPair
+
+structure Rec where
+  claim : Claim
+  issuer : Nat
+  ev : Ev
+deriving DecidableEq
+
+def Record.pair (r : Record) : Rec := ⟨r.job.claim, r.job.task.issuer, r.ev⟩
+def pair (j : Job) : Claim × Nat := (j.claim, j.task.issuer)
+
+/-- What green meant then. -/
+def Green (obs : List Ob) (J : List (Claim × Nat)) (R : List Rec) (X : List Err) : Prop :=
+  X = [] ∧ (∀ p ∈ J, ∃ r ∈ R, r.claim = p.1 ∧ r.issuer = p.2) ∧ (∃ o ∈ obs, o.2 ≠ .waived) ∧
+  ∀ o ∈ obs, (∀ r ∈ R, r.claim = o.1 → ∀ w, r.ev ≠ .refuted w) ∧
+    (o.2 = .waived ∨ o.2 = .structural ∨ ∃ r ∈ R, r.claim = o.1 ∧ meets r.ev o.2 = true)
+
+/-- **Countermodel: two draws of one sampler are one pair.** Two are required, the second was never run, and the run
+was green. The judge is red. -/
+theorem two_draws_collapse : ∃ obs J R, Green obs (J.map pair) (R.map Record.pair) [] ∧
+    (∃ j ∈ J, ∀ r ∈ R, r.job ≠ j) ∧ judge obs J R [] = .red := by
+  refine ⟨[(0, owes (points [1]))], [⟨0, sampler⟩, ⟨0, sampler2⟩], [rec 0 (drew (points [1]))], ?_, by decide, by decide⟩
+  refine ⟨rfl, by decide, by decide, ?_⟩
+  simp only [List.mem_singleton, forall_eq]
+  exact ⟨by simp [Record.pair], .inr (.inr (by decide))⟩
+
+/-- **Countermodel: an engine names the base.** A record of the sampler's job says that a proof kernel showed the claim
+for every input. Key, issuer and run are right, and the run was green. The record is not valid now, and the run red. -/
+theorem base_is_believed : ∃ (obs : List Ob) (run : Run) (f : Found), f.key = run.key f.record.job ∧
+    f.nonce = run.nonce ∧ f.record.job ∈ run.plan ∧ (run.grant f.record.job).base = Base.sampler ∧
+    Green obs (run.plan.map pair) [Record.pair f.record] [] ∧ run.judge obs [f] [] = .red := by
+  refine ⟨[(0, strong)], { R0 with plan := [⟨0, sampler⟩] }, ⟨rec 0 proof, 1, 41⟩, rfl, rfl, by decide, rfl, ?_, by decide⟩
+  refine ⟨rfl, by decide, by decide, ?_⟩
+  simp only [List.mem_singleton, forall_eq]
+  exact ⟨by simp [Record.pair], .inr (.inr ⟨_, rfl, rfl, by decide⟩)⟩
+
+/-- **Countermodel: one job, two conclusions.** The same job says once that the claim held for all inputs and once that
+it held on one. The run was green, by the better of the two. -/
+theorem conflict_is_green : ∃ obs J R, Green obs (J.map pair) (R.map Record.pair) [] ∧ judge obs J R [] = .red := by
+  refine ⟨[(0, strong)], [⟨0, sampler⟩], [rec 0 verified, rec 0 (drew (points [1]))], ?_, by decide⟩
+  refine ⟨rfl, by decide, by decide, ?_⟩
+  simp only [List.mem_singleton, forall_eq]
+  exact ⟨by simp [Record.pair], .inr (.inr (by decide))⟩
+
+end ByPair
+
+/-! ## Earlier forms of the laws: what each hypothesis is for -/
+
+/-- **Countermodel: V2 where only a waiver was owed.** One waived claim is red; add a structural obligation and the run
+is green. Something was owed before, and every old obligation is still there. -/
+theorem v2_from_waivers : ∃ obs obs' : List Ob, obs ≠ [] ∧
+    (∀ c m, (c, m) ∈ obs → ∃ m', (c, m') ∈ obs' ∧ m.le m' = true) ∧
+    judge obs [] [] [] = .red ∧ judge obs' [] [] [] = .green :=
+  ⟨[(0, .waived)], [(0, .waived), (1, .structural)], by simp,
+    fun c m h => ⟨m, List.mem_cons.2 (.inl (List.mem_singleton.1 h)), minLe_refl m⟩, by decide, by decide⟩
+
+/-- **Countermodel: V2 where a required job went away.** Nothing else changed, and red became green. -/
+theorem v2_job_removed : ∃ (obs : List Ob) (J J' : Plan) (R : List Record), J' ⊆ J ∧
+    (∃ c m, (c, m) ∈ obs ∧ m ≠ .waived) ∧ judge obs J R [] = .red ∧ judge obs J' R [] = .green :=
+  ⟨[(0, strong)], [⟨0, sampler⟩, ⟨0, sampler2⟩], [⟨0, sampler⟩], [rec 0 proof], by simp, ⟨0, strong, by decide, by decide⟩,
+    by decide, by decide⟩
+
+/-- **Countermodel: V4 for every minimum that is not waived.** Nobody reported on a structural claim, and the run is
+green, as it should be. -/
+theorem v4_structural : ∃ (obs : List Ob) (c : Claim) (m : Min), (c, m) ∈ obs ∧ m ≠ .waived ∧
+    judge obs [] [] [] = .green := ⟨[(0, .structural)], 0, .structural, by decide, by decide, by decide⟩
+
+/-- **Countermodel: V1 where the stronger records leave a job out.** -/
+theorem v1_job_left_out : ∃ (obs : List Ob) (J : Plan) (R R' : List Record), R.map (·.ev) = R'.map (·.ev) ∧
+    judge obs J R [] = .green ∧ judge obs J R' [] = .red :=
+  ⟨[(0, strong)], [⟨0, sampler⟩], [rec 0 proof], [⟨⟨0, sampler2⟩, proof⟩], rfl, by decide, by decide⟩
+
+end Spec3.Judge.Wrong
+

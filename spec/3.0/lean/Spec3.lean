@@ -6,6 +6,7 @@ import Spec3.P04Laws
 import Spec3.P04Pool
 import Spec3.P05Durability
 import Spec3.P05World
+import Spec3.P06Interface
 import Spec3.P06Verdict
 import Spec3.P06Wrong
 import Spec3.P07Ratchet

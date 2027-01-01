@@ -2,9 +2,13 @@ import Spec3.P04Evidence
 /-!
 # Page 6: the verdict
 
-Part A is the page as written: `ref`, `H`, `sat`, `verdict`, and V1 to V6, over any order on evidence.
-Part B is the proposal: minimums that cannot be refutations, the pointwise order of `P04Evidence`, and the
-exact specification; the six laws follow from it, and it has one solution.
+Part C, `Spec3.Judge` at the end, is the verdict of 3.0: the specification that the judge of `P06Interface` meets,
+that it is the only function that does, and the laws that follow.
+
+Part A is the page as first written: `ref`, `H`, `sat`, `verdict`, and V1 to V6, over any order on evidence.
+Part B is the first repair: minimums that cannot be refutations, a ranking of engines, an exact specification. It
+knows no plan, counts a run of waivers as green, and asks a record for what is only `stated`. Both are kept:
+countermodels speak about them, and the modules of pages 7 and 10 still use part B.
 
 Readings chosen here: obligations, records and errors are finite lists read as sets; a claim is a number
 (it stands for kind, subject and statement hash together); `R` holds valid records only, as the page says;
@@ -288,7 +292,7 @@ theorem worked_example_is_red :
     verdict (piLe (fun _ => 3) [1] [2]) [(0, .held (.sampled 1000 0) [])] [(0, .held .all [1])] [] = .red := by
   decide
 
-/-! ## Part B: the proposal -/
+/-! ## Part B: the first repair -/
 
 /-- A minimum: a waiver, `stated`, or held evidence. It cannot be a refutation. -/
 inductive Min where
@@ -441,3 +445,319 @@ theorem only_waivers_is_green (P) : verdictR P [(0, .waived), (1, .waived)] [] [
   simp [verdictR, verdict, sat, ref, Min.ev]
 
 end Spec3.Verdict
+
+/-! # Part C: the verdict of 3.0 -/
+namespace Spec3.Judge
+
+/-- The record says that its claim is false. -/
+def Record.Refutes (r : Record) (c : Claim) : Prop := r.job.claim = c ∧ ∃ w, r.ev = .refuted w
+
+/-- **An obligation is satisfied**: no record refutes the claim; and if the minimum is a `need`, one record about the
+claim is enough for it. -/
+def Sat (R : List Record) (c : Claim) (m : Min) : Prop :=
+  (∀ r ∈ R, ¬ r.Refutes c) ∧ (m = .waived ∨ m = .structural ∨ ∃ r ∈ R, r.job.claim = c ∧ Meets r.ev m)
+
+/-- **What green means**, in five conditions. -/
+structure Green (obs : List Ob) (J : Plan) (R : List Record) (X : List Err) : Prop where
+  /-- there was no error -/
+  noError : X = []
+  /-- every required job came to a conclusion -/
+  allConcluded : ∀ j ∈ J, ∃ r ∈ R, r.job = j
+  /-- and to one only -/
+  oneConclusion : ∀ r ∈ R, ∀ r' ∈ R, r.job = r'.job → r.ev = r'.ev
+  /-- something was asked for that was not waived -/
+  somethingAsked : ∃ c m, (c, m) ∈ obs ∧ m ≠ .waived
+  /-- everything owed is satisfied -/
+  allSatisfied : ∀ c m, (c, m) ∈ obs → Sat R c m
+
+/-- The specification of a judge: green exactly when the five conditions hold. -/
+def Spec (v : JudgeFn) : Prop := ∀ obs J R X, v obs J R X = .green ↔ Green obs J R X
+
+theorem refutes_iff {R : List Record} {c : Claim} : refutes R c = true ↔ ∃ r ∈ R, r.Refutes c := by
+  simp only [refutes, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, Record.Refutes]
+  refine exists_congr fun r => and_congr Iff.rfl (and_congr Iff.rfl ?_)
+  cases r.ev <;> simp
+
+theorem sat_iff {R : List Record} {c : Claim} {m : Min} : sat R (c, m) = true ↔ Sat R c m := by
+  simp only [sat, Sat, Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, refutes_iff, not_exists, not_and]
+  refine and_congr Iff.rfl ?_
+  cases m with
+  | waived => simp
+  | structural => simp
+  | need k b a => simp [List.any_eq_true, Bool.and_eq_true, beq_iff_eq, ← meets_iff]
+
+/-- **The judge is the specification.** -/
+theorem judge_spec : Spec judge := by
+  intro obs J R X
+  have h1 : concluded J R = true ↔ ∀ j ∈ J, ∃ r ∈ R, r.job = j := by simp [concluded]
+  have h2 : agree R = true ↔ ∀ r ∈ R, ∀ r' ∈ R, r.job = r'.job → r.ev = r'.ev := by
+    simp only [agree, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, beq_iff_eq]
+    refine forall_congr' fun r => forall_congr' fun _ => forall_congr' fun r' => forall_congr' fun _ => ?_
+    by_cases h : r.job = r'.job <;> simp [h]
+  have h3 : asked obs = true ↔ ∃ c m, (c, m) ∈ obs ∧ m ≠ .waived := by simp [asked]
+  have h4 : obs.all (sat R) = true ↔ ∀ c m, (c, m) ∈ obs → Sat R c m := by
+    simp only [List.all_eq_true, Prod.forall, sat_iff]
+  simp only [judge, ite_eq_left_iff, reduceCtorEq, imp_false, Classical.not_not, Bool.and_eq_true,
+    List.isEmpty_iff, h1, h2, h3, h4]
+  exact ⟨fun ⟨⟨⟨⟨a, b⟩, c⟩, d⟩, e⟩ => ⟨a, b, c, d, e⟩, fun ⟨a, b, c, d, e⟩ => ⟨⟨⟨⟨a, b⟩, c⟩, d⟩, e⟩⟩
+
+theorem green_or_red (c : Color) : c ≠ .green ↔ c = .red := by cases c <;> simp
+
+/-- **The specification has one solution.** -/
+theorem spec_unique {v v' : JudgeFn} (h : Spec v) (h' : Spec v') : v = v' := by
+  funext obs J R X
+  have := (h obs J R X).trans (h' obs J R X).symm
+  cases h1 : v obs J R X <;> cases h2 : v' obs J R X <;> simp_all
+
+/-- So one input on which a function differs from the judge rejects it. -/
+theorem not_spec {v : JudgeFn} (obs J R X) (h : v obs J R X ≠ judge obs J R X) : ¬ Spec v := fun hs =>
+  h (by rw [spec_unique hs judge_spec])
+
+theorem red_iff {obs J R X} : judge obs J R X = .red ↔ ¬ Green obs J R X := by
+  rw [← green_or_red, Ne, judge_spec]
+
+/-! ## The laws
+
+Each is about the judge, and by `spec_unique` about every function that meets the specification. -/
+
+/-- **V1. Stronger evidence never turns green into red.** In the new records every record that held has one at least as
+strong about the same claim, no claim is refuted that was not, every required job is concluded, and no job has two
+conclusions. -/
+theorem V1 {obs J R R' X}
+    (stronger : ∀ r ∈ R, (∀ c, ¬ r.Refutes c) → ∃ r' ∈ R', r'.job.claim = r.job.claim ∧ evLe r.ev r'.ev = true)
+    (noNew : ∀ r' ∈ R', ∀ c, r'.Refutes c → ∃ r ∈ R, r.Refutes c)
+    (concluded : ∀ j ∈ J, ∃ r' ∈ R', r'.job = j)
+    (one : ∀ r ∈ R', ∀ r' ∈ R', r.job = r'.job → r.ev = r'.ev)
+    (h : judge obs J R X = .green) : judge obs J R' X = .green := by
+  rw [judge_spec] at h ⊢
+  refine ⟨h.noError, concluded, one, h.somethingAsked, fun c m hm => ?_⟩
+  obtain ⟨h1, h2⟩ := h.allSatisfied c m hm
+  refine ⟨fun r' hr' hw => ?_, h2.imp id (Or.imp id ?_)⟩
+  · obtain ⟨r, hr, hw⟩ := noNew r' hr' c hw
+    exact h1 r hr hw
+  · rintro ⟨r, hr, hc, hm⟩
+    have hp : ∀ c, ¬ r.Refutes c := by
+      rintro c ⟨_, w, hw⟩
+      obtain ⟨_, _, _, _, _, _, he, _⟩ := hm
+      rw [hw] at he; cases he
+    obtain ⟨r', hr', hc', hl⟩ := stronger r hr hp
+    exact ⟨r', hr', hc'.trans hc, meets_iff.1 (meets_mono hl (meets_iff.2 hm))⟩
+
+/-- **V2. Owing more never turns red into green.** Something was owed before that was not waived, every old obligation
+has one for the same claim with a minimum at least as high, and no required job went away. -/
+theorem V2 {obs obs' J J' R X} (asked : ∃ c m, (c, m) ∈ obs ∧ m ≠ .waived)
+    (higher : ∀ c m, (c, m) ∈ obs → ∃ m', (c, m') ∈ obs' ∧ m.le m' = true) (jobs : J ⊆ J')
+    (h : judge obs' J' R X = .green) : judge obs J R X = .green := by
+  rw [judge_spec] at h ⊢
+  refine ⟨h.noError, fun j hj => h.allConcluded j (jobs hj), h.oneConclusion, asked, fun c m hm => ?_⟩
+  obtain ⟨m', hm', hl⟩ := higher c m hm
+  obtain ⟨h1, h2⟩ := h.allSatisfied c m' hm'
+  refine ⟨h1, ?_⟩
+  cases m with
+  | waived => exact .inl rfl
+  | structural => exact .inr (.inl rfl)
+  | need k b a =>
+    rcases h2 with rfl | rfl | ⟨r, hr, hc, he⟩
+    · cases hl
+    · cases hl
+    · exact .inr (.inr ⟨r, hr, hc, meets_iff.1 (meets_anti hl (meets_iff.2 he))⟩)
+
+/-- **V3. A run that asked for nothing is red**: nothing was owed, or everything owed was waived. -/
+theorem V3 {obs J R X} (h : ∀ c m, (c, m) ∈ obs → m = .waived) : judge obs J R X = .red := by
+  rw [red_iff]; rintro ⟨_, _, _, ⟨c, m, hm, hw⟩, _⟩; exact hw (h c m hm)
+
+/-- **V4. Silence is not success**: a `need` without a record about its claim is red. -/
+theorem V4 {obs J R X c k b a} (hm : (c, Min.need k b a) ∈ obs) (silent : ∀ r ∈ R, r.job.claim ≠ c) :
+    judge obs J R X = .red := by
+  rw [red_iff]; intro h
+  rcases (h.allSatisfied _ _ hm).2 with h | h | ⟨r, hr, hc, _⟩
+  · cases h
+  · cases h
+  · exact silent r hr hc
+
+/-- **V5. One counterexample outweighs any number of passes**, also for a claim that is waived. -/
+theorem V5 {obs J R X c m r} (hm : (c, m) ∈ obs) (hr : r ∈ R) (hw : r.Refutes c) : judge obs J R X = .red := by
+  rw [red_iff]; intro h; exact (h.allSatisfied _ _ hm).1 r hr hw
+
+/-- **V6. An error never helps**: with one the run is red, and with fewer a green run stays green. -/
+theorem V6 {obs J R X} : (X ≠ [] → judge obs J R X = .red) ∧
+    (∀ X', X' ⊆ X → judge obs J R X = .green → judge obs J R X' = .green) := by
+  refine ⟨fun hX => red_iff.2 fun h => hX h.noError, fun X' hs h => ?_⟩
+  rw [judge_spec] at h ⊢
+  obtain ⟨rfl, h2, h3, h4, h5⟩ := h
+  exact ⟨List.subset_nil.1 hs, h2, h3, h4, h5⟩
+
+/-- **V7. Nothing else is asked**: when the five conditions hold the run is green. -/
+theorem V7 {obs J R X} (h : Green obs J R X) : judge obs J R X = .green := (judge_spec _ _ _ _).2 h
+
+/-- **V8. Each minimum is met at its own strength**: if no record about a claim covers the points owed, by an admitted
+base, under allowed assumptions, the run is red. -/
+theorem V8 {obs J R X c k b a} (hm : (c, Min.need k b a) ∈ obs)
+    (weak : ∀ r ∈ R, r.job.claim = c → ¬ Meets r.ev (.need k b a)) : judge obs J R X = .red := by
+  rw [red_iff]; intro h
+  rcases (h.allSatisfied _ _ hm).2 with h | h | ⟨r, hr, hc, he⟩
+  · cases h
+  · cases h
+  · exact weak r hr hc he
+
+/-- **V9. A required job without a conclusion is red**, whatever else was shown. -/
+theorem V9 {obs J R X j} (hj : j ∈ J) (missing : ∀ r ∈ R, r.job ≠ j) : judge obs J R X = .red := by
+  rw [red_iff]; intro h
+  obtain ⟨r, hr, e⟩ := h.allConcluded j hj
+  exact missing r hr e
+
+/-- **V10. Two different conclusions of one job are red.** -/
+theorem V10 {obs J R X r r'} (hr : r ∈ R) (hr' : r' ∈ R) (same : r.job = r'.job) (differ : r.ev ≠ r'.ev) :
+    judge obs J R X = .red := by
+  rw [red_iff]; intro h; exact differ (h.oneConclusion r hr r' hr' same)
+
+/-- A run in which everything owed is waived has shown nothing, and is red. -/
+theorem only_waivers_is_red (c c' : Claim) (J R X) : judge [(c, .waived), (c', .waived)] J R X = .red :=
+  V3 fun _ _ h => by simp at h; rcases h with h | h <;> exact h.2
+
+/-! ## The plan -/
+
+theorem mem_plan {tasks obs j} : j ∈ plan tasks obs ↔
+    ∃ k b a, (j.claim, Min.need k b a) ∈ obs ∧ j.task ∈ tasks j.claim (.need k b a) := by
+  simp only [plan, List.mem_flatMap, Prod.exists]
+  constructor
+  · rintro ⟨c, m, hm, hj⟩
+    cases m <;> simp only [List.mem_map, List.not_mem_nil] at hj
+    obtain ⟨t, ht, rfl⟩ := hj
+    exact ⟨_, _, _, hm, ht⟩
+  · rintro ⟨k, b, a, hm, ht⟩
+    exact ⟨_, _, hm, List.mem_map.2 ⟨j.task, ht, rfl⟩⟩
+
+/-- **The plan has exactly the jobs that the table gives to what is needed**, each about a claim that is owed. Tasks
+that differ in any part are different jobs. -/
+theorem plan_exact {tasks obs c t} : (⟨c, t⟩ : Job) ∈ plan tasks obs ↔
+    ∃ k b a, (c, Min.need k b a) ∈ obs ∧ t ∈ tasks c (.need k b a) := mem_plan
+
+/-- More obligations never take a job away. -/
+theorem plan_mono {tasks : Claim → Min → List Task} {obs obs' : List Ob} (h : obs ⊆ obs') :
+    plan tasks obs ⊆ plan tasks obs' := fun _ hj =>
+  let ⟨k, b, a, hm, ht⟩ := mem_plan.1 hj
+  mem_plan.2 ⟨k, b, a, h hm, ht⟩
+
+/-- Where no claim needs an engine, no job is required. -/
+theorem plan_nil {tasks : Claim → Min → List Task} {obs : List Ob}
+    (h : ∀ c m, (c, m) ∈ obs → m = .waived ∨ m = .structural) : plan tasks obs = [] := by
+  rw [List.eq_nil_iff_forall_not_mem]
+  intro j hj
+  obtain ⟨k, b, a, hm, _⟩ := mem_plan.1 hj
+  rcases h _ _ hm with h | h <;> cases h
+
+/-! ## Which records reach the judge -/
+
+/-- A record that may be believed: its job is required in this run; it was made for the input the job has now; it was
+written in this run, or read from a cache that this run reads, and then it is no fresh draw; and if it says the claim
+held, then on no point outside the job's, by the job's base, and naming every assumption that comes with the job. -/
+structure Valid (run : Run) (f : Found) : Prop where
+  required : f.record.job ∈ run.plan
+  sameInput : f.key = run.key f.record.job
+  source : f.nonce = run.nonce ∨ (run.cache = true ∧ f.record.job.task.purpose ≠ .fresh)
+  noMore : ∀ k b a, f.record.ev = .held k b a →
+    (∀ x, k.Has x → (run.grant f.record.job).cover.Has x) ∧ b = (run.grant f.record.job).base ∧
+      (run.grant f.record.job).assumes ⊆ a
+
+theorem valid_iff {run : Run} {f : Found} : run.valid f = true ↔ Valid run f := by
+  have h : evLe f.record.ev (run.grant f.record.job).ev = true ↔ ∀ k b a, f.record.ev = .held k b a →
+      (∀ x, k.Has x → (run.grant f.record.job).cover.Has x) ∧ b = (run.grant f.record.job).base ∧
+        (run.grant f.record.job).assumes ⊆ a := by
+    cases he : f.record.ev with
+    | refuted w => simp [Grant.ev, evLe]
+    | held k b a =>
+      rw [Grant.ev, evLe_held_iff]
+      exact ⟨fun h _ _ _ e => by cases e; exact h, fun h => h _ _ _ rfl⟩
+  simp only [Run.valid, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, Bool.or_eq_true, h]
+  exact ⟨fun ⟨⟨⟨a, b⟩, c⟩, d⟩ => ⟨a, b, c, d⟩, fun ⟨a, b, c, d⟩ => ⟨⟨⟨a, b⟩, c⟩, d⟩⟩
+
+theorem mem_admit {run : Run} {found : List Found} {r : Record} :
+    r ∈ run.admit found ↔ ∃ f ∈ found, Valid run f ∧ f.record = r := by
+  simp [Run.admit, valid_iff, and_assoc]
+
+/-- **A run is judged on the records that may be believed, and on no others.** -/
+theorem run_spec {run : Run} {obs found X} : run.judge obs found X = .green ↔
+    ∃ R : List Record, (∀ r, r ∈ R ↔ ∃ f ∈ found, Valid run f ∧ f.record = r) ∧ Green obs run.plan R X := by
+  constructor
+  · exact fun h => ⟨run.admit found, fun _ => mem_admit, (judge_spec _ _ _ _).1 h⟩
+  · rintro ⟨R, hR, h⟩
+    have hm : ∀ r, r ∈ R ↔ r ∈ run.admit found := fun r => (hR r).trans mem_admit.symm
+    refine (judge_spec _ _ _ _).2 ⟨h.noError, fun j hj => ?_, fun r hr r' hr' => ?_, h.somethingAsked, fun c m ho => ?_⟩
+    · obtain ⟨r, hr, e⟩ := h.allConcluded j hj; exact ⟨r, (hm r).1 hr, e⟩
+    · exact h.oneConclusion r ((hm r).2 hr) r' ((hm r').2 hr')
+    · obtain ⟨h1, h2⟩ := h.allSatisfied c m ho
+      refine ⟨fun r hr => h1 r ((hm r).2 hr), h2.imp id (Or.imp id ?_)⟩
+      rintro ⟨r, hr, e⟩; exact ⟨r, (hm r).1 hr, e⟩
+
+/-- Every admitted record is about a claim that is owed, when the plan was made from what is owed. -/
+theorem admitted_is_owed {run : Run} {tasks obs found r} (hp : run.plan = plan tasks obs)
+    (h : r ∈ run.admit found) : ∃ m, (r.job.claim, m) ∈ obs := by
+  obtain ⟨f, _, hv, rfl⟩ := mem_admit.1 h
+  obtain ⟨k, b, a, hm, _⟩ := mem_plan.1 (hp ▸ hv.required)
+  exact ⟨_, hm⟩
+
+/-- A record never shows more than its job could: what it meets, its job's best result meets. -/
+theorem admitted_meets {run : Run} {found r m} (h : r ∈ run.admit found) (hm : meets r.ev m = true) :
+    meets (run.grant r.job).ev m = true := by
+  obtain ⟨f, _, hv, rfl⟩ := mem_admit.1 h
+  have := valid_iff.2 hv
+  simp only [Run.valid, Bool.and_eq_true] at this
+  exact meets_mono this.2 hm
+
+/-! ## The worked example of page 6 -/
+
+namespace Example
+
+/-- The claims: 1 the budget of the crate; 2 `is_live` returns; 3 the law of `is_live`; 4 its outcome `true`; 5 its
+outcome `false`; 6 its law leaves it no choice; 7 `free_slot` has a law; 8 the law of `free_slot`. -/
+def law : Claim := 3
+
+/-- A thousand draws are written as three here: the sequence 10, 11, 12. -/
+def draws : Cov := sampled (· + 10) 2
+def owedSample : Min := .need draws Strength.sampled.admits (.of [])
+/-- One committed case is owed for each outcome: input 20 for `true`, and 21 for `false`. -/
+def case (c : Claim) : Cov := .of [c + 16] (by simp)
+def owedCase (c : Claim) : Min := .need (case c) Strength.sampled.admits (.of [])
+/-- What the sampler covers for a claim. -/
+def runs (c : Claim) : Cov := if c = 4 ∨ c = 5 then case c else draws
+
+/-- Issuer 100 is the sampler and 200 the verifier. -/
+def sampling : Task := ⟨100, 0, 0, .evidence⟩
+def verifying : Task := ⟨200, 0, 0, .evidence⟩
+def tasks (c : Claim) (_ : Min) : List Task := if c = law then [sampling, verifying] else [sampling]
+
+def owed : List Ob := [(1, .structural), (2, .structural), (3, owedSample), (4, owedCase 4), (5, owedCase 5),
+  (6, .structural), (7, .structural), (8, owedSample)]
+
+def run : Run where
+  nonce := 41
+  cache := true
+  plan := plan tasks owed
+  key j := j.claim
+  grant j := if j.task = verifying then ⟨.all, Base.verifier, .of []⟩ else ⟨runs j.claim, Base.sampler, .of []⟩
+
+def sampledNow (c : Claim) : Found := ⟨⟨⟨c, sampling⟩, .held (runs c) Base.sampler (.of [])⟩, c, 41⟩
+/-- The verifier's record is from an earlier run, number 40. -/
+def verifiedBefore : Found := ⟨⟨⟨law, verifying⟩, .held .all Base.verifier (.of [])⟩, 3, 40⟩
+def found : List Found := verifiedBefore :: [3, 4, 5, 8].map sampledNow
+
+end Example
+
+open Example in
+/-- **The worked example is green**, with one record of each kind: of this run and from the cache. Without the record
+of the verifier's job it is red, although the sampler's record meets the minimum. It is red without the record for the
+law of `free_slot`; when the verifier's record is for an older input, and so is dropped; and with the error that the
+derivation gives when `free_slot` has no law at all. -/
+theorem worked_example_green :
+    run.judge owed found [] = .green ∧
+    run.judge owed (found.drop 1) [] = .red ∧
+    run.judge owed (found.take 4) [] = .red ∧
+    run.judge owed ({ verifiedBefore with key := 9 } :: found.drop 1) [] = .red ∧
+    run.judge owed found [1] = .red := by decide
+
+open Example in
+/-- The second row of the first worked example: a minimum of `sampled` is met by the verifier's record alone. -/
+theorem verified_meets_sampled : meets (.held .all Base.verifier (.of [])) owedSample = true := by decide
+
+end Spec3.Judge

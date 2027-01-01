@@ -1,9 +1,31 @@
 # label	status	source	statement	note
-Q1	refuted	lean:Cache.q1_false_as_written	ef9e0e156744bb86	12.1: tiers are nested. Finding F15.
-Q1.repaired	proved	lean:Cache.q1_repaired	f36a7658638efbd9	12.1: the same, if no minimum is a refutation, for one set of records and one of errors.
-later-green-earlier-green	refuted	lean:Cache.tiers_with_their_own_records	5a2d3322b5be2e1c	12.1: green at a later tier means green at an earlier one. Weaker than the sentence near it: each tier has its own valid records and errors.
-default-tiers	refuted	lean:Cache.default_tiers_not_nested	f371536e83052827	12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2.
-default-tiers.repaired	proved	lean:Cache.default_tiers_nested_repaired	cd657d6b389fd7bf	12.1: the same, with the labels ranked and compared pointwise.
-Q2	refuted	lean:Cache.q2_type_predicate; lean:Cache.q2_generator_and_seed; lean:Cache.q2_closure_forgets_whose_body	13e48eea5db1d839	12.3: reuse by key is sound. Finding F4.
-Q2.repaired	proved	lean:Cache.q2_repaired; lean:Cache.q2_necessary; lean:Cache.closure_table_sound	3467df75e907ba94	12.3: reuse is sound for every deterministic engine exactly when equal keys give it equal inputs.
-key.wrong	proved	lean:Cache.wrong_keys_rejected	5304bf97d3d87727	12.3: soundness of a key rejects 4 wrong keys: engine, law, body, or bound left out.
+tiers	defined	lean:Judge.Tiers.Tier; lean:Judge.Tiers.Tier.upTo; lean:Judge.Tiers.owedAt; lean:Judge.Tiers.tasksAt; lean:Judge.Tiers.planAt	459e9bf4293d2871	12.1: the four tiers, what is owed and which jobs are required at each.
+default-table	defined	lean:Judge.Tiers.Kind; lean:Judge.Tiers.defaultMin	286a03a3c3d9eb00	12.2: the default minimum of each kind of claim at each tier.
+rising	defined	lean:Judge.Tiers.Rising	61687187b936b635	12.2: what Q1 asks of a table of minimums.
+default-tiers	proved	lean:Judge.Tiers.default_tiers_nested	553c871fe85eda5d	12.2: the default table rises from tier to tier, for every kind of claim.
+every-answer	proved	lean:Judge.Tiers.every_answer_needs_all	79cfeb4c50f65724	12.2: at qualification a claim about every answer is met only by a result for all answers.
+first-tier	proved	lean:Judge.Tiers.first_tier	19ed02d061ea6da9	12.2: at the first tier no job is required.
+Q0	proved	lean:Judge.Tiers.q0	8a11ea8ccdf9bef1	12.3: at the first tier the verdict is a function of the tree and the inputs of the build.
+Q1	proved	lean:Judge.Tiers.q1	506fa9a893e9676f	12.3: tiers are nested, for one set of records and one of errors.
+clean-checkout	proved	lean:Judge.Tiers.clean_checkout	e871764e4a7def2a	12.3: where some tier was green without an error, the first tier is green with no record.
+over-budget	proved	lean:Judge.Tiers.over_budget_is_no_verdict	6c81bd607c20ad96	12.4: a run over its budget has no verdict, so it is not green.
+run-end	defined	lean:Judge.End; lean:Judge.finish	840ef2c33a560d05	12.4: how a run ends.
+key-input	defined	lean:Judge.Key.Input	ba3c0bf9f6b34370	12.5: everything that a key is the hash of.
+cone	proved	lean:Judge.Key.cone_least	9cf7b20f084a8440	12.5: the cone is the least set that has the roots and everything its members refer to.
+cone-table	proved	lean:Judge.Key.outside_the_cone; lean:Judge.Key.table_is_enough	e5eaf8b54cde1278	12.5: a change outside the cone changes nothing in the table, and programs with one table compute the same.
+Q2	proved	lean:Judge.Key.q2	cee2db9bcc48d058	12.6: reuse is sound, if the hash does not confuse two inputs in use (T11) and the engine's answer is a function of the input.
+Q2.necessary	proved	lean:Cache.q2_necessary	92fd3071d4083512	12.6: no less will do: if two inputs that an engine can tell apart have one key, some engine gives them two answers.
+key-wrong	proved	lean:Judge.Key.wrong_keys_rejected	ab362deb9e29f292	12.6: 16 keys that each leave something out are unsound.
+no-collision	assumed	trusted:T11	-	12.6: no two inputs in use have one hash.
+engine-reads-its-input	open	-	-	12.6: the answer of an engine is a function of the input that the key stands for. Settled by an adapter that runs the engine on a directory made from the input and nothing else, and a row of the trusted base for what is left.
+references-change-the-key	open	-	-	12.5: a change of each kind of reference in Rust changes the key. Settled by one program for each kind of reference, two versions of each, and the cone of page 1.
+budgets-hold	open	-	-	12.4: each tier fits its budget. Settled by the measurements that 12.8 names.
+every-answer.by-bound	refuted	lean:Judge.Tiers.every_answer_by_bound	ecb903928a2dad88	12.2, an earlier form: a search of the answers up to a bound shows what every accepted answer is.
+Q0.tree-alone	refuted	lean:Judge.Tiers.q0_tree_alone	6f5fc992a6a3c13d	12.3, an earlier form: the verdict of the first tier is a function of the tree alone.
+Q0.budget-as-error	refuted	lean:Judge.Tiers.q0_budget_as_error	de0baa28c7a2f9a5	12.4, an earlier form: a run over its budget is red.
+Q1.jobs	refuted	lean:Judge.Tiers.q1_jobs_not_repeated	0b1602936fc87d62	12.3, an earlier form: Q1 where a later tier need not repeat the jobs of an earlier one.
+key-without-parts	refuted	lean:Judge.Key.parts_forgotten; lean:Judge.Key.artifact_forgotten	c0df1b8a1dd45c47	12.5, an earlier form: the key holds the table and the settings, and not which definition plays which part, nor the artifact and the runs.
+Q1.old	refuted	lean:Cache.q1_false_as_written	ef9e0e156744bb86	As first written, 12.1: tiers are nested. Finding F15.
+later-green-earlier-green.old	refuted	lean:Cache.tiers_with_their_own_records	5a2d3322b5be2e1c	As first written, 12.1: green at a later tier means green at an earlier one. Weaker than the sentence near it: each tier has its own valid records and errors.
+default-tiers.old	refuted	lean:Cache.default_tiers_not_nested	f371536e83052827	As first written, 12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2.
+Q2.old	refuted	lean:Cache.q2_type_predicate; lean:Cache.q2_generator_and_seed; lean:Cache.q2_closure_forgets_whose_body	13e48eea5db1d839	As first written, 12.3: reuse by key is sound. Finding F4.
