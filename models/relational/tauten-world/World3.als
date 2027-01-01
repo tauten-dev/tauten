@@ -101,6 +101,7 @@ one sig Ledger,               // as it was first put
   AckOnly,                    // a replay that passes settles nothing; only a list that the owner read does
   AckCode,                    // and a list that was read while another code stood there does not settle the
                               // return of the refuted code
+  SkipAbsent,                 // an entry is not listed where neither the candidate nor its base has the function
   OldStatement                // a claim that is gone or changed is listed only if the witness, run under the
                               // entry's own statement, still refutes or cannot be run
   extends Rule3 {}
@@ -144,6 +145,7 @@ fact TheBook {
         or not minLe[k.(q.on.promise).min, k.(r.on.promise).min]
         or (WholePromise in Repair.on and not promiseTight[k.(r.on.promise), k.(q.on.promise)])
       OldStatement in Repair.on implies not oldPasses[r, q, k]
+      SkipAbsent in Repair.on implies some k.about.(r.on.body + r.base.on.body)
     }
   }
 }
@@ -313,7 +315,7 @@ Old_noise_left: run { wording[third + OldStatement] and some q, r: Run, k: Claim
  * function says nothing about the function. */
 fun fourth: set Rule3 { six + Unshown + Settled + AckOnly + AckCode }
 pred readIt[q, r: Run, k: Claim] { some g: Ack & q.nexts & r.prevs | q -> k in g.(Book.lists) and k.about.(g.on.body) = k.about.(q.on.body) }
-pred quiet4[q, r: Run, k: Claim] { q in kept & r.prevs and released0[r]
+pred quiet4[q, r: Run, k: Claim] { q in r.prevs - Good and released0[r]
   some k.about.(q.on.body) and k.about.(q.on.body) = k.about.(r.on.body) and not readIt[q, r, k]
   some k.(entries[q]) or (k in unmet[q] and not (some k.(r.on.promise) and promiseTight[k.(r.on.promise), k.(q.on.promise)])) }
 Read_elsewhere: run { wording[third - SettledBehind] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
@@ -329,6 +331,16 @@ Fourth_without_Unshown: run { wording[fourth - Unshown] and some q, r: Run, k: C
 Fourth_without_Settled: run { wording[fourth - Settled] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth_without_AckOnly: run { wording[fourth - AckOnly] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth_without_AckCode: run { wording[fourth - AckCode] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_wider: check { wording[fourth] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 5 Commit, 5 Run
+Fourth_old_wider: check { wording[fourth + OldStatement] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 5 Commit, 5 Run
+Fourth_five: check { wording[fourth] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 5 but 4 Commit, 4 Run
+/* The refuted code goes on under another function's name. */
+pred moved[q, r: Run, k: Claim] { q in r.prevs - Good and released0[r] and some k.(entries[q]) and no Ack
+  some f: Fn - k.about | some f.(r.on.body) and f.(r.on.body) = k.about.(q.on.body) and no f.(q.on.body) and no f.(r.base.on.body) }
+Moved_name_gone: check { wording[fourth + OldStatement] implies no q, r: Run, k: Claim | moved[q, r, k] and no k.about.(r.on.body) } for 4 but 4 Commit, 3 Run
+Moved_name_filled: run { wording[fourth] and some q, r: Run, k: Claim | moved[q, r, k] and some k.about.(r.on.body) } for 4 but 4 Commit, 3 Run
+/* A rule against the last of the noise, and what it lets in: amend the commit and rename the function. */
+Skip_absent: run { wording[fourth + OldStatement + SkipAbsent] and some q, r: Run, k: Claim | moved[q, r, k] and no k.about.(r.on.body) } for 4 but 4 Commit, 3 Run
 /* It is not vacuous: an entry is listed, read, and no longer binds; and a mended code is released with count 0. */
 Fourth_settles: run { wording[fourth] and some q, g, r: Run, k: Claim | settles[g, q, k] and g in r.prevs and released0[r]
   and q -> k not in r.(Book.binds) and some k.(entries[q]) } for 4 but 4 Commit, 4 Run
