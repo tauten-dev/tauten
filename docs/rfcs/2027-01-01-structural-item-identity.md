@@ -150,6 +150,10 @@ Eight are in the command line's `args` and `human` modules, which use `Scale`,
 true of the written policy. Whether the policy or the code should change is the
 project's decision.
 
+**Merged items.** Beyond the audit's finding, distinct items that printed the same
+path were merged into one node of the effect graph: 159 in collet and 97 in tympan,
+the growth in node count (7,023 to 7,182 and 13,631 to 13,728). Each now has its own.
+
 **Known gap.** Effects do not flow through a callee that the caller's caller
 chooses: a trait method called on a type parameter or a trait object, or a function
 passed by name. Identity does not help, because at the call the callee is the
@@ -165,13 +169,50 @@ pins it.
 
 ## Unresolved questions
 
-- **Owner:** is use through an allowed crate's re-export a dependency on the
-  defining crate? This draft says yes, which is what `TAU-M002` already did
-  whenever the join succeeded. Recommended: keep it, since the re-export would
-  otherwise hide the dependency.
+### Owner: does use through a re-export count as depending on the defining crate?
+
+The code on this branch implements the strict reading: yes, `TAU-M002` counts the
+use against the crate that defines the item.
+
+#### Recommendation (not a decision; the owner decides)
+
+Effects, protocol obligations and persistence always follow the definition,
+whatever path names it. That is the soundness fix and is not in question.
+
+For the dependency policy (`TAU-M002`) the project lead recommends the opposite
+default from the one implemented: a use through a public re-export counts as a
+dependency on the crate that re-exports it, which is the crate the source names and
+the one Cargo sees. A configuration switch makes it count against the defining
+crate, for workspaces that want the strict reading.
+
+- A `pub use` is the re-exporting crate's statement that the item is part of its
+  interface. It is how a layered workspace grants access on purpose.
+- No adopter receives these findings today, because the join for re-exported items
+  never worked. The strict default would add findings on upgrade that nobody chose:
+  16 in tympan.
+
+The strongest evidence against: the strict reading shows real coupling to the
+defining crate's types that the lenient one hides, and `TAU-M002` already took the
+strict reading wherever the join did work.
+
+If the owner takes the recommendation:
+
+- **Switch:** `strict_reexports` under `[modules]`, default `false`; `true` keeps
+  what this branch does. The name is a proposal.
+- **Facts:** the driver must also record which crate the source names. The printed
+  path cannot stand in for it: rustc may print a different re-export.
+- **Fixture:** the planted `TAU-M002` keeps its expectation, because `store` both
+  defines and re-exports the type. A third crate that re-exports an item of another
+  is needed: no `TAU-M002` by default, one with the switch on.
+- **Adopters:** tympan's 16 findings should disappear by default; re-measure.
+
+### Other questions
+
 - **Owner:** does a new error that can turn a green project red need a major
   version (question 4 in #310)?
 
 ## Decision log
 
 - 2027-01-01: drafted with the implementation and its measurements.
+- 2027-01-01: recorded the project lead's recommendation on re-exports, which differs
+  from the implementation. Undecided.
