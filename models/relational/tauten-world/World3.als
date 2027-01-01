@@ -418,3 +418,15 @@ Merge_mended: run { wording[fifth] and some q, r: Run, k: Claim | merge[r.on] an
 Merge_read_on_one_side: run { wording[fifth - AckCode] and some q, g, r: Run, k: Claim | merge[r.on] and drops[q, r, k]
   and g in Ack and g.on in r.on.parent and q -> k in g.(Book.lists) } for 4 but 4 Commit, 4 Run
 Merge_drops: check { wording[fifth] implies no q, r: Run, k: Claim | merge[r.on] and drops[q, r, k] } for 4 but 5 Commit, 4 Run
+/* One way alone, with a drop. */
+Alone_ErrorGone: run { wording[fourth] and some q, r: Run, k: Claim | q.on.body = r.on.body and ways[q, r] = ErrorGone and drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Alone_JobConcluded: run { wording[fourth] and some q, r: Run, k: Claim | q.on.body = r.on.body and ways[q, r] = JobConcluded and drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Alone_RecordAdded: run { wording[fourth] and some q, r: Run, k: Claim | q.on.body = r.on.body and ways[q, r] = RecordAdded and drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Alone_ConflictGone: run { wording[fourth] and some q, r: Run, k: Claim | q.on.body = r.on.body and ways[q, r] = ConflictGone and drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Alone_JobRemoved: run { wording[fourth] and some q, r: Run, k: Claim | q.on.body = r.on.body and ways[q, r] = JobRemoved and drops[q, r, k] } for 4 but 4 Commit, 3 Run
+/* The run was red for an error, the claim was met in it, and is dropped: no entry, count 0. */
+Met_and_dropped: run { wording[fifth] and some q, r: Run, k: Claim | q in r.prevs - Good and released0[r] and q.on.body = r.on.body
+  and k.(owed[q.on]) in Need and k not in notMet[q] + inDoubt[q] + entries[q].Point and no k.(r.on.promise) } for 4 but 4 Commit, 3 Run
+Fifth_drops_wider: check { wording[fifth] implies no q, r: Run, k: Claim | drops[q, r, k] } for 4 but 5 Commit, 5 Run
+Fifth_old_drops: check { wording[fifth + OldStatement] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 5 Commit, 5 Run
+Fifth_drops_five: check { wording[fifth] implies no q, r: Run, k: Claim | drops[q, r, k] } for 5 but 4 Commit, 4 Run
