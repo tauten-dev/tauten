@@ -7,7 +7,7 @@ Agent skills for starting or redesigning a project. These are the canonical copi
 | [project-flow](project-flow/SKILL.md) | find the step a piece of work is at; write the decision brief |
 | [world-charter](world-charter/SKILL.md) | take the inventory and write the charter the owner signs |
 | [objective-check](objective-check/SKILL.md) | write, measure and replay one check for one signed objective |
-| [algebraic-architecture](algebraic-architecture/SKILL.md) | lay out a Rust workspace in rings and give each verification tool one boundary |
+| [rust-architecture](rust-architecture/SKILL.md) | lay out Rust crates in rings and choose the evidence each can have |
 
 **Interim:** the superseded parts are removed; the skills are being rebuilt around
 [the flow](project-flow/references/flow.md).
