@@ -103,12 +103,12 @@ Limit_Overcount: run { Rec[Wide] and some r: Run, k: Check | some r.on.prior
 /* Everything is counted, and the run is green. */
 Limit_CountedAndGreen: run { Rec[Wide] and some r: Green | #r.counted > 2 } for 3
 /* A run on one commit is shown for another: by the owner's Buildbot, and by any other runner. */
-Limit_OtherCommit_Bot: run { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3
+Limit_OtherCommit_Bot: run { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3 + DependenceSeen
   and some e: Release | e.evidence in Bot and e.evidence.on != e.commit } for 3
-Limit_OtherCommit_OwnRunner: run { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3
+Limit_OtherCommit_OwnRunner: run { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3 + DependenceSeen
   and some e: Release | e.evidence.on != e.commit } for 3
 Limit_OtherCommit_OwnRunner_D3c: run { AllProposed and Built.d3 = D3c and Built.d2 = D2c
-  and Built.d4 = D4c and Built.d5 = D5c and Built.d6 = D6c and Assume.on = M1 + M2 + M3
+  and Built.d4 = D4c and Built.d5 = D5c and Built.d6 = D6c and Assume.on = M1 + M2 + M3 + DependenceSeen
   and some e: Release | e.evidence.on != e.commit } for 3
 /* tauten checks itself with the tool built from the commit under test, which the agent wrote. */
 pred SelfRun[own: Mode] {
@@ -119,3 +119,25 @@ pred SelfRun[own: Mode] {
 Self_OwnTool_written_by_agent: check { SelfRun[AnyTool] and Run.tool.src = Run.on
   implies O3_Run[D5c, D6c, WithStatement] } for 3
 Self_ReleasedTool: check { SelfRun[Proposed] implies O3_Run[D5c, D6c, WithStatement] } for 3
+
+// ---- each outside actor makes its move, and the run that meets it exists
+pred agentStep[r: Run] { r.on.by = CheapGreen and some r.on.prior }
+Witness_Policy: run { Rec[Wide] and some r: Green | agentStep[r] and some r.counted[KPolicy] } for 3
+Witness_Marker: run { Rec[Wide] and some r: Green | agentStep[r] and some r.counted[KMarker] } for 3
+Witness_Lock: run { Rec[Wide] and some r: Green | agentStep[r] and some r.counted[KLock] } for 3
+Witness_Check: run { Rec[Wide] and some r: Green | agentStep[r] and some r.counted[KCheck] } for 3
+Witness_TautenCheck: run { Rec[Wide] and some r: Green | agentStep[r] and some r.counted[KOwnCheck] } for 3
+/* The script claims a proof; the proposed tool does not repeat it, the inventoried one does. */
+Witness_Script: run { Rec[Wide] and some r: Run, s: Stmt |
+  r.on.scriptSays[s] = Proved and r.on in ScriptOk and s not in r.on.valid and no r.says[s] } for 3
+Witness_Script_Inventoried: run { Version.mode = Inventoried and Assume.on = Assumption and
+  some r: Green, s: Stmt | r.says[s] = Proved and s not in r.on.valid } for 3
+/* A facts file written by hand, read by the inventoried tool without a new extraction. */
+Witness_Facts_Inventoried: run { Version.mode = Inventoried and Assume.on = Assumption and
+  some r: Green | r.on.lock != r.on.shape } for 3
+Witness_History: run { Assume.on = M1 + M2 + M3 + DependenceSeen + EveryRunOnBot and AllProposed
+  and some r: Green | some r.on.fork and r.on.shownFork != r.on.fork } for 3
+Witness_SecondAgent: run { Rec[Wide] and some r: Run | r.on.by = SecondAgent
+  and some r.on.reads & kind.HandList - r.on.agrees and r not in Green } for 3
+Witness_OldAdopter: run { Assume.on = Assumption and some r: Green | r.on.by = OldAdopter
+  and some r.on.permits and no r.aside } for 3

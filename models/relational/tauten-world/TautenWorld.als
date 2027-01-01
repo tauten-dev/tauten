@@ -41,7 +41,7 @@ one sig Built {
 /* M1 to M3 are the charter's. The others are not in the charter; they are named here because some
  * result needs them or depends on them. */
 abstract sig Assumption {}
-one sig M1, M2, M3, EveryRunOnBot, HistoryKept, WorldsNotTied extends Assumption {}
+one sig M1, M2, M3, DependenceSeen, EveryRunOnBot, HistoryKept, WorldsNotTied extends Assumption {}
 one sig Assume { on: set Assumption }
 
 // ---------------------------------------------------------------- the product source and policy
@@ -162,10 +162,11 @@ fact A_M1 { M1 in Assume.on implies all r: Extracted {
 } }
 fact A_M2 { M2 in Assume.on implies all r: Run {
   r.accepted in r.on.valid
-  r.seenDep = r.accepted <: r.on.dep
   // a world made from the Rust, if anybody finds how, is made by a translator too
   all d: r.same | d.kind in Translation + WorldText implies d in r.on.agrees
 } }
+/* Breaking a function and seeing a proof stop is not yet seeing that the theorem depends on it. */
+fact A_Dependence { DependenceSeen in Assume.on implies all r: Run | r.seenDep in r.accepted <: r.on.dep }
 fact A_M3 { M3 in Assume.on implies {
   all r: Bot | r.named = r.on
   all l: Release | l.evidence in Bot implies l.recorded = l.commit and l.evidence.on = l.commit
@@ -371,20 +372,20 @@ pred Recommended[w: Reading, l: KindList] {
   Built.rd = w and Built.kl = l
 }
 
-assert Green_Honest { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3
+assert Green_Honest { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3 + DependenceSeen
   implies O1_Green[D2c, Wide] }
-assert Strength_Honest { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3
+assert Strength_Honest { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3 + DependenceSeen
   implies O1_Strength[Wide] }
-assert Aside_Printed { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3
+assert Aside_Printed { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3 + DependenceSeen
   implies O1_Aside[D3b, Wide] }
-assert One_Source { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3
+assert One_Source { Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3 + DependenceSeen
   implies O2[D4c, Wide] }
 /* The two asserts about O3 need more than the charter's M1 to M3: see Assumptions.als. */
 assert Loosening_Counted {
-  Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3 + EveryRunOnBot + HistoryKept
+  Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept
   implies O3_Run[D5c, D6c, WithStatement] }
 assert Loosening_Listed {
-  Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3 + EveryRunOnBot + HistoryKept
+  Recommended[Wide, WithStatement] and Assume.on = M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept
   implies O3_Release[D5c, D6c, WithStatement] }
 
 check Green_Honest for 3
