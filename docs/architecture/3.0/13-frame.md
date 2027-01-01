@@ -1,0 +1,91 @@
+# 13 The engineering frame
+
+Map: [3.0](../3.0.md).
+
+## What tauten 3.0 is, technically
+
+| Building block | What it is | Borrowed, not written |
+|---|---|---|
+| **reader** | a driver that runs as the Rust compiler for workspace crates and writes facts from the compiler's resolved mid-level form (MIR) and its type tables | the compiler's own resolution, monomorphisation and stable hashes |
+| **rules** | Datalog queries over the facts, evaluated in process | an existing Datalog engine for Rust |
+| **library and macros** | the constructs a product writes with: refined values, capabilities with their models, obligations, brands, pools, staged writes, the `Kernel`/`Adapter` traits and the loop | the standard derives; the Rust type checker for brands |
+| **law engines** | adapters that hand one compiled law to a sampler, a bounded model checker and a prover, and turn the answer into a record | proptest or bolero; Kani; Verus, or Lean over the Charon and Aeneas translation (decision 1) |
+| **explorer and replay** | runs kernel, real adapter source and capability models under the fixed composition; replays traces on the built artifact in a sandbox | a sandbox; the sampler's shrinking |
+| **kernels** | the verdict function, effect propagation, manifest comparison, derivation of what is owed: small pure crates, each under its own laws | |
+| **command-line shell** | `cargo tauten …`; plans a run, starts engines, collects records, calls the verdict function | Cargo's metadata and build messages |
+| **build-server job** | runs the base's tool for the comparison and the candidate's for tier d; stores manifests | the owner's build server |
+
+What it is not: a translation of Rust to another language that a person then proves things in by hand. A prover may translate internally; its input is the compiled law and its output is a record. No file in a second language is a source of truth.
+
+The engine that is still open is the **prover**, the engine for the strength `proved`. The rule engine is decided (Datalog over facts). Adequacy is not an engine: it is a claim, shown by the same three engines.
+
+## Crates, in dependency order
+
+```text
+tauten-verdict        kernel, no dependencies: claims, evidence, obligations, records, verdict, the order on evidence
+tauten-facts          kernel: schema, identities, decoding            (depends on: verdict, for ids)
+tauten-effects        kernel: kinds, propagate, budgets               (facts)
+tauten-ratchet        kernel: manifest, compare, count                (verdict)
+tauten-rules          kernel: rule definitions, derivation of what is owed, the diagnostics table   (facts, effects, verdict)
+tauten-macros         procedural macros                               (none of the above at run time)
+tauten                the library: constructs, capabilities + models, Kernel/Adapter/run             (macros)
+tauten-testing        fakes; test units only                          (tauten)
+tauten-reader         the compiler driver; the only crate on compiler internals                      (facts)
+tauten-engines        the Engine trait and the three adapters         (verdict, facts)
+tauten-world          explorer, replay                                (tauten, verdict, engines)
+cargo-tauten          the shell: plan, run, collect, print            (all)
+```
+
+The first seven lines contain every function whose error could make a result wrong without an engine noticing, and all of them are kernel crates with the empty budget.
+
+## Carried over from 2.x
+
+| Carried | From |
+|---|---|
+| identity types (`CrateId`, `DefKey`) and the driver skeleton | `tauten-facts`, `tauten-driver` |
+| `propagate` with its exactness proof; the budget and dependency checks | `tauten-analyzer-kernel`, and the branch that proves exactness |
+| the pool and stamp kernels with their proofs | `tauten-pool-kernel` |
+| the capability types (directory by descriptor, staged write, subprocess, clock, entropy, environment) | `crates/tauten` |
+| the closed form of `#[refined]`, the pool without `Clone`, the proofs-gate tests, and the tests of the other open fix branches | pull requests #342, #351, #360, #381, #386 |
+| every reproduction in the 2.x fault issues, as an entry test | [#403](https://github.com/tauten-dev/tauten/issues/403) |
+| the catalog's entries, re-keyed by identity | the 2.x effect catalog |
+
+| Not carried | Why |
+|---|---|
+| components and budgets declared in a configuration file | opt-in (part 10) |
+| hand-written lists of kernel functions and claims | what is owed is derived (part 6) |
+| the second translator to Lean and its labelled models | a second source (part 4) |
+| lock and ratchet files in the repository and their "record" flags | the manifest is derived, the base is on the server (part 7) |
+| parsing of proof summaries from text; scripts that state a verdict | records (part 6) |
+| the hand-written machine library in Lean and product worlds written in it | the composition and the default world are tauten's, in Rust (part 5). Kept only as proof text for carried kernels if decision 1 keeps that prover |
+| the advisory radar and ratcheted advice | replaced by obligations and the count |
+
+## File formats
+
+| File | Written by | Form |
+|---|---|---|
+| `target/tauten/facts/<unit>.facts` | reader | header, then sorted relations; schema-driven binary |
+| `target/tauten/run/<nonce>/records/*.rec` | engine adapters | one record each; binary; valid only with this run's header |
+| `target/tauten/result.json` | shell | the result of wiki 6.5; schema generated from the types |
+| `target/tauten/manifest.json` | shell | canonical JSON, sorted |
+| `tauten.toml` | author | relaxations, minimums and bounds, file registrations, tier budgets |
+| `charter.toml` | owner | objectives |
+| witnesses | `cargo tauten find` | Rust constants beside the laws, keyed by body hash |
+
+Nothing under `target/` is tracked. Nothing tracked is written by a gate.
+
+## Build order
+
+Each step ends when its entry tests of [#403](https://github.com/tauten-dev/tauten/issues/403) are green and tauten passes its own rules as far as they exist. The steps follow the milestones `3.0 · 1` to `3.0 · 7`.
+
+| Step | Built | Tiers that exist after it | What three products can do after it |
+|---|---|---|---|
+| 1 Verdict | `tauten-verdict`; record and result formats; the stage 0 script; the entry-test harness with every line of #403 as a failing test | none | nothing yet |
+| 2 Reader | facts; rules; effects; Rule B; the wrapper, so `cargo check` fails | a | **tally** and **kerf**, which have no code, start their kernel crates under the empty budget and domain types from the first line. **collet**, which has 86 thousand lines on 2.11.1, is the measurement target for cross-crate resolution (it is where 3,080 of 3,125 calls went unmatched) and is read but not yet moved |
+| 3 Constructs | the library; the closure rule; capabilities with real implementation and model side by side | a | **kerf** gets the staged write for its edits and refined types for positions and ranges. **tally** gets refined identifiers, pools for its records, obligations for open gates |
+| 4 Laws | sampler adapter; cases, witnesses, `find`; adequacy grades; then the bounded adapter; the prover after decision 1 | a, b, part of c | **tally** and **kerf** write laws for their decisions; kerf's "same input, same output" holds by kernel shape without a law. **collet**'s existing theorems are the test of what rule NV and determination ask of an adopter |
+| 5 World | capability models complete; explorer; replay | a, b, c | **kerf**: a crash leaves the old or the new file, and only what was asked changes, under a hostile directory. **tally**: a stored record is never rewritten, under crash and other writers |
+| 6 Ratchet | manifest; comparison; the server's job and store | a to d | a first release of each; all three have no base the first time |
+| 7 Kits and first products | what products share above tauten | | **collet** moves. Its promises about layout, colour and what the screen shows are outside parts 1 to 12: they are laws of a drawing kernel that a kit states, and this document does not design that kit |
+
+Two statements about order that a reviewer should attack. First: the verdict kernel is built before the reader, so that from the first day there is exactly one place that says green. Second: the ratchet is last, which means that for steps 2 to 5 a loosening of tauten's own gate is visible only in review; the entry tests are the guard in that period.
