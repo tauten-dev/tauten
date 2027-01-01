@@ -1,0 +1,173 @@
+# Step 5. Build under tauten
+
+**Purpose.** Implement accepted verbs so that decisions are pure and, where the kernel is
+extracted, proved; and so that every step 3 counterexample is a test on the real binary.
+
+"It holds" at this step has two meanings that must never be merged: *proved for the kernel
+function F under assumptions A* (all cases, for the decision), and *property-tested* or
+*replayed* (some cases, on the binary). A proof about the decision says nothing about the code
+that calls it.
+
+## Entry condition
+
+- The RFC is accepted by the owner (step 4), or the work is one that skips steps 1 to 4 (a bug
+  fix, a refactor).
+- The project's tauten gate passes on the base commit, or its ratchet is recorded.
+
+## Inputs
+
+- The accepted RFC with its "Tests owed" and its statement of where each decision goes.
+- The check reports and their counterexamples, with replay commands.
+- The project's pinned tauten: `cargo tauten init --agent-guide` prints the capability and rule
+  table for that exact version. Use it, not a copy in a skill.
+- The [`rust-architecture`](../../rust-architecture/SKILL.md) skill (rings, Lean rules, translation pitfalls).
+
+## The artifact
+
+Code, tests and proofs, as the project's process defines them. This step adds two things.
+
+### 1. The counterexample ledger
+
+Kept in the check report (`docs/checks/<O-id>-<name>.md`), one row per counterexample, updated
+as a fact:
+
+| CE | Test on the binary | Seen to fail at | Passes at | Decision lives in | Evidence for the decision |
+|----|--------------------|-----------------|-----------|-------------------|---------------------------|
+| CE1 | `tests/objectives/o2_ce1_symlink.rs` | `a1b2c3d` (before the fix) | `d4e5f6a` | `theme_kernel::dest_decision` | proved for the kernel under A2: `Theme.lean:88` |
+| CE2 | `tests/objectives/o2_ce2_sigterm.rs` | `a1b2c3d` | `d4e5f6a` | adapter (`collet-tty`) | none; wiring only |
+
+Rules:
+
+- **"Seen to fail at" is a commit where someone ran the test and it failed.** A test written
+  after the fix and never seen red is not evidence; stash the fix, run it, record the commit.
+- The test runs the shipped binary (or the public entry point of a library), not the kernel
+  function.
+- "Decision lives in" is honest about adapters: if the decision is not in a kernel, say so.
+- The last column uses the flow's words and no others.
+
+### 2. Evidence lines in the pull request
+
+For each claim the RFC made, one line:
+
+```
+O2/CE1  decision proved for kernel fn theme_kernel::dest_decision under A2 (Theme.lean:88);
+        wiring tested by o2_ce1_symlink (replayed); calibration: 14 generated mutations, 14 caught
+O2/CE2  no kernel decision; replayed by o2_ce2_sigterm
+```
+
+### What these must not contain
+
+- "Proved", "verified" or "formally" without the function and the assumptions.
+- A proof about a hand-written Lean model described as a proof about the Rust. That route is
+  "proved for the model M, tied to the code by differential tests", with the number of cases.
+- A ratchet or budget widened to make the gate pass.
+- A theorem that says the function equals a copy of itself.
+- Mutations chosen by the author as evidence that a theorem is not vacuous. Tauten's
+  calibration generates them (`lean/tauten-machine/TautenMachine/Calibrate.lean`).
+
+## The build rules, in ten lines
+
+The `rust-architecture` skill carries the detail. The invariants:
+
+1. Every decision that an objective depends on is a pure function in a kernel crate: no I/O, no
+   clock, no allocation the translator cannot follow.
+2. Effects go through ports; adapters hold no decisions. Where an adapter must decide, the
+   ledger says so.
+3. A new project starts with no ratchet. An existing one uses the shrink-only ratchet of
+   [`ADOPTING-2.0.md`](https://github.com/tauten-dev/tauten/blob/main/docs/ADOPTING-2.0.md) and never widens it without the owner.
+4. Prove the checker, test the table: a proof covers the rule, a test covers the data.
+5. Axioms: only the three Lean allows by default. Anything else is named in the claim.
+6. A planted violation in a fixture shows the gate is live.
+7. Internal code that is replaced is deleted in the same pull request. A user-visible removal
+   needs the RFC's Removal section, accepted.
+8. Tests on the binary use temporary directories and throwaway processes.
+9. Orderings of real threads: loom or a fault-injecting fake.
+10. Release notes and README use the flow's words for evidence.
+
+## Who writes, who checks, what the owner signs
+
+| | |
+|---|---|
+| Writes | An implementing agent. The planning agent that designed it does not implement it. |
+| Checks | The project's gates (`cargo tauten check`, the Lean gate, tests). A reviewing session checks the ledger: was each test seen to fail; does each evidence line name its object. |
+| The owner signs | Nothing in the normal case. The owner is asked before: widening a ratchet or an effect budget; adding an axiom; weakening a theorem statement; removing or skipping an owed test; any wording change that strengthens a public claim. |
+
+## Exit condition (observable)
+
+1. Every "Tests owed" row of the RFC is in the ledger with both commits filled.
+2. `cargo tauten check` and the project's proof gate pass in CI on the merge commit.
+3. The charter's objective status is updated as a fact: `holding` when every reproduced
+   counterexample has a passing test and the check, re-run on the new design, finds none; else
+   `failing (#issues)`.
+4. The README and release notes make no claim stronger than the ledger's last column.
+
+## What good looks like
+
+**Good, the decision and the wiring kept apart** (Collet charter, line 171): "Proof of the
+decision only ... Example tests with scripted kernel answers ... real pid reuse is not
+exercised."
+
+**Good, mutations the author cannot choose** (`tauten lean/tauten-machine/TautenMachine/Calibrate.lean`,
+header): perturbations are generated mechanically from the function (a panic, constant returns,
+swapped branches), and a theorem that survives them all is reported.
+
+**Good, a gate shown to be live** (Gripsack, `tests/tauten-planted/`): a fixture with a planted
+violation that the check must reject.
+
+**Good, a limit stated in the claim** (`tauten AGENTS.md:57`): "such claims are 'proved under
+assumptions', never 'proved'".
+
+**Bad, a public claim with nothing behind it** (Collet charter section 7): "crash-safe SQLite
+WAL" (`README.md:17`): "WAL with `synchronous=NORMAL`; no crash test". And "Formally Verified
+Core" on the project site, backed by "theorems about pure functions".
+
+**Bad, "verified" for a bounded run** (`tauten README.md:63`): "(Alloy 6.2.0, `13/13`
+verified)", in the section that lists the Lean theorems.
+
+**Bad, a claim for a product with no code** (a project README): "a formally verified ...
+harness".
+
+**Bad, an instruction that contradicts the shipped path** (the earlier
+skills): every ratchet was forbidden, against `docs/ADOPTING-2.0.md:62` and the accepted ratchet
+RFC.
+
+## Failure modes already seen
+
+| Failure | Evidence |
+|---|---|
+| A proof of a pure function is reported as a property of the tool | Collet site: "Formally Verified Core"; charter section 7 grades it "none; proof for those functions" |
+| A hand-written table of what the gate should find, compared with a count | `tauten docs/basis/check_basis.py:191` |
+| Instructions name code that no longer exists | `tauten AGENTS.md:43-48`: `crates/tauten-check-kernel`, `proofs/mutants.py` |
+| A copied rule table falls behind the binary | the earlier skill's trigger table lacked rows that `cargo tauten init --agent-guide` printed |
+| An example test stands where a claim says "never" | Collet charter section 7: "login is never broken", backed by "a unit test, fallback tests ...; no real full-disk test" |
+| The translation toolchain is sensitive to code shape | the pitfalls table in [lean-and-aeneas.md](../../rust-architecture/references/lean-and-aeneas.md) |
+
+## The three kinds of project
+
+### No code yet
+
+1. Lay out the rings before the first function (`rust-architecture`): kernel crates with no
+   effects, ports, adapters, one binary.
+2. `cargo tauten init --write`, then edit `allowed_deps` to the intended order. No ratchet.
+3. Paste `cargo tauten init --agent-guide` into the project's `AGENTS.md`.
+4. The first pull request contains the planted fixture and one verb end to end for one brief
+   task, with the tests the first RFC owes.
+
+### Shipped code, kernel extracted to Lean
+
+The normal case above. A counterexample whose decision is in the kernel gets a theorem as well
+as a test; the ledger shows both.
+
+### Shipped code, no extracted kernel
+
+- The owed tests are written exactly as above. This is the part that never depends on Lean.
+- The ledger's last column reads "property-tested" or "none; wiring only".
+- The strongest public wording available is "tested".
+- Do not start an extraction inside a fix. If a counterexample shows a decision that deserves a
+  proof, write the RFC that moves it into a kernel (step 4).
+- Collet's route (a Lean model with differential tests) is allowed and is named as such.
+
+## When this step is skipped
+
+Never. Every change is built under the project's gate. What varies is how much of the ledger
+applies: a refactor has no rows; a bug fix has one (the failing case as a test, seen to fail).

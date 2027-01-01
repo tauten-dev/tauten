@@ -67,8 +67,9 @@ proofs/gate.sh
   [models/relational/TautenVerifier.als](models/relational/TautenVerifier.als)
   and [docs/basis/tasks.toml](docs/basis/tasks.toml). No gate runs the model or
   its checks; they are kept for reference until the model is rebuilt.
-- **World-modeling method (draft):**
-  [docs/method/world-model-objectives.md](docs/method/world-model-objectives.md).
+- **Starting a project, a tool or a new verb:**
+  [the six-step flow](skills/project-flow/references/flow.md); all method documents are listed in
+  [docs/method/](docs/method/README.md).
 - See [docs/ADOPTING-2.0.md](docs/ADOPTING-2.0.md), [docs/RULES.md](docs/RULES.md),
   [proofs/TRUST.md](proofs/TRUST.md),
   [docs/MIGRATING-2.0.md](docs/MIGRATING-2.0.md),
