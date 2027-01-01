@@ -63,7 +63,7 @@ def script(path, text):
 
 def capped(*args, exe=CAPPED, stdin="", **env):
     full = {k: v for k, v in os.environ.items() if not k.startswith("ALLOY")}
-    full.update(env)
+    full.update({"ALLOY_SLICE": f"alloytest{os.getpid()}.slice", **env})  # never the slice that others use
     p = subprocess.run([exe, *args], capture_output=True, text=True, input=stdin, env=full, timeout=120)
     return p.returncode, p.stdout, p.stderr
 
@@ -115,6 +115,8 @@ def test_capped(out):
         if shutil.which("systemctl"):
             for verb in ("stop", "revert"):
                 subprocess.run(["systemctl", "--user", verb, slice_], capture_output=True)
+        shutil.rmtree(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "alloy-capped", slice_),
+                      ignore_errors=True)
     return "ok"
 
 
@@ -146,7 +148,7 @@ def test_runner(out):
     r = referee.Runner(stub, "test", out, 50, "", 3, lambda msg: None, "some-solver")
     r.rss_limit = 150 << 20
     res = r.run("hog", "", [("run {}", ())])[0]
-    expect("runner", "memory of a child process", (res["r"], "resident memory" in res["msg"]), ("aborted", True))
+    expect("runner", "memory of a child process", (res["r"], "resident memory" in res["msg"], r.counts["killed"]), ("killed", True, 1))
     with open(stub + ".log") as f:
         expect("runner", "--solver is passed on", "-s some-solver" in f.read(), True)
     plain = referee.Runner(stub, "test", out, 50, "", 3, lambda msg: None)
@@ -165,7 +167,7 @@ def test_runner(out):
 class Canned:
     """Stands in for referee.Runner: every command gets its usual result, except where told."""
 
-    version, launched = "canned", 0
+    version, launched, counts, unfinished = "canned", 0, {}, {}
 
     def __init__(self, special):
         self.special, self.tags = special, []

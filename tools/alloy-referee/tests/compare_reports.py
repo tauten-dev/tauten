@@ -48,7 +48,7 @@ def stand_in(seed, trace):
     percent = (15, 50, 85, 3)[seed % 4]  # of the checks are SAT
 
     class Solver:
-        version, launched, check = "stand-in", 0, None
+        version, launched, check, counts, unfinished = "stand-in", 0, None, {}, {}
 
         def __init__(self, alloy, origin, out, timeout, prefix, heap_gb, log, solver=None, opened_sha=""):
             trace.append(("runner", prefix, opened_sha))
@@ -65,6 +65,9 @@ def stand_in(seed, trace):
 
         def kill_all(self):
             pass
+
+        def slice_kills(self):
+            return 0
 
     return Solver
 

@@ -38,7 +38,7 @@ def solve(seed):
             sat = kind == "run" or not os.path.basename(path).startswith(HOLDS) and h * 100 < percent * 256
             got[name] = "SAT" if sat else "UNSAT"
         os.remove(path)
-        return "ok", got, ""
+        return "ok", got, "", False
 
     return answer
 

@@ -56,7 +56,9 @@ jobs:
           rm -r build
           JAVA_HOME="$JAVA_HOME_17_X64" python3 tests/test_reader.py
       - name: Referee tests that solve nothing
-        run: python3 tests/run_tests.py --no-alloy
+        run: |
+          python3 tests/run_tests.py --no-alloy
+          python3 tests/test_turns.py
       - name: The inventory from the tree
         run: python3 tests/test_tree.py
       - name: The tree check, on planted faults and on every file generated for the models here
