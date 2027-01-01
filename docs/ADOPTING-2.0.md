@@ -239,7 +239,7 @@ the version that introduced them.
 |---|---|
 | `#[tauten::effects(...)]` | **Delete!** Effects are inferred from MIR automatically (`TAU-E001`). |
 | `[package.metadata.tauten] tier = "kernel\|core\|edge"` | `[components.*]` in `tauten.v2.toml` (supports crate & intra-crate module globs). |
-| `#[refined(\|v\| v >= 1 && v <= 100)]` | `#[tauten::refined(value >= 1 && value <= 100, serde)]` (`const fn lit::<50>()` + validating Serde). |
+| `#[refined(\|v\| v >= 1 && v <= 100)]` | `#[tauten::refined(value >= 1 && value <= 100, serde)]` (`const fn lit::<50>()` + validating Serde). The type cannot be built or changed past the predicate by ordinary code: no `Self(x)` or `self.0` even in its own module (use `try_new`, `lit`, `get`), no derive except `Copy` beside those it adds, no `pub` field, and an inner type that is `tauten::refine::Frozen`. Write `impl Default` by hand with `lit`. |
 | `#[requires]` / `#[ensures]` wrapping `Result<T, ContractViolation>` | Static-only `#[tauten::requires(...)]` / `#[tauten::ensures(...)]` — never alters your return type; works on `async fn`, `const fn`, and `impl Trait`. |
 | `Authority::acquire()` | Narrow capabilities in `tauten::cap::{ReadDir, WriteDir, HttpEndpoint, WallClock, MonotonicClock, Subprocess}` minted inside `#[tauten::startup]`. |
 | `Evidence::redeem()` | `#[derive(tauten::Marked)]` + `tauten::stamped::{StateCell, Stamped, Rev}`. Only the cell that issued a stamp accepts it, and only until the next `mutate` or accepted `commit`, whatever that leaves behind; a clone is another cell. A `const` or `static` of type `&StateCell<_>` cannot hold `&StateCell::new(..)`: make the cell itself a `static` and refer to that. |

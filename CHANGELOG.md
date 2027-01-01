@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+A `#[refined]` value is built and changed only through its predicate (#333, #336).
+**Code that compiled can stop compiling:**
+
+- `#[derive(Default)]` and `#[derive(Deserialize)]` on a refined type gave values that
+  were never checked. They are refused, above and below the attribute. So is every other
+  derive except `Copy` and those that `#[refined]` adds itself, and every attribute macro
+  except `#[tauten::persisted]`, `#[tauten::must_finish]` and `#[tauten::non_suspendable]`.
+  Write the `impl` by hand with `try_new` or `lit`; for Serde use `#[refined(.., serde)]`.
+  Versions 0.0.2 and 0.0.3 had refused this, and 2.0 lost it.
+- **The struct no longer has a field `0`.** `Self(x)` and `self.0` do not compile, also in
+  the module of the type. Use `Self::try_new(x)` and `self.get()`; both are `const` for
+  integers, `bool` and `char`.
+- The inner type must be `tauten::refine::Frozen`: integers, `bool`, `char`, strings, and
+  standard collections and pointers of these, and refined types. `Cell`, `RefCell`, atomics, locks
+  and a project's own types are refused, at any depth.
+- A `pub` field, which was silently made private, attributes on the field, and generic
+  types are errors.
+- Persisted shapes, emitted Lean and `Debug` output are the same as before. The shape
+  needs a checker of this version: an older one reports the new field name (`TAU-P001`).
+
 A stamp is accepted only by the cell that issued it, and only until its next change
 (#273, #335):
 

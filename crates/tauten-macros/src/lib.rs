@@ -3,7 +3,8 @@
 //!   Rejects arbitrary closures, side-effecting calls, and non-decidable code
 //!   at compile time; emits `const fn try_new`, `const fn lit<const V>` (for
 //!   integer scalars), `get`, `Display`, optional Serde (deserializing strictly
-//!   via `try_new`), and `PREDICATE_LEAN`.
+//!   via `try_new`), and `PREDICATE_LEAN`. Refuses what could build or change a
+//!   value without the predicate (`#333`, `#336`).
 //! - `#[requires(expr)]` / `#[ensures(expr)]`: static-only contracts decoupled
 //!   from `Result<T, E>` (no `ContractViolation` pollution, no IIFE closure
 //!   wrapper — compatible with `async fn`, `const fn`, and `impl Trait`).
@@ -43,6 +44,20 @@ use syn::{
 ///
 /// Arbitrary closures, function calls, blocks, loops, and field mutations are
 /// rejected at compile time.
+///
+/// # What keeps a value checked
+///
+/// - The inner type must be `tauten::refine::Frozen`: no interior mutability and no
+///   `Clone` of the project's own, at any depth (`#336`).
+/// - Below the attribute, only the attributes and derives listed in
+///   [`checked_attrs`] are accepted, also if `cfg_attr` adds them (`#333`).
+/// - Derives and attribute macros *above* it run first, and the macro cannot see
+///   them. They saw a tuple struct `P(u8)`, but the type is emitted with one named
+///   field, so the usual code they write, `P(x)` and `&mut self.0`, does not compile.
+///   For the same reason `Self(x)` does not compile in the module of the type.
+///
+/// Not refused: `unsafe` code, also if a derive above the attribute writes it
+/// (`bytemuck`, `zerocopy`), and code that names the field on purpose.
 struct RefinedArgs {
     pred: Expr,
     with_serde: bool,
@@ -195,6 +210,100 @@ fn is_copy_scalar(ty: &Type) -> bool {
     is_const_int_scalar(ty) || matches!(s.as_str(), "bool" | "char")
 }
 
+/// Derives that only copy, compare, hash or print a value. Apart from `Copy`, every
+/// refined type has them already.
+const VALUE_DERIVES: [&str; 8] = [
+    "Clone",
+    "Copy",
+    "Debug",
+    "PartialEq",
+    "Eq",
+    "PartialOrd",
+    "Ord",
+    "Hash",
+];
+
+/// Built-in attributes that neither add code nor change the struct.
+const INERT_ATTRS: [&str; 11] = [
+    "doc",
+    "must_use",
+    "repr",
+    "deprecated",
+    "non_exhaustive",
+    "cfg",
+    "allow",
+    "warn",
+    "deny",
+    "forbid",
+    "expect",
+];
+
+/// Markers of this crate that make sense on a struct.
+const MARKER_ATTRS: [&str; 3] = ["persisted", "must_finish", "non_suspendable"];
+
+/// The attributes below `#[refined]` as they are emitted again, or an error for one
+/// that could build or change a value without the predicate (`#333`). Derives and
+/// markers are emitted under their full path, so that another macro imported under
+/// one of these names does not run. rustc has resolved every `cfg_attr` by now.
+fn checked_attrs(attrs: &[syn::Attribute], is_copy: bool) -> syn::Result<Vec<TokenStream2>> {
+    let mut out = Vec::new();
+    for attr in attrs {
+        for meta in checked_meta(&attr.meta, is_copy)? {
+            out.push(quote! { #[#meta] });
+        }
+    }
+    Ok(out)
+}
+
+fn checked_meta(meta: &syn::Meta, is_copy: bool) -> syn::Result<Vec<TokenStream2>> {
+    type List<T> = syn::punctuated::Punctuated<T, syn::Token![,]>;
+    let path = meta.path();
+    if INERT_ATTRS.iter().any(|a| path.is_ident(a)) {
+        return Ok(vec![meta.to_token_stream()]);
+    }
+    if path.is_ident("derive") {
+        let mut out = Vec::new();
+        for derive in meta
+            .require_list()?
+            .parse_args_with(List::<syn::Path>::parse_terminated)?
+        {
+            if !VALUE_DERIVES.iter().any(|d| derive.is_ident(d)) {
+                return Err(syn::Error::new(
+                    derive.span(),
+                    "this derive could build or change a #[refined] value without checking the \
+                     predicate (allowed: Copy; Clone, Debug, PartialEq, Eq, PartialOrd, Ord and \
+                     Hash are always there). Implement the trait by hand through `try_new` or \
+                     `lit`; for Serde use `#[refined(.., serde)]`",
+                ));
+            }
+            if derive.is_ident("Copy") && !is_copy {
+                out.push(quote! { derive(::core::marker::Copy) });
+            }
+        }
+        return Ok(out);
+    }
+    let segments: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+    let marker = match segments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        [name] | ["tauten", name] => MARKER_ATTRS.iter().find(|m| **m == name),
+        _ => None,
+    };
+    if let (Some(name), syn::Meta::Path(_)) = (marker, meta) {
+        let name = syn::Ident::new(name, path.span());
+        return Ok(vec![quote! { ::tauten::#name }]);
+    }
+    Err(syn::Error::new(
+        path.span(),
+        "this attribute is not allowed below #[refined]: it could build or change a value \
+         without checking the predicate (allowed: doc, must_use, repr, deprecated, \
+         non_exhaustive, cfg, the lint levels, tauten's persisted, must_finish and \
+         non_suspendable, and derives that only copy, compare, hash or print)",
+    ))
+}
+
+/// The one field of a refined type. `tauten-driver` reports it as `0`, the name it had
+/// as a tuple struct, so that persisted shapes stay the same.
+const REFINED_FIELD: &str = "__set_only_by_try_new";
+
 fn expand_refined(
     pred_expr: Expr,
     with_serde: bool,
@@ -215,15 +324,38 @@ fn expand_refined(
         ));
     }
 
-    let inner_ty = &fields.unnamed[0].ty;
+    if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
+        return Err(syn::Error::new(
+            input.generics.span(),
+            "#[refined] does not support generic types",
+        ));
+    }
+
+    let field = &fields.unnamed[0];
+    if !matches!(field.vis, syn::Visibility::Inherited) {
+        return Err(syn::Error::new(
+            field.vis.span(),
+            "the field of a #[refined] type must be private: whoever can name it can set a \
+             value that the predicate refuses",
+        ));
+    }
+    if let Some(attr) = field.attrs.iter().find(|a| !a.path().is_ident("doc")) {
+        return Err(syn::Error::new(
+            attr.span(),
+            "the field of a #[refined] type takes no attributes",
+        ));
+    }
+
+    let inner_ty = &field.ty;
     let vis = &input.vis;
     let ident = &input.ident;
-    let attrs = &input.attrs;
     let is_int = is_const_int_scalar(inner_ty);
     let is_copy = is_copy_scalar(inner_ty);
+    let attrs = checked_attrs(&input.attrs, is_copy)?;
+    let value = syn::Ident::new(REFINED_FIELD, proc_macro2::Span::call_site());
 
     let copy_derive = if is_copy {
-        quote! { Copy, }
+        quote! { ::core::marker::Copy, }
     } else {
         quote! {}
     };
@@ -257,7 +389,7 @@ fn expand_refined(
                     const {
                         assert!(Self::check(V), concat!("literal violates #[refined] predicate for ", stringify!(#ident)));
                     }
-                    Self(V)
+                    Self { #value: V }
                 }
             }
         } else {
@@ -269,7 +401,7 @@ fn expand_refined(
             #[inline]
             pub const fn try_new(value: #inner_ty) -> ::core::option::Option<Self> {
                 if Self::check(value) {
-                    ::core::option::Option::Some(Self(value))
+                    ::core::option::Option::Some(Self { #value: value })
                 } else {
                     ::core::option::Option::None
                 }
@@ -277,12 +409,12 @@ fn expand_refined(
 
             #[inline]
             pub const fn get(self) -> #inner_ty {
-                self.0
+                self.#value
             }
 
             #[inline]
             pub const fn into_inner(self) -> #inner_ty {
-                self.0
+                self.#value
             }
         }
     } else {
@@ -290,7 +422,7 @@ fn expand_refined(
             #[inline]
             pub fn try_new(value: #inner_ty) -> ::core::option::Option<Self> {
                 if Self::check(&value) {
-                    ::core::option::Option::Some(Self(value))
+                    ::core::option::Option::Some(Self { #value: value })
                 } else {
                     ::core::option::Option::None
                 }
@@ -298,12 +430,12 @@ fn expand_refined(
 
             #[inline]
             pub fn get(&self) -> &#inner_ty {
-                &self.0
+                &self.#value
             }
 
             #[inline]
             pub fn into_inner(self) -> #inner_ty {
-                self.0
+                self.#value
             }
         }
     };
@@ -313,7 +445,7 @@ fn expand_refined(
             quote! {
                 impl ::core::fmt::Display for #ident {
                     fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                        ::core::fmt::Display::fmt(&self.0, f)
+                        ::core::fmt::Display::fmt(&self.#value, f)
                     }
                 }
             }
@@ -325,7 +457,7 @@ fn expand_refined(
         quote! {
             impl ::serde::Serialize for #ident {
                 fn serialize<S: ::serde::Serializer>(&self, serializer: S) -> ::core::result::Result<S::Ok, S::Error> {
-                    ::serde::Serialize::serialize(&self.0, serializer)
+                    ::serde::Serialize::serialize(&self.#value, serializer)
                 }
             }
 
@@ -348,8 +480,26 @@ fn expand_refined(
     Ok(quote! {
         #(#attrs)*
         #[cfg_attr(not(doc), doc(alias = "tauten::refined"))]
-        #[derive(Debug, Clone, #copy_derive PartialEq, Eq, PartialOrd, Ord, Hash)]
-        #vis struct #ident(#inner_ty);
+        #[derive(
+            ::core::clone::Clone, #copy_derive
+            ::core::cmp::PartialEq, ::core::cmp::Eq,
+            ::core::cmp::PartialOrd, ::core::cmp::Ord,
+            ::core::hash::Hash
+        )]
+        #vis struct #ident {
+            #value: #inner_ty,
+        }
+
+        const _: () = ::tauten::refine::assert_frozen::<#inner_ty>();
+
+        impl ::tauten::refine::Sealed for #ident {}
+        impl ::tauten::refine::Frozen for #ident {}
+
+        impl ::core::fmt::Debug for #ident {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                f.debug_tuple(::core::stringify!(#ident)).field(&self.#value).finish()
+            }
+        }
 
         impl #ident {
             /// Clean Lean 4 subtype predicate corresponding to this refinement.

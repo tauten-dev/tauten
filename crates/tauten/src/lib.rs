@@ -7,6 +7,7 @@
 //! - [`brand`]: zero-cost generative lifetime [`brand::Brand<'id>`] (`A03`/`A97`) (`#216`).
 //! - [`stamped`]: revision-stamped cross-`.await` workflow evidence (`Marked` /
 //!   `StateCell` / `Stamped`, replacing unsound `Evidence::redeem()`) (`#216`).
+//! - [`refine`]: what a [`refined`] type may wrap.
 //! - [`durable`]: minimal atomic single-file publish driver, world-logged
 //!   [`durable::FakeFs`], and interior-mutable [`durable::SharedManualClock`] (`#13`).
 //! - Proc-macros: [`refined`], [`requires`], [`ensures`], [`Marked`],
@@ -23,6 +24,7 @@ mod dir_fd;
 pub mod durable;
 pub mod machine;
 pub mod pool;
+pub mod refine;
 pub mod stamped;
 pub mod testing;
 

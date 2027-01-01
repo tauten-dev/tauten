@@ -53,6 +53,7 @@ struct Account {
 fn refined_const_lit_serde_and_lean_predicate() {
     assert_eq!(HALF.get(), 50);
     assert_eq!(format!("{HALF}"), "50");
+    assert_eq!(format!("{HALF:?}"), "Percent(50)");
     assert_eq!(Percent::try_new(0), None);
     assert_eq!(Percent::try_new(101), None);
     assert_eq!(Percent::try_new(100).unwrap().get(), 100);

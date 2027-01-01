@@ -184,6 +184,14 @@ pub fn remaining_budget(total: u32) -> u32 {
         "must not emit Rust \\u{{..}} escapes (#241):\n{lean}"
     );
     assert!(
+        lean.contains("structure Pct where\n  f0 : Nat"),
+        "the field of a refined type is `f0`, as in any tuple struct:\n{lean}"
+    );
+    assert!(
+        !lean.contains("set_only_by_try_new"),
+        "the name that #[refined] gives its field must not leak (#333):\n{lean}"
+    );
+    assert!(
         lean.contains("def remaining_budget"),
         "contracted pure fn must not be skipped (#245):\n{lean}"
     );
