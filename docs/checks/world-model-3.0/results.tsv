@@ -350,6 +350,7 @@ World3.als	Old_noise_left	run	4 but 4 Commit, 3 Run	instance
 World3.als	Read_elsewhere	run	4 but 4 Commit, 4 Run	instance
 World3.als	Read_before_it_came	run	4 but 4 Commit, 4 Run	instance
 World3.als	Fourth	check	4 but 4 Commit, 4 Run	none found
+World3.als	Fourth_old	check	4 but 4 Commit, 4 Run	none found
 World3.als	Fourth_without_SameCommit	run	4 but 4 Commit, 4 Run	none found
 World3.als	Fourth_without_WholePromise	run	4 but 4 Commit, 4 Run	instance
 World3.als	Fourth_without_AnyBranch	run	4 but 4 Commit, 4 Run	instance
