@@ -1,25 +1,43 @@
 # label	status	source	statement	note
-power-rule	proved	lean:Durability.downClosed_iff_perObject; lean:Durability.power_rule; lean:Durability.none_kept; lean:Durability.all_kept	4fbee18cf0ef2a7e	5.2: the power rule in words equals its formula. "Closed under chains" adds nothing.
-sync-view	proved	lean:Durability.sync_view	f69ecbf55d78c6bc	5.2: a sync moves changes and a reader sees no difference, for changes of one object each.
-W1	proved	lean:Model.w1_reach; lean:Model.w1_invariant	6a78ad8722366fe5	5.3: assumptions only weaken, for invariants.
-W1.converse	proved	lean:Model.w1_converse_false	014b30e6ddc2bbd3	5.3: the converse of W1 is false.
-W1.progress	refuted	lean:Model.w1_progress_needs_answers	1208edac9625fdf1	5.3: assumptions only weaken, read for progress claims. Weaker than the sentence near it: the page shows it of invariants.
-W1.progress.repaired	proved	lean:Model.w1_progress	be3f07e3a1d70e39	5.3: the same, if the narrowed world still answers every request.
-assumption-not-empty	refuted	lean:Model.empty_start_is_vacuous	2847e21b0e62fc73	5.3: the two checks keep an assumption from emptying a claim. Weaker than the sentence near it: finding F21.
-assumption-not-empty.repaired	proved	lean:Model.goal_not_free_excludes_empty_start	d1dd2fc197d671ed	5.3: the row "the goal is not free" catches it when it is read in the narrowed world.
-W2	proved	lean:Model.w2	fa4ed87993d90ca1	5.4: an invariant shown by induction holds in every reachable configuration.
-W3	proved	lean:Model.w3; lean:Model.w3_is_not_progress	238d6d60cfe8916e	5.4: no running process is stuck. It is enabledness and not progress.
-kernel-owes-progress	refuted	lean:Model.wait_has_no_progress	98c52e6345387914	5.4: a kernel owes a quiet-progress claim. No interactive kernel can meet one, finding F12.
-kernel-owes-progress.repaired	proved	lean:Model.waiter_is_reactive	915e7146f58268b6	5.4: a kernel that waits meets the claim that it comes to rest.
-abstract-world	refuted	lean:Model.abstract_world_needs_reading	62ef6c28a5e89f18	5.6: an invariant over the abstract world holds over the default one.
-abstract-world.repaired	proved	lean:Model.abstract_world	02c4efc2c1697a7a	5.6: the same, read through the map between the two worlds.
-publication-table	proved	lean:Durability.publication_table	d68f26f1cd021e72	5.7: the table of what a power loss leaves, from a start with nothing pending.
-publication-no-data-sync	proved	lean:Durability.publication_without_data_sync	bd752d869b6f5467	5.7: the mutant without request 2 can leave the destination empty or cut.
-publication-next-command	refuted	lean:Durability.second_publish_recovers_A	d024a73e8092492e	5.7: after a kill at any row the next command has the same choices. Finding F5.
-publication-next-command.repaired	proved	lean:Durability.publish_keeps_history; lean:Durability.publish_old_or_new	5b3f7d1e3985ad3e	5.7: until the last answer a power loss leaves a content that was possible at the start, or the new one.
-publication-invariant	refuted	lean:Durability.promise_is_not_a_state_predicate	bba7718018eecdc7	5.7 and page 0: "old or new" is an invariant on configurations. Finding F5.
-publication-claim	refuted	lean:Durability.wrong_publishers_meet_page_claim	2f3594adea9b5306	5.7: the invariant and the goal state what publication promises. Weaker than the sentence near it: finding F5.
-publication-claim.repaired	proved	lean:Durability.publish_acknowledged	6c601eb0bf5d7fc3	5.7: after the last answer only the new content can be found.
-publication.wrong	proved	lean:Durability.wrong_publishers_rejected	1bda90bcbd06b180	5.7: "acknowledged means durable" rejects 2 wrong publishers: does nothing; leaves out the last sync.
-rule-I	refuted	attack:i-generic-fn; attack:i-async-fn; attack:i-before-main; attack:i-two-effects-one-call	-	5.1: the shell decides nothing. About the artifact; no proof is offered.
-tied-by-replay	open	-	-	5.5: a world claim is tied when replay on a real host agrees. About the artifact and a real host; no proof is offered.
+rule-I	open	attack:i-generic-fn; attack:i-async-fn; attack:i-before-main; attack:i-two-effects-one-call	-	5.1: no code of the product performs an effect. Four programs break the rule as first written; settled when the rules for effects stop all four.
+main-is-one-call	open	-	-	5.1: the main function is one call, written by a macro. Settled by the rule, and by a product with a second call in it that is refused.
+world.requests	defined	table:world/requests.tsv	-	5.2: the requests, their answers, and which have a model.
+world.events	defined	table:world/events.tsv	-	5.2: the events, which may come late or never.
+world.requests-left	open	-	-	5.2: the requests and events marked open have no model. Settled by a model for each, and a run on a real host that it allows.
+world.storage	defined	lean:Durability.St; lean:Durability.sync; lean:Durability.keeps; lean:Durability.losses	40aa9de93a6f4d2f	5.2: what is durable, what is pending, a sync, and what a power loss keeps.
+power-rule	proved	lean:Durability.downClosed_iff_perObject; lean:Durability.power_rule; lean:Durability.none_kept; lean:Durability.all_kept	4fbee18cf0ef2a7e	5.2: a power loss keeps exactly the parts of the pending changes in which every kept change has all earlier changes of its object.
+sync-view	proved	lean:Durability.sync_view	1f3d294bbdbadde2	5.2: a reader sees no difference when a sync happens.
+failed-sync	open	-	-	5.2: a sync that fails may drop what was pending, and the next one may report success. The model keeps it pending. Settled by adding that outcome; the publishing kernel gives up at a failed sync and does not sync the same file again.
+world.assumption	defined	lean:Model.Assumes	8bed9177b6baf3e1	5.3: what an assumption may take away from a world, and what it must leave.
+W1	proved	lean:Model.w1	898957c9af5e39f4	5.3: what holds without an assumption holds with it: invariants, coming to rest, goals.
+W1.converse	proved	lean:Model.w1_converse_false	106a5383fe2a0739	5.3: the converse is false.
+assumption-not-empty	proved	lean:Model.assumption_is_not_empty; lean:Model.empty_start_rejected	0575b6181c5be0a6	5.3: no assumption empties a claim, and every power loss stays.
+power-not-narrowed	proved	lean:Durability.narrowed_power_hides_the_fault	6fd08576b8982ffd	5.3: why an assumption may not touch the power loss. If everything pending were kept, a publisher without the sync of the data would pass.
+W2	proved	lean:Model.w2; lean:Model.w2_history	0cdda023cb01c529	5.4: what holds at the start and is kept by every rule holds in every reachable configuration, with a history too.
+W3	proved	lean:Model.w3; lean:Model.w3_is_not_progress	266e90573430551c	5.4: no running process is stuck. That is less than coming to rest.
+world.waiting	defined	lean:Model.WaitingClaims	5402a83ede6217e6	5.4: what a kernel that waits owes, besides the next claim.
+waiting.not-enough	proved	lean:Model.giving_up_meets_the_other_claims	2cdc0693de84628c	5.4: a kernel that leaves its command unfinished for ever, after one move of others, meets them all.
+world.carried	defined	lean:Model.Carried; lean:Model.Round	79baf56287943c64	5.4: what is begun is carried to its end, or cancelled by the event that says so.
+carried.finished	proved	lean:Model.carried_is_finished	8d1f999eae6ffd50	5.4: while something is owed, no more of its events have come than its rank said.
+carried.giving-up	proved	lean:Model.giving_up_rejected; lean:Model.trying_again_is_carried	0f670b6ba5f6f159	5.4: the claim rejects the kernel that gives up and accepts the one that tries again.
+obligation-discharged	proved	lean:Model.handing_back_rejected	c42f47c3e51debb5	5.4: an obligation that is handed back for ever. Nothing is lost and the kernel comes to rest; only the claim that it is carried to its end rejects it.
+waiting.deadline	open	-	-	5.4: that a product can write no wait without a deadline when it does not listen to the user. Settled by the type of a wait in the library, with a program that tries and is refused.
+decision-matters	open	-	-	5.4: every decision of the step has a committed mutant and a run that breaks a claim, or is printed as internal. Settled by running it on a product of several functions.
+requests-matter	open	-	-	5.4: for each kind of request a committed run that makes it, and a mutant without it that breaks a claim. Shown for the publishing kernel only; settled by the same on a product.
+abstract-world	proved	lean:Model.abstract_world	2ac3b635d5af499e	5.6: an invariant of the smaller world holds of the default one, read through the map between them. The reading is owed: what the invariant says of the default world has to be shown to the owner.
+tied-by-replay	open	-	-	5.5: a claim is tied when the runs agree with a real host. Settled by a harness that runs the built program, and a model with one outcome removed that it must refuse.
+publication-table	proved	lean:Durability.publication_table	98f4e76f733b8a92	5.7: what a power loss leaves after each request, from a start with nothing pending.
+publication-no-data-sync	proved	lean:Durability.publication_without_data_sync	6f8b09bac178e1cf	5.7: without the sync of the data, the destination can be empty or cut.
+publication-one-call	proved	lean:Durability.publish_meets_one_call; lean:Durability.publish_keeps_history; lean:Durability.publish_acknowledged	a0975086a7064ced	5.7: the law of one call. Until the last answer a power loss leaves what it could leave at the start, or the new value; after it, only the new value.
+publication-new-file	proved	lean:Durability.reused_name_breaks	e94baf7a58a10e8f	5.7: why the temporary file has to be a new one. Opened by its name, it can be the very file of the destination.
+publication.wrong	proved	lean:Durability.wrong_publishers_rejected	af9cc11b026e7b02	5.7: the law of one call rejects 5 wrong publishers: does nothing; no sync of the entries; no sync of the data; says done before the last answer; opens the temporary file by name.
+publication.kernel	defined	code:sketch/publish/src/kernel.rs#step	-	5.7: the publishing kernel in Rust.
+publication.promise	defined	lean:Durability.Promise; lean:Durability.publications	6c6746812ec2eb48	5.7: what publication promises, over the history.
+P1	proved	lean:Durability.history_invariant	67eb30eab5553dcf	5.7: what a reader sees was asked for, whole. From every starting directory, with failures, kills and power losses anywhere, if no other program writes the two names.
+P2	proved	lean:Durability.history_invariant	67eb30eab5553dcf	5.7: what is durable was asked for, whole. Under the same conditions.
+P3	proved	lean:Durability.history_invariant	67eb30eab5553dcf	5.7: what is durable, or can be after a power loss, is the last acknowledged value or one asked for since. Under the same conditions.
+P4	proved	lean:Durability.publication_goal; lean:Durability.publication_goal_not_free; lean:Durability.calm_is_an_assumption	72eabf8bdd23039f	5.7: left in peace, a publication ends with the new value durable. Assumes that a request fails only when it must, and that there is room for one more file.
+publication.explored	argued	run:sketch/expected/publish.txt#now: the kernel; run:sketch/expected/publish.txt#now: required shape:; run:sketch/expected/publish.txt#now: rest:; run:sketch/expected/publish.txt#now: goal:	-	5.7: P1 to P4 for the kernel in Rust, over 3 commands and 2 crashes from 7 starting directories: 554,518 configurations.
+publication.mutants	argued	run:sketch/expected/publish.txt#now: opens tmp by name; run:sketch/expected/publish.txt#now: no creation; run:sketch/expected/publish.txt#now: no sync of the data; run:sketch/expected/publish.txt#now: no rename; run:sketch/expected/publish.txt#now: no sync of the entries; run:sketch/expected/publish.txt#now: done before the answer; run:sketch/expected/publish.txt#now: rename before the sync; run:sketch/expected/publish.txt#now: no removal of a leftover; run:sketch/expected/publish.txt#now: does nothing; run:sketch/expected/publish.txt#now: every version	-	5.7: 9 wrong versions of the kernel in Rust, each rejected by the claims named for it and by no other.
+publication.leftover	open	-	-	5.7: a file left by a killed run. The kernel here removes it, which is right only when no other publisher is at work. Settled by a rule that tells the two apart, or by another name for each try and somebody who cleans up.
+default-world	open	-	-	5.8: how far the explorer reaches when other programs may change any entry. Settled by measuring it on that world.

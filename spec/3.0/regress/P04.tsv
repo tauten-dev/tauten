@@ -7,7 +7,7 @@ R04-05	lean	Laws.a2_fails_for_text	breaks	excluded by lean:Laws.a2_cone	eb9ade89
 R04-06	lean	Laws.mut_is_not_pointwise	breaks	excluded by lean:Laws.det_implies_mut	63b9f5f33dde9e0f
 R04-07	lean	Laws.bounded_determination_is_not_unique	breaks	excluded by lean:Laws.g4_full	65b1432e03baa93d
 R04-08	lean	Laws.shape_does_not_determine	breaks	excluded by lean:Laws.g4_repaired	d8a5a22a69b958a1
-R04-09	lean	Model.request_not_forced	breaks	excluded by lean:Laws.effect_forces_request	85af9c00c46259aa
+R04-09	lean	Model.request_not_forced	breaks	excluded by lean:Laws.effect_forces_request	5fd84665561c1d6b
 R04-10	lean	Laws.law_of_law_regress	breaks	excluded by lean:Laws.derivation_terminates	d724ff93908ddbf0
 R04-11	lean	Laws.weak_laws_rejected_by_outcomes	rejected	rejected	809cdf5fdc1aacc2
 R04-12	lean	Laws.lawTwoPoints_needs_determination	rejected	rejected	08abd23a89cde995

@@ -1,0 +1,24 @@
+# request	arguments	answers	asked by	model	what it does
+Read	dir, path	Bytes, Failed(error)	product	open	Sees the pending changes applied to the durable state. Changes nothing.
+List	dir, path	Entries, Failed(error)	product	open	Each entry with its kind: a file, a directory, a symbolic link, or something else. Changes nothing.
+Publish	dir, path, bytes	Done, Failed(error)	product	modelled	The file as a whole. Done by the publishing kernel with the five requests below that are marked modelled. After a failure the destination may hold either value.
+CreateDir	dir, path	Done, Failed(error)	product	open	Two requests: make it, sync the entries. Durable once answered Done, and also when it was there already.
+Append	dir, path, bytes	Done, Failed(error)	product	open	Makes the file if there is none. After a failure any first part of the bytes may be there.
+Remove	dir, path	Done, Failed(error)	product	modelled	The name of a file. Not durable when answered.
+RemoveDir	dir, path	Done, Failed(error)	product	open	An empty directory only. Not durable when answered.
+OpenBelow	slot, dir, path	Done, Failed(error)	product	open	A new root inside one that is open. Roots may lie inside each other or be equal, so the model is one file system for the whole product.
+Print	stream, text	Done, Failed(error)	product	open	To standard output or standard error. After a failure any first part of the text may be out.
+EnterRaw	none	Raw(size), Failed(error)	product	open	The terminal stops editing lines. After a kill that the program cannot catch it stays so.
+LeaveRaw	none	Done, Failed(error)	product	open	Gives the terminal back.
+Draw	text	Done, Failed(error)	product	open	Writes to the terminal. After a failure any first part may be drawn.
+Spawn	program, arguments	Started(child), Failed(error)	product	open	Answered as soon as the program runs. Its end is the event ChildEnded.
+Send	child, signal or kill	Done, Failed(error)	product	open	Sends a signal to a program that was started. That it ends is the event ChildEnded.
+TickEvery	ticks	Done, Failed(error)	product	open	Answered at once. Each tick is an event.
+Now	none	Time, Failed(error)	product	open	A clock that anyone may set, backwards too.
+Random	none	Random(16 bytes), Failed(error)	product	open	Any 16 bytes.
+WriteNew	dir, path, bytes	Done, Exists, Failed(error)	library kernel	modelled	Makes a file that did not exist and writes the bytes into it. Exists: the name is taken, by an entry of any kind, and nothing was changed. Done: the file is a new one. After a failure the file may be there, with any first part of the bytes.
+SyncData	dir, path	Done, Failed(error)	library kernel	modelled	What was written to this file becomes durable. That a failed sync may drop what was pending is open.
+Rename	dir, from, to	Done, Failed(error)	library kernel	modelled	Replaces what the second name held. Not durable when answered.
+SyncEntries	dir, path	Done, Failed(error)	library kernel	modelled	The names in this one directory become durable.
+MakeDir	dir, path	Done, Exists, Failed(error)	library kernel	open	The first request of CreateDir.
+open a root	a place from the plan	Done, NotThere, Failed(error)	library kernel	open	The opening of the directories, programs and terminal that the plan selects, before the first step of the kernel.
