@@ -2,7 +2,7 @@
 //! check that it issued it (`#339`)? Stamps of a `StateCell` are in `library_primitives.rs`.
 
 use tauten::brand::{BrandedVec, with_brand};
-use tauten::cap::WriteDir;
+use tauten::cap::{MonotonicClock, WriteDir};
 use tauten::pool::{Handle, Pool};
 
 /// Every method that takes a handle refuses `foreign`, and nothing changes.
@@ -52,35 +52,6 @@ fn two_foreign_handles_are_refused_as_a_pair() {
 }
 
 #[test]
-fn a_clone_of_a_pool_is_another_pool() {
-    let [(mut pool, first, second), _] = twins();
-    let mut copy = pool.clone();
-    assert_eq!((copy.len(), format!("{copy:?}")), (2, format!("{pool:?}")));
-
-    // Before the copy has issued a handle, and after.
-    assert!(!copy.contains(first) && !copy.contains(second));
-    let of_copy = copy.insert(30);
-    refuses(&mut copy, of_copy, second);
-
-    // The next handle of each is for the same slot and generation, and another value.
-    let of_pool = pool.insert(40);
-    assert_eq!(of_pool.index(), of_copy.index());
-    refuses(&mut pool, first, of_copy);
-    refuses(&mut copy, of_copy, of_pool);
-    assert_eq!(
-        (pool.get(second), pool.get(of_pool)),
-        (Some(&11), Some(&40))
-    );
-}
-
-#[test]
-fn a_pool_overwritten_with_a_clone_refuses_its_earlier_handles() {
-    let [(mut a, _, a2), (b, _, b2)] = twins();
-    a.clone_from(&b);
-    assert!(!a.contains(a2) && !a.contains(b2));
-}
-
-#[test]
 fn each_use_of_a_constant_pool_is_another_pool() {
     const EMPTY: Pool<u32> = Pool::new();
     let (mut first, mut second) = (EMPTY, EMPTY);
@@ -125,7 +96,20 @@ fn vectors_of_one_brand_accept_each_others_ids() {
         let of_a = a.push("a");
         b.push("b");
         assert_eq!(b.get(of_a), &"b");
+        let empty: BrandedVec<&str> = BrandedVec::new(brand);
+        let get = std::panic::AssertUnwindSafe(|| empty.get(of_a));
+        assert!(std::panic::catch_unwind(get).is_err());
     });
+}
+
+/// Not checked: an `Instant` of the standard library carries no clock.
+#[test]
+fn a_clock_accepts_any_instant() {
+    let clock = MonotonicClock::system();
+    let start = std::time::Instant::now();
+    assert!(clock.elapsed_since(start) <= start.elapsed());
+    let later = start + std::time::Duration::from_secs(3600);
+    assert_eq!(clock.elapsed_since(later), std::time::Duration::ZERO);
 }
 
 /// Nothing to check: a staged write holds its own target, and no directory is asked.

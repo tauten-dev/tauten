@@ -47,7 +47,8 @@ in-session via `TautenMachine.Calibrate` (`lean/tauten-machine`).
   * `handle_verify_iff`, `handle_other_pool_refused`: a handle is accepted iff its pool
     identity is the expected one and it is live.
   * `handle_only_issuer`: so only the pool that issued a handle accepts it, **proved
-    under the assumption** that distinct pools have distinct identities
+    under the assumption** that pools which have issued a handle have distinct
+    identities
     ([below](#what-the-library-assumes)).
 * **`tauten-pool-kernel`, stamps** (`V2Proofs/Stamp.lean`, `#273`):
   * `stamp_verify_iff`, `stamp_other_cell_refused`, `stamp_stale_rev_refused`: a
@@ -131,9 +132,10 @@ reference (a `Cell`, a lock or an atomic inside the state) is not noticed.
 
 | Assumption | Tests (`crates/tauten/src/pool.rs`, `crates/tauten/tests/issuers.rs`) |
 |---|---|
-| Distinct pools have distinct identities. They come from a process-wide atomic counter of 64 bits of their own. | `threads_that_make_pools_get_distinct_identities` (16 threads, 320 000 pools), `an_identity_is_64_bits_wide`, `a_clone_of_a_pool_is_another_pool`, `each_use_of_a_constant_pool_is_another_pool`, `a_pool_overwritten_with_a_clone_refuses_its_earlier_handles` |
+| No two pools share an identity other than 0. Each takes one at its first insert, from a process-wide atomic counter of 64 bits of their own. A pool cannot be cloned. | `threads_that_make_pools_get_distinct_identities` (16 threads, 320 000 pools), `an_identity_is_64_bits_wide`, `each_use_of_a_constant_pool_is_another_pool`, the `compile_fail` example in `pool` |
+| No handle has identity 0, which is that of every pool before its first insert. Only `insert` makes a handle. | `a_pool_without_identity_has_issued_no_handle` |
 | A pool keeps its identity from the first handle on, and it moves with the entries. | `a_pool_keeps_its_identity_through_every_change`, `swapped_and_taken_pools_keep_their_handles` |
-| `contains`, `get`, `get_mut`, `remove` and `edit_pair` pass the pool's own identity and slots, and the identity in the handle. | `a_handle_is_refused_by_another_pool`, `two_foreign_handles_are_refused_as_a_pair` |
+| `contains`, `get`, `get_mut`, `remove` and `edit_pair` pass the pool's own identity and slots, and the identity in the handle. | `a_handle_is_refused_by_another_pool`, `two_foreign_handles_are_refused_as_a_pair`, `a_handle_that_differs_in_one_bit_is_another`, `a_removed_entry_is_not_contained` |
 
 The calibration of `stamp_verify` and `handle_verify` in `proofs/Audit.lean`, like that of every claim,
 tries one change only: the body replaced by a panic. It shows that the theorems depend
@@ -149,8 +151,10 @@ Types of `crates/tauten` that hand out something to be given back later
 |---|---|---|---|
 | `pool::Handle` | `Pool::insert` | yes, at run time | `a_handle_is_refused_by_another_pool` |
 | `stamped::Stamped` | `StateCell::stamp` | yes, at run time | `a_stamp_is_refused_by_another_cell_at_the_same_revision` |
-| `brand::Id` | `BrandedVec::push`, `Brand::tag` | **only the `with_brand` scope**, at compile time. Two vectors of one brand, or a vector and its clone, accept each other's ids, and `tag` makes an id from any value | the `compile_fail` example in `brand`, `vectors_of_one_brand_accept_each_others_ids` |
+| `brand::Id` | `BrandedVec::push`, `Brand::tag` | **only the `with_brand` scope**, at compile time. Two vectors of one brand, or a vector and its clone, accept each other's ids, and `tag` makes an id from any value ([#367](https://github.com/tauten-dev/tauten/issues/367)) | the `compile_fail` example in `brand`, `vectors_of_one_brand_accept_each_others_ids` |
 | `cap::StagedWrite` | `WriteDir::stage` | nothing to check: it holds its own target, and no directory is asked at the commit | `a_staged_write_goes_to_the_directory_that_staged_it` |
+
+| `std::time::Instant` | `MonotonicClock::now` | **no**: `elapsed_since` accepts any `Instant`, and gives zero for one in the future. All clocks read the same clock of the system, so an `Instant` of another `MonotonicClock` gives the right duration | `a_clock_accepts_any_instant` |
 
 Everything else in the library is a capability that is used directly (`ReadDir`,
 `WriteDirFd`, `WallClock` and so on), or a plain value with a public constructor or no
@@ -241,7 +245,7 @@ confirm that a test fails ([#303](https://github.com/tauten-dev/tauten/issues/30
 | Cross-component dependency check (`TAU-M002`) | `tauten-v2 check` / `modules` (`tauten_analyzer::modules::analyze_modules`) | `tauten-driver` MIR `calls` + `AdtFacts` field types -> `(from_comp, to_comp, DepRule)` | `dep_allowed_iff` | `tauten-driver/tests/sovel_checks.rs`, `tauten-analyzer/tests/wiring_miswires.rs` |
 | External dependency check (`TAU-M004`, `TAU-M005`) | `tauten-v2 check` (`tauten_analyzer::deps`) | Cargo metadata + MIR crate references -> `(pkg, has_closed_list, allowed, denied)` | `ext_dep_check_spec` | `tauten-driver/tests/v22_guided_adoption.rs` |
 | Unified shrink-only ratchet admission (`TAU-M002`, `TAU-C001..C004`, `TAU-U004`, `TAU-S050`, `TAU-P002`) | `tauten-v2 check` / `{modules,structure,startup,persisted}` | Observed counts + `[*.ratchet_file]` TOML baselines -> `(actual, limit, recorded)` | `ratchet_check_spec`, `ratchet_ok_iff`, `ratchet_admit_iff` | `tauten-analyzer/tests/wiring_miswires.rs` (`ratchet_check_wiring_catches_dead_zero_entries_and_growth`) |
-| Generational `Pool<T>` lifecycle & `edit_pair` | `tauten::pool::Pool::{insert, get, get_mut, remove, edit_pair}` | `Pool.meta: Vec<SlotMeta>` + `Handle.raw: RawHandle`, and the pool identity of each | `alloc_slot_spec`, `free_slot_spec`, `is_live_iff`, `valid_pair_iff`, `handle_verify_iff`, `handle_only_issuer` (distinct identities assumed) | `tauten/tests/issuers.rs`, `tauten/src/pool.rs`, `tauten-pool-kernel` unit tests ([by assumption](#what-the-library-assumes)) |
+| Generational `Pool<T>` lifecycle & `edit_pair` | `tauten::pool::Pool::{insert, get, get_mut, remove, edit_pair}` | `Pool.meta: Vec<SlotMeta>` + `Handle.raw: RawHandle`, and the pool identity of each | `alloc_slot_spec`, `free_slot_spec`, `is_live_iff`, `valid_pair_iff`, `handle_verify_iff`, `handle_only_issuer` (distinct identities other than 0 assumed) | `tauten/tests/issuers.rs`, `tauten/src/pool.rs`, `tauten-pool-kernel` unit tests ([by assumption](#what-the-library-assumes)) |
 | Stamp acceptance | `tauten::stamped::StateCell::commit` | The cell's identity and current revision, and those in the `Stamped` -> four `u64` | `stamp_verify_iff`, `stamp_only_issuer`, `stamp_refused_after_change` (distinct identities assumed) | `tauten/tests/library_primitives.rs`, `tauten/src/stamped.rs` ([by assumption](#what-the-library-assumes)) |
 | State machine driver conformance (`#[derive(Conform)]`) | `tauten::machine::verify_driver_conformance` | `WorldDriver::drain_world_log` (world-owned log, never driver-reported) | Model invariants + world-log equality | `tauten/tests/conform_and_laws.rs` (`HonestDriver` vs `LyingDriver`), `tauten/src/durable.rs` (3 planted faults) |
 

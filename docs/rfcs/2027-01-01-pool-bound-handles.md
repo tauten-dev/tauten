@@ -22,7 +22,7 @@ blocked_on:
 A `Pool` compared the slot and the generation of a handle only, so it accepted handles of
 other pools. A pool now has an identity, a handle records it, and the new proved kernel
 function `handle_verify` accepts a handle only if the identities match and the slot is
-live. No signature changes. This does for pools what
+live. A pool can no longer be cloned. This does for pools what
 [the RFC for cells](2027-01-01-cell-bound-stamps.md) does for stamps.
 
 ## Motivation
@@ -39,12 +39,13 @@ clone accepted handles that the original issued after the clone, for another val
   - `handle_verify_iff`: `true` iff the pools are equal and the slot is occupied at the
     generation of the handle.
   - `handle_other_pool_refused`: different pools give `false`, for any slots and handle.
-  - `handle_only_issuer`: for any assignment of identities to pools in which distinct
-    pools have distinct identities, a handle is accepted exactly by the pool that issued
-    it, while the slot is occupied at its generation.
+  - `handle_only_issuer`: for any assignment of identities to pools in which no two pools
+    share an identity other than 0, a handle whose issuer's identity is not 0 is accepted
+    exactly by that issuer, while the slot is occupied at its generation.
 - **Calibration:** one claim in `proofs/Audit.lean` with all three theorems.
 - **Assumed, not proved.** `Pool` is not extracted, so these are assumptions:
-  1. Distinct pools have distinct identities (the hypothesis `distinct`).
+  1. No two pools share an identity other than 0 (the hypothesis `distinct`), and a pool
+     that has issued a handle does not have 0 (the hypothesis `issued`).
   2. A pool keeps its identity from its first handle on.
   3. Every method passes the pool's own identity and slots, and the identity in the
      handle.
@@ -58,7 +59,7 @@ clone accepted handles that the original issued after the clone, for another val
 | Same pool, entry still there, also after a move, `mem::swap` or `mem::take` | accepted |
 | Same pool, entry removed | refused, as before |
 | Another pool | refused (before: accepted if the slot and generation were live there) |
-| A clone of the pool, and the pool for handles of its clone | refused, also for handles issued before the clone |
+| `pool.clone()` | compile error: `Pool` is not `Clone` ([question 1](#unresolved-questions)) |
 | Two uses of one `const` pool | two pools |
 
 A refused handle gives `None` or `false`, as a stale one does. An existing project notices
@@ -67,15 +68,16 @@ the `Debug` output ends in `..`. Handles of different pools can still have the s
 `index()` and `generation()`.
 
 The adopters that were read use `Pool` in two places, one of them a test. Neither clones a
-pool.
+pool or a structure that holds one.
 
 ## Design
 
 **Identity at the first insert.** `new` is a `const fn`, which cannot read a counter, and a
 `const` pool must become another pool at each use. So a pool starts with 0 and takes the
 next value of a process-wide counter when it issues its first handle. `insert` has
-`&mut self`, so the field is a plain `u64`, where a cell needs an atomic. A pool
-without an identity has issued no handle and accepts none.
+`&mut self`, so the field is a plain `u64`, where a cell needs an atomic. So all pools
+before their first insert share 0. They have issued no handle and accept none, and no handle
+has 0.
 
 **One way in.** Each method gets the slot of a handle from one private function, which calls
 `handle_verify`.
@@ -86,7 +88,7 @@ handle is meant to survive changes of other entries, and the generation covers i
 ## Compatibility and reversibility
 
 Identities are never written out, so there is no format. Reverting restores the defect and
-nothing else.
+`Clone`, and nothing else.
 
 ## Alternatives
 
@@ -107,20 +109,28 @@ kernel's unit test.
 
 The counter would repeat after 2^64 pools. Other types that hand something out are listed in
 `proofs/TRUST.md` ("Who checks the issuer"). One of them, `brand::Id`, is bound to a scope
-and not to a container.
+and not to a container ([#367](https://github.com/tauten-dev/tauten/issues/367)).
 
 ## Rollout
 
-One change to `tauten` and `tauten-pool-kernel`, in the next release.
+One change to `tauten` and `tauten-pool-kernel`, in the next release, which is a major version
+([#349](https://github.com/tauten-dev/tauten/issues/349)).
 
 ## Unresolved questions
 
-1. **Owner question: does a clone refuse handles that were issued before it?**
-   *Recommendation (not a decision; the owner decides):* yes. It is the rule that the owner
-   accepted for cells on 1 January 2027, and the acceptance text of #339.
-   *Strongest point against:* a structure that holds a pool and handles into it can no
-   longer be cloned usefully, for example for an undo history. "Identity per entry" would
-   allow it, and is sound.
+1. **Owner question: can a pool be cloned?** The first version of this change kept `Clone`
+   and made the clone another pool, as for cells. But the entries in such a clone are
+   lost: it counts them in `len()`, refuses every handle that existed, and has no iterator,
+   so no code can read or remove them.
+   *Recommendation (not a decision; the owner decides):* no, and that is what is
+   implemented. A program that needs a copy gets a compile error and not a pool that
+   answers `None` to everything. Adding `Clone` later breaks nobody.
+   *Strongest point against:* a state that holds a pool and derives `Clone`, for example for
+   an undo history, no longer compiles, and has to be rebuilt by hand.
+   The other ways: a method that returns the clone together with a map from old handles to
+   new ones, which is sound, but the caller has to find and replace each stored handle; or
+   "identity per entry" above, which is sound and needs no replacing, at 8 bytes per slot
+   and a change to the proved slot functions.
 2. **Owner question: should the library tell a foreign handle from a stale one?**
    *Recommendation (not a decision; the owner decides):* not in 2.x. All methods return
    `Option` or `bool`, and a new error type would break every caller.

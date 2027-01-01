@@ -16,12 +16,30 @@
 //!
 //! A handle is accepted only by the pool that issued it. A pool is the value, wherever
 //! it is moved: [`std::mem::swap`] and [`std::mem::take`] move its identity along with
-//! its entries. A clone is another pool: each refuses the handles of the other, including
-//! handles issued before the clone. For the same reason, every use of a `const` pool is
-//! another pool.
+//! its entries. Every use of a `const` pool is another pool.
 //!
-//! A pool takes its identity from a process-wide counter when it issues its first handle,
-//! and keeps it. The counter would have to pass `u64::MAX` to repeat one.
+//! A pool takes its identity from a process-wide counter at its first insert, and keeps it.
+//! Before, it has issued no handle, and its identity is 0, which no handle has. The
+//! counter would have to pass `u64::MAX` to repeat an identity.
+//!
+//! A pool cannot be cloned. The clone would be another pool, so it would refuse every handle
+//! to the entries copied into it, and nothing else reaches an entry. To copy a pool, insert
+//! clones of its values into a new one, and keep the new handles:
+//!
+//! ```
+//! use tauten::pool::Pool;
+//! let mut pool = Pool::new();
+//! let handles = [pool.insert("a"), pool.insert("b")];
+//!
+//! let mut copy = Pool::new();
+//! let copied = handles.map(|h| copy.insert(pool.get(h).unwrap().clone()));
+//! assert_eq!(copy.get(copied[1]), Some(&"b"));
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn needs_clone<T: Clone>(_: T) {}
+//! needs_clone(tauten::pool::Pool::<u32>::new());
+//! ```
 
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -79,11 +97,10 @@ impl<T> Handle<T> {
 /// Identities of pools. 0 is never given out: it stands for "none".
 static NEXT_POOL: AtomicU64 = AtomicU64::new(1);
 
-/// Safe generational arena backed by Lean-proved `tauten-pool-kernel`. A clone is another
-/// pool: it refuses handles of the original, and the original refuses its handles (see the
-/// [module documentation](self)).
+/// Safe generational arena backed by Lean-proved `tauten-pool-kernel`. It accepts only
+/// handles that it issued, and cannot be cloned (see the [module documentation](self)).
 pub struct Pool<T> {
-    /// 0 until the pool issues its first handle.
+    /// 0 until the first insert.
     id: u64,
     meta: Vec<SlotMeta>,
     values: Vec<Option<T>>,
@@ -98,17 +115,6 @@ impl<T: std::fmt::Debug> std::fmt::Debug for Pool<T> {
             .field("values", &self.values)
             .field("len", &self.len)
             .finish_non_exhaustive()
-    }
-}
-
-impl<T: Clone> Clone for Pool<T> {
-    fn clone(&self) -> Self {
-        Self {
-            id: 0,
-            meta: self.meta.clone(),
-            values: self.values.clone(),
-            len: self.len,
-        }
     }
 }
 
@@ -280,6 +286,56 @@ mod tests {
             THREADS * POOLS,
             "two pools with one identity"
         );
+    }
+
+    /// The hypothesis `issued` of `handle_only_issuer`: 0 is shared by every pool before its
+    /// first insert, and no handle has it. Only `insert` makes a handle.
+    #[test]
+    fn a_pool_without_identity_has_issued_no_handle() {
+        const CONST: Pool<u8> = Pool::new();
+        let mut used = Pool::new();
+        used.insert(1);
+        let _ = std::mem::take(&mut used);
+        for mut pool in [Pool::new(), Pool::default(), CONST, used] {
+            assert_eq!((pool.id, pool.len(), pool.meta.len()), (0, 0, 0));
+            let handle = pool.insert(2);
+            assert_ne!(handle.pool, 0);
+            assert_eq!(handle.pool, pool.id);
+            // Emptied, it is still the same pool.
+            pool.remove(handle);
+            assert_eq!(pool.insert(3).pool, handle.pool);
+        }
+    }
+
+    /// No part of the identity, the slot or the generation is left out of a comparison.
+    #[test]
+    fn a_handle_that_differs_in_one_bit_is_another() {
+        let mut pool = Pool::new();
+        let handle = pool.insert(1);
+        let refused = |other: Handle<i32>| {
+            assert!(other != handle, "{other:?}");
+            assert!(!pool.contains(other), "{other:?}");
+            assert_eq!(pool.get(other), None, "{other:?}");
+        };
+        for bit in 0..64 {
+            let (mut id, mut slot, mut generation) = (handle, handle, handle);
+            id.pool ^= 1 << bit;
+            slot.raw.index ^= 1 << bit;
+            generation.raw.generation ^= 1 << bit;
+            [id, slot, generation].map(refused);
+        }
+        assert!(pool.contains(handle));
+    }
+
+    #[test]
+    fn a_removed_entry_is_not_contained() {
+        let mut pool = Pool::new();
+        let (first, second) = (pool.insert(1), pool.insert(2));
+        pool.remove(first);
+        assert!(!pool.contains(first) && pool.contains(second));
+        let third = pool.insert(3);
+        assert!(!pool.contains(first) && pool.contains(third));
+        assert!(first != third, "one slot, two generations");
     }
 
     /// Identities use all 64 bits. Moving the counter on is harmless to the other

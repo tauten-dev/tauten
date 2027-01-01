@@ -9,11 +9,12 @@ a handle goes:
 * `handle_verify_iff`: `true` iff the pools are equal and the slot is occupied at the
   generation of the handle.
 * `handle_other_pool_refused`: another pool's handle is refused, whatever the slots are.
-* `handle_only_issuer`: among pools with distinct identities, a handle is accepted
-  exactly by the pool that issued it, while the slot is occupied at its generation.
+* `handle_only_issuer`: a handle is accepted exactly by the pool that issued it, while the
+  slot is occupied at its generation, if no two pools share an identity other than 0 and
+  the issuer's is not 0. Every pool has 0 before its first insert.
 
-In the last one, identities are an input and distinctness is a hypothesis. What `Pool` does
-to meet it is not extracted (`proofs/TRUST.md`).
+In the last one, identities are an input and both conditions are hypotheses. What `Pool` does
+to meet them is not extracted (`proofs/TRUST.md`).
 -/
 
 open Aeneas Aeneas.Std Result
@@ -38,8 +39,8 @@ theorem handle_other_pool_refused (slots : Slice SlotMeta) (pool handle_pool : S
   simp [handle_verify, h]
 
 theorem handle_only_issuer {Pool : Type} (identity : Pool → Std.U64)
-    (distinct : ∀ a b, identity a = identity b → a = b)
-    (issuer target : Pool) (slots : Slice SlotMeta) (handle : RawHandle) :
+    (distinct : ∀ a b, identity a = identity b → identity a ≠ 0#u64 → a = b)
+    (issuer target : Pool) (issued : identity issuer ≠ 0#u64) (slots : Slice SlotMeta) (handle : RawHandle) :
     handle_verify slots (identity target) (identity issuer) handle ⦃ r =>
       r = true ↔ target = issuer ∧
         ∃ m, slots.val[handle.index.val]? = some m ∧
@@ -49,7 +50,7 @@ theorem handle_only_issuer {Pool : Type} (identity : Pool → Std.U64)
   rw [hr]
   constructor
   · rintro ⟨h, live⟩
-    exact ⟨distinct _ _ h, live⟩
+    exact ⟨distinct _ _ h (h ▸ issued), live⟩
   · rintro ⟨rfl, live⟩
     exact ⟨rfl, live⟩
 

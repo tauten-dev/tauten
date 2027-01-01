@@ -247,9 +247,9 @@ the version that introduced them.
 | `tauten::machine::replay` | `tauten::machine::{Machine, WorldDriver}` + `#[derive(tauten::Conform)]` (world keeps the command log). |
 | `ManualClock::advance(&mut self)` | `tauten::durable::SharedManualClock::advance(&self, delta)` (interior-mutable). |
 
-A `tauten::pool::Pool` accepts only handles that it issued itself. A clone is another pool,
-so do not keep handles across a `clone()` of the pool: insert the entries into a new pool,
-and keep the handles that it returns. Ids of `tauten::brand` belong to a `with_brand` scope
+A `tauten::pool::Pool` accepts only handles that it issued itself, and cannot be cloned. To
+copy one, insert clones of its values into a new pool, and keep the handles that it
+returns. Ids of `tauten::brand` belong to a `with_brand` scope
 and not to one container; use one brand for each container.
 
 ## 5. Migrating Lean 4 proofs (`proofs/`)
