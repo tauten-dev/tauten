@@ -546,7 +546,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 2 Effects and the fragment | 4 | 56 | 0 | 0 |
 | 3 Constructs: invariants by construction | 0 | 80 | 16 | 2 |
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
-| 5 World as code | 14 | 4 | 11 | 35 |
+| 5 World as code | 17 | 4 | 11 | 35 |
 | 6 The verdict algebra | 78 | 0 | 4 | 5 |
 | 7 The ratchet | 27 | 0 | 0 | 9 |
 | 8 Derive and compare | 6 | 0 | 0 | 1 |
@@ -596,6 +596,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.after_power` | Quot.sound, propext | - |
 | `Durability.after_unlink` | Quot.sound, propext | - |
 | `Durability.all_kept` | Classical.choice, Quot.sound, propext | power-rule |
+| `Durability.always_failing_publisher_accepted` | Classical.choice, Quot.sound, propext | - |
 | `Durability.apps_append` | Quot.sound, propext | - |
 | `Durability.apps_bytes` | Quot.sound, propext | - |
 | `Durability.apps_names` | Quot.sound, propext | - |
@@ -612,6 +613,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.going_kernel` | Classical.choice, Quot.sound, propext | - |
 | `Durability.going_step` | Classical.choice, Quot.sound, propext | - |
 | `Durability.history_invariant` | Classical.choice, Quot.sound, propext | P1, P2, P3 |
+| `Durability.history_invariant_ending` | Classical.choice, Quot.sound, propext | - |
+| `Durability.idle_publisher_meets_one_call` | propext | - |
 | `Durability.kept_old` | Quot.sound, propext | - |
 | `Durability.losses_append` | Quot.sound, propext | - |
 | `Durability.losses_iff` | Classical.choice, Quot.sound, propext | - |
@@ -624,6 +627,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.power_rule` | Classical.choice, Quot.sound, propext | power-rule |
 | `Durability.promise_is_not_a_state_predicate` | propext | - |
 | `Durability.publication_goal` | Classical.choice, Quot.sound, propext | P4 |
+| `Durability.publication_goal_ending` | Classical.choice, Quot.sound, propext | - |
 | `Durability.publication_goal_not_free` | propext | P4 |
 | `Durability.publication_table` | propext | publication-table |
 | `Durability.publication_without_data_sync` | Quot.sound, propext | publication-no-data-sync |
@@ -900,6 +904,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.blocked_reachable` | propext | - |
 | `Model.blocked_until_power` | propext | - |
 | `Model.carried_is_finished` | Quot.sound, propext | carried.finished |
+| `Model.clock_that_nobody_asked_for` | Classical.choice, Quot.sound, propext | - |
 | `Model.empty_start_is_vacuous` | none | - |
 | `Model.empty_start_rejected` | none | assumption-not-empty |
 | `Model.endsIn_mono` | none | - |

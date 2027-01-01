@@ -714,6 +714,20 @@ theorem trying_again_is_carried : Carried whenRunning (patient true) shared jobs
   split at hk <;> (try split at hk) <;> cases hk
   simp [jobs, Unfinished]
 
+/-- **Control: progress on a clock that nobody asked for.** The kernel that tries again meets every claim above
+while its waits name the event `quit` only: one wait is reached with the command owed, all the progress of that
+command rests on the tick, and no event is both awaited and expected for it. -/
+theorem clock_that_nobody_asked_for :
+    let awaits := fun (_ : Ps) (x : Ev) => x = .quit
+    let For := fun (s : Ps) (_ : Unit) (x : Ev) => s = .gaveUp ∧ x = .tick
+    WaitingClaims whenRunning (patient true) shared patientGoal (fun c => patientBound c + 7) awaits
+      (fun x => x = .quit) (fun x => x = .tick) .quit ∧
+    Carried whenRunning (patient true) shared jobs Unfinished (· = .quit) For (fun _ _ _ => 0) ∧
+    (∃ c h, ReachH whenRunning (patient true) shared jobs (c, h) ∧ Waiting c ∧ Unfinished h ()) ∧
+    ¬ ∃ s g x, awaits s x ∧ For s g x :=
+  ⟨giving_up_meets_the_other_claims true, trying_again_is_carried,
+    ⟨_, _, gives_up_reached true, ⟨rfl, rfl⟩, by simp [Unfinished]⟩, fun ⟨_, _, _, h, _, h'⟩ => by rw [h] at h'; cases h'⟩
+
 /-! ### An obligation that is handed back for ever -/
 
 /-- Takes on an obligation with its command. At every tick it makes a request about it, and holds it as before. -/

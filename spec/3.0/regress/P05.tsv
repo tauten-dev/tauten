@@ -4,7 +4,7 @@ R05-02	lean	Model.empty_start_is_vacuous	breaks	excluded by lean:Model.empty_sta
 R05-03	lean	Model.wait_has_no_progress	breaks	excluded by lean:Model.waiter_is_reactive	93beb9f32031f2fd
 R05-04	lean	Model.abstract_world_needs_reading	breaks	excluded by lean:Model.abstract_world	313af373f79763b6
 R05-05	lean	Durability.second_publish_recovers_A	breaks	excluded by lean:Durability.publish_keeps_history	f77df8520420b309
-R05-06	lean	Durability.promise_is_not_a_state_predicate	breaks	excluded by lean:Durability.history_invariant	6b804ff74fe2c8bb
+R05-06	lean	Durability.promise_is_not_a_state_predicate	breaks	excluded by lean:Durability.history_invariant	7edb853baaecf2ca
 R05-07	lean	Durability.wrong_publishers_meet_page_claim	breaks	excluded by lean:Durability.wrong_publishers_rejected	db4fde1a228b5982
 R05-08	lean	Durability.wrong_publishers_rejected	rejected	rejected	af9cc11b026e7b02
 R05-09	attack	i-generic-fn	BREAKS	not-BREAKS	-
@@ -46,7 +46,7 @@ R05-44	sketch	I-08	stuck	decided	-
 R05-45	sketch	X-04	stuck	decided	-
 R05-46	lean	Durability.narrowed_power_hides_the_fault	breaks	excluded by lean:Model.assumption_is_not_empty	ca829acba060d852
 R05-47	lean	Model.giving_up_meets_the_other_claims	breaks	excluded by lean:Model.giving_up_rejected	23d58d488683e2e9
-R05-48	lean	Durability.reused_name_breaks	breaks	excluded by lean:Durability.history_invariant; run:sketch/expected/publish.txt#now: start, a rename of dst to tmp is pending:	a1518db661704761
+R05-48	lean	Durability.reused_name_breaks	breaks	excluded by lean:Durability.history_invariant; run:sketch/expected/publish.txt#now: start, a rename of dst to tmp is pending:	cda2594945396740
 R05-49	lean	Model.handing_back_rejected	rejected	rejected	c42f47c3e51debb5
 R05-50	lean	Model.giving_up_rejected	rejected	rejected	9003048dfaab733c
 R05-51	run	sketch/expected/publish.txt#now: opens tmp by name	P1 RED at 1+0 P2 RED at 1+1 P3 RED at 1+0 P4 holds configurations 14047, worlds 776	kept	-
@@ -62,4 +62,7 @@ R05-60	run	sketch/expected/publish.txt#now: start, another rename onto dst is pe
 R05-61	run	sketch/expected/publish.txt#now: start, a rename of dst to tmp is pending:	opened by name P1 RED, P2 RED, P3 RED; created exclusively P1 holds, P2 holds, P3 holds	kept	-
 R05-62	run	sketch/expected/publish.txt#now: start, tmp and dst are one file:	opened by name P1 RED, P2 RED, P3 RED; created exclusively P1 holds, P2 holds, P3 holds	kept	-
 R05-63	run	sketch/expected/publish.txt#now: without the assumption "no other writer":	P1 RED	kept	-
-R05-64	lean	Durability.failure_may_have_published	breaks	excluded by lean:Durability.history_invariant	e79058abeb604b32
+R05-64	lean	Durability.failure_may_have_published	breaks	excluded by lean:Durability.history_invariant	b56f1afc2894ac56
+R05-65	lean	Model.clock_that_nobody_asked_for	breaks	excluded	2b0ad6811093fbfb
+R05-66	lean	Durability.always_failing_publisher_accepted	breaks	excluded	30b502e2cdba5744
+R05-67	lean	Durability.idle_publisher_meets_one_call	breaks	excluded	fa25c910efdfb519
