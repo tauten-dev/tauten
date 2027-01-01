@@ -5,6 +5,17 @@
 > 1 January 2027): 14 counterexamples, all replayed; its review proposed eleven changes. Steps 4
 > to 6 have not been run. Only the owner accepts a change to this document. A rule marked
 > "proposed, not yet decided by the owner" is not part of what was accepted.
+>
+> **Changes accepted by the owner on 2027-01-01** ([#358](https://github.com/tauten-dev/tauten/issues/358),
+> question 0), in the words of the list the owner was shown:
+>
+> - "Limits" as a kind of objective: things the design can't give, found by showing two situations
+>   the tool can't tell apart (section 4).
+> - A rule for admitting any new formal tool (section 8).
+> - Sharper wording for the closure objective (section 3).
+> - An evidence word for results argued over hand-listed worlds ([the flow](flow.md#words-for-evidence)).
+>
+> The owner's words: "I accept all, thanks".
 
 World-first modeling means writing down a project's world before designing its features:
 what exists, who can change it, what the tool can do to it, and what must always be true.
@@ -115,22 +126,18 @@ fill, and it is not a closed list. Each entry gives:
 
 ### Closure
 
-- **Statement:** what one verb emits, the verbs meant to consume it accept.
-  *Proposed, not yet decided by the owner* ([#358](https://github.com/tauten-dev/tauten/issues/358)):
-  add "and the composition has the effect stated for it".
+- **Statement:** what one verb emits, the verbs meant to consume it accept, and the composition
+  has the effect stated for it.
 - **Ingredient:** verbs that consume the output of other verbs.
 - **Parameter:** which compositions (verbs used one after another) are intended.
 - **Form:** every output of the producer is in the accepted input of the consumer. Between
   shipped verbs: run the real pipeline for each intended pairing. For a space of combinations
   too large to run (which views may stand in which cells): a small model lists the pairs, and
-  each refused pair is replayed on the tool.
-  *Proposed, not yet decided by the owner* ([#358](https://github.com/tauten-dev/tauten/issues/358)):
-  assert what arrived at the far end (the editor's arguments, the process, the index), never the
-  exit status alone; include cancel and empty selection; run each composition again in the world it
-  leaves.
-- **Trap:** "every output feeds every consumer" is too strong. State the intended pairings.
-  *Proposed, not yet decided by the owner* ([#358](https://github.com/tauten-dev/tauten/issues/358)):
-  every step exiting 0 is not acceptance.
+  each refused pair is replayed on the tool. Assert what arrived at the far end (the editor's
+  arguments, the process, the index), never the exit status alone; include cancel and empty
+  selection; run each composition again in the world it leaves.
+- **Trap:** "every output feeds every consumer" is too strong. State the intended pairings. Every
+  step exiting 0 is not acceptance.
 
 ### Idempotence and determinism
 
@@ -188,7 +195,7 @@ checked. The "Search for" column is a reading pointer, not something to cite as 
 | --- | --- | --- | --- |
 | **Invariant with the attacker's moves written out.** An invariant is a property that holds after every step. The attacker's steps are in the model, and each has a witness run showing the attempt reaches the guard. | Safety | Dolev-Yao attacker | Alloy or TLA+; proof for kernel code |
 | **Two-world property.** A statement that compares two worlds or two runs with each other, not about one alone. | Faithfulness, determinism, confidentiality (secrets do not show in outputs) | hyperproperties | A small static Alloy file (no steps); property tests that build both worlds |
-| **Limit.** *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))* Two situations that look the same to the tool and that the statement needs treated differently; or a move of an outside actor that no verb can answer. It states something the design does *not* give. | Deciding whether an objective, or an option in a decision row, can be met by any tool; naming the evidence or the authority that is missing | indistinguishability; safety games | The pair or the move in prose first. Where the situations are too many to list: a small static Alloy file in which each world is a set of events and a `run Limit_<name>` finds the pair. Never a file in which the author lists the worlds and then shows that they look alike |
+| **Limit.** Two situations that look the same to the tool and that the statement needs treated differently; or a move of an outside actor that no verb can answer. It states something the design does *not* give. | Deciding whether an objective, or an option in a decision row, can be met by any tool; naming the evidence or the authority that is missing | indistinguishability; safety games | The pair or the move in prose first. Where the situations are too many to list: a small static Alloy file in which each world is a set of events and a `run Limit_<name>` finds the pair. Never a file in which the author lists the worlds and then shows that they look alike |
 | **One-way measure.** A quantity that every verb moves in one direction only, such as a ratchet that only tightens or a trust rank that only drops. | Safety | order theory | Alloy; proof for kernel code |
 | **Enabled and decreasing.** In every non-clean state, apart from the refusals meant to be permanent, a recovery verb is enabled and strictly reduces a finite measure. | Controllability | termination arguments; control theory | Alloy |
 | **Round trip.** Doing then undoing restores the stated aspects; reading back what was written returns it; a preview reports what the action then does. | Two candidate objectives, not yet on the menu: "exact undo" and "preview agrees with action" | bidirectional transformations, lens laws | Property tests on the shipped binary |
@@ -201,7 +208,7 @@ checked. The "Search for" column is a reading pointer, not something to cite as 
 Some of the referee's own defects were of the recognizer kind: its splitter disagreed with
 Alloy's parser.
 
-Three rules apply to this table:
+Four rules apply to this table:
 
 - A shape appears in a project's charter only as a concrete statement about that project's
   entities and verbs. Naming the field it comes from is not evidence and adds nothing to a
@@ -210,9 +217,6 @@ Three rules apply to this table:
   form and it caught a real defect.
 - The fields themselves are not formalized. No library of lattices or algebras is built in
   Alloy or elsewhere; only a project's own statements are checked.
-
-*Proposed, not yet decided by the owner* ([#358](https://github.com/tauten-dev/tauten/issues/358)): a fourth rule.
-
 - A limit is a result about the worlds its author admitted and about nothing else. It is reported
   with the choices that carry it (which events exist, which comes first), and the reviewer changes
   one of them and reports what becomes of the result.
@@ -290,9 +294,7 @@ The words "shipped", "proved" and "verified" are not used about unbuilt or bound
 | Whether code conforms to the model | Tests generated from the model's counterexamples, and property tests against a small reference model |
 | Whether to build something | A decision record by the owner |
 
-*Proposed, not yet decided by the owner* ([#358](https://github.com/tauten-dev/tauten/issues/358)):
-a rule for admitting a tool. A tool joins this table, and the toolchain image, only when all of these
-hold:
+A tool joins this table, and the toolchain image, only when all of these hold:
 
 1. A signed objective, or an open decision row, has a question that the tools above were run on and
    could not answer. The run is linked.
@@ -304,8 +306,8 @@ hold:
    tool where one exists.
 5. What it adds to the things trusted is written in the project's trust page.
 
-Under the same proposal, one tool is on trial at a time. A trial that ends without 1 to 4 is recorded
-in the issue of parked ideas, with the event that would reopen it.
+One tool is on trial at a time. A trial that ends without 1 to 4 is recorded in the issue of parked
+ideas, with the event that would reopen it.
 
 ## 9. Who writes and who checks
 

@@ -24,7 +24,7 @@ means differs at each. The [words for evidence](#words-for-evidence) keep them a
 | 1 | Decision brief | Record, in the owner's words, why this is worth building and what would cancel it | there is an idea for a project, a tool, or a change that adds or removes a verb or an entity and serves no task already in the brief | `decision-brief.md`, at most 400 words (plus 200 on what exists already) | the whole brief | the file is committed with the owner's dated line, and its tasks are numbered |
 | 2 | World charter | Fix what the world is and which few properties matter, with the choice that makes each precise | the brief is signed. Shipped code: the inventory is committed first | `world-inventory.md` (not signed) and `world-charter.md`, at most 1,500 words | each decision in the charter's decision table | every decision asked now has the owner's own answer in the acceptance record |
 | 3 | Objective checks | Try to break one signed objective and hand over the counterexamples | the objective's parameter is signed | one small model or test per objective, and a check report of at most 60 lines | nothing, unless a result asks for a charter change (then step 6) | the report exists with its raw outputs, every counterexample has a replay status, and every reproduced one an issue |
-| 4 | RFCs for the verbs | Propose a new or changed verb with the evidence that it is needed and breaks no signed objective | a brief task or a counterexample needs a verb or a guard | the project's RFC with four added sections, and a fifth, Limits *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))* | the RFC, which is also the signature on its world delta | the owner's acceptance is recorded by the owner's word, and the charter's log has the entry |
+| 4 | RFCs for the verbs | Propose a new or changed verb with the evidence that it is needed and breaks no signed objective | a brief task or a counterexample needs a verb or a guard | the project's RFC with five added sections | the RFC, which is also the signature on its world delta | the owner's acceptance is recorded by the owner's word, and the charter's log has the entry |
 | 5 | Build under tauten | Implement accepted verbs so that decisions are pure, proved where the kernel is extracted, and every step 3 counterexample is a test on the binary | the RFC is accepted | code, tests, proofs; the counterexample ledger in the check report | nothing, unless a budget or a claim is weakened | each counterexample's test was seen to fail before the change and pass after; the gates pass |
 | 6 | Loop back | Keep the charter true when evidence contradicts it | a check or a shipped verb contradicts the charter; a deferred choice comes due | an amendment, at most 20 lines | the amendment | the owner's answer is in the charter's log, or the proposal is closed as declined |
 
@@ -52,8 +52,7 @@ means differs at each. The [words for evidence](#words-for-evidence) keep them a
 8. Remove a shipped feature, schedule its removal, or close an issue as not planned.
 9. Run Alloy other than through `alloy-capped`, with output on disk, at most two processes.
 10. Use "proved", "verified" or "shipped" about something unbuilt or bounded.
-11. *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))*
-    Present a model, a proof or a solver's output to the owner as the thing to accept. The owner
+11. Present a model, a proof or a solver's output to the owner as the thing to accept. The owner
     is shown the situation in the charter's words, and what each answer costs.
 
 ## Questions to the owner
@@ -114,7 +113,7 @@ and **how many cases** (one; many generated; all up to a size; all).
 |---|---|---|---|
 | none | — | — | any statement with nothing behind it |
 | argued | — | — | prose reasoning |
-| argued, checked for the worlds listed *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))* | a list of worlds its author wrote | all listed | 2, 3 (a limit; a Lean or Alloy file over hand-written worlds) |
+| argued, checked for the worlds listed | a list of worlds its author wrote | all listed | 2, 3 (a limit; a Lean or Alloy file over hand-written worlds) |
 | example test | the code | one fixed case | 5 |
 | model-checked to size N | a model | all, up to N | 3 |
 | replayed | the code | one case, found by the model | 3, 5 |
@@ -133,8 +132,7 @@ Rules:
 4. "Verified", "complete", "closed" and "sound" are not used about a project without the
    parameter, the bound and the words above.
 5. A count of passing checks is never evidence. A counterexample is.
-6. *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))*
-   A result over worlds the author listed shows that the argument has no slip. It does not show
+6. A result over worlds the author listed shows that the argument has no slip. It does not show
    that those are the worlds: that is the claim, and it is what the reviewer examines. The number
    of checkers, kernels or theorems is never given as its strength.
 
