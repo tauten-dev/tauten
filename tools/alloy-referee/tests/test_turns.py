@@ -216,7 +216,7 @@ def test_turns(out, stub, slice_):
     env = {"ALLOY_SLICE": slice_, "LOG": log}
     capped("--limits", ALLOY_SLICE=slice_, ALLOY_MEM_MAX="512M", ALLOY_RUNS_MAX="2")
     ps = []
-    for i in range(7):  # the first ends when a later one would be the next to look, were there no order
+    for i in range(7):
         ps.append(start(stub, "work", str(i), "1.5", **env))
         time.sleep(0.15)
     expect("turns", "a version does not wait", capped("version", ALLOY_BIN=stub, ALLOY_SLICE=slice_, ALLOY_CAPPED_WAIT="0")[:2],
@@ -231,12 +231,29 @@ def test_turns(out, stub, slice_):
         running += step
         most = max(most, running)
     expect("turns", "at most two at once", most, 2)
-    expect("turns", "in the order of arrival", started(log), list("0123456"))
     expect("turns", "the wait is printed", ["waiting for a turn" in se and "has its turn after" in se for _, _, se in res],
            [False] * 2 + [True] * 5)
 
-    # a caller that gives up, one that is killed while it waits, one that is killed while it runs
+    # order of arrival. One turn, so that the order in the log is that of the turns, and each caller starts when the
+    # one before has its ticket. The first ends when a later one would be the next to look, were there no order.
     capped("--limits", ALLOY_SLICE=slice_, ALLOY_RUNS_MAX="1")
+    os.remove(log)
+
+    def tickets():
+        with open(os.path.join(RUN, slice_ + ".slice", "tickets")) as f:
+            return int(f.read() or 0)
+
+    ps = [start(stub, "work", "0", "2.5", **env)]
+    until(lambda: started(log))
+    for i in range(1, 7):
+        drawn = tickets()
+        ps.append(start(stub, "work", str(i), "0.1", **env))
+        until(lambda: tickets() > drawn)
+        time.sleep(0.15)
+    expect("turns", "all of them ran", [finish(p)[0] for p in ps], [0] * 7)
+    expect("turns", "in the order of arrival", started(log), list("0123456"))
+
+    # a caller that gives up, one that is killed while it waits, one that is killed while it runs
     os.remove(log)
     holder = start(stub, "work", "holder", "50", **env)
     until(lambda: started(log))
