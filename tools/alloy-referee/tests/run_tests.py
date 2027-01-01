@@ -76,10 +76,10 @@ def test_splitter():
     expect("splitter", "context", by["fact@L8#18"]["context"], ["implies", "all"])
     expect("splitter", "commands", [(c["kind"], c["id"]) for c in m.cmds], [("check", "AlsoNot"), ("run", "run@L43")])
     # every mutant keeps the line count, and the command-free body keeps every offset
-    body = m.body0()
+    body, inv = m.body0(), m.inventory()
     expect("splitter", "body length", len(body), len(m.text))
     for c in m.clauses:
-        mut = m.mutate(body, [(c["a"], c["b"], referee.TRUE)])
+        mut = inv.mutate(body, [(c["a"], c["b"], referee.TRUE)])
         expect("splitter", f"line count after deleting {c['id']}", mut.count("\n"), m.text.count("\n"))
     for bad in ("sig A { ", "fact { some A ) }", "sig A {}\ncheck Missing for 3"):
         try:
@@ -288,13 +288,14 @@ class Canned:
 def judge(text, out, special, allow=()):
     """(exit code or ToolError text, report, runner) of the whole analysis on canned results."""
     path, runner = os.path.join(out, "allow.json"), Canned(special)
+    plain = referee.Inventory.loads(referee.Model(text).inventory().dumps())  # only data reaches the referee
     with open(path, "w") as f:
         json.dump(list(allow), f)
     args = argparse.Namespace(jobs=1, out=out, only_assert=None, only_clause=None, skip_core=False, skip_kill=False,
                               skip_conjuncts=False, skip_selfcheck=False, skip_semantic=False, max_core=3, timeout=1,
                               solver=None)
     try:
-        r = referee.Referee(referee.Model(text), args, runner, "m.als", referee.load_allow(path), {})
+        r = referee.Referee(plain, args, runner, "m.als", referee.load_allow(path))
         return r.run()[0], r.report(), runner
     except referee.ToolError as e:
         return str(e), None, runner

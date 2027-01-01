@@ -91,6 +91,11 @@ def lex(text):
     return toks
 
 
+def token_text(text):
+    """The text as the inventory writes it: tokens separated by single spaces, no comments."""
+    return " ".join(t.s for t in lex(text))
+
+
 def is_end(t):
     return t.k in ("num", "str") or (t.k == "id" and t.s not in NON_END) or (t.k == "sym" and t.s in END_SYMS)
 
@@ -158,6 +163,61 @@ def normal(toks):
 def pad(old, new):
     """Replacement text that keeps the line count of the span it replaces."""
     return new + "\n" * old.count("\n")
+
+
+# --------------------------------------------------------------------------- inventory
+
+
+class Inventory:
+    """What reading a model yields, as plain data: strings, numbers, lists and sets of names, and
+    character offsets into `text`.  The runner, every measurement and the report read only this.
+
+    text, body0     the model; the model with its commands blanked, offsets unchanged
+    prefix, opened  directory of the module name; open path -> text of every locally opened module
+    clauses         id, para, pkind, name, a, b (offsets), lines, context, text, canon, refs, kind, role, wrapper
+    bodies          blocks with clauses: para, pkind, name, line, inside (offsets between the braces),
+                    erase (offsets the no-facts run removes, None for a predicate), tops; each top is a
+                    formula of the block: idx, a, b, leaves (clause ids), statements
+    cmds            index, id, kind, name, label, scope, expect, line, temporal, direct and reach (names),
+                    plain (the command).  A check also has shared, frozen and extra, formula,
+                    frozen_formula and formula_extra, side_text, canons and conjuncts
+    mech, unclear, with_clauses   predicate names: the facts reach it; the facts may use it other than
+                    positively; it has clauses
+    """
+
+    SETS = ("mech", "unclear", "with_clauses", "direct", "reach", "canons")
+    FIELDS = ("text", "body0", "prefix", "opened", "clauses", "bodies", "cmds", "mech", "unclear", "with_clauses",
+              "has_transition", "has_facts")
+
+    def __init__(self, **fields):
+        for k in self.FIELDS:
+            setattr(self, k, fields.pop(k))
+        assert not fields, sorted(fields)
+        self.by_id = {cl["id"]: cl for cl in self.clauses}
+
+    def dumps(self):
+        return json.dumps({k: getattr(self, k) for k in self.FIELDS}, default=sorted, sort_keys=True)
+
+    @classmethod
+    def loads(cls, text):
+        return cls(**json.loads(text, object_hook=lambda d: {k: set(v) if k in cls.SETS else v for k, v in d.items()}))
+
+    def leaves(self, top):
+        return [self.by_id[i] for i in top["leaves"]]
+
+    def mutate(self, base, repl):
+        out, pos = [], 0
+        for a, b, new in sorted(repl):
+            if a < pos:
+                continue  # nested inside an earlier replacement
+            out.append(base[pos:a])
+            out.append(pad(base[a:b], new))
+            pos = b
+        out.append(base[pos:])
+        return "".join(out)
+
+    def no_facts_repl(self):
+        return [(*bd["erase"], "") for bd in self.bodies if bd["erase"]]
 
 
 # --------------------------------------------------------------------------- model
@@ -823,18 +883,7 @@ class Model:
         self.has_transition = any(cl["kind"] == "transition" for cl in self.clauses)
         self.has_facts = any(bd["pkind"] != "pred" and bd["tops"] for bd in self.bodies)
 
-    # ---- text generation
-
-    def mutate(self, base, repl):
-        out, pos = [], 0
-        for a, b, new in sorted(repl):
-            if a < pos:
-                continue  # nested inside an earlier replacement
-            out.append(base[pos:a])
-            out.append(pad(base[a:b], new))
-            pos = b
-        out.append(base[pos:])
-        return "".join(out)
+    # ---- the result
 
     def body0(self):
         """The model with every command blanked; offsets and line numbers are unchanged."""
@@ -846,17 +895,25 @@ class Model:
                     chars[i] = " "
         return "".join(chars)
 
-    def interior(self, group):
-        return (self.toks[group[0]].b, self.toks[group[1]].a, "")
+    def inventory(self, prefix="", opened=()):
+        """Everything above without tokens and token numbers."""
+        def without(d, *keys):
+            return {k: v for k, v in d.items() if k not in keys}
 
-    def no_facts_repl(self):
-        out = []
+        bodies = []
         for bd in self.bodies:
-            if bd["pkind"] == "fact":
-                out.append((self.toks[bd["p"]["i0"]].a, self.toks[bd["p"]["i1"]].b, ""))
-            elif bd["pkind"] == "sigfact":
-                out.append((self.toks[bd["group"][0]].a, self.toks[bd["group"][1]].b, ""))
-        return out
+            (lo, hi), p = bd["group"], bd["p"]
+            whole = {"fact": (p["i0"], p["i1"]), "sigfact": (lo, hi)}.get(bd["pkind"])
+            bodies.append({
+                "para": bd["para"], "pkind": bd["pkind"], "name": bd["name"], "line": p["line"],
+                "inside": (self.toks[lo].b, self.toks[hi].a),
+                "erase": whole and (self.toks[whole[0]].a, self.toks[whole[1]].b),
+                "tops": [{"idx": t["idx"], "a": t["a"], "b": t["b"], "leaves": [cl["id"] for cl in t["leaves"]],
+                          "statements": t["statements"]} for t in bd["tops"]]})
+        return Inventory(text=self.text, body0=self.body0(), prefix=prefix, opened=dict(opened),
+                         clauses=[without(cl, "lo", "hi", "top") for cl in self.clauses], bodies=bodies,
+                         cmds=[without(c, "block", "para") for c in self.cmds], mech=self.mech, unclear=self.unclear,
+                         with_clauses=self.with_clauses, has_transition=self.has_transition, has_facts=self.has_facts)
 
 
 # --------------------------------------------------------------------------- environment
@@ -1102,10 +1159,10 @@ class Runner:
 
 
 class Referee:
-    def __init__(self, m, args, runner, model_path, allow, opened):
+    def __init__(self, m, args, runner, model_path, allow):
+        """`m`: the Inventory of the model."""
         self.m, self.args, self.runner, self.model_path, self.allow = m, args, runner, model_path, allow
-        self.opened = opened
-        self.body0 = m.body0()
+        self.body0 = m.body0
         self.pool = cf.ThreadPoolExecutor(max_workers=args.jobs)
         self.phases, self.inconclusive, self.stale = [], set(), []
         self.accepted = {}
@@ -1256,9 +1313,9 @@ class Referee:
         for bd in st["cand"]:
             for top in bd["tops"]:
                 if ("para", bd["para"]) in st["gone"] or ("top", bd["para"], top["idx"]) in st["gone"]:
-                    units.append(([x["id"] for x in top["leaves"]], top["a"], top["b"]))
+                    units.append((top["leaves"], top["a"], top["b"]))
                 else:
-                    units += [([x["id"]], x["a"], x["b"]) for x in top["leaves"]
+                    units += [([x["id"]], x["a"], x["b"]) for x in m.leaves(top)
                               if ("leaf", bd["para"], top["idx"], x["id"]) in st["gone"]]
         cmd = (c["frozen"], c["extra"]) if c["shared"] else (c["plain"], ())
 
@@ -1313,11 +1370,11 @@ class Referee:
         for bd in m.bodies:
             if not facts and bd["pkind"] != "pred":
                 continue
-            if put(("para", bd["para"]), *m.interior(bd["group"])):
+            if put(("para", bd["para"]), *bd["inside"], ""):
                 continue
             for top in bd["tops"]:
                 if not put(("top", bd["para"], top["idx"]), top["a"], top["b"]):
-                    for cl in top["leaves"]:
+                    for cl in m.leaves(top):
                         put(("leaf", bd["para"], top["idx"], cl["id"]), cl["a"], cl["b"])
         return m.mutate(self.body0, repl)
 
@@ -1368,7 +1425,7 @@ class Referee:
     def unit_leaves(self, u):
         tops = next(bd["tops"] for bd in self.m.bodies if bd["para"] == u[1])
         return [u[3]] if u[0] == "leaf" else [
-            cl["id"] for t in tops if u[0] == "para" or t["idx"] == u[2] for cl in t["leaves"]]
+            i for t in tops if u[0] == "para" or t["idx"] == u[2] for i in t["leaves"]]
 
     def settle(self, c, st):
         """A unit was tested while later ones were still in the model.  Test each again in the
@@ -1411,9 +1468,9 @@ class Referee:
         return (k.get("mechanism_only") if "mechanism_only" in k else k.get("delete")) == "SAT"
 
     def core_clauses(self, c):
-        st = c["_core"]
+        m, st = self.m, c["_core"]
         tops = [(bd, top) for bd in st["cand"] if ("para", bd["para"]) not in st["gone"] for top in bd["tops"]]
-        by_id = {cl["id"]: cl for _, top in tops for cl in top["leaves"]}
+        by_id = {cl["id"]: cl for _, top in tops for cl in m.leaves(top)}
 
         def attempt(units):  # a clause whose single deletion flips the assert stays in the core
             if any(self.critical_hint(c, by_id[i]) for u in units for i in self.unit_leaves(u)):
@@ -1421,9 +1478,9 @@ class Referee:
             return self.core_attempt(c, st, units)
 
         self.reduce([("top", bd["para"], top["idx"]) for bd, top in tops], attempt)
-        self.reduce([("leaf", bd["para"], top["idx"], cl["id"]) for bd, top in tops
+        self.reduce([("leaf", bd["para"], top["idx"], i) for bd, top in tops
                      if ("top", bd["para"], top["idx"]) not in st["gone"] and len(top["leaves"]) > 1
-                     for cl in top["leaves"]], attempt)
+                     for i in top["leaves"]], attempt)
         self.settle(c, st)
         st["level"] = "clause"
         self.core_publish(c)
@@ -1439,7 +1496,7 @@ class Referee:
                 for top in bd["tops"]:
                     if ("top", bd["para"], top["idx"]) in st["gone"]:
                         continue
-                    for cl in top["leaves"]:
+                    for cl in m.leaves(top):
                         if ("leaf", bd["para"], top["idx"], cl["id"]) in st["gone"]:
                             continue
                         if cl["name"] in c["reach"]:
@@ -1477,8 +1534,7 @@ class Referee:
                 if top["statements"] is None:
                     untestable += 1
                     continue
-                left_out = {cl["id"] for cl in top["leaves"]
-                            if ("leaf", bd["para"], top["idx"], cl["id"]) in gone}
+                left_out = {i for i in top["leaves"] if ("leaf", bd["para"], top["idx"], i) in gone}
                 for stm in top["statements"]:
                     ids = [i for _, i in stm["words"] if i]
                     if stm["single"] and ids[0] in left_out:
@@ -1648,7 +1704,7 @@ class Referee:
             e["used"] = False
 
         def text_ok(e, text):
-            return e.get("text") is None or " ".join(t.s for t in lex(str(e["text"]))) == text
+            return e["text"] is None or e["text"] == text
 
         for cl in m.clauses:
             if cl["status"] not in ("dead", "inert", "uncompilable"):
@@ -1664,7 +1720,7 @@ class Referee:
         roles = {cl["para"]: cl["role"] for cl in m.clauses if cl["role"] in ("unused", "run-only")}
         for bd in m.bodies:
             if bd["para"] in roles and not self.accept("clauses", bd["para"], lambda e: e.get("id") == bd["para"]):
-                out.append(f"{roles[bd['para']]} predicate {bd['para']} (line {bd['p']['line']})")
+                out.append(f"{roles[bd['para']]} predicate {bd['para']} (line {bd['line']})")
         flags = []
         for c in self.active:
             for f in c.get("flags", []):
@@ -1703,7 +1759,7 @@ class Referee:
         return {
             "tool": "alloy-referee", "version": VERSION, "alloy": self.runner.version,
             "model": os.path.basename(self.model_path),
-            "model_sha256": model_sha(m.text, self.opened), "opened": sorted(self.opened),
+            "model_sha256": model_sha(m.text, m.opened), "opened": sorted(m.opened),
             "options": {"only_assert": a.only_assert, "only_clause": a.only_clause, "skip_core": a.skip_core,
                         "skip_kill": a.skip_kill, "skip_conjuncts": a.skip_conjuncts, "max_core": a.max_core,
                         "timeout": a.timeout, "solver": a.solver, "skip_semantic": a.skip_semantic},
@@ -1924,6 +1980,26 @@ def model_sha(text, opened):
     return hashlib.sha256((text + opened_sha(opened)).encode()).hexdigest()
 
 
+def read_model(path):
+    """The Inventory of a model file and the local modules it opens."""
+    try:
+        with open(path) as f:
+            text = f.read()
+        mod = re.search(r"^\s*module\s+([A-Za-z0-9_/$]+)", text, re.M)
+        prefix = os.path.dirname(mod.group(1)) if mod else ""
+        src_root = os.path.abspath(os.path.dirname(path))
+        for _ in [p for p in prefix.split("/") if p]:
+            src_root = os.path.dirname(src_root)
+        opened, libs = read_opens(text, src_root, {}), []
+        for lib in reversed(opened.values()):  # a module is met before those it opens
+            libs.append(Model(lib, tuple(libs)))
+        return Model(text, tuple(libs)).inventory(prefix, opened)
+    except OSError as e:
+        raise ToolError(str(e))
+    except ParseError as e:
+        raise ToolError(f"{path}: {e}")
+
+
 ALLOW_KEYS = ({"id", "reason", "text"}, {"pattern", "reason"}, {"assert", "flag", "reason", "conjunct", "text"})
 
 
@@ -1941,6 +2017,7 @@ def load_allow(path):
             if len(first) != 1 or not any(first[0] in ks and set(e) <= ks for ks in ALLOW_KEYS):
                 raise ValueError(f"an entry names one 'id', one 'pattern', or an 'assert' and its 'flag': {e!r}")
             e["label"] = str(e[first[0]])
+            e["text"] = None if e.get("text") is None else token_text(str(e["text"]))
             if first == ["pattern"]:
                 e["re"] = re.compile(e["pattern"])
                 if e["re"].fullmatch("") or e["re"].fullmatch("no such clause"):
@@ -1950,7 +2027,7 @@ def load_allow(path):
                     raise ValueError(f"an 'assert' entry needs a 'flag': {e!r}")
                 e["label"] += (f"/{e['conjunct']}" if "conjunct" in e else "") + f": {e['flag']}"
         return data
-    except (OSError, ValueError, TypeError, re.error) as e:
+    except (OSError, ValueError, TypeError, re.error, ParseError) as e:
         raise ToolError(f"--allow {path}: {e}")
 
 
@@ -2001,29 +2078,14 @@ def main(argv=None):
         alloy, origin = find_alloy(args.alloy)
         if not alloy:
             raise ToolError("no Alloy CLI: pass --alloy, set $ALLOY or put `alloy` on PATH")
-        try:
-            with open(args.model) as f:
-                text = f.read()
-            mod = re.search(r"^\s*module\s+([A-Za-z0-9_/$]+)", text, re.M)
-            prefix = os.path.dirname(mod.group(1)) if mod else ""
-            src_root = os.path.abspath(os.path.dirname(args.model))
-            for _ in [p for p in prefix.split("/") if p]:
-                src_root = os.path.dirname(src_root)
-            opened, libs = read_opens(text, src_root, {}), []
-            for lib in reversed(opened.values()):  # a module is met before those it opens
-                libs.append(Model(lib, tuple(libs)))
-            m = Model(text, tuple(libs))
-        except OSError as e:
-            raise ToolError(str(e))
-        except ParseError as e:
-            raise ToolError(f"{args.model}: {e}")
+        m = read_model(args.model)
         allow = load_allow(args.allow)
         os.makedirs(args.out, exist_ok=True)
-        runner = Runner(alloy, origin, args.out, args.timeout, prefix, args.heap_gb, log, args.solver,
-                        opened_sha(opened))
-        write_opens(opened, os.path.join(args.out, "mutants"))
+        runner = Runner(alloy, origin, args.out, args.timeout, m.prefix, args.heap_gb, log, args.solver,
+                        opened_sha(m.opened))
+        write_opens(m.opened, os.path.join(args.out, "mutants"))
         log(f"{len(m.cmds)} commands, {len(m.clauses)} clauses in {len(m.bodies)} blocks")
-        code, rep = Referee(m, args, runner, args.model, allow, opened).run()
+        code, rep = Referee(m, args, runner, args.model, allow).run()
         log(f"{runner.launched} Alloy runs; {len(rep['findings'])} findings, "
             f"{len(rep['inconclusive'])} inconclusive; report in {os.path.join(args.out, 'report.md')}")
         for x in rep["findings"]:
