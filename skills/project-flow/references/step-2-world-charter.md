@@ -62,7 +62,8 @@ choice met on the way is sorted by the
 
 ### 2d. Review
 
-A second session reads the draft against the inventory with five questions:
+A second session reads the draft against the inventory with four questions, and a
+fifth that is proposed:
 
 1. Is each "Against" cell the strongest evidence the inventory holds? (Search section G and E
    for the objective; compare.)
@@ -70,7 +71,8 @@ A second session reads the draft against the inventory with five questions:
 3. Is anything in 3a a bug (one side is simply wrong) or something the owner cannot answer
    without a run?
 4. Could the owner answer each row in one line, without opening another file?
-5. Is any option offered that no tool could deliver under section 1?
+5. *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))*
+   Is any option offered that no tool could deliver under section 1?
 
 For a project's first charter, put the draft to a model of another maker (`second-opinion`).
 The reviewer's findings are settled by evidence and recorded in the pull request.

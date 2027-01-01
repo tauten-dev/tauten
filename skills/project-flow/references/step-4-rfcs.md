@@ -3,7 +3,7 @@
 **Purpose.** Propose a new or changed verb with the evidence that it is needed and that it
 breaks no signed objective, for the owner to accept.
 
-This step adds five sections to the project's existing RFC template. It does not replace any
+This step adds four sections to the project's existing RFC template. It does not replace any
 project's RFC process.
 
 ## Entry condition
@@ -24,12 +24,16 @@ objective as its reason; it may still be written as an ordinary RFC.
   reports: those whose `Names` line has a verb or entity of the world delta.
 - For a fix: the counterexample's id and its replay command.
 
-## The artifact: the project's RFC, plus five sections
+## The artifact: the project's RFC, plus four sections
 
-Length budget for the five sections together: **70 lines**.
+Length budget for the four sections together: **60 lines**.
+
+*Proposed, not yet decided by the owner* ([#358](https://github.com/tauten-dev/tauten/issues/358)):
+a fifth section, Limits, and a budget of 70 lines for the five.
 
 Copy the sections of [rfc-sections-template.md](rfc-sections-template.md): Why, World delta, Effect
-on signed objectives, Limits, Tests this RFC owes, and, only where something shipped goes away, Removal.
+on signed objectives, Limits (proposed), Tests this RFC owes, and, only where something shipped
+goes away, Removal.
 Questions to the owner go in the RFC's own "Open questions" section, in the form the file shows.
 
 ### What each section must contain, and must not
@@ -39,7 +43,7 @@ Questions to the owner go in the RFC's own "Open questions" section, in the form
 | Why | a brief task id, or a counterexample id with its report | a task written by the RFC's author; "completeness"; a count of tasks moved to passing |
 | World delta | every verb, entity, actor, assumption or parameter added, changed or removed | a change to an objective, a parameter or an assumption hidden in the text: that row means step 6 first |
 | Effect on objectives | for each objective that names something in the delta, the model or test run on the design **before** and **after**, both linked as raw reports | "expect 0"; "all checks pass"; a run by the author of a model that the author then edited, without the change recorded |
-| Limits | every limit of a check report that names a touched verb; and, for each verb whose answer rests on evidence made by another tool or an earlier step, who makes that evidence and what is reported when it is missing | "cannot happen" without the id of the assumption that excludes it; a limit argued from a list of worlds with no statement of why the list is complete |
+| Limits *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))* | every limit of a check report that names a touched verb; and, for each verb whose answer rests on evidence made by another tool or an earlier step, who makes that evidence and what is reported when it is missing | "cannot happen" without the id of the assumption that excludes it; a limit argued from a list of worlds with no statement of why the list is complete |
 | Tests owed | one test per counterexample the RFC claims to fix | a test that was never seen to fail |
 | Open questions | for each: options, a proposed answer with its reason, the strongest evidence against it ([questions to the owner](flow.md#questions-to-the-owner)) | a question asked only in conversation; a proposal written as an answer |
 | Removal | evidence of use | "redundant", "superseded" or "minimal" as the reason |

@@ -16,7 +16,7 @@ Does not:  <what it deliberately leaves out>
 | O2 Safety | yes: `apply`                               | CE1, CE2 (report link) | CE1 gone; CE2 gone; none new, scope 5, 8 steps (report link) |
 | O1 Closure| no                                         | —          | —         |
 
-## Limits
+## Limits          (proposed, not yet decided by the owner: tauten #358; optional until then)
 What this design cannot tell apart or prevent, and what it answers then.
 | Limit | The two situations, or the actor's move | What the verb reports or does | What would remove it, and why it is not chosen |
 |-------|-----------------------------------------|-------------------------------|------------------------------------------------|

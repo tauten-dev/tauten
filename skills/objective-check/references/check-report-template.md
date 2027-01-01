@@ -26,7 +26,7 @@ Against: tool, document, writer's reading, or objective <id>.
 | CE2 | ... | not reproduced: the model allows a move the kernel does not | — | — |
 | CE3 | ... | not yet run | document | #82 |
 
-## Limits (what the design allows)
+## Limits (what the design allows; proposed, not yet decided by the owner: tauten #358; optional until then)
 | Limit | Run, with its command | Bears on (decision row, RFC) |
 |-------|-----------------------|------------------------------|
 
