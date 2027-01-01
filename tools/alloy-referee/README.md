@@ -20,11 +20,13 @@ python3 referee.py MODEL.als --out DIR
         [--only-assert NAME] [--only-clause REGEX]
         [--skip-core] [--skip-kill] [--skip-conjuncts] [--skip-semantic] [--skip-selfcheck]
         [--max-core N] [--allow FILE] [--allow-tmpfs] [--quiet]
-python3 tests/run_tests.py [--alloy PATH] [--no-alloy]
-python3 tests/compare_reports.py OLD NEW MODEL.als...
+python3 tests/run_tests.py [--alloy PATH] [--no-alloy] [--reader text|tree]
+python3 tests/compare_reports.py OLD NEW MODEL.als... [--new-reader tree]
 python3 reader.py read MODEL.als... [--pretty]
 python3 reader.py build [--docker] [--to DIR]
 python3 tests/test_reader.py [--java PATH] [--update]
+python3 tests/test_tree.py [--java PATH]
+python3 tests/compare_readers.py [LABEL=]MODEL.als... [--table FILE]
 ```
 
 Reading the model and measuring it are separate. `Model` (the tokenizer and splitter) turns the
@@ -259,8 +261,11 @@ stays a finding, to be justified with `--allow`, even when no clause is marked a
 
 `reader.py` prints what Alloy's lexer, parser and type checker make of a model, as one JSON
 document: the *tree file*. `AlsTree.java` writes it; it calls the classes inside the Alloy JAR,
-serialises their structures and decides nothing about clauses. **The referee does not use it
-yet.** The design, and the steps that remain, are in
+serialises their structures and decides nothing about clauses. `tree.py` builds the referee's
+`Inventory` from it. **The referee does not use either by default yet**; the hidden option
+`--reader tree` selects them for the tests. `tests/reader-differences.md` lists every difference
+between the two inventories on the test models and on the real models of eight repositories, each
+with its reason; `tests/compare_readers.py` computes it and fails on one it cannot explain. The design, and the steps that remain, are in
 `docs/rfcs/2027-01-01-referee-reads-models-through-alloys-parser.md`.
 
 What it needs, and where it looks:

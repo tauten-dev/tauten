@@ -57,3 +57,7 @@ jobs:
           JAVA_HOME="$JAVA_HOME_17_X64" python3 tests/test_reader.py
       - name: Referee tests that need no solver
         run: python3 tests/run_tests.py --no-alloy
+      - name: The inventory from the tree, against the one from the tokenizer
+        run: |
+          python3 tests/test_tree.py
+          python3 tests/compare_readers.py tests/models/*.als tests/models/lib/*.als ../../models/relational/*.als ../../models/relational/mutants/*.als

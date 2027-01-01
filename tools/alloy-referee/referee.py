@@ -2000,6 +2000,21 @@ def read_model(path):
         raise ToolError(f"{path}: {e}")
 
 
+def read_tree(path, alloy):
+    """The Inventory of a model as Alloy's own parser reads it (issue #296); not used by default yet."""
+    import reader
+    import tree
+    try:
+        with reader.Reader(alloy=alloy) as r:
+            doc = r.read(path)
+        if "error" in doc:
+            e = doc["error"]
+            raise ToolError(f"{path}: {e['kind']} error in {e['file']}, line {e['line']}: {e['message'].strip()}")
+        return Inventory(**tree.Reading(doc, os.path.dirname(os.path.realpath(path)), SUF).fields())
+    except (OSError, reader.ReaderError, tree.TreeError) as e:
+        raise ToolError(str(e))
+
+
 ALLOW_KEYS = ({"id", "reason", "text"}, {"pattern", "reason"}, {"assert", "flag", "reason", "conjunct", "text"})
 
 
@@ -2052,6 +2067,7 @@ def main(argv=None):
     ap.add_argument("--max-core", type=int, default=3, help="flag cores of at most this many clauses")
     ap.add_argument("--allow", metavar="FILE", help="JSON list of accepted findings, each with a reason; see README.md")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--reader", choices=("text", "tree"), default="text", help=argparse.SUPPRESS)  # for the tests
     args = ap.parse_args(argv)
     runner = None
 
@@ -2078,7 +2094,7 @@ def main(argv=None):
         alloy, origin = find_alloy(args.alloy)
         if not alloy:
             raise ToolError("no Alloy CLI: pass --alloy, set $ALLOY or put `alloy` on PATH")
-        m = read_model(args.model)
+        m = read_tree(args.model, alloy) if args.reader == "tree" else read_model(args.model)
         allow = load_allow(args.allow)
         os.makedirs(args.out, exist_ok=True)
         runner = Runner(alloy, origin, args.out, args.timeout, m.prefix, args.heap_gb, log, args.solver,
