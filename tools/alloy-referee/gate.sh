@@ -39,10 +39,21 @@ step "the same with a JDK, which compiles the reader on first use"
 rm -r build
 JAVA_HOME="$work/jdk" python3 tests/test_reader.py
 step "referee tests that solve nothing"
-python3 tests/run_tests.py --no-alloy
+python3 tests/run_tests.py --no-alloy --skipped-to "$work/skipped"
+skipped="$(cat "$work/skipped")"
+[[ "$skipped" =~ ^[0-9]+$ ]]
 step "the inventory from the tree"
 python3 tests/test_tree.py
 step "the tree check, on planted faults and on every file generated for the models here"
 python3 tests/test_treecheck.py
-python3 tests/check_trees.py tests/models/*.als ../../models/relational/*.als
-echo "tools/alloy-referee/gate.sh: PASSED"
+python3 tests/test_check_trees.py
+models=()
+for model in tests/models/*.als ../../models/relational/*.als; do
+  [[ "$model" == tests/models/does_not_compile.als ]] || models+=("$model")
+done
+python3 tests/check_trees.py "${models[@]}" --refused tests/models/does_not_compile.als
+# The CI puts this count in the gate's receipt and in the status of the run.
+if [[ -n "${CI_GATE_REPORT:-}" ]]; then
+  echo "{\"skipped\": $skipped}" > "$CI_GATE_REPORT"
+fi
+echo "tools/alloy-referee/gate.sh: PASSED, $skipped test case(s) skipped on this machine"

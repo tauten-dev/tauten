@@ -186,9 +186,15 @@ fn require_binary_size(release: &Path) -> Result<(), String> {
     }
 }
 
-fn package_tarball(root: &Path, tag: &str) -> Result<PathBuf, String> {
+/// Builds with `cargo` into `release` and packs the binaries under `dist/` of `root`.
+fn package_tarball(
+    root: &Path,
+    release: &Path,
+    cargo: &Path,
+    tag: &str,
+) -> Result<PathBuf, String> {
     ci_profile::check(root)?;
-    let status = Command::new("cargo")
+    let status = Command::new(cargo)
         .args(["build", "--release", "-p", "tauten-driver", "--bins"])
         .current_dir(root)
         .status()
@@ -196,8 +202,7 @@ fn package_tarball(root: &Path, tag: &str) -> Result<PathBuf, String> {
     if !status.success() {
         return Err("cargo build --release -p tauten-driver --bins failed".into());
     }
-    let release = release_dir(root);
-    require_binary_size(&release)?;
+    require_binary_size(release)?;
 
     let dist = root.join("dist");
     let pkg = dist.join("pkg");
@@ -256,7 +261,7 @@ fn run_local_release(root: &Path, args: &[String]) -> Result<(), String> {
         i += 1;
     }
 
-    let tarball = package_tarball(root, &tag)?;
+    let tarball = package_tarball(root, &release_dir(root), Path::new("cargo"), &tag)?;
     let sha_path = PathBuf::from(format!("{}.sha256", tarball.display()));
 
     if build_images {
@@ -377,7 +382,7 @@ fn main() -> ExitCode {
                 .and_then(|idx| args.get(idx + 1))
                 .cloned()
                 .unwrap_or_else(|| format!("v{}", env!("CARGO_PKG_VERSION")));
-            match package_tarball(&root, &tag) {
+            match package_tarball(&root, &release_dir(&root), Path::new("cargo"), &tag) {
                 Ok(_) => ExitCode::SUCCESS,
                 Err(e) => {
                     eprintln!("xtask package: FAIL: {e}");
@@ -462,5 +467,81 @@ mod tests {
         driver.set_len(15 * 1024 * 1024 + 1).unwrap();
         assert!(require_binary_size(&dir).unwrap_err().contains("budget"));
         fs::remove_dir_all(&dir).unwrap();
+    }
+    /// A stand-in for this repository: links to it, a `.ci` of its own, and built binaries.
+    fn workspace(name: &str, binaries: &[&str]) -> (PathBuf, PathBuf) {
+        use std::os::unix::fs::symlink;
+        let root = env::temp_dir().join(format!("xtask-package-{name}-{}", std::process::id()));
+        let release = root.join("built");
+        fs::create_dir_all(root.join(".ci")).unwrap();
+        fs::create_dir_all(&release).unwrap();
+        let real = repo_root();
+        for part in [
+            "Cargo.toml",
+            "rust-toolchain.toml",
+            "compose.yaml",
+            "docker",
+            ".github",
+            "tools",
+        ] {
+            symlink(real.join(part), root.join(part)).unwrap();
+        }
+        fs::copy(real.join(".ci/pilot.json"), root.join(".ci/pilot.json")).unwrap();
+        for bin in binaries {
+            fs::write(release.join(bin), b"built").unwrap();
+        }
+        (root, release)
+    }
+
+    const BINARIES: [&str; 3] = ["cargo-tauten", "tauten-driver", "tauten-v2"];
+
+    #[test]
+    fn package_packs_what_the_build_left() {
+        let cargo = Path::new("true");
+        let (root, release) = workspace("good", &BINARIES);
+        let tarball = package_tarball(&root, &release, cargo, "v0.0.0").unwrap();
+        assert!(tarball.is_file());
+        assert!(
+            root.join("dist/tauten-v0.0.0-x86_64-unknown-linux-gnu.tar.gz.sha256")
+                .is_file()
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn package_refuses_a_failed_build_even_with_old_binaries() {
+        let cargo = Path::new("false");
+        let (root, release) = workspace("failed", &BINARIES);
+        let error = package_tarball(&root, &release, cargo, "v0.0.0").unwrap_err();
+        assert!(error.contains("--bins failed"), "{error}");
+        assert!(!root.join("dist").exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn package_measures_before_it_packs() {
+        let cargo = Path::new("true");
+        let (root, release) = workspace("unbuilt", &["tauten-v2"]);
+        let error = package_tarball(&root, &release, cargo, "v0.0.0").unwrap_err();
+        assert!(error.contains("no release build"), "{error}");
+        assert!(!root.join("dist").exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn package_checks_the_ci_profile_first() {
+        let cargo = Path::new("true");
+        let (root, release) = workspace("profile", &BINARIES);
+        let profile = root.join(".ci/pilot.json");
+        let text = fs::read_to_string(&profile).unwrap();
+        fs::write(
+            &profile,
+            text.replace("\"bash\", \"proofs/gate.sh\"", "\"true\""),
+        )
+        .unwrap();
+        let error = package_tarball(&root, &release, cargo, "v0.0.0").unwrap_err();
+        assert!(error.contains("gate proofs runs"), "{error}");
+        assert!(!root.join("dist").exists());
+        fs::remove_dir_all(&root).unwrap();
     }
 }
