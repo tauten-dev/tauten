@@ -20,9 +20,11 @@ blocked_on:
 ## Summary
 
 `StateCell::commit` compared revisions only, so a stamp from one cell was accepted
-by another cell at the same revision. A cell now has an identity, a stamp records
-it, and the new proved kernel function `stamp_verify` accepts a stamp only if both
-the identity and the revision match. No signature changes.
+by another cell at the same revision, and by the same cell if a change brought an
+older revision back ([#335](https://github.com/tauten-dev/tauten/issues/335)). A cell
+now has an identity of its own from one change to the next, a stamp records it, and
+the new proved kernel function `stamp_verify` accepts a stamp only if both the
+identity and the revision match. No signature changes.
 
 This is the first item of the draft
 [v2.12 RFC](2026-12-31-v2-12-soundness-capabilities-and-ergonomics.md), on its own
@@ -36,6 +38,12 @@ at `7dc1825` because the second cell accepts the stamp:
 `a_stamp_is_refused_by_another_cell_at_the_same_revision`,
 `a_clone_of_a_cell_is_another_cell` and
 `each_use_of_a_constant_cell_is_another_cell`.
+
+The revision is part of the state, and `mutate` and `commit` lend out the whole state.
+So five more stamps were accepted on `main`: one of a state that was replaced by an
+older copy, rebuilt from `Rev::INITIAL`, or swapped with that of another cell; one
+issued before a `mutate` that unwound half way; and one whose `commit` unwound, which
+could be replayed. At revision `u64::MAX` stamps stopped becoming stale.
 
 Version 0.4.0 fixed this
 ([RFC](2026-11-30-subject-bound-stamps.md),
@@ -53,15 +61,24 @@ fix, because its regression test was not carried over.
   - `stamp_only_issuer`: for any assignment of identities to cells in which distinct
     cells have distinct identities, a stamp is accepted exactly by the cell that
     issued it, at the revision it was issued at.
-- **Calibration:** one claim in `proofs/Audit.lean` with all four theorems. Dropping
-  either comparison, inverting the first, or replacing "and" by "or" must break the
-  proofs.
-- **Assumed, not proved:** that distinct cells have distinct identities. Identities
-  come from a process-wide atomic counter, and the extraction has no model of
-  atomics or global state. This is the hypothesis `distinct` of `stamp_only_issuer`.
-- **Tested and unproved:** the counter, also with threads that stamp a new cell at
-  the same moment; what a clone and a `const` cell do; that `commit` passes the right
-  values.
+  - `stamp_refused_after_change`: if cells also have another identity after each of
+    their changes, a stamp issued before a change is refused after it, at any two
+    revisions.
+- **Calibration:** one claim in `proofs/Audit.lean` with all five theorems. It tries
+  one change, the body replaced by a panic, so it shows that the theorems depend on
+  the function, not how strong they are
+  ([#301](https://github.com/tauten-dev/tauten/issues/301)). By hand, and not
+  repeated by any gate: dropping either comparison, inverting the first, and replacing
+  "and" by "or" each break the proofs.
+- **Assumed, not proved.** The identities are an input of the proved function. The
+  extraction has no model of atomics or global state, so `StateCell` is not extracted,
+  and these are assumptions:
+  1. Distinct cells have distinct identities (the hypothesis `distinct`).
+  2. A cell keeps its identity, once assigned, until its next change.
+  3. It gives the identity up before each change.
+  4. `commit` passes the cell's own identity and revision, and those of the stamp.
+
+  Tests stand in for each; `proofs/TRUST.md` ("What the library assumes") names them.
 
 ## Behaviour
 
@@ -74,6 +91,8 @@ bob.commit(stamp, |b, seen| b.balance = seen) // Err: "stamp of another cell: bo
 |---|---|
 | Same cell, unchanged, also after a move | accepted |
 | Same cell, changed since | refused, as before |
+| Same cell, changed since, and the change put an older or rebuilt state back, swapped in another cell's, unwound, or happened at the last revision | refused (before: accepted) |
+| Same cell, another stamp refused since | accepted |
 | Another cell | refused (before: accepted at an equal revision) |
 | A clone of the cell, and the cell for stamps of its clone | refused, also for stamps issued before the clone |
 | Two uses of one `const` cell | two cells |
@@ -82,8 +101,11 @@ An existing project notices only this:
 
 - Code that used a stamp across cells or clones gets `Err(StaleStamp)`.
 - Two `Stamped` values of different cells are no longer `==`.
-- A constant reference, `const C: &StateCell<_> = &StateCell::new(..)`, does not
-  compile, because the cell now contains an atomic. Make the cell itself a `static`.
+- A `const` or `static` of type `&StateCell<_>` cannot be initialized with
+  `&StateCell::new(..)`, because the cell now contains an atomic. Make the cell itself
+  a `static`, and refer to it.
+- `Debug` output of a cell or stamp ends in `..`. The identity is left out: it depends
+  on what else the process did, which would break snapshot tests.
 
 ## Design
 
@@ -96,10 +118,18 @@ issues its first stamp. This is also the only correct time for a `const` cell: a
 identity fixed in `new` would be copied to every use of the constant. A cell that has
 issued no stamp has none to accept, so nothing is lost by waiting.
 
+**A change ends the identity.** `mutate` and `commit` reset it to 0 before they lend
+the state out, and the next stamp takes a new one. So no stamp survives a change,
+whatever the closure leaves behind, and also if it never returns. No stamp that was
+rightly accepted is now refused: each of these calls already promised to make earlier
+stamps stale. The revision is no longer needed for the decision; it stays in the
+comparison and in the error. This also covers the last revision, so `Rev::next` can
+keep saturating, and needs no checked advance as in 0.4.0.
+
 **Threads.** `stamp` takes `&self`, so two threads can ask at once. A
 compare-and-exchange lets one value win, and both use it.
 
-**The counter** starts at 1 and would repeat after 2^64 cells have issued stamps. At
+**The counter** starts at 1 and would repeat after 2^64 identities. At
 one per nanosecond that takes 584 years, so it is not checked.
 
 ## Compatibility and reversibility
@@ -119,23 +149,28 @@ defect and nothing else.
 - **A lifetime brand.** Checked at compile time, but a branded stamp cannot leave its
   scope, and stamps exist to cross `.await` points and queues.
 
+- **A new identity only if the revision did not grow.** It misses a closure that
+  unwinds, because nothing after the closure runs.
+
 ## Evidence and tests
 
-The tests named above, `threads_that_stamp_a_new_cell_agree_on_its_identity`, and the
-kernel's unit test. Each of these changes makes at least one of them fail: the two
-comparisons dropped or inverted in turn, "and" replaced by "or", a clone that keeps
-the identity, a counter that does not advance, a stamp without the cell's identity, a
-`commit` that compares the stamp with itself, and a plain store in place of the
-exchange.
+The tests named above and in `proofs/TRUST.md`, and the kernel's unit test. Each of
+these changes makes at least one of them fail:
+
+- in the kernel: either comparison dropped, the first inverted, "and" replaced by "or";
+- in the counter: read and written separately, one per thread, 8 bits wide, started
+  at 0;
+- in the cell: a clone that keeps the identity, a plain store in place of the
+  exchange, a thread that loses the exchange and uses its own number, an identity
+  never given up, given up after the closure, only if the revision did not grow, or by
+  a refused `commit`; `commit` not giving it up; the revision not advanced;
+- in the output: the identity printed, the fields of the error swapped.
 
 ### Limits
 
-Within one cell a stamp is as good as its revision. `mutate` lends out the whole
-state, so writing back an older copy restores its revision, and a stamp issued since
-may be accepted again. At `u64::MAX` the revision stays, and stamps no longer become
-stale. Version 0.4.0 covered both with an incarnation and a checked `advance`. The
-documentation states this, and
-`gap_restoring_an_older_state_in_place_reuses_revisions` pins the first.
+A change through a shared reference is not noticed: if the state contains a `Cell`, a
+lock or an atomic, `read` and `stamp` allow changing it without `mutate`. The
+documentation states this.
 
 ## Rollout
 
@@ -156,12 +191,15 @@ One change to `tauten` and `tauten-pool-kernel`, in the next release.
    test does.
    *Strongest point against:* a foreign stamp at another revision is reported as
    stale, which sends the reader to the wrong bug.
-3. **Owner question: should the limits above be closed now?**
-   *Recommendation (not a decision; the owner decides):* in a separate issue, by
-   giving the cell a new identity whenever a mutation leaves its revision not larger
-   than before. It is another behaviour change and needs its own test and statement.
-   *Strongest point against:* it is a known wrong pass in the same function, and the
-   fix is a few lines.
+3. **Owner question: should every change end the identity
+   ([#335](https://github.com/tauten-dev/tauten/issues/335))?** The implementation does.
+   It covers a state that is put back, rebuilt or swapped, a `mutate` or `commit` that
+   unwinds, and the last revision.
+   *Recommendation (not a decision; the owner decides):* yes. It is a wrong pass in
+   the same function, the fix is one line in one place, and it refuses only stamps that
+   the documentation already called stale.
+   *Strongest point against:* the revision no longer decides anything that the identity
+   does not, so the cell carries two mechanisms where one would do.
 
 ## Decision log
 

@@ -10,9 +10,13 @@ Proved over the Charon/Aeneas extraction of `stamp_verify` in
   revisions, equal ones included.
 * `stamp_stale_rev_refused`: a stamp of another revision is refused.
 * `stamp_only_issuer`: among cells with distinct identities, a stamp is accepted
-  exactly by the cell that issued it, at the revision it was issued at. That
-  identities are distinct is a hypothesis: the counter they come from is not
-  extracted (`proofs/TRUST.md`).
+  exactly by the cell that issued it, at the revision it was issued at.
+* `stamp_refused_after_change`: if a cell also has another identity after each
+  change, a stamp issued before a change is refused after it at every pair of
+  revisions, equal ones included (`#335`).
+
+In the last two, identities are an input and distinctness is a hypothesis. What
+`StateCell` does to meet it is not extracted (`proofs/TRUST.md`).
 -/
 
 open Aeneas Aeneas.Std Result
@@ -54,5 +58,16 @@ theorem stamp_only_issuer {Cell : Type} (identity : Cell → Std.U64)
     exact ⟨distinct _ _ hc, hr⟩
   · rintro ⟨rfl, rfl⟩
     simp [stamp_verify]
+
+/-- `identity c n` is the identity of cell `c` after `n` changes. -/
+theorem stamp_refused_after_change {Cell : Type} (identity : Cell → Nat → Std.U64)
+    (distinct : ∀ a m b n, identity a m = identity b n → a = b ∧ m = n)
+    (issuer target : Cell) (before after : Nat) (changed : before < after)
+    (issued now : Std.U64) :
+    stamp_verify (identity target after) now (identity issuer before) issued = ok false := by
+  apply stamp_other_cell_refused
+  intro h
+  have := (distinct _ _ _ _ h).2
+  omega
 
 end V2Proofs.Stamp

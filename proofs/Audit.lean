@@ -46,6 +46,7 @@ private def auditedTheorems : List Name := [
   `V2Proofs.Stamp.stamp_other_cell_refused,
   `V2Proofs.Stamp.stamp_stale_rev_refused,
   `V2Proofs.Stamp.stamp_only_issuer,
+  `V2Proofs.Stamp.stamp_refused_after_change,
 ]
 
 run_cmd do
@@ -117,7 +118,8 @@ private def v2Specs : List ClaimSpec := [
     mutants := ["pool-valid-pair"] },
   { fn := `tauten_pool_kernel.stamp_verify,
     theorems := [`V2Proofs.Stamp.stamp_verify_iff, `V2Proofs.Stamp.stamp_other_cell_refused,
-      `V2Proofs.Stamp.stamp_stale_rev_refused, `V2Proofs.Stamp.stamp_only_issuer],
+      `V2Proofs.Stamp.stamp_stale_rev_refused, `V2Proofs.Stamp.stamp_only_issuer,
+      `V2Proofs.Stamp.stamp_refused_after_change],
     mutants := ["stamp-verify"] },
 ]
 

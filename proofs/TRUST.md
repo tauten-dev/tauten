@@ -48,8 +48,13 @@ in-session via `TautenMachine.Calibrate` (`lean/tauten-machine`).
     stamp is accepted iff its cell identity and its revision are both the expected
     ones.
   * `stamp_only_issuer`: so only the cell that issued a stamp accepts it, **proved
-    under the assumption** that distinct cells have distinct identities
-    ([below](#what-the-library-assumes)).
+    under the assumption** that distinct cells have distinct identities.
+  * `stamp_refused_after_change` (`#335`): a stamp issued before a change of its cell
+    is refused after it at any two revisions, **proved under the assumption** that a
+    cell also has another identity after each change.
+
+  Both assumptions are about Rust code that is not extracted
+  ([below](#what-the-library-assumes)).
 
 ## What is trusted (NOT proved in Lean)
 
@@ -94,15 +99,26 @@ whose trusted computing base is:
 
 ### What the library assumes
 
-`tauten::stamped::StateCell` takes its identity from a process-wide atomic counter.
-Charon and Aeneas do not extract it, so that two cells never share an identity is
-tested and not proved (`crates/tauten/tests/library_primitives.rs`). It would stop
-being true after 2^64 cells have issued stamps.
+`stamp_only_issuer` and `stamp_refused_after_change` are about four numbers given to
+`stamp_verify`. The identities are an input, and that they are distinct is a
+hypothesis. Charon and Aeneas do not extract `tauten::stamped::StateCell`, which
+supplies them, so the following is tested and not proved:
 
-Within one cell the theorems speak about revision numbers, not about changes. If
-`mutate` writes back an older copy of the state, its revision returns too, and a stamp
-issued since may be accepted. Pinned by
-`gap_restoring_an_older_state_in_place_reuses_revisions`.
+| Assumption | Tests (`crates/tauten/src/stamped.rs`, `crates/tauten/tests/library_primitives.rs`) |
+|---|---|
+| Distinct cells have distinct identities. They come from one process-wide atomic counter of 64 bits. | `threads_that_make_cells_get_distinct_identities` (16 threads, 320 000 cells), `an_identity_is_64_bits_wide`, `a_clone_of_a_cell_is_another_cell`, `each_use_of_a_constant_cell_is_another_cell` |
+| A cell keeps its identity from the first stamp until its next change, also if threads take the first stamp together. | `the_first_identity_a_cell_takes_stands`, `threads_that_stamp_a_new_cell_agree_on_its_identity`, `a_refused_stamp_leaves_the_others_valid` |
+| It gives the identity up before each change, whatever the change does. | `a_stamp_is_refused_after_an_older_state_is_put_back`, `…_after_the_state_is_rebuilt_from_the_initial_revision`, `stamps_are_refused_after_two_cells_swap_their_states`, `a_stamp_is_refused_after_a_mutation_that_unwinds`, `a_commit_that_unwinds_cannot_be_replayed`, `a_change_at_the_last_revision_makes_stamps_stale` |
+| `commit` passes the cell's own identity and revision, and those of the stamp. | `a_stamp_is_refused_by_another_cell_at_the_same_revision`, `derive_marked_and_state_cell_reject_stale_stamps` |
+
+The tests sample; they do not show that no schedule of threads breaks the first two.
+The first would stop being true after 2^64 identities. A change through a shared
+reference (a `Cell`, a lock or an atomic inside the state) is not noticed.
+
+The calibration of `stamp_verify` in `proofs/Audit.lean`, like that of every claim,
+tries one change only: the body replaced by a panic. It shows that the theorems depend
+on the function, not how much they say about it
+([#301](https://github.com/tauten-dev/tauten/issues/301)).
 
 ### What is outside the run
 
@@ -173,7 +189,7 @@ confirm that a test fails ([#303](https://github.com/tauten-dev/tauten/issues/30
 | External dependency check (`TAU-M004`, `TAU-M005`) | `tauten-v2 check` (`tauten_analyzer::deps`) | Cargo metadata + MIR crate references -> `(pkg, has_closed_list, allowed, denied)` | `ext_dep_check_spec` | `tauten-driver/tests/v22_guided_adoption.rs` |
 | Unified shrink-only ratchet admission (`TAU-M002`, `TAU-C001..C004`, `TAU-U004`, `TAU-S050`, `TAU-P002`) | `tauten-v2 check` / `{modules,structure,startup,persisted}` | Observed counts + `[*.ratchet_file]` TOML baselines -> `(actual, limit, recorded)` | `ratchet_check_spec`, `ratchet_ok_iff`, `ratchet_admit_iff` | `tauten-analyzer/tests/wiring_miswires.rs` (`ratchet_check_wiring_catches_dead_zero_entries_and_growth`) |
 | Generational `Pool<T>` lifecycle & `edit_pair` | `tauten::pool::Pool::{insert, get, get_mut, remove, edit_pair}` | `Pool.meta: Vec<SlotMeta>` + `Handle.raw: RawHandle` | `alloc_slot_spec`, `free_slot_spec`, `is_live_iff`, `valid_pair_iff` | `tauten/src/pool.rs` unit tests, `tauten-pool-kernel` unit tests |
-| Stamp acceptance | `tauten::stamped::StateCell::commit` | The cell's identity and current revision, and those in the `Stamped` -> four `u64` | `stamp_verify_iff`, `stamp_only_issuer` (distinct identities assumed) | `tauten/tests/library_primitives.rs` (another cell, a clone, a constant cell, a stale stamp) |
+| Stamp acceptance | `tauten::stamped::StateCell::commit` | The cell's identity and current revision, and those in the `Stamped` -> four `u64` | `stamp_verify_iff`, `stamp_only_issuer`, `stamp_refused_after_change` (distinct identities assumed) | `tauten/tests/library_primitives.rs`, `tauten/src/stamped.rs` ([by assumption](#what-the-library-assumes)) |
 | State machine driver conformance (`#[derive(Conform)]`) | `tauten::machine::verify_driver_conformance` | `WorldDriver::drain_world_log` (world-owned log, never driver-reported) | Model invariants + world-log equality | `tauten/tests/conform_and_laws.rs` (`HonestDriver` vs `LyingDriver`), `tauten/src/durable.rs` (3 planted faults) |
 
 **What the miswire tests show:**
