@@ -1,0 +1,12 @@
+[
+ {
+  "jar_sha256": "2a186ce586a5b026d6e08051659886c89812cbb914513cb7c8ac41e1500f1893",
+  "bundle_version": "6.2.0.202501090817",
+  "git_sha": "794226dd07b536fe35c5ca44b529417183cd629b",
+  "origin": {
+   "url": "https://github.com/AlloyTools/org.alloytools.alloy/releases/download/v6.2.0/alloy-6.2.0-linux-amd64.tar.gz",
+   "sha256": "5a5494a4bac6e243e471590bb44a91e25a35794a5af1ae1f332be30b9c54a9e7",
+   "member": "alloy-6.2.0/lib/app/org.alloytools.alloy.dist.jar"
+  }
+ }
+]

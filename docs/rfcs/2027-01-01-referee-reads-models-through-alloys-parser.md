@@ -806,6 +806,18 @@ For the owner:
    modules part of the model under test?**
 6. **Milestone.** This issue sits with #283 to #286. If those are dropped,
    it needs another home.
+7. **How does a user without a JDK get the compiled reader?** Found while
+   implementing step 2: the runtime bundled with Alloy can run the program
+   although it has no `java` command (a small `ctypes` launcher starts its
+   `libjvm.so`), so only the compiler is missing. The choices are to
+   compile once in a JDK container pinned by digest, on an explicit
+   command; to publish the classes with each release, with a checksum and
+   the JAR hash they were built for; to commit them; or to require a JDK.
+   Recommended: the container command, which is what step 2 implements
+   (`reader.py build --docker`), with `$ALS_TREE_CLASSES` for classes built
+   elsewhere. It adds no artefact that must be trusted. Publish classes
+   only if users without both a JDK and Docker turn up. If accepted,
+   question 1 needs no JDK on machines that have Docker.
 
 For the implementer, to settle in step 2: whether the committed inventory
 files are enough or full tree files are needed for more models; the exact
