@@ -119,6 +119,9 @@ built. The persisted shape and the emitted Lean have tests in `tauten-driver`.
 above it that removes it, and code in the type's module, or a module inside it, that names
 the field on purpose. `proofs/TRUST.md` lists them, and a test pins each.
 
+Arithmetic in a predicate can wrap in a release build, where the Lean predicate does not
+([#369](https://github.com/tauten-dev/tauten/issues/369)). This change does not touch that.
+
 ## Rollout
 
 One change to `tauten`, `tauten-macros` and `tauten-driver`, in the next release.
@@ -142,7 +145,7 @@ One change to `tauten`, `tauten-macros` and `tauten-driver`, in the next release
    reasonable refined type, and it compiled before.
 3. **Owner question: should `check` report the remaining gaps?** The driver sees every
    place where a struct is built, and could report those of a refined type outside the
-   functions that the macro wrote.
+   functions that the macro wrote ([#368](https://github.com/tauten-dev/tauten/issues/368)).
    *Recommendation (not a decision; the owner decides):* yes, as a rule of its own in a
    later change.
    *Strongest point against:* whoever names the field or writes `unsafe` knows that the

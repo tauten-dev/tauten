@@ -147,11 +147,12 @@ refused, and, with names that start with `gap_`, known ones that compile:
   this, and what is left may be a plain struct.
 
 A hand-written `impl Default`, `From` or `Deserialize` is not refused and need not be: it
-has to get its value from `try_new` or `lit`, or be one of these.
+has to get its value from `try_new` or `lit`, or be one of these. That a rule should report
+them is [#368](https://github.com/tauten-dev/tauten/issues/368).
 
 What the predicate itself says is not checked either. Its arithmetic is that of the Rust
 type: `value * 2 <= 10` on a `u8` wraps in a release build, and the Lean predicate does
-not.
+not ([#369](https://github.com/tauten-dev/tauten/issues/369)).
 
 ### What is outside the run
 
