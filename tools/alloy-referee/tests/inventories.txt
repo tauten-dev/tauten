@@ -90,6 +90,9 @@ Shape#5 21-21 static mechanism [] disj [ succ , twin ]
 check NoCycle for 3
 check NoOverlap for 3
 run Reach for 3
+== macro.als
+F#1 7-7 static mechanism [] good
+check T for 3
 == mixed_static.als
 Dag#1 6-6 static mechanism [] no l : Layer | l in l . ^ below
 Trace#1 9-9 static mechanism [] no World . on

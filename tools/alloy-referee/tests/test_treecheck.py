@@ -88,6 +88,16 @@ def main():
             case(cj["id"], None, file(m.text, cj["plain"]), (), cj["plain"])
             case(f"{cj['id']} frozen", None, file(m.text, cj["frozen"], cj["extra"]), (), cj["frozen"], cj["extra"])
 
+        # a name in a macro's body has a meaning only where the macro is used, but never another one
+        text = "sig A { r: set A }\nlet good = { no a: A | a in a.r }\nfact F { good }\nassert T { no A }\ncheck T for 2\n"
+        n = referee.read_model(write("n.als", text), r)
+        checks, run = (check, referee.tree_check(n, r)), n.cmds[0]["plain"]
+        for what, want, body in (("the last use of a macro gone", None, n.mutate(n.no_facts_repl())),
+                                 ("a macro with another body", "ALL", n.mutate(n.no_facts_repl()).replace("no a: A", "all a: A"))):
+            units, check = n.mutate(n.no_facts_repl()).units, checks[1]
+            case(what, want, file(body, run), units, run)
+        check = checks[0]
+
         # an edit at a wrong place
         def at(cl, start, end, new=TRUE, meant=None):
             return file(m.mutate([(start, end, new, None)]), a["plain"]), [(("clause", (meant or cl)["id"]), new)]

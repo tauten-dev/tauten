@@ -400,6 +400,10 @@ the solver. The referee then requires:
 5. the model's own commands are unchanged, and every opened file has the
    hash it had.
 
+One exception: Alloy gives the names in a `let` macro's body a meaning only
+where the macro is used. In a file without the last use they refer to
+nothing, so there a missing reference is accepted; another one is not.
+
 So a mutant that does not compile is a tool error too. Before, it was the
 finding "unmeasured clause".
 

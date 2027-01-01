@@ -114,6 +114,7 @@ class Checker:
 
     def paragraph(self, a, b, frozen, made):
         what, local = f"{a['kind']} {a['name'] or ''}".strip() + (" (frozen copy)" if frozen else ""), {}
+        self.macro = a["kind"] == "macro"
         self.expect((a["name"] or "") + (self.r.suf if frozen else "") == (b["name"] or ""), what, "its name", b["name"], a)
         for k in ("var", "private", "module", "alias"):
             self.expect(a.get(k) == b.get(k), f"{what}: {k}", a.get(k), b.get(k), a)
@@ -137,6 +138,7 @@ class Checker:
 
     def command(self, want, got, label, expect):
         what = f"command {label}"
+        self.macro = False
         self.expect((got["kind"], got["label"]) == (want["kind"], label), what, want["kind"], f"{got['kind']} {got['label']}")
         self.expect(got["scope"] == want["scope"], f"{what}: scope", want["scope"], got["scope"])
         self.expect(got["expect"] == expect, f"{what}: expect", expect, got["expect"])
@@ -195,19 +197,25 @@ class Checker:
     def reference(self, a, b, what, frozen, local):
         """The same name for the same declaration; in a frozen copy, the copy of it."""
         old, new = [self.doc["targets"][i] for i in a["to"]], [self.new["targets"][i] for i in b["to"]]
-        self.expect(len(old) == len(new), what, f"{a['n']} to refer to {len(old)} declarations", len(new), a)
         moved = frozen and any(t["kind"] in CALLED and t["file"] == 0 for t in old) or \
             frozen and not old and b["n"] == a["n"] + self.r.suf
-        self.expect(b["n"] == a["n"] + (self.r.suf if moved else ""), what, a["n"] + (self.r.suf if moved else ""), b["n"], a)
-        for t, u in zip(old, new):
-            place = t["decl"] and t["decl"][0]
-            if t["file"] == 0 and place is not None:
-                if moved:
-                    place = self.copied.get(place)
-                else:
-                    place = local.get(place, self.decl.get(place))
-            ok = (t["kind"], t["name"] + (self.r.suf if moved else ""), t["var"]) == (u["kind"], u["name"], u["var"]) and \
+        suf = self.r.suf if moved else ""
+        self.expect(b["n"] == a["n"] + suf, what, a["n"] + suf, b["n"], a)
+
+        def place(t):
+            at = t["decl"] and t["decl"][0]
+            if t["file"] != 0 or at is None:
+                return at
+            return self.copied.get(at) if moved else local.get(at, self.decl.get(at))
+
+        def fits(t, u):
+            return (t["kind"], t["name"] + suf, t["var"]) == (u["kind"], u["name"], u["var"]) and \
                 (None if t["file"] is None else self.path[t["file"]]) == (None if u["file"] is None else self.files[u["file"]]) and \
-                place == (u["decl"] and u["decl"][0])
-            self.expect(ok, what, f"{b['n']} to be the {t['kind']} {t['name']}" + (" (its copy)" if moved else ""),
+                place(t) == (u["decl"] and u["decl"][0])
+
+        if self.macro and len(new) < len(old):  # Alloy resolves a macro's body where the macro is used; a use is gone
+            old = [next((t for t in old if fits(t, u)), old[0]) for u in new]
+        self.expect(len(old) == len(new), what, f"{a['n']} to refer to {len(old)} declarations", len(new), a)
+        for t, u in zip(old, new):
+            self.expect(fits(t, u), what, f"{b['n']} to be the {t['kind']} {t['name']}" + (" (its copy)" if moved else ""),
                         f"{u['kind']} {u['name']} declared elsewhere" if t["name"] == u["name"] else f"{u['kind']} {u['name']}", a)
