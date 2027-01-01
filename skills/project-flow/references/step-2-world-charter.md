@@ -34,6 +34,11 @@ One agent, one session, from a clean export of one commit, following the
 It may run the binary on temporary files. It chooses nothing. It files an issue for each
 disagreement between prose and code as it goes, or lists them for the project's agents to file.
 
+The inventory is a dated snapshot for one sign-off and is not updated afterwards. Where the
+repository's rules keep such documents off its main branch, it is committed on a branch that is never
+merged, and the charter cites it by full hash
+([the rule](../../world-charter/references/inventory-rules.md#a-dated-snapshot)).
+
 Exit: the inventory is committed with a complete header, every row has an id and a mark.
 
 ### 2b. The world stop
@@ -95,7 +100,8 @@ answered stay open; the agent asks again for those only.
 
 ## Exit condition (observable)
 
-1. `world-inventory.md` (if any) and `world-charter.md` are committed in the project.
+1. `world-charter.md` is committed in the project, and `world-inventory.md` (if any) is committed
+   there or on its own branch.
 2. Sections 1 to 5 of the charter are within 1,500 words and 150 lines; at most three
    objectives; at most seven asked rows; no empty "Against" cell. (The two caps are proposed,
    not yet decided by the owner.)
@@ -196,8 +202,8 @@ still not used.
 When a project is designed or built alongside first-party siblings that call it or that it calls,
 each charter states what crosses between them. Two things carry it.
 
-**The Seams table**, in section 1 of each charter, at most 8 rows and within that section's word
-budget:
+**The Seams table**, in section 1 of each charter, at most 8 rows and 40 words a cell. It is
+not counted in that section's 350 words, but it is in the 1,500 of sections 1 to 5:
 
 | Sibling | What this project needs from it | What this project provides to it | Ledger row |
 |---|---|---|---|

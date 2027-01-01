@@ -2,7 +2,9 @@
 
 Status:    draft | world signed <date> | signed v<N> <date>
 Brief:     docs/decision-brief.md, signed <date>
-Inventory: docs/world-inventory.md at <commit>      (or: none, no code yet; or: ... at <commit>, design only)
+Inventory: docs/world-inventory.md at <commit>      (or: none, no code yet; or: ... at <commit>, design only;
+                                                     or: world-inventory.md at <hash, permanent link> on branch
+                                                     charter/world-inventory-<date>; a dated snapshot, not kept on main)
 Code read: <commit>                                 (or: none)
 Nothing in this charter was run unless marked [run].
 
@@ -31,7 +33,8 @@ With no code: this table instead, at most 12 rows, every verb marked intended.
 |---|---|---|---|---|---|
 
 ### Seams
-Only with first-party siblings that call this project or that it calls. At most 8 rows.
+Only with first-party siblings that call this project or that it calls. At most 8 rows, 40 words a cell;
+not counted in the 350 words of section 1.
 Ledger: <repository>, <file> at <commit>.
 
 | Sibling | What this project needs from it | What this project provides to it | Ledger row |

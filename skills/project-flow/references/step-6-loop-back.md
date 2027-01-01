@@ -83,7 +83,8 @@ Against:    (a) delays any Faithfulness check by one RFC; the corrupt-index fail
   (For trigger 3, where the model was already changed: the proposal shows the change, and the
   run before it; the agent says so plainly. The changed model's results are not reported as
   results until the owner answers.)
-- New facts presented as choices. A fact goes in the inventory and the charter's section 1.
+- New facts presented as choices. A fact goes in an issue or a test, and in the charter's section 1
+  if it changes a row there.
 
 ## Fact updates need no signature
 
@@ -93,8 +94,10 @@ The agent makes these itself and logs each in the charter's amendment log with a
 - an objective's status moving forward (`check written`, `measured`, `replayed`, `holding`) or
   to `failing`, with the check report;
 - an "Evidence today" line, when a test or proof lands;
-- the counts in section 5;
-- the inventory, when a row is found wrong (dated correction line).
+- the counts in section 5.
+
+The inventory is not updated: it is a dated snapshot. A row found wrong after the sign-off becomes an
+issue, and a fact update here if the charter cites it.
 
 An objective's status moving to `dropped` is never a fact update.
 

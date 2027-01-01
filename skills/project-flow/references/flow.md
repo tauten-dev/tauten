@@ -155,6 +155,12 @@ Charter:   docs/world-charter.md         signed v2, 2027-01-09
 Checks:    docs/checks/                  models in models/objectives/
 ```
 
+**Adopting the flow in a repository.** Add these lines to its `AGENTS.md`: the `project-flow` skill
+looks for them. Then reconcile any rule there that the flow's documents would break, for example one
+about which artefacts may stay in the tree, by a change the owner reviews. An agent does not leave the
+two in contradiction silently, and does not edit such a rule on its own authority without saying so
+in the pull request.
+
 Projects that call each other also share one seam ledger, kept in one of their repositories:
 see [step 2](step-2-world-charter.md#sibling-projects).
 

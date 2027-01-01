@@ -18,7 +18,8 @@ is answered by itself, are *proposed, not yet decided by the owner*.
 | Limit | Value | Check |
 |---|---|---|
 | Length, sections 1 to 5 | **1,500 words and 150 lines** | `wc -w -l` on the file without sections 6 and 7 |
-| Section 1, the world | 350 words; at most 15 entity rows, 8 actors, 5 assumptions, 8 seam rows | |
+| Section 1, the world, without the Seams table | 350 words; at most 15 entity rows, 8 actors, 5 assumptions | |
+| The Seams table | 8 rows, 40 words a cell; counts toward the 1,500 words, not the 350 | |
 | Objectives at one sign-off | **at most 3** | |
 | Each objective | 200 words | |
 | Decisions asked at one sign-off | **at most 7** | rows in table 3a |
@@ -34,7 +35,9 @@ decisions is complete.
 ### Header
 
 Must contain the status, the signed brief, the inventory with its commit (or "none, no code
-yet"), and the line about what was run.
+yet"), and the line about what was run. An inventory that is not kept on the main branch is cited by
+its full commit hash with a permanent link
+([where it is kept](inventory-rules.md#a-dated-snapshot)).
 
 Status values:
 
@@ -58,7 +61,9 @@ kept in one repository and cited by commit from the others
 ([its columns and statuses](../../project-flow/references/step-2-world-charter.md#sibling-projects)).
 A needs-row whose ledger status is not `agrees` is an issue or a row in Decisions, by the sorting
 rule below. Closure across a seam (what one tool emits lies within what the other accepts) is an
-ordinary candidate objective. At most 8 rows, inside the 350 words of section 1.
+ordinary candidate objective. The table has its own budget:
+at most 8 rows and 40 words a cell, outside the 350 words of section 1 and inside the 1,500 words of
+sections 1 to 5.
 
 ### 2. Objectives
 

@@ -15,6 +15,23 @@ Row ids are stable and never reused: `N` entities, `A` actors, `V` verbs, `X` di
 `P` pairings, `R` refusing states, `C` converging verbs, `S` strong statements, `H` concerns.
 In a charter `A1` is an assumption, so cite an actor's row as "inventory A1".
 
+## A dated snapshot
+
+The inventory is taken for one sign-off and is not updated afterwards. Facts in it that matter later
+live on as issues and tests.
+
+The repository's own rule wins over this method. Where it does not allow such a document on the main
+branch (some allow only proofs, tests and counterexample inputs in the tree), the inventory is
+committed on a branch that is never merged and never deleted. The charter's header cites it by full
+commit hash, with a permanent link:
+
+```
+Inventory: world-inventory.md at <hash> on branch charter/world-inventory-<date>; a dated snapshot, not kept on main
+```
+
+Where the charter cites a commit that exists only in its pull request, that pull request is merged
+with a merge commit, not squashed, or the citation is updated to the merged commit.
+
 ## Rules
 
 1. **No choice words.** "Should", "proposed", "recommended", "option" do not appear in A to K.
@@ -32,7 +49,7 @@ In a charter `A1` is an assumption, so cite an actor's row as "inventory A1".
 | | |
 |---|---|
 | Writes | One agent, in one session, from a clean export of one commit. It is a survey, not a design. |
-| Checks | The charter writer, as its first act: it samples ten rows across sections, follows each citation, and reports any that is wrong in the charter's pull request under "Inventory corrections". A wrong row is fixed in the inventory, with a dated line at its end. |
+| Checks | The charter writer, as its first act: it samples ten rows across sections, follows each citation, and reports any that is wrong in the charter's pull request under "Inventory corrections". A wrong row is fixed in the inventory before the sign-off, with a dated line at its end. |
 | The owner | Reads section A, B and C1 headings at the world stop (step 2). Signs nothing here. |
 
 ## Exit condition (observable)
@@ -56,6 +73,6 @@ kept. These are the corrections.
 | 4 | "Closed" was read as "fixed". | Tympan PR #534: "Closed issues whose fault is still in the code (#453, #461, #462, #466) are listed as open failures, because they were folded into #503 and #506." | Every issue cited has a state from a fixed list: `open`, `fixed in <commit>`, `closed, folded into #N` with `fault still in code: yes / no / not checked`. |
 | 5 | Only the doubtful rows were marked ("[U]", "unconfirmed"); everything else read as equally certain. | The Collet inventory ("none found [U]"); rows without a mark are the large majority. | Every row carries `[run]`, `[read]`, `[doc]` or `[inferred]` (see the flow, "Marks"). |
 | 6 | Disagreements between prose and code were spread through C, G and I, and the charters turned them into decisions. Only one of the four had a section for them. | Collet charter P1 to P15; Tympan Q14 to Q24; Gripsack section 7. | Section C3 lists every disagreement with an id and the issue it was filed as. They are bugs until someone shows otherwise. |
-| 7 | The inventory lived outside the project, so the charter had to carry its facts. | All four were kept elsewhere. More than half of each charter restates them. | Commit it in the project, with stable row ids. |
+| 7 | The inventory lived outside the project, so the charter had to carry its facts. | All four were kept elsewhere. More than half of each charter restates them. | Commit it in the project's repository, with stable row ids. |
 | 8 | One inventory was read from a work tree with uncommitted edits. | The Tympan inventory: "exported from the worktree ... its uncommitted edits ... were not used". | Read from a clean export of one commit (`git worktree add --detach`), and say so. |
 | 9 | Earlier model results sat beside evidence. | Handled well already: section J, "claims only, not used above". | Keep J exactly so. |
