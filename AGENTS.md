@@ -86,10 +86,15 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
   The record to read is `python3 -m ci_infra status CANDIDATE`. The run is green only if the
   output has a `qualification`; `status` itself exits 0 either way. A candidate is one commit,
   so another commit needs its own run. The CI publishes nothing.
+- Read two more things in that output. `gate_files` names the files that define the gates and
+  that the commit changed, against `origin/main` of CHECKOUT (fetch first), or against the last
+  version for a commit that is on `main`: review those before trusting the result, because the
+  CI runs the commit's own gates. `skipped` counts test cases that the CI's machine could not run.
 - The gates are in `.ci/pilot.json`: `workspace`, `proofs`, `referee` and `package`. `xtask gate`
   fails when a gate, its command or the version there is not the expected one
-  (`crates/xtask/src/ci_profile.rs`), so a version bump changes that file too. To add a gate,
-  change both.
+  (`crates/xtask/src/ci_profile.rs`), so a version bump changes that file too. `compose.yaml` and
+  `docker/ci.yaml` are compared the same way. To change a gate, change both; its command is also
+  pinned in `ci-infra`.
 - This replaces the rules of 2026-12-04 (agents cut releases without asking) and
   2026-12-05 (do not wait for GitHub CI). Whether an agent may tag without asking
   once the conditions hold was not put to the owner again, so ask. The next release
