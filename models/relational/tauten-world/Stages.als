@@ -11,8 +11,8 @@ module Stages
 
 sig Defect {
   blinds: set Defect,                // a tauten with this defect in its source does not see these
-  family: one Family                 // the kind of claim under which it would be reported
-}
+  family: lone Family                // the kind of claim under which a tauten reports it; none when
+}                                    // no rule or law speaks of it (a rule that reports nothing)
 sig Family {}
 sig KernelDefect in Defect {}        // in the verdict, the propagation or the comparison (11.3)
 sig Planted in Defect {}             // some entry test plants it and requires red
@@ -28,6 +28,7 @@ fun res[t: TautenSource, s: Source]: set Defect { s.has & sees[t] }
 
 /* `next` is the candidate for the release after `prev`; `compiled` is how the tool was made. */
 one sig Step { prev: lone TautenSource, next: one TautenSource }
+fact { Step.prev != Step.next }
 
 abstract sig Breaker {}
 one sig B1, B2, B3, B4, B5, Stage0, Metamorphic extends Breaker {}
@@ -43,16 +44,16 @@ pred passes[b: Breaker, p: lone TautenSource, n: TautenSource] {
   b = B1 implies (some p and no res[p, n])
   b = B2 implies no res[n, n]
   b = B3 implies (some p and agree[p, n, n])
-  b = B4 implies Planted in sees[n]
+  b = B4 implies Planted in sees[n]      // so only what has a kind can be planted
   b = B5 implies (some p and all a: AdopterSource | agree[p, n, a])
   b = Stage0 implies (b in Trust implies no n.has & KernelDefect)
   b = Metamorphic implies (b in Trust implies no n.has & Shown)
 }
 pred accepted { all b: Used.on | passes[b, Step.prev, Step.next] }
-/* A tool that is right: it asks for every kind, and sees everything of them. */
-pred right[t: TautenSource] { sees[t] = Defect }
-/* The tool is wrong, and the reason is in its source. */
-pred wrong[t: TautenSource] { some t.has.blinds }
+/* A tool that is right: it asks for every kind, and sees everything that has a kind. */
+pred right[t: TautenSource] { sees[t] = family.Family }
+/* The tool is wrong, and the reason is in its source: it misses something that has a kind. */
+pred wrong[t: TautenSource] { some t.has.blinds & family.Family }
 
 // ---------------------------------------------------------------- the circle
 /* A wrong tool passes itself. */
@@ -67,13 +68,19 @@ assert Full_no_wrong_tool { Full implies not wrong[Step.next] }
 assert Full_prev_right { (Full and right[Step.prev]) implies not wrong[Step.next] }
 assert First_no_wrong_tool { First implies not wrong[Step.next] }
 /* Theorem S: the previous tool is right on the candidate, and the candidate is stable. */
-pred correctOn[t: TautenSource, s: Source] { s.has in sees[t] }
+/* Right on a source: it reports there whatever the definitions have a kind of claim for. */
+pred correctOn[t: TautenSource, s: Source] { s.has & family.(t.asks) in sees[t] }
 assert TheoremS_here { (Used.on = B1 + B2 + B3 + B4 + B5 and accepted and some Step.prev
   and correctOn[Step.prev, Step.next] and no Step.next.lists) implies
-  all d: Step.next.has | d.family in common[Step.prev, Step.next] implies d in sees[Step.next] }
+  all d: Step.next.has | some d.family & common[Step.prev, Step.next] implies d in sees[Step.next] }
 assert TheoremS_adopters { (Used.on = B1 + B2 + B3 + B4 + B5 and accepted and some Step.prev
   and (all a: AdopterSource | correctOn[Step.prev, a]) and no Step.next.lists) implies
-  all a: AdopterSource, d: a.has | d.family in common[Step.prev, Step.next] implies d in sees[Step.next] }
+  all a: AdopterSource, d: a.has | some d.family & common[Step.prev, Step.next] implies d in sees[Step.next] }
+/* As the page words it: the hypothesis is about the candidate's source only, the conclusion about
+ * the adopters too. */
+assert TheoremS_as_worded { (Used.on = B1 + B2 + B3 + B4 + B5 and accepted and some Step.prev
+  and correctOn[Step.prev, Step.next] and no Step.next.lists) implies
+  all a: AdopterSource, d: a.has | some d.family & common[Step.prev, Step.next] implies d in sees[Step.next] }
 /* The same claim about a source that is neither. */
 assert TheoremS_elsewhere { (Full and correctOn[Step.prev, Step.next] and no Step.next.lists) implies
   all d: Defect | d in sees[Step.prev] implies d in sees[Step.next] }
@@ -85,6 +92,7 @@ check Full_prev_right for 4
 check First_no_wrong_tool for 4
 check TheoremS_here for 4
 check TheoremS_adopters for 4
+check TheoremS_as_worded for 4
 check TheoremS_elsewhere for 4
 check Full_no_kind_dropped for 4
 

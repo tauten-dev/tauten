@@ -53,6 +53,44 @@ assert Q1 { all low, high: Try | {
   raised[low, high] and low.ref = high.ref and low.shown = high.shown and low.errs = high.errs
 } implies (isGreen[high] implies isGreen[low]) }
 
+/* Do the six laws say which function it is? Two other functions, against the laws in the wording
+ * that has no counterexample above. `soft` accepts any record that says something good, whatever
+ * strength is owed. (A function
+ * that is never green keeps all six at sight: each says only when the verdict is not green, or
+ * starts from a green.) */
+pred soft[t: Try] { no t.errs and some t.ob and no (t.ob).Ev & t.ref
+  all k: Kind, s: Subject | some s.(k.(t.ob)) - Unchecked implies some s.(k.(t.shown)) }
+assert Soft_keeps_V1 { all a, b: Try | {
+  a.ob = b.ob and a.errs = b.errs and a.ref = b.ref
+  all k: Kind, s: Subject, e: s.(k.(a.shown)) | some f: s.(k.(b.shown)) | e -> f in Policy.le
+} implies (soft[a] implies soft[b]) }
+assert Soft_keeps_V2 { all a, b: Try | {
+  some a.ob and a.ob in b.ob or askable[a] and raised[a, b]
+  a.ref = b.ref and a.shown = b.shown and a.errs = b.errs
+} implies (soft[b] implies soft[a]) }
+assert Soft_keeps_V3_to_V6 { all t: Try {
+  (no t.ob or some t.errs or some (t.ob).Ev & t.ref) implies not soft[t]
+  all k: Kind, s: Subject | (some s.(k.(t.ob)) - Unchecked and no s.(k.(t.shown))) implies not soft[t]
+} }
+assert Q1_askable { all low, high: Try | {
+  askable[low] and raised[low, high]
+  low.ref = high.ref and low.shown = high.shown and low.errs = high.errs
+} implies (isGreen[high] implies isGreen[low]) }
+
+/* Page 4.2: the policy's order on evidence that held for all inputs, each piece with the set of
+ * assumptions it was held under. Fewer assumptions is stronger, and the policy ranks one pair:
+ * the verifier's set below the proof kernel's. Least preorder with both. */
+sig Trusted {}
+sig HeldAll { under: set Trusted }
+one sig Verifier, ProofKernel extends HeldAll {}
+fun orderedAll: HeldAll -> HeldAll {
+  *({ a, b: HeldAll | b.under in a.under } + Verifier -> ProofKernel) }
+/* The ranking is meant to say: proved stands above verified. Also when both used one more. */
+assert Ranking_with_a_shared_assumption { all a, b: HeldAll, x: Trusted | {
+  x not in Verifier.under + ProofKernel.under
+  a.under = Verifier.under + x and b.under = ProofKernel.under + x
+} implies a -> b in orderedAll }
+
 check V1 for 4
 check V2_more_owed for 4
 check V2_higher_minimum for 4
@@ -67,3 +105,10 @@ run Green_possible { some t: Try | isGreen[t] and some t.ob.Proved and some t.ob
 run Waived_but_refuted { some t: Try, k: Kind, s: Subject |
   s.(k.(t.ob)) = Unchecked and k -> s in t.ref and no t.errs and not isGreen[t] } for 4
 run Order_is_partial { some disj e, f: held | e -> f not in Policy.le and f -> e not in Policy.le } for 4
+check Soft_keeps_V1 for 4
+check Soft_keeps_V2 for 4
+check Soft_keeps_V3_to_V6 for 4
+check Q1_askable for 4
+check Ranking_with_a_shared_assumption for 4
+run Soft_is_another_function { some t: Try | soft[t] and not isGreen[t] and some t.ob.Proved
+  and (Subject.(Kind.(t.shown))) = Stated } for 4

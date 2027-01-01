@@ -35,5 +35,5 @@ pred verdictGreen[ob: univ -> univ -> Ev, ref: univ -> univ, shown: univ -> univ
                   x: set univ, le: Ev -> Ev] {
   no x
   some ob
-  all k, u: univ, m: Ev | k -> u -> m in ob implies sat[ref, shown, le, k, u, m]
+  all k: ob.Ev.univ, u: univ.(ob.Ev), m: Ev | k -> u -> m in ob implies sat[ref, shown, le, k, u, m]
 }

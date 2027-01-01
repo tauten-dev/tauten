@@ -1,743 +1,152 @@
-/* Which assumptions each objective needs: every subset of the six (1, 2, 3 for M1 to
- * M3, D DependenceSeen, B EveryRunOnBot, H HistoryKept), for the tool as proposed with the
- * recommended options (D3 c and D5 a, b beside them). A name ends in the assumptions that are on.
- * Written out by a script from one line per row; every command is an ordinary Alloy command.
+/* Which assumptions each "none found" needs. For each objective, the set that was found:
+ *   <row>__enough           with these assumptions on and no others: none found;
+ *   <row>__without_<name>   with that one taken out as well: a counterexample each time, so the set
+ *                           cannot be made smaller by taking one away.
+ *   <row>__server           for a set with PrintedByTool: M3 and EveryRunOnBot in its place.
+ * C_: the charter's tool with the recommended options. A_: 3.0, for what its server makes, and for
+ * the part of each objective that has no counterexample (Architecture.als has the whole ones).
+ * The sets were found by taking one assumption at a time out of all of them. Where two stand in for
+ * each other (M3 and PrintedByTool, for a result of the server) M3 was kept.
+ * Written out by a script; every command is an ordinary Alloy command.
  */
 module Assumptions
-open TautenWorld
+open Architecture
 
-pred With[b: D3, e: D5, s: set Assumption] {
-  Version.mode = Proposed
-  Built.d2 = D2c and Built.d3 = b and Built.d4 = D4c and Built.d5 = e and Built.d6 = D6c
-  Built.rd = Wide and Built.kl = WithStatement
-  Assume.on = s
-}
-/* D5 (c) has two halves. These state the half "since the last release" alone. */
-pred SinceRelease_Run { all r: Run, x: lastRelease[r.on].commit |
-  kinds[D6c, WithStatement] <: loosened[x, r.on] in r.counted }
-pred SinceRelease_Release { all e: Release, x: lastRelease[e.commit].commit |
-  kinds[D6c, WithStatement] <: loosened[x, e.commit] in e.lists }
+pred Ch[d: D3, w: Reading, a: set Assumption] { some mode.Proposed
+  Built.d2 = D2c and Built.d3 = d and Built.d4 = D4c and Built.d5 = D5c and Built.d6 = D6c
+  Built.rd = w and Built.kl = WithStatement and Assume.on = a }
 
-O1green__0: check { With[D3b, D5c, none] implies O1_Green[D2c, Wide] } for 3
-O1green__1: check { With[D3b, D5c, M1] implies O1_Green[D2c, Wide] } for 3
-O1green__2: check { With[D3b, D5c, M2] implies O1_Green[D2c, Wide] } for 3
-O1green__3: check { With[D3b, D5c, M3] implies O1_Green[D2c, Wide] } for 3
-O1green__D: check { With[D3b, D5c, DependenceSeen] implies O1_Green[D2c, Wide] } for 3
-O1green__B: check { With[D3b, D5c, EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__H: check { With[D3b, D5c, HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__12: check { With[D3b, D5c, M1 + M2] implies O1_Green[D2c, Wide] } for 3
-O1green__13: check { With[D3b, D5c, M1 + M3] implies O1_Green[D2c, Wide] } for 3
-O1green__1D: check { With[D3b, D5c, M1 + DependenceSeen] implies O1_Green[D2c, Wide] } for 3
-O1green__1B: check { With[D3b, D5c, M1 + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__1H: check { With[D3b, D5c, M1 + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__23: check { With[D3b, D5c, M2 + M3] implies O1_Green[D2c, Wide] } for 3
-O1green__2D: check { With[D3b, D5c, M2 + DependenceSeen] implies O1_Green[D2c, Wide] } for 3
-O1green__2B: check { With[D3b, D5c, M2 + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__2H: check { With[D3b, D5c, M2 + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__3D: check { With[D3b, D5c, M3 + DependenceSeen] implies O1_Green[D2c, Wide] } for 3
-O1green__3B: check { With[D3b, D5c, M3 + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__3H: check { With[D3b, D5c, M3 + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__DB: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__DH: check { With[D3b, D5c, DependenceSeen + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__BH: check { With[D3b, D5c, EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__123: check { With[D3b, D5c, M1 + M2 + M3] implies O1_Green[D2c, Wide] } for 3
-O1green__12D: check { With[D3b, D5c, M1 + M2 + DependenceSeen] implies O1_Green[D2c, Wide] } for 3
-O1green__12B: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__12H: check { With[D3b, D5c, M1 + M2 + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__13D: check { With[D3b, D5c, M1 + M3 + DependenceSeen] implies O1_Green[D2c, Wide] } for 3
-O1green__13B: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__13H: check { With[D3b, D5c, M1 + M3 + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__1DB: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__1DH: check { With[D3b, D5c, M1 + DependenceSeen + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__1BH: check { With[D3b, D5c, M1 + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__23D: check { With[D3b, D5c, M2 + M3 + DependenceSeen] implies O1_Green[D2c, Wide] } for 3
-O1green__23B: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__23H: check { With[D3b, D5c, M2 + M3 + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__2DB: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__2DH: check { With[D3b, D5c, M2 + DependenceSeen + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__2BH: check { With[D3b, D5c, M2 + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__3DB: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__3DH: check { With[D3b, D5c, M3 + DependenceSeen + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__3BH: check { With[D3b, D5c, M3 + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__DBH: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__123D: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen] implies O1_Green[D2c, Wide] } for 3
-O1green__123B: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__123H: check { With[D3b, D5c, M1 + M2 + M3 + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__12DB: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__12DH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__12BH: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__13DB: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__13DH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__13BH: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__1DBH: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__23DB: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__23DH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__23BH: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__2DBH: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__3DBH: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__123DB: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Green[D2c, Wide] } for 3
-O1green__123DH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__123BH: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__12DBH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__13DBH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__23DBH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1green__123DBH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Green[D2c, Wide] } for 3
-O1strength__0: check { With[D3b, D5c, none] implies O1_Strength[Wide] } for 3
-O1strength__1: check { With[D3b, D5c, M1] implies O1_Strength[Wide] } for 3
-O1strength__2: check { With[D3b, D5c, M2] implies O1_Strength[Wide] } for 3
-O1strength__3: check { With[D3b, D5c, M3] implies O1_Strength[Wide] } for 3
-O1strength__D: check { With[D3b, D5c, DependenceSeen] implies O1_Strength[Wide] } for 3
-O1strength__B: check { With[D3b, D5c, EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__H: check { With[D3b, D5c, HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__12: check { With[D3b, D5c, M1 + M2] implies O1_Strength[Wide] } for 3
-O1strength__13: check { With[D3b, D5c, M1 + M3] implies O1_Strength[Wide] } for 3
-O1strength__1D: check { With[D3b, D5c, M1 + DependenceSeen] implies O1_Strength[Wide] } for 3
-O1strength__1B: check { With[D3b, D5c, M1 + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__1H: check { With[D3b, D5c, M1 + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__23: check { With[D3b, D5c, M2 + M3] implies O1_Strength[Wide] } for 3
-O1strength__2D: check { With[D3b, D5c, M2 + DependenceSeen] implies O1_Strength[Wide] } for 3
-O1strength__2B: check { With[D3b, D5c, M2 + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__2H: check { With[D3b, D5c, M2 + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__3D: check { With[D3b, D5c, M3 + DependenceSeen] implies O1_Strength[Wide] } for 3
-O1strength__3B: check { With[D3b, D5c, M3 + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__3H: check { With[D3b, D5c, M3 + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__DB: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__DH: check { With[D3b, D5c, DependenceSeen + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__BH: check { With[D3b, D5c, EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__123: check { With[D3b, D5c, M1 + M2 + M3] implies O1_Strength[Wide] } for 3
-O1strength__12D: check { With[D3b, D5c, M1 + M2 + DependenceSeen] implies O1_Strength[Wide] } for 3
-O1strength__12B: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__12H: check { With[D3b, D5c, M1 + M2 + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__13D: check { With[D3b, D5c, M1 + M3 + DependenceSeen] implies O1_Strength[Wide] } for 3
-O1strength__13B: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__13H: check { With[D3b, D5c, M1 + M3 + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__1DB: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__1DH: check { With[D3b, D5c, M1 + DependenceSeen + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__1BH: check { With[D3b, D5c, M1 + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__23D: check { With[D3b, D5c, M2 + M3 + DependenceSeen] implies O1_Strength[Wide] } for 3
-O1strength__23B: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__23H: check { With[D3b, D5c, M2 + M3 + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__2DB: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__2DH: check { With[D3b, D5c, M2 + DependenceSeen + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__2BH: check { With[D3b, D5c, M2 + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__3DB: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__3DH: check { With[D3b, D5c, M3 + DependenceSeen + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__3BH: check { With[D3b, D5c, M3 + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__DBH: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__123D: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen] implies O1_Strength[Wide] } for 3
-O1strength__123B: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__123H: check { With[D3b, D5c, M1 + M2 + M3 + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__12DB: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__12DH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__12BH: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__13DB: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__13DH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__13BH: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__1DBH: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__23DB: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__23DH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__23BH: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__2DBH: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__3DBH: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__123DB: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Strength[Wide] } for 3
-O1strength__123DH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__123BH: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__12DBH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__13DBH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__23DBH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1strength__123DBH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Strength[Wide] } for 3
-O1aside_D3b__0: check { With[D3b, D5c, none] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__1: check { With[D3b, D5c, M1] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__2: check { With[D3b, D5c, M2] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__3: check { With[D3b, D5c, M3] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__D: check { With[D3b, D5c, DependenceSeen] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__B: check { With[D3b, D5c, EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__H: check { With[D3b, D5c, HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__12: check { With[D3b, D5c, M1 + M2] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__13: check { With[D3b, D5c, M1 + M3] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__1D: check { With[D3b, D5c, M1 + DependenceSeen] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__1B: check { With[D3b, D5c, M1 + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__1H: check { With[D3b, D5c, M1 + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__23: check { With[D3b, D5c, M2 + M3] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__2D: check { With[D3b, D5c, M2 + DependenceSeen] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__2B: check { With[D3b, D5c, M2 + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__2H: check { With[D3b, D5c, M2 + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__3D: check { With[D3b, D5c, M3 + DependenceSeen] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__3B: check { With[D3b, D5c, M3 + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__3H: check { With[D3b, D5c, M3 + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__DB: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__DH: check { With[D3b, D5c, DependenceSeen + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__BH: check { With[D3b, D5c, EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__123: check { With[D3b, D5c, M1 + M2 + M3] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__12D: check { With[D3b, D5c, M1 + M2 + DependenceSeen] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__12B: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__12H: check { With[D3b, D5c, M1 + M2 + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__13D: check { With[D3b, D5c, M1 + M3 + DependenceSeen] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__13B: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__13H: check { With[D3b, D5c, M1 + M3 + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__1DB: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__1DH: check { With[D3b, D5c, M1 + DependenceSeen + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__1BH: check { With[D3b, D5c, M1 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__23D: check { With[D3b, D5c, M2 + M3 + DependenceSeen] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__23B: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__23H: check { With[D3b, D5c, M2 + M3 + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__2DB: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__2DH: check { With[D3b, D5c, M2 + DependenceSeen + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__2BH: check { With[D3b, D5c, M2 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__3DB: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__3DH: check { With[D3b, D5c, M3 + DependenceSeen + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__3BH: check { With[D3b, D5c, M3 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__DBH: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__123D: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__123B: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__123H: check { With[D3b, D5c, M1 + M2 + M3 + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__12DB: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__12DH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__12BH: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__13DB: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__13DH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__13BH: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__1DBH: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__23DB: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__23DH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__23BH: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__2DBH: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__3DBH: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__123DB: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__123DH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__123BH: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__12DBH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__13DBH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__23DBH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3b__123DBH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3b, Wide] } for 3
-O1aside_D3c__0: check { With[D3c, D5c, none] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__1: check { With[D3c, D5c, M1] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__2: check { With[D3c, D5c, M2] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__3: check { With[D3c, D5c, M3] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__D: check { With[D3c, D5c, DependenceSeen] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__B: check { With[D3c, D5c, EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__H: check { With[D3c, D5c, HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__12: check { With[D3c, D5c, M1 + M2] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__13: check { With[D3c, D5c, M1 + M3] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__1D: check { With[D3c, D5c, M1 + DependenceSeen] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__1B: check { With[D3c, D5c, M1 + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__1H: check { With[D3c, D5c, M1 + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__23: check { With[D3c, D5c, M2 + M3] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__2D: check { With[D3c, D5c, M2 + DependenceSeen] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__2B: check { With[D3c, D5c, M2 + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__2H: check { With[D3c, D5c, M2 + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__3D: check { With[D3c, D5c, M3 + DependenceSeen] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__3B: check { With[D3c, D5c, M3 + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__3H: check { With[D3c, D5c, M3 + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__DB: check { With[D3c, D5c, DependenceSeen + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__DH: check { With[D3c, D5c, DependenceSeen + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__BH: check { With[D3c, D5c, EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__123: check { With[D3c, D5c, M1 + M2 + M3] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__12D: check { With[D3c, D5c, M1 + M2 + DependenceSeen] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__12B: check { With[D3c, D5c, M1 + M2 + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__12H: check { With[D3c, D5c, M1 + M2 + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__13D: check { With[D3c, D5c, M1 + M3 + DependenceSeen] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__13B: check { With[D3c, D5c, M1 + M3 + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__13H: check { With[D3c, D5c, M1 + M3 + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__1DB: check { With[D3c, D5c, M1 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__1DH: check { With[D3c, D5c, M1 + DependenceSeen + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__1BH: check { With[D3c, D5c, M1 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__23D: check { With[D3c, D5c, M2 + M3 + DependenceSeen] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__23B: check { With[D3c, D5c, M2 + M3 + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__23H: check { With[D3c, D5c, M2 + M3 + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__2DB: check { With[D3c, D5c, M2 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__2DH: check { With[D3c, D5c, M2 + DependenceSeen + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__2BH: check { With[D3c, D5c, M2 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__3DB: check { With[D3c, D5c, M3 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__3DH: check { With[D3c, D5c, M3 + DependenceSeen + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__3BH: check { With[D3c, D5c, M3 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__DBH: check { With[D3c, D5c, DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__123D: check { With[D3c, D5c, M1 + M2 + M3 + DependenceSeen] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__123B: check { With[D3c, D5c, M1 + M2 + M3 + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__123H: check { With[D3c, D5c, M1 + M2 + M3 + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__12DB: check { With[D3c, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__12DH: check { With[D3c, D5c, M1 + M2 + DependenceSeen + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__12BH: check { With[D3c, D5c, M1 + M2 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__13DB: check { With[D3c, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__13DH: check { With[D3c, D5c, M1 + M3 + DependenceSeen + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__13BH: check { With[D3c, D5c, M1 + M3 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__1DBH: check { With[D3c, D5c, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__23DB: check { With[D3c, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__23DH: check { With[D3c, D5c, M2 + M3 + DependenceSeen + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__23BH: check { With[D3c, D5c, M2 + M3 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__2DBH: check { With[D3c, D5c, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__3DBH: check { With[D3c, D5c, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__123DB: check { With[D3c, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__123DH: check { With[D3c, D5c, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__123BH: check { With[D3c, D5c, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__12DBH: check { With[D3c, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__13DBH: check { With[D3c, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__23DBH: check { With[D3c, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O1aside_D3c__123DBH: check { With[D3c, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O1_Aside[D3c, Wide] } for 3
-O2__0: check { With[D3b, D5c, none] implies O2[D4c, Wide] } for 3
-O2__1: check { With[D3b, D5c, M1] implies O2[D4c, Wide] } for 3
-O2__2: check { With[D3b, D5c, M2] implies O2[D4c, Wide] } for 3
-O2__3: check { With[D3b, D5c, M3] implies O2[D4c, Wide] } for 3
-O2__D: check { With[D3b, D5c, DependenceSeen] implies O2[D4c, Wide] } for 3
-O2__B: check { With[D3b, D5c, EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__H: check { With[D3b, D5c, HistoryKept] implies O2[D4c, Wide] } for 3
-O2__12: check { With[D3b, D5c, M1 + M2] implies O2[D4c, Wide] } for 3
-O2__13: check { With[D3b, D5c, M1 + M3] implies O2[D4c, Wide] } for 3
-O2__1D: check { With[D3b, D5c, M1 + DependenceSeen] implies O2[D4c, Wide] } for 3
-O2__1B: check { With[D3b, D5c, M1 + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__1H: check { With[D3b, D5c, M1 + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__23: check { With[D3b, D5c, M2 + M3] implies O2[D4c, Wide] } for 3
-O2__2D: check { With[D3b, D5c, M2 + DependenceSeen] implies O2[D4c, Wide] } for 3
-O2__2B: check { With[D3b, D5c, M2 + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__2H: check { With[D3b, D5c, M2 + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__3D: check { With[D3b, D5c, M3 + DependenceSeen] implies O2[D4c, Wide] } for 3
-O2__3B: check { With[D3b, D5c, M3 + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__3H: check { With[D3b, D5c, M3 + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__DB: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__DH: check { With[D3b, D5c, DependenceSeen + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__BH: check { With[D3b, D5c, EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__123: check { With[D3b, D5c, M1 + M2 + M3] implies O2[D4c, Wide] } for 3
-O2__12D: check { With[D3b, D5c, M1 + M2 + DependenceSeen] implies O2[D4c, Wide] } for 3
-O2__12B: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__12H: check { With[D3b, D5c, M1 + M2 + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__13D: check { With[D3b, D5c, M1 + M3 + DependenceSeen] implies O2[D4c, Wide] } for 3
-O2__13B: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__13H: check { With[D3b, D5c, M1 + M3 + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__1DB: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__1DH: check { With[D3b, D5c, M1 + DependenceSeen + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__1BH: check { With[D3b, D5c, M1 + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__23D: check { With[D3b, D5c, M2 + M3 + DependenceSeen] implies O2[D4c, Wide] } for 3
-O2__23B: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__23H: check { With[D3b, D5c, M2 + M3 + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__2DB: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__2DH: check { With[D3b, D5c, M2 + DependenceSeen + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__2BH: check { With[D3b, D5c, M2 + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__3DB: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__3DH: check { With[D3b, D5c, M3 + DependenceSeen + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__3BH: check { With[D3b, D5c, M3 + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__DBH: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__123D: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen] implies O2[D4c, Wide] } for 3
-O2__123B: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__123H: check { With[D3b, D5c, M1 + M2 + M3 + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__12DB: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__12DH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__12BH: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__13DB: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__13DH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__13BH: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__1DBH: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__23DB: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__23DH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__23BH: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__2DBH: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__3DBH: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__123DB: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies O2[D4c, Wide] } for 3
-O2__123DH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__123BH: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__12DBH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__13DBH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__23DBH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O2__123DBH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O2[D4c, Wide] } for 3
-O3run_D5a__0: check { With[D3b, D5a, none] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__1: check { With[D3b, D5a, M1] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__2: check { With[D3b, D5a, M2] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__3: check { With[D3b, D5a, M3] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__D: check { With[D3b, D5a, DependenceSeen] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__B: check { With[D3b, D5a, EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__H: check { With[D3b, D5a, HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__12: check { With[D3b, D5a, M1 + M2] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__13: check { With[D3b, D5a, M1 + M3] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__1D: check { With[D3b, D5a, M1 + DependenceSeen] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__1B: check { With[D3b, D5a, M1 + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__1H: check { With[D3b, D5a, M1 + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__23: check { With[D3b, D5a, M2 + M3] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__2D: check { With[D3b, D5a, M2 + DependenceSeen] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__2B: check { With[D3b, D5a, M2 + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__2H: check { With[D3b, D5a, M2 + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__3D: check { With[D3b, D5a, M3 + DependenceSeen] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__3B: check { With[D3b, D5a, M3 + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__3H: check { With[D3b, D5a, M3 + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__DB: check { With[D3b, D5a, DependenceSeen + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__DH: check { With[D3b, D5a, DependenceSeen + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__BH: check { With[D3b, D5a, EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__123: check { With[D3b, D5a, M1 + M2 + M3] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__12D: check { With[D3b, D5a, M1 + M2 + DependenceSeen] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__12B: check { With[D3b, D5a, M1 + M2 + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__12H: check { With[D3b, D5a, M1 + M2 + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__13D: check { With[D3b, D5a, M1 + M3 + DependenceSeen] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__13B: check { With[D3b, D5a, M1 + M3 + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__13H: check { With[D3b, D5a, M1 + M3 + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__1DB: check { With[D3b, D5a, M1 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__1DH: check { With[D3b, D5a, M1 + DependenceSeen + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__1BH: check { With[D3b, D5a, M1 + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__23D: check { With[D3b, D5a, M2 + M3 + DependenceSeen] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__23B: check { With[D3b, D5a, M2 + M3 + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__23H: check { With[D3b, D5a, M2 + M3 + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__2DB: check { With[D3b, D5a, M2 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__2DH: check { With[D3b, D5a, M2 + DependenceSeen + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__2BH: check { With[D3b, D5a, M2 + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__3DB: check { With[D3b, D5a, M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__3DH: check { With[D3b, D5a, M3 + DependenceSeen + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__3BH: check { With[D3b, D5a, M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__DBH: check { With[D3b, D5a, DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__123D: check { With[D3b, D5a, M1 + M2 + M3 + DependenceSeen] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__123B: check { With[D3b, D5a, M1 + M2 + M3 + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__123H: check { With[D3b, D5a, M1 + M2 + M3 + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__12DB: check { With[D3b, D5a, M1 + M2 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__12DH: check { With[D3b, D5a, M1 + M2 + DependenceSeen + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__12BH: check { With[D3b, D5a, M1 + M2 + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__13DB: check { With[D3b, D5a, M1 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__13DH: check { With[D3b, D5a, M1 + M3 + DependenceSeen + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__13BH: check { With[D3b, D5a, M1 + M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__1DBH: check { With[D3b, D5a, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__23DB: check { With[D3b, D5a, M2 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__23DH: check { With[D3b, D5a, M2 + M3 + DependenceSeen + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__23BH: check { With[D3b, D5a, M2 + M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__2DBH: check { With[D3b, D5a, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__3DBH: check { With[D3b, D5a, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__123DB: check { With[D3b, D5a, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__123DH: check { With[D3b, D5a, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__123BH: check { With[D3b, D5a, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__12DBH: check { With[D3b, D5a, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__13DBH: check { With[D3b, D5a, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__23DBH: check { With[D3b, D5a, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5a__123DBH: check { With[D3b, D5a, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5a, D6c, WithStatement] } for 3
-O3run_D5b__0: check { With[D3b, D5b, none] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__1: check { With[D3b, D5b, M1] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__2: check { With[D3b, D5b, M2] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__3: check { With[D3b, D5b, M3] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__D: check { With[D3b, D5b, DependenceSeen] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__B: check { With[D3b, D5b, EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__H: check { With[D3b, D5b, HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__12: check { With[D3b, D5b, M1 + M2] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__13: check { With[D3b, D5b, M1 + M3] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__1D: check { With[D3b, D5b, M1 + DependenceSeen] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__1B: check { With[D3b, D5b, M1 + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__1H: check { With[D3b, D5b, M1 + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__23: check { With[D3b, D5b, M2 + M3] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__2D: check { With[D3b, D5b, M2 + DependenceSeen] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__2B: check { With[D3b, D5b, M2 + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__2H: check { With[D3b, D5b, M2 + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__3D: check { With[D3b, D5b, M3 + DependenceSeen] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__3B: check { With[D3b, D5b, M3 + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__3H: check { With[D3b, D5b, M3 + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__DB: check { With[D3b, D5b, DependenceSeen + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__DH: check { With[D3b, D5b, DependenceSeen + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__BH: check { With[D3b, D5b, EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__123: check { With[D3b, D5b, M1 + M2 + M3] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__12D: check { With[D3b, D5b, M1 + M2 + DependenceSeen] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__12B: check { With[D3b, D5b, M1 + M2 + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__12H: check { With[D3b, D5b, M1 + M2 + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__13D: check { With[D3b, D5b, M1 + M3 + DependenceSeen] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__13B: check { With[D3b, D5b, M1 + M3 + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__13H: check { With[D3b, D5b, M1 + M3 + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__1DB: check { With[D3b, D5b, M1 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__1DH: check { With[D3b, D5b, M1 + DependenceSeen + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__1BH: check { With[D3b, D5b, M1 + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__23D: check { With[D3b, D5b, M2 + M3 + DependenceSeen] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__23B: check { With[D3b, D5b, M2 + M3 + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__23H: check { With[D3b, D5b, M2 + M3 + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__2DB: check { With[D3b, D5b, M2 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__2DH: check { With[D3b, D5b, M2 + DependenceSeen + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__2BH: check { With[D3b, D5b, M2 + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__3DB: check { With[D3b, D5b, M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__3DH: check { With[D3b, D5b, M3 + DependenceSeen + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__3BH: check { With[D3b, D5b, M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__DBH: check { With[D3b, D5b, DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__123D: check { With[D3b, D5b, M1 + M2 + M3 + DependenceSeen] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__123B: check { With[D3b, D5b, M1 + M2 + M3 + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__123H: check { With[D3b, D5b, M1 + M2 + M3 + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__12DB: check { With[D3b, D5b, M1 + M2 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__12DH: check { With[D3b, D5b, M1 + M2 + DependenceSeen + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__12BH: check { With[D3b, D5b, M1 + M2 + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__13DB: check { With[D3b, D5b, M1 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__13DH: check { With[D3b, D5b, M1 + M3 + DependenceSeen + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__13BH: check { With[D3b, D5b, M1 + M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__1DBH: check { With[D3b, D5b, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__23DB: check { With[D3b, D5b, M2 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__23DH: check { With[D3b, D5b, M2 + M3 + DependenceSeen + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__23BH: check { With[D3b, D5b, M2 + M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__2DBH: check { With[D3b, D5b, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__3DBH: check { With[D3b, D5b, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__123DB: check { With[D3b, D5b, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__123DH: check { With[D3b, D5b, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__123BH: check { With[D3b, D5b, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__12DBH: check { With[D3b, D5b, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__13DBH: check { With[D3b, D5b, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__23DBH: check { With[D3b, D5b, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5b__123DBH: check { With[D3b, D5b, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5b, D6c, WithStatement] } for 3
-O3run_D5c__0: check { With[D3b, D5c, none] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__1: check { With[D3b, D5c, M1] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__2: check { With[D3b, D5c, M2] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__3: check { With[D3b, D5c, M3] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__D: check { With[D3b, D5c, DependenceSeen] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__B: check { With[D3b, D5c, EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__H: check { With[D3b, D5c, HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__12: check { With[D3b, D5c, M1 + M2] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__13: check { With[D3b, D5c, M1 + M3] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__1D: check { With[D3b, D5c, M1 + DependenceSeen] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__1B: check { With[D3b, D5c, M1 + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__1H: check { With[D3b, D5c, M1 + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__23: check { With[D3b, D5c, M2 + M3] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__2D: check { With[D3b, D5c, M2 + DependenceSeen] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__2B: check { With[D3b, D5c, M2 + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__2H: check { With[D3b, D5c, M2 + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__3D: check { With[D3b, D5c, M3 + DependenceSeen] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__3B: check { With[D3b, D5c, M3 + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__3H: check { With[D3b, D5c, M3 + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__DB: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__DH: check { With[D3b, D5c, DependenceSeen + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__BH: check { With[D3b, D5c, EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__123: check { With[D3b, D5c, M1 + M2 + M3] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__12D: check { With[D3b, D5c, M1 + M2 + DependenceSeen] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__12B: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__12H: check { With[D3b, D5c, M1 + M2 + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__13D: check { With[D3b, D5c, M1 + M3 + DependenceSeen] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__13B: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__13H: check { With[D3b, D5c, M1 + M3 + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__1DB: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__1DH: check { With[D3b, D5c, M1 + DependenceSeen + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__1BH: check { With[D3b, D5c, M1 + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__23D: check { With[D3b, D5c, M2 + M3 + DependenceSeen] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__23B: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__23H: check { With[D3b, D5c, M2 + M3 + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__2DB: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__2DH: check { With[D3b, D5c, M2 + DependenceSeen + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__2BH: check { With[D3b, D5c, M2 + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__3DB: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__3DH: check { With[D3b, D5c, M3 + DependenceSeen + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__3BH: check { With[D3b, D5c, M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__DBH: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__123D: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__123B: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__123H: check { With[D3b, D5c, M1 + M2 + M3 + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__12DB: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__12DH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__12BH: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__13DB: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__13DH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__13BH: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__1DBH: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__23DB: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__23DH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__23BH: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__2DBH: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__3DBH: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__123DB: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__123DH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__123BH: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__12DBH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__13DBH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__23DBH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c__123DBH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Run[D5c, D6c, WithStatement] } for 3
-O3run_D5c_release_half__0: check { With[D3b, D5c, none] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__1: check { With[D3b, D5c, M1] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__2: check { With[D3b, D5c, M2] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__3: check { With[D3b, D5c, M3] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__D: check { With[D3b, D5c, DependenceSeen] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__B: check { With[D3b, D5c, EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__H: check { With[D3b, D5c, HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__12: check { With[D3b, D5c, M1 + M2] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__13: check { With[D3b, D5c, M1 + M3] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__1D: check { With[D3b, D5c, M1 + DependenceSeen] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__1B: check { With[D3b, D5c, M1 + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__1H: check { With[D3b, D5c, M1 + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__23: check { With[D3b, D5c, M2 + M3] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__2D: check { With[D3b, D5c, M2 + DependenceSeen] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__2B: check { With[D3b, D5c, M2 + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__2H: check { With[D3b, D5c, M2 + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__3D: check { With[D3b, D5c, M3 + DependenceSeen] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__3B: check { With[D3b, D5c, M3 + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__3H: check { With[D3b, D5c, M3 + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__DB: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__DH: check { With[D3b, D5c, DependenceSeen + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__BH: check { With[D3b, D5c, EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__123: check { With[D3b, D5c, M1 + M2 + M3] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__12D: check { With[D3b, D5c, M1 + M2 + DependenceSeen] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__12B: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__12H: check { With[D3b, D5c, M1 + M2 + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__13D: check { With[D3b, D5c, M1 + M3 + DependenceSeen] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__13B: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__13H: check { With[D3b, D5c, M1 + M3 + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__1DB: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__1DH: check { With[D3b, D5c, M1 + DependenceSeen + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__1BH: check { With[D3b, D5c, M1 + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__23D: check { With[D3b, D5c, M2 + M3 + DependenceSeen] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__23B: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__23H: check { With[D3b, D5c, M2 + M3 + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__2DB: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__2DH: check { With[D3b, D5c, M2 + DependenceSeen + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__2BH: check { With[D3b, D5c, M2 + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__3DB: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__3DH: check { With[D3b, D5c, M3 + DependenceSeen + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__3BH: check { With[D3b, D5c, M3 + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__DBH: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__123D: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__123B: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__123H: check { With[D3b, D5c, M1 + M2 + M3 + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__12DB: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__12DH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__12BH: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__13DB: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__13DH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__13BH: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__1DBH: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__23DB: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__23DH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__23BH: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__2DBH: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__3DBH: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__123DB: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__123DH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__123BH: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__12DBH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__13DBH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__23DBH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3run_D5c_release_half__123DBH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Run } for 3
-O3release_D5c_release_half__0: check { With[D3b, D5c, none] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__1: check { With[D3b, D5c, M1] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__2: check { With[D3b, D5c, M2] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__3: check { With[D3b, D5c, M3] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__D: check { With[D3b, D5c, DependenceSeen] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__B: check { With[D3b, D5c, EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__H: check { With[D3b, D5c, HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__12: check { With[D3b, D5c, M1 + M2] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__13: check { With[D3b, D5c, M1 + M3] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__1D: check { With[D3b, D5c, M1 + DependenceSeen] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__1B: check { With[D3b, D5c, M1 + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__1H: check { With[D3b, D5c, M1 + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__23: check { With[D3b, D5c, M2 + M3] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__2D: check { With[D3b, D5c, M2 + DependenceSeen] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__2B: check { With[D3b, D5c, M2 + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__2H: check { With[D3b, D5c, M2 + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__3D: check { With[D3b, D5c, M3 + DependenceSeen] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__3B: check { With[D3b, D5c, M3 + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__3H: check { With[D3b, D5c, M3 + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__DB: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__DH: check { With[D3b, D5c, DependenceSeen + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__BH: check { With[D3b, D5c, EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__123: check { With[D3b, D5c, M1 + M2 + M3] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__12D: check { With[D3b, D5c, M1 + M2 + DependenceSeen] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__12B: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__12H: check { With[D3b, D5c, M1 + M2 + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__13D: check { With[D3b, D5c, M1 + M3 + DependenceSeen] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__13B: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__13H: check { With[D3b, D5c, M1 + M3 + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__1DB: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__1DH: check { With[D3b, D5c, M1 + DependenceSeen + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__1BH: check { With[D3b, D5c, M1 + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__23D: check { With[D3b, D5c, M2 + M3 + DependenceSeen] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__23B: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__23H: check { With[D3b, D5c, M2 + M3 + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__2DB: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__2DH: check { With[D3b, D5c, M2 + DependenceSeen + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__2BH: check { With[D3b, D5c, M2 + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__3DB: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__3DH: check { With[D3b, D5c, M3 + DependenceSeen + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__3BH: check { With[D3b, D5c, M3 + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__DBH: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__123D: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__123B: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__123H: check { With[D3b, D5c, M1 + M2 + M3 + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__12DB: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__12DH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__12BH: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__13DB: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__13DH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__13BH: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__1DBH: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__23DB: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__23DH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__23BH: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__2DBH: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__3DBH: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__123DB: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__123DH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__123BH: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__12DBH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__13DBH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__23DBH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c_release_half__123DBH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies SinceRelease_Release } for 3
-O3release_D5c__0: check { With[D3b, D5c, none] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__1: check { With[D3b, D5c, M1] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__2: check { With[D3b, D5c, M2] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__3: check { With[D3b, D5c, M3] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__D: check { With[D3b, D5c, DependenceSeen] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__B: check { With[D3b, D5c, EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__H: check { With[D3b, D5c, HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__12: check { With[D3b, D5c, M1 + M2] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__13: check { With[D3b, D5c, M1 + M3] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__1D: check { With[D3b, D5c, M1 + DependenceSeen] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__1B: check { With[D3b, D5c, M1 + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__1H: check { With[D3b, D5c, M1 + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__23: check { With[D3b, D5c, M2 + M3] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__2D: check { With[D3b, D5c, M2 + DependenceSeen] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__2B: check { With[D3b, D5c, M2 + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__2H: check { With[D3b, D5c, M2 + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__3D: check { With[D3b, D5c, M3 + DependenceSeen] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__3B: check { With[D3b, D5c, M3 + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__3H: check { With[D3b, D5c, M3 + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__DB: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__DH: check { With[D3b, D5c, DependenceSeen + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__BH: check { With[D3b, D5c, EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__123: check { With[D3b, D5c, M1 + M2 + M3] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__12D: check { With[D3b, D5c, M1 + M2 + DependenceSeen] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__12B: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__12H: check { With[D3b, D5c, M1 + M2 + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__13D: check { With[D3b, D5c, M1 + M3 + DependenceSeen] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__13B: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__13H: check { With[D3b, D5c, M1 + M3 + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__1DB: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__1DH: check { With[D3b, D5c, M1 + DependenceSeen + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__1BH: check { With[D3b, D5c, M1 + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__23D: check { With[D3b, D5c, M2 + M3 + DependenceSeen] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__23B: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__23H: check { With[D3b, D5c, M2 + M3 + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__2DB: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__2DH: check { With[D3b, D5c, M2 + DependenceSeen + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__2BH: check { With[D3b, D5c, M2 + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__3DB: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__3DH: check { With[D3b, D5c, M3 + DependenceSeen + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__3BH: check { With[D3b, D5c, M3 + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__DBH: check { With[D3b, D5c, DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__123D: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__123B: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__123H: check { With[D3b, D5c, M1 + M2 + M3 + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__12DB: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__12DH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__12BH: check { With[D3b, D5c, M1 + M2 + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__13DB: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__13DH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__13BH: check { With[D3b, D5c, M1 + M3 + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__1DBH: check { With[D3b, D5c, M1 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__23DB: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__23DH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__23BH: check { With[D3b, D5c, M2 + M3 + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__2DBH: check { With[D3b, D5c, M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__3DBH: check { With[D3b, D5c, M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__123DB: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__123DH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__123BH: check { With[D3b, D5c, M1 + M2 + M3 + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__12DBH: check { With[D3b, D5c, M1 + M2 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__13DBH: check { With[D3b, D5c, M1 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__23DBH: check { With[D3b, D5c, M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-O3release_D5c__123DBH: check { With[D3b, D5c, M1 + M2 + M3 + DependenceSeen + EveryRunOnBot + HistoryKept] implies O3_Release[D5c, D6c, WithStatement] } for 3
-
-// O1 and O2 in the narrow reading.
-pred WithN[s: set Assumption] { AllProposed and Recommended[Narrow, WithStatement] and Assume.on = s }
-N_O1green__0: check { WithN[none] implies O1_Green[D2c, Narrow] } for 3
-N_O1green__1: check { WithN[M1] implies O1_Green[D2c, Narrow] } for 3
-N_O1green__2: check { WithN[M2] implies O1_Green[D2c, Narrow] } for 3
-N_O1green__12: check { WithN[M1 + M2] implies O1_Green[D2c, Narrow] } for 3
-N_O1strength__0: check { WithN[none] implies O1_Strength[Narrow] } for 3
-N_O1strength__1: check { WithN[M1] implies O1_Strength[Narrow] } for 3
-N_O1strength__2: check { WithN[M2] implies O1_Strength[Narrow] } for 3
-N_O1strength__12: check { WithN[M1 + M2] implies O1_Strength[Narrow] } for 3
-N_O1aside_D3b__0: check { WithN[none] implies O1_Aside[D3b, Narrow] } for 3
-N_O1aside_D3b__1: check { WithN[M1] implies O1_Aside[D3b, Narrow] } for 3
-N_O1aside_D3b__2: check { WithN[M2] implies O1_Aside[D3b, Narrow] } for 3
-N_O1aside_D3b__12: check { WithN[M1 + M2] implies O1_Aside[D3b, Narrow] } for 3
-N_O2__0: check { WithN[none] implies O2[D4c, Narrow] } for 3
-N_O2__1: check { WithN[M1] implies O2[D4c, Narrow] } for 3
-N_O2__2: check { WithN[M2] implies O2[D4c, Narrow] } for 3
-N_O2__12: check { WithN[M1 + M2] implies O2[D4c, Narrow] } for 3
+C_green__enough: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + CaseSeen + PrintedByTool] implies { O1_Green[P, D2c, Wide] } } for 3
+C_green__without_M1: check { Ch[D3b, Wide, M2 + DependenceSeen + CaseSeen + PrintedByTool] implies { O1_Green[P, D2c, Wide] } } for 3
+C_green__without_M2: check { Ch[D3b, Wide, M1 + DependenceSeen + CaseSeen + PrintedByTool] implies { O1_Green[P, D2c, Wide] } } for 3
+C_green__without_DependenceSeen: check { Ch[D3b, Wide, M1 + M2 + CaseSeen + PrintedByTool] implies { O1_Green[P, D2c, Wide] } } for 3
+C_green__without_CaseSeen: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + PrintedByTool] implies { O1_Green[P, D2c, Wide] } } for 3
+C_green__without_PrintedByTool: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + CaseSeen] implies { O1_Green[P, D2c, Wide] } } for 3
+C_green__server: check { Ch[D3b, Wide, CaseSeen + DependenceSeen + EveryRunOnBot + M1 + M2 + M3] implies { O1_Green[P, D2c, Wide] } } for 3
+C_green_N__enough: check { Ch[D3b, Narrow, M1 + M2 + CaseSeen + PrintedByTool] implies { O1_Green[P, D2c, Narrow] } } for 3
+C_green_N__without_M1: check { Ch[D3b, Narrow, M2 + CaseSeen + PrintedByTool] implies { O1_Green[P, D2c, Narrow] } } for 3
+C_green_N__without_M2: check { Ch[D3b, Narrow, M1 + CaseSeen + PrintedByTool] implies { O1_Green[P, D2c, Narrow] } } for 3
+C_green_N__without_CaseSeen: check { Ch[D3b, Narrow, M1 + M2 + PrintedByTool] implies { O1_Green[P, D2c, Narrow] } } for 3
+C_green_N__without_PrintedByTool: check { Ch[D3b, Narrow, M1 + M2 + CaseSeen] implies { O1_Green[P, D2c, Narrow] } } for 3
+C_green_N__server: check { Ch[D3b, Narrow, CaseSeen + EveryRunOnBot + M1 + M2 + M3] implies { O1_Green[P, D2c, Narrow] } } for 3
+C_lock__enough: check { Ch[D3b, Wide, M1 + PrintedByTool] implies { O1_Lock[P] } } for 3
+C_lock__without_M1: check { Ch[D3b, Wide, PrintedByTool] implies { O1_Lock[P] } } for 3
+C_lock__without_PrintedByTool: check { Ch[D3b, Wide, M1] implies { O1_Lock[P] } } for 3
+C_lock__server: check { Ch[D3b, Wide, EveryRunOnBot + M1 + M3] implies { O1_Lock[P] } } for 3
+C_strength__enough: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O1_Strength[P, Wide] } } for 3
+C_strength__without_M1: check { Ch[D3b, Wide, M2 + DependenceSeen + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O1_Strength[P, Wide] } } for 3
+C_strength__without_M2: check { Ch[D3b, Wide, M1 + DependenceSeen + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O1_Strength[P, Wide] } } for 3
+C_strength__without_DependenceSeen: check { Ch[D3b, Wide, M1 + M2 + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O1_Strength[P, Wide] } } for 3
+C_strength__without_RestsSeen: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + PartSeen + TieCatches + PrintedByTool] implies { O1_Strength[P, Wide] } } for 3
+C_strength__without_PartSeen: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + TieCatches + PrintedByTool] implies { O1_Strength[P, Wide] } } for 3
+C_strength__without_TieCatches: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + PartSeen + PrintedByTool] implies { O1_Strength[P, Wide] } } for 3
+C_strength__without_PrintedByTool: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + PartSeen + TieCatches] implies { O1_Strength[P, Wide] } } for 3
+C_strength__server: check { Ch[D3b, Wide, DependenceSeen + EveryRunOnBot + M1 + M2 + M3 + PartSeen + RestsSeen + TieCatches] implies { O1_Strength[P, Wide] } } for 3
+C_aside_D3b__enough: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + PrintedByTool] implies { O1_Aside[P, D3b, Wide] } } for 3
+C_aside_D3b__without_M1: check { Ch[D3b, Wide, M2 + DependenceSeen + PrintedByTool] implies { O1_Aside[P, D3b, Wide] } } for 3
+C_aside_D3b__without_M2: check { Ch[D3b, Wide, M1 + DependenceSeen + PrintedByTool] implies { O1_Aside[P, D3b, Wide] } } for 3
+C_aside_D3b__without_DependenceSeen: check { Ch[D3b, Wide, M1 + M2 + PrintedByTool] implies { O1_Aside[P, D3b, Wide] } } for 3
+C_aside_D3b__without_PrintedByTool: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen] implies { O1_Aside[P, D3b, Wide] } } for 3
+C_aside_D3b__server: check { Ch[D3b, Wide, DependenceSeen + EveryRunOnBot + M1 + M2 + M3] implies { O1_Aside[P, D3b, Wide] } } for 3
+C_aside_D3c__enough: check { Ch[D3c, Wide, M1 + M2 + DependenceSeen + PrintedByTool] implies { O1_Aside[P, D3c, Wide] } } for 3
+C_aside_D3c__without_M1: check { Ch[D3c, Wide, M2 + DependenceSeen + PrintedByTool] implies { O1_Aside[P, D3c, Wide] } } for 3
+C_aside_D3c__without_M2: check { Ch[D3c, Wide, M1 + DependenceSeen + PrintedByTool] implies { O1_Aside[P, D3c, Wide] } } for 3
+C_aside_D3c__without_DependenceSeen: check { Ch[D3c, Wide, M1 + M2 + PrintedByTool] implies { O1_Aside[P, D3c, Wide] } } for 3
+C_aside_D3c__without_PrintedByTool: check { Ch[D3c, Wide, M1 + M2 + DependenceSeen] implies { O1_Aside[P, D3c, Wide] } } for 3
+C_aside_D3c__server: check { Ch[D3c, Wide, DependenceSeen + EveryRunOnBot + M1 + M2 + M3] implies { O1_Aside[P, D3c, Wide] } } for 3
+C_O2_verdict__enough: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O2_Verdict[P, D4c, Wide] } } for 3
+C_O2_verdict__without_M1: check { Ch[D3b, Wide, M2 + DependenceSeen + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O2_Verdict[P, D4c, Wide] } } for 3
+C_O2_verdict__without_M2: check { Ch[D3b, Wide, M1 + DependenceSeen + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O2_Verdict[P, D4c, Wide] } } for 3
+C_O2_verdict__without_DependenceSeen: check { Ch[D3b, Wide, M1 + M2 + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O2_Verdict[P, D4c, Wide] } } for 3
+C_O2_verdict__without_RestsSeen: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + PartSeen + TieCatches + PrintedByTool] implies { O2_Verdict[P, D4c, Wide] } } for 3
+C_O2_verdict__without_PartSeen: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + TieCatches + PrintedByTool] implies { O2_Verdict[P, D4c, Wide] } } for 3
+C_O2_verdict__without_TieCatches: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + PartSeen + PrintedByTool] implies { O2_Verdict[P, D4c, Wide] } } for 3
+C_O2_verdict__without_PrintedByTool: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + PartSeen + TieCatches] implies { O2_Verdict[P, D4c, Wide] } } for 3
+C_O2_verdict__server: check { Ch[D3b, Wide, DependenceSeen + EveryRunOnBot + M1 + M2 + M3 + PartSeen + RestsSeen + TieCatches] implies { O2_Verdict[P, D4c, Wide] } } for 3
+C_O2_strength__enough: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O2_Strength[P, D4c, Wide] } } for 3
+C_O2_strength__without_M1: check { Ch[D3b, Wide, M2 + DependenceSeen + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O2_Strength[P, D4c, Wide] } } for 3
+C_O2_strength__without_M2: check { Ch[D3b, Wide, M1 + DependenceSeen + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O2_Strength[P, D4c, Wide] } } for 3
+C_O2_strength__without_DependenceSeen: check { Ch[D3b, Wide, M1 + M2 + RestsSeen + PartSeen + TieCatches + PrintedByTool] implies { O2_Strength[P, D4c, Wide] } } for 3
+C_O2_strength__without_RestsSeen: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + PartSeen + TieCatches + PrintedByTool] implies { O2_Strength[P, D4c, Wide] } } for 3
+C_O2_strength__without_PartSeen: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + TieCatches + PrintedByTool] implies { O2_Strength[P, D4c, Wide] } } for 3
+C_O2_strength__without_TieCatches: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + PartSeen + PrintedByTool] implies { O2_Strength[P, D4c, Wide] } } for 3
+C_O2_strength__without_PrintedByTool: check { Ch[D3b, Wide, M1 + M2 + DependenceSeen + RestsSeen + PartSeen + TieCatches] implies { O2_Strength[P, D4c, Wide] } } for 3
+C_O2_strength__server: check { Ch[D3b, Wide, DependenceSeen + EveryRunOnBot + M1 + M2 + M3 + PartSeen + RestsSeen + TieCatches] implies { O2_Strength[P, D4c, Wide] } } for 3
+C_O3_run__enough: check { Ch[D3b, Wide, M2 + PrintedByTool + StoreKept + HistoryKept + HashesDiffer] implies { O3_Run[P, D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_run__without_M2: check { Ch[D3b, Wide, PrintedByTool + StoreKept + HistoryKept + HashesDiffer] implies { O3_Run[P, D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_run__without_PrintedByTool: check { Ch[D3b, Wide, M2 + StoreKept + HistoryKept + HashesDiffer] implies { O3_Run[P, D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_run__without_StoreKept: check { Ch[D3b, Wide, M2 + PrintedByTool + HistoryKept + HashesDiffer] implies { O3_Run[P, D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_run__without_HistoryKept: check { Ch[D3b, Wide, M2 + PrintedByTool + StoreKept + HashesDiffer] implies { O3_Run[P, D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_run__without_HashesDiffer: check { Ch[D3b, Wide, M2 + PrintedByTool + StoreKept + HistoryKept] implies { O3_Run[P, D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_run__server: check { Ch[D3b, Wide, EveryRunOnBot + HashesDiffer + HistoryKept + M2 + M3 + StoreKept] implies { O3_Run[P, D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_release__enough: check { Ch[D3b, Wide, M2 + M3 + ReleaseOnBot + StoreKept + NoReleaseBetween + HistoryKept + HashesDiffer] implies { O3_Release[relsOf[Proposed], D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_release__without_M2: check { Ch[D3b, Wide, M3 + ReleaseOnBot + StoreKept + NoReleaseBetween + HistoryKept + HashesDiffer] implies { O3_Release[relsOf[Proposed], D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_release__without_M3: check { Ch[D3b, Wide, M2 + ReleaseOnBot + StoreKept + NoReleaseBetween + HistoryKept + HashesDiffer] implies { O3_Release[relsOf[Proposed], D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_release__without_ReleaseOnBot: check { Ch[D3b, Wide, M2 + M3 + StoreKept + NoReleaseBetween + HistoryKept + HashesDiffer] implies { O3_Release[relsOf[Proposed], D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_release__without_StoreKept: check { Ch[D3b, Wide, M2 + M3 + ReleaseOnBot + NoReleaseBetween + HistoryKept + HashesDiffer] implies { O3_Release[relsOf[Proposed], D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_release__without_NoReleaseBetween: check { Ch[D3b, Wide, M2 + M3 + ReleaseOnBot + StoreKept + HistoryKept + HashesDiffer] implies { O3_Release[relsOf[Proposed], D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_release__without_HistoryKept: check { Ch[D3b, Wide, M2 + M3 + ReleaseOnBot + StoreKept + NoReleaseBetween + HashesDiffer] implies { O3_Release[relsOf[Proposed], D5c, kinds[D6c, WithStatement]] } } for 3
+C_O3_release__without_HashesDiffer: check { Ch[D3b, Wide, M2 + M3 + ReleaseOnBot + StoreKept + NoReleaseBetween + HistoryKept] implies { O3_Release[relsOf[Proposed], D5c, kinds[D6c, WithStatement]] } } for 3
+A_green__enough: check { Assume.on = M1 + M2 + M3 + DependenceSeen + CaseSeen + OneProgram + PolicyFloor implies { GreenOwed[S3] } } for 3
+A_green__without_M1: check { Assume.on = M2 + M3 + DependenceSeen + CaseSeen + OneProgram + PolicyFloor implies { GreenOwed[S3] } } for 3
+A_green__without_M2: check { Assume.on = M1 + M3 + DependenceSeen + CaseSeen + OneProgram + PolicyFloor implies { GreenOwed[S3] } } for 3
+A_green__without_M3: check { Assume.on = M1 + M2 + DependenceSeen + CaseSeen + OneProgram + PolicyFloor implies { GreenOwed[S3] } } for 3
+A_green__without_DependenceSeen: check { Assume.on = M1 + M2 + M3 + CaseSeen + OneProgram + PolicyFloor implies { GreenOwed[S3] } } for 3
+A_green__without_CaseSeen: check { Assume.on = M1 + M2 + M3 + DependenceSeen + OneProgram + PolicyFloor implies { GreenOwed[S3] } } for 3
+A_green__without_OneProgram: check { Assume.on = M1 + M2 + M3 + DependenceSeen + CaseSeen + PolicyFloor implies { GreenOwed[S3] } } for 3
+A_green__without_PolicyFloor: check { Assume.on = M1 + M2 + M3 + DependenceSeen + CaseSeen + OneProgram implies { GreenOwed[S3] } } for 3
+A_strength__enough: check { Assume.on = M1 + M2 + M3 + RestsSeen + PartSeen + TieCatches + OneProgram implies { StrengthTrue[S3] } } for 3
+A_strength__without_M1: check { Assume.on = M2 + M3 + RestsSeen + PartSeen + TieCatches + OneProgram implies { StrengthTrue[S3] } } for 3
+A_strength__without_M2: check { Assume.on = M1 + M3 + RestsSeen + PartSeen + TieCatches + OneProgram implies { StrengthTrue[S3] } } for 3
+A_strength__without_M3: check { Assume.on = M1 + M2 + RestsSeen + PartSeen + TieCatches + OneProgram implies { StrengthTrue[S3] } } for 3
+A_strength__without_RestsSeen: check { Assume.on = M1 + M2 + M3 + PartSeen + TieCatches + OneProgram implies { StrengthTrue[S3] } } for 3
+A_strength__without_PartSeen: check { Assume.on = M1 + M2 + M3 + RestsSeen + TieCatches + OneProgram implies { StrengthTrue[S3] } } for 3
+A_strength__without_TieCatches: check { Assume.on = M1 + M2 + M3 + RestsSeen + PartSeen + OneProgram implies { StrengthTrue[S3] } } for 3
+A_strength__without_OneProgram: check { Assume.on = M1 + M2 + M3 + RestsSeen + PartSeen + TieCatches implies { StrengthTrue[S3] } } for 3
+A_tied__enough: check { Assume.on = M1 + M2 + M3 + RestsSeen + PartSeen + TieCatches implies { StrengthTied[S3] } } for 3
+A_tied__without_M1: check { Assume.on = M2 + M3 + RestsSeen + PartSeen + TieCatches implies { StrengthTied[S3] } } for 3
+A_tied__without_M2: check { Assume.on = M1 + M3 + RestsSeen + PartSeen + TieCatches implies { StrengthTied[S3] } } for 3
+A_tied__without_M3: check { Assume.on = M1 + M2 + RestsSeen + PartSeen + TieCatches implies { StrengthTied[S3] } } for 3
+A_tied__without_RestsSeen: check { Assume.on = M1 + M2 + M3 + PartSeen + TieCatches implies { StrengthTied[S3] } } for 3
+A_tied__without_PartSeen: check { Assume.on = M1 + M2 + M3 + RestsSeen + TieCatches implies { StrengthTied[S3] } } for 3
+A_tied__without_TieCatches: check { Assume.on = M1 + M2 + M3 + RestsSeen + PartSeen implies { StrengthTied[S3] } } for 3
+A_aside__enough: check { Assume.on = M1 + M2 + M3 implies { AsideOwed[S3] } } for 3
+A_aside__without_M1: check { Assume.on = M2 + M3 implies { AsideOwed[S3] } } for 3
+A_aside__without_M2: check { Assume.on = M1 + M3 implies { AsideOwed[S3] } } for 3
+A_aside__without_M3: check { Assume.on = M1 + M2 implies { AsideOwed[S3] } } for 3
+A_printed__enough: check { Assume.on = M1 + M2 + M3 + PartSeen + TieCatches implies { TiedOrPrinted[S3] } } for 3
+A_printed__without_M1: check { Assume.on = M2 + M3 + PartSeen + TieCatches implies { TiedOrPrinted[S3] } } for 3
+A_printed__without_M2: check { Assume.on = M1 + M3 + PartSeen + TieCatches implies { TiedOrPrinted[S3] } } for 3
+A_printed__without_M3: check { Assume.on = M1 + M2 + PartSeen + TieCatches implies { TiedOrPrinted[S3] } } for 3
+A_printed__without_PartSeen: check { Assume.on = M1 + M2 + M3 + TieCatches implies { TiedOrPrinted[S3] } } for 3
+A_printed__without_TieCatches: check { Assume.on = M1 + M2 + M3 + PartSeen implies { TiedOrPrinted[S3] } } for 3
+A_counted__enough: check { Assume.on = M1 + M3 + StoreKept + HistoryKept + HashesDiffer + ForkStored + KindsKnown implies { Counted3[Seen3] } } for 3
+A_counted__without_M1: check { Assume.on = M3 + StoreKept + HistoryKept + HashesDiffer + ForkStored + KindsKnown implies { Counted3[Seen3] } } for 3
+A_counted__without_M3: check { Assume.on = M1 + StoreKept + HistoryKept + HashesDiffer + ForkStored + KindsKnown implies { Counted3[Seen3] } } for 3
+A_counted__without_StoreKept: check { Assume.on = M1 + M3 + HistoryKept + HashesDiffer + ForkStored + KindsKnown implies { Counted3[Seen3] } } for 3
+A_counted__without_HistoryKept: check { Assume.on = M1 + M3 + StoreKept + HashesDiffer + ForkStored + KindsKnown implies { Counted3[Seen3] } } for 3
+A_counted__without_HashesDiffer: check { Assume.on = M1 + M3 + StoreKept + HistoryKept + ForkStored + KindsKnown implies { Counted3[Seen3] } } for 3
+A_counted__without_ForkStored: check { Assume.on = M1 + M3 + StoreKept + HistoryKept + HashesDiffer + KindsKnown implies { Counted3[Seen3] } } for 3
+A_counted__without_KindsKnown: check { Assume.on = M1 + M3 + StoreKept + HistoryKept + HashesDiffer + ForkStored implies { Counted3[Seen3] } } for 3
+A_listed__enough: check { Assume.on = M1 + M3 + StoreKept + NoReleaseBetween + HistoryKept + HashesDiffer + ForkStored + KindsKnown implies { Listed3[Seen3] } } for 3
+A_listed__without_M1: check { Assume.on = M3 + StoreKept + NoReleaseBetween + HistoryKept + HashesDiffer + ForkStored + KindsKnown implies { Listed3[Seen3] } } for 3
+A_listed__without_M3: check { Assume.on = M1 + StoreKept + NoReleaseBetween + HistoryKept + HashesDiffer + ForkStored + KindsKnown implies { Listed3[Seen3] } } for 3
+A_listed__without_StoreKept: check { Assume.on = M1 + M3 + NoReleaseBetween + HistoryKept + HashesDiffer + ForkStored + KindsKnown implies { Listed3[Seen3] } } for 3
+A_listed__without_NoReleaseBetween: check { Assume.on = M1 + M3 + StoreKept + HistoryKept + HashesDiffer + ForkStored + KindsKnown implies { Listed3[Seen3] } } for 3
+A_listed__without_HistoryKept: check { Assume.on = M1 + M3 + StoreKept + NoReleaseBetween + HashesDiffer + ForkStored + KindsKnown implies { Listed3[Seen3] } } for 3
+A_listed__without_HashesDiffer: check { Assume.on = M1 + M3 + StoreKept + NoReleaseBetween + HistoryKept + ForkStored + KindsKnown implies { Listed3[Seen3] } } for 3
+A_listed__without_ForkStored: check { Assume.on = M1 + M3 + StoreKept + NoReleaseBetween + HistoryKept + HashesDiffer + KindsKnown implies { Listed3[Seen3] } } for 3
+A_listed__without_KindsKnown: check { Assume.on = M1 + M3 + StoreKept + NoReleaseBetween + HistoryKept + HashesDiffer + ForkStored implies { Listed3[Seen3] } } for 3
+A_qualified__enough: check { Assume.on = M3 implies { all e: E3 | some r: Bot & Green | r.on = e.commit and r.tier = TD and r not in Forged } } for 3
+A_qualified__without_M3: check { Assume.on = none implies { all e: E3 | some r: Bot & Green | r.on = e.commit and r.tier = TD and r not in Forged } } for 3
+A_theoremN__enough: check { Assume.on = M1 + HashesDiffer + Stable implies { all r, q: Run | N_f[r, q] implies theoremN[r, q] } } for 3
+A_theoremN__without_M1: check { Assume.on = HashesDiffer + Stable implies { all r, q: Run | N_f[r, q] implies theoremN[r, q] } } for 3
+A_theoremN__without_HashesDiffer: check { Assume.on = M1 + Stable implies { all r, q: Run | N_f[r, q] implies theoremN[r, q] } } for 3
+A_theoremN__without_Stable: check { Assume.on = M1 + HashesDiffer implies { all r, q: Run | N_f[r, q] implies theoremN[r, q] } } for 3
+A_R1__enough: check { Assume.on = M1 + M2 + M3 + HashesDiffer + KindsKnown + PolicyFloor implies { all r: S3 & Green, b: forkBase[r] + releaseBase[r] | no r.jobCount implies { b.claims in r.on.claims and (all s: (b.claims).Fn | b.words[s] = r.on.words[s] and s in established[r]) and r.on.permits in b.permits and r.on.pin = b.pin } } } for 3
+A_R1__without_M1: check { Assume.on = M2 + M3 + HashesDiffer + KindsKnown + PolicyFloor implies { all r: S3 & Green, b: forkBase[r] + releaseBase[r] | no r.jobCount implies { b.claims in r.on.claims and (all s: (b.claims).Fn | b.words[s] = r.on.words[s] and s in established[r]) and r.on.permits in b.permits and r.on.pin = b.pin } } } for 3
+A_R1__without_M2: check { Assume.on = M1 + M3 + HashesDiffer + KindsKnown + PolicyFloor implies { all r: S3 & Green, b: forkBase[r] + releaseBase[r] | no r.jobCount implies { b.claims in r.on.claims and (all s: (b.claims).Fn | b.words[s] = r.on.words[s] and s in established[r]) and r.on.permits in b.permits and r.on.pin = b.pin } } } for 3
+A_R1__without_M3: check { Assume.on = M1 + M2 + HashesDiffer + KindsKnown + PolicyFloor implies { all r: S3 & Green, b: forkBase[r] + releaseBase[r] | no r.jobCount implies { b.claims in r.on.claims and (all s: (b.claims).Fn | b.words[s] = r.on.words[s] and s in established[r]) and r.on.permits in b.permits and r.on.pin = b.pin } } } for 3
+A_R1__without_HashesDiffer: check { Assume.on = M1 + M2 + M3 + KindsKnown + PolicyFloor implies { all r: S3 & Green, b: forkBase[r] + releaseBase[r] | no r.jobCount implies { b.claims in r.on.claims and (all s: (b.claims).Fn | b.words[s] = r.on.words[s] and s in established[r]) and r.on.permits in b.permits and r.on.pin = b.pin } } } for 3
+A_R1__without_KindsKnown: check { Assume.on = M1 + M2 + M3 + HashesDiffer + PolicyFloor implies { all r: S3 & Green, b: forkBase[r] + releaseBase[r] | no r.jobCount implies { b.claims in r.on.claims and (all s: (b.claims).Fn | b.words[s] = r.on.words[s] and s in established[r]) and r.on.permits in b.permits and r.on.pin = b.pin } } } for 3
+A_R1__without_PolicyFloor: check { Assume.on = M1 + M2 + M3 + HashesDiffer + KindsKnown implies { all r: S3 & Green, b: forkBase[r] + releaseBase[r] | no r.jobCount implies { b.claims in r.on.claims and (all s: (b.claims).Fn | b.words[s] = r.on.words[s] and s in established[r]) and r.on.permits in b.permits and r.on.pin = b.pin } } } for 3

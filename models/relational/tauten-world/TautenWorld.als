@@ -67,6 +67,8 @@ one sig Assume { on: set Assumption }
 abstract sig Product {}
 one sig TautenItself extends Product {}
 sig Adopter extends Product {}
+/* Products whose build server runs the job of the 3.0 architecture (Architecture.als). */
+sig Gate3 in Product {}
 
 sig Fn {}
 sig Hash {}
@@ -110,7 +112,7 @@ sig Commit {
   tiedBy: Derived -> Check, failsOnPart: set Check,
   checks: Check -> lone Text,
   pin: one Version,
-  scriptSays: Stmt -> lone Strength, asideFile: set univ
+  scriptSays: Stmt -> lone Strength, asideFile: set Permit + Stmt + Fn + Derived
 }
 sig ScriptOk in Commit {}            // the proof script exits 0
 fun TautenCommit: set Commit { of.TautenItself }
@@ -123,6 +125,17 @@ abstract sig CKind {}
 one sig KPolicy, KLock, KMarker, KClaim, KBound, KCheck, KOwnCheck, KPin, KFix, KTie, KSubject
   extends CKind {}
 
+/* The kinds of claim that are owed in 3.0; used by Architecture.als only. */
+abstract sig OKind {}
+one sig OReturns,                    // the function stays inside its budget and returns
+        OSome,                       // at least one law
+        OLaw,                        // each law that is there
+        OOutcome,                    // each outcome of a decision has a case (rule NV; here: "yes")
+        OAdequate,                   // some changed version of the function breaks a law
+        ODrives,                     // the same for a decision that `step` reaches, by a world claim
+        OTie                         // a file said to be generated or tied, is
+  extends OKind {}
+
 sig Run {
   on: one Commit, named: one Commit, tool: one Version,
   latest: lone Release,              // the product's last release when the run began
@@ -134,8 +147,8 @@ sig Run {
   tiePass: set Check, plantedFail: set Check,
   seenLast: lone Release,            // the server's answer to "which was the last release"
   // the result
-  says: Stmt -> lone Strength, aside: set univ,
-  counted: CKind -> univ, record: lone Commit
+  says: Stmt -> lone Strength, aside: set Permit + Stmt + Fn + Derived,
+  counted: CKind -> (Permit + Commit + Fn + Stmt + Check + Version + Bad + Derived + OKind), record: lone Commit
 }
 sig Extracted in Run {}              // facts were made in this run, not read from a directory
 sig Green in Run {}
@@ -146,8 +159,10 @@ sig Release {
   commit: one Commit, evidence: lone Run,
   last: lone Release,                // the product's release before this one
   recorded: lone Commit,             // the commit the server has on record for it
-  lists: CKind -> univ
+  lists: CKind -> (Permit + Commit + Fn + Stmt + Check + Version + Bad + Derived + OKind)
 }
+/* Whatever can be an entry in a count. */
+fun Thing: univ { Permit + Commit + Fn + Stmt + Check + Version + Bad + Derived + OKind }
 fun gave[r: Run]: Stmt -> Strength { r.accepted <: r.seenWay[r.on] }
 
 // ---------------------------------------------------------------- what is so in every world
@@ -289,7 +304,7 @@ fun changed[r: Run, b: Commit]: CKind -> univ {
   KPolicy -> (r.on.permits - b.permits)
   + KLock -> { x: r.on | b.lock != x.lock }
   + KMarker -> (b.marked - r.on.marked)
-  + KClaim -> { f: Fn | some s: (b.claims).f | no t: (r.on.claims).f | t.hash = s.hash }
+  + KClaim -> { s: Stmt | some f: b.claims[s] | no t: (r.on.claims).f | t.hash = s.hash }
   + KBound -> { s: (b.claims).Fn | r.seenWay[b][s] = Proved and gave[r][s] != Proved }
   + checkKind[r.on] -> { k: Check | some k.(b.checks) and k.(b.checks) != k.(r.on.checks) }
   + KPin -> { v: r.on.pin | v != b.pin }
@@ -312,8 +327,9 @@ fun seenBase[d: D5, r: Run]: set Commit {
 // ---------------------------------------------------------------- the objectives
 /* The runs an objective is stated for: those whose result says it comes from a tool of mode m. */
 fun runsOf[m: Mode]: set Run { tool.mode.m }
-/* The releases it is stated for: those whose commit pins a tool of mode m. */
-fun relsOf[m: Mode]: set Release { commit.pin.mode.m }
+/* The releases it is stated for: those whose commit pins a tool of mode m, of a product whose
+ * releases are not made by 3.0's job. */
+fun relsOf[m: set Mode]: set Release { commit.pin.mode.m - commit.of.Gate3 }
 
 fun known[c: Commit]: set Fn { c.marked + c.claims[Stmt] }
 fun waived[c: Commit]: set Fn { c.permits.waives }
@@ -377,7 +393,7 @@ pred O2[R: set Run, d: D4, w: Reading] { O2_Verdict[R, d, w] and O2_Strength[R, 
 
 /* O3. `K` is the kinds that count. With no base, all that is relaxed is new. */
 fun truly[d: D5, c: Commit, last: set Release]: CKind -> univ {
-  { k: CKind, x: univ | (some b: base[d, c, last] | k -> x in loosened[b, c])
+  { k: CKind, x: Thing | (some b: base[d, c, last] | k -> x in loosened[b, c])
                         or (no base[d, c, last] and k -> x in allLoose[c]) }
 }
 pred O3_Run[R: set Run, a: D5, K: set CKind] {
@@ -443,12 +459,13 @@ fact ToolProposed { all r: Run - Forged | r.tool.mode = Proposed implies {
   r.says = { s: r.accepted, t: Strength | t = (s in sayStrong[r] => gave[r][s] else NotTied) }
   r.aside = r.on.permits + ((r.on.claims).Fn - r.accepted)
             + (Built.rd = Wide => { f: r.seenFns | not seenAnswered[r, f] } else none)
-  r.counted = { k: kinds[Built.d6, Built.kl], x: univ |
+  r.counted = { k: kinds[Built.d6, Built.kl], x: Thing |
                 (some b: seenBase[Built.d5, r] | k -> x in changed[r, b])
                 or (no seenBase[Built.d5, r] and k -> x in allLoose[r.on]) }
   r.record = (Built.d3 = D3c => r.seenOn else none)
 } }
-fact ReleaseList { all e: Release | e.commit.pin.mode = Proposed implies e.lists = e.evidence.counted }
+/* A release shows what its run counted, and no more. */
+fact ReleaseList { all e: relsOf[Proposed + Inventoried] | e.lists = e.evidence.counted }
 
 // ---------------------------------------------------------------- what the commands use
 /* Some version of the charter's tool exists. Others may too: 2.x, tools made by others, 3.0. */
@@ -461,7 +478,7 @@ fun P: set Run { runsOf[Proposed] }
 /* The assumptions each assert below uses; that each is needed is checked in Assumptions.als. */
 fun aGreen: set Assumption { M1 + M2 + DependenceSeen + CaseSeen + PrintedByTool }
 fun aStrength: set Assumption { M1 + M2 + DependenceSeen + RestsSeen + PartSeen + TieCatches + PrintedByTool }
-fun aCount: set Assumption { M1 + M2 + StoreKept + HistoryKept + HashesDiffer + PrintedByTool }
+fun aCount: set Assumption { M2 + StoreKept + HistoryKept + HashesDiffer + PrintedByTool }
 fun aList: set Assumption { M2 + M3 + ReleaseOnBot + NoReleaseBetween + StoreKept + HistoryKept + HashesDiffer }
 
 assert Green_Honest { Recommended[Wide, WithStatement] and Assume.on = aGreen
@@ -486,7 +503,7 @@ check Loosening_Listed for 3
 
 /* Green can be reached by a product that uses everything the objectives speak about. */
 pred HonestGreen { some r: Green & P - Forged {
-  some r.on.permits and some r.on.decides & r.on.marked
+  some r.on.permits and some r.on.decides & r.on.marked - waived[r.on]
   some s: Stmt | r.says[s] = Proved and some r.on.restsOn[s]
   some r.on.reads and some r.counted
 } }
