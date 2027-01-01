@@ -62,7 +62,7 @@ fact Runs {
     r.records.Ev in plan[r]
     all j: Job, e: j.(r.records) & Held | e.base = j.task.engine            // `evLe` of the grant
     // the base is the run of the last release before this run (7.6)
-    r.base in Good & r.prevs & on.(r.on.^parent) and r.base.tier = TierD
+    r.base in Good & r.prevs & on.(r.on.^parent) and r.base.tier in TierD
   }
 }
 
