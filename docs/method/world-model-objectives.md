@@ -144,12 +144,45 @@ fill, and it is not a closed list. Each entry gives:
 **The pairing is a mnemonic.** Six of the entries pair up in a way that helps memory: safety
 with controllability, faithfulness with closure, minimality with idempotence. That is not a
 proof that the list is complete. Concerns outside it exist, for example what a half-finished
-verb leaves behind after a crash.
+verb leaves behind after a crash. Control theory pairs observability (faithfulness here) with
+controllability, which is a different pairing from the mnemonic above, and a sign that the
+pairs are an aid and not structure.
 
 **A project uses a few entries, not all of them.** It normally carries safety plus two or
 three others.
 
-## 4. When an objective belongs in a project
+## 4. Shapes of a checkable property
+
+The menu says what to want. This section says which form a statement takes so that it can be
+checked. The "Search for" column is a reading pointer, not something to cite as evidence.
+
+| Shape | Serves | Search for | Tool |
+| --- | --- | --- | --- |
+| **Invariant with the attacker's moves written out.** An invariant is a property that holds after every step. The attacker's steps are in the model, and each has a witness run showing the attempt reaches the guard. | Safety | Dolev-Yao attacker | Alloy or TLA+; proof for kernel code |
+| **Two-world property.** A statement that compares two worlds or two runs with each other, not about one alone. | Faithfulness, determinism, confidentiality (secrets do not show in outputs) | hyperproperties | A small static Alloy file (no steps); property tests that build both worlds |
+| **One-way measure.** A quantity that every verb moves in one direction only, such as a ratchet that only tightens or a trust rank that only drops. | Safety | order theory | Alloy; proof for kernel code |
+| **Enabled and decreasing.** In every non-clean state, apart from the refusals meant to be permanent, a recovery verb is enabled and strictly reduces a finite measure. | Controllability | termination arguments; control theory | Alloy |
+| **Round trip.** Doing then undoing restores the stated aspects; reading back what was written returns it; a preview reports what the action then does. | Two candidate objectives, not yet on the menu: "exact undo" and "preview agrees with action" | bidirectional transformations, lens laws | Property tests on the shipped binary |
+| **Order independence.** Two steps applied in either order give the same result. | Determinism | rewriting theory, confluence | Alloy for small structural cases; property tests |
+| **Repeat changes nothing.** Running a verb a second time leaves the world as the first run left it. | Idempotence | idempotence | Property tests on the shipped binary |
+| **Producer within consumer.** Everything one verb can emit lies within what the consuming verb accepts. | Closure | set inclusion | Tests that run the real pipeline |
+| **Recognizer agreement.** Input is fully recognized (checked against its format) before it is acted on, and two readers of one format accept the same inputs. | Safety, where a tool parses | language-theoretic security | Differential tests (the same input to both readers) and fuzzing (many generated inputs), not Alloy |
+| **Abstraction map.** A function from implementation states to model states under which every implementation step is a model step. | Conformance of code to model | refinement | Property tests against a small reference model; proof for kernel code |
+
+Some of the referee's own defects were of the recognizer kind: its splitter disagreed with
+Alloy's parser.
+
+Three rules apply to this table:
+
+- A shape appears in a project's charter only as a concrete statement about that project's
+  entities and verbs. Naming the field it comes from is not evidence and adds nothing to a
+  claim.
+- A shape joins the table the way an objective joins the menu (section 6): it has a checkable
+  form and it caught a real defect.
+- The fields themselves are not formalized. No library of lattices or algebras is built in
+  Alloy or elsewhere; only a project's own statements are checked.
+
+## 5. When an objective belongs in a project
 
 All five conditions must hold:
 
@@ -166,7 +199,7 @@ An objective whose check has never failed under any removal is deleted.
 Adding objectives has a cost. Each one is a model to keep in step with the verbs, and one
 that nothing could violate passes trivially and then reads as evidence.
 
-## 5. When a new kind of objective joins the menu
+## 6. When a new kind of objective joins the menu
 
 All four conditions must hold:
 
@@ -175,7 +208,7 @@ All four conditions must hold:
 3. It found a real defect in at least one project.
 4. It is not an instance of an existing entry.
 
-## 6. Strong statements
+## 7. Strong statements
 
 A statement such as "X is closed" or "X can draw any diagram" may be made about a project
 only with three things attached: the **parameter** it is relative to, the **bound** (the
@@ -192,7 +225,7 @@ Rust to Lean, a proof checker, and proved there.
 
 The words "shipped", "proved" and "verified" are not used about unbuilt or bounded work.
 
-## 7. Which tool for which claim
+## 8. Which tool for which claim
 
 | Claim | Tool |
 | --- | --- |
@@ -202,7 +235,7 @@ The words "shipped", "proved" and "verified" are not used about unbuilt or bound
 | Whether code conforms to the model | Tests generated from the model's counterexamples, and property tests against a small reference model |
 | Whether to build something | A decision record by the owner |
 
-## 8. Who writes and who checks
+## 9. Who writes and who checks
 
 - **The owner signs off the world:** entities, verbs, objectives and parameters.
 - **The writer does not know the answer.** The agent that writes a check is given the
@@ -222,7 +255,7 @@ An agent never does any of these on its own:
 - remove a feature or schedule its removal;
 - write both a gate and its expected count.
 
-## 9. Order of work
+## 10. Order of work
 
 1. **Inventory:** entities, actors, verbs from code, refusing states and compositions, with
    citations.
@@ -232,7 +265,7 @@ An agent never does any of these on its own:
 5. **Follow-up:** each confirmed gap becomes an issue or a correction to the model.
 6. **RFCs** for new or changed verbs, with the model run attached as evidence.
 
-## 10. Pointers
+## 11. Pointers
 
 - [`tools/alloy-referee/README.md`](../../tools/alloy-referee/README.md): the referee, its
   limits, and running Alloy on a shared machine.
