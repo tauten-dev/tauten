@@ -1,0 +1,8 @@
+{
+ "schema": "tauten.alloy-tree/1",
+ "error": {
+  "kind": "syntax",
+  "file": "does_not_compile.als",
+  "line": 2,
+  "column": 13,
+  "message": "The name \"B\" cannot be found."}}

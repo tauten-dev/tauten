@@ -1,0 +1,1014 @@
+{
+ "schema": "tauten.alloy-tree/1",
+ "alloy": {
+  "bundle_version": "6.2.0.202501090817",
+  "git_sha": "794226dd07b536fe35c5ca44b529417183cd629b",
+  "jar_sha256": "2a186ce586a5b026d6e08051659886c89812cbb914513cb7c8ac41e1500f1893"},
+ "files": [
+  {
+   "path": "constructs.als",
+   "role": "root",
+   "module": "constructs",
+   "text_sha256": "11fc65f5b540c3851410237f8008946fcc30a4bc7adf23a641646391acd033f8",
+   "tokens": [
+    [0, 6], [7, 17], [117, 121], [122, 126], [126, 127], [127, 135], [135, 136], [136, 140], [140, 141], [142, 144],
+    [145, 150], [151, 155], [156, 160], [160, 161], [161, 165], [165, 166], [166, 170], [170, 171], [172, 174],
+    [175, 179], [180, 187], [188, 196], [197, 200], [201, 205], [206, 207], [208, 211], [212, 216], [216, 217],
+    [218, 222], [223, 227], [227, 228], [229, 234], [234, 235], [236, 239], [240, 244], [245, 246], [247, 248],
+    [249, 254], [255, 257], [258, 262], [265, 269], [270, 274], [275, 277], [278, 280], [281, 285], [286, 287],
+    [288, 291], [292, 295], [296, 300], [300, 301], [302, 307], [308, 309], [310, 314], [314, 315], [316, 319],
+    [320, 324], [325, 326], [327, 328], [329, 333], [334, 338], [339, 341], [342, 344], [345, 349], [350, 351],
+    [352, 356], [357, 361], [362, 363], [364, 367], [367, 368], [369, 374], [375, 376], [377, 380], [381, 384],
+    [385, 389], [390, 391], [392, 393], [394, 398], [399, 404], [404, 405], [405, 406], [406, 407], [408, 412],
+    [412, 413], [414, 415], [416, 420], [421, 422], [422, 423], [423, 428], [429, 430], [431, 435], [436, 441],
+    [441, 442], [442, 443], [443, 444], [445, 446], [446, 447], [448, 452], [452, 453], [454, 455], [455, 456],
+    [457, 460], [461, 465], [465, 466], [466, 470], [470, 471], [472, 473], [474, 475], [476, 477], [477, 478],
+    [479, 480], [481, 484], [485, 486], [487, 488], [489, 491], [492, 493], [494, 495], [496, 503], [504, 507],
+    [508, 512], [512, 513], [513, 518], [518, 519], [519, 520], [520, 521], [522, 525], [526, 530], [531, 532],
+    [533, 537], [537, 538], [538, 539], [539, 543], [544, 545], [546, 549], [550, 555], [555, 556], [556, 557],
+    [557, 558], [559, 560], [560, 561], [562, 563], [564, 565], [566, 570], [571, 572], [575, 579], [580, 581],
+    [582, 583], [584, 588], [589, 595], [596, 597], [598, 602], [603, 607], [608, 609], [610, 613], [614, 619],
+    [620, 621], [622, 625], [626, 627], [628, 633], [634, 638], [639, 658], [659, 660], [663, 664], [664, 668],
+    [669, 673], [674, 676], [677, 679], [680, 684], [685, 689], [690, 694], [695, 699], [699, 700], [701, 704],
+    [705, 706], [706, 708], [709, 713], [714, 716], [717, 721], [722, 727], [727, 728], [731, 734], [735, 739],
+    [740, 741], [741, 742], [743, 744], [744, 745], [746, 750], [751, 752], [753, 754], [754, 756], [756, 757],
+    [758, 760], [761, 765], [766, 767], [768, 772], [773, 777], [780, 783], [784, 785], [786, 787], [788, 792],
+    [792, 793], [794, 795], [796, 797], [798, 799], [799, 800], [800, 804], [805, 806], [807, 812], [812, 813],
+    [813, 814], [814, 815], [816, 817], [817, 818], [821, 824], [825, 829], [830, 831], [832, 836], [837, 838],
+    [839, 841], [842, 846], [847, 848], [849, 851], [852, 857], [857, 858], [858, 862], [862, 863], [863, 867],
+    [870, 871], [872, 876], [877, 878], [878, 879], [880, 884], [885, 886], [887, 892], [892, 893], [893, 894],
+    [894, 895], [900, 904], [905, 906], [906, 907], [908, 909], [909, 910], [911, 915], [916, 917], [918, 919],
+    [919, 920], [920, 925], [925, 926], [926, 927], [927, 928], [929, 930], [930, 931], [932, 933], [934, 935],
+    [936, 937], [938, 942], [943, 944], [945, 949], [949, 950], [950, 952], [952, 953], [953, 957], [957, 958],
+    [958, 959], [960, 963], [964, 968], [968, 969], [969, 974], [974, 975], [975, 979], [979, 980], [981, 984],
+    [985, 989], [990, 992], [993, 997], [998, 1000], [1001, 1005], [1008, 1009], [1009, 1010], [1011, 1012],
+    [1012, 1013], [1014, 1018], [1018, 1019], [1020, 1021], [1021, 1022], [1023, 1024], [1024, 1025], [1025, 1029],
+    [1030, 1031], [1032, 1033], [1034, 1036], [1037, 1038], [1039, 1040], [1041, 1042], [1043, 1047], [1048, 1050],
+    [1051, 1052], [1052, 1055], [1056, 1057], [1057, 1058], [1059, 1063], [1064, 1065], [1066, 1067], [1067, 1068],
+    [1068, 1069], [1070, 1072], [1073, 1075], [1078, 1080], [1081, 1085], [1085, 1086], [1086, 1087], [1088, 1091],
+    [1092, 1096], [1096, 1097], [1097, 1101], [1101, 1102], [1103, 1107], [1107, 1108], [1109, 1111], [1112, 1118],
+    [1119, 1123], [1123, 1124], [1124, 1129], [1130, 1132], [1133, 1137], [1138, 1139], [1140, 1146], [1147, 1152],
+    [1153, 1154], [1155, 1161], [1162, 1163], [1163, 1167], [1168, 1172], [1172, 1173], [1174, 1176], [1177, 1182],
+    [1183, 1185], [1186, 1191], [1191, 1192], [1192, 1196], [1196, 1197], [1198, 1203], [1204, 1208], [1209, 1213],
+    [1214, 1215], [1216, 1221], [1221, 1222], [1223, 1228], [1229, 1234], [1235, 1238], [1239, 1240], [1241, 1244],
+    [1245, 1246], [1246, 1247], [1247, 1248], [1248, 1249], [1250, 1255], [1255, 1256], [1268, 1275], [1276, 1277],
+    [1278, 1282], [1282, 1283], [1286, 1287], [1288, 1291], [1292, 1298], [1299, 1300], [1301, 1304], [1305, 1311],
+    [1312, 1315], [1316, 1317], [1318, 1320], [1321, 1327], [1327, 1328], [1329, 1332], [1333, 1334], [1335, 1339],
+    [1340, 1345], [1346, 1347]]},
+  {
+   "path": "util/integer.als",
+   "role": "library",
+   "module": null,
+   "text_sha256": "d15e0dfd7b8150f2e77cdb9557196de90896163ba16a7611b3f8fd9cf9dff7eb",
+   "tokens": null},
+  {
+   "path": "util/ordering.als",
+   "role": "library",
+   "module": null,
+   "text_sha256": "c7b35d80efdf8d33a967417578523b36a5f6dfdafe9b4a20862dee0b283402bf",
+   "tokens": null},
+  {
+   "path": "part/rule.als",
+   "role": "local",
+   "module": "part/rule",
+   "text_sha256": "2751ceb24ffb6f3fb6fa8bc532448f2aeaa4ebc8c7f1357e0f60073e07289131",
+   "tokens": [
+    [0, 6], [7, 11], [11, 12], [12, 16], [16, 17], [17, 21], [21, 22], [23, 27], [28, 30], [30, 31], [31, 32],
+    [32, 33], [34, 38], [39, 41], [42, 46], [46, 47], [48, 49], [50, 52], [53, 57], [58, 59], [60, 61], [61, 62],
+    [63, 64]]}],
+ "paragraphs": [
+  {
+   "id": 0,
+   "file": 0,
+   "kind": "open",
+   "name": null,
+   "at": [117, 150],
+   "module": "util/ordering",
+   "alias": "order",
+   "opens": 2},
+  {
+   "id": 1,
+   "file": 0,
+   "kind": "open",
+   "name": null,
+   "at": [151, 179],
+   "module": "part/rule",
+   "alias": "rule",
+   "opens": 3},
+  {
+   "id": 2,
+   "file": 0,
+   "kind": "sig",
+   "name": "this/Node",
+   "at": [201, 287],
+   "fields": [
+    {
+     "name": "link",
+     "at": [212, 216],
+     "var": true,
+     "bound": {
+      "c": "ExprUnary",
+      "op": "LONEOF",
+      "at": [218, 227],
+      "kids": [{"c": "ExprVar", "at": [223, 227], "n": "Node", "to": [0]}]}},
+    {
+     "name": "valid",
+     "at": [229, 234],
+     "var": false,
+     "bound": {
+      "c": "ExprUnary",
+      "op": "ONEOF",
+      "at": [236, 244],
+      "kids": [{"c": "ExprVar", "at": [240, 244], "n": "Mark", "to": [1]}]}}],
+   "var": false,
+   "private": true},
+  {
+   "id": 3,
+   "file": 0,
+   "kind": "sigfact",
+   "name": "this/Node",
+   "at": [247, 287],
+   "sig": 2,
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [247, 287],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprList",
+      "op": "AND",
+      "implicit": true,
+      "kids": [
+       {
+        "c": "ExprBinary",
+        "op": "IN",
+        "at": [249, 262],
+        "kids": [
+         {"c": "ExprVar", "at": [249, 254], "n": "valid", "to": [2]},
+         {"c": "ExprVar", "at": [258, 262], "n": "Mark", "to": [1]}]},
+       {
+        "c": "ExprList",
+        "op": "OR",
+        "at": [265, 285],
+        "kids": [
+         {
+          "c": "ExprUnary",
+          "op": "SOME",
+          "at": [265, 274],
+          "kids": [{"c": "ExprVar", "at": [270, 274], "n": "link", "to": [3]}]},
+         {
+          "c": "ExprUnary",
+          "op": "NO",
+          "at": [278, 285],
+          "kids": [{"c": "ExprVar", "at": [281, 285], "n": "link", "to": [3]}]}]}]}]}},
+  {
+   "id": 4,
+   "file": 0,
+   "kind": "sig",
+   "name": "this/Peer",
+   "at": [296, 351],
+   "fields": [
+    {
+     "name": "back",
+     "at": [310, 314],
+     "var": false,
+     "bound": {
+      "c": "ExprUnary",
+      "op": "SETOF",
+      "at": [316, 324],
+      "kids": [{"c": "ExprVar", "at": [320, 324], "n": "Node", "to": [0]}]}}],
+   "var": true,
+   "private": false},
+  {
+   "id": 5,
+   "file": 0,
+   "kind": "sig",
+   "name": "this/Other",
+   "at": [302, 351],
+   "fields": [
+    {
+     "name": "back",
+     "at": [310, 314],
+     "var": false,
+     "bound": {
+      "c": "ExprUnary",
+      "op": "SETOF",
+      "at": [316, 324],
+      "kids": [{"c": "ExprVar", "at": [320, 324], "n": "Node", "to": [0]}]}}],
+   "var": true,
+   "private": false},
+  {
+   "id": 6,
+   "file": 0,
+   "kind": "sigfact",
+   "name": "this/Peer",
+   "at": [327, 351],
+   "sig": 4,
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [327, 351],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprList",
+      "op": "OR",
+      "at": [329, 349],
+      "kids": [
+       {
+        "c": "ExprUnary",
+        "op": "SOME",
+        "at": [329, 338],
+        "kids": [{"c": "ExprVar", "at": [334, 338], "n": "Node", "to": [0]}]},
+       {
+        "c": "ExprUnary",
+        "op": "NO",
+        "at": [342, 349],
+        "kids": [{"c": "ExprVar", "at": [345, 349], "n": "back", "to": [4]}]}]}]}},
+  {
+   "id": 7,
+   "file": 0,
+   "kind": "sigfact",
+   "name": "this/Other",
+   "at": [327, 351],
+   "sig": 5,
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [327, 351],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprList",
+      "op": "OR",
+      "at": [329, 349],
+      "kids": [
+       {
+        "c": "ExprUnary",
+        "op": "SOME",
+        "at": [329, 338],
+        "kids": [{"c": "ExprVar", "at": [334, 338], "n": "Node", "to": [0]}]},
+       {
+        "c": "ExprUnary",
+        "op": "NO",
+        "at": [342, 349],
+        "kids": [{"c": "ExprVar", "at": [345, 349], "n": "back", "to": [4]}]}]}]}},
+  {
+   "id": 8,
+   "file": 0,
+   "kind": "enum",
+   "name": "this/Mark",
+   "at": [357, 361],
+   "fields": [],
+   "var": false,
+   "private": false},
+  {
+   "id": 9,
+   "file": 0,
+   "kind": "sig",
+   "name": "this/Red",
+   "at": [364, 367],
+   "fields": [],
+   "var": false,
+   "private": false},
+  {
+   "id": 10,
+   "file": 0,
+   "kind": "sig",
+   "name": "this/Green",
+   "at": [369, 374],
+   "fields": [],
+   "var": false,
+   "private": false},
+  {
+   "id": 11,
+   "file": 0,
+   "kind": "sig",
+   "name": "this/Step",
+   "at": [385, 393],
+   "fields": [],
+   "var": false,
+   "private": false},
+  {
+   "id": 12,
+   "file": 0,
+   "kind": "pred",
+   "name": "valid",
+   "at": [394, 430],
+   "name_at": [399, 404],
+   "private": false,
+   "params": [{"n": "n", "at": [405, 406], "bound": {"c": "ExprVar", "at": [408, 412], "n": "Node", "to": [0]}}],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [414, 430],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprUnary",
+      "op": "SOME",
+      "at": [416, 428],
+      "kids": [
+       {
+        "c": "ExprBadJoin",
+        "at": [421, 428],
+        "kids": [
+         {"c": "ExprVar", "at": [421, 422], "n": "n", "to": [5]},
+         {"c": "ExprVar", "at": [423, 428], "n": "valid", "to": [2]}]}]}]}},
+  {
+   "id": 13,
+   "file": 0,
+   "kind": "pred",
+   "name": "valid",
+   "at": [431, 495],
+   "name_at": [436, 441],
+   "private": false,
+   "params": [
+    {"n": "n", "at": [442, 443], "bound": {"c": "ExprVar", "at": [448, 452], "n": "Node", "to": [0]}},
+    {"n": "m", "at": [445, 446], "bound": {"c": "ExprVar", "at": [448, 452], "n": "Node", "to": [0]}},
+    {
+     "n": "k",
+     "at": [454, 455],
+     "bound": {
+      "c": "ExprUnary",
+      "op": "SETOF",
+      "at": [457, 470],
+      "kids": [
+       {
+        "c": "ExprBadJoin",
+        "at": [461, 470],
+        "kids": [
+         {"c": "ExprVar", "at": [461, 465], "n": "link", "to": [3]},
+         {"c": "ExprVar", "at": [466, 470], "n": "Node", "to": [0]}]}]}}],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [472, 495],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprList",
+      "op": "AND",
+      "at": [474, 493],
+      "kids": [
+       {
+        "c": "ExprBinary",
+        "op": "NOT_EQUALS",
+        "at": [474, 480],
+        "kids": [
+         {"c": "ExprVar", "at": [474, 475], "n": "n", "to": [6]},
+         {"c": "ExprVar", "at": [479, 480], "n": "m", "to": [7]}]},
+       {
+        "c": "ExprBinary",
+        "op": "NOT_IN",
+        "at": [485, 493],
+        "kids": [
+         {"c": "ExprVar", "at": [485, 486], "n": "m", "to": [7]},
+         {"c": "ExprVar", "at": [492, 493], "n": "k", "to": [8]}]}]}]}},
+  {
+   "id": 14,
+   "file": 0,
+   "kind": "fun",
+   "name": "reach",
+   "at": [504, 545],
+   "name_at": [513, 518],
+   "private": true,
+   "params": [{"n": "this", "at": [508, 512], "bound": {"c": "ExprVar", "at": [508, 512], "n": "Node", "to": [0]}}],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [531, 545],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprBadJoin",
+      "at": [533, 543],
+      "kids": [
+       {"c": "ExprVar", "at": [533, 537], "n": "this", "to": [9]},
+       {
+        "c": "ExprUnary",
+        "op": "CLOSURE",
+        "at": [538, 543],
+        "kids": [{"c": "ExprVar", "at": [539, 543], "n": "link", "to": [3]}]}]}]},
+   "returns": {
+    "c": "ExprUnary",
+    "op": "SETOF",
+    "at": [522, 530],
+    "kids": [{"c": "ExprVar", "at": [526, 530], "n": "Node", "to": [0]}]}},
+  {
+   "id": 15,
+   "file": 0,
+   "kind": "macro",
+   "name": "twice",
+   "at": [546, 583],
+   "name_at": [550, 555],
+   "private": false,
+   "params": [{"n": "x", "at": [556, 557]}, {"n": "y", "at": [559, 560]}],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [564, 583],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprList",
+      "op": "AND",
+      "implicit": true,
+      "kids": [
+       {
+        "c": "ExprUnary",
+        "op": "SOME",
+        "at": [566, 572],
+        "kids": [{"c": "ExprVar", "at": [571, 572], "n": "x", "to": [10]}]},
+       {
+        "c": "ExprUnary",
+        "op": "SOME",
+        "at": [575, 581],
+        "kids": [{"c": "ExprVar", "at": [580, 581], "n": "y", "to": [11]}]}]}]}},
+  {
+   "id": 16,
+   "file": 0,
+   "kind": "pred",
+   "name": "linked",
+   "at": [584, 609],
+   "name_at": [589, 595],
+   "private": false,
+   "params": [],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [596, 609],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprUnary",
+      "op": "SOME",
+      "at": [598, 607],
+      "kids": [{"c": "ExprVar", "at": [603, 607], "n": "link", "to": [3]}]}]}},
+  {
+   "id": 17,
+   "file": 0,
+   "kind": "macro",
+   "name": "marks",
+   "at": [610, 633],
+   "name_at": [614, 619],
+   "private": false,
+   "params": [],
+   "body": {
+    "c": "ExprBinary",
+    "op": "PLUS",
+    "at": [622, 633],
+    "kids": [
+     {"c": "ExprVar", "at": [622, 625], "n": "Red", "to": [12]},
+     {"c": "ExprVar", "at": [628, 633], "n": "Green", "to": [13]}]}},
+  {
+   "id": 18,
+   "file": 0,
+   "kind": "fact",
+   "name": "named by a string",
+   "at": [634, 937],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [659, 937],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprList",
+      "op": "AND",
+      "implicit": true,
+      "kids": [
+       {
+        "c": "ExprITE",
+        "at": [664, 699],
+        "kids": [
+         {
+          "c": "ExprUnary",
+          "op": "SOME",
+          "at": [664, 673],
+          "kids": [{"c": "ExprVar", "at": [669, 673], "n": "Node", "to": [0]}]},
+         {
+          "c": "ExprUnary",
+          "op": "NO",
+          "at": [677, 684],
+          "kids": [{"c": "ExprVar", "at": [680, 684], "n": "Peer", "to": [14]}]},
+         {
+          "c": "ExprUnary",
+          "op": "LONE",
+          "at": [690, 699],
+          "kids": [{"c": "ExprVar", "at": [695, 699], "n": "Node", "to": [0]}]}]},
+       {
+        "c": "ExprList",
+        "op": "OR",
+        "at": [706, 727],
+        "kids": [
+         {
+          "c": "ExprUnary",
+          "op": "NO",
+          "at": [706, 713],
+          "kids": [{"c": "ExprVar", "at": [709, 713], "n": "Mark", "to": [1]}]},
+         {
+          "c": "ExprUnary",
+          "op": "SOME",
+          "at": [717, 727],
+          "kids": [{"c": "ExprVar", "at": [722, 727], "n": "marks", "to": [15]}]}]},
+       {
+        "c": "ExprQt",
+        "op": "ALL",
+        "at": [731, 765],
+        "decls": [
+         {
+          "names": [{"n": "a", "at": [740, 741]}, {"n": "b", "at": [743, 744]}],
+          "disj": true,
+          "bound": {"c": "ExprVar", "at": [746, 750], "n": "Node", "to": [0]}}],
+        "kids": [
+         {
+          "c": "ExprBinary",
+          "op": "IN",
+          "at": [753, 765],
+          "kids": [
+           {
+            "c": "ExprBinary",
+            "op": "ARROW",
+            "at": [753, 757],
+            "kids": [
+             {"c": "ExprVar", "at": [753, 754], "n": "a", "to": [16]},
+             {"c": "ExprVar", "at": [756, 757], "n": "b", "to": [17]}]},
+           {"c": "ExprVar", "at": [761, 765], "n": "link", "to": [3]}]}]},
+       {
+        "c": "ExprUnary",
+        "op": "AFTER",
+        "seq": true,
+        "kids": [
+         {
+          "c": "ExprUnary",
+          "op": "SOME",
+          "at": [768, 777],
+          "kids": [{"c": "ExprVar", "at": [773, 777], "n": "Peer", "to": [14]}]}]},
+       {
+        "c": "ExprLet",
+        "at": [780, 818],
+        "raw": [784, 818],
+        "let": {"n": "p", "at": [784, 785]},
+        "kids": [
+         {"c": "ExprVar", "at": [788, 792], "n": "Node", "to": [0]},
+         {
+          "c": "ExprLet",
+          "let": {"n": "q", "at": [794, 795]},
+          "kids": [
+           {
+            "c": "ExprBadJoin",
+            "at": [798, 804],
+            "kids": [
+             {"c": "ExprVar", "at": [798, 799], "n": "p", "to": [18]},
+             {"c": "ExprVar", "at": [800, 804], "n": "link", "to": [3]}]},
+           {
+            "c": "ExprBadJoin",
+            "at": [807, 818],
+            "kids": [
+             {"c": "ExprVar", "at": [816, 817], "n": "q", "to": [19]},
+             {
+              "c": "ExprBadJoin",
+              "at": [807, 818],
+              "kids": [
+               {"c": "ExprVar", "at": [813, 814], "n": "p", "to": [18]},
+               {"c": "ExprVar", "at": [807, 812], "n": "twice", "to": [20]}]}]}]}]},
+       {
+        "c": "ExprLet",
+        "at": [821, 848],
+        "raw": [825, 848],
+        "let": {"n": "only", "at": [825, 829]},
+        "kids": [
+         {"c": "ExprVar", "at": [832, 836], "n": "Peer", "to": [14]},
+         {
+          "c": "ExprUnary",
+          "op": "NOOP",
+          "at": [837, 848],
+          "block": true,
+          "kids": [
+           {
+            "c": "ExprUnary",
+            "op": "NO",
+            "at": [839, 846],
+            "kids": [{"c": "ExprVar", "at": [842, 846], "n": "only", "to": [21]}]}]}]},
+       {
+        "c": "ExprUnary",
+        "op": "NO",
+        "at": [849, 867],
+        "kids": [
+         {
+          "c": "ExprBadJoin",
+          "at": [852, 867],
+          "kids": [
+           {"c": "ExprVar", "at": [852, 862], "n": "order/next", "to": [22]},
+           {"c": "ExprVar", "at": [863, 867], "n": "Step", "to": [23]}]}]},
+       {
+        "c": "ExprQt",
+        "op": "SOME",
+        "at": [872, 895],
+        "decls": [
+         {
+          "names": [{"n": "x", "at": [877, 878]}],
+          "disj": false,
+          "bound": {"c": "ExprVar", "at": [880, 884], "n": "Node", "to": [0]}}],
+        "kids": [
+         {
+          "c": "ExprBadJoin",
+          "at": [887, 895],
+          "kids": [
+           {"c": "ExprVar", "at": [893, 894], "n": "x", "to": [24]},
+           {"c": "ExprVar", "at": [887, 892], "n": "valid", "to": [25]}]}]},
+       {
+        "c": "ExprQt",
+        "op": "SOME",
+        "at": [900, 933],
+        "decls": [
+         {
+          "names": [{"n": "x", "at": [905, 906]}, {"n": "y", "at": [908, 909]}],
+          "disj": false,
+          "bound": {"c": "ExprVar", "at": [911, 915], "n": "Node", "to": [0]}}],
+        "kids": [
+         {
+          "c": "ExprUnary",
+          "op": "NOOP",
+          "at": [916, 933],
+          "block": true,
+          "kids": [
+           {
+            "c": "ExprBadJoin",
+            "at": [918, 931],
+            "kids": [
+             {"c": "ExprVar", "at": [929, 930], "n": "x", "to": [26]},
+             {
+              "c": "ExprBadJoin",
+              "at": [918, 931],
+              "kids": [
+               {"c": "ExprVar", "at": [926, 927], "n": "y", "to": [27]},
+               {
+                "c": "ExprBadJoin",
+                "at": [918, 925],
+                "kids": [
+                 {"c": "ExprVar", "at": [918, 919], "n": "x", "to": [26]},
+                 {"c": "ExprVar", "at": [920, 925], "n": "valid", "to": [28]}]}]}]}]}]}]}]}},
+  {
+   "id": 19,
+   "file": 0,
+   "kind": "fact",
+   "name": null,
+   "at": [938, 1139],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [943, 1139],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprList",
+      "op": "AND",
+      "implicit": true,
+      "kids": [
+       {
+        "c": "ExprBadJoin",
+        "at": [945, 959],
+        "kids": [
+         {
+          "c": "ExprUnary",
+          "op": "PRIME",
+          "at": [953, 958],
+          "kids": [{"c": "ExprVar", "at": [953, 957], "n": "link", "to": [3]}]},
+         {"c": "ExprVar", "at": [945, 952], "n": "rule/ok", "to": [29]}]},
+       {
+        "c": "ExprBadJoin",
+        "at": [964, 980],
+        "kids": [
+         {"c": "ExprVar", "at": [975, 979], "n": "Node", "to": [0]},
+         {"c": "ExprVar", "at": [964, 974], "n": "this/valid", "to": [25]}]},
+       {
+        "c": "ExprBinary",
+        "op": "IN",
+        "at": [985, 1005],
+        "kids": [
+         {
+          "c": "ExprBinary",
+          "op": "DOMAIN",
+          "at": [985, 997],
+          "kids": [
+           {"c": "ExprVar", "at": [985, 989], "n": "Node", "to": []},
+           {"c": "ExprVar", "at": [993, 997], "n": "link", "to": [3]}]},
+         {"c": "ExprVar", "at": [1001, 1005], "n": "link", "to": [3]}]},
+       {
+        "c": "ExprList",
+        "op": "OR",
+        "at": [1008, 1075],
+        "kids": [
+         {
+          "c": "ExprBinary",
+          "op": "EQUALS",
+          "at": [1008, 1047],
+          "kids": [
+           {
+            "c": "ExprUnary",
+            "op": "CARDINALITY",
+            "at": [1008, 1040],
+            "kids": [
+             {
+              "c": "ExprQt",
+              "op": "COMPREHENSION",
+              "at": [1009, 1040],
+              "decls": [
+               {
+                "names": [{"n": "n", "at": [1011, 1012]}],
+                "disj": false,
+                "bound": {"c": "ExprVar", "at": [1014, 1018], "n": "Node", "to": [0]}},
+               {
+                "names": [{"n": "m", "at": [1020, 1021]}],
+                "disj": false,
+                "bound": {
+                 "c": "ExprBadJoin",
+                 "at": [1023, 1029],
+                 "kids": [
+                  {"c": "ExprVar", "at": [1023, 1024], "n": "n", "to": [30]},
+                  {"c": "ExprVar", "at": [1025, 1029], "n": "link", "to": [3]}]}}],
+              "kids": [
+               {
+                "c": "ExprBinary",
+                "op": "IN",
+                "at": [1032, 1038],
+                "kids": [
+                 {"c": "ExprVar", "at": [1032, 1033], "n": "n", "to": [30]},
+                 {"c": "ExprVar", "at": [1037, 1038], "n": "m", "to": [31]}]}]}]},
+           {"c": "ExprConstant", "op": "NUMBER", "at": [1043, 1047], "v": 10}]},
+         {
+          "c": "ExprBinary",
+          "op": "GTE",
+          "at": [1051, 1075],
+          "raw": [1052, 1075],
+          "kids": [
+           {
+            "c": "ExprQt",
+            "op": "SUM",
+            "at": [1052, 1068],
+            "decls": [
+             {
+              "names": [{"n": "n", "at": [1056, 1057]}],
+              "disj": false,
+              "bound": {"c": "ExprVar", "at": [1059, 1063], "n": "Node", "to": [0]}}],
+            "kids": [
+             {
+              "c": "ExprUnary",
+              "op": "CARDINALITY",
+              "at": [1066, 1068],
+              "kids": [{"c": "ExprVar", "at": [1067, 1068], "n": "n", "to": [32]}]}]},
+           {"c": "ExprConstant", "op": "NUMBER", "at": [1073, 1075], "v": 10}]}]},
+       {
+        "c": "ExprUnary",
+        "op": "NO",
+        "at": [1078, 1087],
+        "raw": [1078, 1085],
+        "kids": [{"c": "ExprVar", "at": [1081, 1087], "raw": [1081, 1085], "n": "none", "to": [33]}]},
+       {
+        "c": "ExprList",
+        "op": "DISJOINT",
+        "at": [1092, 1108],
+        "kids": [
+         {"c": "ExprVar", "at": [1097, 1101], "n": "Node", "to": [0]},
+         {"c": "ExprVar", "at": [1103, 1107], "n": "Peer", "to": [14]}]},
+       {
+        "c": "ExprUnary",
+        "op": "ALWAYS",
+        "at": [1112, 1137],
+        "kids": [
+         {
+          "c": "ExprBinary",
+          "op": "IN",
+          "at": [1119, 1137],
+          "kids": [
+           {
+            "c": "ExprBadJoin",
+            "at": [1119, 1129],
+            "kids": [
+             {"c": "ExprVar", "at": [1119, 1123], "n": "Node", "to": [0]},
+             {"c": "ExprVar", "at": [1124, 1129], "n": "valid", "to": [2]}]},
+           {"c": "ExprVar", "at": [1133, 1137], "n": "Mark", "to": [1]}]}]}]}]}},
+  {
+   "id": 20,
+   "file": 0,
+   "kind": "assert",
+   "name": "Named",
+   "at": [1140, 1215],
+   "name_at": [1147, 1152],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [1153, 1215],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprBinary",
+      "op": "IMPLIES",
+      "at": [1155, 1213],
+      "kids": [
+       {
+        "c": "ExprUnary",
+        "op": "ALWAYS",
+        "at": [1155, 1173],
+        "raw": [1155, 1172],
+        "kids": [
+         {
+          "c": "ExprUnary",
+          "op": "SOME",
+          "at": [1163, 1172],
+          "kids": [{"c": "ExprVar", "at": [1168, 1172], "n": "Node", "to": [0]}]}]},
+       {
+        "c": "ExprBinary",
+        "op": "UNTIL",
+        "at": [1177, 1213],
+        "kids": [
+         {
+          "c": "ExprUnary",
+          "op": "AFTER",
+          "at": [1177, 1197],
+          "kids": [
+           {
+            "c": "ExprUnary",
+            "op": "NO",
+            "at": [1183, 1197],
+            "kids": [
+             {
+              "c": "ExprBadJoin",
+              "at": [1186, 1197],
+              "kids": [
+               {"c": "ExprVar", "at": [1192, 1196], "n": "Node", "to": [0]},
+               {"c": "ExprVar", "at": [1186, 1191], "n": "reach", "to": [34]}]}]}]},
+         {
+          "c": "ExprUnary",
+          "op": "SOME",
+          "at": [1204, 1213],
+          "kids": [{"c": "ExprVar", "at": [1209, 1213], "n": "Peer", "to": [14]}]}]}]}]}},
+  {
+   "id": 21,
+   "file": 3,
+   "kind": "sig",
+   "name": "this/elem",
+   "at": [17, 21],
+   "fields": [],
+   "var": false,
+   "private": false},
+  {
+   "id": 22,
+   "file": 3,
+   "kind": "pred",
+   "name": "ok",
+   "at": [23, 64],
+   "name_at": [28, 30],
+   "private": false,
+   "params": [
+    {
+     "n": "r",
+     "at": [31, 32],
+     "bound": {
+      "c": "ExprBinary",
+      "op": "ARROW",
+      "at": [34, 46],
+      "kids": [
+       {"c": "ExprVar", "at": [34, 38], "n": "elem", "to": [0]},
+       {"c": "ExprVar", "at": [42, 46], "n": "elem", "to": [0]}]}}],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [48, 64],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprUnary",
+      "op": "NO",
+      "at": [50, 62],
+      "kids": [
+       {
+        "c": "ExprBinary",
+        "op": "INTERSECT",
+        "at": [53, 62],
+        "kids": [
+         {"c": "ExprVar", "at": [53, 57], "n": "iden", "to": [35]},
+         {
+          "c": "ExprUnary",
+          "op": "CLOSURE",
+          "at": [60, 62],
+          "kids": [{"c": "ExprVar", "at": [61, 62], "n": "r", "to": [36]}]}]}]}]}}],
+ "commands": [
+  {
+   "index": 0,
+   "file": 0,
+   "kind": "check",
+   "label": "first",
+   "labelled": true,
+   "target": {"para": 20},
+   "at": [1216, 1291],
+   "target_at": [1229, 1234],
+   "scope_at": [1234, 1291],
+   "scope": {
+    "overall": 3,
+    "bitwidth": 4,
+    "maxseq": -1,
+    "steps": [2, 5],
+    "sigs": [{"sig": "this/Mark", "exact": true, "from": 2, "to": 2}]},
+   "expect": 1,
+   "follows": null},
+  {
+   "index": 1,
+   "file": 0,
+   "kind": "run",
+   "label": "linked",
+   "labelled": false,
+   "target": {"para": 16},
+   "at": [1301, 1317],
+   "target_at": [1305, 1311],
+   "scope_at": [1311, 1317],
+   "scope": {"overall": 2, "bitwidth": -1, "maxseq": -1, "steps": [-1, -1], "sigs": []},
+   "expect": null,
+   "follows": null},
+  {
+   "index": 2,
+   "file": 0,
+   "kind": "run",
+   "label": "second",
+   "labelled": true,
+   "target": {"block": true},
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [1333, 1347],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprUnary",
+      "op": "SOME",
+      "at": [1335, 1345],
+      "kids": [{"c": "ExprVar", "at": [1340, 1345], "n": "marks", "to": [15]}]}]},
+   "at": [1321, 1347],
+   "target_at": [1333, 1347],
+   "scope_at": [1347, 1347],
+   "scope": {"overall": -1, "bitwidth": -1, "maxseq": -1, "steps": [-1, -1], "sigs": []},
+   "expect": null,
+   "follows": 1}],
+ "targets": [
+  {"kind": "sig", "name": "this/Node", "file": 0, "para": 2, "decl": [201, 287], "var": false},
+  {"kind": "sig", "name": "this/Mark", "file": 0, "para": 8, "decl": [357, 361], "var": false},
+  {"kind": "field", "name": "valid", "file": 0, "para": 2, "decl": [229, 234], "var": false},
+  {"kind": "field", "name": "link", "file": 0, "para": 2, "decl": [212, 216], "var": true},
+  {"kind": "field", "name": "back", "file": 0, "para": 5, "decl": [310, 314], "var": false},
+  {"kind": "var", "name": "n", "file": 0, "para": null, "decl": [405, 406], "var": null},
+  {"kind": "var", "name": "n", "file": 0, "para": null, "decl": [442, 443], "var": null},
+  {"kind": "var", "name": "m", "file": 0, "para": null, "decl": [445, 446], "var": null},
+  {"kind": "var", "name": "k", "file": 0, "para": null, "decl": [454, 455], "var": null},
+  {"kind": "var", "name": "this", "file": 0, "para": null, "decl": [508, 512], "var": null},
+  {"kind": "var", "name": "x", "file": 0, "para": null, "decl": [556, 557], "var": null},
+  {"kind": "var", "name": "y", "file": 0, "para": null, "decl": [559, 560], "var": null},
+  {"kind": "sig", "name": "this/Red", "file": 0, "para": 9, "decl": [364, 367], "var": false},
+  {"kind": "sig", "name": "this/Green", "file": 0, "para": 10, "decl": [369, 374], "var": false},
+  {"kind": "sig", "name": "this/Peer", "file": 0, "para": 4, "decl": [296, 351], "var": true},
+  {"kind": "macro", "name": "marks", "file": 0, "para": 17, "decl": [614, 619], "var": null},
+  {"kind": "var", "name": "a", "file": 0, "para": null, "decl": [740, 741], "var": null},
+  {"kind": "var", "name": "b", "file": 0, "para": null, "decl": [743, 744], "var": null},
+  {"kind": "var", "name": "p", "file": 0, "para": null, "decl": [784, 785], "var": null},
+  {"kind": "var", "name": "q", "file": 0, "para": null, "decl": [794, 795], "var": null},
+  {"kind": "macro", "name": "twice", "file": 0, "para": 15, "decl": [550, 555], "var": null},
+  {"kind": "var", "name": "only", "file": 0, "para": null, "decl": [825, 829], "var": null},
+  {"kind": "fun", "name": "order/next", "file": 2, "para": null, "decl": [1654, 1658], "var": null},
+  {"kind": "sig", "name": "this/Step", "file": 0, "para": 11, "decl": [385, 393], "var": false},
+  {"kind": "var", "name": "x", "file": 0, "para": null, "decl": [877, 878], "var": null},
+  {"kind": "pred", "name": "this/valid", "file": 0, "para": 12, "decl": [399, 404], "var": null},
+  {"kind": "var", "name": "x", "file": 0, "para": null, "decl": [905, 906], "var": null},
+  {"kind": "var", "name": "y", "file": 0, "para": null, "decl": [908, 909], "var": null},
+  {"kind": "pred", "name": "this/valid", "file": 0, "para": 13, "decl": [436, 441], "var": null},
+  {"kind": "pred", "name": "rule/ok", "file": 3, "para": 22, "decl": [28, 30], "var": null},
+  {"kind": "var", "name": "n", "file": 0, "para": null, "decl": [1011, 1012], "var": null},
+  {"kind": "var", "name": "m", "file": 0, "para": null, "decl": [1020, 1021], "var": null},
+  {"kind": "var", "name": "n", "file": 0, "para": null, "decl": [1056, 1057], "var": null},
+  {"kind": "builtin", "name": "none", "file": null, "para": null, "decl": null, "var": null},
+  {"kind": "fun", "name": "this/reach", "file": 0, "para": 14, "decl": [513, 518], "var": null},
+  {"kind": "builtin", "name": "iden", "file": null, "para": null, "decl": null, "var": null},
+  {"kind": "var", "name": "r", "file": 3, "para": null, "decl": [31, 32], "var": null}],
+ "unresolved": [{"file": 0, "at": [985, 989], "n": "Node"}],
+ "warnings": [
+  {
+   "file": "constructs.als",
+   "line": 7,
+   "column": 23,
+   "message": "Static field inside variable sig.\nField back is static but this/Peer is variable."},
+  {
+   "file": "constructs.als",
+   "line": 7,
+   "column": 23,
+   "message": "Static field inside variable sig.\nField back is static but this/Other is variable."},
+  {
+   "file": "constructs.als",
+   "line": 21,
+   "column": 29,
+   "message": "Implicit in-line conjunction between two formulas:\n((let only= Peer | no only)) and (no order/next.Step)"},
+  {
+   "file": "constructs.als",
+   "line": 25,
+   "column": 61,
+   "message": "Subset operator is redundant, because the left and right expressions always have the same value.\nLeft type = {this/Node->this/Node}\nRight type = {this/Node->this/Node}"}]}

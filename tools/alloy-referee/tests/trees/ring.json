@@ -1,0 +1,202 @@
+{
+ "schema": "tauten.alloy-tree/1",
+ "alloy": {
+  "bundle_version": "6.2.0.202501090817",
+  "git_sha": "794226dd07b536fe35c5ca44b529417183cd629b",
+  "jar_sha256": "2a186ce586a5b026d6e08051659886c89812cbb914513cb7c8ac41e1500f1893"},
+ "files": [
+  {
+   "path": "ring.als",
+   "role": "root",
+   "module": null,
+   "text_sha256": "5c9f3ae62719edd5d17fc9a6ee208ed2b58d9d55ddd04233759a5d4126b964e3",
+   "tokens": [
+    [0, 3], [4, 8], [9, 10], [11, 15], [15, 16], [17, 21], [22, 26], [27, 28], [29, 33], [34, 41], [42, 43],
+    [44, 46], [47, 48], [48, 49], [50, 54], [55, 56], [57, 58], [59, 61], [62, 63], [63, 64], [64, 65], [65, 69],
+    [70, 71], [72, 76], [77, 82], [83, 84], [87, 94], [97, 100], [101, 102], [102, 103], [104, 108], [109, 110],
+    [111, 115], [116, 120], [120, 121], [121, 122], [150, 151], [152, 158], [159, 169], [170, 171], [172, 175],
+    [176, 177], [177, 178], [179, 183], [184, 185], [186, 187], [187, 188], [188, 192], [193, 194], [194, 195],
+    [196, 197], [198, 199], [200, 205], [206, 216], [217, 220], [221, 222], [241, 244], [245, 246], [247, 251],
+    [252, 258], [259, 260], [261, 264], [265, 266], [266, 267], [268, 271], [272, 273]]},
+  {
+   "path": "util/integer.als",
+   "role": "library",
+   "module": null,
+   "text_sha256": "d15e0dfd7b8150f2e77cdb9557196de90896163ba16a7611b3f8fd9cf9dff7eb",
+   "tokens": null}],
+ "paragraphs": [
+  {
+   "id": 0,
+   "file": 0,
+   "kind": "sig",
+   "name": "this/Node",
+   "at": [4, 28],
+   "fields": [
+    {
+     "name": "next",
+     "at": [11, 15],
+     "var": false,
+     "bound": {
+      "c": "ExprUnary",
+      "op": "LONEOF",
+      "at": [17, 26],
+      "kids": [{"c": "ExprVar", "at": [22, 26], "n": "Node", "to": [0]}]}}],
+   "var": false,
+   "private": false},
+  {
+   "id": 1,
+   "file": 0,
+   "kind": "pred",
+   "name": "acyclic",
+   "at": [29, 71],
+   "name_at": [34, 41],
+   "private": false,
+   "params": [],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [42, 71],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprQt",
+      "op": "NO",
+      "at": [44, 69],
+      "decls": [
+       {
+        "names": [{"n": "n", "at": [47, 48]}],
+        "disj": false,
+        "bound": {"c": "ExprVar", "at": [50, 54], "n": "Node", "to": [0]}}],
+      "kids": [
+       {
+        "c": "ExprBinary",
+        "op": "IN",
+        "at": [57, 69],
+        "kids": [
+         {"c": "ExprVar", "at": [57, 58], "n": "n", "to": [1]},
+         {
+          "c": "ExprBadJoin",
+          "at": [62, 69],
+          "kids": [
+           {"c": "ExprVar", "at": [62, 63], "n": "n", "to": [1]},
+           {
+            "c": "ExprUnary",
+            "op": "CLOSURE",
+            "at": [64, 69],
+            "kids": [{"c": "ExprVar", "at": [65, 69], "n": "next", "to": [2]}]}]}]}]}]}},
+  {
+   "id": 2,
+   "file": 0,
+   "kind": "fact",
+   "name": "Shape",
+   "at": [72, 151],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [83, 151],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprList",
+      "op": "AND",
+      "implicit": true,
+      "kids": [
+       {"c": "ExprVar", "at": [87, 94], "n": "acyclic", "to": [3]},
+       {
+        "c": "ExprQt",
+        "op": "ALL",
+        "at": [97, 122],
+        "decls": [
+         {
+          "names": [{"n": "n", "at": [101, 102]}],
+          "disj": false,
+          "bound": {"c": "ExprVar", "at": [104, 108], "n": "Node", "to": [0]}}],
+        "kids": [
+         {
+          "c": "ExprUnary",
+          "op": "LONE",
+          "at": [111, 122],
+          "kids": [
+           {
+            "c": "ExprBadJoin",
+            "at": [116, 122],
+            "kids": [
+             {"c": "ExprVar", "at": [116, 120], "n": "next", "to": [2]},
+             {"c": "ExprVar", "at": [121, 122], "n": "n", "to": [4]}]}]}]}]}]}},
+  {
+   "id": 3,
+   "file": 0,
+   "kind": "assert",
+   "name": "NoSelfLoop",
+   "at": [152, 199],
+   "name_at": [159, 169],
+   "body": {
+    "c": "ExprUnary",
+    "op": "NOOP",
+    "at": [170, 199],
+    "block": true,
+    "kids": [
+     {
+      "c": "ExprQt",
+      "op": "ALL",
+      "at": [172, 197],
+      "decls": [
+       {
+        "names": [{"n": "n", "at": [176, 177]}],
+        "disj": false,
+        "bound": {"c": "ExprVar", "at": [179, 183], "n": "Node", "to": [0]}}],
+      "kids": [
+       {
+        "c": "ExprBinary",
+        "op": "NOT_EQUALS",
+        "at": [186, 197],
+        "kids": [
+         {
+          "c": "ExprBadJoin",
+          "at": [186, 192],
+          "kids": [
+           {"c": "ExprVar", "at": [186, 187], "n": "n", "to": [5]},
+           {"c": "ExprVar", "at": [188, 192], "n": "next", "to": [2]}]},
+         {"c": "ExprVar", "at": [196, 197], "n": "n", "to": [5]}]}]}]}}],
+ "commands": [
+  {
+   "index": 0,
+   "file": 0,
+   "kind": "check",
+   "label": "NoSelfLoop",
+   "labelled": false,
+   "target": {"para": 3},
+   "at": [200, 251],
+   "target_at": [206, 216],
+   "scope_at": [216, 251],
+   "scope": {
+    "overall": 3,
+    "bitwidth": -1,
+    "maxseq": -1,
+    "steps": [-1, -1],
+    "sigs": [{"sig": "this/Node", "exact": false, "from": 4, "to": 4}]},
+   "expect": 0,
+   "follows": null},
+  {
+   "index": 1,
+   "file": 0,
+   "kind": "run",
+   "label": "run$2",
+   "labelled": false,
+   "target": {"block": true},
+   "body": {"c": "ExprConstant", "op": "TRUE", "at": [265, 267]},
+   "at": [261, 273],
+   "target_at": [265, 267],
+   "scope_at": [267, 273],
+   "scope": {"overall": 3, "bitwidth": -1, "maxseq": -1, "steps": [-1, -1], "sigs": []},
+   "expect": null,
+   "follows": null}],
+ "targets": [
+  {"kind": "sig", "name": "this/Node", "file": 0, "para": 0, "decl": [4, 28], "var": false},
+  {"kind": "var", "name": "n", "file": 0, "para": null, "decl": [47, 48], "var": null},
+  {"kind": "field", "name": "next", "file": 0, "para": 0, "decl": [11, 15], "var": false},
+  {"kind": "pred", "name": "this/acyclic", "file": 0, "para": 1, "decl": [34, 41], "var": null},
+  {"kind": "var", "name": "n", "file": 0, "para": null, "decl": [101, 102], "var": null},
+  {"kind": "var", "name": "n", "file": 0, "para": null, "decl": [176, 177], "var": null}],
+ "unresolved": [],
+ "warnings": []}

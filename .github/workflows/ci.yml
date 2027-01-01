@@ -29,3 +29,31 @@ jobs:
           cargo +nightly-2026-09-17 run -p xtask -- binary-size
       - name: Run Lean 4 proof gate (Charon + Aeneas drift, axiom audit, 14-claim calibration)
         run: proofs/gate.sh
+
+  # tools/alloy-referee/reader.py: Alloy's own parser as a program. Nothing is solved here.
+  alloy-reader:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/alloy-referee
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Fetch the Alloy package named in alloy-pin.json
+        run: |
+          read -r url sha < <(python3 -c 'import json; o = json.load(open("alloy-pin.json"))[0]["origin"]; print(o["url"], o["sha256"])')
+          mkdir -p "$RUNNER_TEMP/alloy"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/alloy.tar.gz" "$url"
+          echo "$sha  $RUNNER_TEMP/alloy.tar.gz" | sha256sum -c
+          tar xzf "$RUNNER_TEMP/alloy.tar.gz" -C "$RUNNER_TEMP/alloy" --strip-components 1
+          echo "$RUNNER_TEMP/alloy/bin" >> "$GITHUB_PATH"
+      - name: Compile AlsTree.java in the pinned JDK image
+        run: python3 reader.py build --docker
+      - name: Example trees, positions and refusals, on the runtime bundled with Alloy
+        run: python3 tests/test_reader.py --java "$RUNNER_TEMP/alloy/lib/runtime/lib/server/libjvm.so"
+      - name: The same with a JDK, which compiles the reader on first use
+        run: |
+          rm -r build
+          JAVA_HOME="$JAVA_HOME_17_X64" python3 tests/test_reader.py
+      - name: Referee tests that need no solver
+        run: python3 tests/run_tests.py --no-alloy

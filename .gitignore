@@ -9,3 +9,4 @@
 /bench/hosts/*/target
 __pycache__/
 /tools/alloy-referee/tests/out
+/tools/alloy-referee/build

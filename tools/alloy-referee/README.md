@@ -22,6 +22,9 @@ python3 referee.py MODEL.als --out DIR
         [--max-core N] [--allow FILE] [--allow-tmpfs] [--quiet]
 python3 tests/run_tests.py [--alloy PATH] [--no-alloy]
 python3 tests/compare_reports.py OLD NEW MODEL.als...
+python3 reader.py read MODEL.als... [--pretty]
+python3 reader.py build [--docker] [--to DIR]
+python3 tests/test_reader.py [--java PATH] [--update]
 ```
 
 Reading the model and measuring it are separate. `Model` (the tokenizer and splitter) turns the
@@ -251,6 +254,88 @@ Further findings:
 
 The flags are measurements, not verdicts. A small core is expected for a narrow lemma. It
 stays a finding, to be justified with `--allow`, even when no clause is marked as restating.
+
+## Reading a model with Alloy's own parser
+
+`reader.py` prints what Alloy's lexer, parser and type checker make of a model, as one JSON
+document: the *tree file*. `AlsTree.java` writes it; it calls the classes inside the Alloy JAR,
+serialises their structures and decides nothing about clauses. **The referee does not use it
+yet.** The design, and the steps that remain, are in
+`docs/rfcs/2027-01-01-referee-reads-models-through-alloys-parser.md`.
+
+What it needs, and where it looks:
+
+| Need | Looked for, in this order |
+|---|---|
+| the Alloy JAR | `--alloy-jar`, `$ALLOY_JAR`, then `../lib/app/org.alloytools.alloy.dist.jar` beside the launcher (`--alloy`, or the one `alloy-capped` would start) |
+| Java 17 or later | `--java`, `$JAVA_HOME/bin/java`, `java` on `PATH`, then the runtime bundled with Alloy (`../runtime` beside the JAR) |
+| `AlsTree.java`, compiled | `$ALS_TREE_CLASSES`, then `build/` here, then compiled into `build/` with the `javac` of a JDK at hand |
+
+- **The JAR is pinned.** Its SHA-256 must be in `alloy-pin.json`, because the classes used are
+  Alloy's internals and "6.2.0" names more than one JAR. `--unpinned-alloy` reads with another
+  one. The JAR must also be of the version that the launcher reports: what reads the model has
+  to be what solves it. To list a new JAR, add its entry and run `tests/test_reader.py`.
+- **With a JDK** there is nothing to do: the first `read` compiles the one source file.
+- **Without a JDK**, run `python3 reader.py build --docker` once. It runs `javac` in a JDK image
+  pinned by digest, without network, with this directory and the JAR mounted read-only, and
+  leaves the image as the only trace. It is never started on its own. Without Docker either,
+  run `build --to DIR` on another machine, copy `DIR`, and set `$ALS_TREE_CLASSES` to it.
+  Compiled classes are not committed or released. They are stamped with a hash of the
+  source and the JAR; a stale directory is refused.
+- **The runtime bundled with Alloy** has no `java` command; `jvm.py` starts it through
+  `libjvm.so` with Python's `ctypes`. So a machine that can run Alloy needs no other Java.
+- It runs through `alloy-capped`, with at most 512 MB of heap. `read` starts one JVM for all its
+  models (`AlsTree --serve`: one path per line in, one document per line out).
+
+Exit codes of `reader.py`: 0; 1 when Alloy refuses a model (the document then has an `error`);
+2 when something is missing, unlisted or broken, with a message that says what to do.
+
+### The tree file
+
+Schema `tauten.alloy-tree/1`. `tests/trees/` has complete examples. Offsets are half-open
+`[start, end)`, in Unicode code points into the file's text as Alloy read it (`\r\n` and `\r`
+are `\n`, other control characters are spaces).
+
+```text
+document  = { schema, alloy: { bundle_version, git_sha, jar_sha256 },
+              files: [file], paragraphs: [paragraph], commands: [command], targets: [target],
+              unresolved: [{ file, at, n }], warnings: [{ file, line, column, message }] }
+          | { schema, error: { kind: "syntax" | "type" | "fatal", file, line, column, message } }
+
+file      = { path, role: "root" | "local" | "library", module, text_sha256,
+              tokens: [[start, end]] }         # null for a library file
+paragraph = { id, file, kind, name, at,        # in the order of the source; at of a sig starts at its name
+              name_at,                         # pred, fun, macro, assert
+              private, params: [{ n, at, bound }],  # pred, fun, macro (a macro's have no bound)
+              returns: node,                   # fun
+              fields: [{ name, at, var, bound }], var, private,   # sig, enum; at is the field's name
+              sig,                             # sigfact: id of its signature
+              module, alias, opens,            # open: opens is an index into files
+              body: node }                     # fact, sigfact, pred, fun, assert, macro
+kind      = "sig" | "sigfact" | "fact" | "pred" | "fun" | "assert" | "macro" | "enum" | "open"
+node      = { c, op,                           # Alloy's class and operator
+              at,                              # its text, with balanced brackets; absent if synthetic
+              raw,                             # Alloy's own span, where it differs
+              block: true,                     # { }
+              implicit: true,                  # the conjunction of a block's items
+              seq: true,                       # the AFTER that a `;` produced
+              n, to: [target index],           # a name, and what it refers to
+              v | s,                           # a number or a string
+              decls: [{ names: [{ n, at }], disj, bound: node }],   # a quantifier
+              let: { n, at },                  # kids are the value and the body
+              kids: [node] }
+command   = { index, file, kind: "check" | "run", label, labelled,
+              target: { para } | { block: true }, body: node, at, target_at,
+              scope_at,                        # the text after the target, without `expect`
+              scope: { overall, bitwidth, maxseq, steps: [min, max], sigs: [{ sig, exact, from, to }] },
+              expect, follows }                # follows: the command before `=>`
+target    = { kind: "pred" | "fun" | "field" | "sig" | "var" | "macro" | "builtin",
+              name, file, para, decl, var }    # decl: the declaration
+```
+
+An empty `to` means that Alloy's tree does not say what the name is; the name is then also in
+`unresolved`. It happens where Alloy simplifies a formula while checking it (`Node <: next`
+becomes `next`). Treat such a name as unknown.
 
 ## Exit codes
 
