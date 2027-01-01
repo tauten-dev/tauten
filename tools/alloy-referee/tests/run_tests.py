@@ -2,7 +2,7 @@
 """Tests for alloy-referee: the splitter, alloy-capped, the runner and the tmpfs check (no Alloy
 needed), then toy models with a known verdict, and every toy model against Alloy itself.
 
-Usage: run_tests.py [--alloy PATH] [--out DIR] [--only NAME] [--no-alloy]
+Usage: run_tests.py [--alloy PATH] [--out DIR] [--only NAME] [--no-alloy] [--reader text|tree]
 
 Outputs go to a temporary directory under $TMPDIR, or under tests/out when it is not set.
 Runs one Alloy process at a time.  Exits 0 when every expectation holds, 1 otherwise.
@@ -508,6 +508,14 @@ def case_scope_comment(code, rep):
 def case_sequence(code, rep):
     expect("sequence", "exit code", code, 1)
     expect("sequence", "self-check", rep["splitter_selfcheck"]["status"], "ok")
+    if "tree" in reading:  # every operand is a clause; those after a `;` speak of the next state
+        expect("sequence", "clauses", [(x["id"], x["kind"]) for x in rep["clauses"]], [
+            ("F#1", "static"), ("F#2", "transition"), ("F#3", "transition"), ("F#4", "temporal"), ("F#5", "transition"),
+            ("F#6", "transition"), ("F#7", "static"), ("F#8", "static"), ("F#9", "transition")])
+        expect("sequence", "critical", ids(rep, "critical"), ["F#4"])
+        for name, want in (("A", ["F#1", "F#3"]), ("Order", ["F#4"])):
+            expect("sequence", f"core of {name}", core(rep, name)[1], want)
+        return
     expect("sequence", "clauses", [(x["id"], x["kind"], x["status"]) for x in rep["clauses"]],
            [("F#1", "transition", "critical"), ("F#2", "transition", "critical"), ("F#3", "transition", "dead")])
     for name, want in (("A", ["F#1"]), ("Order", ["F#2"])):
@@ -524,6 +532,11 @@ def case_line_breaks(code, rep):
 
 
 def case_glued_line(code, rep):
+    if "tree" in reading:  # two clauses, and nothing to stop for
+        expect("glued_line", "exit code", code, 1)
+        expect("glued_line", "self-check", rep["splitter_selfcheck"]["status"], "ok")
+        expect("glued_line", "clauses", [(x["id"], x["status"]) for x in rep["clauses"]], [("F#1", "critical"), ("F#2", "dead")])
+        return
     expect("glued_line", "exit code", code, 2)
     expect("glued_line", "self-check", rep["splitter_selfcheck"]["status"], "failed")
     expect("glued_line", "names the line", any("line 4 of the model" in x for x in rep["splitter_selfcheck"]["differences"]), True)
@@ -703,12 +716,15 @@ CASES = [
 BASE_ONLY = ["--skip-core", "--skip-kill", "--skip-conjuncts", "--skip-selfcheck"]
 
 
+reading = []  # ["--reader", NAME] for every run of the referee, or nothing
+
+
 def run_referee(model, out, extra, alloy):
     """(exit code, report or None, stderr)"""
     cmd = [sys.executable, os.path.join(ROOT, "referee.py"), model, "--out", out,
            "--jobs", "1", "--heap-gb", "1", "--quiet"]
     cmd += [] if "--timeout" in extra else ["--timeout", "900"]
-    cmd += extra + (["--alloy", alloy] if alloy else [])
+    cmd += extra + reading + (["--alloy", alloy] if alloy else [])
     rep_path = os.path.join(out, "report.json")
     if os.path.exists(rep_path):
         os.remove(rep_path)
@@ -756,7 +772,9 @@ def main():
     ap.add_argument("--out", help="keep outputs in this directory (default: a temporary one)")
     ap.add_argument("--only", help="run only the case with this name")
     ap.add_argument("--no-alloy", action="store_true", help="run only the tests that need no Alloy")
+    ap.add_argument("--reader", choices=("text", "tree"), help="how the referee reads the models (default: its own default)")
     args = ap.parse_args()
+    reading.extend(["--reader", args.reader] if args.reader else [])
     base = os.environ.get("TMPDIR") or os.path.join(HERE, "out")
     if args.out:
         out = os.path.abspath(args.out)
