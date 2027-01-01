@@ -1,5 +1,6 @@
 # World inventory: <project>
 
+Checked:        sketch: nothing checked | candidate: every row marked; ten rows sampled by the charter's writer; unprobed N
 Read at:        <repo> <branch> <commit>, clean export, <date>
 Binary used:    <name> <version> (<commit if known>) | none
 Same as code?   yes | no: <what differs>
@@ -32,6 +33,17 @@ Prompts: the user by hand; another program of the same user; a second copy of th
 or power loss between two steps; the network; a hostile input; the clock; a full disk; an
 upgrade while something is running; a reused pid; escape sequences printed to the terminal.
 
+**B2. Needs from the platform.** What the code relies on and does not own: a compiler, a filesystem, a
+kernel interface, a terminal, a protocol, a file format, a library, another tool's output, and what the
+product's own previous version wrote (a cache, a file, a state). "Probe" is the
+command that fails if the need is not met, which failure it induced, and what happened; or `unprobed`.
+
+| id | Need (one sentence that could be false) | Platform | Relied on at, `file:line` | Probe | Mark |
+|---|---|---|---|---|---|
+
+Prompts: what survives a crash, and in which order? What is reused, and when? What does the other side do
+with input it does not know? What differs on another version? What does this version do with what the last one left?
+
 ## C. Verbs
 
 **C1. As shipped.** Every operation a user can invoke, from the code.
@@ -48,6 +60,13 @@ An observer that writes is marked as such (Collet's `†`).
 | id | Prose says, `file:line` | Code does, `file:line` | Reproduced? | Filed as |
 |----|-------------------------|------------------------|-------------|----------|
 | X1 | ... | ... | `[run]` command / `[read]` | #N |
+
+**C4. Order of reads and writes.** One row per verb that writes, in the order in which it happens.
+"By" is `name` or `handle`. Where the code does not establish whether a read is repeated before the
+write, write `not established`.
+
+| id | Verb | Reads, in order (what, by) | Repeated before the write? | Writes, in order (what, by) | Mark |
+|---|---|---|---|---|---|
 
 ## D. Composition
 

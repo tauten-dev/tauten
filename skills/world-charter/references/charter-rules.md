@@ -34,7 +34,7 @@ decisions is complete.
 
 ### Header
 
-Must contain the status, the signed brief, the inventory with its commit (or "none, no code
+Must contain the [`Checked` line](../../project-flow/references/flow.md#what-a-document-says-about-itself), the status, the signed brief, the inventory with its commit (or "none, no code
 yet"), and the line about what was run. An inventory that is not kept on the main branch is cited by
 its full commit hash with a permanent link
 ([where it is kept](inventory-rules.md#a-dated-snapshot)).
@@ -43,7 +43,7 @@ Status values:
 
 - `draft`: nothing answered.
 - `world signed <date>`: the owner has answered D1 (this is the world).
-- `signed v<N> <date>`: every row of 3a has an entry in section 6.
+- `signed v<N> <date>`: every row of 3a, and every objective's two outcomes, has an entry in section 6.
 
 ### 1. The world
 
@@ -54,9 +54,15 @@ mention, and a count of the rest with the inventory section. Every row cites an 
 numbers (inventory A); the lists of unshipped or undocumented verbs (inventory C2); any fact not
 in the inventory. If the charter writer finds a new fact, it goes into the inventory first.
 
+**Assumptions.** Each row about a platform (a compiler, a filesystem, a kernel interface, a terminal, a
+protocol, a file format, a library, another tool's output) has a probe and the run in which it was seen
+to fail, or reads `unprobed` ([probes](../../project-flow/references/step-4-candidate.md#1-probes)).
+`unprobed` is allowed here and is settled in step 4. An assumption that a probe refuted is not put to
+the owner: reword it to what the platform does.
+
 **Seams.** When the project is designed or built alongside first-party siblings that call it or that
-it calls, section 1 has a Seams table: the sibling; what this project needs from it; what this
-project provides to it; the row of the shared seam ledger. The ledger is one file for the family,
+it calls, section 1 has a Seams table: the sibling; what this project needs from it, with
+its probe or `unprobed`; what this project provides to it; the row of the shared seam ledger. The ledger is one file for the family,
 kept in one repository and cited by commit from the others
 ([its columns and statuses](../../project-flow/references/step-2-world-charter.md#sibling-projects)).
 A needs-row whose ledger status is not `agrees` is an issue or a row in Decisions, by the sorting
@@ -67,12 +73,21 @@ sections 1 to 5.
 
 ### 2. Objectives
 
-**Must contain**, per objective, the seven lines of the template and nothing else.
+**Must contain**, per objective, the nine lines of the template and nothing else.
 
 - **Statement.** One sentence that could be false. It names this project's things.
   Good: "Whatever the author or a hostile input writes, Tympan never reports `ok` for a drawing
   that breaks a stated rule without an `[[allow]]`" (Tympan charter 4.1).
   Bad: "Closure: every surface obeys its operational closures" (the earlier skills).
+- **Cheapest cheat.** For each cheat on [the list](../../project-flow/references/flow.md#the-cheapest-cheat),
+  the words that reject it. The good statement above still lets one through: a tool that never reports
+  `ok`. Reword it, or name the objective that rejects the cheat. Objectives that only together reject a
+  cheat cite each other by id, go to the same sign-off and are tested together at step 3. The line is
+  not given to the writer of the check; the reviewer uses it.
+- **Accepts / refuses.** One concrete outcome that the objective accepts and one near miss that it must
+  refuse, each a situation in this project's words. The owner judges both before signing: a
+  misunderstanding of what they want cannot be found by any check. The line is not given to the writer of
+  the check.
 - **Status.** One of: `proposed`, `parameter signed`, `check written`, `measured`, `replayed`,
   `holding`, `failing (#issue)`, `dropped`. Only `proposed` and `parameter signed` can be reached
   at step 2. Each later value needs a link to the check report that earned it.
@@ -89,7 +104,13 @@ mathematics; the expected result of the check ("expected to fail today").
 2. 2b names a failure: a past bug, an open issue, a suspected gap shown by `[run]` or `[read]`;
    with no code, a scenario in which a named actor makes a named move;
 3. it protects at least one task of the brief;
-4. its parameter can be settled in at most three rows of 3a.
+4. its parameter can be settled in at most three rows of 3a;
+5. its statement, with the objectives it names by id, rejects every cheat on the list, and by itself would
+   fail on the failure named in 2b.
+
+Every outcome that the parameter names fits the form of the statement and has its actor in the actor
+parameter. Otherwise the objective is split
+([an example](../../project-flow/references/step-3-objective-checks.md#one-tool-per-outcome)).
 
 Minimality is never an objective in a charter. It is a question an RFC answers. *(proposed, not yet decided by the owner)*
 
@@ -163,13 +184,14 @@ Counts and links only.
 
 Written by the agent from the owner's message, quoted exactly.
 
-- One row per decision of 3a. A row with no entry is **open**.
+- One row per decision of 3a, and one per objective for its `Accepts / refuses` line. A row with no entry is
+  **open**.
 - **"Accepted as proposed" answers only the rows that are not contested.** For a contested row
   the owner's answer must name the row: "D4: b", or "D4: b, I know about the editor remedies".
   Until then the row is open, the objective that depends on it stays `proposed`, and the agent
   asks again with only the contested rows, three lines each.
 - Defaults are recorded as one row: "3b: not struck", or the ids struck.
-- The header moves to `signed v<N>` only when no row of 3a is open.
+- The header moves to `signed v<N>` only when no row of 3a and no objective's two outcomes are open.
 - An agent never fills the Answer column from inference, from silence, or from an answer given
   about another project.
 
@@ -235,7 +257,7 @@ The same file, with these differences.
 |---|---|
 | Writes | A planning agent. Its first act is to sample the inventory (ten rows) and report corrections. |
 | Checks | A second session reads the draft against the inventory: is every Against cell the strongest evidence there? Is any contested row unmarked? Is a bug sitting in 3a? Does each proposal catch its failure? For a first charter, ask a model of another maker (`second-opinion`). |
-| The owner signs | D1; each row of 3a by id; 3b by not striking; 3c by agreeing these wait. |
+| The owner signs | D1; the two outcomes of each objective; each row of 3a by id; 3b by not striking; 3c by agreeing these wait. |
 | Not signed | The inventory, "Evidence today", "Check to write", section 5. |
 
 ## Exit condition (observable)
@@ -243,6 +265,8 @@ The same file, with these differences.
 - `wc -w` on sections 1 to 5 prints at most 1,500; table 3a has at most 7 rows; section 2 has
   at most 3 objectives.
 - Every row of 3a has a non-empty Against cell.
+- Every objective has a `Cheapest cheat` line, and an `Accepts / refuses` line that the owner has judged; every assumption about a platform has a probe or reads
+  `unprobed`.
 - Section 6 has an entry, in the owner's words, for every row of 3a; none is filled from "as
   proposed" where the row is contested.
 - The pull request that records the signature changes no line of sections 1 to 5 other than
@@ -280,4 +304,5 @@ The writer may not propose (a), because (a) does not catch #953, the failure tha
 | All seven menu entries walked | each charter: chosen plus "not chosen, and why" with questions and overlap lists | section 4, one line each; no Minimality |
 | Tiers invented per charter | nine extra tier names across the three | the flow's words for evidence only |
 | "In force" before any check exists | headers: "The choices marked 'proposed' below are in force" | objective status |
+| An objective passes on the fault that motivated it | seen on 1 January 2027 | the cheapest cheat; admission 5 |
 | An option nobody can build is offered | Kerf D2 (c), "any, with no gap", beside RFC 4:148 | options are examined; `cannot be met` |

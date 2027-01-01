@@ -1,0 +1,238 @@
+# Step 4. From sketch to candidate
+
+What a design needs before the owner can accept it. [Step 4](step-4-rfcs.md) says what the RFC
+contains and who signs it; this page says what must have been run. The words *ground*, *cheapest
+cheat*, *sketch*, *candidate* and *evidence row* are defined in [the flow](flow.md#the-four-grounds).
+
+A design may be shown to the owner as a sketch at any time, to judge direction. It cannot be accepted
+as one.
+
+Probes, models and the skeleton are written by an implementing agent on the design's branch. They are
+evidence for the design and are not "building" it: the skeleton's answers may be placeholders, and it
+is not merged before acceptance. Probes may be merged at any time, because they are about the platform.
+
+## The gates
+
+Do them in this order: each is cheaper than the repair it saves in the next. What the order really
+costs or saves has not been measured.
+
+| # | Gate | Ground | Needed when the design | Size |
+|---|---|---|---|---|
+| 1 | [Probes](#1-probes) | platform | relies on anything the product does not own | at most a page of them |
+| 2 | [Definitions in a checker](#2-the-model-is-of-the-design) | model | adds or changes a definition, a law or a decision | a few small files |
+| 3 | [Walking skeleton](#3-the-walking-skeleton) | program | adds or changes what a user or a caller can invoke | at most a day |
+| 4 | [Seam trace](#4-the-seam-trace) | model, program | has more than one part, or touches a format two parts share | one table |
+| 5 | [Cheapest cheats](flow.md#the-cheapest-cheat) | all | always; never `not applicable` | one line and one run each |
+| 6 | [Marks; snippets and examples run](#5-marks-snippets-and-examples) | all | always; never `not applicable` | — |
+| 7 | [Attack](#6-attack) | all | always; never `not applicable` | by the size of the change |
+
+**Probes come first because they give the model its words**: a model of a platform nobody asked says
+what its author believes. The list of assumptions is finished only after gate 3, from what the skeleton
+touched ([below](#1-probes)).
+
+**`not applicable` is a claim.** It names which condition in the column "Needed when" is false, and cites
+the row of the world delta that shows it (or "world delta: none"). "Too costly" and "could not run" are
+`open`, never `not applicable`: they say that the evidence is missing, not that it is not needed. A gate
+is never left out, because a missing line reads as an oversight or as a pass, and nobody can tell which.
+
+Record the results in the RFC's Evidence section ([rfc-sections-template.md](rfc-sections-template.md)),
+with one [evidence row](flow.md#evidence-rows) per claim the design relies on. Then write the `Checked`
+line from the rows.
+
+### The order for a small tool
+
+For a tool of about a week. This order is a proposal: it has not been measured.
+
+1. Show the sketch at once.
+2. Try the cheats and the riskiest probes first: they are the cheapest way to lose the design.
+3. Sketch the seam trace.
+4. Check the smallest definitions that matter.
+5. Take one real path end to end.
+6. Finish the trace.
+7. Attack.
+
+Cut scope before evidence. Never cut the failure that motivated the work, the challenge by someone else,
+an effect that can be observed, or the honest limits.
+
+## 1. Probes
+
+A probe is the smallest real program or command that fails if one assumption about a platform is
+false. A platform is anything the product relies on and does not own: a compiler, a filesystem, a
+kernel interface, a terminal, a protocol, a file format, a library, another tool's output. **The
+product's own past is one too**: a cache, a file or a state that the previous version wrote and the new
+one reads. Probe it with an artifact that the previous version really wrote.
+
+- **One per assumption**, against the real platform, never a fake of it: a fake repeats what you
+  believe.
+- **List from use, not from memory.** When the skeleton runs, list every call, file, format and tool
+  it touched, and add a row for each that has none. A remembered list holds what its author already knew.
+- **Name the failure it induced.** The process died; the system crashed; power was lost: they keep
+  different things. A killed process loses no write the kernel already has, so it says nothing about a
+  power loss.
+- **Show that the event happened.** The id was reused, the write was lost, the other process did get in
+  between. Without that the result is `inconclusive`, and the assumption stays `unprobed`.
+- **Kept and run.** `probes/<assumption id>-<name>` in the repository, run with the gate. Its output
+  names the platform and the version: a pass says nothing about another version.
+- **Seen to fail once.** Run it where the assumption is deliberately broken, or show the run that
+  refuted an earlier wording. Record the command. Delete a probe that cannot be made to fail.
+- **No probe yet:** write `unprobed` wherever the assumption is listed, with the reason if it cannot
+  be probed. `unprobed` is allowed at step 2. In a candidate each one is counted and named in Limits,
+  and every promise that rests on it is conditional on it ([the rule](flow.md#evidence-rows)).
+- **A refuted assumption** is a finding. Change the design; if the charter signed the assumption,
+  propose an amendment.
+
+**Claims about a language or a compiler.** The probes are attack programs, compiled: each tries, in
+code the compiler accepts, to break what the design says cannot happen. Each contains the disputed
+behaviour itself, and shows that it happened beside what the design's checker answered. The design states
+what it relies on as an allow-list. What is not on the list is unknown, and unknown is refused, never
+assumed harmless: a list of known dangers is always missing the next one.
+
+## 2. The model is of the design
+
+- **Build it on the design's own definitions**, not on the charter's prose around a mechanism you
+  guessed. A pass about a guessed mechanism says nothing about the design.
+- **The checker first, the prose second.** Every logical or finite definition exists in the checker
+  (Alloy through the referee; a proof checker where the word "proved" is used), and the prose quotes
+  it with its file and name. There is no theorem that exists only as prose: until the checker has it,
+  it is a statement marked `argued`.
+- **Ask the small cases, and show that they were there.** For each law, a witness run finds an instance,
+  in the scope used, of each boundary case in which the law's condition is met: none, one, two with equal
+  values where equality matters, and the largest the scope allows. A fact elsewhere in the model can
+  exclude the empty case, and the law then passes without having been asked.
+- **Give every mover a witness.** Each move of an adversary or of the environment has a run in which it
+  happens. An actor that cannot move has not been resisted.
+- **Ask the second question.** An assert asks whether the mechanism satisfies the laws. For every set of
+  laws, another run searches for a second mechanism, or a second input, with the same result. What it
+  finds is a cheat, a missing law, or a freedom the design states.
+- **Run it again when a definition changes.** List, per definition, the checks that use it. A result
+  from before the change is `stale`.
+- **Class each restriction that a pass rests on.** Start from the referee's core, then add what a core
+  does not show: multiplicities, what never changes, the scope. Each is one of:
+
+  | Class | Justified by |
+  |---|---|
+  | a definition of the design | the design's text, where the restriction is something the product itself does or refuses |
+  | an assumption about the environment | a signed row of the charter that says this |
+  | a search bound | nothing; it is reported as the bound |
+
+  **The citation must justify the restriction itself**, not only mention the same thing. "An actor does
+  not move here" is an assumption about the environment, also when it sits inside a definition of the
+  design. A restriction that no citation justifies is an `unlisted premise`: the pass is reported as
+  resting on it, and it goes to the owner as an assumption ([step 6](step-6-loop-back.md)) or out of the
+  model.
+- **List what the model cannot say.** Each item goes to a probe, the skeleton or the replay, or is
+  listed as `unchecked`. A model contains only what its author knew.
+
+## 3. The walking skeleton
+
+The thinnest end-to-end program, written against the designed interfaces, compiled and run. It shows
+whether the interfaces can carry what the product must do. What it computes may be a placeholder; what
+it does to the world is real.
+
+- **Assert what can be observed** on each path: the output, the state created, the input consumed; for a
+  refusal, its reason. A stub can print success.
+- **One path for every verb of the charter.** A verb that cannot be written is a finding about the
+  design, not about the skeleton. A verb the design leaves for later is a path that says so and exits
+  non-zero; it is counted as `open`, and the design claims nothing about it.
+- **The shape of the real product, not a toy.** If the product is interactive, the skeleton waits for
+  input. If it starts other programs, it starts one. If it keeps state, it writes and reads some.
+- **The paths nobody designs for:** help and version; wrong arguments; the first run with no state; a
+  second run; killed in the middle and started again. One of these may be `not applicable` by itself (a
+  tool without state has no recovery path), by [the same rule](#the-gates) as a gate.
+- **No way around the interfaces.** Where the skeleton had to call the platform directly, or change a
+  signature, write it down: that is the finding.
+- **Measure what the design costs.** Write one behaviour twice, directly and under the design, and
+  report the lines and the running time of both.
+- **Anything others build on** (a library, a framework, a tool for building other things) has callers in
+  place of verbs: each public entry point is used, and two small real clients, unlike each other, are
+  built with the designed interfaces. One client shows that the design fits that client. The tool built
+  with itself, and the rehearsal on an adopter, belong to [step 5](step-5-build.md): they need the
+  product to work.
+- **A shipped product** is its own skeleton. Add, on the branch, a path for each verb the RFC touches
+  and run the list above on it.
+
+In step 5 the skeleton is the first commit, and it grows into the product.
+
+## 4. The seam trace
+
+Follow one item end to end through every part and every mode, in one table. For a product the item is
+one command, from its arguments to its last effect and what it prints. Each cell says what the item
+means there and cites the definition it uses.
+
+| Mode | <part 1: arguments> | <part 2: decision> | <part 3: effect> | <part 4: output and exit status> |
+|---|---|---|---|---|
+| normal run | `name` is a path as typed (section 2.1) | `name` is a resolved path (section 3.4) **differs** | ... | ... |
+| first run, no state | | | | |
+| failed run | | | | |
+| run after a crash | | | | |
+| item absent or empty at this part | | | | |
+| state written by the previous version | | | | |
+
+- Where two parts give the item different meanings, that is a finding. So is a cell with no
+  definition to cite.
+- **Absent or empty is asked at each part:** no input, no state, nothing to compare with, a process that
+  is off. Each part has its own way to be empty, so one answer for the whole row is not enough.
+- Each part coherent alone is not evidence. The person who wrote both parts reads past the gap, so
+  quote the definitions; do not recall them.
+- Trace the item that crosses the most parts. Then, at each boundary, **one witness for each distinct
+  meaning an item can have there** (a path that is a link, an id that was reused): items on the same route
+  can mean different things. Trace a second item in full only if it takes a different route.
+
+## 5. Marks, snippets and examples
+
+In a candidate every statement that claims something carries what checked it:
+
+| Mark | Means |
+|---|---|
+| `[proved: <name>]` | the checker accepted the theorem of that name, about the definitions quoted |
+| `[no counterexample: <scope>]` | a bounded model, run to that scope |
+| `[probed: <id>]` | the probe of that assumption passed, on the version it names |
+| `[run: <command>]` | executed: the skeleton, an example |
+| `[argued]` | prose reasoning; counted in the `Checked` line |
+| `[assumption: <id>]` | a row of the charter; with `unprobed` where it has no probe |
+| `[open]` | not settled; also in "Open questions" |
+
+- **Every snippet compiles and every worked example runs, by a command the document names**, as part of
+  the gate. Take them from files that the gate builds, and do not retype them.
+- **An example asserts its documented result.** One that is meant to be refused is run, and refused for
+  the reason the document gives. A wrong answer can exit with 0.
+- **A definition has one home.** A second copy is generated from it, or it is a finding, because two
+  copies come to disagree and both look right.
+
+## 6. Attack
+
+A seat that did not write the design attacks it ([second-opinion](../../second-opinion/SKILL.md)). Use
+the other maker's model. When it cannot be reached, use a fresh agent that is given the document and
+not the author's reasoning. The document says which of the two it was.
+
+**It scales with the change.** For an RFC whose world delta is "none", a second session that did not
+write it is enough, and the document says so. Otherwise, at most two rounds.
+
+**The reviewer chooses the challenges**: the cheats, the planted faults, the cases. The reviewer also runs
+them when its runner gives it a sandbox; otherwise an implementing agent runs them as written and returns
+the raw output. Either way **its counterexamples become permanent tests**, or the next change brings the
+fault back.
+
+The attack also compares the `Checked` line with the evidence rows, as long as the line is
+written by hand.
+
+After any review, whoever did it:
+
+1. Name the **class** of each defect ("a law that was never asked about the empty case") and the ground
+   that should have caught it. The reviewer challenges both: the author's sorting is the easy one.
+2. Search the whole document for its siblings. Record what was searched and what was found.
+3. Run again every check tied to a definition that changed, and read the trace rows that cite it.
+
+A repair that patches the listed items only is not done: the reviewer found samples, not the list.
+
+## Against ceremony
+
+- A probe or a cheat that has never been seen to fail is no evidence. One that cannot fail is deleted.
+- Leave a section empty rather than fill it without a run. Empty is counted; filled-in is believed.
+- **When most answers to a required field are the null answer** ("none", "n/a", "plain"), review the field,
+  not the author. It asks the wrong question, or it is asked of the wrong documents.
+- **Sizes.** A bug fix owes nothing on this page. A new verb owes its path in the skeleton, and probes for
+  what it newly touches. A new project owes at most a day of skeleton and a page of probes. Gates 5 to 7
+  scale with what there is to challenge.
+- What all this still does not catch is listed in
+  [the flow](flow.md#what-the-grounds-do-not-catch). Say it in the RFC's Limits where it matters.

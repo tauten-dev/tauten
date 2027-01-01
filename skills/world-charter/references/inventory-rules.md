@@ -11,7 +11,7 @@ survey. Then the same template is used on the documents: the header says "Read a
 design only" and "Binary used: none", every row is `prose only` and `intended`, and every mark is
 `[doc]` or `[inferred]`.
 
-Row ids are stable and never reused: `N` entities, `A` actors, `V` verbs, `X` disagreements,
+Row ids are stable and never reused: `N` entities, `A` actors, `L` needs from the platform (B2), `V` verbs, `X` disagreements,
 `P` pairings, `R` refusing states, `C` converging verbs, `S` strong statements, `H` concerns.
 In a charter `A1` is an assumption, so cite an actor's row as "inventory A1".
 
@@ -41,7 +41,10 @@ with a merge commit, not squashed, or the citation is updated to the merged comm
    processes, a copy of a repository.
 4. **A cited test exists; it was not seen to pass** unless the row says `[run]`.
 5. **Earlier models are not evidence.** They go in J.
-6. **No length budget.** The four inventories are 6,000 to 8,000 words, and that is fine for a
+6. **A need is a sentence that could be false.** Each row of B2 has a
+   [probe](../../project-flow/references/step-4-candidate.md#1-probes) or reads `unprobed`. A need its
+   probe refuted is a failure: it goes to section G and gets an issue.
+7. **No length budget.** The four inventories are 6,000 to 8,000 words, and that is fine for a
    reference nobody signs. The budget is on the charter.
 
 ## Who writes and who checks
@@ -57,6 +60,7 @@ with a merge commit, not squashed, or the citation is updated to the merged comm
 - The file is committed with the complete header.
 - Every row has an id and a mark.
 - Every disagreement in C3 has an issue number.
+- Every row of B2 has a probe or reads `unprobed`.
 - Section G has one block per menu entry, each with "Ingredient present: yes/no".
 - `grep -n -i "should\|proposed\|recommend\|option" world-inventory.md` finds nothing in A to K.
 

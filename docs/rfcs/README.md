@@ -83,7 +83,10 @@ draft ──owner decision──▶ accepted ──accepted replacement──▶
   └───owner decision──▶ rejected
 ```
 
-- **Draft:** under design. A draft may be merged to `main`; nothing may be
+- **Draft:** under design. Its `Checked` line says `sketch: nothing checked` or `candidate: ` with the
+  [gates it has passed](../../skills/project-flow/references/step-4-candidate.md#the-gates). The owner may
+  read a sketch at any time; only a candidate can be accepted. Drafts from before this rule get the line
+  when they are next put to the owner. A draft may be merged to `main`; nothing may be
   built on its authority.
 - **Accepted:** the owner approved the decision and its boundaries.
   `implementation` advances as work lands, each commit naming the issue.

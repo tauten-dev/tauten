@@ -1,5 +1,6 @@
 # Decision brief: <project>
 
+Checked: sketch: nothing checked | candidate: form checked (step 1); open N
 Status: draft | signed <date> by <owner> | amended <date> (see log)
 
 ## 1. The problem                                   (owner's words)

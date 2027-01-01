@@ -24,10 +24,36 @@ Any one of:
    were not found either: the objective may not be checkable as stated.
 7. **The owner changes their mind**, or amends the brief.
 8. **The referee's allow file would change.**
+9. **A probe refutes a signed assumption, or a pass rests on an assumption about the environment that no
+   signed row justifies** ([the test](step-4-candidate.md#2-the-model-is-of-the-design)). A definition of
+   the design and a search bound are not triggers.
 
 Not a trigger: a counterexample that is plainly a bug. That is an issue and a fix (step 5).
 The test: would the owner, shown the behaviour, say "that is wrong" without needing options?
 If the agent is not sure, it asks that one question.
+
+## Sort every escaped fault
+
+For every fault found after the gate that should have stopped it, a plain bug included, ask which
+[ground](flow.md#the-four-grounds) should have refuted the claim it broke. The fix adds what was
+missing there, or the next fault of that class escapes too.
+
+| Ground | What was missing | The fix includes |
+|---|---|---|
+| 1 the model | an assert, a move, a premise nobody listed, a trace row, a cheat nobody tried | that assert, move, row or cheat, run on the definitions as they are |
+| 2 the platform | an assumption that was not written down, or had no probe | the assumption (an amendment if the charter must carry it) and its probe |
+| 3 the program | a path the skeleton did not have | that path, run with the gate |
+| 4 the shipped binary | a replay or a test | the test, seen to fail |
+
+- Say **why** the ground missed it, one of: `absent`; `aimed at something else`; `not run`; `run and not
+  read`. A new check repairs only the first. The others need the check that exists to be aimed, run or read.
+- Write one line in the fix's pull request: `Escaped: ground 2; why: absent; missing: a probe for A7;
+  added: probes/A7-<name>; siblings: <what was searched>, <what was found>`. This needs no amendment and no
+  signature.
+- The siblings are those of the fault's class, as after [a review](step-4-candidate.md#6-attack). Whoever
+  reviews the fix challenges the ground and the class it was sorted under.
+- If no ground could have caught it, write `Escaped: no ground`, and why. Several of these are the
+  evidence for changing the method; one is not.
 
 ## Inputs
 
@@ -42,6 +68,7 @@ the charter's amendment log. Copy [amendment-template.md](amendment-template.md)
 
 ```markdown
 # Amendment proposal A3 to the charter (v2, signed 2027-01-09)
+Checked: candidate: evidence read at the cited rows; narrowing list checked by a second session; argued 1, unprobed 0, unchecked 0, open 0
 
 Trigger:    2, a check cannot be written (docs/checks/O3-faithfulness.md, "Nothing found for")
 Row:        D6, Faithfulness: which difference must show. Signed answer: c.
@@ -65,6 +92,7 @@ Against:    (a) delays any Faithfulness check by one RFC; the corrupt-index fail
 
 ### What it must contain
 
+- The `Checked` line under the title.
 - The trigger, by number, and the evidence with a link to a raw report or `file:line`.
 - The signed row being changed, quoted with its signed answer.
 - Two or three options. "Keep as is and fix the tool" is always one of them when it is possible.
@@ -166,13 +194,14 @@ invisible.
 
 | | |
 |---|---|
-| No code yet | Triggers 2, 3, 6 and 7 apply. Amendments are cheap here and expected: the first models will show that some intended verbs cannot meet an objective together. Each is still one row, signed. |
+| No code yet | Triggers 2, 3, 6, 7 and 9 apply. Amendments are cheap here and expected: the first models will show that some intended verbs cannot meet an objective together. Each is still one row, signed. |
 | Shipped code, kernel extracted | All triggers. A proof that cannot be completed as the RFC planned is trigger 1 or 2 for the objective it served: the owner chooses between a different design and a weaker claim. |
 | Shipped code, no extracted kernel | All triggers. |
 
 ## When this step is skipped
 
-It has no schedule, so it is never "skipped"; it is entered on a trigger. Two guards against
+Sorting an escaped fault is never skipped; it is one line. An amendment has no schedule, so it is never
+"skipped" either; it is entered on a trigger. Two guards against
 overuse:
 
 - **Not for bugs.** See the test under the triggers.

@@ -1,5 +1,6 @@
 # World charter: <project>
 
+Checked:   sketch: nothing checked | candidate: <inventory sampled; cheats; reviewed by>; argued N, unprobed N, unchecked N, open N
 Status:    draft | world signed <date> | signed v<N> <date>
 Brief:     docs/decision-brief.md, signed <date>
 Inventory: docs/world-inventory.md at <commit>      (or: none, no code yet; or: ... at <commit>, design only;
@@ -37,12 +38,17 @@ Only with first-party siblings that call this project or that it calls. At most 
 not counted in the 350 words of section 1.
 Ledger: <repository>, <file> at <commit>.
 
-| Sibling | What this project needs from it | What this project provides to it | Ledger row |
-|---|---|---|---|
+| Sibling | What this project needs from it | Probe | What this project provides to it | Ledger row |
+|---|---|---|---|---|
 
 ### Assumptions
 What the host is trusted to provide. Each is named and is carried by every claim that needs it.
-A1. A rename within one directory is atomic.
+Probe: a file the gate runs, and the run in which it was seen to fail; or `unprobed`, and why.
+
+| id | Assumption | Probe | Seen to fail |
+|----|------------|-------|--------------|
+| A1 | A rename within one directory is atomic. | `probes/A1-rename-atomic` | <command, where it was broken> |
+| A2 | ... | `unprobed`: due in step 4 | — |
 
 ## 2. Objectives
 
@@ -50,6 +56,10 @@ A1. A rename within one directory is atomic.
 Statement:  One sentence about this project's entities and verbs.
 Protects:   T2, T5 (brief).
 Parameter:  D2, D3.
+Cheapest cheat: does nothing, always refuses: rejected by "and an ordinary file is written" (or: by O2, tested
+            with this one); always accepts: by "..."; returns its input: cannot be expressed; published
+            examples only: by "whatever the path".
+Accepts / refuses: accepts <one concrete outcome>; must refuse <a near miss>. Judged by the owner: <date>.
 Status:     proposed
 Evidence today: one line, in the words for evidence. Detail: inventory G, <entry>.
 Check to write: the shape (method, section 4) and the tool (section 8), one line.

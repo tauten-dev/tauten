@@ -1,11 +1,15 @@
 # Check: O2 Safety (charter v1, signed 2027-01-09)
 
+Checked:   sketch: nothing checked | candidate: <run; refereed; replayed; reviewed by>; argued N, unprobed N, unchecked N, open N
 Objective: <O-id>, charter <signed vN> at <commit>
+Model of:  the design's definitions, <path> at <commit> | no design yet: <each mechanism guessed> | a test
+Order:     model first (first meaningful model <commit, time>; binaries received <time>) | probes first
 Rests on:  <each decision with the answer in force, e.g. D2=c (provisional), F1; each assumption id>
 Names:     <the verbs and entities of charter section 1 that the check mentions>
 Inputs:    <model or test path, with its SHA-256>; <binary, version, commit>; <packet date>
 
 Written by:  <agent, model>. Packet: <date; commits of the project and of the method>. Had no access to: 2b, G, I, J.
+<Tool and Bound: one line each per outcome, when the packet assigns more than one tool>
 Tool:        Alloy 6.2.0 via alloy-capped | property test on <binary> <version>
 Bound:       scope 5, 8 steps | generator <G>, 10,000 cases, seed <s>
 
@@ -19,12 +23,17 @@ Raw report: ./O2-safety/referee.json
 ## Oracles                        (tests only; per family, compared with what)
 
 ## Counterexamples
-Against: tool, document, writer's reading, or objective <id>.
-| CE | What happens, in one line | Replay on the binary | Against | Issue |
-|----|---------------------------|----------------------|---------|-------|
-| CE1 | actor A3 replaces the destination between the check and the rename | reproduced: <command>, <version> | tool | #81 |
-| CE2 | ... | not reproduced: the model allows a move the kernel does not | — | — |
-| CE3 | ... | not yet run | document | #82 |
+Against: tool, document, writer's reading, or objective <id>. First seen: `model trace` with the commit of the model, or `probe`.
+Only a trace of the first commit counts as found by the model.
+| CE | What happens, in one line | Replay on the binary | First seen | Against | Issue |
+|----|---------------------------|----------------------|------------|---------|-------|
+| CE1 | actor A3 replaces the destination between the check and the rename | reproduced: <command>, <version> | model trace, `a1b2c3d` (first) | tool | #81 |
+| CE2 | ... | not reproduced: the model allows a move the kernel does not | model trace, `b2c3d4e` (later) | — | — |
+| CE3 | ... | not yet run | probe | document | #82 |
+
+## Moves each counterexample needs (models only)
+| CE | Restriction under which the assert has no counterexample | Bound |
+|----|----------------------------------------------------------|-------|
 
 ## Limits (what the design allows)
 | Limit | Run, with its command | Bears on (decision row, RFC) |
@@ -38,10 +47,40 @@ Against: tool, document, writer's reading, or objective <id>.
 
 ## Compared with the held-back failures      (filled by the reviewer)
 Known open failures for this objective: 4. Found by this check: 2 (CE1 = G.Safety.1, ...).
-Not found: 2, because <reason>.
+Not found: 2, because <reason>. (A miss with no reason keeps the objective below `holding`.)
+The failure that motivated the objective (2b), replayed against this check: caught | missed, because <reason>.
+Challenges the reviewer chose: <cheats, stand-ins>; run by: <the reviewer, or an implementing agent>.
+
+## What each pass rests on, and its cheapest cheat      (not counted in the 60 lines)
+Class of a restriction: `design` (a definition), `environment` (a signed assumption), `bound`. The citation
+justifies the restriction itself; otherwise it is an unlisted premise.
+
+| Assert or family | Rests on: each restriction, its class, what justifies it | Unlisted premises |
+|------------------|----------------------------------------------------------|-------------------|
+| NoLostWrite | rename is atomic: environment, A1; `dest_decision`: design, 3.4; scope 5: bound | a path never changes its directory |
+
+| Assert or family | Tested with | Cheat | Outcome, with its witness | Mechanism passes and cheat fails on |
+|------------------|-------------|-------|---------------------------|-------------------------------------|
+| NoLostWrite | O3 | does nothing | rejected by O3: ./O2-safety/nothing.xml | an ordinary file |
+| | | always refuses | rejected by O3: ... | |
+| | | always accepts | rejected: ... | |
+| | | returns its input | cannot be expressed: <why> | |
+| | | answers the published examples only | got through: `cheats/table.als`; statement rewritten | |
+| | | <the reviewer's> | ... | |
+
+## Witness runs, and the second question                (models only; not counted in the 60 lines)
+| Law, actor or set of laws | Case | Run | Found |
+|---------------------------|------|-----|-------|
+| NoLostWrite | none; one; two with equal values; the largest the scope allows | | |
+| actor A3 | replaces the destination | | |
+| NoLostWrite, O3 | a second mechanism or input with the same result | | |
+
+## What this check cannot say                            (not counted in the 60 lines)
+| Item | Goes to: probe, skeleton, replay, or `unchecked` |
+|------|--------------------------------------------------|
 
 ## Status proposed for the charter: measured | replayed | failing (#81, #82); the writer writes `failing (CE1, CE2; not filed)`
 
 ## Counterexample ledger      (added at step 5; not counted in the 60 lines)
-| CE | Test on the binary | Seen to fail at | Passes at | Decision lives in | Evidence for the decision |
-|----|--------------------|-----------------|-----------|-------------------|---------------------------|
+| CE | Control: `regression` or `planted` | Test on the binary | Seen to fail at | Passes at | Decision lives in | Evidence for the decision |
+|----|------------------------------------|--------------------|-----------------|-----------|-------------------|---------------------------|
