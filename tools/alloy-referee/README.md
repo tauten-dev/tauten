@@ -477,14 +477,24 @@ What deletion cannot see:
   from the assert. Adding one honest premise to a restated assert clears the flag for the
   whole assert; only the conjunct analysis finds the restated part, if it is a conjunct.
 - **Opened local modules.** Their text is part of every run, but their clauses are not
-  deleted or listed, and their facts stay in the no-facts runs.
+  deleted or listed, and their facts stay in the no-facts runs. So an assert that an opened fact
+  supports is flagged `holds-without-facts`, and a transition system in an opened module does not
+  count as one (`core-has-no-transition-clause` is not raised).
 - **Guards inside coarse clauses.** A dead guard in a clause that is kept whole (see
   below) is hidden by its neighbours: the clause as a whole is critical.
 
 Other limits:
 
-- `or`, `<=>`, `not`, `no`, `one`, `lone`, binary temporal operators and `implies ... else` are
-  not entered: what stands under them is one clause.
+- Both branches of `implies ... else` are one clause with their condition, although each could be
+  entered. A dead line in a branch is not reported.
+- The operands of `or` are one clause, and so is what stands under `not`, `no`, `one`, `lone`, `<=>`
+  or a binary temporal operator.
+- A statement of a sig-appended fact speaks of `this` and has no form outside the signature, so the
+  semantic test cannot ask whether the assert implies it, and `assert-implies-core` is never raised
+  for a core that has one.
+- Alloy drops some names while it simplifies a formula (`Node <: next` becomes `next`). Such a name
+  is listed as unresolved in the tree file, counted in the report, and treated as no reference.
+- A model inside a Markdown file is refused.
 - An assert conjunct under `some`, `eventually` or `once` is not split further, and a
   conjunct core of size at most N is flagged even when the conjunct is a narrow lemma.
 - `alpha-equivalent` compares trees after numbering bound names; of operands it reorders
@@ -495,8 +505,9 @@ Other limits:
   `fun` bodies are not mutated. Only deletion and falsification are applied; there is no
   operator or constant mutation.
 - References are resolved by Alloy, with types, so a field and a predicate of one name are told
-  apart. Overloaded predicates still count as one in the reference graph and in the frozen copies.
-- Top-level `let` macros are followed for reachability but their bodies are not split, and
+  apart. Overloaded predicates still count as one in the reference graph and in the frozen copies: an
+  overload that nothing calls is not reported as unused when another one is called.
+- Top-level `let` macros are followed for reachability but their bodies are not split or mutated, so a dead line in a macro is not reported, and
   a macro or function shared by the facts and the assert is not marked as restating.
 - A module declared with a path (`module a/b/C`) is written under `mutants/a/b/`, and
   locally opened modules are copied to `mutants/` by their open path; parametrised local
