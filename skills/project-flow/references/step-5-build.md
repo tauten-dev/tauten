@@ -90,7 +90,7 @@ The `rust-architecture` skill carries the detail. The invariants:
 |---|---|
 | Writes | An implementing agent. The planning agent that designed it does not implement it. |
 | Checks | The project's gates (`cargo tauten check`, the Lean gate, tests). A reviewing session checks the ledger: was each test seen to fail; does each evidence line name its object. |
-| The owner signs | Nothing in the normal case. The owner is asked before: widening a ratchet or an effect budget; adding an axiom; weakening a theorem statement; removing or skipping an owed test; any wording change that strengthens a public claim. |
+| The owner signs | Nothing in the normal case. The owner is asked before: widening a ratchet or an effect budget; adding an axiom; weakening a theorem statement; removing or skipping an owed test; any wording change that strengthens a public claim. The question is an issue labelled for the owner, with a proposal ([questions to the owner](flow.md#questions-to-the-owner)); other work continues. |
 
 ## Exit condition (observable)
 

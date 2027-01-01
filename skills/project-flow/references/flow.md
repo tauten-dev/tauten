@@ -52,6 +52,27 @@ means differs at each. The [words for evidence](#words-for-evidence) keep them a
 9. Run Alloy other than through `alloy-capped`, with output on disk, at most two processes.
 10. Use "proved", "verified" or "shipped" about something unbuilt or bounded.
 
+## Questions to the owner
+
+This rule applies to every step. **Questions live in documents and carry a recommendation.** An
+agent does not stop work to ask the owner in conversation what it can write down.
+
+- **Where.** Every question is written where the owner will review it: an open question of the
+  brief, a row of the charter's decisions, the "open questions" section of an RFC, or an issue
+  labelled for the owner.
+- **With what.** Its options, a proposed answer, the reason for it, and the strongest evidence
+  against it.
+- **Meanwhile.** Work that does not depend on the answer continues. Work that depends on it
+  continues on the proposed answer only where it can be undone, and is marked `provisional` on
+  that row.
+- **What waits.** Anything that cannot be undone waits for the owner's answer: a release, a
+  removal, a closure as not planned, accepting an RFC, publishing outside the repository.
+- **A proposal is never recorded as an answer.** An acceptance record is filled only from the
+  owner's words.
+
+The owner reviews in batches. The two stops of step 2 and the rule for contested rows stand;
+between stops the agent keeps working and writes its proposals down.
+
 ## What may be skipped
 
 | Work | Steps | Why |

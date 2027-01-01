@@ -38,7 +38,7 @@ If the agent is not sure, it asks that one question.
 
 At most **20 lines**, as a pull request against the charter that changes nothing in sections 1
 to 5 until signed. The proposal text goes in the pull request and, once signed, one row goes in
-the charter's amendment log.
+the charter's amendment log. Copy [amendment-template.md](amendment-template.md). A filled-in example:
 
 ```markdown
 # Amendment proposal A3 to the charter (v2, signed 2027-01-09)
@@ -58,7 +58,7 @@ Options:
 If the choice narrows the charter, these stop counting as failures:
   (b) G.Faithfulness.2 (`reel status` has no degraded field), .3 (`doctor` ...), .4 (`gauge`
   keeps old rows); (c) the same, and .1 and .5.
-Proposed:   a
+Proposed:   a, because the signed answer is right and only its inputs are missing
 Against:    (a) delays any Faithfulness check by one RFC; the corrupt-index failure
             (G.Faithfulness.1) stays open and unchecked meanwhile.
 ```
@@ -72,7 +72,8 @@ Against:    (a) delays any Faithfulness check by one RFC; the corrupt-index fail
   dropped objective, a removed actor, an added assumption), the proposal lists every known
   failure and counterexample that would stop counting, by id. This is the rule that stops a
   charter from being fitted to the code quietly.
-- A proposal and the evidence against it, as at sign-off.
+- A proposal with its reason, and the evidence against it, as at sign-off. Work that does not
+  depend on the answer continues ([questions to the owner](flow.md#questions-to-the-owner)).
 
 ### What it must not contain
 
@@ -170,5 +171,5 @@ It has no schedule, so it is never "skipped"; it is entered on a trigger. Two gu
 overuse:
 
 - **Not for bugs.** See the test under the triggers.
-- **Not in bulk.** The three charters should be re-cut to the template at their first real
+- **Not in bulk.** The three charters should be re-cut to the [template](../../world-charter/references/charter-template.md) at their first real
   amendment, one row at a time, and not as a rewrite put to the owner at once. *(proposed, not yet decided by the owner)*

@@ -35,43 +35,10 @@ One of:
 
 Budget: **400 words** without section 4, which may add 200. One page.
 
-```markdown
-# Decision brief: <project>
-
-Status: draft | signed <date> by <owner> | amended <date> (see log)
-
-## 1. The problem                                   (owner's words)
-Who has it, how often, and what they do about it today.
-2 to 5 sentences.
-
-## 2. Tasks to be served                            (owner's words)
-At most 7. Each is one line: someone does X to get Y.
-Each has a source: "I do this weekly", issue #N, "asked by <who>", "lost an hour on <date>".
-
-| T  | Task | Source |
-|----|------|--------|
-| T1 | ...  | ...    |
-
-## 3. Non-goals                                     (owner's words)
-At least 2. What this will not do, even if asked later.
-
-## 4. What exists already                           (agent's research, cited and marked)
-For each alternative: what it does for T1..Tn, where it falls short, with a citation.
-Then the cheapest step that would serve the tasks, as a heuristic, not a rule:
-borrow it as shipped; generate its configuration; present its machine output; build our own.
-
-## 5. What would cancel this                        (owner's words)
-At least 1. Evidence that would stop the work or shrink it, stated so that one can see whether
-it has happened. "Tool Z ships W." "After two weeks I still reach for the old way."
-
-## 6. Effort before looking again                   (owner's words, optional)
-"Two weeks of agent time, then I decide again."
-
-Signed: <owner>, <date>. Where said: <link to the message, issue or commit>.
-
-## Log
-<date>  amended: T8 added (owner, <link>).
-```
+Copy [decision-brief-template.md](decision-brief-template.md). Its sections: the problem; the tasks
+to be served (at most 7, each with a source); non-goals (at least 2); what exists already; what
+would cancel this (at least 1); the effort before looking again (optional); open questions; the
+signing line; the log.
 
 ### What it must not contain
 
@@ -91,7 +58,11 @@ Signed: <owner>, <date>. Where said: <link to the message, issue or commit>.
 ## The interview
 
 The agent asks; the owner answers; the agent writes the answer down as given. Ask one question
-at a time and stop when the owner has nothing to add. Never offer a drafted answer to approve.
+at a time and stop when the owner has nothing to add. Never offer a drafted answer to
+approve in place of the question. What is still unanswered afterwards goes under "Open questions" in
+the brief, with options, a proposed answer, its reason and the evidence against it (see
+[questions to the owner](flow.md#questions-to-the-owner)). A proposal stays there: it enters sections 1, 2, 3 or 5 only in
+the owner's words.
 
 1. What were you doing the last time you wished this existed?
 2. Who else would use it? If nobody, say so.
@@ -152,7 +123,7 @@ moves to meet the tool is not a requirement.
 
 | | |
 |---|---|
-| No code yet | The full brief. Nothing else starts before it is signed. Earlier documents written under the earlier skills (a "model", a "basis", RFCs) are not the brief; the agent may quote the owner from them, and otherwise treats them as claims. |
+| No code yet | The full brief. Before it is signed, later steps may only be drafted, marked `provisional`. Earlier documents written under the earlier skills (a "model", a "basis", RFCs) are not the brief; the agent may quote the owner from them, and otherwise treats them as claims. |
 | Shipped code, with or without an extracted kernel | The short form: sections 1, 2, 3 and 5, about 200 words. Tasks come from use: what the owner actually runs, what the issues ask for. The command list is not a source of tasks. Section 4 may be one line: "it exists; see the inventory". |
 
 ## When this step is skipped

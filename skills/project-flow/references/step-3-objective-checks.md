@@ -18,8 +18,11 @@ taken through it on one project.
 - For a model: `alloy-capped` and the referee are available. For a test: the binary at a known
   version.
 
-An objective whose parameter row is open, contested or deferred is not checked. That is the
-cost of leaving a row open, and it is the reason to answer contested rows.
+An objective whose parameter row is contested or deferred is not checked. That is the cost of
+leaving such a row open, and it is the reason to answer contested rows. Where the row is open and
+not contested, a check may be written on the proposed answer, since it can be undone: the row and
+the report are marked `provisional`, and the objective's status stays `proposed` until the owner
+answers ([questions to the owner](flow.md#questions-to-the-owner)).
 
 ## Inputs, and what is held back
 
@@ -31,7 +34,8 @@ cost of leaving a row open, and it is the reason to answer contested rows.
 | The method: [objectives.md](objectives.md), sections 3, 4, 7, 8 | Earlier models of this project |
 | [The referee README](https://github.com/tauten-dev/tauten/blob/main/tools/alloy-referee/README.md) | Any statement of what the check is expected to show |
 
-The coordinator prepares this packet. The held-back failures are the **test of the check**:
+The coordinator prepares this packet from
+[writers-packet-template.md](../../objective-check/references/writers-packet-template.md). The held-back failures are the **test of the check**:
 afterwards the reviewer compares what the check found with inventory G. A check that finds none
 of the known open failures has told us about the check.
 
@@ -65,38 +69,11 @@ docs/checks/<O-id>-<name>/                 raw outputs: referee report, receipts
 
 ### Check report
 
-```markdown
-# Check: O2 Safety (charter v1, signed 2027-01-09)
-
-Written by:  <agent, model>. Packet: <commit of the packet>. Had no access to: 2b, G, I, J.
-Tool:        Alloy 6.2.0 via alloy-capped | property test on <binary> <version>
-Bound:       scope 5, 8 steps | generator <G>, 10,000 cases, seed <s>
-
-## What the check says            (at most 5 lines, plain words)
-
-## Referee                        (models only; numbers, then the flags verbatim)
-clauses 41; dead 0; inert 2 (lines 88, 103); asserts 3; core sizes 7, 9, 4
-flags: <as printed>
-Raw report: ./O2-safety/referee.json
-
-## Counterexamples
-| CE | What happens, in one line | Replay on the binary | Issue |
-|----|---------------------------|----------------------|-------|
-| CE1 | actor A3 replaces the destination between the check and the rename | reproduced: <command>, <version> | #81 |
-| CE2 | ... | not reproduced: the model allows a move the kernel does not | — |
-| CE3 | ... | not yet run | #82 |
-
-## Nothing found for              (what was searched and to what bound; never "holds")
-
-## Changes to the model after the first run
-| Change | Why | Seen by the owner? |
-
-## Compared with the held-back failures      (filled by the reviewer)
-Known open failures for this objective: 4. Found by this check: 2 (CE1 = G.Safety.1, ...).
-Not found: 2, because <reason>.
-
-## Status proposed for the charter: measured | replayed | failing (#81, #82)
-```
+Copy [check-report-template.md](../../objective-check/references/check-report-template.md). Its
+sections: what the check says; the referee's numbers and flags; counterexamples with their replay;
+nothing found for; changes to the model after the first run; the comparison with the held-back
+failures; the status proposed for the charter. Step 5 adds the counterexample ledger to the same
+file; the 60 lines do not include it.
 
 ### What it must contain
 

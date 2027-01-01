@@ -27,34 +27,9 @@ objective as its reason; it may still be written as an ordinary RFC.
 
 Length budget for the four sections together: **60 lines**.
 
-```markdown
-## Why                                           (at most 8 lines)
-Serves:    T3 (brief), or fixes CE2 of check O2 (docs/checks/O2-safety.md).
-Does not:  <what it deliberately leaves out>
-
-## World delta                                   (a table; "none" is a valid answer)
-| Kind   | Row                         | Change                         |
-|--------|-----------------------------|--------------------------------|
-| verb   | `apply --expect DIGEST`     | added; reads plan, writes home |
-| entity | Plan digest                 | added                          |
-| actor  | —                           | none                           |
-| objective / parameter | —            | none                           |
-
-## Effect on signed objectives
-| Objective | Does its check name anything in the delta? | Run before | Run after |
-|-----------|--------------------------------------------|------------|-----------|
-| O2 Safety | yes: `apply`                               | CE1, CE2 (report link) | CE1 gone; CE2 gone; none new, scope 5, 8 steps (report link) |
-| O1 Closure| no                                         | —          | —         |
-
-## Tests this RFC owes
-| From | Test on the binary | Must fail before the change |
-|------|--------------------|-----------------------------|
-| CE1  | `tests/objectives/o2_ce1_symlink.rs` | yes |
-
-## Removal (only if the RFC removes or changes something shipped)
-What is removed; who uses it today, with evidence (history, scripts, issues, downstream
-projects); what replaces it; how a user finds out. The owner decides this section by itself.
-```
+Copy the sections of [rfc-sections-template.md](rfc-sections-template.md): Why, World delta, Effect
+on signed objectives, Tests this RFC owes, and, only where something shipped goes away, Removal.
+Questions to the owner go in the RFC's own "Open questions" section, in the form the file shows.
 
 ### What each section must contain, and must not
 
@@ -64,6 +39,7 @@ projects); what replaces it; how a user finds out. The owner decides this sectio
 | World delta | every verb, entity, actor, assumption or parameter added, changed or removed | a change to an objective, a parameter or an assumption hidden in the text: that row means step 6 first |
 | Effect on objectives | for each objective that names something in the delta, the model or test run on the design **before** and **after**, both linked as raw reports | "expect 0"; "all checks pass"; a run by the author of a model that the author then edited, without the change recorded |
 | Tests owed | one test per counterexample the RFC claims to fix | a test that was never seen to fail |
+| Open questions | for each: options, a proposed answer with its reason, the strongest evidence against it ([questions to the owner](flow.md#questions-to-the-owner)) | a question asked only in conversation; a proposal written as an answer |
 | Removal | evidence of use | "redundant", "superseded" or "minimal" as the reason |
 
 ### Evidence words

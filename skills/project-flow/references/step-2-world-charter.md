@@ -3,8 +3,11 @@
 **Purpose.** Fix what the project's world is and which few properties matter, each with the
 choice that makes it precise, so that checks have something signed to be written against.
 
-Templates: `template-inventory.md`, `template-charter.md`. Worked example:
-`markup-collet-charter.md`.
+Templates to copy: [inventory](../../world-charter/references/inventory-template.md) and
+[charter](../../world-charter/references/charter-template.md). Their rules:
+[inventory](../../world-charter/references/inventory-rules.md),
+[charter](../../world-charter/references/charter-rules.md). Worked example:
+[the Collet charter, marked up](../../world-charter/references/charter-example.md).
 
 ## Entry condition
 
@@ -26,7 +29,8 @@ status cannot pass `world signed`. The three charters of 2027-01-01 are in this 
 
 ### 2a. Inventory (shipped code only)
 
-One agent, one session, from a clean export of one commit, following `template-inventory.md`.
+One agent, one session, from a clean export of one commit, following the
+[inventory template](../../world-charter/references/inventory-template.md).
 It may run the binary on temporary files. It chooses nothing. It files an issue for each
 disagreement between prose and code as it goes, or lists them for the project's agents to file.
 
@@ -38,6 +42,9 @@ The charter writer samples ten inventory rows and follows their citations, repor
 then drafts the header and section 1 and asks the owner one question, D1: is this the world?
 It does not draft objectives before the answer.
 
+While D1 waits, work that does not depend on it goes on: inventory corrections, issues for
+disagreements, the seam ledger.
+
 Exit: the owner's answer is in the acceptance record; status `world signed`.
 
 ### 2c. Objectives and decisions
@@ -45,7 +52,8 @@ Exit: the owner's answer is in the acceptance record; status `world signed`.
 For each menu entry the writer asks, from the inventory: is the ingredient there, is there a
 named failure, which task of the brief does it protect? Entries that pass are ranked by stake
 (how bad, how often, for which task), and the first three at most go into section 2. Every
-choice met on the way is sorted by the template's rule into asked, default, deferred or issue.
+choice met on the way is sorted by the
+[sorting rule](../../world-charter/references/charter-rules.md#3-decisions) into asked, default, deferred or issue.
 
 ### 2d. Review
 
@@ -68,6 +76,10 @@ The agent presents, in this order and in one message:
 1. the contested rows, three lines each: the question, the proposal, the evidence against;
 2. the other asked rows as a list;
 3. one sentence: "Defaults and deferred rows are in 3b and 3c; strike any."
+
+The message points to the charter, where every row already carries its proposal, reason and
+counter-evidence, so the owner can review it later and in a batch
+([questions to the owner](flow.md#questions-to-the-owner)).
 
 The owner answers by id. The agent copies the owner's words into the acceptance record. Rows not
 answered stay open; the agent asks again for those only.
