@@ -1,7 +1,10 @@
 # label	status	source	statement	note
-reach-least	proved	lean:Facts.reach_least; lean:Facts.reach_mono	f492a1ec229e2095	1.6: `reach` is the smallest relation closed under its two lines.
-rules-monotone	refuted	lean:Facts.missingLaw_not_monotone	60303a0d60d9d7d8	1.6: every rule is a monotone query. Finding F17.
-rules-monotone.repaired	proved	lean:Facts.missingLaw_stratified	642f9a5cb543f0bf	1.6: a rule may negate relations that are already computed.
+Refers	defined	lean:Facts.Refers; lean:Facts.Via	80a06a223f8400ee	1.4: what one definition refers to, along eight cases and any number of steps.
+cone.defined	defined	lean:Facts.Cone	9505e804a86eec54	1.4: the cone of a claim: everything that one of its roots refers to.
+cone.least	proved	lean:Facts.refers_least; lean:Facts.cone_least	e7713e80b645759e	1.4: the cone is the smallest set that holds the roots and whatever a member names.
+cone.unchanged	proved	lean:Facts.cone_of_unchanged	fcdb9c5514964908	1.4: if no member of the cone names anything new, the cone is the same, whatever changed outside it.
+cone.cases	proved	lean:Facts.every_case_is_needed	92af448b6b3e43f9	1.4: none of the eight cases can be left out. For each there is a program in which a reader without it misses a definition.
+cone.rust	open	-	-	1.4: that the reader reports every case for compiled Rust. Settled by a pair of programs for each case, where a change along the case has to change the cone.
 F1	assumed	trusted:T3	-	1.5: every unit that Cargo built has facts from this run. A condition on the reader, Cargo or the compiler; no proof is offered.
 F2	assumed	trusted:T2	-	1.5: every reachable instance has the rows of its body, or is opaque. A condition on the reader, Cargo or the compiler; no proof is offered.
 F3	assumed	trusted:T2	-	1.5: every call site and every function made a value has its row. A condition on the reader, Cargo or the compiler; no proof is offered.
@@ -10,5 +13,10 @@ F5	assumed	trusted:T2	-	1.5: the facts were read from the files, flags and optio
 F6	assumed	trusted:T2	-	1.5: a reference to a definition of a workspace crate finds it in the facts. A condition on the reader, Cargo or the compiler; no proof is offered.
 ID1	assumed	trusted:T2	-	1.1: tables are joined on identities and never on paths. A condition on the reader, Cargo or the compiler; no proof is offered.
 ID2	assumed	trusted:T2	-	1.1: a crate is the tauten library by its package and not by its name. A condition on the reader, Cargo or the compiler; no proof is offered.
-instance-identity	refuted	attack:i-const-generic-identity	-	1.1: two instances have two identities.
-facts-determined	refuted	attack:i-build-environment	-	1.5, Determinism: the facts are a function of the tree, the toolchain, the target and the configuration.
+instance-identity	argued	attack:i-const-generic-identity	-	1.1: the identity of an instance holds its constant arguments too.
+generic-as-written	argued	attack:i-generic-fn	-	1.3: a public generic function is read as it is written, whether or not anybody filled in its parameters.
+no-end	argued	attack:e4-growing-type; attack:i-growing-calls	-	1.3: a graph of types or of instances can go on without end. A rule that walks it answers "unknown" at a limit.
+facts-determined	argued	attack:i-build-environment	-	1.5: the header names every variable that the compiler read, so the facts depend on nothing that the header leaves out.
+unit-options	open	-	-	1.5: that the options of everything linked are equal. The probe sees one crate at a time, and answers "unknown" where it matters. Settled by a rule over the headers of all units of one build.
+reach-least	proved	lean:Facts.reach_least; lean:Facts.reach_mono	f492a1ec229e2095	1.6: reachability is the smallest relation closed under its two lines, and grows with the edges.
+rules-stratified	proved	lean:Facts.missingLaw_stratified	642f9a5cb543f0bf	1.6: a rule may say that something is absent, if the relation it looks in is finished.

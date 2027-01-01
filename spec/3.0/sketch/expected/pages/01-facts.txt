@@ -1,3 +1,6 @@
-01-facts:1                       as printed: 1 errors, first: line 12 free function without a body
-                                 filled in:  compiles
-01-facts:2                       as printed: compiles
+01-facts:1                       taken from sketch/iface/src/lib.rs#page01::Header
+01-facts:2                       taken from sketch/iface/src/lib.rs#page01::DefKey
+01-facts:3                       taken from sketch/iface/src/lib.rs#page01::InstKey
+01-facts:4                       taken from sketch/iface/src/lib.rs#page01::UnitFacts
+01-facts:5                       taken from sketch/iface/src/lib.rs#page01::read
+01-facts:6                       taken from sketch/iface/src/lib.rs#page01::Rule

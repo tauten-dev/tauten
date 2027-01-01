@@ -1,7 +1,8 @@
 # Coverage: what the compiled form can hold, and what the design has a fact for
 
 Evidence for one decision: whether the reader lists what is dangerous, as page 1 does, or lists what is
-allowed and calls everything else `unknown`. The second table of this page is a walk through the language and the
+allowed and calls everything else `unknown`. The decision is taken: the lists of what is allowed are in
+[`../fragment/`](../fragment/), and this page is the evidence that they started from. The second table of this page is a walk through the language and the
 standard library; the first is complete by construction, because `probe/src/variants.rs` matches every variant of
 the pinned compiler without a wildcard, and `run.sh` fails if one has no line here.
 

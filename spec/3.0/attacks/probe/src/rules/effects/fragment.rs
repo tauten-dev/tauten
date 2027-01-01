@@ -6,7 +6,7 @@
 //! A body of the product (or of any crate that is not the standard library) is judged operation by operation. A call
 //! into the standard library is judged once, by the line of the function that is called; the bodies below it are then
 //! only walked, to find the code that the product supplied: a `clone`, a comparison, a closure, a drop.
-use crate::types::{is_std, path};
+use crate::types::{is_std, path, too_large};
 use crate::variants;
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE};
@@ -72,6 +72,13 @@ impl<'tcx> Node<'tcx> {
             Node::Constant(d, ..) => d,
         }
     }
+
+    fn args(self) -> GenericArgsRef<'tcx> {
+        match self {
+            Node::Code(i) => i.args,
+            Node::Constant(_, args, _) => args,
+        }
+    }
 }
 
 /// What one body does by itself, and where it leads.
@@ -123,6 +130,13 @@ impl<'tcx> Walk<'tcx> {
         let mut todo = vec![root];
         while let Some(n) = todo.pop() {
             if rows.contains_key(&n) {
+                continue;
+            }
+            // A generic function that calls itself with a larger type has instances without end.
+            if too_large(n.args()) {
+                let why = "an instance whose type arguments grow past the limit,".into();
+                rows.insert(n, Row { own: vec![("unknown", why)], ..Row::default() });
+                order.push(n);
                 continue;
             }
             let row = self.read(n);
@@ -621,9 +635,13 @@ pub fn shape<'tcx>(tcx: TyCtxt<'tcx>, d: DefId) -> BTreeSet<&'static str> {
 }
 
 fn data<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static str>) {
-    let (mut seen, mut todo) = (BTreeSet::new(), vec![ty]);
+    let (mut seen, mut todo) = (HashSet::new(), vec![ty]);
     while let Some(t) = todo.pop() {
-        if !seen.insert(format!("{t:?}")) {
+        if !seen.insert(t) {
+            continue;
+        }
+        if matches!(t.kind(), TyKind::Adt(_, args) if too_large(args)) {
+            flags.insert("unknown");
             continue;
         }
         let kind = format!("TyKind::{}", variants::ty(t.kind()));

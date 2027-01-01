@@ -1,4 +1,7 @@
 # id	kind	name	old	new	statement
-R01-01	lean	Facts.missingLaw_not_monotone	breaks	excluded	60303a0d60d9d7d8
+R01-01	lean	Facts.missingLaw_not_monotone	breaks	excluded by lean:Facts.missingLaw_stratified	e0b4fdddfdddffd0
 R01-02	attack	i-build-environment	BREAKS	not-BREAKS	-
 R01-03	attack	i-const-generic-identity	BREAKS	not-BREAKS	-
+R01-04	attack	i-growing-calls	holds	holds	-
+R01-05	attack	e4-growing-type	holds	holds	-
+R01-06	lean	Facts.every_case_is_needed	rejected	rejected	92af448b6b3e43f9

@@ -7,8 +7,8 @@ e4-index-by-identity	E4 (page 2)	BREAKS	unknown	new	2	fragment:index_of	{panic}	
 e4-ptr-range	E4 (page 2)	BREAKS	unknown	new	2	fragment:is_inside	{}	{unknown}	is_inside,core::slice::as_ptr_range	Offset(
 e4-ptr-align	E4 (page 2)	caught	unknown	new	3	fragment:is_aligned	{panic,unknown}	{unknown}	is_aligned	is_aligned
 e4-ptr-as-usize	E4 (page 2)	caught	unknown	known	1	fragment:parity	{panic,random}	{unknown}	parity	PointerExposeProvenance
-e4-ptr-addr-method	E4 (page 2)	caught	unknown	new	2	fragment:place	{unknown}	{unknown}	place	addr
-e4-ptr-format	E4 (page 2)	caught	unknown	known	2	fragment:label	{panic,unknown}	{panic,unknown}	label	new_pointer
+e4-ptr-addr-method	E4 (page 2)	caught	caught	new	2	fragment:place	{unknown}	{unknown}	place	addr
+e4-ptr-format	E4 (page 2)	caught	caught	known	2	fragment:label	{panic,unknown}	{panic,unknown}	label	new_pointer
 e4-ptr-hash	E4 (page 2)	caught	unknown	known	3	fragment:bucket	{panic,unknown}	{unknown}	bucket	hash
 e4-vec-capacity	E4 (page 2)	BREAKS	unknown	known	1	fragment:room	{panic}	{panic,unknown}	room	capacity
 e4-vecdeque-layout	E4 (page 2)	BREAKS	unknown	new	2	fragment:first_run	{}	{unknown}	first_run	as_slices
@@ -31,3 +31,4 @@ e4-code-under-a-clone	E3 and E4 (page 2)	caught	caught	new	1	fragment:copy	{pani
 e4-code-under-a-format	E3 and E4 (page 2)	caught	caught	new	1	fragment:label	{panic,unknown}	{panic,state}	label	format
 e4-in-the-lists	The catalog (page 2, 2.2) and the definition of data (page 2, 2.7)	BREAKS	passes	new	1	fragment:mix+parse+rank+take+report	{panic,unknown}	{loops,panic} | {loops}	mix	-
 e4-refused-by-type	E4 (page 2)	BREAKS	unknown	new	2	fragment:largest_room	{panic}	{unknown}	largest_room	capacity
+e4-growing-type	E4 (page 2)	holds	holds	new	2	fragment:is_one	{}, not of kernel shape {endless}	{}, not of kernel shape {unknown}	is_one	discriminant

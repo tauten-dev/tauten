@@ -1,19 +1,18 @@
-entries listed            176
+entries listed            184
 entries refused by name   12
-reached by a kernel       125
+reached by a kernel       128
   and not on the list     0
 tried by a program        54
 constructs allowed        78
-used by a kernel          54
+used by a kernel          56
 used by a program         49
 
-sketch-batch 69 entries, 69 definitions, 46 constructs
-  unknown: a local with the type `for<'a> fn(&'a std::string::String) -> bool`, TyKind::FnPtr, in sketch_proposed::RelPath::try_new
+sketch-batch 64 entries, 64 definitions, 49 constructs
   unknown: an overflow check that may be the one of the crate `tauten_iface`, whose options nobody compared, in <usize as std::iter::Sum>::sum::{closure#0}
 sketch-cargo-tauten 82 entries, 86 definitions, 51 constructs
   unknown: a local with the type `for<'a> fn(&'a std::string::String) -> bool`, TyKind::FnPtr, in sketch_proposed::RelPath::try_new
-sketch-interactive 52 entries, 52 definitions, 42 constructs
-  unknown: a local with the type `for<'a> fn(&'a std::string::String) -> bool`, TyKind::FnPtr, in sketch_proposed::RelPath::try_new
+sketch-interactive 47 entries, 47 definitions, 49 constructs
+  unknown: a local with the type `for<'a> fn(&'a std::string::String) -> bool`, TyKind::FnPtr, in kernel::Line::try_new
 
 listed, and no program tries it:
   <T as std::convert::Into<U>>::into
@@ -44,8 +43,10 @@ listed, and no program tries it:
   <std::vec::Vec<T, A> as std::ops::Deref>::deref
   <std::vec::Vec<T> as std::default::Default>::default
   <usize as std::default::Default>::default
+  core::bool::then_some
   core::fmt::rt::Argument::new_lower_hex
   core::num::from_str_radix
+  core::num::is_ascii_alphanumeric
   core::num::saturating_add
   core::num::saturating_sub
   core::num::to_le_bytes
@@ -60,6 +61,7 @@ listed, and no program tries it:
   core::slice::get
   core::slice::is_empty
   core::slice::windows
+  core::str::as_bytes
   core::str::bytes
   core::str::chars
   core::str::contains
@@ -92,6 +94,7 @@ listed, and no program tries it:
   std::collections::BTreeMap::get
   std::collections::BTreeMap::iter
   std::collections::BTreeSet::first
+  std::fmt::Arguments::from_str
   std::fmt::Formatter::debug_struct_field1_finish
   std::fmt::Formatter::debug_struct_field2_finish
   std::fmt::Formatter::debug_struct_field3_finish
@@ -106,10 +109,13 @@ listed, and no program tries it:
   std::iter::Iterator::find_map
   std::iter::Iterator::for_each
   std::iter::Iterator::rev
+  std::iter::Iterator::skip
   std::iter::Iterator::sum
   std::iter::Iterator::take
   std::mem::drop
+  std::mem::replace
   std::mem::size_of_val
+  std::num::NonZero::new
   std::option::Option::and_then
   std::option::Option::copied
   std::option::Option::expect
@@ -127,6 +133,7 @@ listed, and no program tries it:
   std::slice::to_owned
   std::str::from_utf8
   std::string::String::as_str
+  std::string::String::clear
   std::string::String::from_utf8_lossy
   std::string::String::into_bytes
   std::string::String::is_empty

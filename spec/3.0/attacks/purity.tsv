@@ -33,3 +33,4 @@ e4-code-under-a-clone	same	differs	as `e4-const-fn-table`
 e4-code-under-a-format	same	differs	as `e4-const-fn-table`
 e4-in-the-lists	same	same	five functions, 841 results over 200 drawn inputs
 e4-refused-by-type	same	differs	equal lists with other room, or equal queues that wrap elsewhere
+e4-growing-type	same	same	one variant or the other

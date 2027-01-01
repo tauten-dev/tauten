@@ -1,5 +1,5 @@
 # id	kind	name	old	new	statement
-R02-01	lean	Effects.closed_is_not_fixed	breaks	excluded	8cae8e8b15f1adaa
+R02-01	lean	Effects.closed_is_not_fixed	breaks	excluded by lean:Effects.e2	1f241dd30a2dfad7
 R02-02	lean	Effects.propagate_rejects_wrong	rejected	rejected	8bc32f209289b93c
 R02-03	lean	Effects.propagate_rejects_everything	rejected	rejected	18a69ee311126d8b
 R02-04	attack	e4-ptr-eq	BREAKS	not-BREAKS	-
@@ -48,3 +48,11 @@ R02-46	attack	s-type-facts	holds	holds	-
 R02-47	attack	s-const-cell	holds	holds	-
 R02-48	attack	s-drop-code	caught	stopped	-
 R02-49	attack	s-lazy-lock	caught	stopped	-
+R02-50	attack	e4-mut-returned	BREAKS	caught	-
+R02-51	attack	e4-mut-stored	BREAKS	caught	-
+R02-52	attack	e4-endless-iterator	BREAKS	caught	-
+R02-53	attack	e4-code-under-a-clone	caught	stopped	-
+R02-54	attack	e4-code-under-a-format	caught	stopped	-
+R02-55	attack	e4-in-the-lists	BREAKS	passes	-
+R02-56	attack	e4-refused-by-type	BREAKS	unknown	-
+R02-57	lean	Effects.own_cycles_are_not_enough	breaks	excluded by lean:Effects.returns_by_rule	cee8881efd4033d2

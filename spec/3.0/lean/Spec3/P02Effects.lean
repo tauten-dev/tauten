@@ -212,6 +212,92 @@ theorem e2 {E : List (Nat × Nat)} {n} (hE : ∀ f g, (f, g) ∈ E → f < n ∧
     | refl => exact grows n _ hg
     | cons he _ ih => exact hc _ _ he (ih hg)
 
+/-! ## The kind `loops`
+
+A function has it as its own when its body has a cycle, or when it is on a cycle of calls. Then "no `loops` in the
+effect" speaks about everything the function can reach. -/
+
+/-- One call or more. -/
+def Calls {V : Type} (E : V → V → Prop) (f g : V) : Prop := ∃ h, E f h ∧ Reach E h g
+
+def OwnLoops {V : Type} (E : V → V → Prop) (cycle : V → Prop) (f : V) : Prop := cycle f ∨ Calls E f f
+
+theorem Reach.trans {V : Type} {E : V → V → Prop} {f g h} (a : Reach E f g) (b : Reach E g h) : Reach E f h := by
+  induction a with
+  | refl => exact b
+  | cons he _ ih => exact .cons he (ih b)
+
+/-- `n + 1` numbers below `n` hold some number twice. -/
+theorem twice : ∀ (n : Nat) (c : Nat → Nat), (∀ i, i ≤ n → c i < n) → ∃ i j, i < j ∧ j ≤ n ∧ c i = c j := by
+  intro n
+  induction n with
+  | zero => intro c h; exact absurd (h 0 (Nat.le_refl 0)) (Nat.not_lt_zero _)
+  | succ n ih =>
+    intro c h
+    by_cases hx : ∃ i, i ≤ n ∧ c i = c (n + 1)
+    · obtain ⟨i, hi, he⟩ := hx
+      exact ⟨i, n + 1, by omega, Nat.le_refl _, he⟩
+    · have hne : ∀ i, i ≤ n → c i ≠ c (n + 1) := fun i hi he => hx ⟨i, hi, he⟩
+      have hl := h (n + 1) (Nat.le_refl _)
+      obtain ⟨i, j, hij, hj, he⟩ := ih (fun i => if c i > c (n + 1) then c i - 1 else c i) (by
+        intro i hi
+        have h1 := hne i hi
+        have h2 := h i (by omega)
+        show (if c i > c (n + 1) then c i - 1 else c i) < n
+        split <;> omega)
+      refine ⟨i, j, hij, by omega, ?_⟩
+      have h1 := hne i (by omega)
+      have h2 := hne j hj
+      split at he <;> split at he <;> omega
+
+/-- a chain of calls goes from each of its members to every later one -/
+theorem chain_reaches {V : Type} {E : V → V → Prop} {c : Nat → V} (h : ∀ i, E (c i) (c (i + 1))) (i) :
+    ∀ k, Reach E (c i) (c (i + k)) := by
+  intro k
+  induction k with
+  | zero => exact .refl _
+  | succ k ih => exact ih.trans (.cons (h (i + k)) (.refl _))
+
+/-- **"Returns" by rule.** When the computed effect of `f` has no `loops`, no function that `f` can reach has a cycle in
+its body, and no chain of calls from `f` goes on for ever. -/
+theorem returns_by_rule {E : List (Nat × Nat)} {n} (hE : ∀ f g, (f, g) ∈ E → f < n ∧ g < n) {cycle : Nat → Prop}
+    {own : State} (ho : ∀ f, own f = true ↔ OwnLoops (Edge E) cycle f) {f} (h : passes E n own f = false) :
+    (∀ g, Reach (Edge E) f g → ¬ cycle g) ∧
+    ¬ ∃ c : Nat → Nat, c 0 = f ∧ ∀ i, Edge E (c i) (c (i + 1)) := by
+  have none : ∀ g, Reach (Edge E) f g → ¬ OwnLoops (Edge E) cycle g := fun g hr hg => by
+    rw [(e2 hE own f).2 ⟨g, hr, (ho g).2 hg⟩] at h; cases h
+  refine ⟨fun g hr hc => none g hr (.inl hc), ?_⟩
+  rintro ⟨c, h0, hc⟩
+  obtain ⟨i, j, hij, _, he⟩ := twice n c fun i _ => (hE _ _ (hc i)).1
+  have hr := chain_reaches hc 0 i
+  rw [h0, Nat.zero_add] at hr
+  refine none _ hr (.inr ⟨c (i + 1), hc i, ?_⟩)
+  have := chain_reaches hc (i + 1) (j - (i + 1))
+  rw [show i + 1 + (j - (i + 1)) = j by omega] at this
+  rw [he]; exact this
+
+/-- **Countermodel: the old rule** looked for a cycle in the function's own body, and whether it reaches itself. Here
+`0` calls `1`, and `1` loops: the old rule lets `0` pass. -/
+theorem own_cycles_are_not_enough : ∃ (E : Nat → Nat → Prop) (cycle : Nat → Prop),
+    ¬ cycle 0 ∧ ¬ Calls E 0 0 ∧ ∃ g, Reach E 0 g ∧ cycle g := by
+  refine ⟨fun f g => f = 0 ∧ g = 1, fun f => f = 1, by simp, ?_, 1, .cons ⟨rfl, rfl⟩ (.refl _), rfl⟩
+  rintro ⟨h, ⟨-, rfl⟩, hr⟩
+  cases hr with
+  | cons he _ => exact absurd he.1 (by simp)
+
+/-- **The graph has to be finite.** Where each function calls a new one, no function is on a cycle, and the chain has no
+end. A generic function that calls itself with a larger type has such instances. -/
+theorem endless_without_a_cycle : ∃ (E : Nat → Nat → Prop), (∀ f, ¬ Calls E f f) ∧ ∀ i, E i (i + 1) := by
+  refine ⟨fun f g => g = f + 1, ?_, fun _ => rfl⟩
+  have up : ∀ {f g}, Reach (fun f g : Nat => g = f + 1) f g → f ≤ g := by
+    intro f g h
+    induction h with
+    | refl => exact Nat.le_refl _
+    | cons he _ ih => omega
+  rintro f ⟨g, he, hr⟩
+  have := up hr
+  omega
+
 /-- The law of `propagate` on the worked example of 2.8 (0 calls 1, 1 calls 2, 2 writes a file), against
 the page's five wrong algorithms and two more: right, and each wrong answer differs from it. -/
 def table (n : Nat) (s : State) : List Bool := (List.range n).map s

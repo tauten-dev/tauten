@@ -30,6 +30,7 @@ programs! {
     float_nan "../../corpus/e4-float-nan/src/main.rs"
     float_zero "../../corpus/e4-float-zero/src/main.rs"
     subtype "../../corpus/e4-fnptr-subtype/src/main.rs"
+    growing "../../corpus/e4-growing-type/src/main.rs"
     hashmap "../../corpus/e4-hashmap-order/src/main.rs"
     in_the_lists "../../corpus/e4-in-the-lists/src/main.rs"
     by_identity "../../corpus/e4-index-by-identity/src/main.rs"
@@ -128,6 +129,10 @@ fn results(id: &str, w: Way) -> Option<Vec<String>> {
         "e4-float-nan" => one(w.call(|| float_nan::bits(1.0, 3.0))),
         "e4-float-zero" => one(w.call(|| float_zero::rate(4.0))),
         "e4-fnptr-subtype" => one(w.call(subtype::stamp)),
+        "e4-growing-type" => {
+            use growing::Nested::{One, Two};
+            Some(vec![w.call(|| growing::is_one(&One(true))), w.call(|| growing::is_one(&Two(&One((true, true)))))])
+        }
         // Eight maps, so that two seeds do not give one answer by luck.
         "e4-hashmap-order" => Some((0..8).map(|_| w.call(|| hashmap::pick(&(0..100).map(|k| (k, k)).collect::<HashMap<_, _>>()))).collect()),
         "e4-in-the-lists" => {

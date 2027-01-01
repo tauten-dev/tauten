@@ -1,7 +1,19 @@
 # label	status	source	statement	note
-E1	proved	lean:Effects.e1; lean:Effects.e1_unique	e4160f75189df62c	2.4: the least solution is reachability.
+constructs	defined	table:fragment/constructs.tsv	-	2.2: list 1, what the compiled form of a kernel function may hold.
+types	defined	table:fragment/types.tsv	-	2.2: list 2, the kinds of type, and the value of each.
+entries	defined	table:fragment/entries.tsv	-	2.2: list 3, the functions of the standard library that a kernel function may call.
+items	defined	table:fragment/items.tsv	-	2.2: list 4, items and attributes.
+entries.tried	open	-	-	2.2: that each entry does what its line says. 54 of the 184 listed are used by a program of the corpus. Settled by a program for each entry, and by running each under a tracer of system calls.
+skeletons	open	-	-	2.2: that the kernels of the three products are in the fragment. Every function they call is listed; a function pointer that a generated constructor makes, and an overflow check shared between crates, still give "unknown". Settled by changing the macro, and by `unit-options`.
+E1	proved	lean:Effects.e1; lean:Effects.e1_unique	e4160f75189df62c	2.4: the effect of a function is what the functions it can reach have as their own.
 E2	proved	lean:Effects.e2	df02b7004e08b8b8	2.4: as many passes as there are functions compute it.
-E2.closed-is-fixed	refuted	lean:Effects.closed_is_not_fixed	8cae8e8b15f1adaa	2.4, a sentence of the proof of E2: a state with no open edge is a fixed point. E2 does not need it, finding F24.
-propagate.wrong	proved	lean:Effects.propagate_rejects_wrong; lean:Effects.propagate_rejects_everything	b130c56ea12d2d1a	2.8: the worked input rejects 7 wrong algorithms: the page's five; no edges; edges reversed. "Every bit to every node" is rejected only through a kind that nobody owns.
-E3	refuted	attack:e4-const-fn-table; attack:e4-fnptr-subtype; attack:e4-global-allocator; attack:i-before-main	-	2.5: an effect that happens is in the computed set, relative to the facts. About executions of compiled Rust, so never a theorem here.
-E4	refuted	attack:e4=25	-	2.7: a function of kernel shape with at most `panic` in its effect is a partial function on values. About what Rust code can observe of its arguments, so never a theorem here.
+propagate.wrong	proved	lean:Effects.propagate_rejects_wrong; lean:Effects.propagate_rejects_everything	b130c56ea12d2d1a	2.4: the worked input rejects 7 wrong algorithms. "Every kind to every function" is rejected only through a kind that nobody owns.
+loops	defined	lean:Effects.OwnLoops	35ec7e507e32c36d	2.5: a function has `loops` as its own when its body has a cycle, or when it can call itself.
+returns	proved	lean:Effects.returns_by_rule	f5942627eac2f7cb	2.5: with no `loops` in the effect, no function that can be reached has a cycle in its body, and no chain of calls goes on for ever.
+returns.every-call	proved	lean:Effects.own_cycles_are_not_enough	6ab783e69bc3ba82	2.5: why the rule goes through every call. A function with no cycle of its own can call one that has.
+returns.finite	proved	lean:Effects.endless_without_a_cycle	3276269864e5f652	2.5: why the graph has to be finite. Without that there is a chain of calls that never ends and never comes back.
+returns.rust	argued	attack:e4-diverges; attack:e4-endless-iterator	-	2.5: the rule on compiled Rust, with a mark at each listed function that runs as long as an iterator it is given.
+E3	argued	attack:e4-const-fn-table; attack:e4-fnptr-subtype; attack:e4-code-under-a-clone; attack:e4-code-under-a-format; attack:e4-refused-by-type; attack:e4-global-allocator; attack:i-before-main; attack:i-async-fn	-	2.6: in the fragment, every effect that happens is in the computed set.
+E4	argued	attack:e4=33	-	2.7: a function of the fragment with kernel shape, and at most `panic` and `loops` in its effect, depends on the values of its arguments and on nothing else.
+unique-references	argued	attack:e4-mut-returned; attack:e4-mut-stored	-	2.7: a function that returns or passes on a mutable reference is outside kernel shape.
+stack	open	-	-	2.9: what a deep recursion does when the stack is full, as in `e4-stack-depth`. No row of the trusted base covers it. Settled by such a row, or by a bound on the depth.
