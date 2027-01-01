@@ -62,6 +62,8 @@ proofs/gate.sh
   [docs/model/alloy-rust-sync.md](docs/model/alloy-rust-sync.md),
   [models/relational/TautenVerifier.als](models/relational/TautenVerifier.als) (Alloy 6.2.0, `13/13` verified),
   and [docs/basis/tasks.toml](docs/basis/tasks.toml) (`TB01–TB20` completeness basis).
+- **World-modeling method (draft):**
+  [docs/method/world-model-objectives.md](docs/method/world-model-objectives.md).
 - See [docs/ADOPTING-2.0.md](docs/ADOPTING-2.0.md), [docs/RULES.md](docs/RULES.md),
   [proofs/TRUST.md](proofs/TRUST.md),
   [docs/MIGRATING-2.0.md](docs/MIGRATING-2.0.md),
