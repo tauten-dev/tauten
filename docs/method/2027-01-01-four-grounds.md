@@ -96,6 +96,16 @@ it been false. That is the question of the four grounds, asked of our own tools.
 The order of the gates was corrected too. "Definitions in a checker" can be met by the design's own statements
 alone, and a hole between two true statements then shows only at the end. Gate 2 now asks both questions.
 
+An outside review of the written procedure then found that several people could follow it with care and still
+put together a design that nobody had checked:
+
+- **Packages were accepted one by one.** Two of them, each green, could be wrong together.
+  The gate and the planted faults now run on the combined tree.
+- **Some checks could certify the wrong thing.** The first wording of `shadowed` gave credit to a line that nobody
+  reads. A hash could be current over a model that had read an old copy. A control could be red because its
+  fixture did not load.
+- **There was no way back.** Nothing said what happens to merged work when the model fails late.
+
 ## What was deliberately not done
 
 - No seventh step. The grounds run through the six that exist.

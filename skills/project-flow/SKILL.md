@@ -11,7 +11,8 @@ description: >-
 # Project flow
 
 The flow goes from "why build it" to checked and proved code, and back. Read
-[flow.md](references/flow.md) first; it has the whole table, what may be skipped, and the words
+[the card](references/flow.md#the-card) first: one page, and everything else elaborates it. The rest of
+[flow.md](references/flow.md) has the whole table, what may be skipped, and the words
 for evidence.
 
 Every claim is sorted by the thing that can refute it, one of
@@ -28,7 +29,8 @@ four: only the owner can judge it.
 | 5 Build under tauten | code, tests, proofs | 4; 2 and 3 in the gate | [step 5](references/step-5-build.md) and the [rust-architecture](../rust-architecture/SKILL.md) skill |
 | 6 Loop back | an amendment | sorts faults by all four | below |
 
-One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 have not been run.
+One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 have been run on one
+product only.
 
 ## Find the step
 
@@ -37,7 +39,7 @@ One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 ha
 2. No signed brief: step 1. Signed brief, no signed charter: step 2. An objective at
    `parameter signed`: step 3. A task or a counterexample that needs a verb: step 4. An accepted
    RFC: step 5. Evidence against the charter: step 6.
-3. A review or a check broke a design of more than one part: [repair](references/repair.md), at whatever step.
+3. A review or a check broke a design: [repair](references/repair.md), at whatever step.
 4. Check the table "What may be skipped" in the flow. A bug fix goes straight to step 5.
 5. Say which step the work is at, and why, in one sentence.
 
@@ -53,7 +55,8 @@ One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 ha
   [list of cheats](references/flow.md#the-cheapest-cheat), and keep the witness of each outcome. Flip
   [every line of a list](references/flow.md#every-line-of-a-list) that a gate reads.
 - **Before changing a definition**, list [what is derived from it](references/repair.md#whatever-is-derived).
-- **Before a merge**, someone other than the author [plants a fault](references/step-5-build.md#before-a-merge).
+- **Before a merge**, someone other than the author runs the gate on the combined tree and
+  [plants faults](references/step-5-build.md#before-a-merge).
 - **Reports to the owner** say [what was only reported](references/flow.md#reported-or-rerun).
 
 ## Step 1: the brief
@@ -79,7 +82,8 @@ One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 ha
    walking skeleton, the seam trace, the cheapest cheats, marks with every snippet and example run, the attack.
    `not applicable` names the condition of that table that is false; the last three are never waived. A small
    tool has [its own order](references/step-4-candidate.md#the-order-for-a-small-tool).
-3. Attach the run before and after for every objective whose check names something the RFC touches.
+3. Attach the run before and after for every objective that
+   [the selection](references/step-4-candidate.md#which-objectives-to-ask) finds.
 4. **Stop:** the owner accepts the candidate, and answers a Removal section by itself. Nothing but the
    probes, models and skeleton is built, and nothing is scheduled, before that.
 

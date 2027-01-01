@@ -42,6 +42,8 @@ Rules:
 
 - **"Seen to fail at" is a commit where someone ran the test and it failed.** A test written
   after the fix and never seen red is not evidence; stash the fix, run it, record the commit.
+- **It failed for the intended reason:** the disputed behaviour occurred and the intended assertion failed. A
+  fixture that does not load is red too, and shows nothing. The same case passes after the repair.
 - **New behaviour has no failure behind it.** Its control is `planted`: a deliberately faulty implementation
   that the reviewer chooses, kept as a patch, on which the test is seen to fail. "Seen to fail at" names the patch
   and who chose it. The two kinds are never added up: a `regression` shows that a real fault is gone, a
@@ -130,16 +132,25 @@ The `rust-architecture` skill carries the detail. The invariants:
 "Green", reported by the author, is a claim. This holds for every merge, at step 4 too. The one who merges is
 not the author, and:
 
-1. runs the whole check, not the part that the author names;
-2. breaks one thing that the change claims to guard: a rule loosened, a theorem weakened under its old name, an
-   example's code changed. The author does not choose it;
-3. sees the check go red for that reason, and restores it;
-4. writes in the pull request what was broken and the run that went red.
+1. builds the **proposed merge** against the target as it is now, and regenerates the shared outputs from the
+   combined sources. Generating a second time changes nothing;
+2. runs the whole gate on that tree, not the part that the author names;
+3. on that tree, plants a fault against **each materially different guard** that the change touches: a rule loosened,
+   a theorem weakened under its old name, an example's code changed. The author does not choose them, and an easy
+   one does not stand for a hard one;
+4. sees the gate go red for that reason each time, restores the tree, and sees it green again;
+5. keeps in the pull request each patch, and the run that went red.
+
+**If the target moves, the result is void** and is made again. What is accepted is the combined tree, because that
+is what can fail. Suppose a run that fails is recorded as `FAIL`, and a reader refuses `FAIL` and a missing status.
+One package stops writing the status of a failed run: the old reader still refuses. Another reads a missing
+status as success, for old records: the old writer still writes `FAIL`. Each is green alone, and together they
+accept a failed run.
 
 **A change whose check stays green under the planted fault is not merged.** The check is repaired first, and as a
 class: the other rules, theorems or examples that it reads are tried too, and
-[each line of a list](flow.md#every-line-of-a-list). A change that claims to guard nothing (prose, a refactor)
-owes only item 1.
+[each line of a list](flow.md#every-line-of-a-list). A change that guards nothing (prose, a refactor) owes items 1
+and 2, and its pull request says in one line why no fault was planted.
 
 ## Exit condition (observable)
 
@@ -149,7 +160,7 @@ owes only item 1.
    generated cases, and a wiring fault chosen by someone other than the author was seen caught. For a tool
    that builds other things: it was built with itself, and the adopter's rehearsal ran.
 3. `cargo tauten check` and the project's proof gate pass in CI on the merge commit, and the pull request
-   names the fault planted [before the merge](#before-a-merge).
+   names the faults planted [before the merge](#before-a-merge), or says why none was.
 4. The charter's objective status is updated as a fact: `holding` when every reproduced
    counterexample has a passing test and the check, re-run on the new design, finds none; else
    `failing (#issues)`.

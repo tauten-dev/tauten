@@ -13,7 +13,7 @@ Does not:  <what it deliberately leaves out>
 | objective / parameter / assumption | —            | none                           |
 
 ## Effect on signed objectives
-| Objective | Does its check name anything in the delta? | Run before | Run after |
+| Objective | Found by the selection (step-4-candidate.md, 2b)? Through what? | Run before | Run after |
 |-----------|--------------------------------------------|------------|-----------|
 | O2 Safety | yes: `apply`                               | CE1, CE2 (report link) | CE1 gone; CE2 gone; none new, scope 5, 8 steps (report link) |
 | O1 Closure| no                                         | —          | —         |

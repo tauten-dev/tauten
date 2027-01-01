@@ -8,7 +8,7 @@ N* (about a model) or *property-tested with generator G* (about the binary), and
 
 **State of the evidence, said plainly.** One check has been run under the method (Collet O1,
 1 January 2027): 14 counterexamples, all replayed; its review proposed eleven changes. Steps 4
-to 6 have not been run. The nine earlier models certified themselves.
+to 6 have been run on one product only. The nine earlier models certified themselves.
 
 ## Entry condition
 
@@ -251,7 +251,7 @@ every safety assert came out without a counterexample.
 
 ## When this step is skipped
 
-- For an RFC that touches no entity or verb named in any objective's check.
-- It is **re-run**, not skipped, when an RFC changes something a check names (step 4 requires
-  the run before and after).
+- For an RFC for which [the selection](step-4-candidate.md#which-objectives-to-ask) finds no objective.
+- It is **re-run**, not skipped, for each objective the selection finds (step 4 requires the run before
+  and after).
 - An objective with status `proposed` has no check, by the entry condition.

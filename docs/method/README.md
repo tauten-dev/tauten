@@ -4,7 +4,7 @@ How a project goes from "why build it" to checked and proved code, and back. The
 the skill that runs it, in [`skills/project-flow/references/`](../../skills/project-flow/references/),
 so that an installed skill carries its own definitions. This page is an index.
 
-Start with [the flow](../../skills/project-flow/references/flow.md).
+Start with [the card](../../skills/project-flow/references/flow.md#the-card), one page at the top of the flow.
 
 | Document | Holds |
 | --- | --- |
@@ -18,8 +18,8 @@ Start with [the flow](../../skills/project-flow/references/flow.md).
 | [step 5](../../skills/project-flow/references/step-5-build.md) | building under tauten, counterexamples as tests, the wired program compared with its decisions, the fault planted before a merge |
 | [step 6](../../skills/project-flow/references/step-6-loop-back.md) | amendments to the charter; sorting every escaped fault by its ground |
 
-[Repair](../../skills/project-flow/references/repair.md) serves every step: what to do when a design of several
-parts breaks, and how a derived thing says what it is derived from.
+[Repair](../../skills/project-flow/references/repair.md) serves every step: what to do when a review or a
+check breaks a design, and how a derived thing says what it is derived from.
 
 Why a rule is there, when it came from a review of the flow itself:
 
@@ -27,4 +27,4 @@ Why a rule is there, when it came from a review of the flow itself:
 
 The owner accepted the objectives document on 2027-01-01. Steps 1 and 2 have been exercised on
 three projects, and one check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6
-have not been run and are provisional.
+have been run on one product only and are provisional.

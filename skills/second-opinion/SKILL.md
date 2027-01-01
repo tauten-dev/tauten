@@ -4,8 +4,8 @@ description: >-
   Put a design (an RFC that says what is to be checked and how a failure would show), a world
   charter, or a critique of the project itself, to a strong model of another maker, or to a fresh agent
   when none can be reached, in at most two rounds; settle every point by evidence and repair by class.
-  Use after a design's drafts are written and before the owner accepts it, on a charter before the
-  owner signs it, or when the owner asks for a brainstorm between two models. Not for code review,
+  Use after a design's drafts are written and before the owner accepts it, on the decisions of a repair
+  before anything is rewritten from them, on a charter before the owner signs it, or when the owner asks for a brainstorm between two models. Not for code review,
   for small changes (a second session attacks those) or for questions you can answer by a run.
 ---
 
@@ -17,7 +17,8 @@ A design or a charter that has not been attacked by a seat that did not write it
 
 ## When
 
-- **A design:** the other gates of [step 4](../project-flow/references/step-4-candidate.md#the-gates) have run, so that the reviewer's effort goes to what they cannot find. The draft RFC states what is to be checked and how a failure would show, any draft model or proof has been run, and the design is hard to undo.
+- **A design, as a candidate:** the other gates of [step 4](../project-flow/references/step-4-candidate.md#the-gates) have run, so that the reviewer's effort goes to what they cannot find. The draft RFC states what is to be checked and how a failure would show, any draft model or proof has been run, and the design is hard to undo.
+- **The decisions of a repair, before anything is rewritten from them** ([step 5 of the procedure](../project-flow/references/repair.md#the-procedure)): an early challenge. It does not wait for the other gates, only for the cheap checks. Ask which decision is wrong, which is missing, and what each would break in another part. It does not stand for the attack on the finished candidate. Each of the two has a NAME and two rounds of its own, and so has a challenge repeated because a decision changed.
 - **A charter:** the draft is written and the owner has not signed it. Ask whether each "Against" cell is the strongest evidence in the inventory, and whether each proposal would count its objective's named failure as a failure.
 - **A critique:** the owner asks what the project promises, what it delivers and what is missing.
 - Not for a change a test settles, and not as a habit: each round costs a long answer. The attack is still owed: for an RFC whose world delta is "none", [a second session](../project-flow/references/step-4-candidate.md#6-attack) makes it, without this exchange.
@@ -69,7 +70,7 @@ The reviewer found samples, not the list. After any review, for each point taken
 2. Search the whole document for its siblings. Record what you searched and what you found.
 3. Run again every check tied to a definition that changed: model, probe, skeleton path, cheapest cheat, example, trace row.
 
-A repair that patches the listed items only is not done. A design of more than one part has [a procedure](../project-flow/references/repair.md#the-procedure), in which the repair decisions are themselves put to this skill before anything is rewritten.
+A repair that patches the listed items only is not done. What more is owed depends on [the scope of the repair](../project-flow/references/repair.md#what-a-repair-owes-by-scope).
 
 ## A critique between two models
 
