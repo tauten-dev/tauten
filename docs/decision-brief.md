@@ -1,21 +1,21 @@
 # Decision brief: tauten
 
-Status: **draft, unsigned.** Quotations: in session, 2027-01-01. Reasons: [options](decision-brief/options.md).
+Status: **draft.** Quotations: in session, 2027-01-01; spelling tidied with the owner's leave, wording otherwise as said. [Reasons](decision-brief/options.md).
 
 ## 1. Problem
 
 - "if we have two sources of truth things fall apart"
-- "another agent can take over the project and drift them apart, the only reason tauten worked for us is because you see it on runs, CI, ...etc. it is on your face and you can't easily work around it"
-- "we had hours of running mutants, straign on the PC and slowness for all projects"
+- "another agent can take over the project and drift them apart, the only reason tauten worked for us is because you see it on runs, CI, ... etc. it is on your face and you can't easily work around it"
+- "we had hours of running mutants, strain on the PC and slowness for all projects"
 
 ## 2. Tasks
 
-| T | Task |
+| | Task |
 |---|---|
 | T1 | "one source of truth {the rust code}, everything else is derived or at least linked to it in some way (as a CI gate, or something)" |
-| T2 | "a rewrite is a totally acceptable outcome, we need to aim for tauten to be the umbrella unifying all of these machinaries, think of it as the agent ganlet" |
-| T3 | "expose user space constructs that just helps the runtime checks, like the two layers worked in tandum" |
-| T4 | "account for all of our existing different products and their guarantees / needs"; "we have a good mix here of CLI, TUIs, gui apps, ...etc. and we have lean laws / TLA .. .etc laws on the drawing, implementation correctness" |
+| T2 | "a rewrite is a totally acceptable outcome, we need to aim for tauten to be the umbrella unifying all of these machineries, think of it as the agent gauntlet" |
+| T3 | "expose user space constructs that just helps the runtime checks, like the two layers worked in tandem" |
+| T4 | "account for all of our existing different products and their guarantees / needs"; "we have a good mix here of CLI, TUIs, gui apps, ... etc. and we have lean laws / TLA ... etc. laws on the drawing, implementation correctness" |
 | T5 | "make our flow as smooth as we can reach ... the iron cast bedrock" |
 
 ## 3. Non-goals
@@ -47,10 +47,10 @@ Not stated.
 
 ## Open questions
 
-| id | Question | Options | Recommended, not decided | Against |
+| | Question | Options | Recommended, not decided | Against |
 |---|---|---|---|---|
-| B1 | Path? | (a) finish Bedrock. (b) rewrite. (c) a, then replace parts, against signed objectives | c | Scope grows one reasonable step at a time; that is how 0.x reached 45 rules. Steps 4 to 6 never ran |
-| B2 | Foundation inside next major (decided: Bedrock, #349), or after? | (a) inside, 3.0. (b) after: Bedrock 3.0, foundation 4.0 | b | Adopters move twice |
+| B1 | Path? | (a) finish Bedrock. (b) rewrite. (c) a, then replace parts, against signed objectives | c | Scope grows one reasonable step at a time; so 0.x reached 45 rules. Steps 4-6 never ran |
+| B2 | Foundation inside next major (decided: Bedrock, #349)? | (a) inside, 3.0. (b) after: Bedrock 3.0, foundation 4.0 | b | Adopters move twice |
 | B3 | Stop or look again when? | cost; no use; failed candidate; better tool. Look after Bedrock and three checks | all | No numbers, dates |
 | B4 | Four guards? | (a) conditions. (b) advice | a | Slower merges |
 | B5 | Checks live where? | Lean; Rust-first; both | none (#378) | — |

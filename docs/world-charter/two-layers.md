@@ -2,7 +2,7 @@
 
 Not signed. An agent's analysis behind the entities Construct, Check and Join of the
 [world charter](../world-charter.md), and behind task T3 of the brief: "expose user space
-constructs that just helps the runtime checks, like the two layers worked in tandum".
+constructs that just helps the runtime checks, like the two layers worked in tandem".
 
 Facts are cited by row of the inventory's
 [joins file](https://github.com/tauten-dev/tauten/blob/6f0488cc2a9ecf3ae6d37994d4e4fa86bbfd1a9a/docs/world-inventory/joins.md)
