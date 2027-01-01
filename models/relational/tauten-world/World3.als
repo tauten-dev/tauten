@@ -99,6 +99,8 @@ one sig Ledger,               // as it was first put
   SettledBehind,              // and only for candidates that have the settling commit behind them
   ReplayAlways,               // settling ends the listing; the witness is run for ever
   AckOnly,                    // a replay that passes settles nothing; only a list that the owner read does
+  AckCode,                    // and a list that was read while another code stood there does not settle the
+                              // return of the refuted code
   OldStatement                // a claim that is gone or changed is listed only if the witness, run under the
                               // entry's own statement, still refutes or cannot be run
   extends Rule3 {}
@@ -133,6 +135,7 @@ fact TheBook {
     q -> k in r.(Book.binds) iff {
       Ledger in Repair.on and q in kept & r.prevs and k in failed[q] and inReach[q, r]
       Settled in Repair.on implies no g: r.prevs | settles[g, q, k] and (SettledBehind in Repair.on implies g.on in r.on.*parent)
+        and (AckCode in Repair.on implies (k.about.(r.on.body) = k.about.(q.on.body) implies k.about.(g.on.body) = k.about.(q.on.body)))
       Settled not in Repair.on implies (some r.base implies q.on not in (r.base.on).^parent and (q.on != r.base.on or FromBase in Repair.on))
     }
     q -> k in r.(Book.lists) iff {
@@ -304,16 +307,46 @@ Old_noise_left: run { wording[third + OldStatement] and some q, r: Run, k: Claim
   and r in Good and zero[r.base, r] and some r.base and q.on not in r.on.*parent and r.on.body = r.base.on.body
   and no k.about.(r.on.body) } for 4 but 4 Commit, 3 Run
 
+/* ---- What the owner read. ----
+ * Above, a list that the owner read at any earlier qualification excuses the silence. Here it does so only if the
+ * refuted code stood in the commit that was read: a list of "parted" entries on a branch that never had the
+ * function says nothing about the function. */
+fun fourth: set Rule3 { six + Unshown + Settled + AckOnly + AckCode }
+pred readIt[q, r: Run, k: Claim] { some g: Ack & q.nexts & r.prevs | q -> k in g.(Book.lists) and k.about.(g.on.body) = k.about.(q.on.body) }
+pred quiet4[q, r: Run, k: Claim] { q in kept & r.prevs and released0[r]
+  some k.about.(q.on.body) and k.about.(q.on.body) = k.about.(r.on.body) and not readIt[q, r, k]
+  some k.(entries[q]) or (k in unmet[q] and not (some k.(r.on.promise) and promiseTight[k.(r.on.promise), k.(q.on.promise)])) }
+Read_elsewhere: run { wording[third - SettledBehind] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Read_before_it_came: run { wording[third] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth: check { wording[fourth] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_old: check { wording[fourth + OldStatement] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_without_SameCommit: run { wording[fourth - SameCommit] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_without_WholePromise: run { wording[fourth - WholePromise] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_without_AnyBranch: run { wording[fourth - AnyBranch] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_without_FromBase: run { wording[fourth - FromBase] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_without_NoVerdictToo: run { wording[fourth - NoVerdictToo] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_without_Unshown: run { wording[fourth - Unshown] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_without_Settled: run { wording[fourth - Settled] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_without_AckOnly: run { wording[fourth - AckOnly] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+Fourth_without_AckCode: run { wording[fourth - AckCode] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+/* It is not vacuous: an entry is listed, read, and no longer binds; and a mended code is released with count 0. */
+Fourth_settles: run { wording[fourth] and some q, g, r: Run, k: Claim | settles[g, q, k] and g in r.prevs and released0[r]
+  and q -> k not in r.(Book.binds) and some k.(entries[q]) } for 4 but 4 Commit, 4 Run
+Fourth_mended: run { wording[fourth] and some q, r: Run, k: Claim | q in kept & r.prevs and some k.(entries[q]) and released0[r]
+  and q.on = r.on.parent and samePromise[k.(r.on.promise), k.(q.on.promise)] and some k.about.(r.on.body) } for 4 but 4 Commit, 3 Run
+Fourth_noise: run { wording[fourth] and some q, r: Run, k: Claim | noise[q, r, k] } for 4 but 4 Commit, 3 Run
+Fourth_old_noise: check { wording[fourth + OldStatement] implies no q, r: Run, k: Claim | noise[q, r, k] } for 4 but 4 Commit, 3 Run
+
 /* ---- From red to green on the same code with count 0: which ways are left. ---- */
 pred sameCode[q, r: Run] { q in kept & InTime & r.prevs and released0[r] and q.on.body = r.on.body }
-Left_error: run { wording[third] and some q, r: Run | sameCode[q, r] and ways[q, r] = ErrorGone } for 4 but 4 Commit, 3 Run
-Left_demand: run { wording[third] and some q, r: Run | sameCode[q, r] and ways[q, r] = FirstDemand } for 4 but 4 Commit, 3 Run
-Left_concluded: run { wording[third] and some q, r: Run | sameCode[q, r] and JobConcluded in ways[q, r] } for 4 but 4 Commit, 3 Run
-Left_record: run { wording[third] and some q, r: Run | sameCode[q, r] and RecordAdded in ways[q, r] } for 4 but 4 Commit, 3 Run
-Left_conflict: run { wording[third] and some q, r: Run | sameCode[q, r] and ConflictGone in ways[q, r] } for 4 but 4 Commit, 3 Run
-Left_removed: run { wording[third] and some q, r: Run | sameCode[q, r] and JobRemoved in ways[q, r] and no q.(records) & r.records and no Ack } for 4 but 4 Commit, 3 Run
-Left_lowered: run { wording[third] and some q, r: Run | sameCode[q, r] and Lowered in ways[q, r] and no Ack } for 4 but 4 Commit, 3 Run
-Left_refutation: run { wording[third] and some q, r: Run | sameCode[q, r] and RefutationGone in ways[q, r] and no Ack } for 4 but 4 Commit, 3 Run
+Left_error: run { wording[fourth] and some q, r: Run | sameCode[q, r] and ways[q, r] = ErrorGone } for 4 but 4 Commit, 3 Run
+Left_demand: run { wording[fourth] and some q, r: Run | sameCode[q, r] and ways[q, r] = FirstDemand } for 4 but 4 Commit, 3 Run
+Left_concluded: run { wording[fourth] and some q, r: Run | sameCode[q, r] and JobConcluded in ways[q, r] } for 4 but 4 Commit, 3 Run
+Left_record: run { wording[fourth] and some q, r: Run | sameCode[q, r] and RecordAdded in ways[q, r] } for 4 but 4 Commit, 3 Run
+Left_conflict: run { wording[fourth] and some q, r: Run | sameCode[q, r] and ConflictGone in ways[q, r] } for 4 but 4 Commit, 3 Run
+Left_removed: run { wording[fourth] and some q, r: Run | sameCode[q, r] and JobRemoved in ways[q, r] and no q.(records) & r.records and no Ack } for 4 but 4 Commit, 3 Run
+Left_lowered: run { wording[fourth] and some q, r: Run | sameCode[q, r] and Lowered in ways[q, r] and no Ack } for 4 but 4 Commit, 3 Run
+Left_refutation: run { wording[fourth] and some q, r: Run | sameCode[q, r] and RefutationGone in ways[q, r] and no Ack } for 4 but 4 Commit, 3 Run
 /* It is not vacuous: a red with a counterexample, the code mended, the witness passes, released with count 0. */
-Third_repaired: run { wording[third] and some q, r: Run, k: Claim | q in kept & r.prevs and some k.(entries[q]) and released0[r]
+Third_repaired: run { wording[fourth] and some q, r: Run, k: Claim | q in kept & r.prevs and some k.(entries[q]) and released0[r]
   and q.on = r.on.parent and samePromise[k.(r.on.promise), k.(q.on.promise)] and some k.about.(r.on.body) } for 4 but 4 Commit, 3 Run
