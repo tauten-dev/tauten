@@ -4,8 +4,9 @@ This is for somebody who did not write the design and can run commands. Reading 
 is a file that runs: a wrong implementation that a statement accepts, a program that a rule lets through, or a run that
 ends otherwise than a page says.
 
-**The commit.** Review the one that the request names, in a work tree of its own (`git worktree add --detach DIR COMMIT`),
-and give its hash with every finding. The pages, the sources and the outputs belong together at one commit only.
+**The commit.** Review `0c30c573ea646c4158c0e589af20e17255daf3b6`, in a work tree of its own (`git worktree add --detach DIR COMMIT`), and give
+the hash with every finding. The commit after it changes nothing but this paragraph. If the request for a review names a later
+commit, take that one. The pages, the sources and the outputs belong together at one commit only.
 
 ## Read first
 
