@@ -325,6 +325,9 @@ mod tests {
             [id, slot, generation].map(refused);
         }
         assert!(pool.contains(handle));
+        // "No identity" is not a wildcard. No pool gets into this state by itself.
+        pool.id = 0;
+        assert!(!pool.contains(handle) && pool.get(handle).is_none());
     }
 
     #[test]
