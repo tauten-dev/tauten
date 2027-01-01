@@ -430,3 +430,5 @@ Met_and_dropped: run { wording[fifth] and some q, r: Run, k: Claim | q in r.prev
 Fifth_drops_wider: check { wording[fifth] implies no q, r: Run, k: Claim | drops[q, r, k] } for 4 but 5 Commit, 5 Run
 Fifth_old_drops: check { wording[fifth + OldStatement] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 5 Commit, 5 Run
 Fifth_drops_five: check { wording[fifth] implies no q, r: Run, k: Claim | drops[q, r, k] } for 5 but 4 Commit, 4 Run
+/* The noise rule, where an entry may also have lost tasks. */
+Fifth_old_tasks: check { wording[fifth + OldStatement] implies no q, r: Run, k: Claim | drops[q, r, k] } for 4 but 5 Commit, 5 Run
