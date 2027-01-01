@@ -75,6 +75,37 @@ whose trusted computing base is:
    exits on the number of error diagnostics. The proved `budget_clean` value is
    printed; it does not decide the exit code.
 
+6. **Coverage (`tauten-analyzer::coverage`, `tauten-facts::load_run`)**: ordinary
+   Rust decides that the facts describe the whole workspace, and refuses to give a
+   verdict otherwise ([list](../docs/RULES.md#when-there-is-no-verdict),
+   [#299](https://github.com/tauten-dev/tauten/issues/299)). It trusts
+   `cargo metadata` for the members and their targets, and Cargo's messages for the
+   compilations. It detects changes, by length and a 64-bit FNV-1a hash, in the files
+   that the compiler read for a crate itself. This finds accidents and not forgery: whoever
+   can write to the facts directory can write a passing verdict. For everything else it
+   trusts Cargo's decision what to compile again.
+
+### What is outside the run
+
+`check` passes without having looked at:
+
+- build scripts (`build.rs`), which the driver does not analyse;
+- tests, examples and benchmarks, unless `--all-targets` is given;
+- targets whose `required-features` are off, which a note on stderr names;
+- code compiled out by `cfg`: other features, other platforms;
+- with `--no-extract`, changes that are not in a source file of a member: features or
+  dependencies in `Cargo.toml`, build scripts and what they read, environment
+  variables, the toolchain.
+
+Without `--no-extract` too, `check` uses an old result when one of these changes and its
+file is not newer than the last build, because Cargo compares times:
+
+- a build script, or a file that a build script reads;
+- a path dependency outside the workspace, for example a macro that it exports.
+
+This happens when a build directory outlives a checkout, as with a cache in CI. The module
+`known_gaps` in `crates/tauten-driver/tests/check_fails_closed.rs` has a test for each.
+
 ### What the analyzer does not see
 
 Each of these can make `cargo tauten check` pass although the effect happens. A

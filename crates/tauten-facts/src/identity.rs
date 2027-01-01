@@ -77,16 +77,16 @@ macro_rules! serde_as_text {
 serde_as_text!(CrateId);
 serde_as_text!(DefKey);
 
-pub(crate) fn fnv1a(s: &str) -> u64 {
-    s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
-        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+pub(crate) fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
     })
 }
 
 impl CrateId {
     /// An id for facts written by hand in tests, derived from the crate name.
     pub fn synthetic(crate_name: &str) -> Self {
-        Self(fnv1a(crate_name))
+        Self(fnv1a(crate_name.as_bytes()))
     }
 }
 
@@ -96,7 +96,7 @@ impl DefKey {
     pub fn synthetic(path: &str) -> Self {
         Self {
             krate: CrateId::synthetic(path.split("::").next().unwrap_or(path)),
-            local: fnv1a(path),
+            local: fnv1a(path.as_bytes()),
         }
     }
 }

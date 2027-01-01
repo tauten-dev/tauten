@@ -13,7 +13,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use tauten_analyzer_kernel::{DepRule, RatchetVerdict, dep_allowed, ratchet_check};
-use tauten_facts::{CrateFacts, CrateId, DefKey, SourceSpan, reported};
+use tauten_facts::{CrateFacts, CrateId, DefKey, SourceSpan};
 
 use crate::config::V2Config;
 use crate::{ClaimBasis, Diagnostic, Severity};
@@ -63,6 +63,7 @@ pub struct BoundaryViolation {
 
 /// Shrink-only baseline ratchet file (`tauten-modules-ratchet.toml`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ModuleRatchet {
     /// Map of `"<from_module> -> <to_module>"` to allowed violation count.
     #[serde(default)]
@@ -92,6 +93,9 @@ impl ModuleRatchet {
     }
 }
 
+/// `(from module, to module)` -> how many references, and where the first is.
+type ModEdges = BTreeMap<(String, String), (usize, SourceSpan)>;
+
 /// Analyze intra-crate module cycles and cross-component dependencies.
 pub fn analyze_modules(
     crates: &[CrateFacts],
@@ -118,10 +122,13 @@ pub fn analyze_modules(
     let mut crate_reports = Vec::new();
 
     // Cross-component edge counts: (from_mod, to_mod) -> (count, sample_span).
-    let mut all_mod_edges: BTreeMap<(String, String), (usize, SourceSpan)> = BTreeMap::new();
+    // One map for each target. Its compilations have most edges in common, so the
+    // highest count of any of them is the one that stands.
+    let mut edges_by_unit: BTreeMap<(&str, &str), ModEdges> = BTreeMap::new();
     let mut all_modules: BTreeSet<String> = BTreeSet::new();
 
-    for c in reported(crates) {
+    for c in crates {
+        let mut all_mod_edges = ModEdges::new();
         let mut crate_mods: BTreeSet<String> = BTreeSet::new();
         let mut mod_lines: BTreeMap<String, usize> = BTreeMap::new();
         let mut intra_edges: BTreeMap<(String, String), usize> = BTreeMap::new();
@@ -189,6 +196,19 @@ pub fn analyze_modules(
                     }
                 }
             }
+        }
+
+        let unit = edges_by_unit.entry((&c.root, &c.unit_kind)).or_default();
+        for (edge, (count, span)) in all_mod_edges {
+            let total = unit.entry(edge).or_insert((0, span));
+            total.0 = if c.is_variant {
+                total.0.max(count)
+            } else {
+                total.0 + count
+            };
+        }
+        if c.is_variant {
+            continue;
         }
 
         let mod_list: Vec<String> = crate_mods.into_iter().collect();
@@ -294,6 +314,11 @@ pub fn analyze_modules(
             cycle_line_share,
             cycles,
         });
+    }
+
+    let mut all_mod_edges = ModEdges::new();
+    for (edge, (count, span)) in edges_by_unit.into_values().flatten() {
+        all_mod_edges.entry(edge).or_insert((0, span)).0 += count;
     }
 
     // 2. Declared component boundary checks using Lean-proved `dep_allowed` (#193 #2, #212).

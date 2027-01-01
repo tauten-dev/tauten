@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::path::Path;
 use std::rc::Rc;
 
 use rustc_hir as hir;
@@ -14,12 +15,13 @@ use rustc_middle::mir::{
 };
 use rustc_middle::ty::adjustment::PointerCoercion;
 use rustc_middle::ty::{self, Ty, TyCtxt, TyKind};
-use rustc_span::{FileName, Span};
+use rustc_session::Session;
+use rustc_span::{FileName, SourceFileHash, Span};
 use tauten_facts::{
     AdtFacts, AdtKind, AwaitLiveFact, CallEdge, CallKind, CaptureFact, CaptureKind, CrateFacts,
     CrateId, DefKey, DefRef, DefRefKind, DropFact, DynCoercionFact, FORMAT_VERSION, FieldFacts,
-    ItemFacts, ItemKind, SerdeBoundaryFact, SerdeDirection, SignatureFacts, SourceSpan, TypeRef,
-    UnsafeKind, UnsafeSite, VariantFacts,
+    Input, ItemFacts, ItemKind, SerdeBoundaryFact, SerdeDirection, SignatureFacts, SourceSpan,
+    TAUTEN_VERSION, TypeRef, UnsafeKind, UnsafeSite, VariantFacts,
 };
 
 use crate::structure_extract::{
@@ -27,13 +29,30 @@ use crate::structure_extract::{
     is_from_macro,
 };
 
-pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &str) -> CrateFacts {
+/// Name of Cargo's output for this compilation, without prefix and extension.
+pub fn artifact_name(sess: &Session, crate_name: &str) -> String {
+    format!("{crate_name}{}", sess.opts.cg.extra_filename)
+}
+
+pub fn extract_crate<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    facts_dir: &Path,
+    unit_kind: &str,
+    rustc_version: &str,
+) -> CrateFacts {
     let crate_name = tcx.crate_name(LOCAL_CRATE).to_string();
     let mut line_map = FileLineMap::from_source_map(tcx);
 
     let mut adts = Vec::new();
+    let mut modules = vec![canonical_def_path(
+        tcx,
+        rustc_span::def_id::CRATE_DEF_ID.to_def_id(),
+    )];
     for local_def_id in tcx.hir_crate_items(()).definitions() {
         let def_kind = tcx.def_kind(local_def_id);
+        if def_kind == DefKind::Mod {
+            modules.push(canonical_def_path(tcx, local_def_id.to_def_id()));
+        }
         let adt_kind = match def_kind {
             DefKind::Struct => AdtKind::Struct,
             DefKind::Enum => AdtKind::Enum,
@@ -235,18 +254,21 @@ pub fn extract_crate<'tcx>(tcx: TyCtxt<'tcx>, unit_kind: &str, rustc_version: &s
 
     CrateFacts {
         format_version: FORMAT_VERSION,
+        tauten_version: TAUTEN_VERSION.to_owned(),
         crate_name: crate_name.clone(),
         crate_id: CrateId(tcx.stable_crate_id(LOCAL_CRATE).as_u64()),
-        artifact: format!("{crate_name}{}", tcx.sess.opts.cg.extra_filename),
+        artifact: artifact_name(tcx.sess, &crate_name),
         root: crate_root(tcx, LOCAL_CRATE),
         extern_roots: tcx
             .crates(())
             .iter()
             .map(|&c| (CrateId(tcx.stable_crate_id(c).as_u64()), crate_root(tcx, c)))
             .collect(),
+        inputs: source_inputs(tcx, facts_dir),
         is_variant: false,
         unit_kind: unit_kind.to_owned(),
         rustc_version: rustc_version.to_owned(),
+        modules,
         items,
         adts,
         files,
@@ -323,6 +345,54 @@ fn has_body(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
         DefKind::Closure | DefKind::SyntheticCoroutineBody => true,
         _ => false,
     }
+}
+
+/// Every file this compilation read: modules, `include!` and the like, and files
+/// that a proc macro declares. Not the file in `facts_dir` that the driver declares.
+fn source_inputs(tcx: TyCtxt<'_>, facts_dir: &Path) -> Vec<Input> {
+    let mut inputs = Vec::new();
+    let mut add = |path: &Path, compiled: Option<&SourceFileHash>| {
+        let read = std::path::absolute(path).and_then(|p| std::fs::read(&p).map(|b| (p, b)));
+        let (path, bytes) = match read {
+            Ok(read) => read,
+            // A proc macro may declare a path that is no file.
+            Err(_) if compiled.is_none() => return,
+            Err(e) => {
+                let path = path.display();
+                tcx.dcx()
+                    .err(format!("tauten-driver: cannot read `{path}` again: {e}"));
+                return;
+            }
+        };
+        // The compiler keeps no text, and so no hash, of a file that is not UTF-8.
+        if let Some(compiled) = compiled
+            && std::str::from_utf8(&bytes).is_ok()
+            && SourceFileHash::new_in_memory(compiled.kind, &bytes) != *compiled
+        {
+            tcx.dcx().err(format!(
+                "tauten-driver: `{}` changed while it was compiled: run again",
+                path.display()
+            ));
+        }
+        inputs.push(Input::new(path, &bytes));
+    };
+    for file in tcx.sess.source_map().files().iter() {
+        if let FileName::Real(name) = &file.name
+            && !file.is_imported()
+            && let Some(path) = name.local_path()
+        {
+            add(path, Some(&file.src_hash));
+        }
+    }
+    for path in tcx.sess.file_depinfo.borrow().iter() {
+        let path = Path::new(path.as_str());
+        if !path.starts_with(facts_dir) {
+            add(path, None);
+        }
+    }
+    inputs.sort_by(|a, b| a.path.cmp(&b.path));
+    inputs.dedup();
+    inputs
 }
 
 /// Root source file of a crate, absolute; as recorded by the compiler if it

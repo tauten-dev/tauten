@@ -8,9 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
-use tauten_facts::{
-    CrateFacts, DefKey, DefRef, ItemFacts, UnsafeKind, reported, transitive_adt_graph,
-};
+use tauten_facts::{CrateFacts, DefKey, DefRef, ItemFacts, UnsafeKind, transitive_adt_graph};
 
 use crate::config::V2Config;
 use crate::effects::{EFF_FFI, EFF_UNSAFE, EffectsReport};
@@ -177,7 +175,9 @@ pub fn analyze_protocol(
     let mut diagnostics = Vec::new();
     let mut audit = AuditReport::default();
 
-    for c in reported(crates) {
+    for c in crates {
+        // The audit counts code, not compilations.
+        let counted = !c.is_variant;
         let crate_sum = audit
             .unsafe_by_crate
             .entry(c.crate_name.clone())
@@ -195,18 +195,18 @@ pub fn analyze_protocol(
                 .copied()
                 .unwrap_or(0);
             let prop_mask = effects.item_masks.get(&item.def_path).copied().unwrap_or(0);
-            if (direct_mask & EFF_UNSAFE) != 0 {
+            if counted && (direct_mask & EFF_UNSAFE) != 0 {
                 audit.direct_unsafe_items += 1;
                 crate_sum.direct_items += 1;
             }
-            if (prop_mask & EFF_UNSAFE) != 0 {
+            if counted && (prop_mask & EFF_UNSAFE) != 0 {
                 audit.transitive_unsafe_items += 1;
                 crate_sum.transitive_items += 1;
             }
-            if (prop_mask & EFF_FFI) != 0 {
+            if counted && (prop_mask & EFF_FFI) != 0 {
                 crate_sum.ffi_items += 1;
             }
-            for site in &item.unsafe_sites {
+            for site in item.unsafe_sites.iter().filter(|_| counted) {
                 audit.total_unsafe_sites += 1;
                 crate_sum.unsafe_sites += 1;
                 *audit
@@ -217,13 +217,15 @@ pub fn analyze_protocol(
 
             // 2. TAU-U003: exported `extern "C"` unwind check (A40).
             if item.is_exported_extern {
-                audit.exported_extern_fns.push(ExternFnAudit {
-                    def_path: item.def_path.clone(),
-                    abi: item.abi.clone(),
-                    may_unwind: item.may_unwind,
-                    file: item.span.file.clone(),
-                    line: item.span.line,
-                });
+                if counted {
+                    audit.exported_extern_fns.push(ExternFnAudit {
+                        def_path: item.def_path.clone(),
+                        abi: item.abi.clone(),
+                        may_unwind: item.may_unwind,
+                        file: item.span.file.clone(),
+                        line: item.span.line,
+                    });
+                }
                 let non_unwinding_abi = item.abi != "Rust" && !item.abi.ends_with("-unwind");
                 if config.protocol.deny_extern_c_unwind && non_unwinding_abi && item.may_unwind {
                     diagnostics.push(Diagnostic {

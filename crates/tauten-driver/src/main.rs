@@ -5,6 +5,7 @@ extern crate rustc_driver;
 extern crate rustc_hir;
 extern crate rustc_interface;
 extern crate rustc_middle;
+extern crate rustc_session;
 extern crate rustc_span;
 
 mod extract;
@@ -16,8 +17,13 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
 use rustc_driver::{Callbacks, Compilation};
-use rustc_interface::interface::Compiler;
+use rustc_interface::interface::{Compiler, Config};
 use rustc_middle::ty::TyCtxt;
+use rustc_span::Symbol;
+use tauten_facts::cached_file;
+
+/// Set by `cargo tauten` for the driver.
+const STAMP_VAR: &str = "TAUTEN_FACTS_STAMP";
 
 struct TautenCallbacks {
     facts_dir: Option<PathBuf>,
@@ -28,22 +34,45 @@ struct TautenCallbacks {
 }
 
 impl Callbacks for TautenCallbacks {
+    fn config(&mut self, config: &mut Config) {
+        let Some(facts_dir) = self.facts_dir.clone() else {
+            return;
+        };
+        // Cargo compiles a crate again when something that its compilation read has
+        // changed. Here that is the stamp, which stands for this driver and the
+        // directory the facts go to, and the file with the facts, which may be gone.
+        config.track_state = Some(Box::new(move |sess| {
+            let value = env::var(STAMP_VAR).ok();
+            sess.env_depinfo.borrow_mut().insert((
+                Symbol::intern(STAMP_VAR),
+                value.as_deref().map(Symbol::intern),
+            ));
+            if let Some(name) = &sess.opts.crate_name {
+                let file = cached_file(&facts_dir, &extract::artifact_name(sess, name));
+                let file = Symbol::intern(&file.to_string_lossy());
+                sess.file_depinfo.borrow_mut().insert(file);
+            }
+        }));
+    }
+
     fn after_analysis<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
         if tcx.dcx().has_errors().is_none() {
             if let Some(dir) = &self.facts_dir {
-                let facts = extract::extract_crate(tcx, &self.unit_kind, &self.rustc_version);
+                let facts = extract::extract_crate(tcx, dir, &self.unit_kind, &self.rustc_version);
+                // An error, so that Cargo does not take this compilation for done.
                 if let Err(err) = facts.write_to_dir(dir) {
-                    eprintln!(
-                        "tauten-driver: failed to write facts for {}: {err}",
+                    tcx.dcx().err(format!(
+                        "tauten-driver: cannot write the facts of `{}`: {err}",
                         facts.crate_name
-                    );
+                    ));
                 }
             }
             if let Some(lean_dir) = &self.emit_lean_dir
                 && let Err(err) =
                     pure_lean::emit_pure_lean(tcx, lean_dir, self.emit_lean_predicates_only)
             {
-                eprintln!("tauten-driver: failed to emit pure Lean 4: {err}");
+                tcx.dcx()
+                    .err(format!("tauten-driver: cannot emit pure Lean 4: {err}"));
             }
         }
         Compilation::Continue

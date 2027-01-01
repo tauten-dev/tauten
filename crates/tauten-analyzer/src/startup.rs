@@ -107,7 +107,7 @@ pub struct StartupReport {
 
 /// Shrink-only baseline of ambient authority counts per item (`tauten-startup-ratchet.toml`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct StartupRatchet {
     pub ambient: BTreeMap<String, u32>,
 }
@@ -470,6 +470,9 @@ pub fn analyze_startup(
     let mut diagnostics = Vec::new();
     let mut ambient_sites = Vec::new();
     let mut enforced_sites_by_item: BTreeMap<String, Vec<AmbientSite>> = BTreeMap::new();
+    // Calls of the compilations before this one. Variants come last, and add only
+    // the calls that no other compilation has.
+    let mut seen_calls: BTreeSet<(&str, &str, &SourceSpan)> = BTreeSet::new();
 
     for c in crates {
         // Never flag internal implementations inside the `tauten` capability crate itself.
@@ -490,6 +493,10 @@ pub fn analyze_startup(
             let item_strict_ambient = comp_strict.unwrap_or(config.startup.strict_ambient);
 
             for call in &item.calls {
+                let is_new = seen_calls.insert((&item.def_path, &call.callee, &call.span));
+                if c.is_variant && !is_new {
+                    continue;
+                }
                 // TAU-S051: forged/mock capability constructors in non-test code (A50).
                 if config.startup.deny_test_mocks_in_prod && is_test_mock_call(&call.callee) {
                     diagnostics.push(Diagnostic {

@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use tauten_analyzer_kernel::{DepRule, ExtDepVerdict, dep_allowed, ext_dep_check};
 use tauten_facts::{CrateFacts, DefRef, SourceSpan};
 
@@ -43,26 +43,32 @@ pub struct DepViolation {
     pub via: Option<String>,
 }
 
-/// Subset of `cargo metadata --format-version 1` needed for `#262`.
+/// Subset of `cargo metadata --format-version 1` that tauten reads.
+///
+/// Cargo writes every field here unless it says otherwise. None has a default: a
+/// field that Cargo renames must not turn into an empty list.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct CargoMetadata {
-    #[serde(default)]
+    pub workspace_root: PathBuf,
     pub packages: Vec<MetaPackage>,
-    #[serde(default)]
     pub workspace_members: Vec<String>,
-    #[serde(default)]
+    /// `null` with `--no-deps`.
+    #[serde(deserialize_with = "present")]
     pub resolve: Option<MetaResolve>,
+}
+
+/// For an `Option` that may be `null` but not missing, which the derived code
+/// would accept.
+fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<T>, D::Error> {
+    Option::deserialize(d)
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct MetaPackage {
     pub id: String,
     pub name: String,
-    #[serde(default)]
     pub manifest_path: String,
-    #[serde(default)]
     pub dependencies: Vec<MetaDependency>,
-    #[serde(default)]
     pub targets: Vec<MetaTarget>,
 }
 
@@ -72,48 +78,46 @@ pub struct MetaDependency {
     pub name: String,
     /// `None` = normal `[dependencies]`, `Some("build")` = `[build-dependencies]`,
     /// `Some("dev")` = `[dev-dependencies]`.
-    #[serde(default)]
+    #[serde(deserialize_with = "present")]
     pub kind: Option<String>,
     /// Local alias when `[dependencies] alias = { package = "real", ... }` is used.
-    #[serde(default)]
+    #[serde(deserialize_with = "present")]
     pub rename: Option<String>,
     /// Target cfg expression when declared under `[target.'...'.dependencies]`.
-    #[serde(default)]
+    #[serde(deserialize_with = "present")]
     pub target: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct MetaTarget {
     pub name: String,
-    #[serde(default)]
-    pub src_path: Option<PathBuf>,
-    #[serde(default)]
+    pub src_path: PathBuf,
     pub kind: Vec<String>,
+    /// Cargo leaves this out when it is empty.
+    #[serde(default, rename = "required-features")]
+    pub required_features: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct MetaResolve {
-    #[serde(default)]
     pub nodes: Vec<MetaResolveNode>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct MetaResolveNode {
     pub id: String,
-    #[serde(default)]
     pub deps: Vec<MetaNodeDep>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct MetaNodeDep {
     pub pkg: String,
-    #[serde(default)]
     pub dep_kinds: Vec<MetaDepKind>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct MetaDepKind {
-    #[serde(default)]
+    #[serde(deserialize_with = "present")]
     pub kind: Option<String>,
 }
 
@@ -151,28 +155,7 @@ pub(crate) fn primary_pkg_crate_name(pkg: &MetaPackage) -> String {
 
 /// Fast offline workspace-only metadata (`cargo metadata --no-deps --format-version 1`).
 pub(crate) fn load_workspace_manifest_metadata(repo_root: &Path) -> Result<CargoMetadata, String> {
-    let manifest = repo_root.join("Cargo.toml");
-    let output = Command::new("cargo")
-        .args([
-            "metadata",
-            "--no-deps",
-            "--format-version",
-            "1",
-            "--manifest-path",
-        ])
-        .arg(&manifest)
-        .output()
-        .map_err(|e| format!("failed to spawn `cargo metadata --no-deps`: {e}"))?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!(
-            "`cargo metadata --no-deps` failed ({}): {}",
-            output.status,
-            stderr.trim()
-        ));
-    }
-    serde_json::from_slice(&output.stdout)
-        .map_err(|e| format!("failed to parse `cargo metadata --no-deps` JSON: {e}"))
+    run_cargo_metadata(repo_root, &["--no-deps"])
 }
 
 fn policy_is_active(config: &V2Config) -> bool {
@@ -186,15 +169,12 @@ fn policy_is_active(config: &V2Config) -> bool {
 /// `(crate name, root source file)` of every workspace target that another crate
 /// can refer to. Uses `--no-deps`, so it needs neither the network nor a lock file.
 pub(crate) fn workspace_libraries(repo_root: &Path) -> Result<Vec<(String, PathBuf)>, String> {
-    let meta = run_cargo_metadata(repo_root, &["--no-deps"])?;
+    let meta = load_workspace_manifest_metadata(repo_root)?;
     let targets = meta.packages.iter().flat_map(|p| &p.targets);
-    targets
+    Ok(targets
         .filter(|t| is_lib_like_target(&t.kind))
-        .map(|t| match &t.src_path {
-            Some(path) => Ok((t.name.replace('-', "_"), path.clone())),
-            None => Err(format!("`cargo metadata` gives no source for `{}`", t.name)),
-        })
-        .collect()
+        .map(|t| (t.name.replace('-', "_"), t.src_path.clone()))
+        .collect())
 }
 
 /// Load workspace metadata via `cargo metadata --format-version 1`.
@@ -203,11 +183,14 @@ fn load_cargo_metadata(repo_root: &Path) -> Result<CargoMetadata, String> {
 }
 
 fn run_cargo_metadata(repo_root: &Path, extra: &[&str]) -> Result<CargoMetadata, String> {
-    let manifest = repo_root.join("Cargo.toml");
     let mut cmd = Command::new("cargo");
     cmd.args(["metadata", "--format-version", "1", "--manifest-path"])
-        .arg(&manifest)
+        .arg(repo_root.join("Cargo.toml"))
         .args(extra);
+    read_cargo_metadata(cmd)
+}
+
+pub(crate) fn read_cargo_metadata(mut cmd: Command) -> Result<CargoMetadata, String> {
     let output = cmd
         .output()
         .map_err(|e| format!("failed to spawn `cargo metadata`: {e}"))?;
@@ -1183,7 +1166,7 @@ fn check_manifest_deps(
     }
 }
 
-fn is_lib_like_target(kinds: &[String]) -> bool {
+pub(crate) fn is_lib_like_target(kinds: &[String]) -> bool {
     kinds.iter().any(|k| {
         matches!(
             k.as_str(),
@@ -1301,4 +1284,22 @@ fn collect_reachable_deps<'a>(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `check` refuses such a component before it gets here, unless a pattern names
+    /// a target outside the run.
+    #[test]
+    fn a_closed_list_for_no_package_is_an_error() {
+        let config: V2Config =
+            toml::from_str("[components.ghost]\nmatch = [\"nowhere\"]\nexternal_deps = []\n")
+                .expect("config");
+        let metadata = CargoMetadata::default();
+        let (_, found) = analyze_deps_with_metadata(&[], &config, Some(&metadata));
+        let found: Vec<_> = found.iter().map(|d| (&*d.rule, &*d.item)).collect();
+        assert_eq!(found, [("TAU-M004", "ghost")]);
+    }
 }

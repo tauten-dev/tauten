@@ -13,6 +13,7 @@
 
 pub mod advise;
 pub mod config;
+pub mod coverage;
 pub mod deps;
 pub mod effects;
 pub mod identity;
@@ -22,7 +23,7 @@ pub mod protocol;
 pub mod startup;
 pub mod structure;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -123,11 +124,16 @@ where
 }
 
 /// Run the full tauten v2 analysis suite over extracted workspace facts.
+///
+/// Every rule applies to every compilation of a target, for the host and for each
+/// target platform: they can differ in features and in `cfg`. Where a rule counts
+/// something, the highest count of any compilation is the one that is judged.
 pub fn analyze_workspace(
     crates: &[CrateFacts],
     config: &V2Config,
     repo_root: Option<&Path>,
 ) -> AnalysisReport {
+    let has_variants = crates.iter().any(|c| c.is_variant);
     let mut diagnostics = identity::unresolved_references(crates, repo_root);
 
     let (effects_report, eff_diags) = effects::analyze_effects(crates, config);
@@ -136,10 +142,7 @@ pub fn analyze_workspace(
     let (audit_report, proto_diags) = protocol::analyze_protocol(crates, config, &effects_report);
     diagnostics.extend(proto_diags);
 
-    // These rules look at one crate at a time and need no variants.
-    let reported = tauten_facts::reported(crates);
-
-    let (startup_report, startup_diags) = startup::analyze_startup(reported, config, repo_root);
+    let (startup_report, startup_diags) = startup::analyze_startup(crates, config, repo_root);
     diagnostics.extend(startup_diags);
 
     let (persisted_report, pers_diags) = persisted::analyze_persisted(crates, config, repo_root);
@@ -148,11 +151,10 @@ pub fn analyze_workspace(
     let (modules_report, mod_diags) = modules::analyze_modules(crates, config, repo_root);
     diagnostics.extend(mod_diags);
 
-    let (deps_report, deps_diags) = deps::analyze_deps(reported, config, repo_root);
+    let (deps_report, deps_diags) = deps::analyze_deps(crates, config, repo_root);
     diagnostics.extend(deps_diags);
 
-    let (structure_report, struct_diags) =
-        structure::analyze_structure(reported, config, repo_root);
+    let (structure_report, struct_diags) = structure::analyze_structure(crates, config, repo_root);
     diagnostics.extend(struct_diags);
 
     diagnostics.sort_by(|a, b| {
@@ -160,6 +162,17 @@ pub fn analyze_workspace(
             .cmp(&b.rule)
             .then_with(|| a.span.cmp(&b.span))
             .then_with(|| a.item.cmp(&b.item))
+    });
+    // Code that is compiled several times is at fault once.
+    let mut seen = BTreeSet::new();
+    diagnostics.retain(|d| {
+        !has_variants
+            || seen.insert((
+                d.rule.clone(),
+                d.item.clone(),
+                d.span.clone(),
+                d.message.clone(),
+            ))
     });
 
     let error_count = diagnostics
@@ -264,9 +277,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![pure_fn, closure],
             adts: vec![],
             files: vec![],
@@ -339,9 +355,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![fn_item, async_item, ffi_item],
             adts: vec![AdtFacts {
                 def_key: DefKey::synthetic("app::Tx"),
@@ -396,9 +415,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![],
                 adts: vec![
                     AdtFacts {
@@ -513,9 +535,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![a_fn, b_fn],
             adts: vec![],
             files: vec![],
@@ -619,9 +644,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "bin".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![bad_prod, startup_fn],
             adts: vec![],
             files: vec![],
@@ -721,9 +749,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![pure_generic, pure_fmt],
                 adts: vec![],
                 files: vec![],
@@ -735,9 +766,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![io_edge, io_closure],
                 adts: vec![],
                 files: vec![],
@@ -808,9 +842,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "bin".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![a_entry, a_impl],
                 adts: vec![],
                 files: vec![],
@@ -822,9 +859,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "bin".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![b_impl],
                 adts: vec![],
                 files: vec![],
@@ -935,9 +975,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![world_fn, red_fn, unclaimed_fn],
                 adts: vec![],
                 files: vec![],
@@ -949,9 +992,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "bin".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![app_fn],
                 adts: vec![],
                 files: vec![],
@@ -1064,9 +1110,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![parser_fn],
             adts: vec![],
             files: vec![],
@@ -1135,9 +1184,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![io_fn],
             adts: vec![
                 make_adt(
@@ -1332,9 +1384,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![finish_m, raii_m, arena_insert, arena_remove],
             adts,
             files: vec![],
@@ -1506,9 +1561,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![bad_fn],
             adts: vec![],
             files: vec![],
@@ -1614,9 +1672,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![
                     wire_fn, frame_mut, state_mut, contracted, plain_pure, mixed_pure,
                 ],
@@ -1642,9 +1703,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![kernel_fn],
                 adts: vec![],
                 files: vec![],
@@ -1994,9 +2058,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![db_open, db_pure_val, remember, arc_pure],
             adts: vec![cooldowns_adt],
             files: vec![],
@@ -2249,9 +2316,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![startup_fn, sneaky_mint],
             adts: vec![],
             files: vec![],
@@ -2313,6 +2383,7 @@ mod tests {
         // - `multi` (partitioned into `multi_pure` with external_deps = [] and
         //   `multi_io` with external_deps = ["toml"]): `multi_pure` calls `toml::from_str`.
         let metadata = CargoMetadata {
+            workspace_root: Default::default(),
             workspace_members: vec![
                 "kernel#0.1.0".into(),
                 "adapter#0.1.0".into(),
@@ -2339,7 +2410,8 @@ mod tests {
                     ],
                     targets: vec![MetaTarget {
                         name: "kernel".into(),
-                        src_path: None,
+                        src_path: Default::default(),
+                        required_features: vec![],
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2375,7 +2447,8 @@ mod tests {
                     ],
                     targets: vec![MetaTarget {
                         name: "adapter".into(),
-                        src_path: None,
+                        src_path: Default::default(),
+                        required_features: vec![],
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2391,7 +2464,8 @@ mod tests {
                     }],
                     targets: vec![MetaTarget {
                         name: "multi".into(),
-                        src_path: None,
+                        src_path: Default::default(),
+                        required_features: vec![],
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2402,7 +2476,8 @@ mod tests {
                     dependencies: vec![],
                     targets: vec![MetaTarget {
                         name: "reqwest".into(),
-                        src_path: None,
+                        src_path: Default::default(),
+                        required_features: vec![],
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2413,7 +2488,8 @@ mod tests {
                     dependencies: vec![],
                     targets: vec![MetaTarget {
                         name: "openssl_sys".into(),
-                        src_path: None,
+                        src_path: Default::default(),
+                        required_features: vec![],
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2424,7 +2500,8 @@ mod tests {
                     dependencies: vec![],
                     targets: vec![MetaTarget {
                         name: "toml".into(),
-                        src_path: None,
+                        src_path: Default::default(),
+                        required_features: vec![],
                         kind: vec!["lib".into()],
                     }],
                 },
@@ -2484,9 +2561,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![empty_item("kernel::step", "kernel")],
                 adts: vec![],
                 files: vec![],
@@ -2498,9 +2578,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![empty_item("adapter::run", "adapter")],
                 adts: vec![],
                 files: vec![],
@@ -2512,9 +2595,12 @@ mod tests {
                 artifact: String::new(),
                 root: String::new(),
                 extern_roots: Default::default(),
+                tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+                inputs: Vec::new(),
                 is_variant: false,
                 unit_kind: "lib".into(),
                 rustc_version: "test".into(),
+                modules: vec![],
                 items: vec![pure_item, io_item],
                 adts: vec![],
                 files: vec![],
@@ -2698,9 +2784,12 @@ mod tests {
             artifact: String::new(),
             root: String::new(),
             extern_roots: Default::default(),
+            tauten_version: tauten_facts::TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "test".into(),
+            modules: vec![],
             items: vec![startup_fn, worker_ok, worker_bad_mint, pure_capture],
             adts: vec![],
             files: vec![],
