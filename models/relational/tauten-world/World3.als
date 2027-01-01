@@ -22,7 +22,7 @@ sig Domain { reads: Point -> lone Input }
 /* P07Ratchet `Promise`; bounds and the order of tiers are left out. */
 sig Promise { meaning: one Meaning, domain: one Domain, generator: one Hash, min: one Min }
 sig Commit {
-  parent: lone Commit,
+  parent: set Commit,                 // two for a merge
   body: Fn -> lone Body,
   types: set Domain,                  // the argument types that exist in it
   promise: Claim -> lone Promise,
@@ -36,7 +36,7 @@ fun about: Claim -> Fn { Names.subject }
 fun fails[c: Commit, k: Claim]: set Point { { n: Point | some k.(c.promise) and
   some n.(k.(c.promise).domain.reads) & (k.about.(c.body)).(k.(c.promise).meaning.breaks) } }
 fact Tree {
-  no c: Commit | c in c.^parent
+  no c: Commit | c in c.^parent or some disj x, y, z: c.parent | some x + y + z
   all c: Commit {
     c.promise.Promise.about in c.body.Body
     c.tasks.Task in c.promise.Promise
@@ -101,6 +101,9 @@ one sig Ledger,               // as it was first put
   AckOnly,                    // a replay that passes settles nothing; only a list that the owner read does
   AckCode,                    // and a list that was read while another code stood there does not settle the
                               // return of the refuted code
+  NotBehind,                  // an entry on a commit that the base has behind it does not bind, settled or not
+  AnyReason,                  // not met for any reason: a job without a conclusion, or with two, as well
+  WithTasks,                  // an entry holds the tasks of the claim too, and they are compared as the ratchet does
   SkipAbsent,                 // an entry is not listed where neither the candidate nor its base has the function
   OldStatement                // a claim that is gone or changed is listed only if the witness, run under the
                               // entry's own statement, still refutes or cannot be run
@@ -112,7 +115,10 @@ fun third: set Rule3 { second + SettledBehind + ReplayAlways + AckOnly }   // wh
 
 fun kept: set Run { { q: Run | q not in Good and (q in InTime or NoVerdictToo in Repair.on) } }
 fun entries[q: Run]: Claim -> Point { { k: Claim, n: Point | some j: claim.k, e: j.(q.records) & Refuted | e.witness = n } }
-fun unmet[q: Run]: set Claim { { k: Claim | k.(owed[q.on]) in Need and no k.(entries[q]) and not sat[q.records, k, k.(owed[q.on])] } }
+/* owed and not met; with `AnyReason`, also met by one job while another has no conclusion, or has two */
+fun notMet[q: Run]: set Claim { { k: Claim | k.(owed[q.on]) in Need and not sat[q.records, k, k.(owed[q.on])] } }
+fun inDoubt[q: Run]: set Claim { { k: Claim | some j: plan[q] & claim.k | not one j.(q.records) } }
+fun unmet[q: Run]: set Claim { (notMet[q] + (AnyReason in Repair.on => inDoubt[q] else none)) - entries[q].Point }
 fun failed[q: Run]: set Claim { entries[q].Point + (Unshown in Repair.on => unmet[q] else none) }
 fun reads[c: Commit, k: Claim]: set Point { (k.(c.promise).domain.reads).Input }
 pred samePromise[p, q: Promise] { p.meaning = q.meaning and p.domain = q.domain and p.generator = q.generator and p.min = q.min }
@@ -137,6 +143,7 @@ fact TheBook {
       Ledger in Repair.on and q in kept & r.prevs and k in failed[q] and inReach[q, r]
       Settled in Repair.on implies no g: r.prevs | settles[g, q, k] and (SettledBehind in Repair.on implies g.on in r.on.*parent)
         and (AckCode in Repair.on implies (k.about.(r.on.body) = k.about.(q.on.body) implies k.about.(g.on.body) = k.about.(q.on.body)))
+      NotBehind in Repair.on implies (some r.base implies q.on not in (r.base.on).^parent)
       Settled not in Repair.on implies (some r.base implies q.on not in (r.base.on).^parent and (q.on != r.base.on or FromBase in Repair.on))
     }
     q -> k in r.(Book.lists) iff {
@@ -144,6 +151,7 @@ fact TheBook {
       no k.(r.on.promise) or some k.(entries[q]) - reads[r.on, k]
         or not minLe[k.(q.on.promise).min, k.(r.on.promise).min]
         or (WholePromise in Repair.on and not promiseTight[k.(r.on.promise), k.(q.on.promise)])
+        or (WithTasks in Repair.on and k.(q.on.tasks) not in k.(r.on.tasks))
       OldStatement in Repair.on implies not oldPasses[r, q, k]
       SkipAbsent in Repair.on implies some k.about.(r.on.body + r.base.on.body)
     }
@@ -362,3 +370,51 @@ Left_refutation: run { wording[fourth] and some q, r: Run | sameCode[q, r] and R
 /* It is not vacuous: a red with a counterexample, the code mended, the witness passes, released with count 0. */
 Third_repaired: run { wording[fourth] and some q, r: Run, k: Claim | q in kept & r.prevs and some k.(entries[q]) and released0[r]
   and q.on = r.on.parent and samePromise[k.(r.on.promise), k.(q.on.promise)] and some k.about.(r.on.body) } for 4 but 4 Commit, 3 Run
+
+/* ---- Which of the eight ways drop something, and which meet the same obligations. ---- */
+fun fifth: set Rule3 { fourth + AnyReason + WithTasks }
+/* `k` was owed in the red run and not seen met, for any reason; in the release it is owed less, or asked of fewer
+ * engines; and the owner read no list that says so. */
+pred drops[q, r: Run, k: Claim] { q in r.prevs - Good and released0[r] and not readIt[q, r, k]
+  some k.about.(q.on.body) and k.about.(q.on.body) = k.about.(r.on.body)
+  k in notMet[q] + inDoubt[q] + entries[q].Point
+  not (some k.(r.on.promise) and promiseTight[k.(r.on.promise), k.(q.on.promise)]) or k.(q.on.tasks) not in k.(r.on.tasks) }
+pred wayOf[q, r: Run, w: Way] { q in r.prevs - Good and released0[r] and q.on.body = r.on.body and w in ways[q, r] }
+Drops_ErrorGone: run { wording[fourth] and some q, r: Run | wayOf[q, r, ErrorGone] and some k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Keeps_ErrorGone: run { wording[fifth] and some q, r: Run | wayOf[q, r, ErrorGone] and no k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Drops_JobConcluded: run { wording[fourth] and some q, r: Run | wayOf[q, r, JobConcluded] and some k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Keeps_JobConcluded: run { wording[fifth] and some q, r: Run | wayOf[q, r, JobConcluded] and no k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Drops_RecordAdded: run { wording[fourth] and some q, r: Run | wayOf[q, r, RecordAdded] and some k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Keeps_RecordAdded: run { wording[fifth] and some q, r: Run | wayOf[q, r, RecordAdded] and no k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Drops_ConflictGone: run { wording[fourth] and some q, r: Run | wayOf[q, r, ConflictGone] and some k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Keeps_ConflictGone: run { wording[fifth] and some q, r: Run | wayOf[q, r, ConflictGone] and no k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Drops_JobRemoved: run { wording[fourth] and some q, r: Run | wayOf[q, r, JobRemoved] and some k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Keeps_JobRemoved: run { wording[fifth] and some q, r: Run | wayOf[q, r, JobRemoved] and no k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Drops_FirstDemand: run { wording[fourth] and some q, r: Run | wayOf[q, r, FirstDemand] and some k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Keeps_FirstDemand: run { wording[fifth] and some q, r: Run | wayOf[q, r, FirstDemand] and no k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+/* A dropped law only, and a dropped task only. */
+Drops_promise_only: run { wording[fourth + WithTasks] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 3 Run
+Drops_task_only: run { wording[fourth + AnyReason] and some q, r: Run, k: Claim | drops[q, r, k] and some k.(r.on.promise) } for 4 but 4 Commit, 3 Run
+Fifth_drops: check { wording[fifth] implies no q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Fifth_same: check { wording[fifth] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
+/* What a first demand is: nothing but waivers was owed. And how small a demand is enough. */
+Demand_is_from_nothing: check { all q, r: Run | FirstDemand in ways[q, r] implies Claim.(owed[q.on]) in Waived } for 4 but 4 Commit, 3 Run
+Demand_structural: run { wording[fifth] and some q, r: Run | wayOf[q, r, FirstDemand] and Claim.(owed[r.on]) in Waived + Structural } for 4 but 4 Commit, 3 Run
+
+/* ---- Merges. ---- */
+pred merge[c: Commit] { not lone c.parent }
+/* The literal wording: bound if not behind the base, and until settled. */
+Behind: run { wording[fifth + NotBehind] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Behind_no_merge: run { wording[fifth + NotBehind] and no c: Commit | merge[c]
+  some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+/* The merge is the candidate, the entry is on one parent, the other parent is the base. */
+pred merged[q, r: Run, k: Claim] { merge[r.on] and q.on in r.on.parent and r.base.on in r.on.parent - q.on and q in r.prevs - Good
+  some k.(entries[q]) and k.about.(r.on.body) = k.about.(q.on.body) }
+Merge_ancestors_only: run { wording[fifth - AnyBranch - SettledBehind] and some q, r: Run, k: Claim | merge[r.on] and drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Merge_listed: run { wording[fifth] and some q, r: Run, k: Claim | merged[q, r, k] and r in Good and q -> k in r.(Book.lists) } for 4 but 4 Commit, 3 Run
+Merge_mended: run { wording[fifth] and some q, r: Run, k: Claim | merge[r.on] and q.on in r.on.parent and some k.(entries[q])
+  and released0[r] and samePromise[k.(r.on.promise), k.(q.on.promise)] } for 4 but 4 Commit, 3 Run
+/* acknowledged on one parent, where the function had other code; the refuted code comes in by the merge */
+Merge_read_on_one_side: run { wording[fifth - AckCode] and some q, g, r: Run, k: Claim | merge[r.on] and drops[q, r, k]
+  and g in Ack and g.on in r.on.parent and q -> k in g.(Book.lists) } for 4 but 4 Commit, 4 Run
+Merge_drops: check { wording[fifth] implies no q, r: Run, k: Claim | merge[r.on] and drops[q, r, k] } for 4 but 5 Commit, 4 Run
