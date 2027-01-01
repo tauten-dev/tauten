@@ -48,5 +48,5 @@ ok 	unchecked	All_O1_left_out	SAT	with the design's own criterion for a function
 ok 	off-keeps	Start_when_off	SAT	worth keeping: if an event is delivered while the process is off, the check fails
 ok 	quiet-by-scope	Quiet_runs_end_without_wait	UNSAT	with five configurations a final wait is out of reach, even where waiting is allowed
 ok 	quiet-by-scope	AtFour	SAT	with five configurations a final wait is out of reach, even where waiting is allowed
-ok 	quiet-lost-request	Quiet_runs_end_without_wait	UNSAT	a rule that loses the request passes at five and fails at four
-BAD	quiet-lost-request	AtFour	UNSAT	a rule that loses the request passes at five and fails at four
+ok 	quiet-lost-request	Quiet_runs_end_without_wait	UNSAT	a rule that may lose a request passes at five and fails at four
+ok 	quiet-lost-request	AtFour	SAT	a rule that may lose a request passes at five and fails at four
