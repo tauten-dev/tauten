@@ -49,6 +49,8 @@ abstract sig Assumption {}
 one sig EngineRight, Reader, GradeMeans, TieSees, OneMeaning, PinIsA3, History, Stored, NoReleaseBetween, ServerRuns
   extends Assumption {}
 one sig Sure { on: set Assumption }
+/* `PrintsPlain` is in no page: a result says how many claims are structural only (6.9), and does not name the
+ * functions that owe nothing. It is a switch to show what the objective lacks; see Rest_O1_left_out__PrintsPlain. */
 abstract sig Clause {}
 one sig NoError, Concluded, Agree, Asked, NotRefuted, Meets, DerivesLaw, DerivesGrade, PrintsRelax, PrintsUntied,
   PrintsPlain, SaysRecords, CountsPromise, CountsRelax, CountsTie, CountsShown, CountsPin, CountsBoth, GateGreen
