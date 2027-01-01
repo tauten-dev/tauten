@@ -21,7 +21,15 @@ python3 referee.py MODEL.als --out DIR
         [--skip-core] [--skip-kill] [--skip-conjuncts] [--skip-semantic] [--skip-selfcheck]
         [--max-core N] [--allow FILE] [--allow-tmpfs] [--quiet]
 python3 tests/run_tests.py [--alloy PATH] [--no-alloy]
+python3 tests/compare_reports.py OLD NEW MODEL.als...
 ```
+
+Reading the model and measuring it are separate. `Model` (the tokenizer and splitter) turns the
+text into one `Inventory`: strings, numbers, sets of names and character offsets, no tokens. The
+runner, the measurements and the report read only that. `tests/compare_reports.py` runs two
+versions of `referee.py` (files or git revisions) with a stand-in for the solver and compares
+every generated file, every request and every report byte by byte; use it for a change that must
+not alter a result.
 
 The Alloy binary is `--alloy`, then `$ALLOY`, then `alloy-capped` next to `referee.py`, then
 `alloy` on `PATH`; the start-up log names the choice and says whether a cgroup cap is in
