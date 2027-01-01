@@ -67,8 +67,8 @@ list of every crate, and archive calls that write to an ambient path.
   `crates/tauten-check/src/structure.rs:412-444`,
   `fixtures/cases/rej-kernel-dep`). What is missing is the opt-in for the
   other tiers. Writfold carries the same kind of list by hand
-  (`crates/writfold-xtask/src/graph.rs`, see [LAYERS.md](../LAYERS.md)).
-  [LAYERS.md](../LAYERS.md) records edge lists **between workspace crates**
+  (`crates/writfold-xtask/src/graph.rs`, see [LAYERS.md](../archive/LAYERS.md)).
+  [LAYERS.md](../archive/LAYERS.md) records edge lists **between workspace crates**
   as a no-fit; this is about third-party packages of one crate and does not
   reopen that.
 - **`ureq`.** The built-in network list names `reqwest` and not the other

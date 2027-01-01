@@ -1,3 +1,8 @@
+# NOT EVIDENCE. An earlier, hand-written table, kept for reference until the
+# model is rebuilt under docs/method/world-model-objectives.md. Its statuses
+# and counts were entered by hand; nothing runs the tools to confirm them, and
+# no gate runs check_basis.py, which only compares these tables with each other.
+#
 # Non-Circular Completeness Basis for Tauten (TB01..TB20)
 #
 # Every obligation is harvested from real defects or architectural invariants

@@ -187,7 +187,7 @@ out. Effects a host performs before failing belong in the world, as for
 **What an existing setup can notice (CHANGELOG).** The checksum of
 `Tauten/Machine.lean` changes; a project that vendors it by checksum moves
 its pin and the checksum together when it wants the new lemmas
-([ADOPTING.md](../ADOPTING.md), "Lean module only"). An old pin stays
+([ADOPTING.md](../archive/ADOPTING.md), "Lean module only"). An old pin stays
 valid.
 
 ## Design
@@ -235,7 +235,7 @@ cost, and the reason for question 2.
 - The miniature above, built and audited in tauten's gate.
 - The template gate builds the consumer example against the new module
   (the existing template test).
-- [ADOPTING.md](../ADOPTING.md) gets the new checksum for
+- [ADOPTING.md](../archive/ADOPTING.md) gets the new checksum for
   `Proofs/TautenMachine.lean` and the release commit that carries it.
 - Adopter evidence, not a gate: Gripsack's T2 over `converge::step`
   ([gripsack#490](https://github.com/gripsack-dev/gripsack/issues/490)).

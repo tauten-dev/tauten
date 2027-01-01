@@ -1,5 +1,7 @@
 # Mechanical Alloy 6 $\leftrightarrow$ Rust Synchronization Architecture
 
+> **Not evidence.** This is an earlier, unbuilt design that rests on an earlier model, kept for reference until the model is rebuilt under the [method](../method/world-model-objectives.md). Its calibration design (`TAU-A104`, `TAU-A105`) is superseded: measure a model with the [referee](../../tools/alloy-referee/README.md) instead. Where the text says something is proven necessary by a mutant model, read it as a claim not yet shown; no gate runs those models.
+
 > **Status:** Design blueprint for `v3.0-M3` (draft RFC: [`docs/rfcs/2026-12-31-mechanical-alloy-rust-synchronization.md`](../rfcs/2026-12-31-mechanical-alloy-rust-synchronization.md)).
 > **Parent Model:** [`docs/model/the-model.md`](the-model.md) (Axioms `TA5`, `TA7`, `TA8`; Adversaries `TAdv3`, `TAdv5`).
 

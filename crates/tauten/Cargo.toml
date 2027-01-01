@@ -1,6 +1,6 @@
 [package]
 name = "tauten"
-description = "Clean v2 runtime primitives for tauten: unforgeable narrow capabilities (A50/A54/A62), Sovel-DSL refinements, Lean-proved generational Pool<T>, Brand<'id>, Marked/Stamped, and durable publish primitives."
+description = "Clean v2 runtime primitives for tauten: unforgeable narrow capabilities (A50/A54/A62), Sovel-DSL refinements, generational Pool<T> over a Lean-proved slot kernel, Brand<'id>, Marked/Stamped, and durable publish primitives."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,5 +1,7 @@
 # Declared layers inside a tier (B6, TAU-T004)
 
+> **Archived.** Describes `TAU-T004` and the `layers` key of tauten 0.x, which do not exist in 2.x. Use `allowed_deps` under `[components.*]` instead ([ADOPTING-2.0.md](../ADOPTING-2.0.md)). Kept for the record ([index](README.md)).
+
 Tiers (kernel, core, edge) are the trust boundary and fixed. Inside them a
 workspace may declare an order of named layers; a crate names its layer and
 may depend on a crate of the same or an earlier layer. The decision is the

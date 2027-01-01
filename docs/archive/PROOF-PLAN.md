@@ -1,5 +1,7 @@
 # tauten: Lean proofs for its own enforcement code (plan)
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](README.md)).
+
 2026-11-18. Planner output only: nothing was compiled, extracted or run. Every
 statement about what Aeneas will accept from tauten code is a prediction from
 reading the sources and writfold's recorded experience; P0 exists to test them.

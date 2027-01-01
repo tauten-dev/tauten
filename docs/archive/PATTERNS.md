@@ -2,6 +2,8 @@
 
 # Patterns to lift into tauten: evidence from the workspace
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](README.md)).
+
 Read-only research; nothing was built or run. I read the main checkouts plus `writfold-tauten` and `gripsack-f2-verus`; the other `gripsack-f2-*` and `writfold-*` worktrees were skipped as near-duplicates. Counts are from grep and are approximate. Paths are relative to `~/workspace/`. `kctx`, `griplint-*` and `gripfetch-conformance` are Python and yielded only the conformance-suite pattern.
 
 Two facts change the proposal:

@@ -1,5 +1,7 @@
 # Status
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](README.md)).
+
 Updated 2026-12-20. Name final: tauten; license MIT; code at github.com/tauten-dev/tauten (public). Every line says how far an item got:
 **specified → implemented → exercised**. "Exercised" means it ran against
 real input in this repository, and the evidence is named. Versions 0.0.1
@@ -12,7 +14,7 @@ go/no-go rule; audited findings were not defects).
 The full and lite candidates share the CLI and non-proof tools. See the
 [measured layers](ADOPTING.md#build-measurements), [bounded examples and
 controls](ADOPTING.md#kani-loom-and-tlc-by-hand-from-the-image) and
-[proof-base parity](../CHANGELOG.md#0110). The gate and mutants use lite;
+[proof-base parity](../../CHANGELOG.md#0110). The gate and mutants use lite;
 the proof gate and new projects use full. `scripts/rehearse-images --candidate both`
 builds both locally without publishing. The tag job, not the rehearsal,
 pushes to GHCR. [#155](https://github.com/tauten-dev/tauten/issues/155)
@@ -20,14 +22,14 @@ tracks the separate public pull check.
 
 ## 0.10.1 qualification
 
-`cargo tauten mutants` is implemented. The [real-tool fixtures](../scripts/test_mutant_runner.py) exercise capped and uncapped allocation, changed lines versus changed crates, stale entries, and sharding. The [Strop comparison](https://github.com/tauten-dev/tauten/issues/126) tracks real-adopter evidence separately from release qualification. The public tools image is not the proofs image; a successful tagged `tools-image` job is the publication record.
+`cargo tauten mutants` is implemented. The [real-tool fixtures](https://github.com/tauten-dev/tauten/blob/v0.12.0/scripts/test_mutant_runner.py) exercise capped and uncapped allocation, changed lines versus changed crates, stale entries, and sharding. The [Strop comparison](https://github.com/tauten-dev/tauten/issues/126) tracks real-adopter evidence separately from release qualification. The public tools image is not the proofs image; a successful tagged `tools-image` job is the publication record.
 
 ## 0.10.0 (2026-12-10)
 
 - **Qualification before publication: exercised** (#135). [Gate schedule,
-  cost evidence and negative rehearsals](measurements/gate-schedule/README.md).
+  cost evidence and negative rehearsals](../measurements/gate-schedule/README.md).
 - **Test-suite calibration: exercised**, not proved (#126 step 1). The
-  [three-project report](dry-runs/mutation-calibration-2026-12-09.md) names
+  [three-project report](../dry-runs/mutation-calibration-2026-12-09.md) names
   the tests that kill each mutant and the survivor swaps a count misses.
   The mutation-policy RFC is still a draft for the owner.
 

@@ -2,6 +2,8 @@
 
 # D0 implementation spec: the discipline example (2026-11-19)
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](README.md)).
+
 > **Update (2026-11-20, roadmap issue #8):** `#[kernel]` is dropped; see `docs/TOOLKIT-PROOF-PLAN.md`. Extraction decides (`cargo tauten proofs extract`).
 
 
