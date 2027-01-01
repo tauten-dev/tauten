@@ -1,6 +1,7 @@
 # Options behind the decision brief
 
 An agent's analysis for the open questions B1 to B6 of the [decision brief](../decision-brief.md).
+**B1 and B2 were answered on 2027-01-01; [section 12](#12-after-the-owners-answer-2027-01-01) says what no longer applies.**
 Nobody signs this page. It is evidence and proposals; the owner's answers go into the brief, in the
 owner's words. Nothing here is accepted, scheduled or built.
 
@@ -238,3 +239,30 @@ Open, and not asked again here:
 - Any verb, command, crate or file format: those are RFCs, after the charter is signed.
 - What tauten takes in from the products. The [reach](../world-charter/reach.md) page sizes it; an
   RFC decides each piece.
+
+## 12. After the owner's answer (2027-01-01)
+
+The owner answered B1, in session: "I'm leaning towards rewrite, no need to waste time on fixing 2.0
+because we need to do actual development for various projects on 3.0". Then, asked "Is it a rewrite, built
+beside 2.x with the known holes as its entry exam?": "yes stop 2.0 and save the tokens and compute for 3.0".
+That is path (b), as 3.0. It settles B2: there is no major made from 2.x first.
+
+**No longer applies.** The text above is kept as it was written.
+
+| Section | What |
+|---|---|
+| 4 | The recommendation of path (c), and "What would change it". The points against (b) stand as risks of the path taken |
+| 5 | All of it: the two majors, the recommendation of (b) (3.0 as repairs, 4.0 as the foundation), and the decision on the next release that it starts from ([decisions](../OWNER-DECISIONS.md#settled)) |
+| 7 | "When Bedrock has shipped" as the moment to look again: work on 2.x has stopped. The brief's row B3 now says "after three checks" only. The question is open |
+| 9 | The rows for the Bedrock major, path (a) and path (c). The cost of path (b) to adopters is still not known |
+
+**Not answered:** B3, B4, B5, B6, and section 5 of the brief (what would cancel this).
+
+**Beside B3** (what stops the work, when to look again). The owner's words, 2027-01-01; not an answer to this row:
+
+> also don't treat this as a surgical procedure please like wait for 2 weeks to evaluate or blah blah, we need to go aggressive here, like if we have the world charter for 3.0, boundaries, what we need to do then we need to build it, not dance around it
+
+**Beside B4** (the four guards). The owner's words, 2027-01-01; not an answer to this row: the same words.
+
+The known faults of 2.x are listed as entry tests for 3.0 in
+[#403](https://github.com/tauten-dev/tauten/issues/403).

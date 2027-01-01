@@ -22,6 +22,7 @@ Status: **draft.** Quotations: in session, 2027-01-01; spelling tidied with the 
 
 - "I really don't want us to hand write the model"
 - "please don't turn 3.0 into another slop"
+- Fixing 2.x (B1: rewrite, as 3.0; so B2): "I'm leaning towards rewrite, no need to waste time on fixing 2.0 ..."; then "yes stop 2.0 and save the tokens and compute for 3.0" ([in full](OWNER-DECISIONS.md#settled))
 
 Not a constraint: "don't constrain yourself, lean doesn't need to stay, veil doesn't either, even rust (although this one is bigger, but you get the point)"
 
@@ -49,13 +50,14 @@ Not stated.
 
 | | Question | Options | Recommended, not decided | Against |
 |---|---|---|---|---|
-| B1 | Path? | (a) finish Bedrock. (b) rewrite. (c) a, then replace parts, against signed objectives | c | Scope grows one reasonable step at a time; so 0.x reached 45 rules. Steps 4-6 never ran |
-| B2 | Foundation inside next major (decided: Bedrock, #349)? | (a) inside, 3.0. (b) after: Bedrock 3.0, foundation 4.0 | b | Adopters move twice |
-| B3 | Stop or look again when? | cost; no use; failed candidate; better tool. Look after Bedrock and three checks | all | No numbers, dates |
+| B3 | Stop or look again when? | cost; no use; failed candidate; better tool. Look after three checks | all | No numbers, dates |
 | B4 | Four guards? | (a) conditions. (b) advice | a | Slower merges |
 | B5 | Checks live where? | Lean; Rust-first; both | none (#378) | — |
 | B6 | For whom? | (a) owner, agents. (b) also adopters, claim readers | b | No task names readers |
 
+B3, B4: the owner's words on pace, not an answer to either row: [quoted here](decision-brief/options.md#12-after-the-owners-answer-2027-01-01).
+
 Signed: no.
 
 ## Log
+2027-01-01 B1, B2 answered (owner, in session).
