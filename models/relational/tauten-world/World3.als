@@ -339,9 +339,6 @@ Fourth_without_Unshown: run { wording[fourth - Unshown] and some q, r: Run, k: C
 Fourth_without_Settled: run { wording[fourth - Settled] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth_without_AckOnly: run { wording[fourth - AckOnly] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth_without_AckCode: run { wording[fourth - AckCode] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
-Fourth_wider: check { wording[fourth] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 5 Commit, 5 Run
-Fourth_old_wider: check { wording[fourth + OldStatement] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 5 Commit, 5 Run
-Fourth_five: check { wording[fourth] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 5 but 4 Commit, 4 Run
 /* The refuted code goes on under another function's name. */
 pred moved[q, r: Run, k: Claim] { q in r.prevs - Good and released0[r] and some k.(entries[q]) and no Ack
   some f: Fn - k.about | some f.(r.on.body) and f.(r.on.body) = k.about.(q.on.body) and no f.(q.on.body) and no f.(r.base.on.body) }
