@@ -75,11 +75,10 @@ def test_splitter():
     expect("splitter", "multi-line clause span", by["fact@L8#15"]["lines"], [24, 28])
     expect("splitter", "context", by["fact@L8#18"]["context"], ["implies", "all"])
     expect("splitter", "commands", [(c["kind"], c["id"]) for c in m.cmds], [("check", "AlsoNot"), ("run", "run@L43")])
-    # every mutant keeps the line count, and the command-free body keeps every offset
-    body, inv = m.body0(), m.inventory()
-    expect("splitter", "body length", len(body), len(m.text))
+    # every mutant keeps the line count
+    inv = m.inventory()
     for c in m.clauses:
-        mut = inv.mutate(body, [(c["a"], c["b"], referee.TRUE)])
+        mut = inv.with_clause(c, referee.TRUE)
         expect("splitter", f"line count after deleting {c['id']}", mut.count("\n"), m.text.count("\n"))
     for bad in ("sig A { ", "fact { some A ) }", "sig A {}\ncheck Missing for 3"):
         try:
@@ -657,6 +656,12 @@ def case_mixed_static(code, rep):
         expect("mixed_static", f"flags of {name}", a["flags"], flags)
 
 
+def case_macro(code, rep):
+    """A mutant without the last use of a macro is no failed tree check."""
+    expect("macro", "exit code", code, 1)
+    expect("macro", "clauses", [(x["id"], x["status"]) for x in rep["clauses"]], [("F#1", "critical")])
+
+
 def case_nested_block(code, rep):
     a, c = core(rep, "AinE")
     expect("nested_block", "exit code", code, 0)
@@ -707,6 +712,7 @@ CASES = [
     ("either_gate", "either_gate.als", [], None, case_either_gate),
     ("late_flip", "late_flip.als", ["--skip-kill"], None, case_late_flip),  # no hints from the kill matrix
     ("mixed_static", "mixed_static.als", [], None, case_mixed_static),
+    ("macro", "macro.als", [], None, case_macro),
     ("nested_block", "nested_block.als", [], None, case_nested_block),
     ("does_not_compile", "does_not_compile.als", [], None, case_does_not_compile),
     ("timeout", "unused_pred.als", ["--timeout", "0", "--only-clause", "^$"], None, case_timeout),

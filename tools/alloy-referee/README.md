@@ -26,6 +26,8 @@ python3 reader.py read MODEL.als... [--pretty]
 python3 reader.py build [--docker] [--to DIR]
 python3 tests/test_reader.py [--java PATH] [--update]
 python3 tests/test_tree.py [--java PATH]
+python3 tests/test_treecheck.py [--java PATH]
+python3 tests/check_trees.py MODEL.als... [--out DIR] [--seeds N]
 python3 tests/compare_readers.py [LABEL=]MODEL.als... [--table FILE]
 ```
 
@@ -341,6 +343,23 @@ target    = { kind: "pred" | "fun" | "field" | "sig" | "var" | "macro" | "builti
 An empty `to` means that Alloy's tree does not say what the name is; the name is then also in
 `unresolved`. It happens where Alloy simplifies a formula while checking it (`Node <: next`
 becomes `next`). Treat such a name as unknown.
+
+### The tree check
+
+With the tree reader, every file that the referee writes for Alloy (a mutant, a core, the model
+without facts, the frozen copies and the appended commands) is read back by Alloy's parser before
+it is solved, and its tree is compared with what the referee meant. `treecheck.py` states the
+intention in nodes of the model's own tree: this clause is the constant `(no none)`, this paragraph
+is gone, this paragraph is a copy in which these names refer to the copies, this command has the
+parsed scope of that one. Everything else must be as it was, and every name must refer to the same
+declaration. A difference is an error of the tool, not of the model: exit 2, with the file and the
+first difference, and nothing is solved.
+
+`tests/test_treecheck.py` plants faults that Alloy accepts (an edit one token off, an edit in a
+comment, a frozen copy that reaches the original, a scope that lost a word) and expects each to be
+caught. `tests/check_trees.py MODEL.als...` runs the check on every file generated for a model, with
+the solver replaced, and prints the time it takes: 10 ms a file for a toy model, 25 to 50 ms for a
+model of 100 to 400 clauses.
 
 ## Exit codes
 
