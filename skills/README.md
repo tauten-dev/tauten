@@ -1,10 +1,11 @@
 # Skills
 
-Two agent skills for starting or redesigning a project. These are the canonical copies.
+Agent skills for starting or redesigning a project. These are the canonical copies.
 
 | Skill | Use it to |
 | --- | --- |
-| [world-first-modeling](world-first-modeling/SKILL.md) | describe a project's world, its adversaries and its laws before designing features |
+| [project-flow](project-flow/SKILL.md) | find the step a piece of work is at; write the decision brief |
+| [world-charter](world-charter/SKILL.md) | take the inventory and write the charter the owner signs |
 | [algebraic-architecture](algebraic-architecture/SKILL.md) | lay out a Rust workspace in rings and give each verification tool one boundary |
 
 **Interim:** the superseded parts are removed; the skills are being rebuilt around
@@ -22,7 +23,7 @@ For example, from the root of a project, with `TAUTEN_HOME` set to a tauten chec
 
 ```sh
 mkdir -p .claude/skills
-ln -s "$TAUTEN_HOME/skills/world-first-modeling" .claude/skills/
+ln -s "$TAUTEN_HOME/skills/project-flow" .claude/skills/
 ```
 
 A symlink follows the checkout; a copy has to be refreshed by hand. Use a copy for anything

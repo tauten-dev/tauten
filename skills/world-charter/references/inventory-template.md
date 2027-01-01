@@ -19,7 +19,7 @@ The kinds of thing the tool reads, writes or reasons about.
 
 "In" is `both`, `code only` or `prose only`. Prompts: where does state outlive one run? What has
 an identity that can be reused (a pid, a path, a revision)? What is named in the prose and has
-no type?
+no type? Which boundary (process, file descriptor, trust, lifetime) decides who can see it?
 
 ## B. Outside actors
 
@@ -30,7 +30,7 @@ Who or what changes an entity without going through the tool.
 
 Prompts: the user by hand; another program of the same user; a second copy of the tool; a kill
 or power loss between two steps; the network; a hostile input; the clock; a full disk; an
-upgrade while something is running.
+upgrade while something is running; a reused pid; escape sequences printed to the terminal.
 
 ## C. Verbs
 
@@ -72,6 +72,7 @@ user into the tool's own state directory.
 ## F. Converging verbs
 
 Verbs meant to bring the world to a target and leave it there, and verbs that claim an undo.
+Prompt: a hook or trigger that does something one-way inside an operation that promises an undo.
 
 | id | Verb | Claims (repeat is a no-op; output depends only on ...; undo is exact) | Where claimed | Mark |
 |---|---|---|---|---|
