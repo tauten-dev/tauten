@@ -1,7 +1,12 @@
 # label	status	source	statement	note
-S	refuted	lean:Bootstrap.s_false_on_adopters	31ce7f8879f2e96d	11.3: what agreement of stages gives. Finding F9.
-S.one-source	proved	lean:Bootstrap.s_one_source	c28c7cf625686d36	11.3: S for one source on which the old tool is right.
-S.repaired	proved	lean:Bootstrap.s_repaired	1b5330c0b43300ed	11.3: S, if the old tool is right about the candidate and about each adopter.
-B3-not-blind	refuted	lean:Bootstrap.blind_tool_agrees	8ff4c785376fb9fc	11.3 and 11.4: B3 shows that the new tool is not blind. Weaker than the sentence near it: finding F9.
-agreement-keeps-errors	proved	lean:Bootstrap.agreement_keeps_errors	510923b76afcfbde	11.3: if the old tool is wrong about a claim, a new tool that agrees with it is wrong too.
-B3-not-blind.repaired	proved	lean:Bootstrap.s_over_union	93e8e0dba0d90ce8	11.3: agreement over the union of claims rejects 1 wrong tool: one that knows no claim.
+tool	defined	lean:Bootstrap.Tool; lean:Bootstrap.Correct; lean:Bootstrap.AgreeBut	db20703ccb624075	11.3: what a version of tauten answers, when it is right, and when two versions agree.
+S	proved	lean:Bootstrap.s_repaired	7f6a6a3e79ce0cb9	11.3: for each source and each claim, where the old version is right and the two agree, the new one is right.
+S.union	proved	lean:Bootstrap.s_over_union	93e8e0dba0d90ce8	11.3: agreement on the claims of both keeps every claim that the old version knew. So it rejects a version that knows none.
+S.one-sided	proved	lean:Bootstrap.one_sided_is_listed	aaf3c2857b43c85b	11.3: a claim that only one version knows has to be listed.
+S.listed	proved	lean:Bootstrap.listed_gives_nothing	d95343f310bbeb3b	11.3: about a listed difference nothing follows.
+agreement-keeps-errors	proved	lean:Bootstrap.agreement_keeps_errors	510923b76afcfbde	11.3: if the old version is wrong about a claim, a new one that agrees with it is wrong too.
+stage-zero	open	-	-	11.3: the three functions that decide are shown equal to their definitions without any version of tauten. Settled in milestone 1, by the translation of each Rust function and the proof that it equals the definition on pages 2, 6 and 7.
+tree-unchanged	open	-	-	11.1: a run that ends with status 0 after a check judged one tree: the hash at its start is the hash at its end. Settled by the skeleton of the tool, with a tree that is edited during the run.
+S.old	refuted	lean:Bootstrap.s_false_on_adopters	31ce7f8879f2e96d	As first written, 11.3: what agreement of stages gives. Finding F9.
+S.one-source.old	proved	lean:Bootstrap.s_one_source	c28c7cf625686d36	As first written, 11.3: the step of the argument that held, for one source on which the old tool is right.
+B3-not-blind.old	refuted	lean:Bootstrap.blind_tool_agrees	8ff4c785376fb9fc	As first written, 11.3 and 11.4: B3 shows that the new tool is not blind. Finding F9.

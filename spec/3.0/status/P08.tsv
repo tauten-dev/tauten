@@ -1,6 +1,19 @@
 # label	status	source	statement	note
-generated-from-rust	refuted	lean:Derive.copies_generate_each_other	f559a50a1725a46b	8.1: a generated file comes from the Rust. Weaker than the sentence near it: finding F16.
-generated-from-rust.repaired	proved	lean:Derive.generated_in_order	7d063739a5e379d5	8.1: the same, if a generator reads only the Rust and files generated earlier.
-D	proved	lean:Derive.d	b32924abadd8f403	8.1: a tie detects its parting. It is the definition.
-tied-to-rust	refuted	lean:Derive.tie_to_itself	06fa8af1f88de003	8.1: a tied file is tied to the Rust. Weaker than the sentence near it: finding F16.
-tied-to-rust.repaired	proved	lean:Derive.two_sided_tie	45c4ab3251fd5b1d	8.1: the same, if the tie has a parting on each side.
+generated	proved	lean:Derive.generated_in_order	7d063739a5e379d5	8.2: if each generator reads only the Rust and the files generated before it, every generated file is a function of the Rust.
+tie	defined	lean:Derive.Check; lean:Derive.tie	2aa3d5f0176367c5	8.3: the form of a tie: what the Rust says, what the file says, and whether they are equal.
+tie.observed	defined	lean:Derive.Observed	1784336818a7d2fd	8.3: what a tie is seen to do in every run.
+tie.exact	proved	lean:Derive.tie_exact	5172e3aaf74325cc	8.3: a tie of this form passes exactly when the two say the same.
+tie.both-sides	proved	lean:Derive.coordinated_tie	ae464b78b5c6418b	8.3: a check that is seen to do all four is none that looks at each side by itself.
+tie.readers	proved	lean:Derive.parting_shows_reader	579953a74943547b	8.3: a parting that is seen shows that the reader of that side is not deaf to it.
+tie.one-parting-each	proved	lean:Derive.two_sided_tie	45c4ab3251fd5b1d	8.3: with a parting of the Rust that is seen, the check depends on the Rust.
+tie.wrong-reader	proved	lean:Derive.wrong_reader_observed	5a1cb71033af287f	8.7: what no observation shows. A check with a wrong reader is seen to do all four.
+tie.strength	defined	lean:Derive.strength	d06eb414ee453d65	8.3: how many of the partings on the list a check sees.
+statement-apart	proved	lean:Derive.statement_from_the_function	26e584dfb86504fe	8.4: why a statement is kept that was not made from the function. One that was made from it is met by every function.
+tie.conversion	open	-	-	8.4: what turns the data of the program into the two arguments of a check, or into the input of a definition in Lean, is part of what is tied. Settled by a test from the files to the result, in the skeleton of the tool.
+extraction-bound	open	-	-	8.4: the definition that Lean is given comes from the configuration that is shipped. Settled when the translation is run with the features, target and options of the shipped unit, and the record names them.
+partings-on-a-list	open	-	-	8.3: the partings come from a fixed list of operators and not from the author of the tie. Settled by the list, and a planted check that sees only the parting of its author.
+generated.old	refuted	lean:Derive.copies_generate_each_other	f559a50a1725a46b	As first written, 8.1: a generated file comes from the Rust. Finding F16.
+tied.old	refuted	lean:Derive.tie_to_itself	06fa8af1f88de003	As first written, 8.1: a tied file is tied to the Rust. Finding F16.
+D.old	proved	lean:Derive.d	b32924abadd8f403	As first written, 8.1: a tie detects its parting. It was the definition.
+tied.by-partings	refuted	lean:Derive.saved_copies	b39bc67e2ce6c89f	8.3, an earlier form: a check that sees a parting of each side compares the two.
+parting-by-the-author	refuted	lean:Derive.chosen_parting	85c6af7c893ea860	8.3, an earlier form: the author of a tie names its parting.

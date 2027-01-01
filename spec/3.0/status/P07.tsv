@@ -1,13 +1,36 @@
 # label	status	source	statement	note
-count-zero	proved	lean:Ratchet.count_zero_iff	5f1614934fb34019	7.2: the count is 0 exactly when every mark is same or tighter.
-marks-order	refuted	lean:Ratchet.changed_reason_is_tighter; lean:Ratchet.lowering_reads_as_tighter	a4a7495f86d0d87c	7.2: the four marks order the changes. Weaker than the sentence near it: tighter and looser can both apply, finding F23.
-marks-order.repaired	proved	lean:Ratchet.markR_spec; lean:Ratchet.markSpec_unique	3446394e35905757	7.2: exclusive marks, with a rule for an absent entry, have one solution.
-worked-example-count	refuted	lean:Ratchet.worked_example_counts_three	059f92d16aae4296	7.5: the worked example has count 2. Finding F23.
-worked-example-count.repaired	proved	lean:Ratchet.changed_content_is_counted	22902182bcc8a056	7.5: a changed relaxation, promise or pin is counted, each once.
-R1	refuted	lean:Ratchet.assumption_body_weakened; lean:Ratchet.catalog_entry_emptied; lean:Ratchet.helper_drift; lean:Ratchet.generator_lobotomy; lean:Ratchet.assumptions_change_at_zero; lean:Ratchet.shown_strength_falls_at_zero	c0ce0723e430c3e4	7.3: with a count of 0, every promise of the base is kept at least as strongly. Finding F8.
-R1.part	proved	lean:Ratchet.r1_what_holds	47e4961f68bf1e7b	7.3: the part of R1 that holds as written: every entry of the base is there unchanged.
-R1.repaired	proved	lean:Ratchet.r1_repaired; lean:Ratchet.r1_repaired_fixed	6d54709d155a29e4	7.3: with a count of 0 and a green candidate, every promise of the base is met at the minimum of the base.
-R2	proved	lean:Ratchet.r2_transitive	f6f6bf7e01f4ed42	7.2: a count of 0 is transitive. A key must name its kind of entry.
-R2.strength	refuted	lean:Ratchet.shown_strength_falls_at_zero	43122b9093c0a557	7.3, R2: no promise's strength falls. Finding F8.
-base-tool-compares	refuted	lean:Ratchet.base_tool_may_not_read	37d89804f7d6893b	7.4: the tool of the base computes the comparison. Weaker than the sentence near it: it may be unable to read the candidate.
-count.wrong	proved	lean:Ratchet.wrong_comparers_rejected	11bccc657a6ddeb1	7.2: the count rejects 12 wrong comparers: none; every key; looser only; incomparable only; removed entries unseen; new entries unseen; reversed; absent is same; changed is tighter; capped at one; presence only; difference of sizes.
+entry	defined	lean:Ratchet.Kind; lean:Ratchet.Key; lean:Ratchet.Entry	ef54a328d585215e	7.2: the kinds of entry, and the value of each.
+promise	defined	lean:Ratchet.Promise	5f9c2433e11d6436	7.2: what is owed for one claim.
+shown	defined	lean:Ratchet.Apart; lean:Ratchet.Shown	0736660dc514082d	7.2: what was shown for one claim when the commit was qualified.
+tight	defined	lean:Ratchet.Entry.relaxes; lean:Ratchet.AtLeast; lean:Ratchet.Tight	64cb3985b6847787	7.3: when an entry of the candidate is at least as tight as the one of the base, absent entries included.
+tight.partial	proved	lean:Ratchet.tight_refl; lean:Ratchet.atLeast_trans; lean:Ratchet.tight_antisymm	98f0fefde36d068c	7.3: this order is partial. Two entries that are each at least as tight as the other say the same.
+mark	defined	lean:Ratchet.Mark; lean:Ratchet.mark	f82d1abf6d884636	7.3: the four marks.
+mark.exact	proved	lean:Ratchet.mark_spec; lean:Ratchet.markSpec_unique	61fd9d7b60e4d743	7.3: the four cases exclude one another and leave nothing out, and one function gives them.
+mark.absent	proved	lean:Ratchet.delta_total	9d3888859fe25bd0	7.3: every absence has a mark, for an entry of any kind.
+count	defined	lean:Ratchet.CountSpec	e09b2a10c085f524	7.3: what the count has to be: the number of keys marked looser or incomparable.
+count.exact	proved	lean:Ratchet.count_spec; lean:Ratchet.countSpec_unique	35aabd9770e0949a	7.3: the function that walks the keys of both manifests is the count, and no other function is.
+count-zero	proved	lean:Ratchet.counted_zero_iff	8f61f0fbe1025985	7.3: the count is 0 exactly when every entry is at least as tight.
+no-base	proved	lean:Ratchet.empty_base	d5295aa54c3e8239	7.3: without a base the count is the number of relaxations, budgets among them.
+count.wrong	proved	lean:Ratchet.wrong_comparers_rejected	d1bc204f597acf9c	7.3: the count rejects 16 wrong comparers: none; every key; looser only; incomparable only; removed entries unseen; new entries unseen; reversed; absent is same; changed is tighter; capped at one; presence only; difference of sizes; every change is incomparable; what was shown is ignored; what was shown is compared by number; the rest is ignored.
+worked-example-count	proved	lean:Ratchet.worked_example_counts_two	43d9ded85e2c35fb	7.1: the worked example has these marks, and count 2.
+content-counts	proved	lean:Ratchet.changed_content_is_counted	f1081988da161fd4	7.2: a change of a statement or what it refers to, of a type, of a generator or of the content of a relaxation is counted once.
+below-default	proved	lean:Ratchet.below_default_counts	0510781f5943cc39	7.2: a minimum below the default of its kind is counted, for a new claim as for an old one.
+shown.whole	proved	lean:Ratchet.shown_of; lean:Ratchet.both_records_kept	273a04a4d69a4c6a	7.2: the entry for what was shown loses nothing: each record has one in the entry that is at least as strong, and of two that are not comparable both are kept.
+R1a	proved	lean:Ratchet.r1a	afb80bc5e5804e28	7.4: with a count of 0 and a green candidate, every promise of the base is kept and satisfied at the minimum of the base.
+R1a.policy	proved	lean:Ratchet.r1a_policy	d8565e7436a5647d	7.4: and no part of the policy is looser.
+R1b	proved	lean:Ratchet.r1b_shown	8195dec8da695f88	7.4: with a count of 0 over all entries, nothing that was shown got weaker.
+R2	proved	lean:Ratchet.r2	b9cefe5110de4ae7	7.4: a count of 0 passes along a line of commits, where each key names the kind of its entry.
+rest	proved	lean:Ratchet.rest_counts	9e582f12d8bc5d63	7.5: a change in anything that has no kind of its own is counted, if the hash tells the two texts apart (T11).
+pin-change	proved	lean:Ratchet.pin_change_alone	55691b660debd7a6	7.6: across a change of a pin, a number is given only if both versions can read the candidate and agree on all but pins. The change is in it. If one cannot read the candidate there is no number.
+draws-kept	proved	lean:Ratchet.same_draws_kept	456bb9e2d7e53418	7.7: with draws that do not depend on the body of the function, as many draws or more are at least as tight.
+manifest-from-tree	open	-	-	7.8: the entries are what the tree says. The hash of a cone stays the same when something outside it is edited, when the version of the package rises and when items are put in another order. Settled by a run of the skeleton of the tool over such pairs of commits.
+points-keep-their-names	open	-	-	7.7: the points of a record have names that do not depend on the body of the function. Settled by two manifests, before and after an ordinary change of a body, with a count of 0. The seed of 12.5 depends on the body today.
+marks-order.old	refuted	lean:Ratchet.changed_reason_is_tighter; lean:Ratchet.lowering_reads_as_tighter	a4a7495f86d0d87c	As first written, 7.2: the four marks order the changes. Tighter and looser could both apply. Finding F23.
+worked-example-count.old	refuted	lean:Ratchet.worked_example_counts_three	059f92d16aae4296	As first written, 7.5: the worked example has count 2. Finding F23.
+R1.old	refuted	lean:Ratchet.assumption_body_weakened; lean:Ratchet.catalog_entry_emptied; lean:Ratchet.helper_drift; lean:Ratchet.generator_lobotomy; lean:Ratchet.assumptions_change_at_zero; lean:Ratchet.shown_strength_falls_at_zero	c0ce0723e430c3e4	As first written, 7.3: with a count of 0, every promise of the base is kept at least as strongly. Finding F8.
+R1.part.old	proved	lean:Ratchet.r1_what_holds	47e4961f68bf1e7b	As first written, 7.3: the part of R1 that held: every entry of the base is there unchanged, or at least as high.
+R2.old	refuted	lean:Ratchet.shown_strength_falls_at_zero	43122b9093c0a557	As first written, 7.3: along commits with a count of 0 no promise's strength falls. Finding F8.
+base-tool-compares.old	refuted	lean:Ratchet.base_tool_may_not_read	37d89804f7d6893b	As first written, 7.4: the tool of the base computes the comparison. It may be unable to read the candidate.
+shown-projected	refuted	lean:Ratchet.assumption_hidden	ddacbd079778a86a	7.2, an earlier form: the entry for what was shown has the coverage and the base.
+new-is-tighter	refuted	lean:Ratchet.new_claim_below_default	27d1b1cf3d82d27c	7.2, an earlier form: a new claim needs no second entry, whatever its minimum.
+draws-from-the-input	refuted	lean:Ratchet.seed_from_the_body	39a9c33126c16251	7.7, an earlier form: the seed of a sampler may be made from the whole input, the body of the function included, and what was shown still compares from commit to commit.

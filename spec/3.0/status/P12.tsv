@@ -26,6 +26,6 @@ Q0.budget-as-error	refuted	lean:Judge.Tiers.q0_budget_as_error	de0baa28c7a2f9a5	
 Q1.jobs	refuted	lean:Judge.Tiers.q1_jobs_not_repeated	0b1602936fc87d62	12.3, an earlier form: Q1 where a later tier need not repeat the jobs of an earlier one.
 key-without-parts	refuted	lean:Judge.Key.parts_forgotten; lean:Judge.Key.artifact_forgotten	c0df1b8a1dd45c47	12.5, an earlier form: the key holds the table and the settings, and not which definition plays which part, nor the artifact and the runs.
 Q1.old	refuted	lean:Cache.q1_false_as_written	ef9e0e156744bb86	As first written, 12.1: tiers are nested. Finding F15.
-later-green-earlier-green.old	refuted	lean:Cache.tiers_with_their_own_records	5a2d3322b5be2e1c	As first written, 12.1: green at a later tier means green at an earlier one. Weaker than the sentence near it: each tier has its own valid records and errors.
+later-green-earlier-green.old	refuted	lean:Cache.tiers_with_their_own_records	9e2a4bf459e08141	As first written, 12.1: green at a later tier means green at an earlier one. Weaker than the sentence near it: each tier has its own valid records and errors.
 default-tiers.old	refuted	lean:Cache.default_tiers_not_nested	f371536e83052827	As first written, 12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2.
 Q2.old	refuted	lean:Cache.q2_type_predicate; lean:Cache.q2_generator_and_seed; lean:Cache.q2_closure_forgets_whose_body	13e48eea5db1d839	As first written, 12.3: reuse by key is sound. Finding F4.

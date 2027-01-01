@@ -1,3 +1,2 @@
 08-derive-and-compare:1          toml: parses
-08-derive-and-compare:2          as printed: compiles
-08-derive-and-compare:3          toml: parses
+08-derive-and-compare:2          toml: parses
