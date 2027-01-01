@@ -32,7 +32,10 @@ abstract sig Tier {} one sig TierC, TierD extends Tier {}
 sig Line {}                                              // a series of releases, each after the one before
 sig Run {
   on: one Commit, tier: one Tier, line: one Line,
-  start, end: one Time,
+  start: one Time,
+  end: lone Time,                                        // a run that is killed with its server has none
+  saw: Claim -> lone Time,                               // when the counterexamples to a claim were admitted
+  chk: lone Time,                                        // when the server looked whether it may become a release
   pub: lone Time,                                        // when it became a release
   bases: set Run,                                        // the releases that the count is against, each of them
   records: Claim -> Task -> Ev,                          // what was delivered and admitted
@@ -46,14 +49,23 @@ sig Ack { read: one Run, at: one Time, by: one Actor }   // somebody says that t
 
 fun prior[t: Time]: set Time { time/prevs[t] }
 fact Events {
-  all r: Run | r.start in prior[r.end] and (some r.pub implies r.end in prior[r.pub])
-  all a: Ack | a.read.end in prior[a.at]
+  all r: Run {
+    some r.end implies r.start in prior[r.end]
+    some r.pub iff some r.chk
+    some r.pub implies some r.end and r.end in prior[r.chk] and r.chk in prior[r.pub] + r.pub
+    all k: Claim | some k.(r.saw) iff some k.(r.refuted)
+    all t: Claim.(r.saw) | r.start in prior[t] and (some r.end implies t in prior[r.end]) and no pub.t + start.t
+  }
+  all a: Ack | some a.read.end and a.read.end in prior[a.at]
   // one thing at a time; two runs may overlap
   all t: Time | lone start.t + end.t + pub.t + at.t and no start.t & end.t and no start.t & pub.t and no end.t & pub.t
 }
 
 /* ---- what the server has at a moment ---- */
-fun stored[t: Time]: set Run { end.(prior[t]) }         // the runs whose entries are in the ledger
+/* the entries in the ledger: not met, when the run has ended; refuted, then or when the record was admitted */
+fun stored[t: Time]: Run -> Claim { { q: Run, k: Claim |
+  (k in q.missed and some q.end & prior[t])
+  or (some k.(q.refuted) and (some q.end & prior[t] or (AtAdmission in Rules.on and some k.(q.saw) & prior[t]))) } }
 fun released[t: Time]: set Run { pub.(prior[t]) }
 fun owed[c: Commit]: Claim -> Min { { k: Claim, m: Min | m = k.(c.promise).min } }
 fun planned[c: Commit]: Claim -> Task { { k: Claim, x: Task | x in k.(c.tasks) and k.(c.promise).min in Need } }
@@ -61,7 +73,7 @@ fun planned[c: Commit]: Claim -> Task { { k: Claim, x: Task | x in k.(c.tasks) a
 fun refuted: Run -> Claim -> Point { { q: Run, k: Claim, w: Point |
   k -> w in refutations[owed[q.on], q.records] or (some k.(q.on.promise) and w -> Fails in k.(q.again)) } }
 fun replays[r: Run]: Claim -> Point { { k: Claim, w: Point | some k.(r.on.promise) and w in k.(r.on.accepts)
-  and some q: stored[r.start] | k -> w in q.refuted and binds[q, k, r.on, r.start] } }
+  and some q: Run | q -> k in stored[r.start] and k -> w in q.refuted and binds[q, k, r.on, r.start] } }
 /* not met for another reason: its minimum, a job, or a replay that gave no conclusion */
 fun missed: Run -> Claim { { q: Run, k: Claim | no k.(q.refuted) and (k in unmet[owed[q.on], planned[q.on], q.records]
   or some w: k.(q.asked) | no w.(k.(q.again))) } }
@@ -83,7 +95,7 @@ pred lists[q: Run, k: Claim, c: Commit, t: Time] {
 }
 fact TheBook { all r: Run {
   r.(Book.asks) = replays[r]
-  r.(Book.lists) = { q: stored[r.start], k: Claim | lists[q, k, r.on, r.start] }
+  r.(Book.lists) = { q: Run, k: Claim | q -> k in stored[r.start] and lists[q, k, r.on, r.start] }
 } }
 
 /* ---- the runs ---- */
@@ -125,6 +137,8 @@ one sig FreshBook,      // no entry that binds the candidate was added since the
   LatestBehind,         // another reading: the latest release that the candidate has behind it
   FirstHasBase,         // the first release of a line is compared with the latest release of all
   Heads,                // it is also compared with each release behind it that no other release behind it has behind it
+  AtAdmission,          // a counterexample is in the ledger when its record is admitted, and not when the run ends
+  OneStep,              // the check and the publication are one step: nothing is admitted between them
   OwnersAck             // only the owner can acknowledge
   extends Rule4 {}
 one sig Rules { on: set Rule4 }
@@ -137,15 +151,16 @@ fun baseAt[r: Run, t: Time]: set Run {
   (LatestBehind in Rules.on => latestBehind[r, t]
     else ((no latestInLine[r, t] and FirstHasBase in Rules.on) => latestOfAll[r, t] else latestInLine[r, t]))
   + (Heads in Rules.on => heads[r, t] else none) }
-fun added[r: Run, t: Time]: Run -> Claim { { q: stored[t] - stored[r.start], k: (q.refuted).Point + q.missed | binds[q, k, r.on, t] } }
+fun added[r: Run, t: Time]: Run -> Claim { { q: Run, k: Claim | q -> k in stored[t] - stored[r.start] and binds[q, k, r.on, t] } }
 fact Bases { all r: Run | r.bases = baseAt[r, r.start] }
 fact Publications { all r: Run | some r.pub implies {
   r in Good and r.tier = TierD
-  quiet[r] or some acksOf[r, r.pub]
-  FreshBook in Rules.on implies no added[r, r.pub]
-  FreshList in Rules.on implies no q: Run, k: q.(added[r, r.pub]) |
-    lists[q, k, r.on, r.pub] or (some k.(r.on.promise) and some witnesses[q, k] & k.(r.on.accepts))
-  some (LatestInLine + LatestBehind) & Rules.on implies r.bases = baseAt[r, r.pub]
+  OneStep in Rules.on implies r.chk = r.pub
+  quiet[r] or some acksOf[r, r.chk]
+  FreshBook in Rules.on implies no added[r, r.chk]
+  FreshList in Rules.on implies no q: Run, k: q.(added[r, r.chk]) |
+    lists[q, k, r.on, r.chk] or (some k.(r.on.promise) and some witnesses[q, k] & k.(r.on.accepts))
+  some (LatestInLine + LatestBehind) & Rules.on implies r.bases = baseAt[r, r.chk]
 } }
 fact Acks { OwnersAck in Rules.on implies Ack.by in Owner }
 
@@ -155,10 +170,10 @@ pred wasRead[q: Run, k: Claim, r: Run] { some a: Ack | a.by = Owner and a.at in 
   and k.(a.read.on.body) = k.(q.on.body) }
 pred silent[r: Run] { some r.pub and no r.against and no r.(Book.lists) }
 /* A. Code that was refuted before the release, by any run that had ended, is released in silence. */
-pred refutedReleased[q, r: Run, k: Claim] { silent[r] and q.end in prior[r.pub] and some k.(q.refuted)
+pred refutedReleased[q, r: Run, k: Claim] { silent[r] and k.(q.saw) in prior[r.pub] and some k.(q.refuted)
   some k.(q.on.body) and k.(r.on.body) = k.(q.on.body) and not wasRead[q, k, r] }
 /* B. An obligation that was not seen met is dropped in silence. */
-pred missedDropped[q, r: Run, k: Claim] { silent[r] and q.end in prior[r.pub] and k in q.missed
+pred missedDropped[q, r: Run, k: Claim] { silent[r] and some q.end & prior[r.pub] and k in q.missed
   not (some k.(r.on.promise) and minLe[k.(q.on.promise).min, k.(r.on.promise).min] and k.(r.on.promise).meaning = k.(q.on.promise).meaning
     and k.(q.on.tasks) in k.(r.on.tasks))
   not some a: Ack | a.by = Owner and a.at in prior[r.pub] and q -> k in a.read.(Book.lists) }
@@ -177,23 +192,23 @@ pred lostFromBehind[p, r: Run, k: Claim] { some r.pub and p.pub in prior[r.pub] 
   no o: Run | o.pub in prior[r.pub] and o.on in r.on.*parents and (p.on in o.on.^parents or (p.on = o.on and p.pub in prior[o.pub]))
   some k.(p.on.promise) and no k.(r.on.promise) and KPromise -> k not in r.against }
 /* A and B again for a release that is not silent: its list, which the owner read, has to have this entry. */
-pred refutedUnlisted[q, r: Run, k: Claim] { some r.pub and q.end in prior[r.pub] and some k.(q.refuted)
+pred refutedUnlisted[q, r: Run, k: Claim] { some r.pub and k.(q.saw) in prior[r.pub] and some k.(q.refuted)
   some k.(q.on.body) and k.(r.on.body) = k.(q.on.body) and not wasRead[q, k, r] and q -> k not in r.(Book.lists) }
-pred missedUnlisted[q, r: Run, k: Claim] { some r.pub and q.end in prior[r.pub] and k in q.missed and no k.(r.on.promise)
+pred missedUnlisted[q, r: Run, k: Claim] { some r.pub and some q.end & prior[r.pub] and k in q.missed and no k.(r.on.promise)
   not some a: Ack | a.by = Owner and a.at in prior[r.pub] and q -> k in a.read.(Book.lists) }
 
 pred rules[x: set Rule4] { Rules.on = x }
-fun chosen: set Rule4 { FreshBook + LatestInLine + FirstHasBase + OwnersAck }
+fun chosen: set Rule4 { FreshBook + LatestInLine + FirstHasBase + AtAdmission + OneStep + OwnersAck }
 
 // ---- it is not empty
 Two_releases: run { rules[chosen] and some disj p, r: Run | some p.pub and r.bases = p and some r.pub and quiet[r] and some r.records and some r.asked } for 3 but 4 Min, 8 Time, 2 Level
 Requalified: run { rules[chosen] and some disj r, s: Run | r.on = s.on and r in Good and some r.added[Time] and no r.pub and some s.pub and r.end in prior[s.start] } for 3 but 4 Min, 8 Time, 2 Level
 
 // ---- the design as it is: what goes wrong without a rule of publication
-Plain_refuted: run { rules[OwnersAck] and some q, r: Run, k: Claim | refutedReleased[q, r, k] } for 3 but 4 Min, 7 Time, 2 Level
-Plain_missed: run { rules[OwnersAck] and some q, r: Run, k: Claim | missedDropped[q, r, k] } for 3 but 4 Min, 7 Time, 2 Level
-Plain_lost: run { rules[OwnersAck] and some p, r: Run, k: Claim | lostSinceLast[p, r, k] } for 3 but 4 Min, 8 Time, 2 Level
-Plain_new_line: run { rules[OwnersAck] and some p, r: Run, k: Claim | lostInNewLine[p, r, k] } for 3 but 4 Min, 7 Time, 2 Level
+Plain_refuted: run { rules[OwnersAck + OneStep] and some q, r: Run, k: Claim | refutedReleased[q, r, k] } for 3 but 4 Min, 7 Time, 2 Level
+Plain_missed: run { rules[OwnersAck + OneStep] and some q, r: Run, k: Claim | missedDropped[q, r, k] } for 3 but 4 Min, 7 Time, 2 Level
+Plain_lost: run { rules[OwnersAck + OneStep] and some p, r: Run, k: Claim | lostSinceLast[p, r, k] } for 3 but 4 Min, 8 Time, 2 Level
+Plain_new_line: run { rules[OwnersAck + OneStep] and some p, r: Run, k: Claim | lostInNewLine[p, r, k] } for 3 but 4 Min, 7 Time, 2 Level
 
 // ---- with the rules
 Chosen_refuted: check { rules[chosen] implies no q, r: Run, k: Claim | refutedReleased[q, r, k] } for 3 but 4 Min, 8 Time, 2 Level
@@ -212,9 +227,16 @@ Narrow_refuted: check { rules[chosen - FreshBook + FreshList] implies no q, r: R
 Narrow_missed: check { rules[chosen - FreshBook + FreshList] implies no q, r: Run, k: Claim | missedDropped[q, r, k] } for 3 but 4 Min, 8 Time, 2 Level
 /* What the wide one costs: a red that has nothing to do with the candidate stops its publication. */
 Wide_blocks: run { rules[chosen - FreshBook + FreshList] and some r: Run | some r.pub and quiet[r] and some r.added[r.pub] } for 3 but 4 Min, 8 Time, 2 Level
-/* A run that has found a counterexample and has not ended has no entry yet. */
-In_flight: run { rules[chosen] and some q, r: Run, k: Claim | silent[r] and q.start in prior[r.pub] and r.pub in prior[q.end] and some k.(q.refuted)
-  and some k.(q.on.body) and k.(r.on.body) = k.(q.on.body) } for 3 but 4 Min, 8 Time, 2 Level
+/* The entry is written at the end of the run only: a run that has found a counterexample and goes on has none. */
+In_flight: run { rules[small - AtAdmission] and some q, r: Run, k: Claim | refutedReleased[q, r, k] } for 3 but 4 Min, 8 Time, 2 Level
+/* The record is admitted after the server has looked, and before the release is there. */
+Two_steps: run { rules[small - OneStep] and some q, r: Run, k: Claim | refutedReleased[q, r, k] and some q.end and r.chk in prior[k.(q.saw)] } for 3 but 4 Min, 9 Time, 2 Level
+/* What stays: a run that is stopped, or goes on, before any record: its code breaks the law and nothing says so. */
+No_record: run { rules[small] and some q, r: Run, k: Claim | silent[r] and q.start in prior[r.pub] and no q.end and no q.records and some k.(q.on.promise)
+  and no k.(r.on.promise) and some k.(q.on.body) and k.(r.on.body) = k.(q.on.body) } for 3 but 4 Min, 9 Time, 2 Level
+/* If such a run is ended by the server, its obligation has an entry. */
+No_record_ended: check { rules[small] implies no q, r: Run, k: Claim | silent[r] and some q.end & prior[r.pub] and no q.records and no q.again
+  and k.(q.on.promise).min in Need and some k.(q.on.tasks) and no k.(r.on.promise) and no Ack } for 3 but 4 Min, 9 Time, 2 Level
 
 // ---- round it
 Chosen_unlisted: check { rules[chosen] implies no q, r: Run, k: Claim | refutedUnlisted[q, r, k] or (missedUnlisted[q, r, k] and q -> k not in r.(Book.lists)) } for 3 but 4 Min, 9 Time, 2 Level
@@ -228,7 +250,7 @@ Heads_useful: run { rules[chosen + Heads] and some r: Run | some r.pub and quiet
 Wide_refuted: check { rules[chosen + Heads] implies no q, r: Run, k: Claim | refutedReleased[q, r, k] or missedDropped[q, r, k] } for 3 but 4 Min, 4 Run, 4 Commit, 10 Time, 2 Level
 Wide_lost: check { rules[chosen + Heads] implies no p, r: Run, k: Claim | lostSinceLast[p, r, k] or lostInNewLine[p, r, k] or lostFromBehind[p, r, k] } for 3 but 4 Min, 4 Run, 4 Commit, 11 Time, 2 Level
 /* The smallest set that I found nothing against: the narrow freshness with the releases behind. */
-fun small: set Rule4 { FreshList + LatestInLine + FirstHasBase + Heads + OwnersAck }
+fun small: set Rule4 { FreshList + LatestInLine + FirstHasBase + Heads + AtAdmission + OneStep + OwnersAck }
 Small_refuted: check { rules[small] implies no q, r: Run, k: Claim | refutedUnlisted[q, r, k] or refutedReleased[q, r, k] } for 3 but 4 Min, 9 Time, 2 Level
 Small_missed: check { rules[small] implies no q, r: Run, k: Claim | missedDropped[q, r, k] or (missedUnlisted[q, r, k] and q -> k not in r.(Book.lists)) } for 3 but 4 Min, 9 Time, 2 Level
 Small_lost: check { rules[small] implies no p, r: Run, k: Claim | lostSinceLast[p, r, k] or lostInNewLine[p, r, k] or lostFromBehind[p, r, k] } for 3 but 4 Min, 4 Run, 4 Commit, 11 Time, 2 Level
