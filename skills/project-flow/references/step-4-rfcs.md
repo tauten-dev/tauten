@@ -4,7 +4,8 @@
 breaks no signed objective, for the owner to accept.
 
 This step adds five sections to the project's existing RFC template. It does not replace any
-project's RFC process.
+project's RFC process. What must have been run before the owner can accept is in
+[From sketch to candidate](step-4-candidate.md).
 
 ## Entry condition
 
@@ -24,13 +25,14 @@ objective as its reason; it may still be written as an ordinary RFC.
   reports: those whose `Names` line has a verb or entity of the world delta.
 - For a fix: the counterexample's id and its replay command.
 
-## The artifact: the project's RFC, plus five sections
+## The artifact: the project's RFC, plus five sections and its evidence
 
-Length budget for the five sections together: **70 lines**.
+Length budget for the five sections together: **70 lines**. The Evidence section is not counted: it is
+tables whose rows link to runs.
 
 Copy the sections of [rfc-sections-template.md](rfc-sections-template.md): Why, World delta, Effect
 on signed objectives, Limits, Tests this RFC owes, and, only where something shipped
-goes away, Removal.
+goes away, Removal; then Evidence for this design, and the `Checked` line under the title.
 Questions to the owner go in the RFC's own "Open questions" section, in the form the file shows.
 
 ### What each section must contain, and must not
@@ -41,7 +43,8 @@ Questions to the owner go in the RFC's own "Open questions" section, in the form
 | World delta | every verb, entity, actor, assumption or parameter added, changed or removed | a change to an objective, a parameter or an assumption hidden in the text: that row means step 6 first |
 | Effect on objectives | for each objective that names something in the delta, the model or test run on the design **before** and **after**, both linked as raw reports | "expect 0"; "all checks pass"; a run by the author of a model that the author then edited, without the change recorded |
 | Limits | every limit of a check report that names a touched verb; and, for each verb whose answer rests on evidence made by another tool or an earlier step, who makes that evidence and what is reported when it is missing | "cannot happen" without the id of the assumption that excludes it; a limit argued from a list of worlds with no statement of why the list is complete |
-| Tests owed | one test per counterexample the RFC claims to fix | a test that was never seen to fail |
+| Tests owed | one test per counterexample the RFC claims to fix, and the cheapest cheat it rejects | a test that was never seen to fail |
+| Evidence | one row per gate of [step 4](step-4-candidate.md#the-gates), with its run or `not applicable: <why>`; every assumption with its probe or `unprobed`; every pass with what it rests on | a row with no run behind it; a theorem that exists only as prose |
 | Open questions | for each: options, a proposed answer with its reason, the strongest evidence against it ([questions to the owner](flow.md#questions-to-the-owner)) | a question asked only in conversation; a proposal written as an answer |
 | Removal | evidence of use | "redundant", "superseded" or "minimal" as the reason |
 
@@ -62,9 +65,9 @@ written in the future tense.
 
 | | |
 |---|---|
-| Writes | A planning agent. The model runs are done by an implementing agent. |
-| Checks | A second session asks: is the world delta complete (diff the RFC's verbs against charter section 1)? Is any objective that names a touched verb missing from the table? Is there a removal without the Removal section? For an RFC with a non-empty world delta, ask a model of another maker (`second-opinion`). |
-| The owner signs | The RFC. Acceptance of an RFC with a world delta is also the signature on that change to the charter's section 1; the agent then updates section 1 and logs it. A row of kind "objective / parameter" or "assumption" is never accepted this way: it needs its own step 6 amendment first. The Removal section is answered by itself. |
+| Writes | A planning agent. The models, probes and skeleton are written and run by an implementing agent. |
+| Checks | A second session asks: is the world delta complete (diff the RFC's verbs against charter section 1)? Is any objective that names a touched verb missing from the table? Is there a removal without the Removal section? For an RFC with a non-empty world delta, the [attack](step-4-candidate.md#6-attack) is by a model of another maker, or by a fresh agent when none can be reached (`second-opinion`). |
+| The owner signs | The RFC, and only as a candidate. Acceptance of an RFC with a world delta is also the signature on that change to the charter's section 1; the agent then updates section 1 and logs it. A row of kind "objective / parameter" or "assumption" is never accepted this way: it needs its own step 6 amendment first. The Removal section is answered by itself. |
 | Delegation | Where the owner has delegated RFC acceptance to agents, the delegation covers RFCs whose world delta is "none" and that have no Removal section. Everything else waits for the owner. *(proposed, not yet decided by the owner)* Until it is decided, ask. |
 
 ## Exit condition (observable)
@@ -73,7 +76,9 @@ written in the future tense.
    said.
 2. The charter's amendment log has the entry for the world delta, and section 1 matches.
 3. Each "Tests owed" row has an issue or is in the implementation plan.
-4. Nothing was built, scheduled in a milestone, or given an implementation issue before 1.
+4. Nothing was built, scheduled in a milestone, or given an implementation issue before 1, other than
+   the probes, models and skeleton that are its evidence.
+5. At the time of 1 the `Checked` line read `candidate`, and every gate had a run or a reason.
 
 ## What good looks like
 
@@ -110,6 +115,7 @@ own RFC."
 | The model must pass before the RFC may be "locked" | the earlier skills |
 | The RFC's reason is the agent's own catalogue | the earlier skills asked an RFC to name the catalogue items it would turn from failing to passing |
 | Work scheduled before acceptance | tauten #273 to #290 |
+| A design written as prose with proof sketches looks coherent and is not | about forty defects in one design, found in a day by two outside reviews ([the record](https://github.com/tauten-dev/tauten/blob/v3/docs/method/2027-01-01-four-grounds.md)) |
 | A gate proposed on superseded evidence | tauten #285 (Lean-proved verdict over the A104, A105 probes); #288 (put `check_basis.py` and the unrepaired model in the gate) |
 | Removal of shipped features by an agent's RFC | Tympan #510, #512 |
 | A world change with no charter to change | every RFC before 2027-01-01 |
@@ -119,7 +125,7 @@ own RFC."
 
 | | |
 |---|---|
-| No code yet | The first RFCs define the first verbs. Each "Why" is a brief task. "Run before" is empty; "Run after" is the model run on the design, and every counterexample it leaves is either fixed in the design or listed under "Tests owed" with status `not yet run`. Keep the first RFC small: the fewest verbs that serve one task end to end. |
+| No code yet | The first RFCs define the first verbs. Each "Why" is a brief task. "Run before" is empty; "Run after" is the model run on the design, and every counterexample it leaves is either fixed in the design or listed under "Tests owed" with status `not yet run`. Keep the first RFC small: the fewest verbs that serve one task end to end. The skeleton still has a path for every verb of the charter; those the RFC does not design say so and are counted as `open`. |
 | Shipped code, kernel extracted | The RFC names which decision goes in which kernel function and what will be proved about it. |
 | Shipped code, no extracted kernel | The RFC says "no kernel; evidence will be property tests". Moving a decision into a kernel crate is its own RFC with its own "Why" (a counterexample in that decision is the usual one). |
 

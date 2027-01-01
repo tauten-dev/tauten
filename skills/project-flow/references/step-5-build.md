@@ -16,7 +16,8 @@ that calls it.
 
 ## Inputs
 
-- The accepted RFC with its "Tests owed" and its statement of where each decision goes.
+- The accepted RFC with its "Tests owed" and its statement of where each decision goes; its probes,
+  skeleton and models ([step 4](step-4-candidate.md)).
 - The check reports and their counterexamples, with replay commands.
 - The project's pinned tauten: `cargo tauten init --agent-guide` prints the capability and rule
   table for that exact version. Use it, not a copy in a skill.
@@ -24,7 +25,8 @@ that calls it.
 
 ## The artifact
 
-Code, tests and proofs, as the project's process defines them. This step adds two things.
+Code, tests and proofs, as the project's process defines them. The
+skeleton of step 4 is the first commit, and it grows into the product. This step adds two things.
 
 ### 1. The counterexample ledger
 
@@ -44,6 +46,8 @@ Rules:
   function.
 - "Decision lives in" is honest about adapters: if the decision is not in a kernel, say so.
 - The last column uses the flow's words and no others.
+- Each test has its [cheapest cheat](flow.md#the-cheapest-cheat): the laziest change to the code that would
+  turn it green (refuse everything, return the expected bytes). If the test accepts it, change the test.
 
 ### 2. Evidence lines in the pull request
 
@@ -55,6 +59,9 @@ O2/CE1  decision proved for kernel fn theme_kernel::dest_decision under A2 (Them
 O2/CE2  no kernel decision; replayed by o2_ce2_sigterm
 ```
 
+A pull request that fixes an escaped fault adds its `Escaped:` line
+([step 6](step-6-loop-back.md#sort-every-escaped-fault)).
+
 ### What these must not contain
 
 - "Proved", "verified" or "formally" without the function and the assumptions.
@@ -65,7 +72,7 @@ O2/CE2  no kernel decision; replayed by o2_ce2_sigterm
 - Mutations chosen by the author as evidence that a theorem is not vacuous. Tauten's
   calibration generates them (`lean/tauten-machine/TautenMachine/Calibrate.lean`).
 
-## The build rules, in ten lines
+## The build rules, in twelve lines
 
 The `rust-architecture` skill carries the detail. The invariants:
 
@@ -83,6 +90,10 @@ The `rust-architecture` skill carries the detail. The invariants:
 8. Tests on the binary use temporary directories and throwaway processes.
 9. Orderings of real threads: loom or a fault-injecting fake.
 10. Release notes and README use the flow's words for evidence.
+11. The probes run with the gate. One that fails on a new version of a platform stops the gate: an
+    assumption of the design is false there.
+12. The skeleton's paths (help, wrong arguments, first run, second run, killed and started again) stay
+    as tests. A design's model is run again when the code changes one of its definitions.
 
 ## Who writes, who checks, what the owner signs
 
@@ -99,7 +110,8 @@ The `rust-architecture` skill carries the detail. The invariants:
 3. The charter's objective status is updated as a fact: `holding` when every reproduced
    counterexample has a passing test and the check, re-run on the new design, finds none; else
    `failing (#issues)`.
-4. The README and release notes make no claim stronger than the ledger's last column.
+4. The probes and the skeleton's paths pass in the same CI run.
+5. The README and release notes make no claim stronger than the ledger's last column.
 
 ## What good looks like
 
@@ -146,11 +158,12 @@ RFC.
 
 ### No code yet
 
-1. Lay out the rings before the first function (`rust-architecture`): kernel crates with no
-   effects, ports, adapters, one binary.
+1. Commit the skeleton first, as it was accepted. Then lay out the rings before the first real function
+   (`rust-architecture`): kernel crates with no effects, ports, adapters, one binary. The skeleton's
+   paths keep running while its code moves into them.
 2. `cargo tauten init --write`, then edit `allowed_deps` to the intended order. No ratchet.
 3. Paste `cargo tauten init --agent-guide` into the project's `AGENTS.md`.
-4. The first pull request contains the planted fixture and one verb end to end for one brief
+4. The first pull request after the skeleton contains the planted fixture and one verb end to end for one brief
    task, with the tests the first RFC owes.
 
 ### Shipped code, kernel extracted to Lean

@@ -3,7 +3,9 @@
 Each step has its own file with the full specification; this page is what an agent reads first.
 Steps 1 and 2 have been exercised on three projects. One check has been run under the method
 (Collet O1, 1 January 2027): 14 counterexamples, all replayed; its review proposed eleven changes.
-Steps 4 to 6 have not been run.
+Steps 4 to 6 have not been run. Designs drafted on that day showed what step 4 lacked; the rules that
+answer it ([the four grounds](#the-four-grounds), [why](https://github.com/tauten-dev/tauten/blob/v3/docs/method/2027-01-01-four-grounds.md))
+are new and untried.
 
 [1 Decision brief](step-1-decision-brief.md) ·
 [2 World charter](step-2-world-charter.md) ·
@@ -24,9 +26,88 @@ means differs at each. The [words for evidence](#words-for-evidence) keep them a
 | 1 | Decision brief | Record, in the owner's words, why this is worth building and what would cancel it | there is an idea for a project, a tool, or a change that adds or removes a verb or an entity and serves no task already in the brief | `decision-brief.md`, at most 400 words (plus 200 on what exists already) | the whole brief | the file is committed with the owner's dated line, and its tasks are numbered |
 | 2 | World charter | Fix what the world is and which few properties matter, with the choice that makes each precise | the brief is signed. Shipped code: the inventory is committed first | `world-inventory.md` (not signed) and `world-charter.md`, at most 1,500 words | each decision in the charter's decision table | every decision asked now has the owner's own answer in the acceptance record |
 | 3 | Objective checks | Try to break one signed objective and hand over the counterexamples | the objective's parameter is signed | one small model or test per objective, and a check report of at most 60 lines | nothing, unless a result asks for a charter change (then step 6) | the report exists with its raw outputs, every counterexample has a replay status, and every reproduced one an issue |
-| 4 | RFCs for the verbs | Propose a new or changed verb with the evidence that it is needed and breaks no signed objective | a brief task or a counterexample needs a verb or a guard | the project's RFC with five added sections | the RFC, which is also the signature on its world delta | the owner's acceptance is recorded by the owner's word, and the charter's log has the entry |
+| 4 | RFCs for the verbs | Propose a new or changed verb with the evidence that it is needed and breaks no signed objective | a brief task or a counterexample needs a verb or a guard | the project's RFC with five added sections and its evidence, first a sketch, then a [candidate](step-4-candidate.md) | the RFC, once it is a candidate; this is also the signature on its world delta | the owner's acceptance is recorded by the owner's word, and the charter's log has the entry |
 | 5 | Build under tauten | Implement accepted verbs so that decisions are pure, proved where the kernel is extracted, and every step 3 counterexample is a test on the binary | the RFC is accepted | code, tests, proofs; the counterexample ledger in the check report | nothing, unless a budget or a claim is weakened | each counterexample's test was seen to fail before the change and pass after; the gates pass |
 | 6 | Loop back | Keep the charter true when evidence contradicts it | a check or a shipped verb contradicts the charter; a deferred choice comes due | an amendment, at most 20 lines | the amendment | the owner's answer is in the charter's log, or the proposal is closed as declined |
+
+## The four grounds
+
+Sort every claim a step produces by the thing that can refute it: an objective, an assumption, an
+assert of a model, a law of a design, a sentence in a README that promises something. Ask "could this
+kind of check have said no?", because a check on the wrong ground passes whatever is true.
+
+| Ground | Refutes claims about | By |
+|---|---|---|
+| 1 **the model** | the logic of the world, and of a design's own definitions | Alloy through the referee; a proof checker where the word "proved" is used |
+| 2 **the platform** | anything the product relies on and does not own: a compiler, a filesystem, a kernel interface, a terminal, a protocol, a file format, a library, another tool's output | a [probe](step-4-candidate.md#2-probes) |
+| 3 **the program** | whether the designed interfaces can carry what the product must do | a [walking skeleton](step-4-candidate.md#3-the-walking-skeleton) |
+| 4 **the shipped binary** | what the built product does | [replay](step-3-objective-checks.md), and tests on the binary |
+
+A claim that needs two grounds is split into two claims. A claim with no ground is labelled `argued`
+and counted. It is not forbidden.
+
+| Step | Grounds it uses |
+|---|---|
+| 1 Decision brief | none: nothing refutes what the owner wants |
+| 2 World charter | 2 begins: each assumption has a probe or reads `unprobed`. Each objective has its cheapest cheat |
+| 3 Objective checks | 1 and 4; what the model cannot say is sent to 2, 3 or 4 |
+| 4 RFCs for the verbs | 1, 2 and 3, before the owner accepts |
+| 5 Build | 4; the probes and the skeleton's paths go on running with the gate |
+| 6 Loop back | every escaped fault is sorted by the ground that should have caught it |
+
+### What the grounds do not catch
+
+A platform behaviour nobody thought to write down as an assumption; a cheat nobody imagined; a verb
+missing from the charter. Do not present a design that passed every gate as free of these.
+
+## The cheapest cheat
+
+Beside every statement that will act as a gate (an objective, an assert, a law or specification, a
+test), write the laziest or most dishonest thing that satisfies it as worded. Then show that the
+statement rejects it. "It holds" never asks whether something else would satisfy it too.
+
+1. Try each: does nothing; always refuses; always accepts; returns its input; passes the example and
+   nothing else. Write down the one that gets furthest.
+2. Show the rejection on the statement's own ground: a counterexample with the cheat in place of the
+   mechanism, a failing test, a run. At step 2 nothing can be run yet: quote the words of the statement
+   that reject the cheat, and step 3 runs it.
+3. **A cheat that gets through condemns the statement.** Rewrite it before anything relies on it. Where
+   the missing half has another shape ("never accepts a bad one" is satisfied by refusing everything),
+   it is a second statement: name it by id, and rely on neither without the other.
+4. **A cheat that is rejected earns nothing more.** It shows that the statement excludes this cheat, not
+   that the check is sensitive: its author picked it. Rule 7 below stands. The reviewer adds one
+   cheat of their own.
+
+## What a document says about itself
+
+The first line under the title of every document handed to the owner is one of:
+
+```
+Checked: sketch: nothing checked
+Checked: candidate: <the gates it has passed>; argued N, unprobed N, open N
+```
+
+With some gates passed and others not, it is still a sketch: `sketch: only <gates> checked; missing
+<gates>`. The line stands beside the document's own `Status`, which records what the owner decided.
+
+- **The owner may read a sketch at any time**, to judge direction. Show it early. What the owner says
+  about a sketch is direction, and is never recorded as acceptance.
+- **Only a candidate can be accepted or signed.** If the owner accepts a sketch, say that it is one,
+  and what is unchecked, before recording anything.
+- **A sketch does not use** the words theorem, proved, verified or guarantees, outside quotations.
+- **In a candidate every statement carries what checked it:** in a brief its source, in a charter its
+  inventory id or `argued`, in a design [the marks of step 4](step-4-candidate.md#5-marks-snippets-and-examples).
+- An edit to a checked statement voids its gate. Run the gate again, or take it off the line.
+- Name the gates that ran. The three numbers count what is missing; passes are not counted.
+
+| Document | Is a candidate when |
+|---|---|
+| Decision brief | its form is checked (step 1). Nobody attacks it: its content is the owner's |
+| Charter, at the world stop | section 1 is drafted, the inventory (if any) is sampled, and a second session was asked what is missing |
+| Charter, at the sign-off | every objective has its cheapest cheat, every assumption a probe or `unprobed`, and the review of step 2d is settled |
+| Design or RFC | the [gates of step 4](step-4-candidate.md#the-gates) are passed |
+| Amendment | its evidence was run or cited, and a second session checked the narrowing list |
+| Inventory, check report | not signed; the line says what was sampled, run, replayed and reviewed |
 
 ## Who does what
 
@@ -34,9 +115,10 @@ means differs at each. The [words for evidence](#words-for-evidence) keep them a
   objectives and parameters; accepts RFCs; decides removals.
 - **A planning agent** interviews, takes inventories, drafts charters, RFCs and
   amendments, and reviews. It does not implement.
-- **An implementing agent** writes checks, tests, code and proofs.
+- **An implementing agent** writes checks, probes, the skeleton, tests, code and proofs.
 - **A second session**, with a model of another maker where it matters, reviews the charter before sign-off
-  and each model against the charter and the code (`second-opinion`).
+  and each model against the charter and the code, and attacks a design before it is a candidate
+  (`second-opinion`).
 
 ## What an agent never does
 
@@ -54,6 +136,8 @@ means differs at each. The [words for evidence](#words-for-evidence) keep them a
 10. Use "proved", "verified" or "shipped" about something unbuilt or bounded.
 11. Present a model, a proof or a solver's output to the owner as the thing to accept. The owner
     is shown the situation in the charter's words, and what each answer costs.
+12. Hand over a document without its `Checked` line, or call a sketch a candidate.
+13. Fill in a section that has no run behind it. Empty is counted; filled-in is believed.
 
 ## Questions to the owner
 
@@ -80,7 +164,7 @@ between stops the agent keeps working and writes its proposals down.
 
 | Work | Steps | Why |
 |---|---|---|
-| A bug fix that restores documented behaviour | 5 only; the failing case becomes a test | nothing in the world changes |
+| A bug fix that restores documented behaviour | 5 only; the failing case becomes a test, and the fix says [which ground missed it](step-6-loop-back.md#sort-every-escaped-fault) | nothing in the world changes |
 | A refactor that keeps behaviour; dependency upkeep; documentation | 5 only | the same |
 | A new verb, or a verb whose reads, writes or output change, serving a task already in the brief | 4, 5; step 3 again for each objective whose check names an entity or verb the RFC touches | the brief and the charter's choices stand; the RFC carries the world delta |
 | A new verb that serves no task in the brief | 1 (an amendment to the brief), then 4, 5 | what is worth building is decided at step 1 only |
@@ -99,9 +183,9 @@ charter's world summary is carried by the RFC and logged in the charter after ac
 |---|---|---|---|
 | Step 1 | full brief | short brief: tasks taken from use (history, issues), not from the command list | the same |
 | Step 2 | no inventory of code (an inventory of the design documents may exist); verbs are **intended**; every claim's tier is `none` | inventory first; verbs from the code | the same |
-| Step 3 | models only; counterexamples go to the RFCs; replay is owed | tests on the binary first; a model where a test cannot enumerate; replay is required | the same |
-| Step 4 | the first RFCs define the first verbs; each cites the brief tasks it serves | RFCs for changes only | the same; an RFC says which decisions, if any, move into a kernel crate |
-| Step 5 | rings first (`rust-architecture`), then `cargo tauten init --write`; no ratchet | [`ADOPTING-2.0.md`](https://github.com/tauten-dev/tauten/blob/main/docs/ADOPTING-2.0.md); the shrink-only ratchet is allowed | decisions stay where they are; counterexample tests are still required; the strongest tier available is "property-tested"; moving a decision into a kernel is its own RFC |
+| Step 3 | models only, on the charter until a design exists and then on [its definitions](step-4-candidate.md#1-the-model-is-of-the-design); counterexamples go to the RFCs; replay is owed | tests on the binary first; a model where a test cannot enumerate; replay is required | the same |
+| Step 4 | the first RFCs define the first verbs; each cites the brief tasks it serves; the skeleton is a new program | RFCs for changes only; the shipped program is the skeleton | the same; an RFC says which decisions, if any, move into a kernel crate |
+| Step 5 | the skeleton is the first commit; rings (`rust-architecture`), then `cargo tauten init --write`; no ratchet | [`ADOPTING-2.0.md`](https://github.com/tauten-dev/tauten/blob/main/docs/ADOPTING-2.0.md); the shrink-only ratchet is allowed | decisions stay where they are; counterexample tests are still required; the strongest tier available is "property-tested"; moving a decision into a kernel is its own RFC |
 | Step 6 | the same | the same | the same |
 
 ## Words for evidence
@@ -112,7 +196,9 @@ and **how many cases** (one; many generated; all up to a size; all).
 | Words to use | About | Cases | Produced at |
 |---|---|---|---|
 | none | — | — | any statement with nothing behind it |
-| argued | — | — | prose reasoning |
+| argued | — | — | prose reasoning; counted in the `Checked` line |
+| unprobed | an assumption about a platform | — | 2, 4 (no probe yet, or none possible) |
+| probed on <platform, version> | the platform, not our code | the cases the probe runs | 2, 4, 5 |
 | argued, checked for the worlds listed | a list of worlds its author wrote | all listed | 2, 3 (a limit; a Lean or Alloy file over hand-written worlds) |
 | example test | the code | one fixed case | 5 |
 | model-checked to size N | a model | all, up to N | 3 |

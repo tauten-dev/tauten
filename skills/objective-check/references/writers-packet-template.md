@@ -32,7 +32,8 @@ for the writer.
 in step-3-objective-checks.md, "One tool per outcome". Delete this note.>
 
 ## Facts
-<inventory sections A, B, C1, D, E, F. D without its "Tried?" column, E without its "Issue" column.>
+<inventory sections A, B, B2, C1, D, E, F. B2 without its "Probe" column, a need that a probe refuted
+written `not established`; D without its "Tried?" column, E without its "Issue" column.>
 C2, one row per verb that writes: each read in order (what, and whether by name or by handle), whether
 it is repeated before the write, and each write in order (by name or by handle). Where the inventory
 does not establish a repeat, write `not established`; the writer then models both, and the replay
@@ -47,6 +48,11 @@ packet, which held-back failures it implies. Delete this note.>
 Pairings in scope are those the parameter names; list any other under "outside the parameter". The
 task must not widen this.
 
+## The design's definitions
+<Once a design exists: its definitions, copied from <path> at <commit>, without its reasons. Build the
+model on these. Otherwise: "no design yet"; every mechanism you add is a guess, and the report lists it
+as an unlisted premise.>
+
 ## Real formats
 <captured output of the binary, schemas, --help, with the version they came from>
 
@@ -54,6 +60,7 @@ task must not widen this.
 objectives.md, sections 3, 4, 7 and 8. The referee README (models only).
 
 ## Held back from you
-Something was left out on purpose: why this objective is here (charter 2b), known failures, strong
+Something was left out on purpose: why this objective is here (charter 2b), its `Cheapest cheat`
+line, the results of probes, known failures, strong
 statements and earlier verdicts (inventory C3, G, I, J), the issue tracker for this objective, and
 earlier models of this project. Do not look for them. If you come across one, say so in the report.

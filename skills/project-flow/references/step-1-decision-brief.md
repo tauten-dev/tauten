@@ -38,7 +38,9 @@ Budget: **400 words** without section 4, which may add 200. One page.
 Copy [decision-brief-template.md](decision-brief-template.md). Its sections: the problem; the tasks
 to be served (at most 7, each with a source); non-goals (at least 2); what exists already; what
 would cancel this (at least 1); the effort before looking again (optional); open questions; the
-signing line; the log.
+signing line; the log. Its `Checked` line reads `sketch: nothing checked` until the form is checked, then
+`candidate: form checked` ([the rule](flow.md#what-a-document-says-about-itself)). That says nothing
+about whether the thing is worth building.
 
 ### What it must not contain
 

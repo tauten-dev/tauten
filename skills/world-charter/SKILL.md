@@ -20,23 +20,28 @@ Step 2 of [the flow](../project-flow/references/flow.md). The full specification
 1. **Inventory** (shipped code). From a clean export of one commit, fill
    [inventory-template.md](references/inventory-template.md) by
    [its rules](references/inventory-rules.md). It records facts with marks and chooses nothing.
-   File an issue for each place where prose and code disagree. Commit it.
+   File an issue for each place where prose and code disagree. Write a
+   [probe](../project-flow/references/step-4-candidate.md#2-probes) for each need from a platform (B2)
+   that a short command can test. Commit it.
    With no code there is no inventory, unless there are design documents worth surveying.
 2. **Sample it.** As the charter's writer, follow the citations of ten rows and report
    corrections.
 3. **The world stop.** Copy [charter-template.md](references/charter-template.md). Draft the header
-   and section 1 only, and ask D1: is this the world? **Stop** drafting until it is answered.
+   and section 1 only. Each assumption names its probe or reads `unprobed`. Ask a second session what is
+   missing, then ask the owner D1: is this the world? **Stop** drafting until it is answered.
    Meanwhile correct the inventory, file issues, and fill the seam ledger if there are siblings.
 4. **Objectives.** For each menu entry: is the ingredient there, is there a named failure, which
-   task of the brief does it protect? Rank by stake and take the first three at most.
+   task of the brief does it protect? Rank by stake and take the first three at most. Beside each, write
+   its [cheapest cheat](../project-flow/references/flow.md#the-cheapest-cheat) and the words of the
+   statement that reject it. If none do, reword the statement.
 5. **Decisions.** Sort every choice by
    [the sorting rule](references/charter-rules.md#3-decisions) into asked, default, deferred or
    issue. Give each asked row a proposal with its reason, and the strongest evidence against it.
-6. **Review.** A second session checks the draft with the four questions of step 2d. It also asks:
+6. **Review.** A second session checks the draft with the six questions of step 2d. It also asks:
    do the brief's tasks only describe what today's commands already do? Does any stated principle
    exist only to excuse a missing mode? For a first charter, use the
    [second-opinion](../second-opinion/SKILL.md) skill.
-7. **Sign-off. Stop.** One message: the contested rows first, three lines each; then the other
+7. **Sign-off. Stop.** The `Checked` line reads `candidate`, with what was checked. One message: the contested rows first, three lines each; then the other
    asked rows; then "Defaults and deferred rows are in 3b and 3c; strike any." Copy the owner's
    words into the acceptance record. Ask again only for rows that are still open.
 8. Name the brief, the inventory and the charter in the project's `AGENTS.md`.
@@ -55,6 +60,7 @@ is proposed to the owner: [step 6](../project-flow/references/step-6-loop-back.m
 
 ## Never
 
+- Write an assumption about a platform without its probe or the word `unprobed`.
 - Answer a row, or infer an answer from silence or from another project.
 - Take "accepted as proposed" as the answer to a contested row.
 - Put a bug to the owner as a choice, or write options into the inventory.

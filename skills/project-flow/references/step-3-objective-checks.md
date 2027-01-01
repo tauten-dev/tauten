@@ -27,8 +27,10 @@ answers ([questions to the owner](flow.md#questions-to-the-owner)).
 
 | The writer is given | The writer is not given |
 |---|---|
-| The charter's header, section 1 (the world) and the objective's Statement and Parameter, with the owner's answers | Section 2b (why the objective is here) |
+| The charter's header, section 1 (the world) and the objective's Statement and Parameter, with the owner's answers | Section 2b (why the objective is here), and the objective's `Cheapest cheat` line |
 | The inventory sections A, B, C1, D, E, F (entities, actors, verbs, pairings, refusing states, converging verbs), without the "Tried?" column of D and the "Issue" column of E; and, as the packet's row C2, the order of reads and writes of each verb that writes (inventory C4) | Inventory sections C3, G, I, J (disagreements, failures, strong statements, earlier verdicts) |
+| Section B2 of the inventory (needs from the platform), without its "Probe" column; a need that a probe refuted is sent as `not established` | The result of that probe |
+| Once a design exists: its definitions, at a named commit | The design's reasons, and its authors' discussion |
 | Real output formats: captured output of the binary, schemas, `--help` | The issue tracker for this objective's failures |
 | The method: [objectives.md](objectives.md), sections 3, 4, 7, 8 | Earlier models of this project |
 | [The referee README](https://github.com/tauten-dev/tauten/blob/main/tools/alloy-referee/README.md) | Any statement of what the check is expected to show |
@@ -49,6 +51,11 @@ Honest limit: an agent with access to the repository can read what was held back
 keeps the answers out of the prompt and out of the charter section the writer works from; it
 does not make the writer blind. Where it matters, the writer runs in a work tree that contains
 only the packet and the binary.
+
+**The model is of the design.** Once a design exists, the model is built on its definitions and is run
+again whenever one of them changes ([the rule](step-4-candidate.md#1-the-model-is-of-the-design)). Before
+that, every mechanism in the model is the writer's guess: the report lists each as an unlisted premise,
+and a pass that rests on one says nothing about the design that comes later.
 
 ## Choosing the tool
 
@@ -100,8 +107,10 @@ While counterexamples are open, a generator in another language may live under
 Copy [check-report-template.md](../../objective-check/references/check-report-template.md). Its
 sections: what the check says; the referee's numbers and flags (a model) or the oracles (a test);
 counterexamples with their replay; limits; nothing found for; changes to the check after the first
-run; the comparison with the held-back failures; the status proposed for the charter. Step 5 adds
-the counterexample ledger to the same file; the 60 lines do not include it.
+run; what each pass rests on, with its cheapest cheat; what the check cannot say, and where that goes; the
+comparison with the held-back failures; the status proposed for the charter. Step 5 adds the
+counterexample ledger to the same file. The 60 lines include neither the ledger nor the two tables on
+premises and on what the check cannot say.
 
 ### What it must contain
 
@@ -112,6 +121,15 @@ the counterexample ledger to the same file; the 60 lines do not include it.
 - Every change made to the model after its first run.
 - `Order: model first | probes first`, and for a model-first check the time of the first run and the
   time the binaries were received.
+- For every assert without a counterexample: all it rests on. Start from the referee's core; add what a
+  core does not show (multiplicities, what never changes, the scope). Each clause cites a row of the
+  charter or a definition of the design. Any other is an `unlisted premise`, and the pass is reported
+  as resting on it.
+- For every assert, and for every family of a test: its [cheapest cheat](flow.md#the-cheapest-cheat), and
+  the run that rejects it. For a model, put the cheat in place of the mechanism; the assert must then have
+  a counterexample.
+- What the check cannot say, one row each, sent to a probe, the skeleton or the replay, or marked
+  `unchecked`.
 - For a test: per family under "nothing found", what the result was compared with.
 - A skipped section fails the run or is listed in the status line.
 - For a model: a `run Limit_<name>` for each thing the design as written does not prevent or cannot
@@ -125,7 +143,8 @@ the counterexample ledger to the same file; the 60 lines do not include it.
 - A count of passing asserts or commands as a result.
 - An expected number of counterexamples, mutants or clauses.
 - Faults the writer picked to show the check can fail. The referee removes clauses; a reviewer
-  may pick faults.
+  may pick faults. A rejected cheapest cheat does not count as such a fault: it tests the wording of the
+  assert and is no evidence that the check is sensitive.
 - A sentence about the shipped tool drawn from the model alone. Only a replayed counterexample
   or a test says something about the binary.
 
@@ -150,7 +169,7 @@ that was tried.
 | | |
 |---|---|
 | Writes | An implementing agent, from the packet. |
-| Checks | A second session reads the model or test against the charter and the code: does each actor in the charter have a move in the model; does any fact forbid the attacker's move; is any assert implied by a guard alone. Then it fills "Compared with the held-back failures". For a first check on a project, a model of another maker. For a test, the reviewer replaces each consumer with a stand-in that does nothing useful (`cat`, `true`) and runs the check; a family that still passes is reported as not checked. |
+| Checks | A second session reads the model or test against the charter and the code: does each actor in the charter have a move in the model; does any fact forbid the attacker's move; is any assert implied by a guard alone; is any premise missing from the list; does the check reject the charter's `Cheapest cheat`, and one more of the reviewer's own. Then it fills "Compared with the held-back failures". For a first check on a project, a model of another maker. For a test, the reviewer replaces each consumer with a stand-in that does nothing useful (`cat`, `true`) and runs the check; a family that still passes is reported as not checked. |
 | Replays | The writer or another implementing agent, on temporary files and throwaway processes. |
 | The owner signs | Nothing, when the result is counterexamples that are bugs. The owner is asked when: the model was changed after a failing run; a counterexample is real and the choice is between fixing the tool and narrowing the charter; the referee's allow file would change. Each of these is a step 6 proposal. |
 
@@ -163,7 +182,9 @@ that was tried.
    (run and refereed), `replayed` (every counterexample has a final replay status), then
    `holding` (none reproduced, and the check found the held-back failures or the reviewer
    accepts why not) or `failing (#issues)`.
-5. The report's four header lines are filled.
+5. The report's header lines are filled.
+6. Every pass has its premises and its cheapest cheat; every item the check cannot say has a
+   destination or reads `unchecked`.
 
 ## What good looks like
 
@@ -198,6 +219,7 @@ every safety assert came out without a counterexample.
 | A model is edited until it passes | requiring the result in advance made that the goal |
 | The writer knows the answer | every charter prints known failures beside "Planned check" |
 | Uncapped Alloy runs take the machine down | a workstation froze on 2026-12-31; the earlier skills printed uncapped commands that wrote to memory |
+| Every pass rests on premises nobody listed | a model built on a charter, around a guessed mechanism, before the design existed |
 | A count stands in for a result | "5/5", "13/13", "7/20", `check_basis.py:191` |
 | A bounded result is called verified | `tauten README.md:63` |
 | The measuring tool is itself fragile | the referee's README, "Limits" |

@@ -1,5 +1,6 @@
 # World inventory: <project>
 
+Checked:        sketch: nothing checked | candidate: every row marked; ten rows sampled by the charter's writer; unprobed N
 Read at:        <repo> <branch> <commit>, clean export, <date>
 Binary used:    <name> <version> (<commit if known>) | none
 Same as code?   yes | no: <what differs>
@@ -31,6 +32,16 @@ Who or what changes an entity without going through the tool.
 Prompts: the user by hand; another program of the same user; a second copy of the tool; a kill
 or power loss between two steps; the network; a hostile input; the clock; a full disk; an
 upgrade while something is running; a reused pid; escape sequences printed to the terminal.
+
+**B2. Needs from the platform.** What the code relies on and does not own: a compiler, a filesystem, a
+kernel interface, a terminal, a protocol, a file format, a library, another tool's output. "Probe" is the
+command that fails if the need is not met, and what happened; or `unprobed`.
+
+| id | Need (one sentence that could be false) | Platform | Relied on at, `file:line` | Probe | Mark |
+|---|---|---|---|---|---|
+
+Prompts: what survives a crash, and in which order? What is reused, and when? What does the other side do
+with input it does not know? What differs on another version?
 
 ## C. Verbs
 

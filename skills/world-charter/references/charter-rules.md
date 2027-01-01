@@ -34,7 +34,7 @@ decisions is complete.
 
 ### Header
 
-Must contain the status, the signed brief, the inventory with its commit (or "none, no code
+Must contain the [`Checked` line](../../project-flow/references/flow.md#what-a-document-says-about-itself), the status, the signed brief, the inventory with its commit (or "none, no code
 yet"), and the line about what was run. An inventory that is not kept on the main branch is cited by
 its full commit hash with a permanent link
 ([where it is kept](inventory-rules.md#a-dated-snapshot)).
@@ -54,9 +54,15 @@ mention, and a count of the rest with the inventory section. Every row cites an 
 numbers (inventory A); the lists of unshipped or undocumented verbs (inventory C2); any fact not
 in the inventory. If the charter writer finds a new fact, it goes into the inventory first.
 
+**Assumptions.** Each row about a platform (a compiler, a filesystem, a kernel interface, a terminal, a
+protocol, a file format, a library, another tool's output) has a probe and the run in which it was seen
+to fail, or reads `unprobed` ([probes](../../project-flow/references/step-4-candidate.md#2-probes)).
+`unprobed` is allowed here and is settled in step 4. An assumption that a probe refuted is not put to
+the owner: reword it to what the platform does.
+
 **Seams.** When the project is designed or built alongside first-party siblings that call it or that
-it calls, section 1 has a Seams table: the sibling; what this project needs from it; what this
-project provides to it; the row of the shared seam ledger. The ledger is one file for the family,
+it calls, section 1 has a Seams table: the sibling; what this project needs from it, with
+its probe or `unprobed`; what this project provides to it; the row of the shared seam ledger. The ledger is one file for the family,
 kept in one repository and cited by commit from the others
 ([its columns and statuses](../../project-flow/references/step-2-world-charter.md#sibling-projects)).
 A needs-row whose ledger status is not `agrees` is an issue or a row in Decisions, by the sorting
@@ -67,12 +73,17 @@ sections 1 to 5.
 
 ### 2. Objectives
 
-**Must contain**, per objective, the seven lines of the template and nothing else.
+**Must contain**, per objective, the eight lines of the template and nothing else.
 
 - **Statement.** One sentence that could be false. It names this project's things.
   Good: "Whatever the author or a hostile input writes, Tympan never reports `ok` for a drawing
   that breaks a stated rule without an `[[allow]]`" (Tympan charter 4.1).
   Bad: "Closure: every surface obeys its operational closures" (the earlier skills).
+- **Cheapest cheat.** The laziest or most dishonest tool that satisfies the statement as worded, and
+  the words that reject it ([how](../../project-flow/references/flow.md#the-cheapest-cheat)). The good
+  statement above still lets one through: a tool that never reports `ok`. Reword it, or name the
+  objective that rejects the cheat. If two objectives are needed, they go to the same sign-off. The line
+  is not given to the writer of the check; the reviewer uses it.
 - **Status.** One of: `proposed`, `parameter signed`, `check written`, `measured`, `replayed`,
   `holding`, `failing (#issue)`, `dropped`. Only `proposed` and `parameter signed` can be reached
   at step 2. Each later value needs a link to the check report that earned it.
@@ -89,7 +100,8 @@ mathematics; the expected result of the check ("expected to fail today").
 2. 2b names a failure: a past bug, an open issue, a suspected gap shown by `[run]` or `[read]`;
    with no code, a scenario in which a named actor makes a named move;
 3. it protects at least one task of the brief;
-4. its parameter can be settled in at most three rows of 3a.
+4. its parameter can be settled in at most three rows of 3a;
+5. its statement, as worded, rejects its cheapest cheat and would fail on the failure named in 2b.
 
 Every outcome that the parameter names fits the form of the statement and has its actor in the actor
 parameter. Otherwise the objective is split
@@ -247,6 +259,8 @@ The same file, with these differences.
 - `wc -w` on sections 1 to 5 prints at most 1,500; table 3a has at most 7 rows; section 2 has
   at most 3 objectives.
 - Every row of 3a has a non-empty Against cell.
+- Every objective has a `Cheapest cheat` line; every assumption about a platform has a probe or reads
+  `unprobed`.
 - Section 6 has an entry, in the owner's words, for every row of 3a; none is filled from "as
   proposed" where the row is contested.
 - The pull request that records the signature changes no line of sections 1 to 5 other than
@@ -284,4 +298,5 @@ The writer may not propose (a), because (a) does not catch #953, the failure tha
 | All seven menu entries walked | each charter: chosen plus "not chosen, and why" with questions and overlap lists | section 4, one line each; no Minimality |
 | Tiers invented per charter | nine extra tier names across the three | the flow's words for evidence only |
 | "In force" before any check exists | headers: "The choices marked 'proposed' below are in force" | objective status |
+| An objective passes on the fault that motivated it | seen on 1 January 2027 | the cheapest cheat; admission 5 |
 | An option nobody can build is offered | Kerf D2 (c), "any, with no gap", beside RFC 4:148 | options are examined; `cannot be met` |

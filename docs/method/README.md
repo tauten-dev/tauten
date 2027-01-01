@@ -8,14 +8,19 @@ Start with [the flow](../../skills/project-flow/references/flow.md).
 
 | Document | Holds |
 | --- | --- |
-| [flow.md](../../skills/project-flow/references/flow.md) | the six steps, who does what, what may be skipped, the words for evidence |
+| [flow.md](../../skills/project-flow/references/flow.md) | the six steps, the four grounds, the cheapest cheat, `sketch` and `candidate`, who does what, what may be skipped, the words for evidence |
 | [objectives.md](../../skills/project-flow/references/objectives.md) | what a world charter states, the menu of objectives, the shapes of a checkable property |
 | [step 1](../../skills/project-flow/references/step-1-decision-brief.md) | the decision brief and its interview |
 | [step 2](../../skills/project-flow/references/step-2-world-charter.md) | the inventory, the world charter and its sign-off |
 | [step 3](../../skills/project-flow/references/step-3-objective-checks.md) | one check for one signed objective |
 | [step 4](../../skills/project-flow/references/step-4-rfcs.md) | RFCs for new or changed verbs |
+| [step 4, from sketch to candidate](../../skills/project-flow/references/step-4-candidate.md) | what must have been run before the owner can accept a design: the model of it, probes, the walking skeleton, the seam trace, the attack |
 | [step 5](../../skills/project-flow/references/step-5-build.md) | building under tauten, counterexamples as tests |
-| [step 6](../../skills/project-flow/references/step-6-loop-back.md) | amendments to the charter |
+| [step 6](../../skills/project-flow/references/step-6-loop-back.md) | amendments to the charter; sorting every escaped fault by its ground |
+
+Why a rule is there, when it came from a review of the flow itself:
+
+- [Why the flow sorts claims by what can refute them](2027-01-01-four-grounds.md) (1 January 2027)
 
 The owner accepted the objectives document on 2027-01-01. Steps 1 and 2 have been exercised on
 three projects, and one check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6

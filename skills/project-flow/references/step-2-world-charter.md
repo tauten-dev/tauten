@@ -39,13 +39,21 @@ repository's rules keep such documents off its main branch, it is committed on a
 merged, and the charter cites it by full hash
 ([the rule](../../world-charter/references/inventory-rules.md#a-dated-snapshot)).
 
+Section B2 lists what the tool needs from each platform, with a
+[probe](step-4-candidate.md#2-probes) or `unprobed`. A need that a two-line command can test is probed
+now.
+
 Exit: the inventory is committed with a complete header, every row has an id and a mark.
 
 ### 2b. The world stop
 
 The charter writer samples ten inventory rows and follows their citations, reports corrections,
-then drafts the header and section 1 and asks the owner one question, D1: is this the world?
-It does not draft objectives before the answer.
+then drafts the header and section 1, asks a second session what is missing from them (an entity, an
+actor, a verb, something the tool needs from a platform), and asks the owner one question, D1: is this
+the world? It does not draft objectives before the answer.
+
+Every assumption about a platform names its probe or reads `unprobed`. With no code, write the probes
+that are cheap now: they need the platform and not the product. The rest are due in step 4.
 
 While D1 waits, work that does not depend on it goes on: inventory corrections, issues for
 disagreements, the seam ledger.
@@ -56,13 +64,14 @@ Exit: the owner's answer is in the acceptance record; status `world signed`.
 
 For each menu entry the writer asks, from the inventory: is the ingredient there, is there a
 named failure, which task of the brief does it protect? Entries that pass are ranked by stake
-(how bad, how often, for which task), and the first three at most go into section 2. Every
+(how bad, how often, for which task), and the first three at most go into section 2. Each gets its
+[cheapest cheat](flow.md#the-cheapest-cheat), and is reworded until its own words reject it. Every
 choice met on the way is sorted by the
 [sorting rule](../../world-charter/references/charter-rules.md#3-decisions) into asked, default, deferred or issue.
 
 ### 2d. Review
 
-A second session reads the draft against the inventory with five questions:
+A second session reads the draft against the inventory with six questions:
 
 1. Is each "Against" cell the strongest evidence the inventory holds? (Search section G and E
    for the objective; compare.)
@@ -71,8 +80,10 @@ A second session reads the draft against the inventory with five questions:
    without a run?
 4. Could the owner answer each row in one line, without opening another file?
 5. Is any option offered that no tool could deliver under section 1?
+6. What is a cheaper cheat than the one written beside each objective? Does the statement reject it?
 
-For a project's first charter, put the draft to a model of another maker (`second-opinion`).
+For a project's first charter, put the draft to a model of another maker, or to a fresh agent when none
+can be reached (`second-opinion`). The `Checked` line says which.
 The reviewer's findings are settled by evidence and recorded in the pull request.
 
 ### 2e. Sign-off
@@ -106,10 +117,12 @@ answered stay open; the agent asks again for those only.
 2. Sections 1 to 5 of the charter are within 1,500 words and 150 lines; at most three
    objectives; at most seven asked rows; no empty "Against" cell. (The two caps are proposed,
    not yet decided by the owner.)
-3. The acceptance record has the owner's own words for every asked row.
-4. Status reads `signed v1 <date>`.
-5. Every disagreement and every open failure named has an issue number.
-6. The project's `AGENTS.md` names the brief, the inventory and the charter.
+3. Every objective has its cheapest cheat and what rejects it; every assumption about a platform has a
+   probe or reads `unprobed`; the `Checked` line read `candidate` when the owner signed.
+4. The acceptance record has the owner's own words for every asked row.
+5. Status reads `signed v1 <date>`.
+6. Every disagreement and every open failure named has an issue number.
+7. The project's `AGENTS.md` names the brief, the inventory and the charter.
 
 ## What good looks like
 
@@ -206,8 +219,11 @@ each charter states what crosses between them. Two things carry it.
 **The Seams table**, in section 1 of each charter, at most 8 rows and 40 words a cell. It is
 not counted in that section's 350 words, but it is in the 1,500 of sections 1 to 5:
 
-| Sibling | What this project needs from it | What this project provides to it | Ledger row |
-|---|---|---|---|
+| Sibling | What this project needs from it | Probe | What this project provides to it | Ledger row |
+|---|---|---|---|---|
+
+A sibling's output is a platform to the project that reads it, so each need has a probe or reads
+`unprobed`. The ledger says that both sides wrote the same thing; the probe says that it is so.
 
 **The seam ledger**, one file for the family. It is kept in one repository and cited by commit
 from the others. It has one row per call, shared entity or shared convention, with both sides

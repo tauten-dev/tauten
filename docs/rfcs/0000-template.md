@@ -16,8 +16,13 @@ blocked_on: []
 
 # RFC: Short descriptive title
 
+Checked: sketch: nothing checked
+
 Once each paragraph of instructions has been answered, delete it. Keep the
-RFC to the decision and its evidence.
+RFC to the decision and its evidence. The `Checked` line becomes `candidate: <gates passed>; argued N,
+unprobed N, open N` by
+[step 4 of the flow](../../skills/project-flow/references/step-4-candidate.md); only a candidate can be
+accepted.
 
 ## Summary
 

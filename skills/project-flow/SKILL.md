@@ -1,9 +1,10 @@
 ---
 name: project-flow
 description: >-
-  Find which step of the six-step flow a piece of work is at, and run step 1, the decision brief.
-  Use at the start of a new project or tool, a new feature or verb, or a rewrite, or when joining a
-  project and unsure what exists. Not for a bug fix or a refactor that keeps behaviour.
+  Find which step of the six-step flow a piece of work is at; run step 1, the decision brief; and take
+  a design or RFC from sketch to candidate (step 4) before the owner accepts it. Use at the start of a
+  new project or tool, a new feature or verb, or a rewrite, when a design is to be put to the owner, or
+  when joining a project and unsure what exists. Not for a bug fix or a refactor that keeps behaviour.
 ---
 
 # Project flow
@@ -12,14 +13,18 @@ The flow goes from "why build it" to checked and proved code, and back. Read
 [flow.md](references/flow.md) first; it has the whole table, what may be skipped, and the words
 for evidence.
 
-| Step | Artifact | How |
-|---|---|---|
-| 1 Decision brief | `docs/decision-brief.md` | below |
-| 2 World charter | `docs/world-inventory.md`, `docs/world-charter.md` | the [world-charter](../world-charter/SKILL.md) skill |
-| 3 Objective checks | `docs/checks/` | the [objective-check](../objective-check/SKILL.md) skill |
-| 4 RFCs for the verbs | the project's RFC | below |
-| 5 Build under tauten | code, tests, proofs | [step 5](references/step-5-build.md) and the [rust-architecture](../rust-architecture/SKILL.md) skill |
-| 6 Loop back | an amendment | below |
+Every claim is sorted by the thing that can refute it, one of
+[four grounds](references/flow.md#the-four-grounds): 1 the model, 2 the platform, 3 the program,
+4 the shipped binary. A claim with none is labelled `argued` and counted.
+
+| Step | Artifact | Grounds | How |
+|---|---|---|---|
+| 1 Decision brief | `docs/decision-brief.md` | none | below |
+| 2 World charter | `docs/world-inventory.md`, `docs/world-charter.md` | 2 begins | the [world-charter](../world-charter/SKILL.md) skill |
+| 3 Objective checks | `docs/checks/` | 1, 4 | the [objective-check](../objective-check/SKILL.md) skill |
+| 4 RFCs for the verbs | the project's RFC | 1, 2, 3 | below, and [from sketch to candidate](references/step-4-candidate.md) |
+| 5 Build under tauten | code, tests, proofs | 4; 2 and 3 in the gate | [step 5](references/step-5-build.md) and the [rust-architecture](../rust-architecture/SKILL.md) skill |
+| 6 Loop back | an amendment | sorts faults by all four | below |
 
 One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 have not been run.
 
@@ -33,6 +38,14 @@ One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 ha
 3. Check the table "What may be skipped" in the flow. A bug fix goes straight to step 5.
 4. Say which step the work is at, and why, in one sentence.
 
+## Every step
+
+- **The `Checked` line.** Every document for the owner says under its title `sketch: nothing checked` or
+  `candidate: <gates passed>` ([the rule](references/flow.md#what-a-document-says-about-itself)). Show a
+  sketch early; only a candidate can be accepted or signed.
+- **The cheapest cheat.** Beside every statement that will act as a gate, write the laziest thing that
+  satisfies it, and show that it is rejected ([how](references/flow.md#the-cheapest-cheat)).
+
 ## Step 1: the brief
 
 1. Interview the owner with the questions in
@@ -44,13 +57,18 @@ One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 ha
    objective; at most 400 words without section 4.
 5. **Stop.** The owner signs the whole brief. Record their words and where they were said.
 
-## Step 4: an RFC for a verb
+## Step 4: a design, or an RFC for a verb
 
-Use the project's own RFC process. Add the sections of
-[rfc-sections-template.md](references/rfc-sections-template.md), at most 70 lines together, by the
-rules of [step 4](references/step-4-rfcs.md). Attach the run before and after for every objective
-whose check names something the RFC touches. **Stop:** the owner accepts the RFC, and answers a
-Removal section by itself. Nothing is built or scheduled before that.
+1. Use the project's own RFC process. Add the sections of
+   [rfc-sections-template.md](references/rfc-sections-template.md) by the rules of
+   [step 4](references/step-4-rfcs.md). Its status is `sketch: nothing checked`. The owner may read it now.
+2. Make it a candidate by the [gates](references/step-4-candidate.md#the-gates), in order: definitions
+   in a checker, a probe per assumption, the walking skeleton, the seam trace, the cheapest cheats, marks
+   with every snippet and example run, the attack. Write `not applicable: <why>` for a gate the change
+   does not need.
+3. Attach the run before and after for every objective whose check names something the RFC touches.
+4. **Stop:** the owner accepts the candidate, and answers a Removal section by itself. Nothing but the
+   probes, models and skeleton is built, and nothing is scheduled, before that.
 
 ## Step 6: an amendment
 
@@ -58,6 +76,10 @@ On one of the triggers in [step 6](references/step-6-loop-back.md), copy
 [amendment-template.md](references/amendment-template.md): one signed row, at most 20 lines, with
 the list of failures that would stop counting. **Stop:** the charter does not change until the
 owner answers. A plain bug is an issue, not an amendment.
+
+Every escaped fault, a plain bug too, is
+[sorted by the ground that should have caught it](references/step-6-loop-back.md#sort-every-escaped-fault),
+and its fix adds what was missing there.
 
 ## Questions to the owner
 

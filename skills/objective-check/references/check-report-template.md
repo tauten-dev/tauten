@@ -1,6 +1,8 @@
 # Check: O2 Safety (charter v1, signed 2027-01-09)
 
+Checked:   sketch: nothing checked | candidate: <run; refereed; replayed; reviewed by>; argued N, unprobed N, open N
 Objective: <O-id>, charter <signed vN> at <commit>
+Model of:  the design's definitions, <path> at <commit> | no design yet: <each mechanism guessed> | a test
 Order:     model first (first run <time>; binaries received <time>) | probes first
 Rests on:  <each decision with the answer in force, e.g. D2=c (provisional), F1; each assumption id>
 Names:     <the verbs and entities of charter section 1 that the check mentions>
@@ -45,6 +47,15 @@ Against: tool, document, writer's reading, or objective <id>. First seen: `model
 ## Compared with the held-back failures      (filled by the reviewer)
 Known open failures for this objective: 4. Found by this check: 2 (CE1 = G.Safety.1, ...).
 Not found: 2, because <reason>.
+
+## What each pass rests on, and its cheapest cheat      (not counted in the 60 lines)
+| Assert or family | Rests on: charter rows, definitions, scope | Unlisted premises | Cheapest cheat | Run that rejects it |
+|------------------|--------------------------------------------|-------------------|----------------|---------------------|
+| NoLostWrite | A1, A3; `dest_decision` (design, 3.4); scope 5 | a path never changes its directory | refuses every write | `check NoLostWrite_cheat`: CE, ./O2-safety/cheat.xml |
+
+## What this check cannot say                            (not counted in the 60 lines)
+| Item | Goes to: probe, skeleton, replay, or `unchecked` |
+|------|--------------------------------------------------|
 
 ## Status proposed for the charter: measured | replayed | failing (#81, #82); the writer writes `failing (CE1, CE2; not filed)`
 

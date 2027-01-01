@@ -33,16 +33,26 @@ deferred row: no check.
    no verb of the tool that changes the world is run before the model's first run is saved; the
    coordinator hands over the binaries on receipt of that run. *Probes first*: the tool is explored,
    then a model describes what was found. Both are allowed. Only the first is evidence about models.
-4. **Measure a model** with the referee (below). Report its numbers and flags as printed.
-5. **Replay** every counterexample on the binary, in temporary directories and on throwaway
+   Once a design exists, build the model on
+   [its definitions](../project-flow/references/step-4-candidate.md#1-the-model-is-of-the-design), and run it
+   again when one changes. Before that, list every mechanism you had to guess as an unlisted premise.
+4. **Measure a model** with the referee (below). Report its numbers and flags as printed. For each assert
+   that passed, list all it rests on, from the referee's core and your own reading. A clause that cites
+   neither the charter nor the design is an `unlisted premise`: report the pass as resting on it.
+5. **Cheat.** For each assert, or family of a test, write its
+   [cheapest cheat](../project-flow/references/flow.md#the-cheapest-cheat), put it in place of the
+   mechanism, and run. If the statement still passes, rewrite it and record the change.
+6. **Replay** every counterexample on the binary, in temporary directories and on throwaway
    processes: `reproduced`, `not reproduced: <why>` or `not yet run`. File an issue for each
    reproduced one.
-6. **Report.** Fill [check-report-template.md](references/check-report-template.md), at most 60
-   lines, with the raw outputs beside it.
-7. **Review.** A second session reads the check against the charter and the code, and fills
+7. **Route the rest.** List what the check cannot say. Send each item to a probe, the skeleton or the
+   replay, or mark it `unchecked`.
+8. **Report.** Fill [check-report-template.md](references/check-report-template.md), at most 60
+   lines without its last tables, with the raw outputs beside it.
+9. **Review.** A second session reads the check against the charter and the code, and fills
    "Compared with the held-back failures". A check that finds none of the known open failures has
-   told us about the check.
-8. Update the objective's status in the charter as a fact, with a link to the report.
+   told us about the check. The reviewer also tries the charter's `Cheapest cheat` and one of their own.
+10. Update the objective's status in the charter as a fact, with a link to the report.
 
 **Put to the owner** (as a [step 6](../project-flow/references/step-6-loop-back.md) proposal; go on
 with other work meanwhile): a model changed after a failing run; a real counterexample where the
@@ -61,12 +71,14 @@ that no flag was found, not that the asserts test anything.
 ## Never
 
 - Write a check and the result it is expected to give, or a gate and its expected count.
-- Pick the faults that show your own check can fail.
+- Pick the faults that show your own check can fail. The cheapest cheat is not one: it can condemn a
+  statement, and is never evidence that the check is sensitive.
 - Weaken an assert, add a fact, restrict an actor or lower a scope after a failing run without
   recording it in the report.
 - Write "verified", "proved", "holds", "sound" or "complete". Write "no counterexample found up to
   <bound>".
 - Say something about the shipped tool from the model alone.
+- Report a pass without what it rests on.
 - Call a check model-first when a probe ran before the model's first saved run.
 - Add asserts to a model so that the referee has something to measure. When every honest assert has a
   counterexample, the Referee section reads "nothing measured: all N asserts fail".
