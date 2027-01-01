@@ -17,6 +17,8 @@ pub struct Report {
     pub not_converted: Vec<String>,
     /// Regression rows whose outcome on the new statement nothing shows yet.
     pub owed: Vec<String>,
+    /// Open rows, and open stops, that name no issue.
+    pub no_issue: Vec<String>,
 }
 
 /// Checks the tables, and writes or compares STATUS.md and every page with a block.

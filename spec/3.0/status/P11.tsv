@@ -5,7 +5,7 @@ S.union	proved	lean:Bootstrap.s_over_union	93e8e0dba0d90ce8	11.3: agreement on t
 S.one-sided	proved	lean:Bootstrap.one_sided_is_listed	aaf3c2857b43c85b	11.3: a claim that only one version knows has to be listed.
 S.listed	proved	lean:Bootstrap.listed_gives_nothing	d95343f310bbeb3b	11.3: about a listed difference nothing follows.
 agreement-keeps-errors	proved	lean:Bootstrap.agreement_keeps_errors	510923b76afcfbde	11.3: if the old version is wrong about a claim, a new one that agrees with it is wrong too.
-stage-zero	open	-	-	11.3: the three functions that decide are shown equal to their definitions without any version of tauten. Settled in milestone 1, by the translation of each Rust function and the proof that it equals the definition on pages 2, 6 and 7.
+stage-zero	open	-	-	11.3: the three functions that decide are shown equal to their definitions without any version of tauten. Settled in milestone 1, by the translation of each Rust function and the proof that it equals the definition on pages 2, 6 and 7. #438.
 tree-unchanged	argued	run:trace/controls.txt#  the tree is edited during the run	-	11.1: a run that ends with status 0 after a check judged one tree: the hash at its start is the hash at its end. The skeleton of the tool on two products, with a file that appears during the run, at each tier: red. An edit that is undone before the end is not seen.
 S.old	refuted	lean:Bootstrap.s_false_on_adopters	31ce7f8879f2e96d	As first written, 11.3: what agreement of stages gives. Finding F9.
 S.one-source.old	proved	lean:Bootstrap.s_one_source	c28c7cf625686d36	As first written, 11.3: the step of the argument that held, for one source on which the old tool is right.

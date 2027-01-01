@@ -27,6 +27,12 @@ pub fn is_label(s: &str) -> bool {
         && s.chars().all(|c| c.is_ascii_alphanumeric() || ".'-".contains(c))
 }
 
+/// The issues that a text names, as `#12`, each once.
+pub fn issues(text: &str) -> BTreeSet<u32> {
+    let after = text.split('#').skip(1);
+    after.filter_map(|t| t[..t.find(|c: char| !c.is_ascii_digit()).unwrap_or(t.len())].parse().ok()).collect()
+}
+
 pub fn check(s: &Sources, report: &mut Report) {
     let mut red = |place: String, e: String| report.errors.push(format!("{place}: {e}"));
     attacks(s, &mut red);
@@ -74,6 +80,10 @@ pub fn check(s: &Sources, report: &mut Report) {
         }
     }
     report.owed = owed;
+    // Whatever is open has an issue, in which somebody can take it up.
+    let rows = s.status.iter().filter(|r| r.status == "open").map(|r| (format!("status/{}.tsv: {}", r.page, r.label), &r.note));
+    let stops = s.open.iter().map(|(id, text)| (format!("sketch/stops/decisions.tsv: {id}"), text));
+    report.no_issue = rows.chain(stops).filter(|(_, text)| issues(text).is_empty()).map(|(place, _)| place).collect();
 }
 
 /// The statement behind a row is the one that was read when the row was written.

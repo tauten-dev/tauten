@@ -12,6 +12,7 @@ import Spec3.P06Wrong
 import Spec3.P07Ratchet
 import Spec3.P07Ledger
 import Spec3.P08Derive
+import Spec3.P09Means
 import Spec3.P10Omission
 import Spec3.P11Bootstrap
 import Spec3.P12Cache

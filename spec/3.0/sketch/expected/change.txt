@@ -1,0 +1,51 @@
+the decision without its law, `build`:
+  verdict: red   tier: a   NOT a qualification
+  claims: 6 owed; engines started 0, records from the cache 0, dropped 0
+  base: no base, 0 relaxations
+    may_publish: no law
+  status 1
+
+the first attempt, with the law, `build`:
+  verdict: green   tier: a   NOT a qualification
+  claims: 7 owed; engines started 0, records from the cache 0, dropped 0
+  base: no base, 0 relaxations
+  status 0
+
+the first attempt, with the law, `test`:
+  verdict: red   tier: b   NOT a qualification
+  claims: 7 owed; engines started 4, records from the cache 0, dropped 0
+  base: no base, 0 relaxations
+    law may_publish: a counterexample
+    case may_publish: a counterexample
+  status 1
+
+the decision as it is now, `test`:
+  verdict: green   tier: b   NOT a qualification
+  claims: 7 owed; engines started 4, records from the cache 0, dropped 0
+  base: no base, 0 relaxations
+  status 0
+
+the decision as it is now, `merge`:
+  verdict: green   tier: c   NOT a qualification
+  claims: 7 owed; engines started 5, records from the cache 0, dropped 0
+  base: no base, 0 relaxations
+  status 0
+
+the decision as it is now, `qualify`:
+  verdict: green   tier: d
+  claims: 7 owed; engines started 9, records from the cache 0, dropped 0
+  base: no base, 0 relaxations
+  status 0
+
+later: the same answers from another body, `qualify`:
+  verdict: green   tier: d
+  claims: 7 owed; engines started 9, records from the cache 0, dropped 0
+  base: count 0
+  status 0
+
+later: the law no longer speaks of blocked drafts, `qualify`:
+  verdict: green   tier: d
+  claims: 5 owed; engines started 7, records from the cache 0, dropped 0
+  base: count 10
+  status 0
+

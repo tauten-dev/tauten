@@ -41,10 +41,10 @@ X-01	compiles: a claim may read a history that it folds over what the kernel was
 X-02	runs: pool: a promise about later calls is a relation that every operation keeps. Here it is "this handle is spent", with laws of one call for `free_slot` and `alloc_slot`, on wiki page 4
 X-03	compiles: a bound names the finite set of values used for each scalar type, and what was covered is printed with it; the pool's run uses generations 0, 1 and the two largest
 X-04	compiles: `Data` has equality and a hash, and a copy that the explorer alone can make
-D-01	open: the reader reports it; it is settled when the reader compiles this product without its law and names the function
-D-02	open: settled when the search finds the draft that the first attempt lets out, from the law alone
+D-01	open: #440: the reader reports it; it is settled when the reader compiles this product without its law and names the function
+D-02	open: #450: settled when the search finds the draft that the first attempt lets out, from the law alone
 D-03	runs: trace/trace.tsv: the sampler makes drafts from the types in the facts and runs the law on the function, and at tier c an engine tries all four; the verdict reads their records. The sampler knows types made of `bool`, structs and enums
-D-04	open: the explorer moves the kernel and no one else, and the model in memory has nothing pending; settled when the model of publication on page 5 is over these requests and this product's claim holds in it with a power loss at every request
-D-05	open: settled when the runs of D-04 are replayed on the built program
+D-04	open: #453: the explorer moves the kernel and no one else, and the model in memory has nothing pending; settled when the model of publication on page 5 is over these requests and this product's claim holds in it with a power loss at every request
+D-05	open: #454: settled when the runs of D-04 are replayed on the built program
 D-06	runs: trace/trace.tsv: the skeleton of the tool judges this product at each tier, and writes its manifest and its result
-D-07	open: a publication never touches a name that is taken, so a file left by a killed run stays until somebody removes it, and after 1,000 of them for one page publishing fails; settled by a rule that tells a leftover from the file of a publisher at work
+D-07	open: #455: a publication never touches a name that is taken, so a file left by a killed run stays until somebody removes it, and after 1,000 of them for one page publishing fails; settled by a rule that tells a leftover from the file of a publisher at work

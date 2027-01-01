@@ -1,47 +1,59 @@
+<!-- converted -->
 # 9 The trusted base
 
-Map: [3.0](../3.0.md). Exact definitions: [wiki page 9](../../wiki/3.0/3.0-09-Trusted-base.md).
+Map: [3.0](../3.0.md). Exact definitions and statements: [wiki page 9](../../wiki/3.0/3.0-09-Trusted-base.md).
 
-**Defined as.** Fourteen named assumptions, T1 to T14, on which every green rests; each with what fails if it is false and what partly guards it. Theorem G says what green asserts given them. The table is generated into every result.
+**In short.** Twenty-two named assumptions, on which every green rests, each with what fails if it is false and what would notice. What green means is two statements: one about the run, one about the product where the assumptions hold. The table is generated into every result.
 
 ## What 2.x has, and what failed
 
-2.x names its trusted base in prose in several documents, which disagree. The inventory's table "what a green result does not cover" had to be assembled by reading issues. [#306](https://github.com/tauten-dev/tauten/issues/306): the proof toolchain is part of the base and could not be rebuilt. [#343](https://github.com/tauten-dev/tauten/issues/343): the build server is part of the base and tauten was not enrolled in it.
+2.x names its trusted base in prose in several documents, which disagree. The table "what a green result does not cover" had to be put together by reading issues. [#306](https://github.com/tauten-dev/tauten/issues/306): the proof toolchain is part of the base and could not be rebuilt. [#343](https://github.com/tauten-dev/tauten/issues/343): the build server is part of the base, and tauten was not enrolled in it.
 
-Change to the draft spine: the draft's list (compiler, translator and prover, solver, build server, world assumptions) is **incomplete**. Added: tauten's reader (T2), Cargo's unit list (T3), the catalog (T4), `unsafe` in trusted crates (T5), the rule engine (T7), tauten's other code (T8), the capability models as distinct from product assumptions (T9), hashes (T11), allocation (T13), lifetimes for brands (T14). Each was found as a hypothesis of a theorem on another page. The test of completeness is that rule: every hypothesis is an obligation or a row here.
+The first draft of 3.0 had a list too, and it was too short twice. Each row that was added is a condition of a statement on another page. That is the test: every condition is a claim that a run owes, or a row here.
 
 ## Interface
+
+<!-- code sketch/iface/src/lib.rs#page09::Assumption -->
 
 ```rust
 pub struct Assumption { pub id: &'static str, pub text: &'static str, pub if_false: &'static str,
                         pub guard: Option<&'static str> }
-pub const TRUSTED_BASE: &[Assumption] = &[ /* T1 … T14 */ ];
 ```
 
-Every engine adapter and every rule declares which assumptions its evidence depends on; the result prints, for each claim, the ids. "Not covered by this result" at the end of a result is rendered from this table and the relaxations in force.
+<!-- end -->
 
-Pins: the compiler, each engine, each container image, by digest, in the manifest. The images are built from definitions in the repository, and the build must reproduce the digest ([#306](https://github.com/tauten-dev/tauten/issues/306)).
+Every adapter of an engine and every rule declares the rows that its evidence rests on, and the result prints their ids with each claim. "Not covered by this result" at the end is made from this table and from the relaxations in force.
+
+Pins: the compiler, each engine and each container image, by digest, in the manifest. The images are built from definitions in the repository, and the build must reproduce the digest ([#306](https://github.com/tauten-dev/tauten/issues/306)).
 
 ## Tested against itself
 
-- A result without the table, or with a claim that lists no assumption ids: the result's schema rejects it.
-- T4: each catalog entry run under a system-call tracer.
-- T6: cases and witnesses evaluated inside each engine and compared with the compiled result; a planted engine adapter that evaluates a case wrongly must write no record and give the error "engine and compiled code disagree".
-- T9: replay against a real file system; a planted wrong model must fail.
-- T12: the job definition's hash; a planted change on the server shows as an incomparable entry in every product. That the server keeps its ledger has no test inside a product: a run is stopped after it found a counterexample, and the next run on the server has to ask for it again.
+What is checked now: the two statements of wiki 9.2, in Lean, with two green runs as controls. In one the claim is false where it was checked, because an assumption is false. In the other the claim holds at one point and at no other.
+
+What will be checked on the built tool:
+
+- A result without the table, or with a claim that lists no row: the schema of the result refuses it.
+- Effects of listed functions: each is run under a tracer of system calls.
+- Answers of listed functions: each is run twice, with other addresses, other seeds, and equal arguments that were built in another way.
+- Engines: cases and witnesses are evaluated inside each engine and compared with the compiled answer. A planted adapter that evaluates one case wrongly writes no record and gives the error "engine and compiled code disagree".
+- Steady engines: a planted engine that reads the clock, or a file outside its directory, is refused ([#439](https://github.com/tauten-dev/tauten/issues/439)).
+- World models and the instruments of replay: replay against a real file system; a model with one outcome removed must fail ([#454](https://github.com/tauten-dev/tauten/issues/454)).
+- Explorer: a world whose number of configurations is known by counting, and two configurations whose hashes are made equal on purpose.
+- What is linked: a build script that links a library which nothing declares is refused ([#444](https://github.com/tauten-dev/tauten/issues/444)).
+- Build server: the hash of its job; a planted change on the server shows in every product as an entry that cannot be compared.
 
 ## Cost
 
-None beyond the guards, which are costed in their own parts.
-
-## Limits
-
-The table can be incomplete. Wiki page, 9.5.
+None beyond the guards, which are counted in their own parts.
 
 ## The three joins
 
-Where the whole can be unsound though each part is right, with the closing check and the limit of each: [wiki 9.3](../../wiki/3.0/3.0-09-Trusted-base.md#93-three-places-where-the-whole-can-be-unsound-though-each-part-is-right).
+Where the whole can be wrong though each part is right, with what closes it and what is left: [wiki 9.4](../../wiki/3.0/3.0-09-Trusted-base.md#94-three-places-where-the-whole-can-be-wrong-though-each-part-is-right).
 
-1. **Facts and engines read different programs.** Closed by key equality on every record, no engine-dependent configuration in kernel crates, and witnesses evaluated on both sides. Limit: an engine on another compiler version.
-2. **The explored system is not the shipped program.** Closed by Rule I (the order of effects is kernel; the loop and interpreter are tauten's; `main` only makes capabilities and runs), reachability from the artifact's roots, and replay in the same run. Limit: the model's truth off the replayed traces; power loss.
-3. **tauten judges itself, and a gate its own definition.** Closed by the base's tool and the server's job, the entry tests, and stage agreement. Limit: no base at the first release; a shared blind spot.
+## What is open
+
+Four statements about the built artifact: effects, constructs, the world, and the loop ([#460](https://github.com/tauten-dev/tauten/issues/460)). Until they are settled, a green result speaks of records and not of the program that ships.
+
+## Limits
+
+The table can be incomplete. Wiki page, 9.6.

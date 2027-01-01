@@ -63,6 +63,9 @@ An attack that breaks a statement under the new rules is named, by id or by fami
 reaches; a proof, a comment or the name of a bound variable does not change it. When it changes, the row is red. Read the
 statement, correct the row, then accept it: `./build.sh --pin V3`. It takes labels, ids and whole tables such as `P06`.
 
+**An open row has an issue.** The note of an `open` row says what would settle it and names the issue, as `#12`; so does a
+line of `../sketch/stops/decisions.tsv` that begins with `open:`. `--check --strict` lists those that do not, and is red.
+
 ## `regress/PNN.tsv`
 
 Everything that was ever shown against a statement, an interface or a program. No row is ever removed.
