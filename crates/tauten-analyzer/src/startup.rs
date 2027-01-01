@@ -3,7 +3,7 @@
 //!
 //! - `TAU-S051` (`Sovel A50`): bans test/mock capability constructors
 //!   (`ManualClock::at`, `Env::from_pairs`, `Mock*`, `test_support::*`,
-//!   `tauten::cap::testing::*`) in non-test production code.
+//!   `tauten::cap::testing::*`, `tauten::durable::FakeFs::new`) in non-test production code.
 //! - `TAU-S050` (`Sovel A54/A62`): ensures narrow capabilities (and ambient
 //!   stdlib/tokio authority under global or per-component `strict_ambient`,
 //!   optionally ratcheted via Lean-proved `tauten_analyzer_kernel::ratchet_check`)
@@ -25,6 +25,7 @@ use crate::effects::{
     is_pure_net_value_type, is_pure_syscall_crate_value, is_readonly_process_identity_method,
     match_extern_rule, strip_inherent_impl_wrapper,
 };
+use crate::structure::is_production_unit;
 use crate::{ClaimBasis, Diagnostic, Severity};
 
 /// Known test/mock capability constructors forbidden in production (`A50`).
@@ -42,6 +43,10 @@ const TEST_MOCK_PATTERNS: &[&str] = &[
     "tauten::cap::ReadStream::from_bytes",
     "::test_support::",
     "tauten::cap::testing::",
+    // Public in every build of the library, unlike the ones above (`#361`).
+    "tauten::durable::FakeFs::new",
+    "<tauten::durable::FakeFs as std::default::Default>::default",
+    "tauten::durable::SharedManualClock::at_secs",
 ];
 
 /// Capability minting constructors that belong exclusively in `#[tauten::startup]`.
@@ -498,7 +503,12 @@ pub fn analyze_startup(
                     continue;
                 }
                 // TAU-S051: forged/mock capability constructors in non-test code (A50).
-                if config.startup.deny_test_mocks_in_prod && is_test_mock_call(&call.callee) {
+                // A test harness holds tests, and production code that its own library or
+                // binary has too.
+                if config.startup.deny_test_mocks_in_prod
+                    && is_production_unit(&c.unit_kind)
+                    && is_test_mock_call(&call.callee)
+                {
                     diagnostics.push(Diagnostic {
                         rule: "TAU-S051".into(),
                         severity: Severity::Error,

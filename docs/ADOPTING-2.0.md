@@ -227,7 +227,10 @@ Optional features on `tauten`:
 - `identity` *(default)*: `cap::Identity` + `rustix/process` (Unix).
 - `dir-fd` *(default)*: `cap::ReadDirFd` / `cap::WriteDirFd` + `rustix/fs` (Unix).
 - `serde`: validating Serde support for `#[tauten::refined(..., serde)]`.
-- `test-support`: test fakes (never enable in production; banned by `TAU-S051`).
+- `test-support`: the test fakes of `tauten::cap`, such as `testing::ManualClock`. Never
+  enable it in production. `TAU-S051` does not look at the feature; it reports production
+  code that makes a fake. `tauten::durable::{FakeFs, SharedManualClock}` need no feature,
+  and making one in production code is reported too.
 
 **Checker / library version pairing:** Within `2.x`, running a newer
 `cargo-tauten` checker (`2.y`) against an older `tauten` library (`2.x <= 2.y`)

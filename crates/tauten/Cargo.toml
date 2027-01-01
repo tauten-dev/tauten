@@ -9,8 +9,11 @@ publish.workspace = true
 
 [features]
 default = ["entropy", "identity", "dir-fd"]
-# Enable deterministic test capability fakes (`ManualClock`, `FakeEnv`, `FakeFs`).
-# Must NEVER be enabled in production builds (`TAU-S051`, Sovel A50).
+# Enable the deterministic test fakes of `cap` (`ManualClock`, `FakeEnv`, `Entropy::seeded`,
+# `Environment::from_pairs`, `Identity::fake_unix`, `ReadStream::from_bytes`).
+# Must NEVER be enabled in production builds (Sovel A50). `TAU-S051` does not look at the
+# feature; it reports production calls that make a fake, `durable::FakeFs` and
+# `durable::SharedManualClock` included, which do not need the feature.
 test-support = []
 serde = ["dep:serde"]
 # Startup-minted kernel randomness (`cap::Entropy`, backed by `getrandom`).

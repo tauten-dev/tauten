@@ -76,7 +76,7 @@ id = "TAU-S051"
 title = "Test or mock capability constructor called in production"
 severity = "error"
 basis = "compiler-mir"
-summary = "A mock/fake capability constructor (ManualClock, FakeEnv, test_support) is called from non-test production code."
+summary = "A mock/fake capability constructor (ManualClock, FakeEnv, FakeFs, SharedManualClock, test_support) is called from non-test production code. Only direct calls are seen, not a constructor passed by name."
 
 [[rules]]
 id = "TAU-P001"
