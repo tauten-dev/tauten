@@ -1,9 +1,15 @@
 # id	kind	name	old	new	statement
-R12-01	lean	Cache.q1_false_as_written	breaks	excluded	ef9e0e156744bb86
-R12-02	lean	Cache.tiers_with_their_own_records	breaks	excluded	5a2d3322b5be2e1c
-R12-03	lean	Cache.default_tiers_not_nested	breaks	excluded	f371536e83052827
-R12-04	lean	Cache.q2_type_predicate	breaks	excluded	efaf9173ba121ed8
-R12-05	lean	Cache.q2_generator_and_seed	breaks	excluded	d9a4a920b2d86db4
-R12-06	lean	Cache.q2_closure_forgets_whose_body	breaks	excluded	81e1949c65dedd7b
+R12-01	lean	Cache.q1_false_as_written	breaks	excluded by lean:Judge.Tiers.q1	b54f501e541d4758
+R12-02	lean	Cache.tiers_with_their_own_records	breaks	excluded by lean:Judge.Tiers.clean_checkout	60ac5e1a63cfa9de
+R12-03	lean	Cache.default_tiers_not_nested	breaks	excluded by lean:Judge.Tiers.default_tiers_nested	cc21744505df2ac0
+R12-04	lean	Cache.q2_type_predicate	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	319dd0e14cdd83e9
+R12-05	lean	Cache.q2_generator_and_seed	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	87802bd91f46e5f5
+R12-06	lean	Cache.q2_closure_forgets_whose_body	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	7f4b758838566cb0
 R12-07	lean	Cache.wrong_keys_rejected	rejected	rejected	5304bf97d3d87727
 R12-08	run	sketch/expected/tiers.txt#theorem Q1, green at b gives green at a on the same tree and no cache:	page false, variant true	kept	-
+R12-09	lean	Judge.Tiers.q0_tree_alone	breaks	excluded by lean:Judge.Tiers.q0	8e5a9f67e4e0b449
+R12-10	lean	Judge.Tiers.q0_budget_as_error	breaks	excluded by lean:Judge.Tiers.over_budget_is_no_verdict	50c631df8070cd16
+R12-11	lean	Judge.Tiers.q1_jobs_not_repeated	breaks	excluded by lean:Judge.Tiers.q1	e451582d45148f34
+R12-12	lean	Judge.Key.parts_forgotten	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	73f60287821db36f
+R12-13	lean	Judge.Key.artifact_forgotten	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	3df30fa63b666669
+R12-14	lean	Judge.Key.wrong_keys_rejected	rejected	rejected	ab362deb9e29f292
