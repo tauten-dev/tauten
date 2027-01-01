@@ -257,13 +257,13 @@ structure Describes (M : Man) (name : Task → Nat) (g : Given) : Prop where
   tasks : ∀ j : Job, j ∈ g.plan ↔ ∃ s, M.at ⟨.tasks, j.claim⟩ = some (.tasks s) ∧ name j.task ∈ s
 
 /-- **Owing less is counted.** If the count of the policies is 0, a red run does not become green by an obligation that
-was dropped or lowered, nor by a job that was taken from the plan. One of the six other ways was taken. -/
+was dropped or lowered, nor by a job that was taken from the plan. Neither way was taken, and one of the other six was. -/
 theorem owing_less_is_counted {A B : Man} {name : Task → Nat} {a b : Given} (ha : Describes A name a)
     (hb : Describes B name b) (zero : counted (policy A) (policy B) = 0) (red : a.color = .red)
-    (green : b.color = .green) : ∃ w : Way, w.Taken a b ∧ w ≠ .lowered ∧ w ≠ .jobRemoved := by
+    (green : b.color = .green) :
+    (∃ w : Way, w.Taken a b) ∧ ∀ w : Way, w.Taken a b → w ≠ .lowered ∧ w ≠ .jobRemoved := by
   have ht := counted_zero_iff.1 zero
-  obtain ⟨w, hw⟩ := red_to_green red green
-  refine ⟨w, hw, ?_, ?_⟩ <;> rintro rfl
+  refine ⟨red_to_green red green, fun w hw => ⟨?_, ?_⟩⟩ <;> rintro rfl
   · obtain ⟨⟨c, m⟩, ho, _, h⟩ := hw
     obtain ⟨p, hp, rfl⟩ := (ha.owed c m).1 ho
     have := ht ⟨.promise, c⟩

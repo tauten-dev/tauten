@@ -2,7 +2,7 @@
 ways	defined	lean:Omission.Way; lean:Omission.Way.Taken	6945af2ef0606c23	10.3: the ways from a red run to a green one.
 N	proved	lean:Omission.red_to_green	48cbcee0a56d32d3	10.3: from red to green there is no way but these eight.
 N.each	proved	lean:Omission.each_way_alone	df68d332e676f45e	10.3: none of the eight can be left out.
-N.counted	proved	lean:Omission.owing_less_is_counted	d9807659662accea	10.3: with a count of 0 no obligation was dropped or lowered and no required job was taken away.
+N.counted	proved	lean:Omission.owing_less_is_counted	5ca24ac051acc550	10.3: with a count of 0 no obligation was dropped or lowered and no required job was taken away.
 N.first-demand	proved	lean:Omission.first_demand_not_counted	272fa865d3800715	10.3: a first demand in a tree that had none is an entry, and it is not counted.
 owed	defined	lean:Omission.Derivation; lean:Omission.Derivation.owed	6cea59a932f75e5a	10.2: what is owed has a part for the subjects and a part for the statements.
 N-principle	proved	lean:Omission.principle_n_subjects	cad0474791683c4f	10.2: no statement changes what a subject owes, a statement only adds, and a promise that is gone is counted.
@@ -13,7 +13,7 @@ crates	defined	lean:Omission.CrateClass; lean:Omission.CrateClass.entries	7d7839
 crates.counted	proved	lean:Omission.moving_out_is_counted	14bd8f2e13bde60a	10.5: a new dependency that is not qualified is counted.
 wrapper	argued	run:sketch/expected/wrapper.txt#the design's guard, which lets the documentation tool through:	-	10.5: the library compiles under the wrapper for all crates, and not without it or with the wrapper for the members of the workspace. Eight runs of Cargo on one small product. The last one shows the hole: who sets the flag of the documentation tool by hand gets through.
 instance-local	open	-	-	10.5: each instance of a function is judged in the unit that creates it. Settled by the rules for instances over the programs l-generic-trait, l-generic-fn-pointer and l-panic-hook, which still break the rules that there are.
-directions-on-the-tool	open	-	-	10.3: the built program behaves as the three rows named direction say. Settled by taking each record, fact file and statement away from a green run of the skeleton of the tool, one at a time.
+directions-on-the-tool	open	-	-	10.3: the built program behaves as the three rows named direction say. Settled by taking away each record, each fact file and each statement that a subject owes, one at a time, from a green run of the skeleton of the tool.
 N-principle.old	refuted	lean:Omission.owed_depends_on_statements	435d616a51ffa2d0	As first written, 10.1: no statement occurs in what is owed. Page 4 owes each law that is present.
 N.old	refuted	lean:Omission.n_false_error_gone; lean:Omission.n_false_evidence_removed	e474d74f36199acf	As first written, 10.1: there is no way to green by omission but the four listed. Finding F10.
 N.first-repair	refuted	lean:Omission.first_repair_incomplete	ed13bb9e71ee3566	10.3, an earlier form: an error went away, an obligation that failed was dropped or lowered, a refutation went away, or a record was added.
