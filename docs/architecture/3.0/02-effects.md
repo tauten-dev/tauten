@@ -68,7 +68,7 @@ entries refused by name   12
 <!-- out fragment/reached.txt#reached -->
 
 ```text
-reached by a kernel       197
+reached by a kernel       208
 ```
 
 <!-- end -->
@@ -76,7 +76,7 @@ reached by a kernel       197
 <!-- out fragment/reached.txt#and not on the list -->
 
 ```text
-  and not on the list     60
+  and not on the list     67
 ```
 
 <!-- end -->
@@ -174,7 +174,7 @@ Tier a. The passes are linear in the edges times the number of kinds. 2.x runs t
 | What | What would settle it |
 |---|---|
 | lines that no program tries, and entries that are only read | a program for each line that Rust lets one write, a program for each entry, and the tracer |
-| two of the three example kernels are not inside the fragment | the rule over the options of all units; a rule for `Box`; and a review of the 60 functions that the kernel of the tool calls and the list does not have, or a kernel that does without them |
+| two of the three example kernels are not inside the fragment | the rule over the options of all units; a rule for `Box`; and a review of the functions that the kernel of the tool calls and the list does not have, or a kernel that does without them |
 | floats as data | a decision on NaN and the two zeros, in a later version |
 
 ## Limits
