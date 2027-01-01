@@ -1,6 +1,6 @@
 [package]
 name = "tauten-analyzer-kernel"
-description = "Lean-proved no_std fixed-point capability/capture propagation and component budget kernel for tauten v2."
+description = "no_std effect propagation, component budget, dependency and ratchet decision kernel for tauten v2, with Lean proofs (scope in proofs/TRUST.md)."
 version = "2.11.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
