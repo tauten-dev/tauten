@@ -11,7 +11,7 @@ A stamp is accepted only by the cell that issued it (#273):
 - **A clone of a cell is another cell**, and so is each use of a `const` cell: stamps
   do not carry over, including those issued before the clone.
 - No signature changes. `Stamped` values of different cells are no longer equal, and
-  `&StateCell::new(..)` can no longer be a constant; use a `static`.
+  `&StateCell::new(..)` can no longer be a constant; make the cell itself a `static`.
 
 Calls and types are followed between workspace crates however they are imported (#298):
 

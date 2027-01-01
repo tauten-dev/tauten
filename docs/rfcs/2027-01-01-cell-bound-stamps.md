@@ -82,8 +82,8 @@ An existing project notices only this:
 
 - Code that used a stamp across cells or clones gets `Err(StaleStamp)`.
 - Two `Stamped` values of different cells are no longer `==`.
-- `&StateCell::new(..)` in a `const` or a promoted constant does not compile, because
-  the cell now contains an atomic. Use a `static`.
+- A constant reference, `const C: &StateCell<_> = &StateCell::new(..)`, does not
+  compile, because the cell now contains an atomic. Make the cell itself a `static`.
 
 ## Design
 
