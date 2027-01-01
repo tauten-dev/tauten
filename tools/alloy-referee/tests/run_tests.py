@@ -3,10 +3,11 @@
 is solved), then toy models with a known verdict, and every toy model against Alloy itself.
 How a model is read and how generated files are checked: test_reader.py, test_tree.py, test_treecheck.py.
 
-Usage: run_tests.py [--alloy PATH] [--out DIR] [--only NAME] [--no-alloy]
+Usage: run_tests.py [--alloy PATH] [--out DIR] [--only NAME] [--no-alloy] [--skipped-to FILE]
 
 Outputs go to a temporary directory under $TMPDIR, or under tests/out when it is not set.
-Runs one Alloy process at a time.  Exits 0 when every expectation holds, 1 otherwise.
+Runs one Alloy process at a time.  Exits 0 when every expectation holds, 1 otherwise.  A case that this
+machine cannot run is skipped; the last line counts them, and --skipped-to writes the count to a file.
 """
 import argparse
 import contextlib
@@ -28,6 +29,13 @@ import reader  # noqa: E402
 import referee  # noqa: E402
 
 failures = []
+skipped = []
+
+
+def skip(why, *cases):
+    """Records cases that did not run here; the line to print for them."""
+    skipped.extend(cases)
+    return f"{len(cases)} skipped ({why}): {', '.join(cases)}"
 
 
 def expect(case, what, got, want):
@@ -105,7 +113,8 @@ def test_capped(out):
     real = {"ALLOY_BIN": stub, "ALLOY_SLICE": slice_, "ALLOY_MEM_MAX": "128M", "ALLOY_CPU_QUOTA": "100%"}
     try:
         if capped("version", ALLOY_CAPPED_STRICT="1", **real)[0] != 0:
-            return "ok; cgroup cases skipped (no systemd user slice here)"
+            return "ok; " + skip("no systemd user slice here", "cgroup: arguments and status", "cgroup: stdin",
+                                 "cgroup: limits and niceness", "cgroup: killed above the cap")
         expect("cgroup", "arguments and status", capped(*args, **real), (37, echoed, "err\n"))
         expect("cgroup", "stdin", capped("cat", stdin="in", **real), (0, "in", ""))
         expect("cgroup", "limits and niceness", capped("cgroup", **real),
@@ -141,7 +150,7 @@ def test_runner(out):
         expect("runner", f"--jobs {jobs} on {cores} cores", (code, "--force" not in err.getvalue()), (2, ok))
 
     if not os.path.exists("/proc/self/stat"):
-        return "ok; memory case skipped (no /proc here)"
+        return "ok; " + skip("no /proc here", "runner: memory of a child process", "runner: --solver and the cache")
     stub = script(os.path.join(out, "hog", "alloy"), HOG)  # the memory is in a child of the launcher
     r = referee.Runner(stub, "test", out, 50, "", 3, lambda msg: None, "some-solver")
     r.rss_limit = 150 << 20
@@ -231,7 +240,7 @@ def test_tmpfs(out):
     expect("tmpfs", "test directory is on disk", referee.ram_mount(out), None)
     shm = "/dev/shm"
     if not (os.access(shm, os.W_OK) and referee.ram_mount(shm)):
-        return "skipped (no RAM-backed /dev/shm here)"
+        return "ok; " + skip("no RAM-backed /dev/shm here", "tmpfs: refused and allowed")
     stub = script(os.path.join(out, "tmpfs", "alloy"), STUB)
     with tempfile.TemporaryDirectory(dir=shm) as d:
         target = os.path.join(d, "out")
@@ -669,6 +678,7 @@ def main():
     ap.add_argument("--out", help="keep outputs in this directory (default: a temporary one)")
     ap.add_argument("--only", help="run only the case with this name")
     ap.add_argument("--no-alloy", action="store_true", help="run only the tests that solve nothing")
+    ap.add_argument("--skipped-to", metavar="FILE", help="write the number of skipped cases to this file")
     args = ap.parse_args()
     base = os.environ.get("TMPDIR") or os.path.join(HERE, "out")
     if args.out:
@@ -721,7 +731,10 @@ def main():
             shutil.rmtree(out, ignore_errors=True)
     for f in failures:
         print("FAIL " + f)
-    print(f"{len(failures)} failure(s)")
+    print(f"{len(failures)} failure(s), {len(skipped)} case(s) skipped")
+    if args.skipped_to:
+        with open(args.skipped_to, "w") as f:
+            f.write(f"{len(skipped)}\n")
     return 1 if failures else 0
 
 

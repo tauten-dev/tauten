@@ -9,7 +9,8 @@ name: tauten
 #   docker compose run --rm dev      # interactive shell with a writable checkout
 
 x-tools: &tools
-  image: ${TAUTEN_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.0.3}
+  # The toolchain that docker/Dockerfile builds on and ci.yml runs in; `xtask gate` compares them.
+  image: ${TAUTEN_IMAGE:-ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd@sha256:5c1fd168f399e028db85e4a76c8e742abc7bdf93207e5270e54b36636b40a2d8}
   pull_policy: missing
   working_dir: /work/tauten
   init: true

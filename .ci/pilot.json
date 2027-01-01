@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "project": "tauten",
+  "profile": "linux-x64-trusted-pilot",
+  "platform": "linux-x86_64",
+  "policy": "PLATFORM-LINUX-X64-2026-10-09",
+  "version": "2.11.1",
+  "gates": [
+    {
+      "id": "workspace",
+      "argv": ["docker", "compose", "-f", "compose.yaml", "-f", "docker/ci.yaml", "run", "--rm", "gate",
+               "cargo", "+nightly-2026-09-17", "run", "-p", "xtask", "--", "gate"],
+      "timeout_seconds": 1800,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "proofs",
+      "argv": ["docker", "compose", "-f", "compose.yaml", "-f", "docker/ci.yaml", "run", "--rm", "proofs",
+               "bash", "proofs/gate.sh"],
+      "timeout_seconds": 1800,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "referee",
+      "argv": ["bash", "tools/alloy-referee/gate.sh"],
+      "timeout_seconds": 900,
+      "inputs": [],
+      "outputs": []
+    },
+    {
+      "id": "package",
+      "argv": ["docker", "compose", "-f", "compose.yaml", "-f", "docker/ci.yaml", "run", "--rm", "dev",
+               "cargo", "+nightly-2026-09-17", "run", "-p", "xtask", "--", "package"],
+      "timeout_seconds": 1800,
+      "inputs": [],
+      "outputs": [
+        "dist/tauten-v2.11.1-x86_64-unknown-linux-gnu.tar.gz",
+        "dist/tauten-v2.11.1-x86_64-unknown-linux-gnu.tar.gz.sha256"
+      ]
+    }
+  ],
+  "artifacts": [
+    "dist/tauten-v2.11.1-x86_64-unknown-linux-gnu.tar.gz",
+    "dist/tauten-v2.11.1-x86_64-unknown-linux-gnu.tar.gz.sha256"
+  ]
+}

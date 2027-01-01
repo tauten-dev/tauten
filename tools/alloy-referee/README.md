@@ -22,14 +22,14 @@ python3 referee.py MODEL.als --out DIR
         [--only-assert NAME] [--only-clause REGEX]
         [--skip-core] [--skip-kill] [--skip-conjuncts] [--skip-semantic] [--skip-selfcheck]
         [--max-core N] [--allow FILE] [--allow-tmpfs] [--quiet]
-python3 tests/run_tests.py [--alloy PATH] [--no-alloy]
+python3 tests/run_tests.py [--alloy PATH] [--no-alloy] [--skipped-to FILE]
 python3 tests/compare_reports.py OLD NEW MODEL.als...
 python3 reader.py read MODEL.als... [--pretty]
 python3 reader.py build [--docker] [--to DIR]
 python3 tests/test_reader.py [--java PATH] [--update]
 python3 tests/test_tree.py [--java PATH] [--update]
 python3 tests/test_treecheck.py [--java PATH]
-python3 tests/check_trees.py MODEL.als... [--out DIR] [--seeds N]
+python3 tests/check_trees.py MODEL.als... [--refused MODEL.als] [--out DIR] [--seeds N]
 ```
 
 Reading the model and measuring it are separate. `tree.py` turns what Alloy's parser says into one
