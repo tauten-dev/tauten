@@ -28,7 +28,7 @@ Pins: the compiler, each engine, each container image, by digest, in the manifes
 - T4: each catalog entry run under a system-call tracer.
 - T6: cases and witnesses evaluated inside each engine and compared with the compiled result; a planted engine adapter that evaluates a case wrongly must write no record and give the error "engine and compiled code disagree".
 - T9: replay against a real file system; a planted wrong model must fail.
-- T12: the job definition's hash; a planted change on the server shows as an incomparable entry in every product.
+- T12: the job definition's hash; a planted change on the server shows as an incomparable entry in every product. That the server keeps its ledger has no test inside a product: a run is stopped after it found a counterexample, and the next run on the server has to ask for it again.
 
 ## Cost
 

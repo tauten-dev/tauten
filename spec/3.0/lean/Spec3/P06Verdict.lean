@@ -526,6 +526,22 @@ theorem green_leaves_nothing {obs J R X} (h : judge obs J R X = .green) : failur
   · exact hs.1 r hr ⟨hc, w, hw⟩
   · exact hn ⟨hs, fun j hj _ => ⟨g.allConcluded j hj, fun r hr r' hr' e e' => g.oneConclusion r hr r' hr' (e.trans e'.symm)⟩⟩
 
+/-! ## What a result says of what was not checked -/
+
+/-- **A function that owes nothing is named, and no other one is.** -/
+theorem unchecked_exact {functions : List Nat} {about : Claim → Nat} {obs : List Ob} {f : Nat} :
+    f ∈ unchecked functions about obs ↔ f ∈ functions ∧ ∀ c m, (c, m) ∈ obs → about c = f → m = .waived := by
+  simp only [unchecked, List.mem_filter, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, decide_eq_true_eq, Prod.forall]
+  exact and_congr Iff.rfl (forall_congr' fun c => forall_congr' fun m => forall_congr' fun _ => Decidable.imp_iff_not_or.symm)
+
+/-- **Countermodel: a result that gives numbers.** Two trees have the functions 1 and 2, and one structural claim. In the one it is
+about the function 1, and in the other about 2. Each number of the two results is the same: functions, claims, structural
+claims, functions that owe nothing. Another function was left unchecked. -/
+theorem numbers_do_not_name : ∃ (functions : List Nat) (about about' : Claim → Nat) (obs : List Ob),
+    judge obs [] [] [] = .green ∧ (unchecked functions about obs).length = (unchecked functions about' obs).length ∧
+      unchecked functions about obs ≠ unchecked functions about' obs :=
+  ⟨[1, 2], fun _ => 1, fun _ => 2, [(0, .structural)], by decide⟩
+
 /-! ## The plan -/
 
 theorem mem_plan {tasks obs again j} : j ∈ plan tasks obs again ↔

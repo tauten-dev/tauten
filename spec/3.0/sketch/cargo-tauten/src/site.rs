@@ -17,6 +17,8 @@ pub struct Site {
     pub faults: Faults,
     /// The programs of the engines that were started, in order.
     pub engines: Vec<String>,
+    /// What was written as not met when each of them began. It is what is left of a run that is killed then.
+    pub left: Vec<Vec<u8>>,
 }
 #[derive(Default)]
 pub struct Faults {
@@ -46,14 +48,16 @@ pub fn build(toolchain: &str) -> Build {
 }
 
 impl Site {
-    /// A checkout of these files. `kept` is what earlier runs left under `target/tauten`.
+    /// A checkout of these files. `kept` is what earlier runs left under `target/tauten`. Where it has no ledger, an empty one
+    /// is there.
     pub fn of(files: &Files, kept: &BTreeMap<String, Vec<u8>>, run: u8) -> Site {
         let mut memory = Memory { here: vec![".".into()], ..Memory::default() };
         memory.dirs.extend([".", "./src", "./target", "./target/tauten", "./target/tauten/cache"].map(String::from));
         memory.files.extend(files.iter().map(|(p, t)| (format!("./{p}"), t.clone().into_bytes())));
         memory.files.extend(kept.iter().map(|(p, b)| (format!("./target/tauten/{p}"), b.clone())));
+        memory.files.entry("./target/tauten/ledger.json".into()).or_insert_with(|| crate::files::write_book(&Default::default()));
         let toolchain = files["tauten.toml"].lines().find_map(|l| l.strip_prefix("toolchain = ")).unwrap().trim_matches('"').to_owned();
-        Site { memory, clock: vec![], run, build: build(&toolchain), faults: Faults::default(), engines: vec![] }
+        Site { memory, clock: vec![], run, build: build(&toolchain), faults: Faults::default(), engines: vec![], left: vec![] }
     }
     /// What a later run may find: the records, and the manifest under the name of the base.
     pub fn kept(&self) -> BTreeMap<String, Vec<u8>> {
@@ -82,6 +86,7 @@ impl Site {
         let program = String::from_utf8(self.memory.files[&format!("./{dir}/main.rs")].clone()).unwrap();
         let silent = self.faults.silent == Some(self.engines.len());
         self.engines.push(program.clone());
+        self.left.push(self.written("failed.json").cloned().unwrap_or_default());
         if silent { Ended { code: None, out: vec![] } } else { run(&program) }
     }
 }

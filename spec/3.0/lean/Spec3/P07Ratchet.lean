@@ -334,6 +334,55 @@ structure Promise where
   bounds : Nat × Nat × Nat
 deriving DecidableEq
 
+/-- **How many points a floor asks for.** Which points they are is a matter of each claim: its own stream of draws, and its own
+bounds. So a floor cannot hold them. -/
+inductive Amount where
+  /-- the first draws of the claim's stream: one, and this many more -/
+  | draws (more : Nat)
+  /-- one of the bounds that the claim states: 0 the required shape or the smoke set, 1 the bound, 2 the full one -/
+  | bound (k : Nat)
+  | all
+deriving DecidableEq
+
+/-- The default minimum of a kind of claim at a tier, before any claim is known. What a claim may assume is a matter of the
+claim as well. -/
+inductive Floor where
+  | waived
+  | structural
+  | need (amount : Amount) (admits : FSet)
+deriving DecidableEq
+
+def Amount.noMore : Amount → Amount → Bool
+  | .draws n, .draws m => decide (n ≤ m)
+  | .bound i, .bound j => decide (i ≤ j)
+  | _, .all => true
+  | _, _ => false
+
+def Floor.noMore : Floor → Floor → Bool
+  | .waived, _ => true
+  | _, .waived => false
+  | .structural, _ => true
+  | _, .structural => false
+  | .need a b, .need a' b' => a.noMore a' && b'.sub b
+
+/-- What a claim brings to its floor: its stream, its bounds, each within the next, and what it may assume. -/
+structure Own where
+  draw : Nat → Nat
+  bound : Nat → Judge.Cov
+  rises : ∀ i j, i ≤ j → Judge.covLe (bound i) (bound j) = true
+  allows : FSet
+
+def Amount.cover (o : Own) : Amount → Judge.Cov
+  | .draws more => Judge.sampled o.draw more
+  | .bound k => o.bound k
+  | .all => .all
+
+/-- **The minimum that a floor asks of one claim.** -/
+def Floor.at (o : Own) : Floor → Min
+  | .waived => .waived
+  | .structural => .structural
+  | .need a b => .need (a.cover o) b o.allows
+
 /-- None of the records is at least as strong as another. -/
 def Apart (records : List Judge.Ev) : Prop :=
   records.Pairwise fun a b => Judge.evLe a b = false ∧ Judge.evLe b a = false
@@ -346,7 +395,7 @@ deriving DecidableEq
 
 inductive Entry where
   | promise (p : Promise)
-  | floor (m : Min)
+  | floor (f : Floor)
   | admits (bases : FSet)
   | tasks (names : FSet)
   | shown (s : Shown)
@@ -368,7 +417,7 @@ def Entry.relaxes : Entry → Bool
 def AtLeast : (c b : Entry) → Prop
   | .promise c, .promise b => c.meaning = b.meaning ∧ c.domain = b.domain ∧ c.generator = b.generator ∧
       b.min.le c.min = true ∧ b.bounds.1 ≤ c.bounds.1 ∧ b.bounds.2.1 ≤ c.bounds.2.1 ∧ b.bounds.2.2 ≤ c.bounds.2.2
-  | .floor c, .floor b => b.le c = true
+  | .floor c, .floor b => b.noMore c = true
   | .admits c, .admits b => c.sub b = true
   | .tasks c, .tasks b => b.sub c = true
   | .shown c, .shown b => ∀ e ∈ b.records, ∃ e' ∈ c.records, Judge.evLe e e' = true
@@ -416,8 +465,36 @@ theorem markSpec_unique {f g} (h : MarkSpec f) (h' : MarkSpec g) : f = g := by
   have h' := h' b c
   by_cases h1 : Tight c b <;> by_cases h2 : Tight b c <;> simp_all
 
+theorem amount_refl (a : Amount) : a.noMore a = true := by cases a <;> simp [Amount.noMore]
+theorem amount_trans {a b c : Amount} (h : a.noMore b = true) (h' : b.noMore c = true) : a.noMore c = true := by
+  cases a <;> cases b <;> cases c <;> simp_all [Amount.noMore] <;> omega
+theorem amount_antisymm {a b : Amount} (h : a.noMore b = true) (h' : b.noMore a = true) : a = b := by
+  cases a <;> cases b <;> simp_all [Amount.noMore] <;> omega
+
+theorem floorLe_refl (f : Floor) : f.noMore f = true := by
+  cases f <;> simp [Floor.noMore, amount_refl, Judge.FSet.sub_refl]
+theorem floorLe_trans {a b c : Floor} (h : a.noMore b = true) (h' : b.noMore c = true) : a.noMore c = true := by
+  cases a <;> cases b <;> cases c <;> simp_all [Floor.noMore]
+  exact ⟨amount_trans h.1 h'.1, Judge.FSet.sub_trans h'.2 h.2⟩
+theorem floorLe_antisymm {a b : Floor} (h : a.noMore b = true) (h' : b.noMore a = true) : a = b := by
+  cases a <;> cases b <;> simp_all [Floor.noMore]
+  exact ⟨amount_antisymm h.1 h'.1, Judge.FSet.sub_antisymm h'.2 h.2⟩
+
+/-- **A floor that is no lower asks no less of any claim**, whatever its stream and its bounds are. So a tool may compare two
+floors by their numbers. -/
+theorem floor_asks_no_less {f f' : Floor} (h : f.noMore f' = true) (o : Own) : (f.at o).le (f'.at o) = true := by
+  have cover : ∀ {a a' : Amount}, a.noMore a' = true → Judge.covLe (a.cover o) (a'.cover o) = true := by
+    intro a a' h
+    cases a <;> cases a' <;> simp only [Amount.noMore, decide_eq_true_eq, Bool.false_eq_true] at h
+    · exact Judge.sampled_more h
+    · rfl
+    · exact o.rises _ _ h
+    · rfl
+    · rfl
+  cases f <;> cases f' <;> simp_all [Floor.noMore, Floor.at, Min.le, Judge.FSet.sub_refl]
+
 theorem atLeast_refl (e : Entry) : AtLeast e e := by
-  cases e <;> simp [AtLeast, Judge.minLe_refl, Judge.FSet.sub_refl]
+  cases e <;> simp [AtLeast, Judge.minLe_refl, floorLe_refl, Judge.FSet.sub_refl]
   exact fun e he => ⟨e, he, Judge.evLe_refl e⟩
 
 theorem tight_refl (e : Option Entry) : Tight e e := by
@@ -443,7 +520,7 @@ theorem atLeast_trans {a b c : Entry} (h : AtLeast c b) (h' : AtLeast b a) : AtL
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h'
     exact ⟨h1.trans g1, h2.trans g2, h3.trans g3, Judge.minLe_trans g4 h4, Nat.le_trans g5 h5, Nat.le_trans g6 h6,
       Nat.le_trans g7 h7⟩
-  case floor => exact Judge.minLe_trans h' h
+  case floor => exact floorLe_trans h' h
   case admits => exact Judge.FSet.sub_trans h h'
   case tasks => exact Judge.FSet.sub_trans h' h
   case shown =>
@@ -502,7 +579,7 @@ theorem tight_antisymm {b c : Option Entry} (h : Tight c b) (h' : Tight b c) : S
         cases Judge.minLe_antisymm h4 g4
         cases Nat.le_antisymm h5 g5; cases Nat.le_antisymm h6 g6; cases Nat.le_antisymm h7 g7
         rfl
-      case floor.floor => cases Judge.minLe_antisymm h h'; rfl
+      case floor.floor => cases floorLe_antisymm h h'; rfl
       case admits.admits => cases Judge.FSet.sub_antisymm h h'; rfl
       case tasks.tasks => cases Judge.FSet.sub_antisymm h h'; rfl
       case shown.shown s t => exact fun e => ⟨half h h' e, half h' h e⟩
@@ -564,6 +641,41 @@ theorem shown_of (l : List Judge.Ev) : (∀ e ∈ (Shown.of l).records, e ∈ l)
           cases hxy : Judge.evLe y x
           · exact ⟨y, List.mem_cons_of_mem _ (List.mem_filter.2 ⟨hy, by simp [hxy]⟩), l'⟩
           · exact ⟨x, List.mem_cons_self .., Judge.evLe_trans l' hxy⟩
+
+/-- **A record that lasts**: no fresh draw and no replay. Only these are what was shown, for a fresh draw is another one in the
+next run. -/
+structure Lasting where
+  record : Judge.Record
+  lasts : record.job.task.purpose = .evidence
+
+/-- The records of a run that last. -/
+def lasting (R : List Judge.Record) : List Lasting := R.filterMap fun r =>
+  if h : r.job.task.purpose = .evidence then some ⟨r, h⟩ else none
+
+/-- **What a run showed for a claim.** It takes records that last, and no others. -/
+def Shown.ofRun (c : Judge.Claim) (R : List Lasting) : Shown :=
+  .of ((R.filter fun r => decide (r.record.job.claim = c)).map (·.record.ev))
+
+/-- **A fresh draw is never in what was shown.** What was shown for a claim is the evidence of records for it that a job with
+the purpose of evidence has. -/
+theorem shown_lasts {c : Judge.Claim} {R : List Judge.Record} {e : Judge.Ev}
+    (h : e ∈ (Shown.ofRun c (lasting R)).records) :
+    ∃ r ∈ R, r.job.claim = c ∧ r.job.task.purpose = .evidence ∧ r.ev = e := by
+  obtain ⟨l, hl, rfl⟩ := List.mem_map.1 ((shown_of _).1 e h)
+  obtain ⟨hl, hc⟩ := List.mem_filter.1 hl
+  obtain ⟨r, hr, h⟩ := List.mem_filterMap.1 hl
+  split at h <;> cases h
+  exact ⟨r, hr, by simpa using hc, by assumption, rfl⟩
+
+/-- **Countermodel: a fresh draw in what was shown.** One commit is qualified twice. Each run draws the stated points and one of
+its own. With the fresh draw in the entry, what the first run showed is not there in the second, and the count is not 0 for a
+commit that is the same. -/
+theorem fresh_in_shown : let run (own : Nat) : List Judge.Record :=
+      [⟨⟨1, ⟨100, 0, 0, .evidence⟩⟩, .held (.of [1, 2] (by simp)) Base.sampler (.of [])⟩,
+        ⟨⟨1, ⟨100, own, 0, .fresh⟩⟩, .held (.of [own] (by simp)) Base.sampler (.of [])⟩]
+    let all (R : List Judge.Record) : Shown := .of (R.map (·.ev))
+    mark (some (.shown (all (run 8)))) (some (.shown (all (run 9)))) = .incomparable ∧
+      mark (some (.shown (.ofRun 1 (lasting (run 8))))) (some (.shown (.ofRun 1 (lasting (run 9))))) = .same := by decide
 
 /-! ### Manifests and the count -/
 
@@ -722,7 +834,7 @@ gone, no tier may take longer, no relaxation is new or has other content, no cra
 nothing that is compared by its hash has changed. -/
 theorem r1a_policy {B C : Man} (zero : counted (policy B) (policy C) = 0) {k : Key} (hk : k.kind ≠ .shown) :
     (∀ s, B.at k = some (.admits s) → ∃ s', C.at k = some (.admits s') ∧ s'.sub s = true) ∧
-    (∀ m, B.at k = some (.floor m) → ∃ m', C.at k = some (.floor m') ∧ m.le m' = true) ∧
+    (∀ f, B.at k = some (.floor f) → ∃ f', C.at k = some (.floor f') ∧ f.noMore f' = true) ∧
     (∀ s, B.at k = some (.tasks s) → ∃ s', C.at k = some (.tasks s') ∧ s.sub s' = true) ∧
     (∀ n, B.at k = some (.seconds n) → ∃ n', C.at k = some (.seconds n') ∧ n' ≤ n) ∧
     (∀ h, B.at k = some (.fixed h) → C.at k = some (.fixed h)) ∧
@@ -910,6 +1022,15 @@ theorem below_default_counts {default : Min} {c : Nat} {p : Promise} {B C : Man}
   refine counted_pos (k := ⟨.relaxation, c⟩) ?_
   rw [new]
   simp [declared, low, Man.at, Tight, Entry.relaxes]
+
+/-- **Countermodel: a floor that holds points.** The policy does not know the stream of a claim, so the floor has points of a
+stream that stands for all of them. A claim at exactly the default, with its own stream, is then below it. -/
+theorem floor_with_points : let standIn : Min := .need (Judge.sampled (fun i => i) 1) Judge.Strength.sampled.admits (.of [])
+    let floor : Floor := .need (.draws 1) Judge.Strength.sampled.admits
+    let own : Own := ⟨fun i => i + 50, fun _ => .all, fun _ _ _ => rfl, .of []⟩
+    let promise : Promise := ⟨1, 1, 1, .need (Judge.sampled (fun i => i + 50) 1) Judge.Strength.sampled.admits (.of []), (0, 0, 0)⟩
+    declared standIn 1 promise = [(⟨.promise, 1⟩, .promise promise), (⟨.relaxation, 1⟩, .relaxation 1)] ∧
+      declared (floor.at own) 1 promise = [(⟨.promise, 1⟩, .promise promise)] := by decide
 
 /-- What an entry would hold that keeps points and base and leaves the assumptions out. -/
 def withoutAssumptions : Judge.Ev → Option (Judge.Cov × Base)

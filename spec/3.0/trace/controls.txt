@@ -79,6 +79,36 @@ draft: from a green run, one thing at a time is taken away:
   the tree is edited during the run, at the four tiers: status 1 1 1 1
   one statement, each of 4: 2 red, 2 green and counted, 0 green and not counted
 
+two commits that add a function with no statement about it, `total` and `average`:
+  the results, without the names: the same
+  the names in the first: functions that owe nothing, 16: crashes, decision, files, first_attempt, main, name, nothing_goes_out_unapproved, only_what_may_go_out, page, parse, program, published, site, start, total, yes
+  the names in the second: functions that owe nothing, 16: average, crashes, decision, files, first_attempt, main, name, nothing_goes_out_unapproved, only_what_may_go_out, page, parse, program, published, site, start, yes
+
+the ledger: a commit adds a function with a law that it breaks for one input, and a run draws one input for each law:
+  the run that draws it: status 1, count 0
+  what it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }
+  the same commit, and the next run draws another; on a server without a ledger: status 0, count 0
+  the same commit, and the next run draws another; with the ledger: status 1, count 0, the input is run again and fails
+  the law is taken out and the code stays; on a server without a ledger: status 0, count 0
+  the law is taken out and the code stays; with the ledger: status 0, count 1
+  the law asks for less under its name; on a server without a ledger: status 0, count 0
+  the law asks for less under its name; with the ledger: status 0, count 1, the input is run again and holds
+  the code is mended; on a server without a ledger: status 0, count 0
+  the code is mended; with the ledger: status 0, count 0, the input is run again and holds
+  the type of the input has another field, so the input cannot be run: 1 from the ledger
+  the law is taken out; the owner acknowledged that list: status 0, count 0
+  the law is taken out; the owner acknowledged a list where the function was gone: status 0, count 1
+
+a run that does not come to its end, on the commit that breaks its law:
+  what is on the disk when its first engine starts: 12 claims not met, of 12 that need an engine
+  and when it is killed after the one that found the input: the counterexample is there
+  its time is over: status 2, and it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }
+  the engine of the fresh draw gives no answer, and the other draw meets the minimum: status 1, and it leaves: law may_remind reminds_of_what_goes_out, not met
+
+a run on the server that has no ledger, or one that cannot be read:
+  none: c 0, d 1
+  with a field that is not known: c 1, d 1
+
 every run of the table:
   status 0 and a green verdict, 34 of 40: together in each
   asked for help; to qualify on no build server; for nothing; for no command; to test: told, status 0; usage; usage; usage; a check

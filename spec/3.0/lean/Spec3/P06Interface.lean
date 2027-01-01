@@ -289,6 +289,11 @@ def failures (obs : List Ob) (J : Plan) (R : List Record) : List (Claim × Failu
     | _ => none
   else if sat R o && decided J R o.1 then [] else [(o.1, .unmet)]
 
+/-- **The functions that owe nothing**, for the result to name: no claim is owed about them, or only waived ones. `about` gives
+the function of a claim. -/
+def unchecked (functions : List Nat) (about : Claim → Nat) (obs : List Ob) : List Nat :=
+  functions.filter fun f => obs.all fun o => about o.1 != f || decide (o.2 = .waived)
+
 /-- Every required job has a conclusion. -/
 def concluded (J : Plan) (R : List Record) : Bool := J.all fun j => R.any fun r => r.job == j
 

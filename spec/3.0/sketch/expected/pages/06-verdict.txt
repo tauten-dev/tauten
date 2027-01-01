@@ -7,3 +7,4 @@
 06-verdict:7                     taken from sketch/iface/src/design/verdict.rs#Record
 06-verdict:8                     taken from sketch/iface/src/design/verdict.rs#Found
 06-verdict:9                     taken from sketch/iface/src/design/verdict.rs#ValidRecord
+06-verdict:10                    taken from sketch/iface/src/design/verdict.rs#unchecked

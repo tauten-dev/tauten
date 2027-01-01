@@ -11,9 +11,11 @@ Map: [3.0](../3.0.md). Exact definitions, the statements and the table of costs:
 
 ## How it will be built
 
-**The table of tiers** is one function of the policy: kind of claim and tier in, minimum out. Its default is `defaultMin` in `spec/3.0/lean/Spec3/P12Cache.lean`, quoted on wiki 12.2. The jobs of a tier are its own tasks and those of every earlier tier. A policy is refused when its minimums do not rise, when a shape does not lie within the next bound, or when the small set of replayed runs is not part of the full one. The claim about every answer that a law accepts has a minimum for all answers, and a policy that puts a bound in its place is refused. These are conditions of the statements on wiki 12.2, so the tool checks them at the start and does not assume them.
+**The table of tiers** is one function of the policy: kind of claim and tier in, minimum out. Its default is `defaultMin` in `spec/3.0/lean/Spec3/P12Cache.lean`, quoted on wiki 12.2. The jobs of a tier are its own tasks and those of every earlier tier, each with the limits of the tier that adds it. A policy is refused when its minimums do not rise, when a shape does not lie within the next bound, or when the small set of replayed runs is not part of the full one. The claim about every answer that a law accepts has a minimum for all answers, and a policy that puts a bound in its place is refused. These are conditions of the statements on wiki 12.2, so the tool checks them at the start and does not assume them.
 
 **Two kinds of finding.** A structural finding (an effect outside the budget, a type that is not closed, a missing statement, a law that does not look at its result) is a compiler error, at tier a. An evidential finding (a missing or stale case, witness or record) is in the verdict and is never a compiler error. So the search always has a tree that compiles.
+
+**The ledger** is read at tiers c and d only. A tier on the machine of an author gives it nothing and gets nothing from it.
 
 **The commands.**
 
@@ -36,6 +38,7 @@ status 2   no verdict: over budget, with the claims that took the time; or the t
 ```text
 verdict: green   tier: b (test)   NOT a qualification   budget 60 s, used 41 s
 claims: 214 owed, 0 waived; 83 structural only at this tier; 131 would be owed stronger evidence at tier d
+functions that owe nothing, 2: parse_header, skip_line
 ```
 
 **The cache** is a directory of records. A file's name is the hash of the job (claim, issuer, draw, configuration, purpose) and the key. Tiers a to c read and write the one of the working copy. Tier d has none: the run is given no path to one.
@@ -72,7 +75,8 @@ What will be checked on the built tool:
 
 ## What is open
 
-- **How long a job may take** belongs to the key, and so to the tier that adds the job. With the limit of the tier that runs, no record of tier b could be used at tier c, and the jobs would not add up.
+- **The cost of the ledger** (row price.replays of [wiki page 7](../../wiki/3.0/3.0-07-Ratchet.md)): one job at tiers c and d for each counterexample that nobody acknowledged.
+- **Claims about adequacy** have a kind and a minimum (wiki 12.2), and the skeleton does not derive them yet.
 - **That an engine reads only its input.** The directory made from the input is the plan. What a sandbox does not stop, such as the clock, needs a row in the [trusted base](09-trusted-base.md).
 - **The list of the kinds of reference**, which belongs to [facts](01-facts.md).
 - **The budgets.** One figure decides whether they hold: how far exhaustive exploration reaches on the full default world. A reduced world of one adopter's protocol was explored to depth 8, 1.48 million states, in 7.4 s. The verifier's 9 s is one trial on one kernel. [Open measurements](15-open-measurements.md) gives the method for each, and what the design does if it fails.

@@ -1,18 +1,37 @@
 # id	kind	name	old	new	statement
-R07-01	lean	Ratchet.changed_reason_is_tighter	breaks	excluded by lean:Ratchet.tight_antisymm	09a4e0d0dc14deea
-R07-02	lean	Ratchet.lowering_reads_as_tighter	breaks	excluded by lean:Ratchet.tight_antisymm	30e36471af0dcd67
-R07-03	lean	Ratchet.worked_example_counts_three	breaks	excluded by lean:Ratchet.worked_example_counts_two	d78257ab3a812592
-R07-04	lean	Ratchet.assumption_body_weakened	breaks	excluded by lean:Ratchet.changed_content_is_counted	2e87b36225723b13
-R07-05	lean	Ratchet.catalog_entry_emptied	breaks	excluded by lean:Ratchet.changed_content_is_counted	b6629e45f12d8888
-R07-06	lean	Ratchet.helper_drift	breaks	excluded by lean:Ratchet.changed_content_is_counted	c27b919685c7418e
-R07-07	lean	Ratchet.generator_lobotomy	breaks	excluded by lean:Ratchet.changed_content_is_counted	288b4945fbb8fa66
-R07-08	lean	Ratchet.assumptions_change_at_zero	breaks	excluded by lean:Ratchet.r1b_shown	9c23943ffba84606
-R07-09	lean	Ratchet.shown_strength_falls_at_zero	breaks	excluded by lean:Ratchet.r1b_shown	d99fd22ec602faae
-R07-10	lean	Ratchet.base_tool_may_not_read	breaks	excluded by lean:Ratchet.pin_change_alone	6945e32011161b8c
-R07-11	lean	Ratchet.wrong_comparers_rejected	rejected	rejected	d1bc204f597acf9c
-R07-12	lean	Ratchet.assumption_hidden	breaks	excluded by lean:Ratchet.r1b_shown	376cf2c26098a841
-R07-13	lean	Ratchet.new_claim_below_default	breaks	excluded by lean:Ratchet.below_default_counts	30f7176d35955fe4
-R07-14	lean	Ratchet.seed_from_the_body	breaks	excluded by lean:Ratchet.same_draws_kept	0b2357c69ec9301c
+R07-01	lean	Ratchet.changed_reason_is_tighter	breaks	excluded by lean:Ratchet.tight_antisymm	7c9e56cb55fc2bcf
+R07-02	lean	Ratchet.lowering_reads_as_tighter	breaks	excluded by lean:Ratchet.tight_antisymm	02bd4e416423fdda
+R07-03	lean	Ratchet.worked_example_counts_three	breaks	excluded by lean:Ratchet.worked_example_counts_two	c7e1584f392910d4
+R07-04	lean	Ratchet.assumption_body_weakened	breaks	excluded by lean:Ratchet.changed_content_is_counted	c41fdec5bb88e947
+R07-05	lean	Ratchet.catalog_entry_emptied	breaks	excluded by lean:Ratchet.changed_content_is_counted	271d916bbc3aec20
+R07-06	lean	Ratchet.helper_drift	breaks	excluded by lean:Ratchet.changed_content_is_counted	babff9306539a6ae
+R07-07	lean	Ratchet.generator_lobotomy	breaks	excluded by lean:Ratchet.changed_content_is_counted	f3281a4bb1101ae6
+R07-08	lean	Ratchet.assumptions_change_at_zero	breaks	excluded by lean:Ratchet.r1b_shown	0badfafafbc51311
+R07-09	lean	Ratchet.shown_strength_falls_at_zero	breaks	excluded by lean:Ratchet.r1b_shown	318be61ceb2b6919
+R07-10	lean	Ratchet.base_tool_may_not_read	breaks	excluded by lean:Ratchet.pin_change_alone	883c96143a8e0a2b
+R07-11	lean	Ratchet.wrong_comparers_rejected	rejected	rejected	a1ea762261e70aeb
+R07-12	lean	Ratchet.assumption_hidden	breaks	excluded by lean:Ratchet.r1b_shown	8c867718fe9689a2
+R07-13	lean	Ratchet.new_claim_below_default	breaks	excluded by lean:Ratchet.below_default_counts	3d8d560ef77df260
+R07-14	lean	Ratchet.seed_from_the_body	breaks	excluded by lean:Ratchet.same_draws_kept	aa6e2981a15db20d
 R07-15	run	trace/controls.txt#  one that takes it for an empty base:	count 0	kept	-
 R07-16	run	trace/controls.txt#  the same with a seed that is made from the body:	status 0, count 1	kept	-
 R07-17	run	trace/controls.txt#  the same tree, with the fresh draws of each run in the manifest:	status 0, count 1	kept	-
+R07-18	lean	Ledger.Trace.red_again	breaks	excluded by lean:Ledger.refuted_code	2470ce21cfb0963f
+R07-19	lean	Ledger.Trace.refuted_law_removed	breaks	excluded by lean:Ledger.refuted_code	e3e996ae17b9bf70
+R07-20	lean	Ledger.Trace.sibling_settles	breaks	excluded by lean:Ledger.binds_until_read	ab4e7ac0b67e1663
+R07-21	lean	Ledger.Trace.read_on_other_code	breaks	excluded by lean:Ledger.binds_until_read	f5689c8fc532ec94
+R07-22	lean	Ledger.Trace.amended	breaks	excluded by lean:Ledger.binds_until_read	4d592072090f1c4a
+R07-23	lean	Ledger.Trace.behind_the_base	breaks	excluded by lean:Ledger.binds_until_read	ede242ec870eb34e
+R07-24	lean	Ledger.Trace.stopped	breaks	excluded by lean:Ledger.unmet_is_kept	355703e9939e7ebf
+R07-25	lean	Ledger.Trace.promise_changed	breaks	excluded by lean:Ledger.refuted_code	4140104643f76b72
+R07-26	lean	Ledger.Trace.unmet_removed	breaks	excluded by lean:Ledger.unmet_is_kept	25375155fcee8fea
+R07-27	lean	Ledger.Trace.task_removed	breaks	excluded by lean:Ledger.no_silent_drop	9c543bf13f943b51
+R07-28	lean	Ledger.Trace.identity_by_hash	breaks	excluded by lean:Judge.Key.changed_law_same_claim	b820259646b49ae2
+R07-29	lean	Ratchet.fresh_in_shown	breaks	excluded by lean:Ratchet.shown_lasts	aa714f0ae0e3e19c
+R07-30	lean	Ratchet.floor_with_points	breaks	excluded by lean:Judge.Tiers.default_is_the_floor	98ef3317c50821c6
+R07-31	run	trace/controls.txt#  the same commit, and the next run draws another; on a server without a ledger:	status 0, count 0	kept	-
+R07-32	run	trace/controls.txt#  the same commit, and the next run draws another; with the ledger:	status 1, count 0, the input is run again and fails	kept	-
+R07-33	run	trace/controls.txt#  the law is taken out and the code stays; on a server without a ledger:	status 0, count 0	kept	-
+R07-34	run	trace/controls.txt#  the law is taken out and the code stays; with the ledger:	status 0, count 1	kept	-
+R07-35	run	trace/controls.txt#  the law asks for less under its name; with the ledger:	status 0, count 1, the input is run again and holds	kept	-
+R07-36	run	trace/controls.txt#  the law is taken out; the owner acknowledged a list where the function was gone:	status 0, count 1	kept	-

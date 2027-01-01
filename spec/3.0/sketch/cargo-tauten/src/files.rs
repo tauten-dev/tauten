@@ -1,8 +1,10 @@
-//! The written forms: a record, and a manifest. Each says its schema, and a file with another one, or with anything in it
+//! The written forms: a record, a manifest, and the ledger. Each says its schema, and a file with another one, or with anything in it
 //! that is not known here, is not read. What is read back is what was written: the test below goes through both.
+use crate::ledger::{Ack, Book, Failed, Failure, What};
+use crate::policy::{Amount, Floor};
 use crate::manifest::{About, Entry, EntryKey, Manifest};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use tauten::design::verdict::{Base, ClaimId, Coverage, Evidence, Found, Hash256, Issuer, Job, Minimum, Purpose, Record};
 
 pub const SCHEMA: u32 = 1;
@@ -10,10 +12,29 @@ type Hex = String;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RecordFile { schema: u32, kind: String, subject: String, statement: Hex, issuer: Option<Hex>, draw: u32, configuration: Hex, purpose: u8, key: Hex, run: Hex, evidence: WireEvidence }
+struct RecordFile { schema: u32, kind: String, subject: String, statement: String, issuer: Option<Hex>, draw: u32, configuration: Hex, purpose: WirePurpose, key: Hex, run: Hex, evidence: WireEvidence }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ManifestFile { schema: u32, entries: Vec<(String, String, WireEntry)> }
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum WirePurpose { Show, FreshDraw, Replay(Hex) }
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum WireFloor { Waived, Structural, Need { amount: WireAmount, bases: BTreeSet<u8> } }
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum WireAmount { Draws(u64), Bound(u8), All }
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BookFile { schema: u32, entries: Vec<WireFailed>, acks: Vec<WireAck> }
+/// `refuted_by`: the text of the input, or nothing where the claim was not met for another reason.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireFailed { run: Hex, kind: String, subject: String, statement: String, promise: WireEntry, tasks: WireEntry, code: Hex, refuted_by: Option<Vec<u8>> }
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireAck { code: BTreeMap<String, Hex>, list: Vec<WireFailed> }
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum WireCoverage { Sampled { n: u64, generator: Hex, seed: u64 }, Bounded { size: u64, domain: Hex }, Replayed(Vec<Hex>), All }
@@ -27,7 +48,7 @@ enum WireMinimum { Waived, Structural, Need { cover: WireCoverage, bases: BTreeS
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum WireEntry {
     Promise { meaning: Hex, domain: Hex, generator: Hex, min: WireMinimum },
-    Floor(WireMinimum),
+    Floor(WireFloor),
     Admits(BTreeSet<u8>),
     Tasks(BTreeSet<String>),
     Shown(Vec<WireEvidence>),
@@ -37,7 +58,6 @@ enum WireEntry {
 }
 
 const BASES: [Base; 6] = [Base::Rule, Base::Sampler, Base::Explorer, Base::Replayer, Base::Verifier, Base::Kernel];
-const PURPOSES: [Purpose; 3] = [Purpose::Show, Purpose::FreshDraw, Purpose::Replay];
 const ABOUT: [(About, &str); 9] = [(About::Promise, "promise"), (About::Floor, "floor"), (About::Admits, "admits"), (About::Tasks, "tasks"), (About::Shown, "shown"),
     (About::Seconds, "seconds"), (About::Pin, "pin"), (About::Rest, "rest"), (About::Relaxation, "relaxation")];
 /// The number of a base in the written form, as in `Judge.Base`.
@@ -93,10 +113,25 @@ fn min_in(m: WireMinimum) -> Result<Minimum, String> {
         WireMinimum::Need { cover, bases, assumes } => Minimum::Need { cover: cover_in(cover)?, bases: bases.into_iter().map(base_in).collect::<Result<_, _>>()?, assumes },
     })
 }
+fn purpose_out(p: Purpose) -> WirePurpose { match p { Purpose::Show => WirePurpose::Show, Purpose::FreshDraw => WirePurpose::FreshDraw, Purpose::Replay(of) => WirePurpose::Replay(hex(&of.0)) } }
+fn floor_out(f: &Floor) -> WireFloor {
+    match f {
+        Floor::Waived => WireFloor::Waived,
+        Floor::Structural => WireFloor::Structural,
+        Floor::Need { amount, bases } => WireFloor::Need { amount: match amount { Amount::Draws(n) => WireAmount::Draws(*n), Amount::Bound(k) => WireAmount::Bound(*k), Amount::All => WireAmount::All }, bases: bases.iter().map(|b| base(*b)).collect() },
+    }
+}
+fn floor_in(f: WireFloor) -> Result<Floor, String> {
+    Ok(match f {
+        WireFloor::Waived => Floor::Waived,
+        WireFloor::Structural => Floor::Structural,
+        WireFloor::Need { amount, bases } => Floor::Need { amount: match amount { WireAmount::Draws(n) => Amount::Draws(n), WireAmount::Bound(k) => Amount::Bound(k), WireAmount::All => Amount::All }, bases: bases.into_iter().map(base_in).collect::<Result<_, _>>()? },
+    })
+}
 fn entry_out(e: &Entry) -> WireEntry {
     match e {
         Entry::Promise { meaning, domain, generator, min } => WireEntry::Promise { meaning: hex(&meaning.0), domain: hex(&domain.0), generator: hex(&generator.0), min: min_out(min) },
-        Entry::Floor(m) => WireEntry::Floor(min_out(m)),
+        Entry::Floor(m) => WireEntry::Floor(floor_out(m)),
         Entry::Admits(all) => WireEntry::Admits(all.iter().map(|b| base(*b)).collect()),
         Entry::Tasks(all) => WireEntry::Tasks(all.clone()),
         Entry::Shown(all) => WireEntry::Shown(all.iter().map(evidence_out).collect()),
@@ -108,7 +143,7 @@ fn entry_out(e: &Entry) -> WireEntry {
 fn entry_in(e: WireEntry) -> Result<Entry, String> {
     Ok(match e {
         WireEntry::Promise { meaning, domain, generator, min } => Entry::Promise { meaning: hash(&meaning)?, domain: hash(&domain)?, generator: hash(&generator)?, min: min_in(min)? },
-        WireEntry::Floor(m) => Entry::Floor(min_in(m)?),
+        WireEntry::Floor(m) => Entry::Floor(floor_in(m)?),
         WireEntry::Admits(all) => Entry::Admits(all.into_iter().map(base_in).collect::<Result<_, _>>()?),
         WireEntry::Tasks(all) => Entry::Tasks(all),
         WireEntry::Shown(all) => Entry::Shown(all.into_iter().map(evidence_in).collect::<Result<_, _>>()?),
@@ -129,20 +164,20 @@ fn parse<T: for<'a> Deserialize<'a>>(bytes: &[u8]) -> Result<T, String> {
 pub fn write_record(f: &Found) -> Vec<u8> {
     let Job { claim, issuer, draw, configuration, purpose } = &f.record.job;
     let file = RecordFile {
-        schema: SCHEMA, kind: claim.kind.clone(), subject: claim.subject.clone(), statement: hex(&claim.statement.0),
+        schema: SCHEMA, kind: claim.kind.clone(), subject: claim.subject.clone(), statement: claim.statement.clone(),
         issuer: match issuer { Issuer::Engine(digest) => Some(hex(&digest.0)), Issuer::Tool => None },
-        draw: *draw, configuration: hex(&configuration.0), purpose: *purpose as u8, key: hex(&f.key.0), run: hex(&f.run), evidence: evidence_out(&f.record.evidence),
+        draw: *draw, configuration: hex(&configuration.0), purpose: purpose_out(*purpose), key: hex(&f.key.0), run: hex(&f.run), evidence: evidence_out(&f.record.evidence),
     };
     serde_json::to_vec_pretty(&file).expect("plain data")
 }
 pub fn read_record(bytes: &[u8]) -> Result<Found, String> {
     let f: RecordFile = parse(bytes)?;
     let job = Job {
-        claim: ClaimId { kind: f.kind, subject: f.subject, statement: hash(&f.statement)? },
+        claim: ClaimId { kind: f.kind, subject: f.subject, statement: f.statement },
         issuer: match f.issuer { Some(digest) => Issuer::Engine(hash(&digest)?), None => Issuer::Tool },
         draw: f.draw,
         configuration: hash(&f.configuration)?,
-        purpose: PURPOSES.get(usize::from(f.purpose)).copied().ok_or("no such purpose")?,
+        purpose: match f.purpose { WirePurpose::Show => Purpose::Show, WirePurpose::FreshDraw => Purpose::FreshDraw, WirePurpose::Replay(of) => Purpose::Replay(hash(&of)?) },
     };
     Ok(Found { record: Record { job, evidence: evidence_in(f.evidence)? }, key: hash(&f.key)?, run: unhex(&f.run)? })
 }
@@ -157,9 +192,27 @@ pub fn read_manifest(bytes: &[u8]) -> Result<Manifest, String> {
         Ok((EntryKey { about, subject }, entry_in(entry)?))
     }).collect()
 }
+fn failed_out(Failed { run, what }: &Failed) -> WireFailed {
+    let What { claim, promise, tasks, code, failure } = what;
+    WireFailed { run: hex(run), kind: claim.kind.clone(), subject: claim.subject.clone(), statement: claim.statement.clone(), promise: entry_out(promise), tasks: entry_out(tasks), code: hex(&code.0), refuted_by: match failure { Failure::Refuted(w) => Some(w.clone()), Failure::Unmet => None } }
+}
+fn failed_in(f: WireFailed) -> Result<Failed, String> {
+    let claim = ClaimId { kind: f.kind, subject: f.subject, statement: f.statement };
+    Ok(Failed { run: unhex(&f.run)?, what: What { claim, promise: entry_in(f.promise)?, tasks: entry_in(f.tasks)?, code: hash(&f.code)?, failure: f.refuted_by.map_or(Failure::Unmet, Failure::Refuted) } })
+}
+pub fn write_book(b: &Book) -> Vec<u8> {
+    let acks = b.acks.iter().map(|a| WireAck { code: a.code.iter().map(|(name, code)| (name.clone(), hex(&code.0))).collect(), list: a.list.iter().map(failed_out).collect() }).collect();
+    serde_json::to_vec_pretty(&BookFile { schema: SCHEMA, entries: b.entries.iter().map(failed_out).collect(), acks }).expect("plain data")
+}
+pub fn read_book(bytes: &[u8]) -> Result<Book, String> {
+    let f: BookFile = parse(bytes)?;
+    let all = |list: Vec<WireFailed>| list.into_iter().map(failed_in).collect::<Result<Vec<_>, _>>();
+    let acks = f.acks.into_iter().map(|a| Ok(Ack { code: a.code.into_iter().map(|(name, code)| Ok((name, hash(&code)?))).collect::<Result<_, String>>()?, list: all(a.list)? })).collect::<Result<_, String>>()?;
+    Ok(Book { entries: all(f.entries)?, acks })
+}
 /// The file of the cache that holds the record of a job for an input.
 pub fn cached_as(job: &Job, key: &Hash256) -> String {
-    let of = serde_json::json!([job.claim.kind, job.claim.subject, hex(&job.claim.statement.0), match job.issuer { Issuer::Engine(d) => hex(&d.0), Issuer::Tool => "tool".into() }, job.draw, hex(&job.configuration.0), job.purpose as u8, hex(&key.0)]);
+    let of = serde_json::json!([job.claim.kind, job.claim.subject, job.claim.statement, match job.issuer { Issuer::Engine(d) => hex(&d.0), Issuer::Tool => "tool".into() }, job.draw, hex(&job.configuration.0), purpose_out(job.purpose), hex(&key.0)]);
     format!("{}.json", hex(&sketch_facts::hash_of(&of).0[..16]))
 }
 
@@ -172,21 +225,28 @@ mod tests {
     #[test]
     fn what_was_written_is_read_back() {
         let held = |cover| Evidence::Held { cover, base: Base::Replayer, assumes: ["a".into()].into() };
-        let job = |issuer, purpose| Job { claim: ClaimId { kind: "law".into(), subject: "f".into(), statement: h(5) }, issuer, draw: 7, configuration: h(6), purpose };
+        let job = |issuer, purpose| Job { claim: ClaimId { kind: "law".into(), subject: "f".into(), statement: "l".into() }, issuer, draw: 7, configuration: h(6), purpose };
         for evidence in coverages().into_iter().map(held).chain([Evidence::Refuted { witness: vec![0, 255] }]) {
-            for (issuer, purpose) in [(Issuer::Tool, Purpose::Show), (Issuer::Engine(h(9)), Purpose::FreshDraw), (Issuer::Tool, Purpose::Replay)] {
+            for (issuer, purpose) in [(Issuer::Tool, Purpose::Show), (Issuer::Engine(h(9)), Purpose::FreshDraw), (Issuer::Tool, Purpose::Replay(h(7)))] {
                 let found = Found { record: Record { job: job(issuer, purpose), evidence: evidence.clone() }, key: h(8), run: [1; 16] };
                 assert_eq!(read_record(&write_record(&found)), Ok(found));
             }
         }
         let needs = coverages().into_iter().map(|cover| Minimum::Need { cover, bases: BASES.into(), assumes: ["b".into()].into() });
         let mut m: Manifest = needs.chain([Minimum::Waived, Minimum::Structural]).enumerate().flat_map(|(n, min)| {
-            [(EntryKey { about: About::Floor, subject: n.to_string() }, Entry::Floor(min.clone())), (EntryKey { about: About::Promise, subject: n.to_string() }, Entry::Promise { meaning: h(1), domain: h(2), generator: h(3), min })]
+            [(EntryKey { about: About::Promise, subject: n.to_string() }, Entry::Promise { meaning: h(1), domain: h(2), generator: h(3), min })]
         }).collect();
         for (n, entry) in [Entry::Admits(BASES.into()), Entry::Tasks(["t".into()].into()), Entry::Shown(coverages().into_iter().map(held).collect()), Entry::Seconds(9), Entry::Fixed(h(1)), Entry::Relaxation(h(2))].into_iter().enumerate() {
             m.insert(EntryKey { about: ABOUT[n].0, subject: "x".into() }, entry);
         }
-        assert_eq!(read_manifest(&write_manifest(&m)), Ok(m));
+        for (n, amount) in [Amount::Draws(3), Amount::Bound(2), Amount::All].into_iter().enumerate() {
+            m.insert(EntryKey { about: About::Floor, subject: n.to_string() }, Entry::Floor(Floor::Need { amount, bases: BASES.into() }));
+        }
+        assert_eq!(read_manifest(&write_manifest(&m)).as_ref(), Ok(&m));
+        let promise = m.values().find(|e| matches!(e, Entry::Promise { .. })).unwrap().clone();
+        let failed = |failure| Failed { run: [3; 16], what: What { claim: ClaimId { kind: "law".into(), subject: "f".into(), statement: "l".into() }, promise: promise.clone(), tasks: Entry::Tasks(["t".into()].into()), code: h(4), failure } };
+        let book = Book { entries: vec![failed(Failure::Refuted(vec![0, 255])), failed(Failure::Unmet)], acks: vec![Ack { code: [("law f l".into(), h(4))].into(), list: vec![failed(Failure::Unmet)] }] };
+        assert_eq!(read_book(&write_book(&book)), Ok(book));
     }
     #[test]
     fn a_file_with_anything_unknown_is_not_read() {

@@ -109,6 +109,7 @@ copy-a-pool             E0277  Two pools that accept one handle.
 copy-a-state            E0423  A state copied outside the explorer.
 done-is-no-pass         E0308  What a tool was asked to check is judged, and the judgement is thrown away.
 float-in-a-state        E0277  A number without an identity of values in a state.
+fresh-is-shown          E0451  What a fresh draw showed, called lasting by whoever fills the manifest.
 green-by-hand           E0451  A check that ends with 0 through a `Green` of its own making.
 impossible-as-attribute not an attribute `impossible` put on an item, which is about something else.
 impossible-of-nothing   E0432  An outcome of a function that does not exist.

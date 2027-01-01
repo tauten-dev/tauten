@@ -131,7 +131,7 @@ The function takes the plan, what is owed, the valid records and the errors, and
 | `Ev` | evidence | there is no third case for "unchecked" or "stated" |
 | `Min` | minimum | a refutation cannot be written as a minimum |
 | `Strength`, `Ev.label` | strength, label | the table of admitted bases is the whole policy about engines |
-| `Job`, `plan` | job, plan | the plan is made by one function that is given no record |
+| `Job`, `plan` | job, plan | the plan is made by one function that is given no record of this run. It is given the ledger of earlier ones ([part 7](07-ratchet.md)) |
 | `Found`, `Run.admit` | a record as read, and a valid record | the constructor of a valid record is private to the function that admits it |
 | `judge` | the verdict function | it returns a green value, whose constructor is private, or a list of reasons. It takes valid records only |
 | `finish` | the end of a run | "over budget" is neither green nor red |
@@ -145,6 +145,22 @@ The function takes the plan, what is owed, the valid records and the errors, and
 **What a job can show** is a table in the policy from the configuration of an engine to a base, a coverage and the assumptions that come with it. It is small, it is read by people, and it is trusted (row grant-true). An adapter cannot widen it.
 
 **The exit status.** The status of a run is a type of tauten with two ways to end with 0. One takes the green value. The other is for help and version, and can be reached only before a check was asked for. Each command of a program says what a run of it owes: a pass, or nothing, with the reason. Whatever the start of the program can return is a command, so the list is complete by type. A command that is left out does not compile, and one that only a last arm for all others covers is refused. The green value carries the number of its run, so that one from elsewhere does not fit.
+
+**What was not checked** is a field of the result with names, and not a count:
+
+<!-- code sketch/iface/src/design/verdict.rs#unchecked -->
+
+```rust
+/// The functions that owe nothing, by name. A result says so of each: a number does not tell a reader which one was left
+/// unchecked. `Judge.unchecked`.
+pub fn unchecked<'a>(functions: impl IntoIterator<Item = &'a str>, owed: &[Obligation]) -> BTreeSet<&'a str> {
+    functions.into_iter().filter(|f| owed.iter().all(|o| o.claim.subject != *f || o.minimum == Minimum::Waived)).collect()
+}
+```
+
+<!-- end -->
+
+The functions come from the facts. Laws, cases and generators are not on the list, since they are what is stated.
 
 **The result** is one file, `target/tauten/result.json`, with a schema generated from the types. The printed summary is rendered from it by one function. Records are binary files in a directory made for the run and named by its number.
 

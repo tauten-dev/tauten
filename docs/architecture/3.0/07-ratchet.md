@@ -3,7 +3,7 @@
 
 Map: [3.0](../3.0.md). Exact definitions and statements: [wiki page 7](../../wiki/3.0/3.0-07-Ratchet.md).
 
-**In short.** Everything that can make green easier is an entry of one manifest, computed from the source. The build server stores the manifest of each qualified commit. A candidate is compared with its base entry by entry, by the tool of the base. Every entry that is looser or incomparable is counted and shown.
+**In short.** Everything that can make green easier is an entry of one manifest, computed from the source. The build server stores the manifest of each qualified commit, and a ledger of what its other runs did not see met. A candidate is compared with its base entry by entry, by the tool of the base. Every entry that is looser or incomparable is counted and shown.
 
 ## What 2.x has, and what failed
 
@@ -41,17 +41,47 @@ The crate `tauten-ratchet` is a kernel crate. Its types and its two functions fo
 
 **The seed of a sampler** is a hash of the statement, the types and the generator. It leaves out the body of the function that the law is about, and the number of draws (row seed.body on [wiki page 12](../../wiki/3.0/3.0-12-Tiers-and-cost.md)). The key for the cache still holds the body, as it must: the claim is checked again when the body changes, on the same draws.
 
-**A fresh draw is not part of what was shown.** At tier d the sampler also draws with a number of the run. That record can find a counterexample, and it goes to the verdict. In the manifest it would make each qualification differ from the one before, by 1 for each claim. The function that fills the entry has to leave it out; no type forbids it, and the skeleton had it wrong at first.
+**A fresh draw is not part of what was shown.** At tier d the sampler also draws with a number of the run. That record can find a counterexample, and it goes to the verdict. In the manifest it would make each qualification differ from the one before, by 1 for each claim. So the function that fills the entry takes records of another type, and only a record of a job that shows something can become one:
+
+<!-- code sketch/iface/src/design/verdict.rs#Lasting -->
+
+```rust
+/// What a valid record showed, if it lasts: what a fresh draw showed is another thing in each run. The manifest takes these and
+/// nothing else, and only [`ValidRecord::lasting`] makes one. `Ratchet.Lasting`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct Lasting { claim: ClaimId, evidence: Evidence }
+```
+
+<!-- end -->
+
+The program `fresh-is-shown` in `spec/3.0/sketch/stops` tries to hand it a fresh draw and does not compile.
+
+**The ledger** is a file for each run, written by the tool and kept by the server. `P07Ledger.lean` has its definition.
+
+<!-- code sketch/cargo-tauten/src/ledger.rs#What -->
+
+```rust
+/// What was not met: the claim by its name, all that was promised for it, its tasks, and the code that it is about.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
+pub struct What { pub claim: ClaimId, pub promise: Entry, pub tasks: Entry, pub code: Hash256, pub failure: Failure }
+```
+
+<!-- end -->
+
+- A run writes the file as soon as it has a plan, with every `need` as not met. It writes it again after each counterexample and at the end. So a run that is stopped at any time leaves a file that says at least as much as is true.
+- The server hands the whole ledger to a run before the plan is made, as it does the base manifest. At tier d a ledger that is missing or cannot be read is an error, and the run is red. An empty ledger is a file too.
+- The pinned tool of the candidate builds the jobs, because only it can build the candidate's law. The tool of the base makes the list and the count. That the candidate's tool asks for every job is trusted (T8).
+- A counterexample is stored as the text of the value. A law reads it back as an expression of its own argument type. If that fails, the candidate does not accept the input, and the entry is listed.
 
 **The manifest** is written to `target/tauten/manifest.json` by every run. The job of the build server uploads it after a qualified run. The job is defined on the server:
 
 ```text
 1 check out the commit
-2 fetch the base manifests (fork point, last release) from the server's store
-3 run the tauten pinned by the BASE: compare the base with the candidate's tree
+2 fetch the base manifests (fork point, last release) and the ledger from the server's store
+3 run the tauten pinned by the BASE: compare the base and the ledger with the candidate's tree
 4 if a pin changed: both versions derive the manifest of the candidate, and the two are compared
 5 run the candidate's pinned tauten at tier d
-6 store the result and the manifest under the commit
+6 store the result and the manifest under the commit, and what was not met in the ledger, however step 5 ended
 7 accept a release tag only for a commit with a stored green result of tier d
 ```
 
@@ -68,7 +98,10 @@ What is checked now, in Lean:
 - the mark and the count are the only functions that meet their descriptions (rows mark.exact and count.exact);
 - 16 wrong comparers are rejected (row count.wrong);
 - a count of 0 keeps the promises and what was shown, along a line of commits too (rows R1a, R1b and R2);
-- the countermodels to the earlier forms still hold of those forms.
+- the countermodels to the earlier forms still hold of those forms;
+- code that a run refuted does not qualify with a count of 0 unless the owner read it, and a server that leaves out one of the rules lets it (rows ledger.refuted-code and after).
+
+What is checked on the skeleton, by `spec/3.0/trace/check.sh`: one refuted law goes into the ledger and comes back as a job of the next run; the law is taken out, weakened, or mended; the run is stopped.
 
 What will be checked on the crate and the built tool:
 
@@ -81,7 +114,8 @@ What will be checked on the crate and the built tool:
 ## What is open
 
 - **The facts of the compiler.** Pairs of commits with a count of 0, and pairs without, are run on the skeleton of the tool (rows manifest-from-tree and points-keep-their-names). Its facts are read from text. The same pairs have to be run when the reader exists.
-- **A floor for a kind of claim** has a number of draws and no generator and no seed, because those belong to one claim. The type of a coverage asks for all three. The skeleton writes zeros.
+- **The old statement** (wiki 7.8). To run a counterexample under the law of its entry, the server needs that law and its helpers, built with the candidate. The skeleton does not do it and lists the entry. That is the safe direction, and costs an acknowledgement.
+- **Where the ledger is stored**, and who may write to it, is a matter of the server and not of the tool.
 
 ## Cost
 
@@ -89,7 +123,7 @@ Tier a for writing the manifest. The comparison is two file reads and a merge of
 
 ## Limits
 
-There is no base at the first release. A rename is a claim lost and a claim gained. A fix without a test can be lost at a count of 0. The count does not weigh. The server has to be honest and keep its store. Wiki page, 7.8.
+There is no base at the first release. A rename is a claim lost and a claim gained. A fix without a test can be lost at a count of 0. The count does not weigh. The server has to be honest and keep its store. Refuted code that gets a new name is not followed. Wiki page, 7.8 and 7.9.
 
 ## If the author does not use it
 

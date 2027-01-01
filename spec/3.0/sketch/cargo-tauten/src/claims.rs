@@ -8,10 +8,9 @@ use tauten::design::{Data, verdict::{ClaimId, Coverage, Hash256, Minimum, Obliga
 /// One claim of the tree. The claims do not depend on the tier; what is owed for one does.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
 pub struct Claim {
-    /// The kind, the subject and the statement, by name. It is the key of the claim's entries in the manifest: it stays
-    /// when the statement changes, and the identity for the verdict does not.
-    pub name: String,
     pub id: ClaimId,
+    /// The name of `id`, which is the key of the claim's entries in the manifest.
+    pub name: String,
     pub kind: Kind,
     pub allows: BTreeSet<String>,
     pub gives: Option<String>,
@@ -49,7 +48,8 @@ pub fn derive(facts: &UnitFacts, policy: &Policy, seed: crate::key::Seed) -> (Ve
         let claim = |kind_name: &str, statement: &str, gives: Option<String>, roots: Vec<(Part, String)>, kind: &dyn Fn(Hash256) -> Kind, allows: BTreeSet<String>| {
             let stated: Vec<&str> = roots.iter().filter(|(p, _)| !matches!(p, Part::Subject | Part::Generator)).map(|(_, n)| n.as_str()).collect();
             let meaning = hash_of(&(kind_name, &gives, facts.cone(stated)));
-            Claim { name: format!("{kind_name} {subject} {statement}"), id: ClaimId { kind: kind_name.into(), subject: subject.into(), statement: meaning }, kind: kind(meaning), allows, gives, roots, meaning, domain, generator }
+            let id = ClaimId { kind: kind_name.into(), subject: subject.into(), statement: statement.into() };
+            Claim { name: id.name(), id, kind: kind(meaning), allows, gives, roots, meaning, domain, generator }
         };
         for law in of(Role::Law) {
             let roots = [base(), part(Part::Law, vec![law.name.clone()]), part(Part::Generator, made_by.clone())].concat();

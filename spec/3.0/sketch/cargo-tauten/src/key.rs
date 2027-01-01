@@ -26,6 +26,8 @@ pub struct Input {
     pub tool: String,
     pub config: Config,
     pub draw: u32,
+    /// One input to run again, as an expression, and nothing else is tried.
+    pub only: Option<String>,
     pub artifact: Option<[u8; 32]>,
     pub runs: Vec<[u8; 32]>,
 }
