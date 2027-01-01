@@ -16,7 +16,7 @@ blocked_on: []
 
 # RFC: Lean proofs of tauten's own enforcement code
 
-Body: [docs/PROOF-PLAN.md](../PROOF-PLAN.md).
+Body: [docs/PROOF-PLAN.md](../archive/PROOF-PLAN.md).
 
 Decision: tauten's own decisions (tiers, severities, the baseline ratchet, subsumption) live in `crates/tauten-check-kernel`, are extracted with Charon and Aeneas and proved in Lean, with a drift check, an axiom audit and calibrated mutants in the gate. P0-P5 landed; later kernel work continues under [2026-11-19-toolkit-proofs](2026-11-19-toolkit-proofs.md).
 

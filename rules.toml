@@ -1,9 +1,12 @@
 # Machine-readable tauten 2.0 rule table.
 # Every verdict carries an honest claim basis:
 #   - "proved-under-assumptions": decided by Lean-proved tauten-analyzer-kernel
-#     over compiler-resolved MIR facts (trusted: tauten-driver + effect catalog)
-#   - "compiler-mir": decided directly over rustc's typed MIR/TyCtxt
+#     over compiler-resolved MIR facts (proofs/TRUST.md lists what is trusted)
+#   - "compiler-mir": decided by ordinary Rust code over compiler facts; no proof
 #   - "heuristic": advisory threshold warning (never blocks CI)
+# One basis and one severity per rule: the usual ones. docs/RULES.md gives the
+# findings that carry another basis, the rules that `warn_only` turns into
+# warnings, and how each rule is tested. Both files are edited by hand (#302).
 
 [[rules]]
 id = "TAU-I001"
@@ -17,14 +20,21 @@ id = "TAU-E001"
 title = "Component effect budget violation"
 severity = "error"
 basis = "proved-under-assumptions"
-summary = "Item transitively reaches an effect (including via closure/coroutine capture or dyn Trait coercion) forbidden by its declared [components.*] budget."
+summary = "Item reaches an effect, directly or through calls, closure/coroutine captures or dyn Trait coercions, forbidden by its declared [components.*] budget. Proved: the budget comparison, and that no direct effect is lost. Not proved: that effects reach every caller (#300)."
 
 [[rules]]
 id = "TAU-E002"
 title = "Inferred effects lock drift"
 severity = "error"
-basis = "proved-under-assumptions"
-summary = "Workspace effect footprint drifted from tauten-effects.lock (review and update with `cargo tauten effects --lock --record`)."
+basis = "compiler-mir"
+summary = "Workspace effect footprint differs from tauten-effects.lock, or the lock is missing or invalid (review and update with `cargo tauten effects --lock --record`). A plain comparison in the command line tool, with no proof and no test; reported only by `cargo tauten effects --lock`, never by `cargo tauten check`."
+
+[[rules]]
+id = "TAU-E003"
+title = "Unknown effect name in [effects.extern]"
+severity = "error"
+basis = "compiler-mir"
+summary = "A pattern under [effects.extern] in tauten.v2.toml names an effect that does not exist (for example a typo)."
 
 [[rules]]
 id = "TAU-R006"
@@ -102,6 +112,20 @@ title = "Unclaimed module outside declared components"
 severity = "error"
 basis = "compiler-mir"
 summary = "Non-test module is not matched by any [components.*] pattern when require_component_coverage = true."
+
+[[rules]]
+id = "TAU-M004"
+title = "External dependency outside the component's closed list"
+severity = "error"
+basis = "proved-under-assumptions"
+summary = "Component with external_deps uses a third-party package that is not listed (decided by Lean-proved ext_dep_check), or the list has a stale or unmatched entry, or the dependency graph cannot be read."
+
+[[rules]]
+id = "TAU-M005"
+title = "Denied package in the dependency graph"
+severity = "error"
+basis = "proved-under-assumptions"
+summary = "A package listed in [dependencies_policy].deny is reached, directly or transitively, by a workspace package (decided by Lean-proved ext_dep_check)."
 
 [[rules]]
 id = "TAU-C001"

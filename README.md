@@ -8,10 +8,12 @@ kernels (`tauten-analyzer-kernel` and `tauten-pool-kernel`), an OCaml-like
 pure-Rust-to-Lean-4 emitter (`cargo tauten emit-lean`), and a clean Sovel-grade
 runtime library (`tauten` + `tauten-macros`).
 
-Every verdict is labelled honestly as **proved-under-assumptions** (decided by
+Every verdict carries a label: **proved-under-assumptions** (decided by
 the Lean-proved kernel over MIR facts; see [proofs/TRUST.md](proofs/TRUST.md)),
-**compiler-mir** (decided over `rustc`'s typed MIR), or **heuristic** (advisory
-warnings that never block CI).
+**compiler-mir** (decided by ordinary Rust code over compiler facts, with tests
+as the evidence), or **heuristic** (advisory warnings that never block CI).
+[docs/RULES.md](docs/RULES.md) says for each rule what is proved and what is
+tested; some rules have no end-to-end test.
 
 ## Commands
 
@@ -35,14 +37,14 @@ cargo tauten extract     # Emit compiler-resolved .facts.json Fact Graphs
 
 | Crate / Package | Role |
 |---|---|
-| `crates/tauten-analyzer-kernel` | Lean-proved `no_std` fixed-point effect propagation, budget checking, component/external dependency policy & unified shrink-only ratchet kernel |
+| `crates/tauten-analyzer-kernel` | `no_std` decision kernel: effect propagation, budget checking, component/external dependency policy & unified shrink-only ratchet. Lean proves each decision exactly, except that for propagation it proves only that the result has the input's length and keeps every direct effect, not that effects reach every caller ([#300](https://github.com/tauten-dev/tauten/issues/300)) |
 | `crates/tauten-pool-kernel` | Lean-proved `no_std` generational slot/handle kernel (non-wrapping `u64` retirement, disjoint `valid_pair`) |
 | `crates/tauten-facts` | Zero-`rustc_private` serde Fact Graph schema (`.facts.json`, v4: definitions and references joined by `DefPathHash`) |
 | `crates/tauten-analyzer` | Sovel MIR/HIR analyzer (`TAU-E001..E003`, `TAU-R006`, `TAU-A020`, `TAU-A008`, `TAU-U003..U004`, `TAU-S050..S051`, `TAU-P001..P002`, `TAU-M001..M005`, `TAU-C001..C004`) + `advise` radar |
 | `crates/tauten-driver` | `tauten-driver` (`rustc_driver` MIR extractor + `pure_lean` emitter), compiled Rust `split_lean`, and `cargo-tauten` / `tauten-v2` CLI |
 | `crates/tauten-macros` | Sovel-DSL `#[refined(expr[, serde])]`, static-only `#[requires]`/`#[ensures]`, `#[derive(Marked)]`, `#[derive(Conform)]` |
-| `crates/tauten` | Narrow unforgeable capabilities (`cap`, `#![forbid(unsafe_code)]`), Lean-proved `Pool<T>`, `Brand<'id>`, `Stamped`/`StateCell`, `Machine`/`Conform`, `durable`, `testing` |
-| `crates/xtask` | Compiled Rust gate & repo checks (zero Python scripts) |
+| `crates/tauten` | Narrow unforgeable capabilities (`cap`, `#![forbid(unsafe_code)]`), `Pool<T>` over the Lean-proved slot kernel, `Brand<'id>`, `Stamped`/`StateCell`, `Machine`/`Conform`, `durable`, `testing` |
+| `crates/xtask` | Compiled Rust gate & repo checks (no Python under `scripts/`; the Alloy referee in `tools/`, `docs/basis/check_basis.py` and the measurement scripts under `docs/` are Python and not part of the gate) |
 | `lean/tauten-machine` | Standalone Lean 4 Lake package (`TautenMachine.{Machine,Assumption,Alloc,Total,Calibrate}`) |
 | `proofs/` | Charon/Aeneas extractions, Lean 4 proofs (22 theorems, standard 3 axioms only), and offline `proofs/gate.sh` |
 
@@ -56,14 +58,18 @@ proofs/gate.sh
 - **22 Lean 4 theorems** across `tauten-analyzer-kernel` (17) and
   `tauten-pool-kernel` (5), using only `[propext, Classical.choice, Quot.sound]`.
 - **19/19 kernel claims** calibrated in a single Lean session via
-  `TautenMachine.Calibrate` (`0` failures, offline end-to-end).
-- **First-principles model & roadmap (`v2.12 / v3.0` drafts):**
-  [docs/model/the-model.md](docs/model/the-model.md) ($\mathcal{M}_{\text{tauten}}$),
+  `TautenMachine.Calibrate`: each theorem fails for at least one generated
+  change to its function. That shows the theorem depends on the function, not
+  that it says enough ([#301](https://github.com/tauten-dev/tauten/issues/301)).
+- **Earlier model documents, not evidence:**
+  [docs/model/the-model.md](docs/model/the-model.md),
   [docs/model/alloy-rust-sync.md](docs/model/alloy-rust-sync.md),
-  [models/relational/TautenVerifier.als](models/relational/TautenVerifier.als) (Alloy 6.2.0, `13/13` verified),
-  and [docs/basis/tasks.toml](docs/basis/tasks.toml) (`TB01–TB20` completeness basis).
-- **World-modeling method (draft):**
-  [docs/method/world-model-objectives.md](docs/method/world-model-objectives.md).
+  [models/relational/TautenVerifier.als](models/relational/TautenVerifier.als)
+  and [docs/basis/tasks.toml](docs/basis/tasks.toml). No gate runs the model or
+  its checks; they are kept for reference until the model is rebuilt.
+- **Starting a project, a tool or a new verb:**
+  [the six-step flow](skills/project-flow/references/flow.md); all method documents are listed in
+  [docs/method/](docs/method/README.md).
 - See [docs/ADOPTING-2.0.md](docs/ADOPTING-2.0.md), [docs/RULES.md](docs/RULES.md),
   [proofs/TRUST.md](proofs/TRUST.md),
   [docs/MIGRATING-2.0.md](docs/MIGRATING-2.0.md),

@@ -36,7 +36,7 @@
  *     each drops/weakens one gate rule and runs the exact byte-identical `assert <Inv>` (`expect 1`).
  *
  * Headless execution (Alloy 6.2.0):
- *   env -u DISPLAY -u WAYLAND_DISPLAY /home/tarek/.local/bin/alloy exec -f -o /tmp/alloy-tauten models/relational/TautenVerifier.als
+ *   env -u DISPLAY -u WAYLAND_DISPLAY alloy exec -f -o /tmp/alloy-tauten models/relational/TautenVerifier.als
  */
 module mutants/M12_shadow_model_without_rust_trace_rejection
 

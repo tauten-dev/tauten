@@ -638,7 +638,7 @@ branch `v0.12`):
 
 Quick-win release from the v2 clean-slate architecture reset
 ([RFC](docs/rfcs/2026-12-28-v2-clean-slate-architecture.md),
-[migrating guide](docs/MIGRATING-0.12.md)):
+[migrating guide](docs/archive/MIGRATING-0.12.md)):
 
 - **60-second single-session in-Lean proof calibration**
   ([RFC](docs/rfcs/2026-12-28-in-lean-proof-calibration.md), #208, #180, #183):
@@ -668,11 +668,11 @@ Quick-win release from the v2 clean-slate architecture reset
 
 ## 0.11.0
 
-- The [one image](docs/ADOPTING.md#one-image) ships as
+- The [one image](docs/archive/ADOPTING.md#one-image) ships as
   `ghcr.io/tauten-dev/tauten:0.11.0` and `:0.11.0-lite`. Full includes the
   proof toolchain; both include Kani, TLC and the Rust tools. `tools:0.11.0`
   aliases lite, as will `tools:0.12.0`. Gates, CI and the proofs template
-  use the new images. The [lock](docker/tools.lock.toml) supplies the pins
+  use the new images. The [lock](https://github.com/tauten-dev/tauten/blob/v0.12.0/docker/tools.lock.toml) supplies the pins
   and checksums (#151, #152, #155).
 
 - `check` and `baseline` now stop on a failed Cargo build even when other
@@ -680,7 +680,7 @@ Quick-win release from the v2 clean-slate architecture reset
   the baseline (#143).
 
 - `check` recognizes `cfg(kani)` and the names listed in
-  `[workspace.metadata.tauten] check-cfg`. See the [by-hand examples](docs/ADOPTING.md#kani-loom-and-tlc-by-hand-from-the-image) and their negative controls (#156).
+  `[workspace.metadata.tauten] check-cfg`. See the [by-hand examples](docs/archive/ADOPTING.md#kani-loom-and-tlc-by-hand-from-the-image) and their negative controls (#156).
 
 - `cargo tauten tools` reports installed tool versions against the release
   lock. `tools run` runs a command in a workspace-pinned full or lite
@@ -697,12 +697,12 @@ Quick-win release from the v2 clean-slate architecture reset
 
 ## 0.10.1
 
-- `cargo tauten mutants` judges Rust package test suites against per-key survivor counts, with tier defaults, changed-crate selection, whole-package shards and opt-in per-test memory limits. `init --write` creates the list without overwriting existing allowances. See the [schedule and survivor-to-test recipe](docs/ADOPTING.md#from-a-surviving-mutant-to-a-test) (#126).
+- `cargo tauten mutants` judges Rust package test suites against per-key survivor counts, with tier defaults, changed-crate selection, whole-package shards and opt-in per-test memory limits. `init --write` creates the list without overwriting existing allowances. See the [schedule and survivor-to-test recipe](docs/archive/ADOPTING.md#from-a-surviving-mutant-to-a-test) (#126).
 - The release builds `ghcr.io/tauten-dev/tools:0.10.1` with cargo-tauten, Rust/Clippy, cargo-deny and cargo-mutants 27.1.0, independently of the proofs image. The owner approved first publication on 2026-12-12; the tag workflow pushes only after qualification and a smoke test.
 
 ## 0.10.0 (2026-12-10)
 
-- [When to run what](docs/ADOPTING.md#when-to-run-what): local, PR, scheduled
+- [When to run what](docs/archive/ADOPTING.md#when-to-run-what): local, PR, scheduled
   and release checks, the limits of proof reuse, and qualification recipes
   for workspaces and binary releases (#135). The gate checks that the release
   workflow cannot publish if qualification failed or was skipped.

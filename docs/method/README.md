@@ -1,0 +1,22 @@
+# The method
+
+How a project goes from "why build it" to checked and proved code, and back. The text lives with
+the skill that runs it, in [`skills/project-flow/references/`](../../skills/project-flow/references/),
+so that an installed skill carries its own definitions. This page is an index.
+
+Start with [the flow](../../skills/project-flow/references/flow.md).
+
+| Document | Holds |
+| --- | --- |
+| [flow.md](../../skills/project-flow/references/flow.md) | the six steps, who does what, what may be skipped, the words for evidence |
+| [objectives.md](../../skills/project-flow/references/objectives.md) | what a world charter states, the menu of objectives, the shapes of a checkable property |
+| [step 1](../../skills/project-flow/references/step-1-decision-brief.md) | the decision brief and its interview |
+| [step 2](../../skills/project-flow/references/step-2-world-charter.md) | the inventory, the world charter and its sign-off |
+| [step 3](../../skills/project-flow/references/step-3-objective-checks.md) | one check for one signed objective |
+| [step 4](../../skills/project-flow/references/step-4-rfcs.md) | RFCs for new or changed verbs |
+| [step 5](../../skills/project-flow/references/step-5-build.md) | building under tauten, counterexamples as tests |
+| [step 6](../../skills/project-flow/references/step-6-loop-back.md) | amendments to the charter |
+
+The owner accepted the objectives document on 2027-01-01. Steps 1 and 2 have been exercised on
+three projects; steps 3 to 6 are provisional until one objective check has been written, measured
+and replayed.

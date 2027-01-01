@@ -1,4 +1,4 @@
 [toolchain]
-# Same nightly already pinned for Charon in docker/tools.lock.toml (zero extra toolchain).
+# Same nightly as Charon in the proofs-toolchain image (docker/Dockerfile).
 channel = "nightly-2026-09-17"
 components = ["rustc-dev", "llvm-tools-preview"]

@@ -18,11 +18,13 @@ runtime library.
    - Zero `#[effects]` attribute boilerplate: effects (`fs.read`, `fs.write`,
      `net`, `clock`, `env`, `process`, `unsafe`, `ffi`) are inferred bottom-up
      across calls, closure/coroutine captures, and `dyn Trait` coercions by
-     Lean-proved `tauten-analyzer-kernel`.
+     `tauten-analyzer-kernel`. Lean proves that no direct effect is lost and that
+     the budget comparison is exact, not yet that effects reach every caller
+     ([#300](https://github.com/tauten-dev/tauten/issues/300)).
    - Declarative `[components.*]` budgets in `tauten.v2.toml` match crates OR
      intra-crate module paths (`my_crate::storage::**`), replacing rigid
      crate-only `kernel/core/edge` tiers.
-2. **New Sovel MIR checks (zero false positives on safe crates)**:
+2. **New Sovel MIR checks**:
    - `TAU-R006`: `#[must_finish]` linear completion on normal and `?` paths.
    - `TAU-A020`: silently dropped `JoinHandle` / `smol::Task`.
    - `TAU-A008`: lock guards (`MutexGuard`, `RwLock*Guard`, `Ref*`,
@@ -44,8 +46,8 @@ runtime library.
    - Static-only `#[requires]` / `#[ensures]` decoupled from `Result<T, E>` (no
      `ContractViolation`, no IIFE closure wrapper — works on `async fn`,
      `const fn`, and `impl Trait`).
-   - Lean-proved generational `tauten::pool::Pool<T>` (`edit_pair`, non-wrapping
-     `u64` slot retirement), zero-cost `tauten::brand::Brand<'id>`,
+   - Generational `tauten::pool::Pool<T>` over a Lean-proved slot kernel
+     (`edit_pair`, non-wrapping `u64` slot retirement), zero-cost `tauten::brand::Brand<'id>`,
      `#[derive(Marked)]` + `StateCell`/`Stamped` (replacing unsound
      `Evidence::redeem()`), `#[derive(Conform)]` world-logged machine driver
      conformance, and `tauten::durable` (`PublishStorage`, `FakeFs`,
@@ -53,7 +55,8 @@ runtime library.
 4. **Dual Lean 4 extraction**:
    - `cargo tauten emit-lean`: `<1s` OCaml-style pure-Rust -> bare Lean 4
      emitter for `#[tauten::pure]` value-oriented domain & state-machine crates.
+     It is outside tauten's proofs ([proofs/TRUST.md](../proofs/TRUST.md)).
    - Charon + Aeneas + `TautenMachine.Calibrate`: ~15–20s offline proof gate for
      imperative `no_std` kernels (`proofs/gate.sh`).
-5. **No Python scripts**: legacy `scripts/*.py` and `proofs/mutants.py` are
-   deleted and replaced by compiled Rust `crates/xtask`.
+5. **No Python in the gate**: the 0.x Python scripts under `scripts/` and
+   `proofs/` are deleted and replaced by compiled Rust `crates/xtask`.

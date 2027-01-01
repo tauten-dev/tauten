@@ -1,10 +1,10 @@
 //! Pure `no_std` + `alloc` fixed-point graph propagation and component
 //! capability-budget kernel for tauten v2 (`#212`, `#213`).
 //!
-//! Extracted to Lean 4 via Charon + Aeneas and proved in `v2/proofs/`
-//! (termination, panic-freedom, monotonicity, fixed-point edge closure across
-//! arbitrary call and closure-capture graphs, budget-violation completeness,
-//! and cross-component dependency soundness).
+//! Extracted via Charon + Aeneas; proved in `proofs/V2Proofs/Analyzer.lean`:
+//! termination, panic-freedom, exact budget, dependency and ratchet decisions.
+//! For `propagate`: the result has the input's length and contains the direct
+//! masks. Closure of that result under the edges is not proved (#300).
 
 #![no_std]
 

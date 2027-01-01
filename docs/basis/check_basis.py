@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Executable completeness-basis checker for Tauten (TB01..TB20).
 
+NOT EVIDENCE. Compares hand-written tables with each other and with counts
+written into this file; it runs no tool, says nothing about what tauten does,
+and no gate runs it. Kept for reference until the model is rebuilt under
+docs/method/world-model-objectives.md.
+
 Validates:
   1. Schema and epistemic honesty of docs/basis/tools.toml and docs/basis/tasks.toml.
   2. Exact TB01..TB20 coverage, carrier composition along every tool chain,

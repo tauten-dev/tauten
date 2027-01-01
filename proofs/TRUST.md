@@ -1,7 +1,8 @@
 # Trust Boundary for tauten v2 Proofs
 
-Every proof in `v2/proofs/` is checked by Lean 4.35.0 over the Charon + Aeneas
-extraction of pure `no_std` Rust kernel crates in `v2/crates/`, using only
+Every proof in `proofs/V2Proofs/` is checked by Lean 4.35.0 over the Charon + Aeneas
+extraction (`proofs/Extracted/`) of the two pure `no_std` Rust kernel crates,
+`crates/tauten-analyzer-kernel` and `crates/tauten-pool-kernel`, using only
 Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound` —
 never `sorry`, `bv_decide`, `native_decide`, or `ofReduceBool`), and calibrated
 in-session via `TautenMachine.Calibrate` (`lean/tauten-machine`).
@@ -15,7 +16,11 @@ in-session via `TautenMachine.Calibrate` (`lean/tauten-machine`).
     edge closure over every in-bounds edge when a pass returns `false`.
   * `copy_masks_spec`, `propagate_spec`, `propagate_total`: termination,
     panic-freedom, length preservation, and preservation of all direct effect
-    bits across arbitrary cyclic call/capture graphs.
+    bits across arbitrary cyclic call/capture graphs. **Not proved:** that the
+    result of `propagate` is closed under the edges, that is, that a caller
+    carries its callee's effects. `propagate_pass_spec` gives closure only for a
+    single pass that returns `false`, and no theorem connects it to the loop
+    ([#300](https://github.com/tauten-dev/tauten/issues/300)).
   * `forbidden_bits_spec`, `forbidden_bits_zero_iff`, `violations_spec`,
     `budget_clean_iff`: exact soundness and completeness of component effect
     budget checking.
@@ -26,6 +31,8 @@ in-session via `TautenMachine.Calibrate` (`lean/tauten-machine`).
     dead `<= limit` baseline entries), and no-growth guarantee for unified
     shrink-only ratchets across `modules`, `structure`, `startup`, and
     `persisted`.
+  * `id_in_list_iff`, `ext_dep_check_spec`, `ext_dep_permitted_iff` (`#262`):
+    exact allow/deny decision for external packages, given their ids.
 * **`tauten-pool-kernel`** (`V2Proofs/Pool.lean`, `#216`, Sovel `A05`/`A06`/`A07`):
   * `find_free_spec`: never returns an `Occupied` or `Retired` slot.
   * `is_live_iff`: exact characterization of live generational handles.
@@ -54,31 +61,55 @@ whose trusted computing base is:
    `tauten-driver/tests/cross_crate_identity.rs`).
 2. **Effect catalog and configuration mapping (`tauten-analyzer`)**: assumed to
    map stdlib/capability canonical `DefPath`s and `[components.*]` patterns to
-   the integer indices and bitmasks passed to `tauten-analyzer-kernel`.
-3. **External crates & FFI**: calls into unanalyzed external/FFI code whose
-   effects are not in the catalog are reported honestly as unmodeled /
-   `extern "C"` rather than claimed pure.
+   the integer indices and bitmasks passed to `tauten-analyzer-kernel`. This
+   includes matching the two ends of each call edge by name, which decides which
+   edges the kernel sees: an edge that does not match is missing from the graph
+   ([#298](https://github.com/tauten-dev/tauten/issues/298)).
+3. **External crates & FFI**: calls into unanalyzed external code whose effects
+   are not in the catalog count as having no effect. `cargo tauten effects` and
+   the JSON report list those crates as unmodeled for components with
+   `effects = []`, but `cargo tauten check` passes
+   ([#276](https://github.com/tauten-dev/tauten/issues/276)).
 4. **Charon, Aeneas, Lean 4 kernel, and rustc**: standard formal-methods TCB.
+   This includes Aeneas's hand-written Lean models of the library functions the
+   kernels call (`Vec::push`, slice access, `saturating_add`).
+5. **From kernel result to exit code (`tauten-analyzer`, `tauten-driver`)**:
+   ordinary Rust turns kernel results into diagnostics, and `cargo tauten check`
+   exits on the number of error diagnostics. The proved `budget_clean` value is
+   printed; it does not decide the exit code.
+
+### `emit-lean` is a second translator, outside these proofs
+
+`cargo tauten emit-lean` (`crates/tauten-driver/src/pure_lean.rs`) translates
+Rust to Lean by its own hand-written rules, not through Charon and Aeneas. No
+theorem here covers it, and none of tauten's own proofs use it. It maps every
+unsigned integer to `Nat` and every signed one to `Int`, so wrapping and
+overflow are absent, and `a - b` on unsigned values gives `0` in Lean where
+Rust panics or wraps. A theorem about its output is a theorem about a model of
+the Rust code, not about the compiled program
+([#308](https://github.com/tauten-dev/tauten/issues/308)).
 
 ## Wiring Audit (`#133`)
 
 For every Lean-proved v2 kernel decision, the table below traces the CLI/API
-entry point, the shell input projection, the proved kernel call, and the exact
-test that fails under a shell miswire (dropped input, swapped arguments, or
-ignored verdict):
+entry point, the shell input projection, the proved kernel call, and the tests
+that exercise the path. No miswire has been applied to the shell itself to
+confirm that a test fails ([#303](https://github.com/tauten-dev/tauten/issues/303)):
 
-| Proved kernel decision | Entry point | Input projection (shell) | Proved claim | Miswire-catching tests |
+| Proved kernel decision | Entry point | Input projection (shell) | Proved claim | Tests on the path |
 |---|---|---|---|---|
-| Effect/capability propagation & budget (`TAU-E001`) | `tauten-v2 check` / `effects` (`tauten_analyzer::effects::analyze_effects`) | `tauten-driver` MIR `calls`, `captures`, `dyn_coercions`, `unsafe_sites` -> `(direct, edges, budgets)` | `propagate_spec`, `propagate_pass_spec`, `violations_spec`, `budget_clean_iff` | `tauten-driver/tests/sovel_checks.rs`, `tauten-analyzer/tests/wiring_miswires.rs` |
+| Effect/capability propagation & budget (`TAU-E001`) | `tauten-v2 check` / `effects` (`tauten_analyzer::effects::analyze_effects`) | `tauten-driver` MIR `calls`, `captures`, `dyn_coercions`, `unsafe_sites` -> `(direct, edges, budgets)` | `violations_spec`, `budget_clean_iff` (exact budget decision on the masks given); `propagate_spec` (length, and no direct effect lost). That effects reach every caller is not proved ([#300](https://github.com/tauten-dev/tauten/issues/300)) | `tauten-driver/tests/sovel_checks.rs`, `tauten-analyzer/tests/wiring_miswires.rs` |
 | Cross-component dependency check (`TAU-M002`) | `tauten-v2 check` / `modules` (`tauten_analyzer::modules::analyze_modules`) | `tauten-driver` MIR `calls` + `AdtFacts` field types -> `(from_comp, to_comp, DepRule)` | `dep_allowed_iff` | `tauten-driver/tests/sovel_checks.rs`, `tauten-analyzer/tests/wiring_miswires.rs` |
+| External dependency check (`TAU-M004`, `TAU-M005`) | `tauten-v2 check` (`tauten_analyzer::deps`) | Cargo metadata + MIR crate references -> `(pkg, has_closed_list, allowed, denied)` | `ext_dep_check_spec` | `tauten-driver/tests/v22_guided_adoption.rs` |
 | Unified shrink-only ratchet admission (`TAU-M002`, `TAU-C001..C004`, `TAU-U004`, `TAU-S050`, `TAU-P002`) | `tauten-v2 check` / `{modules,structure,startup,persisted}` | Observed counts + `[*.ratchet_file]` TOML baselines -> `(actual, limit, recorded)` | `ratchet_check_spec`, `ratchet_ok_iff`, `ratchet_admit_iff` | `tauten-analyzer/tests/wiring_miswires.rs` (`ratchet_check_wiring_catches_dead_zero_entries_and_growth`) |
 | Generational `Pool<T>` lifecycle & `edit_pair` | `tauten::pool::Pool::{insert, get, get_mut, remove, edit_pair}` | `Pool.meta: Vec<SlotMeta>` + `Handle.raw: RawHandle` | `alloc_slot_spec`, `free_slot_spec`, `is_live_iff`, `valid_pair_iff` | `tauten/src/pool.rs` unit tests, `tauten-pool-kernel` unit tests |
 | State machine driver conformance (`#[derive(Conform)]`) | `tauten::machine::verify_driver_conformance` | `WorldDriver::drain_world_log` (world-owned log, never driver-reported) | Model invariants + world-log equality | `tauten/tests/conform_and_laws.rs` (`HonestDriver` vs `LyingDriver`), `tauten/src/durable.rs` (3 planted faults) |
 
-**Planted-miswire audit summary:**
-- Dropped edge / capture input -> caught by `wiring_miswires.rs` & `sovel_checks.rs` (`sneaky_closure_leak`).
-- Swapped `(from, to)` propagation edge -> caught by `wiring_miswires.rs` & `sovel_checks.rs`.
-- Ignored `budget_clean` / `dep_allowed` verdict -> caught by `wiring_miswires.rs` & `sovel_checks.rs`.
+**What the miswire tests show:**
+- `wiring_miswires.rs` calls the kernel with a dropped edge and with a swapped
+  `(from, to)` edge, shows that the answer changes, and checks that the real
+  shell gives the right answer on the matching fixture. It also checks the
+  kernel's `budget_clean` and `dep_allowed` verdicts directly.
+- `sovel_checks.rs` checks the real shell end to end (`sneaky_closure_leak`).
 - Lying driver omitting a `Machine` command while returning `Ok` -> caught by `conform_and_laws.rs` (`LyingDriver`) and `durable.rs` (`publish-before-sync`, `missing-dir-sync`, `failure-reported-as-success`).
-- Zero `"none"` entries remain in the v2 wiring table.
 
