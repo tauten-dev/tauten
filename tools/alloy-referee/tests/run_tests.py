@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for alloy-referee: the splitter, alloy-capped and the tmpfs check (no Alloy needed),
-then toy models with a known verdict.
+"""Tests for alloy-referee: the splitter, alloy-capped, the runner and the tmpfs check (no Alloy
+needed), then toy models with a known verdict, and every toy model against Alloy itself.
 
 Usage: run_tests.py [--alloy PATH] [--out DIR] [--only NAME] [--no-alloy]
 
@@ -8,6 +8,8 @@ Outputs go to a temporary directory under $TMPDIR, or under tests/out when it is
 Runs one Alloy process at a time.  Exits 0 when every expectation holds, 1 otherwise.
 """
 import argparse
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -85,6 +87,65 @@ def test_splitter():
             failures.append(f"splitter: no parse error for {bad!r}")
         except referee.ParseError:
             pass
+
+
+# (fact body, its clauses, the context of the first one); models/precedence.als has Alloy's view
+SPLITS = [
+    ("some A ; some B and some C", ["some A ; some B and some C"], []),
+    ("all x: A | some x and some B ; some C", ["all x : A | some x and some B ; some C"], []),
+    ("always (some A and some B) ; some C", ["always ( some A and some B ) ; some C"], []),
+    ("always some A => (some B and some C)", ["some B", "some C"], ["implies"]),
+    ("some A => some B or (some C and some A)", ["some A => some B or ( some C and some A )"], []),
+    ("all x: A\n{ some x\nsome B }", ["some x", "some B"], ["all"]),
+    ("all x: A,\ny: B\n{ some x\nsome y }", ["some x", "some y"], ["all"]),
+    ("always all x: A\n{ some x\nsome B }", ["some x", "some B"], ["always", "all"]),
+    ("let x = A\n{ some x\nsome B }", ["let x = A { some x some B }"], []),
+    ("some A\n{ some B }", ["some A", "{ some B }"], []),
+    ("A\nnot in B\nA\n!in B\n#A\n! = 1\n#B\nnot >= 1",
+     ["A not in B", "A ! in B", "# A ! = 1", "# B not >= 1"], []),
+    ("some A\nnot some B\n!some C\ndisj[A, B]", ["some A", "not some B", "! some C", "disj [ A , B ]"], []),
+]
+
+NAMES = """open util/ordering[A] as next
+sig A { ok, g: one A, h: some A }
+pred ok[a: A] { some a }
+pred g { some A }
+pred next { some A }
+fact F { all ok: A | ok in A
+  ok[A] and A.ok and this/ok[A] and next/first in A
+  all a: A { let g = a | some g
+             g }
+  some { next: A | some next } }
+"""
+
+
+def test_syntax():
+    for body, want, context in SPLITS:
+        m = referee.Model("sig A, B, C {}\nfact F {\n" + body + "\n}")
+        expect("splitter", f"clauses of {body!r}", [c["text"] for c in m.clauses], want)
+        expect("splitter", f"context in {body!r}", m.clauses[0]["context"], context)
+        expect("splitter", f"transition in {body!r}", m.clauses[0]["kind"] == "transition", ";" in body)
+    expect("splitter", "multiplicities are not bound names",
+           referee.alpha("all x : one A , y : A | x = y".split()), "all _v1 : one A , _v2 : A | _v1 = _v2")
+
+    m = referee.Model("sig A {}\ncheck { some A } for 3 -- but 9 A\n  but 1..8 steps, /* 5 */ exactly\n4 A expect 0")
+    expect("scope", "without comments", m.cmds[0]["scope"], "for 3 but 1..8 steps, exactly 4 A")
+
+    m = referee.Model(NAMES)
+    expect("names", "references", [(m.toks[i].line, m.toks[i].s) for i in sorted(m.sites) if m.toks[i].line > 5],
+           [(7, "ok")] * 3 + [(9, "g")])
+    dup = referee.Model("sig A {}\npred p[a: A] { some a }\npred p[a, b: A] { a = b }\nfact { some A } fact { no A }")
+    expect("names", "clause ids are unique", [c["id"] for c in dup.clauses],
+           ["p#1", "p@L3#1", "fact@L4#1", "fact@L4.2#1"])
+
+    # predicates whose falsification can only remove behaviours are recognised, and only those
+    for body, unclear in [("P", []), ("always (some x: A | P[x] or (P and some A))", []), ("some A => P", []),
+                          ("some A => P else (P ; P)", []), ("all x: A\n{ P }", []), ("P => some A", ["P"]),
+                          ("P <=> some A", ["P"]), ("not P", ["P"]), ("no x: A | P", ["P"]), ("some {x: A | P}", ["P"]),
+                          ("let x = some A and P and some A | some A", ["P"]), ("P or P <=> P", ["P"]), ("not Q", ["P", "Q"]),
+                          ("some A => P else P => P", ["P"])]:
+        m = referee.Model("sig A {}\npred P { some A }\npred Q { P }\nfact F {\n" + body + "\n}")
+        expect("polarity", body, sorted(m.unclear), unclear)
 
 
 # ---------------------------------------------------------------- alloy-capped (stub Alloy)
@@ -167,6 +228,42 @@ def test_capped(out):
         if shutil.which("systemctl"):
             for verb in ("stop", "revert"):
                 subprocess.run(["systemctl", "--user", verb, slice_], capture_output=True)
+    return "ok"
+
+
+# ---------------------------------------------------------------- runner (stub Alloy)
+
+HOG = """#!/bin/sh
+[ "$1" = version ] && { echo stub; exit 0; }
+echo "$@" >"$0.log"
+python3 -c 'import time; b = bytearray(b"x") * (300 << 20); time.sleep(60)'
+exit 0
+"""
+
+
+def test_runner(out):
+    for cores, jobs, ok in [(32, 4, True), (32, 5, False), (8, 2, True), (8, 3, False), (1, 1, True), (1, 2, False)]:
+        err, real = io.StringIO(), os.cpu_count
+        try:
+            os.cpu_count = lambda: cores
+            with contextlib.redirect_stderr(err):
+                code = referee.main([os.path.join(out, "missing.als"), "--out", out, "--jobs", str(jobs),
+                                     "--alloy", "/no/alloy", "--quiet"])
+        finally:
+            os.cpu_count = real
+        expect("runner", f"--jobs {jobs} on {cores} cores", (code, "--force" not in err.getvalue()), (2, ok))
+
+    if not os.path.exists("/proc/self/stat"):
+        return "ok; memory case skipped (no /proc here)"
+    stub = script(os.path.join(out, "hog", "alloy"), HOG)  # the memory is in a child of the launcher
+    r = referee.Runner(stub, "test", out, 50, "", 3, lambda msg: None, "some-solver")
+    r.rss_limit = 150 << 20
+    res = r.run("hog", "", [("run {}", ())])[0]
+    expect("runner", "memory of a child process", (res["r"], "resident memory" in res["msg"]), ("aborted", True))
+    with open(stub + ".log") as f:
+        expect("runner", "--solver is passed on", "-s some-solver" in f.read(), True)
+    plain = referee.Runner(stub, "test", out, 50, "", 3, lambda msg: None)
+    expect("runner", "--solver is in the cache key", r.key("", "run {}", ()) != plain.key("", "run {}", ()), True)
     return "ok"
 
 
@@ -343,6 +440,87 @@ def case_mutual_redundancy(code, rep):
     expect("mutual_redundancy", "not in a core, not marked", by["Shape#1"].get("redundant"), None)
 
 
+def results(rep):
+    return [(c["id"], c["base"]) for c in rep["commands"]]
+
+
+def case_scope_comment(code, rep):
+    expect("scope_comment", "results", results(rep), [("AtMostTwo", "SAT"), ("Many", "SAT")])
+    expect("scope_comment", "findings", rep["findings"],
+           ["command AtMostTwo: check has a counterexample in the base model"])
+
+
+def case_sequence(code, rep):
+    expect("sequence", "exit code", code, 1)
+    expect("sequence", "self-check", rep["splitter_selfcheck"]["status"], "ok")
+    expect("sequence", "clauses", [(x["id"], x["kind"], x["status"]) for x in rep["clauses"]],
+           [("F#1", "transition", "critical"), ("F#2", "transition", "critical"), ("F#3", "transition", "dead")])
+    for name, want in (("A", ["F#1"]), ("Order", ["F#2"])):
+        a, c = core(rep, name)
+        expect("sequence", f"core of {name}", c, want)
+        expect("sequence", f"flags of {name}", a["flags"], ["core-size<=3"])
+
+
+def case_line_breaks(code, rep):
+    expect("line_breaks", "self-check", rep["splitter_selfcheck"]["status"], "ok")
+    expect("line_breaks", "uncompilable", rep["uncompilable_clauses"], [])
+    expect("line_breaks", "clauses", [(x["lines"], x["status"]) for x in rep["clauses"]],
+           [([9, 10], "critical"), ([11, 12], "dead"), ([14, 19], "dead"), ([20, 20], "dead"), ([21, 21], "critical")])
+
+
+def case_glued_line(code, rep):
+    expect("glued_line", "exit code", code, 2)
+    expect("glued_line", "self-check", rep["splitter_selfcheck"]["status"], "failed")
+    expect("glued_line", "stops there", rep["phases_done"], ["base", "no-facts", "selfcheck"])
+
+
+def case_frozen_names(code, rep):
+    a, c = core(rep, "A")
+    everything = ["valid#1", "next#1", "held#1", "held@L18#1", "F#1", "F#2", "F#3", "F#4"]
+    expect("frozen_names", "self-check", rep["splitter_selfcheck"], {"status": "ok", "differences": []})
+    expect("frozen_names", "uncompilable", rep["uncompilable_clauses"], [])
+    expect("frozen_names", "critical", ids(rep, "critical"), everything)
+    expect("frozen_names", "core", c, everything)
+    expect("frozen_names", "only the mechanism side needs a predicate the assert shares",
+           {x["id"]: x["kills"]["A"]["mechanism_only"] for x in rep["clauses"][:4]},
+           dict.fromkeys(everything[:4], "SAT"))
+
+
+def kept(rep, name):
+    a = next(a for a in rep["asserts"] if a["id"] == name)
+    return [(x["id"], x.get("kept")) for x in a["core"]["clauses"]]
+
+
+def case_biconditional(code, rep):
+    expect("biconditional", "core of Safety", kept(rep, "Safety"),
+           [("gateOk#1", None), ("gateSigned#1", None), ("Mechanism#1", None)])
+    expect("biconditional", "core of Liveness", kept(rep, "Liveness"),
+           [("gateOk#1", "falsify-flips"), ("gateSigned#1", "falsify-flips"), ("Mechanism#1", None)])
+
+
+def case_either_gate(code, rep):
+    expect("either_gate", "core", kept(rep, "Admit"), [("owned#1", "falsify-flips"), ("Mechanism#1", None)])
+
+
+def case_late_flip(code, rep):
+    expect("late_flip", "core", kept(rep, "Admit"),
+           [("signed#1", "falsify-flips"), ("Direct#1", None), ("Direct#2", None)])
+
+
+def case_mixed_static(code, rep):
+    for name, temporal, flags in (("Acyclic", False, ["core-size<=3"]),
+                                  ("SeenIsOn", True, ["core-size<=3", "core-has-no-transition-clause"])):
+        a, _ = core(rep, name)
+        expect("mixed_static", f"{name} is temporal", a["temporal"], temporal)
+        expect("mixed_static", f"flags of {name}", a["flags"], flags)
+
+
+def case_nested_block(code, rep):
+    a, c = core(rep, "AinE")
+    expect("nested_block", "exit code", code, 0)
+    expect("nested_block", "core", (c, a["core"]["size"]), (["Chain#1", "Chain#2", "Chain#3", "Chain#4"], 4))
+
+
 def case_does_not_compile(code, rep):
     expect("does_not_compile", "exit code", code, 2)
 
@@ -371,9 +549,69 @@ CASES = [
     ("conjunct_restated", "conjunct_restated.als", [], None, case_conjunct_restated),
     ("inlined_copy", "inlined_copy.als", ["--max-core", "1"], None, case_inlined_copy),
     ("mutual_redundancy", "mutual_redundancy.als", [], None, case_mutual_redundancy),
+    ("scope_comment", "scope_comment.als", [], None, case_scope_comment),
+    ("sequence", "sequence.als", [], None, case_sequence),
+    ("line_breaks", "line_breaks.als", ["--skip-core"], None, case_line_breaks),
+    ("glued_line", "glued_line.als", [], None, case_glued_line),
+    ("frozen_names", "frozen_names.als", ["--skip-conjuncts"], None, case_frozen_names),
+    ("biconditional", "biconditional.als", [], None, case_biconditional),
+    ("either_gate", "either_gate.als", [], None, case_either_gate),
+    ("late_flip", "late_flip.als", ["--skip-kill"], None, case_late_flip),  # no hints from the kill matrix
+    ("mixed_static", "mixed_static.als", [], None, case_mixed_static),
+    ("nested_block", "nested_block.als", [], None, case_nested_block),
     ("does_not_compile", "does_not_compile.als", [], None, case_does_not_compile),
     ("timeout", "unused_pred.als", ["--timeout", "0", "--only-clause", "^$"], None, case_timeout),
 ]
+
+
+BASE_ONLY = ["--skip-core", "--skip-kill", "--skip-conjuncts", "--skip-selfcheck"]
+
+
+def run_referee(model, out, extra, alloy):
+    """(exit code, report or None, stderr)"""
+    cmd = [sys.executable, os.path.join(ROOT, "referee.py"), model, "--out", out,
+           "--jobs", "1", "--heap-gb", "1", "--quiet"]
+    cmd += [] if "--timeout" in extra else ["--timeout", "900"]
+    cmd += extra + (["--alloy", alloy] if alloy else [])
+    rep_path = os.path.join(out, "report.json")
+    if os.path.exists(rep_path):
+        os.remove(rep_path)
+    p, rep = subprocess.run(cmd, capture_output=True, text=True), None
+    if os.path.exists(rep_path):
+        with open(rep_path) as f:
+            rep = json.load(f)
+    return p.returncode, rep, p.stderr
+
+
+def test_direct(out, alloy):
+    """Alloy on the unmodified file is the ground truth for the referee's base results."""
+    for name in sorted(f for f in os.listdir(MODELS) if f.endswith(".als")):
+        model, d = os.path.join(MODELS, name), os.path.join(out, name[:-4])
+        os.makedirs(d, exist_ok=True)
+        p = subprocess.run([referee.find_alloy(alloy)[0], "exec", "-f", "-t", "none", "-o", os.path.join(d, "direct"),
+                            model], capture_output=True, text=True)
+        want = None
+        if p.returncode == 0:
+            with open(os.path.join(d, "direct", "receipt.json")) as f:
+                cmds = list(json.load(f)["commands"].values())
+            want = ["SAT" if c.get("solution") else "UNSAT" for c in cmds]
+            if name == "precedence.als":
+                expect("direct", name, want, ["SAT" if c.get("expects") == 1 else "UNSAT" for c in cmds])
+        code, rep, _ = run_referee(model, d, BASE_ONLY, alloy)
+        expect("direct", name, [r for _, r in results(rep)] if rep else None, want)
+        expect("direct", f"{name} compiles", code != 2, want is not None)
+
+
+def test_opened(out, alloy):
+    """An edit of an opened module must not be answered from the cache."""
+    model, lib, seen = os.path.join(out, "m.als"), os.path.join(out, "lib", "rule.als"), []
+    script(model, "open lib/rule\nsig N { s: lone N }\nfact { rule[s] }\ncheck NoLoop { no iden & s } for 3\n")
+    for body in ("no iden & r", "some r or no r"):
+        script(lib, f"module lib/rule\npred rule[r: univ -> univ] {{ {body} }}\n")
+        _, rep, _ = run_referee(model, os.path.join(out, "out"), BASE_ONLY, alloy)
+        seen.append((results(rep), rep["model_sha256"]))
+    expect("opened", "results", [r for r, _ in seen], [[("NoLoop", "UNSAT")], [("NoLoop", "SAT")]])
+    expect("opened", "model hash changes", seen[0][1] != seen[1][1], True)
 
 
 def main():
@@ -396,8 +634,9 @@ def main():
             print(f"{out} is on {ram}; set TMPDIR or --out to a directory on disk", file=sys.stderr)
             return 1
         test_splitter()
+        test_syntax()
         print(f"splitter: {'FAIL' if failures else 'ok'}", flush=True)
-        for name, test in (("alloy-capped", test_capped), ("tmpfs", test_tmpfs)):
+        for name, test in (("alloy-capped", test_capped), ("runner", test_runner), ("tmpfs", test_tmpfs)):
             if args.only and args.only != name:
                 continue
             before = len(failures)
@@ -409,27 +648,26 @@ def main():
                 continue
             d = os.path.join(out, name if name == "timeout" else model[:-4])
             os.makedirs(d, exist_ok=True)
-            cmd = [sys.executable, os.path.join(ROOT, "referee.py"), os.path.join(MODELS, model), "--out", d,
-                   "--jobs", "1", "--heap-gb", "1", "--quiet"]
-            cmd += [] if "--timeout" in extra else ["--timeout", "900"]
-            cmd += extra + (["--alloy", args.alloy] if args.alloy else [])
             if allow is not None:
                 with open(os.path.join(d, "allow.json"), "w") as f:
                     json.dump(allow, f)
-                cmd += ["--allow", os.path.join(d, "allow.json")]
-            rep_path = os.path.join(d, "report.json")
-            if os.path.exists(rep_path):
-                os.remove(rep_path)
+                extra = extra + ["--allow", os.path.join(d, "allow.json")]
             before = len(failures)
-            p = subprocess.run(cmd, capture_output=True, text=True)
-            rep = None
-            if os.path.exists(rep_path):
-                with open(rep_path) as f:
-                    rep = json.load(f)
+            code, rep, err = run_referee(os.path.join(MODELS, model), d, extra, args.alloy)
             try:
-                check(p.returncode, rep)
+                check(code, rep)
             except Exception as e:  # a missing report or key is a failure, not a crash
-                failures.append(f"{name}: {type(e).__name__}: {e}; exit {p.returncode}; {p.stderr.strip()[-300:]}")
+                failures.append(f"{name}: {type(e).__name__}: {e}; exit {code}; {err.strip()[-300:]}")
+            print(f"{name}: {'FAIL' if len(failures) > before else 'ok'}", flush=True)
+        for name, test, d in [] if args.no_alloy else [("opened", test_opened, os.path.join(out, "opened")),
+                                                       ("direct", test_direct, out)]:
+            if args.only and args.only != name:
+                continue
+            before = len(failures)
+            try:
+                test(d, args.alloy)
+            except Exception as e:
+                failures.append(f"{name}: {type(e).__name__}: {e}")
             print(f"{name}: {'FAIL' if len(failures) > before else 'ok'}", flush=True)
     finally:
         if not args.out:

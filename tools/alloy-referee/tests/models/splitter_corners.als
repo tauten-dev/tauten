@@ -1,4 +1,4 @@
--- Not run through Alloy: input for the clause splitter only.
+-- Input for the clause splitter; Alloy runs only its commands, to compare the results.
 sig A { f: set A, g: lone A } {
   some f
   g != this
