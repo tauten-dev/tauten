@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Tests for alloy-referee: the splitter, alloy-capped, the runner and the tmpfs check (no Alloy
-needed), then toy models with a known verdict, and every toy model against Alloy itself.
+"""Tests for alloy-referee: alloy-capped, the runner, caches, allow files and the tmpfs check (nothing
+is solved), then toy models with a known verdict, and every toy model against Alloy itself.
+How a model is read and how generated files are checked: test_reader.py, test_tree.py, test_treecheck.py.
 
-Usage: run_tests.py [--alloy PATH] [--out DIR] [--only NAME] [--no-alloy] [--reader text|tree]
+Usage: run_tests.py [--alloy PATH] [--out DIR] [--only NAME] [--no-alloy]
 
 Outputs go to a temporary directory under $TMPDIR, or under tests/out when it is not set.
 Runs one Alloy process at a time.  Exits 0 when every expectation holds, 1 otherwise.
@@ -23,6 +24,7 @@ ROOT = os.path.dirname(HERE)
 MODELS = os.path.join(HERE, "models")
 sys.dont_write_bytecode = True
 sys.path.insert(0, ROOT)
+import reader  # noqa: E402
 import referee  # noqa: E402
 
 failures = []
@@ -31,125 +33,6 @@ failures = []
 def expect(case, what, got, want):
     if got != want:
         failures.append(f"{case}: {what}: got {got!r}, expected {want!r}")
-
-
-# ---------------------------------------------------------------- splitter (no Alloy)
-
-SPLITTER_EXPECTED = [
-    ("sig:A#1", "some f"),
-    ("sig:A#2", "g != this"),
-    ("fact@L8#1", "all x : A | x . f != x"),
-    ("fact@L8#2", "some A and no B or some C"),  # `or` present: no split at `and`
-    ("fact@L8#3", "some A implies some B else some C"),
-    ("fact@L8#4", "no x : A | { x in x . f x in x . g }"),  # `no` is not monotone: not entered
-    ("fact@L8#5", "some x . f"),  # all x: A { ... } without a bar
-    ("fact@L8#6", "lone x . g"),
-    ("fact@L8#7", "one x . f"),
-    ("fact@L8#8", "some s"),  # let ... | { ... }
-    ("fact@L8#9", "s in A"),
-    ("fact@L8#10", "some { x : A | some x . f }"),  # comprehension braces are not a block
-    ("fact@L8#11", "some x . f"),  # conjunction inside a quantifier body across lines
-    ("fact@L8#12", "some x . g"),
-    ("fact@L8#13", "always some A"),  # unary temporal binds tighter than `and`
-    ("fact@L8#14", "eventually no B"),
-    ("fact@L8#15", "some A => { some B } else { some C }"),  # implies/else stays whole
-    ("fact@L8#16", "some C"),  # parenthesised consequent of an implication
-    ("fact@L8#17", "( no A or no B )"),
-    ("fact@L8#18", "some x . f"),
-    ("fact@L8#19", "some x . g"),
-    ("Step#1", "x . g ' = x . f"),
-    ("Step#2", "y in x . f"),
-    ("Step#3", "y != x"),
-    ("Step#4", "some x . f"),
-    ("Step#5", "some x . g"),
-]
-
-
-def test_splitter():
-    with open(os.path.join(MODELS, "splitter_corners.als")) as f:
-        m = referee.Model(f.read())
-    expect("splitter", "clauses", [(c["id"], c["text"]) for c in m.clauses], SPLITTER_EXPECTED)
-    by = {c["id"]: c for c in m.clauses}
-    expect("splitter", "Step is unused", {c["role"] for c in m.clauses if c["para"] == "Step"}, {"unused"})
-    expect("splitter", "Step is a transition", by["Step#2"]["kind"], "transition")
-    expect("splitter", "multi-line clause span", by["fact@L8#15"]["lines"], [24, 28])
-    expect("splitter", "context", by["fact@L8#18"]["context"], ["implies", "all"])
-    expect("splitter", "commands", [(c["kind"], c["id"]) for c in m.cmds], [("check", "AlsoNot"), ("run", "run@L43")])
-    # every mutant keeps the line count
-    inv = m.inventory()
-    for c in m.clauses:
-        mut = inv.with_clause(c, referee.TRUE)
-        expect("splitter", f"line count after deleting {c['id']}", mut.count("\n"), m.text.count("\n"))
-    for bad in ("sig A { ", "fact { some A ) }", "sig A {}\ncheck Missing for 3"):
-        try:
-            referee.Model(bad)
-            failures.append(f"splitter: no parse error for {bad!r}")
-        except referee.ParseError:
-            pass
-
-
-# (fact body, its clauses, the context of the first one); models/precedence.als has Alloy's view
-SPLITS = [
-    ("some A ; some B and some C", ["some A ; some B and some C"], []),
-    ("all x: A | some x and some B ; some C", ["all x : A | some x and some B ; some C"], []),
-    ("always (some A and some B) ; some C", ["always ( some A and some B ) ; some C"], []),
-    ("always some A => (some B and some C)", ["some B", "some C"], ["implies"]),
-    ("some A => some B or (some C and some A)", ["some A => some B or ( some C and some A )"], []),
-    ("all x: A\n{ some x\nsome B }", ["some x", "some B"], ["all"]),
-    ("all x: A,\ny: B\n{ some x\nsome y }", ["some x", "some y"], ["all"]),
-    ("always all x: A\n{ some x\nsome B }", ["some x", "some B"], ["always", "all"]),
-    ("let x = A\n{ some x\nsome B }", ["let x = A { some x some B }"], []),
-    ("some A\n{ some B }", ["some A", "{ some B }"], []),
-    ("A\nnot in B\nA\n!in B\n#A\n! = 1\n#B\nnot >= 1",
-     ["A not in B", "A ! in B", "# A ! = 1", "# B not >= 1"], []),
-    ("some A\nnot some B\n!some C\ndisj[A, B]", ["some A", "not some B", "! some C", "disj [ A , B ]"], []),
-]
-
-NAMES = """open util/ordering[A] as next
-sig A { ok, g: one A, h: some A }
-pred ok[a: A] { some a }
-pred g { some A }
-pred next { some A }
-fact F { all ok: A | ok in A
-  ok[A] and A.ok and this/ok[A] and next/first in A
-  all a: A { let g = a | some g
-             g }
-  some { next: A | some next } }
-"""
-
-
-def test_syntax():
-    for body, want, context in SPLITS:
-        m = referee.Model("sig A, B, C {}\nfact F {\n" + body + "\n}")
-        expect("splitter", f"clauses of {body!r}", [c["text"] for c in m.clauses], want)
-        expect("splitter", f"context in {body!r}", m.clauses[0]["context"], context)
-        expect("splitter", f"transition in {body!r}", m.clauses[0]["kind"] == "transition", ";" in body)
-    expect("splitter", "multiplicities are not bound names",
-           referee.alpha("all x : one A , y : A | x = y".split()), "all _v1 : one A , _v2 : A | _v1 = _v2")
-
-    for a, b, same in [("a = b", "b = a", True), ("no a . b", "none = a . b", True), ("some a", "a != none", True),
-                       ("a in b", "b in a", False), ("a = b", "a != b", False), ("no x : a | p", "x : a | p = none", False),
-                       ("a = b and c = d", "c = d and a = b", False), ("lone a = b", "b = lone a", False)]:
-        expect("normal", f"{a} / {b}", referee.normal(a.split()) == referee.normal(b.split()), same)
-
-    m = referee.Model("sig A {}\ncheck { some A } for 3 -- but 9 A\n  but 1..8 steps, /* 5 */ exactly\n4 A expect 0")
-    expect("scope", "without comments", m.cmds[0]["scope"], "for 3 but 1..8 steps, exactly 4 A")
-
-    m = referee.Model(NAMES)
-    expect("names", "references", [(m.toks[i].line, m.toks[i].s) for i in sorted(m.sites) if m.toks[i].line > 5],
-           [(7, "ok")] * 3 + [(9, "g")])
-    dup = referee.Model("sig A {}\npred p[a: A] { some a }\npred p[a, b: A] { a = b }\nfact { some A } fact { no A }")
-    expect("names", "clause ids are unique", [c["id"] for c in dup.clauses],
-           ["p#1", "p@L3#1", "fact@L4#1", "fact@L4.2#1"])
-
-    # predicates whose falsification can only remove behaviours are recognised, and only those
-    for body, unclear in [("P", []), ("always (some x: A | P[x] or (P and some A))", []), ("some A => P", []),
-                          ("some A => P else (P ; P)", []), ("all x: A\n{ P }", []), ("P => some A", ["P"]),
-                          ("P <=> some A", ["P"]), ("not P", ["P"]), ("no x: A | P", ["P"]), ("some {x: A | P}", ["P"]),
-                          ("let x = some A and P and some A | some A", ["P"]), ("P or P <=> P", ["P"]), ("not Q", ["P", "Q"]),
-                          ("some A => P else P => P", ["P"])]:
-        m = referee.Model("sig A {}\npred P { some A }\npred Q { P }\nfact F {\n" + body + "\n}")
-        expect("polarity", body, sorted(m.unclear), unclear)
 
 
 # ---------------------------------------------------------------- alloy-capped (stub Alloy)
@@ -267,6 +150,14 @@ def test_runner(out):
     with open(stub + ".log") as f:
         expect("runner", "--solver is passed on", "-s some-solver" in f.read(), True)
     plain = referee.Runner(stub, "test", out, 50, "", 3, lambda msg: None)
+    with open(plain.cache_path, "w") as f:
+        f.write('{"k": "0", "r": "SAT", "t": 300}\n')  # as version 3 wrote it
+    try:
+        referee.Runner(stub, "test", out, 50, "", 3, lambda msg: None)
+        got = "accepted"
+    except referee.ToolError as e:
+        got = str(e)
+    expect("runner", "a cache of another version is refused", "another version" in got and "--out" in got, True)
     expect("runner", "--solver is in the cache key", r.key("", "run {}", ()) != plain.key("", "run {}", ()), True)
     return "ok"
 
@@ -287,9 +178,11 @@ class Canned:
 def judge(text, out, special, allow=()):
     """(exit code or ToolError text, report, runner) of the whole analysis on canned results."""
     path, runner = os.path.join(out, "allow.json"), Canned(special)
-    plain = referee.Inventory.loads(referee.Model(text).inventory().dumps())  # only data reaches the referee
+    model = script(os.path.join(out, "m.als"), text)
+    with reader.Reader() as r:
+        plain = referee.read_model(model, r)
     with open(path, "w") as f:
-        json.dump(list(allow), f)
+        json.dump({"version": 4, "allow": list(allow)}, f)
     args = argparse.Namespace(jobs=1, out=out, only_assert=None, only_clause=None, skip_core=False, skip_kill=False,
                               skip_conjuncts=False, skip_selfcheck=False, skip_semantic=False, max_core=3, timeout=1,
                               solver=None)
@@ -302,9 +195,10 @@ def judge(text, out, special, allow=()):
 
 def test_canned(out):
     text = "sig A {}\nfact F {\nsome A\n}\nassert T { some A }\ncheck T for 2 expect 0\n"
-    code, _, runner = judge(text, out, {"selfcheck": "uncompilable"})
+    shared = "sig A {}\npred P { some A }\nfact F { P }\nassert T { P }\ncheck T for 2 expect 0\n"
+    code, _, runner = judge(shared, out, {"selfcheck-frozen": "SAT"})
     expect("canned", "a failed self-check stops the run",
-           ("self-check failed" in str(code), runner.tags), (True, ["base", "no-facts", "selfcheck", "selfcheck-frozen"]))
+           ("self-check failed" in str(code), runner.tags), (True, ["base", "no-facts", "selfcheck-frozen"]))
     found = "unmeasured clause F#1 (line 3): its mutant does not compile"
     _, rep, _ = judge(text, out, {"del-F#1": "uncompilable"})
     expect("canned", "an uncompilable mutant is a finding", found in rep["findings"], True)
@@ -315,6 +209,18 @@ def test_canned(out):
                 {"pattern": "(", "reason": "r"}, {"assert": "T", "reason": "r"}, {"id": "F#1", "flag": "x", "reason": "r"},
                 {"id": "F#1", "pattern": "x", "reason": "r"}, {"pattern": "", "reason": "r"}):
         expect("canned", f"refused allow entry {bad}", "--allow" in str(judge(text, out, {}, [bad])[0]), True)
+    # a file without a version: accepted unless an entry could have moved to another clause
+    old = [{"id": "F#1", "reason": "r"}]
+    for allow, want in ((old, "could cover another clause now"), ([{**old[0], "text": "some  A"}], None), ([], None),
+                        ({"version": 4, "allow": old}, None), ({"version": 3, "allow": old}, "expected"),
+                        ([{"assert": "T", "flag": "x", "conjunct": 1, "reason": "r"}], "could cover another clause now")):
+        path = script(os.path.join(out, "old.json"), json.dumps(allow))
+        try:
+            referee.load_allow(path)
+            got = None
+        except referee.ToolError as e:
+            got = str(e)
+        expect("allow", f"{allow}", got if want is None else want in str(got), None if want is None else True)
     return "ok"
 
 
@@ -335,8 +241,8 @@ def test_tmpfs(out):
         expect("tmpfs", "refused", (p.returncode, p.stdout), (2, ""))
         expect("tmpfs", "names the mount", referee.ram_mount(shm) in p.stderr, True)
         expect("tmpfs", "nothing written", (os.path.exists(target), os.path.exists(stub + ".log")), (False, False))
-        subprocess.run(cmd + ["--allow-tmpfs"], capture_output=True, text=True)
-        expect("tmpfs", "--allow-tmpfs runs Alloy", os.path.exists(stub + ".log"), True)
+        p = subprocess.run(cmd + ["--allow-tmpfs"], capture_output=True, text=True)
+        expect("tmpfs", "--allow-tmpfs goes on", "held in memory" in p.stderr, False)
     return "ok"
 
 
@@ -390,7 +296,7 @@ def case_honest_mutex(code, rep):
     expect("honest_mutex", "transition clauses in core",
            sum(1 for x in a["core"]["clauses"] if x["kind"] == "transition"), 9)
     expect("honest_mutex", "no-facts", a["no_facts"], "SAT")
-    expect("honest_mutex", "self-check", rep["splitter_selfcheck"]["status"], "ok")
+    expect("honest_mutex", "self-check", rep["selfcheck"]["status"], "ok")
     expect("honest_mutex", "inconclusive", rep["inconclusive"], [])
 
 
@@ -506,40 +412,28 @@ def case_scope_comment(code, rep):
 
 def case_sequence(code, rep):
     expect("sequence", "exit code", code, 1)
-    expect("sequence", "self-check", rep["splitter_selfcheck"]["status"], "ok")
-    if "tree" in reading:  # every operand is a clause; those after a `;` speak of the next state
-        expect("sequence", "clauses", [(x["id"], x["kind"]) for x in rep["clauses"]], [
-            ("F#1", "static"), ("F#2", "transition"), ("F#3", "transition"), ("F#4", "temporal"), ("F#5", "transition"),
-            ("F#6", "transition"), ("F#7", "static"), ("F#8", "static"), ("F#9", "transition")])
-        expect("sequence", "critical", ids(rep, "critical"), ["F#4"])
-        for name, want in (("A", ["F#1", "F#3"]), ("Order", ["F#4"])):
-            expect("sequence", f"core of {name}", core(rep, name)[1], want)
-        return
-    expect("sequence", "clauses", [(x["id"], x["kind"], x["status"]) for x in rep["clauses"]],
-           [("F#1", "transition", "critical"), ("F#2", "transition", "critical"), ("F#3", "transition", "dead")])
-    for name, want in (("A", ["F#1"]), ("Order", ["F#2"])):
-        a, c = core(rep, name)
-        expect("sequence", f"core of {name}", c, want)
-        expect("sequence", f"flags of {name}", a["flags"], ["core-size<=3"])
+    expect("sequence", "self-check", rep["selfcheck"]["status"], "ok")
+    # every operand is a clause; those after a `;` speak of the next state
+    expect("sequence", "clauses", [(x["id"], x["kind"]) for x in rep["clauses"]], [
+        ("F#1", "static"), ("F#2", "transition"), ("F#3", "transition"), ("F#4", "temporal"), ("F#5", "transition"),
+        ("F#6", "transition"), ("F#7", "static"), ("F#8", "static"), ("F#9", "transition")])
+    expect("sequence", "critical", ids(rep, "critical"), ["F#4"])
+    for name, want in (("A", ["F#1", "F#3"]), ("Order", ["F#4"])):
+        expect("sequence", f"core of {name}", core(rep, name)[1], want)
 
 
 def case_line_breaks(code, rep):
-    expect("line_breaks", "self-check", rep["splitter_selfcheck"]["status"], "ok")
+    expect("line_breaks", "self-check", rep["selfcheck"]["status"], "ok")
     expect("line_breaks", "uncompilable", rep["uncompilable_clauses"], [])
     expect("line_breaks", "clauses", [(x["lines"], x["status"]) for x in rep["clauses"]],
            [([9, 10], "critical"), ([11, 12], "dead"), ([14, 19], "dead"), ([20, 20], "dead"), ([21, 21], "critical")])
 
 
 def case_glued_line(code, rep):
-    if "tree" in reading:  # two clauses, and nothing to stop for
-        expect("glued_line", "exit code", code, 1)
-        expect("glued_line", "self-check", rep["splitter_selfcheck"]["status"], "ok")
-        expect("glued_line", "clauses", [(x["id"], x["status"]) for x in rep["clauses"]], [("F#1", "critical"), ("F#2", "dead")])
-        return
-    expect("glued_line", "exit code", code, 2)
-    expect("glued_line", "self-check", rep["splitter_selfcheck"]["status"], "failed")
-    expect("glued_line", "names the line", any("line 4 of the model" in x for x in rep["splitter_selfcheck"]["differences"]), True)
-    expect("glued_line", "stops there", rep["phases_done"], ["base", "no-facts", "selfcheck"])
+    # two clauses, and nothing to stop for
+    expect("glued_line", "exit code", code, 1)
+    expect("glued_line", "self-check", rep["selfcheck"]["status"], "ok")
+    expect("glued_line", "clauses", [(x["id"], x["status"]) for x in rep["clauses"]], [("F#1", "critical"), ("F#2", "dead")])
 
 
 def semantic(x):
@@ -618,7 +512,7 @@ def case_allow_stale(code, rep):
 def case_frozen_names(code, rep):
     a, c = core(rep, "A")
     everything = ["valid#1", "next#1", "held#1", "held@L18#1", "F#1", "F#2", "F#3", "F#4"]
-    expect("frozen_names", "self-check", rep["splitter_selfcheck"], {"status": "ok", "differences": []})
+    expect("frozen_names", "self-check", rep["selfcheck"], {"status": "ok", "differences": []})
     expect("frozen_names", "uncompilable", rep["uncompilable_clauses"], [])
     expect("frozen_names", "critical", ids(rep, "critical"), everything)
     expect("frozen_names", "core", c, everything)
@@ -715,15 +609,12 @@ CASES = [
 BASE_ONLY = ["--skip-core", "--skip-kill", "--skip-conjuncts", "--skip-selfcheck"]
 
 
-reading = []  # ["--reader", NAME] for every run of the referee, or nothing
-
-
 def run_referee(model, out, extra, alloy):
     """(exit code, report or None, stderr)"""
     cmd = [sys.executable, os.path.join(ROOT, "referee.py"), model, "--out", out,
            "--jobs", "1", "--heap-gb", "1", "--quiet"]
     cmd += [] if "--timeout" in extra else ["--timeout", "900"]
-    cmd += extra + reading + (["--alloy", alloy] if alloy else [])
+    cmd += extra + (["--alloy", alloy] if alloy else [])
     rep_path = os.path.join(out, "report.json")
     if os.path.exists(rep_path):
         os.remove(rep_path)
@@ -770,10 +661,8 @@ def main():
     ap.add_argument("--alloy", help="Alloy CLI; default as in referee.py")
     ap.add_argument("--out", help="keep outputs in this directory (default: a temporary one)")
     ap.add_argument("--only", help="run only the case with this name")
-    ap.add_argument("--no-alloy", action="store_true", help="run only the tests that need no Alloy")
-    ap.add_argument("--reader", choices=("text", "tree"), help="how the referee reads the models (default: its own default)")
+    ap.add_argument("--no-alloy", action="store_true", help="run only the tests that solve nothing")
     args = ap.parse_args()
-    reading.extend(["--reader", args.reader] if args.reader else [])
     base = os.environ.get("TMPDIR") or os.path.join(HERE, "out")
     if args.out:
         out = os.path.abspath(args.out)
@@ -786,9 +675,6 @@ def main():
         if ram:
             print(f"{out} is on {ram}; set TMPDIR or --out to a directory on disk", file=sys.stderr)
             return 1
-        test_splitter()
-        test_syntax()
-        print(f"splitter: {'FAIL' if failures else 'ok'}", flush=True)
         for name, test in (("alloy-capped", test_capped), ("runner", test_runner), ("canned", test_canned),
                            ("tmpfs", test_tmpfs)):
             if args.only and args.only != name:
@@ -804,7 +690,7 @@ def main():
             os.makedirs(d, exist_ok=True)
             if allow is not None:
                 with open(os.path.join(d, "allow.json"), "w") as f:
-                    json.dump(allow, f)
+                    json.dump({"version": 4, "allow": allow}, f)
                 extra = extra + ["--allow", os.path.join(d, "allow.json")]
             before = len(failures)
             code, rep, err = run_referee(os.path.join(MODELS, model), d, extra, args.alloy)

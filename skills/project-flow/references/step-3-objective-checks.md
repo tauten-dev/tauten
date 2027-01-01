@@ -104,9 +104,8 @@ that was tried.
 1. Only through [`tools/alloy-referee/alloy-capped`](https://github.com/tauten-dev/tauten/blob/main/tools/alloy-referee/README.md#running-alloy-on-a-shared-machine). Never `alloy exec` directly.
 2. Output on disk in the work tree, never `/tmp` (on many systems it is memory).
 3. At most two Alloy processes per agent, and `--jobs` at most 2.
-4. Measure before trusting: `referee.py` on every model, and read its limits. It is a hand
-   tokenizer, not an Alloy parser. Its test for a
-   restatement in other words has limits too.
+4. Measure before trusting: `referee.py` on every model, and read its limits. It reads the
+   model through Alloy's own parser, but its test for a restatement in other words has limits.
 5. Exit 0 from the referee means no flag was found. It does not mean the asserts test anything.
 
 ## Who writes, who checks, what the owner signs

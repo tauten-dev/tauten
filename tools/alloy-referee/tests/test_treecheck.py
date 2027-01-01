@@ -53,7 +53,7 @@ def main():
             return path
 
         write("lib/rule.als", RULE)
-        m = referee.read_tree(write("m.als", MODEL), r)
+        m = referee.read_model(write("m.als", MODEL), r)
         check, by = referee.tree_check(m, r), {cl["text"]: cl for cl in m.clauses}
         a = next(c for c in m.cmds if c["id"] == "A")
         count, failures = [0, 0], []
