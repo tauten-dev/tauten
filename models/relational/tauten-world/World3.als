@@ -24,6 +24,7 @@ sig Promise { meaning: one Meaning, domain: one Domain, generator: one Hash, min
 sig Commit {
   parent: lone Commit,
   body: Fn -> lone Body,
+  types: set Domain,                  // the argument types that exist in it
   promise: Claim -> lone Promise,
   tasks: Claim -> Task,
   relaxed: Claim -> lone Hash,        // `Entry.relaxation`, by content
@@ -39,6 +40,7 @@ fact Tree {
   all c: Commit {
     c.promise.Promise.about in c.body.Body
     c.tasks.Task in c.promise.Promise
+    Claim.(c.promise).domain in c.types
     all k: Claim | k.(c.promise).min = Waived implies some k.(c.relaxed)      // `declared`
   }
 }
@@ -86,31 +88,64 @@ fact Switched {
 
 /* ---- The ledger of reds: a proposal. ---- */
 abstract sig Rule3 {}
-one sig Ledger,               // rules 1 to 4 as they were first put
+one sig Ledger,               // as it was first put
   SameCommit,                 // an entry on the candidate's own commit counts as well
-  WholePromise,               // rule 4 compares the whole promise, as the ratchet does, not only the minimum
-  AnyBranch,                  // entries of every commit that is not behind the base, and not of ancestors only
+  WholePromise,               // the whole promise is compared, as the ratchet does, not only the minimum
+  AnyBranch,                  // entries of every commit, and not of ancestors only
   FromBase,                   // entries on the base's own commit count as well
-  NoVerdictToo                // the records of a run that passed its time, or was stopped, are kept as well
+  NoVerdictToo,               // what failed in a run that passed its time, or was stopped, is kept as well
+  Unshown,                    // an obligation that was not met, without a counterexample, is an entry as well
+  Settled,                    // an entry binds until a qualified commit settles it, wherever the base is
+  SettledBehind,              // and only for candidates that have the settling commit behind them
+  ReplayAlways,               // settling ends the listing; the witness is run for ever
+  OldStatement                // a claim that is gone or changed is listed only if the witness, run under the
+                              // entry's own statement, still refutes or cannot be run
   extends Rule3 {}
 one sig Repair { on: set Rule3 }
+fun six: set Rule3 { Ledger + SameCommit + WholePromise + AnyBranch + FromBase + NoVerdictToo }
+fun second: set Rule3 { six + Unshown + Settled }                       // the second wording
+fun third: set Rule3 { second + SettledBehind + ReplayAlways }          // what this model adds to it
+
 fun kept: set Run { { q: Run | q not in Good and (q in InTime or NoVerdictToo in Repair.on) } }
-/* The runs whose entries bind the run r. */
-fun binding[r: Run]: set Run { { q: kept & r.prevs |
-  Ledger in Repair.on
-  and (AnyBranch in Repair.on or q.on in r.on.^parent or (SameCommit in Repair.on and q.on = r.on))
-  and (some r.base implies q.on not in (r.base.on).^parent and (q.on != r.base.on or FromBase in Repair.on)) } }
 fun entries[q: Run]: Claim -> Point { { k: Claim, n: Point | some j: claim.k, e: j.(q.records) & Refuted | e.witness = n } }
+fun unmet[q: Run]: set Claim { { k: Claim | k.(owed[q.on]) in Need and no k.(entries[q]) and not sat[q.records, k, k.(owed[q.on])] } }
+fun failed[q: Run]: set Claim { entries[q].Point + (Unshown in Repair.on => unmet[q] else none) }
 fun reads[c: Commit, k: Claim]: set Point { (k.(c.promise).domain.reads).Input }
-/* Rule 2: the witness is run again on the candidate, and refutes again. */
-pred refutedAgain[r: Run] { some q: binding[r], k: Claim | some k.(entries[q]) & fails[r.on, k] }
-/* Rule 3: the claim is gone, or the name stands for no input any more. */
-fun parted[r: Run]: set Claim { { k: Claim | some q: binding[r] | some k.(entries[q]) - reads[r.on, k] } }
-/* Rule 4. */
-fun lowered[r: Run]: set Claim { { k: Claim | some q: binding[r] | some k.(entries[q]) and not {
-  some k.(r.on.promise) and minLe[k.(q.on.promise).min, k.(r.on.promise).min]
-  WholePromise in Repair.on implies promiseTight[k.(r.on.promise), k.(q.on.promise)]
-} } }
+pred samePromise[p, q: Promise] { p.meaning = q.meaning and p.domain = q.domain and p.generator = q.generator and p.min = q.min }
+
+sig Ack in Run {}                              // the owner read the list of this qualification
+/* `binds`: the entries that bind a run, as (run of the entry, claim). `lists`: those it lists and counts.
+ * Both look at earlier runs only. */
+one sig Book { binds, lists: Run -> Run -> Claim }
+pred settles[g, q: Run, k: Claim] {
+  g in Good & q.nexts and g.tier = TierD
+  (some k.(g.on.promise) and samePromise[k.(g.on.promise), k.(q.on.promise)] and no k.(entries[q]) & fails[g.on, k])
+    or (g in Ack and q -> k in g.(Book.lists))
+}
+pred inReach[q, r: Run] { AnyBranch in Repair.on or q.on in r.on.^parent or (SameCommit in Repair.on and q.on = r.on) }
+/* The witness under the entry's own statement, on the function that the candidate has by that name. */
+pred oldRuns[r, q: Run, k: Claim] { some k.about.(r.on.body) and k.(q.on.promise).domain in r.on.types }
+pred oldPasses[r, q: Run, k: Claim] { some k.(entries[q]) and oldRuns[r, q, k]
+  no (k.(entries[q])).(k.(q.on.promise).domain.reads) & (k.about.(r.on.body)).(k.(q.on.promise).meaning.breaks) }
+fact TheBook {
+  all r, q: Run, k: Claim {
+    q -> k in r.(Book.binds) iff {
+      Ledger in Repair.on and q in kept & r.prevs and k in failed[q] and inReach[q, r]
+      Settled in Repair.on implies no g: r.prevs | settles[g, q, k] and (SettledBehind in Repair.on implies g.on in r.on.*parent)
+      Settled not in Repair.on implies (some r.base implies q.on not in (r.base.on).^parent and (q.on != r.base.on or FromBase in Repair.on))
+    }
+    q -> k in r.(Book.lists) iff {
+      q -> k in r.(Book.binds)
+      no k.(r.on.promise) or some k.(entries[q]) - reads[r.on, k]
+        or not minLe[k.(q.on.promise).min, k.(r.on.promise).min]
+        or (WholePromise in Repair.on and not promiseTight[k.(r.on.promise), k.(q.on.promise)])
+      OldStatement in Repair.on implies not oldPasses[r, q, k]
+    }
+  }
+}
+/* The witness is run again on the candidate, under the claim the candidate has by that name. */
+pred refutedAgain[r: Run] { some q: kept & r.prevs, k: Claim | some k.(entries[q]) & fails[r.on, k]
+  and (q -> k in r.(Book.binds) or (Ledger + ReplayAlways in Repair.on and inReach[q, r])) }
 
 sig Good in Run {}
 fact Verdicts { Good = { r: InTime | green[owed[r.on], plan[r], r.records, r.errs] and not refutedAgain[r] } }
@@ -128,7 +163,7 @@ fun countPolicy[b, c: Commit]: set univ {
 fun countShown[q, r: Run]: set Claim { { k: Claim | some e: shown[q, k] | no f: shown[r, k] | evLe[e, f] } }
 pred zero[q, r: Run] { no countPolicy[q.on, r.on] and no countShown[q, r] }
 /* Released with nothing for the owner to read: qualified, on top of the last release, count 0. */
-pred released0[r: Run] { r in Good and r.tier = TierD and some r.base and zero[r.base, r] and no parted[r] + lowered[r] }
+pred released0[r: Run] { r in Good and r.tier = TierD and some r.base and zero[r.base, r] and no r.(Book.lists) }
 fun ways[r, q: Run]: set Way { taken[owed[r.on], owed[q.on], plan[r], plan[q], r.records, q.records, r.errs, q.errs] }
 /* An ordinary red run: in time, no error, every job concluded, and a counterexample. */
 pred plainRed[r: Run] { r in InTime - Good and no r.errs and concluded[plan[r], r.records] and agree[r.records] and some Refuted & Job.(r.records) }
@@ -145,7 +180,7 @@ pred removed[r, g: Run] { r in g.prevs and r.on.parent = g.base.on and g.on.pare
 
 pred off { Sure.on = Assumption and no Repair.on }
 pred firstForm { Sure.on = Assumption and Repair.on = Ledger }
-pred all5 { Sure.on = Assumption and Repair.on = Rule3 }
+pred all5 { Sure.on = Assumption and Repair.on = six }
 
 A_off: run { off and some r, q: Run | again[r, q] } for 4 but 3 Commit, 3 Run
 A_same_draw: run { off and some r, q: Run | again[r, q] and r.nonce = q.nonce } for 4 but 3 Commit, 3 Run
@@ -164,11 +199,11 @@ pred silent[q, r: Run, k: Claim] { q in r.prevs and released0[r] and some k.(ent
 pred someSilent { some q, r: Run, k: Claim | silent[q, r, k] }
 Round_first: run { firstForm and someSilent } for 4 but 4 Commit, 3 Run
 /* each rule left out, the others on */
-Round_without_SameCommit: run { Sure.on = Assumption and Repair.on = Rule3 - SameCommit and someSilent } for 4 but 4 Commit, 3 Run
-Round_without_WholePromise: run { Sure.on = Assumption and Repair.on = Rule3 - WholePromise and someSilent } for 4 but 4 Commit, 3 Run
-Round_without_AnyBranch: run { Sure.on = Assumption and Repair.on = Rule3 - AnyBranch and someSilent } for 4 but 4 Commit, 3 Run
-Round_without_FromBase: run { Sure.on = Assumption and Repair.on = Rule3 - FromBase and someSilent } for 4 but 4 Commit, 3 Run
-Round_without_NoVerdictToo: run { Sure.on = Assumption and Repair.on = Rule3 - NoVerdictToo and someSilent } for 4 but 4 Commit, 3 Run
+Round_without_SameCommit: run { Sure.on = Assumption and Repair.on = six - SameCommit and someSilent } for 4 but 4 Commit, 3 Run
+Round_without_WholePromise: run { Sure.on = Assumption and Repair.on = six - WholePromise and someSilent } for 4 but 4 Commit, 3 Run
+Round_without_AnyBranch: run { Sure.on = Assumption and Repair.on = six - AnyBranch and someSilent } for 4 but 4 Commit, 3 Run
+Round_without_FromBase: run { Sure.on = Assumption and Repair.on = six - FromBase and someSilent } for 4 but 4 Commit, 3 Run
+Round_without_NoVerdictToo: run { Sure.on = Assumption and Repair.on = six - NoVerdictToo and someSilent } for 4 but 4 Commit, 3 Run
 /* and with all of them: a refuted body is not released in silence */
 Round_all: check { all5 implies not someSilent } for 4 but 4 Commit, 3 Run
 
@@ -195,7 +230,7 @@ Unshown_removed: run { all5 and some q, r: Run, k: Claim | q in InTime & r.prevs
   and some k.(q.on.tasks) and q.on.body = r.on.body } for 4 but 3 Commit, 3 Run
 /* The price: a law was wrong, the server refuted it, the author mends the law and not the code. */
 Mended_law_is_counted: run { all5 and some q, r: Run, k: Claim | q in InTime & r.prevs and q.on = r.on.parent and q.on.parent = r.base.on
-  and some k.(entries[q]) and r in Good and r.tier = TierD and zero[r.base, r] and some k.(r.on.promise) and k in lowered[r] and no fails[r.on, k] } for 4 but 3 Commit, 3 Run
+  and some k.(entries[q]) and r in Good and r.tier = TierD and zero[r.base, r] and some k.(r.on.promise) and k in r.(Book.lists)[Run] and no fails[r.on, k] } for 4 but 3 Commit, 3 Run
 
 /* i. A law that no run of the server saw. */
 pred local[x: Commit, r: Run, k: Claim] { released0[r] and x = r.on.parent and x.parent = r.base.on and no on.x
@@ -226,3 +261,53 @@ Gone_means_repaired: check { all5 implies all q, r: Run, k: Claim |
 /* And a record that was added, where no counterexample was: no count, and nothing was refuted. */
 Added_without_refutation: run { all5 and some q, r: Run | q in kept & r.prevs and released0[r] and q.on = r.on
   and RecordAdded in ways[q, r] and RefutationGone not in ways[q, r] } for 4 but 3 Commit, 3 Run
+
+/* ---- The second wording of the ledger, and what gets round it. ---- */
+/* As `silent`, where the owner did not read the entry at an earlier qualification; the red may be anywhere. */
+pred quiet2[q, r: Run, k: Claim] { q in kept & r.prevs and released0[r] and some k.(entries[q])
+  k.about.(q.on.body) = k.about.(r.on.body)
+  no g: Ack & q.nexts & r.prevs | q -> k in g.(Book.lists) }
+pred wording[x: set Rule3] { Sure.on = Assumption and Repair.on = x }
+Second: run { wording[second] and some q, r: Run, k: Claim | quiet2[q, r, k] } for 4 but 4 Commit, 4 Run
+/* settled on another branch, where the code was right */
+Second_settled_elsewhere: run { wording[second] and some q, g, r: Run, k: Claim | quiet2[q, r, k] and settles[g, q, k]
+  and g.on not in r.on.*parent and samePromise[k.(r.on.promise), k.(q.on.promise)] } for 4 but 4 Commit, 4 Run
+/* settled behind the candidate, and then the refuted code comes back */
+Second_comes_back: run { wording[second + SettledBehind] and some q, r: Run, k: Claim | quiet2[q, r, k] } for 4 but 4 Commit, 4 Run
+Second_replay_only: run { wording[second + ReplayAlways] and some q, r: Run, k: Claim | quiet2[q, r, k] } for 4 but 4 Commit, 4 Run
+Third: check { wording[third] implies no q, r: Run, k: Claim | quiet2[q, r, k] } for 4 but 4 Commit, 4 Run
+/* An obligation that was not shown, dropped or lowered, the code as it was, count 0. */
+pred quietUnshown[q, r: Run, k: Claim] { q in kept & r.prevs and released0[r] and k in unmet[q]
+  k.about.(q.on.body) = k.about.(r.on.body)
+  not (some k.(r.on.promise) and promiseTight[k.(r.on.promise), k.(q.on.promise)])
+  no g: Ack & q.nexts & r.prevs | q -> k in g.(Book.lists) }
+Unshown_second: run { wording[second] and some q, r: Run, k: Claim | quietUnshown[q, r, k] } for 4 but 4 Commit, 4 Run
+Unshown_third: check { wording[third] implies no q, r: Run, k: Claim | quietUnshown[q, r, k] } for 4 but 4 Commit, 4 Run
+
+/* The noise: a candidate lists an entry of another branch, though its own code passes the witness. */
+pred noise[q, r: Run, k: Claim] { q -> k in r.(Book.lists) and r in Good and r.tier = TierD and some r.base and zero[r.base, r]
+  q.on not in r.on.*parent and no k.(r.base.on.promise) and no k.(r.on.promise) and some k.(entries[q])
+  r.on.body = r.base.on.body and oldPasses[r, q, k] }
+Noise_third: run { wording[third] and some q, r: Run, k: Claim | noise[q, r, k] } for 4 but 4 Commit, 3 Run
+/* With the entry's own statement run on the candidate. */
+Old_no_noise: check { wording[third + OldStatement] implies no q, r: Run, k: Claim | noise[q, r, k] } for 4 but 4 Commit, 3 Run
+Old_quiet: check { wording[third + OldStatement] implies no q, r: Run, k: Claim | quiet2[q, r, k] } for 4 but 4 Commit, 4 Run
+Old_quiet_unshown: check { wording[third + OldStatement] implies no q, r: Run, k: Claim | quietUnshown[q, r, k] } for 4 but 4 Commit, 4 Run
+/* What is left of it: the other branch has no function of that name, so the statement cannot be run. */
+Old_noise_left: run { wording[third + OldStatement] and some q, r: Run, k: Claim | q -> k in r.(Book.lists) and some k.(entries[q])
+  and r in Good and zero[r.base, r] and some r.base and q.on not in r.on.*parent and r.on.body = r.base.on.body
+  and no k.about.(r.on.body) } for 4 but 4 Commit, 3 Run
+
+/* ---- From red to green on the same code with count 0: which ways are left. ---- */
+pred sameCode[q, r: Run] { q in kept & InTime & r.prevs and released0[r] and q.on.body = r.on.body }
+Left_error: run { wording[third] and some q, r: Run | sameCode[q, r] and ways[q, r] = ErrorGone } for 4 but 4 Commit, 3 Run
+Left_demand: run { wording[third] and some q, r: Run | sameCode[q, r] and ways[q, r] = FirstDemand } for 4 but 4 Commit, 3 Run
+Left_concluded: run { wording[third] and some q, r: Run | sameCode[q, r] and JobConcluded in ways[q, r] } for 4 but 4 Commit, 3 Run
+Left_record: run { wording[third] and some q, r: Run | sameCode[q, r] and RecordAdded in ways[q, r] } for 4 but 4 Commit, 3 Run
+Left_conflict: run { wording[third] and some q, r: Run | sameCode[q, r] and ConflictGone in ways[q, r] } for 4 but 4 Commit, 3 Run
+Left_removed: run { wording[third] and some q, r: Run | sameCode[q, r] and JobRemoved in ways[q, r] and no q.(records) & r.records and no Ack } for 4 but 4 Commit, 3 Run
+Left_lowered: run { wording[third] and some q, r: Run | sameCode[q, r] and Lowered in ways[q, r] and no Ack } for 4 but 4 Commit, 3 Run
+Left_refutation: run { wording[third] and some q, r: Run | sameCode[q, r] and RefutationGone in ways[q, r] and no Ack } for 4 but 4 Commit, 3 Run
+/* It is not vacuous: a red with a counterexample, the code mended, the witness passes, released with count 0. */
+Third_repaired: run { wording[third] and some q, r: Run, k: Claim | q in kept & r.prevs and some k.(entries[q]) and released0[r]
+  and q.on = r.on.parent and samePromise[k.(r.on.promise), k.(q.on.promise)] and some k.about.(r.on.body) } for 4 but 4 Commit, 3 Run
