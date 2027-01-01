@@ -1,4 +1,4 @@
-query   effect:place
+query   fragment:place
 answer  {unknown}
         eff(place) = {unknown}
           unknown: transmute in std::ptr::const_ptr::addr

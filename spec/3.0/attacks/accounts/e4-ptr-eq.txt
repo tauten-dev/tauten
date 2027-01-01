@@ -1,4 +1,4 @@
-query   effect:same
+query   fragment:same
 answer  {}
         eff(same) = {}
           rests on no catalogue entry

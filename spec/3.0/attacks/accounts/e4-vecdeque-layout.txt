@@ -1,4 +1,4 @@
-query   effect:first_run
+query   fragment:first_run
 answer  {}
         eff(first_run) = {}
           rests on catalogue entries: std::collections::VecDeque::as_slices

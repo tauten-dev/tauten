@@ -1,4 +1,4 @@
-query   effect:is_aligned
+query   fragment:is_aligned
 answer  {panic,unknown}
         eff(is_aligned) = {panic,unknown}
           panic: a call that does not return in std::ptr::const_ptr::is_aligned_to

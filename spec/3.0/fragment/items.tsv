@@ -1,0 +1,15 @@
+# List 4: items and attributes, which are in no body. The probe decides the lines down to `no_main`, and reads static
+# initializers. The last two need the whole program and Cargo, which the probe of one crate does not see.
+# item	rule	read from	why	tried by
+edition-2024	every crate of the workspace is compiled with edition 2024 or later	the options of the unit	earlier editions accept the attributes below without `unsafe`	i-before-main
+link_section	not allowed	the attributes of every function and static	the linker may run or overwrite what stands there	i-before-main
+export_name	not allowed	the attributes of every function and static	another library can call it or be replaced by it	-
+no_mangle	not allowed	the attributes of every function and static	as `export_name`	-
+used	not allowed	the attributes of every static	it keeps alive what nothing in the program mentions	i-before-main
+global_asm	not allowed	the items of the crate	assembly in no body	-
+global_allocator	only an allocator that entries.tsv lists; today none	the whole program	it runs in every allocation	e4-global-allocator
+panic_handler	only that of the standard library	the whole program	it runs in every panic	-
+no_main	not allowed	the attributes of the crate	the entry of the program is then a symbol	-
+static-initializer	allowed	every static	it is a body and a root of its crate; the same rules read it	i-before-main
+panic-hook	only a call in `main`, through the library of tauten	calls of `std::panic::set_hook` and `take_hook` in the whole program	it runs in every panic	l-panic-hook
+native-library	one relaxation for each, counted	what Cargo reports of each build script	code that no fact describes	-

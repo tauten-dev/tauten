@@ -1,6 +1,11 @@
-//! Pages 2 and 4: effect sets, and when `returns` needs no engine. Families `e4` and `s`.
+//! Pages 2 and 4: effect sets, and when `returns` needs no engine. Families `e4`, `i`, `l` and `s`.
 //!
-//! `old` is the rules of commit `7f12dd5`, frozen. `new` starts as `old`; whoever repairs a rule changes `new` only.
+//! `old` is the rules of commit `7f12dd5`, frozen. `new` is the fragment of page 2: [`fragment`].
+//!
+//! Two words ask for an effect set. `fragment` is answered by the fragment under the new rules; `effect`, which the
+//! table of family `s` still uses, by the old rule under both.
+pub mod fragment;
+
 use super::{Answer, Query, Rules, named, set, signature, successors};
 use crate::graph::Graph;
 use crate::types::flags;
@@ -15,12 +20,83 @@ pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answe
 }
 
 fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
-    old(tcx, q)
+    Some(match q.rule {
+        "effect" => effect(tcx, q.subject),
+        "fragment" => inside(tcx, q.subject),
+        "returns" => ends(tcx, q.subject),
+        "reached" if !q.listed.is_empty() => reached(tcx, q.subject, &q.listed),
+        _ => return None,
+    })
+}
+
+/// Is a function in the fragment, and with which effects? A function with open parameters is read as written.
+fn inside(tcx: TyCtxt<'_>, names: &str) -> Answer {
+    let (mut answers, mut why) = (BTreeSet::new(), vec![]);
+    let items = fragment::items(tcx);
+    for name in names.split('+') {
+        for d in named(tcx, name) {
+            let j = fragment::judge(tcx, fragment::as_written(tcx, d.to_def_id()));
+            let shape = fragment::shape(tcx, d.to_def_id());
+            let mut answer = set(j.kinds.keys().copied());
+            if !shape.is_empty() {
+                answer += &format!(", not of kernel shape {}", set(shape.into_iter()));
+            }
+            if !items.is_empty() {
+                answer += &format!(", items off the list {}", set(items.iter().copied()));
+            }
+            let environment: Vec<String> =
+                tcx.sess.env_depinfo.lock().iter().map(|(name, _)| name.to_string()).collect();
+            if !environment.is_empty() {
+                answer += &format!(", the build reads {{{}}}", environment.join(","));
+            }
+            why.push(format!("eff({name}) = {answer}"));
+            why.extend(j.kinds.iter().map(|(k, w)| format!("  {k}: {w}")));
+            why.extend(j.entries.keys().map(|e| format!("  entry: {e}")));
+            answers.insert(answer);
+        }
+    }
+    (answers.into_iter().collect::<Vec<_>>().join(" | "), why)
+}
+
+/// "Returns" needs no engine when neither `panic` nor `loops` is in the effect, which goes through every call.
+fn ends(tcx: TyCtxt<'_>, name: &str) -> Answer {
+    let j = fragment::judge(tcx, fragment::as_written(tcx, named(tcx, name)[0].to_def_id()));
+    let free = ["panic", "loops", "unknown"].iter().all(|k| !j.kinds.contains_key(k));
+    (
+        if free { "discharged by the rule" } else { "an engine is owed" }.into(),
+        j.kinds.iter().map(|(k, w)| format!("{k}: {w}")).collect(),
+    )
+}
+
+/// A measurement and no rule, for `reached.sh`: the functions of the standard library and the constructs that the
+/// functions of these names in this module use, with everything of the product below them.
+fn reached(tcx: TyCtxt<'_>, names: &str, modules: &[&str]) -> Answer {
+    let (mut entries, mut constructs, mut why) = (std::collections::BTreeMap::new(), BTreeSet::new(), vec![]);
+    let mut definitions = std::collections::HashSet::new();
+    for name in names.split('+') {
+        for d in named(tcx, name) {
+            let path = crate::types::path(tcx, d.to_def_id());
+            let there = modules.iter().any(|m| *m == "crate" || path.contains(&format!("{m}::")));
+            if !there || tcx.generics_of(d).requires_monomorphization(tcx) {
+                continue;
+            }
+            let j = fragment::judge(tcx, fragment::as_written(tcx, d.to_def_id()));
+            why.push(format!("from {path}"));
+            why.extend(j.kinds.iter().map(|(k, w)| format!("  {k}: {w}")));
+            entries.extend(j.entries);
+            definitions.extend(j.definitions);
+            constructs.extend(j.constructs);
+        }
+    }
+    let answer = format!("{} entries, {} definitions, {} constructs", entries.len(), definitions.len(), constructs.len());
+    why.extend(entries.into_iter().map(|(e, by)| format!("entry {e}\tcalled in {by}")));
+    why.extend(constructs.into_iter().map(|c| format!("construct {c}")));
+    (answer, why)
 }
 
 fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
     Some(match q.rule {
-        "effect" => effect(tcx, q.subject),
+        "effect" | "fragment" => effect(tcx, q.subject),
         "returns" => returns(tcx, q.subject),
         _ => return None,
     })

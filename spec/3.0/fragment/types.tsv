@@ -1,0 +1,56 @@
+# List 2: the kinds of type, and what the value of each is. `data` is what may stand in the signature of a function of kernel
+# shape; `in a body` is what a local of a kernel function may be. A type of the standard library that has no line is not data.
+# In a body it may stand unless its line says no, since only an entry of entries.tsv can have made it there.
+# type	data	in a body	value	tried by
+TyKind::Bool	yes	yes	the truth value, the character or the number	-
+TyKind::Char	yes	yes	the truth value, the character or the number	-
+TyKind::Int	yes	yes	the truth value, the character or the number	-
+TyKind::Uint	yes	yes	the truth value, the character or the number	-
+TyKind::Float	no	no	none: two zeros are equal and differ, and the bits of a NaN are not fixed	e4-float-zero
+TyKind::Adt	yes	yes	of a struct or an enum: which variant, and the value of each field. A union has none. A type of the standard library has a line of its own below	-
+TyKind::Foreign	no	no	none: unstable	-
+TyKind::Str	yes	yes	its characters in order	-
+TyKind::Array	yes	yes	the values of its elements in order	-
+TyKind::Pat	no	no	none: inside the standard library only	-
+TyKind::Slice	yes	yes	the values of its elements in order	-
+TyKind::RawPtr	no	no	none: an address is no function of the values	e4-ptr-order
+TyKind::Ref	yes	yes	the value it refers to, never where that lies. A unique reference may stand only at the top of a parameter, and is then an input and an output	e4-mut-returned
+TyKind::FnDef	no	yes	the type is the function; it may be handed to a listed entry by type	-
+TyKind::FnPtr	no	no	none: which function it is, no type says	e4-const-fn-table
+TyKind::UnsafeBinder	no	no	none: unstable	-
+TyKind::Dynamic	no	no	none: the type behind it is hidden	s-any
+TyKind::Closure	no	yes	its type names its body, and what it captures is made in the function	s-closure-argument
+TyKind::CoroutineClosure	no	no	none: a body that runs later	i-async-fn
+TyKind::Coroutine	no	no	none: a body that runs later	i-async-fn
+TyKind::CoroutineWitness	no	no	none: a body that runs later	i-async-fn
+TyKind::Never	yes	yes	there is none	-
+TyKind::Tuple	yes	yes	the values of its parts in order	-
+TyKind::Alias	no	no	none until the compiler has replaced it by the type it stands for	-
+TyKind::Param	no	no	none: open until somebody fills it in	l-generic-trait
+TyKind::Bound	no	no	none: not in a compiled body	-
+TyKind::Placeholder	no	no	none: not in a compiled body	-
+TyKind::Infer	no	no	none: not in a compiled body	-
+TyKind::Error	no	no	none: not in a compiled body	-
+std::vec::Vec	yes	yes	the values of its elements in order; not its capacity	e4-vec-capacity
+std::collections::VecDeque	yes	yes	the values of its elements in order; not where the ring wraps	e4-vecdeque-layout
+std::string::String	yes	yes	its characters in order; not its capacity	-
+std::boxed::Box	yes	yes	the value of its content	-
+std::option::Option	yes	yes	which variant, and the value of its content	-
+std::result::Result	yes	yes	which variant, and the value of its content	-
+std::collections::BTreeMap	yes	yes	its pairs in key order; not the shape of the tree	-
+std::collections::BTreeSet	yes	yes	its elements in order; not the shape of the tree	-
+std::cmp::Ordering	yes	yes	which of the three	-
+std::cmp::Reverse	yes	yes	the value of its content	-
+std::ops::Range	yes	yes	its two ends	-
+std::ops::RangeInclusive	yes	yes	its two ends, and whether it is used up	-
+std::num::NonZero	yes	yes	the number	-
+std::marker::PhantomData	yes	yes	there is one; its argument is not looked at	-
+std::alloc::Global	yes	yes	there is one	e4-global-allocator
+std::collections::HashMap	no	no	none: the order of its entries comes from a random seed	e4-hashmap-order
+std::collections::HashSet	no	no	none: as the hashed map	-
+std::borrow::Cow	no	yes	none yet: two that its own `==` calls equal differ in their variant	e4-eq-that-ignores
+std::collections::BinaryHeap	no	no	none yet: the order inside depends on how it was filled	-
+std::rc::Rc	no	no	none: its count and its identity can be read	s-rc-count
+std::sync::Arc	no	no	none: its count and its identity can be read	-
+std::ops::RangeFrom	no	no	none yet: it has no end, and past the largest number it does what the crate that compiled it chose	-
+std::cell::UnsafeCell	no	no	none: it changes behind a shared reference	s-cell-inside

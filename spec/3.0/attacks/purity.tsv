@@ -1,0 +1,35 @@
+# What two processes show about each function of family `e4`, observed again by purity.sh. `layout`: only where things lie
+# and the seeds differ. `all`: the inputs are also built in another way, and the function was called before. `-`: not tried.
+# id	layout	all	why
+e4-ptr-eq	same	differs	cells of equal value at other places
+e4-ptr-order	same	differs	an array keeps the order of its elements wherever it lies; only the other order shows it
+e4-ptr-operators	same	differs	cells of equal value at other places
+e4-ptr-addr-eq	same	differs	cells of equal value at other places
+e4-index-by-identity	same	differs	cells of equal value at other places
+e4-ptr-range	same	differs	cells of equal value at other places
+e4-ptr-align	same	differs	cells of equal value at other places
+e4-ptr-as-usize	same	differs	cells of equal value at other places
+e4-ptr-addr-method	differs	differs	cells of equal value at other places
+e4-ptr-format	differs	differs	cells of equal value at other places
+e4-ptr-hash	differs	differs	cells of equal value at other places
+e4-vec-capacity	same	differs	equal lists with other room, or equal queues that wrap elsewhere
+e4-vecdeque-layout	same	differs	equal lists with other room, or equal queues that wrap elsewhere
+e4-hashmap-order	differs	differs	each process draws its own seed
+e4-eq-that-ignores	same	same	the two names of the program have different values; on equal values the function agrees
+e4-float-zero	same	same	the two zeros are no equal values, and floats are refused
+e4-float-nan	same	same	the two answers come from the compiler and the processor, and both processes use the processor
+e4-stack-depth	same	same	tried at a depth that every stack holds
+e4-diverges	same	same	tried where it returns
+e4-const-fn-table	same	differs	seen only because it was called before
+e4-fnptr-subtype	same	differs	as `e4-const-fn-table`
+e4-global-allocator	-	-	not tried: an allocator is one for the whole program, and what it changes is no result
+e4-default-panic-hook	same	same	both panic; what the panic prints is no result
+e4-overflow-shared	-	-	not tried: two processes of one build agree; two builds do not
+e4-vec-is-not-data	same	same	200 inputs, some of which panic
+e4-mut-returned	same	same	every value agrees; where a later write lands is no value
+e4-mut-stored	same	same	as `e4-mut-returned`
+e4-endless-iterator	-	-	not tried: it never returns
+e4-code-under-a-clone	same	differs	as `e4-const-fn-table`
+e4-code-under-a-format	same	differs	as `e4-const-fn-table`
+e4-in-the-lists	same	same	five functions, 841 results over 200 drawn inputs
+e4-refused-by-type	same	differs	equal lists with other room, or equal queues that wrap elsewhere

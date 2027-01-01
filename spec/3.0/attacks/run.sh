@@ -12,7 +12,7 @@ here=$PWD
 
 if [[ -n "${ATTACKS_IMAGE:-}" ]]; then
   exec docker run --init --network none --cpus 8 --memory 12g --user "$(id -u):$(id -g)" --rm \
-    -e HOME=/tmp -e CARGO_HOME=/tmp/cargo -v "$here:/work/attacks" -w /work/attacks \
+    -e HOME=/tmp -e CARGO_HOME=/tmp/cargo -v "$here:/work/attacks" -v "$here/../fragment:/work/fragment:ro" -w /work/attacks \
     "$ATTACKS_IMAGE" ./run.sh "$@"
 fi
 
@@ -123,6 +123,26 @@ while IFS=$'\t' read -r kind name; do
     red=1
   fi
 done < <(probe/target/debug/probe --variants)
+
+# The lists of the fragment have one line for each variant and none for anything else.
+unlisted() { # the two lists
+  diff <(probe/target/debug/probe --variants | sed 's/\t/::/' | sort) \
+    <(cut -f1 "$@" | grep -E '^[A-Za-z]+::' | grep -v '^std::' | sort) || true
+}
+lists=(../fragment/constructs.tsv ../fragment/types.tsv)
+while read -r side name; do
+  case $side in
+    '<') echo "CHANGED fragment/ has no line for $name"; red=1 ;;
+    '>') echo "CHANGED fragment/ has a line for $name, which the compiler does not have, or has two"; red=1 ;;
+  esac
+done < <(unlisted "${lists[@]}")
+# The control: without the line of one construct the same comparison is red.
+grep -v '^BinOp::Offset' "${lists[0]}" >"$work/tmp/constructs.tsv"
+if ! unlisted "$work/tmp/constructs.tsv" "${lists[1]}" | grep -q '^< BinOp::Offset$'; then
+  echo "CHANGED a construct that is missing in fragment/ is not noticed"
+  red=1
+fi
+./purity.sh || red=1
 
 if [[ $bless == yes ]]; then
   [[ ! -d $work/accounts/old ]] || cp "$work"/accounts/old/* accounts/

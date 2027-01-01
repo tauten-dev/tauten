@@ -1,4 +1,4 @@
-query   effect:label
+query   fragment:label
 answer  {panic,unknown}
         eff(label) = {panic,unknown}
           panic: a call that does not return in std::slice::from_raw_parts::precondition_check

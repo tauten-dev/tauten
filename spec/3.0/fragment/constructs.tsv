@@ -1,0 +1,126 @@
+# List 1: what the compiled form of a kernel function may hold. Every variant of the pinned compiler has a line here or, for a
+# kind of type, in types.tsv. `unknown` gives the function the kind `unknown`; `when` allows it under the condition, and is
+# `unknown` otherwise. The last column names a program of the corpus that tries the line, or `-`.
+# construct	allowed	only when	why	tried by
+StatementKind::Assign	yes	-	the value and the place have rows of their own	-
+StatementKind::FakeRead	yes	-	erased before the program runs	-
+StatementKind::SetDiscriminant	unknown	-	the compiler writes it only inside coroutines	-
+StatementKind::StorageLive	yes	-	storage only; no value	-
+StatementKind::StorageDead	yes	-	storage only; no value	-
+StatementKind::PlaceMention	yes	-	erased before the program runs	-
+StatementKind::AscribeUserType	yes	-	erased before the program runs	-
+StatementKind::Coverage	yes	-	erased before the program runs	-
+StatementKind::Intrinsic	unknown	-	unsafe code only	-
+StatementKind::ConstEvalCounter	yes	-	erased before the program runs	-
+StatementKind::Nop	yes	-	erased before the program runs	-
+StatementKind::BackwardIncompatibleDropHint	yes	-	erased before the program runs	-
+NonDivergingIntrinsic::Assume	unknown	-	unsafe code only	-
+NonDivergingIntrinsic::CopyNonOverlapping	unknown	-	unsafe code only	-
+Rvalue::Use	yes	-	copies or moves a value	-
+Rvalue::Repeat	yes	-	copies or moves a value	-
+Rvalue::Ref	yes	-	a shared or a unique borrow; what the reference is worth is the value behind it	-
+Rvalue::ThreadLocalRef	unknown	-	memory that outlives the call	s-thread-local
+Rvalue::RawPtr	when	length-only	the address of a value becomes a value; the compiler also writes it to read the length of a slice	e4-ptr-order
+Rvalue::Cast	yes	-	see the row of its kind	-
+Rvalue::BinaryOp	yes	-	see the row of its kind	-
+Rvalue::UnaryOp	yes	-	see the row of its kind	-
+Rvalue::Discriminant	yes	-	which variant a value is	-
+Rvalue::Aggregate	yes	-	see the row of its kind	-
+Rvalue::CopyForDeref	yes	-	copies or moves a value	-
+Rvalue::WrapUnsafeBinder	unknown	-	unstable	-
+Rvalue::Reborrow	unknown	-	unstable	-
+TerminatorKind::Goto	yes	-	control flow; a cycle gives the kind `loops`	e4-diverges
+TerminatorKind::SwitchInt	yes	-	control flow; a cycle gives the kind `loops`	e4-diverges
+TerminatorKind::UnwindResume	yes	-	the end of a path that a panic began	-
+TerminatorKind::UnwindTerminate	yes	-	the end of a path that a panic began	-
+TerminatorKind::Return	yes	-	the end of a path	-
+TerminatorKind::Unreachable	yes	-	the end of a path	-
+TerminatorKind::Drop	yes	-	runs the drop code of the type, which is an edge	s-drop-code
+TerminatorKind::Call	when	known-target	an edge; a call through a pointer or a trait object has no target	e4-const-fn-table
+TerminatorKind::TailCall	unknown	-	unstable, or gone before the compiled form	-
+TerminatorKind::Assert	yes	-	gives the kind `panic`	-
+TerminatorKind::Yield	unknown	-	coroutines only	i-async-fn
+TerminatorKind::CoroutineDrop	unknown	-	coroutines only	i-async-fn
+TerminatorKind::FalseEdge	unknown	-	unstable, or gone before the compiled form	-
+TerminatorKind::FalseUnwind	unknown	-	unstable, or gone before the compiled form	-
+TerminatorKind::InlineAsm	unknown	-	unsafe code only	-
+CastKind::PointerExposeProvenance	unknown	-	turns an address into a number	e4-ptr-as-usize
+CastKind::PointerWithExposedProvenance	unknown	-	turns a number into an address	-
+CastKind::ReifyFnPointer	unknown	-	makes a function pointer	e4-const-fn-table
+CastKind::UnsafeFnPointer	unknown	-	makes or changes a function pointer	-
+CastKind::ClosureFnPointer	unknown	-	makes or changes a function pointer	-
+CastKind::MutToConstPointer	unknown	-	changes the type of an address	e4-ptr-operators
+CastKind::ArrayToPointer	unknown	-	changes the type of an address	e4-ptr-operators
+CastKind::Unsize	when	array-to-slice	an array seen as a slice; a trait object hides the type, and only a standard derive of `Debug` may make one	s-any
+CastKind::IntToInt	yes	-	a function of the number	-
+CastKind::FloatToInt	unknown	-	floats are not data	e4-float-nan
+CastKind::FloatToFloat	unknown	-	floats are not data	e4-float-nan
+CastKind::IntToFloat	unknown	-	floats are not data	e4-float-nan
+CastKind::PtrToPtr	when	check-of-a-box	changes the type of an address; the compiler also writes it in the check before it reads a `Box`	e4-ptr-operators
+CastKind::FnPtrToPtr	unknown	-	makes or changes a function pointer	-
+CastKind::Transmute	when	check-of-a-box	unsafe code only, but for the same check	e4-ptr-align
+CastKind::BoxDerefTransmute	yes	-	how the compiler writes the content of a `Box`	-
+CastKind::Subtype	when	no-function-pointer	changes lifetimes only; on a function pointer it changes the shape	e4-fnptr-subtype
+AggregateKind::Array	yes	-	builds a value from its parts	-
+AggregateKind::Tuple	yes	-	builds a value from its parts	-
+AggregateKind::Adt	when	not-a-union	builds a value from its parts	-
+AggregateKind::Closure	yes	-	builds a value from its parts	-
+AggregateKind::Coroutine	unknown	-	builds a body that runs later	i-async-fn
+AggregateKind::CoroutineClosure	unknown	-	builds a body that runs later	i-async-fn
+AggregateKind::RawPtr	unknown	-	unsafe code only	-
+BinOp::Add	when	constants	on integers it stands only in a body that was compiled without the overflow check, or between two constants of the compiler; floats are not data	e4-float-nan
+BinOp::AddUnchecked	unknown	-	unsafe code only	-
+BinOp::AddWithOverflow	yes	-	on integers; the assertion after it gives `panic`	-
+BinOp::Sub	when	constants	on integers it stands only in a body that was compiled without the overflow check, or between two constants of the compiler; floats are not data	e4-float-nan
+BinOp::SubUnchecked	unknown	-	unsafe code only	-
+BinOp::SubWithOverflow	yes	-	on integers; the assertion after it gives `panic`	-
+BinOp::Mul	when	constants	on integers it stands only in a body that was compiled without the overflow check, or between two constants of the compiler; floats are not data	e4-float-nan
+BinOp::MulUnchecked	unknown	-	unsafe code only	-
+BinOp::MulWithOverflow	yes	-	on integers; the assertion after it gives `panic`	-
+BinOp::Div	when	scalars	on integers a function of the numbers; floats are not data	e4-float-zero
+BinOp::Rem	when	scalars	on integers a function of the numbers; floats are not data	e4-float-zero
+BinOp::BitXor	when	scalars	a function of the numbers	-
+BinOp::BitAnd	when	scalars	a function of the numbers	-
+BinOp::BitOr	when	scalars	a function of the numbers	-
+BinOp::Shl	when	scalars	a function of the numbers	-
+BinOp::ShlUnchecked	unknown	-	unsafe code only	-
+BinOp::Shr	when	scalars	a function of the numbers	-
+BinOp::ShrUnchecked	unknown	-	unsafe code only	-
+BinOp::Eq	when	scalars	on raw pointers it reads addresses	e4-ptr-operators
+BinOp::Lt	when	scalars	on raw pointers it reads addresses	e4-ptr-operators
+BinOp::Le	when	scalars	on raw pointers it reads addresses	e4-ptr-operators
+BinOp::Ne	when	scalars	on raw pointers it reads addresses	e4-ptr-operators
+BinOp::Ge	when	scalars	on raw pointers it reads addresses	e4-ptr-operators
+BinOp::Gt	when	scalars	on raw pointers it reads addresses	e4-ptr-operators
+BinOp::Cmp	when	scalars	on raw pointers it reads addresses	e4-ptr-operators
+BinOp::Offset	unknown	-	unsafe code only	e4-ptr-range
+UnOp::Not	when	scalars	a function of the number	-
+UnOp::Neg	when	scalars	a function of the number	-
+UnOp::PtrMetadata	when	slice	the length of a slice	-
+Operand::Copy	yes	-	the value of a place	-
+Operand::Move	yes	-	the value of a place	-
+Operand::Constant	yes	-	an edge to the body of the constant, and to the initializer of a static	e4-const-fn-table
+Operand::RuntimeChecks(UbChecks)	unknown	-	stands in bodies of the standard library only; there, an overflow check is the one of the crate that compiled the copy	e4-overflow-shared
+Operand::RuntimeChecks(ContractChecks)	unknown	-	stands in bodies of the standard library only; there, an overflow check is the one of the crate that compiled the copy	e4-overflow-shared
+Operand::RuntimeChecks(OverflowChecks)	unknown	-	stands in bodies of the standard library only; there, an overflow check is the one of the crate that compiled the copy	e4-overflow-shared
+ProjectionElem::Deref	when	not-a-raw-pointer	the value behind a reference or in a `Box`	-
+ProjectionElem::Field	when	not-a-union	a part of a value; `vec!` fills a `Box` through the private fields of the union `MaybeUninit`	-
+ProjectionElem::Index	yes	-	a part of a value	-
+ProjectionElem::ConstantIndex	yes	-	a part of a value	-
+ProjectionElem::Subslice	yes	-	a part of a value	-
+ProjectionElem::Downcast	yes	-	a part of a value	-
+ProjectionElem::OpaqueCast	unknown	-	unstable, or gone before the compiled form	-
+ProjectionElem::UnwrapUnsafeBinder	unknown	-	unstable, or gone before the compiled form	-
+ProjectionElem::PhantomDeref	unknown	-	unstable, or gone before the compiled form	-
+AssertKind::BoundsCheck	yes	-	a function of the numbers it compares; gives `panic`	-
+AssertKind::Overflow	yes	-	a function of the numbers it compares; gives `panic`	-
+AssertKind::OverflowNeg	yes	-	a function of the numbers it compares; gives `panic`	-
+AssertKind::DivisionByZero	yes	-	a function of the numbers it compares; gives `panic`	-
+AssertKind::RemainderByZero	yes	-	a function of the numbers it compares; gives `panic`	-
+AssertKind::ResumedAfterReturn	unknown	-	coroutines only	i-async-fn
+AssertKind::ResumedAfterPanic	unknown	-	coroutines only	i-async-fn
+AssertKind::ResumedAfterDrop	unknown	-	coroutines only	i-async-fn
+AssertKind::MisalignedPointerDereference	when	check-of-a-box	the check before a `Box` is read, which never fails; any other raw pointer is refused where it is read	-
+AssertKind::NullPointerDereference	when	check-of-a-box	the check before a `Box` is read, which never fails; any other raw pointer is refused where it is read	-
+AssertKind::NullReferenceConstructed	unknown	-	unsafe code only	-
+AssertKind::InvalidEnumConstruction	unknown	-	unsafe code only	-

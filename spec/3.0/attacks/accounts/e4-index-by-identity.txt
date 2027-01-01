@@ -1,4 +1,4 @@
-query   effect:index_of
+query   fragment:index_of
 answer  {panic}
         eff(index_of) = {panic}
           panic: assert(BoundsCheck) in index_of

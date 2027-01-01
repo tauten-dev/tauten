@@ -1,4 +1,4 @@
-query   effect:boxed
+query   fragment:boxed
 answer  {}
         eff(boxed) = {}
           rests on catalogue entries: std::boxed::Box::new

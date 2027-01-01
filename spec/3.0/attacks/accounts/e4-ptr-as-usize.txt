@@ -1,4 +1,4 @@
-query   effect:parity
+query   fragment:parity
 answer  {panic,random}
         eff(parity) = {panic,random}
           panic: assert(RemainderByZero) in core::num::is_multiple_of

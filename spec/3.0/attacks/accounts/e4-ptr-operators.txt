@@ -1,4 +1,4 @@
-query   effect:eq+ne+lt+le+gt+ge+cmp+largest+wide+erased+null_or_same
+query   fragment:eq+ne+lt+le+gt+ge+cmp+largest+wide+erased+null_or_same
 answer  {}
         eff(eq) = {}
           rests on no catalogue entry

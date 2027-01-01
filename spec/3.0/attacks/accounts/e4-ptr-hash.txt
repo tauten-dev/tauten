@@ -1,4 +1,4 @@
-query   effect:bucket
+query   fragment:bucket
 answer  {panic,unknown}
         eff(bucket) = {panic,unknown}
           panic: a call that does not return in std::ptr::copy_nonoverlapping::precondition_check

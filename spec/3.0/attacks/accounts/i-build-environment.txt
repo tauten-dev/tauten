@@ -1,4 +1,4 @@
-query   effect:channel
+query   fragment:channel
 answer  {}
         eff(channel) = {}
           rests on no catalogue entry

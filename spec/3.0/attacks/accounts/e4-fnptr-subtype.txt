@@ -1,4 +1,4 @@
-query   effect:stamp
+query   fragment:stamp
 answer  {}
         eff(stamp) = {}
           rests on no catalogue entry

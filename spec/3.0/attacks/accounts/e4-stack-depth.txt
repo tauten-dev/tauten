@@ -1,4 +1,4 @@
-query   effect:depth
+query   fragment:depth
 answer  {panic}
         eff(depth) = {panic}
           panic: assert(Overflow) in depth

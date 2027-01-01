@@ -1,6 +1,7 @@
 //! Page 10, the lemma of 10.4, and page 2, 2.7: kernel shape. Family `l`, and the shapes that `e4` and `s` ask for.
 //!
-//! `old` is the rules of commit `7f12dd5`, frozen. `new` starts as `old`; whoever repairs a rule changes `new` only.
+//! `old` is the rules of commit `7f12dd5`, frozen. `new` asks list 2 of the fragment: [`fragment::shape`].
+use super::effects::fragment;
 use super::{Answer, Query, Rules, named, set, signature};
 use crate::types::flags;
 use rustc_middle::ty::TyCtxt;
@@ -14,7 +15,16 @@ pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answe
 }
 
 fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
-    old(tcx, q)
+    if !["shape", "shape-by-fields"].contains(&q.rule) {
+        return None;
+    }
+    let flags = fragment::shape(tcx, named(tcx, q.subject)[0].to_def_id());
+    let answer = if flags.is_empty() {
+        "kernel shape".to_owned()
+    } else {
+        format!("not kernel shape {}", set(flags.into_iter()))
+    };
+    Some((answer, vec!["each type of the signature is looked up in fragment/types.tsv; an open parameter is `param`".into()]))
 }
 
 fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {

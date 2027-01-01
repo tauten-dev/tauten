@@ -1,0 +1,12 @@
+# One program that holds the functions of the corpus. It is a workspace of its own, so that the corpus is not changed by it.
+[workspace]
+
+[package]
+name = "purity"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[profile.dev]
+debug = false
+overflow-checks = true

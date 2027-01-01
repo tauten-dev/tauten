@@ -1,4 +1,4 @@
-query   effect:bits
+query   fragment:bits
 answer  {}
         eff(bits) = {}
           rests on catalogue entries: core::f32::to_bits

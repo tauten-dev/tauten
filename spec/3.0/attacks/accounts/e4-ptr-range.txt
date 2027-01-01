@@ -1,4 +1,4 @@
-query   effect:is_inside
+query   fragment:is_inside
 answer  {}
         eff(is_inside) = {}
           rests on no catalogue entry
