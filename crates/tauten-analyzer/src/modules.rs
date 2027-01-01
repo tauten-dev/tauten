@@ -63,6 +63,7 @@ pub struct BoundaryViolation {
 
 /// Shrink-only baseline ratchet file (`tauten-modules-ratchet.toml`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ModuleRatchet {
     /// Map of `"<from_module> -> <to_module>"` to allowed violation count.
     #[serde(default)]

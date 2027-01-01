@@ -51,6 +51,26 @@ What `cargo tauten init --write` generates in `tauten.v2.toml`:
   sets `deny_join_handle_drop = false` with a comment noting the exact count so
   you can turn it back on as you join or supervise them.
 
+### What makes `check` fail without a finding
+
+`check` exits 0 only if it applied your policy to every library and binary of every
+member. It stops with a message instead of a verdict when it could not
+([full list](RULES.md#when-there-is-no-verdict)). In practice:
+
+- **Configuration:** `tauten.v2.toml` must be in the workspace root. To try tauten
+  before writing one, pass `--no-config`; do not use that flag in CI. A misspelt key
+  is an error that names the key.
+- **Flags:** a subcommand refuses flags it does not use, such as
+  `cargo tauten persisted --lock` (plain `cargo tauten persisted` compares the lock).
+- **Arguments to Cargo:** `cargo tauten check -- --exclude my_crate` fails, because
+  `my_crate` is then not checked.
+- **Cached builds:** you need not delete fact files. Facts are extracted again when a
+  source's content differs, when a file is missing, and after an upgrade between
+  versions that both record their version (the first is the one after 2.11.1). If
+  tauten still refuses the facts, delete its target directory, as the message says.
+- **Several commands in one job:** run `cargo tauten check` first and pass
+  `--no-extract` to the others. They refuse the facts if a source changed in between.
+
 ## 3. Lock in intra-crate module boundaries & persisted shapes
 
 ### Module cycles & shrink-only ratchet (`#193`)

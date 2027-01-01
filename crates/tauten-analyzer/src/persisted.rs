@@ -78,7 +78,7 @@ pub struct UncoveredBoundary {
 
 /// Shrink-only baseline of unmarked serialization boundary ADTs (`tauten-persisted-ratchet.toml`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct PersistedRatchet {
     pub unmarked_boundaries: BTreeMap<String, u32>,
 }

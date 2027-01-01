@@ -33,6 +33,9 @@ cargo tauten emit-lean   # Emit idiomatic OCaml-style Lean 4 for pure Rust & con
 cargo tauten extract     # Emit compiler-resolved .facts.json Fact Graphs
 ```
 
+`check` fails, rather than passing, when it has not seen the whole workspace or has
+no configuration ([what it refuses](docs/RULES.md#when-there-is-no-verdict)).
+
 ## Workspace layout
 
 | Crate / Package | Role |

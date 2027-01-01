@@ -14,6 +14,7 @@
 
 use std::collections::BTreeMap;
 use std::env;
+use std::ffi::OsString;
 use std::fs;
 use std::io::{BufRead, BufReader, Write as _};
 use std::path::{Path, PathBuf};
@@ -23,6 +24,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use tauten_analyzer::advise::{AdvisePhase, analyze_advise};
 use tauten_analyzer::config::{StructureRatchet, V2Config};
+use tauten_analyzer::coverage::{gaps, load_workspace, units_of_run};
+use tauten_analyzer::deps::CargoMetadata;
 use tauten_analyzer::effects::EffectsLock;
 use tauten_analyzer::modules::ModuleRatchet;
 use tauten_analyzer::persisted::{
@@ -34,7 +37,9 @@ use tauten_driver::split_lean::{
     SplitOptions, collect_lean_tree, diff_lean_trees, find_single_lean_file, narrow_imports,
     split_text, write_split_dir,
 };
-use tauten_facts::{CrateFacts, load_dir, reported, summarize, write_run};
+use tauten_facts::{
+    CrateFacts, TAUTEN_VERSION, discard_unusable, load_run, record_run, reported, summarize,
+};
 
 fn find_driver_bin() -> Result<PathBuf, String> {
     if let Ok(explicit) = env::var("TAUTEN_DRIVER_BIN") {
@@ -59,9 +64,72 @@ fn find_driver_bin() -> Result<PathBuf, String> {
     ))
 }
 
+/// The flags of a subcommand that reads facts, and those of one that also reads
+/// the policy. `--` stands for arguments passed on to Cargo.
+macro_rules! flags {
+    (facts $($own:literal)*) => {
+        &["--manifest-path", "--target-dir", "--facts-dir", "--all-targets", "--", $($own),*]
+    };
+    (policy $($own:literal)*) => {
+        flags!(facts "--no-extract" "--config" "--no-config" "--json" $($own)*)
+    };
+}
+
+/// Every subcommand that [`CommonOpts`] serves, with the flags it uses. Any other
+/// flag is refused: a flag that is accepted and ignored looks like a check that ran.
+const SUBCOMMANDS: &[(&str, &[&str])] = &[
+    ("extract", flags!(facts "--json")),
+    ("check", flags!(policy)),
+    ("audit", flags!(policy)),
+    ("effects", flags!(policy "--lock" "--record")),
+    (
+        "startup",
+        flags!(policy "--write-ratchet" "--allow-increase"),
+    ),
+    (
+        "persisted",
+        flags!(policy "--record" "--write-ratchet" "--allow-increase"),
+    ),
+    (
+        "modules",
+        flags!(policy "--write-ratchet" "--allow-increase"),
+    ),
+    (
+        "structure",
+        flags!(policy "--top" "--write-ratchet" "--allow-increase"),
+    ),
+    ("advise", flags!(policy "--top" "--markdown")),
+    (
+        "init",
+        flags!(facts "--no-extract" "--config" "--write" "--force" "--agent-guide"),
+    ),
+    (
+        "emit-lean",
+        &[
+            "--manifest-path",
+            "--target-dir",
+            "--out-dir",
+            "--predicates-only",
+            "--",
+        ],
+    ),
+    (
+        "proofs",
+        &[
+            "--manifest-path",
+            "--script",
+            "--update",
+            "--check-record",
+            "--json",
+            "--",
+        ],
+    ),
+];
+
 struct CommonOpts {
     manifest_path: Option<PathBuf>,
     config_path: Option<PathBuf>,
+    no_config: bool,
     facts_dir: Option<PathBuf>,
     out_dir: Option<PathBuf>,
     target_dir: Option<PathBuf>,
@@ -85,10 +153,11 @@ struct CommonOpts {
 }
 
 impl CommonOpts {
-    fn parse(args: &[String]) -> Result<Self, String> {
+    fn parse(subcmd: &str, accepted: &[&str], args: &[String]) -> Result<Self, String> {
         let mut opts = Self {
             manifest_path: None,
             config_path: None,
+            no_config: false,
             facts_dir: None,
             out_dir: None,
             target_dir: None,
@@ -112,7 +181,19 @@ impl CommonOpts {
         };
         let mut i = 0;
         while i < args.len() {
-            match args[i].as_str() {
+            let flag = args[i].as_str();
+            if !accepted.contains(&flag) {
+                let known = SUBCOMMANDS.iter().any(|(_, flags)| flags.contains(&flag));
+                return Err(if known {
+                    format!(
+                        "`{subcmd}` does not use `{flag}`; it accepts {}",
+                        accepted.join(" ")
+                    )
+                } else {
+                    format!("unknown flag `{flag}`")
+                });
+            }
+            match flag {
                 "--manifest-path" => {
                     i += 1;
                     opts.manifest_path = Some(PathBuf::from(
@@ -176,6 +257,7 @@ impl CommonOpts {
                         .parse::<usize>()
                         .map_err(|_| format!("--top requires a positive integer (got `{raw}`)"))?;
                 }
+                "--no-config" => opts.no_config = true,
                 "--all-targets" => opts.all_targets = true,
                 "--no-extract" => opts.no_extract = true,
                 "--json" => opts.json = true,
@@ -196,7 +278,43 @@ impl CommonOpts {
             }
             i += 1;
         }
+        opts.check_combinations(subcmd)?;
         Ok(opts)
+    }
+
+    /// Refuse a flag that only does something together with another one, or not
+    /// together with it.
+    fn check_combinations(&self, subcmd: &str) -> Result<(), String> {
+        let ratchet = self.write_ratchet.is_some();
+        for (given, flag, used, other) in [
+            (
+                self.record && subcmd == "effects",
+                "--record",
+                self.lock_path.is_some(),
+                "--lock",
+            ),
+            (
+                self.allow_increase,
+                "--allow-increase",
+                ratchet,
+                "--write-ratchet",
+            ),
+            (self.force, "--force", self.write, "--write"),
+        ] {
+            if given && !used {
+                return Err(format!("`{flag}` has no effect without `{other}`"));
+            }
+        }
+        if self.no_extract && self.all_targets {
+            return Err("`--all-targets` has no effect with `--no-extract`".into());
+        }
+        if self.no_extract && !self.extra_cargo.is_empty() {
+            return Err("arguments after `--` have no effect with `--no-extract`".into());
+        }
+        if self.no_config && self.config_path.is_some() {
+            return Err("`--no-config` and `--config` exclude each other".into());
+        }
+        Ok(())
     }
 
     fn repo_root(&self) -> PathBuf {
@@ -208,8 +326,8 @@ impl CommonOpts {
             .unwrap_or_else(|| env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
     }
 
-    fn resolve_dirs(&self) -> (PathBuf, PathBuf, PathBuf) {
-        let root = self.repo_root();
+    /// `(build directory, facts directory)`.
+    fn resolve_dirs(&self, root: &Path) -> (PathBuf, PathBuf) {
         let target_dir = self
             .target_dir
             .clone()
@@ -218,11 +336,38 @@ impl CommonOpts {
             .facts_dir
             .clone()
             .unwrap_or_else(|| target_dir.join("facts"));
-        (root, target_dir, facts_dir)
+        (target_dir, facts_dir)
     }
 }
 
-fn run_extract(opts: &CommonOpts, target_dir: &Path, facts_dir: &Path) -> Result<u128, ExitCode> {
+/// The toolchain to run Cargo with, unless the caller already chose one.
+fn driver_toolchain() -> Option<OsString> {
+    if env::var_os("RUSTUP_TOOLCHAIN").is_some() {
+        return None;
+    }
+    let toolchain = env::var_os("TAUTEN_DRIVER_TOOLCHAIN");
+    Some(toolchain.unwrap_or_else(|| "nightly-2026-09-17".into()))
+}
+
+/// Everything the facts depend on that Cargo does not track: which driver writes
+/// them, and where to. Cargo compiles again what was compiled under another stamp.
+fn facts_stamp(driver: &Path, facts_dir: &Path) -> std::io::Result<String> {
+    let meta = fs::metadata(driver)?;
+    let modified = meta.modified()?.duration_since(UNIX_EPOCH);
+    Ok(format!(
+        "{TAUTEN_VERSION} {} {} {}",
+        meta.len(),
+        modified.map_or(0, |d| d.as_nanos()),
+        std::path::absolute(facts_dir)?.display()
+    ))
+}
+
+fn run_extract(
+    opts: &CommonOpts,
+    workspace: &CargoMetadata,
+    target_dir: &Path,
+    facts_dir: &Path,
+) -> Result<u128, ExitCode> {
     let driver = match find_driver_bin() {
         Ok(p) => p,
         Err(e) => {
@@ -230,9 +375,20 @@ fn run_extract(opts: &CommonOpts, target_dir: &Path, facts_dir: &Path) -> Result
             return Err(ExitCode::from(2));
         }
     };
+    let prepared = facts_stamp(&driver, facts_dir).and_then(|stamp| {
+        discard_unusable(facts_dir)?;
+        Ok((stamp, std::path::absolute(facts_dir)?))
+    });
+    let (stamp, absolute_facts_dir) = match prepared {
+        Ok(prepared) => prepared,
+        Err(e) => {
+            eprintln!("error: cannot prepare the extraction of facts: {e}");
+            return Err(ExitCode::FAILURE);
+        }
+    };
 
     let mut cmd = Command::new("cargo");
-    cmd.arg("check").arg("--workspace");
+    cmd.args(["check", "--workspace"]);
     if let Some(mp) = &opts.manifest_path {
         cmd.arg("--manifest-path").arg(mp);
     }
@@ -244,12 +400,12 @@ fn run_extract(opts: &CommonOpts, target_dir: &Path, facts_dir: &Path) -> Result
     cmd.arg("--message-format=json-render-diagnostics");
     cmd.stderr(Stdio::inherit());
     cmd.env("RUSTC_WORKSPACE_WRAPPER", &driver);
-    cmd.env("TAUTEN_FACTS_DIR", facts_dir);
+    // The compiler runs in the workspace root, wherever this command runs.
+    cmd.env("TAUTEN_FACTS_DIR", absolute_facts_dir);
+    cmd.env("TAUTEN_FACTS_STAMP", stamp);
     cmd.env("CARGO_TARGET_DIR", target_dir);
-    if env::var_os("RUSTUP_TOOLCHAIN").is_none() {
-        let tc =
-            env::var("TAUTEN_DRIVER_TOOLCHAIN").unwrap_or_else(|_| "nightly-2026-09-17".to_owned());
-        cmd.env("RUSTUP_TOOLCHAIN", tc);
+    if let Some(toolchain) = driver_toolchain() {
+        cmd.env("RUSTUP_TOOLCHAIN", toolchain);
     }
 
     let started = Instant::now();
@@ -264,8 +420,8 @@ fn run_extract(opts: &CommonOpts, target_dir: &Path, facts_dir: &Path) -> Result
     if !output.status.success() {
         return Err(ExitCode::from(output.status.code().unwrap_or(1) as u8));
     }
-    if let Err(e) = unit_outputs(&output.stdout)
-        .and_then(|units| write_run(facts_dir, units).map_err(|e| e.to_string()))
+    if let Err(e) = units_of_run(&output.stdout, workspace)
+        .and_then(|units| record_run(facts_dir, units).map_err(|e| e.to_string()))
     {
         eprintln!("tauten-v2: cannot record the units of this run: {e}");
         return Err(ExitCode::FAILURE);
@@ -273,54 +429,108 @@ fn run_extract(opts: &CommonOpts, target_dir: &Path, facts_dir: &Path) -> Result
     Ok(elapsed_ms)
 }
 
-/// The files of every `compiler-artifact` message of Cargo.
-fn unit_outputs(messages: &[u8]) -> Result<Vec<PathBuf>, String> {
-    let mut files = Vec::new();
-    for message in serde_json::Deserializer::from_slice(messages).into_iter::<serde_json::Value>() {
-        let message = message.map_err(|e| format!("unreadable message from cargo: {e}"))?;
-        if message["reason"] == "compiler-artifact" {
-            let names = message["filenames"].as_array();
-            let names = names.ok_or("an artifact message of cargo has no `filenames`")?;
-            files.extend(names.iter().filter_map(|n| n.as_str()).map(PathBuf::from));
-        }
+/// Complete and current facts of a workspace.
+struct Extracted {
+    root: PathBuf,
+    facts_dir: PathBuf,
+    crates: Vec<CrateFacts>,
+    elapsed_ms: Option<u128>,
+}
+
+fn fail(message: String) -> ExitCode {
+    eprintln!("error: {message}");
+    ExitCode::FAILURE
+}
+
+fn find_workspace(opts: &CommonOpts) -> Result<CargoMetadata, ExitCode> {
+    let toolchain = if opts.no_extract {
+        None
+    } else {
+        driver_toolchain()
+    };
+    load_workspace(opts.manifest_path.as_deref(), toolchain.as_deref())
+        .map_err(|e| fail(format!("cannot list the members of the workspace: {e}")))
+}
+
+/// Extract the facts (unless `--no-extract`) and load them. Fails unless there are
+/// facts for every library and binary of every member, and no others.
+fn load_facts(opts: &CommonOpts, workspace: &CargoMetadata) -> Result<Extracted, ExitCode> {
+    let root = workspace.workspace_root.clone();
+    let (target_dir, facts_dir) = opts.resolve_dirs(&root);
+    let elapsed_ms = if opts.no_extract {
+        None
+    } else {
+        Some(run_extract(opts, workspace, &target_dir, &facts_dir)?)
+    };
+
+    let (crates, units) = load_run(&facts_dir).map_err(|e| {
+        let help = if opts.no_extract {
+            "run again without `--no-extract`; if that does not help, delete".to_owned()
+        } else {
+            "delete".to_owned()
+        };
+        fail(format!(
+            "the facts do not describe this workspace, so nothing was checked\n{e}\n  \
+             help: {help} the tauten target directory {} and run again",
+            target_dir.display()
+        ))
+    })?;
+    let gaps = gaps(workspace, &units);
+    for left_out in &gaps.left_out {
+        eprintln!("note: not analysed: {left_out}");
     }
-    Ok(files)
+    if !gaps.missing.is_empty() {
+        let missing: Vec<String> = gaps
+            .missing
+            .iter()
+            .map(|t| format!("{t} is not part of the last run of Cargo"))
+            .collect();
+        return Err(fail(format!(
+            "part of the workspace was not analysed\n{}\n  help: run again without \
+             `--no-extract` and without arguments to Cargo that leave targets out",
+            missing.join("\n")
+        )));
+    }
+    Ok(Extracted {
+        root,
+        facts_dir,
+        crates,
+        elapsed_ms,
+    })
+}
+
+/// The policy to check against: a file, or the default one if `--no-config` asks
+/// for it. Running with no rules by mistake looks the same as having no violations.
+fn load_config(opts: &CommonOpts, root: &Path) -> Result<V2Config, ExitCode> {
+    if opts.no_config {
+        return Ok(V2Config::default());
+    }
+    let Some(path) = opts.config_path.clone().or_else(|| V2Config::find(root)) else {
+        eprintln!(
+            "error: no configuration: {} does not exist\n  help: create it with `cargo tauten \
+             init --write`, name another file with `--config PATH`, or pass `--no-config` to \
+             use the default policy, which declares no components",
+            root.join("tauten.v2.toml").display()
+        );
+        return Err(ExitCode::from(2));
+    };
+    V2Config::load_file(&path).map_err(|e| {
+        eprintln!(
+            "error: cannot read the configuration {}: {e}",
+            path.display()
+        );
+        ExitCode::from(2)
+    })
 }
 
 fn load_facts_and_config(
     opts: &CommonOpts,
-) -> Result<(PathBuf, PathBuf, Vec<CrateFacts>, V2Config, Option<u128>), ExitCode> {
-    let (root, target_dir, facts_dir) = opts.resolve_dirs();
-    let elapsed_ms = if opts.no_extract {
-        None
-    } else {
-        Some(run_extract(opts, &target_dir, &facts_dir)?)
-    };
-
-    let crates = match load_dir(&facts_dir) {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!(
-                "tauten-v2: failed to read facts from {}: {e}",
-                facts_dir.display()
-            );
-            return Err(ExitCode::FAILURE);
-        }
-    };
-
-    let config = match &opts.config_path {
-        Some(p) => V2Config::load_file(p),
-        None => V2Config::load_or_default(&root),
-    };
-    let config = match config {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("tauten-v2: failed to load config: {e}");
-            return Err(ExitCode::from(2));
-        }
-    };
-
-    Ok((root, facts_dir, crates, config, elapsed_ms))
+) -> Result<(PathBuf, Vec<CrateFacts>, V2Config), ExitCode> {
+    let workspace = find_workspace(opts)?;
+    // First, because extraction can take minutes.
+    let config = load_config(opts, &workspace.workspace_root)?;
+    let extracted = load_facts(opts, &workspace)?;
+    Ok((extracted.root, extracted.crates, config))
 }
 
 /// Analyze for a subcommand that reports, locks or ratchets one part of the
@@ -495,9 +705,10 @@ fn usage() {
            init        Infer workspace effects and generate starter tauten.v2.toml (--write, --force, --agent-guide)\n\
            proofs      Run proofs/gate.sh (or `proofs extract [--check]` for Charon+Aeneas extraction, #263)\n\
          \n\
-         common flags:\n\
+         common flags (a subcommand refuses a flag it does not use):\n\
            --manifest-path PATH   Path to workspace Cargo.toml\n\
-           --config PATH          Path to tauten.v2.toml\n\
+           --config PATH          Path to tauten.v2.toml (default: in the workspace root)\n\
+           --no-config            Use the default policy; otherwise a missing file is an error\n\
            --facts-dir DIR        Directory containing/receiving *.facts.json\n\
            --target-dir DIR       Isolated cargo target directory (default: target/tauten-v2)\n\
            --no-extract           Analyze existing --facts-dir without invoking cargo\n\
@@ -857,7 +1068,8 @@ fn run_proofs_extract(args: &[String]) -> ExitCode {
 
     let config = match &config_path {
         Some(p) => V2Config::load_file(p),
-        None => V2Config::load_or_default(&root),
+        // Every setting it needs is checked below or has a flag.
+        None => V2Config::find(&root).map_or(Ok(V2Config::default()), |p| V2Config::load_file(&p)),
     };
     let config = match config {
         Ok(c) => c,
@@ -1251,7 +1463,12 @@ fn main() -> ExitCode {
         usage();
         return ExitCode::SUCCESS;
     }
-    let opts = match CommonOpts::parse(&args[1..]) {
+    let Some((_, accepted)) = SUBCOMMANDS.iter().find(|(name, _)| *name == subcmd) else {
+        eprintln!("tauten-v2: unknown subcommand `{subcmd}`");
+        usage();
+        return ExitCode::from(2);
+    };
+    let opts = match CommonOpts::parse(subcmd, accepted, &args[1..]) {
         Ok(o) => o,
         Err(e) => {
             eprintln!("tauten-v2 {subcmd}: {e}");
@@ -1261,21 +1478,16 @@ fn main() -> ExitCode {
 
     match subcmd {
         "extract" => {
-            let (_root, target_dir, facts_dir) = opts.resolve_dirs();
-            let elapsed_ms = match run_extract(&opts, &target_dir, &facts_dir) {
-                Ok(ms) => ms,
+            let Extracted {
+                facts_dir,
+                crates,
+                elapsed_ms,
+                ..
+            } = match find_workspace(&opts).and_then(|ws| load_facts(&opts, &ws)) {
+                Ok(v) => v,
                 Err(code) => return code,
             };
-            let crates = match load_dir(&facts_dir) {
-                Ok(c) => c,
-                Err(e) => {
-                    eprintln!(
-                        "tauten-v2: failed to read facts from {}: {e}",
-                        facts_dir.display()
-                    );
-                    return ExitCode::FAILURE;
-                }
-            };
+            let elapsed_ms = elapsed_ms.unwrap_or(0);
             let summary = summarize(&crates);
             if opts.json {
                 let report = serde_json::json!({
@@ -1307,7 +1519,7 @@ fn main() -> ExitCode {
         }
 
         "check" => {
-            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+            let (root, crates, config) = match load_facts_and_config(&opts) {
                 Ok(v) => v,
                 Err(code) => return code,
             };
@@ -1337,7 +1549,7 @@ fn main() -> ExitCode {
         }
 
         "audit" => {
-            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+            let (root, crates, config) = match load_facts_and_config(&opts) {
                 Ok(v) => v,
                 Err(code) => return code,
             };
@@ -1396,7 +1608,7 @@ fn main() -> ExitCode {
         }
 
         "effects" => {
-            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+            let (root, crates, config) = match load_facts_and_config(&opts) {
                 Ok(v) => v,
                 Err(code) => return code,
             };
@@ -1506,7 +1718,7 @@ fn main() -> ExitCode {
         }
 
         "startup" => {
-            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+            let (root, crates, config) = match load_facts_and_config(&opts) {
                 Ok(v) => v,
                 Err(code) => return code,
             };
@@ -1583,7 +1795,7 @@ fn main() -> ExitCode {
         }
 
         "persisted" => {
-            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+            let (root, crates, config) = match load_facts_and_config(&opts) {
                 Ok(v) => v,
                 Err(code) => return code,
             };
@@ -1681,7 +1893,7 @@ fn main() -> ExitCode {
         }
 
         "modules" => {
-            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+            let (root, crates, config) = match load_facts_and_config(&opts) {
                 Ok(v) => v,
                 Err(code) => return code,
             };
@@ -1783,7 +1995,7 @@ fn main() -> ExitCode {
         }
 
         "structure" => {
-            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+            let (root, crates, config) = match load_facts_and_config(&opts) {
                 Ok(v) => v,
                 Err(code) => return code,
             };
@@ -1951,7 +2163,7 @@ fn main() -> ExitCode {
         }
 
         "advise" => {
-            let (root, _facts_dir, crates, config, _elapsed) = match load_facts_and_config(&opts) {
+            let (root, crates, config) = match load_facts_and_config(&opts) {
                 Ok(v) => v,
                 Err(code) => return code,
             };
@@ -2039,7 +2251,7 @@ fn main() -> ExitCode {
         }
 
         "emit-lean" => {
-            let (root, _target_dir, _facts_dir) = opts.resolve_dirs();
+            let root = opts.repo_root();
             let out_dir = opts
                 .out_dir
                 .clone()
@@ -2090,10 +2302,8 @@ fn main() -> ExitCode {
                         clean_cmd.arg("-p").arg(pkg);
                     }
                     clean_cmd.env("CARGO_TARGET_DIR", &lean_target_dir);
-                    if env::var_os("RUSTUP_TOOLCHAIN").is_none() {
-                        let tc = env::var("TAUTEN_DRIVER_TOOLCHAIN")
-                            .unwrap_or_else(|_| "nightly-2026-09-17".to_owned());
-                        clean_cmd.env("RUSTUP_TOOLCHAIN", tc);
+                    if let Some(toolchain) = driver_toolchain() {
+                        clean_cmd.env("RUSTUP_TOOLCHAIN", toolchain);
                     }
                     let _ = clean_cmd.status();
                 }
@@ -2114,10 +2324,8 @@ fn main() -> ExitCode {
                 cmd.env("TAUTEN_EMIT_LEAN_PREDICATES_ONLY", "1");
             }
             cmd.env("CARGO_TARGET_DIR", &lean_target_dir);
-            if env::var_os("RUSTUP_TOOLCHAIN").is_none() {
-                let tc = env::var("TAUTEN_DRIVER_TOOLCHAIN")
-                    .unwrap_or_else(|_| "nightly-2026-09-17".to_owned());
-                cmd.env("RUSTUP_TOOLCHAIN", tc);
+            if let Some(toolchain) = driver_toolchain() {
+                cmd.env("RUSTUP_TOOLCHAIN", toolchain);
             }
             let started = Instant::now();
             let status = match cmd.status() {
@@ -2160,10 +2368,11 @@ fn main() -> ExitCode {
                 print!("{}", agent_guide_markdown());
                 return ExitCode::SUCCESS;
             }
-            let (root, _facts_dir, crates, _config, _elapsed) = match load_facts_and_config(&opts) {
-                Ok(v) => v,
-                Err(code) => return code,
-            };
+            let Extracted { root, crates, .. } =
+                match find_workspace(&opts).and_then(|ws| load_facts(&opts, &ws)) {
+                    Ok(v) => v,
+                    Err(code) => return code,
+                };
             let report = match analyze_resolved(&crates, &V2Config::default(), &root) {
                 Ok(r) => r,
                 Err(code) => return code,
@@ -2394,10 +2603,6 @@ fn main() -> ExitCode {
             }
         }
 
-        other => {
-            eprintln!("tauten-v2: unknown subcommand `{other}`");
-            usage();
-            ExitCode::from(2)
-        }
+        other => unreachable!("`{other}` is in SUBCOMMANDS and has no implementation"),
     }
 }

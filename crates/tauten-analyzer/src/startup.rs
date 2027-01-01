@@ -107,7 +107,7 @@ pub struct StartupReport {
 
 /// Shrink-only baseline of ambient authority counts per item (`tauten-startup-ratchet.toml`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct StartupRatchet {
     pub ambient: BTreeMap<String, u32>,
 }

@@ -5,14 +5,16 @@
 //! files on stable Rust.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 mod identity;
+mod run;
 pub use identity::{CrateId, DefKey, DefRef, DefRefKind, Reference, Target};
+pub use run::{
+    Input, TAUTEN_VERSION, Unit, cached_file, describe_target, discard_unusable, load_dir,
+    load_run, record_run,
+};
 
 /// Current schema version of `.facts.json`.
 ///
@@ -20,18 +22,13 @@ pub use identity::{CrateId, DefKey, DefRef, DefRefKind, Reference, Target};
 /// are for messages and the effect catalog only.
 pub const FORMAT_VERSION: u32 = 4;
 
-/// Subdirectory of the facts directory with one file per *compilation* of a
-/// crate (see [`load_dir`]).
-const VARIANTS_DIR: &str = "variants";
-
-/// File of the facts directory that lists the units of the last run (see [`write_run`]).
-const RUN_FILE: &str = "run.json";
-
 /// Complete compiler-resolved facts extracted from a single crate compilation unit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CrateFacts {
     /// Schema version (`FORMAT_VERSION`).
     pub format_version: u32,
+    /// Version of tauten whose driver wrote this file ([`TAUTEN_VERSION`]).
+    pub tauten_version: String,
     /// Rust crate name (e.g. `gripsack_core`).
     pub crate_name: String,
     /// The compiler's stable id of this compilation of the crate: the crate half
@@ -46,8 +43,10 @@ pub struct CrateFacts {
     /// the compiler recorded one.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extern_roots: BTreeMap<CrateId, String>,
-    /// True when another compilation of the same unit is the one reported on and
-    /// this one was loaded only because analysed code links against it.
+    /// Every source file the compiler read, to detect that the facts are stale.
+    pub inputs: Vec<Input>,
+    /// True when another compilation of the same target is the one reported on and
+    /// this one supplies definitions that analysed code may refer to.
     #[serde(skip)]
     pub is_variant: bool,
     /// Compilation unit discriminator (`lib`, `bin:<name>`, `test`, etc.).
@@ -425,194 +424,8 @@ pub struct WorkspaceSummary {
     pub crate_names: Vec<String>,
 }
 
-impl CrateFacts {
-    /// Atomically write this fact file as JSON (`<dir>/<crate>-<unit>.facts.json`),
-    /// and a copy under `<dir>/variants/` named by [`CrateId`].
-    ///
-    /// Cargo may compile one member several times in one run (for the target, and
-    /// for the host as a dependency of a proc macro). Each compilation has its own
-    /// `CrateId`, and dependents refer to exactly one of them, so the copies must
-    /// not overwrite each other.
-    pub fn write_to_dir(&self, dir: &Path) -> io::Result<PathBuf> {
-        let safe_unit = self.unit_kind.replace([':', '/', '\\', ' '], "_");
-        let mut stem = format!("{}-{safe_unit}", self.crate_name);
-        if self.unit_kind == "test" {
-            // Two packages may each have a `tests/it.rs`, and a library and a binary
-            // of one name each have unit tests: all of them are `it-test`.
-            stem = format!("{stem}-{:016x}", identity::fnv1a(&self.root));
-        }
-        let json = serde_json::to_vec_pretty(self)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        let variant = replace_atomic(
-            &dir.join(VARIANTS_DIR),
-            &format!("{stem}-{}.facts.json", self.crate_id),
-            |tmp| fs::write(tmp, &json),
-        )?;
-        // Files are only ever replaced, never written in place, so both names can
-        // share one copy on disk.
-        replace_atomic(dir, &format!("{stem}.facts.json"), |tmp| {
-            fs::hard_link(&variant, tmp).or_else(|_| fs::write(tmp, &json))
-        })
-    }
-
-    /// Read one `.facts.json` file.
-    pub fn read_file(path: &Path) -> io::Result<Self> {
-        #[derive(Deserialize)]
-        struct Version {
-            format_version: u32,
-        }
-        let invalid = |e: serde_json::Error| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("{}: {e}", path.display()),
-            )
-        };
-        let bytes = fs::read(path)?;
-        // The version decides whether the rest can be read at all, so look at it first.
-        let found = serde_json::from_slice::<Version>(&bytes)
-            .map_err(invalid)?
-            .format_version;
-        if found != FORMAT_VERSION {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "{}: unsupported format_version {found} (expected {FORMAT_VERSION}); these \
-                     facts were written by another tauten version: delete the tauten target \
-                     directory and extract again",
-                    path.display(),
-                ),
-            ));
-        }
-        serde_json::from_slice(&bytes).map_err(invalid)
-    }
-}
-
-/// Create `dir/file_name` through a temporary file that `create` makes.
-fn replace_atomic(
-    dir: &Path,
-    file_name: &str,
-    create: impl FnOnce(&Path) -> io::Result<()>,
-) -> io::Result<PathBuf> {
-    fs::create_dir_all(dir)?;
-    let final_path = dir.join(file_name);
-    let tmp_path = dir.join(format!(".{file_name}.{}.tmp", std::process::id()));
-    create(&tmp_path)?;
-    fs::rename(&tmp_path, &final_path)?;
-    // Renaming one hard link onto another of the same file does nothing and
-    // leaves the source name behind.
-    let _ = fs::remove_file(&tmp_path);
-    Ok(final_path)
-}
-
-/// `*.facts.json` files directly inside `dir`, sorted.
-fn fact_files(dir: &Path) -> io::Result<Vec<PathBuf>> {
-    if !dir.exists() {
-        return Ok(Vec::new());
-    }
-    let mut paths: Vec<PathBuf> = fs::read_dir(dir)?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| {
-            p.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| n.ends_with(".facts.json"))
-        })
-        .collect();
-    paths.sort();
-    Ok(paths)
-}
-
-/// Record which compilations the last run consists of, by the files Cargo
-/// reported for them. Cargo neither recompiles a fresh unit nor removes the facts
-/// of a unit that is gone, so the facts alone cannot say which of them are current.
-pub fn write_run(dir: &Path, outputs: impl IntoIterator<Item = PathBuf>) -> io::Result<()> {
-    let mut artifacts = BTreeSet::new();
-    for path in outputs {
-        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-            continue;
-        };
-        let name = name.split('.').next().unwrap_or(name);
-        // Every library output but a Windows DLL has the prefix `lib`; a crate may
-        // also be called `lib…`. The hash in the name keeps the two readings apart.
-        artifacts.extend([name, name.strip_prefix("lib").unwrap_or(name)].map(str::to_owned));
-    }
-    let json = serde_json::to_vec(&artifacts)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-    replace_atomic(dir, RUN_FILE, |tmp| fs::write(tmp, &json)).map(|_| ())
-}
-
-/// The compilations of the last run, or `None` if [`write_run`] never ran here.
-fn read_run(dir: &Path) -> io::Result<Option<BTreeSet<String>>> {
-    let path = dir.join(RUN_FILE);
-    match fs::read(&path) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map(Some).map_err(|e| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("{}: {e}", path.display()),
-            )
-        }),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e),
-    }
-}
-
-/// Load the facts in `dir`: one compilation of every unit of the last run, sorted
-/// by path, followed by every other compilation that loaded code refers to
-/// ([`CrateFacts::is_variant`]). Facts of units outside that run are left out.
-pub fn load_dir(dir: &Path) -> io::Result<Vec<CrateFacts>> {
-    let run = read_run(dir)?;
-    let in_run = |c: &CrateFacts| run.as_ref().is_none_or(|r| r.contains(&c.artifact));
-    let variants = fact_files(&dir.join(VARIANTS_DIR))?;
-    let mut out = Vec::new();
-    for p in fact_files(dir)? {
-        let facts = CrateFacts::read_file(&p)?;
-        if in_run(&facts) {
-            out.push(facts);
-            continue;
-        }
-        // Another run compiled this unit last (say with other features), and Cargo
-        // did not repeat the compilation that this run uses.
-        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-        let stem = name.strip_suffix(".facts.json").unwrap_or(name);
-        for v in &variants {
-            let is_same_unit = v
-                .file_name()
-                .and_then(|n| n.to_str())
-                .and_then(|n| n.strip_prefix(stem)?.strip_prefix('-')?.split('.').next())
-                .is_some_and(|id| id.parse::<CrateId>().is_ok());
-            if is_same_unit {
-                let facts = CrateFacts::read_file(v)?;
-                if in_run(&facts) {
-                    out.push(facts);
-                    break;
-                }
-            }
-        }
-    }
-
-    let mut settled: BTreeSet<CrateId> = out.iter().map(|c| c.crate_id).collect();
-    let mut next = 0;
-    while next < out.len() {
-        let referenced: BTreeSet<CrateId> =
-            out[next].references().iter().map(|r| r.key.krate).collect();
-        next += 1;
-        for id in referenced {
-            let suffix = format!("-{id}.facts.json");
-            if settled.insert(id)
-                && let Some(path) = variants
-                    .iter()
-                    .find(|p| p.to_str().is_some_and(|p| p.ends_with(&suffix)))
-            {
-                let mut facts = CrateFacts::read_file(path)?;
-                facts.is_variant = true;
-                out.push(facts);
-            }
-        }
-    }
-    Ok(out)
-}
-
-/// The compilations to report on: `crates` without the trailing variants that
-/// [`load_dir`] adds so that references resolve.
+/// The compilations to report on: `crates` without the trailing variants, which
+/// [`load_dir`] puts last.
 pub fn reported(crates: &[CrateFacts]) -> &[CrateFacts] {
     &crates[..crates.partition_point(|c| !c.is_variant)]
 }
@@ -675,6 +488,8 @@ pub fn transitive_adt_graph(crates: &[CrateFacts]) -> BTreeMap<DefKey, BTreeSet<
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
@@ -688,6 +503,8 @@ mod tests {
             artifact: "demo-1".into(),
             root: "/demo/src/lib.rs".into(),
             extern_roots: BTreeMap::new(),
+            tauten_version: TAUTEN_VERSION.into(),
+            inputs: Vec::new(),
             is_variant: false,
             unit_kind: "lib".into(),
             rustc_version: "rustc 1.100.0-nightly".into(),
@@ -796,9 +613,18 @@ mod tests {
         let path = sample.write_to_dir(&dir).expect("write");
         let loaded = CrateFacts::read_file(&path).expect("read");
         assert_eq!(sample, loaded);
-        write_run(&dir, ["/t/libother-2.rmeta".into()]).expect("write_run");
-        assert!(load_dir(&dir).expect("load_dir").is_empty());
-        write_run(&dir, ["/t/libdemo-1.rmeta".into()]).expect("write_run");
+        let unit = |artifact: &str| Unit {
+            package: "demo".into(),
+            target: "demo".into(),
+            kind: "lib".into(),
+            test: false,
+            artifact: artifact.into(),
+            is_variant: false,
+        };
+        record_run(&dir, vec![unit("demo-1"), unit("demo-2")]).expect("record_run");
+        let err = load_dir(&dir).expect_err("no facts for demo-2").to_string();
+        assert!(err.contains("no facts for lib `demo`"), "{err}");
+        record_run(&dir, vec![unit("demo-1")]).expect("record_run");
         let all = load_dir(&dir).expect("load_dir");
         let sum = summarize(&all);
         assert_eq!(sum.crates, 1);
