@@ -18,5 +18,5 @@ Start with [the flow](../../skills/project-flow/references/flow.md).
 | [step 6](../../skills/project-flow/references/step-6-loop-back.md) | amendments to the charter |
 
 The owner accepted the objectives document on 2027-01-01. Steps 1 and 2 have been exercised on
-three projects; steps 3 to 6 are provisional until one objective check has been written, measured
-and replayed.
+three projects, and one check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6
+have not been run and are provisional.

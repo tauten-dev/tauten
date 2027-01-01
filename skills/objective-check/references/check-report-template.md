@@ -1,6 +1,11 @@
 # Check: O2 Safety (charter v1, signed 2027-01-09)
 
-Written by:  <agent, model>. Packet: <commit of the packet>. Had no access to: 2b, G, I, J.
+Objective: <O-id>, charter <signed vN> at <commit>
+Rests on:  <each decision with the answer in force, e.g. D2=c (provisional), F1; each assumption id>
+Names:     <the verbs and entities of charter section 1 that the check mentions>
+Inputs:    <model or test path, with its SHA-256>; <binary, version, commit>; <packet date>
+
+Written by:  <agent, model>. Packet: <date; commits of the project and of the method>. Had no access to: 2b, G, I, J.
 Tool:        Alloy 6.2.0 via alloy-capped | property test on <binary> <version>
 Bound:       scope 5, 8 steps | generator <G>, 10,000 cases, seed <s>
 
@@ -11,16 +16,23 @@ clauses 41; dead 0; inert 2 (lines 88, 103); asserts 3; core sizes 7, 9, 4
 flags: <as printed>
 Raw report: ./O2-safety/referee.json
 
+## Oracles                        (tests only; per family, compared with what)
+
 ## Counterexamples
-| CE | What happens, in one line | Replay on the binary | Issue |
-|----|---------------------------|----------------------|-------|
-| CE1 | actor A3 replaces the destination between the check and the rename | reproduced: <command>, <version> | #81 |
-| CE2 | ... | not reproduced: the model allows a move the kernel does not | — |
-| CE3 | ... | not yet run | #82 |
+Against: tool, document, writer's reading, or objective <id>.
+| CE | What happens, in one line | Replay on the binary | Against | Issue |
+|----|---------------------------|----------------------|---------|-------|
+| CE1 | actor A3 replaces the destination between the check and the rename | reproduced: <command>, <version> | tool | #81 |
+| CE2 | ... | not reproduced: the model allows a move the kernel does not | — | — |
+| CE3 | ... | not yet run | document | #82 |
+
+## Limits (what the design allows; proposed, not yet decided by the owner: tauten #358; optional until then)
+| Limit | Run, with its command | Bears on (decision row, RFC) |
+|-------|-----------------------|------------------------------|
 
 ## Nothing found for              (what was searched and to what bound; never "holds")
 
-## Changes to the model after the first run
+## Changes to the check after the first run (model or test, including the test's own errors)
 | Change | Why | Seen by the owner? |
 |---|---|---|
 
@@ -28,7 +40,7 @@ Raw report: ./O2-safety/referee.json
 Known open failures for this objective: 4. Found by this check: 2 (CE1 = G.Safety.1, ...).
 Not found: 2, because <reason>.
 
-## Status proposed for the charter: measured | replayed | failing (#81, #82)
+## Status proposed for the charter: measured | replayed | failing (#81, #82); the writer writes `failing (CE1, CE2; not filed)`
 
 ## Counterexample ledger      (added at step 5; not counted in the 60 lines)
 | CE | Test on the binary | Seen to fail at | Passes at | Decision lives in | Evidence for the decision |

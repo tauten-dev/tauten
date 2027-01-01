@@ -21,7 +21,7 @@ for evidence.
 | 5 Build under tauten | code, tests, proofs | [step 5](references/step-5-build.md) and the [rust-architecture](../rust-architecture/SKILL.md) skill |
 | 6 Loop back | an amendment | below |
 
-Steps 3 to 6 are provisional until one objective check has been written, measured and replayed.
+One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 have not been run.
 
 ## Find the step
 

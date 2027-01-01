@@ -6,10 +6,9 @@ The deliverable is counterexamples, or a plain statement that none was found wit
 bound. A passing run is not a deliverable. "It holds" at this step means *model-checked to size
 N* (about a model) or *property-tested with generator G* (about the binary), and nothing more.
 
-**State of the evidence, said plainly.** As of 2027-01-01 no check has been written, measured
-and replayed under the method. The nine earlier models certified themselves. This specification
-is therefore a design with no run behind it; it should be revised after the first objective is
-taken through it on one project.
+**State of the evidence, said plainly.** One check has been run under the method (Collet O1,
+1 January 2027): 14 counterexamples, all replayed; its review proposed eleven changes. Steps 4
+to 6 have not been run. The nine earlier models certified themselves.
 
 ## Entry condition
 
@@ -37,7 +36,8 @@ answers ([questions to the owner](flow.md#questions-to-the-owner)).
 The coordinator prepares this packet from
 [writers-packet-template.md](../../objective-check/references/writers-packet-template.md). The held-back failures are the **test of the check**:
 afterwards the reviewer compares what the check found with inventory G. A check that finds none
-of the known open failures has told us about the check.
+of the known open failures has told us about the check. The coordinator notes, per held-back
+failure, whether facts kept in the packet imply it; a find of an implied failure is weak evidence.
 
 Honest limit: an agent with access to the repository can read what was held back. The rule
 keeps the answers out of the prompt and out of the charter section the writer works from; it
@@ -50,6 +50,7 @@ By the objective's stated form ([objectives.md](objectives.md), section 8), in t
 
 1. **The tool ships, and the cases can be generated**: a test on the binary. Closure between
    shipped verbs; idempotence; determinism; conformance. Run twice, run the pipeline, compare.
+   A replay or test passes only when the promised effect is seen; no effect is a failure.
 2. **The question is about moves of outside actors in any order, or which states can be
    reached**: a small Alloy model, then replay. Safety under interleaving; controllability.
 3. **A space of combinations too large to run**: a small model to list the pairs, each refused
@@ -67,11 +68,15 @@ docs/checks/<O-id>-<name>.md               the check report, at most 60 lines
 docs/checks/<O-id>-<name>/                 raw outputs: referee report, receipts, test logs
 ```
 
+While counterexamples are open, a generator in another language may live under
+`docs/checks/<O-id>-<name>/`; regression tests go in `tests/`.
+
 ### Check report
 
 Copy [check-report-template.md](../../objective-check/references/check-report-template.md). Its
-sections: what the check says; the referee's numbers and flags; counterexamples with their replay;
-nothing found for; changes to the model after the first run; the comparison with the held-back
+sections: what the check says; the referee's numbers and flags (a model) or the oracles (a test);
+counterexamples with their replay; limits (proposed, [#358](https://github.com/tauten-dev/tauten/issues/358));
+nothing found for; changes to the check after the first run; the comparison with the held-back
 failures; the status proposed for the charter. Step 5 adds the counterexample ledger to the same
 file; the 60 lines do not include it.
 
@@ -82,6 +87,12 @@ file; the 60 lines do not include it.
 - For every counterexample: a replay status from the fixed list `reproduced`, `not reproduced:
   <why>`, `not yet run`, and an issue number when reproduced.
 - Every change made to the model after its first run.
+- For a test: per family under "nothing found", what the result was compared with.
+- A skipped section fails the run or is listed in the status line.
+- *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))*
+  For a model: a `run Limit_<name>` for each thing the design as written does not prevent or cannot
+  tell apart, found satisfiable, with one line saying which decision row or RFC it bears on. A model
+  with no limit run says so, and why.
 
 ### What it must not contain
 
@@ -107,13 +118,15 @@ that was tried.
 4. Measure before trusting: `referee.py` on every model, and read its limits. It reads the
    model through Alloy's own parser, but its test for a restatement in other words has limits.
 5. Exit 0 from the referee means no flag was found. It does not mean the asserts test anything.
+6. A counterexample is decoded from `-t xml`, never from the values of `-t json`. Alloy 6.2.0 leaves
+   field values out of JSON instances.
 
 ## Who writes, who checks, what the owner signs
 
 | | |
 |---|---|
 | Writes | An implementing agent, from the packet. |
-| Checks | A second session reads the model or test against the charter and the code: does each actor in the charter have a move in the model; does any fact forbid the attacker's move; is any assert implied by a guard alone. Then it fills "Compared with the held-back failures". For a first check on a project, a model of another maker. |
+| Checks | A second session reads the model or test against the charter and the code: does each actor in the charter have a move in the model; does any fact forbid the attacker's move; is any assert implied by a guard alone. Then it fills "Compared with the held-back failures". For a first check on a project, a model of another maker. For a test, the reviewer replaces each consumer with a stand-in that does nothing useful (`cat`, `true`) and runs the check; a family that still passes is reported as not checked. |
 | Replays | The writer or another implementing agent, on temporary files and throwaway processes. |
 | The owner signs | Nothing, when the result is counterexamples that are bugs. The owner is asked when: the model was changed after a failing run; a counterexample is real and the choice is between fixing the tool and narrowing the charter; the referee's allow file would change. Each of these is a step 6 proposal. |
 
@@ -126,10 +139,11 @@ that was tried.
    (run and refereed), `replayed` (every counterexample has a final replay status), then
    `holding` (none reproduced, and the check found the held-back failures or the reviewer
    accepts why not) or `failing (#issues)`.
+5. The report's four header lines are filled.
 
 ## What good looks like
 
-There is no real step 3 report yet. The nearest real material:
+These examples were chosen before the first step 3 report existed:
 
 **Good, a counterexample as it should be recorded** (Collet charter, line 146): "a port row
 without an owner has a null `pid`, and one such line rejects the whole batch before any signal
@@ -169,7 +183,7 @@ every safety assert came out without a counterexample.
 
 | | |
 |---|---|
-| No code yet | Models only. There is nothing to replay on, so every counterexample has status `not yet run` and goes into the RFC for the verb it concerns (step 4) as a required test. The objective cannot pass `measured` until code exists. Tests on output formats are written against the RFC's specified format and marked as such. |
+| No code yet | Models only. There is nothing to replay on, so every counterexample has status `not yet run` and goes into the RFC for the verb it concerns (step 4) as a required test. The objective cannot pass `measured` until code exists. Tests on output formats are written against the RFC's specified format and marked as such. *(proposed, not yet decided by the owner: [#358](https://github.com/tauten-dev/tauten/issues/358))* Limits first: they are the part of a model's result that can change a decision before code exists. |
 | Shipped code, kernel extracted | Tests on the binary first. A counterexample in decision logic that lives in the kernel also becomes a Lean obligation at step 5. |
 | Shipped code, no extracted kernel | The same, without the Lean obligation. Most objectives are checked by tests; a model is used where an outside actor's timing cannot be generated. |
 

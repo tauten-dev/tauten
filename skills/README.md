@@ -16,8 +16,8 @@ Two old names remain as pointers, because instructions elsewhere use their paths
 `world-first-modeling` (now the first three skills) and `algebraic-architecture` (now
 `rust-architecture`).
 
-Steps 3 to 6 have not yet been run end to end, so the skills that serve them are provisional until
-one objective check has been written, measured and replayed.
+One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 have not been run, so
+the skills that serve them are provisional.
 
 ## What is where
 
