@@ -8,7 +8,7 @@ Inputs:    `models/relational/tauten-world/*.als`; SHA-256, and the answer of ev
 
 Written by:  an implementing agent; second version, after an independent critique of the first. Packet: charter, inventory, the architecture, the critique. Not blind.
 Tool:        Alloy 6.2.0 through `alloy-capped`, its default solver; referee 4. Command: `alloy-capped exec -f -t none -o DIR FILE.als`.
-Bound:       scope 3 (4 for `VerdictLaws`, `Stages`), exact counts where a file says so. Every "none found" was run again at one more, and those of `TautenWorld`, `Architecture`, `VerdictLaws`, `Stages`, `Steps`, `Regressions` at two more; column by column in `results.tsv`. @LISTED@
+Bound:       scope 3 (4 for `VerdictLaws`, `Stages`), exact counts where a file says so. Every "none found" was run again at one more, and those of `TautenWorld`, `Architecture`, `VerdictLaws`, `Stages`, `Steps`, `Regressions` at two more; column by column in `results.tsv`. Not settled at two more: `A3_Listed_Seen`, stopped by hand after 20 minutes.
 **Strength: argued, checked for the worlds listed (up to the bound).** A model of two drafts; it says nothing about the shipped tool.
 
 ## What the check says
@@ -44,18 +44,16 @@ Each told as a story, with its run, in [disagreements.md](world-model-O1-O4/disa
 The nine faults and the new ones, for 2.x, the charter's tool and 3.0 in the same two columns: [faults.md](world-model-O1-O4/faults.md). Under all assumptions 3.0 still has a silent green for: a dropped fix without a test; a check cut, in a product or in tauten; a product whose functions owe no law (#334), and a plain function beside a proved law (#301); #372 where the called function is no decision; a lowered pin is counted, and its green is the other tool's word.
 
 ## Referee
-@REFEREE@
+Version 4, empty cache, 3,607 solves; self-check ok, nothing inconclusive ([referee.md](world-model-O1-O4/referee.md)). In full on `TautenWorld`, `VerdictLaws`, `Stages`, `Steps`. On two asserts of `Architecture`, `--only-assert NAME --skip-semantic --skip-conjuncts`. On the other five `--skip-kill --skip-core --skip-conjuncts --skip-semantic`: parser, base answers and self-check, and no measure of strength.
+Each main assert fails without the facts; 68 of 154 clauses of `TautenWorld` are dead for the six. `assert Green_Honest: core-partly-restates-assert: 1 of 16 clauses`; `assert Aside_Printed: core-partly-restates-assert: 1 of 8 clauses`.
 
 ## Limits (`run Limit_*`, `Limit3_*` in `Interactions.als`, all found)
 The charter: met by a tool that is never green; a listed claim may fail in a green run; a meant decision no type shows; a tie that is only declared; a loosening taken back between releases; drifted lists no longer read; more is counted than is loosened. 3.0: a law that restates nothing is proved; a function that owes nothing is not named; local runs count nothing; the first release is listed once.
 Not expressible here: time and cost (O4 is a number of statements); whether a law is a good one; whether people read a count; mutants that are all equivalent, and observations coarser than identity; the coverage of a sample; durability and power loss; the compiler, catalog and effects (T1, T3 to T5, T7, T9, T10, T13, T14); D2 d, D6 d as a tool; products without Rust. #407 is said in `Steps.als`: under the six rules a move falls between a decision and its effect, in one step it cannot.
 Identity is a model's: a renamed function or statement is another one.
-
 ## Counterexamples
 All are against a wording or a page; status `not yet run`: no such tool exists. The 2.x rows repeat what the issues record; not replayed here.
-
 ## Changes after the first run
 Listed in [changes.md](world-model-O1-O4/changes.md): four asserts, four parts of the model, one vacuity found and closed.
-
 ## Compared with the held-back failures: for the reviewer. The tasks named the faults and many of the critique's findings.
 ## Status proposed for the charter: none. The objectives stay `proposed`.
