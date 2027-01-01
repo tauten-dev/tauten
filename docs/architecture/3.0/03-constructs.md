@@ -32,7 +32,8 @@ The library crate `tauten` (no dependency on the compiler), with `tauten-macros`
 
 pub mod cap {                                // capabilities; made only in `main`
     pub struct ReadDir; pub struct WriteDir; pub struct Subprocess; pub struct Clock; pub struct Entropy; pub struct Environment;
-    impl WriteDir { pub fn open_ambient(path: &Path) -> io::Result<WriteDir>; }     // the only way to get one
+    pub enum Ambient { Arg(usize), Env(&'static str), Fixed(&'static str) }   // the n-th argument of the process, an environment variable, a fixed path
+    impl WriteDir { pub fn open_ambient(from: Ambient) -> io::Result<WriteDir>; }     // the only way to get one
     pub mod fs {                             // the vocabulary of a directory: data, returned by a kernel
         pub enum Request { Read { dir: Slot, name: EntryName }, List { dir: Slot },
                            Write { dir: Slot, name: EntryName, bytes: Bytes }, SyncData { dir: Slot, name: EntryName },
