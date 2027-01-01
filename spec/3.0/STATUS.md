@@ -769,6 +769,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.weak_laws_rejected_by_outcomes` | propext | laws.wrong |
 | `Laws.without_shorter` | Quot.sound, propext | - |
 | `Laws.wrong_functions_rejected` | propext | laws.wrong |
+| `Ledger.red_again` | Quot.sound, propext | - |
+| `Ledger.refuted_law_removed` | Quot.sound, propext | - |
 | `Model.Assumes.narrows` | none | - |
 | `Model.Narrows.endsIn` | none | - |
 | `Model.Narrows.step` | none | - |
