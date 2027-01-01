@@ -254,8 +254,14 @@ def owedAt (m : Tier → Claim → Min) (claims : List Claim) (t : Tier) : List 
 def tasksAt (own : Tier → Claim → List Task) (t : Tier) (c : Claim) (_ : Min) : List Task :=
   t.upTo.flatMap fun s => own s c
 
-def planAt (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (claims : List Claim) (t : Tier) : Plan :=
-  plan (tasksAt own t) (owedAt m claims t)
+/-- Is a run at this tier one of the server, which keeps a ledger and reads it? -/
+def Tier.server : Tier → Bool
+  | .c | .d => true
+  | _ => false
+
+/-- The jobs of a tier: what its tasks give, and, where the server runs it, what the ledger asks for again. -/
+def planAt (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (claims : List Claim) (again : List Job) (t : Tier) :
+    Plan := plan (tasksAt own t) (owedAt m claims t) (if t.server then again else [])
 
 /-- A table of minimums by tier: a later tier never asks for less, and a claim is waived at every tier or at none. -/
 structure Rising (m : Tier → Claim → Min) : Prop where
@@ -269,11 +275,12 @@ theorem mem_owedAt {m claims t c k} : (c, k) ∈ owedAt m claims t ↔ c ∈ cla
 theorem upTo_mono : ∀ t t' : Tier, t.le t' → t.upTo ⊆ t'.upTo := by
   intro t t' h; cases t <;> cases t' <;> revert h <;> decide
 
-/-- The jobs of a tier are jobs of every later one. -/
-theorem planAt_mono {own m claims t t'} (hr : Rising m) (ht : t.le t') :
-    planAt own m claims t ⊆ planAt own m claims t' := by
+/-- The jobs of a tier are jobs of every later one, for one ledger. -/
+theorem planAt_mono {own m claims again t t'} (hr : Rising m) (ht : t.le t') :
+    planAt own m claims again t ⊆ planAt own m claims again t' := by
   intro j hj
-  obtain ⟨k, b, a, hm, hk⟩ := mem_plan.1 hj
+  rcases mem_plan.1 hj with ⟨k, b, a, hm, hk⟩ | hj
+  case inr => exact mem_plan.2 (.inr (by cases t <;> cases t' <;> revert ht hj <;> simp [Tier.server, Tier.le, Tier.upTo]))
   obtain ⟨hc, e⟩ := mem_owedAt.1 hm
   have hl := hr.rises t t' j.claim ht
   rw [← e] at hl
@@ -281,16 +288,16 @@ theorem planAt_mono {own m claims t t'} (hr : Rising m) (ht : t.le t') :
   | waived => rw [e'] at hl; cases hl
   | structural => rw [e'] at hl; cases hl
   | need k' b' a' =>
-    refine mem_plan.2 ⟨k', b', a', mem_owedAt.2 ⟨hc, e'.symm⟩, ?_⟩
+    refine mem_plan.2 (.inl ⟨k', b', a', mem_owedAt.2 ⟨hc, e'.symm⟩, ?_⟩)
     simp only [tasksAt, List.mem_flatMap] at hk ⊢
     obtain ⟨s, hs, hk⟩ := hk
     exact ⟨s, upTo_mono t t' ht hs, hk⟩
 
-/-- **Q1. Tiers are nested**: on one tree, one set of records and one set of errors, a run that is green at a tier is
+/-- **Q1. Tiers are nested**: on one tree, one ledger, one set of records and one set of errors, a run that is green at a tier is
 green at every earlier one. -/
-theorem q1 {own m claims t t' R X} (hr : Rising m) (ht : t.le t')
-    (h : judge (owedAt m claims t') (planAt own m claims t') R X = .green) :
-    judge (owedAt m claims t) (planAt own m claims t) R X = .green := by
+theorem q1 {own m claims again t t' R X} (hr : Rising m) (ht : t.le t')
+    (h : judge (owedAt m claims t') (planAt own m claims again t') R X = .green) :
+    judge (owedAt m claims t) (planAt own m claims again t) R X = .green := by
   refine V2 ?_ (fun c k hk => ?_) (planAt_mono hr ht) h
   · obtain ⟨c, k, hk, hw⟩ := ((judge_spec _ _ _ _).1 h).somethingAsked
     obtain ⟨hc, rfl⟩ := mem_owedAt.1 hk
@@ -398,17 +405,17 @@ theorem default_tiers_nested {kind : Claim → Kind} {allows : Claim → FSet} (
   cases hk : kind c <;> cases t <;> cases t' <;> simp_all [defaultMin]
 
 /-- At the first tier no claim needs an engine, and so no job is required. -/
-theorem first_tier {kind : Claim → Kind} {allows : Claim → FSet} {own claims} :
-    planAt own (fun t c => defaultMin (kind c) (allows c) t) claims .a = [] :=
+theorem first_tier {kind : Claim → Kind} {allows : Claim → FSet} {own claims again} :
+    planAt own (fun t c => defaultMin (kind c) (allows c) t) claims again .a = [] :=
   plan_nil fun c m hm => by
     obtain ⟨_, rfl⟩ := mem_owedAt.1 hm
     cases hk : kind c <;> simp [defaultMin]
 
 /-- **A clean checkout of a qualified commit is green at the first tier.** A run with any records is green at some tier;
 then the first tier is green on the same tree with no record at all. -/
-theorem clean_checkout {kind : Claim → Kind} {allows : Claim → FSet} {own claims t R}
+theorem clean_checkout {kind : Claim → Kind} {allows : Claim → FSet} {own claims again t R}
     (h : judge (owedAt (fun t c => defaultMin (kind c) (allows c) t) claims t)
-      (planAt own (fun t c => defaultMin (kind c) (allows c) t) claims t) R [] = .green) :
+      (planAt own (fun t c => defaultMin (kind c) (allows c) t) claims again t) R [] = .green) :
     judge (owedAt (fun t c => defaultMin (kind c) (allows c) t) claims .a) [] [] [] = .green := by
   obtain ⟨c, k, hk, hw⟩ := ((judge_spec _ _ _ _).1 h).somethingAsked
   obtain ⟨hc, rfl⟩ := mem_owedAt.1 hk
@@ -450,11 +457,11 @@ two runs on the same tree and the same inputs that end in a verdict end in the s
 around, whether a cache is read, and however long it takes. -/
 theorem q0 {Tree Build : Type} (derive : Tree → Build → List Ob × List Err) (tree : Tree) (build : Build)
     (structural : ∀ c m, (c, m) ∈ (derive tree build).1 → m = .waived ∨ m = .structural)
-    {tasks} {run run' : Run} (hp : run.plan = plan tasks (derive tree build).1)
-    (hp' : run'.plan = plan tasks (derive tree build).1) {found found' inTime inTime' v v'}
+    {tasks} {run run' : Run} (hp : run.plan = plan tasks (derive tree build).1 [])
+    (hp' : run'.plan = plan tasks (derive tree build).1 []) {found found' inTime inTime' v v'}
     (h : finish inTime (run.judge (derive tree build).1 found (derive tree build).2) = .verdict v)
     (h' : finish inTime' (run'.judge (derive tree build).1 found' (derive tree build).2) = .verdict v') : v = v' := by
-  have none : ∀ (run : Run) found, run.plan = plan tasks (derive tree build).1 → run.admit found = [] := by
+  have none : ∀ (run : Run) found, run.plan = plan tasks (derive tree build).1 [] → run.admit found = [] := by
     intro run found hp
     rw [List.eq_nil_iff_forall_not_mem]
     intro r hr
