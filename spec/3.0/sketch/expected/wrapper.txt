@@ -1,0 +1,4 @@
+rustc-workspace-wrapper  cargo check       error: tauten must be built through its reader
+rustc-wrapper            cargo check       builds
+rustc-wrapper            cargo doc         error: tauten must be built through its reader
+rustc-wrapper            cargo test --doc  builds

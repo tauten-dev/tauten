@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["iface-macros", "iface", "proposed", "tool", "batch", "interactive", "cargo-tauten", "pool", "publish"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.lints.rust]
+# The library of the design compiles only under its reader, which sets this flag (page 10, line 42).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(tauten_reader)"] }
+
+[profile.dev]
+opt-level = 2
+debug = false

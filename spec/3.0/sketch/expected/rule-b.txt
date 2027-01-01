@@ -1,0 +1,19 @@
+tauten-facts, page 01: 1 boundaries; red: 1; naming a type of the library: 0; refined types: 0, plain: 0; generated public methods that are red: 0
+  read (collection, scalar, text)
+tauten-effects, page 02: 2 boundaries; red: 2; naming a type of the library: 0; refined types: 0, plain: 0; generated public methods that are red: 0
+  propagate (collection)
+  over_budget (scalar)
+tauten-verdict, page 06: 2 boundaries; red: 2; naming a type of the library: 0; refined types: 0, plain: 0; generated public methods that are red: 0
+  verdict (collection)
+  at_least (collection, scalar)
+tauten-ratchet, page 07: 2 boundaries; red: 2; naming a type of the library: 0; refined types: 0, plain: 0; generated public methods that are red: 0
+  compare (collection)
+  count (collection, scalar)
+the pool kernel, wiki 00: 3 boundaries; red: 3; naming a type of the library: 0; refined types: 0, plain: 0; generated public methods that are red: 0
+  is_live (collection, scalar)
+  alloc_slot (collection, scalar)
+  free_slot (collection, scalar)
+sketch-batch: 11 boundaries; red: 0; naming a type of the library: 3; refined types: 2, plain: 8; generated public methods that are red: 6
+sketch-cargo-tauten: 16 boundaries; red: 1; naming a type of the library: 13; refined types: 0, plain: 9; generated public methods that are red: 0
+  verdict (collection)
+sketch-interactive: 2 boundaries; red: 0; naming a type of the library: 1; refined types: 1, plain: 3; generated public methods that are red: 3

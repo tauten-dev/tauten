@@ -1,0 +1,46 @@
+A-01  ok    output `expected/wrapper.txt`
+A-02  ok    output `expected/wrapper.txt`
+B-01  ok    by reading
+B-02  ok    no-print.rs fails with E0599
+B-03  ok    no-command-from-arguments.rs fails with E0271
+B-04  ok    second-slot.rs fails with E0599
+B-05  ok    two-capabilities.rs fails with E0308
+B-06  ok    by reading
+B-07  ok    by reading
+B-08  ok    compare-exit.rs fails with E0277
+B-09  ok    test `the_number_of_steps_grows_with_the_tree`
+B-10  ok    text-literal.rs fails with is forbidden as the type of a const generic parameter
+B-11  ok    plain-elsewhere.rs fails with E0603
+B-12  ok    case-of-owned-text.rs fails with E0015
+B-13  ok    by reading
+B-14  ok    by reading
+B-15  ok    output `expected/rule-b.txt`
+B-16  ok    output `expected/rule-b.txt`
+T-01  ok    create-dir.rs fails with E0599
+T-02  ok    start-a-program.rs fails with E0599
+T-03  ok    by reading
+T-04  ok    by reading
+T-05  ok    by reading
+T-06  ok    test `a_stated_record_is_valid_only_if_it_names_an_engine_that_did_not_write_it`
+T-07  ok    record-key.rs fails with E0609
+T-08  ok    by reading
+T-09  ok    by reading
+T-10  ok    by reading
+I-01  ok    raw-mode.rs fails with E0599
+I-02  ok    make-an-event.rs fails with E0271
+I-03  ok    test `a_kernel_that_waits_for_a_key_never_has_the_pages_progress`
+I-04  ok    by reading
+I-05  ok    by reading
+I-06  ok    test `after_a_kill_the_terminal_stays_raw`
+I-07  ok    append.rs fails with E0599
+I-08  ok    pool-in-state.rs fails with E0507
+I-09  ok    issuer-into-kernel.rs fails with E0050
+X-01  ok    ask-the-world.rs fails with E0609
+X-02  ok    output `expected/pool.txt`
+X-03  ok    by reading
+X-04  ok    explore-any-kernel.rs fails with E0599
+any product: 2 stops, 2 not in the reviews
+sketch-batch: 16 stops, 11 not in the reviews
+sketch-cargo-tauten: 10 stops, 7 not in the reviews
+sketch-interactive: 9 stops, 7 not in the reviews
+the two examples: 4 stops, 2 not in the reviews
