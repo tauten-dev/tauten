@@ -33,13 +33,16 @@ cargo tauten emit-lean   # Emit idiomatic OCaml-style Lean 4 for pure Rust & con
 cargo tauten extract     # Emit compiler-resolved .facts.json Fact Graphs
 ```
 
+`check` fails, rather than passing, when it has not seen the whole workspace or has
+no configuration ([what it refuses](docs/RULES.md#when-there-is-no-verdict)).
+
 ## Workspace layout
 
 | Crate / Package | Role |
 |---|---|
 | `crates/tauten-analyzer-kernel` | `no_std` decision kernel: effect propagation, budget checking, component/external dependency policy & unified shrink-only ratchet. Lean proves each decision exactly, except that for propagation it proves only that the result has the input's length and keeps every direct effect, not that effects reach every caller ([#300](https://github.com/tauten-dev/tauten/issues/300)) |
 | `crates/tauten-pool-kernel` | Lean-proved `no_std` generational slot/handle kernel (non-wrapping `u64` retirement, disjoint `valid_pair`) |
-| `crates/tauten-facts` | Zero-`rustc_private` serde Fact Graph schema (`.facts.json`, v3) |
+| `crates/tauten-facts` | Zero-`rustc_private` serde Fact Graph schema (`.facts.json`, v4: definitions and references joined by `DefPathHash`) |
 | `crates/tauten-analyzer` | Sovel MIR/HIR analyzer (`TAU-E001..E003`, `TAU-R006`, `TAU-A020`, `TAU-A008`, `TAU-U003..U004`, `TAU-S050..S051`, `TAU-P001..P002`, `TAU-M001..M005`, `TAU-C001..C004`) + `advise` radar |
 | `crates/tauten-driver` | `tauten-driver` (`rustc_driver` MIR extractor + `pure_lean` emitter), compiled Rust `split_lean`, and `cargo-tauten` / `tauten-v2` CLI |
 | `crates/tauten-macros` | Sovel-DSL `#[refined(expr[, serde])]`, static-only `#[requires]`/`#[ensures]`, `#[derive(Marked)]`, `#[derive(Conform)]` |

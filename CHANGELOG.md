@@ -1,5 +1,52 @@
 # Changelog
 
+## Unreleased
+
+Calls and types are followed between workspace crates however they are imported (#298):
+
+- A function or type used through a re-export was not matched with its definition,
+  so its effects, `#[must_finish]`, `#[non_suspendable]` and persisted shape were
+  silently ignored, and so was the dependency on its component. Definitions and
+  references are now joined by rustc's `DefPathHash`. **`check` can report
+  violations that were already there.**
+- New error `TAU-I001`: a reference to a function or type of a workspace crate whose
+  definition is not in the facts. Subcommands that report, lock or ratchet refuse
+  to run on such facts.
+- An effect of an external function is found when a workspace crate re-exports the
+  function or its crate (`store::tokio::fs::write()`).
+- Facts of targets and features outside the current run are ignored. A deleted
+  integration test no longer leaves facts behind that `check` reads.
+- A type counts as a tauten capability only if `tauten` defines it, no longer
+  because its name ends in `ReadDir`, `Subprocess` and so on.
+- Facts format 4. Facts of an older version are refused: delete the tauten target
+  directory (`target/tauten-v2` by default) after upgrading.
+
+`check`, and every other subcommand that reads facts, fails when it has not seen the
+whole workspace, or would run without the policy it was meant to apply (#299).
+**Workflows that passed without checking anything now fail:**
+
+- No configuration file, or one that sets nothing, is an error (exit 2). Pass
+  `--no-config` to use the default policy; it is refused beside an existing file. The file is looked for in the workspace root, whichever member's directory
+  or manifest the command is given; so are the build directory, locks and ratchets.
+- An unknown key is an error, in `tauten.v2.toml` at any depth (exit 2) and in ratchet
+  files (a finding of their rule).
+- A component whose patterns match no module is an error (exit 2).
+- A flag that a subcommand does not use is an error (exit 2), for example
+  `cargo tauten persisted --lock`. So is a flag without the one it needs, such as
+  `effects --record` without `--lock`.
+- Every library and binary of every member must be part of the run, and every
+  compilation must have facts: written by this version, for this checkout, from sources
+  that have not changed since. Facts that belong to no compilation of the run are refused.
+- Every compilation of a member is checked. Before, only one was if Cargo compiled it for
+  the host and the target, or for two targets, and which one depended on timing.
+- The driver fails the compilation when it cannot write facts or Lean files.
+- Facts that are missing, or whose sources changed without becoming newer, are
+  extracted again.
+- Two binaries of one name in different packages are both checked. Before, one of
+  them was dropped.
+- Runs that share a build directory wait for each other.
+- A persisted lock that cannot be read is a finding. Before, it was ignored.
+
 ## 2.11.1 — 2026-12-31
 
 Allow non-direct transitive external packages re-exported through a permitted workspace crate in partitioned `external_deps` checks (Closes #272):

@@ -13,9 +13,12 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use tauten_analyzer_kernel::{RatchetVerdict, ratchet_check};
-use tauten_facts::{AdtFacts, AdtKind, CrateFacts, SerdeDirection, SourceSpan};
+use tauten_facts::{
+    AdtFacts, AdtKind, CrateFacts, DefKey, SerdeDirection, SourceSpan, TypeRef, reported,
+};
 
 use crate::config::{V2Config, match_specificity, normalize_path};
+use crate::identity::Names;
 use crate::{ClaimBasis, Diagnostic, Severity};
 
 /// Lockfile written to `tauten-persisted.lock`.
@@ -75,7 +78,7 @@ pub struct UncoveredBoundary {
 
 /// Shrink-only baseline of unmarked serialization boundary ADTs (`tauten-persisted-ratchet.toml`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct PersistedRatchet {
     pub unmarked_boundaries: BTreeMap<String, u32>,
 }
@@ -149,8 +152,9 @@ fn kind_str(k: AdtKind) -> &'static str {
 
 /// Heuristic detection of unresolved generic type parameter tokens (e.g. `T`,
 /// `Option<T>`, `Vec<K>`) so the lock reports generic fields honestly.
-fn looks_generic(display: &str, adt_paths: &[String]) -> bool {
-    // Primitive / concrete types without adt_paths are known; single uppercase
+fn looks_generic(ty: &TypeRef) -> bool {
+    let display = ty.display.as_str();
+    // Primitive / concrete types without definitions are known; single uppercase
     // identifiers (not known std primitives) indicate type params.
     let primitives = [
         "bool", "char", "str", "()", "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16",
@@ -160,7 +164,7 @@ fn looks_generic(display: &str, adt_paths: &[String]) -> bool {
     if primitives.contains(&trimmed) {
         return false;
     }
-    if adt_paths.is_empty()
+    if ty.defs.is_empty()
         && trimmed
             .chars()
             .next()
@@ -195,58 +199,83 @@ fn looks_generic(display: &str, adt_paths: &[String]) -> bool {
 
 /// Compute the transitive persisted lock for all persisted roots in the workspace.
 pub fn compute_persisted_lock(crates: &[CrateFacts], config: &V2Config) -> PersistedReport {
-    let mut adt_by_path: BTreeMap<String, &AdtFacts> = BTreeMap::new();
-    let mut roots: BTreeSet<String> = config.persisted.types.iter().cloned().collect();
-
-    for c in crates {
-        for adt in &c.adts {
-            adt_by_path.insert(adt.def_path.clone(), adt);
-            if has_persisted_attr(&adt.attrs) {
-                roots.insert(adt.def_path.clone());
-            }
+    let names = Names::of_adts(crates);
+    let adt_by_key: BTreeMap<DefKey, &AdtFacts> = crates
+        .iter()
+        .flat_map(|c| &c.adts)
+        .map(|adt| (adt.def_key, adt))
+        .collect();
+    // Roots by path, which is how the configuration and the lock name them. A
+    // configured name that no workspace type has is recorded as unfollowed.
+    let mut roots: BTreeMap<&str, Option<DefKey>> = BTreeMap::new();
+    for name in &config.persisted.types {
+        roots.insert(name, None);
+    }
+    for adt in reported(crates).iter().flat_map(|c| &c.adts) {
+        if has_persisted_attr(&adt.attrs) || roots.contains_key(adt.def_path.as_str()) {
+            roots.insert(&adt.def_path, Some(adt.def_key));
         }
     }
+    // The same roots in other compilations, where features may change the shape.
+    let variants = &crates[reported(crates).len()..];
+    let is_root = |adt: &&AdtFacts| {
+        has_persisted_attr(&adt.attrs) || config.persisted.types.contains(&adt.def_path)
+    };
+    for adt in variants.iter().flat_map(|c| &c.adts) {
+        if let Some(key @ None) = roots.get_mut(adt.def_path.as_str()) {
+            *key = Some(adt.def_key);
+        }
+    }
+    let in_variants: Vec<(&str, Option<DefKey>)> = variants
+        .iter()
+        .flat_map(|c| &c.adts)
+        .filter(is_root)
+        .map(|adt| (adt.def_path.as_str(), Some(adt.def_key)))
+        .collect();
 
-    let mut shapes = BTreeMap::new();
+    let mut shapes: BTreeMap<String, PersistedShapeLock> = BTreeMap::new();
     let mut total_covered = 0usize;
     let mut total_unfollowed = 0usize;
+    let mut covered_keys: BTreeSet<DefKey> = BTreeSet::new();
 
-    for root in &roots {
+    for (root, root_key) in roots.iter().map(|(r, k)| (*r, *k)).chain(in_variants) {
         let mut covered: BTreeMap<String, CanonicalAdtShape> = BTreeMap::new();
         let mut unfollowed_external: BTreeSet<String> = BTreeSet::new();
         let mut unfollowed_generics: BTreeSet<String> = BTreeSet::new();
-        let mut queue: Vec<String> = vec![root.clone()];
-        let mut seen: BTreeSet<String> = BTreeSet::new();
+        let mut queue: Vec<DefKey> = root_key.into_iter().collect();
+        let mut seen: BTreeSet<DefKey> = BTreeSet::new();
+        if root_key.is_none() {
+            unfollowed_external.insert(root.to_owned());
+        }
 
         while let Some(cur) = queue.pop() {
-            if !seen.insert(cur.clone()) {
+            if !seen.insert(cur) {
                 continue;
             }
-            let Some(adt) = adt_by_path.get(&cur) else {
-                unfollowed_external.insert(cur);
-                continue;
-            };
+            let adt = adt_by_key[&cur];
             let mut variants = Vec::with_capacity(adt.variants.len());
             for v in &adt.variants {
                 let mut fields = Vec::with_capacity(v.fields.len());
                 for f in &v.fields {
-                    if looks_generic(&f.ty.display, &f.ty.adt_paths) {
+                    if looks_generic(&f.ty) {
                         unfollowed_generics
                             .insert(format!("{}::{}: {}", adt.def_path, f.name, f.ty.display));
                     }
-                    for dep in &f.ty.adt_paths {
-                        if adt_by_path.contains_key(dep) {
-                            if !seen.contains(dep) {
-                                queue.push(dep.clone());
-                            }
+                    let mut adt_paths = Vec::with_capacity(f.ty.defs.len());
+                    for dep in &f.ty.defs {
+                        adt_paths.push(names.of(dep).to_owned());
+                        if adt_by_key.contains_key(&dep.key) {
+                            queue.push(dep.key);
                         } else {
-                            unfollowed_external.insert(dep.clone());
+                            unfollowed_external.insert(dep.path.clone());
                         }
                     }
+                    adt_paths.sort();
+                    adt_paths.dedup();
                     fields.push(CanonicalField {
                         name: f.name.clone(),
                         ty: f.ty.display.clone(),
-                        adt_paths: f.ty.adt_paths.clone(),
+                        adt_paths,
                     });
                 }
                 variants.push(CanonicalVariant {
@@ -265,16 +294,26 @@ pub fn compute_persisted_lock(crates: &[CrateFacts], config: &V2Config) -> Persi
 
         let unfollowed_external_vec: Vec<String> = unfollowed_external.into_iter().collect();
         let unfollowed_generics_vec: Vec<String> = unfollowed_generics.into_iter().collect();
-        total_covered += covered.len();
-        total_unfollowed += unfollowed_external_vec.len();
-
         let canonical_bytes =
             serde_json::to_vec(&(&covered, &unfollowed_external_vec, &unfollowed_generics_vec))
                 .unwrap_or_default();
         let sha256 = sha256_hex(&canonical_bytes);
 
+        covered_keys.extend(&seen);
+        let name = match shapes.get(root) {
+            None => root.to_owned(),
+            Some(shape) if shape.sha256 == sha256 => continue,
+            // Named by content: there is nothing else that tells two compilations
+            // apart on every machine.
+            Some(_) => format!("{root} [compiled differently: {}]", &sha256[..12]),
+        };
+        if shapes.contains_key(&name) {
+            continue;
+        }
+        total_covered += covered.len();
+        total_unfollowed += unfollowed_external_vec.len();
         shapes.insert(
-            root.clone(),
+            name,
             PersistedShapeLock {
                 sha256,
                 covered_adts: covered,
@@ -286,20 +325,12 @@ pub fn compute_persisted_lock(crates: &[CrateFacts], config: &V2Config) -> Persi
 
     let root_count = shapes.len();
 
-    // Collect all local ADTs already transitively covered by any persisted root.
-    let mut covered_all: BTreeSet<String> = BTreeSet::new();
-    for shape in shapes.values() {
-        for adt in shape.covered_adts.keys() {
-            covered_all.insert(adt.clone());
-        }
-    }
-
     // Collect local production ADTs that cross a MIR serialization boundary (`#244`).
-    let mut local_prod_adts: BTreeSet<String> = BTreeSet::new();
+    let mut local_prod_adts: BTreeSet<DefKey> = BTreeSet::new();
     for c in crates {
         for adt in &c.adts {
             if !adt.is_test && !adt.is_macro_generated {
-                local_prod_adts.insert(adt.def_path.clone());
+                local_prod_adts.insert(adt.def_key);
             }
         }
     }
@@ -314,17 +345,15 @@ pub fn compute_persisted_lock(crates: &[CrateFacts], config: &V2Config) -> Persi
                 continue;
             }
             for boundary in &item.serde_boundaries {
-                for adt_path in &boundary.adt_paths {
-                    if !local_prod_adts.contains(adt_path) {
+                for def in &boundary.defs {
+                    if !local_prod_adts.contains(&def.key) || covered_keys.contains(&def.key) {
                         continue;
                     }
-                    if covered_all.contains(adt_path) {
-                        continue;
-                    }
+                    let adt_path = names.of(def);
                     if is_exempt_persisted_type(adt_path, &config.persisted.exempt_types) {
                         continue;
                     }
-                    let entry = uncovered_map.entry(adt_path.clone()).or_insert_with(|| {
+                    let entry = uncovered_map.entry(adt_path.to_owned()).or_insert_with(|| {
                         (
                             BTreeSet::new(),
                             item.def_path.clone(),
@@ -384,14 +413,15 @@ pub fn analyze_persisted(
         && let Some(root_dir) = repo_root
     {
         let lock_path = root_dir.join(&config.persisted.lock_file);
-        match fs::read_to_string(&lock_path) {
-            Ok(text) => match serde_json::from_str::<PersistedLock>(&text) {
-                Ok(existing) => {
-                    for (root, current) in &report.lock.shapes {
-                        let span = span_by_adt.get(root.as_str()).cloned().unwrap_or_default();
-                        match existing.shapes.get(root) {
-                            None => {
-                                diagnostics.push(Diagnostic {
+        let lock = fs::read_to_string(&lock_path)
+            .and_then(|text| Ok(serde_json::from_str::<PersistedLock>(&text)?));
+        match lock {
+            Ok(existing) => {
+                for (root, current) in &report.lock.shapes {
+                    let span = span_by_adt.get(root.as_str()).cloned().unwrap_or_default();
+                    match existing.shapes.get(root) {
+                        None => {
+                            diagnostics.push(Diagnostic {
                                     rule: "TAU-P001".into(),
                                     severity: Severity::Error,
                                     claim_basis: ClaimBasis::CompilerMir,
@@ -410,11 +440,11 @@ pub fn analyze_persisted(
                                             .into(),
                                     ),
                                 });
-                            }
-                            Some(prev) if prev.sha256 != current.sha256 => {
-                                let changed =
-                                    diff_covered_adts(&prev.covered_adts, &current.covered_adts);
-                                diagnostics.push(Diagnostic {
+                        }
+                        Some(prev) if prev.sha256 != current.sha256 => {
+                            let changed =
+                                diff_covered_adts(&prev.covered_adts, &current.covered_adts);
+                            diagnostics.push(Diagnostic {
                                     rule: "TAU-P001".into(),
                                     severity: Severity::Error,
                                     claim_basis: ClaimBasis::CompilerMir,
@@ -437,27 +467,11 @@ pub fn analyze_persisted(
                                             .into(),
                                     ),
                                 });
-                            }
-                            Some(_) => {}
                         }
+                        Some(_) => {}
                     }
                 }
-                Err(e) => {
-                    diagnostics.push(Diagnostic {
-                        rule: "TAU-P001".into(),
-                        severity: Severity::Error,
-                        claim_basis: ClaimBasis::CompilerMir,
-                        item: config.persisted.lock_file.clone(),
-                        span: Default::default(),
-                        message: format!(
-                            "invalid persisted lockfile `{}`: {e}",
-                            lock_path.display()
-                        ),
-                        detail: Some("regenerate with `tauten-v2 persisted --record`".into()),
-                        help: None,
-                    });
-                }
-            },
+            }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
                 for root in report.lock.shapes.keys() {
                     diagnostics.push(Diagnostic {
@@ -480,7 +494,18 @@ pub fn analyze_persisted(
                     });
                 }
             }
-            Err(_) => {}
+            Err(e) => {
+                diagnostics.push(Diagnostic {
+                    rule: "TAU-P001".into(),
+                    severity: Severity::Error,
+                    claim_basis: ClaimBasis::CompilerMir,
+                    item: config.persisted.lock_file.clone(),
+                    span: Default::default(),
+                    message: format!("invalid persisted lockfile `{}`: {e}", lock_path.display()),
+                    detail: Some("regenerate with `tauten-v2 persisted --record`".into()),
+                    help: None,
+                });
+            }
         }
     }
 

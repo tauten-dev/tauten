@@ -22,12 +22,13 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use tauten_facts::{
-    AdtFacts, AdtKind, CrateFacts, ItemFacts, ItemKind, SerdeDirection, SourceSpan,
-    transitive_adt_graph,
+    AdtFacts, AdtKind, CallEdge, CrateFacts, DefKey, DefRef, ItemFacts, ItemKind, SerdeDirection,
+    SourceSpan, reported, transitive_adt_graph,
 };
 
 use crate::config::{StructureRatchet, V2Config};
 use crate::effects::split_trait_impl_callee;
+use crate::identity::Names;
 use crate::modules::ModuleRatchet;
 use crate::persisted::PersistedRatchet;
 use crate::startup::StartupRatchet;
@@ -272,7 +273,7 @@ fn is_non_pure_lean_callee(callee: &str) -> bool {
 
 fn signature_has_interior_mutability(
     item: &ItemFacts,
-    adt_closure: &BTreeMap<String, BTreeSet<String>>,
+    adt_closure: &BTreeMap<DefKey, BTreeSet<&DefRef>>,
 ) -> bool {
     let all_tys = item
         .signature
@@ -283,12 +284,10 @@ fn signature_has_interior_mutability(
         if ty.is_raw_ptr {
             return true;
         }
-        for p in &ty.adt_paths {
-            if is_interior_mut_or_sync_path(p) {
-                return true;
-            }
-            if let Some(reach) = adt_closure.get(p)
-                && reach.iter().any(|r| is_interior_mut_or_sync_path(r))
+        for d in &ty.defs {
+            let mut reach = adt_closure.get(&d.key).into_iter().flatten();
+            if is_interior_mut_or_sync_path(&d.path)
+                || reach.any(|r| is_interior_mut_or_sync_path(&r.path))
             {
                 return true;
             }
@@ -351,7 +350,7 @@ pub fn analyze_advise(
     let mut marked_adts: BTreeSet<&str> = BTreeSet::new();
     let mut inherent_methods: BTreeMap<&str, Vec<&ItemFacts>> = BTreeMap::new();
 
-    for c in crates {
+    for c in reported(crates) {
         for adt in &c.adts {
             if adt.is_test || adt.is_macro_generated {
                 continue;
@@ -660,6 +659,7 @@ pub fn analyze_advise(
     // Phase 3 — Domain Primitives & Lean Proofs (high-precision MIR co-signals)
     // =========================================================================
     // Collect deserialized and persisted ADTs for `ADV-REFINED`.
+    let names = Names::of_adts(crates);
     let mut deser_adts: BTreeSet<&str> = BTreeSet::new();
     for c in crates {
         for item in &c.items {
@@ -668,9 +668,7 @@ pub fn analyze_advise(
             }
             for b in &item.serde_boundaries {
                 if b.direction == SerdeDirection::Deserialize {
-                    for p in &b.adt_paths {
-                        deser_adts.insert(p.as_str());
-                    }
+                    deser_adts.extend(b.defs.iter().map(|d| names.of(d)));
                 }
             }
         }
@@ -785,8 +783,8 @@ pub fn analyze_advise(
             let all_fields: Vec<_> = adt.variants.iter().flat_map(|v| v.fields.iter()).collect();
             let has_vec_option = all_fields.iter().any(|f| {
                 f.ty.display.contains("Vec<Option<")
-                    || (f.ty.adt_paths.iter().any(|p| p.ends_with("::Vec"))
-                        && f.ty.adt_paths.iter().any(|p| p.ends_with("::Option")))
+                    || (f.ty.defs.iter().any(|d| d.path.ends_with("::Vec"))
+                        && f.ty.defs.iter().any(|d| d.path.ends_with("::Option")))
             });
             if has_vec_option {
                 let has_slot_ops = methods.iter().any(|m| {
@@ -821,8 +819,8 @@ pub fn analyze_advise(
     // and functions using interior mutability, locks, atomics, channels, or
     // `std::thread::*` directly or transitively.
     let adt_closure = transitive_adt_graph(crates);
-    let mut direct_non_pure_lean: BTreeSet<&str> = BTreeSet::new();
-    let mut reverse_calls: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut direct_non_pure_lean: BTreeSet<DefKey> = BTreeSet::new();
+    let mut reverse_calls: BTreeMap<DefKey, Vec<DefKey>> = BTreeMap::new();
     for c in crates {
         for item in &c.items {
             if item.is_test {
@@ -832,22 +830,20 @@ pub fn analyze_advise(
                 || item
                     .calls
                     .iter()
-                    .any(|call| is_non_pure_lean_callee(&call.callee))
+                    .flat_map(CallEdge::catalog_paths)
+                    .any(is_non_pure_lean_callee)
             {
-                direct_non_pure_lean.insert(item.def_path.as_str());
+                direct_non_pure_lean.insert(item.def_key);
             }
-            for call in &item.calls {
-                reverse_calls
-                    .entry(call.callee.as_str())
-                    .or_default()
-                    .push(item.def_path.as_str());
+            for callee in item.calls.iter().filter_map(|call| call.callee_key) {
+                reverse_calls.entry(callee).or_default().push(item.def_key);
             }
         }
     }
-    let mut transitive_non_pure_lean: BTreeSet<&str> = direct_non_pure_lean.clone();
-    let mut queue: VecDeque<&str> = direct_non_pure_lean.into_iter().collect();
+    let mut transitive_non_pure_lean: BTreeSet<DefKey> = direct_non_pure_lean.clone();
+    let mut queue: VecDeque<DefKey> = direct_non_pure_lean.into_iter().collect();
     while let Some(callee) = queue.pop_front() {
-        if let Some(callers) = reverse_calls.get(callee) {
+        if let Some(callers) = reverse_calls.get(&callee) {
             for &caller in callers {
                 if transitive_non_pure_lean.insert(caller) {
                     queue.push_back(caller);
@@ -856,7 +852,7 @@ pub fn analyze_advise(
         }
     }
 
-    for c in crates {
+    for c in reported(crates) {
         if crate_already_extracted_in_proofs(repo_root, &c.crate_name) {
             continue;
         }
@@ -896,7 +892,7 @@ pub fn analyze_advise(
             if eff != 0
                 || has_mut
                 || item.is_unsafe_fn
-                || transitive_non_pure_lean.contains(item.def_path.as_str())
+                || transitive_non_pure_lean.contains(&item.def_key)
             {
                 continue;
             }

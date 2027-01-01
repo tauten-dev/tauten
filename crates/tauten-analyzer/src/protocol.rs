@@ -8,10 +8,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
-use tauten_facts::{CrateFacts, ItemFacts, UnsafeKind, transitive_adt_graph};
+use tauten_facts::{CrateFacts, DefKey, DefRef, ItemFacts, UnsafeKind, transitive_adt_graph};
 
 use crate::config::V2Config;
 use crate::effects::{EFF_FFI, EFF_UNSAFE, EffectsReport};
+use crate::identity::Names;
 use crate::{ClaimBasis, Diagnostic, Severity};
 
 /// Built-in async/thread handle types whose silent drop detaches work (`A20`).
@@ -96,14 +97,16 @@ fn is_join_handle(adt_path: &str) -> bool {
 }
 
 fn matches_non_suspendable(
-    adt_paths: &[String],
-    custom_non_suspendable: &BTreeSet<String>,
-    adt_closure: &BTreeMap<String, BTreeSet<String>>,
+    defs: &[DefRef],
+    custom_non_suspendable: impl Fn(&DefRef) -> bool,
+    adt_closure: &BTreeMap<DefKey, BTreeSet<&DefRef>>,
+    names: &Names<'_>,
 ) -> Option<String> {
-    let check_one = |p: &str| -> bool {
-        if custom_non_suspendable.contains(p) {
+    let check_one = |d: &DefRef| -> bool {
+        if custom_non_suspendable(d) {
             return true;
         }
+        let p = d.path.as_str();
         BUILTIN_NON_SUSPENDABLE
             .iter()
             .any(|b| p == *b || p.ends_with(&format!("::{}", b.rsplit("::").next().unwrap_or(b))))
@@ -113,15 +116,13 @@ fn matches_non_suspendable(
                 || p.starts_with("core::cell::Ref"))
     };
 
-    for p in adt_paths {
-        if check_one(p) {
-            return Some(p.clone());
+    for d in defs {
+        if check_one(d) {
+            return Some(names.of(d).to_owned());
         }
-        if let Some(reach) = adt_closure.get(p) {
-            for r in reach {
-                if check_one(r) {
-                    return Some(format!("{p} (contains {r})"));
-                }
+        for r in adt_closure.get(&d.key).into_iter().flatten() {
+            if check_one(r) {
+                return Some(format!("{} (contains {})", names.of(d), names.of(r)));
             }
         }
     }
@@ -149,26 +150,34 @@ pub fn analyze_protocol(
 ) -> (AuditReport, Vec<Diagnostic>) {
     let adt_closure = transitive_adt_graph(crates);
 
-    let mut must_finish_types: BTreeSet<String> =
-        config.protocol.must_finish.iter().cloned().collect();
-    let mut non_suspendable_types: BTreeSet<String> =
-        config.protocol.non_suspendable.iter().cloned().collect();
+    let names = Names::of_adts(crates);
+    let mut must_finish_types: BTreeSet<DefKey> = BTreeSet::new();
+    let mut non_suspendable_types: BTreeSet<DefKey> = BTreeSet::new();
 
     for c in crates {
         for adt in &c.adts {
             if has_attr(&adt.attrs, "must_finish") {
-                must_finish_types.insert(adt.def_path.clone());
+                must_finish_types.insert(adt.def_key);
             }
             if has_attr(&adt.attrs, "non_suspendable") {
-                non_suspendable_types.insert(adt.def_path.clone());
+                non_suspendable_types.insert(adt.def_key);
             }
         }
     }
+
+    let is_must_finish = |d: &DefRef| {
+        must_finish_types.contains(&d.key) || names.listed(&config.protocol.must_finish, d)
+    };
+    let is_non_suspendable = |d: &DefRef| {
+        non_suspendable_types.contains(&d.key) || names.listed(&config.protocol.non_suspendable, d)
+    };
 
     let mut diagnostics = Vec::new();
     let mut audit = AuditReport::default();
 
     for c in crates {
+        // The audit counts code, not compilations.
+        let counted = !c.is_variant;
         let crate_sum = audit
             .unsafe_by_crate
             .entry(c.crate_name.clone())
@@ -186,18 +195,18 @@ pub fn analyze_protocol(
                 .copied()
                 .unwrap_or(0);
             let prop_mask = effects.item_masks.get(&item.def_path).copied().unwrap_or(0);
-            if (direct_mask & EFF_UNSAFE) != 0 {
+            if counted && (direct_mask & EFF_UNSAFE) != 0 {
                 audit.direct_unsafe_items += 1;
                 crate_sum.direct_items += 1;
             }
-            if (prop_mask & EFF_UNSAFE) != 0 {
+            if counted && (prop_mask & EFF_UNSAFE) != 0 {
                 audit.transitive_unsafe_items += 1;
                 crate_sum.transitive_items += 1;
             }
-            if (prop_mask & EFF_FFI) != 0 {
+            if counted && (prop_mask & EFF_FFI) != 0 {
                 crate_sum.ffi_items += 1;
             }
-            for site in &item.unsafe_sites {
+            for site in item.unsafe_sites.iter().filter(|_| counted) {
                 audit.total_unsafe_sites += 1;
                 crate_sum.unsafe_sites += 1;
                 *audit
@@ -208,13 +217,15 @@ pub fn analyze_protocol(
 
             // 2. TAU-U003: exported `extern "C"` unwind check (A40).
             if item.is_exported_extern {
-                audit.exported_extern_fns.push(ExternFnAudit {
-                    def_path: item.def_path.clone(),
-                    abi: item.abi.clone(),
-                    may_unwind: item.may_unwind,
-                    file: item.span.file.clone(),
-                    line: item.span.line,
-                });
+                if counted {
+                    audit.exported_extern_fns.push(ExternFnAudit {
+                        def_path: item.def_path.clone(),
+                        abi: item.abi.clone(),
+                        may_unwind: item.may_unwind,
+                        file: item.span.file.clone(),
+                        line: item.span.line,
+                    });
+                }
                 let non_unwinding_abi = item.abi != "Rust" && !item.abi.ends_with("-unwind");
                 if config.protocol.deny_extern_c_unwind && non_unwinding_abi && item.may_unwind {
                     diagnostics.push(Diagnostic {
@@ -246,12 +257,8 @@ pub fn analyze_protocol(
                         continue;
                     }
                     // TAU-R006: must_finish dropped on normal or `?` exit path.
-                    if let Some(mf) = drop_site
-                        .ty
-                        .adt_paths
-                        .iter()
-                        .find(|p| must_finish_types.contains(*p))
-                    {
+                    if let Some(mf) = drop_site.ty.defs.iter().find(|d| is_must_finish(d)) {
+                        let mf = names.of(mf);
                         let local = drop_site
                             .local_name
                             .as_deref()
@@ -279,7 +286,12 @@ pub fn analyze_protocol(
 
                     // TAU-A020: JoinHandle dropped silently.
                     if config.protocol.deny_join_handle_drop
-                        && let Some(jh) = drop_site.ty.adt_paths.iter().find(|p| is_join_handle(p))
+                        && let Some(jh) = drop_site
+                            .ty
+                            .defs
+                            .iter()
+                            .map(|d| &d.path)
+                            .find(|p| is_join_handle(p))
                     {
                         let local = drop_site
                             .local_name
@@ -310,11 +322,9 @@ pub fn analyze_protocol(
 
             // 4. TAU-A008: #[non_suspendable] / lock guard held across `.await` (A08).
             for live in &item.await_live_types {
-                if let Some(matched) = matches_non_suspendable(
-                    &live.ty.adt_paths,
-                    &non_suspendable_types,
-                    &adt_closure,
-                ) {
+                if let Some(matched) =
+                    matches_non_suspendable(&live.ty.defs, is_non_suspendable, &adt_closure, &names)
+                {
                     diagnostics.push(Diagnostic {
                         rule: "TAU-A008".into(),
                         severity: Severity::Error,

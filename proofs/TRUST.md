@@ -52,12 +52,15 @@ whose trusted computing base is:
 1. **`tauten-driver` (`rustc_driver` MIR/`TyCtxt` extractor)**: assumed to
    accurately extract call edges, closure/coroutine captures, `dyn Trait`
    coercions, `unsafe` sites, `Drop` sites, and coroutine `.await`-live types
-   from rustc's typed MIR.
+   from rustc's typed MIR. Calls and types are joined to their definitions by
+   rustc's `DefPathHash`, assumed free of collisions; a reference into the
+   workspace that does not resolve is an error (`TAU-I001`).
+   What it does not see is listed [below](#what-the-analyzer-does-not-see).
 2. **Effect catalog and configuration mapping (`tauten-analyzer`)**: assumed to
    map stdlib/capability canonical `DefPath`s and `[components.*]` patterns to
-   the integer indices and bitmasks passed to `tauten-analyzer-kernel`. This
-   includes matching the two ends of each call edge by name, which decides which
-   edges the kernel sees: an edge that does not match is missing from the graph
+   the integer indices and bitmasks passed to `tauten-analyzer-kernel`. The
+   catalog and the patterns match paths as text; the two ends of a call edge are
+   matched by identity
    ([#298](https://github.com/tauten-dev/tauten/issues/298)).
 3. **External crates & FFI**: calls into unanalyzed external code whose effects
    are not in the catalog count as having no effect. `cargo tauten effects` and
@@ -71,6 +74,60 @@ whose trusted computing base is:
    ordinary Rust turns kernel results into diagnostics, and `cargo tauten check`
    exits on the number of error diagnostics. The proved `budget_clean` value is
    printed; it does not decide the exit code.
+
+6. **Coverage (`tauten-analyzer::coverage`, `tauten-facts::load_run`)**: ordinary
+   Rust decides that the facts describe the whole workspace, and refuses to give a
+   verdict otherwise ([list](../docs/RULES.md#when-there-is-no-verdict),
+   [#299](https://github.com/tauten-dev/tauten/issues/299)). It trusts
+   `cargo metadata` for the members and their targets, and Cargo's messages for the
+   compilations. It detects changes, by length and a 64-bit FNV-1a hash, in the files
+   that the compiler read for a crate itself. This finds accidents and not forgery: whoever
+   can write to the facts directory can write a passing verdict. For everything else it
+   trusts Cargo's decision what to compile again.
+
+### What is outside the run
+
+`check` passes without having looked at:
+
+- build scripts (`build.rs`), which the driver does not analyse;
+- tests, examples and benchmarks, unless `--all-targets` is given;
+- targets whose `required-features` are off, which a note on stderr names;
+- code compiled out by `cfg`: other features, other platforms;
+- with `--no-extract`, changes that are not in a source file of a member: features or
+  dependencies in `Cargo.toml`, build scripts and what they read, environment
+  variables, the toolchain.
+
+Without `--no-extract` too, `check` uses an old result when one of these changes and its
+file is not newer than the last build, because Cargo compares times:
+
+- a build script, or a file that a build script reads;
+- a path dependency outside the workspace, for example a macro that it exports.
+
+This happens when a build directory outlives a checkout, as with a cache in CI. The module
+`known_gaps` in `crates/tauten-driver/tests/check_fails_closed.rs` has a test for each.
+
+### What the analyzer does not see
+
+Each of these can make `cargo tauten check` pass although the effect happens. A
+test in `crates/tauten-driver/tests/cross_crate_identity.rs` pins each one, and
+fails when it is closed. In the examples a pure component calls into a crate
+`store` that writes files.
+
+Pinned by `gap_effects_reached_without_a_direct_call_are_not_followed`:
+
+| Not followed | Example |
+|---|---|
+| A function passed by name | `v.iter().for_each(store::write_one)` (the closure `\|x\| store::write_one(x)` is followed) |
+| A function pointer | `(store::HOOK)(&1)`, where `HOOK: fn(&u32) = write_one` |
+| A method chosen by a type argument | `store::Service(store::DiskRepo).run()`, where `run` calls `self.0.save()` |
+| A method behind a trait object | `let r: Box<dyn Repo> = Box::new(store::DiskRepo); r.save()` (followed only for closures and for types that hold a capability) |
+| `Drop` implementations | `let _guard = store::Guard;` |
+| Initialisers of `LazyLock` and the like | `*store::LAZY` |
+| A method that the standard library calls | `store::Rows.count()`, which calls `Rows::next` (a `for` loop is followed) |
+
+Pinned by `gap_a_library_and_a_binary_of_one_name_share_a_lock_entry`: the effects
+lock is keyed by crate name, so a library and a binary that are both called `app`
+share an entry. An effect new to one is hidden if the other already has it.
 
 ### `emit-lean` is a second translator, outside these proofs
 
