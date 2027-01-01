@@ -10,7 +10,7 @@
       "id": "workspace",
       "argv": ["docker", "compose", "-f", "compose.yaml", "-f", "docker/ci.yaml", "run", "--rm", "gate",
                "cargo", "+nightly-2026-09-17", "run", "-p", "xtask", "--", "gate"],
-      "timeout_seconds": 2700,
+      "timeout_seconds": 1800,
       "inputs": [],
       "outputs": []
     },
@@ -18,14 +18,14 @@
       "id": "proofs",
       "argv": ["docker", "compose", "-f", "compose.yaml", "-f", "docker/ci.yaml", "run", "--rm", "proofs",
                "bash", "proofs/gate.sh"],
-      "timeout_seconds": 5400,
+      "timeout_seconds": 1800,
       "inputs": [],
       "outputs": []
     },
     {
       "id": "referee",
       "argv": ["bash", "tools/alloy-referee/gate.sh"],
-      "timeout_seconds": 1800,
+      "timeout_seconds": 900,
       "inputs": [],
       "outputs": []
     },
@@ -33,7 +33,7 @@
       "id": "package",
       "argv": ["docker", "compose", "-f", "compose.yaml", "-f", "docker/ci.yaml", "run", "--rm", "dev",
                "cargo", "+nightly-2026-09-17", "run", "-p", "xtask", "--", "package"],
-      "timeout_seconds": 3600,
+      "timeout_seconds": 1800,
       "inputs": [],
       "outputs": [
         "dist/tauten-v2.11.1-x86_64-unknown-linux-gnu.tar.gz",

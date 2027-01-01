@@ -153,12 +153,15 @@ fn check_no_python_scripts(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Returns the release binaries that are not built, which were therefore not measured.
-fn check_binary_size(root: &Path) -> Result<Vec<&'static str>, String> {
-    let target = env::var("CARGO_TARGET_DIR")
+fn release_dir(root: &Path) -> PathBuf {
+    env::var("CARGO_TARGET_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| root.join("target"));
-    let release = target.join("release");
+        .unwrap_or_else(|_| root.join("target"))
+        .join("release")
+}
+
+/// Returns the release binaries that are not built, which were therefore not measured.
+fn check_binary_size(release: &Path) -> Result<Vec<&'static str>, String> {
     let mut missing = Vec::new();
     for bin in ["cargo-tauten", "tauten-driver"] {
         let p = release.join(bin);
@@ -176,8 +179,8 @@ fn check_binary_size(root: &Path) -> Result<Vec<&'static str>, String> {
     Ok(missing)
 }
 
-fn require_binary_size(root: &Path) -> Result<(), String> {
-    match check_binary_size(root)?.as_slice() {
+fn require_binary_size(release: &Path) -> Result<(), String> {
+    match check_binary_size(release)?.as_slice() {
         [] => Ok(()),
         missing => Err(format!("no release build of {missing:?} to measure")),
     }
@@ -193,12 +196,9 @@ fn package_tarball(root: &Path, tag: &str) -> Result<PathBuf, String> {
     if !status.success() {
         return Err("cargo build --release -p tauten-driver --bins failed".into());
     }
-    require_binary_size(root)?;
+    let release = release_dir(root);
+    require_binary_size(&release)?;
 
-    let target = env::var("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| root.join("target"));
-    let release = target.join("release");
     let dist = root.join("dist");
     let pkg = dist.join("pkg");
     let _ = fs::remove_dir_all(&pkg);
@@ -363,7 +363,7 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        "binary-size" => match require_binary_size(&root) {
+        "binary-size" => match require_binary_size(&release_dir(&root)) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("xtask binary-size: FAIL: {e}");
@@ -421,7 +421,7 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             }
-            match check_binary_size(&root) {
+            match check_binary_size(&release_dir(&root)) {
                 Ok(missing) if missing.is_empty() => {}
                 Ok(missing) => {
                     println!(
@@ -442,5 +442,25 @@ fn main() -> ExitCode {
             );
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_release_binary_that_is_absent_or_too_large_is_refused() {
+        let dir = env::temp_dir().join(format!("xtask-binary-size-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("cargo-tauten"), b"small").unwrap();
+        assert_eq!(check_binary_size(&dir), Ok(vec!["tauten-driver"]));
+        assert!(require_binary_size(&dir).is_err());
+
+        let driver = fs::File::create(dir.join("tauten-driver")).unwrap();
+        assert_eq!(require_binary_size(&dir), Ok(()));
+        driver.set_len(15 * 1024 * 1024 + 1).unwrap();
+        assert!(require_binary_size(&dir).unwrap_err().contains("budget"));
+        fs::remove_dir_all(&dir).unwrap();
     }
 }
