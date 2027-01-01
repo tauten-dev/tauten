@@ -7,11 +7,11 @@ use rustc_hir as hir;
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE, LocalDefId};
 use rustc_hir::intravisit as hir_visit;
-use rustc_middle::mir::visit::Visitor;
+use rustc_middle::mir::visit::{PlaceContext, Visitor};
 use rustc_middle::mir::{
-    AggregateKind, AssertKind, BasicBlock, Body, CastKind, Const, ConstOperand, Local, Location,
-    Operand, Place, ProjectionElem, Rvalue, Statement, StatementKind, Terminator, TerminatorKind,
-    UnwindAction, VarDebugInfoContents,
+    AggregateKind, AssertKind, BasicBlock, Body, CastKind, Const, ConstOperand, Local, LocalKind,
+    Location, Operand, Place, ProjectionElem, Rvalue, Statement, StatementKind, Terminator,
+    TerminatorKind, UnwindAction, VarDebugInfoContents,
 };
 use rustc_middle::ty::adjustment::PointerCoercion;
 use rustc_middle::ty::{self, Ty, TyCtxt, TyKind};
@@ -134,7 +134,8 @@ pub fn extract_crate<'tcx>(
             continue;
         }
         // Prefer post-borrowck, post-drop-elaboration, pre-inlining MIR when not yet stolen;
-        // otherwise fall back to `optimized_mir` (which is never stolen).
+        // otherwise fall back to `optimized_mir` (which is never stolen). That is always so
+        // for async bodies. The driver sets the level of optimization (`main.rs`).
         let stolen_mir = tcx.mir_drops_elaborated_and_const_checked(local_def_id);
         let borrowed_guard;
         let body: &Body<'tcx> = if !stolen_mir.is_stolen() {
@@ -795,6 +796,32 @@ fn build_local_names<'tcx>(body: &Body<'tcx>) -> BTreeMap<Local, String> {
     map
 }
 
+/// Everything in a body that can write `local`: assignments, results of calls, and
+/// mutable borrows.
+struct Writes<'tcx> {
+    local: Local,
+    count: usize,
+    /// The constant, if one is assigned.
+    constant: Option<Const<'tcx>>,
+}
+
+impl<'tcx> Visitor<'tcx> for Writes<'tcx> {
+    fn visit_local(&mut self, local: Local, context: PlaceContext, _: Location) {
+        if local == self.local && context.is_mutating_use() {
+            self.count += 1;
+        }
+    }
+
+    fn visit_assign(&mut self, place: &Place<'tcx>, rvalue: &Rvalue<'tcx>, location: Location) {
+        if place.as_local() == Some(self.local)
+            && let Rvalue::Use(Operand::Constant(c), _) = rvalue
+        {
+            self.constant = Some(c.const_);
+        }
+        self.super_assign(place, rvalue, location);
+    }
+}
+
 struct BodyCollector<'a, 'tcx> {
     tcx: TyCtxt<'tcx>,
     body: &'a Body<'tcx>,
@@ -831,22 +858,18 @@ impl<'a, 'tcx> BodyCollector<'a, 'tcx> {
         if let Operand::Constant(c) = operand {
             return c.const_.try_eval_target_usize(self.tcx, self.typing_env);
         }
-        let local = operand.place()?.as_local()?;
-        let mut assigned = self
-            .body
-            .basic_blocks
-            .iter()
-            .flat_map(|block| &block.statements)
-            .filter_map(|statement| match &statement.kind {
-                StatementKind::Assign(assign) if assign.0.local == local => Some(&assign.1),
-                _ => None,
-            });
-        match (assigned.next()?, assigned.next()) {
-            (Rvalue::Use(Operand::Constant(c), _), None) => {
-                c.const_.try_eval_target_usize(self.tcx, self.typing_env)
-            }
-            _ => None,
+        let mut writes = Writes {
+            local: operand.place()?.as_local()?,
+            count: 0,
+            constant: None,
+        };
+        writes.visit_body(self.body);
+        // The caller writes an argument.
+        if writes.count != 1 || self.body.local_kind(writes.local) == LocalKind::Arg {
+            return None;
         }
+        let constant = writes.constant?;
+        constant.try_eval_target_usize(self.tcx, self.typing_env)
     }
 
     fn check_place_unsafe(&mut self, place: &Place<'tcx>, span: Span) {

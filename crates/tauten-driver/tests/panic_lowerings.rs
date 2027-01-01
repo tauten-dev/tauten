@@ -22,12 +22,39 @@ impl Drop for Fixture {
 impl Fixture {
     fn run(&self, args: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_tauten-v2"))
-            .args(args)
+            .arg(args[0])
             .arg("--manifest-path")
             .arg(self.0.join("Cargo.toml"))
+            .args(&args[1..])
             .env("TAUTEN_DRIVER_BIN", env!("CARGO_BIN_EXE_tauten-driver"))
             .output()
             .expect("spawn tauten-v2")
+    }
+
+    /// Run `check` with `args`: `(item without "app::", message)` of every finding,
+    /// sorted.
+    fn check(&self, args: &[&str]) -> Vec<(String, String)> {
+        let out = self.run(&[&["check", "--json"], args].concat());
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let report: Value = serde_json::from_str(&stdout).unwrap_or_else(|e| {
+            panic!("{e}\n{stdout}\n{}", String::from_utf8_lossy(&out.stderr));
+        });
+        let mut found: Vec<_> = report["diagnostics"]
+            .as_array()
+            .expect("diagnostics")
+            .iter()
+            .map(|d| {
+                assert_eq!(d["rule"], "TAU-U004", "{d}");
+                let item = d["item"].as_str().expect("item");
+                (
+                    item.strip_prefix("app::").unwrap_or(item).to_owned(),
+                    d["message"].as_str().expect("message").to_owned(),
+                )
+            })
+            .collect();
+        found.sort();
+        assert_eq!(out.status.success(), found.is_empty());
+        found
     }
 }
 
@@ -48,30 +75,9 @@ fn fixture(name: &str, config: &str, lib: &str) -> Fixture {
     fx
 }
 
-/// Run `check` on such a crate: `(item without "app::", message)` of every finding,
-/// sorted.
+/// The findings of `check` on such a crate.
 fn check(name: &str, config: &str, lib: &str) -> Vec<(String, String)> {
-    let out = fixture(name, config, lib).run(&["check", "--json"]);
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let report: Value = serde_json::from_str(&stdout).unwrap_or_else(|e| {
-        panic!("{e}\n{stdout}\n{}", String::from_utf8_lossy(&out.stderr));
-    });
-    let mut found: Vec<_> = report["diagnostics"]
-        .as_array()
-        .expect("diagnostics")
-        .iter()
-        .map(|d| {
-            assert_eq!(d["rule"], "TAU-U004", "{d}");
-            let item = d["item"].as_str().expect("item");
-            (
-                item.strip_prefix("app::").unwrap_or(item).to_owned(),
-                d["message"].as_str().expect("message").to_owned(),
-            )
-        })
-        .collect();
-    found.sort();
-    assert_eq!(out.status.success(), found.is_empty());
-    found
+    fixture(name, config, lib).check(&[])
 }
 
 /// Every function of module `found` must have a finding, and nothing else may.
@@ -88,6 +94,7 @@ const DENY_PANICS: &str = "[structure]\ndeny_panics = true\n";
 const INDEXING: &str = r#"
 pub const TABLE: [u32; 3] = [1, 2, 3];
 pub const LAST: usize = TABLE.len() - 1;
+pub enum Color { Red, Green }
 
 pub mod found {
     use std::collections::HashMap;
@@ -103,6 +110,13 @@ pub mod found {
     pub fn array_by_variable(a: [u32; 4]) -> u32 { let mut i = 0; bump(&mut i); a[i] }
     fn bump(i: &mut usize) { *i ^= 9; }
     pub fn array_in_loop(a: [u32; 4]) -> u32 { let mut i = 0; while a[i] > 0 { i ^= 1; } 0 }
+    pub fn array_by_branch(a: [u32; 4], c: bool) -> u32 { a[if c { 0 } else { 9 }] }
+    pub fn array_by_call_or_constant(a: [u32; 4], c: bool) -> u32 {
+        a[if c { 0 } else { std::env::args().count() }]
+    }
+    pub fn array_by_sum(a: [u32; 4]) -> u32 { a[super::LAST - 1] }
+    pub fn array_by_cast(a: [u32; 4]) -> u32 { a[super::Color::Green as usize] }
+    pub fn array_by_let(a: [u32; 4]) -> u32 { let i = 1; a[i] }
     #[allow(unconditional_panic)]
     pub fn array_past_the_end(a: [u32; 4]) -> u32 { a[4] }
     pub fn array_generic<const N: usize>(a: [u32; N]) -> u32 { a[0] }
@@ -141,6 +155,12 @@ pub mod found {
 
     pub fn closure(s: &[u32]) -> impl Fn(usize) -> u32 + '_ { move |i| s[i] }
     pub async fn future(s: &[u32], i: usize) -> u32 { s[i] }
+    pub async fn future_array(c: bool) -> u32 {
+        let mut i = 0;
+        if c { i = std::env::args().count() }
+        [1, 2, 3][i]
+    }
+    pub async fn future_array_by_let(a: [u32; 4]) -> u32 { let i = 1; a[i] }
     pub const fn const_fn(s: &[u32], i: usize) -> u32 { s[i] }
     pub static LAZY: LazyLock<u32> = LazyLock::new(|| super::TABLE[std::env::args().count()]);
 
@@ -158,6 +178,8 @@ pub mod clean {
     pub fn array_pattern([a, b, c]: [u32; 3]) -> u32 { a ^ b ^ c }
     pub fn array_by_literal(a: [u32; 3]) -> u32 { a[0] ^ a[2] }
     pub fn array_by_constant(a: &[u32; 3]) -> u32 { a[LAST] }
+    pub fn array_by_const_block(a: [u32; 3]) -> u32 { a[const { LAST - 1 }] }
+    pub async fn future(a: [u32; 3]) -> u32 { std::future::ready(()).await; a[0] ^ a[LAST] }
     pub const SLICE: &[u32] = &TABLE;
     pub const ITEM: u32 = SLICE[LAST];
     pub static STATIC: u32 = SLICE[LAST];
@@ -175,6 +197,11 @@ const INDEXING_FOUND: &[&str] = &[
     "array",
     "array_by_variable",
     "array_in_loop",
+    "array_by_branch",
+    "array_by_call_or_constant",
+    "array_by_sum",
+    "array_by_cast",
+    "array_by_let",
     "array_past_the_end",
     "array_generic",
     "vec",
@@ -196,6 +223,8 @@ const INDEXING_FOUND: &[&str] = &[
     "own_index_impl",
     "closure::{closure#0}",
     "future::{closure#0}",
+    "future_array::{closure#0}",
+    "future_array_by_let::{closure#0}",
     "const_fn",
     "LAZY::{closure#0}",
     "macro_argument",
@@ -212,6 +241,143 @@ fn every_lowering_of_indexing_is_found() {
             "{item}: {message}"
         );
     }
+}
+
+/// rustc removes constant branches from async bodies before the driver can read them,
+/// unless told not to. Then code there is not seen, in any profile.
+const ASYNC: &str = r#"
+pub mod found {
+    pub async fn unwraps_in_constant_branch(x: Option<u32>) -> u32 {
+        let on = false;
+        if on { x.unwrap() } else { 0 }
+    }
+    pub async fn indexes_in_constant_branch(s: &[u32]) -> u32 {
+        let on = false;
+        if on { s[1] } else { 0 }
+    }
+    pub async fn holds_across_await(x: Option<u32>) -> u32 {
+        std::future::ready(()).await;
+        x.unwrap()
+    }
+}
+"#;
+
+#[test]
+fn the_profile_does_not_change_the_findings() {
+    let fx = fixture(
+        "profile",
+        DENY_INDEXING,
+        &format!("{INDEXING}\nmod a {{{ASYNC}}}"),
+    );
+    let dev = fx.check(&[]);
+    for name in [
+        "unwraps_in_constant_branch",
+        "indexes_in_constant_branch",
+        "holds_across_await",
+    ] {
+        let item = format!("a::found::{name}::{{closure#0}}");
+        assert!(dev.iter().any(|(i, _)| *i == item), "{item}: {dev:#?}");
+    }
+    assert_eq!(fx.check(&["--", "--release"]), dev);
+
+    let manifest = fx.0.join("Cargo.toml");
+    let plain = fs::read_to_string(&manifest).expect("read");
+    for level in ["1", "3", "\"s\""] {
+        let profile = format!("{plain}\n[profile.dev]\nopt-level = {level}\n");
+        fs::write(&manifest, profile).expect("write");
+        assert_eq!(fx.check(&[]), dev, "opt-level {level}");
+    }
+}
+
+/// An effect behind a constant branch of an async function is an effect.
+#[test]
+fn an_effect_in_a_constant_branch_of_an_async_function_is_found() {
+    let lib = "pub async fn save(p: &str) {\n    let on = false;\n    if on { let _ = std::fs::write(p, \"x\"); }\n}\n";
+    let config = "[components.app]\nmatch = [\"app\"]\neffects = []\n";
+    let fx = fixture("async-effect", config, lib);
+    for args in [&["check"][..], &["check", "--", "--release"]] {
+        let out = fx.run(args);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            !out.status.success() && stdout.contains("fs.write"),
+            "{stdout}"
+        );
+    }
+}
+
+#[test]
+fn startup_functions_may_index() {
+    let lib = r#"
+#[tauten::startup]
+pub fn start(s: &[u32], i: usize) -> u32 { s[i] }
+pub mod found { pub fn control(s: &[u32], i: usize) -> u32 { s[i] } }
+"#;
+    let fx = fixture("startup", DENY_INDEXING, lib);
+    let tauten = concat!(env!("CARGO_MANIFEST_DIR"), "/../tauten");
+    let manifest = fx.0.join("Cargo.toml");
+    let with_tauten = format!(
+        "{}[dependencies]\ntauten = {{ path = {tauten:?} }}\n",
+        fs::read_to_string(&manifest).expect("read")
+    );
+    fs::write(&manifest, with_tauten).expect("write");
+    assert_found(&fx.check(&[]), &["control"]);
+}
+
+#[test]
+fn excluded_files_may_index() {
+    let config = format!("{DENY_INDEXING}exclude_files = [\"src/excluded*\"]\n");
+    let index = "pub fn control(s: &[u32], i: usize) -> u32 { s[i] }\n";
+    // The second excluded file is a part of a function in a file that is not.
+    let lib = "pub mod excluded;\npub mod found;\n\
+               pub fn partly(s: &[u32], i: usize) -> u32 { include!(\"excluded_part.rs\") }\n";
+    let fx = fixture("excluded", &config, lib);
+    fs::write(fx.0.join("src/excluded.rs"), index).expect("write");
+    fs::write(fx.0.join("src/excluded_part.rs"), "s[i]\n").expect("write");
+    fs::write(fx.0.join("src/found.rs"), index).expect("write");
+    assert_found(&fx.check(&[]), &["control"]);
+}
+
+/// A macro can use its argument twice. That is one place in the source, unless the
+/// argument means something else each time.
+#[test]
+fn an_argument_that_a_macro_repeats_is_one_site_for_each_type() {
+    let lib = r#"
+macro_rules! twice { ($e:expr) => { ($e, $e) }; }
+macro_rules! in_both { ($x:ident, $a:expr, $b:expr, $e:expr) => {
+    ({ let $x = $a; $e }, { let $x = $b; $e })
+}; }
+pub mod found {
+    pub fn repeated(s: &[u32], i: usize) -> (u32, u32) { twice!(s[i]) }
+    pub fn two_types(s: &[u32], a: [u32; 4], i: usize) -> (u32, u32) { in_both!(x, s, a, x[i]) }
+}
+"#;
+    let found = check("repeated", DENY_INDEXING, lib);
+    assert_found(&found, &["repeated", "two_types"]);
+    assert!(found[0].1.contains("(1 site(s))"), "{found:?}");
+    assert!(found[1].1.contains("(2 site(s))"), "{found:?}");
+}
+
+/// Known gaps, listed in `docs/RULES.md`: tests are not reported, and doc tests are
+/// not compiled.
+#[test]
+fn gap_tests_and_doc_tests_are_not_checked() {
+    let lib = r#"
+/// ```
+/// let s: &[u32] = &[1]; let i = s.len() - 1; assert_eq!(s[i], Some(1).unwrap());
+/// ```
+pub fn documented() {}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn unit() { let s: &[u32] = &[1]; let i = s.len() - 1; assert_eq!(s[i], Some(1).unwrap()); }
+}
+"#;
+    let fx = fixture("tests", DENY_INDEXING, lib);
+    fs::create_dir(fx.0.join("tests")).expect("mkdir");
+    let integration = "#[test] fn integration() { let s: &[u32] = &[1]; let i = s.len() - 1; let _ = s[i]; }\nfn helper(x: Option<u32>) -> u32 { x.unwrap() }\n#[test] fn uses_helper() { helper(Some(1)); }\n";
+    fs::write(fx.0.join("tests/it.rs"), integration).expect("write");
+    assert_eq!(fx.check(&["--all-targets"]), []);
 }
 
 #[test]
@@ -242,6 +408,27 @@ fn a_ratchet_for_indexing_holds_the_number_of_sites() {
     assert!(!grown.status.success());
     let stdout = String::from_utf8_lossy(&grown.stdout);
     assert!(stdout.contains("grew from ratchet 1 to 2"), "{stdout}");
+}
+
+/// A ratchet written with a switch on stays valid while the switch is off.
+#[test]
+fn a_ratchet_outlives_its_switch() {
+    let on = "[structure]\ndeny_panics = true\nratchet_file = \"ratchet.toml\"\n";
+    let lib = "pub fn f(x: Option<u32>) -> u32 { x.unwrap() }\n";
+    let fx = fixture("ratchet-off", on, lib);
+    let written = fx.run(&["structure", "--write-ratchet"]);
+    assert!(written.status.success(), "{written:?}");
+
+    let off = on.replace("deny_panics = true", "deny_panics = false");
+    fs::write(fx.0.join("tauten.v2.toml"), off).expect("write");
+    assert_eq!(fx.check(&[]), []);
+
+    fs::write(fx.0.join("src/lib.rs"), "pub fn f() {}\n").expect("write");
+    let stale = fx.check(&[]);
+    assert!(
+        stale.iter().any(|(_, m)| m.contains("is stale")),
+        "{stale:?}"
+    );
 }
 
 #[test]

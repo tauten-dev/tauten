@@ -25,6 +25,10 @@ every indexing expression as a fact of its own, whichever way it is compiled, an
 rule reads only that fact. `deny_indexing` also works without `deny_panics`, where it
 was silently ignored.
 
+While testing this, a second wrong pass turned up that concerns every rule: rustc's
+optimizations removed code from async bodies before the driver read them. The driver now
+turns them off.
+
 `assert!`, the inside of macros, and arithmetic stay as they are. Each is a question
 for the owner below.
 
@@ -34,7 +38,7 @@ rustc turns an element access on a slice or array into a bounds check (an `Asser
 terminator in MIR). Everything else, such as `Vec`, maps and all ranges, becomes a call
 of `Index::index` or `IndexMut::index_mut`. The rule looked at calls.
 
-In `crates/tauten-driver/tests/panic_lowerings.rs`, on `main` at `7dc1825`, 12 of 31
+In `crates/tauten-driver/tests/panic_lowerings.rs`, on `main` at `7dc1825`, 12 of 38
 functions that index are reported. An adopter that sets `deny_indexing` and describes
 its baseline as "zero indexing" has had no check of its slices.
 
@@ -47,7 +51,7 @@ error[TAU-U004]: production item `app::pick` has a panicking path `index into sl
 | Reported | Not reported |
 |---|---|
 | `s[i]`, `s[0]`, `&s[i]`, `s[i] = x` on a slice | `s.get(i)`, `s.get(a..b)`, iterators |
-| `a[i]` on an array | `a[0]` or `a[LAST]` on an array, if the compiler evaluates the index to one in bounds |
+| `a[i]` on an array, also if the compiler could compute the index: `a[1 + 1]`, `a[LAST - 1]`, `let i = 0; a[i]` | `a[0]`, `a[LAST]` or `a[const { LAST - 1 }]` on an array, if in bounds |
 | `v[i]`, `v[i] += x`, `map[&k]`, any other type with `Index` | patterns such as `[first, .., last]` |
 | `x[a..b]`, `x[a..]` and `x[..]` on slices, arrays, `Vec`, `str` | the initializer of a `const` or `static` and `const { .. }` blocks, where a panic is a compile error |
 | each step of `m[i][j]` and `b.rows[i][j]` | the inside of a macro, as before; its arguments are reported |
@@ -64,6 +68,8 @@ What an existing project can notice:
 - The initializer of a `static` is no longer reported, like that of a `const`.
 - The message says "has a panicking path" instead of "calls panicking path", and JSON
   has `index into <type>` as the `callee` of an indexing site.
+- Findings of any rule in async bodies, in branches that are never taken because of a
+  constant. They were missed, more of them with `-- --release`.
 - Facts format 5. Facts of an older version are extracted again.
 
 ## Proof obligations
@@ -82,8 +88,17 @@ call whose callee is a method of the compiler's own `Index` or `IndexMut` trait.
 second replaces a match on printed paths.
 
 **In bounds.** The length of an array is a constant in the bounds check. The index is
-one if it is a constant or a temporary assigned once, from a constant. Nothing more is
-tried: `let i = 0; a[i]` is reported.
+one if it is a constant, or a temporary that is written once in the whole body, with a
+constant. Results of calls and mutable borrows count as writes; otherwise
+`a[if c { 0 } else { f() }]` would pass. Nothing more is tried: `let i = 0; a[i]` is
+reported, and so is `a[1 + 1]`.
+
+**Optimization.** The driver reads a body as it is before rustc's optimizations. For async
+bodies rustc has already discarded that form, because it needs the optimized one to compute
+the size of the future. They were therefore read after optimization, which depends on the
+profile. On `main`, `if on { x.unwrap() }` after `let on = false` was lost in every profile,
+and after `let i = 1; if i > 5` with `opt-level` 1 or more. The driver now sets rustc's
+`mir-opt-level` to 0 for the workspace. `check` produces no program, so nothing gets slower.
 
 **Switches.** Indexing is denied by `deny_indexing`, written panics and unwraps by
 `deny_panics`. Neither needs the other.
@@ -100,12 +115,21 @@ extraction.
   more than once.
 - **Clippy's `indexing_slicing`.** It agrees (see Evidence), but has no ratchet, no
   startup exemption and no per-project configuration in `tauten.v2.toml`.
+- **Evaluate `a[LAST - 1]`.** Its addition or cast has its own overflow check and
+  temporaries, so this needs constant propagation in the driver. Writing
+  `a[const { LAST - 1 }]` has the compiler do it.
+- **Read async bodies before rustc optimizes them.** It would not depend on an unstable
+  option, but means asking for every body before the analysis that reports type errors.
 - **Report constant indexes too.** Simpler, but it reports code that cannot panic.
 
 ## Evidence and tests
 
-`panic_lowerings.rs` has one function for each row above. 18 changes to the
+`panic_lowerings.rs` has one function for each row above. 27 changes to the
 implementation, each dropping or inverting one decision, each fail a test.
+
+`the_profile_does_not_change_the_findings` runs all these functions with `dev`, `--release`
+and `opt-level` 1, 3 and "s". `an_effect_in_a_constant_branch_of_an_async_function_is_found`
+has the same for an effect.
 
 Adopters, at their `main`:
 
@@ -123,6 +147,17 @@ from 13 uses of `x[..]`, which they do not report.
 Switching on the questions below would add, in collet and tympan: 0 and 0 findings for
 `assert!` and the crates' own macros; 309 and 1081 sites for overflow; 223 and 103 for
 division and remainder, constant divisors included.
+
+### Limits
+
+- **Which rules read code whose form depended on the profile?** Every rule that reads
+  function bodies, for async bodies: effects, panics, dropped handles, unsafe code. The
+  others were read before optimization, and did not change. Now the optimization of the
+  profile changes nothing that the tests can see. It is not proved that no pass at level 0
+  ever removes code.
+- **What a profile still changes:** code under `cfg(debug_assertions)`, and with
+  `panic = "abort"` whether a function can unwind (`TAU-U003`).
+- **Tests** are not reported, even with `--all-targets`, and doc tests are never compiled.
 
 ## Rollout
 
@@ -157,6 +192,14 @@ One change, in the next release.
    wrong costs trust.
    *Strongest point against:* it has always been reported, `as_slice()` says the same,
    and every exemption is one more case that can be wrong.
+
+5. **Owner question: should `check` refuse, or warn, if the profile optimizes?**
+   *Recommendation (not a decision; the owner decides):* neither. The driver sets the level
+   itself, so the findings are the same, and `check -- --release` is the right way to check
+   code that differs under `cfg(debug_assertions)`.
+   *Strongest point against:* this rests on an unstable option of rustc. If a new toolchain
+   changes what level 0 does, only the tests would tell, and a warning would be honest
+   without them.
 
 ## Decision log
 

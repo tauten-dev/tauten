@@ -67,16 +67,35 @@ that are not reported.
 | `.unwrap()`, `.unwrap_err()`; `.expect()`, `.expect_err()` unless `allow_expect` is set | `deny_panics` |
 | `x[i]` on a slice, an array, a `Vec`, a map or any other type with `Index`, also through references and `Deref` | `deny_indexing` |
 | `x[a..b]`, `x[a..]`, `x[..b]`, `x[..]` on a slice, an array, a `Vec` or a `str` | `deny_indexing` |
-| `a[0]` or `a[LAST]` on an array, if the compiler evaluates the index to one in bounds | not reported: cannot panic |
+| `a[0]`, `a[LAST]` or `a[const { LAST - 1 }]` on an array: an index that is a literal, a named constant or a `const` block, and in bounds | not reported: cannot panic |
+| Any other index into an array, also if the compiler could compute it: `a[1 + 1]`, `a[LAST - 1]`, `a[Color::Green as usize]`, `let i = 0; a[i]` | `deny_indexing` |
 | The initializer of a `const` or `static`, `const { .. }` | not reported: a panic there is a compile error |
 | `assert!`, `assert_eq!`, `assert_ne!`, `debug_assert!` | not reported, on purpose |
 | Anything inside a macro other than the four panic macros, the crate's own macros included. Arguments of a macro are reported | not reported, on purpose |
 | `a + b`, `-a`, `a << b` (overflow); `a / b`, `a % b` (zero) | **not seen** |
 | Library functions that panic, such as `split_at`, `copy_from_slice` or `RefCell::borrow_mut` | **not seen** |
 | A panicking function passed by name, such as `.map(Option::unwrap)` | **not seen** |
+| Unit tests, and everything in `tests/`, `benches/` and `examples/` | not reported, on purpose, also with `--all-targets` |
+| Doc tests | **not seen**: `check` never compiles them |
 
 The two switches are independent. Both respect `#[tauten::startup]`, `exclude_files`
 and the ratchet.
+
+## Does the build profile change the findings?
+
+Not by its optimization. `check`, `check -- --release` and any `opt-level` give the same
+findings for the same code. The body of an `async` function or block is the one thing that
+can only be read after rustc's optimizations, which drop constant branches and the calls in
+them. The driver therefore turns these optimizations off for the workspace, whatever the
+profile or `RUSTFLAGS` say. This matters to every rule that reads the body of a function.
+
+Two settings of a profile still count, because they change the program:
+
+- `debug-assertions` and everything else that `cfg` can ask for. Code that is compiled out
+  is not checked.
+- `panic = "abort"`: nothing unwinds then, so `TAU-U003` has nothing to report.
+
+If these differ between your profiles, run `check` for each.
 
 ## When there is no verdict
 

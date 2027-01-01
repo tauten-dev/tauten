@@ -119,9 +119,11 @@ cargo tauten structure --write-ratchet tauten-structure-ratchet.toml
 ```
 
 `deny_indexing` reports `x[i]` and `x[a..b]` on every type. Use `.get(..)`, an iterator
-or a pattern instead. A constant index into an array is allowed if it is in bounds. What
-`deny_panics` and `deny_indexing` do and do not see is listed in
-[RULES.md](RULES.md#what-tau-u004-covers).
+or a pattern instead. On an array, an index that is in bounds is allowed if it is written
+as a literal, a named constant or a `const { .. }` block: `a[0]`, `a[LAST]` and
+`a[const { LAST - 1 }]`, but not `a[LAST - 1]`, `a[Color::Green as usize]` or
+`let i = 0; a[i]`. Tests are not checked. What `deny_panics` and `deny_indexing` do and do
+not see is listed in [RULES.md](RULES.md#what-tau-u004-covers).
 
 ### Transitive persisted shapes & serialization boundary lock (`#140`, `#244`)
 

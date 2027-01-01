@@ -38,6 +38,10 @@ impl Callbacks for TautenCallbacks {
         let Some(facts_dir) = self.facts_dir.clone() else {
             return;
         };
+        // The body of an async function can only be read after rustc's optimizations
+        // (`extract_crate`). At the level of an optimized profile they fold constants
+        // and remove branches, and with them code that the rules look for.
+        config.opts.unstable_opts.mir_opt_level = Some(0);
         // Cargo compiles a crate again when something that its compilation read has
         // changed. Here that is the stamp, which stands for this driver and the
         // directory the facts go to, and the file with the facts, which may be gone.

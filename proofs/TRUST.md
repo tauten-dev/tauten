@@ -55,6 +55,12 @@ whose trusted computing base is:
    from rustc's typed MIR. Calls and types are joined to their definitions by
    rustc's `DefPathHash`, assumed free of collisions; a reference into the
    workspace that does not resolve is an error (`TAU-I001`).
+   Async bodies are read after rustc's optimizations, which the driver sets to
+   `mir-opt-level` 0, an unstable option. It is assumed that no pass left at that
+   level removes code that a rule looks for.
+   `the_profile_does_not_change_the_findings` in
+   `crates/tauten-driver/tests/panic_lowerings.rs` compares the findings of `dev`,
+   `--release` and three values of `opt-level`.
    What it does not see is listed [below](#what-the-analyzer-does-not-see).
 2. **Effect catalog and configuration mapping (`tauten-analyzer`)**: assumed to
    map stdlib/capability canonical `DefPath`s and `[components.*]` patterns to
@@ -90,9 +96,12 @@ whose trusted computing base is:
 `check` passes without having looked at:
 
 - build scripts (`build.rs`), which the driver does not analyse;
-- tests, examples and benchmarks, unless `--all-targets` is given;
+- tests, examples and benchmarks, unless `--all-targets` is given (`TAU-U004` does not
+  report them even then);
+- doc tests, which are never compiled;
 - targets whose `required-features` are off, which a note on stderr names;
-- code compiled out by `cfg`: other features, other platforms;
+- code compiled out by `cfg`: other features, other platforms, `debug_assertions` in the
+  other profile;
 - with `--no-extract`, changes that are not in a source file of a member: features or
   dependencies in `Cargo.toml`, build scripts and what they read, environment
   variables, the toolchain.
