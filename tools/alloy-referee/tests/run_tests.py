@@ -128,6 +128,11 @@ def test_syntax():
     expect("splitter", "multiplicities are not bound names",
            referee.alpha("all x : one A , y : A | x = y".split()), "all _v1 : one A , _v2 : A | _v1 = _v2")
 
+    for a, b, same in [("a = b", "b = a", True), ("no a . b", "none = a . b", True), ("some a", "a != none", True),
+                       ("a in b", "b in a", False), ("a = b", "a != b", False), ("no x : a | p", "x : a | p = none", False),
+                       ("a = b and c = d", "c = d and a = b", False), ("lone a = b", "b = lone a", False)]:
+        expect("normal", f"{a} / {b}", referee.normal(a.split()) == referee.normal(b.split()), same)
+
     m = referee.Model("sig A {}\ncheck { some A } for 3 -- but 9 A\n  but 1..8 steps, /* 5 */ exactly\n4 A expect 0")
     expect("scope", "without comments", m.cmds[0]["scope"], "for 3 but 1..8 steps, exactly 4 A")
 
@@ -267,6 +272,52 @@ def test_runner(out):
     return "ok"
 
 
+class Canned:
+    """Stands in for referee.Runner: every command gets its usual result, except where told."""
+
+    version, launched = "canned", 0
+
+    def __init__(self, special):
+        self.special, self.tags = special, []
+
+    def run(self, tag, body, cmds):
+        self.tags.append(tag)
+        return [{"r": self.special.get(tag, "SAT" if c.startswith("run") else "UNSAT"), "msg": "told so"} for c, _ in cmds]
+
+
+def judge(text, out, special, allow=()):
+    """(exit code or ToolError text, report, runner) of the whole analysis on canned results."""
+    path, runner = os.path.join(out, "allow.json"), Canned(special)
+    with open(path, "w") as f:
+        json.dump(list(allow), f)
+    args = argparse.Namespace(jobs=1, out=out, only_assert=None, only_clause=None, skip_core=False, skip_kill=False,
+                              skip_conjuncts=False, skip_selfcheck=False, skip_semantic=False, max_core=3, timeout=1,
+                              solver=None)
+    try:
+        r = referee.Referee(referee.Model(text), args, runner, "m.als", referee.load_allow(path), {})
+        return r.run()[0], r.report(), runner
+    except referee.ToolError as e:
+        return str(e), None, runner
+
+
+def test_canned(out):
+    text = "sig A {}\nfact F {\nsome A\n}\nassert T { some A }\ncheck T for 2 expect 0\n"
+    code, _, runner = judge(text, out, {"selfcheck": "uncompilable"})
+    expect("canned", "a failed self-check stops the run",
+           ("self-check failed" in str(code), runner.tags), (True, ["base", "no-facts", "selfcheck", "selfcheck-frozen"]))
+    found = "unmeasured clause F#1 (line 3): its mutant does not compile"
+    _, rep, _ = judge(text, out, {"del-F#1": "uncompilable"})
+    expect("canned", "an uncompilable mutant is a finding", found in rep["findings"], True)
+    _, rep, _ = judge(text, out, {"del-F#1": "uncompilable"}, [{"id": "F#1", "reason": "why not"}])
+    expect("canned", "which can be allowed", (found in rep["findings"], rep["allowed"]["clauses"]),
+           (False, [{"what": "F#1", "entry": "F#1", "reason": "why not"}]))
+    for bad in ({"id": "F#1"}, {"id": "F#1", "reason": " "}, {"pattern": ".*", "reason": "r"}, {"reason": "r"},
+                {"pattern": "(", "reason": "r"}, {"assert": "T", "reason": "r"}, {"id": "F#1", "flag": "x", "reason": "r"},
+                {"id": "F#1", "pattern": "x", "reason": "r"}, {"pattern": "", "reason": "r"}):
+        expect("canned", f"refused allow entry {bad}", "--allow" in str(judge(text, out, {}, [bad])[0]), True)
+    return "ok"
+
+
 # ---------------------------------------------------------------- output on tmpfs (stub Alloy)
 
 
@@ -305,7 +356,7 @@ def case_restate_single(code, rep):
     a, c = core(rep, "A")
     expect("restate_single", "exit code", code, 1)
     expect("restate_single", "core", c, ["G#1"])
-    expect("restate_single", "flags", a["flags"], ["core-size<=3", "core-restates-assert"])
+    expect("restate_single", "flags", a["flags"], ["core-size<=3", "core-restates-assert", "assert-implies-core"])
     expect("restate_single", "dead", rep["dead_clauses"], [])
 
 
@@ -314,7 +365,7 @@ def case_restate_four(code, rep):
     expect("restate_four", "exit code", code, 1)
     expect("restate_four", "core", c, ["G#1", "G#2", "G#3", "G#4"])
     expect("restate_four", "restating", [x["restates"] for x in a["core"]["clauses"]], ["verbatim"] * 4)
-    expect("restate_four", "flags", a["flags"], ["core-restates-assert"])
+    expect("restate_four", "flags", a["flags"], ["core-restates-assert", "assert-implies-core"])
     expect("restate_four", "dead", rep["dead_clauses"], [])
 
 
@@ -323,7 +374,7 @@ def case_restate_pred(code, rep):
     expect("restate_pred", "exit code", code, 1)
     expect("restate_pred", "core", c, ["P#1", "P#2", "P#3", "P#4", "G#1"])
     expect("restate_pred", "assert frozen", a["core"]["frozen_assert"], True)
-    expect("restate_pred", "flags", a["flags"], ["core-restates-assert"])
+    expect("restate_pred", "flags", a["flags"], ["core-restates-assert", "assert-implies-core"])
     expect("restate_pred", "shared vocabulary", a["vocabulary"]["shared_direct"], ["P"])
     k = next(x for x in rep["clauses"] if x["id"] == "P#1")["kills"]["A"]
     expect("restate_pred", "P#1 kill", k, {"side": "both", "delete": "UNSAT", "mechanism_only": "SAT"})
@@ -371,7 +422,8 @@ def case_holds_without_facts(code, rep):
 
 
 def case_unused_pred(code, rep):
-    expect("unused_pred", "exit code", code, 0)
+    expect("unused_pred", "exit code", code, 1)
+    expect("unused_pred", "findings", rep["findings"], ["unused predicate Orphan (line 6)"])
     expect("unused_pred", "unused", rep["unused_clauses"], ["Orphan#1", "Orphan#2"])
     expect("unused_pred", "dead", rep["dead_clauses"], [])
     expect("unused_pred", "critical", ids(rep, "critical"), ["Acyclic#1", "F#1"])
@@ -401,26 +453,28 @@ def real_core(cj):
 def case_conjunct_restated(code, rep):
     a, cjs = conjuncts(rep, "Safe")
     expect("conjunct_restated", "exit code", code, 1)
-    expect("conjunct_restated", "whole-assert flags", a["flags"], [])
+    expect("conjunct_restated", "whole-assert flags", a["flags"], ["core-partly-restates-assert: 1 of 12 clauses"])
     expect("conjunct_restated", "whole-assert core size", a["core"]["size"], 12)
     expect("conjunct_restated", "conjunct lines", [cj["lines"] for cj in cjs], [[45, 45], [46, 46], [47, 47]])
     expect("conjunct_restated", "conjunct base", [cj["base"] for cj in cjs], ["UNSAT"] * 3)
     expect("conjunct_restated", "conjunct flags", [cj["flags"] for cj in cjs],
-           [[], [], ["conjunct-core-size<=3", "conjunct-core-restates-assert"]])
+           [[], [], ["conjunct-core-size<=3", "conjunct-core-restates-assert", "conjunct-implies-core"]])
     expect("conjunct_restated", "restated conjunct core", real_core(cjs[2]), ["AuditBound#1"])
     expect("conjunct_restated", "honest conjunct cores are larger",
            [cj["core"]["size"] > 3 for cj in cjs[:2]], [True, True])
     expect("conjunct_restated", "findings", rep["findings"], [
+        "assert Safe: core-partly-restates-assert: 1 of 12 clauses",
         "assert Safe: conjunct 3 (lines 47-47): conjunct-core-size<=3",
-        "assert Safe: conjunct 3 (lines 47-47): conjunct-core-restates-assert"])
+        "assert Safe: conjunct 3 (lines 47-47): conjunct-core-restates-assert",
+        "assert Safe: conjunct 3 (lines 47-47): conjunct-implies-core"])
 
 
 def case_inlined_copy(code, rep):
     a, cjs = conjuncts(rep, "Sound")
     expect("inlined_copy", "exit code", code, 1)
-    expect("inlined_copy", "whole-assert flags", a["flags"], [])
+    expect("inlined_copy", "whole-assert flags", a["flags"], ["core-partly-restates-assert: 1 of 3 clauses"])
     expect("inlined_copy", "conjunct flags", [cj["flags"] for cj in cjs],
-           [["conjunct-core-size<=1", "conjunct-core-restates-assert"], []])
+           [["conjunct-core-size<=1", "conjunct-core-restates-assert", "conjunct-implies-core"], []])
     expect("inlined_copy", "copied conjunct core", real_core(cjs[0]), ["Gate#1"])
     expect("inlined_copy", "not token-verbatim, still recognised",
            [x["restates"] for x in cjs[0]["core"]["clauses"] if not x["wrapper"]], ["alpha-equivalent"])
@@ -471,7 +525,81 @@ def case_line_breaks(code, rep):
 def case_glued_line(code, rep):
     expect("glued_line", "exit code", code, 2)
     expect("glued_line", "self-check", rep["splitter_selfcheck"]["status"], "failed")
+    expect("glued_line", "names the line", any("line 4 of the model" in x for x in rep["splitter_selfcheck"]["differences"]), True)
     expect("glued_line", "stops there", rep["phases_done"], ["base", "no-facts", "selfcheck"])
+
+
+def semantic(x):
+    t = x["core"]["semantic"]
+    return t["implied"], t["testable"], t["statements"]
+
+
+def case_partitioned(code, rep):
+    a, c = core(rep, "Disguised")
+    expect("partitioned", "exit code", code, 1)
+    expect("partitioned", "no text in common", {x["restates"] for x in a["core"]["clauses"]}, {"no"})
+    expect("partitioned", "statements", semantic(a), (4, 4, 4))
+    expect("partitioned", "flags", a["flags"], ["assert-implies-core"])
+
+
+def case_partitioned_mixed(code, rep):
+    a, cjs = conjuncts(rep, "Mixed")
+    expect("partitioned_mixed", "core without the clause nobody needs",
+           [x["id"] for x in a["core"]["clauses"]], ["sig:Tagged#1", "Empty#1", "Empty#2", "Empty#3", "Partitioned#1", "Order#1"])
+    expect("partitioned_mixed", "whole assert", (semantic(a), a["flags"]), ((1, 2, 3), []))
+    expect("partitioned_mixed", "hidden restatement", (semantic(cjs[0]), cjs[0]["flags"]),
+           ((1, 1, 1), ["conjunct-core-size<=3", "conjunct-implies-core"]))
+    expect("partitioned_mixed", "honest conjunct", (semantic(cjs[1]), "conjunct-implies-core" in cjs[1]["flags"]),
+           ((0, 1, 1), False))
+    expect("partitioned_mixed", "sig fact is not testable", semantic(cjs[2]), (0, 0, 1))
+
+
+def case_swapped(code, rep):
+    a, c = core(rep, "Swapped")
+    expect("swapped", "core", [(x["id"], x["restates"]) for x in a["core"]["clauses"]],
+           [("F#1", "alpha-equivalent"), ("F#2", "alpha-equivalent")])
+    expect("swapped", "flags", a["flags"], ["core-size<=3", "core-restates-assert", "assert-implies-core"])
+
+
+ALLOW_ALL = [
+    {"id": "Orphan", "reason": "r1"}, {"id": "Scenario", "reason": "r2"},
+    {"pattern": r"World \. lastStep ' = \w+", "reason": "trace label"},
+    {"id": "GoStep#1", "reason": "r3", "text": "World.on' = World"}, {"id": "StopStep#1", "reason": "r4"},
+    {"id": "Trace#2", "reason": "r8"},
+    {"assert": "StartsOff", "flag": "core-size<=3", "reason": "narrow lemma"},
+    {"assert": "StartsOff", "flag": "core-restates-assert", "reason": "r5"},
+    {"assert": "StartsOff", "flag": "core-has-no-transition-clause", "reason": "r6"},
+    {"assert": "StartsOff", "flag": "assert-implies-core", "reason": "r7"}]
+ALLOW_ALL_STALE = ALLOW_ALL[:-1] + [{"assert": "StartsOff", "flag": "core-empty", "reason": "r"},
+                                    {"assert": "Nobody", "flag": "core-empty", "reason": "r"},
+                                    {"pattern": "World \\. nothing .*", "reason": "r"}]
+
+
+def case_allow_none(code, rep):
+    expect("allow_none", "exit code", code, 1)
+    expect("allow_none", "findings", rep["findings"], [
+        "dead clause GoStep#1 (line 8)", "dead clause GoStep#2 (line 9)",
+        "dead clause StopStep#1 (line 12)", "dead clause StopStep#2 (line 13)", "dead clause Trace#2 (line 20)",
+        "unused predicate Orphan (line 15)", "run-only predicate Scenario (line 16)",
+        "assert StartsOff: core-size<=3", "assert StartsOff: core-restates-assert",
+        "assert StartsOff: assert-implies-core", "assert StartsOff: core-has-no-transition-clause"])
+
+
+def case_allow_all(code, rep):
+    expect("allow_all", "exit code", (code, rep["findings"]), (0, []))
+    expect("allow_all", "clauses", [x["what"] for x in rep["allowed"]["clauses"]],
+           ["GoStep#1", "StopStep#1", "Trace#2", "Orphan", "Scenario"])
+    expect("allow_all", "patterns", [(x["what"], x["reason"]) for x in rep["allowed"]["patterns"]],
+           [("GoStep#2", "trace label"), ("StopStep#2", "trace label")])
+    expect("allow_all", "flags", [x["reason"] for x in rep["allowed"]["flags"]], ["narrow lemma", "r5", "r7", "r6"])
+    expect("allow_all", "still listed", rep["dead_clauses"],
+           ["GoStep#1", "GoStep#2", "StopStep#1", "StopStep#2", "Trace#2"])
+
+
+def case_allow_stale(code, rep):
+    expect("allow_stale", "findings", rep["findings"], [
+        "stale allow entry StartsOff: core-empty", "stale allow entry Nobody: core-empty",
+        "stale allow entry World \\. nothing .*", "assert StartsOff: assert-implies-core"])
 
 
 def case_frozen_names(code, rep):
@@ -508,7 +636,7 @@ def case_late_flip(code, rep):
 
 
 def case_mixed_static(code, rep):
-    for name, temporal, flags in (("Acyclic", False, ["core-size<=3"]),
+    for name, temporal, flags in (("Acyclic", False, ["core-size<=3", "assert-implies-core"]),
                                   ("SeenIsOn", True, ["core-size<=3", "core-has-no-transition-clause"])):
         a, _ = core(rep, name)
         expect("mixed_static", f"{name} is temporal", a["temporal"], temporal)
@@ -528,7 +656,8 @@ def case_does_not_compile(code, rep):
 def case_timeout(code, rep):
     expect("timeout", "exit code", code, 3)
     expect("timeout", "base result", [c["base"] for c in rep["commands"]], ["timeout"])
-    expect("timeout", "nothing judged", (rep["dead_clauses"], rep["findings"]), ([], []))
+    expect("timeout", "nothing judged", (rep["dead_clauses"], rep["findings"]),
+           ([], ["unused predicate Orphan (line 6)"]))  # known without the solver
 
 
 ALLOW_OK = [{"id": "Enter#1", "reason": "kept as documentation", "text": "World.pc[p] = Idle"}]
@@ -553,6 +682,12 @@ CASES = [
     ("sequence", "sequence.als", [], None, case_sequence),
     ("line_breaks", "line_breaks.als", ["--skip-core"], None, case_line_breaks),
     ("glued_line", "glued_line.als", [], None, case_glued_line),
+    ("partitioned", "partitioned.als", [], None, case_partitioned),
+    ("partitioned_mixed", "partitioned_mixed.als", ["--skip-kill"], None, case_partitioned_mixed),
+    ("swapped", "swapped.als", [], None, case_swapped),
+    ("allow_none", "allow_all.als", [], None, case_allow_none),
+    ("allow_all", "allow_all.als", [], ALLOW_ALL, case_allow_all),
+    ("allow_stale", "allow_all.als", [], ALLOW_ALL_STALE, case_allow_stale),
     ("frozen_names", "frozen_names.als", ["--skip-conjuncts"], None, case_frozen_names),
     ("biconditional", "biconditional.als", [], None, case_biconditional),
     ("either_gate", "either_gate.als", [], None, case_either_gate),
@@ -636,7 +771,8 @@ def main():
         test_splitter()
         test_syntax()
         print(f"splitter: {'FAIL' if failures else 'ok'}", flush=True)
-        for name, test in (("alloy-capped", test_capped), ("runner", test_runner), ("tmpfs", test_tmpfs)):
+        for name, test in (("alloy-capped", test_capped), ("runner", test_runner), ("canned", test_canned),
+                           ("tmpfs", test_tmpfs)):
             if args.only and args.only != name:
                 continue
             before = len(failures)
