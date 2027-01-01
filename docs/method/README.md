@@ -26,5 +26,6 @@ Why a rule is there, when it came from a review of the flow itself:
 - [Why the flow sorts claims by what can refute them](2027-01-01-four-grounds.md) (1 January 2027)
 
 The owner accepted the objectives document on 2027-01-01. Steps 1 and 2 have been exercised on
-three projects, and one check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6
-have been run on one product only and are provisional.
+three projects, and one check has been run under step 3 (Collet O1, 1 January 2027). Step 4's gates have been run
+once, on one design; steps 5 and 6 have not yet been run under these rules.
+Steps 4 to 6 are provisional.

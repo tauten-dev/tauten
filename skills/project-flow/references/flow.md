@@ -38,7 +38,7 @@ Two minutes. The rest of this page, and every page it links, only elaborates thi
 - A small new tool: all six steps, each kept small, with the cheats and the riskiest trials first.
 - A design of several parts: all seven gates on the whole; when a finding breaks it, the steps in [Repair](repair.md).
 
-Steps 4 to 6 have been run on one product only, and what is too heavy for a small tool is to be cut after the first small rehearsal, not defended.
+Step 4's gates have been run once, on one design, and steps 5 and 6 have not yet been run under these rules; what proves too heavy for a small tool is cut after the first small rehearsal, not defended.
 
 ## About this page
 

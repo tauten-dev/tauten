@@ -7,8 +7,8 @@ bound. A passing run is not a deliverable. "It holds" at this step means *model-
 N* (about a model) or *property-tested with generator G* (about the binary), and nothing more.
 
 **State of the evidence, said plainly.** One check has been run under the method (Collet O1,
-1 January 2027): 14 counterexamples, all replayed; its review proposed eleven changes. Steps 4
-to 6 have been run on one product only. The nine earlier models certified themselves.
+1 January 2027): 14 counterexamples, all replayed; its review proposed eleven changes. Step 4's gates have been run
+once, on one design; steps 5 and 6 have not yet been run under these rules. The nine earlier models certified themselves.
 
 ## Entry condition
 

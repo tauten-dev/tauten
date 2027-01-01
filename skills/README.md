@@ -18,8 +18,9 @@ Two old names remain as pointers, because instructions elsewhere use their paths
 `world-first-modeling` (now the first three skills) and `algebraic-architecture` (now
 `rust-architecture`).
 
-One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 have been run on one product
-only, so the skills that serve them are provisional.
+One check has been run under step 3 (Collet O1, 1 January 2027). Step 4's gates have been run
+once, on one design; steps 5 and 6 have not yet been run under these rules, so
+the skills that serve them are provisional.
 
 ## What is where
 

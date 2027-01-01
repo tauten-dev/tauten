@@ -29,8 +29,8 @@ four: only the owner can judge it.
 | 5 Build under tauten | code, tests, proofs | 4; 2 and 3 in the gate | [step 5](references/step-5-build.md) and the [rust-architecture](../rust-architecture/SKILL.md) skill |
 | 6 Loop back | an amendment | sorts faults by all four | below |
 
-One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 have been run on one
-product only.
+One check has been run under step 3 (Collet O1, 1 January 2027). Step 4's gates have been run
+once, on one design; steps 5 and 6 have not yet been run under these rules.
 
 ## Find the step
 
