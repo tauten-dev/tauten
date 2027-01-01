@@ -641,7 +641,7 @@ fn facts_of_another_format_are_refused() {
     let (ok, _, stderr) = fx.run(&["check", "--no-extract"]);
     assert!(!ok);
     assert!(
-        stderr.contains("unsupported format_version 3 (expected 4)"),
+        stderr.contains("unsupported format_version 3 (expected 5)"),
         "{stderr}"
     );
 }

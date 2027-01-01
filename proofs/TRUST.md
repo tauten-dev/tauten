@@ -63,10 +63,16 @@ whose trusted computing base is:
 
 1. **`tauten-driver` (`rustc_driver` MIR/`TyCtxt` extractor)**: assumed to
    accurately extract call edges, closure/coroutine captures, `dyn Trait`
-   coercions, `unsafe` sites, `Drop` sites, and coroutine `.await`-live types
+   coercions, `unsafe` sites, `Drop` sites, indexing expressions, and coroutine `.await`-live types
    from rustc's typed MIR. Calls and types are joined to their definitions by
    rustc's `DefPathHash`, assumed free of collisions; a reference into the
    workspace that does not resolve is an error (`TAU-I001`).
+   Async bodies are read after rustc's optimizations, which the driver sets to
+   `mir-opt-level` 0, an unstable option. It is assumed that no pass left at that
+   level removes code that a rule looks for.
+   `the_profile_does_not_change_the_findings` in
+   `crates/tauten-driver/tests/panic_lowerings.rs` compares the findings of `dev`,
+   `--release` and three values of `opt-level`.
    What it does not see is listed [below](#what-the-analyzer-does-not-see).
 2. **Effect catalog and configuration mapping (`tauten-analyzer`)**: assumed to
    map stdlib/capability canonical `DefPath`s and `[components.*]` patterns to
@@ -125,9 +131,12 @@ on the function, not how much they say about it
 `check` passes without having looked at:
 
 - build scripts (`build.rs`), which the driver does not analyse;
-- tests, examples and benchmarks, unless `--all-targets` is given;
+- tests, examples and benchmarks, unless `--all-targets` is given (`TAU-U004` does not
+  report them even then);
+- doc tests, which are never compiled;
 - targets whose `required-features` are off, which a note on stderr names;
-- code compiled out by `cfg`: other features, other platforms;
+- code compiled out by `cfg`: other features, other platforms, `debug_assertions` in the
+  other profile;
 - with `--no-extract`, changes that are not in a source file of a member: features or
   dependencies in `Cargo.toml`, build scripts and what they read, environment
   variables, the toolchain.
@@ -159,6 +168,13 @@ Pinned by `gap_effects_reached_without_a_direct_call_are_not_followed`:
 | `Drop` implementations | `let _guard = store::Guard;` |
 | Initialisers of `LazyLock` and the like | `*store::LAZY` |
 | A method that the standard library calls | `store::Rows.count()`, which calls `Rows::next` (a `for` loop is followed) |
+
+`TAU-U004` does not see arithmetic that overflows or divides by zero, library functions
+that panic, or a panicking function passed by name. It leaves out `assert!` and the
+inside of macros on purpose ([list](../docs/RULES.md#what-tau-u004-covers)). Pinned by
+`gap_arithmetic_and_library_panics_are_not_found` and
+`asserts_and_the_inside_of_macros_are_not_reported` in
+`crates/tauten-driver/tests/panic_lowerings.rs`.
 
 Pinned by `gap_a_library_and_a_binary_of_one_name_share_a_lock_entry`: the effects
 lock is keyed by crate name, so a library and a binary that are both called `app`

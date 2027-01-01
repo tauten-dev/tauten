@@ -157,7 +157,7 @@ summary = "Production ADT exceeds [structure] max_struct_fields, max_enum_varian
 
 [[rules]]
 id = "TAU-U004"
-title = "Production panic, unwrap, or expect call"
+title = "Production panic, unwrap, expect, or indexing"
 severity = "error"
 basis = "compiler-mir"
-summary = "Macro-aware MIR check flagging user-written panic!/unreachable!/todo!/unimplemented!/.unwrap()/.expect() in production code outside #[tauten::startup] and const items."
+summary = "Macro-aware MIR check flagging user-written panic!/unreachable!/todo!/unimplemented!/.unwrap()/.expect() in production code outside #[tauten::startup] and const or static initializers, and with deny_indexing every indexing expression."

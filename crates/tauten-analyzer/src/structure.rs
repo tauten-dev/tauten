@@ -83,9 +83,13 @@ pub struct AdtHotspot {
     pub span: SourceSpan,
 }
 
+/// [`PanicSite::kind`] of an indexing expression.
+const INDEX: &str = "index";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PanicSite {
     pub item: String,
+    /// The function called or, for an indexing expression, `index into <type>`.
     pub callee: String,
     pub kind: String,
     pub span: SourceSpan,
@@ -154,9 +158,9 @@ impl StructureReport {
                 ratchet.adts.insert(adt.def_path.clone(), entry);
             }
         }
-        if cfg.deny_panics {
+        if cfg.deny_panics || cfg.deny_indexing {
             let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-            for site in &self.panic_sites {
+            for site in self.panic_sites.iter().filter(|s| is_denied(s, cfg)) {
                 *counts.entry(site.item.clone()).or_default() += 1;
             }
             ratchet.panics = counts;
@@ -164,6 +168,12 @@ impl StructureReport {
 
         ratchet
     }
+}
+
+/// Whether `deny_panics` or `deny_indexing` denies this site. With both off, a
+/// ratchet left from before still counts every site.
+fn is_denied(site: &PanicSite, cfg: &StructureConfig) -> bool {
+    site.kind == INDEX || cfg.deny_panics || !cfg.deny_indexing
 }
 
 /// Returns `true` iff `unit_kind` represents a production compilation unit.
@@ -267,24 +277,13 @@ fn is_in_startup(item: &ItemFacts, startup_entries: &BTreeSet<String>) -> bool {
 }
 
 /// Classify whether a non-macro MIR `CallEdge` is an explicit production panic
-/// / `unwrap` / `expect` / optional indexing call (`TAU-U004`).
+/// / `unwrap` / `expect` call (`TAU-U004`).
 fn classify_panic_call(call: &CallEdge, cfg: &StructureConfig) -> Option<&'static str> {
     if call.from_macro_expansion {
         return None;
     }
     let callee = call.callee.as_str();
     let tail = callee.rsplit("::").next().unwrap_or(callee);
-
-    // Optional `Index`/`IndexMut` trait calls can resolve to any defining crate
-    // (e.g. `serde_json`, `indexmap`, or workspace crates), not only `core`/`std`/`alloc`.
-    if cfg.deny_indexing
-        && (((callee.contains("::ops::index::Index") || callee.contains("::ops::Index"))
-            && tail == "index")
-            || ((callee.contains("::ops::index::IndexMut") || callee.contains("::ops::IndexMut"))
-                && tail == "index_mut"))
-    {
-        return Some("index");
-    }
 
     if !matches!(call.callee_crate.as_str(), "core" | "std" | "alloc") {
         return None;
@@ -365,7 +364,7 @@ pub fn analyze_structure(
     let mut fns_by_path: BTreeMap<String, FunctionHotspot> = BTreeMap::new();
     let mut inherent_methods_by_adt: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut adts_by_path: BTreeMap<String, AdtHotspot> = BTreeMap::new();
-    let mut panic_sites_set: BTreeSet<(String, String, String, u32, u32)> = BTreeSet::new();
+    let mut panic_sites_set: BTreeSet<(String, String, SourceSpan)> = BTreeSet::new();
     let mut panic_sites: Vec<PanicSite> = Vec::new();
 
     for c in crates {
@@ -453,33 +452,38 @@ pub fn analyze_structure(
                 }
             }
 
-            // TAU-U004: production panic / unwrap / expect calls (skip const & #[tauten::startup]).
-            // Runs even on macro-wrapped coroutines (e.g. `#[tokio::main]`, `#[async_trait]`)
-            // because `classify_panic_call` filters out `call.from_macro_expansion`.
-            if item.kind != ItemKind::Const && !is_in_startup(item, &startup_entries) {
-                for call in &item.calls {
-                    if let Some(kind) = classify_panic_call(call, scfg) {
-                        let mut call_span = call.span.clone();
-                        call_span.file = normalize_file_path(&call_span.file, repo_root);
-                        if !call_span.file.is_empty() && is_excluded_file(&call_span.file, scfg) {
-                            continue;
-                        }
-                        let dedup_key = (
-                            item.def_path.clone(),
-                            call.callee.clone(),
-                            call_span.file.clone(),
-                            call_span.line,
-                            call_span.col,
-                        );
-                        if panic_sites_set.insert(dedup_key) {
-                            panic_sites.push(PanicSite {
-                                item: item.def_path.clone(),
-                                callee: call.callee.clone(),
-                                kind: kind.to_owned(),
-                                span: call_span,
-                            });
-                        }
-                    }
+            // TAU-U004: production panics, unwraps and indexing. The initializer of a
+            // const or static is evaluated by the compiler, where a panic is a compile
+            // error. Runs even on macro-wrapped coroutines (e.g. `#[tokio::main]`,
+            // `#[async_trait]`): sites inside a macro are marked.
+            if matches!(item.kind, ItemKind::Const | ItemKind::Static)
+                || is_in_startup(item, &startup_entries)
+            {
+                continue;
+            }
+            let calls = item.calls.iter().filter_map(|call| {
+                let kind = classify_panic_call(call, scfg)?;
+                Some((kind, call.callee.clone(), &call.span))
+            });
+            let indexing = item
+                .index_sites
+                .iter()
+                .filter(|site| scfg.deny_indexing && !site.from_macro_expansion)
+                .map(|site| (INDEX, format!("index into {}", site.indexed), &site.span));
+            for (kind, callee, span) in calls.chain(indexing) {
+                let mut span = span.clone();
+                span.file = normalize_file_path(&span.file, repo_root);
+                if !span.file.is_empty() && is_excluded_file(&span.file, scfg) {
+                    continue;
+                }
+                let dedup_key = (item.def_path.clone(), callee.clone(), span.clone());
+                if panic_sites_set.insert(dedup_key) {
+                    panic_sites.push(PanicSite {
+                        item: item.def_path.clone(),
+                        callee,
+                        kind: kind.to_owned(),
+                        span,
+                    });
                 }
             }
         }
@@ -997,15 +1001,15 @@ pub fn analyze_structure(
         }
     }
 
-    // 7. Enforce TAU-U004: macro-aware production panics / unwrap / expect.
+    // 7. Enforce TAU-U004: macro-aware production panics / unwrap / expect / indexing.
     let mut panics_by_item: BTreeMap<String, Vec<&PanicSite>> = BTreeMap::new();
-    for site in &panic_sites {
+    for site in panic_sites.iter().filter(|s| is_denied(s, scfg)) {
         panics_by_item
             .entry(site.item.clone())
             .or_default()
             .push(site);
     }
-    if scfg.deny_panics {
+    if scfg.deny_panics || scfg.deny_indexing {
         for (item_path, sites) in &panics_by_item {
             let actual = sites.len().min(u32::MAX as usize) as u32;
             let recorded = ratchet
@@ -1031,11 +1035,11 @@ pub fn analyze_structure(
                     item: item_path.clone(),
                     span: first.span.clone(),
                     message: format!(
-                        "production item `{item_path}` calls panicking path `{}`{limit_note}",
+                        "production item `{item_path}` has a panicking path `{}`{limit_note}",
                         first.callee
                     ),
                     detail: Some(format!(
-                        "handle errors explicitly with `?`/`ok_or` or move startup invariants into `#[tauten::startup]` (calls: {})",
+                        "handle errors explicitly with `?`/`ok_or`, use `.get(..)` instead of indexing, or move startup invariants into `#[tauten::startup]` (found: {})",
                         sample.join(", ")
                     )),
                     help: Some(

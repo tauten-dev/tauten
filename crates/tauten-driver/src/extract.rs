@@ -7,11 +7,11 @@ use rustc_hir as hir;
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE, LocalDefId};
 use rustc_hir::intravisit as hir_visit;
-use rustc_middle::mir::visit::Visitor;
+use rustc_middle::mir::visit::{PlaceContext, Visitor};
 use rustc_middle::mir::{
-    AggregateKind, BasicBlock, Body, CastKind, Const, ConstOperand, Local, Location, Operand,
-    Place, ProjectionElem, Rvalue, Statement, StatementKind, Terminator, TerminatorKind,
-    UnwindAction, VarDebugInfoContents,
+    AggregateKind, AssertKind, BasicBlock, Body, CastKind, Const, ConstOperand, Local, LocalKind,
+    Location, Operand, Place, ProjectionElem, Rvalue, Statement, StatementKind, Terminator,
+    TerminatorKind, UnwindAction, VarDebugInfoContents,
 };
 use rustc_middle::ty::adjustment::PointerCoercion;
 use rustc_middle::ty::{self, Ty, TyCtxt, TyKind};
@@ -20,8 +20,8 @@ use rustc_span::{FileName, SourceFileHash, Span};
 use tauten_facts::{
     AdtFacts, AdtKind, AwaitLiveFact, CallEdge, CallKind, CaptureFact, CaptureKind, CrateFacts,
     CrateId, DefKey, DefRef, DefRefKind, DropFact, DynCoercionFact, FORMAT_VERSION, FieldFacts,
-    Input, ItemFacts, ItemKind, SerdeBoundaryFact, SerdeDirection, SignatureFacts, SourceSpan,
-    TAUTEN_VERSION, TypeRef, UnsafeKind, UnsafeSite, VariantFacts,
+    IndexSite, Input, ItemFacts, ItemKind, SerdeBoundaryFact, SerdeDirection, SignatureFacts,
+    SourceSpan, TAUTEN_VERSION, TypeRef, UnsafeKind, UnsafeSite, VariantFacts,
 };
 
 use crate::structure_extract::{
@@ -134,7 +134,8 @@ pub fn extract_crate<'tcx>(
             continue;
         }
         // Prefer post-borrowck, post-drop-elaboration, pre-inlining MIR when not yet stolen;
-        // otherwise fall back to `optimized_mir` (which is never stolen).
+        // otherwise fall back to `optimized_mir` (which is never stolen). That is always so
+        // for async bodies. The driver sets the level of optimization (`main.rs`).
         let stolen_mir = tcx.mir_drops_elaborated_and_const_checked(local_def_id);
         let borrowed_guard;
         let body: &Body<'tcx> = if !stolen_mir.is_stolen() {
@@ -194,6 +195,7 @@ pub fn extract_crate<'tcx>(
             allows_user_unsafe,
             in_serialization_impl,
             calls: Vec::new(),
+            index_sites: Vec::new(),
             dyn_coercions: Vec::new(),
             unsafe_sites: &mut unsafe_sites,
             drops: Vec::new(),
@@ -204,6 +206,7 @@ pub fn extract_crate<'tcx>(
         collector.visit_body(&body);
         let BodyCollector {
             calls,
+            index_sites,
             dyn_coercions,
             drops,
             serde_boundaries,
@@ -234,6 +237,7 @@ pub fn extract_crate<'tcx>(
             attrs,
             signature,
             calls,
+            index_sites,
             captures: Vec::new(),
             dyn_coercions,
             unsafe_sites,
@@ -792,6 +796,32 @@ fn build_local_names<'tcx>(body: &Body<'tcx>) -> BTreeMap<Local, String> {
     map
 }
 
+/// Everything in a body that can write `local`: assignments, results of calls, and
+/// mutable borrows.
+struct Writes<'tcx> {
+    local: Local,
+    count: usize,
+    /// The constant, if one is assigned.
+    constant: Option<Const<'tcx>>,
+}
+
+impl<'tcx> Visitor<'tcx> for Writes<'tcx> {
+    fn visit_local(&mut self, local: Local, context: PlaceContext, _: Location) {
+        if local == self.local && context.is_mutating_use() {
+            self.count += 1;
+        }
+    }
+
+    fn visit_assign(&mut self, place: &Place<'tcx>, rvalue: &Rvalue<'tcx>, location: Location) {
+        if place.as_local() == Some(self.local)
+            && let Rvalue::Use(Operand::Constant(c), _) = rvalue
+        {
+            self.constant = Some(c.const_);
+        }
+        self.super_assign(place, rvalue, location);
+    }
+}
+
 struct BodyCollector<'a, 'tcx> {
     tcx: TyCtxt<'tcx>,
     body: &'a Body<'tcx>,
@@ -804,6 +834,7 @@ struct BodyCollector<'a, 'tcx> {
     allows_user_unsafe: bool,
     in_serialization_impl: bool,
     calls: Vec<CallEdge>,
+    index_sites: Vec<IndexSite>,
     dyn_coercions: Vec<DynCoercionFact>,
     unsafe_sites: &'a mut Vec<UnsafeSite>,
     drops: Vec<DropFact>,
@@ -813,6 +844,34 @@ struct BodyCollector<'a, 'tcx> {
 }
 
 impl<'a, 'tcx> BodyCollector<'a, 'tcx> {
+    fn push_index_site(&mut self, indexed: String, span: Span) {
+        self.index_sites.push(IndexSite {
+            indexed,
+            from_macro_expansion: is_call_from_macro_expansion(self.tcx, span),
+            span: span_of(self.tcx, span.source_callsite()),
+        });
+    }
+
+    /// The value of `operand` if the compiler can evaluate it: a constant, or a
+    /// temporary that is only ever assigned one.
+    fn const_usize(&self, operand: &Operand<'tcx>) -> Option<u64> {
+        if let Operand::Constant(c) = operand {
+            return c.const_.try_eval_target_usize(self.tcx, self.typing_env);
+        }
+        let mut writes = Writes {
+            local: operand.place()?.as_local()?,
+            count: 0,
+            constant: None,
+        };
+        writes.visit_body(self.body);
+        // The caller writes an argument.
+        if writes.count != 1 || self.body.local_kind(writes.local) == LocalKind::Arg {
+            return None;
+        }
+        let constant = writes.constant?;
+        constant.try_eval_target_usize(self.tcx, self.typing_env)
+    }
+
     fn check_place_unsafe(&mut self, place: &Place<'tcx>, span: Span) {
         if !self.allows_user_unsafe {
             return;
@@ -1149,6 +1208,17 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                             );
                         }
 
+                        // Every other indexing expression, whatever type implements it.
+                        let lang = self.tcx.lang_items();
+                        let trait_id = self.tcx.trait_of_assoc(*callee_def_id);
+                        if trait_id.is_some()
+                            && (trait_id == lang.index_trait()
+                                || trait_id == lang.index_mut_trait())
+                        {
+                            let indexed = args.skip_binder().type_at(0).to_string();
+                            self.push_index_site(indexed, span);
+                        }
+
                         let defining_path = path_behind_reexport(self.tcx, resolved_id, &callee);
                         self.calls.push(CallEdge {
                             callee,
@@ -1220,9 +1290,21 @@ impl<'a, 'tcx> Visitor<'tcx> for BodyCollector<'a, 'tcx> {
                     }
                 }
             }
-            TerminatorKind::Assert { unwind, .. } => {
+            TerminatorKind::Assert { msg, unwind, .. } => {
                 if !matches!(unwind, UnwindAction::Unreachable) {
                     self.may_unwind = true;
+                }
+                // An element of a slice or array. The length is a constant for arrays.
+                if let AssertKind::BoundsCheck { len, index } = &**msg {
+                    let in_bounds = self
+                        .const_usize(len)
+                        .zip(self.const_usize(index))
+                        .is_some_and(|(len, index)| index < len);
+                    if !in_bounds {
+                        let is_array = matches!(len, Operand::Constant(_));
+                        let indexed = if is_array { "array" } else { "slice" };
+                        self.push_index_site(indexed.to_owned(), span);
+                    }
                 }
             }
             TerminatorKind::InlineAsm { .. } => {

@@ -20,7 +20,9 @@ pub use run::{
 ///
 /// 4: definitions and references carry a structural [`DefKey`]; printed paths
 /// are for messages and the effect catalog only.
-pub const FORMAT_VERSION: u32 = 4;
+///
+/// 5: [`IndexSite`]s, for both ways rustc lowers indexing.
+pub const FORMAT_VERSION: u32 = 5;
 
 /// Complete compiler-resolved facts extracted from a single crate compilation unit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,6 +194,9 @@ pub struct ItemFacts {
     /// Resolved call edges from MIR `TerminatorKind::Call`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub calls: Vec<CallEdge>,
+    /// Indexing expressions that may panic.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub index_sites: Vec<IndexSite>,
     /// Upvars captured by this closure or coroutine (`TyKind::Closure` / `Coroutine`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub captures: Vec<CaptureFact>,
@@ -268,6 +273,23 @@ impl CallEdge {
     pub fn catalog_paths(&self) -> impl Iterator<Item = &str> {
         std::iter::once(self.callee.as_str()).chain(self.defining_path.as_deref())
     }
+}
+
+/// One indexing expression, `x[i]` or `x[a..b]`, that may panic.
+///
+/// rustc lowers it in two ways: for an element of a slice or array to a bounds
+/// check in MIR, and for everything else to a call of `Index::index` or
+/// `IndexMut::index_mut`. Both are recorded here, the second in
+/// [`ItemFacts::calls`] too. A constant index into an array is not, if the
+/// compiler evaluates it to one in bounds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IndexSite {
+    /// `slice` or `array` for a bounds check, and the printed type for a call.
+    pub indexed: String,
+    /// As [`CallEdge::from_macro_expansion`].
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub from_macro_expansion: bool,
+    pub span: SourceSpan,
 }
 
 /// How an upvar is captured by a closure or coroutine.
@@ -551,6 +573,7 @@ mod tests {
                     from_macro_expansion: false,
                     span: SourceSpan::default(),
                 }],
+                index_sites: Vec::new(),
                 captures: vec![],
                 dyn_coercions: vec![],
                 unsafe_sites: vec![],

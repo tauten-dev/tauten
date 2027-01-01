@@ -41,7 +41,7 @@ incomplete, `cargo tauten` reports no findings at all and fails
 | `TAU-A020` | error | compiler-mir | nothing | end to end | Async or thread `JoinHandle` / `smol::Task` dropped silently |
 | `TAU-A008` | error | compiler-mir | nothing | end to end | `#[non_suspendable]` or lock guard held live across `.await` |
 | `TAU-U003` | error | compiler-mir | nothing | end to end | Exported `extern "C"` function may unwind across FFI boundary |
-| `TAU-U004` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | Macro-aware production `panic!`/`unreachable!`/`todo!`/`unimplemented!`/`.unwrap()`/`.expect()` outside `#[tauten::startup]` |
+| `TAU-U004` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | Macro-aware production `panic!`/`unreachable!`/`todo!`/`unimplemented!`/`.unwrap()`/`.expect()` outside `#[tauten::startup]`, and with `deny_indexing` every `x[i]` and `x[a..b]` ([what it covers](#what-tau-u004-covers)) |
 | `TAU-S050` | error | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | Narrow capability minted (or ambient authority under global/per-component `strict_ambient`) outside `#[tauten::startup]` boundary (with optional shrink-only ratchet) |
 | `TAU-S051` | error | compiler-mir | nothing | unit tests only | Test or mock capability constructor called in production code |
 | `TAU-P001` | error | compiler-mir | nothing | end to end | Transitive persisted ADT shape drift (`tauten-persisted.lock`) |
@@ -55,6 +55,47 @@ incomplete, `cargo tauten` reports no findings at all and fails
 | `TAU-C002` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | Function control-flow nesting depth exceeds `[structure].max_nesting_depth` |
 | `TAU-C003` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | File non-test production SLOC exceeds `[structure].max_file_prod_sloc` (with declarative-table exemptions) |
 | `TAU-C004` | error / warning | compiler-mir / proved-under-assumptions | proved under stated assumptions: the ratchet decision only | end to end | ADT surface budget exceeded (`max_struct_fields`, `max_enum_variants`, or split-invariant `max_inherent_methods`) |
+
+## What `TAU-U004` covers
+
+Each row has a test in `crates/tauten-driver/tests/panic_lowerings.rs`, also the rows
+that are not reported.
+
+| Code | Reported with |
+|---|---|
+| `panic!`, `unreachable!`, `todo!`, `unimplemented!` | `deny_panics` |
+| `.unwrap()`, `.unwrap_err()`; `.expect()`, `.expect_err()` unless `allow_expect` is set | `deny_panics` |
+| `x[i]` on a slice, an array, a `Vec`, a map or any other type with `Index`, also through references and `Deref` | `deny_indexing` |
+| `x[a..b]`, `x[a..]`, `x[..b]`, `x[..]` on a slice, an array, a `Vec` or a `str` | `deny_indexing` |
+| `a[0]`, `a[LAST]` or `a[const { LAST - 1 }]` on an array: an index that is a literal, a named constant or a `const` block, and in bounds | not reported: cannot panic |
+| Any other index into an array, also if the compiler could compute it: `a[1 + 1]`, `a[LAST - 1]`, `a[Color::Green as usize]`, `let i = 0; a[i]` | `deny_indexing` |
+| The initializer of a `const` or `static`, `const { .. }` | not reported: a panic there is a compile error |
+| `assert!`, `assert_eq!`, `assert_ne!`, `debug_assert!` | not reported, on purpose |
+| Anything inside a macro other than the four panic macros, the crate's own macros included. Arguments of a macro are reported | not reported, on purpose |
+| `a + b`, `-a`, `a << b` (overflow); `a / b`, `a % b` (zero) | **not seen** |
+| Library functions that panic, such as `split_at`, `copy_from_slice` or `RefCell::borrow_mut` | **not seen** |
+| A panicking function passed by name, such as `.map(Option::unwrap)` | **not seen** |
+| Unit tests, and everything in `tests/`, `benches/` and `examples/` | not reported, on purpose, also with `--all-targets` |
+| Doc tests | **not seen**: `check` never compiles them |
+
+The two switches are independent. Both respect `#[tauten::startup]`, `exclude_files`
+and the ratchet.
+
+## Does the build profile change the findings?
+
+Not by its optimization. `check`, `check -- --release` and any `opt-level` give the same
+findings for the same code. The body of an `async` function or block is the one thing that
+can only be read after rustc's optimizations, which drop constant branches and the calls in
+them. The driver therefore turns these optimizations off for the workspace, whatever the
+profile or `RUSTFLAGS` say. This matters to every rule that reads the body of a function.
+
+Two settings of a profile still count, because they change the program:
+
+- `debug-assertions` and everything else that `cfg` can ask for. Code that is compiled out
+  is not checked.
+- `panic = "abort"`: nothing unwinds then, so `TAU-U003` has nothing to report.
+
+If these differ between your profiles, run `check` for each.
 
 ## When there is no verdict
 
