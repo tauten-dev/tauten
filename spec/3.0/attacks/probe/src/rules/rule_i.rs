@@ -1,11 +1,12 @@
 //! Page 5, Rule I, and page 1, the identity of an instance. Family `i`.
 //!
-//! `old` is the rules of commit `7f12dd5`, frozen. `new` starts as `old`; whoever repairs a rule changes `new` only.
+//! `old` is the rules of commit `7f12dd5`, frozen. `new` rests on the lists of the fragment.
+use super::effects::fragment;
 use super::{Answer, Query, Rules, named, set, successors};
 use crate::graph::Graph;
 use crate::types::path;
-use rustc_middle::mir::BasicBlock;
-use rustc_middle::ty::{Instance, TyCtxt};
+use rustc_middle::mir::{BasicBlock, TerminatorKind};
+use rustc_middle::ty::{Instance, TyCtxt, TyKind, TypingEnv};
 use std::collections::{BTreeSet, HashSet};
 
 pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answer> {
@@ -16,7 +17,70 @@ pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answe
 }
 
 fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
-    old(tcx, q)
+    Some(match q.rule {
+        // Before `main` only what an item starts can run, and the items are a list.
+        "reached" if q.listed.is_empty() => {
+            let (said, why) = reached(tcx, q.subject);
+            let items = fragment::items(tcx);
+            (if items.is_empty() { said } else { format!("{said}, items off the list {}", set(items.into_iter())) }, why)
+        }
+        "instances" => by_all_arguments(tcx, q.subject),
+        "one-effect" => one_operation(tcx, q.subject),
+        _ => return None,
+    })
+}
+
+/// An instance is a definition with all its arguments, constants included. A public function that has parameters is
+/// read as written too, whether or not anybody filled them in.
+fn by_all_arguments(tcx: TyCtxt<'_>, name: &str) -> Answer {
+    let g = Graph::new(tcx);
+    let named_so = |i: &&Instance<'_>| tcx.opt_item_name(i.def_id()).is_some_and(|n| n.as_str() == name);
+    let all: Vec<_> = g.order.iter().filter(named_so).collect();
+    let key = |i: &Instance<'_>| {
+        let arguments: Vec<String> = i.args.iter().map(|a| a.to_string()).collect();
+        format!("{} [{}]", path(tcx, i.def_id()), arguments.join(", "))
+    };
+    let keys: BTreeSet<String> = all.iter().map(|i| key(i)).collect();
+    let mut answer = format!("{} instances, {} keys", all.len(), keys.len());
+    let mut why: Vec<String> = keys.into_iter().map(|k| format!("key: {k}")).collect();
+    for d in named(tcx, name) {
+        let d = d.to_def_id();
+        if all.is_empty() && tcx.visibility(d).is_public() && tcx.generics_of(d).requires_monomorphization(tcx) {
+            let j = fragment::judge(tcx, fragment::as_written(tcx, d));
+            answer += &format!(", as written {}", set(j.kinds.keys().copied()));
+            why.extend(j.kinds.iter().map(|(k, w)| format!("  {k}: {w}")));
+        }
+    }
+    (answer, why)
+}
+
+/// Rule I4 over the entries: on no path two operations of the system, and no entry that is several by itself.
+fn one_operation(tcx: TyCtxt<'_>, name: &str) -> Answer {
+    let i = Instance::mono(tcx, named(tcx, name)[0].to_def_id());
+    let body = tcx.instance_mir(i.def);
+    let (mut sites, mut why, mut several) = (vec![], vec![], false);
+    for (bb, data) in body.basic_blocks.iter_enumerated() {
+        let Some(TerminatorKind::Call { func, .. }) = data.terminator.as_ref().map(|t| &t.kind) else { continue };
+        let TyKind::FnDef(d, a) = func.ty(&body.local_decls, tcx).kind() else { continue };
+        let a = tcx.erase_and_anonymize_regions(tcx.instantiate_bound_regions_with_erased(*a));
+        let Ok(Some(c)) = Instance::try_resolve(tcx, TypingEnv::fully_monomorphized(), *d, a) else { continue };
+        let callee = path(tcx, c.def_id());
+        let operations = match fragment::ENTRIES.get(callee.as_str()) {
+            Some(e) => e.operations,
+            None if fragment::judge(tcx, c).kinds.keys().all(|k| ["panic", "loops"].contains(k)) => "0",
+            None => "unknown",
+        };
+        if operations != "0" {
+            sites.push(bb);
+            several |= operations != "1";
+            why.push(format!("{bb:?}: {callee}: operations {operations}"));
+        }
+    }
+    let follows = sites.iter().any(|b| {
+        let after = successors(body, *b);
+        sites.iter().any(|c| after.contains(c))
+    });
+    (if several || follows { "rule I4 is broken" } else { "rule I4 holds" }.into(), why)
 }
 
 fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {

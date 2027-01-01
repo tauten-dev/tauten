@@ -1,4 +1,4 @@
-query   effect:rate
+query   fragment:rate
 answer  {}
         eff(rate) = {}
           rests on no catalogue entry

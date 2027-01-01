@@ -15,7 +15,7 @@ fn read() -> u32 {
     }
 
     bb1: {
-        _3 = const {alloc2: &std::sync::atomic::Atomic<u32>};
+        _3 = const {alloc1: &std::sync::atomic::Atomic<u32>};
         _2 = &(*_3);
         _4 = std::sync::atomic::Ordering::Relaxed;
         _0 = std::sync::atomic::Atomic::<u32>::fetch_add(move _2, const 1_u32, move _4) -> [return: bb2, unwind continue];
@@ -35,6 +35,6 @@ fn read() -> u32 {
     }
 }
 
-alloc2 (static: READS, size: 4, align: 4) {
+alloc1 (static: READS, size: 4, align: 4) {
     00 00 00 00                                     │ ....
 }

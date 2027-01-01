@@ -17,8 +17,8 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | Page | proved | argued | assumed | defined | open | refuted | converted |
 |---|---|---|---|---|---|---|---|
 | [0 The model: a product as a transition system](../../docs/wiki/3.0/3.0-00-Model.md) | 10 | 0 | 0 | 8 | 1 | 0 | yes |
-| [1 Facts](../../docs/wiki/3.0/3.0-01-Facts.md) | 2 | 0 | 8 | 0 | 0 | 3 | no |
-| [2 Effects as a lattice](../../docs/wiki/3.0/3.0-02-Effects.md) | 3 | 0 | 0 | 0 | 0 | 3 | no |
+| [1 Facts](../../docs/wiki/3.0/3.0-01-Facts.md) | 5 | 4 | 8 | 2 | 2 | 0 | yes |
+| [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 4 | 0 | 5 | 3 | 0 | yes |
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 0 | 0 | 0 | 0 | 2 | no |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 24 | 2 | 0 | 9 | 9 | 0 | yes |
@@ -29,7 +29,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 1 | 0 | 3 | 2 | 4 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 0 | 0 | 1 | 2 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 12 | 0 | 1 | 5 | 3 | 9 | yes |
-| all | 160 | 8 | 24 | 55 | 30 | 53 |  |
+| all | 166 | 16 | 24 | 62 | 35 | 47 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -59,9 +59,12 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| reach-least | proved | 1.6: `reach` is the smallest relation closed under its two lines. | `Facts.reach_least`, `Facts.reach_mono` |
-| rules-monotone | refuted | 1.6: every rule is a monotone query. Finding F17. | `Facts.missingLaw_not_monotone` |
-| rules-monotone.repaired | proved | 1.6: a rule may negate relations that are already computed. | `Facts.missingLaw_stratified` |
+| Refers | defined | 1.4: what one definition refers to, along eight cases and any number of steps. | `Facts.Refers`, `Facts.Via` |
+| cone.defined | defined | 1.4: the cone of a claim: everything that one of its roots refers to. | `Facts.Cone` |
+| cone.least | proved | 1.4: the cone is the smallest set that holds the roots and whatever a member names. | `Facts.refers_least`, `Facts.cone_least` |
+| cone.unchanged | proved | 1.4: if no member of the cone names anything new, the cone is the same, whatever changed outside it. | `Facts.cone_of_unchanged` |
+| cone.cases | proved | 1.4: none of the eight cases can be left out. For each there is a program in which a reader without it misses a definition. | `Facts.every_case_is_needed` |
+| cone.rust | open | 1.4: that the reader reports every case for compiled Rust. Settled by a pair of programs for each case, where a change along the case has to change the cone. | nothing |
 | F1 | assumed | 1.5: every unit that Cargo built has facts from this run. A condition on the reader, Cargo or the compiler; no proof is offered. | trusted T3 |
 | F2 | assumed | 1.5: every reachable instance has the rows of its body, or is opaque. A condition on the reader, Cargo or the compiler; no proof is offered. | trusted T2 |
 | F3 | assumed | 1.5: every call site and every function made a value has its row. A condition on the reader, Cargo or the compiler; no proof is offered. | trusted T2 |
@@ -70,19 +73,36 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | F6 | assumed | 1.5: a reference to a definition of a workspace crate finds it in the facts. A condition on the reader, Cargo or the compiler; no proof is offered. | trusted T2 |
 | ID1 | assumed | 1.1: tables are joined on identities and never on paths. A condition on the reader, Cargo or the compiler; no proof is offered. | trusted T2 |
 | ID2 | assumed | 1.1: a crate is the tauten library by its package and not by its name. A condition on the reader, Cargo or the compiler; no proof is offered. | trusted T2 |
-| instance-identity | refuted | 1.1: two instances have two identities. | attack `i-const-generic-identity` |
-| facts-determined | refuted | 1.5, Determinism: the facts are a function of the tree, the toolchain, the target and the configuration. | attack `i-build-environment` |
+| instance-identity | argued | 1.1: the identity of an instance holds its constant arguments too. | attack `i-const-generic-identity` |
+| generic-as-written | argued | 1.3: a public generic function is read as it is written, whether or not anybody filled in its parameters. | attack `i-generic-fn` |
+| no-end | argued | 1.3: a graph of types or of instances can go on without end. A rule that walks it answers "unknown" at a limit. | attack `e4-growing-type`, attack `i-growing-calls` |
+| facts-determined | argued | 1.5: the header names every variable that the compiler read, so the facts depend on nothing that the header leaves out. | attack `i-build-environment` |
+| unit-options | open | 1.5: that the options of everything linked are equal. The probe sees one crate at a time, and answers "unknown" where it matters. Settled by a rule over the headers of all units of one build. | nothing |
+| reach-least | proved | 1.6: reachability is the smallest relation closed under its two lines, and grows with the edges. | `Facts.reach_least`, `Facts.reach_mono` |
+| rules-stratified | proved | 1.6: a rule may say that something is absent, if the relation it looks in is finished. | `Facts.missingLaw_stratified` |
 
-## 2 Effects as a lattice
+## 2 Effects and the fragment
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| E1 | proved | 2.4: the least solution is reachability. | `Effects.e1`, `Effects.e1_unique` |
+| constructs | defined | 2.2: list 1, what the compiled form of a kernel function may hold. | `fragment/constructs.tsv` |
+| types | defined | 2.2: list 2, the kinds of type, and the value of each. | `fragment/types.tsv` |
+| entries | defined | 2.2: list 3, the functions of the standard library that a kernel function may call. | `fragment/entries.tsv` |
+| items | defined | 2.2: list 4, items and attributes. | `fragment/items.tsv` |
+| lists.tried | open | 2.2: that every line of the lists matters, as far as `attacks/lines.sh` can show. Turned round alone, a tried line changes the answer about a program; a shadowed line does so only when named others are loosened too. constructs: 58 tried, 28 shadowed, 36 untried. types: 77 tried, 4 shadowed, 23 untried. items: 7 tried, 0 shadowed, 5 untried. entries: 54 of 184 used by a program. Settled by a program for each untried line that Rust lets one write, by a program and a tracer of system calls for each entry, and by a rule for the items that nothing decides yet. | nothing |
+| skeletons | open | 2.2: that the kernels of the three products are in the fragment. Every function they call is listed; a function pointer that a generated constructor makes, and an overflow check shared between crates, still give "unknown". Settled by changing the macro, and by `unit-options`. | nothing |
+| E1 | proved | 2.4: the effect of a function is what the functions it can reach have as their own. | `Effects.e1`, `Effects.e1_unique` |
 | E2 | proved | 2.4: as many passes as there are functions compute it. | `Effects.e2` |
-| E2.closed-is-fixed | refuted | 2.4, a sentence of the proof of E2: a state with no open edge is a fixed point. E2 does not need it, finding F24. | `Effects.closed_is_not_fixed` |
-| propagate.wrong | proved | 2.8: the worked input rejects 7 wrong algorithms: the page's five; no edges; edges reversed. "Every bit to every node" is rejected only through a kind that nobody owns. | `Effects.propagate_rejects_wrong`, `Effects.propagate_rejects_everything` |
-| E3 | refuted | 2.5: an effect that happens is in the computed set, relative to the facts. About executions of compiled Rust, so never a theorem here. | attack `e4-const-fn-table`, attack `e4-fnptr-subtype`, attack `e4-global-allocator`, attack `i-before-main` |
-| E4 | refuted | 2.7: a function of kernel shape with at most `panic` in its effect is a partial function on values. About what Rust code can observe of its arguments, so never a theorem here. | 25 attacks `e4-*` |
+| propagate.wrong | proved | 2.4: the worked input rejects 7 wrong algorithms. "Every kind to every function" is rejected only through a kind that nobody owns. | `Effects.propagate_rejects_wrong`, `Effects.propagate_rejects_everything` |
+| loops | defined | 2.5: a function has `loops` as its own when its body has a cycle, or when it can call itself. | `Effects.OwnLoops` |
+| returns | proved | 2.5: with no `loops` in the effect, no function that can be reached has a cycle in its body, and no chain of calls goes on for ever. | `Effects.returns_by_rule` |
+| returns.every-call | proved | 2.5: why the rule goes through every call. A function with no cycle of its own can call one that has. | `Effects.own_cycles_are_not_enough` |
+| returns.finite | proved | 2.5: why the graph has to be finite. Without that there is a chain of calls that never ends and never comes back. | `Effects.endless_without_a_cycle` |
+| returns.rust | argued | 2.5: the rule on compiled Rust, with a mark at each listed function that runs as long as an iterator it is given. | attack `e4-diverges`, attack `e4-endless-iterator` |
+| E3 | argued | 2.6: in the fragment, every effect that happens is in the computed set. | attack `e4-const-fn-table`, attack `e4-fnptr-subtype`, attack `e4-code-under-a-clone`, attack `e4-code-under-a-format`, attack `e4-refused-by-type`, attack `e4-global-allocator`, attack `i-before-main`, attack `i-async-fn` |
+| E4 | argued | 2.7: a function of the fragment with kernel shape, and at most `panic` and `loops` in its effect, depends on the values of its arguments and on nothing else. | 34 attacks `e4-*` |
+| unique-references | argued | 2.7: a function that returns or passes on a mutable reference is outside kernel shape. | attack `e4-mut-returned`, attack `e4-mut-stored` |
+| stack | open | 2.9: what a deep recursion does when the stack is full, as in `e4-stack-depth`. No row of the trusted base covers it. Settled by such a row, or by a bound on the depth. | nothing |
 
 ## 3 Constructs: invariants by construction
 
@@ -433,8 +453,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | Page | Lean | attacks | stops of the sketch | recorded runs |
 |---|---|---|---|---|
 | 0 The model: a product as a transition system | 9 | 0 | 4 | 0 |
-| 1 Facts | 1 | 2 | 0 | 0 |
-| 2 Effects as a lattice | 3 | 46 | 0 | 0 |
+| 1 Facts | 2 | 4 | 0 | 0 |
+| 2 Effects and the fragment | 4 | 56 | 0 | 0 |
 | 3 Constructs: invariants by construction | 0 | 40 | 16 | 0 |
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
 | 5 World as code | 14 | 4 | 11 | 35 |
@@ -530,7 +550,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.view_mem_after` | Classical.choice, Quot.sound, propext | - |
 | `Durability.wrong_publishers_meet_page_claim` | Quot.sound, propext | - |
 | `Durability.wrong_publishers_rejected` | Quot.sound, propext | publication.wrong |
-| `Effects.closed_is_not_fixed` | none | E2.closed-is-fixed |
+| `Effects.Reach.trans` | none | - |
+| `Effects.chain_reaches` | none | - |
+| `Effects.closed_is_not_fixed` | none | - |
 | `Effects.closed_stays` | Quot.sound, propext | - |
 | `Effects.cnt_le` | propext | - |
 | `Effects.cnt_lt` | Quot.sound, propext | - |
@@ -540,6 +562,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Effects.e1` | none | E1 |
 | `Effects.e1_unique` | none | E1 |
 | `Effects.e2` | Classical.choice, Quot.sound, propext | E2 |
+| `Effects.endless_without_a_cycle` | Quot.sound, propext | returns.finite |
+| `Effects.own_cycles_are_not_enough` | propext | returns.every-call |
 | `Effects.pass_grows` | propext | - |
 | `Effects.pass_serves` | propext | - |
 | `Effects.pass_sound` | propext | - |
@@ -547,10 +571,16 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Effects.propagate_rejects_everything` | none | propagate.wrong |
 | `Effects.propagate_rejects_wrong` | none | propagate.wrong |
 | `Effects.relax_grows` | propext | - |
-| `Facts.missingLaw_not_monotone` | propext | rules-monotone |
-| `Facts.missingLaw_stratified` | none | rules-monotone.repaired |
+| `Effects.returns_by_rule` | Classical.choice, Quot.sound, propext | returns |
+| `Effects.twice` | Quot.sound, propext | - |
+| `Facts.cone_least` | none | cone.least |
+| `Facts.cone_of_unchanged` | none | cone.unchanged |
+| `Facts.every_case_is_needed` | none | cone.cases |
+| `Facts.missingLaw_not_monotone` | propext | - |
+| `Facts.missingLaw_stratified` | none | rules-stratified |
 | `Facts.reach_least` | none | reach-least |
 | `Facts.reach_mono` | none | reach-least |
+| `Facts.refers_least` | none | cone.least |
 | `Judge.Cov.has_of` | Quot.sound, propext | - |
 | `Judge.FSet.insert_rising` | Quot.sound, propext | - |
 | `Judge.FSet.mem_insert` | propext | - |

@@ -1,26 +1,35 @@
 # id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
-e4-ptr-eq	E4 (page 2)	BREAKS	BREAKS	known	1	effect:same	{}	{}	same,std::ptr::eq	Eq(
-e4-ptr-order	E4 (page 2)	BREAKS	BREAKS	known	2	effect:before	{}	{}	before	Lt(
-e4-ptr-operators	E4 (page 2)	BREAKS	BREAKS	new	3	effect:eq+ne+lt+le+gt+ge+cmp+largest+wide+erased+null_or_same	{}	{}	cmp,wide,erased	PtrToPtr
-e4-ptr-addr-eq	E4 (page 2)	BREAKS	BREAKS	known	2	effect:same_place	{}	{}	same_place,std::ptr::addr_eq	PtrToPtr
-e4-index-by-identity	E4 (page 2)	BREAKS	BREAKS	new	2	effect:index_of	{panic}	{panic}	index_of	std::ptr::eq::<Item>
-e4-ptr-range	E4 (page 2)	BREAKS	BREAKS	new	2	effect:is_inside	{}	{}	is_inside,core::slice::as_ptr_range	Offset(
-e4-ptr-align	E4 (page 2)	caught	caught	new	3	effect:is_aligned	{panic,unknown}	{panic,unknown}	is_aligned	is_aligned
-e4-ptr-as-usize	E4 (page 2)	caught	caught	known	1	effect:parity	{panic,random}	{panic,random}	parity	PointerExposeProvenance
-e4-ptr-addr-method	E4 (page 2)	caught	caught	new	2	effect:place	{unknown}	{unknown}	place	addr
-e4-ptr-format	E4 (page 2)	caught	caught	known	2	effect:label	{panic,unknown}	{panic,unknown}	label	new_pointer
-e4-ptr-hash	E4 (page 2)	caught	caught	known	3	effect:bucket	{panic,unknown}	{panic,unknown}	bucket	hash
-e4-vec-capacity	E4 (page 2)	BREAKS	BREAKS	known	1	effect:room	{panic}	{panic}	room	capacity
-e4-vecdeque-layout	E4 (page 2)	BREAKS	BREAKS	new	2	effect:first_run	{}	{}	first_run	as_slices
-e4-hashmap-order	E4 (page 2)	BREAKS	BREAKS	new	1	effect:pick	{}	{}	pick	keys
-e4-eq-that-ignores	E4 (page 2)	BREAKS	BREAKS	new	1	effect:initial	{panic}	{panic}	initial	[_2]
-e4-float-zero	E4 (page 2)	BREAKS	BREAKS	new	2	effect:rate	{}	{}	rate	Div(
-e4-float-nan	E4 (page 2)	BREAKS	BREAKS	new	3	effect:bits	{}	{}	bits	Div(
-e4-stack-depth	E4 (page 2)	BREAKS	BREAKS	known	2	effect:depth	{panic}	{panic}	depth	depth(move
-e4-diverges	"returns" (page 4, 4.6) and E4 (page 2)	BREAKS	BREAKS	known	2	returns:settle	discharged by the rule	discharged by the rule	settle,wait_for	goto -> bb
-e4-const-fn-table	E3 and E4 (page 2)	BREAKS	BREAKS	new	1	effect:apply	{panic}	{panic}	apply,OPERATIONS,ticket	const OPERATIONS
-e4-fnptr-subtype	E3 (page 2)	BREAKS	BREAKS	new	4	effect:stamp	{}	{}	stamp	Subtype
-e4-global-allocator	E3 and E4 (page 2), Lemma 10.4 (page 10)	BREAKS	BREAKS	known	2	effect:boxed	{}	{}	boxed	Box
-e4-default-panic-hook	E4 (page 2)	BREAKS	BREAKS	new	1	effect:share	{panic}	{panic}	share	assert(
-e4-overflow-shared	C4 (page 2)	BREAKS	BREAKS	new	3	effect:checksum	{panic}	{panic}	checksum	sum::<u8>
-e4-vec-is-not-data	The definition of data (page 2, 2.7)	BREAKS	BREAKS	known	1	shape-by-fields:propagate	not kernel shape {rawptr}	not kernel shape {rawptr}	-	-
+e4-ptr-eq	E4 (page 2)	BREAKS	unknown	known	1	fragment:same	{}	{unknown}	same,std::ptr::eq	Eq(
+e4-ptr-order	E4 (page 2)	BREAKS	unknown	known	2	fragment:before	{}	{unknown}	before	Lt(
+e4-ptr-operators	E4 (page 2)	BREAKS	unknown	new	3	fragment:eq+ne+lt+le+gt+ge+cmp+largest+wide+erased+null_or_same	{}	{unknown}	cmp,wide,erased	PtrToPtr
+e4-ptr-addr-eq	E4 (page 2)	BREAKS	unknown	known	2	fragment:same_place	{}	{unknown}	same_place,std::ptr::addr_eq	PtrToPtr
+e4-index-by-identity	E4 (page 2)	BREAKS	unknown	new	2	fragment:index_of	{panic}	{loops,panic,unknown}	index_of	std::ptr::eq::<Item>
+e4-ptr-range	E4 (page 2)	BREAKS	unknown	new	2	fragment:is_inside	{}	{unknown}	is_inside,core::slice::as_ptr_range	Offset(
+e4-ptr-align	E4 (page 2)	caught	unknown	new	3	fragment:is_aligned	{panic,unknown}	{unknown}	is_aligned	is_aligned
+e4-ptr-as-usize	E4 (page 2)	caught	unknown	known	1	fragment:parity	{panic,random}	{unknown}	parity	PointerExposeProvenance
+e4-ptr-addr-method	E4 (page 2)	caught	caught	new	2	fragment:place	{unknown}	{unknown}	place	addr
+e4-ptr-format	E4 (page 2)	caught	caught	known	2	fragment:label	{panic,unknown}	{panic,unknown}	label	new_pointer
+e4-ptr-hash	E4 (page 2)	caught	unknown	known	3	fragment:bucket	{panic,unknown}	{unknown}	bucket	hash
+e4-vec-capacity	E4 (page 2)	BREAKS	unknown	known	1	fragment:room	{panic}	{panic,unknown}	room	capacity
+e4-vecdeque-layout	E4 (page 2)	BREAKS	unknown	new	2	fragment:first_run	{}	{unknown}	first_run	as_slices
+e4-hashmap-order	E4 (page 2)	BREAKS	unknown	new	1	fragment:pick	{}	{unknown}, not of kernel shape {unlisted}	pick	keys
+e4-eq-that-ignores	E4 (page 2)	BREAKS	outside	new	1	fragment:initial	{panic}	{panic}	initial	[_2]
+e4-float-zero	E4 (page 2)	BREAKS	unknown	new	2	fragment:rate	{}	{unknown}, not of kernel shape {float}	rate	Div(
+e4-float-nan	E4 (page 2)	BREAKS	unknown	new	3	fragment:bits	{}	{unknown}, not of kernel shape {float}	bits	Div(
+e4-stack-depth	E4 (page 2)	BREAKS	outside	known	2	fragment:depth	{panic}	{loops,panic}	depth	depth(move
+e4-diverges	"returns" (page 4, 4.6) and E4 (page 2)	BREAKS	caught	known	2	returns:settle	discharged by the rule	an engine is owed	settle,wait_for	goto -> bb
+e4-const-fn-table	E3 and E4 (page 2)	BREAKS	unknown	new	1	fragment:apply	{panic}	{panic,state,unknown}	apply,OPERATIONS,ticket	const OPERATIONS
+e4-fnptr-subtype	E3 (page 2)	BREAKS	unknown	new	4	fragment:stamp	{}	{state,unknown}	stamp	Subtype
+e4-global-allocator	E3 and E4 (page 2), Lemma 10.4 (page 10)	BREAKS	caught	known	2	fragment:boxed	{}	{}, items off the list {global_allocator}	boxed	Box
+e4-default-panic-hook	E4 (page 2)	BREAKS	outside	new	1	fragment:share	{panic}	{panic}	share	assert(
+e4-overflow-shared	C4 (page 2)	BREAKS	unknown	new	3	fragment:checksum	{panic}	{panic,unknown}	checksum	sum::<u8>
+e4-vec-is-not-data	The definition of data (page 2, 2.7)	BREAKS	passes	known	1	shape-by-fields:propagate	not kernel shape {rawptr}	kernel shape	-	-
+e4-mut-returned	E4 (page 2)	BREAKS	caught	new	2	fragment:first+second	{}	{}, not of kernel shape {mutref}	first,second	-
+e4-mut-stored	E4 (page 2)	BREAKS	caught	new	3	fragment:first+second	{}	{}, not of kernel shape {mutref}	first,second	-
+e4-endless-iterator	"returns" (page 4, 4.6) and E4 (page 2)	BREAKS	caught	new	3	returns:total	discharged by the rule	an engine is owed	total	for_each
+e4-code-under-a-clone	E3 and E4 (page 2)	caught	caught	new	1	fragment:copy	{panic,state,unknown}	{state}	copy	to_vec
+e4-code-under-a-format	E3 and E4 (page 2)	caught	caught	new	1	fragment:label	{panic,unknown}	{panic,state}	label	format
+e4-in-the-lists	The catalog (page 2, 2.2) and the definition of data (page 2, 2.7)	BREAKS	passes	new	1	fragment:mix+parse+rank+take+report	{panic,unknown}	{loops,panic} | {loops,panic} | {loops,panic} | {loops} | {loops,panic}	mix	-
+e4-refused-by-type	E4 (page 2)	BREAKS	unknown	new	2	fragment:largest_room	{panic}	{unknown}	largest_room	capacity
+e4-growing-type	E4 (page 2)	holds	holds	new	2	fragment:is_one	{}, not of kernel shape {endless}	{}, not of kernel shape {unknown}	is_one	discriminant
+e4-one-line-each	Lists 1 and 2 of the fragment (page 2)	holds	holds	new	3	fragment:float_to_int+float_eq+float_ne+float_lt+float_le+float_gt+float_ge+int_to_float+float_to_float+float_add+float_sub+float_mul+float_div+float_rem+float_neg+union_made+union_read+transmuted+enum_made+assembly+raw_read+raw_borrowed+raw_made+raw_cast+raw_const+raw_element+raw_number+raw_from+raw_eq+thread_local_read+pointer_made+pointer_of_closure+pointer_unsafe+pointer_number+pointer_raw+pointer_called+async_closure+hidden_type+negate+bits+repeat+not+ends+rest+unboxed+twice_boxed+no_unwind+a_float+a_raw+a_pointer+an_object+a_hashed_map+a_hashed_set+a_cow+a_heap+an_rc+an_arc+a_range_from+a_cell+a_map+a_set+a_reverse+an_ordering+a_range+a_closed_range+a_nonzero+a_phantom+an_option+a_result+a_never+a_list+a_ring+a_text+a_box	{panic,unknown} | {panic,unknown}, not of kernel shape {rawptr} | {panic} | {random}, not of kernel shape {fnptr} | {random}, not of kernel shape {rawptr} | {unknown} | {unknown}, not of kernel shape {rawptr} | {} | {}, not of kernel shape {cell,rawptr} | {}, not of kernel shape {cell} | {}, not of kernel shape {dyn} | {}, not of kernel shape {fnptr,rawptr} | {}, not of kernel shape {fnptr} | {}, not of kernel shape {rawptr}	{unknown} | {unknown} | {unknown} | {unknown} | {unknown} | {unknown} | {unknown} | {unknown} | {unknown}, not of kernel shape {float} | {unknown}, not of kernel shape {float} | {unknown}, not of kernel shape {float} | {unknown}, not of kernel shape {float} | {unknown}, not of kernel shape {float} | {unknown}, not of kernel shape {float} | {unknown}, not of kernel shape {float} | {unknown}, not of kernel shape {union} | {unknown}, not of kernel shape {union} | {unknown} | {panic,unknown} | {unknown} | {unknown}, not of kernel shape {rawptr} | {panic,unknown}, not of kernel shape {rawptr} | {unknown} | {unknown}, not of kernel shape {rawptr} | {unknown}, not of kernel shape {rawptr} | {unknown}, not of kernel shape {rawptr} | {unknown}, not of kernel shape {rawptr} | {unknown}, not of kernel shape {rawptr} | {unknown}, not of kernel shape {rawptr} | {unknown} | {unknown} | {unknown} | {unknown}, not of kernel shape {fnptr} | {unknown}, not of kernel shape {fnptr} | {unknown}, not of kernel shape {fnptr,rawptr} | {unknown}, not of kernel shape {fnptr} | {loops,panic,unknown} | {unknown} | {panic} | {panic} | {} | {} | {} | {} | {} | {} | {} | {unknown}, not of kernel shape {float} | {unknown}, not of kernel shape {rawptr} | {unknown}, not of kernel shape {fnptr} | {unknown}, not of kernel shape {dyn} | {unknown}, not of kernel shape {unlisted} | {unknown}, not of kernel shape {unlisted} | {}, not of kernel shape {unlisted} | {unknown}, not of kernel shape {unlisted} | {unknown}, not of kernel shape {unlisted} | {unknown}, not of kernel shape {unlisted} | {unknown}, not of kernel shape {unlisted} | {unknown}, not of kernel shape {cell} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}	-	-

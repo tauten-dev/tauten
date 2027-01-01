@@ -130,6 +130,14 @@ name = "c-unwind-mid-change"
 version = "0.0.0"
 
 [[package]]
+name = "e4-code-under-a-clone"
+version = "0.0.0"
+
+[[package]]
+name = "e4-code-under-a-format"
+version = "0.0.0"
+
+[[package]]
 name = "e4-const-fn-table"
 version = "0.0.0"
 
@@ -139,6 +147,10 @@ version = "0.0.0"
 
 [[package]]
 name = "e4-diverges"
+version = "0.0.0"
+
+[[package]]
+name = "e4-endless-iterator"
 version = "0.0.0"
 
 [[package]]
@@ -165,11 +177,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "e4-growing-type"
+version = "0.0.0"
+
+[[package]]
 name = "e4-hashmap-order"
 version = "0.0.0"
 
 [[package]]
+name = "e4-in-the-lists"
+version = "0.0.0"
+
+[[package]]
 name = "e4-index-by-identity"
+version = "0.0.0"
+
+[[package]]
+name = "e4-mut-returned"
+version = "0.0.0"
+
+[[package]]
+name = "e4-mut-stored"
+version = "0.0.0"
+
+[[package]]
+name = "e4-one-line-each"
 version = "0.0.0"
 
 [[package]]
@@ -220,6 +252,10 @@ name = "e4-ptr-range"
 version = "0.0.0"
 
 [[package]]
+name = "e4-refused-by-type"
+version = "0.0.0"
+
+[[package]]
 name = "e4-stack-depth"
 version = "0.0.0"
 
@@ -253,6 +289,18 @@ version = "0.0.0"
 
 [[package]]
 name = "i-generic-fn"
+version = "0.0.0"
+
+[[package]]
+name = "i-growing-calls"
+version = "0.0.0"
+
+[[package]]
+name = "i-open-parameter"
+version = "0.0.0"
+
+[[package]]
+name = "i-symbols"
 version = "0.0.0"
 
 [[package]]

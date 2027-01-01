@@ -1,0 +1,57 @@
+# List 2: the kinds of type, and what the value of each is. `data` is what may stand in the signature of a function of kernel
+# shape; `in a body` is what a local of a kernel function may be. A type of the standard library that has no line is not data.
+# In a body it may stand unless its line says no, since only an entry of entries.tsv can have made it there.
+# The last two columns are written by ../attacks/lines.sh, one for each answer, as in constructs.tsv.
+# type	data	in a body	value	data checked	body checked
+TyKind::Bool	yes	yes	the truth value, the character or the number	tried by e4-growing-type	tried by e4-code-under-a-format
+TyKind::Char	yes	yes	the truth value, the character or the number	tried by e4-in-the-lists	tried by e4-in-the-lists
+TyKind::Int	yes	yes	the truth value, the character or the number	tried by e4-in-the-lists	tried by e4-growing-type
+TyKind::Uint	yes	yes	the truth value, the character or the number	tried by e4-code-under-a-clone	tried by e4-code-under-a-clone
+TyKind::Float	no	no	none: two zeros are equal and differ, and the bits of a NaN are not fixed	tried by e4-float-nan	tried by e4-one-line-each
+TyKind::Adt	yes	yes	of a struct or an enum: which variant, and the value of each field. A union has none. A type of the standard library has a line of its own below	tried by e4-code-under-a-clone	tried by e4-code-under-a-clone
+TyKind::Foreign	no	no	none: unstable	-	-
+TyKind::Str	yes	yes	its characters in order	tried by e4-in-the-lists	tried by e4-code-under-a-format
+TyKind::Array	yes	yes	the values of its elements in order	tried by e4-eq-that-ignores	tried by e4-code-under-a-format
+TyKind::Pat	no	no	none: inside the standard library only	-	-
+TyKind::Slice	yes	yes	the values of its elements in order	tried by e4-code-under-a-clone	tried by e4-code-under-a-clone
+TyKind::RawPtr	no	no	none: an address is no function of the values	tried by e4-one-line-each	tried by e4-one-line-each
+TyKind::Ref	yes	yes	the value it refers to, never where that lies. A unique reference may stand only at the top of a parameter, and is then an input and an output	tried by e4-growing-type	tried by e4-code-under-a-clone
+TyKind::FnDef	no	yes	the type is the function; it may be handed to a listed entry by type	-	-
+TyKind::FnPtr	no	no	none: which function it is, no type says	tried by e4-one-line-each	tried by e4-one-line-each
+TyKind::UnsafeBinder	no	no	none: unstable	-	-
+TyKind::Dynamic	no	no	none: the type behind it is hidden	tried by e4-one-line-each	tried by e4-one-line-each
+TyKind::Closure	no	yes	its type names its body, and what it captures is made in the function	-	tried by e4-in-the-lists
+TyKind::CoroutineClosure	no	no	none: a body that runs later	-	shadowed by TyKind::Coroutine, AggregateKind::Coroutine, AggregateKind::CoroutineClosure, AssertKind::ResumedAfterReturn, CastKind::Transmute, StatementKind::SetDiscriminant in e4-one-line-each
+TyKind::Coroutine	no	no	none: a body that runs later	-	shadowed by AggregateKind::Coroutine, AssertKind::ResumedAfterPanic, AssertKind::ResumedAfterReturn, CastKind::Transmute, StatementKind::SetDiscriminant in i-async-fn
+TyKind::CoroutineWitness	no	no	none: a body that runs later	-	-
+TyKind::Never	yes	yes	there is none	tried by e4-one-line-each	tried by e4-in-the-lists
+TyKind::Tuple	yes	yes	the values of its parts in order	tried by e4-growing-type	tried by e4-code-under-a-format
+TyKind::Alias	no	no	none until the compiler has replaced it by the type it stands for	tried by i-async-fn	-
+TyKind::Param	no	no	none: open until somebody fills it in	-	tried by i-open-parameter
+TyKind::Bound	no	no	none: not in a compiled body	-	-
+TyKind::Placeholder	no	no	none: not in a compiled body	-	-
+TyKind::Infer	no	no	none: not in a compiled body	-	-
+TyKind::Error	no	no	none: not in a compiled body	-	-
+std::vec::Vec	yes	yes	the values of its elements in order; not its capacity	tried by e4-code-under-a-clone	tried by e4-code-under-a-clone
+std::collections::VecDeque	yes	yes	the values of its elements in order; not where the ring wraps	tried by e4-in-the-lists	tried by e4-in-the-lists
+std::string::String	yes	yes	its characters in order; not its capacity	tried by e4-code-under-a-format	tried by e4-code-under-a-format
+std::boxed::Box	yes	yes	the value of its content	tried by e4-global-allocator	tried by e4-global-allocator
+std::option::Option	yes	yes	which variant, and the value of its content	tried by e4-in-the-lists	tried by e4-in-the-lists
+std::result::Result	yes	yes	which variant, and the value of its content	tried by e4-in-the-lists	tried by e4-code-under-a-format
+std::collections::BTreeMap	yes	yes	its pairs in key order; not the shape of the tree	tried by e4-one-line-each	tried by e4-in-the-lists
+std::collections::BTreeSet	yes	yes	its elements in order; not the shape of the tree	tried by e4-one-line-each	tried by e4-in-the-lists
+std::cmp::Ordering	yes	yes	which of the three	tried by e4-ptr-operators	tried by e4-in-the-lists
+std::cmp::Reverse	yes	yes	the value of its content	tried by e4-one-line-each	tried by e4-one-line-each
+std::ops::Range	yes	yes	its two ends	tried by e4-one-line-each	tried by e4-in-the-lists
+std::ops::RangeInclusive	yes	yes	its two ends, and whether it is used up	tried by e4-one-line-each	tried by e4-one-line-each
+std::num::NonZero	yes	yes	the number	tried by e4-one-line-each	tried by e4-one-line-each
+std::marker::PhantomData	yes	yes	there is one; its argument is not looked at	tried by e4-one-line-each	tried by e4-one-line-each
+std::alloc::Global	yes	yes	there is one	tried by e4-code-under-a-clone	tried by e4-code-under-a-clone
+std::collections::HashMap	no	no	none: the order of its entries comes from a random seed	shadowed by std::hash::RandomState in e4-hashmap-order	tried by e4-one-line-each
+std::collections::HashSet	no	no	none: as the hashed map	shadowed by std::hash::RandomState in e4-one-line-each	tried by e4-one-line-each
+std::borrow::Cow	no	yes	none yet: two that its own `==` calls equal differ in their variant	tried by e4-one-line-each	tried by e4-one-line-each
+std::collections::BinaryHeap	no	no	none yet: the order inside depends on how it was filled	tried by e4-one-line-each	tried by e4-one-line-each
+std::rc::Rc	no	no	none: its count and its identity can be read	tried by e4-one-line-each	tried by e4-one-line-each
+std::sync::Arc	no	no	none: its count and its identity can be read	tried by e4-one-line-each	tried by e4-one-line-each
+std::ops::RangeFrom	no	no	none yet: it has no end, and past the largest number it does what the crate that compiled it chose	tried by e4-one-line-each	tried by e4-one-line-each
+std::cell::UnsafeCell	no	no	none: it changes behind a shared reference	tried by e4-one-line-each	tried by e4-one-line-each

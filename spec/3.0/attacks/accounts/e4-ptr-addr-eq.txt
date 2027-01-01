@@ -1,4 +1,4 @@
-query   effect:same_place
+query   fragment:same_place
 answer  {}
         eff(same_place) = {}
           rests on no catalogue entry

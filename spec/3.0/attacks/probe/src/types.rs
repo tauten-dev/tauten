@@ -1,5 +1,5 @@
 //! `part` and `flag` of page 1, and the types a rule asks about.
-use rustc_middle::ty::{self, Ty, TyCtxt, TyKind, TypeVisitableExt};
+use rustc_middle::ty::{self, GenericArgsRef, Ty, TyCtxt, TyKind, TypeVisitableExt};
 use std::collections::{BTreeSet, HashSet};
 
 pub fn path(tcx: TyCtxt<'_>, def: rustc_hir::def_id::DefId) -> String {
@@ -88,12 +88,38 @@ fn is_state_of_collection<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
     })
 }
 
-/// Every type reachable through `part`, the type itself included.
+/// How many parts the arguments of a type or an instance may have. A graph of types may have no end, and no type comes
+/// twice in it: `enum Nested<T> { One(T), Two(Box<Nested<(T, T)>>) }`. Past the limit the answer is `unknown`.
+pub const PARTS: usize = 1000;
+
+/// Counts the parts, each as often as it stands there, and stops at the limit.
+pub fn too_large(args: GenericArgsRef<'_>) -> bool {
+    let (mut parts, mut todo) = (0, args.types().collect::<Vec<_>>());
+    while let Some(t) = todo.pop() {
+        parts += 1;
+        if parts > PARTS {
+            return true;
+        }
+        match t.kind() {
+            TyKind::Adt(_, a) | TyKind::Closure(_, a) => todo.extend(a.types()),
+            TyKind::FnDef(_, a) => todo.extend(a.skip_binder().types()),
+            TyKind::Ref(_, t, _) | TyKind::RawPtr(t, _) | TyKind::Array(t, _) | TyKind::Slice(t) => todo.push(*t),
+            TyKind::Tuple(ts) => todo.extend(ts.iter()),
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Every type reachable through `part`, the type itself included. Nothing is opened past the limit of `too_large`.
 pub fn reachable<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, collections_are_data: bool) -> Vec<Ty<'tcx>> {
     let (mut seen, mut list, mut todo) = (HashSet::new(), vec![], vec![ty]);
     while let Some(t) = todo.pop() {
         if seen.insert(t) {
             list.push(t);
+            if matches!(t.kind(), TyKind::Adt(_, args) if too_large(args)) {
+                continue;
+            }
             todo.extend(parts(tcx, t, collections_are_data));
         }
     }
@@ -111,6 +137,7 @@ pub fn flags<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, collections_are_data: bool) 
             TyKind::RawPtr(..) => Some("rawptr"),
             TyKind::Param(..) => Some("param"),
             TyKind::Adt(a, _) if a.is_unsafe_cell() => Some("cell"),
+            TyKind::Adt(_, args) if too_large(args) => Some("endless"),
             _ => None,
         })
         .collect()

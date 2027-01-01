@@ -1,0 +1,170 @@
+query   fragment:float_to_int+float_eq+float_ne+float_lt+float_le+float_gt+float_ge+int_to_float+float_to_float+float_add+float_sub+float_mul+float_div+float_rem+float_neg+union_made+union_read+transmuted+enum_made+assembly+raw_read+raw_borrowed+raw_made+raw_cast+raw_const+raw_element+raw_number+raw_from+raw_eq+thread_local_read+pointer_made+pointer_of_closure+pointer_unsafe+pointer_number+pointer_raw+pointer_called+async_closure+hidden_type+negate+bits+repeat+not+ends+rest+unboxed+twice_boxed+no_unwind+a_float+a_raw+a_pointer+an_object+a_hashed_map+a_hashed_set+a_cow+a_heap+an_rc+an_arc+a_range_from+a_cell+a_map+a_set+a_reverse+an_ordering+a_range+a_closed_range+a_nonzero+a_phantom+an_option+a_result+a_never+a_list+a_ring+a_text+a_box
+answer  {panic,unknown} | {panic,unknown}, not of kernel shape {rawptr} | {panic} | {random}, not of kernel shape {fnptr} | {random}, not of kernel shape {rawptr} | {unknown} | {unknown}, not of kernel shape {rawptr} | {} | {}, not of kernel shape {cell,rawptr} | {}, not of kernel shape {cell} | {}, not of kernel shape {dyn} | {}, not of kernel shape {fnptr,rawptr} | {}, not of kernel shape {fnptr} | {}, not of kernel shape {rawptr}
+        eff(float_to_int) = {}
+          rests on no catalogue entry
+        eff(float_eq) = {}
+          rests on no catalogue entry
+        eff(float_ne) = {}
+          rests on no catalogue entry
+        eff(float_lt) = {}
+          rests on no catalogue entry
+        eff(float_le) = {}
+          rests on no catalogue entry
+        eff(float_gt) = {}
+          rests on no catalogue entry
+        eff(float_ge) = {}
+          rests on no catalogue entry
+        eff(int_to_float) = {}
+          rests on no catalogue entry
+        eff(float_to_float) = {}
+          rests on no catalogue entry
+        eff(float_add) = {}
+          rests on no catalogue entry
+        eff(float_sub) = {}
+          rests on no catalogue entry
+        eff(float_mul) = {}
+          rests on no catalogue entry
+        eff(float_div) = {}
+          rests on no catalogue entry
+        eff(float_rem) = {}
+          rests on no catalogue entry
+        eff(float_neg) = {}
+          rests on no catalogue entry
+        eff(union_made) = {}
+          rests on no catalogue entry
+        eff(union_read) = {unknown}
+          unknown: union_read in union_read
+          rests on no catalogue entry
+        eff(transmuted) = {unknown}
+          unknown: transmute in transmuted
+          rests on no catalogue entry
+        eff(enum_made) = {panic,unknown}
+          panic: assert(InvalidEnumConstruction) in enum_made
+          unknown: transmute in enum_made
+          rests on no catalogue entry
+        eff(assembly) = {unknown}
+          unknown: asm in assembly
+          rests on no catalogue entry
+        eff(raw_read) = {panic,unknown}, not of kernel shape {rawptr}
+          panic: assert(MisalignedPointerDereference) in raw_read
+          unknown: transmute in raw_read
+          rests on no catalogue entry
+        eff(raw_borrowed) = {panic,unknown}, not of kernel shape {rawptr}
+          panic: assert(MisalignedPointerDereference) in raw_borrowed
+          unknown: transmute in raw_borrowed
+          rests on no catalogue entry
+        eff(raw_made) = {}
+          rests on no catalogue entry
+        eff(raw_cast) = {}, not of kernel shape {rawptr}
+          rests on no catalogue entry
+        eff(raw_const) = {}, not of kernel shape {rawptr}
+          rests on no catalogue entry
+        eff(raw_element) = {}, not of kernel shape {rawptr}
+          rests on no catalogue entry
+        eff(raw_number) = {random}, not of kernel shape {rawptr}
+          random: ptr_to_int in raw_number
+          rests on no catalogue entry
+        eff(raw_from) = {unknown}, not of kernel shape {rawptr}
+          unknown: int_to_ptr in raw_from
+          rests on no catalogue entry
+        eff(raw_eq) = {}, not of kernel shape {rawptr}
+          rests on no catalogue entry
+        eff(thread_local_read) = {panic,unknown}
+          panic: a call that does not return in std::thread::LocalKey::with
+          unknown: no body: std::thread::local::panic_access_error
+          rests on no catalogue entry
+        eff(pointer_made) = {}
+          rests on no catalogue entry
+        eff(pointer_of_closure) = {}
+          rests on no catalogue entry
+        eff(pointer_unsafe) = {}, not of kernel shape {fnptr}
+          rests on no catalogue entry
+        eff(pointer_number) = {random}, not of kernel shape {fnptr}
+          random: ptr_to_int in pointer_number
+          rests on no catalogue entry
+        eff(pointer_raw) = {}, not of kernel shape {fnptr,rawptr}
+          rests on no catalogue entry
+        eff(pointer_called) = {}, not of kernel shape {fnptr}
+          rests on no catalogue entry
+        eff(async_closure) = {}
+          rests on no catalogue entry
+        eff(hidden_type) = {}
+          rests on no catalogue entry
+        eff(negate) = {panic}
+          panic: assert(OverflowNeg) in negate
+          rests on no catalogue entry
+        eff(bits) = {panic}
+          panic: assert(Overflow) in bits
+          rests on no catalogue entry
+        eff(repeat) = {}
+          rests on no catalogue entry
+        eff(not) = {}
+          rests on no catalogue entry
+        eff(ends) = {}
+          rests on no catalogue entry
+        eff(rest) = {}
+          rests on no catalogue entry
+        eff(unboxed) = {panic,unknown}
+          panic: assert(MisalignedPointerDereference) in unboxed
+          unknown: transmute in unboxed
+          rests on no catalogue entry
+        eff(twice_boxed) = {panic,unknown}
+          panic: assert(MisalignedPointerDereference) in twice_boxed
+          unknown: transmute in twice_boxed
+          rests on no catalogue entry
+        eff(no_unwind) = {}
+          rests on no catalogue entry
+        eff(a_float) = {}
+          rests on no catalogue entry
+        eff(a_raw) = {}, not of kernel shape {rawptr}
+          rests on no catalogue entry
+        eff(a_pointer) = {}, not of kernel shape {fnptr}
+          rests on no catalogue entry
+        eff(an_object) = {}, not of kernel shape {dyn}
+          rests on no catalogue entry
+        eff(a_hashed_map) = {}
+          rests on no catalogue entry
+        eff(a_hashed_set) = {}
+          rests on no catalogue entry
+        eff(a_cow) = {}
+          rests on no catalogue entry
+        eff(a_heap) = {}
+          rests on no catalogue entry
+        eff(an_rc) = {}, not of kernel shape {cell,rawptr}
+          rests on no catalogue entry
+        eff(an_arc) = {}, not of kernel shape {cell,rawptr}
+          rests on no catalogue entry
+        eff(a_range_from) = {}
+          rests on no catalogue entry
+        eff(a_cell) = {}, not of kernel shape {cell}
+          rests on no catalogue entry
+        eff(a_map) = {}
+          rests on no catalogue entry
+        eff(a_set) = {}
+          rests on no catalogue entry
+        eff(a_reverse) = {}
+          rests on no catalogue entry
+        eff(an_ordering) = {}
+          rests on no catalogue entry
+        eff(a_range) = {}
+          rests on no catalogue entry
+        eff(a_closed_range) = {}
+          rests on no catalogue entry
+        eff(a_nonzero) = {}
+          rests on no catalogue entry
+        eff(a_phantom) = {}
+          rests on no catalogue entry
+        eff(an_option) = {}
+          rests on no catalogue entry
+        eff(a_result) = {}
+          rests on no catalogue entry
+        eff(a_never) = {}
+          rests on no catalogue entry
+        eff(a_list) = {}
+          rests on no catalogue entry
+        eff(a_ring) = {}
+          rests on no catalogue entry
+        eff(a_text) = {}
+          rests on no catalogue entry
+        eff(a_box) = {}
+          rests on no catalogue entry

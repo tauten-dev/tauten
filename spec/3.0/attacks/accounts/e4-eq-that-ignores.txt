@@ -1,4 +1,4 @@
-query   effect:initial
+query   fragment:initial
 answer  {panic}
         eff(initial) = {panic}
           panic: assert(BoundsCheck) in initial

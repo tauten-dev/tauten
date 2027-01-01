@@ -1,3 +1,4 @@
+# Frozen, for the old rules only. The new rules read ../fragment/entries.tsv, which began as this table.
 # The catalogue that the corpus assumes (page 2, 2.2), one function a line, columns separated by tabs:
 # the path, its kinds (- for none), and why an honest audit with the ten kinds of page 2, 2.1 says so.
 # A function that is not listed is `unknown` as soon as it has no body or its body uses `unsafe`.

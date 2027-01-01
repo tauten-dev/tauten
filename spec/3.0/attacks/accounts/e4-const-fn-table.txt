@@ -1,4 +1,4 @@
-query   effect:apply
+query   fragment:apply
 answer  {panic}
         eff(apply) = {panic}
           panic: assert(BoundsCheck) in apply

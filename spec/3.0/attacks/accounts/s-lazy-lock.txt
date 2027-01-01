@@ -35,7 +35,7 @@ fn f(_1: usize) -> usize {
 }
 
 alloc1 (static: HOME, size: 16, align: 8) {
-    ╾───────alloc32───────╼ 03 00 00 00 __ __ __ __ │ ╾──────╼....░░░░
+    ╾───────alloc2────────╼ 03 00 00 00 __ __ __ __ │ ╾──────╼....░░░░
 }
 
-alloc32 (fn: <{closure@corpus/s-lazy-lock/src/main.rs:7:46: 7:48} as std::ops::FnOnce<()>>::call_once - shim)
+alloc2 (fn: <{closure@corpus/s-lazy-lock/src/main.rs:7:46: 7:48} as std::ops::FnOnce<()>>::call_once - shim)

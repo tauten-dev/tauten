@@ -1,4 +1,4 @@
-query   effect:share
+query   fragment:share
 answer  {panic}
         eff(share) = {panic}
           panic: assert(DivisionByZero) in share

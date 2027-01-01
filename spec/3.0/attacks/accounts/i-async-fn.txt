@@ -1,4 +1,4 @@
-query   effect:save
+query   fragment:save
 answer  {}
         eff(save) = {}
           rests on no catalogue entry

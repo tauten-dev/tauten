@@ -1,0 +1,204 @@
+# List 3: the functions of the standard library that a kernel function may call. What is not here is `unknown`.
+# A line is an audited statement about one function, or about the few that share its printed path: its effects are in the
+# third column, every result is a function of the values of its arguments, and it ends if the code it calls ends.
+# `refused` keeps a function off the list by name, with the reason. `iterator`: it runs for ever if an iterator it is given
+# has no end. `operations`: how many operations of the system one call is. `loan`: it returns a unique reference into an
+# argument, and which part is a function of the values. `from`: the skeletons whose kernel reaches it, the first catalogue, or
+# a program of the corpus. What the functions below an entry do is trusted; the code of the product that they call is not.
+# path	status	effects	runs for ever	operations	result	from	why
+core::bool::then_some	listed	-	never	0	value	batch	a function of the number, the text or the elements
+core::f32::to_bits	refused	-	never	0	none	catalogue	the bits of a NaN are not fixed by what was computed
+core::fmt::rt::Argument::new_debug	listed	-	never	0	value	batch, interactive	what `format!` expands to; the edge to the formatting code starts here
+core::fmt::rt::Argument::new_display	listed	-	never	0	value	batch, cargo-tauten, interactive	what `format!` expands to; the edge to the formatting code starts here
+core::fmt::rt::Argument::new_lower_hex	listed	-	never	0	value	cargo-tauten	what `format!` expands to; the edge to the formatting code starts here
+core::fmt::rt::Argument::new_pointer	refused	-	never	0	none	corpus	equal values, two addresses
+core::num::from_str_radix	listed	panic	never	0	value	batch, cargo-tauten	a function of the text; panics on a radix above 36
+core::num::is_ascii_alphanumeric	listed	-	never	0	value	batch	a function of the number, the text or the elements
+core::num::saturating_add	listed	-	never	0	value	interactive	a function of the number, the text or the elements
+core::num::saturating_sub	listed	-	never	0	value	interactive	a function of the number, the text or the elements
+core::num::to_le_bytes	listed	-	never	0	value	cargo-tauten	a function of the number, the text or the elements
+core::num::wrapping_mul	listed	-	never	0	value	batch, cargo-tauten	a function of the number, the text or the elements
+core::panicking::assert_failed	listed	panic	never	0	value	corpus	panics
+core::panicking::panic	listed	panic	never	0	value	batch, interactive	panics
+core::panicking::panic_fmt	listed	panic	never	0	value	batch, interactive	panics
+core::slice::as_ptr	refused	-	never	0	none	corpus	equal values, two addresses
+core::slice::as_ptr_range	refused	-	never	0	none	corpus	equal values, two addresses
+core::slice::as_slice	listed	-	never	0	value	corpus	a shared view of its argument
+core::slice::cmp::eq	listed	-	never	0	value	corpus	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::slice::contains	listed	-	never	0	value	cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::slice::copy_from_slice	listed	panic	never	0	value	cargo-tauten	writes the elements; panics when the lengths differ
+core::slice::get	listed	-	never	0	value	cargo-tauten	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::slice::is_empty	listed	-	never	0	value	batch, cargo-tauten	a function of the number, the text or the elements
+core::slice::iter	listed	-	never	0	value	batch, cargo-tauten, interactive, catalogue	a shared view of its argument
+core::slice::iter::into_iter	listed	-	never	0	value	cargo-tauten	a shared view of its argument
+core::slice::len	listed	-	never	0	value	batch, interactive	a function of the number, the text or the elements
+core::slice::windows	listed	panic	never	0	value	batch	a shared view; panics on a width of zero
+core::str::as_bytes	listed	-	never	0	value	batch, interactive	a shared view of its argument
+core::str::bytes	listed	-	never	0	value	batch	a shared view of its argument
+core::str::chars	listed	-	never	0	value	an earlier skeleton	a shared view of its argument
+core::str::contains	listed	-	never	0	value	interactive	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::ends_with	listed	-	never	0	value	batch	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::get	listed	-	never	0	value	cargo-tauten	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::is_empty	listed	-	never	0	value	batch, cargo-tauten	a function of the number, the text or the elements
+core::str::len	listed	-	never	0	value	cargo-tauten	a function of the number, the text or the elements
+core::str::lines	listed	-	never	0	value	batch, cargo-tauten, interactive	a shared view of its argument
+core::str::parse	listed	-	never	0	value	cargo-tauten	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::rsplit_once	listed	-	never	0	value	an earlier skeleton	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::split	listed	-	never	0	value	cargo-tauten	a shared view of its argument
+core::str::split_once	listed	-	never	0	value	batch	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::strip_prefix	listed	-	never	0	value	batch, cargo-tauten	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::traits::eq	listed	-	never	0	value	batch, cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::str::trim	listed	-	never	0	value	cargo-tauten	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+<I as std::iter::IntoIterator>::into_iter	listed	-	never	0	value	batch	passes its argument on, or calls the conversion of the type, which is an edge
+std::any::type_name	listed	-	never	0	value	catalogue	ends its argument, or a constant of the instance
+std::array::clone	listed	-	never	0	value	cargo-tauten	copies; the `clone` of an element is an edge
+std::array::cmp	listed	-	never	0	value	cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::array::equality::eq	listed	-	never	0	value	cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::array::index_mut	listed	panic	never	0	loan	cargo-tauten	lends the element at the position; panics when there is none
+<std::borrow::Cow<'_, B> as std::ops::Deref>::deref	listed	-	never	0	value	interactive	a shared view of its argument
+std::boxed::Box::new	listed	-	never	0	value	catalogue	builds a fixed value, or puts its argument in a box
+std::boxed::Box::new_uninit	listed	-	never	0	value	batch, cargo-tauten, interactive	what `vec!` expands to: the box is filled before it is read; safe code cannot read it earlier
+std::boxed::box_assume_init_into_vec_unsafe	listed	-	never	0	value	batch, cargo-tauten, interactive	what `vec!` expands to: the box is filled before it is read; safe code cannot read it earlier
+std::char::methods::is_ascii_alphanumeric	listed	-	never	0	value	an earlier skeleton	a function of the number, the text or the elements
+std::clone::impls::clone	listed	-	never	0	value	cargo-tauten	copies; the `clone` of an element is an edge
+std::cmp::impls::cmp	listed	-	never	0	value	interactive	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::impls::eq	listed	-	never	0	value	cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::impls::le	listed	-	never	0	value	cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::impls::lt	listed	-	never	0	value	corpus	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::impls::max	listed	-	never	0	value	corpus	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::impls::min	listed	-	never	0	value	interactive	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::impls::ne	listed	-	never	0	value	cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::impls::partial_cmp	listed	-	never	0	value	corpus	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::Ordering::then	listed	-	never	0	value	corpus	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::PartialEq::ne	listed	-	never	0	value	cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::PartialOrd::ge	listed	-	never	0	value	corpus	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::cmp::PartialOrd::lt	listed	-	never	0	value	batch	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::collections::btree_map::Entry::or_insert	listed	-	never	0	loan	corpus	lends the value under the key, which it finds by comparing
+std::collections::BTreeMap::entry	listed	-	never	0	loan	corpus	lends the value under the key, which it finds by comparing
+std::collections::BTreeMap::get	listed	-	never	0	value	corpus	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+std::collections::BTreeMap::iter	listed	-	never	0	value	corpus	a shared view of its argument
+std::collections::BTreeMap::new	listed	-	never	0	value	corpus	builds a fixed value, or puts its argument in a box
+<std::collections::BTreeMap<K, V, A> as std::iter::IntoIterator>::into_iter	listed	-	never	0	value	corpus	builds an iterator and runs nothing yet; its closure is an edge already
+std::collections::BTreeSet::contains	listed	-	never	0	value	cargo-tauten	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+std::collections::BTreeSet::first	listed	-	never	0	value	cargo-tauten	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+<std::collections::BTreeSet<T, A> as std::clone::Clone>::clone	listed	-	never	0	value	cargo-tauten	copies; the `clone` of an element is an edge
+<std::collections::BTreeSet<T> as std::convert::From<[T; N]>>::from	listed	-	never	0	value	cargo-tauten	a function of the number, the text or the elements
+<std::collections::hash_map::Keys<'a, K, V> as std::iter::Iterator>::next	refused	-	never	0	none	catalogue	equal maps, two orders
+std::collections::HashMap::keys	refused	-	never	0	none	catalogue	equal maps, two orders
+std::collections::VecDeque::as_slices	refused	-	never	0	none	catalogue	equal queues, two answers: where the ring wraps is no part of the value
+std::collections::VecDeque::iter	listed	-	never	0	value	corpus	a shared view of its argument
+std::collections::VecDeque::len	listed	-	never	0	value	corpus	a function of the number, the text or the elements
+std::collections::VecDeque::pop_front	listed	-	never	0	value	corpus	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+std::convert::num::from	listed	-	never	0	value	batch, cargo-tauten, interactive	a function of the number, the text or the elements
+std::fmt::Arguments::from_str	listed	-	never	0	value	batch, interactive	what `format!` expands to; the edge to the formatting code starts here
+std::fmt::Arguments::new	listed	-	never	0	value	batch, cargo-tauten, interactive	what `format!` expands to; the edge to the formatting code starts here
+std::fmt::format	listed	panic	never	0	value	batch, cargo-tauten, interactive	calls the formatting code of each argument, which is an edge; panics when that code says it failed
+std::fmt::Formatter::debug_struct_field1_finish	listed	-	never	0	value	corpus	appends to the text that the formatter was given
+std::fmt::Formatter::debug_struct_field2_finish	listed	-	never	0	value	corpus	appends to the text that the formatter was given
+std::fmt::Formatter::debug_struct_field3_finish	listed	-	never	0	value	corpus	appends to the text that the formatter was given
+std::fmt::Formatter::debug_tuple_field1_finish	listed	-	never	0	value	corpus	appends to the text that the formatter was given
+std::fmt::Formatter::write_fmt	listed	-	never	0	value	corpus	appends to the text that the formatter was given
+std::fmt::Formatter::write_str	listed	-	never	0	value	batch, cargo-tauten, interactive	appends to the text that the formatter was given
+std::fs::create_dir_all	listed	fs_write	never	several	none	corpus	more than one call of the system, with states between them that others see
+std::fs::write	listed	fs_write	never	several	none	corpus	more than one call of the system, with states between them that others see
+std::hint::must_use	listed	-	never	0	value	batch, cargo-tauten, interactive	what `format!` expands to; the edge to the formatting code starts here
+<std::iter::Chain<A, B> as std::iter::Iterator>::fold	listed	-	iterator	0	value	batch	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+<std::iter::Enumerate<I> as std::iter::Iterator>::next	listed	panic	iterator	0	value	corpus	counts or adds with the overflow check; the inner iterator is an edge
+<std::iter::Filter<I, P> as std::iter::Iterator>::count	listed	panic	iterator	0	value	batch, cargo-tauten	counts or adds with the overflow check; the inner iterator is an edge
+<std::iter::Filter<I, P> as std::iter::Iterator>::next	listed	-	iterator	0	value	batch	the next element; the closure and the inner iterator are edges
+std::iter::Iterator::all	listed	-	iterator	0	value	batch, cargo-tauten	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+std::iter::Iterator::any	listed	-	iterator	0	value	cargo-tauten	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+std::iter::Iterator::chain	listed	-	never	0	value	batch, interactive	builds an iterator and runs nothing yet; its closure is an edge already
+std::iter::Iterator::cloned	listed	-	never	0	value	cargo-tauten	builds an iterator and runs nothing yet; its closure is an edge already
+std::iter::Iterator::collect	listed	-	iterator	0	value	batch, cargo-tauten, interactive	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+std::iter::Iterator::copied	listed	-	never	0	value	interactive	builds an iterator and runs nothing yet; its closure is an edge already
+std::iter::Iterator::enumerate	listed	-	never	0	value	batch	builds an iterator and runs nothing yet; its closure is an edge already
+std::iter::Iterator::filter	listed	-	never	0	value	batch, cargo-tauten	builds an iterator and runs nothing yet; its closure is an edge already
+std::iter::Iterator::filter_map	listed	-	never	0	value	interactive	builds an iterator and runs nothing yet; its closure is an edge already
+std::iter::Iterator::find_map	listed	-	iterator	0	value	cargo-tauten	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+std::iter::Iterator::for_each	listed	-	iterator	0	value	corpus	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+std::iter::Iterator::map	listed	-	never	0	value	batch, cargo-tauten, interactive	builds an iterator and runs nothing yet; its closure is an edge already
+std::iter::Iterator::max	listed	-	iterator	0	value	corpus	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+std::iter::Iterator::rev	listed	-	never	0	value	interactive	builds an iterator and runs nothing yet; its closure is an edge already
+std::iter::Iterator::skip	listed	-	never	0	value	interactive	builds an iterator and runs nothing yet; its closure is an edge already
+std::iter::Iterator::sum	listed	panic	iterator	0	value	corpus	counts or adds with the overflow check; the inner iterator is an edge
+std::iter::Iterator::take	listed	-	never	0	value	interactive	builds an iterator and runs nothing yet; its closure is an edge already
+<std::iter::Map<I, F> as std::iter::Iterator>::fold	listed	-	iterator	0	value	corpus	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+<std::iter::Map<I, F> as std::iter::Iterator>::next	listed	-	iterator	0	value	an earlier skeleton	the next element; the closure and the inner iterator are edges
+std::iter::range::next	listed	-	never	0	value	corpus	the next element of something that has an end
+std::mem::drop	listed	-	never	0	value	corpus	ends its argument, or a constant of the instance
+std::mem::replace	listed	-	never	0	value	interactive	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+std::mem::size_of_val	listed	-	never	0	value	catalogue	ends its argument, or a constant of the instance
+std::num::NonZero::new	listed	-	never	0	value	batch, interactive	a function of the number, the text or the elements
+std::option::Option::and_then	listed	-	never	0	value	batch, cargo-tauten	a function of the variant and its content; the closure is an edge
+std::option::Option::copied	listed	-	never	0	value	corpus	a function of the variant and its content; the closure is an edge
+std::option::Option::expect	listed	panic	never	0	value	cargo-tauten	the content; panics on the other variant
+std::option::Option::is_none	listed	-	never	0	value	an earlier skeleton	a function of the variant and its content; the closure is an edge
+std::option::Option::is_some	listed	-	never	0	value	an earlier skeleton	a function of the variant and its content; the closure is an edge
+std::option::Option::map	listed	-	never	0	value	cargo-tauten	a function of the variant and its content; the closure is an edge
+std::option::Option::map_or	listed	-	never	0	value	batch	a function of the variant and its content; the closure is an edge
+std::option::Option::ok_or	listed	-	never	0	value	batch	a function of the variant and its content; the closure is an edge
+std::option::Option::ok_or_else	listed	-	never	0	value	an earlier skeleton	a function of the variant and its content; the closure is an edge
+std::option::Option::unwrap	listed	panic	never	0	value	batch, interactive	the content; panics on the other variant
+std::option::Option::unwrap_or	listed	-	never	0	value	an earlier skeleton	a function of the variant and its content; the closure is an edge
+<std::option::Option<T> as std::clone::Clone>::clone	listed	-	never	0	value	an earlier skeleton	copies; the `clone` of an element is an edge
+<std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual	listed	-	never	0	value	cargo-tauten	what `?` expands to; a conversion of the error is an edge
+<std::option::Option<T> as std::ops::Try>::branch	listed	-	never	0	value	cargo-tauten	what `?` expands to; a conversion of the error is an edge
+std::panic::set_hook	refused	state	never	0	none	corpus	changes what every later panic runs
+std::panic::take_hook	refused	state	never	0	none	corpus	changes what every later panic runs
+std::ptr::addr_eq	refused	-	never	0	none	corpus	equal values, two addresses
+std::ptr::eq	refused	-	never	0	none	corpus	equal values, two addresses
+std::result::Result::and_then	listed	-	never	0	value	cargo-tauten	a function of the variant and its content; the closure is an edge
+std::result::Result::expect	listed	panic	never	0	value	cargo-tauten	the content; panics on the other variant
+std::result::Result::map_err	listed	-	never	0	value	batch	a function of the variant and its content; the closure is an edge
+std::result::Result::ok	listed	-	never	0	value	cargo-tauten, interactive	a function of the variant and its content; the closure is an edge
+std::result::Result::unwrap	listed	panic	never	0	value	corpus	the content; panics on the other variant
+<std::result::Result<T, E> as std::ops::Try>::branch	listed	-	never	0	value	batch	what `?` expands to; a conversion of the error is an edge
+<std::result::Result<T, F> as std::ops::FromResidual<std::result::Result<!, E>>>::from_residual	listed	-	never	0	value	batch	what `?` expands to; a conversion of the error is an edge
+<std::slice::Iter<'a, T> as std::iter::Iterator>::all	listed	-	never	0	value	batch, cargo-tauten	goes through a list in order; the closure is an edge
+<std::slice::Iter<'a, T> as std::iter::Iterator>::any	listed	-	never	0	value	an earlier skeleton	goes through a list in order; the closure is an edge
+<std::slice::Iter<'a, T> as std::iter::Iterator>::find	listed	-	never	0	value	batch	goes through a list in order; the closure is an edge
+<std::slice::Iter<'a, T> as std::iter::Iterator>::fold	listed	-	never	0	value	cargo-tauten, catalogue	goes through a list in order; the closure is an edge
+<std::slice::Iter<'a, T> as std::iter::Iterator>::next	listed	-	never	0	value	cargo-tauten	the next element of something that has an end
+std::slice::sort_by	listed	panic	never	0	value	batch	the sorted elements, equal ones in their old order; the comparison is an edge; may panic when it is no order
+std::slice::to_owned	listed	-	never	0	value	corpus	copies; the `clone` of an element is an edge
+std::slice::to_vec	listed	-	never	0	value	corpus	copies; the `clone` of an element is an edge
+std::str::from_utf8	listed	-	never	0	value	batch, cargo-tauten	a function of the number, the text or the elements
+<std::string::String as std::clone::Clone>::clone	listed	-	never	0	value	batch, cargo-tauten, interactive	copies; the `clone` of an element is an edge
+<std::string::String as std::cmp::Ord>::cmp	listed	-	never	0	value	batch	compares numbers, characters or parts in order; the comparison of an element is an edge
+<std::string::String as std::cmp::PartialEq<&str>>::eq	listed	-	never	0	value	cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+<std::string::String as std::cmp::PartialEq>::eq	listed	-	never	0	value	batch, cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+<std::string::String as std::default::Default>::default	listed	-	never	0	value	an earlier skeleton	builds a fixed value, or puts its argument in a box
+<std::string::String as std::ops::Deref>::deref	listed	-	never	0	value	batch, cargo-tauten, interactive	a shared view of its argument
+std::string::String::as_str	listed	-	never	0	value	cargo-tauten	a shared view of its argument
+std::string::String::clear	listed	-	never	0	value	interactive	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+std::string::String::from_utf8_lossy	listed	-	never	0	value	interactive	a function of the number, the text or the elements
+std::string::String::into_bytes	listed	-	never	0	value	batch, cargo-tauten, interactive	a function of the number, the text or the elements
+std::string::String::is_empty	listed	-	never	0	value	interactive	a function of the number, the text or the elements
+std::string::String::len	listed	-	never	0	value	corpus	a function of the number, the text or the elements
+std::string::String::new	listed	-	never	0	value	interactive	builds a fixed value, or puts its argument in a box
+std::string::String::push	listed	-	never	0	value	interactive	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+std::string::String::push_str	listed	-	never	0	value	corpus	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+std::sync::atomic::Atomic::fetch_add	listed	-	never	0	value	catalogue	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+std::sync::atomic::Atomic::load	listed	-	never	0	value	catalogue	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+std::sync::atomic::Atomic::new	listed	-	never	0	value	catalogue	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+<std::vec::IntoIter<T, A> as std::iter::Iterator>::next	listed	-	never	0	value	batch, cargo-tauten	the next element of something that has an end
+std::vec::partial_eq::eq	listed	-	never	0	value	cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
+std::vec::Vec::capacity	refused	-	never	0	none	catalogue	equal lists, two answers: how much room was asked for is no part of the value
+std::vec::Vec::is_empty	listed	-	never	0	value	cargo-tauten	a function of the number, the text or the elements
+std::vec::Vec::len	listed	-	never	0	value	cargo-tauten, interactive	a function of the number, the text or the elements
+std::vec::Vec::new	listed	-	never	0	value	batch, cargo-tauten, interactive	builds a fixed value, or puts its argument in a box
+std::vec::Vec::pop	listed	-	never	0	value	batch, cargo-tauten	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+std::vec::Vec::push	listed	-	never	0	value	batch, cargo-tauten, interactive	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+<std::vec::Vec<T, A> as std::clone::Clone>::clone	listed	-	never	0	value	cargo-tauten	copies; the `clone` of an element is an edge
+<std::vec::Vec<T, A> as std::iter::Extend<T>>::extend	listed	-	iterator	0	value	cargo-tauten	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+<std::vec::Vec<T, A> as std::iter::IntoIterator>::into_iter	listed	-	never	0	value	batch, cargo-tauten	builds an iterator and runs nothing yet; its closure is an edge already
+<std::vec::Vec<T, A> as std::ops::Deref>::deref	listed	-	never	0	value	batch, cargo-tauten, interactive	a shared view of its argument
+<std::vec::Vec<T, A> as std::ops::DerefMut>::deref_mut	listed	-	never	0	loan	batch	lends the elements; which ones is a function of the values
+<std::vec::Vec<T, A> as std::ops::Index<I>>::index	listed	panic	never	0	value	cargo-tauten	the element at the position; panics when there is none
+<std::vec::Vec<T, A> as std::ops::IndexMut<I>>::index_mut	listed	panic	never	0	loan	corpus	lends the element at the position; panics when there is none
+<std::vec::Vec<T> as std::default::Default>::default	listed	-	never	0	value	cargo-tauten	builds a fixed value, or puts its argument in a box
+<T as std::convert::Into<U>>::into	listed	-	never	0	value	batch, cargo-tauten, interactive	passes its argument on, or calls the conversion of the type, which is an edge
+<T as std::convert::TryInto<U>>::try_into	listed	-	never	0	value	cargo-tauten	passes its argument on, or calls the conversion of the type, which is an edge
+<T as std::string::ToString>::to_string	listed	panic	never	0	value	cargo-tauten	calls the formatting code of each argument, which is an edge; panics when that code says it failed
+<usize as std::default::Default>::default	listed	-	never	0	value	an earlier skeleton	builds a fixed value, or puts its argument in a box

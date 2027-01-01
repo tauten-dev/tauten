@@ -1,1 +1,6 @@
-w01-Facts:1                      as printed: compiles
+w01-Facts:1                      taken from attacks/corpus/e4-const-fn-table/src/main.rs#OPERATIONS
+w01-Facts:2                      taken from attacks/corpus/e4-const-fn-table/src/main.rs#apply
+w01-Facts:3                      taken from attacks/corpus/i-const-generic-identity/src/main.rs#read
+w01-Facts:4                      taken from attacks/corpus/i-generic-fn/src/lib.rs#save
+w01-Facts:5                      taken from attacks/corpus/e4-growing-type/src/main.rs#Nested
+w01-Facts:6                      taken from attacks/corpus/i-build-environment/src/main.rs#channel

@@ -1,0 +1,4 @@
+query   fragment:renamed
+answer  {}
+        eff(renamed) = {}
+          rests on no catalogue entry

@@ -1,4 +1,4 @@
-query   effect:before
+query   fragment:before
 answer  {}
         eff(before) = {}
           rests on no catalogue entry

@@ -1,4 +1,4 @@
-query   effect:pick
+query   fragment:pick
 answer  {}
         eff(pick) = {}
           rests on catalogue entries: <std::collections::hash_map::Keys<'a, K, V> as std::iter::Iterator>::next, std::collections::HashMap::keys

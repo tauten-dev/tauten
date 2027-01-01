@@ -1,4 +1,4 @@
-query   effect:room
+query   fragment:room
 answer  {panic}
         eff(room) = {panic}
           panic: assert(Overflow) in room

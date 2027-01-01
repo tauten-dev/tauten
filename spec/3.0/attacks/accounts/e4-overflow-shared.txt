@@ -1,4 +1,4 @@
-query   effect:checksum
+query   fragment:checksum
 answer  {panic}
         eff(checksum) = {panic}
           panic: catalogue: <std::slice::Iter<'a, T> as std::iter::Iterator>::fold

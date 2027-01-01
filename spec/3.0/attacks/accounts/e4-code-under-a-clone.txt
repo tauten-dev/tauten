@@ -1,0 +1,21 @@
+query   fragment:copy
+answer  {panic,state,unknown}
+        eff(copy) = {panic,state,unknown}
+          panic: assert(BoundsCheck) in <T as std::slice::<impl [T]>::to_vec_in::ConvertVec>::to_vec
+          state: static COPIES in <Ticket as std::clone::Clone>::clone
+          unknown: deref_raw in <T as std::slice::<impl [T]>::to_vec_in::ConvertVec>::to_vec
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+
+fn copy(_1: &[Ticket]) -> std::vec::Vec<Ticket> {
+    let mut _0: std::vec::Vec<Ticket>;
+    let mut _2: &[Ticket];
+
+    bb0: {
+        _2 = &(*_1);
+        _0 = std::slice::<impl [Ticket]>::to_vec(move _2) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

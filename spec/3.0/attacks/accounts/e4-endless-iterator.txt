@@ -1,0 +1,21 @@
+query   returns:total
+answer  discharged by the rule
+        panic in its effect: false; a loop in its body: false; reaches itself: false
+
+fn total(_1: u32) -> u32 {
+    let mut _0: u32;
+    let _2: ();
+    let mut _3: Same;
+    let mut _4: u32;
+
+    bb0: {
+        _4 = copy _1;
+        _3 = Same(move _4);
+        _2 = <Same as std::iter::Iterator>::for_each::<fn(u32) {std::mem::drop::<u32>}>(move _3, std::mem::drop::<u32>) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = copy _1;
+        return;
+    }
+}
