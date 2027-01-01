@@ -98,13 +98,14 @@ one sig Ledger,               // as it was first put
   Settled,                    // an entry binds until a qualified commit settles it, wherever the base is
   SettledBehind,              // and only for candidates that have the settling commit behind them
   ReplayAlways,               // settling ends the listing; the witness is run for ever
+  AckOnly,                    // a replay that passes settles nothing; only a list that the owner read does
   OldStatement                // a claim that is gone or changed is listed only if the witness, run under the
                               // entry's own statement, still refutes or cannot be run
   extends Rule3 {}
 one sig Repair { on: set Rule3 }
 fun six: set Rule3 { Ledger + SameCommit + WholePromise + AnyBranch + FromBase + NoVerdictToo }
 fun second: set Rule3 { six + Unshown + Settled }                       // the second wording
-fun third: set Rule3 { second + SettledBehind + ReplayAlways }          // what this model adds to it
+fun third: set Rule3 { second + SettledBehind + ReplayAlways + AckOnly }   // what this model adds to it
 
 fun kept: set Run { { q: Run | q not in Good and (q in InTime or NoVerdictToo in Repair.on) } }
 fun entries[q: Run]: Claim -> Point { { k: Claim, n: Point | some j: claim.k, e: j.(q.records) & Refuted | e.witness = n } }
@@ -119,7 +120,7 @@ sig Ack in Run {}                              // the owner read the list of thi
 one sig Book { binds, lists: Run -> Run -> Claim }
 pred settles[g, q: Run, k: Claim] {
   g in Good & q.nexts and g.tier = TierD
-  (some k.(g.on.promise) and samePromise[k.(g.on.promise), k.(q.on.promise)] and no k.(entries[q]) & fails[g.on, k])
+  (AckOnly not in Repair.on and some k.(g.on.promise) and samePromise[k.(g.on.promise), k.(q.on.promise)] and no k.(entries[q]) & fails[g.on, k])
     or (g in Ack and q -> k in g.(Book.lists))
 }
 pred inReach[q, r: Run] { AnyBranch in Repair.on or q.on in r.on.^parent or (SameCommit in Repair.on and q.on = r.on) }
@@ -275,6 +276,11 @@ Second_settled_elsewhere: run { wording[second] and some q, g, r: Run, k: Claim 
 /* settled behind the candidate, and then the refuted code comes back */
 Second_comes_back: run { wording[second + SettledBehind] and some q, r: Run, k: Claim | quiet2[q, r, k] } for 4 but 4 Commit, 4 Run
 Second_replay_only: run { wording[second + ReplayAlways] and some q, r: Run, k: Claim | quiet2[q, r, k] } for 4 but 4 Commit, 4 Run
+/* each addition left out */
+Without_behind: run { wording[third - SettledBehind] and some q, r: Run, k: Claim | quiet2[q, r, k] or quietUnshown[q, r, k] } for 4 but 4 Commit, 4 Run
+Without_always: run { wording[third - ReplayAlways] and some q, r: Run, k: Claim | quiet2[q, r, k] or quietUnshown[q, r, k] } for 4 but 4 Commit, 4 Run
+/* mended and qualified, and then the mend and the law go together: the tree of the base again */
+Without_ack_only: run { wording[third - AckOnly] and some q, r: Run, k: Claim | quiet2[q, r, k] } for 4 but 4 Commit, 4 Run
 Third: check { wording[third] implies no q, r: Run, k: Claim | quiet2[q, r, k] } for 4 but 4 Commit, 4 Run
 /* An obligation that was not shown, dropped or lowered, the code as it was, count 0. */
 pred quietUnshown[q, r: Run, k: Claim] { q in kept & r.prevs and released0[r] and k in unmet[q]
