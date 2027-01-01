@@ -12,8 +12,12 @@ statement-apart	proved	lean:Derive.statement_from_the_function	26e584dfb86504fe	
 tie.conversion	argued	run:trace/lean.txt#Lean computes the results	-	8.4: what turns the data of the program into the two arguments of a check, or into the input of a definition in Lean, is part of what is tied. The skeleton of the tool runs on files. What it owed, planned, found and stored is written as values of Lean, which computes the plan, the minimums, the colour, the end and the count from them. This sees a wrong function and a record that is lost on the way to it. It does not see a claim that was never derived.
 extraction-bound	open	-	-	8.4: the definition that Lean is given comes from the configuration that is shipped. Settled when the translation is run with the features, target and options of the shipped unit, and the record names them. #438.
 partings-on-a-list	open	-	-	8.3: the partings come from a fixed list of operators and not from the author of the tie. Settled by the list, and a planted check that sees only the parting of its author. #452.
+word	defined	lean:Derive.Source; lean:Derive.printed	833b80b74a70cdd1	8.5: the word that a result prints for a claim, from its evidence and from the files beside the Rust that it rests on.
+word.tied	proved	lean:Derive.label_means_tied	4f6c9bc1b3a1f2bf	8.5: a label other than "refuted" is printed only where every file under the claim is tied.
+word.named	proved	lean:Derive.untied_is_named	3407d57cbd7290a9	8.5: the files without a tie are printed, and no others.
 generated.old	refuted	lean:Derive.copies_generate_each_other	f559a50a1725a46b	As first written, 8.1: a generated file comes from the Rust. Finding F16.
 tied.old	refuted	lean:Derive.tie_to_itself	06fa8af1f88de003	As first written, 8.1: a tied file is tied to the Rust. Finding F16.
 D.old	proved	lean:Derive.d	b32924abadd8f403	As first written, 8.1: a tie detects its parting. It was the definition.
 tied.by-partings	refuted	lean:Derive.saved_copies	b39bc67e2ce6c89f	8.3, an earlier form: a check that sees a parting of each side compares the two.
 parting-by-the-author	refuted	lean:Derive.chosen_parting	85c6af7c893ea860	8.3, an earlier form: the author of a tie names its parting.
+word.evidence-alone	refuted	lean:Derive.label_ignores_the_text	28ce01a5800a85f9	As first written: the word of a result is the label of its evidence. Then "verified" stands over a text that nothing ties to the Rust.

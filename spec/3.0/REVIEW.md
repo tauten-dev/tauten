@@ -82,7 +82,13 @@ What is known to be open needs no finding: every `open` row names its issue. Tha
 A check that only ever passed shows nothing. Each fault below was planted at the commit that added this file, and found by the
 command beside it. Undo each with `git checkout -- spec/3.0`.
 
-@@FAULTS@@
+| The fault | Planted by | Found by |
+|---|---|---|
+| a definition is called proved | `sed -i 's/^tiers\tdefined/tiers\tproved/' spec/3.0/status/P12.tsv` | `spec/3.0/pages/build.sh --check` |
+| evidence of an engine that was not admitted is enough | `sed -i 's/ && decide (b ∈ bm)//' spec/3.0/lean/Spec3/P06Interface.lean` | `spec/3.0/in-image.sh spec/3.0 ./check.sh` |
+| the tool calls a run past its time red | `sed -i 's/else { Ending::OverBudget }/else { Ending::Verdict(Color::Red) }/' spec/3.0/sketch/cargo-tauten/src/ending.rs` | `spec/3.0/trace/check.sh` |
+| a blocked draft goes out | `sed -i 's/{ draft.approved \&\& !draft.blocked }/{ draft.approved }/' spec/3.0/sketch/draft/src/policy.rs` | `spec/3.0/sketch/check.sh` |
+| floats are data | `sed -i 's/^TyKind::Float\tno\tno/TyKind::Float\tyes\tno/' spec/3.0/fragment/types.tsv` | `attacks/run.sh`, as above |
 
 `spec/3.0/check.sh` plants its own faults in the pages and in Lean in every run, in a copy. The lists and the conditions are
 turned round line by line by `attacks/lines.sh` and `attacks/conditions.sh`.

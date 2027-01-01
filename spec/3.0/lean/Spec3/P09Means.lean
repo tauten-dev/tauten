@@ -91,4 +91,8 @@ theorem no_more_than_was_asked :
   have h : p ∈ (FSet.of [0]).items := hp
   simpa [FSet.of, FSet.insert] using h
 
+/-- **Green with nothing checked.** One claim is owed as a statement only, no job is planned, nothing came back, and the
+run is green. Only what the program itself owes asks for more. -/
+theorem green_without_a_check : judge [(1, .structural)] [] [] [] = .green := by decide
+
 end Spec3.Judge.Means

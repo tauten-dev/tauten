@@ -18,7 +18,7 @@ How far the first sentence reaches is the session's reading. If it reaches less 
 
 ## The table
 
-Rows 1 to 5 were put to the owner in the first draft as recommendations. Rows 6 to 14 came up since.
+Rows 1 to 5 were put to the owner in the first draft as recommendations. Rows 6 to 16 came up since.
 
 | | Question | Decided, provisional | Evidence | What rests on it | What would reverse it, and how it is undone |
 |---|---|---|---|---|---|
@@ -36,6 +36,19 @@ Rows 1 to 5 were put to the owner in the first draft as recommendations. Rows 6 
 | 12 | Where does a definition live? | In Lean now. From milestone 1 in the Rust, with the Lean definition shown equal to it | two copies had parted in many places before there was one source | `spec/3.0`, [wiki 13.1](../../wiki/3.0/3.0-13-The-design-under-its-own-rules.md) | the proof that they are equal takes more than about 1,000 lines for the judge, or the translator cannot read the crate. Then the law in Rust becomes the source |
 | 13 | Is a red result remembered? | Yes, in a **ledger** on the build server. See below | tauten's world model ([#404](https://github.com/tauten-dev/tauten/pull/404)) finds two ways to a count of 0 without it | [part 7](07-ratchet.md), the server's job | the two prices below are too high in use. Without the ledger both ways are open again |
 | 14 | Does a typed character need a type that says something? | No rule yet. For now it is refused bare like any other. Proposed: a type of the library for a raw value, and the result prints how many positions hold one | 1 of 8 positions in the three example products | Rule B, [#447](https://github.com/tauten-dev/tauten/issues/447) | there are many such positions in real products. Then a bare one is allowed and counted |
+| 15 | Does a green run need a claim that something checked? | Not yet decided in the definitions, where one claim by its form is enough. Proposed: yes at the last tier, no before it; the result prints the number of both | [wiki 9.3](../../wiki/3.0/3.0-09-Trusted-base.md): the smallest green run starts no engine | nothing yet ([#461](https://github.com/tauten-dev/tauten/issues/461)) | the owner's answer. Until then the judge is as on [wiki page 6](../../wiki/3.0/3.0-06-Verdict.md) |
+| 16 | What may a result say of a claim that rests on a text not tied to the Rust? | Never "verified", nor any other label. It says "held, against" and names the text | the model finds the word standing over a text that differs from the Rust. In Lean the label of the evidence alone allows it | [wiki 8.5](../../wiki/3.0/3.0-08-Derive-and-compare.md) | the word is taken back for a text whose tie is only late, if that turns out to be common |
+
+## What waits for the owner
+
+These are not in the table, because nobody may decide them for the owner. They are rows of the charter, in pull request [#375](https://github.com/tauten-dev/tauten/pull/375), with a proposal and the evidence against it.
+
+| Row of the charter | The question | Why it came up |
+|---|---|---|
+| D8 | Must a product without a fault get green? | as worded, the objectives accept a tool that is always red |
+| D9 | Must a harmless commit have a count of 0? | as worded, they accept a tool that counts everything |
+
+The design gives both, for what it defines: the judge's specification leaves one function, and a manifest that did not change has a count of 0. But the objectives do not ask for either, so a later change could take them away and break nothing that was signed.
 
 ## Row 13: the ledger
 
@@ -99,4 +112,6 @@ Two ways are open. A rule can look for outcomes in such types, and will miss som
 - **Row 5.** For months products run on a checker with known faults, and nobody gets to try 3.0 on real code early. What is learned late is learned at a higher price.
 - **Row 6.** A named type also keeps two numbers from changing places, whether or not it states something. Between two functions of a program that is given up.
 - **Row 9.** The last tier may not fit its hour, and that is only known once it is built.
+- **Row 15.** A product that decides something owes laws and cases already, so the rule would only reach products that decide nothing.
+- **Row 16.** A reader sees no label where a proof exists, and sound results lose a word with the unsound ones.
 - **Row 13.** It has more rules than any other part of the ratchet, and each was added because a search found a way round the ones before.

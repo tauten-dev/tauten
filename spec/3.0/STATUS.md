@@ -22,14 +22,14 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 0 | 0 | 10 | 0 | yes |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 24 | 2 | 0 | 9 | 9 | 0 | yes |
-| [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 35 | 2 | 1 | 14 | 1 | 17 | yes |
-| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 28 | 3 | 2 | 11 | 11 | 20 | yes |
-| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 8 | 1 | 0 | 3 | 2 | 4 | yes |
-| [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 6 | 0 | 23 | 1 | 4 | 3 | yes |
+| [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 33 | 1 | 1 | 12 | 1 | 16 | yes |
+| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 19 | 2 | 0 | 6 | 0 | 8 | yes |
+| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 10 | 1 | 0 | 4 | 2 | 5 | yes |
+| [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 7 | 0 | 23 | 1 | 5 | 3 | yes |
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 2 | 0 | 3 | 1 | 4 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 14 | 0 | 1 | 6 | 3 | 10 | yes |
-| all | 172 | 28 | 34 | 64 | 38 | 47 |  |
+| all | 175 | 28 | 34 | 65 | 39 | 48 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -398,11 +398,15 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | tie.conversion | argued | 8.4: what turns the data of the program into the two arguments of a check, or into the input of a definition in Lean, is part of what is tied. The skeleton of the tool runs on files. What it owed, planned, found and stored is written as values of Lean, which computes the plan, the minimums, the colour, the end and the count from them. This sees a wrong function and a record that is lost on the way to it. It does not see a claim that was never derived. | `trace/lean.txt#Lean computes the results` |
 | extraction-bound | open | 8.4: the definition that Lean is given comes from the configuration that is shipped. Settled when the translation is run with the features, target and options of the shipped unit, and the record names them. [#438](https://github.com/tauten-dev/tauten/issues/438). | nothing |
 | partings-on-a-list | open | 8.3: the partings come from a fixed list of operators and not from the author of the tie. Settled by the list, and a planted check that sees only the parting of its author. [#452](https://github.com/tauten-dev/tauten/issues/452). | nothing |
+| word | defined | 8.5: the word that a result prints for a claim, from its evidence and from the files beside the Rust that it rests on. | `Derive.Source`, `Derive.printed` |
+| word.tied | proved | 8.5: a label other than "refuted" is printed only where every file under the claim is tied. | `Derive.label_means_tied` |
+| word.named | proved | 8.5: the files without a tie are printed, and no others. | `Derive.untied_is_named` |
 | generated.old | refuted | As first written, 8.1: a generated file comes from the Rust. Finding F16. | `Derive.copies_generate_each_other` |
 | tied.old | refuted | As first written, 8.1: a tied file is tied to the Rust. Finding F16. | `Derive.tie_to_itself` |
 | D.old | proved | As first written, 8.1: a tie detects its parting. It was the definition. | `Derive.d` |
 | tied.by-partings | refuted | 8.3, an earlier form: a check that sees a parting of each side compares the two. | `Derive.saved_copies` |
 | parting-by-the-author | refuted | 8.3, an earlier form: the author of a tie names its parting. | `Derive.chosen_parting` |
+| word.evidence-alone | refuted | As first written: the word of a result is the label of its evidence. Then "verified" stands over a text that nothing ties to the Rust. | `Derive.label_ignores_the_text` |
 
 ## 9 The trusted base, and what green means
 
@@ -436,6 +440,8 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | G.meaning | proved | 9.2: where the records say the truth, a claim that is owed with a minimum holds at every point that the minimum asks for, if the rows behind every engine that it admits and every assumption that it allows are true. | `Judge.Means.meaning` |
 | G.assumptions-needed | proved | 9.2: why the assumptions belong to the sentence. In a green run with true records, a claim can be false at the very point where it was checked, because an assumption that its record names is false. | `Judge.Means.without_the_assumptions` |
 | G.no-more | proved | 9.2: green says nothing of a point that was not covered, of a claim that was waived, or of one owed as a statement only. | `Judge.Means.no_more_than_was_asked` |
+| G.nothing-checked | proved | 9.3: a run that owes one claim by its form only is green, with no job and no record. | `Judge.Means.green_without_a_check` |
+| G.checked-once | open | 9.3: whether a green run of the last tier needs at least one claim that something checked. Settled by the owner's answer, and then by the definition of the judge. [#461](https://github.com/tauten-dev/tauten/issues/461). | nothing |
 | G.determined | proved | 9.3: no other function passes the laws of a function, where it passes them itself and they were shown to determine it for all inputs and all answers. | `Laws.g4_repaired`, `Laws.g4_full` |
 | G.count | proved | 9.3: with a count of 0 against a base, every promise of the base is kept at the minimum of the base, and nothing that was shown got weaker. | `Ratchet.r1a`, `Ratchet.r1b_shown` |
 | G.effects | open | 9.3: no function of the product in the built artifact performs an effect outside its budget, and its kernel functions depend on their arguments only. Settled when the reader passes the entry tests for effects, each fault at its own quantifier. [#460](https://github.com/tauten-dev/tauten/issues/460). | nothing |
@@ -541,9 +547,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 3 Constructs: invariants by construction | 0 | 80 | 16 | 2 |
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
 | 5 World as code | 14 | 4 | 11 | 35 |
-| 6 The verdict algebra | 78 | 0 | 4 | 5 |
-| 7 The ratchet | 27 | 0 | 0 | 9 |
-| 8 Derive and compare | 5 | 0 | 0 | 1 |
+| 6 The verdict algebra | 77 | 0 | 4 | 5 |
+| 7 The ratchet | 14 | 0 | 0 | 3 |
+| 8 Derive and compare | 6 | 0 | 0 | 1 |
 | 9 The trusted base, and what green means | 1 | 0 | 0 | 0 |
 | 10 Nothing is opt-in | 4 | 3 | 2 | 2 |
 | 11 tauten under itself | 4 | 0 | 0 | 5 |
@@ -577,12 +583,15 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Derive.copies_generate_each_other` | none | generated.old |
 | `Derive.d` | none | D.old |
 | `Derive.generated_in_order` | Quot.sound, propext | generated |
+| `Derive.label_ignores_the_text` | Classical.choice, Quot.sound, propext | word.evidence-alone |
+| `Derive.label_means_tied` | Quot.sound, propext | word.tied |
 | `Derive.parting_shows_reader` | propext | tie.readers |
 | `Derive.saved_copies` | Classical.choice, Quot.sound, propext | tied.by-partings |
 | `Derive.statement_from_the_function` | Quot.sound | statement-apart |
 | `Derive.tie_exact` | propext | tie.exact |
 | `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied.old |
 | `Derive.two_sided_tie` | none | tie.one-parting-each |
+| `Derive.untied_is_named` | Quot.sound, propext | word.named |
 | `Derive.wrong_reader_observed` | none | tie.wrong-reader |
 | `Durability.after_power` | Quot.sound, propext | - |
 | `Durability.after_unlink` | Quot.sound, propext | - |
@@ -687,6 +696,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Key.unsound` | none | - |
 | `Judge.Key.wrong_keys_rejected` | Quot.sound, propext | key-wrong |
 | `Judge.Means.accounting` | Classical.choice, Quot.sound, propext | G.accounting |
+| `Judge.Means.green_without_a_check` | Quot.sound, propext | G.nothing-checked |
 | `Judge.Means.meaning` | Classical.choice, Quot.sound, propext | G.meaning |
 | `Judge.Means.no_more_than_was_asked` | Quot.sound, propext | G.no-more |
 | `Judge.Means.without_the_assumptions` | Quot.sound, propext | G.assumptions-needed, G.old |

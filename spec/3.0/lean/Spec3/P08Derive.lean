@@ -1,3 +1,4 @@
+import Spec3.P06Interface
 /-!
 # Page 8: generated, tied, not tied
 
@@ -135,5 +136,71 @@ a wrong one too. So where a definition in Lean is generated from the Rust, a sta
 theorem statement_from_the_function {In Out : Type} : ∃ statement : (In → Out) → (In → Out) → Prop,
     (∀ shipped, statement shipped shipped) ∧ ∀ shipped f, statement shipped f → f = shipped :=
   ⟨fun shipped f => ∀ x, f x = shipped x, fun _ _ => rfl, fun _ _ h => funext h⟩
+
+/-! ## The word that a result prints, for a claim that rests on something beside the Rust
+
+The label of page 6 is computed from the evidence alone. The evidence does not know that the statement, or the world that
+was explored, was written by hand in another file. -/
+
+/-- A file beside the Rust that the input of an engine was made from, and whether a tie of this run holds it to the Rust. -/
+structure Source where
+  file : Nat
+  tied : Bool
+deriving DecidableEq, Repr
+
+/-- The word of a result: a label of page 6, or that something held against a text which nothing ties to the Rust. -/
+inductive Word where | label (l : Judge.Label) | notTied
+deriving DecidableEq, Repr
+
+/-- What is printed: the word, and the files that are not tied. -/
+structure Printed where
+  word : Word
+  against : List Nat
+deriving DecidableEq, Repr
+
+/-- What was found to hold has its label only if every file under it is tied. A counterexample keeps its word, and is red
+as before. In each case the files that are not tied are named. -/
+def printed (e : Judge.Ev) (under : List Source) : Printed :=
+  let against := (under.filter fun s => !s.tied).map (·.file)
+  ⟨match e, against with
+    | .refuted _, _ => .label .refuted
+    | e, [] => .label e.label
+    | _, _ :: _ => .notTied, against⟩
+
+/-- **A label says that everything was tied.** Where a result prints any label but "refuted", no file under the claim is
+left without a tie. So neither "verified" nor "proved" stands over a text that only resembles the Rust. -/
+theorem label_means_tied {e : Judge.Ev} {under : List Source} {l : Judge.Label} (h : (printed e under).word = .label l)
+    (held : l ≠ .refuted) : ∀ s ∈ under, s.tied = true := by
+  intro s hs
+  cases ht : s.tied with
+  | true => rfl
+  | false =>
+    have hm : s.file ∈ (under.filter fun s => !s.tied).map (·.file) :=
+      List.mem_map.2 ⟨s, List.mem_filter.2 ⟨hs, by simp [ht]⟩, rfl⟩
+    cases hl : (under.filter fun s => !s.tied).map (·.file) with
+    | nil => rw [hl] at hm; cases hm
+    | cons a as =>
+      cases e with
+      | refuted w => simp only [printed, Word.label.injEq] at h; exact absurd h.symm held
+      | held k b a => simp only [printed, hl] at h; cases h
+
+/-- **And what is not tied is named**: the printed files are those without a tie, and no others. -/
+theorem untied_is_named {e : Judge.Ev} {under : List Source} {f : Nat} :
+    f ∈ (printed e under).against ↔ ∃ s ∈ under, s.tied = false ∧ s.file = f := by
+  simp [printed, and_assoc]
+
+/-- **Countermodel: the label of the evidence alone.** A verifier shows a claim for all inputs, and the statement is a
+text that nothing ties to the Rust. The label is "verified", with the tie and without it. -/
+theorem label_ignores_the_text : ∃ e : Judge.Ev, ∀ under : List Source, e.label = .verified ∧
+    ((∃ s ∈ under, s.tied = false) → (printed e under).word = .notTied) := by
+  refine ⟨.held .all Judge.Base.verifier (.of []), fun under => ⟨by decide, fun ⟨s, hs, ht⟩ => ?_⟩⟩
+  cases hw : (printed (.held .all Judge.Base.verifier (.of [])) under).word with
+  | notTied => rfl
+  | label l =>
+    by_cases hr : l = .refuted
+    · subst hr
+      simp only [printed] at hw
+      split at hw <;> simp_all [Judge.Ev.label]
+    · have := label_means_tied hw hr s hs; rw [ht] at this; cases this
 
 end Spec3.Derive
