@@ -3,7 +3,7 @@
 # which of the listed ones a program of the corpus tries. Compares with ../fragment/reached.txt.
 #   ATTACKS_IMAGE=<image with the toolchain> ./reached.sh            compare
 #   ATTACKS_IMAGE=<image with the toolchain> ./reached.sh --bless    record
-# run.sh does not call it: it needs the crates that the sketch's macros are built with, from Cargo's registry on this
+# run.sh does not call it, ../check.sh does: it needs the crates that the sketch's macros are built with, from Cargo's registry on this
 # machine (run ../sketch/check.sh once), and it changes whenever a skeleton does.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -34,6 +34,9 @@ nice -n 10 cargo check --locked --offline --target-dir "$work" "${corpus[@]/#/-p
 names() { sed -n "s/^ *$1 //p" "${@:2}" | cut -f1 | sort -u; } # entry or construct, accounts...
 kernels=("$out"/sketch-*.txt)
 programs=("$out"/e4-*.txt)
+for k in "${kernels[@]}"; do
+  grep -q '^answer  0 entries' "$k" && { echo "reached: nothing was read of $(basename "$k" .txt)" >&2; exit 1; }
+done
 listed() { grep -v '^#' ../fragment/entries.tsv | awk -F'\t' '$2 == "listed" { print $1 }' | sort -u; }
 allowed() { grep -v '^#' ../fragment/constructs.tsv | awk -F'\t' '$2 != "unknown" { print $1 }' | sort -u; }
 {

@@ -237,6 +237,10 @@ impl<'tcx> Walk<'tcx> {
 
     fn read(&mut self, n: Node<'tcx>) -> Row<'tcx> {
         let mut row = Row::default();
+        // A constant of another crate that is one written value: the compiler keeps the value and no body.
+        if matches!(n, Node::Constant(d, _, None) if !d.is_local() && self.tcx.is_trivial_const(d)) {
+            return row;
+        }
         let judge = self.is_product(n);
         let Some(body) = self.body(n) else {
             if judge {

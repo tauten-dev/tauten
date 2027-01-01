@@ -237,6 +237,19 @@ fn an_open_stop_is_owed() {
     assert!(report.owed.iter().any(|o| o.contains("B-01")), "{:?}", report.owed);
 }
 
+/// What is open has an issue, a row and a stop alike, or strict mode says so.
+#[test]
+fn an_open_row_names_its_issue() {
+    let t = Tree::fixture("issue");
+    t.edit("spec/3.0/sketch/stops/decisions.tsv", "B-01\tthe lamp", "B-01\topen: settled when the lamp");
+    assert_eq!(spec_pages::run(&t.0, false).no_issue, ["status/P01.tsv: L4", "sketch/stops/decisions.tsv: B-01"]);
+    t.edit(STATUS, "a lamp lasts.", "a lamp lasts. Settled by a clock: #7.");
+    t.edit("spec/3.0/sketch/stops/decisions.tsv", "open: settled", "open: #8: settled");
+    assert!(spec_pages::run(&t.0, true).no_issue.is_empty());
+    assert_eq!(spec_pages::run(&t.0, false).open, ["status/P01.tsv: L4 #7", "sketch/stops/decisions.tsv: B-01 #8"]);
+    assert!(fs::read_to_string(t.0.join("spec/3.0/STATUS.md")).unwrap().contains("[#7](https://"));
+}
+
 /// The faults again, on the pages of this repository: on whichever row is proved there, so that the test does not hold
 /// on to one label.
 #[test]

@@ -1,4 +1,5 @@
-//! One change to this product, step by step. Every line is the result of a run, or names the stop that is there.
+//! One change to this product, step by step. Every line is the result of a run, or names the stop that is there. The
+//! commands of the tool on the same change are in `../../cargo-tauten/src/change.rs`.
 use sketch_draft::{kernel::*, policy::*};
 use sketch_proposed::testing::{Memory, Sent, run};
 use std::{fs, path::Path, process::Command};
@@ -9,7 +10,7 @@ const NEW: &str = "approved\n\nthe new page\n";
 fn yes(b: bool) -> &'static str { if b { "yes" } else { "no" } }
 
 fn decision() {
-    println!("1. the decision, tried by hand on all four drafts");
+    println!("1. the decision, tried by hand on all four drafts:");
     println!("   approved blocked  first attempt  accepted by the law   now    accepted   answers the law allows");
     for (approved, blocked) in [(false, false), (true, false), (false, true), (true, true)] {
         let d = Draft { approved, blocked };
@@ -31,7 +32,7 @@ fn files(dir: &Path) -> String {
 }
 /// The built program, in a directory of its own.
 fn program() {
-    println!("2. the program, built and started");
+    println!("2. the program, built and started:");
     let built = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
     let site = built.join("sketch-draft-site");
     let _ = fs::remove_dir_all(&site);
@@ -59,7 +60,7 @@ fn name(s: &Sent) -> String {
     text.split([' ', '(', '{']).take(if text.starts_with("publication") { 2 } else { 1 }).collect::<Vec<_>>().join(" ")
 }
 fn crashes() {
-    println!("3. the same kernel in memory, over an old page: killed, or refused, at each request");
+    println!("3. the same kernel in memory, over an old page: killed, or refused, at each request:");
     let mut whole = site();
     run::<Publisher>(&["publish", "note"], &mut whole);
     println!("   {:<28} {:<20} {:<22} {:<20}", "request", "killed: reader sees", "next run", "it fails: status, reader sees");
@@ -78,10 +79,10 @@ fn main() {
     decision();
     program();
     crashes();
-    println!("4. the steps that nothing runs yet, by the stop that says what is missing");
-    for (step, stop) in [("`cargo check` names a decision without a law", "D-01"), ("`find` proposes cases", "D-02"), ("`test` runs the law on the function", "D-03"),
+    println!("4. the steps that nothing runs yet, by the stop that says what is missing:");
+    for (step, stop) in [("the compiler itself names a decision without a law", "D-01"), ("`find` proposes cases", "D-02"),
         ("a power loss between any two requests", "D-04"), ("the runs of the model replayed on the built program", "D-05"),
-        ("`merge` and `qualify`, the result and the manifest", "D-06"), ("the file that a killed run leaves is removed", "D-07")] {
+        ("the file that a killed run leaves is removed", "D-07")] {
         println!("   {step:<54} {stop}");
     }
 }

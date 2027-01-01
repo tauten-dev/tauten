@@ -42,6 +42,7 @@ outcome tiers "$bin/sketch-first-tool"
 outcome stops bash -c 'both stops decisions'
 outcome controls "$bin/sketch-stops" controls
 outcome draft "$bin/sketch-draft-walkthrough"
+outcome change "$bin/sketch-change"
 
 # The tables of stops in FINDINGS.md are the output of the tool. They are about the draft; the walkthrough's stops are not in them.
 "$bin/sketch-tool" stops --markdown | grep -v -e '^$' -e '^| D-' | while IFS= read -r line; do

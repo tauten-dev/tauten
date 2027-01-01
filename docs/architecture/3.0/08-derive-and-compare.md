@@ -52,13 +52,16 @@ id = "O1"
 text = "A green result means every claim it lists was checked at the strength it prints."
 ```
 
+**The word of a result.** The adapter of an engine lists the files that its input was made from. The program that prints the result takes the word from the evidence and from that list together, by the function of wiki 8.5. No other place prints "verified".
+
 ## Tested against itself
 
 What is checked now, in Lean:
 
 - a tie of the form "two readers and equality" passes exactly when the two agree (row tie.exact);
 - a check that is seen to do all four things does not look at each side by itself (row tie.both-sides);
-- the checks that got through the earlier forms: two copies that generate each other, a file compared with itself, two saved copies, and a parting chosen by the author.
+- the checks that got through the earlier forms: two copies that generate each other, a file compared with itself, two saved copies, and a parting chosen by the author;
+- a label stands only over files that are tied (row word.tied), and the label of the evidence alone, which says "verified" over any text, is kept as the control.
 
 What will be checked on the built tool:
 
@@ -66,6 +69,7 @@ What will be checked on the built tool:
 - Planted ties, each of which must be refused: one with an empty check; one that compares the file with a saved copy; one with two saved copies; one that sees a single line only, whose strength has to show it.
 - A generator that reads a file which comes after it: an error.
 - A new file of each kind with no entry: not tied, and the count rises by 1.
+- A claim shown against a world whose tie was taken away: the word "verified" goes, and the file is named.
 - An objective without a claim is red. A changed sentence is incomparable.
 - tauten's own documents hold no list, count, version or name outside a generated block: a rule over tauten's own tree, with planted text.
 

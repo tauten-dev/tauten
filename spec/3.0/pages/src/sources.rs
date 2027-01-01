@@ -87,6 +87,8 @@ pub struct Sources {
     pub stops: BTreeSet<String>,
     /// Stops that `sketch/stops/decisions.tsv` answers.
     pub decided: BTreeSet<String>,
+    /// Stops that are open there, with what it says of them.
+    pub open: BTreeMap<String, String>,
     /// The map, the engineering pages and the wiki pages, in order.
     pub pages: Vec<PathBuf>,
 }
@@ -156,6 +158,7 @@ impl Sources {
             attacks: vec![],
             stops: BTreeSet::new(),
             decided: BTreeSet::new(),
+            open: BTreeMap::new(),
             pages,
         };
         for file in files(&spec.join("lean/statements"), "jsonl") {
@@ -195,7 +198,9 @@ impl Sources {
         if decisions.exists() {
             let rows = s.rows(&decisions, ["id", "decision"], &mut errors);
             // An `open` line says what would settle the stop, so the stop is still owed.
-            s.decided.extend(rows.into_iter().filter(|[_, d]| !d.starts_with("open:")).map(|[id, _]| id));
+            for [id, decision] in rows {
+                if decision.starts_with("open:") { s.open.insert(id, decision); } else { s.decided.insert(id); }
+            }
         }
         if errors.is_empty() { Ok(s) } else { Err(errors) }
     }

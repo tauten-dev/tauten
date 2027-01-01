@@ -34,7 +34,7 @@ fn statement(s: &Sources, label: &str, converted: bool) -> Result<String, String
         None if converted => return Err(format!("`{label}` is refuted: remove the statement, or repair it")),
         None => "refuted",
     };
-    let mut out = format!("**{label}** ({word}). {}\n", row.note);
+    let mut out = format!("**{label}** ({word}). {}\n", linked(&row.note));
     for source in &row.source {
         match source.split_once(':') {
             Some(("lean", name)) => {
@@ -56,6 +56,18 @@ fn statement(s: &Sources, label: &str, converted: bool) -> Result<String, String
         let _ = write!(out, "\nTried against {corpus} program{} of the corpus. This is no proof.\n", if corpus == 1 { "" } else { "s" });
     }
     Ok(out)
+}
+
+/// The issues that a text names, as links: a page of a repository or of a wiki does not make them by itself.
+fn linked(text: &str) -> String {
+    let mut parts = text.split('#');
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (n, rest) = part.split_at(part.find(|c: char| !c.is_ascii_digit()).unwrap_or(part.len()));
+        out += &if n.is_empty() { "#".into() } else { format!("[#{n}](https://github.com/tauten-dev/tauten/issues/{n})") };
+        out += rest;
+    }
+    out
 }
 
 /// The source of one item, found by the Rust parser: `name`, `module::name`, `Type::method`, or `impl Trait for Type`.
@@ -193,7 +205,7 @@ fn rows<'a>(s: &Sources, rows: impl Iterator<Item = &'a Status>) -> String {
             None => x.clone(),
         }).collect();
         let shown = if shown.is_empty() { "nothing".to_owned() } else { shown.join(", ") };
-        out += &line([r.label.clone(), r.status.clone(), r.note.clone(), shown].into_iter());
+        out += &line([r.label.clone(), r.status.clone(), linked(&r.note), shown].into_iter());
     }
     out
 }
@@ -248,9 +260,9 @@ pub fn status_page(s: &Sources) -> String {
          | defined | a definition | definition |\n\
          | open | none of these | open |\n\
          | refuted | a countermodel is kept as a test | nothing: it is removed or repaired |\n\n\
-         A label that ends in `.repaired` is a proposal for the refuted statement of the same name; the page does not have it \
-         yet. A label that ends in `.wrong` says which wrong implementations a specification rejects. A finding's number points to \
-         [FINDINGS](FINDINGS.md), and an attack to [its program](attacks/README.md).\n\n",
+         A label that ends in `.old`, or in a word such as `.early`, is a statement as it was first written; its countermodel stays as a test. \
+         A label that ends in `.wrong` says which wrong implementations a specification rejects. A finding's number points to \
+         [FINDINGS](FINDINGS.md), and an attack is [a program that tests a rule](attacks/README.md).\n\n",
     );
     out += &summary(s, &s.spec.join("STATUS.md"));
     for file in files(&s.spec.join("status"), "tsv") {

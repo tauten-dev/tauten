@@ -12,24 +12,24 @@ One row for each statement of the pages in `docs/wiki/3.0/`. The pages may not s
 | open | none of these | open |
 | refuted | a countermodel is kept as a test | nothing: it is removed or repaired |
 
-A label that ends in `.repaired` is a proposal for the refuted statement of the same name; the page does not have it yet. A label that ends in `.wrong` says which wrong implementations a specification rejects. A finding's number points to [FINDINGS](FINDINGS.md), and an attack to [its program](attacks/README.md).
+A label that ends in `.old`, or in a word such as `.early`, is a statement as it was first written; its countermodel stays as a test. A label that ends in `.wrong` says which wrong implementations a specification rejects. A finding's number points to [FINDINGS](FINDINGS.md), and an attack is [a program that tests a rule](attacks/README.md).
 
 | Page | proved | argued | assumed | defined | open | refuted | converted |
 |---|---|---|---|---|---|---|---|
 | [0 The model: a product as a transition system](../../docs/wiki/3.0/3.0-00-Model.md) | 10 | 0 | 0 | 8 | 1 | 0 | yes |
 | [1 Facts](../../docs/wiki/3.0/3.0-01-Facts.md) | 5 | 4 | 8 | 2 | 2 | 0 | yes |
-| [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 4 | 0 | 5 | 3 | 0 | yes |
+| [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 4 | 1 | 5 | 3 | 0 | yes |
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 0 | 0 | 10 | 0 | yes |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 24 | 2 | 0 | 9 | 9 | 0 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 35 | 2 | 1 | 14 | 1 | 17 | yes |
 | [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 28 | 3 | 2 | 11 | 11 | 20 | yes |
-| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 8 | 1 | 0 | 3 | 2 | 4 | yes |
-| [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 2 | 0 | 14 | 0 | 5 | 2 | no |
+| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 10 | 1 | 0 | 4 | 2 | 5 | yes |
+| [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 7 | 0 | 23 | 1 | 5 | 3 | yes |
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 2 | 0 | 3 | 1 | 4 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 16 | 0 | 1 | 6 | 4 | 11 | yes |
-| all | 181 | 30 | 26 | 70 | 51 | 60 |  |
+| all | 188 | 30 | 36 | 72 | 51 | 62 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -53,7 +53,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | batch.at-rest | proved | batch products: when the step never answers "wait", at rest means ended. | `Model.batch_never_waits` |
 | model.history | defined | histories: a value folded over what the kernel was told and what it then did. | `Model.Fold`, `Model.StepH`, `Model.InvariantH` |
 | history.not-read | proved | histories: no rule reads the history, so the same configurations are reachable with it. | `Model.history_is_not_read` |
-| real-time | open | promises: "within a second" is not stated. Settled by a third form of claim, in which only the tick moves the clock, with a kernel that misses its deadline as the control. | nothing |
+| real-time | open | promises: "within a second" is not stated. Settled by a third form of claim, in which only the tick moves the clock, with a kernel that misses its deadline as the control. [#459](https://github.com/tauten-dev/tauten/issues/459). | nothing |
 
 ## 1 Facts
 
@@ -64,7 +64,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | cone.least | proved | 1.4: the cone is the smallest set that holds the roots and whatever a member names. | `Facts.refers_least`, `Facts.cone_least` |
 | cone.unchanged | proved | 1.4: if no member of the cone names anything new, the cone is the same, whatever changed outside it. | `Facts.cone_of_unchanged` |
 | cone.cases | proved | 1.4: none of the eight cases can be left out. For each there is a program in which a reader without it misses a definition. | `Facts.every_case_is_needed` |
-| cone.rust | open | 1.4: that the reader reports every case for compiled Rust. Settled by a pair of programs for each case, where a change along the case has to change the cone. | nothing |
+| cone.rust | open | 1.4: that the reader reports every case for compiled Rust. Settled by a pair of programs for each case, where a change along the case has to change the cone. [#442](https://github.com/tauten-dev/tauten/issues/442). | nothing |
 | F1 | assumed | 1.5: every unit that Cargo built has facts from this run. A condition on the reader, Cargo or the compiler; no proof is offered. | trusted T3 |
 | F2 | assumed | 1.5: every reachable instance has the rows of its body, or is opaque. A condition on the reader, Cargo or the compiler; no proof is offered. | trusted T2 |
 | F3 | assumed | 1.5: every call site and every function made a value has its row. A condition on the reader, Cargo or the compiler; no proof is offered. | trusted T2 |
@@ -77,7 +77,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | generic-as-written | argued | 1.3: a public generic function is read as it is written, whether or not anybody filled in its parameters. | attack `i-generic-fn` |
 | no-end | argued | 1.3: a graph of types or of instances can go on without end. A rule that walks it answers "unknown" at a limit. | attack `e4-growing-type`, attack `i-growing-calls` |
 | facts-determined | argued | 1.5: the header names every variable that the compiler read, so the facts depend on nothing that the header leaves out. | attack `i-build-environment` |
-| unit-options | open | 1.5: that the options of everything linked are equal. The probe sees one crate at a time, and answers "unknown" where it matters. Settled by a rule over the headers of all units of one build. | nothing |
+| unit-options | open | 1.5: that the options of everything linked are equal. The probe sees one crate at a time, and answers "unknown" where it matters. Settled by a rule over the headers of all units of one build. [#441](https://github.com/tauten-dev/tauten/issues/441). | nothing |
 | reach-least | proved | 1.6: reachability is the smallest relation closed under its two lines, and grows with the edges. | `Facts.reach_least`, `Facts.reach_mono` |
 | rules-stratified | proved | 1.6: a rule may say that something is absent, if the relation it looks in is finished. | `Facts.missingLaw_stratified` |
 
@@ -89,8 +89,9 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | types | defined | 2.2: list 2, the kinds of type, and the value of each. | `fragment/types.tsv` |
 | entries | defined | 2.2: list 3, the functions of the standard library that a kernel function may call. | `fragment/entries.tsv` |
 | items | defined | 2.2: list 4, items and attributes. | `fragment/items.tsv` |
-| lists.tried | open | 2.2: that every line of the lists matters, as far as `attacks/lines.sh` can show. Turned round alone, a tried line changes the answer about a program; a shadowed line does so only when named others are loosened too. constructs: 58 tried, 28 shadowed, 36 untried. types: 77 tried, 4 shadowed, 23 untried. items: 7 tried, 0 shadowed, 5 untried. entries: 54 of 184 used by a program. Settled by a program for each untried line that Rust lets one write, by a program and a tracer of system calls for each entry, and by a rule for the items that nothing decides yet. | nothing |
-| skeletons | open | 2.2: that the kernels of the three products are in the fragment. Every function they call is listed; a function pointer that a generated constructor makes, and an overflow check shared between crates, still give "unknown". Settled by changing the macro, and by `unit-options`. | nothing |
+| lists.tried | open | 2.2: that every line of the lists matters, as far as `attacks/lines.sh` can show. Turned round alone, a tried line changes the answer about a program; a shadowed line does so only when named others are loosened too. constructs: 58 tried, 28 shadowed, 36 untried. types: 77 tried, 4 shadowed, 23 untried. items: 7 tried, 0 shadowed, 5 untried. entries: 54 of 184 used by a program. Settled by a program for each untried line that Rust lets one write, and by a program and a tracer of system calls for each entry. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
+| items.undecided | open | 2.2: five lines of list 4 that nothing decides yet: `panic_handler`, `no_main`, `static-initializer`, `panic-hook` and `native-library`. They need every unit of a build, or what Cargo reports of a build script. Settled by a rule for each over the facts of a whole build, with a program that it refuses and one that passes. [#444](https://github.com/tauten-dev/tauten/issues/444). | `fragment/items.tsv` |
+| skeletons | open | 2.2: that the kernels of the three products are in the fragment. The interactive one is. The batch one gives "unknown" for an overflow check that is shared between crates. The kernel of the tool keeps its state behind a `Box`, and calls functions, counted in `fragment/reached.txt`, that nobody has reviewed for the list. Settled by `unit-options`, by a rule for `Box`, and by reviewing or avoiding each function. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
 | E1 | proved | 2.4: the effect of a function is what the functions it can reach have as their own. | `Effects.e1`, `Effects.e1_unique` |
 | E2 | proved | 2.4: as many passes as there are functions compute it. | `Effects.e2` |
 | propagate.wrong | proved | 2.4: the worked input rejects 7 wrong algorithms. "Every kind to every function" is rejected only through a kind that nobody owns. | `Effects.propagate_rejects_wrong`, `Effects.propagate_rejects_everything` |
@@ -102,7 +103,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | E3 | argued | 2.6: in the fragment, every effect that happens is in the computed set. | attack `e4-const-fn-table`, attack `e4-fnptr-subtype`, attack `e4-code-under-a-clone`, attack `e4-code-under-a-format`, attack `e4-refused-by-type`, attack `e4-global-allocator`, attack `i-before-main`, attack `i-async-fn` |
 | E4 | argued | 2.7: a function of the fragment with kernel shape, and at most `panic` and `loops` in its effect, depends on the values of its arguments and on nothing else. | 34 attacks `e4-*` |
 | unique-references | argued | 2.7: a function that returns or passes on a mutable reference is outside kernel shape. | attack `e4-mut-returned`, attack `e4-mut-stored` |
-| stack | open | 2.9: what a deep recursion does when the stack is full, as in `e4-stack-depth`. No row of the trusted base covers it. Settled by such a row, or by a bound on the depth. | nothing |
+| stack | assumed | 2.9: a deep recursion can fill the stack, as in `e4-stack-depth`, and then the process stops. That this does not happen is assumed. | trusted T15 |
 
 ## 3 Constructs: invariants by construction
 
@@ -111,19 +112,19 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | C | argued | 3.1: in a program that the rule accepts, every value of a construct satisfies its invariant wherever code outside the construct can see it, if each function of the construct keeps it. | attack `c-field-method`, attack `c-field-getter-mut`, attack `c-pattern-ref-mut`, attack `c-take-field`, attack `c-nested-field`, attack `c-const-item`, attack `c-derive-clone`, attack `c-constructor-exposes`, attack `c-unwind-mid-change`, attack `c-generic-cell`, attack `c-kept-in-a-list`, attack `c-closed-operation`, attack `c-loan-returned`, attack `c-loan-through-argument`, attack `c-forged-constructor`, attack `c-constructor-as-function`, attack `c-promoted-value`, attack `c-made-in-a-closure`, attack `c-opened-by-a-closure`, attack `c-seen-while-open`, attack `c-public-field`, attack `c-unsafe-bytes`, attack `c-predicate-with-a-counter`, attack `c-clone-marked-derived`, attack `c-part-marked-derived`, attack `c-generic-cell-moved`, attack `s-derive-default`, attack `s-field-assignment`, attack `s-deserialize-by-field`, attack `s-macro-door`, attack `s-cell-inside`, attack `s-mem-swap`, attack `s-cell-declared`, attack `s-private-field` |
 | C.while-open | argued | 3.2: between the first change of a value and the end of the function that changes it, no other function sees the value and nothing can stop the function. | attack `c-constructor-exposes`, attack `c-seen-while-open`, attack `c-unwind-mid-change`, attack `c-opened-by-a-closure`, attack `c-closed-operation` |
 | C.loans | argued | 3.2: no `&mut` to a part of a value leaves a function of the construct, by return or through an argument. | attack `c-field-getter-mut`, attack `c-loan-returned`, attack `c-loan-through-argument` |
-| C.operations | open | 3.1: that each function of a construct keeps the invariant. The rule asks who changes a value and not what they write. Settled by a law for each such function, shown by an engine. | nothing |
-| C.declared | open | 3.1: which functions are the construct's own. For a refined type it is the origin that the compiler records; for the other constructs the prototype takes their names from its question. Settled by the table in the library, and a rule that reads it. | nothing |
+| C.operations | open | 3.1: that each function of a construct keeps the invariant. The rule asks who changes a value and not what they write. Settled by a law for each such function, shown by an engine. [#448](https://github.com/tauten-dev/tauten/issues/448). | nothing |
+| C.declared | open | 3.1: which functions are the construct's own. For a refined type it is the origin that the compiler records; for the other constructs the prototype takes their names from its question. Settled by the table in the library, and a rule that reads it. [#448](https://github.com/tauten-dev/tauten/issues/448). | nothing |
 | obligation | argued | 3.3: in a program that the rule accepts, no obligation is lost: each is moved on until it is moved into a finisher. That this ever happens is another claim. | attack `c-oblig-dyn`, attack `c-oblig-copy-fields`, attack `c-oblig-destructure`, attack `c-oblig-maybe-uninit`, attack `c-oblig-into-raw`, attack `c-oblig-panic-abort`, attack `c-oblig-kept`, attack `c-oblig-static`, attack `c-oblig-out-of-scope`, attack `c-oblig-on-panic`, attack `c-oblig-generic-sink`, attack `c-oblig-erased`, attack `c-oblig-hidden-target`, attack `c-oblig-async`, attack `c-oblig-two-in-a-finisher`, attack `c-oblig-exit`, attack `c-oblig-one-line-each`, attack `s-oblig-callback`, attack `s-oblig-arc-cycle`, attack `s-oblig-forget`, attack `s-oblig-in-vec`, attack `s-oblig-overwritten`, attack `s-destructure-with-drop` |
-| obligation.finished | open | 3.3: that an obligation which is kept is finished at some time. A static can keep none, and a step can still hand the same one back for ever. Settled by the progress claim of page 5. | nothing |
-| obligation.in-a-list | open | 3.3: how a list of obligations ends. It can be filled and emptied, and its own end is refused, because its type does not say that it is empty. Settled by a collection of the library whose end is a finisher. | nothing |
-| obligation.rollback | open | 3.3: a type whose drop code is its finisher, as a rollback is. Refused today like any other drop. Settled by a declaration on the type, and a program with a rollback that does nothing. | nothing |
-| obligation.other-crates | open | 3.3: a crate that uses an obligation of another crate. The prototype asks in the crate that defines the type. Settled by asking the same question in every crate that is given one. | nothing |
+| obligation.finished | open | 3.3: that an obligation which is kept is finished at some time. A static can keep none, and a step can still hand the same one back for ever. Settled by the progress claim of page 5. [#449](https://github.com/tauten-dev/tauten/issues/449). | nothing |
+| obligation.in-a-list | open | 3.3: how a list of obligations ends. It can be filled and emptied, and its own end is refused, because its type does not say that it is empty. Settled by a collection of the library whose end is a finisher. [#449](https://github.com/tauten-dev/tauten/issues/449). | nothing |
+| obligation.rollback | open | 3.3: a type whose drop code is its finisher, as a rollback is. Refused today like any other drop. Settled by a declaration on the type, and a program with a rollback that does nothing. [#449](https://github.com/tauten-dev/tauten/issues/449). | nothing |
+| obligation.other-crates | open | 3.3: a crate that uses an obligation of another crate. The prototype asks in the crate that defines the type. Settled by asking the same question in every crate that is given one. [#449](https://github.com/tauten-dev/tauten/issues/449). | nothing |
 | brand | argued | 3.3: in a program that the rule accepts, an index with a brand was issued by the one vector with that brand. | attack `c-brand-covariant`, attack `c-brand-vec-clone`, attack `c-brand-kept`, attack `c-brand-contravariant`, attack `c-brand-one-lifetime`, attack `c-brand-token-clone`, attack `c-brand-token-made`, attack `c-brand-two-tokens`, attack `c-brand-token-not-held`, attack `s-brand-used-twice`, attack `s-brand-invariant` |
 | rule-B | argued | 3.4: where a value enters from outside, its type is a named one. | 12 attacks `b-*` |
-| rule-B.published | open | 3.4: whether a crate that nobody checks can call this one. Cargo knows it and the compiler does not, so the prototype is told. Settled by a reader that takes it from `cargo metadata`, and a program for each class of crate. | nothing |
-| rule-B.taken-out | open | 3.4: a raw value that a kernel takes out of an answer or an event of the library and hands on bare. Settled by a rule on what a kernel may do with raw bytes, or by a count of the places. | nothing |
-| rule-B.nothing-to-say | open | 3.4: a value of which nothing is to be said, such as a character that the user typed. The rule refuses it bare. Settled by a type of the library for raw values of that kind, or by a decision that such a position is counted and not refused. | nothing |
-| conditions.tried | open | 3.5: that every condition of this page matters, as far as `attacks/conditions.sh` can show. conditions: 42 tried, 4 shadowed, 0 untried. standard library: 15 tried, 0 shadowed, 0 untried. Settled by a program for each shadowed condition that only this condition refuses. | nothing |
+| rule-B.published | open | 3.4: whether a crate that nobody checks can call this one. Cargo knows it and the compiler does not, so the prototype is told. Settled by a reader that takes it from `cargo metadata`, and a program for each class of crate. [#446](https://github.com/tauten-dev/tauten/issues/446). | nothing |
+| rule-B.taken-out | open | 3.4: a raw value that a kernel takes out of an answer or an event of the library and hands on bare. Settled by a rule on what a kernel may do with raw bytes, or by a count of the places. [#446](https://github.com/tauten-dev/tauten/issues/446). | nothing |
+| rule-B.nothing-to-say | open | 3.4: a value of which nothing is to be said, such as a character that the user typed. The rule refuses it bare. Settled by a type of the library for raw values of that kind, or by a decision that such a position is counted and not refused. [#447](https://github.com/tauten-dev/tauten/issues/447). | nothing |
+| conditions.tried | open | 3.5: that every condition of this page matters, as far as `attacks/conditions.sh` can show. conditions: 42 tried, 4 shadowed, 0 untried. standard library: 15 tried, 0 shadowed, 0 untried. Settled by a program for each shadowed condition that only this condition refuses. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
 
 ## 4 Laws: one statement, several strengths, and adequacy
 
@@ -143,7 +144,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | positions.whole | proved | 4.3: no type is left out by the boundary. If a way leads to a type, some position does. | `Laws.every_type_has_a_position` |
 | positions.no-boundary | proved | 4.3: why there is a boundary. A type with a field of its own type has more ways than any list. | `Laws.all_positions_are_infinite` |
 | NV.rust | argued | 4.3: the rules find the positions of a compiled function, and say "unknown" where they cannot see into the type of an answer. | attack `n-result-bool`, attack `n-error-variants`, attack `n-tuple`, attack `n-struct-bool`, attack `n-out-parameter`, attack `n-recursive-type`, attack `n-async`, attack `n-growing-type` |
-| NV.not-asked | open | 4.3 and 4.8: outcomes that no position shows: a number used as an answer, an answer inside a collection, an answer below a type inside itself. Settled by a rule that finds them in the type, or by a decision that kernel functions may not answer so; the second needs a count of how many do. | attack `n-status-code`, attack `n-list-of-answers`, attack `n-below-boundary` |
+| NV.not-asked | open | 4.3 and 4.8: outcomes that no position shows: a number used as an answer, an answer inside a collection, an answer below a type inside itself. Settled by a rule that finds them in the type, or by a decision that kernel functions may not answer so; the second needs a count of how many do. [#451](https://github.com/tauten-dev/tauten/issues/451). | attack `n-status-code`, attack `n-list-of-answers`, attack `n-below-boundary` |
 | NV-is-determination | proved | 4.4: for a function that passes its laws, an outcome is forced exactly when there is a case of it at which the laws determine the outcome. | `Laws.nv_is_determination` |
 | Determined | defined | 4.4: the laws determine a function: every answer they accept is the function's own, or looks the same through an observation. | `Laws.Determined`, `Laws.Det` |
 | sat-singleton | proved | 4.4: if a function passes its laws and they determine it, it is the only one that passes them. | `Laws.sat_singleton` |
@@ -180,16 +181,16 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| rule-I | open | 5.1: no code of the product performs an effect. Four programs break the rule as first written; settled when the rules for effects stop all four. | attack `i-generic-fn`, attack `i-async-fn`, attack `i-before-main`, attack `i-two-effects-one-call` |
-| main-is-one-call | open | 5.1: the main function is one call, written by a macro. Settled by the rule, and by a product with a second call in it that is refused. | nothing |
+| rule-I | open | 5.1: no code of the product performs an effect. Four programs break the rule as first written; settled when the rules for effects stop all four. [#443](https://github.com/tauten-dev/tauten/issues/443). | attack `i-generic-fn`, attack `i-async-fn`, attack `i-before-main`, attack `i-two-effects-one-call` |
+| main-is-one-call | open | 5.1: the main function is one call, written by a macro. Settled by the rule, and by a product with a second call in it that is refused. [#443](https://github.com/tauten-dev/tauten/issues/443). | nothing |
 | world.requests | defined | 5.2: the requests, their answers, and which have a model. | `world/requests.tsv` |
 | world.events | defined | 5.2: the events, which may come late or never. | `world/events.tsv` |
-| world.requests-left | open | 5.2: the requests and events marked open have no model. Settled by a model for each, and a run on a real host that it allows. | nothing |
+| world.requests-left | open | 5.2: the requests and events marked open have no model. Settled by a model for each, and a run on a real host that it allows. [#456](https://github.com/tauten-dev/tauten/issues/456). | nothing |
 | world.storage | defined | 5.2: what is durable, what is pending, a sync, and what a power loss keeps. | `Durability.St`, `Durability.sync`, `Durability.keeps`, `Durability.losses` |
 | power-rule | proved | 5.2: a power loss keeps exactly the parts of the pending changes in which every kept change has all earlier changes of its object. | `Durability.downClosed_iff_perObject`, `Durability.power_rule`, `Durability.none_kept`, `Durability.all_kept` |
 | sync-view | proved | 5.2: a reader sees no difference when a sync happens. | `Durability.sync_view` |
 | directory-needs-its-parent | proved | 5.2: a file is durable when the entries of every directory on the way to it were synced, and only then. | `Durability.path_needs_every_parent` |
-| failed-sync | open | 5.2: a sync that fails may drop what was pending, and the next one may report success. The model keeps it pending. Settled by adding that outcome; the publishing kernel gives up at a failed sync and does not sync the same file again. | nothing |
+| failed-sync | open | 5.2: a sync that fails may drop what was pending, and the next one may report success. The model keeps it pending. Settled by adding that outcome; the publishing kernel gives up at a failed sync and does not sync the same file again. [#456](https://github.com/tauten-dev/tauten/issues/456). | nothing |
 | world.assumption | defined | 5.3: what an assumption may take away from a world, and what it must leave. | `Model.Assumes` |
 | W1 | proved | 5.3: what holds without an assumption holds with it: invariants, coming to rest, goals. | `Model.w1` |
 | W1.converse | proved | 5.3: the converse is false. | `Model.w1_converse_false` |
@@ -204,10 +205,10 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | carried.giving-up | proved | 5.4: the claim rejects the kernel that gives up and accepts the one that tries again. | `Model.giving_up_rejected`, `Model.trying_again_is_carried` |
 | obligation-discharged | proved | 5.4: an obligation that is handed back for ever. Nothing is lost and the kernel comes to rest; only the claim that it is carried to its end rejects it. | `Model.handing_back_rejected` |
 | waiting.deadline | defined | 5.4: the type of a wait. One that does not listen to the user is made with a deadline, and there is no other way to make one. | `sketch/iface/src/design/request.rs#Wait` |
-| decision-matters | open | 5.4: every decision of the step has a committed mutant and a run that breaks a claim, or is printed as internal. Settled by running it on a product of several functions. | nothing |
-| requests-matter | open | 5.4: for each kind of request a committed run that makes it, and a mutant without it that breaks a claim. Shown for the publishing kernel only; settled by the same on a product. | nothing |
+| decision-matters | open | 5.4: every decision of the step has a committed mutant and a run that breaks a claim, or is printed as internal. Settled by running it on a product of several functions. [#457](https://github.com/tauten-dev/tauten/issues/457). | nothing |
+| requests-matter | open | 5.4: for each kind of request a committed run that makes it, and a mutant without it that breaks a claim. Shown for the publishing kernel only; settled by the same on a product. [#457](https://github.com/tauten-dev/tauten/issues/457). | nothing |
 | abstract-world | proved | 5.6: an invariant of the smaller world holds of the default one, read through the map between them. The reading is owed: what the invariant says of the default world has to be shown to the owner. | `Model.abstract_world` |
-| tied-by-replay | open | 5.5: a claim is tied when the runs agree with a real host. Settled by a harness that runs the built program, and a model with one outcome removed that it must refuse. | nothing |
+| tied-by-replay | open | 5.5: a claim is tied when the runs agree with a real host. Settled by a harness that runs the built program, and a model with one outcome removed that it must refuse. [#454](https://github.com/tauten-dev/tauten/issues/454). | nothing |
 | publication-table | proved | 5.7: what a power loss leaves after each request, from a start with nothing pending. | `Durability.publication_table` |
 | publication-no-data-sync | proved | 5.7: without the sync of the data, the destination can be empty or cut. | `Durability.publication_without_data_sync` |
 | publication-one-call | proved | 5.7: the law of one call. Until the last answer a power loss leaves what it could leave at the start, or the new value; after it, only the new value. | `Durability.publish_meets_one_call`, `Durability.publish_keeps_history`, `Durability.publish_acknowledged` |
@@ -222,8 +223,8 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | publication-failed | proved | 5.7: a reported failure does not mean the old content. The new one can be visible, and a power loss can leave either. | `Durability.failure_may_have_published` |
 | publication.explored | argued | 5.7: P1 to P4 for the kernel in Rust, over 3 commands and 2 crashes from 7 starting directories: 554,518 configurations. | `sketch/expected/publish.txt#now: the kernel`, `sketch/expected/publish.txt#now: required shape:`, `sketch/expected/publish.txt#now: rest:`, `sketch/expected/publish.txt#now: goal:` |
 | publication.mutants | argued | 5.7: 9 wrong versions of the kernel in Rust, each rejected by the claims named for it and by no other. | `sketch/expected/publish.txt#now: opens tmp by name`, `sketch/expected/publish.txt#now: no creation`, `sketch/expected/publish.txt#now: no sync of the data`, `sketch/expected/publish.txt#now: no rename`, `sketch/expected/publish.txt#now: no sync of the entries`, `sketch/expected/publish.txt#now: done before the answer`, `sketch/expected/publish.txt#now: rename before the sync`, `sketch/expected/publish.txt#now: no removal of a leftover`, `sketch/expected/publish.txt#now: does nothing`, `sketch/expected/publish.txt#now: every version` |
-| publication.leftover | open | 5.7: a file left by a killed run. The kernel here removes it, which is right only when no other publisher is at work. The library's own sketch leaves it and takes the next name. Settled by a rule that tells a leftover from the file of a publisher at work. | nothing |
-| default-world | open | 5.8: how far the explorer reaches when other programs may change any entry. Settled by measuring it on that world. | nothing |
+| publication.leftover | open | 5.7: a file left by a killed run. The kernel here removes it, which is right only when no other publisher is at work. The library's own sketch leaves it and takes the next name. Settled by a rule that tells a leftover from the file of a publisher at work. [#455](https://github.com/tauten-dev/tauten/issues/455). | nothing |
+| default-world | open | 5.8: how far the explorer reaches when other programs may change any entry. Settled by measuring it on that world. [#458](https://github.com/tauten-dev/tauten/issues/458). | nothing |
 
 ## 6 The verdict algebra
 
@@ -277,7 +278,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | only-waivers | proved | 6.7: a run in which everything owed is waived is red. | `Judge.only_waivers_is_red` |
 | verdict-wrong | proved | 6.8: the specification rejects 27 wrong judges: always red; always green; any result that held; a pass outweighs a counterexample; ignores errors; green on nothing; a waiver counts as something asked; compares the wrong way round; silence passes; first obligation only; one is enough; a record about any claim; coverage only; ignores assumptions; ignores the base; assumptions the wrong way round; any number of samples; counts points; a waiver forgives a refutation; no waivers; equality only; last record wins; a required job missing; one conclusion for all jobs of a claim; one for all jobs of an engine; two conclusions of one job; a record asked of a structural claim. | `Judge.Wrong.build_right`, `Judge.Wrong.alwaysRed_rejected`, `Judge.Wrong.alwaysGreen_rejected`, `Judge.Wrong.anyPositive_rejected`, `Judge.Wrong.ignoresRefutations_rejected`, `Judge.Wrong.ignoresErrors_rejected`, `Judge.Wrong.greenOnNothing_rejected`, `Judge.Wrong.waiverCountsAsAsked_rejected`, `Judge.Wrong.reversedStrength_rejected`, `Judge.Wrong.silencePasses_rejected`, `Judge.Wrong.firstOnly_rejected`, `Judge.Wrong.oneIsEnough_rejected`, `Judge.Wrong.anyClaim_rejected`, `Judge.Wrong.coverageOnly_rejected`, `Judge.Wrong.ignoresAssumptions_rejected`, `Judge.Wrong.ignoresBase_rejected`, `Judge.Wrong.reversedAssumptions_rejected`, `Judge.Wrong.ignoresCount_rejected`, `Judge.Wrong.countsPoints_rejected`, `Judge.Wrong.waiverForgives_rejected`, `Judge.Wrong.rejectsWaiver_rejected`, `Judge.Wrong.equalityOnly_rejected`, `Judge.Wrong.lastRecordWins_rejected`, `Judge.Wrong.missingJob_rejected`, `Judge.Wrong.jobsByClaim_rejected`, `Judge.Wrong.jobsByIssuer_rejected`, `Judge.Wrong.conflictPasses_rejected`, `Judge.Wrong.structuralNeedsRecord_rejected` |
 | worked-example | proved | 6.1: the worked example is green, and red in four ways. | `Judge.worked_example_green`, `Judge.verified_meets_sampled` |
-| verdict-in-rust | open | 6.10: the Rust function is the judge. Settled by the proof, in milestone 1, that the translation of the Rust function equals the definition here. #438. | nothing |
+| verdict-in-rust | open | 6.10: the Rust function is the judge. Settled by the proof, in milestone 1, that the translation of the Rust function equals the definition here. [#438](https://github.com/tauten-dev/tauten/issues/438). | nothing |
 | unchecked | defined | 6.9: the functions that owe nothing. | `Judge.unchecked` |
 | unchecked.exact | proved | 6.9: a function is on that list exactly when no claim about it is owed, or only waived ones. | `Judge.unchecked_exact` |
 | unchecked.named | argued | 6.9: the printed result of the skeleton names each function that owes nothing. Two products that differ in such a function only. | `trace/controls.txt#two commits that add a function with no statement about it, `total` and `average`:` |
@@ -343,17 +344,17 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | ledger.not-dropped | proved | 7.8: what a run did not see met for another reason is owed as before in a green candidate with a count of 0, and is satisfied there; or the owner acknowledged a list with it. | `Ledger.unmet_is_met`, `Ledger.no_silent_drop` |
 | ledger.way-out | proved | 7.8: in the small world, mended code has a count of 0, and so has a list that was acknowledged. | `Ledger.Trace.mended`, `Ledger.Trace.read_on_this_code` |
 | ledger.on-the-tool | argued | 7.8: the skeleton of the tool does it. One refuted law goes into the ledger and comes back as a job, and the same runs are made on a server that keeps nothing. Lean computes the ledger, the jobs and the list of each run again (row tie.conversion). | `trace/controls.txt#the ledger: a commit adds a function with a law that it breaks for one input, and a run draws one input for each law:`, `trace/controls.txt#a run that does not come to its end, on the commit that breaks its law:`, `trace/controls.txt#a run on the server that has no ledger, or one that cannot be read:` |
-| ledger.old-statement | open | 7.8: the skeleton does not run a counterexample under the law of its entry, and lists the entry. Settled when the built tool keeps that law with what it refers to, and builds it with a candidate. #463. | nothing |
-| ledger.searched | open | 7.8: no counterexample was found for up to 5 commits and 5 server runs, with at most 4 of everything else and commits of one or two parents: an obligation that a run at tier c or d did not see met is not dropped or changed, its tasks included, in a release with count 0 whose function has the same code under the same name, unless the owner acknowledged the list of a commit with that code. A search over the world model (pull request #404), which is not a part of the checks here. Settled when the model is merged and its search is run by them. #464. | nothing |
-| price.mended-law | open | 7.8, price: a law was wrong and its code was right. Mending the law is counted, unless the code passes the old law. Settled by the number of such acknowledgements in the first products. #463. | `Ledger.Trace.price` |
-| price.other-branch | open | 7.8, price: a branch that never had the function gets the entry of another branch on its list. It takes one acknowledgement. Settled as the row before. #463. | `Ledger.Trace.price` |
-| price.replays | open | 7.8, price: the ledger only grows until the owner acknowledges, and each mended entry stays as one job at tiers c and d. What that costs against the time of a tier is not measured. Settled by a measurement on the built tool. #463. | nothing |
-| limit.never-run | open | 7.8, limit: a law that no run of the server saw is taken out without a trace. The default minimum of a decision does not prevent it. Settled only by what the program owes without that law. #464. | `Ledger.Trace.never_run` |
-| limit.renamed | open | 7.8, limit: refuted code under a new name, while the old name gets code that passes, is not counted. Settled by a comparison of code under all names, if the noise of it can be borne. #464. | `Ledger.Trace.renamed` |
-| limit.met-and-dropped | open | 7.8, limit: a run is red for one claim, and another claim, which was met in it, is then taken out. It is in no ledger and the count is 0. Nothing that was not met is hidden by it. #464. | `Ledger.Trace.met_and_dropped` |
-| limit.first-demand | open | 7.8, limit: a tree with waivers only gets one structural claim and is green with a count of 0. What guards it is what the program itself owes (page 10). #461. | `Omission.first_demand_not_counted` |
-| limit.local-tiers | open | 7.8, limit: what fails at tiers a and b, on the machine of an author, is in no ledger. Those tiers are not in the world model either. Settled by a decision whether a local result may bind anybody. #464. | nothing |
-| limit.before-the-plan | open | 7.8, limit: a run that ends before it has a plan keeps nothing, for nothing is known yet to be owed. Settled by a decision whether such a run is an entry of its own. #464. | nothing |
+| ledger.old-statement | open | 7.8: the skeleton does not run a counterexample under the law of its entry, and lists the entry. Settled when the built tool keeps that law with what it refers to, and builds it with a candidate. [#463](https://github.com/tauten-dev/tauten/issues/463). | nothing |
+| ledger.searched | open | 7.8: no counterexample was found for up to 5 commits and 5 server runs, with at most 4 of everything else and commits of one or two parents: an obligation that a run at tier c or d did not see met is not dropped or changed, its tasks included, in a release with count 0 whose function has the same code under the same name, unless the owner acknowledged the list of a commit with that code. A search over the world model (pull request [#404](https://github.com/tauten-dev/tauten/issues/404)), which is not a part of the checks here. Settled when the model is merged and its search is run by them. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
+| price.mended-law | open | 7.8, price: a law was wrong and its code was right. Mending the law is counted, unless the code passes the old law. Settled by the number of such acknowledgements in the first products. [#463](https://github.com/tauten-dev/tauten/issues/463). | `Ledger.Trace.price` |
+| price.other-branch | open | 7.8, price: a branch that never had the function gets the entry of another branch on its list. It takes one acknowledgement. Settled as the row before. [#463](https://github.com/tauten-dev/tauten/issues/463). | `Ledger.Trace.price` |
+| price.replays | open | 7.8, price: the ledger only grows until the owner acknowledges, and each mended entry stays as one job at tiers c and d. What that costs against the time of a tier is not measured. Settled by a measurement on the built tool. [#463](https://github.com/tauten-dev/tauten/issues/463). | nothing |
+| limit.never-run | open | 7.8, limit: a law that no run of the server saw is taken out without a trace. The default minimum of a decision does not prevent it. Settled only by what the program owes without that law. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Ledger.Trace.never_run` |
+| limit.renamed | open | 7.8, limit: refuted code under a new name, while the old name gets code that passes, is not counted. Settled by a comparison of code under all names, if the noise of it can be borne. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Ledger.Trace.renamed` |
+| limit.met-and-dropped | open | 7.8, limit: a run is red for one claim, and another claim, which was met in it, is then taken out. It is in no ledger and the count is 0. Nothing that was not met is hidden by it. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Ledger.Trace.met_and_dropped` |
+| limit.first-demand | open | 7.8, limit: a tree with waivers only gets one structural claim and is green with a count of 0. What guards it is what the program itself owes (page 10). [#461](https://github.com/tauten-dev/tauten/issues/461). | `Omission.first_demand_not_counted` |
+| limit.local-tiers | open | 7.8, limit: what fails at tiers a and b, on the machine of an author, is in no ledger. Those tiers are not in the world model either. Settled by a decision whether a local result may bind anybody. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
+| limit.before-the-plan | open | 7.8, limit: a run that ends before it has a plan keeps nothing, for nothing is known yet to be owed. Settled by a decision whether such a run is an entry of its own. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
 | server-keeps-the-ledger | assumed | 7.8: the server keeps every obligation that a run did not see met, of a run that was stopped too, and every acknowledgement. | trusted T12 |
 | names-are-stable | assumed | 7.8: the reader gives a point that did not change the name that it had. | trusted T2 |
 | manifest-from-tree | argued | 7.9: the entries are what the tree says. The hash of a cone stays the same when something outside it is edited, when the version of the package rises and when items are put in another order. Pairs of commits, qualified by the skeleton of the tool. Its facts are read from the text of the sources; that the facts of the compiler are right is T2. | `trace/controls.txt#tool: commits that change nothing that is promised, qualified against the manifest before:`, `trace/controls.txt#draft: commits that change nothing that is promised, qualified against the manifest before:`, `trace/controls.txt#tool: commits that change what is promised:`, `trace/controls.txt#draft: commits that change what is promised:` |
@@ -395,41 +396,61 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | tie.strength | defined | 8.3: how many of the partings on the list a check sees. | `Derive.strength` |
 | statement-apart | proved | 8.4: why a statement is kept that was not made from the function. One that was made from it is met by every function. | `Derive.statement_from_the_function` |
 | tie.conversion | argued | 8.4: what turns the data of the program into the two arguments of a check, or into the input of a definition in Lean, is part of what is tied. The skeleton of the tool runs on files. What it owed, planned, found and stored is written as values of Lean, which computes the plan, the minimums, the colour, the end and the count from them. This sees a wrong function and a record that is lost on the way to it. It does not see a claim that was never derived. | `trace/lean.txt#Lean computes the results` |
-| extraction-bound | open | 8.4: the definition that Lean is given comes from the configuration that is shipped. Settled when the translation is run with the features, target and options of the shipped unit, and the record names them. | nothing |
-| partings-on-a-list | open | 8.3: the partings come from a fixed list of operators and not from the author of the tie. Settled by the list, and a planted check that sees only the parting of its author. | nothing |
+| extraction-bound | open | 8.4: the definition that Lean is given comes from the configuration that is shipped. Settled when the translation is run with the features, target and options of the shipped unit, and the record names them. [#438](https://github.com/tauten-dev/tauten/issues/438). | nothing |
+| partings-on-a-list | open | 8.3: the partings come from a fixed list of operators and not from the author of the tie. Settled by the list, and a planted check that sees only the parting of its author. [#452](https://github.com/tauten-dev/tauten/issues/452). | nothing |
+| word | defined | 8.5: the word that a result prints for a claim, from its evidence and from the files beside the Rust that it rests on. | `Derive.Source`, `Derive.printed` |
+| word.tied | proved | 8.5: a label other than "refuted" is printed only where every file under the claim is tied. | `Derive.label_means_tied` |
+| word.named | proved | 8.5: the files without a tie are printed, and no others. | `Derive.untied_is_named` |
 | generated.old | refuted | As first written, 8.1: a generated file comes from the Rust. Finding F16. | `Derive.copies_generate_each_other` |
 | tied.old | refuted | As first written, 8.1: a tied file is tied to the Rust. Finding F16. | `Derive.tie_to_itself` |
 | D.old | proved | As first written, 8.1: a tie detects its parting. It was the definition. | `Derive.d` |
 | tied.by-partings | refuted | 8.3, an earlier form: a check that sees a parting of each side compares the two. | `Derive.saved_copies` |
 | parting-by-the-author | refuted | 8.3, an earlier form: the author of a tie names its parting. | `Derive.chosen_parting` |
+| word.evidence-alone | refuted | As first written: the word of a result is the label of its evidence. Then "verified" stands over a text that nothing ties to the Rust. | `Derive.label_ignores_the_text` |
 
 ## 9 The trusted base, and what green means
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| T1 | assumed | 9.1, compiler: the compiler turns the source into the artifact by the meaning of the language. | trusted T1 |
-| T2 | assumed | 9.1, reader: the rows that the reader writes are complete and correct, and a point that did not change has the name that it had. | trusted T2 |
+| T1 | assumed | 9.1, compiler: it turns the source into the artifact by the meaning of the language, and its resolved form is that meaning. | trusted T1 |
+| T2 | assumed | 9.1, reader: the rows that the reader writes are complete and correct, and a point that did not change has the name that it had. Its count of sites is its own, so it is no second opinion. | trusted T2 |
 | T3 | assumed | 9.1, unit list: Cargo reports every unit it built. | trusted T3 |
-| T4 | assumed | 9.1, catalog: each entry is an upper bound on what the function does. | trusted T4 |
-| T5 | assumed | 9.1, unsafe: catalogued and trusted crates keep the rules of Rust. | trusted T5 |
+| T4 | assumed | 9.1, effects of listed functions: what an entry of list 3 says a function does is an upper bound on what it does. | trusted T4 |
+| T5 | assumed | 9.1, unsafe: the standard library and the crates that are trusted keep the rules of Rust. | trusted T5 |
 | T6 | assumed | 9.1, engines: each engine reads Rust as the compiler does, and what checks its result is correct. | trusted T6 |
 | T7 | assumed | 9.1, rule engine: it computes the least model. | trusted T7 |
-| T8 | assumed | 9.1, the other code of tauten: the driver, the explorer, the adapters, the record reader; and the pinned tool of the candidate asks for the jobs of the ledger. | trusted T8 |
+| T8 | assumed | 9.1, the other code of tauten: the driver, the adapters, the record reader; and the pinned tool of the candidate asks for the jobs of the ledger. | trusted T8 |
 | T9 | assumed | 9.1, world models: they allow everything that the real system can do. | trusted T9 |
 | T10 | assumed | 9.1, product assumptions: each is true where the product runs. | trusted T10 |
 | T11 | assumed | 9.1, hashes: no two different inputs in use have one hash. | trusted T11 |
 | T12 | assumed | 9.1, build server: it runs the commit it names with the job it defines, and keeps the manifests, every obligation that a run did not see met, of stopped runs too, and the acknowledgements. | trusted T12 |
 | T13 | assumed | 9.1, allocation: it succeeds. | trusted T13 |
-| T14 | assumed | 9.1, lifetimes: the lifetime of a brand is unique. | trusted T14 |
-| G.1 | open | 9.2, item 1, effects: E3 and E4 for the artifact. A statement about the artifact that rests on others, on an engine or on replay. | nothing |
-| G.2 | open | 9.2, item 2, constructs: C for the artifact. A statement about the artifact that rests on others, on an engine or on replay. | nothing |
-| G.3 | open | 9.2, item 3, laws: each holds on the coverage shown. A statement about the artifact that rests on others, on an engine or on replay. | nothing |
-| G.4 | refuted | 9.2, item 4: no other function satisfies the laws of a `determined` one. Finding F7. | `Laws.shape_does_not_determine`, `Laws.bounded_determination_is_not_unique` |
-| G.4.repaired | proved | 9.2, item 4, where determination itself was shown for all inputs and answers. | `Laws.g4_repaired`, `Laws.g4_full` |
-| G.5 | open | 9.2, item 5, the world: each invariant holds in the composition. A statement about the artifact that rests on others, on an engine or on replay. | nothing |
-| G.6 | open | 9.2, item 6: the loop and the interpreter of the artifact are tauten's. A statement about the artifact that rests on others, on an engine or on replay. | nothing |
-| G.7 | refuted | 9.2, item 7, the gate. It is R1. | `Ratchet.shown_strength_falls_at_zero` |
-| G.7.repaired | proved | 9.2, item 7, in the repaired form of R1. | `Ratchet.r1a`, `Ratchet.r1b_shown` |
+| T14 | assumed | 9.1, lifetimes: the type checker tells two brands apart. | trusted T14 |
+| T15 | assumed | 9.1, stack: it is large enough for every chain of calls of a run. | trusted T15 |
+| T16 | assumed | 9.1, steady engines: the answer of an engine is a function of the input that the key stands for, and of nothing else on the machine. | trusted T16 |
+| T17 | assumed | 9.1, code that runs at build time: a build script or a macro makes the same from the same input, and the input is in the header of the facts. | trusted T17 |
+| T18 | assumed | 9.1, answers of listed functions: what an entry of list 3 returns is a function of the values of its arguments, and it ends unless the line says otherwise. | trusted T18 |
+| T19 | assumed | 9.1, instruments of replay: the sandbox starts where the run says, each request is performed when its turn comes, and what is read back is what is there. | trusted T19 |
+| T20 | assumed | 9.1, explorer: it visits every configuration within its bound, and takes no two for one. | trusted T20 |
+| T21 | assumed | 9.1, what is linked: the artifact holds nothing but the units that Cargo reports and the libraries that the count names. | trusted T21 |
+| T22 | assumed | 9.1, the tool that compares: the tool of the base, and the version before in a comparison of stages, are right on the inputs they compare. | trusted T22 |
+| G.truth | defined | 9.2: what it is for a record to say the truth. | `Judge.Means.World`, `Judge.Means.World.Truth` |
+| G.records | assumed | 9.2: every record that a run may believe says the truth. | trusted T6, trusted T8, trusted T9, trusted T16, trusted T18, trusted T19, trusted T20 |
+| G.accounting | proved | 9.2: what a green run asked for and what came back. | `Judge.Means.accounting` |
+| G.meaning | proved | 9.2: where the records say the truth, a claim that is owed with a minimum holds at every point that the minimum asks for, if the rows behind every engine that it admits and every assumption that it allows are true. | `Judge.Means.meaning` |
+| G.assumptions-needed | proved | 9.2: why the assumptions belong to the sentence. In a green run with true records, a claim can be false at the very point where it was checked, because an assumption that its record names is false. | `Judge.Means.without_the_assumptions` |
+| G.no-more | proved | 9.2: green says nothing of a point that was not covered, of a claim that was waived, or of one owed as a statement only. | `Judge.Means.no_more_than_was_asked` |
+| G.nothing-checked | proved | 9.3: a run that owes one claim by its form only is green, with no job and no record. | `Judge.Means.green_without_a_check` |
+| G.checked-once | open | 9.3: whether a green run of the last tier needs at least one claim that something checked. Settled by the owner's answer, and then by the definition of the judge. [#461](https://github.com/tauten-dev/tauten/issues/461). | nothing |
+| G.determined | proved | 9.3: no other function passes the laws of a function, where it passes them itself and they were shown to determine it for all inputs and all answers. | `Laws.g4_repaired`, `Laws.g4_full` |
+| G.count | proved | 9.3: with a count of 0 against a base, every promise of the base is kept at the minimum of the base, and nothing that was shown got weaker. | `Ratchet.r1a`, `Ratchet.r1b_shown` |
+| G.effects | open | 9.3: no function of the product in the built artifact performs an effect outside its budget, and its kernel functions depend on their arguments only. Settled when the reader passes the entry tests for effects, each fault at its own quantifier. [#460](https://github.com/tauten-dev/tauten/issues/460). | nothing |
+| G.constructs | open | 9.3: in every run of the artifact, every value of a construct satisfies its invariant wherever code outside the construct can see it. Settled by the entry tests for the constructs, and by a law for each function of a construct. [#460](https://github.com/tauten-dev/tauten/issues/460). | nothing |
+| G.world | open | 9.3: each claim about the world holds of the built artifact, for the runs that it covers. Settled by replay on the artifact of a first product. [#460](https://github.com/tauten-dev/tauten/issues/460). | nothing |
+| G.artifact | open | 9.3: the loop and the interpreter of the artifact are those of tauten, and its main function only starts them. Settled by the rule for the main function over the facts of a whole build. [#460](https://github.com/tauten-dev/tauten/issues/460). | nothing |
+| G.old | refuted | As first written, 9.2: green means that each claim holds, given the trusted base alone. The assumptions of each record were left out. | `Judge.Means.without_the_assumptions` |
+| G.determined.old | refuted | As first written, 9.2, item 4: no other function satisfies the laws of a `determined` one, whatever the determination was shown on. Finding F7. | `Laws.shape_does_not_determine`, `Laws.bounded_determination_is_not_unique` |
+| G.count.old | refuted | As first written, 9.2, item 7: with a count of 0, every promise of the base holds at least as strongly. | `Ratchet.shown_strength_falls_at_zero` |
 
 ## 10 Nothing is opt-in
 
@@ -448,7 +469,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | crates | defined | 10.5: the three classes of crate, and what each puts into the manifest. | `Omission.CrateClass`, `Omission.CrateClass.entries` |
 | crates.counted | proved | 10.5: a new dependency that is not qualified is counted. | `Omission.moving_out_is_counted` |
 | wrapper | argued | 10.5: the library compiles under the wrapper for all crates, and not without it or with the wrapper for the members of the workspace. The documentation tool has a setting of its own beside the wrapper, and the flag that it sets for the sources opens nothing when it is set by hand. Eight runs of Cargo on one small product. | `sketch/expected/wrapper.txt#the design's guard, with a documentation tool beside the wrapper:` |
-| instance-local | open | 10.5: each instance of a function is judged in the unit that creates it. Settled by the rules for instances over the programs l-generic-trait, l-generic-fn-pointer and l-panic-hook, which still break the rules that there are. #441. | nothing |
+| instance-local | open | 10.5: each instance of a function is judged in the unit that creates it. Settled by the rules for instances over the programs l-generic-trait, l-generic-fn-pointer and l-panic-hook, which still break the rules that there are. [#441](https://github.com/tauten-dev/tauten/issues/441). | nothing |
 | directions-on-the-tool | argued | 10.3: the built program behaves as the three rows named direction say. From green runs of the skeleton of the tool over two products, the answer of each engine, the file of facts and each statement is taken away, one at a time. | `trace/controls.txt#tool: from a green run, one thing at a time is taken away:`, `trace/controls.txt#draft: from a green run, one thing at a time is taken away:` |
 | N-principle.old | refuted | As first written, 10.1: no statement occurs in what is owed. Page 4 owes each law that is present. | `Omission.owed_depends_on_statements` |
 | N.old | refuted | As first written, 10.1: there is no way to green by omission but the four listed. Finding F10. | `Omission.n_false_error_gone`, `Omission.n_false_evidence_removed` |
@@ -465,7 +486,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | S.one-sided | proved | 11.3: a claim that only one version knows has to be listed. | `Bootstrap.one_sided_is_listed` |
 | S.listed | proved | 11.3: about a listed difference nothing follows. | `Bootstrap.listed_gives_nothing` |
 | agreement-keeps-errors | proved | 11.3: if the old version is wrong about a claim, a new one that agrees with it is wrong too. | `Bootstrap.agreement_keeps_errors` |
-| stage-zero | open | 11.3: the three functions that decide are shown equal to their definitions without any version of tauten. Settled in milestone 1, by the translation of each Rust function and the proof that it equals the definition on pages 2, 6 and 7. | nothing |
+| stage-zero | open | 11.3: the three functions that decide are shown equal to their definitions without any version of tauten. Settled in milestone 1, by the translation of each Rust function and the proof that it equals the definition on pages 2, 6 and 7. [#438](https://github.com/tauten-dev/tauten/issues/438). | nothing |
 | tree-unchanged | argued | 11.1: a run that ends with status 0 after a check judged one tree: the hash at its start is the hash at its end. The skeleton of the tool on two products, with a file that appears during the run, at each tier: red. An edit that is undone before the end is not seen. | `trace/controls.txt#  the tree is edited during the run` |
 | S.old | refuted | As first written, 11.3: what agreement of stages gives. Finding F9. | `Bootstrap.s_false_on_adopters` |
 | S.one-source.old | proved | As first written, 11.3: the step of the argument that held, for one source on which the old tool is right. | `Bootstrap.s_one_source` |
@@ -482,7 +503,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | every-answer | proved | 12.2: at qualification a claim about every answer is met only by a result for all answers. | `Judge.Tiers.every_answer_needs_all` |
 | first-tier | proved | 12.2: at the first tier no job is required. | `Judge.Tiers.first_tier` |
 | default-is-the-floor | proved | 12.2: the default minimum of a claim is the floor of its kind, at the claim's own points. | `Judge.Tiers.default_is_the_floor` |
-| adequacy-claims | open | 12.2: the skeleton makes no claim that the laws are adequate; the table has the kind. Settled by the changed copies that the policy makes (page 4), derived by the built tool. #465. | nothing |
+| adequacy-claims | open | 12.2: the skeleton makes no claim that the laws are adequate; the table has the kind. Settled by the changed copies that the policy makes (page 4), derived by the built tool. [#465](https://github.com/tauten-dev/tauten/issues/465). | nothing |
 | Q0 | proved | 12.3: at the first tier the verdict is a function of the tree and the inputs of the build. | `Judge.Tiers.q0` |
 | Q1 | proved | 12.3: tiers are nested, for one ledger, one set of records and one of errors. | `Judge.Tiers.q1` |
 | clean-checkout | proved | 12.3: where some tier was green without an error, the first tier is green with no record. | `Judge.Tiers.clean_checkout` |
@@ -499,9 +520,9 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | Q2.necessary | proved | 12.6: no less will do: if two inputs that an engine can tell apart have one key, some engine gives them two answers. | `Cache.q2_necessary` |
 | key-wrong | proved | 12.6: 16 keys that each leave something out are unsound. | `Judge.Key.wrong_keys_rejected` |
 | no-collision | assumed | 12.6: no two inputs in use have one hash. | trusted T11 |
-| engine-reads-its-input | open | 12.6: the answer of an engine is a function of the input that the key stands for. Settled by an adapter that runs the engine on a directory made from the input and nothing else, and a row of the trusted base for what is left. #439. | nothing |
-| references-change-the-key | open | 12.5: a change of each kind of reference in Rust changes the key. Settled by one program for each kind of reference, two versions of each, and the cone of page 1. #442. | nothing |
-| budgets-hold | open | 12.4: each tier fits its budget. Settled by the measurements that 12.8 names. #458. | nothing |
+| engine-reads-its-input | open | 12.6: the answer of an engine is a function of the input that the key stands for. Settled by an adapter that runs the engine on a directory made from the input and nothing else, and a row of the trusted base for what is left. [#439](https://github.com/tauten-dev/tauten/issues/439). | nothing |
+| references-change-the-key | open | 12.5: a change of each kind of reference in Rust changes the key. Settled by one program for each kind of reference, two versions of each, and the cone of page 1. [#442](https://github.com/tauten-dev/tauten/issues/442). | nothing |
+| budgets-hold | open | 12.4: each tier fits its budget. Settled by the measurements that 12.8 names. [#458](https://github.com/tauten-dev/tauten/issues/458). | nothing |
 | every-answer.by-bound | refuted | 12.2, an earlier form: a search of the answers up to a bound shows what every accepted answer is. | `Judge.Tiers.every_answer_by_bound` |
 | Q0.tree-alone | refuted | 12.3, an earlier form: the verdict of the first tier is a function of the tree alone. | `Judge.Tiers.q0_tree_alone` |
 | Q0.budget-as-error | refuted | 12.4, an earlier form: a run over its budget is red. | `Judge.Tiers.q0_budget_as_error` |
@@ -528,7 +549,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 5 World as code | 14 | 4 | 11 | 35 |
 | 6 The verdict algebra | 78 | 0 | 4 | 5 |
 | 7 The ratchet | 27 | 0 | 0 | 9 |
-| 8 Derive and compare | 5 | 0 | 0 | 1 |
+| 8 Derive and compare | 6 | 0 | 0 | 1 |
+| 9 The trusted base, and what green means | 1 | 0 | 0 | 0 |
 | 10 Nothing is opt-in | 4 | 3 | 2 | 2 |
 | 11 tauten under itself | 4 | 0 | 0 | 5 |
 | 12 Tiers and cost | 16 | 0 | 0 | 4 |
@@ -561,12 +583,15 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Derive.copies_generate_each_other` | none | generated.old |
 | `Derive.d` | none | D.old |
 | `Derive.generated_in_order` | Quot.sound, propext | generated |
+| `Derive.label_ignores_the_text` | Classical.choice, Quot.sound, propext | word.evidence-alone |
+| `Derive.label_means_tied` | Quot.sound, propext | word.tied |
 | `Derive.parting_shows_reader` | propext | tie.readers |
 | `Derive.saved_copies` | Classical.choice, Quot.sound, propext | tied.by-partings |
 | `Derive.statement_from_the_function` | Quot.sound | statement-apart |
 | `Derive.tie_exact` | propext | tie.exact |
 | `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied.old |
 | `Derive.two_sided_tie` | none | tie.one-parting-each |
+| `Derive.untied_is_named` | Quot.sound, propext | word.named |
 | `Derive.wrong_reader_observed` | none | tie.wrong-reader |
 | `Durability.after_power` | Quot.sound, propext | - |
 | `Durability.after_unlink` | Quot.sound, propext | - |
@@ -670,6 +695,11 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Key.table_is_enough` | propext | cone-table |
 | `Judge.Key.unsound` | none | - |
 | `Judge.Key.wrong_keys_rejected` | Quot.sound, propext | key-wrong |
+| `Judge.Means.accounting` | Classical.choice, Quot.sound, propext | G.accounting |
+| `Judge.Means.green_without_a_check` | Quot.sound, propext | G.nothing-checked |
+| `Judge.Means.meaning` | Classical.choice, Quot.sound, propext | G.meaning |
+| `Judge.Means.no_more_than_was_asked` | Quot.sound, propext | G.no-more |
+| `Judge.Means.without_the_assumptions` | Quot.sound, propext | G.assumptions-needed, G.old |
 | `Judge.Tiers.clean_checkout` | Classical.choice, Quot.sound, propext | clean-checkout |
 | `Judge.Tiers.defaultMin_rises` | Quot.sound, propext | - |
 | `Judge.Tiers.default_is_the_floor` | Quot.sound, propext | default-is-the-floor |
@@ -791,7 +821,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.a2_cone` | Quot.sound | A2 |
 | `Laws.a2_fails_for_text` | propext | - |
 | `Laws.all_positions_are_infinite` | Quot.sound, propext | positions.no-boundary |
-| `Laws.bounded_determination_is_not_unique` | Quot.sound, propext | up-to-a-bound, G.4 |
+| `Laws.bounded_determination_is_not_unique` | Quot.sound, propext | up-to-a-bound, G.determined.old |
 | `Laws.cong_required` | Classical.choice, Quot.sound, propext | up-to-needs-cong |
 | `Laws.cong_seen` | propext | - |
 | `Laws.derivation_terminates` | propext | levels.end |
@@ -801,8 +831,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.effect_forces_request` | Classical.choice, Quot.sound, propext | step-effects |
 | `Laws.every_type_has_a_position` | Classical.choice, Quot.sound, propext | positions.whole |
 | `Laws.examples_by_role` | Quot.sound, propext | levels.roles |
-| `Laws.g4_full` | Quot.sound | G.4.repaired |
-| `Laws.g4_repaired` | Classical.choice, Quot.sound, propext | shape-determines, G.4.repaired |
+| `Laws.g4_full` | Quot.sound | G.determined |
+| `Laws.g4_repaired` | Classical.choice, Quot.sound, propext | shape-determines, G.determined |
 | `Laws.head_classes_miss_the_answer` | propext | NV.by-head |
 | `Laws.lawFalse_passes_written_nv` | none | - |
 | `Laws.lawTwoPoints_needs_determination` | Classical.choice, Quot.sound, propext | laws.wrong |
@@ -821,7 +851,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.rest_of_way` | Classical.choice, Quot.sound, propext | - |
 | `Laws.restated_code_is_determined` | none | law-restates-code |
 | `Laws.sat_singleton` | Classical.choice, Quot.sound, propext | sat-singleton |
-| `Laws.shape_does_not_determine` | Quot.sound, propext | G.4 |
+| `Laws.shape_does_not_determine` | Quot.sound, propext | G.determined.old |
 | `Laws.shape_is_functional` | none | shape-functional |
 | `Laws.values_decide_uses` | Quot.sound | values-decide |
 | `Laws.weak_laws_rejected_by_outcomes` | propext | laws.wrong |
@@ -1004,9 +1034,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.policy_at` | Quot.sound, propext | - |
 | `Ratchet.policy_zero` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r1_what_holds` | Classical.choice, Quot.sound, propext | R1.part.old |
-| `Ratchet.r1a` | Classical.choice, Quot.sound, propext | R1a, G.7.repaired |
+| `Ratchet.r1a` | Classical.choice, Quot.sound, propext | R1a, G.count |
 | `Ratchet.r1a_policy` | Classical.choice, Quot.sound, propext | R1a.policy |
-| `Ratchet.r1b_shown` | Classical.choice, Quot.sound, propext | R1b, G.7.repaired |
+| `Ratchet.r1b_shown` | Classical.choice, Quot.sound, propext | R1b, G.count |
 | `Ratchet.r2` | Classical.choice, Quot.sound, propext | R2 |
 | `Ratchet.r2_transitive` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.rest_counts` | Classical.choice, Quot.sound, propext | rest |
@@ -1014,7 +1044,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.seed_from_the_body` | Classical.choice, Quot.sound, propext | draws-from-the-input |
 | `Ratchet.shown_lasts` | Classical.choice, Quot.sound, propext | shown.lasts |
 | `Ratchet.shown_of` | Classical.choice, Quot.sound, propext | shown.whole |
-| `Ratchet.shown_strength_falls_at_zero` | propext | R1.old, R2.old, G.7 |
+| `Ratchet.shown_strength_falls_at_zero` | propext | R1.old, R2.old, G.count.old |
 | `Ratchet.strongest_apart` | Quot.sound, propext | - |
 | `Ratchet.tight_antisymm` | Quot.sound, propext | tight.partial |
 | `Ratchet.tight_refl` | Classical.choice, Quot.sound, propext | tight.partial |

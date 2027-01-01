@@ -1,3 +1,4 @@
+<!-- converted -->
 # 13 The engineering frame
 
 Map: [3.0](../3.0.md).
@@ -7,7 +8,7 @@ Map: [3.0](../3.0.md).
 | Building block | What it is | Borrowed, not written |
 |---|---|---|
 | **reader** | a driver that runs as the Rust compiler for workspace crates and writes facts from the compiler's resolved mid-level form (MIR) and its type tables | the compiler's own resolution, monomorphisation and stable hashes |
-| **rules** | Datalog queries over the facts, evaluated in process | an existing Datalog engine for Rust |
+| **rules** | Datalog queries over the facts, evaluated in the same process | an existing Datalog engine for Rust |
 | **library and macros** | the constructs a product writes with: refined values, capabilities with their models, obligations, brands, pools, staged writes, the `Kernel` trait, the request vocabulary, the interpreter and the loop | the standard derives; the Rust type checker for brands |
 | **law engines** | adapters that hand each enumerated claim to a sampler, a verifier and a proof kernel, and turn each answer into a record with the claim's id | proptest or bolero; Verus; Lean over the Charon and Aeneas translation |
 | **explorer and replay** | runs the kernel against the capability models under the fixed composition; replays explored runs on the built artifact in a sandbox, in the same run | a sandbox; the sampler's shrinking |
@@ -17,11 +18,11 @@ Map: [3.0](../3.0.md).
 
 What it is not: a translation of Rust to another language that a person then proves things in by hand. An engine may translate internally; its input is the law in Rust and its output is a record. No file in a second language is a source of truth.
 
-On the question which engine is open: the rule engine is decided (Datalog over facts). Adequacy is not an engine; it is a claim, shown by the same engines as any law. The engines for claims about all inputs have a position since the bake-off: Verus gives `verified` and is the default; the Lean route gives `proved` and is owed only for tauten's own kernels. Accepting that is the owner's decision 1.
+On the question which engine is open: the rule engine is decided (Datalog over facts). Adequacy is not an engine; it is a claim, shown by the same engines as any law. The engines for claims about all inputs have a position since the bake-off: Verus gives `verified` and is the default; the Lean route gives `proved` and is owed only for tauten's own kernels. That is row 1 of [the decisions taken for the owner](16-decisions.md), and provisional.
 
 ## Where the design itself is checked
 
-Until the crates below exist, the definitions live in `spec/3.0/`, each once: the finite mathematics in `lean/`, the statements about Rust as programs that try to break them in `attacks/`, the interfaces in `sketch/`. A program fills the pages from them, and `spec/3.0/check.sh` runs everything. What each status means, what is planted to try the checks, and what they do not see is on [wiki page 13](../../wiki/3.0/3.0-13-The-design-under-its-own-rules.md). When a crate below is built, its Rust function becomes the source, and the Lean definition stays as a copy that is shown equal to the translated function.
+Until the crates below exist, the definitions live in `spec/3.0/`, each once: the finite mathematics in `lean/`, the statements about Rust as programs that test the rules in `attacks/`, the lists of what is allowed in `fragment/`, the interfaces and a skeleton of the tool in `sketch/`. A program fills the pages from them, and `spec/3.0/check.sh` runs everything. How to review it is in `spec/3.0/REVIEW.md`. What each status means, what is planted to try the checks, and what they do not see is on [wiki page 13](../../wiki/3.0/3.0-13-The-design-under-its-own-rules.md). When a crate below is built, its Rust function becomes the source, and the Lean definition stays as a copy that is shown equal to the translated function.
 
 ## Crates, in dependency order
 
@@ -47,7 +48,7 @@ The first seven lines contain every function whose error could make a result wro
 | Carried | From |
 |---|---|
 | identity types (`CrateId`, `DefKey`) and the driver skeleton | `tauten-facts`, `tauten-driver` |
-| `propagate` with its exactness proof; the budget and dependency checks | `tauten-analyzer-kernel`, and the branch that proves exactness |
+| `propagate` with the work on its exactness; the budget and dependency checks | `tauten-analyzer-kernel`, and the branch that proves exactness |
 | the pool and stamp kernels with their proofs | `tauten-pool-kernel` |
 | the capability types (directory by descriptor, staged write, subprocess, clock, entropy, environment) | `crates/tauten` |
 | the closed form of `#[refined]`, the pool without `Clone`, the proofs-gate tests, and the tests of the other open fix branches | pull requests #342, #351, #360, #381, #386 |
@@ -61,7 +62,7 @@ The first seven lines contain every function whose error could make a result wro
 | the second translator to Lean and its labelled models | a second source (part 4) |
 | lock and ratchet files in the repository and their "record" flags | the manifest is derived, the base is on the server (part 7) |
 | parsing of proof summaries from text; scripts that state a verdict | records (part 6) |
-| the hand-written machine library in Lean and product worlds written in it | the composition and the default world are tauten's, in Rust (part 5). Kept only as proof text for carried kernels if decision 1 keeps that prover |
+| the hand-written machine library in Lean and product worlds written in it | the composition and the default world are tauten's, in Rust (part 5). Kept only as proof text for the kernels that are carried over |
 | the advisory radar and ratcheted advice | replaced by obligations and the count |
 | shells that hold the order of effects; the `WorldDriver` trait | the order of effects is kernel (part 5) |
 
@@ -70,12 +71,12 @@ The first seven lines contain every function whose error could make a result wro
 | File | Written by | Form |
 |---|---|---|
 | `target/tauten/facts/<unit>.facts` | reader | header, then sorted relations; schema-driven binary |
-| `target/tauten/run/<nonce>/records/*.rec` | engine adapters | one record each; binary; named by its key; valid in this run, or later from a cache the tier trusts (wiki 6.2) |
-| `target/tauten/result.json` | `cargo-tauten` | the result of wiki 6.5; schema generated from the types |
+| `target/tauten/run/<nonce>/records/*.rec` | engine adapters | one record each; binary; named by its key; valid in this run, or later from a cache that the tier may use ([wiki 6.5](../../wiki/3.0/3.0-06-Verdict.md), [wiki 12.6](../../wiki/3.0/3.0-12-Tiers-and-cost.md)) |
+| `target/tauten/result.json` | `cargo-tauten` | the result of [wiki 6.9](../../wiki/3.0/3.0-06-Verdict.md); schema generated from the types |
 | `target/tauten/manifest.json` | `cargo-tauten` | canonical JSON, sorted |
-| `tauten.toml` | author | relaxations, minimums and bounds, the ranking of the labels, file registrations, tier budgets |
+| `tauten.toml` | author | relaxations, minimums with the engines that each admits, bounds, file registrations, tier budgets |
 | `charter.toml` | owner | objectives |
-| witnesses | `cargo tauten find` | Rust constants beside the laws, keyed by body hash |
+| witnesses | `cargo tauten find` | Rust constants beside the laws, keyed by the hash of the function's body |
 
 Nothing under `target/` is tracked. Nothing tracked is written by a gate.
 
@@ -83,14 +84,16 @@ Nothing under `target/` is tracked. Nothing tracked is written by a gate.
 
 Each step ends when its entry tests of [#403](https://github.com/tauten-dev/tauten/issues/403) are green and tauten passes its own rules as far as they exist. The steps follow the milestones `3.0 · 1` to `3.0 · 7`.
 
-| Step | Built | Tiers that exist after it | What three products can do after it |
+No product moves to 3.0 before the entry tests exist and pass ([row 5](16-decisions.md)). So the last column says what a product could write after a step, and what tauten can measure on it. Until then a product writes its kernel crates in the form that 3.0 asks for, and qualifies on nothing that 3.0 says.
+
+| Step | Built | Tiers that exist after it | What the step makes possible for three products |
 |---|---|---|---|
 | 1 Verdict | `tauten-verdict`; record and result formats; the stage 0 script; the entry-test harness with every line of #403 as a failing test | none | nothing yet |
-| 2 Reader | facts; rules; effects; Rule B; the wrapper, so `cargo check` fails | a | **tally** and **kerf**, which have no code, start their kernel crates under the empty budget and domain types from the first line. **collet**, which has 86 thousand lines on 2.11.1, is the measurement target for cross-crate resolution (it is where 3,080 of 3,125 calls went unmatched) and is read but not yet moved |
+| 2 Reader | facts; rules; effects; Rule B; the wrapper, so `cargo check` fails | a | **tally** and **kerf**, which have no code, can write their kernel crates for the empty budget, with domain types, from the first line. **collet**, which has 86 thousand lines on 2.11.1, is the measurement target for cross-crate resolution (it is where 3,080 of 3,125 calls went unmatched) and is read but not yet moved |
 | 3 Constructs | the library; the closure rule; capabilities with real implementation and model side by side | a | **kerf** gets the staged write for its edits and refined types for positions and ranges. **tally** gets refined identifiers, pools for its records, obligations for open gates |
-| 4 Laws | sampler adapter; cases, witnesses, `find`; adequacy grades; then the verifier adapter; the proof-kernel adapter for tauten's own kernels | a, b, part of c | **tally** and **kerf** write laws for their decisions; kerf's "same input, same output" holds by kernel shape without a law. **collet**'s existing theorems are the test of what rule NV and determination ask of an adopter |
+| 4 Laws | sampler adapter; cases, witnesses, `find`; adequacy grades; then the verifier adapter; the proof-kernel adapter for tauten's own kernels | a, b, part of c | **tally** and **kerf** write laws for their decisions; kerf's "same input, same output" holds by kernel shape without a law. **collet**'s existing proofs in Lean are the test of what cases and determination ask of an adopter |
 | 5 World | capability models complete; explorer; replay | a, b, c | **kerf**: a crash leaves the old or the new file, and only what was asked changes, under a hostile directory. **tally**: a stored record is never rewritten, under crash and other writers |
-| 6 Ratchet | manifest; comparison; the server's job and store | a to d | a first release of each; all three have no base the first time |
+| 6 Ratchet | manifest; comparison; the server's job, its store and its ledger of obligations that were not met | a to d | a first release of each on 3.0, if the entry tests pass; all three have no base the first time |
 | 7 Kits and first products | what products share above tauten | | **collet** moves. Its promises about layout, colour and what the screen shows are outside parts 1 to 12: they are laws of a drawing kernel that a kit states, and this document does not design that kit |
 
-Two statements about order that a reviewer should attack. First: the verdict kernel is built before the reader, so that from the first day there is exactly one place that says green. Second: the ratchet is last, which means that for steps 2 to 5 a loosening of tauten's own gate is visible only in review; the entry tests are the guard in that period.
+Two statements about order that a reviewer should press. First: the verdict kernel is built before the reader, so that from the first day there is exactly one place that says green. Second: the ratchet is last, which means that for steps 2 to 5 a loosening of tauten's own gate is visible only in review; the entry tests are the guard in that period.

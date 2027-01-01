@@ -9,7 +9,8 @@ pub mod fragment;
 use super::{Answer, Query, Rules, named, set, signature, successors};
 use crate::graph::Graph;
 use crate::types::flags;
-use rustc_middle::ty::{Instance, TyCtxt};
+use rustc_hir::def_id::DefId;
+use rustc_middle::ty::{self, Instance, TyCtxt};
 use std::collections::BTreeSet;
 
 pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answer> {
@@ -81,21 +82,46 @@ fn reached(tcx: TyCtxt<'_>, names: &str, modules: &[&str]) -> Answer {
         for d in named(tcx, name) {
             let path = crate::types::path(tcx, d.to_def_id());
             let there = modules.iter().any(|m| *m == "crate" || path.contains(&format!("{m}::")));
-            if !there || tcx.generics_of(d).requires_monomorphization(tcx) {
-                continue;
+            for f in there.then(|| filled(tcx, d.to_def_id())).into_iter().flatten() {
+                let j = fragment::judge(tcx, f);
+                why.push(format!("from {path}"));
+                why.extend(j.kinds.iter().map(|(k, w)| format!("  {k}: {w}")));
+                entries.extend(j.entries);
+                definitions.extend(j.definitions);
+                constructs.extend(j.constructs);
             }
-            let j = fragment::judge(tcx, fragment::as_written(tcx, d.to_def_id()));
-            why.push(format!("from {path}"));
-            why.extend(j.kinds.iter().map(|(k, w)| format!("  {k}: {w}")));
-            entries.extend(j.entries);
-            definitions.extend(j.definitions);
-            constructs.extend(j.constructs);
         }
     }
     let answer = format!("{} entries, {} definitions, {} constructs", entries.len(), definitions.len(), constructs.len());
     why.extend(entries.into_iter().map(|(e, by)| format!("entry {e}\tcalled in {by}")));
     why.extend(constructs.into_iter().map(|c| format!("construct {c}")));
     (answer, why)
+}
+
+/// The instances of a function that its crate can make: itself when it has no type parameter; with one, one instance for
+/// each type of the crate that implements a trait of the crate which bounds it. More parameters: none, and the script
+/// that measures refuses a kernel of which nothing was read.
+fn filled<'tcx>(tcx: TyCtxt<'tcx>, d: DefId) -> Vec<Instance<'tcx>> {
+    let itself = fragment::as_written(tcx, d);
+    let types: Vec<_> = itself.args.types().collect();
+    match types[..] {
+        [] => vec![itself],
+        [parameter] => {
+            let bounds = tcx.param_env(d).caller_bounds();
+            let bounds = bounds.filter_map(|p| p.as_trait_clause()).map(|p| p.skip_binder().trait_ref);
+            let bounds = bounds.filter(|t| t.self_ty() == parameter && t.def_id.is_local());
+            let with = |t| {
+                let args = ty::GenericArgs::for_item(tcx, d, |p, _| match p.kind {
+                    ty::GenericParamDefKind::Type { .. } => ty::GenericArg::from(t),
+                    _ => tcx.lifetimes.re_erased.into(),
+                });
+                Instance::new_raw(d, args)
+            };
+            let types = bounds.flat_map(|b| tcx.all_impls(b.def_id)).map(|i| tcx.type_of(i).instantiate_identity().skip_norm_wip());
+            types.map(with).collect()
+        }
+        _ => vec![],
+    }
 }
 
 fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {

@@ -94,13 +94,13 @@ X-01  compiles  now/x-01.rs compiles
 X-02  runs      expected/pool.txt
 X-03  compiles  now/x-03.rs compiles
 X-04  compiles  now/x-04.rs compiles
-D-01  open      the reader reports it; it is settled when the reader compiles this product without its law and names the function
-D-02  open      settled when the search finds the draft that the first attempt lets out, from the law alone
+D-01  open      #440: the reader reports it; it is settled when the reader compiles this product without its law and names the function
+D-02  open      #450: settled when the search finds the draft that the first attempt lets out, from the law alone
 D-03  runs      trace/trace.tsv
-D-04  open      the explorer moves the kernel and no one else, and the model in memory has nothing pending; settled when the model of publication on page 5 is over these requests and this product's claim holds in it with a power loss at every request
-D-05  open      settled when the runs of D-04 are replayed on the built program
+D-04  open      #453: the explorer moves the kernel and no one else, and the model in memory has nothing pending; settled when the model of publication on page 5 is over these requests and this product's claim holds in it with a power loss at every request
+D-05  open      #454: settled when the runs of D-04 are replayed on the built program
 D-06  runs      trace/trace.tsv
-D-07  open      a publication never touches a name that is taken, so a file left by a killed run stays until somebody removes it, and after 1,000 of them for one page publishing fails; settled by a rule that tells a leftover from the file of a publisher at work
+D-07  open      #455: a publication never touches a name that is taken, so a file left by a killed run stays until somebody removes it, and after 1,000 of them for one page publishing fails; settled by a rule that tells a leftover from the file of a publisher at work
 in all: 34 compiles, 5 open, 9 runs
 what must not compile:
 bad-literal             E0080  A literal that is not in its type.

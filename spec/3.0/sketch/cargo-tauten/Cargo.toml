@@ -12,6 +12,10 @@ default-run = "sketch-trace"
 name = "sketch-trace"
 path = "src/trace.rs"
 
+[[bin]]
+name = "sketch-change"
+path = "src/change.rs"
+
 [dependencies]
 tauten = { package = "tauten-iface", path = "../iface" }
 sketch-facts = { path = "../facts" }

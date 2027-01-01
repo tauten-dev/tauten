@@ -68,7 +68,15 @@ entries refused by name   12
 <!-- out fragment/reached.txt#reached -->
 
 ```text
-reached by a kernel       128
+reached by a kernel       208
+```
+
+<!-- end -->
+
+<!-- out fragment/reached.txt#and not on the list -->
+
+```text
+  and not on the list     67
 ```
 
 <!-- end -->
@@ -92,7 +100,7 @@ constructs allowed        78
 <!-- out fragment/reached.txt#used -->
 
 ```text
-used by a kernel          56
+used by a kernel          58
 used by a program         49
 ```
 
@@ -138,7 +146,7 @@ pub fn over_budget(eff: Kinds, budget: Kinds) -> Kinds { todo!() }
 
 They are in `tauten-effects`, a kernel crate with an empty budget. `over_budget` gives the kinds outside the budget.
 
-A product's policy file, `tauten.toml`, holds relaxations, minimums and bounds, the ranking of the labels, and the file registrations of [part 8](08-derive-and-compare.md). Only a relaxation can remove an obligation:
+A product's policy file, `tauten.toml`, holds relaxations, minimums with the engines that each admits, bounds, and the file registrations of [part 8](08-derive-and-compare.md). Only a relaxation can remove an obligation:
 
 ```toml
 [[relax.budget]]
@@ -166,8 +174,7 @@ Tier a. The passes are linear in the edges times the number of kinds. 2.x runs t
 | What | What would settle it |
 |---|---|
 | lines that no program tries, and entries that are only read | a program for each line that Rust lets one write, a program for each entry, and the tracer |
-| the example kernels are not inside the fragment | a macro that passes the check of a refined type by its type and not as a function pointer; and the rule over the options of all units |
-| a full stack | a row of the trusted base, or a bound on the depth of recursion |
+| two of the three example kernels are not inside the fragment | the rule over the options of all units; a rule for `Box`; and a review of the functions that the kernel of the tool calls and the list does not have, or a kernel that does without them |
 | floats as data | a decision on NaN and the two zeros, in a later version |
 
 ## Limits
