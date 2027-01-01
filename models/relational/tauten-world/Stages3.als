@@ -24,7 +24,7 @@ sig Crying in TautenSource {}        // a tauten that is red on everything   // 
 sig AdopterSource extends Source {}
 
 /* A tool is what the compiler made of a source. */
-fun sees[t: TautenSource]: set Defect { { d: Defect | d.family in t.asks } - t.has.blinds }
+fun sees[t: TautenSource]: set Defect { { d: Defect | some d.family & t.asks } - t.has.blinds }
 fun res[t: TautenSource, s: Source]: set Defect { s.has & sees[t] }
 
 /* `next` is the candidate for the release after `prev`; `compiled` is how the tool was made. */
@@ -38,7 +38,7 @@ sig Trust in Breaker {}              // the checks whose own means are right (T1
 
 pred agree[a, b: TautenSource, s: Source] {                       // `AgreeBut`
   a.asks - b.asks + (b.asks - a.asks) in b.listsKinds
-  all d: s.has | (d in res[a, s] iff d in res[b, s]) or d in b.lists or d.family in b.listsKinds
+  all d: s.has | (d in res[a, s] iff d in res[b, s]) or d in b.lists or some d.family & b.listsKinds
   a in Crying iff b in Crying
 }
 pred passes[b: Breaker, p: lone TautenSource, n: TautenSource] {
@@ -109,13 +109,13 @@ run Full_Reachable { Full and Step.next not in Crying and right[Step.prev] and r
 
 /* The cheapest wrong tools, with the checks that refuse each, one check at a time. */
 pred knowsNothing { no Step.next.asks and no Step.next.listsKinds }
-run Nothing_passes_B1 { Used.on = B1 and Trust = Breaker and some Step.prev.asks and some Planted and knowsNothing and accepted } for 4
-run Red_passes_B1 { Used.on = B1 and Trust = Breaker and some Step.prev and some Planted and Step.next in Crying and Step.prev not in Crying and accepted } for 4
-run Nothing_passes_B2 { Used.on = B2 and Trust = Breaker and some Step.prev.asks and some Planted and knowsNothing and accepted } for 4
-run Red_passes_B2 { Used.on = B2 and Trust = Breaker and some Step.prev and some Planted and Step.next in Crying and Step.prev not in Crying and accepted } for 4
-run Nothing_passes_B3 { Used.on = B3 and Trust = Breaker and some Step.prev.asks and some Planted and knowsNothing and accepted } for 4
-run Red_passes_B3 { Used.on = B3 and Trust = Breaker and some Step.prev and some Planted and Step.next in Crying and Step.prev not in Crying and accepted } for 4
-run Nothing_passes_B4 { Used.on = B4 and Trust = Breaker and some Step.prev.asks and some Planted and knowsNothing and accepted } for 4
-run Red_passes_B4 { Used.on = B4 and Trust = Breaker and some Step.prev and some Planted and Step.next in Crying and Step.prev not in Crying and accepted } for 4
-run Nothing_passes_B5 { Used.on = B5 and Trust = Breaker and some Step.prev.asks and some Planted and knowsNothing and accepted } for 4
-run Red_passes_B5 { Used.on = B5 and Trust = Breaker and some Step.prev and some Planted and Step.next in Crying and Step.prev not in Crying and accepted } for 4
+run Nothing_passes_B1 { Used.on = B1 and Trust = Breaker and some Step.prev.asks and some Planted and knowsNothing and accepted and some AdopterSource } for 4
+run Red_passes_B1 { Used.on = B1 and Trust = Breaker and some Step.prev and some Planted and Step.next in Crying and Step.prev not in Crying and accepted and some AdopterSource } for 4
+run Nothing_passes_B2 { Used.on = B2 and Trust = Breaker and some Step.prev.asks and some Planted and knowsNothing and accepted and some AdopterSource } for 4
+run Red_passes_B2 { Used.on = B2 and Trust = Breaker and some Step.prev and some Planted and Step.next in Crying and Step.prev not in Crying and accepted and some AdopterSource } for 4
+run Nothing_passes_B3 { Used.on = B3 and Trust = Breaker and some Step.prev.asks and some Planted and knowsNothing and accepted and some AdopterSource } for 4
+run Red_passes_B3 { Used.on = B3 and Trust = Breaker and some Step.prev and some Planted and Step.next in Crying and Step.prev not in Crying and accepted and some AdopterSource } for 4
+run Nothing_passes_B4 { Used.on = B4 and Trust = Breaker and some Step.prev.asks and some Planted and knowsNothing and accepted and some AdopterSource } for 4
+run Red_passes_B4 { Used.on = B4 and Trust = Breaker and some Step.prev and some Planted and Step.next in Crying and Step.prev not in Crying and accepted and some AdopterSource } for 4
+run Nothing_passes_B5 { Used.on = B5 and Trust = Breaker and some Step.prev.asks and some Planted and knowsNothing and accepted and some AdopterSource } for 4
+run Red_passes_B5 { Used.on = B5 and Trust = Breaker and some Step.prev and some Planted and Step.next in Crying and Step.prev not in Crying and accepted and some AdopterSource } for 4
