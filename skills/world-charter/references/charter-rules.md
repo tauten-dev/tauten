@@ -43,7 +43,7 @@ Status values:
 
 - `draft`: nothing answered.
 - `world signed <date>`: the owner has answered D1 (this is the world).
-- `signed v<N> <date>`: every row of 3a has an entry in section 6.
+- `signed v<N> <date>`: every row of 3a, and every objective's two outcomes, has an entry in section 6.
 
 ### 1. The world
 
@@ -56,7 +56,7 @@ in the inventory. If the charter writer finds a new fact, it goes into the inven
 
 **Assumptions.** Each row about a platform (a compiler, a filesystem, a kernel interface, a terminal, a
 protocol, a file format, a library, another tool's output) has a probe and the run in which it was seen
-to fail, or reads `unprobed` ([probes](../../project-flow/references/step-4-candidate.md#2-probes)).
+to fail, or reads `unprobed` ([probes](../../project-flow/references/step-4-candidate.md#1-probes)).
 `unprobed` is allowed here and is settled in step 4. An assumption that a probe refuted is not put to
 the owner: reword it to what the platform does.
 
@@ -73,17 +73,21 @@ sections 1 to 5.
 
 ### 2. Objectives
 
-**Must contain**, per objective, the eight lines of the template and nothing else.
+**Must contain**, per objective, the nine lines of the template and nothing else.
 
 - **Statement.** One sentence that could be false. It names this project's things.
   Good: "Whatever the author or a hostile input writes, Tympan never reports `ok` for a drawing
   that breaks a stated rule without an `[[allow]]`" (Tympan charter 4.1).
   Bad: "Closure: every surface obeys its operational closures" (the earlier skills).
-- **Cheapest cheat.** The laziest or most dishonest tool that satisfies the statement as worded, and
-  the words that reject it ([how](../../project-flow/references/flow.md#the-cheapest-cheat)). The good
-  statement above still lets one through: a tool that never reports `ok`. Reword it, or name the
-  objective that rejects the cheat. If two objectives are needed, they go to the same sign-off. The line
-  is not given to the writer of the check; the reviewer uses it.
+- **Cheapest cheat.** For each cheat on [the list](../../project-flow/references/flow.md#the-cheapest-cheat),
+  the words that reject it. The good statement above still lets one through: a tool that never reports
+  `ok`. Reword it, or name the objective that rejects the cheat. Objectives that only together reject a
+  cheat cite each other by id, go to the same sign-off and are tested together at step 3. The line is
+  not given to the writer of the check; the reviewer uses it.
+- **Accepts / refuses.** One concrete outcome that the objective accepts and one near miss that it must
+  refuse, each a situation in this project's words. The owner judges both before signing: a
+  misunderstanding of what they want cannot be found by any check. The line is not given to the writer of
+  the check.
 - **Status.** One of: `proposed`, `parameter signed`, `check written`, `measured`, `replayed`,
   `holding`, `failing (#issue)`, `dropped`. Only `proposed` and `parameter signed` can be reached
   at step 2. Each later value needs a link to the check report that earned it.
@@ -101,7 +105,8 @@ mathematics; the expected result of the check ("expected to fail today").
    with no code, a scenario in which a named actor makes a named move;
 3. it protects at least one task of the brief;
 4. its parameter can be settled in at most three rows of 3a;
-5. its statement, as worded, rejects its cheapest cheat and would fail on the failure named in 2b.
+5. its statement, with the objectives it names by id, rejects every cheat on the list, and by itself would
+   fail on the failure named in 2b.
 
 Every outcome that the parameter names fits the form of the statement and has its actor in the actor
 parameter. Otherwise the objective is split
@@ -179,13 +184,14 @@ Counts and links only.
 
 Written by the agent from the owner's message, quoted exactly.
 
-- One row per decision of 3a. A row with no entry is **open**.
+- One row per decision of 3a, and one per objective for its `Accepts / refuses` line. A row with no entry is
+  **open**.
 - **"Accepted as proposed" answers only the rows that are not contested.** For a contested row
   the owner's answer must name the row: "D4: b", or "D4: b, I know about the editor remedies".
   Until then the row is open, the objective that depends on it stays `proposed`, and the agent
   asks again with only the contested rows, three lines each.
 - Defaults are recorded as one row: "3b: not struck", or the ids struck.
-- The header moves to `signed v<N>` only when no row of 3a is open.
+- The header moves to `signed v<N>` only when no row of 3a and no objective's two outcomes are open.
 - An agent never fills the Answer column from inference, from silence, or from an answer given
   about another project.
 
@@ -251,7 +257,7 @@ The same file, with these differences.
 |---|---|
 | Writes | A planning agent. Its first act is to sample the inventory (ten rows) and report corrections. |
 | Checks | A second session reads the draft against the inventory: is every Against cell the strongest evidence there? Is any contested row unmarked? Is a bug sitting in 3a? Does each proposal catch its failure? For a first charter, ask a model of another maker (`second-opinion`). |
-| The owner signs | D1; each row of 3a by id; 3b by not striking; 3c by agreeing these wait. |
+| The owner signs | D1; the two outcomes of each objective; each row of 3a by id; 3b by not striking; 3c by agreeing these wait. |
 | Not signed | The inventory, "Evidence today", "Check to write", section 5. |
 
 ## Exit condition (observable)
@@ -259,7 +265,7 @@ The same file, with these differences.
 - `wc -w` on sections 1 to 5 prints at most 1,500; table 3a has at most 7 rows; section 2 has
   at most 3 objectives.
 - Every row of 3a has a non-empty Against cell.
-- Every objective has a `Cheapest cheat` line; every assumption about a platform has a probe or reads
+- Every objective has a `Cheapest cheat` line, and an `Accepts / refuses` line that the owner has judged; every assumption about a platform has a probe or reads
   `unprobed`.
 - Section 6 has an entry, in the owner's words, for every row of 3a; none is filled from "as
   proposed" where the row is contested.

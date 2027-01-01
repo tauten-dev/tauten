@@ -29,19 +29,26 @@ deferred row: no check.
    then replay. Combinations too many to run: a model that lists the pairs, then replay. Arithmetic:
    property tests. Real threads: loom or an injected-fault fake. One check per objective,
    with one tool per outcome as the packet assigns it. The report gives Tool and Bound per outcome.
-3. **Write it** from the packet alone. For a model, the report says which came first. *Model first*:
-   no verb of the tool that changes the world is run before the model's first run is saved; the
-   coordinator hands over the binaries on receipt of that run. *Probes first*: the tool is explored,
-   then a model describes what was found. Both are allowed. Only the first is evidence about models.
+3. **Write it** from the packet alone. For a model, the report says which came first. *Model first*: you
+   have seen neither the binaries nor a probe result when you commit the first meaningful model, with its
+   asserts, bounds and results; the coordinator hands over the binaries after that commit. *Probes
+   first*: the tool is explored, then a model describes what was found. Both are allowed. Only what the
+   first commit found is evidence about models
+   ([the rule](../project-flow/references/step-3-objective-checks.md#inputs-and-what-is-held-back)).
    Once a design exists, build the model on
-   [its definitions](../project-flow/references/step-4-candidate.md#1-the-model-is-of-the-design), and run it
+   [its definitions](../project-flow/references/step-4-candidate.md#2-the-model-is-of-the-design), and run it
    again when one changes. Before that, list every mechanism you had to guess as an unlisted premise.
 4. **Measure a model** with the referee (below). Report its numbers and flags as printed. For each assert
-   that passed, list all it rests on, from the referee's core and your own reading. A clause that cites
-   neither the charter nor the design is an `unlisted premise`: report the pass as resting on it.
-5. **Cheat.** For each assert, or family of a test, write its
-   [cheapest cheat](../project-flow/references/flow.md#the-cheapest-cheat), put it in place of the
-   mechanism, and run. If the statement still passes, rewrite it and record the change.
+   that passed, list all it rests on, from the referee's core and your own reading, and class each
+   restriction: a definition of the design, a signed assumption about the environment, or a search bound.
+   One that no citation justifies is an `unlisted premise`: report the pass as resting on it. Add the
+   [witness runs](../project-flow/references/step-4-candidate.md#2-the-model-is-of-the-design): each boundary
+   case, each actor's move. Search once per set of laws for a second mechanism or input with the same result.
+5. **Cheat.** For each assert, or family of a test, put each
+   [cheat on the list](../project-flow/references/flow.md#the-cheapest-cheat) in place of the mechanism,
+   and run. Keep the witness, and an input on which the real mechanism passes and the cheat fails. Test
+   objectives that only together reject a cheat together. If a cheat still gets through, rewrite the
+   statement and record the change.
 6. **Replay** every counterexample on the binary, in temporary directories and on throwaway
    processes: `reproduced`, `not reproduced: <why>` or `not yet run`. File an issue for each
    reproduced one.
@@ -51,7 +58,9 @@ deferred row: no check.
    lines without its last tables, with the raw outputs beside it.
 9. **Review.** A second session reads the check against the charter and the code, and fills
    "Compared with the held-back failures". A check that finds none of the known open failures has
-   told us about the check. The reviewer also tries the charter's `Cheapest cheat` and one of their own.
+   told us about the check. The reviewer also chooses at least one cheat of their own, and has the failure
+   that motivated the objective replayed against the check. An unexplained miss keeps the objective below
+   `holding`.
 10. Update the objective's status in the charter as a fact, with a link to the report.
 
 **Put to the owner** (as a [step 6](../project-flow/references/step-6-loop-back.md) proposal; go on
@@ -79,6 +88,7 @@ that no flag was found, not that the asserts test anything.
   <bound>".
 - Say something about the shipped tool from the model alone.
 - Report a pass without what it rests on.
-- Call a check model-first when a probe ran before the model's first saved run.
+- Call a check model-first when its writer had seen the binary, or a probe of it, before the commit of the
+  first meaningful model.
 - Add asserts to a model so that the referee has something to measure. When every honest assert has a
   counterexample, the Referee section reads "nothing measured: all N asserts fail".

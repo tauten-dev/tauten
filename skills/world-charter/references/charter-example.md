@@ -6,7 +6,7 @@ Source: `collet-dev/collet` pull request #54, `docs/world-charter.md`, 270 lines
 This is a markup, not a replacement. The accepted charter stays in force until the owner signs
 an amendment. The re-cut at the end shows that the template's budget can hold this project; it
 is an example and carries no signature. It was written before the template had the `Checked` line, the
-probe columns and the `Cheapest cheat` line, and does not show them.
+probe columns and the `Cheapest cheat` and `Accepts / refuses` lines, and does not show them.
 
 ## What the charter already does well
 

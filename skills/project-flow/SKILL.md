@@ -15,7 +15,8 @@ for evidence.
 
 Every claim is sorted by the thing that can refute it, one of
 [four grounds](references/flow.md#the-four-grounds): 1 the model, 2 the platform, 3 the program,
-4 the shipped binary. A claim with none is labelled `argued` and counted.
+4 the shipped binary. A claim with none is labelled `argued` and counted. What the owner wants is outside all
+four: only the owner can judge it.
 
 | Step | Artifact | Grounds | How |
 |---|---|---|---|
@@ -43,8 +44,11 @@ One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 ha
 - **The `Checked` line.** Every document for the owner says under its title `sketch: nothing checked` or
   `candidate: <gates passed>` ([the rule](references/flow.md#what-a-document-says-about-itself)). Show a
   sketch early; only a candidate can be accepted or signed.
-- **The cheapest cheat.** Beside every statement that will act as a gate, write the laziest thing that
-  satisfies it, and show that it is rejected ([how](references/flow.md#the-cheapest-cheat)).
+- **Evidence rows.** Each claim relied on has a [row](references/flow.md#evidence-rows): what it depends
+  on, its result, and for which revision. A promise over missing evidence is conditional on it, by id, or
+  out of scope.
+- **The cheapest cheat.** Put every statement that will act as a gate through the fixed
+  [list of cheats](references/flow.md#the-cheapest-cheat), and keep the witness of each outcome.
 
 ## Step 1: the brief
 
@@ -62,10 +66,13 @@ One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 ha
 1. Use the project's own RFC process. Add the sections of
    [rfc-sections-template.md](references/rfc-sections-template.md) by the rules of
    [step 4](references/step-4-rfcs.md). Its status is `sketch: nothing checked`. The owner may read it now.
-2. Make it a candidate by the [gates](references/step-4-candidate.md#the-gates), in order: definitions
-   in a checker, a probe per assumption, the walking skeleton, the seam trace, the cheapest cheats, marks
-   with every snippet and example run, the attack. Write `not applicable: <why>` for a gate the change
-   does not need.
+   A design of several parts that RFCs will be cut from is an
+   [architecture](references/step-4-rfcs.md#an-architecture).
+2. Make it a candidate by the [gates](references/step-4-candidate.md#the-gates), in order: a probe per
+   assumption, definitions in a checker, the walking skeleton, the seam trace, the cheapest cheats, marks
+   with every snippet and example run, the attack. `not applicable` names the condition of that table that is
+   false; the last three are never waived. A small tool has
+   [its own order](references/step-4-candidate.md#the-order-for-a-small-tool).
 3. Attach the run before and after for every objective whose check names something the RFC touches.
 4. **Stop:** the owner accepts the candidate, and answers a Removal section by itself. Nothing but the
    probes, models and skeleton is built, and nothing is scheduled, before that.
@@ -79,7 +86,7 @@ owner answers. A plain bug is an issue, not an amendment.
 
 Every escaped fault, a plain bug too, is
 [sorted by the ground that should have caught it](references/step-6-loop-back.md#sort-every-escaped-fault),
-and its fix adds what was missing there.
+with why that ground missed it, and its fix adds what was missing there.
 
 ## Questions to the owner
 

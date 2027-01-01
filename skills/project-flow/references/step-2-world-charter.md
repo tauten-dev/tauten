@@ -40,7 +40,7 @@ merged, and the charter cites it by full hash
 ([the rule](../../world-charter/references/inventory-rules.md#a-dated-snapshot)).
 
 Section B2 lists what the tool needs from each platform, with a
-[probe](step-4-candidate.md#2-probes) or `unprobed`. A need that a two-line command can test is probed
+[probe](step-4-candidate.md#1-probes) or `unprobed`. A need that a two-line command can test is probed
 now.
 
 Exit: the inventory is committed with a complete header, every row has an id and a mark.
@@ -65,8 +65,9 @@ Exit: the owner's answer is in the acceptance record; status `world signed`.
 For each menu entry the writer asks, from the inventory: is the ingredient there, is there a
 named failure, which task of the brief does it protect? Entries that pass are ranked by stake
 (how bad, how often, for which task), and the first three at most go into section 2. Each gets its
-[cheapest cheat](flow.md#the-cheapest-cheat), and is reworded until its own words reject it. Every
-choice met on the way is sorted by the
+[cheats](flow.md#the-cheapest-cheat), and is reworded until each is rejected by its own words or by an
+objective it names by id. Each also gets one concrete outcome it accepts and one near miss it must
+refuse, for the owner to judge. Every choice met on the way is sorted by the
 [sorting rule](../../world-charter/references/charter-rules.md#3-decisions) into asked, default, deferred or issue.
 
 ### 2d. Review
@@ -80,7 +81,7 @@ A second session reads the draft against the inventory with six questions:
    without a run?
 4. Could the owner answer each row in one line, without opening another file?
 5. Is any option offered that no tool could deliver under section 1?
-6. What is a cheaper cheat than the one written beside each objective? Does the statement reject it?
+6. What cheat is missing from the list beside each objective? Is it rejected?
 
 For a project's first charter, put the draft to a model of another maker, or to a fresh agent when none
 can be reached (`second-opinion`). The `Checked` line says which.
@@ -90,16 +91,19 @@ The reviewer's findings are settled by evidence and recorded in the pull request
 
 The agent presents, in this order and in one message:
 
-1. the contested rows, three lines each: the question, the proposal, the evidence against;
-2. the other asked rows as a list;
-3. one sentence: "Defaults and deferred rows are in 3b and 3c; strike any."
+1. for each objective, the outcome it accepts and the near miss it must refuse, and the question "are both
+   right?" Nothing else in the flow can refute a misunderstanding of what the owner wants;
+2. the contested rows, three lines each: the question, the proposal, the evidence against;
+3. the other asked rows as a list;
+4. one sentence: "Defaults and deferred rows are in 3b and 3c; strike any."
 
 The message points to the charter, where every row already carries its proposal, reason and
 counter-evidence, so the owner can review it later and in a batch
 ([questions to the owner](flow.md#questions-to-the-owner)).
 
 The owner answers by id. The agent copies the owner's words into the acceptance record. Rows not
-answered stay open; the agent asks again for those only.
+answered stay open; the agent asks again for those only. An outcome the owner judges the other way is a
+misunderstanding: reword the objective before anything is signed.
 
 ## Who writes, who checks, what the owner signs
 
@@ -107,7 +111,7 @@ answered stay open; the agent asks again for those only.
 |---|---|---|
 | Writes | a survey agent | a planning agent |
 | Checks | the charter writer, by sampling | a second session; another maker for a first charter |
-| Owner signs | nothing | D1; each asked row by id; defaults by not striking; deferrals by agreeing they wait |
+| Owner signs | nothing | D1; the two outcomes of each objective; each asked row by id; defaults by not striking; deferrals by agreeing they wait |
 | Agent may not | choose, propose, draft options | answer a row; infer an answer; treat "as proposed" as covering a contested row; put a bug to the owner as a choice |
 
 ## Exit condition (observable)
@@ -117,7 +121,7 @@ answered stay open; the agent asks again for those only.
 2. Sections 1 to 5 of the charter are within 1,500 words and 150 lines; at most three
    objectives; at most seven asked rows; no empty "Against" cell. (The two caps are proposed,
    not yet decided by the owner.)
-3. Every objective has its cheapest cheat and what rejects it; every assumption about a platform has a
+3. Every objective has its cheats and what rejects each, and the owner's judgement of its two outcomes; every assumption about a platform has a
    probe or reads `unprobed`; the `Checked` line read `candidate` when the owner signed.
 4. The acceptance record has the owner's own words for every asked row.
 5. Status reads `signed v1 <date>`.

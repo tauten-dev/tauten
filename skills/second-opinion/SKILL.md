@@ -6,7 +6,7 @@ description: >-
   when none can be reached, in at most two rounds; settle every point by evidence and repair by class.
   Use after a design's drafts are written and before the owner accepts it, on a charter before the
   owner signs it, or when the owner asks for a brainstorm between two models. Not for code review,
-  small changes or questions you can answer by a run.
+  for small changes (a second session attacks those) or for questions you can answer by a run.
 ---
 
 # Second opinion
@@ -20,23 +20,30 @@ A design or a charter that has not been attacked by a seat that did not write it
 - **A design:** the other gates of [step 4](../project-flow/references/step-4-candidate.md#the-gates) have run, so that the reviewer's effort goes to what they cannot find. The draft RFC states what is to be checked and how a failure would show, any draft model or proof has been run, and the design is hard to undo.
 - **A charter:** the draft is written and the owner has not signed it. Ask whether each "Against" cell is the strongest evidence in the inventory, and whether each proposal would count its objective's named failure as a failure.
 - **A critique:** the owner asks what the project promises, what it delivers and what is missing.
-- Not for a change a test settles, and not as a habit: each round costs a long answer.
+- Not for a change a test settles, and not as a habit: each round costs a long answer. The attack is still owed: for an RFC whose world delta is "none", [a second session](../project-flow/references/step-4-candidate.md#6-attack) makes it, without this exchange.
 
 ## How
 
 1. Make a detached work tree of the head under review: `git worktree add --detach ../opinion-NAME HEAD`. Remove it afterwards.
-2. Write the prompt to a file. Say what the project needs, the hard requirements (the project's own rules for accepting a proposal), which files to read, and six to nine sharp questions of your own: where do you doubt your design? Ask for file and line, for a sequence of steps wherever a fault is claimed, for what was verified against what is assumed, and for an end in "must fix, should fix, leave out". Ask for at most three ideas: "what would you do that is not here?" For a design, always ask these three: which assumption about a platform is missing from the list; what is the cheapest thing that satisfies each law; where do two parts give one item different meanings?
+2. Write the prompt to a file. Say what the project needs, the hard requirements (the project's own rules for accepting a proposal), which files to read, and six to nine sharp questions of your own: where do you doubt your design? Ask for file and line, for a sequence of steps wherever a fault is claimed, for what was verified against what is assumed, and for an end in "must fix, should fix, leave out". Ask for at most three ideas: "what would you do that is not here?" For a design, always ask these three: which assumption about a platform is missing from the list; what is the cheapest thing that satisfies each law; where do two parts give one item different meanings? Ask it to choose the challenges: at least one cheat, one planted fault and one case of its own, each written so that somebody else can run it. Ask whether the `Checked` line agrees with the evidence rows.
 3. Run `ask.sh`, which is beside this file, in the background; a deep answer takes several minutes:
 
    ```sh
    SECOND_OPINION_MODEL=MODEL path/to/second-opinion/ask.sh NAME ../opinion-NAME prompt.md [more.md ...]
    ```
 
-   `MODEL` is a strong model of another maker than your own. The reviewer gets reading tools only. It runs nothing and changes nothing.
-4. Test each point before you believe it. A claim about the program is run against the program; a claim about a law is a planted mistake or a counterexample from a model or a proof attempt.
+   `MODEL` is a strong model of another maker than your own. `SECOND_OPINION_RUNNER` chooses the program that asks it:
+
+   | Runner | The reviewer can | Who runs its challenges |
+   |---|---|---|
+   | `pi` (the default) | read files; it has no shell | an implementing agent, as written, returning the raw output |
+   | `codex` | run commands in a sandbox that refuses every write | the reviewer, as far as that goes; an implementing agent runs what must write, a build for example |
+
+   Neither can change anything. Round 2 goes on in the session of round 1, so it uses the same runner; the script refuses another. The user's own configuration of `codex` is left out, because the servers it names would run outside the sandbox.
+4. Test each point before you believe it. A claim about the program is run against the program; a claim about a law is a planted mistake or a counterexample from a model or a proof attempt. Every counterexample that stands becomes a permanent test.
 5. Answer each point in one line: **taken** (what changed), **refused** (why, with evidence) or **open** (what would settle it). An idea is taken, refused or parked.
 6. Repair by class (below).
-7. Round 2, if a point that must be fixed is still disputed: only those points, each with your evidence.
+7. Round 2, if a point that must be fixed is still disputed: only those points, each with your evidence, and the classes and grounds you sorted the others under.
 
 ## When the other maker's model cannot be reached
 
@@ -51,8 +58,8 @@ Use a fresh agent: a new session with no memory of this one. "Cannot be reached"
 
 The reviewer found samples, not the list. After any review, for each point taken:
 
-1. Name the class of the defect in one line.
-2. Search the whole document for its siblings. Write down what you searched and what you found.
+1. Name the class of the defect in one line, and the [ground](../project-flow/references/flow.md#the-four-grounds) that should have caught it. Put both to the reviewer to challenge, in round 2 or through a second session: an author's own sorting is the easy one.
+2. Search the whole document for its siblings. Record what you searched and what you found.
 3. Run again every check tied to a definition that changed: model, probe, skeleton path, cheapest cheat, example, trace row.
 
 A repair that patches the listed items only is not done.

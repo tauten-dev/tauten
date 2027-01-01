@@ -5,7 +5,7 @@ breaks no signed objective, for the owner to accept.
 
 This step adds five sections to the project's existing RFC template. It does not replace any
 project's RFC process. What must have been run before the owner can accept is in
-[From sketch to candidate](step-4-candidate.md).
+[From sketch to candidate](step-4-candidate.md). A design of several parts is [an architecture](#an-architecture).
 
 ## Entry condition
 
@@ -42,11 +42,24 @@ Questions to the owner go in the RFC's own "Open questions" section, in the form
 | Why | a brief task id, or a counterexample id with its report | a task written by the RFC's author; "completeness"; a count of tasks moved to passing |
 | World delta | every verb, entity, actor, assumption or parameter added, changed or removed | a change to an objective, a parameter or an assumption hidden in the text: that row means step 6 first |
 | Effect on objectives | for each objective that names something in the delta, the model or test run on the design **before** and **after**, both linked as raw reports | "expect 0"; "all checks pass"; a run by the author of a model that the author then edited, without the change recorded |
-| Limits | every limit of a check report that names a touched verb; and, for each verb whose answer rests on evidence made by another tool or an earlier step, who makes that evidence and what is reported when it is missing | "cannot happen" without the id of the assumption that excludes it; a limit argued from a list of worlds with no statement of why the list is complete |
-| Tests owed | one test per counterexample the RFC claims to fix, and the cheapest cheat it rejects | a test that was never seen to fail |
-| Evidence | one row per gate of [step 4](step-4-candidate.md#the-gates), with its run or `not applicable: <why>`; every assumption with its probe or `unprobed`; every pass with what it rests on | a row with no run behind it; a theorem that exists only as prose |
+| Limits | every limit of a check report that names a touched verb; and, for each verb whose answer rests on evidence made by another tool or an earlier step, who makes that evidence and what is reported when it is missing; and which workloads, schedules, old data and combinations of versions were exercised, since the rest were not | "cannot happen" without the id of the assumption that excludes it; a limit argued from a list of worlds with no statement of why the list is complete |
+| Tests owed | one test per counterexample the RFC claims to fix, and the cheapest cheat it rejects; for new behaviour with no failure behind it, a `planted` negative control: a faulty implementation that the reviewer chooses ([step 5](step-5-build.md#1-the-counterexample-ledger)) | a test with neither a failure before the change nor a planted one; a planted fault counted as a regression |
+| Evidence | one row per gate of [step 4](step-4-candidate.md#the-gates), with its run or `not applicable` with the condition that is false and the row of the delta that shows it; one [evidence row](flow.md#evidence-rows) per claim; every assumption with its probe or `unprobed`; every pass with what it rests on | a row with no run behind it; a theorem that exists only as prose; "too costly" as `not applicable`; an unconditional promise over missing evidence |
 | Open questions | for each: options, a proposed answer with its reason, the strongest evidence against it ([questions to the owner](flow.md#questions-to-the-owner)) | a question asked only in conversation; a proposal written as an answer |
 | Removal | evidence of use | "redundant", "superseded" or "minimal" as the reason |
+
+### An architecture
+
+An architecture is a design of several parts from which RFCs will be cut. It is an artifact of this step,
+and without a name it goes round it: no single verb's RFC carries the definitions that the parts share.
+
+- It is one document with the `Checked` line, Limits, Open questions and Evidence. Where a change to the
+  charter's world is meant, it has the World delta too.
+- **It is a candidate when** its model has run on its own definitions, the skeleton walks through every
+  part, the seam trace crosses every part, its status table (one [evidence row](flow.md#evidence-rows) per
+  claim) is complete, and the attack is settled. The other gates hold as for an RFC.
+- The owner accepts it as they accept an RFC. That accepts the parts and the definitions they share. Each
+  verb still has its own RFC, which cites the architecture's rows and does not prove them again.
 
 ### Evidence words
 
@@ -78,7 +91,8 @@ written in the future tense.
 3. Each "Tests owed" row has an issue or is in the implementation plan.
 4. Nothing was built, scheduled in a milestone, or given an implementation issue before 1, other than
    the probes, models and skeleton that are its evidence.
-5. At the time of 1 the `Checked` line read `candidate`, and every gate had a run or a reason.
+5. At the time of 1 the `Checked` line read `candidate` and agreed with the evidence rows; every gate had a
+   run, or a `not applicable` that the table of gates allows; no promise was stronger than its rows.
 
 ## What good looks like
 
@@ -125,7 +139,7 @@ own RFC."
 
 | | |
 |---|---|
-| No code yet | The first RFCs define the first verbs. Each "Why" is a brief task. "Run before" is empty; "Run after" is the model run on the design, and every counterexample it leaves is either fixed in the design or listed under "Tests owed" with status `not yet run`. Keep the first RFC small: the fewest verbs that serve one task end to end. The skeleton still has a path for every verb of the charter; those the RFC does not design say so and are counted as `open`. |
+| No code yet | The first RFCs define the first verbs. Each "Why" is a brief task. "Run before" is empty; "Run after" is the model run on the design, and every counterexample it leaves is either fixed in the design or listed under "Tests owed" with status `not yet run`; a test of new behaviour owes a `planted` control. Keep the first RFC small: the fewest verbs that serve one task end to end. The skeleton still has a path for every verb of the charter; those the RFC does not design say so and are counted as `open`. |
 | Shipped code, kernel extracted | The RFC names which decision goes in which kernel function and what will be proved about it. |
 | Shipped code, no extracted kernel | The RFC says "no kernel; evidence will be property tests". Moving a decision into a kernel crate is its own RFC with its own "Why" (a counterexample in that decision is the usual one). |
 

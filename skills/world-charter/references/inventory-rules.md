@@ -42,7 +42,7 @@ with a merge commit, not squashed, or the citation is updated to the merged comm
 4. **A cited test exists; it was not seen to pass** unless the row says `[run]`.
 5. **Earlier models are not evidence.** They go in J.
 6. **A need is a sentence that could be false.** Each row of B2 has a
-   [probe](../../project-flow/references/step-4-candidate.md#2-probes) or reads `unprobed`. A need its
+   [probe](../../project-flow/references/step-4-candidate.md#1-probes) or reads `unprobed`. A need its
    probe refuted is a failure: it goes to section G and gets an issue.
 7. **No length budget.** The four inventories are 6,000 to 8,000 words, and that is fine for a
    reference nobody signs. The budget is on the charter.

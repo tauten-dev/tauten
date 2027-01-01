@@ -24,7 +24,9 @@ Any one of:
    were not found either: the objective may not be checkable as stated.
 7. **The owner changes their mind**, or amends the brief.
 8. **The referee's allow file would change.**
-9. **A probe refutes a signed assumption, or a pass rests on a premise the charter does not list.**
+9. **A probe refutes a signed assumption, or a pass rests on an assumption about the environment that no
+   signed row justifies** ([the test](step-4-candidate.md#2-the-model-is-of-the-design)). A definition of
+   the design and a search bound are not triggers.
 
 Not a trigger: a counterexample that is plainly a bug. That is an issue and a fix (step 5).
 The test: would the owner, shown the behaviour, say "that is wrong" without needing options?
@@ -43,9 +45,13 @@ missing there, or the next fault of that class escapes too.
 | 3 the program | a path the skeleton did not have | that path, run with the gate |
 | 4 the shipped binary | a replay or a test | the test, seen to fail |
 
-- Write one line in the fix's pull request: `Escaped: ground 2; missing: a probe for A7; added:
-  probes/A7-<name>`. This needs no amendment and no signature.
-- Then name the class and search for its siblings, as after [a review](step-4-candidate.md#6-attack).
+- Say **why** the ground missed it, one of: `absent`; `aimed at something else`; `not run`; `run and not
+  read`. A new check repairs only the first. The others need the check that exists to be aimed, run or read.
+- Write one line in the fix's pull request: `Escaped: ground 2; why: absent; missing: a probe for A7;
+  added: probes/A7-<name>; siblings: <what was searched>, <what was found>`. This needs no amendment and no
+  signature.
+- The siblings are those of the fault's class, as after [a review](step-4-candidate.md#6-attack). Whoever
+  reviews the fix challenges the ground and the class it was sorted under.
 - If no ground could have caught it, write `Escaped: no ground`, and why. Several of these are the
   evidence for changing the method; one is not.
 
@@ -62,7 +68,7 @@ the charter's amendment log. Copy [amendment-template.md](amendment-template.md)
 
 ```markdown
 # Amendment proposal A3 to the charter (v2, signed 2027-01-09)
-Checked: candidate: evidence read at the cited rows; narrowing list checked by a second session; argued 1, unprobed 0, open 0
+Checked: candidate: evidence read at the cited rows; narrowing list checked by a second session; argued 1, unprobed 0, unchecked 0, open 0
 
 Trigger:    2, a check cannot be written (docs/checks/O3-faithfulness.md, "Nothing found for")
 Row:        D6, Faithfulness: which difference must show. Signed answer: c.

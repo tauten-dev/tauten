@@ -5,13 +5,15 @@ Prepared by: <coordinator>, <date>. Charter v<N>, signed <date>, at <commit>.
 ## The task
 Try to break the objective below. Deliver counterexamples, or say that none was found and to what
 bound. Write one check, and its report from check-report-template.md.
-Order: model first | probes first. For model first the packet is sent without the binaries; they
-follow when the first run of the model is saved.
+Order: model first | probes first. For model first the packet is sent without the binaries and without any
+probe result; the binaries follow when the first meaningful model is committed, with its asserts, bounds
+and results.
 Run in a world that is its own `git init` root, with `GIT_CEILING_DIRECTORIES`, a built (not
 inherited) environment including a temporary `HOME` and `VISUAL`/`EDITOR`, and stdin from `/dev/null`.
 
 ## The world
-<the charter's header and section 1, copied>
+<the charter's header and section 1, copied without the "Probe" and "Seen to fail" columns of its Seams and
+Assumptions tables, as for inventory B2 below>
 
 ## The objective
 Statement:  <copied>
@@ -22,8 +24,8 @@ does. A pairing with no such sentence is written `no stated effect`; the report 
 it as the writer's.
 
 Outcomes: one row per bad outcome the parameter names: the outcome; its shape (objectives.md,
-section 4); the tool for it. `no shape` when none fits: that is a question to the owner, not a task
-for the writer.
+section 4); the tool for it. `no shape` when none fits: then name an executable alternative (a test on a
+pseudo-terminal, a geometry check). With none, it is a question to the owner, not a task for the writer.
 
 | Outcome | Shape | Tool |
 |---|---|---|
@@ -51,7 +53,7 @@ task must not widen this.
 ## The design's definitions
 <Once a design exists: its definitions, copied from <path> at <commit>, without its reasons. Build the
 model on these. Otherwise: "no design yet"; every mechanism you add is a guess, and the report lists it
-as an unlisted premise.>
+as an `unlisted premise`.>
 
 ## Real formats
 <captured output of the binary, schemas, --help, with the version they came from>
@@ -61,6 +63,6 @@ objectives.md, sections 3, 4, 7 and 8. The referee README (models only).
 
 ## Held back from you
 Something was left out on purpose: why this objective is here (charter 2b), its `Cheapest cheat`
-line, the results of probes, known failures, strong
-statements and earlier verdicts (inventory C3, G, I, J), the issue tracker for this objective, and
+and `Accepts / refuses` lines, the results of probes (left out of the charter's tables and the inventory's),
+known failures, strong statements and earlier verdicts (inventory C3, G, I, J), the issue tracker for this objective, and
 earlier models of this project. Do not look for them. If you come across one, say so in the report.

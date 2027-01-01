@@ -26,22 +26,27 @@ that calls it.
 ## The artifact
 
 Code, tests and proofs, as the project's process defines them. The
-skeleton of step 4 is the first commit, and it grows into the product. This step adds two things.
+skeleton of step 4 is the first commit, and it grows into the product. This step adds three things.
 
 ### 1. The counterexample ledger
 
 Kept in the check report (`docs/checks/<O-id>-<name>.md`), one row per counterexample, updated
 as a fact:
 
-| CE | Test on the binary | Seen to fail at | Passes at | Decision lives in | Evidence for the decision |
-|----|--------------------|-----------------|-----------|-------------------|---------------------------|
-| CE1 | `tests/objectives/o2_ce1_symlink.rs` | `a1b2c3d` (before the fix) | `d4e5f6a` | `theme_kernel::dest_decision` | proved for the kernel under A2: `Theme.lean:88` |
-| CE2 | `tests/objectives/o2_ce2_sigterm.rs` | `a1b2c3d` | `d4e5f6a` | adapter (`collet-tty`) | none; wiring only |
+| CE | Control | Test on the binary | Seen to fail at | Passes at | Decision lives in | Evidence for the decision |
+|----|---------|--------------------|-----------------|-----------|-------------------|---------------------------|
+| CE1 | regression | `tests/objectives/o2_ce1_symlink.rs` | `a1b2c3d` (before the fix) | `d4e5f6a` | `theme_kernel::dest_decision` | proved for the kernel under A2: `Theme.lean:88` |
+| CE2 | regression | `tests/objectives/o2_ce2_sigterm.rs` | `a1b2c3d` | `d4e5f6a` | adapter (`collet-tty`) | none; wiring only |
 
 Rules:
 
 - **"Seen to fail at" is a commit where someone ran the test and it failed.** A test written
   after the fix and never seen red is not evidence; stash the fix, run it, record the commit.
+- **New behaviour has no failure behind it.** Its control is `planted`: a deliberately faulty implementation
+  that the reviewer chooses, kept as a patch, on which the test is seen to fail. "Seen to fail at" names the patch
+  and who chose it. The two kinds are never added up: a `regression` shows that a real fault is gone, a
+  `planted` one only that the test can fail.
+- The counterexamples of a reviewer get rows too, and stay as tests.
 - The test runs the shipped binary (or the public entry point of a library), not the kernel
   function.
 - "Decision lives in" is honest about adapters: if the decision is not in a kernel, say so.
@@ -61,6 +66,23 @@ O2/CE2  no kernel decision; replayed by o2_ce2_sigterm
 
 A pull request that fixes an escaped fault adds its `Escaped:` line
 ([step 6](step-6-loop-back.md#sort-every-escaped-fault)).
+
+### 3. The wired program compared with the reference decision
+
+A proof or a model covers the decision, and a test covers the counterexample somebody found. An adapter
+that drops one edge on the way to a correct decision passes both. So, for each decision behind a public
+verdict (an answer that a user or a program acts on):
+
+- **Generate cases and compare.** Write each case as the actual inputs the program reads (files, arguments),
+  run the wired program, and compare its observable result with the reference decision on the same
+  case: the kernel function, or a small executable form of the design's definition. The case does not pass
+  through the program's own reader on its way to the reference, or a fault there shows on both sides.
+  Record the generator and the number of cases.
+- **Plant one wiring fault** chosen by someone other than the author (an edge dropped, two arguments
+  swapped, an error read as empty), and see the comparison catch it. Record the patch and the failing run.
+
+A tool for building other things also shows here, and not before, that it can be built with itself, and that
+an adopter's project goes through it in a rehearsal on a disposable copy.
 
 ### What these must not contain
 
@@ -100,18 +122,22 @@ The `rust-architecture` skill carries the detail. The invariants:
 | | |
 |---|---|
 | Writes | An implementing agent. The planning agent that designed it does not implement it. |
-| Checks | The project's gates (`cargo tauten check`, the Lean gate, tests). A reviewing session checks the ledger: was each test seen to fail; does each evidence line name its object. |
+| Checks | The project's gates (`cargo tauten check`, the Lean gate, tests). A reviewing session checks the ledger: was each test seen to fail; does each evidence line name its object. It chooses the planted faults: the faulty implementation for new behaviour, and the wiring fault. |
 | The owner signs | Nothing in the normal case. The owner is asked before: widening a ratchet or an effect budget; adding an axiom; weakening a theorem statement; removing or skipping an owed test; any wording change that strengthens a public claim. The question is an issue labelled for the owner, with a proposal ([questions to the owner](flow.md#questions-to-the-owner)); other work continues. |
 
 ## Exit condition (observable)
 
-1. Every "Tests owed" row of the RFC is in the ledger with both commits filled.
-2. `cargo tauten check` and the project's proof gate pass in CI on the merge commit.
-3. The charter's objective status is updated as a fact: `holding` when every reproduced
+1. Every "Tests owed" row of the RFC is in the ledger with both commits filled, or, for `planted`, with the
+   patch and who chose it.
+2. For each decision behind a public verdict, the wired program agreed with the reference decision on the
+   generated cases, and a wiring fault chosen by someone other than the author was seen caught. For a tool
+   that builds other things: it was built with itself, and the adopter's rehearsal ran.
+3. `cargo tauten check` and the project's proof gate pass in CI on the merge commit.
+4. The charter's objective status is updated as a fact: `holding` when every reproduced
    counterexample has a passing test and the check, re-run on the new design, finds none; else
    `failing (#issues)`.
-4. The probes and the skeleton's paths pass in the same CI run.
-5. The README and release notes make no claim stronger than the ledger's last column.
+5. The probes and the skeleton's paths pass in the same CI run.
+6. The README and release notes make no claim stronger than the ledger's last column.
 
 ## What good looks like
 
@@ -183,4 +209,5 @@ as a test; the ledger shows both.
 ## When this step is skipped
 
 Never. Every change is built under the project's gate. What varies is how much of the ledger
-applies: a refactor has no rows; a bug fix has one (the failing case as a test, seen to fail).
+applies: a refactor has no rows; a bug fix has one (the failing case as a test, seen to fail). The comparison with the reference decision is run again when
+a decision behind a public verdict, or the code that feeds it, changes.

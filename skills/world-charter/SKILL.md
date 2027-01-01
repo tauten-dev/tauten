@@ -21,7 +21,7 @@ Step 2 of [the flow](../project-flow/references/flow.md). The full specification
    [inventory-template.md](references/inventory-template.md) by
    [its rules](references/inventory-rules.md). It records facts with marks and chooses nothing.
    File an issue for each place where prose and code disagree. Write a
-   [probe](../project-flow/references/step-4-candidate.md#2-probes) for each need from a platform (B2)
+   [probe](../project-flow/references/step-4-candidate.md#1-probes) for each need from a platform (B2)
    that a short command can test. Commit it.
    With no code there is no inventory, unless there are design documents worth surveying.
 2. **Sample it.** As the charter's writer, follow the citations of ten rows and report
@@ -31,9 +31,10 @@ Step 2 of [the flow](../project-flow/references/flow.md). The full specification
    missing, then ask the owner D1: is this the world? **Stop** drafting until it is answered.
    Meanwhile correct the inventory, file issues, and fill the seam ledger if there are siblings.
 4. **Objectives.** For each menu entry: is the ingredient there, is there a named failure, which
-   task of the brief does it protect? Rank by stake and take the first three at most. Beside each, write
-   its [cheapest cheat](../project-flow/references/flow.md#the-cheapest-cheat) and the words of the
-   statement that reject it. If none do, reword the statement.
+   task of the brief does it protect? Rank by stake and take the first three at most. Beside each, go
+   through the [list of cheats](../project-flow/references/flow.md#the-cheapest-cheat) and write what
+   rejects each: words of the statement, or another objective by id. If nothing does, reword the
+   statement. Write one concrete outcome the objective accepts and one near miss it must refuse.
 5. **Decisions.** Sort every choice by
    [the sorting rule](references/charter-rules.md#3-decisions) into asked, default, deferred or
    issue. Give each asked row a proposal with its reason, and the strongest evidence against it.
@@ -41,8 +42,9 @@ Step 2 of [the flow](../project-flow/references/flow.md). The full specification
    do the brief's tasks only describe what today's commands already do? Does any stated principle
    exist only to excuse a missing mode? For a first charter, use the
    [second-opinion](../second-opinion/SKILL.md) skill.
-7. **Sign-off. Stop.** The `Checked` line reads `candidate`, with what was checked. One message: the contested rows first, three lines each; then the other
-   asked rows; then "Defaults and deferred rows are in 3b and 3c; strike any." Copy the owner's
+7. **Sign-off. Stop.** The `Checked` line reads `candidate`, with what was checked. One message: each
+   objective's accepted outcome and near miss, for the owner to judge, since nothing else can refute a
+   misunderstanding; then the contested rows, three lines each; then the other asked rows; then "Defaults and deferred rows are in 3b and 3c; strike any." Copy the owner's
    words into the acceptance record. Ask again only for rows that are still open.
 8. Name the brief, the inventory and the charter in the project's `AGENTS.md`.
 

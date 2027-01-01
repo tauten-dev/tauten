@@ -27,7 +27,7 @@ answers ([questions to the owner](flow.md#questions-to-the-owner)).
 
 | The writer is given | The writer is not given |
 |---|---|
-| The charter's header, section 1 (the world) and the objective's Statement and Parameter, with the owner's answers | Section 2b (why the objective is here), and the objective's `Cheapest cheat` line |
+| The charter's header, section 1 (the world) without the "Probe" and "Seen to fail" columns of its tables, and the objective's Statement and Parameter, with the owner's answers | Those columns; section 2b (why the objective is here); the objective's `Cheapest cheat` and `Accepts / refuses` lines |
 | The inventory sections A, B, C1, D, E, F (entities, actors, verbs, pairings, refusing states, converging verbs), without the "Tried?" column of D and the "Issue" column of E; and, as the packet's row C2, the order of reads and writes of each verb that writes (inventory C4) | Inventory sections C3, G, I, J (disagreements, failures, strong statements, earlier verdicts) |
 | Section B2 of the inventory (needs from the platform), without its "Probe" column; a need that a probe refuted is sent as `not established` | The result of that probe |
 | Once a design exists: its definitions, at a named commit | The design's reasons, and its authors' discussion |
@@ -42,10 +42,19 @@ of the known open failures has told us about the check. The coordinator notes, p
 failure, whether facts kept in the packet imply it; a find of an implied failure is weak evidence.
 The row C2 has this cost: "membership: not re-read" can give a failure away.
 
-**Model first or probes first.** The packet says which. In a model-first check it is sent without the
-binaries, and the coordinator hands them over when the first run of the model is saved. In a
-probes-first check the tool is explored, then a model describes what was found. Both are allowed;
-only the first is evidence about models.
+**Model first or probes first.** This is about the product's binary, and the packet says which. Probes of the
+*platform* come before any model and give it its words: the packet carries each need as it is worded after
+its probe, and not the result.
+
+- **Model first** is defined by what the writer of the check had seen: neither the binaries nor any result of
+  a probe of the product. The first meaningful model is committed (its asserts, bounds and results), and only
+  then does the coordinator hand the binaries over. A model with no assert about the objective does not count:
+  a trivial file saved early would make the order true and worthless.
+- **Probes first**: the tool is explored, then a model describes what was found.
+- **Each counterexample is credited** to that first commit or to a later one. Only what the first commit
+  found is evidence about models; an assert added after the binary was seen may only retell it.
+
+Both orders are allowed.
 
 Honest limit: an agent with access to the repository can read what was held back. The rule
 keeps the answers out of the prompt and out of the charter section the writer works from; it
@@ -53,8 +62,8 @@ does not make the writer blind. Where it matters, the writer runs in a work tree
 only the packet and the binary.
 
 **The model is of the design.** Once a design exists, the model is built on its definitions and is run
-again whenever one of them changes ([the rule](step-4-candidate.md#1-the-model-is-of-the-design)). Before
-that, every mechanism in the model is the writer's guess: the report lists each as an unlisted premise,
+again whenever one of them changes ([the rule](step-4-candidate.md#2-the-model-is-of-the-design)). Before
+that, every mechanism in the model is the writer's guess: the report lists each as an `unlisted premise`,
 and a pass that rests on one says nothing about the design that comes later.
 
 ## Choosing the tool
@@ -85,8 +94,11 @@ bad outcomes happens":
 |---|---|---|
 | The wrong process signalled | invariant with the other actors' moves written out | explore the moves of other actors between the read and the write; replay each counterexample on the binary |
 | A user's file changed | the same | the same |
-| The terminal left unusable | `no shape` in the table of [objectives.md](objectives.md), section 4. It is a claim of progress: from every state in which the terminal is changed, a signal leads to exit with the restore done | a test on a pseudo-terminal, per view and per signal. A kill that cannot be caught is a named assumption |
+| The terminal left unusable | `no shape` in the table of [objectives.md](objectives.md), section 4. It is a claim of progress: from every state in which the terminal is changed, a signal leads to exit with the restore done | a named executable alternative: a test on a pseudo-terminal, per view and per signal. A kill that cannot be caught is a named assumption |
 | A secret stored | recognizer agreement | sampling: generated spellings on the binary, and no claim beyond the generator; beside it a rule in the code, that the store accepts only values that passed the one function that removes secrets |
+
+**`no shape` does not send an outcome back at once.** The packet may name an executable alternative (a test
+on a pseudo-terminal, a geometry check on the real output). It goes to the owner only when there is none.
 
 The statement fits only the first two. The objective is three: one on interleaving, one on
 termination, one on recognition.
@@ -119,15 +131,18 @@ premises and on what the check cannot say.
 - For every counterexample: a replay status from the fixed list `reproduced`, `not reproduced:
   <why>`, `not yet run`, and an issue number when reproduced.
 - Every change made to the model after its first run.
-- `Order: model first | probes first`, and for a model-first check the time of the first run and the
-  time the binaries were received.
-- For every assert without a counterexample: all it rests on. Start from the referee's core; add what a
-  core does not show (multiplicities, what never changes, the scope). Each clause cites a row of the
-  charter or a definition of the design. Any other is an `unlisted premise`, and the pass is reported
-  as resting on it.
-- For every assert, and for every family of a test: its [cheapest cheat](flow.md#the-cheapest-cheat), and
-  the run that rejects it. For a model, put the cheat in place of the mechanism; the assert must then have
-  a counterexample.
+- `Order: model first | probes first`, and for a model-first check the commit of the first model and the
+  time the binaries were received. Per counterexample, the commit that first found it.
+- For every assert without a counterexample: all it rests on, each restriction classed as a definition of
+  the design, a signed assumption about the environment, or a search bound
+  ([the test](step-4-candidate.md#2-the-model-is-of-the-design)). One that no citation justifies is an
+  `unlisted premise`, and the pass is reported as resting on it.
+- For a model: the witness runs, that each boundary case and each move of an actor is reachable in the scope used;
+  and for each set of laws the run that searched for a second mechanism or input with the same result.
+- For every assert, and for every family of a test: the outcome of each
+  [cheat on the list](flow.md#the-cheapest-cheat), its witness, and an input on which the intended mechanism
+  passes and the cheat fails. For a model, put the cheat in place of the mechanism: the assert, or the one it
+  cites by id and is tested with, must then have a counterexample.
 - What the check cannot say, one row each, sent to a probe, the skeleton or the replay, or marked
   `unchecked`.
 - For a test: per family under "nothing found", what the result was compared with.
@@ -169,7 +184,7 @@ that was tried.
 | | |
 |---|---|
 | Writes | An implementing agent, from the packet. |
-| Checks | A second session reads the model or test against the charter and the code: does each actor in the charter have a move in the model; does any fact forbid the attacker's move; is any assert implied by a guard alone; is any premise missing from the list; does the check reject the charter's `Cheapest cheat`, and one more of the reviewer's own. Then it fills "Compared with the held-back failures". For a first check on a project, a model of another maker. For a test, the reviewer replaces each consumer with a stand-in that does nothing useful (`cat`, `true`) and runs the check; a family that still passes is reported as not checked. |
+| Checks | A second session reads the model or test against the charter and the code: does each actor in the charter have a move in the model; does any fact forbid the attacker's move; is any assert implied by a guard alone; is any premise missing from the list; does each citation justify its restriction; does the check, with those it cites by id, reject the charter's cheats and at least one more of the reviewer's own. Then it fills "Compared with the held-back failures" and has the failure of section 2b replayed against the check as a case of its own. For a first check on a project, a model of another maker. For a test, the reviewer chooses for each consumer a stand-in that does nothing useful (`cat`, `true`) and the check is run with it; a family that still passes is reported as not checked. [Who runs the challenges](step-4-candidate.md#6-attack): the reviewer with a sandbox, otherwise an implementing agent. |
 | Replays | The writer or another implementing agent, on temporary files and throwaway processes. |
 | The owner signs | Nothing, when the result is counterexamples that are bugs. The owner is asked when: the model was changed after a failing run; a counterexample is real and the choice is between fixing the tool and narrowing the charter; the referee's allow file would change. Each of these is a step 6 proposal. |
 
@@ -180,10 +195,11 @@ that was tried.
 3. The reviewer's comparison section is filled.
 4. The charter's objective status is updated, as a fact, with a link to the report: `measured`
    (run and refereed), `replayed` (every counterexample has a final replay status), then
-   `holding` (none reproduced, and the check found the held-back failures or the reviewer
-   accepts why not) or `failing (#issues)`.
+   `holding` (none reproduced, the failure that motivated the objective was replayed and is caught, and each
+   held-back failure was found or its miss is explained) or `failing (#issues)`. An unexplained miss
+   keeps the objective below `holding`.
 5. The report's header lines are filled.
-6. Every pass has its premises and its cheapest cheat; every item the check cannot say has a
+6. Every pass has its premises, its witness runs and the outcome of each cheat; every item the check cannot say has a
    destination or reads `unchecked`.
 
 ## What good looks like
