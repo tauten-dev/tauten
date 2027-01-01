@@ -40,18 +40,21 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
 
 ## Proofs first
 
-- New decision logic goes into `crates/tauten-check-kernel` first, is
-  extracted with Charon/Aeneas and proved in `proofs/Tauten/`, and only then
-  is wired into the shell.
-- Every audited claim lists mutants in `proofs/mutants.py`; the expected
-  broken set must equal the claims that actually break. A claim with no
-  mutant is never "proved".
+- New decision logic goes into a kernel crate first
+  (`crates/tauten-analyzer-kernel` or `crates/tauten-pool-kernel`), is
+  extracted with Charon/Aeneas into `proofs/Extracted/` and proved in
+  `proofs/V2Proofs/`, and only then is wired into the shell.
+- Every extracted kernel function has a claim in `proofs/Audit.lean` that
+  lists its theorems, and every theorem is also in `auditedTheorems` there.
+  Both lists are kept by hand, so add to both. Calibration generates changes
+  to each function inside Lean and fails if a listed theorem survives all of
+  them; passing shows that the theorem depends on the function, not that it
+  says enough ([#301](https://github.com/tauten-dev/tauten/issues/301)). A theorem outside the lists is never "proved".
 - Release proofs use no axioms beyond `propext`, `Classical.choice` and
   `Quot.sound`; no `sorry`, `native_decide`, `bv_decide` or `ofReduceBool`.
-- Commit, then run the full gate (`cargo tauten proofs`): it checks a
-  snapshot of `HEAD`, refuses uncommitted changes, records the commit in
-  `proofs/claims.json`, and leaves the checkout free to edit while it runs.
-  (`--live` gates the working tree, where any edit is reported as drift.)
+- Commit, then run the full gate (`cargo tauten proofs`, which runs
+  `proofs/gate.sh`). It reads the checkout as it is, including uncommitted
+  changes, so do not edit while it runs. It writes no record of the result.
 - Assumptions about the outside world (filesystem, hashes, tools) are named
   conditions on the claims that use them, never Lean axioms; such claims are
   "proved under assumptions", never "proved".
@@ -61,11 +64,11 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
 - Push gated work to `main` regularly.
 - Agents cut releases without asking (owner, 2026-12-04): when a milestone or
   change set is done, prepare the release on `main` and tag it once the local
-  gates pass on that exact commit: `docker compose run --rm gate` and the
-  committed proofs record (`cargo tauten proofs --check-record`). Do not wait
+  gates pass on that exact commit: `docker compose run --rm gate` and
+  `docker compose run --rm proofs`. Do not wait
   for GitHub CI (owner, 2026-12-05). The release run still runs its own gate
-  and proofs before it publishes to crates.io, and `scripts/publish` can be
-  re-run if publishing stops partway. Adopters can install from the tag
+  and proofs before it publishes the GitHub release and the container images;
+  it does not publish to crates.io. Adopters can install from the tag
   straight away (`cargo install --locked --git … --tag vX cargo-tauten`).
   The first publish of a new crate still needs a token from the owner.
 - Never print tokens or put personal details in public issues or external

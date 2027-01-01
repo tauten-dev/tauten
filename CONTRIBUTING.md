@@ -24,18 +24,21 @@ Read [AGENTS.md](AGENTS.md) first. In short:
 
 - `docker compose run --rm gate` is the CI gate; run it before pushing
   `main`.
-- If you change `crates/tauten-check-kernel` or `proofs/`, run the proofs
-  gate on a quiet tree: `cargo tauten proofs` (the tree must not change
-  while it runs).
+- If you change `crates/tauten-analyzer-kernel`, `crates/tauten-pool-kernel`,
+  `lean/tauten-machine` or `proofs/`, run the proofs gate on a quiet tree:
+  `docker compose run --rm proofs`, or `cargo tauten proofs` with the Lean
+  toolchain installed (the tree must not change while it runs).
 - Decision logic is proved in Lean before it is wired into the checker, and
-  every claim lists mutants that break it.
+  every kernel function has a claim in `proofs/Audit.lean`.
 
 ## Commits
 
 - Name the issue: `Refs #N` while work is under way, `Closes #N` on the
   commit that finishes it.
 - If users can notice the change, add a line to [CHANGELOG.md](CHANGELOG.md)
-  and regenerate `docs/RULES.md` (`cargo tauten explain --markdown`) when a
-  rule changes.
+  and, when a rule changes, edit `rules.toml` and `docs/RULES.md` together.
+  Both are written by hand; the gate checks only that each rule in
+  `rules.toml` also appears in `docs/RULES.md` and in the code
+  ([#302](https://github.com/tauten-dev/tauten/issues/302)).
 - If the work belongs to an RFC, update its `implementation` field and its
   registry row.
