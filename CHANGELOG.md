@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+A `#[refined]` value is built and changed only through its predicate (#333, #336).
+**Code that compiled can stop compiling**; the table has every case known.
+
+- `#[derive(Default)]` and `#[derive(Deserialize)]` gave values that were never checked.
+  Versions 0.0.2 and 0.0.3 had refused this, and 2.0 lost it.
+- An inner type with a `Cell` could change after the check.
+- `.len()` and `.is_empty()` in a predicate always mean the standard ones. A method of the
+  same name that the project adds to a standard type was used before.
+
+| No longer compiles | Why | Write instead |
+|---|---|---|
+| `self.0` in the module of the type | a derive above the attribute can write it too, as `&mut self.0` | `self.get()` |
+| `P(x)` as an expression or a function, `Self(x)` | it builds a value without the check | `P::try_new(x)`, `P::lit::<X>()` |
+| `P(x)` as a pattern | there is no field `0` | `p.get()` |
+| a `pub` or `pub(crate)` field | the macro made it private without a word | no visibility, and `get` |
+| attributes on the field | they were dropped without a word | leave them out |
+| const generics, `struct P<const N: usize>(u8)` | they were dropped without a word | leave them out |
+| a refined type as, or in, the inner type of another | what the macro could write to allow it, a project could write for a type with a `Cell` | refine the plain type: `Vec<u8>` and not `Vec<Percent>`, or a struct of your own with a checking constructor |
+| a struct or enum of the project in the inner type | it can have a `Cell` inside, or a `Clone` that gives another value | a struct of your own with a checking constructor |
+| `LinkedList`, `Ordering`, `SystemTime` and other standard types that `Frozen` does not list | the list names what was looked at | a listed type, or ask for the type |
+| `Cell`, `RefCell`, atomics, locks | the value changes after the check | the plain type, and the lock around the refined type |
+| `derive(Default)`, `derive(Deserialize)` | they build a value without the check | `impl Default` with `lit`; `#[refined(.., serde)]` |
+| `derive(Deserialize)` with `#[serde(try_from = "u8")]`, which did check | the macro cannot tell it from the one that does not | `#[refined(.., serde)]`, which reads and writes the same form |
+| `derive(Serialize)`, and other derives that read the field | they write `self.0` | `#[refined(.., serde)]`, or the `impl` by hand with `get` |
+| other derives and attribute macros below the attribute, `#[clippy::..]` and `#[automatically_derived]` included | the list names what is harmless | the `impl` by hand; a lint level for Clippy |
+| a marker of tauten imported under another name | the macro knows it by name | `#[tauten::persisted]` |
+| tauten under another name in `Cargo.toml` | the expansion refers to `::tauten` ([#379](https://github.com/tauten-dev/tauten/issues/379)) | `extern crate other_name as tauten;` in the crate root |
+| `refined` through another crate, without a dependency on tauten | the same | the dependency |
+
+Most crates meet only the first row. The adopter with the most refined types had 20 such
+places in 7 files, and no other error.
+
+- Persisted shapes, emitted Lean and `Debug` output are the same as before. The shape
+  needs a checker of this version: an older one reports the new field name (`TAU-P001`).
+
 A stamp is accepted only by the cell that issued it, and only until its next change
 (#273, #335):
 

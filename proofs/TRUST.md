@@ -126,6 +126,38 @@ tries one change only: the body replaced by a panic. It shows that the theorems 
 on the function, not how much they say about it
 ([#301](https://github.com/tauten-dev/tauten/issues/301)).
 
+### What `#[refined]` does not stop
+
+The macro and rustc, not a proof, keep a refined value within its predicate
+([#333](https://github.com/tauten-dev/tauten/issues/333),
+[#336](https://github.com/tauten-dev/tauten/issues/336)).
+`crates/tauten/tests/refined_closed.rs` has one small program per route: those that are
+refused, and, with names that start with `gap_`, known ones that compile:
+
+- `unsafe` code, such as a `transmute` to a `#[repr(transparent)]` type. `TAU-E001`
+  reports the call in a component whose budget has no `unsafe`, not what it does.
+- The same through a derive *above* `#[refined]`, as `bytemuck` and `zerocopy` offer
+  (below it, the derive is refused). The macro cannot see what stands above it. Derives
+  that build the value as `P(x)` or change `self.0` fail to compile there. If the derive
+  only writes an `unsafe impl`, no rule reports it.
+- Code in the module of the type, or in a module inside it, that names the field,
+  `P { __set_only_by_try_new: 0 }`. So does a derive or `serde(remote)` that is given this
+  name. No rule reports it.
+- An attribute macro above `#[refined]` that changes or removes it. The macro cannot see
+  this, and what is left may be a plain struct.
+
+- A crate that calls itself `tauten` (`extern crate self as tauten;`) and has a module
+  `refine` of its own, which then stands in for the checks
+  ([#379](https://github.com/tauten-dev/tauten/issues/379)).
+
+A hand-written `impl Default`, `From` or `Deserialize` is not refused and need not be: it
+has to get its value from `try_new` or `lit`, or be one of these. That a rule should report
+them is [#368](https://github.com/tauten-dev/tauten/issues/368).
+
+What the predicate itself says is not checked either. Its arithmetic is that of the Rust
+type: `value * 2 <= 10` on a `u8` wraps in a release build, and the Lean predicate does
+not ([#369](https://github.com/tauten-dev/tauten/issues/369)).
+
 ### What is outside the run
 
 `check` passes without having looked at:

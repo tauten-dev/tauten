@@ -625,6 +625,32 @@ fn an_unresolved_workspace_reference_is_an_error() {
     unresolved("facts of a different compilation");
 }
 
+/// `#[refined]` turns its tuple struct into one with a named field. A lock recorded
+/// before that must still match, so the shape is that of the tuple struct.
+#[test]
+fn a_refined_type_has_the_persisted_shape_of_a_tuple_struct() {
+    let fx = pure_app(
+        "refined-shape",
+        "",
+        "#[tauten::persisted]\npub struct Plain(u8);\n\
+         #[tauten::refined(value >= 1)]\n#[tauten::persisted]\npub struct Bounded(u8);\n",
+        "pub fn g() {}\n",
+    );
+    let (ok, _, stderr) = fx.run(&["persisted", "--record"]);
+    assert!(ok, "{stderr}");
+    let lock = fs::read_to_string(fx.dir.join("tauten-persisted.lock")).expect("lock");
+    let lock: Value = serde_json::from_str(&lock).expect("lock is JSON");
+    let fields = |name: &str| {
+        let path = format!("store::{name}");
+        lock["shapes"][&path]["covered_adts"][&path]["variants"][0]["fields"].clone()
+    };
+    assert_eq!(
+        fields("Plain"),
+        serde_json::json!([{ "name": "0", "ty": "u8" }])
+    );
+    assert_eq!(fields("Bounded"), fields("Plain"));
+}
+
 #[test]
 fn facts_of_another_format_are_refused() {
     let fx = pure_app(

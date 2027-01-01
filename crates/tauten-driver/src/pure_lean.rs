@@ -25,6 +25,7 @@ use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{DefId, LOCAL_CRATE, LocalDefId};
 use rustc_middle::ty::{self, Ty, TyCtxt, TyKind};
 
+use crate::extract::field_name;
 use crate::structure_extract::is_from_macro;
 
 /// Emit an idiomatic Lean 4 module for `LOCAL_CRATE` into `out_dir/<CrateName>.lean`.
@@ -526,7 +527,7 @@ fn emit_adt<'tcx>(
                 .instantiate_identity()
                 .skip_normalization();
             let lty = lean_ty(tcx, fty, adt_names)?;
-            let raw_name = f.name.to_string();
+            let raw_name = field_name(f.name.as_str()).to_owned();
             let fname = if raw_name.chars().all(|c| c.is_ascii_digit()) {
                 format!("f{idx}")
             } else {
@@ -819,7 +820,7 @@ fn emit_expr<'tcx>(
                 emitted_fn_dids,
                 depth + 1,
             )?;
-            let raw = ident.as_str();
+            let raw = field_name(ident.as_str());
             let f = if raw.chars().all(|c| c.is_ascii_digit()) {
                 format!("f{raw}")
             } else {
@@ -1058,6 +1059,26 @@ fn emit_expr<'tcx>(
                     };
                     return Some(format!("({head} {})", a.join(" ")));
                 }
+                // `.len()` of a refinement predicate (`#333`).
+                if let hir::def::Res::Def(DefKind::AssocFn, fn_did) = res
+                    && let [of] = args
+                    && let Some(field) = match tcx.def_path_str(fn_did).as_str() {
+                        "tauten::refine::Length::len" => Some("length"),
+                        "tauten::refine::Length::is_empty" => Some("isEmpty"),
+                        _ => None,
+                    }
+                {
+                    let of = emit_expr(
+                        tcx,
+                        typeck,
+                        of,
+                        adt_names,
+                        fn_names,
+                        emitted_fn_dids,
+                        depth + 1,
+                    )?;
+                    return Some(format!("({of}.{field})"));
+                }
                 // Local pure helper calls (`#245`).
                 if let hir::def::Res::Def(DefKind::Fn | DefKind::AssocFn, fn_did) = res
                     && emitted_fn_dids.contains(&fn_did)
@@ -1103,10 +1124,13 @@ fn emit_expr<'tcx>(
                     emitted_fn_dids,
                     depth + 1,
                 )?;
-                assigns.push(format!(
-                    "{} := {val}",
-                    sanitize_lean_ident(f.ident.as_str())
-                ));
+                let raw = field_name(f.ident.as_str());
+                let name = if raw.chars().all(|c| c.is_ascii_digit()) {
+                    format!("f{raw}")
+                } else {
+                    sanitize_lean_ident(raw)
+                };
+                assigns.push(format!("{name} := {val}"));
             }
             Some(format!("({{ {} }} : {sname})", assigns.join(", ")))
         }

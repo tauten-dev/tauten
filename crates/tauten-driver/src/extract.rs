@@ -75,7 +75,7 @@ pub fn extract_crate<'tcx>(
                             .instantiate_identity()
                             .skip_normalization();
                         FieldFacts {
-                            name: f.name.to_string(),
+                            name: field_name(f.name.as_str()).to_owned(),
                             ty: type_ref(tcx, raw_ty),
                         }
                     })
@@ -700,6 +700,17 @@ fn collect_attrs_on<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId, out: &mut BTreeSet<S
         {
             out.insert(joined);
         }
+    }
+}
+
+/// The name under which facts and emitted Lean show a field. `#[tauten::refined]` emits
+/// its tuple struct with one named field (`#333`); it stays `0`, so a persisted shape
+/// does not change with the macro.
+pub(crate) fn field_name(name: &str) -> &str {
+    if name == "__set_only_by_try_new" {
+        "0"
+    } else {
+        name
     }
 }
 

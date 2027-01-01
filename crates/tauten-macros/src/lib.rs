@@ -3,7 +3,8 @@
 //!   Rejects arbitrary closures, side-effecting calls, and non-decidable code
 //!   at compile time; emits `const fn try_new`, `const fn lit<const V>` (for
 //!   integer scalars), `get`, `Display`, optional Serde (deserializing strictly
-//!   via `try_new`), and `PREDICATE_LEAN`.
+//!   via `try_new`), and `PREDICATE_LEAN`. Refuses what could build or change a
+//!   value without the predicate (`#333`, `#336`).
 //! - `#[requires(expr)]` / `#[ensures(expr)]`: static-only contracts decoupled
 //!   from `Result<T, E>` (no `ContractViolation` pollution, no IIFE closure
 //!   wrapper — compatible with `async fn`, `const fn`, and `impl Trait`).
@@ -22,27 +23,7 @@ use syn::{
     parse_macro_input,
 };
 
-/// Sovel decidable refinement type attribute (`#215`, Sovel `A82`).
-///
-/// Apply to a single-field tuple struct:
-/// ```ignore
-/// #[tauten::refined(value >= 1 && value <= 100)]
-/// pub struct Percent(u8);
-///
-/// #[tauten::refined(value.len() >= 1 && value.len() <= 64)]
-/// pub struct ShortName(String);
-/// ```
-///
-/// Allowed predicate DSL (checked at macro expansion time):
-/// - Identifier `value` (or `v`)
-/// - Method calls `.len()` and `.is_empty()` on `value`
-/// - Integer, boolean, or char literals
-/// - Unary `!`, `-`
-/// - Binary `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `+`, `-`, `*`, `%`
-/// - Parenthesized subexpressions
-///
-/// Arbitrary closures, function calls, blocks, loops, and field mutations are
-/// rejected at compile time.
+/// The arguments of [`macro@refined`].
 struct RefinedArgs {
     pred: Expr,
     with_serde: bool,
@@ -70,6 +51,50 @@ impl syn::parse::Parse for RefinedArgs {
     }
 }
 
+/// Sovel decidable refinement type attribute (`#215`, Sovel `A82`).
+///
+/// Apply to a single-field tuple struct:
+/// ```ignore
+/// #[tauten::refined(value >= 1 && value <= 100)]
+/// pub struct Percent(u8);
+///
+/// #[tauten::refined(value.len() >= 1 && value.len() <= 64)]
+/// pub struct ShortName(String);
+/// ```
+///
+/// Allowed predicate DSL (checked at macro expansion time):
+/// - Identifier `value` (or `v`)
+/// - Method calls `.len()` and `.is_empty()` on `value`, which always mean those of
+///   `tauten::refine::Length` and never a method of the project
+/// - Integer, boolean, or char literals
+/// - Unary `!`, `-`
+/// - Binary `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `+`, `-`, `*`, `%`
+/// - Parenthesized subexpressions
+///
+/// Arbitrary closures, function calls, blocks, loops, and field mutations are
+/// rejected at compile time.
+///
+/// # What keeps a value checked
+///
+/// - The inner type must be `tauten::refine::Frozen`: no interior mutability and no
+///   `Clone` of the project's own, at any depth (`#336`). So it is made of standard
+///   types only, and cannot be or hold another refined type.
+/// - Below the attribute, only derives that copy, compare, hash or print, the lint levels,
+///   `doc`, `must_use`, `repr`, `deprecated`, `non_exhaustive`, `cfg`, `rustfmt::skip` and
+///   three markers of tauten are accepted, also if `cfg_attr` adds them (`#333`).
+/// - Derives and attribute macros *above* it run first, and the macro cannot see
+///   them. They saw a tuple struct `P(u8)`, but the type is emitted with one named
+///   field, so the usual code they write, `P(x)` and `&mut self.0`, does not compile.
+///   For the same reason `Self(x)` does not compile in the module of the type.
+///
+/// Not refused: `unsafe` code, also if a derive above the attribute writes it
+/// (`bytemuck`, `zerocopy`), code that names the field on purpose, and a crate that calls
+/// itself `tauten` (`#379`).
+///
+/// # The name `tauten`
+///
+/// The expansion refers to `::tauten`, so the crate needs the dependency under this name.
+/// If it has another one, write `extern crate other_name as tauten;` in the crate root.
 #[proc_macro_attribute]
 pub fn refined(attr: TokenStream, item: TokenStream) -> TokenStream {
     let args = parse_macro_input!(attr as RefinedArgs);
@@ -172,6 +197,21 @@ fn validate_sovel_predicate(expr: &Expr) -> syn::Result<String> {
     }
 }
 
+/// Turns `x.len()` and `x.is_empty()` of a validated predicate into calls of
+/// `tauten::refine::Length`. As a method call, `len` could be one that the project added to
+/// the type, and give another answer later.
+struct StandardLength;
+
+impl VisitMut for StandardLength {
+    fn visit_expr_mut(&mut self, expr: &mut Expr) {
+        visit_mut::visit_expr_mut(self, expr);
+        if let Expr::MethodCall(call) = expr {
+            let (receiver, method) = (&call.receiver, &call.method);
+            *expr = syn::parse_quote! { ::tauten::refine::Length::#method(#receiver) };
+        }
+    }
+}
+
 fn is_const_int_scalar(ty: &Type) -> bool {
     let s = ty.to_token_stream().to_string().replace(' ', "");
     matches!(
@@ -195,12 +235,130 @@ fn is_copy_scalar(ty: &Type) -> bool {
     is_const_int_scalar(ty) || matches!(s.as_str(), "bool" | "char")
 }
 
+/// Derives that only copy, compare, hash or print a value. Apart from `Copy`, every
+/// refined type has them already.
+const VALUE_DERIVES: [(&str, &str); 8] = [
+    ("clone", "Clone"),
+    ("marker", "Copy"),
+    ("fmt", "Debug"),
+    ("cmp", "PartialEq"),
+    ("cmp", "Eq"),
+    ("cmp", "PartialOrd"),
+    ("cmp", "Ord"),
+    ("hash", "Hash"),
+];
+
+/// The derive of [`VALUE_DERIVES`] that `path` names, alone or through its module in
+/// `std` or `core`.
+fn value_derive(path: &syn::Path) -> Option<&'static str> {
+    let segments = segments(path);
+    VALUE_DERIVES.iter().find_map(|(module, name)| {
+        let names_it = match segments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+            [n] => n == *name,
+            ["std" | "core", m, n] => m == *module && n == *name,
+            _ => false,
+        };
+        names_it.then_some(*name)
+    })
+}
+
+fn segments(path: &syn::Path) -> Vec<String> {
+    path.segments.iter().map(|s| s.ident.to_string()).collect()
+}
+
+/// Built-in attributes that neither add code nor change the struct.
+const INERT_ATTRS: [&str; 11] = [
+    "doc",
+    "must_use",
+    "repr",
+    "deprecated",
+    "non_exhaustive",
+    "cfg",
+    "allow",
+    "warn",
+    "deny",
+    "forbid",
+    "expect",
+];
+
+/// Markers of this crate that make sense on a struct.
+const MARKER_ATTRS: [&str; 3] = ["persisted", "must_finish", "non_suspendable"];
+
+/// The attributes below `#[refined]` as they are emitted again, or an error for one
+/// that could build or change a value without the predicate (`#333`). Derives and
+/// markers are emitted under their full path, so that another macro imported under
+/// one of these names does not run. rustc has resolved every `cfg_attr` by now.
+fn checked_attrs(attrs: &[syn::Attribute], is_copy: bool) -> syn::Result<Vec<TokenStream2>> {
+    let mut out = Vec::new();
+    for attr in attrs {
+        for meta in checked_meta(&attr.meta, is_copy)? {
+            out.push(quote! { #[#meta] });
+        }
+    }
+    Ok(out)
+}
+
+fn checked_meta(meta: &syn::Meta, is_copy: bool) -> syn::Result<Vec<TokenStream2>> {
+    type List<T> = syn::punctuated::Punctuated<T, syn::Token![,]>;
+    let path = meta.path();
+    if INERT_ATTRS.iter().any(|a| path.is_ident(a)) {
+        return Ok(vec![meta.to_token_stream()]);
+    }
+    if path.is_ident("derive") {
+        let mut out = Vec::new();
+        for derive in meta
+            .require_list()?
+            .parse_args_with(List::<syn::Path>::parse_terminated)?
+        {
+            let Some(name) = value_derive(&derive) else {
+                return Err(syn::Error::new(
+                    derive.span(),
+                    "this derive could build or change a #[refined] value without checking the \
+                     predicate (allowed: Copy; Clone, Debug, PartialEq, Eq, PartialOrd, Ord and \
+                     Hash are always there). Implement the trait by hand through `try_new` or \
+                     `lit`; for Serde use `#[refined(.., serde)]`",
+                ));
+            };
+            if name == "Copy" && !is_copy {
+                out.push(quote! { derive(::core::marker::Copy) });
+            }
+        }
+        return Ok(out);
+    }
+    let segments = segments(path);
+    // It speaks to rustfmt, which reads the source. Not emitted again: `rustfmt` could be
+    // a module of the project.
+    if segments == ["rustfmt", "skip"] {
+        return Ok(Vec::new());
+    }
+    let marker = match segments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        [name] | ["tauten", name] => MARKER_ATTRS.iter().find(|m| **m == name),
+        _ => None,
+    };
+    if let (Some(name), syn::Meta::Path(_)) = (marker, meta) {
+        let name = syn::Ident::new(name, path.span());
+        return Ok(vec![quote! { ::tauten::#name }]);
+    }
+    Err(syn::Error::new(
+        path.span(),
+        "this attribute is not allowed below #[refined]: it could build or change a value \
+         without checking the predicate (allowed: doc, must_use, repr, deprecated, \
+         non_exhaustive, cfg, the lint levels, rustfmt::skip, tauten's persisted, must_finish and \
+         non_suspendable, and derives that only copy, compare, hash or print)",
+    ))
+}
+
+/// The one field of a refined type. `tauten-driver` reports it as `0`, the name it had
+/// as a tuple struct, so that persisted shapes stay the same.
+const REFINED_FIELD: &str = "__set_only_by_try_new";
+
 fn expand_refined(
-    pred_expr: Expr,
+    mut pred_expr: Expr,
     with_serde: bool,
     input: ItemStruct,
 ) -> syn::Result<TokenStream2> {
     let lean_pred = validate_sovel_predicate(&pred_expr)?;
+    StandardLength.visit_expr_mut(&mut pred_expr);
 
     let Fields::Unnamed(ref fields) = input.fields else {
         return Err(syn::Error::new(
@@ -215,15 +373,38 @@ fn expand_refined(
         ));
     }
 
-    let inner_ty = &fields.unnamed[0].ty;
+    if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
+        return Err(syn::Error::new(
+            input.generics.span(),
+            "#[refined] does not support generic types",
+        ));
+    }
+
+    let field = &fields.unnamed[0];
+    if !matches!(field.vis, syn::Visibility::Inherited) {
+        return Err(syn::Error::new(
+            field.vis.span(),
+            "the field of a #[refined] type must be private: whoever can name it can set a \
+             value that the predicate refuses",
+        ));
+    }
+    if let Some(attr) = field.attrs.iter().find(|a| !a.path().is_ident("doc")) {
+        return Err(syn::Error::new(
+            attr.span(),
+            "the field of a #[refined] type takes no attributes",
+        ));
+    }
+
+    let inner_ty = &field.ty;
     let vis = &input.vis;
     let ident = &input.ident;
-    let attrs = &input.attrs;
     let is_int = is_const_int_scalar(inner_ty);
     let is_copy = is_copy_scalar(inner_ty);
+    let attrs = checked_attrs(&input.attrs, is_copy)?;
+    let value = syn::Ident::new(REFINED_FIELD, proc_macro2::Span::call_site());
 
     let copy_derive = if is_copy {
-        quote! { Copy, }
+        quote! { ::core::marker::Copy, }
     } else {
         quote! {}
     };
@@ -257,7 +438,7 @@ fn expand_refined(
                     const {
                         assert!(Self::check(V), concat!("literal violates #[refined] predicate for ", stringify!(#ident)));
                     }
-                    Self(V)
+                    Self { #value: V }
                 }
             }
         } else {
@@ -269,7 +450,7 @@ fn expand_refined(
             #[inline]
             pub const fn try_new(value: #inner_ty) -> ::core::option::Option<Self> {
                 if Self::check(value) {
-                    ::core::option::Option::Some(Self(value))
+                    ::core::option::Option::Some(Self { #value: value })
                 } else {
                     ::core::option::Option::None
                 }
@@ -277,12 +458,12 @@ fn expand_refined(
 
             #[inline]
             pub const fn get(self) -> #inner_ty {
-                self.0
+                self.#value
             }
 
             #[inline]
             pub const fn into_inner(self) -> #inner_ty {
-                self.0
+                self.#value
             }
         }
     } else {
@@ -290,7 +471,7 @@ fn expand_refined(
             #[inline]
             pub fn try_new(value: #inner_ty) -> ::core::option::Option<Self> {
                 if Self::check(&value) {
-                    ::core::option::Option::Some(Self(value))
+                    ::core::option::Option::Some(Self { #value: value })
                 } else {
                     ::core::option::Option::None
                 }
@@ -298,12 +479,12 @@ fn expand_refined(
 
             #[inline]
             pub fn get(&self) -> &#inner_ty {
-                &self.0
+                &self.#value
             }
 
             #[inline]
             pub fn into_inner(self) -> #inner_ty {
-                self.0
+                self.#value
             }
         }
     };
@@ -313,7 +494,7 @@ fn expand_refined(
             quote! {
                 impl ::core::fmt::Display for #ident {
                     fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                        ::core::fmt::Display::fmt(&self.0, f)
+                        ::core::fmt::Display::fmt(&self.#value, f)
                     }
                 }
             }
@@ -325,7 +506,7 @@ fn expand_refined(
         quote! {
             impl ::serde::Serialize for #ident {
                 fn serialize<S: ::serde::Serializer>(&self, serializer: S) -> ::core::result::Result<S::Ok, S::Error> {
-                    ::serde::Serialize::serialize(&self.0, serializer)
+                    ::serde::Serialize::serialize(&self.#value, serializer)
                 }
             }
 
@@ -348,8 +529,23 @@ fn expand_refined(
     Ok(quote! {
         #(#attrs)*
         #[cfg_attr(not(doc), doc(alias = "tauten::refined"))]
-        #[derive(Debug, Clone, #copy_derive PartialEq, Eq, PartialOrd, Ord, Hash)]
-        #vis struct #ident(#inner_ty);
+        #[derive(
+            ::core::clone::Clone, #copy_derive
+            ::core::cmp::PartialEq, ::core::cmp::Eq,
+            ::core::cmp::PartialOrd, ::core::cmp::Ord,
+            ::core::hash::Hash
+        )]
+        #vis struct #ident {
+            #value: #inner_ty,
+        }
+
+        const _: () = ::tauten::refine::assert_frozen::<#inner_ty>();
+
+        impl ::core::fmt::Debug for #ident {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                f.debug_tuple(::core::stringify!(#ident)).field(&self.#value).finish()
+            }
+        }
 
         impl #ident {
             /// Clean Lean 4 subtype predicate corresponding to this refinement.
@@ -640,4 +836,118 @@ pub fn persisted(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn pure(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_marker("pure", false, attr, item)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn below(attrs: TokenStream2) -> syn::Result<String> {
+        let item: ItemStruct = syn::parse_quote! { #attrs struct P(u8); };
+        let out = checked_attrs(&item.attrs, true)?;
+        Ok(quote! { #(#out)* }.to_string())
+    }
+
+    /// Everything that a refined type offers. Another function could hand out the value
+    /// mutably or build one.
+    #[test]
+    fn a_refined_type_has_these_functions_only() {
+        let functions = |input: ItemStruct, pred: Expr| {
+            let out = expand_refined(pred, true, input).unwrap();
+            let file: syn::File = syn::parse2(out).unwrap();
+            let mut found = Vec::new();
+            for item in file.items {
+                let syn::Item::Impl(item) = item else {
+                    continue;
+                };
+                let of = item
+                    .trait_
+                    .map(|(_, path, _)| path.segments.last().unwrap().ident.to_string() + "::");
+                for part in item.items {
+                    if let syn::ImplItem::Fn(f) = part {
+                        let sig = f.sig.to_token_stream().to_string().replace(' ', "");
+                        found.push(of.clone().unwrap_or_default() + &sig);
+                    }
+                }
+            }
+            found
+        };
+        let traits = [
+            "Debug::fnfmt(&self,f:&mut::core::fmt::Formatter<'_>)->::core::fmt::Result",
+            "Display::fnfmt(&self,f:&mut::core::fmt::Formatter<'_>)->::core::fmt::Result",
+            "Serialize::fnserialize<S:::serde::Serializer>(&self,serializer:S)->::core::result::Result<S::Ok,S::Error>",
+            "Deserialize::fndeserialize<D:::serde::Deserializer<'de>>(deserializer:D)->::core::result::Result<Self,D::Error>",
+        ];
+        let all = |own: &[&str], from: &str| {
+            let mut all = vec![traits[0].to_owned()];
+            all.extend(own.iter().map(|f| (*f).to_owned()));
+            all.extend(traits[1..].iter().map(|f| (*f).to_owned()));
+            all.push(format!(
+                "TryFrom::fntry_from(value:{from})->::core::result::Result<Self,Self::Error>"
+            ));
+            all
+        };
+        let int = functions(
+            syn::parse_quote! { struct P(u8); },
+            syn::parse_quote! { value >= 1 },
+        );
+        let of_int = [
+            "constfncheck(value:u8)->bool",
+            "constfnlit<constV:u8>()->Self",
+            "constfntry_new(value:u8)->::core::option::Option<Self>",
+            "constfnget(self)->u8",
+            "constfninto_inner(self)->u8",
+        ];
+        assert_eq!(int, all(&of_int, "u8"));
+        let string = functions(
+            syn::parse_quote! { struct P(String); },
+            syn::parse_quote! { value.len() >= 1 },
+        );
+        let of_string = [
+            "fncheck(value:&String)->bool",
+            "fntry_new(value:String)->::core::option::Option<Self>",
+            "fnget(&self)->&String",
+            "fninto_inner(self)->String",
+        ];
+        assert_eq!(string, all(&of_string, "String"));
+    }
+
+    /// An attribute that is accepted must not get lost.
+    #[test]
+    fn accepted_attributes_are_emitted_again() {
+        let attrs = quote! {
+            #[doc = "x"] #[must_use] #[repr(transparent)] #[deprecated] #[non_exhaustive]
+            #[cfg(all())] #[allow(dead_code)] #[warn(dead_code)] #[deny(dead_code)]
+            #[forbid(dead_code)] #[expect(dead_code)]
+        };
+        assert_eq!(below(attrs.clone()).unwrap(), attrs.to_string());
+    }
+
+    #[test]
+    fn accepted_markers_are_emitted_under_their_full_path() {
+        let full = quote! {
+            #[::tauten::persisted] #[::tauten::must_finish] #[::tauten::non_suspendable]
+        };
+        let short = quote! { #[persisted] #[must_finish] #[tauten::non_suspendable] };
+        assert_eq!(below(short).unwrap(), full.to_string());
+        assert_eq!(below(full.clone()).unwrap(), full.to_string());
+    }
+
+    #[test]
+    fn other_attributes_are_refused() {
+        for attrs in [
+            quote! { #[derive_where] },
+            quote! { #[serde(transparent)] },
+            quote! { #[forge::persisted] },
+            quote! { #[persisted(x)] },
+            quote! { #[startup] },
+            quote! { #[rustfmt::other] },
+            quote! { #[forge::skip] },
+            quote! { #[derive(forge::fmt::Debug)] },
+            quote! { #[derive(std::clone::Debug)] },
+            quote! { #[derive(std::default::Default)] },
+        ] {
+            assert!(below(attrs.clone()).is_err(), "{attrs}");
+        }
+    }
 }
