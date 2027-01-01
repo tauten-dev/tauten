@@ -27,6 +27,7 @@ disallowed axioms. Run `cargo tauten proofs extract` early and avoid these pitfa
 | Negated constant ranges like `(-LIMIT..=LIMIT).contains(&x)` | Charon rejects negated range bounds | Two explicit comparisons (`x >= -LIMIT && x <= LIMIT`) |
 | Closures, iterator combinators, `Option::copied`, `i64::pow`, `as` casts, indexing `s[i]` | Unsupported or emits axioms / panics | Explicit `while` loops with `slice.get(i)`, `checked_*`, `match` |
 | Derived `Debug` / test-only `PartialEq` | Pollutes extracted Lean | Exclude in `[package.metadata.charon] exclude = [...]` |
+| `Cell`, `RefCell`, atomics, anything over `UnsafeCell` | Aeneas translates a write through `&self` as no write; a proof can then hold of the translation and fail of the code ([Aeneas #1525](https://github.com/AeneasVerif/aeneas/issues/1525)) | Pass the state in and return the new state |
 
 ## 3. In-Lean Mutation Calibration (`Tauten.Calibrate`)
 

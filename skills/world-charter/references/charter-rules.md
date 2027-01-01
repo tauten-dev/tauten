@@ -132,6 +132,13 @@ If more than seven are asked, remove the objective with the lowest stake and sor
 - **A proposal must catch its own objective's named failure.** If the evidence shows the
   proposed value would not count that failure as a failure, the writer proposes a different
   value or "none".
+- **An option must be one a tool could deliver.** For each option the writer asks: with the actors
+  and assumptions of section 1, could any tool do this? If an actor has a move that defeats it
+  whatever the tool does, or two situations look the same to the tool and the option needs them
+  treated differently, the option is written `(cannot be met: <the move or the pair, in one line>)`
+  and is not proposed. It stays in the row, so that the owner sees what was ruled out and why. Where
+  the writer has not examined an option, the Against cell says so. The argument is prose in the
+  charter's own words; no model is cited for it at step 2.
 - A row whose Against cell holds evidence is **contested**: its id is written `D4 (contested)`,
   and contested rows come first in the table.
 
@@ -273,3 +280,4 @@ The writer may not propose (a), because (a) does not catch #953, the failure tha
 | All seven menu entries walked | each charter: chosen plus "not chosen, and why" with questions and overlap lists | section 4, one line each; no Minimality |
 | Tiers invented per charter | nine extra tier names across the three | the flow's words for evidence only |
 | "In force" before any check exists | headers: "The choices marked 'proposed' below are in force" | objective status |
+| An option nobody can build is offered | Kerf D2 (c), "any, with no gap", beside RFC 4:148 | options are examined; `cannot be met` |

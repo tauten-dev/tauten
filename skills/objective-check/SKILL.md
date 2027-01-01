@@ -9,8 +9,8 @@ description: >-
 # Objective check
 
 Step 3 of [the flow](../project-flow/references/flow.md). The full specification is
-[step 3](../project-flow/references/step-3-objective-checks.md). No check has yet been taken through
-it end to end, so it is provisional: report what does not work.
+[step 3](../project-flow/references/step-3-objective-checks.md). One check has been run under
+it (Collet O1, 1 January 2027): report what does not work.
 
 The deliverable is counterexamples, or a plain statement that none was found within a stated bound.
 A passing run is not a deliverable.

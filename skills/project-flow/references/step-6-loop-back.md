@@ -72,6 +72,8 @@ Against:    (a) delays any Faithfulness check by one RFC; the corrupt-index fail
   dropped objective, a removed actor, an added assumption), the proposal lists every known
   failure and counterexample that would stop counting, by id. This is the rule that stops a
   charter from being fitted to the code quietly.
+- An amendment that changes a decision or an assumption lists every report whose `Rests on` line
+  names it; each such objective returns to `parameter signed` until its check has been run again.
 - A proposal with its reason, and the evidence against it, as at sign-off. Work that does not
   depend on the answer continues ([questions to the owner](flow.md#questions-to-the-owner)).
 

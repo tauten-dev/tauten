@@ -21,7 +21,7 @@ for evidence.
 | 5 Build under tauten | code, tests, proofs | [step 5](references/step-5-build.md) and the [rust-architecture](../rust-architecture/SKILL.md) skill |
 | 6 Loop back | an amendment | below |
 
-Steps 3 to 6 are provisional until one objective check has been written, measured and replayed.
+One check has been run under step 3 (Collet O1, 1 January 2027). Steps 4 to 6 have not been run.
 
 ## Find the step
 
@@ -47,7 +47,7 @@ Steps 3 to 6 are provisional until one objective check has been written, measure
 ## Step 4: an RFC for a verb
 
 Use the project's own RFC process. Add the sections of
-[rfc-sections-template.md](references/rfc-sections-template.md), at most 60 lines together, by the
+[rfc-sections-template.md](references/rfc-sections-template.md), at most 70 lines together, by the
 rules of [step 4](references/step-4-rfcs.md). Attach the run before and after for every objective
 whose check names something the RFC touches. **Stop:** the owner accepts the RFC, and answers a
 Removal section by itself. Nothing is built or scheduled before that.
