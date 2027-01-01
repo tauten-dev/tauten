@@ -50,9 +50,9 @@ There was no 1.x line: the tags go from 0.12.0 to 2.0.0 `[run: git tag]`.
 | 1 | Running mutants was 99% of one full proofs run of 3 h 47 min | #183 `[doc]` |
 | 2 | The replacement runs in 9.2 s. It is a different test: each claim is now tried against one change, "replace the body by a panic", and the run stops there | `CHANGELOG.md`, 0.12.0; #301 `[doc]` |
 | 3 | From the first commit of the 2.0 checker to the cutover: 63 minutes. No pull request was opened between 27 December and 1 January | `git show -s --format=%ci c358682 049f6f9`; `gh pr list --state all` `[run]` |
-| 4 | The rewrite lost five fixes and two regression tests. Test functions went from 740 to 32. No list of what to carry over was found | #273, #333, #334, #335, #336; #337, #338 `[doc]`; `git grep -c '#\[test\]' v0.12.0` and `v2.0.0` `[run]` |
+| 4 | The rewrite lost five fixes and two regression tests. Test functions went from 740 to 32. No list of what to carry over was found | #273, #333, #334, #335, #336; #337, #338 `[doc]`; `git grep -c '#\[test\]' v0.12.0 -- '*.rs'` and the same for `v2.0.0` `[run]` |
 | 5 | A statement stood in six places that the theorem does not say | #300 `[doc]` |
-| 6 | "Green, and nothing was checked" happened seven times. One was fixed in November and came back in the rewrite | #51, #53, #143, #126, #228, #299, #334 `[doc]` |
+| 6 | "Green, and nothing was checked" happened five times. One was fixed in November and came back in the rewrite. A release was also published while its proof job was cancelled (#53) | #51, #143, #228, #299, #334 `[doc]` |
 | 7 | Matching things by their printed name failed in both lines | #184, #298, #96 and #273, #339 `[doc]` |
 | 8 | Twelve issues came from the adopters' first day on 2.0. Later faults were found by adopters and by a second session, not by tauten's gate | #226 to #237; #248, #256 `[doc]` |
 | 9 | Nine adopters use five versions; one is still on 0.6.0 | products, section 2 `[doc]` |
@@ -96,25 +96,38 @@ of the flow). A part is replaced only when a check or a measurement says so.
 
 **Recommendation:** (c).
 
-**What would change it.** To (b), for one part: the bake-off shows a tool that starts from the Rust
-passing the six controls (section 6) at a lower cost than the present route; or an objective check
-shows that the pairings cannot be made by identity inside the present reader. To (a): the three
-objective checks on 2.x find no counterexample; then the objectives add nothing and there is
-nothing to build beyond Bedrock.
+**What would change it.** Each of these is something one can see.
+
+- *To (b), the whole:* the checks of O1 and O2 run on 2.x and give counterexamples, and the RFCs
+  that answer them replace both the reader of the compiler's output and the proof gate. Then little
+  of the core is left to keep, and a rewrite is the honest name. The owner has said that "a rewrite is
+  a totally acceptable outcome".
+- *To (b), for one part:* the bake-off (#378) records a tool that starts from the Rust passing the
+  six controls (section 6) at a lower cost than the present route.
+- *To (a):* once Bedrock has shipped and #376 is closed, the objective checks run and report no
+  counterexample. Then the objectives add nothing and there is nothing to build beyond Bedrock. Before
+  that it cannot happen: #376 is open and is a counterexample to O3.
 
 ## 5. One major or two (B2)
 
 The owner decided on 1 January 2027 that the next release is a major version made of Bedrock work
 (#310, decision 4; #349).
 
-- (a) Hold it until the foundation is ready and ship both as one major.
-- (b) Ship Bedrock as the next major when its conditions hold. The foundation follows, part by
-  part.
+So "one major or two" is no longer open. What is open: does the foundation ship inside that major or
+as the one after it, and what is each called? The next major after 2.x is 3.0 by its number. The same
+decision puts a second major later, in which the defaults flip together after the rehearsal.
 
-**Recommendation:** (b). Adopters are on 2.11.1, where the inventory lists 20 things a green
-result does not cover (T4). Weeks of waiting keep them there.
+- (a) Inside: hold the next major until the foundation is ready. 3.0 is Bedrock and the foundation.
+- (b) After: ship 3.0 when the conditions of #349 hold. They are named issues, not the whole of the
+  Bedrock milestone. The foundation is 4.0, part by part, and the flip of the defaults can share it.
 
-*Strongest point against:* adopters move twice. On 28 December six projects moved twice in one day
+**Recommendation:** (b). Of nine adopters three are on 2.11.1 and the rest on older versions
+(products, section 2); for 2.11.1 the inventory lists 20 things a green result does not cover (T4).
+Weeks of waiting keep them there.
+
+*Strongest point against:* the owner has used "3.0" for the foundation ("please don't turn 3.0 into
+another slop"), and under (b) 3.0 is only the repairs. And adopters move at least twice, three times if
+the flip does not share the foundation's major. On 28 December six projects moved twice in one day
 (their histories), and every adopter already has an open issue for the next major `[doc]`. Bedrock work on a part that is
 later replaced is spent twice; so Bedrock items on parts whose future waits for the bake-off should
 be the smallest fix that fails closed.
@@ -124,7 +137,7 @@ be the smallest fix that fails closed.
 "Where a check lives" means: in which tool a statement about the Rust is checked, and what has to
 be written beside the Rust for it. T1 asks that nothing beside the Rust is a second source.
 
-A bake-off is measuring tools that start from the Rust against the present Lean route, on one
+A bake-off (#378) is measuring tools that start from the Rust against the present Lean route, on one
 kernel, with six controls:
 
 1. a guard changed so that a forbidden operation passes;
@@ -134,7 +147,12 @@ kernel, with six controls:
 5. an assumption that is not true of the Rust;
 6. the same result with the present library alone.
 
-Its results were not in when this was written. **Every measured cell waits for them, and no route
+Two of the tools were set aside before. The owner dropped Verus on 2026-12-18, and the review in #358
+declined Verus and Creusot, each as "a second way of proving Rust with a standing cost". The owner's
+"lean doesn't need to stay" (brief, section 3) is later than the first. Measuring a tool does not adopt
+it, and the accepted rule still allows one tool on trial at a time (`objectives.md`, section 8).
+
+Results will be recorded in #378. They were not in when this was written. **Every measured cell waits for them, and no route
 is recommended.**
 
 | Route | In use today | Written by hand beside the Rust | Turns red when the Rust changes alone | Cost of a run | The six controls |
@@ -156,11 +174,12 @@ one can see.
 | # | Stop or shrink when | Why this one |
 |---|---|---|
 | S1 | A gate is over its signed cost twice running, and the only way found back under it weakens what a check can detect | section 3, rows 1 and 2 |
-| S2 | A construct or check that tauten took in is used in production by fewer than two products a month after its release | in 0.11.0 no adopter depended on the library (2.0 RFC, line 43); in 2.x `Pool`, `StateCell`, `Machine` and `publish_atomic` are used in production by none (inventory T3) `[doc]` |
+| S2 | A construct or check that tauten took in is used in production by fewer than two products a month after its release | in 0.11.0 no adopter depended on the library (2.0 RFC, line 43); in 2.x `Pool`, `StateCell`, `Machine` and `publish_atomic` are used in production by none of the four adopters read, of nine (inventory T3) `[doc]` |
 | S3 | A release candidate fails its carry-over list, or an adopter's migration finds a wrong green that tauten's own gate passed, on two candidates running | section 3, rows 4 and 8 |
 | S4 | A tool that exists already covers an objective at lower cost: then that part shrinks to carrying the tool | brief, section 4: borrow before building |
 
-**The cost in S1.** The form is proposed; the number is not. The only measured figures are of 2.x,
+**The cost in S1.** Whether a bounded cost is an objective is asked in the charter, D7. The form is
+proposed; the number is not. The only measured figures are of 2.x,
 whose calibration tries one change per claim (#301). *Recommendation:* the owner signs two numbers,
 one for the gate of every change and one for the run of a release, after one measured run of the
 stronger calibration on the owner's Buildbot. Until then no number is in force, and any run slower
@@ -169,7 +188,7 @@ first weeks without a limit; a number set early invites meeting it by testing le
 
 **When to look again.** *Recommendation:* when Bedrock has shipped and the checks for the charter's
 three objectives have run on tauten itself. That is the first moment with counterexamples, or
-without. *Against:* it is an event and not a date; the owner said "weeks".
+without. *Against:* it is an event and not a date; the owner said "I'm willing to invest in tauten say for weeks".
 
 ## 8. Four guards, as conditions of the work (B4)
 
@@ -203,11 +222,15 @@ Agents do not open pull requests in Strop or Gripsack; findings go to their trac
 
 - A release waits for a green run of the owner's own Buildbot on the exact commit, not for GitHub's
   (#310, decision 2; #343).
-- Go is preferred to Python for helper tools. It is a preference, and Python is not refused
-  ([decisions](../OWNER-DECISIONS.md), open item 7).
-- The flow stays at six steps (the review of 1 January 2027, #358).
 - Custom languages are dropped ([decisions](../OWNER-DECISIONS.md), 2026-12-28).
 - New features wait for #298 to #302 (#310, decision 1).
+
+Open, and not asked again here:
+
+- Go for helper tools: "a preference and not a decision" ([decisions](../OWNER-DECISIONS.md), open
+  item 7).
+- Six steps in the flow, not nine: declined by the review in #358, which lists it "so that the owner can
+  overrule". The owner has not answered that row.
 
 ## 11. What the brief does not decide
 

@@ -1,27 +1,29 @@
-# Decision brief: tauten, the next foundation
+# Decision brief: tauten
 
-Status: **draft, unsigned.** Sections 1, 2, 3 and 6 quote the owner; section 5 is empty. Reasons: [options](decision-brief/options.md), an agent's analysis, not signed.
+Status: **draft, unsigned.** Quotations: in session, 2027-01-01. Reasons: [options](decision-brief/options.md).
 
-## 1. The problem
+## 1. Problem
 
-- "if we have two sources of truth things fall apart" (in session, 2027-01-01)
-- "another agent can take over the project and drift them apart, the only reason tauten worked for us is because you see it on runs, CI, ...etc. it is on your face and you can't easily work around it" (same)
-- "we had hours of running mutants, straign on the PC and slowness for all projects" (same)
+- "if we have two sources of truth things fall apart"
+- "another agent can take over the project and drift them apart, the only reason tauten worked for us is because you see it on runs, CI, ...etc. it is on your face and you can't easily work around it"
+- "we had hours of running mutants, straign on the PC and slowness for all projects"
 
-## 2. Tasks to be served
+## 2. Tasks
 
-| T | Task | Source |
-|---|---|---|
-| T1 | "one source of truth {the rust code}, everything else is derived or at least linked to it in some way (as a CI gate, or something)" | in session, 2027-01-01 |
-| T2 | "the umbrella unifying all of these machinaries, think of it as the agent ganlet" | same |
-| T3 | "expose user space constructs that just helps the runtime checks, like the two layers worked in tandum" | same |
-| T4 | "account for all of our existing different products and their guarantees / needs" | same |
-| T5 | "make our flow as smooth as we can reach ... the iron cast bedrock" | same |
+| T | Task |
+|---|---|
+| T1 | "one source of truth {the rust code}, everything else is derived or at least linked to it in some way (as a CI gate, or something)" |
+| T2 | "a rewrite is a totally acceptable outcome, we need to aim for tauten to be the umbrella unifying all of these machinaries, think of it as the agent ganlet" |
+| T3 | "expose user space constructs that just helps the runtime checks, like the two layers worked in tandum" |
+| T4 | "account for all of our existing different products and their guarantees / needs"; "we have a good mix here of CLI, TUIs, gui apps, ...etc. and we have lean laws / TLA .. .etc laws on the drawing, implementation correctness" |
+| T5 | "make our flow as smooth as we can reach ... the iron cast bedrock" |
 
 ## 3. Non-goals
 
-- "I really don't want us to hand write the model" (same)
-- "please don't turn 3.0 into another slop" (same)
+- "I really don't want us to hand write the model"
+- "please don't turn 3.0 into another slop"
+
+Not a constraint: "don't constrain yourself, lean doesn't need to stay, veil doesn't either, even rust (although this one is bigger, but you get the point)"
 
 ## 4. What exists already
 
@@ -29,31 +31,31 @@ tauten 2.x: 19 surfaces, 34 constructs, 22 rules; 23 pairings of a construct wit
 
 The products: 16, with 1,380 guarantees of 46 kinds. 28 jobs are written by hand in more than one repository (products, sections 3 and 5) `[doc]`. Nine adopters use five versions (section 2) `[doc]`.
 
-Against T1: the decisions are already translated from the Rust. What is written by hand beside it is each product's world, and no tool tried removes that (#357) `[doc]`.
+Against T1: on the translated route, decisions come from the Rust. In seven products 136 rows rest on Lean models written by hand (products, M02) `[doc]`. Each product's world is hand-written; the one tool tried did not remove that (#357) `[doc]`.
 
-Tools that start from the Rust (Kani, proptest and bolero, Verus, Creusot) are being measured against the present Lean route. **Awaiting the bake-off.** Nothing is said about them here.
+Tools that start from the Rust (Kani, proptest, bolero, Verus, Creusot) are being measured against the present Lean route (#378). **Awaiting the bake-off.** The owner dropped Verus on 2026-12-18; a review declined Verus and Creusot (#358) `[doc]`. The owner's words in section 3 are later.
 
 Cheapest step, as a heuristic: borrow the compiler, translators, provers, test libraries and parsers as shipped; generate what is kept by hand; build only the pairings of constructs with checks.
 
-## 5. What would cancel this
+## 5. Cancel conditions
 
-Not stated. See B3.
+Not stated.
 
-## 6. Effort before looking again
+## 6. Effort
 
-"I'm willing to invest in tauten say for weeks" (same). See B3.
+"I'm willing to invest in tauten say for weeks"
 
 ## Open questions
 
-| id | Question | Options | Recommendation (not a decision; the owner decides) | Against |
+| id | Question | Options | Recommended, not decided | Against |
 |---|---|---|---|---|
-| B1 | Which path? | (a) keep 2.x, finish Bedrock. (b) rewrite. (c) keep the core, finish Bedrock, then change part by part, against signed objectives | c | Two lines of work at once |
-| B2 | One major or two? | (a) Bedrock and foundation together. (b) Bedrock first | b | Adopters move twice |
-| B3 | What stops it, and when to look again? | cost; no use; a failed candidate; a better tool. Look after Bedrock and three checks | all | Numbers unmeasured; no date |
-| B4 | Four guards as conditions? | (a) yes. (b) advice | a | Slower merges |
-| B5 | Where do checks live? | Lean; a Rust-first tool; both | none: awaiting the bake-off | none proposed |
-| B6 | Who is it for? | (a) the owner and agents building under it. (b) also adopters and a reader of a claim | b | No task names a reader |
+| B1 | Path? | (a) finish Bedrock. (b) rewrite. (c) a, then replace parts, against signed objectives | c | Scope grows one reasonable step at a time; that is how 0.x reached 45 rules. Steps 4 to 6 never ran |
+| B2 | Foundation inside next major (decided: Bedrock, #349), or after? | (a) inside, 3.0. (b) after: Bedrock 3.0, foundation 4.0 | b | Adopters move twice |
+| B3 | Stop or look again when? | cost; no use; failed candidate; better tool. Look after Bedrock and three checks | all | No numbers, dates |
+| B4 | Four guards? | (a) conditions. (b) advice | a | Slower merges |
+| B5 | Checks live where? | Lean; Rust-first; both | none (#378) | — |
+| B6 | For whom? | (a) owner, agents. (b) also adopters, claim readers | b | No task names readers |
 
-Signed: not signed.
+Signed: no.
 
 ## Log

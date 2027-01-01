@@ -43,7 +43,7 @@ Grouped by the pattern. "Alone" is what each side gives without the other.
 | Finding | Rows |
 |---|---|
 | A check recognises a construct in five ways. Four are text: a marker alias, the printed path of a definition, a configuration entry, a naming convention. The alias written by hand works as the marker | joins, first table; J4 |
-| Constructs with no rule and no proof: `brand`, `Machine` with `WorldDriver` and `Conform`, `publish_atomic`, `FakeFs`, `SharedManualClock`, `EntryName` | joins, section 3 |
+| Constructs with no rule and no proof: `brand`, `Machine` with `WorldDriver` and `Conform`, `publish_atomic`, `FakeFs`, `SharedManualClock`, `tauten::testing`, `EntryName` | joins, section 3 |
 | Constructs with a proof and no rule: `Pool`, `StateCell`. No rule reports a hand-written compare in their place | J12, J13 |
 | Eleven joins that a document states and the code lacks | MJ1 to MJ11 |
 | The rules and the proofs speak about the same kernel crate and neither reads the other's result: no rule knows which functions are proved, or that a caller uses them | J18; #277 |
@@ -66,10 +66,10 @@ Grouped by the pattern. "Alone" is what each side gives without the other.
 | # | Rule | Why | Strongest point against |
 |---|---|---|---|
 | L1 | A check knows a construct by what the compiler says it is, never by text | matching by name failed in both earlier lines (#184, #298) | a product's own type with the same role stays unknown unless it opts in, as today |
-| L2 | Every construct states what it gives alone. Every check states which construct it relies on and what it does without it | section 3: six constructs with no check at all | more text to keep true; it must be generated (L4) or it drifts |
+| L2 | Every construct states what it gives alone. Every check states which construct it relies on and what it does without it | section 3: seven constructs with no check at all | more text to keep true; it must be generated (L4) or it drifts |
 | L3 | A construct with no check, and a check with no construct, are named as such in the result | O1 | a longer result |
 | L4 | One table of joins is generated from the code. Guides and help texts are made from it | O2; J31 | the generator is one more program to trust |
-| L5 | A construct enters only when two products delete their own copy for it, and leaves when fewer than two use it | four constructs used in production by none | a good construct may wait for its second user |
+| L5 | A construct enters only when two products delete their own copy for it, and leaves when fewer than two use it | four constructs used in production by none of the four adopters read | a good construct may wait for its second user |
 | L6 | The library and the checker are one version, or the result says they differ | J29, A13 | adopters can no longer raise one without the other |
 
 ## 6. What the pairs could unlock

@@ -1,8 +1,8 @@
 # World charter: tauten
 
-Status:    draft. Nothing is answered. Sections 2 and 3 are provisional on D1.
+Status:    draft. Nothing is answered. Sections 2 and 3 are provisional on D1, asked first, alone.
 Brief:     [decision-brief.md](decision-brief.md), **draft, unsigned**
-Inventory: [world-inventory.md](https://github.com/tauten-dev/tauten/blob/6f0488cc2a9ecf3ae6d37994d4e4fa86bbfd1a9a/docs/world-inventory.md) at `6f0488c`, a dated snapshot on branch `charter/world-inventory-2027-01-01`; "products" is `world-inventory/products.md` there
+Inventory: [world-inventory.md](https://github.com/tauten-dev/tauten/blob/6f0488cc2a9ecf3ae6d37994d4e4fa86bbfd1a9a/docs/world-inventory.md) at `6f0488c`; "products" is its `products.md`
 Code read: tauten `71ab0b7`
 Nothing in this charter was run unless marked [run].
 
@@ -11,76 +11,73 @@ Nothing in this charter was run unless marked [run].
 ### Entities
 | Entity | What it is | Inventory |
 |---|---|---|
-| Product source | a project's Rust at one commit; the one source | N1–N3 |
-| Construct | a type, macro or marker of tauten in product code | K1–K34, N5 |
-| Check | what can turn a run red: rule, test, proof, search | U5, U11–U13 |
-| Join | a construct and the check that relies on it | J1–J34 |
-| Statement | a property claimed of product code, with its strength | G1–G79; products 3 |
-| Derived thing | what a check reads besides the source: facts, translated Lean, locks, lists | N4, N12, N17; H2 |
-| World description | what users, crashes and other programs may do; hand-written | J24; products 5.2 |
+| Product source | a project's Rust at one commit | N1–N3 |
+| Construct | tauten's type, macro or marker in product code | K1–K34, N5 |
+| Check | what can turn a run red | U5, U11–U13 |
+| Join | a construct and the check relying on it | J1–J34 |
+| Statement | a claimed property and its strength | G1–G79; products 3 |
+| Derived thing | facts, translated Lean, locks, lists | N4, N12, N17; H2 |
+| World description | what users, crashes and other programs may do, hand-written | J24; products 5.2 |
 | Policy | budgets, exemptions, ratchets, bounds | N11–N13 |
-| Run, result, release | one execution on one commit, green or red; a version products pin | N2, N14, N15, N22 |
-
-More: inventory A and T1.
+| Run, result, release | one execution on one commit; a version products pin | N2, N14, N15, N22 |
 
 ### Outside actors
 | Actor | What it can change without tauten | Inventory |
 |---|---|---|
-| An agent that wants green the cheapest way | policy, markers, locks, facts, the proof script, the checks | A1–A5 |
-| A second agent that takes a project over | any second copy of a list or model | H2; brief 1 |
-| An adopter on an old version | nothing; meets a newer library or checker | A13, J29 |
-| The owner, who reads only the result | accepts and releases; reads no code, model or proof | H5; brief 1 |
+| An agent that wants green the cheapest way | policy, markers, locks, facts, the proof script; any file and its history, with the owner's credentials | A1–A5; Q1 |
+| A second agent that takes a project over | a second copy of a list or model | H2; brief 1 |
+| An adopter on an old version | nothing | A13, J29 |
+| The owner, who reads only the result | accepts and releases | H5; brief 1 |
 
-More: inventory B.
+More: inventory A, B, T1.
 
 ### Verbs
-`cargo tauten`: O extract, check, audit, advise (V1–V3, V9); B five reports that write locks and ratchets (V4–V8), proofs (V13); C init, emit-lean, proofs extract, split-lean (V10–V12, V14, V15).
-Library, macros and Lean package give no verdict (U1, U2, U13). Described, not shipped: 20 (C2).
+`cargo tauten`: O extract, check, audit, advise, the agent guide (V1–V3, V9, V11); B five reports (V4–V8), init, proofs, proofs extract, split-lean (V10, V13–V15); C emit-lean (V12).
+Described, not shipped: 20 (C2).
 
 ### Seams
-Ledger: none exists.
+Ledger: none (#377).
 
 | Sibling | tauten needs | tauten provides | Ledger row |
 |---|---|---|---|
-| Nine adopters | a fresh run by each one's own runner (H6), gate script and audit | exit status, findings, locks, types, the image | none; pins only (products 7); consumer assumes shipped (#334, #370) |
-| The owner's Buildbot | a run on the exact commit | a gate to run | none; consumer assumes shipped (#343) |
+| Nine adopters | a fresh run by their own runner, script and audit (H6) | exit status, findings, locks, types, image | consumer assumes shipped (#334, #370) |
+| The owner's Buildbot | a run on the exact commit | a gate to run | consumer assumes shipped (#343) |
 
 ### Assumptions
 M1. The compiler is right about the code it checked.
-M2. Each translator and prover is right for what it accepts (`proofs/TRUST.md`).
+M2. Translators and provers are right for what they accept (`proofs/TRUST.md`).
 M3. The Buildbot runs the commit it names; a product's agent cannot change it.
-M4. History below the base of a comparison is not rewritten.
 
 ## 2. Objectives
 
 ### O1. Safety: an honest result
-Statement:  No run reports green for a product, or a strength for a statement, that the run did not establish; whatever it set aside (an exemption, a part not checked, a bound) is in the result.
+Statement:  No run reports green for a product, or a strength for a statement, that the run did not establish; whatever it set aside or did not check is in the result.
 Protects:   T2, T5.
 Parameter:  D2, D3.
 Status:     proposed
-Evidence today: proved for the kernel functions of U12, under assumptions; example tests for refusals of `check`; none that a green `proofs` checked a claim (T4).
-Check to write: invariant with the agent's moves written out, on the binary.
+Evidence today: proved for the kernel functions of U12, under assumptions; example tests for `check`; none for `proofs` (T4).
+Check to write: invariant with the agent's moves, on the binary.
 
 ### O2. Faithfulness: one source
-Statement:  Whatever a result rests on besides the product's Rust (a translation, a list, a table, a world description) is made again from the Rust and compared in the same run, or is tied to it by a check that fails when the two part.
+Statement:  Whatever a result rests on besides the product's Rust (a translation, list, table or world description) is made again from the Rust and compared in the same run, or is tied to it by a check that fails when the two part; what rests on anything not tied is never counted as proved or checked.
 Protects:   T1, T3.
 Parameter:  D4; default Q2.
 Status:     proposed
-Evidence today: example tests for stale facts and a changed translation; none for hand-kept lists (H2) or a world description (J24).
-Check to write: two-world property over two versions of the source, on the binary.
+Evidence today: example tests for stale facts and a changed translation; none for lists (H2) or worlds (J24).
+Check to write: two-world property, on the binary.
 
 ### O3. Safety: a loosening is counted
 Statement:  Between a base and a commit, every change that lets more pass (a raised budget, a new exemption, a lock recorded again, a removed marker, a deleted or changed check) is counted by kind in the result, and a release lists them.
 Protects:   T2, T5.
 Parameter:  D5, D6.
 Status:     proposed
-Evidence today: proved for `ratchet_check`, for counts it is given; none that a policy, lock or check is compared with an earlier one (A1–A3).
-Check to write: one-way measure; each move of the first actor, on the binary.
+Evidence today: proved for `ratchet_check`, on given counts; none for policies, locks or checks (A1–A3).
+Check to write: one-way measure, on the binary.
 
 ### 2b. Why each objective is here          (not given to the writer of its check)
-O1: `cargo tauten proofs` passes with zero claims `[doc]`, #334, open; fixed once (#51), then lost. More: T4.
-O2: a claimed function that no closed theorem depends on passes `[doc]`, #372, open. More: H2, MJ.
-O3: `--record` overwrites a lock and compares nothing `[read]`, A3, not filed. Earlier: #252, closed.
+O1: `cargo tauten proofs` passes with zero claims `[doc]`, #334, open.
+O2: a claimed function that no closed theorem depends on passes `[doc]`, #372, open.
+O3: `--record` overwrites a lock and compares nothing `[read]`, #376, open.
 
 ## 3. Decisions
 
@@ -88,34 +85,36 @@ O3: `--record` overwrites a lock and compares nothing `[read]`, A3, not filed. E
 | id | Question | Options | Proposed, and why | Against the proposal | Answer |
 |----|----------|---------|----------|----------------------|--------|
 | D1 (contested) | Is section 1 the world? | (a) yes. (b) name what is missing or wrong. | a | Three products have models and no Rust; 106 rows rest on TLA+ or Alloy (products 1, 4). | |
-| D2 (contested) | O1: for which statements must green answer? | (a) tauten's rules, and the claims a product lists. (b) a, and tauten's words for evidence in a product's documents. (c) every guarantee a product states (cannot be met: a tool cannot tell a promise from a description). | a: makes #334 a failure | Under (a), "proved in Lean" in six documents is no failure (#300). | |
-| D3 (contested) | O1: when is something "in the result"? | (a) a file in the repository says it. (b) the run prints, by kind, what it set aside and did not check. (c) b, and a record tied to the commit. | b: the owner reads runs | Three products forbid receipt stores, three require them (products 9). | |
-| D4 (contested) | O2: what must be derived or tied? | (a) what tauten generates. (b) a, and every list or table a verdict reads. (c) b, and each world description behind a claim: tied, or printed as "not tied". | c: makes #372 a failure | No way was found to derive a world from the Rust (#357). 106 rows would print "not tied". | |
-| D5 (contested) | O3: counted against which base? | (a) the commit before. (b) where the branch left main. (c) b, and since the last release. (d) only with the owner's word (cannot be met by a tool: an agent can write those words). | c: the owner reads releases | An unread count is one more written rule (products K45: 21 of 29 rest on text alone). | |
-| D6 (contested) | O3: what counts? | (a) policy. (b) a, and a product's checks: a deleted test, a removed claim, a lowered bound. (c) b, and tauten's own checks. (d) only statements made weaker (cannot be met: weaker and stronger look alike without a proof). | c: the first actor's reach | Two products forbid ratchet files (products 9). Matching by name failed twice (#184, #298). | |
+| D2 (contested) | O1: for what must a product's green answer, besides tauten's rules? | (a) the claims it lists. (b) each kernel function it marks or lists, matched with the source; zero checked is not green. (c) b, and an answered case per decision. (d) its documents' promises (cannot be met: they resemble descriptions). | c: fails #334 and #373; (a) passes an empty list | How a tool knows a "decision" is not settled (#373). | |
+| D3 (contested) | O1: when is something "in the result"? | (a) a repository file says it (cannot be met: the first actor writes it). (b) the run prints, by kind, what it set aside and did not check. (c) b, and a record tied to the commit. | b: the owner reads runs | Three products forbid receipt stores, three require them (products 9). | |
+| D4 (contested) | O2: what must be derived or tied? | (a) what tauten generates. (b) a, and every list a verdict reads. (c) b, and world descriptions: a statement resting on anything not tied gets strength "not tied", never proved or checked; the summary counts them. | c: #372 loses "proved", and its missing list entry fails | No way was found to derive a world (#357). Sound statements lose strength too. | |
+| D5 (contested) | O3: counted against which base? | (a) the commit before. (b) where the branch left main. (c) b, and since the last release, at the commit the Buildbot recorded. (d) only with the owner's word (cannot be met: agents hold the owner's credentials). | c: survives rewritten history (M3) | tauten is not on the Buildbot (#343). An unread count is one more written rule. | |
+| D6 (contested) | O3: what counts? | (a) policy. (b) a, and a product's checks: a deleted test, a removed claim, a lowered bound. (c) b, and tauten's own checks. (d) only statements made weaker (cannot be met: weaker resembles stronger). | c: calibration was cut in tauten itself (#301) | Two products forbid ratchet files (products 9). Matching by name failed twice (#184, #298). | |
+| D7 (contested) | Is a bounded cost of one run an objective (O4, section 4)? Only the owner can admit the kind, and a fourth: the cap of three is proposed, not yet decided. | (a) yes, number open until one run is measured (#301). (b) yes, a first bound the owner names. (c) no. | a: mutants took 99% of 3 h 47 min (#183) | Without a number no check can be written. | |
 
 ### 3b. Stated defaults                 (in force unless the owner strikes one)
 | id | Choice | Default | Why this default |
 |---|---|---|---|
-| Q1 | O1, O3: which agent | writes the product's repository only | narrowest holding #334, A3 |
+| Q1 | O1, O3: which agent | writes the product's repository only; under D6 (c), tauten's too | narrowest holding #334, A3 |
 | Q2 | O2: "the Rust" | as the compiler sees it | T1 |
 
 ### 3c. Deferred
 | id | Question | Decided when | Until then, checks assume |
 |---|---|---|---|
-| Q3 | Which tool gives the bounded and proved strengths; does Lean stay | the bake-off's results exist and are checked | the present routes |
+| Q3 | Which tool gives the bounded and proved strengths; does Lean stay | #378 has checked results | the present routes |
 | Q4 | Does a world written in Rust replace hand-written ones | one world is replayed on its built program (#355) | "not tied" |
-| Q5 | Is a bounded cost of a run an objective; its number | the owner admits the kind to the menu; one run is measured (#301) | brief B3 |
 
 ## 4. Menu entries not chosen
-Controllability (an adopter's way to the next version; J29) and Coverage (what one major held is in the next; H1): present. Next sign-off; until then brief B4.
-Closure (P1–P13), Idempotence and determinism (C1–C7): present.
+O4, if D7 is yes: a full gate on one adopter finishes within a number the owner signs, on the owner's machine; a check cut to fit is reported (O3).
+New kinds, held by brief B4 until the next sign-off; the owner may pull either forward: an adopter's way to the next version (J29); carry-over between majors (H1).
+Controllability (R1–R15), Coverage (#274, #318), Closure (P1–P13), Idempotence and determinism (C1–C7): present.
 
 ## 5. Pointers
-Prose against code: 14 (C3), filed. Joins stated, not in the code: 11 (MJ).
-Strong statements: 12 (I). No issue yet: A3, a seam ledger.
+Prose against code: 14 (C3), filed. Joins only stated: 11 (MJ). Strong statements: 12 (I).
+[Known faults nothing signed would catch](world-charter/objectives-tested.md#6-known-faults-that-nothing-signed-would-catch): 4.
+[Owed before a signature](world-charter/objectives-tested.md#7-owed-before-a-signature): 4, none done.
 Earlier claims, not evidence: inventory J.
-Not signed: [candidates and ideas](world-charter/objectives-tested.md), [two layers](world-charter/two-layers.md), [reach](world-charter/reach.md).
+Not signed: [candidates](world-charter/objectives-tested.md), [two layers](world-charter/two-layers.md), [reach](world-charter/reach.md).
 
 ## 6. Acceptance record
 | id | Answer | The owner's words | Date | Where said |
