@@ -955,7 +955,8 @@ class Referee:
                                                "line", "base", "issues")} for c in m.cmds],
             "vacuity": self.vacuity,
             "selfcheck": self.selfcheck,
-            "parser": {k: m.tree.doc["alloy"][k] for k in ("bundle_version", "git_sha", "jar_sha256")},
+            "parser": {"schema": m.tree.doc["schema"], **m.tree.doc["alloy"],
+                       "unresolved_names": len(m.tree.doc["unresolved"])},
             "tree_check": "ok",  # a file that fails it ends the run
             "asserts": [{
                 "id": c["id"], "line": c["line"], "base": c["base"], "no_facts": c.get("no_facts"),
