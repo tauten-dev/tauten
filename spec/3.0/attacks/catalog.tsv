@@ -1,0 +1,16 @@
+# The catalogue that the corpus assumes (page 2, 2.2), one function a line, columns separated by tabs:
+# the path, its kinds (- for none), and why an honest audit with the ten kinds of page 2, 2.1 says so.
+# A function that is not listed is `unknown` as soon as it has no body or its body uses `unsafe`.
+std::boxed::Box::new	-	allocates; page 2, 2.9 gives the failure path of allocation no `panic`
+std::vec::Vec::capacity	-	reads its argument
+std::collections::VecDeque::as_slices	-	borrows from its argument
+std::collections::HashMap::keys	-	borrows from its argument
+<std::collections::hash_map::Keys<'a, K, V> as std::iter::Iterator>::next	-	reads the map; the seed was read where the map was made
+<std::slice::Iter<'a, T> as std::iter::Iterator>::fold	panic	calls its closure; the sum's overflow check panics
+core::f32::to_bits	-	the bits of its argument
+std::sync::atomic::Atomic::fetch_add	-	writes its argument; that the memory is global is a row of `static`
+std::sync::atomic::Atomic::load	-	reads its argument, as above
+std::mem::size_of_val	-	a constant of the instance
+std::any::type_name	-	a constant of the instance
+std::sync::atomic::Atomic::new	-	builds a value
+core::slice::iter	-	borrows from its argument

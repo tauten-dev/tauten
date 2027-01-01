@@ -1,0 +1,22 @@
+query   closed:UserPort:try_new
+answer  not closed: trait not allowed
+        make: <UserPort as std::default::Default>::default: struct expression (standard derive)
+        make: UserPort::try_new: struct expression
+        impl: Debug (derive or macro)
+        impl: Default (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at corpus/s-derive-default/src/main.rs:9:21: 9:28>::default() -> UserPort {
+    let mut _0: UserPort;
+    let mut _1: u16;
+
+    bb0: {
+        _1 = <u16 as std::default::Default>::default() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = UserPort(move _1);
+        return;
+    }
+}

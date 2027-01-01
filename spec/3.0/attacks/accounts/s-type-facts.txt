@@ -1,0 +1,27 @@
+query   effect:f
+answer  {}
+        eff(f) = {}
+          rests on catalogue entries: std::any::type_name, std::mem::size_of_val
+
+fn f(_1: u32) -> (usize, &str) {
+    let mut _0: (usize, &str);
+    let mut _2: usize;
+    let mut _3: &u32;
+    let _4: &u32;
+    let mut _5: &str;
+
+    bb0: {
+        _4 = &_1;
+        _3 = &(*_4);
+        _2 = std::mem::size_of_val::<u32>(move _3) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _5 = std::any::type_name::<u32>() -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _0 = (move _2, move _5);
+        return;
+    }
+}

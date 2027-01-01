@@ -1,0 +1,125 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: cycle: std::option::Option<std::sync::Arc<Node>>, normal  <- outside the finishers
+        drop: cycle: std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>, normal  <- outside the finishers
+        drop: cycle: std::sync::Arc<Node>, normal  <- outside the finishers
+        drop: cycle: std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>, unwind  <- outside the finishers
+        drop: cycle: std::option::Option<std::sync::Arc<Node>>, unwind  <- outside the finishers
+        drop: cycle: std::sync::Arc<Node>, unwind  <- outside the finishers
+        drop: cycle: std::option::Option<std::sync::Arc<Node>>, unwind  <- outside the finishers
+        drop: std::ptr::drop_glue for std::option::Option<std::sync::Arc<Node>>: std::sync::Arc<Node>, normal  <- outside the finishers
+        drop: std::sync::Arc::drop_slow: std::sync::Weak<Node, &std::alloc::Global>, unwind  <- outside the finishers
+        drop: std::sync::Arc::drop_slow: std::sync::Weak<Node, &std::alloc::Global>, normal  <- outside the finishers
+        drop: std::ptr::drop_glue for Node: Tx, normal  <- outside the finishers
+        drop: std::ptr::drop_glue for Node: std::sync::Mutex<std::option::Option<std::sync::Arc<Node>>>, unwind  <- outside the finishers
+        drop: std::ptr::drop_glue for Node: std::sync::Mutex<std::option::Option<std::sync::Arc<Node>>>, normal  <- outside the finishers
+        drop: std::ptr::drop_glue for std::sync::Mutex<std::option::Option<std::sync::Arc<Node>>>: std::cell::UnsafeCell<std::option::Option<std::sync::Arc<Node>>>, normal  <- outside the finishers
+        drop: std::ptr::drop_glue for std::cell::UnsafeCell<std::option::Option<std::sync::Arc<Node>>>: std::option::Option<std::sync::Arc<Node>>, normal  <- outside the finishers
+        drop: std::result::Result::unwrap: std::sync::PoisonError<std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>>, unwind  <- outside the finishers
+        drop: std::ptr::drop_glue for std::sync::PoisonError<std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>>: std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>, normal  <- outside the finishers
+        drop: std::sync::Arc::new_cyclic_in: std::sync::Weak<Node>, unwind  <- outside the finishers
+        drop: std::sync::Arc::new_cyclic_in: {closure@corpus/s-oblig-arc-cycle/src/main.rs:39:32: 39:35}, unwind  <- outside the finishers
+        drop: cycle::{closure#0}: Tx, unwind  <- outside the finishers
+        drop: std::ptr::drop_glue for {closure@corpus/s-oblig-arc-cycle/src/main.rs:39:32: 39:35}: Tx, normal  <- outside the finishers
+        drop: std::boxed::Box::new_in: alloc::sync::ArcInner<std::mem::MaybeUninit<Node>>, unwind  <- outside the finishers
+
+fn cycle(_1: Tx) -> () {
+    let mut _0: ();
+    let _2: std::sync::Arc<Node>;
+    let mut _3: {closure@corpus/s-oblig-arc-cycle/src/main.rs:39:32: 39:35};
+    let mut _4: std::option::Option<std::sync::Arc<Node>>;
+    let mut _5: std::sync::Arc<Node>;
+    let mut _6: &std::sync::Arc<Node>;
+    let mut _7: &mut std::option::Option<std::sync::Arc<Node>>;
+    let mut _8: &mut std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>;
+    let mut _9: std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>;
+    let mut _10: std::result::Result<std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>, std::sync::PoisonError<std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>>>;
+    let mut _11: &std::sync::Mutex<std::option::Option<std::sync::Arc<Node>>>;
+    let _12: &Node;
+    let mut _13: &std::sync::Arc<Node>;
+    let mut _14: bool;
+    scope 1 {
+    }
+
+    bb0: {
+        _14 = const false;
+        _3 = {closure@corpus/s-oblig-arc-cycle/src/main.rs:39:32: 39:35} { tx: move _1 };
+        _2 = std::sync::Arc::<Node>::new_cyclic::<{closure@corpus/s-oblig-arc-cycle/src/main.rs:39:32: 39:35}>(move _3) -> [return: bb1, unwind: bb14];
+    }
+
+    bb1: {
+        _6 = &_2;
+        _5 = <std::sync::Arc<Node> as std::clone::Clone>::clone(move _6) -> [return: bb2, unwind: bb13];
+    }
+
+    bb2: {
+        _14 = const true;
+        _4 = std::option::Option::<std::sync::Arc<Node>>::Some(move _5);
+        _13 = &_2;
+        _12 = <std::sync::Arc<Node> as std::ops::Deref>::deref(move _13) -> [return: bb3, unwind: bb12];
+    }
+
+    bb3: {
+        _11 = &((*_12).1: std::sync::Mutex<std::option::Option<std::sync::Arc<Node>>>);
+        _10 = std::sync::Mutex::<std::option::Option<std::sync::Arc<Node>>>::lock(move _11) -> [return: bb4, unwind: bb12];
+    }
+
+    bb4: {
+        _9 = std::result::Result::<std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>, std::sync::PoisonError<std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>>>>::unwrap(move _10) -> [return: bb5, unwind: bb12];
+    }
+
+    bb5: {
+        _8 = &mut _9;
+        _7 = <std::sync::MutexGuard<'_, std::option::Option<std::sync::Arc<Node>>> as std::ops::DerefMut>::deref_mut(move _8) -> [return: bb6, unwind: bb16];
+    }
+
+    bb6: {
+        drop((*_7)) -> [return: bb7, unwind: bb8];
+    }
+
+    bb7: {
+        _14 = const false;
+        (*_7) = move _4;
+        _14 = const false;
+        drop(_9) -> [return: bb9, unwind: bb13];
+    }
+
+    bb8 (cleanup): {
+        _14 = const false;
+        (*_7) = move _4;
+        goto -> bb16;
+    }
+
+    bb9: {
+        _0 = const ();
+        drop(_2) -> [return: bb10, unwind: bb14];
+    }
+
+    bb10: {
+        return;
+    }
+
+    bb11 (cleanup): {
+        drop(_9) -> [return: bb13, unwind terminate(cleanup)];
+    }
+
+    bb12 (cleanup): {
+        drop(_4) -> [return: bb13, unwind terminate(cleanup)];
+    }
+
+    bb13 (cleanup): {
+        drop(_2) -> [return: bb14, unwind terminate(cleanup)];
+    }
+
+    bb14 (cleanup): {
+        resume;
+    }
+
+    bb15 (cleanup): {
+        drop(_4) -> [return: bb11, unwind terminate(cleanup)];
+    }
+
+    bb16 (cleanup): {
+        switchInt(copy _14) -> [0: bb11, otherwise: bb15];
+    }
+}

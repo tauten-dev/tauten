@@ -1,0 +1,15 @@
+[package]
+name = "app"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+beside = { path = "../../beside" }
+kernel = { path = "../kernel" }
+leaf = "1.0.0"
+leaf-macro = "1.0.0"
+library = { version = "1.0.0", optional = true }
+
+[features]
+with-library = ["dep:library"]

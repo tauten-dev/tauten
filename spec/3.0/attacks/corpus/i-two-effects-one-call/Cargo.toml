@@ -1,0 +1,5 @@
+[package]
+name = "i-two-effects-one-call"
+version = "0.0.0"
+edition = "2024"
+publish = false

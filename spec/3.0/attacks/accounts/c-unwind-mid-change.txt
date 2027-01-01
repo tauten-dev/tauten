@@ -1,0 +1,36 @@
+query   closed:Ascending:new,insert
+answer  closed
+        make: Ascending::new: struct expression
+        flags reachable by part: {}; with the standard collections read by their fields: {rawptr}
+
+fn <impl at corpus/c-unwind-mid-change/src/main.rs:22:1: 22:15>::insert(_1: &mut Ascending, _2: Reading) -> () {
+    let mut _0: ();
+    let _3: ();
+    let mut _4: &mut std::vec::Vec<Reading>;
+    let mut _5: Reading;
+    let _6: ();
+    let mut _7: &mut [Reading];
+    let mut _8: &mut [Reading];
+    let mut _9: &mut std::vec::Vec<Reading>;
+
+    bb0: {
+        _4 = &mut ((*_1).0: std::vec::Vec<Reading>);
+        _5 = move _2;
+        _3 = std::vec::Vec::<Reading>::push(move _4, move _5) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _9 = &mut ((*_1).0: std::vec::Vec<Reading>);
+        _8 = <std::vec::Vec<Reading> as std::ops::DerefMut>::deref_mut(move _9) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _7 = &mut (*_8);
+        _6 = std::slice::<impl [Reading]>::sort_by::<for<'a, 'b> fn(&'a Reading, &'b Reading) -> std::cmp::Ordering {Reading::order}>(move _7, Reading::order) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        _0 = const ();
+        return;
+    }
+}

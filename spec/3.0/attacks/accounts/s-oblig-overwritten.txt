@@ -1,0 +1,28 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: restart: std::option::Option<Tx>, normal  <- outside the finishers
+        drop: std::ptr::drop_glue for std::option::Option<Tx>: Tx, normal  <- outside the finishers
+        drop: main: Session, normal  <- outside the finishers
+        drop: main: Session, unwind  <- outside the finishers
+        drop: std::ptr::drop_glue for Session: std::option::Option<Tx>, normal  <- outside the finishers
+
+fn restart(_1: &mut Session) -> () {
+    let mut _0: ();
+    let mut _2: std::option::Option<Tx>;
+
+    bb0: {
+        _2 = std::option::Option::<Tx>::None;
+        drop(((*_1).0: std::option::Option<Tx>)) -> [return: bb1, unwind: bb2];
+    }
+
+    bb1: {
+        ((*_1).0: std::option::Option<Tx>) = move _2;
+        _0 = const ();
+        return;
+    }
+
+    bb2 (cleanup): {
+        ((*_1).0: std::option::Option<Tx>) = move _2;
+        resume;
+    }
+}

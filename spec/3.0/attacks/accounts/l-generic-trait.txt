@@ -1,0 +1,18 @@
+query   shape:decide
+answer  kernel shape
+        by the fields of every type, with no exception for the standard collections: kernel shape
+        generic parameters that the signature's types do not show: 1
+
+fn decide(_1: u32) -> u32 {
+    let mut _0: u32;
+    let mut _2: u32;
+
+    bb0: {
+        _2 = copy _1;
+        _0 = <P as Policy>::run(move _2) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

@@ -1,0 +1,4 @@
+query   decision:admit
+answer  not a decision
+        return type: (bool, u32)
+        outcome classes: none

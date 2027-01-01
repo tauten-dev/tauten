@@ -1,0 +1,15 @@
+query   finished:Tx:commit,abandon
+answer  every value is finished
+
+fn into_name(_1: Tx) -> std::string::String {
+    let mut _0: std::string::String;
+    let _2: std::string::String;
+    scope 1 {
+    }
+
+    bb0: {
+        _2 = move (_1.0: std::string::String);
+        _0 = move _2;
+        return;
+    }
+}

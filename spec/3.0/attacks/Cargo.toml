@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = ["corpus/*", "deps/*", "stand-ins"]
+exclude = ["probe", "wrapper"]
+
+[workspace.dependencies]
+stand-ins = { path = "stand-ins" }
+loud-alloc = { path = "deps/loud-alloc" }
+telemetry = { path = "deps/telemetry" }
+
+# Hypothesis C4 of page 2: overflow is checked in every build.
+[profile.dev]
+overflow-checks = true
+debug = false
+
+[profile.release]
+overflow-checks = true
+
+# One attack is about a product whose panics abort.
+[profile.abort]
+inherits = "dev"
+panic = "abort"
+
+# One attack is about a dependency that is built without the check.
+[profile.dev.package.unchecked-dep]
+overflow-checks = false

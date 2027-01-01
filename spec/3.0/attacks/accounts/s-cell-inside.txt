@@ -1,0 +1,5 @@
+query   closed:Level:try_new
+answer  not closed: not frozen
+        make: Level::try_new: struct expression
+        impl: Refined (derive or macro)
+        flags reachable by part: {cell}; with the standard collections read by their fields: {cell}

@@ -1,0 +1,55 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: std::ptr::drop_glue for {closure@corpus/s-oblig-callback/src/main.rs:34:14: 34:21}: Tx, normal  <- outside the finishers
+        drop: std::boxed::Box::new: {closure@corpus/s-oblig-callback/src/main.rs:34:14: 34:21}, unwind, excused: no panic in its effect
+        drop: std::mem::drop: std::boxed::Box<dyn std::ops::FnOnce()>: `part` ends at the trait object
+        drop: std::ptr::drop_glue for std::boxed::Box<dyn std::ops::FnOnce()>: dyn std::ops::FnOnce(): `part` ends at the trait object
+
+fn schedule() -> std::boxed::Box<dyn std::ops::FnOnce()> {
+    let mut _0: std::boxed::Box<dyn std::ops::FnOnce()>;
+    let mut _1: std::boxed::Box<dyn std::ops::FnOnce()>;
+    let _2: Tx;
+    let mut _3: std::boxed::Box<{closure@corpus/s-oblig-callback/src/main.rs:34:14: 34:21}>;
+    let mut _4: {closure@corpus/s-oblig-callback/src/main.rs:34:14: 34:21};
+    scope 1 {
+    }
+
+    bb0: {
+        _2 = Tx::begin() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _4 = {closure@corpus/s-oblig-callback/src/main.rs:34:14: 34:21} { tx: move _2 };
+        _3 = std::boxed::Box::<{closure@corpus/s-oblig-callback/src/main.rs:34:14: 34:21}>::new(move _4) -> [return: bb2, unwind: bb3];
+    }
+
+    bb2: {
+        _1 = move _3 as std::boxed::Box<dyn std::ops::FnOnce()> (PointerCoercion(Unsize, Implicit));
+        _0 = move _1 as std::boxed::Box<dyn std::ops::FnOnce()> (PointerCoercion(Unsize, Implicit));
+        return;
+    }
+
+    bb3 (cleanup): {
+        resume;
+    }
+}
+
+fn cancel(_1: std::boxed::Box<dyn std::ops::FnOnce()>) -> () {
+    let mut _0: ();
+    let _2: ();
+    let mut _3: std::boxed::Box<dyn std::ops::FnOnce()>;
+
+    bb0: {
+        _3 = move _1;
+        _2 = std::mem::drop::<std::boxed::Box<dyn std::ops::FnOnce()>>(move _3) -> [return: bb1, unwind: bb2];
+    }
+
+    bb1: {
+        _0 = const ();
+        return;
+    }
+
+    bb2 (cleanup): {
+        resume;
+    }
+}

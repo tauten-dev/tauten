@@ -1,0 +1,16 @@
+query   closed:UserPort:try_new
+answer  not closed: made outside
+        make: http: struct expression  <- outside Intro and Ops
+        make: UserPort::try_new: struct expression
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn http() -> UserPort {
+    let mut _0: UserPort;
+
+    bb0: {
+        _0 = UserPort(const 80_u16);
+        return;
+    }
+}

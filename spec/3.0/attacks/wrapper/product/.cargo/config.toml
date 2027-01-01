@@ -1,0 +1,6 @@
+# The registry, without a network: a directory that stands for crates.io.
+[source.crates-io]
+replace-with = "vendored"
+
+[source.vendored]
+directory = "../registry"

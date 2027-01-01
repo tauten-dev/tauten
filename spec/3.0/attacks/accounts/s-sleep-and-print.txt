@@ -1,0 +1,24 @@
+query   effect:f
+answer  {unknown}
+        eff(f) = {unknown}
+          unknown: no body: std::thread::sleep
+          rests on no catalogue entry
+
+fn f(_1: u32) -> u32 {
+    let mut _0: u32;
+    let _2: ();
+    let mut _3: std::time::Duration;
+
+    bb0: {
+        _3 = std::time::Duration::from_millis(const 20_u64) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _2 = std::thread::sleep(move _3) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _0 = copy _1;
+        return;
+    }
+}

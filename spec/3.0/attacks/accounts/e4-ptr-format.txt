@@ -1,0 +1,63 @@
+query   effect:label
+answer  {panic,unknown}
+        eff(label) = {panic,unknown}
+          panic: a call that does not return in std::slice::from_raw_parts::precondition_check
+          unknown: transmute in std::fmt::format
+          rests on no catalogue entry
+
+fn label(_1: &u8) -> std::string::String {
+    let mut _0: std::string::String;
+    let mut _2: std::string::String;
+    let mut _3: std::fmt::Arguments<'_>;
+    let _4: (&&u8,);
+    let mut _5: &&u8;
+    let mut _7: core::fmt::rt::Argument<'_>;
+    let mut _8: &&u8;
+    let mut _9: &[u8; 2];
+    let _10: &[u8; 2];
+    let mut _11: &[core::fmt::rt::Argument<'_>; 1];
+    let _12: &[core::fmt::rt::Argument<'_>; 1];
+    let mut _13: &&u8;
+    scope 1 {
+        let _6: [core::fmt::rt::Argument<'_>; 1];
+        scope 2 {
+        }
+    }
+
+    bb0: {
+        _5 = &_1;
+        _4 = (move _5,);
+        _13 = no_retag copy (_4.0: &&u8);
+        _8 = &(*_13);
+        _7 = core::fmt::rt::Argument::<'_>::new_pointer::<&u8>(move _8) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _6 = [move _7];
+        _10 = const b"\xc0\x00";
+        _9 = &(*_10);
+        _12 = &_6;
+        _11 = &(*_12);
+        _3 = std::fmt::Arguments::<'_>::new::<2, 1>(move _9, move _11) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _2 = std::fmt::format(move _3) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        _0 = std::hint::must_use::<std::string::String>(move _2) -> [return: bb4, unwind: bb5];
+    }
+
+    bb4: {
+        return;
+    }
+
+    bb5 (cleanup): {
+        resume;
+    }
+}
+
+alloc1 (size: 2, align: 1) {
+    c0 00                                           │ ..
+}

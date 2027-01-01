@@ -1,0 +1,24 @@
+query   effect:f
+answer  {unknown}
+        eff(f) = {unknown}
+          unknown: no body: std::intrinsics::caller_location
+          rests on no catalogue entry
+
+fn f(_1: u32) -> u32 {
+    let mut _0: u32;
+    let mut _2: &std::panic::Location<'_>;
+    let _3: &std::panic::Location<'_>;
+
+    bb0: {
+        _3 = std::panic::Location::<'_>::caller() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _2 = &(*_3);
+        _0 = std::panic::Location::<'_>::line(move _2) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        return;
+    }
+}

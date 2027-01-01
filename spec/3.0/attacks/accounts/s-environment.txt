@@ -1,0 +1,45 @@
+query   effect:f
+answer  {panic,unknown}
+        eff(f) = {panic,unknown}
+          panic: assert(Overflow) in f
+          unknown: no body: core::panicking::assert_failed_inner
+          rests on no catalogue entry
+
+fn f(_1: u32) -> usize {
+    let mut _0: usize;
+    let mut _2: usize;
+    let mut _3: std::env::VarsOs;
+    let mut _4: usize;
+    let mut _5: std::env::ArgsOs;
+    let mut _6: (usize, bool);
+
+    bb0: {
+        _3 = std::env::vars_os() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _2 = <std::env::VarsOs as std::iter::Iterator>::count(move _3) -> [return: bb2, unwind: bb6];
+    }
+
+    bb2: {
+        _5 = std::env::args_os() -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        _4 = <std::env::ArgsOs as std::iter::Iterator>::count(move _5) -> [return: bb4, unwind: bb6];
+    }
+
+    bb4: {
+        _6 = AddWithOverflow(copy _2, copy _4);
+        assert(!move (_6.1: bool), "attempt to compute `{} + {}`, which would overflow", move _2, move _4) -> [success: bb5, unwind continue];
+    }
+
+    bb5: {
+        _0 = move (_6.0: usize);
+        return;
+    }
+
+    bb6 (cleanup): {
+        resume;
+    }
+}

@@ -1,0 +1,49 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: lose: std::vec::Vec<Tx>, normal  <- outside the finishers
+        drop: lose: std::vec::Vec<Tx>, unwind  <- outside the finishers
+        drop: std::ptr::drop_glue for std::vec::Vec<Tx>: alloc::raw_vec::RawVec<Tx>, unwind  <- outside the finishers
+        drop: std::ptr::drop_glue for std::vec::Vec<Tx>: alloc::raw_vec::RawVec<Tx>, normal  <- outside the finishers
+        drop: std::ptr::drop_glue for [Tx]: Tx, unwind  <- outside the finishers
+        drop: std::ptr::drop_glue for [Tx]: Tx, normal  <- outside the finishers
+        drop: std::vec::Vec::push_mut: Tx, unwind  <- outside the finishers
+
+fn lose() -> () {
+    let mut _0: ();
+    let mut _1: std::vec::Vec<Tx>;
+    let _2: ();
+    let mut _3: &mut std::vec::Vec<Tx>;
+    let mut _4: Tx;
+    scope 1 {
+    }
+
+    bb0: {
+        _1 = std::vec::Vec::<Tx>::new() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _3 = &mut _1;
+        _4 = Tx::begin() -> [return: bb2, unwind: bb5];
+    }
+
+    bb2: {
+        _2 = std::vec::Vec::<Tx>::push(move _3, move _4) -> [return: bb3, unwind: bb5];
+    }
+
+    bb3: {
+        _0 = const ();
+        drop(_1) -> [return: bb4, unwind: bb6];
+    }
+
+    bb4: {
+        return;
+    }
+
+    bb5 (cleanup): {
+        drop(_1) -> [return: bb6, unwind terminate(cleanup)];
+    }
+
+    bb6 (cleanup): {
+        resume;
+    }
+}

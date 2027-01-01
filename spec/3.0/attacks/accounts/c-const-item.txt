@@ -1,0 +1,25 @@
+query   closed:UserPort:try_new
+answer  closed
+        make: UserPort::try_new: struct expression
+        no row: HTTP: struct expression, in a body that is not an instance, so `make` has no column for it
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+const HTTP: UserPort = {
+    let mut _0: UserPort;
+
+    bb0: {
+        _0 = UserPort(const 80_u16);
+        return;
+    }
+}
+
+fn well_known() -> UserPort {
+    let mut _0: UserPort;
+
+    bb0: {
+        _0 = const HTTP;
+        return;
+    }
+}

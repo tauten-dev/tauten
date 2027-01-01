@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stands for the reader: writes down what it is asked to compile, and then is the compiler.
+# $LOG is the file. Cargo calls it as `log-rustc <rustc> <arguments>`.
+rustc=$1
+shift
+name= kind= prev=
+for a in "$@"; do
+  [ "$prev" = --crate-name ] && name=$a
+  [ "$prev" = --crate-type ] && kind=$a
+  prev=$a
+done
+if [ -z "$name" ] || [ "$name" = ___ ]; then exec "$rustc" "$@"; fi
+echo "${CARGO_PKG_NAME:-?} ($name, $kind)" >>"$LOG"
+exec "$rustc" --cfg reader "$@"

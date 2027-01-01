@@ -1,0 +1,76 @@
+query   effect:apply
+answer  {panic}
+        eff(apply) = {panic}
+          panic: assert(BoundsCheck) in apply
+          rests on no catalogue entry
+
+fn apply(_1: usize, _2: u32) -> u32 {
+    let mut _0: u32;
+    let mut _3: fn(u32) -> u32;
+    let mut _4: [fn(u32) -> u32; 2];
+    let _5: usize;
+    let mut _6: bool;
+    let mut _7: u32;
+
+    bb0: {
+        _4 = const OPERATIONS;
+        _5 = copy _1;
+        _6 = Lt(copy _5, const 2_usize);
+        assert(move _6, "index out of bounds: the length is {} but the index is {}", const 2_usize, copy _5) -> [success: bb1, unwind continue];
+    }
+
+    bb1: {
+        _3 = copy _4[_5];
+        _7 = copy _2;
+        _0 = move _3(move _7) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        return;
+    }
+}
+
+const OPERATIONS: [fn(u32) -> u32; 2] = {
+    let mut _0: [fn(u32) -> u32; 2];
+    let mut _1: fn(u32) -> u32;
+    let mut _2: fn(u32) -> u32;
+
+    bb0: {
+        _1 = double as fn(u32) -> u32 (PointerCoercion(ReifyFnPointer(Safe), Implicit));
+        _2 = ticket as fn(u32) -> u32 (PointerCoercion(ReifyFnPointer(Safe), Implicit));
+        _0 = [move _1, move _2];
+        return;
+    }
+}
+
+fn ticket(_1: u32) -> u32 {
+    let mut _0: u32;
+    let mut _2: u32;
+    let mut _3: u32;
+    let mut _4: &std::sync::atomic::Atomic<u32>;
+    let _5: &std::sync::atomic::Atomic<u32>;
+    let mut _6: std::sync::atomic::Ordering;
+    let mut _7: (u32, bool);
+
+    bb0: {
+        _2 = copy _1;
+        _5 = const {alloc1: &std::sync::atomic::Atomic<u32>};
+        _4 = &(*_5);
+        _6 = std::sync::atomic::Ordering::Relaxed;
+        _3 = std::sync::atomic::Atomic::<u32>::fetch_add(move _4, const 1_u32, move _6) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _7 = AddWithOverflow(copy _2, copy _3);
+        assert(!move (_7.1: bool), "attempt to compute `{} + {}`, which would overflow", move _2, move _3) -> [success: bb2, unwind continue];
+    }
+
+    bb2: {
+        _0 = move (_7.0: u32);
+        return;
+    }
+}
+
+alloc1 (static: ISSUED, size: 4, align: 4) {
+    00 00 00 00                                     │ ....
+}

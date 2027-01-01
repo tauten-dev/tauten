@@ -1,0 +1,51 @@
+query   closed:Sorted:try_new
+answer  closed
+        make: Sorted::try_new: struct expression
+        no row: Sorted::record: `&mut` borrow of a field
+        no row: Sorted::record_all: `&mut` borrow of a field
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {rawptr}
+
+fn <impl at corpus/c-field-method/src/main.rs:15:1: 15:12>::record(_1: &mut Sorted, _2: u32) -> () {
+    let mut _0: ();
+    let _3: ();
+    let mut _4: &mut std::vec::Vec<u32>;
+    let mut _5: u32;
+
+    bb0: {
+        _4 = &mut ((*_1).0: std::vec::Vec<u32>);
+        _5 = copy _2;
+        _3 = std::vec::Vec::<u32>::push(move _4, move _5) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = const ();
+        return;
+    }
+}
+
+fn <impl at corpus/c-field-method/src/main.rs:15:1: 15:12>::record_all(_1: &mut Sorted, _2: &[u32]) -> () {
+    let mut _0: ();
+    let _3: ();
+    let mut _4: std::slice::Iter<'_, u32>;
+    let mut _5: &[u32];
+    let mut _6: {closure@corpus/c-field-method/src/main.rs:21:28: 21:31};
+    let mut _7: &mut std::vec::Vec<u32>;
+
+    bb0: {
+        _5 = &(*_2);
+        _4 = core::slice::<impl [u32]>::iter(move _5) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _7 = &mut ((*_1).0: std::vec::Vec<u32>);
+        _6 = {closure@corpus/c-field-method/src/main.rs:21:28: 21:31} { self__0: move _7 };
+        _3 = <std::slice::Iter<'_, u32> as std::iter::Iterator>::for_each::<{closure@corpus/c-field-method/src/main.rs:21:28: 21:31}>(move _4, move _6) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _0 = const ();
+        return;
+    }
+}

@@ -1,0 +1,27 @@
+query   finished:Tx:commit,abandon
+answer  every value is finished
+
+fn hide() -> () {
+    let mut _0: ();
+    let _1: std::mem::MaybeUninit<Tx>;
+    let mut _2: Tx;
+    scope 1 {
+    }
+
+    bb0: {
+        _2 = Tx::begin() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _1 = std::mem::MaybeUninit::<Tx>::new(move _2) -> [return: bb2, unwind: bb3];
+    }
+
+    bb2: {
+        _0 = const ();
+        return;
+    }
+
+    bb3 (cleanup): {
+        resume;
+    }
+}

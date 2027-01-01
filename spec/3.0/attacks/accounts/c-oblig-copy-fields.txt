@@ -1,0 +1,18 @@
+query   finished:Lease:release
+answer  every value is finished
+
+fn forget_it() -> u32 {
+    let mut _0: u32;
+    let _1: Lease;
+    scope 1 {
+    }
+
+    bb0: {
+        _1 = Lease::take() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = copy (_1.0: u32);
+        return;
+    }
+}
