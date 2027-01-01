@@ -2,7 +2,7 @@
 
 Map: [3.0](../3.0.md). Exact definitions: [wiki page 6](../../wiki/3.0/3.0-06-Verdict.md).
 
-**Defined as.** One pure function from obligations (derived from the source), records (written by engines, valid only for this run) and errors to a colour. Green needs: no error, something owed, everything owed satisfied at its minimum. Six laws say it cannot err towards green.
+**Defined as.** One pure function from obligations (derived from the source), records (written by engines; valid when the key is the one this run computes, and written in this run or taken from a cache its tier trusts) and errors to a colour. Green needs: no error, something owed, everything owed satisfied at its minimum. Six laws say it cannot err towards green.
 
 ## What 2.x has, and what failed
 
@@ -33,8 +33,8 @@ pub enum   Evidence  { Refuted(Witness), Unchecked, Stated, Held { cover: Covera
 pub struct Obligation{ pub claim: ClaimId, pub minimum: Evidence }
 pub struct Record    { pub claim: ClaimId, pub evidence: Evidence, pub engine: Digest, pub header: Header }
 pub enum   Verdict   { Green(Green), Red(Vec<Reason>) }      // `Green` has a private constructor
-pub fn verdict(owed: &[Obligation], records: &[Record], errors: &[RunError]) -> Verdict;
-pub fn at_least(minimum: &Evidence, shown: &Evidence) -> bool;   // the order of wiki 4.2
+pub fn verdict(policy: &Policy, owed: &[Obligation], records: &[Record], errors: &[RunError]) -> Verdict;
+pub fn at_least(policy: &Policy, minimum: &Evidence, shown: &Evidence) -> bool;   // the policy's order of wiki 4.2
 ```
 
 The command-line program returns status 0 only from a function that takes a `Green` by value. The result is one file, `target/tauten/result.json`, with a schema generated from the types; the printed summary is rendered from that file by one function. Records are binary files in a directory created for the run and named by its nonce.

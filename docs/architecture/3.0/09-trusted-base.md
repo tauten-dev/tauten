@@ -26,7 +26,7 @@ Pins: the compiler, each engine, each container image, by digest, in the manifes
 
 - A result without the table, or with a claim that lists no assumption ids: the result's schema rejects it.
 - T4: each catalog entry run under a system-call tracer.
-- T6: cases and witnesses evaluated inside each engine and compared with the compiled result; a planted engine adapter that evaluates a case wrongly must produce an invalid record.
+- T6: cases and witnesses evaluated inside each engine and compared with the compiled result; a planted engine adapter that evaluates a case wrongly must write no record and give the error "engine and compiled code disagree".
 - T9: replay against a real file system; a planted wrong model must fail.
 - T12: the job definition's hash; a planted change on the server shows as an incomparable entry in every product.
 
@@ -42,6 +42,6 @@ The table can be incomplete. Wiki page, 9.5.
 
 Where the whole can be unsound though each part is right, with the closing check and the limit of each: [wiki 9.3](../../wiki/3.0/3.0-09-Trusted-base.md#93-three-places-where-the-whole-can-be-unsound-though-each-part-is-right).
 
-1. **Facts and engines read different programs.** Closed by header equality on every record, no engine-dependent configuration in kernel crates, and witnesses evaluated on both sides. Limit: an engine on another compiler version.
+1. **Facts and engines read different programs.** Closed by key equality on every record, no engine-dependent configuration in kernel crates, and witnesses evaluated on both sides. Limit: an engine on another compiler version.
 2. **The explored system is not the shipped program.** Closed by Rule I (the order of effects is kernel; the loop and interpreter are tauten's; `main` only makes capabilities and runs), reachability from the artifact's roots, and replay in the same run. Limit: the model's truth off the replayed traces; power loss.
 3. **tauten judges itself, and a gate its own definition.** Closed by the base's tool and the server's job, the entry tests, and stage agreement. Limit: no base at the first release; a shared blind spot.

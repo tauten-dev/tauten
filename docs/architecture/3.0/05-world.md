@@ -46,10 +46,10 @@ pub enum Action { Do(cap::Request), Wait, Exit(ExitCode) }
 
 // a product's whole shell
 fn main() -> ExitCode {
-    let caps = tauten::Caps::new()
-        .with(Slot::Store, cap::WriteDir::open_ambient(path_from_args())?)
-        .build();
-    tauten::run::<Store>(caps)            // the only caller of `step`; reads the command; interprets requests
+    // three calls: a minting function (the directory named by the first argument), the table, the loop
+    let caps = tauten::Caps::new([(Slot::Store, cap::WriteDir::open_ambient_arg(1))]);
+    tauten::run::<Store>(caps)            // the only caller of `step`; reads the command; interprets requests;
+                                          // a capability that could not be opened ends here with a failure code
 }
 
 #[tauten::invariant(of = Store, serves = "O2")]

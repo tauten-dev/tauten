@@ -46,7 +46,7 @@ calls_back = false
 audited = "reads the file at the path; no other effect"
 ```
 
-A product's policy file, `tauten.toml`, holds relaxations, the minimums and bounds, and the file registrations of [part 8](08-derive-and-compare.md). Nothing in it can remove an obligation from code except a relaxation:
+A product's policy file, `tauten.toml`, holds relaxations, the minimums and bounds, the ranking of the labels, and the file registrations of [part 8](08-derive-and-compare.md). Nothing in it can remove an obligation from code except a relaxation:
 
 ```toml
 [[relax.budget]]

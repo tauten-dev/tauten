@@ -36,7 +36,7 @@ tauten-world          explorer, replay                                (tauten, v
 cargo-tauten          `main`, and the run plan as a kernel            (all)
 ```
 
-The first seven lines contain every function whose error could make a result wrong without an engine noticing, and all of them are kernel crates with the empty budget.
+The first seven lines contain every function whose error could make a result wrong without an engine noticing. All but the macro crate are kernel crates with the empty budget. The macro crate is not one: procedural macros run at build time and are not analysed; what they generate is.
 
 ## Carried over from 2.x
 
@@ -66,10 +66,10 @@ The first seven lines contain every function whose error could make a result wro
 | File | Written by | Form |
 |---|---|---|
 | `target/tauten/facts/<unit>.facts` | reader | header, then sorted relations; schema-driven binary |
-| `target/tauten/run/<nonce>/records/*.rec` | engine adapters | one record each; binary; valid only with this run's header |
+| `target/tauten/run/<nonce>/records/*.rec` | engine adapters | one record each; binary; named by its key; valid in this run, or later from a cache the tier trusts (wiki 6.2) |
 | `target/tauten/result.json` | `cargo-tauten` | the result of wiki 6.5; schema generated from the types |
 | `target/tauten/manifest.json` | `cargo-tauten` | canonical JSON, sorted |
-| `tauten.toml` | author | relaxations, minimums and bounds, file registrations, tier budgets |
+| `tauten.toml` | author | relaxations, minimums and bounds, the ranking of the labels, file registrations, tier budgets |
 | `charter.toml` | owner | objectives |
 | witnesses | `cargo tauten find` | Rust constants beside the laws, keyed by body hash |
 

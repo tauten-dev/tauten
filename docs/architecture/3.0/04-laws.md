@@ -18,7 +18,7 @@ Map: [3.0](../3.0.md). Exact definitions: [wiki page 4](../../wiki/3.0/3.0-04-La
 
 Changes to the draft spine:
 
-1. **Strength is a partial order of coverage and assumptions**, not the chain "sampled, bounded, proved". Measured: the bounded engine reached one step where the sampler ran forty. Four labels: `sampled`, `explored`, `verified` (an SMT verifier on the Rust), `proved` (a proof kernel; the word is reserved for it). `verified` and `proved` are not ordered by the definition, since neither trusted base contains the other; ranking `proved` above is a stated policy.
+1. **Strength is a partial order of coverage and assumptions**, not the chain "sampled, bounded, proved". Measured: the bounded engine reached one step where the sampler ran forty. Four labels for laws and world claims: `sampled`, `explored`, `verified` (an SMT verifier on the Rust), `proved` (a proof kernel; the word is reserved for it); a rule's result is labelled `analysed`. `verified` and `proved` are not ordered by the definition, since neither trusted base contains the other; ranking `proved` above is a stated policy.
 2. **Non-vacuity is a statement about the laws**, not about the function: "some law is false of every function that never gives this outcome". Running the function on a case shows only that the function gives it.
 3. **Adequacy is one claim, determination, with several strengths**, and mutation testing is its sampled strength. Determination shown for all inputs makes mutant runs unnecessary for that function.
 4. **Search is outside the gate.** Cases, killing inputs and proofs are found by a command and committed; the gate checks them.
@@ -48,9 +48,10 @@ pub trait Engine {
     fn can_check(&self, claim: &ClaimInput) -> bool;
     fn check(&self, claim: &ClaimInput, bounds: &Bounds, out: &RecordDir) -> Result<(), EngineError>;
 }
-pub struct Record { pub claim: ClaimId, pub evidence: Evidence, pub engine: Digest, pub header: Header,
-                    pub witnesses_agree: bool }    // every case and witness evaluated inside the engine gave the compiled result
+pub struct Record { pub claim: ClaimId, pub evidence: Evidence, pub engine: Digest, pub header: Header }
 ```
+
+An adapter writes a record only when every case and witness evaluated inside the engine gave the result of the compiled function. A disagreement writes no record and is an error of the run, "engine and compiled code disagree".
 
 Three adapters: a sampler (proptest), a verifier (Verus), and the proof-kernel route (Charon, Aeneas, Lean). The position, its grounds and what would overturn it are in wiki 4.2; accepting it is decision 1. A bounded model checker is not a required engine.
 
@@ -78,4 +79,4 @@ The statement is the author's; first-order over one call; operators are a fixed 
 
 ## If the author does not use it
 
-A public function with a branch and no law is red at the first build, with a law skeleton for its signature. A law that says nothing is red by rule NV and by its adequacy grade.
+A public function with a branch, a loop or a call, and no law is red at the first build, with a law skeleton for its signature. A law that says nothing is red by rule NV and by its adequacy grade.
