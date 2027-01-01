@@ -47,6 +47,7 @@ a script that never started Lean.
 | one shard of four | passed |
 | a shard that started and did not finish, next to the summary of another audit | passed |
 | a shard whose summary has fewer claims than it selected | passed |
+| two audits with as many claims, each of which ran one half (with the new Lean library) | passed |
 
 An example:
 
@@ -66,14 +67,16 @@ its theorem. A theorem that does not exist was an error already; it now has a te
 - an extracted function or method has no claim and is not listed as having none on purpose,
   or the extraction has an axiom in its place;
 - a claim or that list names something that is not an extracted function;
-- no imported module belongs to the library, for example because its name is misspelt.
+- no imported module belongs to the library, for example because its name is misspelt;
+- a claim has no theorem beyond those of earlier claims of the same function. It would count
+  twice, so `runCalibration` refuses it too.
 
 tauten's own `proofs/Audit.lean` uses it.
 
 Seven projects that calibrate were read. All have claims (between 8 and 988 written out, and
 one computes its list), all print the summary, the one that uses shards runs all of them, and
-no claim names a definition. So none should be refused. The gates of two of them were run with
-the first version of this change, and passed.
+no claim names a definition. So none should be refused. The gates of three of them were run with
+an earlier version of this change, and passed.
 
 ## Proof obligations
 
@@ -88,16 +91,20 @@ the last. A shard with no claims is fine only if the shard line says that none f
 
 **Shards.** `CALIBRATE_SHARD k/n` lines tell which shards ran. Every `k` must be there, and
 together they must select every claim. The summary of a shard names it, and must have as
-many claims as the shard selected. So the summary of another audit in the same gate cannot
-stand in for a shard that died. An older library does not name the shard; there any summary
-with the right number of claims is accepted.
+many claims as the shard selected. Both lines also have a number for the list of claims, a
+hash of its functions and theorems. So neither the summary nor the shards of another audit in
+the same gate can stand in for a shard that died or did not run. An older library prints
+neither; there any summary with the right number of claims is accepted.
 
 **Only the tool's own line counts.** It starts with the keyword, or with the position that
 Lake puts before it. A script that traces its commands also prints the word.
 
 **Functions, constants and loops.** Aeneas turns each into a definition. It also writes the
-name of the Rust item above each, in three forms, and `checkInventory` reads these. A
-definition without such a text counts as a function if it returns a `Result`, so a change of
+name of the Rust item above each, in three forms, and `checkInventory` reads these. The name of
+the definition decides nothing, because a project chooses it: a function may be called
+`ratchet_ok_loop`, next to `ratchet_ok`, or `mk`. Rust paths do not have this problem. A loop
+has the path of its function, and the path of a closure has a brace. A definition without
+such a text counts as a function if it returns a `Result`, so a change of
 the form reports too much and not too little. Derived functions such as `clone` look like those
 written by hand, so a project lists them.
 
@@ -109,7 +116,7 @@ file is not built at all. It also wants the line of `checkInventory`, and one th
 
 ## Compatibility and reversibility
 
-An older Lean library prints the same lines without the name of the shard, so its output is
+An older Lean library prints the same lines without the name of the shard and of the list, so its output is
 judged by the same rules, except as said above.
 `--json` has one key more. Reverting needs no change in adopters.
 
@@ -133,7 +140,9 @@ A script that prints a good summary without a calibration passes
 that only says "does not panic" passes, and so does one theorem claimed for two functions
 ([#301](https://github.com/tauten-dev/tauten/issues/301)). `checkInventory` cannot see
 a Rust function that was not extracted because `start_from` in the kernel's `Cargo.toml` does
-not name it. For tauten's own kernels a test compares the two; an adopter needs its own.
+not name it. For tauten's own kernels a test compares the two; an adopter needs its own. And
+it is for what Aeneas extracts: in a library of hand-written Lean it sees only definitions that
+return a `Result`.
 
 ## Rollout
 
@@ -162,8 +171,8 @@ version ([#349](https://github.com/tauten-dev/tauten/issues/349)).
    change for it.
    *Recommendation (not a decision; the owner decides):* no option. That follows from the
    major release. If the change were released before it, it would need the option.
-   *Strongest point against:* it is a new failure for adopters, and the gates of only two
-   of them were run with it.
+   *Strongest point against:* it is a new failure for adopters, and the gates of only three
+   of them were run with a version of it.
 4. **Owner question: is a printed summary good enough until tauten runs Lean itself?** A
    script that prints the line by hand passes
    ([#370](https://github.com/tauten-dev/tauten/issues/370)).

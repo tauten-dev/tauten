@@ -21,9 +21,13 @@ In `TautenMachine.Calibrate`:
 - `runCalibration` and its variants fail on an empty list of claims, and on a claim that
   names a definition where a theorem belongs, and on a library name to which no imported
   module belongs.
-- The summary of a shard ends in `shard=k/n`.
+- The summary of a shard ends in `shard=k/n list=…`, and its first line in `list=…`, a number
+  for the list of claims. So two audits that each ran one half of their shards no longer pass
+  as one.
+- A claim is refused if it has no theorem beyond those of earlier claims of the same function.
 - A theorem about a function such as `foo_loop_guard` no longer counts as one about `foo`.
-  Only the loops and closures of `foo` belong to it.
+  Only the loops and closures of `foo` belong to it, and what Aeneas writes above a definition
+  decides what it is, not its name: `foo_loop` can be a function too.
 - The new `checkInventory` compares the audited theorems, the claims and the extracted
   functions, methods included, and fails if one names something that the others do not. It
   also checks the axioms of the audited theorems.

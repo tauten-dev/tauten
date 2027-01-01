@@ -115,11 +115,15 @@ whose trusted computing base is:
    - tauten's own `proofs/gate.sh` makes a simpler check itself, because CI runs it directly.
    - That the lists in `proofs/Audit.lean` are complete is checked by `checkInventory`, a
      Lean program and not a theorem; `proofs/AuditTest.lean` tests that it refuses. It tells
-     a function from a constant and from a loop by the text that Aeneas writes above each
-     definition. The 14 functions that Rust derives are listed there as unclaimed.
+     a function from a constant, a loop and a closure by the text that Aeneas writes above each
+     definition, and never by its name. The 14 functions that Rust derives are listed there as unclaimed.
    - It sees extracted functions only. Charon extracts those that `start_from` in the
      kernel's `Cargo.toml` names, and the test `every_kernel_function_is_extracted`
-     compares that with the source, by name.
+     compares that with the source, by path. It parses the source and does not expand macros:
+     it refuses a macro that stands where a function could, and does not see functions that a
+     derive or an attribute macro makes.
+   - With a `TautenMachine` from before this check, two audits with the same number of claims
+     that each ran half of their shards pass as one. Later versions print a number for the list.
 
 ### What the library assumes
 

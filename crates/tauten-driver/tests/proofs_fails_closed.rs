@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::Value;
+use syn::visit::{self, Visit};
 
 const GOOD: &str = "CALIBRATE_SUMMARY claims=2 perturbations=2 failures=0";
 
@@ -108,10 +109,17 @@ fn a_gate_that_does_not_show_a_calibration_is_refused() {
         (
             "dead-shard-and-another-audit",
             &format!(
-                "echo 'CALIBRATE_SHARD 0/2 total=4 selected=2'; echo '{GOOD} shard=0/2'; \
-                 echo 'CALIBRATE_SHARD 1/2 total=4 selected=2'; {good}"
+                "echo 'CALIBRATE_SHARD 0/2 total=4 selected=2 list=7'; \
+                 echo '{GOOD} shard=0/2 list=7'; \
+                 echo 'CALIBRATE_SHARD 1/2 total=4 selected=2 list=7'; {good}"
             ),
             "shard 1/2 started, and no summary",
+        ),
+        (
+            "half-of-two-audits",
+            "for k in 0 1; do echo \"CALIBRATE_SHARD $k/2 total=4 selected=2 list=$k\"; \
+             echo \"CALIBRATE_SUMMARY claims=2 perturbations=2 failures=0 shard=$k/2 list=$k\"; done",
+            "1 of 2 shards ran",
         ),
         (
             "traced",
@@ -149,7 +157,9 @@ fn a_calibration_with_claims_passes() {
         ("good-shards", shards.to_owned()),
         (
             "good-shards-with-names",
-            shards.replace("failures=0'; done", "failures=0 shard='$k/2; done"),
+            shards
+                .replace("selected=2", "selected=2 list=7")
+                .replace("failures=0'; done", "failures=0 shard='$k'/2 list=7'; done"),
         ),
         (
             "good-traced",
@@ -244,6 +254,12 @@ fn the_gate_of_tauten_itself_needs_every_result() {
             calibration,
         ),
         ("own-garbled", bad(2, 2, "0x"), calibration),
+        // A good summary next to one whose line goes on.
+        (
+            "own-garbled-and-good",
+            bad(2, 2, "0x") + "\n" + GOOD,
+            calibration,
+        ),
         (
             "own-shard",
             with(&format!("CALIBRATE_SHARD 0/4 total=8 selected=2\n{GOOD}")),
@@ -294,63 +310,191 @@ fn the_gate_of_tauten_itself_needs_every_result() {
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stdout));
 }
 
-/// The names of the functions and methods in Rust source, before its `#[cfg(test)]`.
-fn functions_in(source: &str) -> Vec<&str> {
-    let code = source.split("#[cfg(test)]").next().unwrap_or(source);
-    code.lines()
-        .filter(|line| !line.trim_start().starts_with("//"))
-        .filter_map(|line| {
-            let (before, after) = line.split_once("fn ")?;
-            let is_word = before.is_empty() || before.ends_with([' ', '(']);
-            is_word.then(|| after.split(['(', '<']).next()).flatten()
-        })
-        .collect()
+/// Every function of a Rust crate that is not for its tests, by the path that Aeneas gives it
+/// (see [`short`]).
+struct Functions {
+    scope: Vec<String>,
+    found: Vec<String>,
 }
 
-/// Every Rust file below `dir`.
-fn sources(dir: &Path) -> String {
-    let mut all = String::new();
+fn is_test(attrs: &[syn::Attribute]) -> bool {
+    let only_test = |a: &syn::Attribute| {
+        a.path().is_ident("cfg")
+            && a.parse_args::<syn::Path>()
+                .is_ok_and(|p| p.is_ident("test"))
+    };
+    attrs.iter().any(only_test)
+}
+
+fn last(path: &syn::Path) -> String {
+    path.segments.last().expect("segment").ident.to_string()
+}
+
+impl Functions {
+    fn within(&mut self, name: String, visit: impl FnOnce(&mut Self)) {
+        self.scope.push(name);
+        visit(self);
+        self.scope.pop();
+    }
+
+    fn function(&mut self, name: &syn::Ident, visit: impl FnOnce(&mut Self)) {
+        self.within(name.to_string(), |this| {
+            this.found.push(this.scope.join("::"));
+            visit(this);
+        });
+    }
+}
+
+impl<'ast> Visit<'ast> for Functions {
+    fn visit_item(&mut self, item: &'ast syn::Item) {
+        match item {
+            syn::Item::Mod(m) if is_test(&m.attrs) => {}
+            syn::Item::Mod(m) => self.within(m.ident.to_string(), |f| visit::visit_item_mod(f, m)),
+            syn::Item::Fn(f) if is_test(&f.attrs) => {}
+            syn::Item::Impl(i) => {
+                let syn::Type::Path(of) = &*i.self_ty else {
+                    panic!("an impl for a type without a name");
+                };
+                let of = last(&of.path);
+                let name = match &i.trait_ {
+                    Some((_, name, _)) => format!("{{{} for {of}}}", last(name)),
+                    None => format!("{{{of}}}"),
+                };
+                self.within(name, |f| visit::visit_item_impl(f, i));
+            }
+            syn::Item::Trait(t) => {
+                self.within(t.ident.to_string(), |f| visit::visit_item_trait(f, t));
+            }
+            syn::Item::Macro(_) => panic!("a macro can hide a function from this test"),
+            _ => visit::visit_item(self, item),
+        }
+    }
+
+    fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
+        self.function(&f.sig.ident, |this| visit::visit_item_fn(this, f));
+    }
+
+    fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
+        self.function(&f.sig.ident, |this| visit::visit_impl_item_fn(this, f));
+    }
+
+    fn visit_trait_item_fn(&mut self, f: &'ast syn::TraitItemFn) {
+        if f.default.is_some() {
+            self.function(&f.sig.ident, |this| visit::visit_trait_item_fn(this, f));
+        }
+    }
+}
+
+fn functions_in(module: &str, source: &str) -> Vec<String> {
+    let mut functions = Functions {
+        scope: vec![module.to_owned()],
+        found: Vec::new(),
+    };
+    functions.visit_file(&syn::parse_file(source).expect("Rust"));
+    functions.found
+}
+
+/// The same for every Rust file in `dir`, which holds the submodules of `module`.
+fn functions_below(module: &str, dir: &Path) -> Vec<String> {
+    let mut all = Vec::new();
     for entry in fs::read_dir(dir).expect("source directory") {
         let path = entry.expect("entry").path();
+        let name = path.file_stem().expect("name").to_str().expect("UTF-8");
+        let within = match name {
+            "lib" | "mod" => module.to_owned(),
+            _ => format!("{module}::{name}"),
+        };
         if path.is_dir() {
-            all += &sources(&path);
+            all.extend(functions_below(&within, &path));
         } else {
-            let code = fs::read_to_string(&path).expect("source");
-            all += code.split("#[cfg(test)]").next().unwrap_or_default();
+            let source = fs::read_to_string(&path).expect("source");
+            all.extend(functions_in(&within, &source));
         }
     }
     all
 }
 
+/// The path that Aeneas writes, with `{impl core::clone::Clone for krate::T}` as `{Clone for T}`
+/// and `{krate::T<u8>}` as `{T}`.
+fn short(path: &str) -> String {
+    let last = |path: &str| {
+        let path = path.split('<').next().unwrap_or_default();
+        path.rsplit("::").next().unwrap_or_default().to_owned()
+    };
+    let Some((module, rest)) = path.split_once('{') else {
+        return path.to_owned();
+    };
+    let (of, function) = rest.rsplit_once('}').expect("closing brace");
+    let of = match of
+        .strip_prefix("impl ")
+        .and_then(|of| of.split_once(" for "))
+    {
+        Some((name, of)) => format!("{} for {}", last(name), last(of)),
+        None => last(of),
+    };
+    format!("{module}{{{of}}}{function}")
+}
+
+/// The functions of an extraction. Aeneas writes the Rust path above each: `/-- [path]:`.
+fn extracted_functions(lean: &str) -> Vec<String> {
+    let path = |line: &str| Some(short(line.strip_prefix("/-- [")?.strip_suffix("]:")?));
+    lean.lines().filter_map(path).collect()
+}
+
 /// Charon extracts only the functions in `start_from` of a kernel's `Cargo.toml`, if it has
 /// that list. One that is missing there has no proof, and nothing else in the gate notices.
-/// Aeneas names the Rust item at the start of each definition: `[krate::module::f]:`, or
-/// `[krate::{krate::Type}::f]:` for a method.
 #[test]
 fn every_kernel_function_is_extracted() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (kernel, extracted) in [
-        ("tauten-analyzer-kernel", "TautenAnalyzerKernel"),
-        ("tauten-pool-kernel", "TautenPoolKernel"),
+        ("tauten_analyzer_kernel", "TautenAnalyzerKernel"),
+        ("tauten_pool_kernel", "TautenPoolKernel"),
     ] {
-        let source = sources(&repo.join("crates").join(kernel).join("src"));
-        let extracted = repo.join(format!("proofs/Extracted/{extracted}.lean"));
-        let extracted = fs::read_to_string(extracted).expect("extraction");
-        let functions = functions_in(&source);
+        let dir = repo.join("crates").join(kernel.replace('_', "-"));
+        let functions = functions_below(kernel, &dir.join("src"));
         assert!(functions.len() > 5, "{functions:?}");
-        for name in &functions {
-            // Two functions can have one name, such as a method and a function.
-            let in_rust = functions.iter().filter(|f| f == &name).count();
-            let in_lean = extracted.matches(&format!("::{name}]:\n")).count();
-            assert!(in_lean >= in_rust, "{name} of {kernel} is not extracted");
+        let extracted = repo.join(format!("proofs/Extracted/{extracted}.lean"));
+        let extracted = extracted_functions(&fs::read_to_string(extracted).expect("extraction"));
+        for function in functions {
+            assert!(extracted.contains(&function), "{function} is not extracted");
         }
     }
 }
 
 #[test]
-fn methods_and_functions_of_modules_are_found_in_the_source() {
-    let source = "//! fn no()\npub fn a(x: u8) {}\nconst fn b<T>() {}\nimpl T {\n    /// fn no()\n    \
-                  pub const fn c(self) {}\n}\nmod m {\n    pub(crate) fn d() {}\n}\n\
-                  #[cfg(test)]\nmod tests {\n    fn no() {}\n}\n";
-    assert_eq!(functions_in(source), ["a", "b", "c", "d"]);
+fn every_function_of_a_source_is_found() {
+    let source = "//! fn no()
+        #[cfg(test)] fn no() {}
+        pub fn a(x: u8) { fn inner() {} }
+        pub fn
+            b<T>() {}
+        impl T { /** fn no() */ pub const fn c(self) {} }
+        impl core::cmp::PartialEq<T> for m::T<u8> { fn eq(&self, _: &T) -> bool { true } }
+        trait Slots { fn no(&self); fn first(&self) {} }
+        mod m { pub(crate) fn d() {} }
+        #[cfg(test)] mod tests { fn no() {} }
+        #[cfg(not(test))] mod real { fn e() {} }
+        fn after_the_tests() {}";
+    let found = [
+        "k::a",
+        "k::a::inner",
+        "k::b",
+        "k::{T}::c",
+        "k::{PartialEq for T}::eq",
+        "k::Slots::first",
+        "k::m::d",
+        "k::real::e",
+        "k::after_the_tests",
+    ];
+    assert_eq!(functions_in("k", source), found);
+}
+
+/// A function is not excused by another one of the same name, such as a derived `eq`.
+#[test]
+fn an_extracted_function_has_its_whole_path() {
+    let lean = "/-- [k::LIMIT]\n/-- [k::f]: loop 0:\n/-- [k::f]:\n    Source: 'src/lib.rs'\n\
+                /-- [k::m::{k::m::T<u8>}::c]:\n\
+                /-- [k::{impl core::cmp::PartialEq<k::T> for k::T}::eq]:\n";
+    let found = ["k::f", "k::m::{T}::c", "k::{PartialEq for T}::eq"];
+    assert_eq!(extracted_functions(lean), found);
 }

@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
+use std::thread::JoinHandle;
 
 const SUMMARY: &str = "CALIBRATE_SUMMARY";
 const SHARD: &str = "CALIBRATE_SHARD";
@@ -25,12 +26,16 @@ pub struct Calibration {
 struct Summary {
     /// The shard `(k, n)` it belongs to. Libraries before this field do not say.
     shard: Option<(u64, u64)>,
+    /// The list of claims, in the summary of a shard.
+    list: Option<u64>,
     claims: u64,
     perturbations: u64,
     failures: u64,
 }
 
 struct Shard {
+    /// A number for the list of claims. Libraries before this field do not say.
+    list: Option<u64>,
     index: u64,
     count: u64,
     total: u64,
@@ -55,12 +60,14 @@ fn parse_summary(line: &str) -> Option<Summary> {
     let mut words = line.split_whitespace().skip(1);
     let mut summary = Summary {
         shard: None,
+        list: None,
         claims: number(words.next(), "claims")?,
         perturbations: number(words.next(), "perturbations")?,
         failures: number(words.next(), "failures")?,
     };
     if let Some(word) = words.next() {
         summary.shard = Some(shard_of(word.strip_prefix("shard=")?)?);
+        summary.list = Some(number(words.next(), "list")?);
     }
     words.next().is_none().then_some(summary)
 }
@@ -68,12 +75,16 @@ fn parse_summary(line: &str) -> Option<Summary> {
 fn parse_shard(line: &str) -> Option<Shard> {
     let mut words = line.split_whitespace().skip(1);
     let (index, count) = shard_of(words.next()?)?;
-    let shard = Shard {
+    let mut shard = Shard {
+        list: None,
         index,
         count,
         total: number(words.next(), "total")?,
         selected: number(words.next(), "selected")?,
     };
+    if let Some(word) = words.next() {
+        shard.list = Some(number(Some(word), "list")?);
+    }
     words.next().is_none().then_some(shard)
 }
 
@@ -115,8 +126,19 @@ impl Calibration {
         }
     }
 
+    /// What the threads that read the streams of a run have seen. One that is missing or
+    /// that panicked has left output unread.
+    pub fn join(readers: [Option<JoinHandle<Self>>; 2]) -> Self {
+        let mut all = Self::default();
+        for reader in readers {
+            let seen = reader.and_then(|reader| reader.join().ok());
+            all.merge(seen.unwrap_or_else(Self::unread));
+        }
+        all
+    }
+
     /// Output that could not be read.
-    pub fn unread() -> Self {
+    fn unread() -> Self {
         Self {
             incomplete: true,
             ..Self::default()
@@ -135,7 +157,7 @@ impl Calibration {
     }
 
     /// Add what another stream of the same run said.
-    pub fn merge(&mut self, other: Self) {
+    fn merge(&mut self, other: Self) {
         self.summaries.extend(other.summaries);
         self.shards.extend(other.shards);
         self.incomplete |= other.incomplete;
@@ -186,7 +208,7 @@ impl Calibration {
             let own = shards.iter().position(|shard| {
                 shard.selected == summary.claims
                     && match summary.shard {
-                        Some(of) => of == (shard.index, shard.count),
+                        Some(of) => of == (shard.index, shard.count) && summary.list == shard.list,
                         None => !named,
                     }
             });
@@ -223,16 +245,16 @@ impl Calibration {
 }
 
 /// What is wrong with the shards of each list of claims, whether or not they finished.
-/// Lists are told apart by the number of shards and of claims. Two lists that agree in
-/// both look like one that ran twice.
+/// An older library does not name the list, so there two lists with the same number of
+/// claims, in the same number of shards, look like one.
 fn shard_problems(shards: &[Shard]) -> Vec<String> {
     let mut problems = Vec::new();
-    let mut lists: BTreeMap<(u64, u64), Vec<&Shard>> = BTreeMap::new();
+    let mut lists: BTreeMap<(Option<u64>, u64, u64), Vec<&Shard>> = BTreeMap::new();
     for shard in shards {
-        let list = (shard.count, shard.total);
+        let list = (shard.list, shard.count, shard.total);
         lists.entry(list).or_default().push(shard);
     }
-    for ((count, total), shards) in lists {
+    for ((_, count, total), shards) in lists {
         let mut times: BTreeMap<u64, u64> = BTreeMap::new();
         for shard in &shards {
             *times.entry(shard.index).or_default() += 1;
@@ -280,6 +302,7 @@ mod tests {
         }
     }
 
+    const UNREAD: &str = "the output of the script could not be read to its end";
     const GOOD: &str = "CALIBRATE_SUMMARY claims=20 perturbations=21 failures=0";
 
     #[test]
@@ -321,12 +344,41 @@ mod tests {
         let whole = Calibration::from_pipe(good.as_bytes(), Vec::new(), true);
         assert_eq!(whole.problems(), Vec::<String>::new());
         let broken = Calibration::from_pipe(good.as_bytes().chain(Broken), Vec::new(), true);
-        let mut merged = whole;
-        merged.merge(broken);
-        assert_eq!(
-            merged.problems(),
-            ["the output of the script could not be read to its end"]
+        assert_eq!(broken.problems(), [UNREAD]);
+        // Whichever stream broke.
+        let mut first = Calibration::unread();
+        first.merge(Calibration::from_pipe(good.as_bytes(), Vec::new(), true));
+        assert_eq!(first.problems(), [UNREAD]);
+        let mut last = whole;
+        last.merge(Calibration::unread());
+        assert_eq!(last.problems(), [UNREAD]);
+    }
+
+    /// A thread that reads one stream and panics must not look like an empty stream.
+    #[test]
+    fn a_reader_that_died_is_refused() {
+        let reader = |line: &'static str| {
+            Some(std::thread::spawn(move || {
+                Calibration::from_pipe(line.as_bytes(), Vec::new(), true)
+            }))
+        };
+        let died = || {
+            Some(std::thread::spawn(|| {
+                std::panic::resume_unwind(Box::new(()))
+            }))
+        };
+        assert!(
+            Calibration::join([reader(GOOD), reader("")])
+                .problems()
+                .is_empty()
         );
+        for readers in [
+            [reader(GOOD), died()],
+            [died(), reader(GOOD)],
+            [reader(GOOD), None],
+        ] {
+            assert_eq!(Calibration::join(readers).problems(), [UNREAD]);
+        }
     }
 
     #[test]
@@ -384,6 +436,9 @@ mod tests {
             " claims=99999999999999999999 perturbations=2 failures=0",
             " claims=2 failures=0 perturbations=2",
             " claims=2 perturbations=2 failures=0 skipped=1",
+            " claims=2 perturbations=2 failures=0 shard=1/2",
+            " claims=2 perturbations=2 failures=0 shard=1/2 list=x",
+            " claims=2 perturbations=2 failures=0 shard=1/2 list=7 list=7",
             " claims=2 perturbations=2 failures=0 shard=1",
             " claims=2 perturbations=2 failures=0 shard=2/2",
             " claims=2 perturbations=2 failures=0 shard=0/2 skipped=1",
@@ -399,15 +454,66 @@ mod tests {
     fn shard(index: u64, count: u64) -> String {
         let claims = (0..5).filter(|claim| claim % count == index).count();
         format!(
-            "CALIBRATE_SHARD {index}/{count} total=5 selected={claims}\n\
+            "CALIBRATE_SHARD {index}/{count} total=5 selected={claims} list=7\n\
              CALIBRATE_SUMMARY claims={claims} perturbations={claims} failures=0 \
-             shard={index}/{count}\n"
+             shard={index}/{count} list=7\n"
         )
     }
 
-    /// The same from a library that does not name the shard in its summary.
+    /// The same from a library that names neither the shard in its summary nor the list.
     fn old_shard(index: u64, count: u64) -> String {
-        shard(index, count).replace(&format!(" shard={index}/{count}"), "")
+        shard(index, count)
+            .replace(&format!(" shard={index}/{count}"), "")
+            .replace(" list=7", "")
+    }
+
+    /// Two audits with the same number of claims, in the same number of shards.
+    #[test]
+    fn two_lists_of_claims_are_not_taken_for_one() {
+        let other = |k, n| shard(k, n).replace("list=7", "list=8");
+        accepts(&(shard(0, 2) + &shard(1, 2) + &other(0, 2) + &other(1, 2)));
+        refuses(
+            &(shard(0, 2) + &other(1, 2)),
+            &["1 of 2 shards ran", "1 of 2 shards ran"],
+        );
+        // The summary of one does not show that the other finished.
+        let line = |output: String, n| output.lines().nth(n).unwrap().to_owned() + "\n";
+        refuses(
+            &(shard(0, 2)
+                + &shard(1, 2)
+                + &other(0, 2)
+                + &line(other(1, 2), 0)
+                + &line(shard(1, 2), 1)),
+            &["a summary of a shard", "shard 1/2 started, and no"],
+        );
+    }
+
+    #[test]
+    fn shards_cannot_select_more_than_every_claim() {
+        let output = shard(0, 2).replace("selected=3", "selected=4");
+        refuses(
+            &(output.replace("claims=3 perturbations=3", "claims=4 perturbations=4")
+                + &shard(1, 2)),
+            &["the 2 shards of 5 claim(s) selected 6"],
+        );
+    }
+
+    /// Also if no claim fell to the shard.
+    #[test]
+    fn an_empty_shard_has_to_finish_too() {
+        let all = |k| {
+            (0..7)
+                .filter(|&j| j != k)
+                .map(|j| shard(j, 7))
+                .collect::<String>()
+        };
+        let lines = shard(6, 7);
+        let (started, finished) = lines.split_once('\n').unwrap();
+        refuses(&(all(6) + started + "\n"), &["shard 6/7 started, and no"]);
+        refuses(
+            &(all(6) + finished),
+            &["6 of 7 shards ran", "a summary of a shard"],
+        );
     }
 
     #[test]
@@ -447,9 +553,10 @@ mod tests {
 
     #[test]
     fn a_shard_that_did_not_finish_is_refused() {
-        let died = "CALIBRATE_SHARD 1/2 total=5 selected=2\n";
         let other = "CALIBRATE_SUMMARY claims=2 perturbations=2 failures=0\n";
-        for first in [shard(0, 2), old_shard(0, 2)] {
+        for shard in [shard, old_shard] {
+            let first = shard(0, 2);
+            let died = &(shard(1, 2).lines().next().unwrap().to_owned() + "\n");
             refuses(&(first.clone() + died), &["shard 1/2 started, and no"]);
             // The summary of another audit does not count for it.
             refuses(
@@ -457,6 +564,7 @@ mod tests {
                 &["shard 1/2 started, and no"],
             );
         }
+        let died = "CALIBRATE_SHARD 1/2 total=5 selected=2 list=7\n";
         refuses(
             &(shard(0, 2) + died + other),
             &["shard 1/2 started, and no"],
@@ -472,10 +580,11 @@ mod tests {
     /// Two shards with the same number of claims, and two summaries of the first.
     #[test]
     fn a_summary_belongs_to_the_shard_it_names() {
-        let shards =
-            "CALIBRATE_SHARD 0/2 total=4 selected=2\nCALIBRATE_SHARD 1/2 total=4 selected=2\n";
-        let summary =
-            |k| format!("CALIBRATE_SUMMARY claims=2 perturbations=2 failures=0 shard={k}/2\n");
+        let shards = "CALIBRATE_SHARD 0/2 total=4 selected=2 list=7\n\
+             CALIBRATE_SHARD 1/2 total=4 selected=2 list=7\n";
+        let summary = |k| {
+            format!("CALIBRATE_SUMMARY claims=2 perturbations=2 failures=0 shard={k}/2 list=7\n")
+        };
         accepts(&(shards.to_owned() + &summary(0) + &summary(1)));
         refuses(
             &(shards.to_owned() + &summary(0) + &summary(0)),
@@ -509,8 +618,8 @@ mod tests {
 
     #[test]
     fn the_shards_have_to_select_every_claim() {
-        let idle = "CALIBRATE_SHARD 0/1 total=5 selected=0\n\
-                    CALIBRATE_SUMMARY claims=0 perturbations=0 failures=0 shard=0/1\n";
+        let idle = "CALIBRATE_SHARD 0/1 total=5 selected=0 list=7\n\
+                    CALIBRATE_SUMMARY claims=0 perturbations=0 failures=0 shard=0/1 list=7\n";
         refuses(idle, &["the 1 shards of 5 claim(s) selected 0"]);
         let first = shard(0, 2)
             .replace("selected=3", "selected=2")
@@ -544,6 +653,8 @@ mod tests {
             "CALIBRATE_SHARD 1/1 total=5 selected=5",
             "CALIBRATE_SHARD 0/1 total=5",
             "CALIBRATE_SHARD 0/1 total=5 selected=5 skipped=1",
+            "CALIBRATE_SHARD 0/1 total=5 selected=5 list=",
+            "CALIBRATE_SHARD 0/1 total=5 selected=5 list=7 skipped=1",
         ] {
             refuses(&format!("{line}\n{GOOD}"), &["shard line"]);
         }
@@ -554,6 +665,7 @@ mod tests {
         let empty = "CALIBRATE_SHARD 0/1 total=0 selected=0\n\
                      CALIBRATE_SUMMARY claims=0 perturbations=0 failures=0";
         refuses(empty, &["zero claims"]);
-        refuses(&format!("{empty} shard=0/1"), &["zero claims"]);
+        let named = empty.replace("selected=0", "selected=0 list=7");
+        refuses(&format!("{named} shard=0/1 list=7"), &["zero claims"]);
     }
 }

@@ -143,8 +143,47 @@ def isOwnedHelper (fn c : Name) : Bool :=
       isLoopSuffix rest || rest == ".closure" || rest.startsWith ".closure." ||
         rest.startsWith ".closure_loop"
 
+/-- What Aeneas writes above a definition: `[krate::f]:` for a function, `[krate::f]: loop 0:`
+for a loop of `f`, and `[krate::LIMIT]` for a constant or a type. -/
+structure RustItem where
+  /-- Between the brackets. A project cannot choose it freely, as it can a name: no Rust name
+  has a brace, and a loop has the path of its function. -/
+  path : String
+  /-- After them. -/
+  kind : String
+
+def RustItem.isFunction (item : RustItem) : Bool := item.kind == ":"
+
+/-- Whether `item` is a loop or a closure of the function `fn`. The path of a closure is
+`krate::f::{impl core::ops::function::Fn<…> for krate::f::{closure}}::call`. -/
+def RustItem.isPartOf (item fn : RustItem) : Bool :=
+  let inClosure := item.path.startsWith (fn.path ++ "::{") &&
+    (item.path.splitOn "::{closure").length > 1
+  inClosure || item.path == fn.path && item.kind.startsWith ": loop"
+
+/-- The Rust item of each definition of `lib` that has such a text. -/
+def rustItems (env : Environment) (lib : Name) : IO (NameMap RustItem) := do
+  let mut items : NameMap RustItem := {}
+  for i in [:env.header.moduleNames.size] do
+    unless lib.isPrefixOf env.header.moduleNames[i]! do continue
+    for decl in env.header.moduleData[i]!.constNames do
+      let some doc ← findDocString? env decl | continue
+      let head := (doc.splitOn "Source:").head!.trimAscii.toString
+      unless head.startsWith "[" do continue
+      let parts := (head.drop 1).toString.splitOn "]"
+      items := items.insert decl ⟨"]".intercalate parts.dropLast, parts.getLast!⟩
+  return items
+
+/-- Whether `c` is `fn` or a part of it. Names decide only in a library that Aeneas did not
+write: a project may have a function `f_loop` next to `f`. -/
+def belongsTo (items : NameMap RustItem) (fn c : Name) : Bool :=
+  match items.find? fn, items.find? c with
+  | some f, some item => c == fn || item.isPartOf f
+  | _, _ => isOwnedHelper fn c
+
 /-- Collect `seed` plus its owned Aeneas loop/closure helpers. -/
-def ownedCluster (env : Environment) (extractedLib : Name) (idx : Index) (seed : Name) : Array Name := Id.run do
+def ownedCluster (env : Environment) (extractedLib : Name) (items : NameMap RustItem)
+    (idx : Index) (seed : Name) : Array Name := Id.run do
   let mut seen : NameSet := {}
   let mut queue : Array Name := #[seed]
   let mut out : Array Name := #[]
@@ -154,20 +193,20 @@ def ownedCluster (env : Environment) (extractedLib : Name) (idx : Index) (seed :
     queue := queue.eraseIdxIfInBounds 0
     if seen.contains c then continue
     seen := seen.insert c
-    if inLib env extractedLib c && isOwnedHelper seed c then
+    if inLib env extractedLib c && belongsTo items seed c then
       if let some (.defnInfo _) := env.find? c then
         out := out.push c
         for d in idx.deps.getD c #[] do
-          if inLib env extractedLib d && isOwnedHelper seed d && !seen.contains d then
+          if inLib env extractedLib d && belongsTo items seed d && !seen.contains d then
             queue := queue.push d
   return out
 
 /-- Collect `spec.fn`'s owned cluster plus any sibling `Extracted` definitions
 directly named in `spec.theorems`'s types (e.g. `TryFrom::try_from`, `Clone`,
 or helper functions proven alongside `spec.fn`). -/
-def claimExtractedCluster (env : Environment) (extractedLib : Name) (idx : Index)
-    (spec : ClaimSpec) : Array Name := Id.run do
-  let mut out : Array Name := ownedCluster env extractedLib idx spec.fn
+def claimExtractedCluster (env : Environment) (extractedLib : Name)
+    (items : NameMap RustItem) (idx : Index) (spec : ClaimSpec) : Array Name := Id.run do
+  let mut out : Array Name := ownedCluster env extractedLib items idx spec.fn
   let mut seen : NameSet := {}
   for c in out do seen := seen.insert c
   for thm in spec.theorems do
@@ -176,7 +215,7 @@ def claimExtractedCluster (env : Environment) (extractedLib : Name) (idx : Index
       if out.size >= 16 then break
       if !seen.contains c && inLib env extractedLib c && !isBoilerplate c && !env.isProjectionFn c then
         if let some (.defnInfo _) := env.find? c then
-          for h in ownedCluster env extractedLib idx c do
+          for h in ownedCluster env extractedLib items idx c do
             if out.size < 16 && !seen.contains h && !env.isProjectionFn h then
               seen := seen.insert h
               out := out.push h
@@ -523,6 +562,19 @@ def vacuityError? (type : Expr) (allowTotalOnly : Bool) : MetaM (Option String) 
             return some "WP.spec postcondition ignores result and reduces to True"
     return none
 
+/-- The functions of claims that name no theorem beyond those of earlier claims of the same
+function. They would count twice. -/
+def repeatedClaims (specs : List ClaimSpec) : List Name :=
+  specs.zipIdx.filterMap fun (spec, i) =>
+    let earlier := (specs.take i).filter (·.fn == spec.fn)
+    let known := earlier.flatMap (·.theorems)
+    if !earlier.isEmpty && spec.theorems.all known.contains then some spec.fn else none
+
+/-- A number for a list of claims. The lines of its shards have it, so that two audits with
+the same number of claims are not taken for one. -/
+def listId (specs : List ClaimSpec) : UInt64 :=
+  hash (specs.map fun spec => (spec.fn, spec.theorems))
+
 /-- Parse `TAUTEN_CALIBRATE_SHARD=k/n` (`0 <= k < n`, `n >= 1`) when set. -/
 def parseShardEnv : IO (Option (Nat × Nat)) := do
   let some raw ← IO.getEnv "TAUTEN_CALIBRATE_SHARD" | return none
@@ -564,9 +616,13 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
   let totalAll := chunks.foldl (fun acc c => acc + c.length) 0
   if totalAll == 0 then
     throwError "zero claims: the proof inventory is empty, so there is nothing to calibrate"
+  let specs := chunks.flatten
+  if let some fn := (repeatedClaims specs).head? then
+    throwError "{fn} is claimed again, with no other theorem"
   let env ← getEnv
   for lib in extractedLib :: proofLibs do requireLib env lib
   let idx := buildIndexMulti env extractedLib proofLibs
+  let items ← rustItems env extractedLib
   let mut tag : Nat := 0
   let mut totalPerturbations : Nat := 0
   let mut selectedCount : Nat := 0
@@ -576,7 +632,7 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
     let mut sel : Nat := 0
     for j in [:totalAll] do
       if j % effShardCount == effShardIdx then sel := sel + 1
-    IO.println s!"CALIBRATE_SHARD {effShardIdx}/{effShardCount} total={totalAll} selected={sel}"
+    IO.println s!"CALIBRATE_SHARD {effShardIdx}/{effShardCount} total={totalAll} selected={sel} list={listId specs}"
     (← IO.getStdout).flush
   for chunk in chunks do
     for spec in chunk do
@@ -601,7 +657,7 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
           failures := failures.push s!"{spec.fn}: vacuous theorem {thm} ({reason})"
           claimVacuous := true
       -- 2. Anchor check: at least one theorem must transitively depend on `spec.fn`'s cluster
-      let anchorCluster := ownedCluster env extractedLib idx spec.fn
+      let anchorCluster := ownedCluster env extractedLib items idx spec.fn
       let anchored := spec.theorems.any fun t => anyReaches idx anchorCluster t
       if !anchored then
         let detail := s!"no claimed theorem depends on {spec.fn}"
@@ -611,7 +667,7 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
         failures := failures.push s!"{spec.fn}: {detail}"
         continue
       -- 3. Partition into extracted-dependent goals and pure-model companion goals
-      let cluster := claimExtractedCluster env extractedLib idx spec
+      let cluster := claimExtractedCluster env extractedLib items idx spec
       let extractedGoals := spec.theorems.filter fun t => anyReaches idx cluster t
       let modelGoals := spec.theorems.filter fun t => !anyReaches idx cluster t
       let mut killedThms : NameSet := {}
@@ -672,7 +728,7 @@ def runCalibrationChunks (extractedLib : Name) (proofLibs : List Name)
         if !claimVacuous then
           failures := failures.push s!"{spec.fn}: {detail}"
       (← IO.getStdout).flush
-  let shard := if effShardCount > 1 then s!" shard={effShardIdx}/{effShardCount}" else ""
+  let shard := if effShardCount > 1 then s!" shard={effShardIdx}/{effShardCount} list={listId specs}" else ""
   IO.println s!"CALIBRATE_SUMMARY claims={selectedCount} perturbations={totalPerturbations} failures={failures.size}{shard}"
   (← IO.getStdout).flush
   unless failures.isEmpty do
@@ -688,19 +744,16 @@ inductive ExtractedKind where
   | other
   deriving BEq
 
-/-- Aeneas writes the name of the Rust item into the documentation of each definition:
-`[krate::item]:` for a function, `[krate::item]: loop 0:` for a loop of one, and
-`[krate::ITEM]` for a constant. A definition without this text counts as a function if it
-returns a `Result`. -/
-def extractedKind (env : Environment) (decl : Name) : CommandElabM ExtractedKind := do
+/-- What `decl` is, by the text of Aeneas above it. Without one, it counts as a function if it
+returns a `Result`. Its name does not matter: a project may call a function `mk`. -/
+def extractedKind (env : Environment) (items : NameMap RustItem) (decl : Name) :
+    CommandElabM ExtractedKind := do
   match env.find? decl with
   | some (.axiomInfo _) => return .untranslated
   | some (.defnInfo _) | some (.opaqueInfo _) =>
-    if isBoilerplate decl || decl.isInternalDetail then return .other
-    let head := (((← findDocString? env decl).getD "").splitOn "Source:").head!.trimAscii.toString
-    if head.startsWith "[" then
-      return if head.endsWith "]:" then .function else .other
-    if head.startsWith "Trait " then return .other
+    if let some item := items.find? decl then
+      return if item.isFunction then .function else .other
+    if decl.isInternalDetail then return .other
     let info := (env.find? decl).get!
     let result ← liftTermElabM <| Meta.forallTelescope info.type fun _ r => pure r.getAppFn
     return if result.constName?.any (·.getString! == "Result") then .function else .other
@@ -717,7 +770,8 @@ functions that have no claim on purpose, such as a derived `clone`. Throws an er
   `Classical.choice` and `Quot.sound`;
 - a theorem of a claim is not audited;
 - a function of `extractedLib` has no claim and is not in `unclaimed`, or is in both;
-- a claim or `unclaimed` names something that is not a function of `extractedLib`.
+- a claim or `unclaimed` names something that is not a function of `extractedLib`;
+- a claim has no theorem that an earlier claim of the same function does not have.
 
 It does not judge what a theorem says: one that only says "does not panic" counts, and so
 does one theorem in the claims of two functions (`#301`). At the end it prints an
@@ -728,8 +782,11 @@ def checkInventory (extractedLib : Name) (audited : List Name) (specs : List Cla
     throwError "zero claims: the proof inventory is empty"
   let env ← getEnv
   requireLib env extractedLib
+  let items ← rustItems env extractedLib
   let claimed := specs.flatMap (·.theorems)
   let mut errors : Array String := #[]
+  for fn in repeatedClaims specs do
+    errors := errors.push s!"{fn} is claimed again, with no other theorem"
   for thm in audited do
     unless claimed.contains thm do
       errors := errors.push s!"{thm} is audited, and no claim names it"
@@ -747,10 +804,10 @@ def checkInventory (extractedLib : Name) (audited : List Name) (specs : List Cla
   for i in [:env.header.moduleNames.size] do
     unless extractedLib.isPrefixOf env.header.moduleNames[i]! do continue
     for decl in env.header.moduleData[i]!.constNames do
-      let kind ← extractedKind env decl
+      let kind ← extractedKind env items decl
       if kind == .other then continue
       functions := functions.insert decl
-      let isClaimed := specs.any (isOwnedHelper ·.fn decl)
+      let isClaimed := specs.any (belongsTo items ·.fn decl)
       if unclaimed.contains decl then
         if isClaimed then errors := errors.push s!"{decl} has a claim, and is listed as unclaimed"
       else if kind == .untranslated then

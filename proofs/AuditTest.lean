@@ -70,18 +70,45 @@ run_cmd refuses "no imported module belongs to the library Extractd" <|
 run_cmd refuses "no imported module belongs to the library V2Prof" <|
   runCalibrationChunks `Extracted [`V2Proofs, `V2Prof] [[good]]
 
--- A summary names its shard.
+run_cmd refuses "no imported module belongs to the library Extracted.TautenPoolKernel.More" <|
+  runCalibration `Extracted.TautenPoolKernel.More `V2Proofs [good]
+
+run_cmd refuses "fixture.foreign is not a theorem" <|
+  calibrate [good, claim `tauten_pool_kernel.is_live [`fixture.foreign]]
+
+-- A theorem about a loop of `is_even_loop` says nothing about `is_even`.
 run_cmd
-  accepts "failures=0 shard=1/2\n" <|
-    runCalibrationMulti `Extracted [`V2Proofs]
-      [good, claim `tauten_pool_kernel.is_live [`V2Proofs.Pool.is_live_iff]] 1 2
+  refuses "no claimed theorem depends on fixture.is_even" <|
+    runCalibration `AuditFixture `AuditFixture
+      [claim `fixture.is_even [`AuditFixture.is_even_loop_total]]
+
+-- A claim with nothing new would count twice. Another theorem for the same function is new.
+private def live (theorems : List Name) : ClaimSpec := claim `tauten_pool_kernel.is_live theorems
+run_cmd refuses "tauten_pool_kernel.stamp_verify is claimed again, with no other theorem" <|
+  calibrate [good, live [`V2Proofs.Pool.is_live_iff], good]
+run_cmd
+  accepts "CALIBRATE_SUMMARY claims=2 " <|
+    calibrate [good, claim good.fn [`V2Proofs.Stamp.stamp_verify_iff, `V2Proofs.Stamp.stamp_only_issuer]]
+
+-- Both lines of a shard name the list of claims, and the summary names its shard.
+private def two : List ClaimSpec := [good, live [`V2Proofs.Pool.is_live_iff]]
+run_cmd
+  let shard := runCalibrationMulti `Extracted [`V2Proofs] two 1 2
+  accepts s!"total=2 selected=1 list={listId two}\n" shard
+  accepts s!"failures=0 shard=1/2 list={listId two}\n" shard
+run_cmd
+  let others := [two.reverse, two.take 1, [good, live [`V2Proofs.Pool.valid_pair_iff]],
+    [good, claim `tauten_pool_kernel.valid_pair [`V2Proofs.Pool.is_live_iff]]]
+  for other in others do
+    if listId other == listId two then throwError "two lists with one number"
 
 /-! The inventory, over `AuditFixture`. Each case has exactly one error. -/
 
 private def step : ClaimSpec := claim `fixture.step [`AuditFixture.step_total]
 private def others : List Name :=
   [`fixture.step_loop_guard, `fixture.Counter.bump, `fixture.inner.last, `fixture.untold,
-   `fixture.foreign]
+   `fixture.foreign, `fixture.is_even, `fixture.is_even_loop, `fixture.step.closure, `fixture.mk,
+   `fixture.rec, `fixture._accept, `fixture.closed]
 
 private def inventory (audited : List Name := [`AuditFixture.step_total])
     (specs : List ClaimSpec := [step]) (unclaimed : List Name := others) : CommandElabM Unit :=
@@ -90,15 +117,15 @@ private def inventory (audited : List Name := [`AuditFixture.step_total])
 private def refusesOnce (want : String) (cmd : CommandElabM Unit) : CommandElabM Unit :=
   refuses s!"is not complete (1 error(s)):\n{want}" cmd
 
--- Constants and the loops of `step` are not reported.
-run_cmd accepts "INVENTORY_OK theorems=1 claims=1 functions=6 unclaimed=5" inventory
+-- Constants, and the loops and the closure of `step`, are not reported.
+run_cmd accepts "INVENTORY_OK theorems=1 claims=1 functions=14 unclaimed=12" inventory
 
 run_cmd refuses "no imported module belongs to the library AuditFixtur" <|
   checkInventory `AuditFixtur [`AuditFixture.step_total] [step]
 
 -- Without one of them, each function is reported: one whose name starts like a loop of `step`,
 -- a method, one in a module of the crate and in a later Lean module, one without
--- documentation, and an axiom.
+-- documentation, an axiom, and those with the name of something that Aeneas or Lean makes.
 run_cmd
   for fn in others do
     let what := if fn == `fixture.foreign then "is an axiom in the extraction, so nothing about it is proved"
@@ -111,6 +138,9 @@ run_cmd refusesOnce "fixture.LIMIT is listed as unclaimed, and is not an extract
   inventory (unclaimed := `fixture.LIMIT :: others)
 run_cmd refusesOnce "fixture.nothing has a claim, and is not an extracted function" <|
   inventory (specs := [step, claim `fixture.nothing [`AuditFixture.step_total]])
+
+run_cmd refusesOnce "fixture.step is claimed again, with no other theorem" <|
+  inventory (specs := [step, step])
 
 run_cmd
   refusesOnce "AuditFixture.nothing is audited, and there is no such theorem" <|

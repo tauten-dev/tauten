@@ -224,6 +224,7 @@ name = "tauten-driver"
 version = "2.11.1"
 dependencies = [
  "serde_json",
+ "syn 2.0.119",
  "tauten-analyzer",
  "tauten-facts",
  "toml",

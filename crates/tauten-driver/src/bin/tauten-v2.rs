@@ -2561,12 +2561,8 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            let mut calibration = Calibration::default();
+            let calibration = Calibration::join([out_reader, err_reader]);
             let mut problems = Vec::new();
-            for reader in [out_reader, err_reader] {
-                let seen = reader.and_then(|r| r.join().ok());
-                calibration.merge(seen.unwrap_or_else(Calibration::unread));
-            }
             let elapsed_ms = started.elapsed().as_millis();
 
             // A script that failed has said why itself.

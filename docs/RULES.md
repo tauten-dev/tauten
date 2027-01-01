@@ -177,8 +177,10 @@ nothing proved in Lean; its tests are in `crates/tauten-driver/src/calibration.r
 | A summary that names a shard which did not start, or started with another number of claims | `a summary of a shard …` |
 | Output that could not be read to its end | `… could not be read …` |
 
-The summary of a shard names it. With an older `TautenMachine` it does not, so there a shard is
-matched with any summary that has its number of claims.
+Both lines of a shard have a number for the list of claims (`list=…`), and the summary names
+the shard. So each of two audits needs all its own shards, also if they have as many claims.
+An older `TautenMachine` prints neither. There a shard is matched with any summary that has its
+number of claims, and two audits with as many claims, each of which ran one half, pass as one.
 
 It trusts the script: one that prints such a line itself, for example from an old log,
 passes ([#370](https://github.com/tauten-dev/tauten/issues/370)). And it does not see which
@@ -191,7 +193,13 @@ claims there should be. That is for the audit file of the project: `checkInvento
 - an extracted function or method has no claim and is not in the list of those without one
   on purpose, or the extraction has an axiom in its place;
 - a claim or that list names something that is not an extracted function, or no module
-  belongs to the library.
+  belongs to the library;
+- a claim names no theorem beyond those of earlier claims of the same function.
+  `runCalibration` refuses this too.
+
+It finds functions by what Aeneas writes above each definition, and not by name. Lean code
+that Aeneas did not write has no such text; there only what returns a `Result` counts, so it is
+of no use for a project that calibrates its own Lean definitions.
 
 It does not judge the claims. A theorem that only says "does not panic" passes, and so
 does one theorem claimed for two functions
