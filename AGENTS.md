@@ -7,6 +7,18 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
 `GOVERNANCE.md`, `docs/ROADMAP.md`, `docs/rfcs/README.md` and
 `proofs/TRUST.md` before changing the project.
 
+## Where 3.0 is built
+
+- 3.0 is a rewrite, and **2.x receives no work** (owner, 2027-01-01: "yes stop 2.0 and save the
+  tokens and compute for 3.0"). `main` stays 2.x until 3.0 passes its entry tests and one product
+  has moved onto it.
+- 3.0 is built on branch `v3`. Pull requests for it target `v3`, not `main`.
+- No project moves onto 3.0 until the entry tests pass
+  ([#403](https://github.com/tauten-dev/tauten/issues/403)): every known fault of 2.x, labelled `2.x-fault`.
+- Milestones: `3.0 · 0 Foundation`, `1 Verdict`, `2 Reader`, `3 Constructs`, `4 Laws`, `5 World`,
+  `6 Ratchet`, `7 Kits and first products`. `2.x · known faults` holds the faults; nothing in it is
+  scheduled for 2.x.
+
 ## Work, issues and RFCs
 
 - All remaining and future work is a GitHub issue in a milestone
