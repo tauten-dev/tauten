@@ -28,6 +28,7 @@ The crate `tauten-verdict` is the first one built. It is a kernel crate with no 
 | `Cov` | coverage | a description in place of a list of points: a generator, a seed and a count; a bound and the representatives of each scalar type; a selection of runs; or all. It cannot be empty |
 | `Ev` | evidence | there is no third case for "unchecked" or "stated" |
 | `Min` | minimum | a refutation cannot be written as a minimum |
+| `Strength`, `Ev.label` | strength, label | the table of admitted bases is the whole policy about engines |
 | `Job`, `plan` | job, plan | the plan is made by one function that is given no record |
 | `Found`, `Run.admit` | a record as read, and a valid record | the constructor of a valid record is private to the function that admits it |
 | `judge` | the verdict function | it returns a green value, whose constructor is private, or a list of reasons. It takes valid records only |

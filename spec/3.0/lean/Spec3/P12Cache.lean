@@ -321,15 +321,19 @@ inductive Kind where
   | decision (draws : Cov)
   /-- the same in tauten's own kernels -/
   | own (draws : Cov)
+  /-- the function gives an outcome at its committed case: the run of that case -/
+  | case (input : Cov)
+  /-- every answer that the laws accept at a case has the outcome. The points are the answers -/
+  | everyAnswer
   /-- a claim about the kernel in its world: at the required shape, at the stated bound, at the full bound -/
   | world (shape bound full : Cov)
   /-- the explored runs conform on the artifact. It is a claim of its own, and never part of the world claim's record -/
   | conforms (smoke full : Cov)
 
-def anyEngine : FSet := .of [Base.sampler, Base.explorer, Base.verifier, Base.kernel]
-def forAll : FSet := .of [Base.verifier, Base.kernel]
-def onlyKernel : FSet := .of [Base.kernel]
-def explores : FSet := .of [Base.explorer, Base.verifier, Base.kernel]
+abbrev anyEngine : FSet := Strength.sampled.admits
+abbrev explores : FSet := Strength.explored.admits
+abbrev forAll : FSet := Strength.verified.admits
+abbrev onlyKernel : FSet := Strength.proved.admits
 def replays : FSet := .of [Base.replayer]
 
 /-- The default minimum of a claim at a tier; `allows` are the assumptions that the claim declares. -/
@@ -339,13 +343,13 @@ def defaultMin (k : Kind) (allows : FSet) : Tier → Min
     | _ => .structural
   | .b => match k with
     | .waived => .waived
-    | .rule | .conforms _ _ => .structural
-    | .law s | .decision s | .own s => .need s anyEngine allows
+    | .rule | .everyAnswer | .conforms _ _ => .structural
+    | .case s | .law s | .decision s | .own s => .need s anyEngine allows
     | .world shape _ _ => .need shape explores allows
   | .c => match k with
     | .waived => .waived
-    | .rule => .structural
-    | .law s => .need s anyEngine allows
+    | .rule | .everyAnswer => .structural
+    | .case s | .law s => .need s anyEngine allows
     | .decision _ => .need .all forAll allows
     | .own _ => .need .all onlyKernel allows
     | .world _ bound _ => .need bound explores allows
@@ -353,7 +357,8 @@ def defaultMin (k : Kind) (allows : FSet) : Tier → Min
   | .d => match k with
     | .waived => .waived
     | .rule => .structural
-    | .law s => .need s anyEngine allows
+    | .case s | .law s => .need s anyEngine allows
+    | .everyAnswer => .need .all explores allows
     | .decision _ => .need .all forAll allows
     | .own _ => .need .all onlyKernel allows
     | .world _ _ full => .need full explores allows
@@ -412,6 +417,30 @@ theorem clean_checkout {kind : Claim → Kind} {allows : Claim → FSet} {own cl
     cases hk : kind c <;> rw [hk] at e <;> cases t <;> simp_all [defaultMin]
   · obtain ⟨_, rfl⟩ := mem_owedAt.1 hk
     cases hk : kind c <;> simp [defaultMin]
+
+/-- **No search up to a bound is enough for a claim about every answer.** At qualification it is met only by a result
+for all answers. An explorer can give one where it tried every answer that the type has; a result on stated answers does
+not meet the minimum, whatever the engine and however large the bound. -/
+theorem every_answer_needs_all {e : Ev} {allows : FSet} (h : meets e (defaultMin .everyAnswer allows .d) = true) :
+    ∃ b a, e = .held .all b a := by
+  cases e with
+  | refuted w => cases h
+  | held k b a => cases k with
+    | all => exact ⟨b, a, rfl⟩
+    | only s hs => cases h
+
+/-- **Countermodel: the minimum of a claim about every answer as a bound.** Answers up to 4 were explored and the law
+forces the outcome on each; it also accepts the answer 5, which does not have the outcome. The bounded minimum is met,
+and the claim is false. -/
+theorem every_answer_by_bound : ∃ (tried : Cov) (accepts : Nat → Prop) (outcome : Nat → Prop),
+    meets (.held tried Base.explorer (.of [])) (.need tried Strength.explored.admits (.of [])) = true ∧
+    (∀ y, tried.Has y → accepts y → outcome y) ∧ ¬ (∀ y, accepts y → outcome y) := by
+  refine ⟨.of [0, 1, 2, 3, 4] (by simp), fun y => y = 0 ∨ y = 5, fun y => y = 0, by decide, fun y hy ha => ?_, fun h => ?_⟩
+  · rw [Cov.has_of] at hy
+    rcases ha with rfl | rfl
+    · rfl
+    · simp at hy
+  · exact absurd (h 5 (.inr rfl)) (by simp)
 
 /-! ## Q0 -/
 

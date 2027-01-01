@@ -102,12 +102,39 @@ def verifier : Base := 4
 def kernel : Base := 5
 end Base
 
+/-- The strengths that a policy and the pages speak of. -/
+inductive Strength where | sampled | explored | verified | proved
+deriving DecidableEq, Repr
+
+/-- The bases that a minimum of this strength admits. It is the whole of the policy about engines: nothing orders the
+engines themselves. -/
+def Strength.admits : Strength → FSet
+  | .sampled => .of [Base.sampler, Base.explorer, Base.verifier, Base.kernel]
+  | .explored => .of [Base.explorer, Base.verifier, Base.kernel]
+  | .verified => .of [Base.verifier, Base.kernel]
+  | .proved => .of [Base.kernel]
+
 /-- What an engine found out about a claim: a counterexample, or that it held on these points, by this base, under
 these further assumptions. That nothing was found out is not evidence: then there is no record. -/
 inductive Ev where
   | refuted (witness : Nat)
   | held (cover : Cov) (base : Base) (assumes : FSet)
 deriving DecidableEq
+
+/-- The word that a result prints for an evidence. `verified` and `proved` are kept for every point: a verifier that
+covered only some points is printed as `explored`, with the points. -/
+inductive Label where | refuted | analysed | sampled | explored | replayed | verified | proved | unknown
+deriving DecidableEq, Repr
+
+def Ev.label : Ev → Label
+  | .refuted _ => .refuted
+  | .held .all 4 _ => .verified
+  | .held .all 5 _ => .proved
+  | .held _ 0 _ => .analysed
+  | .held _ 1 _ => .sampled
+  | .held _ 2 _ | .held _ 4 _ | .held _ 5 _ => .explored
+  | .held _ 3 _ => .replayed
+  | _ => .unknown
 
 /-- What is owed for a claim. `waived`: nothing, and the waiver is counted. `structural`: that the statement exists
 and is well formed, which the derivation of what is owed has checked; no engine is asked. `need`: evidence that covers

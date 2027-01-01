@@ -5,16 +5,16 @@ R06-03	lean	proved_met_by_verified	breaks	excluded by lean:Judge.admitted_bases	
 R06-04	lean	Verdict.Wrong.stated_record_invalid	breaks	excluded by lean:Judge.Wrong.structuralNeedsRecord_rejected	5c05ceadea7c230a
 R06-05	lean	Verdict.v2_false_empty	breaks	excluded by lean:Judge.V2	35e6c4d1b7374a6d
 R06-06	lean	Verdict.v2_false_refuted_minimum	breaks	excluded by lean:Judge.V2	1b415f378e6c99d2
-R06-07	lean	Verdict.v2_v3_force_red	breaks	excluded by lean:Judge.worked_example_green	7a94ec8424328697
+R06-07	lean	Verdict.v2_v3_force_red	breaks	excluded by lean:Judge.worked_example_green	8ef42baff3f62630
 R06-08	lean	Verdict.alwaysRed_meets_all_six	breaks	excluded by lean:Judge.Wrong.alwaysRed_rejected	5cfae612ae67f3a7
 R06-09	lean	Verdict.laws_of_any_respecting_test	breaks	excluded by lean:Judge.spec_unique	b5d9cee88985e55d
 R06-10	lean	Verdict.anyPositive_meets_repaired_laws	breaks	excluded by lean:Judge.Wrong.anyPositive_rejected	150f7cd9042f5d98
 R06-11	lean	Verdict.anyPositive_false_green	breaks	excluded by lean:Judge.Wrong.anyPositive_rejected	e55a859efcdc1ef3
 R06-12	lean	Verdict.Wrong.admitted_by_six	breaks	excluded by lean:Judge.spec_unique	85066f9cd3adb697
 R06-13	lean	Verdict.more_records_can_be_worse	breaks	excluded by lean:Judge.V1	b16e71fb4649346a
-R06-14	lean	Verdict.worked_example_is_red	breaks	excluded by lean:Judge.worked_example_green	49b64d7465b01a79
-R06-15	lean	verified_does_not_meet_sampled	breaks	excluded by lean:Judge.verified_meets_sampled	6f96ecd129639a84
-R06-16	lean	verified_does_not_meet_sampled_example	breaks	excluded by lean:Judge.verified_meets_sampled	ccf161022f17c4ee
+R06-14	lean	Verdict.worked_example_is_red	breaks	excluded by lean:Judge.worked_example_green	2b6244789502daba
+R06-15	lean	verified_does_not_meet_sampled	breaks	excluded by lean:Judge.verified_meets_sampled	6de45df2a7cf3a02
+R06-16	lean	verified_does_not_meet_sampled_example	breaks	excluded by lean:Judge.verified_meets_sampled	00a18f03e039d51c
 R06-17	lean	Verdict.Wrong.alwaysRed_rejected	rejected	rejected	74fefdc0ec33404a
 R06-18	lean	Verdict.Wrong.alwaysGreen_rejected	rejected	rejected	6de7427970195664
 R06-19	lean	Verdict.Wrong.anyPositive_rejected	rejected	rejected	094122de88d5d8ed

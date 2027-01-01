@@ -1,7 +1,7 @@
 # id	kind	name	old	new	statement
 R12-01	lean	Cache.q1_false_as_written	breaks	excluded by lean:Judge.Tiers.q1	b54f501e541d4758
-R12-02	lean	Cache.tiers_with_their_own_records	breaks	excluded by lean:Judge.Tiers.clean_checkout	60ac5e1a63cfa9de
-R12-03	lean	Cache.default_tiers_not_nested	breaks	excluded by lean:Judge.Tiers.default_tiers_nested	cc21744505df2ac0
+R12-02	lean	Cache.tiers_with_their_own_records	breaks	excluded by lean:Judge.Tiers.clean_checkout	c716fad628d6ca67
+R12-03	lean	Cache.default_tiers_not_nested	breaks	excluded by lean:Judge.Tiers.default_tiers_nested	1eab845da7a2f437
 R12-04	lean	Cache.q2_type_predicate	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	319dd0e14cdd83e9
 R12-05	lean	Cache.q2_generator_and_seed	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	87802bd91f46e5f5
 R12-06	lean	Cache.q2_closure_forgets_whose_body	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	7f4b758838566cb0
@@ -13,3 +13,4 @@ R12-11	lean	Judge.Tiers.q1_jobs_not_repeated	breaks	excluded by lean:Judge.Tiers
 R12-12	lean	Judge.Key.parts_forgotten	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	73f60287821db36f
 R12-13	lean	Judge.Key.artifact_forgotten	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	3df30fa63b666669
 R12-14	lean	Judge.Key.wrong_keys_rejected	rejected	rejected	ab362deb9e29f292
+R12-15	lean	Judge.Tiers.every_answer_by_bound	breaks	excluded by lean:Judge.Tiers.every_answer_needs_all	b4f0ba8c8ac88311

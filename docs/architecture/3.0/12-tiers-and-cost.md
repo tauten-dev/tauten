@@ -11,7 +11,7 @@ Map: [3.0](../3.0.md). Exact definitions, the statements and the table of costs:
 
 ## How it will be built
 
-**The table of tiers** is one function of the policy: kind of claim and tier in, minimum out. Its default is `defaultMin` in `spec/3.0/lean/Spec3/P12Cache.lean`, quoted on wiki 12.2. The jobs of a tier are its own tasks and those of every earlier tier. A policy is refused when its minimums do not rise, when a shape does not lie within the next bound, or when the small set of replayed runs is not part of the full one. These are conditions of the statements on wiki 12.2, so the tool checks them at the start and does not assume them.
+**The table of tiers** is one function of the policy: kind of claim and tier in, minimum out. Its default is `defaultMin` in `spec/3.0/lean/Spec3/P12Cache.lean`, quoted on wiki 12.2. The jobs of a tier are its own tasks and those of every earlier tier. A policy is refused when its minimums do not rise, when a shape does not lie within the next bound, or when the small set of replayed runs is not part of the full one. The claim about every answer that a law accepts has a minimum for all answers, and a policy that puts a bound in its place is refused. These are conditions of the statements on wiki 12.2, so the tool checks them at the start and does not assume them.
 
 **Two kinds of finding.** A structural finding (an effect outside the budget, a type that is not closed, a missing statement, a law that does not look at its result) is a compiler error, at tier a. An evidential finding (a missing or stale case, witness or record) is in the verdict and is never a compiler error. So the search always has a tree that compiles.
 

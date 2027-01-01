@@ -710,33 +710,37 @@ theorem admitted_meets {run : Run} {found r m} (h : r ∈ run.admit found) (hm :
 namespace Example
 
 /-- The claims: 1 the budget of the crate; 2 `is_live` returns; 3 the law of `is_live`; 4 its outcome `true`; 5 its
-outcome `false`; 6 its laws determine it; 7 `free_slot` has a law; 8 the law of `free_slot`. -/
+outcome `false`; 6 its law leaves it no choice; 7 `free_slot` has a law; 8 the law of `free_slot`. -/
 def law : Claim := 3
 
 /-- A thousand draws are written as three here: the sequence 10, 11, 12. -/
 def draws : Cov := sampled (· + 10) 2
-def any : FSet := .of [Base.sampler, Base.explorer, Base.verifier, Base.kernel]
-def owedSample : Min := .need draws any (.of [])
+def owedSample : Min := .need draws Strength.sampled.admits (.of [])
+/-- One committed case is owed for each outcome: input 20 for `true`, and 21 for `false`. -/
+def case (c : Claim) : Cov := .of [c + 16] (by simp)
+def owedCase (c : Claim) : Min := .need (case c) Strength.sampled.admits (.of [])
+/-- What the sampler covers for a claim. -/
+def runs (c : Claim) : Cov := if c = 4 ∨ c = 5 then case c else draws
 
 /-- Issuer 100 is the sampler and 200 the verifier. -/
 def sampling : Task := ⟨100, 0, 0, .evidence⟩
 def verifying : Task := ⟨200, 0, 0, .evidence⟩
 def tasks (c : Claim) (_ : Min) : List Task := if c = law then [sampling, verifying] else [sampling]
 
-def owed : List Ob := [(1, .structural), (2, .structural), (3, owedSample), (4, owedSample), (5, owedSample),
-  (6, owedSample), (7, .structural), (8, owedSample)]
+def owed : List Ob := [(1, .structural), (2, .structural), (3, owedSample), (4, owedCase 4), (5, owedCase 5),
+  (6, .structural), (7, .structural), (8, owedSample)]
 
 def run : Run where
   nonce := 41
   cache := true
   plan := plan tasks owed
   key j := j.claim
-  grant j := if j.task = verifying then ⟨.all, Base.verifier, .of []⟩ else ⟨draws, Base.sampler, .of []⟩
+  grant j := if j.task = verifying then ⟨.all, Base.verifier, .of []⟩ else ⟨runs j.claim, Base.sampler, .of []⟩
 
-def sampledNow (c : Claim) : Found := ⟨⟨⟨c, sampling⟩, .held draws Base.sampler (.of [])⟩, c, 41⟩
+def sampledNow (c : Claim) : Found := ⟨⟨⟨c, sampling⟩, .held (runs c) Base.sampler (.of [])⟩, c, 41⟩
 /-- The verifier's record is from an earlier run, number 40. -/
 def verifiedBefore : Found := ⟨⟨⟨law, verifying⟩, .held .all Base.verifier (.of [])⟩, 3, 40⟩
-def found : List Found := verifiedBefore :: [3, 4, 5, 6, 8].map sampledNow
+def found : List Found := verifiedBefore :: [3, 4, 5, 8].map sampledNow
 
 end Example
 
@@ -748,7 +752,7 @@ derivation gives when `free_slot` has no law at all. -/
 theorem worked_example_green :
     run.judge owed found [] = .green ∧
     run.judge owed (found.drop 1) [] = .red ∧
-    run.judge owed (found.take 5) [] = .red ∧
+    run.judge owed (found.take 4) [] = .red ∧
     run.judge owed ({ verifiedBefore with key := 9 } :: found.drop 1) [] = .red ∧
     run.judge owed found [1] = .red := by decide
 

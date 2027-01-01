@@ -541,4 +541,32 @@ theorem admitted_bases :
     meets (.held .all Base.sampler (.of [7])) verified = false ∧ meets (.held .all Base.verifier (.of [7])) proved = false ∧
     meets (.held .all Base.kernel (.of [7, 8])) verified = false := by decide
 
+/-! ## Strengths and labels -/
+
+/-- **A stronger word admits fewer bases**: what meets a minimum of one strength meets the same minimum of every weaker
+strength. -/
+theorem strengths_nested {e : Ev} {k : Cov} {a : FSet} :
+    (meets e (.need k Strength.proved.admits a) = true → meets e (.need k Strength.verified.admits a) = true) ∧
+    (meets e (.need k Strength.verified.admits a) = true → meets e (.need k Strength.explored.admits a) = true) ∧
+    (meets e (.need k Strength.explored.admits a) = true → meets e (.need k Strength.sampled.admits a) = true) := by
+  have h1 : Strength.proved.admits.sub Strength.verified.admits = true := by decide
+  have h2 : Strength.verified.admits.sub Strength.explored.admits = true := by decide
+  have h3 : Strength.explored.admits.sub Strength.sampled.admits = true := by decide
+  refine ⟨meets_anti ?_, meets_anti ?_, meets_anti ?_⟩ <;>
+    simp [Min.le, covLe_refl, FSet.sub_refl, h1, h2, h3]
+
+/-- **The printed words `verified` and `proved` mean every point**, by a verifier or by the proof kernel. -/
+theorem label_means_all {e : Ev} : (e.label = .verified ↔ ∃ a, e = .held .all Base.verifier a) ∧
+    (e.label = .proved ↔ ∃ a, e = .held .all Base.kernel a) := by
+  constructor <;> constructor
+  · intro h; unfold Ev.label at h; split at h <;> first | (cases h; done) | exact ⟨_, rfl⟩
+  · rintro ⟨a, rfl⟩; rfl
+  · intro h; unfold Ev.label at h; split at h <;> first | (cases h; done) | exact ⟨_, rfl⟩
+  · rintro ⟨a, rfl⟩; rfl
+
+/-- **A claim about every point is met by nothing less**: whatever the engine, a result on stated points does not meet
+it, however many they are. -/
+theorem bounded_misses_all {s : FSet} {h} {b : Base} {a bm am : FSet} :
+    meets (.held (.only s h) b a) (.need .all bm am) = false := rfl
+
 end Spec3.Judge
