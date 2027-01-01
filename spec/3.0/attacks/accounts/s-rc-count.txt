@@ -1,4 +1,4 @@
-query   effect:f
+query   fragment:f
 answer  {unknown}, not of kernel shape {cell,rawptr}
         eff(f) = {unknown}, not of kernel shape {cell,rawptr}
           unknown: transmute in std::rc::Rc::strong_count

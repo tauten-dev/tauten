@@ -1,0 +1,2 @@
+query   boundary:all
+answer  rule B holds

@@ -1,4 +1,4 @@
-query   boundary:all
+query   boundary:all:published
 answer  rule B is broken
         UserPort::try_new: `u16` is not a domain type
         UserPort::get: `&u16` is not a domain type

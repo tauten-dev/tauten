@@ -72,7 +72,7 @@ pub fn with_turned<T>(lines: &BTreeSet<String>, f: impl FnOnce() -> T) -> (T, BT
 }
 
 /// Is this line turned round? `refuses` is what it says as written.
-fn turned(list: &str, name: &str, refuses: bool) -> bool {
+pub fn turned(list: &str, name: &str, refuses: bool) -> bool {
     let key = format!("{list}:{name}");
     let turned = TURNED.with_borrow(|t| t.contains(&key));
     ASKED.with_borrow_mut(|a| a.insert(key, refuses));
@@ -693,7 +693,7 @@ pub fn shape<'tcx>(tcx: TyCtxt<'tcx>, d: DefId) -> BTreeSet<&'static str> {
     flags
 }
 
-fn data<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static str>) {
+pub fn data<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static str>) {
     let (mut seen, mut todo) = (HashSet::new(), vec![ty]);
     while let Some(t) = todo.pop() {
         if !seen.insert(t) {

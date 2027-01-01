@@ -19,7 +19,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | [0 The model: a product as a transition system](../../docs/wiki/3.0/3.0-00-Model.md) | 10 | 0 | 0 | 8 | 1 | 0 | yes |
 | [1 Facts](../../docs/wiki/3.0/3.0-01-Facts.md) | 5 | 4 | 8 | 2 | 2 | 0 | yes |
 | [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 4 | 0 | 5 | 3 | 0 | yes |
-| [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 0 | 0 | 0 | 0 | 2 | no |
+| [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 0 | 0 | 10 | 0 | yes |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 24 | 2 | 0 | 9 | 9 | 0 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 33 | 0 | 1 | 12 | 2 | 16 | yes |
@@ -29,7 +29,7 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 1 | 0 | 3 | 2 | 4 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 0 | 0 | 1 | 2 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 12 | 0 | 1 | 5 | 3 | 9 | yes |
-| all | 166 | 16 | 24 | 62 | 35 | 47 |  |
+| all | 166 | 22 | 24 | 62 | 45 | 45 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -108,8 +108,22 @@ A label that ends in `.repaired` is a proposal for the refuted statement of the 
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| C | refuted | 3.1: a closed program keeps the invariant of every construct, obligations and brands included. About every step of a Rust execution, so never a theorem here. | 19 attacks `c-*` |
-| rule-B | refuted | 3.4: every type at a boundary is a domain type. A rule over the facts; no proof is offered. | 6 attacks `b-*` |
+| C | argued | 3.1: in a program that the rule accepts, every value of a construct satisfies its invariant wherever code outside the construct can see it, if each function of the construct keeps it. | attack `c-field-method`, attack `c-field-getter-mut`, attack `c-pattern-ref-mut`, attack `c-take-field`, attack `c-nested-field`, attack `c-const-item`, attack `c-derive-clone`, attack `c-constructor-exposes`, attack `c-unwind-mid-change`, attack `c-generic-cell`, attack `c-kept-in-a-list`, attack `c-closed-operation`, attack `c-loan-returned`, attack `c-loan-through-argument`, attack `c-forged-constructor`, attack `c-constructor-as-function`, attack `c-promoted-value`, attack `c-made-in-a-closure`, attack `c-opened-by-a-closure`, attack `c-seen-while-open`, attack `c-public-field`, attack `c-unsafe-bytes`, attack `c-predicate-with-a-counter`, attack `c-clone-marked-derived`, attack `c-part-marked-derived`, attack `c-generic-cell-moved`, attack `s-derive-default`, attack `s-field-assignment`, attack `s-deserialize-by-field`, attack `s-macro-door`, attack `s-cell-inside`, attack `s-mem-swap`, attack `s-cell-declared`, attack `s-private-field` |
+| C.while-open | argued | 3.2: between the first change of a value and the end of the function that changes it, no other function sees the value and nothing can stop the function. | attack `c-constructor-exposes`, attack `c-seen-while-open`, attack `c-unwind-mid-change`, attack `c-opened-by-a-closure`, attack `c-closed-operation` |
+| C.loans | argued | 3.2: no `&mut` to a part of a value leaves a function of the construct, by return or through an argument. | attack `c-field-getter-mut`, attack `c-loan-returned`, attack `c-loan-through-argument` |
+| C.operations | open | 3.1: that each function of a construct keeps the invariant. The rule asks who changes a value and not what they write. Settled by a law for each such function, shown by an engine. | nothing |
+| C.declared | open | 3.1: which functions are the construct's own. For a refined type it is the origin that the compiler records; for the other constructs the prototype takes their names from its question. Settled by the table in the library, and a rule that reads it. | nothing |
+| obligation | argued | 3.3: in a program that the rule accepts, no obligation is lost: each is moved on until it is moved into a finisher. That this ever happens is another claim. | attack `c-oblig-dyn`, attack `c-oblig-copy-fields`, attack `c-oblig-destructure`, attack `c-oblig-maybe-uninit`, attack `c-oblig-into-raw`, attack `c-oblig-panic-abort`, attack `c-oblig-kept`, attack `c-oblig-static`, attack `c-oblig-out-of-scope`, attack `c-oblig-on-panic`, attack `c-oblig-generic-sink`, attack `c-oblig-erased`, attack `c-oblig-hidden-target`, attack `c-oblig-async`, attack `c-oblig-two-in-a-finisher`, attack `c-oblig-exit`, attack `c-oblig-one-line-each`, attack `s-oblig-callback`, attack `s-oblig-arc-cycle`, attack `s-oblig-forget`, attack `s-oblig-in-vec`, attack `s-oblig-overwritten`, attack `s-destructure-with-drop` |
+| obligation.finished | open | 3.3: that an obligation which is kept is finished at some time. A static can keep none, and a step can still hand the same one back for ever. Settled by the progress claim of page 5. | nothing |
+| obligation.in-a-list | open | 3.3: how a list of obligations ends. It can be filled and emptied, and its own end is refused, because its type does not say that it is empty. Settled by a collection of the library whose end is a finisher. | nothing |
+| obligation.rollback | open | 3.3: a type whose drop code is its finisher, as a rollback is. Refused today like any other drop. Settled by a declaration on the type, and a program with a rollback that does nothing. | nothing |
+| obligation.other-crates | open | 3.3: a crate that uses an obligation of another crate. The prototype asks in the crate that defines the type. Settled by asking the same question in every crate that is given one. | nothing |
+| brand | argued | 3.3: in a program that the rule accepts, an index with a brand was issued by the one vector with that brand. | attack `c-brand-covariant`, attack `c-brand-vec-clone`, attack `c-brand-kept`, attack `c-brand-contravariant`, attack `c-brand-one-lifetime`, attack `c-brand-token-clone`, attack `c-brand-token-made`, attack `c-brand-two-tokens`, attack `c-brand-token-not-held`, attack `s-brand-used-twice`, attack `s-brand-invariant` |
+| rule-B | argued | 3.4: where a value enters from outside, its type is a named one. | 12 attacks `b-*` |
+| rule-B.published | open | 3.4: whether a crate that nobody checks can call this one. Cargo knows it and the compiler does not, so the prototype is told. Settled by a reader that takes it from `cargo metadata`, and a program for each class of crate. | nothing |
+| rule-B.taken-out | open | 3.4: a raw value that a kernel takes out of an answer or an event of the library and hands on bare. Settled by a rule on what a kernel may do with raw bytes, or by a count of the places. | nothing |
+| rule-B.nothing-to-say | open | 3.4: a value of which nothing is to be said, such as a character that the user typed. The rule refuses it bare. Settled by a type of the library for raw values of that kind, or by a decision that such a position is counted and not refused. | nothing |
+| conditions.tried | open | 3.5: that every condition of this page matters, as far as `attacks/conditions.sh` can show. conditions: 42 tried, 4 shadowed, 0 untried. standard library: 15 tried, 0 shadowed, 0 untried. Settled by a program for each shadowed condition that only this condition refuses. | nothing |
 
 ## 4 Laws: one statement, several strengths, and adequacy
 
@@ -455,7 +469,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 0 The model: a product as a transition system | 9 | 0 | 4 | 0 |
 | 1 Facts | 2 | 4 | 0 | 0 |
 | 2 Effects and the fragment | 4 | 56 | 0 | 0 |
-| 3 Constructs: invariants by construction | 0 | 40 | 16 | 0 |
+| 3 Constructs: invariants by construction | 0 | 80 | 16 | 0 |
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
 | 5 World as code | 14 | 4 | 11 | 35 |
 | 6 The verdict algebra | 77 | 0 | 4 | 0 |

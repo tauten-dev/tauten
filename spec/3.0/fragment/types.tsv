@@ -19,7 +19,7 @@ TyKind::Ref	yes	yes	the value it refers to, never where that lies. A unique refe
 TyKind::FnDef	no	yes	the type is the function; it may be handed to a listed entry by type	-	-
 TyKind::FnPtr	no	no	none: which function it is, no type says	tried by e4-one-line-each	tried by e4-one-line-each
 TyKind::UnsafeBinder	no	no	none: unstable	-	-
-TyKind::Dynamic	no	no	none: the type behind it is hidden	tried by e4-one-line-each	tried by e4-one-line-each
+TyKind::Dynamic	no	no	none: the type behind it is hidden	tried by s-any	tried by e4-one-line-each
 TyKind::Closure	no	yes	its type names its body, and what it captures is made in the function	-	tried by e4-in-the-lists
 TyKind::CoroutineClosure	no	no	none: a body that runs later	-	shadowed by TyKind::Coroutine, AggregateKind::Coroutine, AggregateKind::CoroutineClosure, AssertKind::ResumedAfterReturn, CastKind::Transmute, StatementKind::SetDiscriminant in e4-one-line-each
 TyKind::Coroutine	no	no	none: a body that runs later	-	shadowed by AggregateKind::Coroutine, AssertKind::ResumedAfterPanic, AssertKind::ResumedAfterReturn, CastKind::Transmute, StatementKind::SetDiscriminant in i-async-fn
@@ -51,7 +51,7 @@ std::collections::HashMap	no	no	none: the order of its entries comes from a rand
 std::collections::HashSet	no	no	none: as the hashed map	shadowed by std::hash::RandomState in e4-one-line-each	tried by e4-one-line-each
 std::borrow::Cow	no	yes	none yet: two that its own `==` calls equal differ in their variant	tried by e4-one-line-each	tried by e4-one-line-each
 std::collections::BinaryHeap	no	no	none yet: the order inside depends on how it was filled	tried by e4-one-line-each	tried by e4-one-line-each
-std::rc::Rc	no	no	none: its count and its identity can be read	tried by e4-one-line-each	tried by e4-one-line-each
+std::rc::Rc	no	no	none: its count and its identity can be read	tried by s-rc-count	tried by e4-one-line-each
 std::sync::Arc	no	no	none: its count and its identity can be read	tried by e4-one-line-each	tried by e4-one-line-each
 std::ops::RangeFrom	no	no	none yet: it has no end, and past the largest number it does what the crate that compiled it chose	tried by e4-one-line-each	tried by e4-one-line-each
 std::cell::UnsafeCell	no	no	none: it changes behind a shared reference	tried by e4-one-line-each	tried by e4-one-line-each

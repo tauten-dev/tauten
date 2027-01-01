@@ -1,0 +1,14 @@
+query   boundary:all:published
+answer  rule B is broken
+        <UserPort as std::fmt::Debug>::fmt: `&mut std::fmt::Formatter<'_>` is not a domain type
+        <UserPort as std::fmt::Debug>::fmt: `std::result::Result<(), std::fmt::Error>` is not a domain type
+        UserPort::try_new: `u16` is not a domain type
+        UserPort::get: `&u16` is not a domain type
+        <Command as std::fmt::Debug>::fmt: `&mut std::fmt::Formatter<'_>` is not a domain type
+        <Command as std::fmt::Debug>::fmt: `std::result::Result<(), std::fmt::Error>` is not a domain type
+        <Event as std::fmt::Debug>::fmt: `&mut std::fmt::Formatter<'_>` is not a domain type
+        <Event as std::fmt::Debug>::fmt: `std::result::Result<(), std::fmt::Error>` is not a domain type
+        <UserPort as stand_ins::outside::Read>::read: `&stand_ins::outside::Raw` is not a domain type
+        decode: `&stand_ins::outside::Raw` is not a domain type
+        <Command as std::fmt::Display>::fmt: `&mut std::fmt::Formatter<'_>` is not a domain type
+        <Command as std::fmt::Display>::fmt: `std::result::Result<(), std::fmt::Error>` is not a domain type

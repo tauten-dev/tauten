@@ -1,0 +1,19 @@
+query   closed:UserPort:try_new
+answer  closed
+        make: UserPort::try_new: struct expression
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at corpus/c-forged-constructor/src/main.rs:16:1: 16:14>::try_new(_1: u16) -> std::option::Option<UserPort> {
+    let mut _0: std::option::Option<UserPort>;
+    let mut _2: UserPort;
+    let mut _3: u16;
+
+    bb0: {
+        _3 = copy _1;
+        _2 = UserPort(move _3);
+        _0 = std::option::Option::<UserPort>::Some(move _2);
+        return;
+    }
+}

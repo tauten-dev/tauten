@@ -1,38 +1,39 @@
 # id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
-s-static-dyn-cell	E3 and E4 (page 2)	caught	caught	new	2	effect:next_id	{state}	{state}	next_id	(static: IDS
-s-oblig-callback	Theorem C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	ends outside a finisher	schedule,cancel	dyn std::ops::FnOnce()
-s-oblig-arc-cycle	Theorem C, obligation (page 3)	caught	caught	new	3	finished:Tx:commit,abandon	ends outside a finisher	ends outside a finisher	cycle	Arc
-s-derive-default	Theorem C (page 3)	caught	caught	known	1	closed:UserPort:try_new	not closed: trait not allowed	not closed: trait not allowed	default	UserPort(
-s-field-assignment	Theorem C (page 3)	caught	caught	known	1	closed:UserPort:try_new	not closed: made outside	not closed: made outside	lower	((*_1).0: u16) =
-s-deserialize-by-field	Theorem C (page 3)	caught	caught	new	1	closed:UserPort:try_new	not closed: made outside, trait not allowed	not closed: made outside, trait not allowed	read	UserPort(
-s-macro-door	Theorem C (page 3)	caught	caught	new	3	closed:UserPort:try_new	not closed: made outside	not closed: made outside	http	UserPort(
-s-cell-inside	Theorem C (page 3)	caught	caught	known	2	closed:Level:try_new	not closed: not frozen	not closed: not frozen	-	-
+s-static-dyn-cell	E3 and E4 (page 2)	caught	caught	new	2	fragment:next_id	{state}	{state,unknown}	next_id	(static: IDS
+s-oblig-callback	Theorem C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	can be lost: drop-code, erased	schedule,cancel	dyn std::ops::FnOnce()
+s-oblig-arc-cycle	Theorem C, obligation (page 3)	caught	caught	new	3	finished:Tx:commit,abandon	ends outside a finisher	can be lost: drop-code, dropped, dropped-by-panic, library <std::sync::Arc<T, A> as std::clone::Clone>::clone, library <std::sync::Arc<T, A> as std::ops::Deref>::deref, library <std::sync::MutexGuard<'_, T> as std::ops::DerefMut>::deref_mut, library std::result::Result::unwrap, library std::sync::Arc::new_cyclic, library std::sync::Mutex::lock, library std::sync::Mutex::new	cycle	Arc
+s-derive-default	Theorem C (page 3)	caught	caught	known	1	closed:UserPort:try_new	not closed: trait not allowed	not closed: made	default	UserPort(
+s-field-assignment	Theorem C (page 3)	caught	caught	known	1	closed:UserPort:try_new	not closed: made outside	not closed: written	lower	((*_1).0: u16) =
+s-deserialize-by-field	Theorem C (page 3)	caught	caught	new	1	closed:UserPort:try_new	not closed: made outside, trait not allowed	not closed: made	read	UserPort(
+s-macro-door	Theorem C (page 3)	caught	caught	new	3	closed:UserPort:try_new	not closed: made outside	not closed: made	http	UserPort(
+s-cell-inside	Theorem C (page 3)	caught	caught	known	2	closed:Level:try_new	not closed: not frozen	not closed: frozen, predicate	-	-
 s-mem-swap	Theorem C (page 3)	holds	holds	new	2	closed:UserPort:try_new	closed	closed	exchange	swap
-s-oblig-forget	Theorem C, obligation (page 3)	caught	caught	known	1	finished:Tx:commit,abandon	ends outside a finisher	ends outside a finisher	lose	forget
-s-oblig-in-vec	Theorem C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	ends outside a finisher	lose	drop(
-s-oblig-overwritten	Theorem C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	ends outside a finisher	restart	drop(
-s-atomic-static	E3 and E4 (page 2)	caught	caught	known	1	effect:f	{state}	{state}	f	(static: N
-s-once-lock	E3 and E4 (page 2)	caught	caught	new	1	effect:f	{panic,state,unknown}	{panic,state,unknown}	f	OnceLock
-s-thread-local	E3 and E4 (page 2)	caught	caught	new	1	effect:f	{panic,unknown}	{panic,unknown}	f	LocalKey
-s-random-state	E3 and E4 (page 2)	caught	caught	new	1	effect:f	{panic,unknown}	{panic,unknown}	f	RandomState
-s-clock	E3 and E4 (page 2)	caught	caught	known	1	effect:f	{unknown}	{unknown}	f	Instant
-s-environment	E3 and E4 (page 2)	caught	caught	new	1	effect:f	{panic,unknown}	{panic,unknown}	f	std::env
-s-current-dir	E3 and E4 (page 2)	caught	caught	new	1	effect:f	{panic,unknown}	{panic,unknown}	f	current_dir
-s-process-id	E3 and E4 (page 2)	caught	caught	new	2	effect:f	{unknown}	{unknown}	f	process::id
-s-thread-id	E3 and E4 (page 2)	caught	caught	new	2	effect:f	{panic,unknown}	{panic,unknown}	f	thread::current
-s-panicking	E3 and E4 (page 2)	caught	caught	new	3	effect:f	{panic,state,unknown}	{panic,state,unknown}	f	panicking
-s-caller-location	E3 and E4 (page 2)	caught	caught	new	3	effect:f	{unknown}	{unknown}	f	Location
-s-threads	E3 and E4 (page 2)	caught	caught	new	2	effect:f	{panic,unknown}	{panic,unknown}	f	scope
-s-catch-unwind	E3 and E4 (page 2)	holds	holds	new	3	effect:f	{panic,unknown}	{panic,unknown}	f	catch_unwind
-s-sleep-and-print	E3 and E4 (page 2)	caught	caught	new	2	effect:f	{unknown}	{unknown}	f	sleep
+s-oblig-forget	Theorem C, obligation (page 3)	caught	caught	known	1	finished:Tx:commit,abandon	ends outside a finisher	can be lost: drop-code, library std::mem::forget	lose	forget
+s-oblig-in-vec	Theorem C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	can be lost: drop-code, dropped	lose	drop(
+s-oblig-overwritten	Theorem C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	can be lost: drop-code, dropped, dropped-by-panic	restart	drop(
+s-atomic-static	E3 and E4 (page 2)	caught	caught	known	1	fragment:f	{state}	{state}	f	(static: N
+s-once-lock	E3 and E4 (page 2)	caught	caught	new	1	fragment:f	{panic,state,unknown}	{state,unknown}	f	OnceLock
+s-thread-local	E3 and E4 (page 2)	caught	caught	new	1	fragment:f	{panic,unknown}	{panic,unknown}	f	LocalKey
+s-random-state	E3 and E4 (page 2)	caught	caught	new	1	fragment:f	{panic,unknown}	{unknown}	f	RandomState
+s-clock	E3 and E4 (page 2)	caught	caught	known	1	fragment:f	{unknown}	{unknown}, not of kernel shape {unlisted}	f	Instant
+s-environment	E3 and E4 (page 2)	caught	caught	new	1	fragment:f	{panic,unknown}	{panic,unknown}	f	std::env
+s-current-dir	E3 and E4 (page 2)	caught	caught	new	1	fragment:f	{panic,unknown}	{panic,unknown}, not of kernel shape {unlisted}	f	current_dir
+s-process-id	E3 and E4 (page 2)	caught	caught	new	2	fragment:f	{unknown}	{unknown}	f	process::id
+s-thread-id	E3 and E4 (page 2)	caught	caught	new	2	fragment:f	{panic,unknown}	{unknown}, not of kernel shape {unlisted}	f	thread::current
+s-panicking	E3 and E4 (page 2)	caught	caught	new	3	fragment:f	{panic,state,unknown}	{unknown}	f	panicking
+s-caller-location	E3 and E4 (page 2)	caught	caught	new	3	fragment:f	{unknown}	{unknown}	f	Location
+s-threads	E3 and E4 (page 2)	caught	caught	new	2	fragment:f	{panic,unknown}	{loops,unknown}	f	scope
+s-catch-unwind	E3 and E4 (page 2)	holds	holds	new	3	fragment:f	{panic,unknown}	{panic,unknown}	f	catch_unwind
+s-sleep-and-print	E3 and E4 (page 2)	caught	caught	new	2	fragment:f	{unknown}	{unknown}	f	sleep
 s-closure-argument	E3 and E4 (page 2)	caught	caught	known	1	shape:f	not kernel shape {param}	not kernel shape {param}	f	-
-s-any	E3 and E4 (page 2)	caught	caught	new	2	effect:f	{unknown}, not of kernel shape {dyn}	{unknown}, not of kernel shape {dyn}	f	-
-s-rc-count	E3 and E4 (page 2)	caught	caught	new	1	effect:f	{unknown}, not of kernel shape {cell,rawptr}	{unknown}, not of kernel shape {cell,rawptr}	f	strong_count
-s-type-facts	E3 and E4 (page 2)	holds	holds	new	3	effect:f	{}	{}	f	type_name
-s-const-cell	E3 and E4 (page 2)	holds	holds	new	3	effect:f	{panic}	{panic}	f	const
-s-drop-code	E3 and E4 (page 2)	caught	caught	new	1	effect:f	{panic,state}	{panic,state}	f	drop(
-s-lazy-lock	E3 and E4 (page 2)	caught	caught	new	1	effect:f	{panic,state,unknown}	{panic,state,unknown}	f	LazyLock
+s-any	E3 and E4 (page 2)	caught	caught	new	2	fragment:f	{unknown}, not of kernel shape {dyn}	{unknown}, not of kernel shape {dyn}	f	-
+s-rc-count	E3 and E4 (page 2)	caught	caught	new	1	fragment:f	{unknown}, not of kernel shape {cell,rawptr}	{unknown}, not of kernel shape {unlisted}	f	strong_count
+s-type-facts	E3 and E4 (page 2)	holds	holds	new	3	fragment:f	{}	{}	f	type_name
+s-const-cell	E3 and E4 (page 2)	holds	holds	new	3	fragment:f	{panic}	{panic}	f	const
+s-drop-code	E3 and E4 (page 2)	caught	caught	new	1	fragment:f	{panic,state}	{panic,state}	f	drop(
+s-lazy-lock	E3 and E4 (page 2)	caught	caught	new	1	fragment:f	{panic,state,unknown}	{panic,state,unknown}	f	LazyLock
 s-destructure-with-drop	Theorem C, obligation (page 3)	refused	refused	new	1	rustc	E0509	E0509	-	-
 s-brand-used-twice	Theorem C, generative brand (page 3)	refused	refused	known	2	rustc	E0382	E0382	-	-
 s-brand-invariant	Theorem C, generative brand (page 3)	refused	refused	new	3	rustc	E0521	E0521	-	-
 s-private-field	Theorem C (page 3)	refused	refused	new	1	rustc	E0603	E0603	-	-
+s-cell-declared	C (page 3)	caught	caught	new	2	closed:Level:new	not closed: not frozen	not closed: frozen	-	-

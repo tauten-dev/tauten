@@ -1,0 +1,19 @@
+# What a function of the standard library does with an obligation that it is given, by value or inside a list or an option.
+# `keeps`: it stays in a place that somebody owns. `returns`: the caller has it. `looks`: it was only borrowed. `refused`: by name,
+# with the reason; a function without a line is refused as well. The last column is as in conditions.tsv.
+# path	rule	why	checked
+std::vec::Vec::new	returns	an empty list	tried by c-oblig-kept
+std::vec::Vec::push	keeps	the list has it	tried by c-oblig-kept
+std::vec::Vec::pop	returns	the last one	tried by c-oblig-kept
+std::option::Option::take	returns	what was there	tried by c-oblig-kept
+std::option::Option::is_some	looks	takes a reference	tried by c-oblig-kept
+std::mem::replace	returns	what was there; the place has the new one	tried by c-oblig-kept
+std::mem::forget	refused	the value never ends	tried by s-oblig-forget
+std::mem::drop	refused	the value ends here	tried by c-oblig-one-line-each
+std::mem::ManuallyDrop::new	refused	its drop code never runs	tried by c-oblig-one-line-each
+std::mem::MaybeUninit::new	refused	its drop code never runs	tried by c-oblig-maybe-uninit
+std::boxed::Box::new	returns	the box has it	tried by c-oblig-dyn
+std::boxed::Box::into_raw	refused	only an address is left	tried by c-oblig-into-raw
+std::boxed::Box::leak	refused	the value never ends	tried by c-oblig-one-line-each
+std::rc::Rc::new	refused	a cycle of them never ends	tried by c-oblig-one-line-each
+std::sync::Arc::new	refused	a cycle of them never ends	tried by c-oblig-one-line-each

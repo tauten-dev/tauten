@@ -1,0 +1,25 @@
+query   closed:Span:new,shift
+answer  closed
+        make: Span::new: struct expression
+        make: Span::shift: assignment to a field
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at corpus/c-seen-while-open/src/main.rs:12:1: 12:10>::shift(_1: &mut Span) -> bool {
+    let mut _0: bool;
+    let _2: bool;
+    let mut _3: &Span;
+    scope 1 {
+    }
+
+    bb0: {
+        ((*_1).0: u32) = const 9_u32;
+        _3 = &(*_1);
+        _2 = is_backwards(move _3) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        ((*_1).1: u32) = const 10_u32;
+        _0 = copy _2;
+        return;
+    }
+}

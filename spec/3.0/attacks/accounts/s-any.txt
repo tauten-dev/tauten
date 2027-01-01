@@ -1,4 +1,4 @@
-query   effect:f
+query   fragment:f
 answer  {unknown}, not of kernel shape {dyn}
         eff(f) = {unknown}, not of kernel shape {dyn}
           unknown: transmute in <(dyn std::any::Any + 'static)>::is

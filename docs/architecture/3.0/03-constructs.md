@@ -1,79 +1,133 @@
+<!-- converted -->
 # 3 Constructs
 
-Map: [3.0](../3.0.md). Exact definitions: [wiki page 3](../../wiki/3.0/3.0-03-Constructs.md).
+Map: [3.0](../3.0.md). Definitions and statements: [wiki page 3](../../wiki/3.0/3.0-03-Constructs.md). This page says how they will be built, what it costs, and what is open.
 
-**Defined as.** A construct is a type with an invariant, its introduction forms and its operations. A closure rule over the facts shows that the program has no other way to make or change a value. Only the pair is reported as a guarantee.
+**In short.** A construct is a type with an invariant and a few functions of its own that make or change a value. One rule over the facts looks for any other way, and it is the same rule for every construct. The macros do no checking that the rule could do.
 
 ## What 2.x has, and what failed
 
-2.x has all six: `#[refined]`, the capability types, `#[must_finish]`, `Brand`, `Pool`/`Handle`, `StateCell`/`Stamped`, and the staged write (in 3.0 a library kernel over the directory's requests). The inventory of 2.x found that several had a type and no check (brand, staged write, the machine traits), and two had a proof and no rule (pool, cell). The faults:
+2.x has all six constructs: the refined type, the capabilities, the obligation, the brand, the pool, and the staged write. Several had a type and no check (brand, staged write), and two had a proof and no rule (pool, cell).
 
-| Fault | What was open |
-|---|---|
-| [#333](https://github.com/tauten-dev/tauten/issues/333), [#387](https://github.com/tauten-dev/tauten/issues/387), [#389](https://github.com/tauten-dev/tauten/issues/389) | a derive, a lying clone, a dropped `pub` field: the macro sees only its own tokens |
-| [#336](https://github.com/tauten-dev/tauten/issues/336) | interior mutability inside a refined value |
-| [#368](https://github.com/tauten-dev/tauten/issues/368) | construction and mutation beside the constructor |
-| [#388](https://github.com/tauten-dev/tauten/issues/388), [#369](https://github.com/tauten-dev/tauten/issues/369) | the predicate's meaning depended on what was in scope and on the build mode |
-| [#379](https://github.com/tauten-dev/tauten/issues/379) | a crate that takes tauten's name replaces the checks a macro relies on |
-| [#273](https://github.com/tauten-dev/tauten/issues/273), [#339](https://github.com/tauten-dev/tauten/issues/339), [#367](https://github.com/tauten-dev/tauten/issues/367) | a stamp, a handle, an id accepted by an issuer that did not issue it |
-| [#361](https://github.com/tauten-dev/tauten/issues/361) | production code making a test fake |
+| Fault | What was open | In 3.0 |
+|---|---|---|
+| [#333](https://github.com/tauten-dev/tauten/issues/333), [#387](https://github.com/tauten-dev/tauten/issues/387), [#389](https://github.com/tauten-dev/tauten/issues/389) | a derive, a false clone, a dropped `pub`: a macro sees only its own tokens | the rule reads what was compiled, whoever wrote it |
+| [#368](https://github.com/tauten-dev/tauten/issues/368) | a value made or changed beside the constructor | refused in every body of the crate, constants included |
+| [#336](https://github.com/tauten-dev/tauten/issues/336) | a cell inside a refined value | every part is data |
+| [#388](https://github.com/tauten-dev/tauten/issues/388), [#369](https://github.com/tauten-dev/tauten/issues/369) | what the predicate means depended on the names in scope and on the build | functions are known by identity, and the predicate may only compute |
+| [#379](https://github.com/tauten-dev/tauten/issues/379) | a crate that takes the name of tauten | the library is known by its package |
+| [#367](https://github.com/tauten-dev/tauten/issues/367) | two vectors with one brand | the vector holds its token |
+| [#273](https://github.com/tauten-dev/tauten/issues/273), [#339](https://github.com/tauten-dev/tauten/issues/339) | a handle or a stamp accepted by an issuer that did not issue it | [part 4](04-laws.md) |
+| [#361](https://github.com/tauten-dev/tauten/issues/361) | production code that makes a fake of a test | the fakes are in a crate of their own, and a unit that is no test may not depend on it |
 
-Every one is a failure of closure. So in 3.0 the closure rule is one rule for all constructs, written against the facts, and the macros do no checking that the rule could do.
+Decisions, with reasons:
+
+1. **Everything that is not the construct's own is refused.** The first rule listed the ways to make a value, and the traits that are allowed. Programs found a way beside each list. Now there is one question for every body of the crate.
+2. **Origin, and not a name or an attribute.** The compiler records which macro wrote a function. Names and the mark for derived code can be written by anybody.
+3. **No analysis of borrows.** Whether a loan gets out is decided from the types of a function. Whether an obligation ends is read from the drops that the compiler itself places. Where neither gives an answer, the rule refuses.
+4. **Losing an obligation is the default.** The rule asks for a place that has it next, and does not list ways to lose it.
+5. **Rule B only where values enter.** Measured on one honest tool, the wide rule forced ten wrapper types, and eight of them said nothing.
 
 ## Interface
 
-The library crate `tauten` (no dependency on the compiler), with `tauten-macros`:
+A refined type, as a product writes it:
+
+<!-- code sketch/batch/src/types.rs#KeyId -->
 
 ```rust
-#[tauten::refined(|v: &Inner| predicate)]   pub struct Name(Inner);
-    // generates: try_new(Inner) -> Result<Name, Refused>; lit::<const V>() -> Name; get(&self) -> &Inner
-#[tauten::plain("reason")]                  pub struct Raw(u64);       // a counted relaxation
-#[tauten::obligation(finish = [commit, abandon])] pub struct Tx { .. }
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Data)]
+#[tauten::refined(is_key)]
+pub struct KeyId(String);
+```
 
-pub mod cap {                                // capabilities; made only in `main`
-    pub struct ReadDir; pub struct WriteDir; pub struct Subprocess; pub struct Clock; pub struct Entropy; pub struct Environment;
-    pub enum Ambient { Arg(usize), Env(&'static str), Fixed(&'static str) }   // the n-th argument of the process, an environment variable, a fixed path
-    impl WriteDir { pub fn open_ambient(from: Ambient) -> io::Result<WriteDir>; }     // the only way to get one
-    pub mod fs {                             // the vocabulary of a directory: data, returned by a kernel
-        pub enum Request { Read { dir: Slot, name: EntryName }, List { dir: Slot },
-                           Write { dir: Slot, name: EntryName, bytes: Bytes }, SyncData { dir: Slot, name: EntryName },
-                           Rename { dir: Slot, from: EntryName, to: EntryName }, Remove { dir: Slot, name: EntryName },
-                           SyncEntries { dir: Slot } }
-        pub enum Answer  { Done, Bytes(Bytes), Names(Names), Failed(FsError) }
-    }
-    pub mod publish { pub struct Publish { pub dir: Slot, pub name: EntryName, pub bytes: Bytes } }   // a library kernel over `fs`
+<!-- end -->
+
+The macro writes `try_new`, `get` and `into_inner`. For numbers, truth values and characters it also writes `lit`, which tries the predicate while the product compiles. For text, `text!` does the same.
+
+The brand and the obligation exist as programs of the corpus so far, `c-brand-kept` and `c-oblig-kept`. They have the shape that the macros have to produce:
+
+<!-- code attacks/corpus/c-brand-kept/src/main.rs#BrandedVec -->
+
+```rust
+pub struct BrandedVec<'b, X> {
+    items: Vec<X>,
+    _brand: Brand<'b>,
 }
-pub mod brand { pub fn with_brand<R>(f: impl for<'b> FnOnce(Brand<'b>) -> R) -> R;
-                impl<'b, X> BrandedVec<'b, X> { pub fn new(brand: Brand<'b>) -> Self; pub fn push(&mut self, x: X) -> Id<'b>; } }
-pub mod pool  { pub struct Issuer; impl<X> Pool<X> { pub fn new(issuer: &mut Issuer) -> Self;
-                pub fn insert(&mut self, x: X) -> Handle<X>; pub fn get(&self, h: &Handle<X>) -> Option<&X>; } }
 ```
 
-Each construct is declared to the checker by one table in the library, from which the closure rule, the list of allowed traits and the documentation are generated:
+<!-- end -->
+
+<!-- code attacks/corpus/c-brand-kept/src/main.rs#BrandedVec::push -->
 
 ```rust
-pub struct ConstructDef { pub marker_trait: DefPath, pub intro: &'static [Origin], pub ops: &'static [Origin],
-                          pub allowed_traits: &'static [DefPath], pub frozen: bool }
+pub fn push(&mut self, x: X) -> Id<'b> {
+    let id = Id(self.items.len(), PhantomData);
+    self.items.push(x);
+    id
+}
 ```
 
-Test fakes (an in-memory directory, a manual clock) are in a separate crate, `tauten-testing`. A rule forbids a non-test unit from depending on it, by package identity ([#361](https://github.com/tauten-dev/tauten/issues/361)).
+<!-- end -->
 
-Carried from the open 2.x pull requests: the closed form of `#[refined]` and its entry tests (#342), the pool without `Clone` and with issuer identity (#360), the proofs-gate tests (#351), and the tests of #381 and #386.
+The index is computed before the vector is changed. Written the other way round, the subtraction could panic while the vector is open, and the rule refuses it.
+
+For an obligation the macro writes the `Drop`, and takes the names of the finishers. The `Drop` may be empty. It is there so that the compiler keeps the places where a value ends.
+
+The library has one table for all constructs: the type, its introduction forms, its operations, and which of its parameters the invariant does not speak about. The rule, its messages and the documentation are made from this table.
+
+## The rule
+
+| Question | Read from |
+|---|---|
+| who makes or changes a value | the compiled form of every body of the crate, before any type argument is filled in, with the values that the compiler computes ahead |
+| who wrote a function | the record of macro expansion that the compiler keeps with every token |
+| can it be seen or stopped while it is open | the blocks after the first change, and the effects of page 2 for each call in them |
+| can a loan get out | the types of the signature, and list 2 |
+| where does an obligation end | the drops in the compiled form after the compiler has worked out what was moved |
+| can a panic pass there | the edges for panics in the compiled form, each kept only if what stands before it can panic |
+| does a panic end the program | the options of the unit |
+| may one lifetime stand for another | the variance that the compiler computes for each parameter |
+| where do values enter | the associated types of the library's traits, the type arguments of its reading function, and what the crate exports |
+
+The prototype is in `attacks/probe/src/rules/`: `constructs/closure.rs`, `obligations/loss.rs`, `boundary/enters.rs`. It reads the form before optimisation.
+
+Two facts are missing for a wider rule, and the rule is strict in their place. Which borrow is live where is known inside the compiler, and the form that the reader gets no longer has it. And a list of obligations that is empty has the same type as a full one.
 
 ## Tested against itself
 
-- For each construct, every known way round it as a planted crate: each derive above and below the attribute, `cfg_attr`, a hand-written impl, a field write in the same module, a cell in the inner type, a trait object that clones, `transmute`, a union read, `mem::forget` of an obligation, a drop on an unwinding path, a second vector from one brand, a handle offered to another pool and to a clone. The route list of the 2.x fix for `#[refined]` is the seed.
-- A crate named `tauten` that is not tauten, and a dependency renamed in the manifest: the first is not recognised, the second works.
-- Metamorphic: add any trait impl outside the allowed list to a construct type; the run must go red.
+- Each condition is a line of `attacks/conditions.tsv`. `attacks/conditions.sh` turns each round alone, and writes which program notices. `attacks/run.sh` compares this in every run.
+
+<!-- stmt conditions.tried -->
+
+**conditions.tried** (open). 3.5: that every condition of this page matters, as far as `attacks/conditions.sh` can show. conditions: 42 tried, 4 shadowed, 0 untried. standard library: 15 tried, 0 shadowed, 0 untried. Settled by a program for each shadowed condition that only this condition refuses.
+
+<!-- end -->
+
+- The programs are in the families `b`, `c` and `s` of `attacks/`. Each breaks the promise in a run that can be watched, or is code that has to pass. Of the second kind are `c-closed-operation`, `c-kept-in-a-list`, `c-brand-kept`, `c-oblig-kept`, `b-named-everywhere`, `s-mem-swap`.
+- Planned with the tool: a crate that is called tauten and is not, and a dependency under another name in the manifest. The first is not recognised, and the second works.
+- Planned: add any implementation that makes a value to a construct. The run has to go red.
 
 ## Cost
 
-Tier a. The closure rule is a join of `make`, `impl` and `part` against a short table.
+Tier a. Each body of a crate is read once for each construct that the crate defines. The effects of the calls are those of page 2, and are there already. Time was not measured.
+
+## Open
+
+| What | What would settle it |
+|---|---|
+| each function of a construct keeps the invariant | a law for each, shown by an engine |
+| the table of constructs, and the macros for the obligation and the brand | the library crate |
+| the library's derive of `Data` writes a function that copies a value, and the rule would refuse it on a refined type | that function as a line of the table, with the same condition on the parts as for `Clone` |
+| how a list of obligations ends, and a rollback | a collection of the library, and a declaration on the type |
+| obligations across crates | the same question in every crate that is given one |
+| whether a crate is published | the reader takes it from `cargo metadata` |
+| a raw value that has nothing to be said about it | a type of the library, or a count in place of a refusal |
+| how many right programs are refused | run the rule over the first products, and count |
 
 ## Limits
 
-One build configuration; `unsafe` byte casts; the invariant is the author's; a product's own type in the role of a construct is not recognised; a directory chosen by a command at run time has no route yet: the mathematics names narrowing functions, and no request in the capability vocabulary narrows a capability (open). Wiki page, 3.6.
+One build configuration. Trusted dependencies. The invariant is the author's. Wiki page, 3.6.
 
 ## If the author does not use it
 
-A bare scalar, string or collection at a boundary is red (Rule B), and the message shows the refined type with the field's own type filled in, and `plain` as the counted alternative.
+A bare number, text or collection in a command, an event or an answer is red, and the message shows the refined type with the type of the field filled in.

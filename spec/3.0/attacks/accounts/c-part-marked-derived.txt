@@ -1,0 +1,35 @@
+query   closed:SafeLevel:try_new
+answer  closed
+        make: <SafeLevel as std::clone::Clone>::clone: struct expression (standard derive)
+        make: SafeLevel::try_new: struct expression
+        impl: Clone (derive or macro)
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at corpus/c-part-marked-derived/src/main.rs:11:1: 11:21>::clone(_1: &Level) -> Level {
+    let mut _0: Level;
+
+    bb0: {
+        _0 = Level(const 0_u16);
+        return;
+    }
+}
+
+fn <impl at corpus/c-part-marked-derived/src/main.rs:18:14: 18:19>::clone(_1: &SafeLevel) -> SafeLevel {
+    let mut _0: SafeLevel;
+    let mut _2: Level;
+    let mut _3: &Level;
+    let _4: &Level;
+
+    bb0: {
+        _4 = &((*_1).0: Level);
+        _3 = &(*_4);
+        _2 = <Level as std::clone::Clone>::clone(move _3) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = SafeLevel(move _2);
+        return;
+    }
+}

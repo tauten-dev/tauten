@@ -1,0 +1,36 @@
+query   closed:UserPort:try_new
+answer  closed
+        make: UserPort::try_new: struct expression
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at stand-ins/src/lib.rs:33:9: 33:39>::holds(_1: &UserPort) -> bool {
+    let mut _0: bool;
+    let _2: &u16;
+    let mut _3: u16;
+    let mut _4: u16;
+    let mut _5: &std::sync::atomic::Atomic<u16>;
+    let _6: &std::sync::atomic::Atomic<u16>;
+    let mut _7: std::sync::atomic::Ordering;
+    scope 1 {
+    }
+
+    bb0: {
+        _2 = &((*_1).0: u16);
+        _3 = copy (*_2);
+        _6 = const {alloc1: &std::sync::atomic::Atomic<u16>};
+        _5 = &(*_6);
+        _7 = std::sync::atomic::Ordering::Relaxed;
+        _4 = std::sync::atomic::Atomic::<u16>::load(move _5, move _7) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = Ge(move _3, move _4);
+        return;
+    }
+}
+
+alloc1 (static: LOWEST, size: 2, align: 2) {
+    50 00                                           │ P.
+}

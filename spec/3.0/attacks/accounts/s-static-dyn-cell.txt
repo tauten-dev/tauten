@@ -1,4 +1,4 @@
-query   effect:next_id
+query   fragment:next_id
 answer  {state}
         eff(next_id) = {state}
           state: static STORE in IDS

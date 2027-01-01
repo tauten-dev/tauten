@@ -1,4 +1,4 @@
-query   effect:f
+query   fragment:f
 answer  {unknown}
         eff(f) = {unknown}
           unknown: no body: std::process::id

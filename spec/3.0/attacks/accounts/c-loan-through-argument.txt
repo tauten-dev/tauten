@@ -1,0 +1,20 @@
+query   closed:Port:new,lend
+answer  closed
+        make: Port::new: struct expression
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at corpus/c-loan-through-argument/src/main.rs:8:1: 8:10>::lend(_1: &mut Port, _2: &mut std::option::Option<&mut u16>) -> () {
+    let mut _0: ();
+    let mut _3: std::option::Option<&mut u16>;
+    let mut _4: &mut u16;
+    let mut _5: &mut u16;
+
+    bb0: {
+        _5 = &mut ((*_1).0: u16);
+        _4 = &mut (*_5);
+        _3 = std::option::Option::<&mut u16>::Some(move _4);
+        (*_2) = move _3;
+        _0 = const ();
+        return;
+    }
+}

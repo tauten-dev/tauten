@@ -38,3 +38,26 @@ macro_rules! refined {
         }
     };
 }
+
+/// Where values enter a program from outside: the associated types of a product's kernel and of a capability that
+/// the product wrote, and the one function that reads a type from bytes (page 3, 3.5).
+pub mod outside {
+    pub trait Kernel {
+        type Command;
+        type Event;
+    }
+    pub trait Capability {
+        type Answer;
+    }
+    /// What no value has: the events of a program that waits for none.
+    pub enum Never {}
+    /// Bytes as they came. The type says that nothing is known of them.
+    pub struct Raw(pub Vec<u8>);
+
+    pub trait Read: Sized {
+        fn read(raw: &Raw) -> Option<Self>;
+    }
+    pub fn read_from<T: Read>(raw: &Raw) -> Option<T> {
+        T::read(raw)
+    }
+}

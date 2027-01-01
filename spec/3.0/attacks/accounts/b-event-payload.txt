@@ -1,0 +1,3 @@
+query   boundary:all
+answer  rule B is broken
+        ended: `&Event` is not a domain type

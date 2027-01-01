@@ -1,6 +1,8 @@
 //! Page 3, obligations: does a value end outside a finisher? Families `c` and `s`.
 //!
-//! `old` is the rules of commit `7f12dd5`, frozen. `new` starts as `old`; whoever repairs a rule changes `new` only.
+//! `old` is the rules of commit `7f12dd5`, frozen. `new` is in [`loss`].
+mod loss;
+
 use super::{Answer, Query, Rules, adt_named};
 use crate::graph::Graph;
 use crate::types::{path, reachable};
@@ -15,7 +17,7 @@ pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answe
 }
 
 fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
-    old(tcx, q)
+    (q.rule == "finished").then(|| loss::kept(tcx, q.subject, &q.listed))
 }
 
 fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
