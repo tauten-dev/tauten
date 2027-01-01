@@ -1055,4 +1055,50 @@ theorem publication_goal_not_free : NotFree whenRunning PS.idle (calm (· = star
   refine ⟨.init rfl, rfl, fun h => ?_⟩
   cases h.1
 
+/-! ### What a reported failure says -/
+
+/-- **A reported failure does not mean "the old content".** From A, publishing B: the rename happened and was
+reported as failed. The kernel ended with status 1, a reader sees B, and a power loss can leave A or B. So P1 to
+P3 are all that holds after a failure. -/
+theorem failure_may_have_published :
+    ∃ c h, ReachH whenRunning publisher (disk (· = startA)) publications (c, h) ∧ c.p = .off ∧ c.s = .ended false ∧
+      c.w.view = some [11] ∧ some [10] ∈ c.w.after ∧ some [11] ∈ c.w.after := by
+  let w1 := startA.add (.create 1)
+  let w2 := w1.add (.byte 1 11)
+  let w3 := sync (.data 1) w2
+  have hf : Fresh 1 startA := by constructor <;> simp [startA]
+  have r0 : ReachH whenRunning publisher (disk (· = startA)) publications (⟨.idle, startA, .off, []⟩, _) := .init rfl
+  have r1 := ReachH.step r0 (.keep _ (by decide) (.start _ _ [11]))
+  have r2 := ReachH.step r1 (.kernel _ _ _ rfl)
+  have r3 := ReachH.step r2 (.keep _ (by decide)
+    (.perform (w' := w1) (o := .inr (.fill 1 [11])) _ _ (.inl (.inr ⟨rfl, 1, hf, rfl, rfl⟩))))
+  have r4 := ReachH.step r3 (.keep _ (by decide) (.perform (w' := w2) (o := .inr (.fill 1 [])) _ _ (.inl ⟨rfl, rfl⟩)))
+  have r5 := ReachH.step r4 (.keep _ (by decide) (.perform (w' := w2) (o := .inl .done) _ _ (.inl ⟨rfl, rfl⟩)))
+  have r6 := ReachH.step r5 (.kernel _ _ _ rfl)
+  have r7 := ReachH.step r6 (.keep _ (by decide)
+    (.perform (w' := w3) (o := .inl .done) _ _ (.inl ⟨1, rfl, rfl, rfl⟩)))
+  have r8 := ReachH.step r7 (.kernel _ _ _ rfl)
+  have r9 := ReachH.step r8 (.keep _ (by decide) (.perform (w' := w3.add .rename) (o := .inl .failed) _ _
+    (.inr ⟨rfl, .inr ⟨.inl .done, by decide, rfl, rfl⟩⟩)))
+  exact ⟨_, _, .step r9 (.kernel _ _ _ rfl), rfl, rfl, by decide, by decide, by decide⟩
+
+/-! ## Directories inside each other
+
+A file at depth `n` is found through `n` entries: number `i` is an entry of directory `i`, which is the parent of
+directory `i + 1`. Each is a change to the entries of its parent. -/
+
+/-- The entries on the way to the file, all just made, that are still pending when the directories in `synced` were
+synced. -/
+def pendingPath (n : Nat) (synced : Nat → Bool) : List Nat := (List.range n).filter fun i => !synced i
+
+/-- **A file is durable when every directory on the way to it was synced, and only then.** So the request that
+makes a directory syncs the entries of the parent, and syncing the entries of the new directory is no
+substitute. -/
+theorem path_needs_every_parent (n : Nat) (synced : Nat → Bool) :
+    (∀ K ∈ losses (fun i => [i]) [] (pendingPath n synced), ∀ i, i < n → synced i = true ∨ i ∈ K) ↔
+      ∀ i, i < n → synced i = true := by
+  refine ⟨fun h i hi => ?_, fun h K _ i hi => .inl (h i hi)⟩
+  have := h [] (none_kept _ _) i hi
+  simpa using this
+
 end Spec3.Durability

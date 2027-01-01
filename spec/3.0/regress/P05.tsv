@@ -62,3 +62,4 @@ R05-60	run	sketch/expected/publish.txt#now: start, another rename onto dst is pe
 R05-61	run	sketch/expected/publish.txt#now: start, a rename of dst to tmp is pending:	opened by name P1 RED, P2 RED, P3 RED; created exclusively P1 holds, P2 holds, P3 holds	kept	-
 R05-62	run	sketch/expected/publish.txt#now: start, tmp and dst are one file:	opened by name P1 RED, P2 RED, P3 RED; created exclusively P1 holds, P2 holds, P3 holds	kept	-
 R05-63	run	sketch/expected/publish.txt#now: without the assumption "no other writer":	P1 RED	kept	-
+R05-64	lean	Durability.failure_may_have_published	breaks	excluded by lean:Durability.history_invariant	e79058abeb604b32
