@@ -1,5 +1,7 @@
 # Held-out suite design for the tauten benchmark
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](../README.md)).
+
 Planner's design, 2026-11-18. Nothing here is implemented. Based on reading
 `~/workspace/tauten/bench` at `6b8fb8c` (README, PREREGISTRATION,
 `run.py`, `analyze.py`, `admit.py`, host `ledger`, tasks T01–T04, arms, agent

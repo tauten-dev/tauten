@@ -1,7 +1,9 @@
 # First-Principles Mathematical Model of Tauten ($\mathcal{M}_{\text{tauten}}$)
 
-> **Status:** Canonical living model (`v2.11.1` audited baseline vs. proposed `v2.12 / v3.0` evolution).
-> **Executable Meta-Model:** [`models/relational/TautenVerifier.als`](../../models/relational/TautenVerifier.als) + [`models/relational/mutants/`](../../models/relational/mutants/) (Alloy 6.2.0, `5` UNSAT meta-theorems + `1` SAT 6-ring witness, `5/5` SAT `fact`-stripped Non-Tautology Probes, and `13/13` SAT single-line perturbation mutants).
+> **Not evidence.** This is an earlier model, kept for reference until it is rebuilt under the [method](../method/world-model-objectives.md). No gate runs the Alloy model or its mutants, and the counts below (`13/13`, `5/5`, `7/20`, `20/20`) come from hand-written tables. Where the text says a property is verified, proved or calibrated, read it as a claim not yet shown.
+
+> **Status:** Draft, superseded (`v2.11.1` audited baseline vs. proposed `v2.12 / v3.0` evolution).
+> **Executable Meta-Model:** [`models/relational/TautenVerifier.als`](../../models/relational/TautenVerifier.als) + [`models/relational/mutants/`](../../models/relational/mutants/) (Alloy 6.2.0, `5` UNSAT meta-theorems + `1` SAT 6-ring witness, `5/5` SAT `fact`-stripped Non-Tautology Probes, and 13 hand-written single-line perturbation mutants).
 > **Completeness Basis:** [`docs/basis/tasks.toml`](../basis/tasks.toml) (`TB01–TB20`: `v2.11.1` passes **7/20**, partial **4/20**, fails **9/20** $\to$ proposed `v2.12 / v3.0` targets **20/20**).
 > **Companion Doc:** [`docs/model/alloy-rust-sync.md`](alloy-rust-sync.md) (mechanical Alloy 6 $\leftrightarrow$ Rust synchronization).
 
@@ -119,7 +121,7 @@ Alloy 6 + Electrum + `RefinementDriver` retires ~80% of historical single-writer
 
 ## 6. Executable Meta-Model Index (`models/relational/TautenVerifier.als` + `mutants/*.als`)
 
-[`models/relational/TautenVerifier.als`](../../models/relational/TautenVerifier.als) encodes $\mathcal{M}_{\text{tauten}}$ directly in Alloy 6.2.0 under `TAU-A105` hygiene (zero inline `Mutant_*` predicates; `5/5` assertions flip `UNSAT -> SAT` under both `fact AcceptedWorkspace`-stripped and all-`fact`s-stripped Non-Tautology Probes; `13/13` byte-identical `assert` single-line perturbation mutants in [`models/relational/mutants/`](../../models/relational/mutants/) evaluate to `SAT`):
+[`models/relational/TautenVerifier.als`](../../models/relational/TautenVerifier.als) encodes $\mathcal{M}_{\text{tauten}}$ directly in Alloy 6.2.0 under `TAU-A105` hygiene (zero inline `Mutant_*` predicates; `5/5` assertions flip `UNSAT -> SAT` under both `fact AcceptedWorkspace`-stripped and all-`fact`s-stripped Non-Tautology Probes; 13 byte-identical `assert` single-line perturbation mutants in [`models/relational/mutants/`](../../models/relational/mutants/) evaluate to `SAT`):
 
 | Base Command / Perturbation Mutant | Polarity | Expected | Meta-Guarantee / Adversary Calibrated |
 | :--- | :---: | :---: | :--- |
@@ -138,6 +140,6 @@ Alloy 6 + Electrum + `RefinementDriver` retires ~80% of historical single-writer
 Headless execution:
 
 ```console
-env -u DISPLAY -u WAYLAND_DISPLAY alloy exec -f -o /tmp/alloy-tauten models/relational/TautenVerifier.als && rm -rf /tmp/alloy-tauten
-for m in models/relational/mutants/M*.als; do env -u DISPLAY -u WAYLAND_DISPLAY alloy exec -f -o /tmp/alloy-mut "$m" && rm -rf /tmp/alloy-mut; done
+tools/alloy-referee/alloy-capped exec -f -o target/alloy-tauten models/relational/TautenVerifier.als
+for m in models/relational/mutants/M*.als; do tools/alloy-referee/alloy-capped exec -f -o target/alloy-mut "$m"; done
 ```

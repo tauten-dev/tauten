@@ -2,6 +2,8 @@
 
 # Toolkit proof plan for tauten (`~/workspace/tauten`, branch `discipline-d0`)
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](README.md)).
+
 > **Update (2026-11-20, roadmap issue #8):** the K004 syntax lint and the `#[kernel]` shape macro below are dropped. A syntax rule has false negatives and would follow every toolchain release; the translation itself now decides (`cargo tauten proofs extract`, rule TAU-K004 "Proved kernel code translates"), and the known limits live in `crates/tauten-check/shapes.toml`, each backed by a fixture.
 
 

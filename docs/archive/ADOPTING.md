@@ -1,5 +1,7 @@
 # Adopting tauten
 
+> **Archived.** Describes adopting tauten 0.x. For 2.x see [ADOPTING-2.0.md](../ADOPTING-2.0.md). Kept for the record ([index](README.md)).
+
 Five routes. Each stands on its own: an advisory trial is a complete
 outcome, not an unfinished migration, and reusing one Lean module does not
 require the CLI or any Rust crate. None of them replaces a check a project
@@ -172,7 +174,7 @@ $ cargo +1.98.0 tauten check             # in CI: structure and Clippy, against 
 prebuilt Lean dependencies. `:0.12.0-lite` omits them. Both contain stable
 Rust with Clippy and rustfmt, cargo-deny, cargo-mutants, cargo-tauten, Kani
 with its nightly compiler and CBMC, and TLC with Java. Keep loom in the
-project's `Cargo.lock`. The [lock](../docker/tools.lock.toml) is also in
+project's `Cargo.lock`. The [lock](https://github.com/tauten-dev/tauten/blob/v0.12.0/docker/tools.lock.toml) is also in
 `/etc/tauten/tools.lock.toml`. For an extra project tool:
 
 ```dockerfile
@@ -257,7 +259,7 @@ only adds rustc `--check-cfg` declarations; it does not enable the branches,
 exempt a file from source checks or relax a kernel rule. Keep tests behind
 their cfg, and route every operation under test through the loom shim.
 
-Try [the fixtures](../fixtures/tool-cfg) in a writable temporary copy. Start
+Try [the fixtures](https://github.com/tauten-dev/tauten/tree/v0.12.0/fixtures/tool-cfg) in a writable temporary copy. Start
 from this repository's root, with the 0.12.0 CLI and lite image. The model
 and code live in the same directory for this example. Run each positive and
 then its control in turn. Save the following as `example.sh` at the root
@@ -297,7 +299,7 @@ your own populated Cargo registry in a project-specific runner. Use
 
 ## When to run what
 
-Start with the cheapest check that covers the edit. Make the **workspace**, not each member crate, the unit of release qualification. This is a suggested schedule, not a new CLI policy: a project chooses its required CI jobs. An advisory failure stays visible; dropping a required job means the candidate is **not qualified**. A skipped job is not an observed pass. Nor are a timeout, missing tool, stale record or empty required control inventory. An empty *finding list* from a completed check is different: its covered scope had no errors. See [the CLI exit codes above](#opt-in-ci-check), [control and coverage limits](../proofs/TRUST.md), and [the baseline commands and qualification results](measurements/gate-schedule/README.md).
+Start with the cheapest check that covers the edit. Make the **workspace**, not each member crate, the unit of release qualification. This is a suggested schedule, not a new CLI policy: a project chooses its required CI jobs. An advisory failure stays visible; dropping a required job means the candidate is **not qualified**. A skipped job is not an observed pass. Nor are a timeout, missing tool, stale record or empty required control inventory. An empty *finding list* from a completed check is different: its covered scope had no errors. See [the CLI exit codes above](#opt-in-ci-check), [control and coverage limits](../../proofs/TRUST.md), and [the baseline commands and qualification results](../measurements/gate-schedule/README.md).
 
 | Check | When and for which inputs | Default use; what an incomplete run means | Reuse | Approximate wall cost (CI history unless noted) |
 |---|---|---|---|---|
@@ -309,7 +311,7 @@ Start with the cheapest check that covers the edit. Make the **workspace**, not 
 | `proofs` (full) | Scheduled to check for drift; RC, or PR when proof-bearing source, macros, toolchain or gate change | Block publication where proofs are required. Demand a completed audit and every named calibration. | No carried kills at full level. | Hours: median ~2 h for Tauten's scheduled full proofs. Gripsack native proofs: tens of minutes. |
 | `proofs --check-record --require-level full` | RC with a committed record; after changes that could stale it | Block if absent, stale, not conserved, unproved, below full, or with carried results. | Reads bound inputs; neither launches Lean nor proves that this SHA's CI ran. | Read-only; not separately timed in Actions. Tauten's ship-level refusal is not a qualification time. |
 | Scenario campaign (`playground/scenarios`) | Local/PR when the runner, adapter or scenario target changes; scheduled for broader exploration | Block the project's required cases and planted controls. No cases, only rejects, timeout or missing tool: not a passing campaign. | A saved case can be replayed; it is not a pass on another target. Tested only. | Minutes: the whole scenario stage took ~2–3 min in the two sampled PRs containing it. |
-| `cargo tauten mutants` | Local/PR: `--in-diff PATCH` for feedback; `--changed origin/main` for changed crates, including tests-only changes. Scheduled/RC: full, optionally `--shard 0/4` through `3/4`. | Line scans are advisory. Changed crates and full runs block on new survivors, excess counts or stale entries in completely covered crates. `not run` is not a clean verdict. | Separate worker targets; no reuse of kills. Not the mutants that calibrate Lean. | Tauten's [scanner selections](../scripts/gate): median 24 min (21–68 min). No whole-crate or shard cost inferred from that [calibration](dry-runs/mutation-calibration-2026-12-09.md). |
+| `cargo tauten mutants` | Local/PR: `--in-diff PATCH` for feedback; `--changed origin/main` for changed crates, including tests-only changes. Scheduled/RC: full, optionally `--shard 0/4` through `3/4`. | Line scans are advisory. Changed crates and full runs block on new survivors, excess counts or stale entries in completely covered crates. `not run` is not a clean verdict. | Separate worker targets; no reuse of kills. Not the mutants that calibrate Lean. | Tauten's [scanner selections](https://github.com/tauten-dev/tauten/blob/v0.12.0/scripts/gate): median 24 min (21–68 min). No whole-crate or shard cost inferred from that [calibration](../dry-runs/mutation-calibration-2026-12-09.md). |
 
 ### From a surviving mutant to a test
 
@@ -334,7 +336,7 @@ Shards partition sorted selected **packages**, not mutant sites, so every shard 
 
 ### What proof reuse binds
 
-For the version 3 record: **check** below means crediting a claim at check time (`TAU-R003`), **ship** means carrying a previous proof-mutant result. Neither is a cache for `cargo tauten check` findings. Sources: [`check_inputs`, `gate_inputs`, `sources`, `ship_plan`](../crates/cargo-tauten/src/proofs.rs), [`claim_inputs`](../crates/tauten-check/src/proofs/inputs.rs), [extraction](../proofs/extract.sh), and [the trust conditions](../proofs/TRUST.md#record-provenance-and-ship-bindings-85-91).
+For the version 3 record: **check** below means crediting a claim at check time (`TAU-R003`), **ship** means carrying a previous proof-mutant result. Neither is a cache for `cargo tauten check` findings. Sources: [`check_inputs`, `gate_inputs`, `sources`, `ship_plan`](https://github.com/tauten-dev/tauten/blob/v0.12.0/crates/cargo-tauten/src/proofs.rs), [`claim_inputs`](https://github.com/tauten-dev/tauten/blob/v0.12.0/crates/tauten-check/src/proofs/inputs.rs), [extraction](https://github.com/tauten-dev/tauten/blob/v0.12.0/proofs/extract.sh), and [the trust conditions](../../proofs/TRUST.md#record-provenance-and-ship-bindings-85-91).
 
 | Input | Check-time freshness | Ship reuse |
 |---|---|---|
@@ -350,14 +352,14 @@ For the version 3 record: **check** below means crediting a claim at check time 
 
 ### Qualify, then publish
 
-**Crates.io workspace.** Use [Tauten's release workflow](../.github/workflows/release.yml) as a job graph. On the candidate commit, run `docker compose run --rm gate` once for the workspace and the reusable full proofs workflow once. `publish` needs both jobs to **succeed**, checks `git rev-parse HEAD` against `GITHUB_SHA`, then runs `scripts/publish` on a tag push only. `binary` also needs both gates; `github-release` needs both `binary` and `publish` and takes the artifact from this run. Do not add a status override such as `always()` to a publishing job. `workflow_dispatch` exercises the graph without issuing publishing credentials or pushing a tag. This does not change the [local tag policy](../AGENTS.md#releases-and-pushing): the read-only check of the committed record and the ordinary gate permit tagging; the release workflow runs **full proofs on the tag** before publishing.
+**Crates.io workspace.** Use [Tauten's release workflow](../../.github/workflows/release.yml) as a job graph. On the candidate commit, run `docker compose run --rm gate` once for the workspace and the reusable full proofs workflow once. `publish` needs both jobs to **succeed**, checks `git rev-parse HEAD` against `GITHUB_SHA`, then runs `scripts/publish` on a tag push only. `binary` also needs both gates; `github-release` needs both `binary` and `publish` and takes the artifact from this run. Do not add a status override such as `always()` to a publishing job. `workflow_dispatch` exercises the graph without issuing publishing credentials or pushing a tag. This does not change the [local tag policy](../../AGENTS.md#releases-and-pushing): the read-only check of the committed record and the ordinary gate permit tagging; the release workflow runs **full proofs on the tag** before publishing.
 
 **Project-owned binary releases.** Freeze a clean candidate SHA, include the project's `cargo tauten check` scope in its existing test gate, and, for a project that records claims and requires full provenance, run `cargo tauten proofs --check-record --require-level full` before packaging. Keep the native proof gate. A fresh record may legitimately name an earlier commit: an unrelated README edit doesn't change a theorem. Require successful *qualification of this candidate*, not just a passing record check and not `claims.json.commit == HEAD` (committing the record itself changes HEAD).
 
 - [Strop](https://github.com/stropdev/strop/blob/ef777130e9dd01459340cbc48e6faae5d98bce07/.github/scripts/release-local.sh): `sh .github/scripts/release-local.sh qualify VERSION` requires green CI for that SHA (including the structure check in both workspaces) and runs the native proof gate. No Tauten claim record at this pin: don't pretend to check one. `package VERSION` qualifies and checks the extracted bundle. Promote that **same digest- and commit-bound directory**; compare downloaded draft assets before making the release public. [Adopter issue](https://github.com/stropdev/strop/issues/545).
 - [Gripsack](https://github.com/gripsack-dev/gripsack/blob/c4916bc4c1fd182f8df8cc4600d87c52401cd621/.ci/pilot.json): retain its selected-package checks in `python3 scripts/local_ci.py test`. Put a required full-record check in the frozen candidate before the package/smoke stages, not once per crate. `scripts/release.py` looks up qualification by candidate ID and checks the commit and hashes of the archived assets; don't rebuild on the publish path. This additional record check is a [proposal](https://github.com/gripsack-dev/gripsack/issues/752), not a description of its current pilot.
 
-[Negative rehearsal transcripts and commands](measurements/gate-schedule/README.md): in each kind of workspace a failing structural rule and a changed proof-gate input stopped a harmless publish marker. A third control changed only the SHA: the record remained fresh but the candidate comparison still refused. These are local rehearsals, not claims of having run GitHub Actions or published anything.
+[Negative rehearsal transcripts and commands](../measurements/gate-schedule/README.md): in each kind of workspace a failing structural rule and a changed proof-gate input stopped a harmless publish marker. A third control changed only the SHA: the record remained fresh but the candidate comparison still refused. These are local rehearsals, not claims of having run GitHub Actions or published anything.
 
 ## Persisted shapes (from 0.4.0)
 

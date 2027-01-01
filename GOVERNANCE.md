@@ -28,7 +28,7 @@ writfold's).
 | Work to do, in order of return | GitHub issues in milestones; [ROADMAP.md](docs/ROADMAP.md) |
 | Parked and rejected ideas | [issue #30](https://github.com/tauten-dev/tauten/issues/30) |
 | What changed for users | [CHANGELOG.md](CHANGELOG.md) |
-| What is proved, and what the proofs trust | `proofs/claims.json`, [proofs/TRUST.md](proofs/TRUST.md) |
+| What is proved, and what the proofs trust | [proofs/TRUST.md](proofs/TRUST.md); the audited theorems are listed in `proofs/Audit.lean` |
 
 ## Milestones
 

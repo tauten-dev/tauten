@@ -1,5 +1,7 @@
 # P0 probe: Charon/Aeneas on tauten-shaped code
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](../README.md)).
+
 2026-11-18. Milestone P0 of `docs/PROOF-PLAN.md`. Everything below was run.
 
 > **Retired in P1.** The probe crate (`proofs/probe`), its theorems

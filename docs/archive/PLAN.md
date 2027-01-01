@@ -1,5 +1,7 @@
 # Tauten plan (v0, 2026-11-18)
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](README.md)).
+
 > Provenance: drafted by a planning subagent (Fable) after reviewing the Sovel
 > handover and writfold; adopted by the owner as "Plan A". `tauten` is a
 > **provisional** name — rename is cheap until the first crates.io publish.

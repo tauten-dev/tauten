@@ -21,8 +21,8 @@ Write an RFC before implementing:
 - a new rule, lint, verb, flag, exit code, output line or JSON key, or a
   change to one that an existing project can notice (anything that would go
   in [CHANGELOG.md](../../CHANGELOG.md));
-- a new or changed file format (`claims.toml`, `claims.json`,
-  `assumptions.toml`, baselines, manifests);
+- a new or changed file format (`tauten.v2.toml`,
+  `rules.toml`, `.facts.json`, lock files, ratchets);
 - new or changed decision logic: what counts as proved, fresh, admitted,
   blocking, allowed or refused. Its proof obligations come first (below);
 - a new kernel primitive, dependency or runtime component that limits future
@@ -97,20 +97,20 @@ one.
 
 An RFC that changes decision logic lists, before its design:
 
-1. The kernel function in `crates/tauten-check-kernel`, with its inputs and
-   outputs.
-2. The theorems to be proved in Lean (`proofs/Tauten/`) and the mutants
-   (`proofs/mutants.py`) that must break them.
-3. What stays tested and unproved (syn scanning, file IO, rendering), and
-   how each part is tested.
+1. The kernel function in `crates/tauten-analyzer-kernel` or
+   `crates/tauten-pool-kernel`, with its inputs and outputs.
+2. The theorems to be proved in Lean (`proofs/V2Proofs/`) and the claim in
+   `proofs/Audit.lean` that calibrates them.
+3. What stays tested and unproved (fact extraction, configuration, file IO,
+   rendering), and how each part is tested.
 
-The proofs gate (drift, `lake build`, axiom audit, mutants) must pass before
+The proofs gate (drift, `lake build`, axiom audit, calibration) must pass before
 the kernel is wired into the checker.
 
 ## Plans written before this process
 
-Before 20 November 2026, plans were written as `docs/*.md` files. They stay
-where they are, because the site and other documents link to them. Each has
+Before 20 November 2026, plans were written as `docs/*.md` files. They are
+now in [`docs/archive/`](../archive/README.md). Each has
 a backfilled RFC record below whose frontmatter is current; the plan bodies
 are unchanged, including their own status lines, which are historical.
 
@@ -120,10 +120,10 @@ Rows are in creation order.
 
 | RFC | Decision | Status | Implementation |
 |---|---|---|---|
-| [2026-11-18-plan-a](2026-11-18-plan-a.md) | Strict Rust profile instead of a new language ([PLAN.md](../PLAN.md)) | accepted | partial |
-| [2026-11-18-own-proofs](2026-11-18-own-proofs.md) | Lean proofs of tauten's own enforcement code ([PROOF-PLAN.md](../PROOF-PLAN.md)) | accepted | complete |
-| [2026-11-19-discipline](2026-11-19-discipline.md) | Code discipline + proofs ([DISCIPLINE-PROPOSAL.md](../DISCIPLINE-PROPOSAL.md), [D0-SPEC.md](../D0-SPEC.md)) | accepted | in-progress |
-| [2026-11-19-toolkit-proofs](2026-11-19-toolkit-proofs.md) | Every toolkit decision in the proved kernel ([TOOLKIT-PROOF-PLAN.md](../TOOLKIT-PROOF-PLAN.md)) | accepted | in-progress |
+| [2026-11-18-plan-a](2026-11-18-plan-a.md) | Strict Rust profile instead of a new language ([PLAN.md](../archive/PLAN.md)) | accepted | partial |
+| [2026-11-18-own-proofs](2026-11-18-own-proofs.md) | Lean proofs of tauten's own enforcement code ([PROOF-PLAN.md](../archive/PROOF-PLAN.md)) | accepted | complete |
+| [2026-11-19-discipline](2026-11-19-discipline.md) | Code discipline + proofs ([DISCIPLINE-PROPOSAL.md](../archive/DISCIPLINE-PROPOSAL.md), [D0-SPEC.md](../archive/D0-SPEC.md)) | accepted | in-progress |
+| [2026-11-19-toolkit-proofs](2026-11-19-toolkit-proofs.md) | Every toolkit decision in the proved kernel ([TOOLKIT-PROOF-PLAN.md](../archive/TOOLKIT-PROOF-PLAN.md)) | accepted | in-progress |
 | [2026-11-19-roadmap-five-primitives](2026-11-19-roadmap-five-primitives.md) | Five general primitives; roadmap issues #1-#38 ([ROADMAP.md](../ROADMAP.md)) | accepted | in-progress |
 | [2026-11-21-draft-claim-entries](2026-11-21-draft-claim-entries.md) | Reviewable claim-entry drafts from existing declarations and mutants ([#49](https://github.com/tauten-dev/tauten/issues/49)) | accepted | partial |
 | [2026-11-21-recover-proof-records](2026-11-21-recover-proof-records.md) | Retry unavailable tools and recover generated proof artifacts on merge ([#50](https://github.com/tauten-dev/tauten/issues/50), [#52](https://github.com/tauten-dev/tauten/issues/52)) | accepted | complete |

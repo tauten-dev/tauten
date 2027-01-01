@@ -40,9 +40,11 @@ which becomes the [CHANGELOG.md](../../CHANGELOG.md) entry.
 
 Only for decision logic; otherwise write "None: no decision logic changes".
 
-- **Kernel:** the module in `crates/tauten-check-kernel` and its signature.
+- **Kernel:** the kernel crate (`crates/tauten-analyzer-kernel` or
+  `crates/tauten-pool-kernel`) and the function's signature.
 - **Theorems:** each one by name, with a one-line statement.
-- **Mutants:** each mutant, with the theorems it must break.
+- **Calibration:** the claim to add to `proofs/Audit.lean`, and which changes
+  to the function each theorem must rule out.
 - **Tested and unproved:** the parsers, IO and rendering involved, and how
   each is tested.
 

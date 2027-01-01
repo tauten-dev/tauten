@@ -1,7 +1,7 @@
 //! Pure `no_std` + `alloc` generational slot-table kernel for
 //! `tauten::pool::Pool<T>` (`#216`, Sovel `A05`/`A06`/`A07`).
 //!
-//! Extracted with Charon + Aeneas and proved in `v2/proofs/V2Proofs/Pool.lean`:
+//! Extracted with Charon + Aeneas and proved in `proofs/V2Proofs/Pool.lean`:
 //! - Non-wrapping `u64` generation counters: once a slot reaches `u64::MAX`,
 //!   removing it permanently retires the slot instead of wrapping to `0` (`A06`).
 //! - Stale handle rejection: removing a live slot immediately invalidates its

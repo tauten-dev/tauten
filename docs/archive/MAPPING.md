@@ -1,5 +1,7 @@
 # Sovel idea → Rust mechanism
 
+> **Archived.** Describes tauten 0.x, which the 2.0 rewrite replaced; many names in it no longer exist. Kept for the record ([index](README.md)).
+
 This is the enforcement table the website will reproduce unedited. "Status"
 says what exists in this repository today; "Strength" says what does the
 enforcing. A label is earned by what decides the row, never by the presence

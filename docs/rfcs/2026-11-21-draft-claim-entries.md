@@ -18,7 +18,7 @@ blocked_on: []
 
 ## Decision to review
 
-`cargo tauten proofs draft` would print a reviewable patch to `proofs/claims.toml` for new or changed functions. It would not write a receipt, run mutants, grant proof credit, or generate Lean statements. This is the claim-entry half of the [discipline proposal](../DISCIPLINE-PROPOSAL.md), not its proposed refinement-language work.
+`cargo tauten proofs draft` would print a reviewable patch to `proofs/claims.toml` for new or changed functions. It would not write a receipt, run mutants, grant proof credit, or generate Lean statements. This is the claim-entry half of the [discipline proposal](../archive/DISCIPLINE-PROPOSAL.md), not its proposed refinement-language work.
 
 [Writfold's generator](https://github.com/writfold-dev/writfold/blob/29a33162a54753a9ed774e62fd90937ea6e68a10/proofs/tauten_claims.py) already joins Lean declarations to mutants. Its Rust brace scan and naming rules are project-specific. [#49](https://github.com/tauten-dev/tauten/issues/49) reports three rounds of manually drafting the manifest in one adoption cycle. A new command needs a contract for what it may suggest, especially when the names are ambiguous.
 

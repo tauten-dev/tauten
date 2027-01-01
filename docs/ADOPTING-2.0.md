@@ -41,7 +41,10 @@ cargo tauten structure --top 20
 
 What `cargo tauten init --write` generates in `tauten.v2.toml`:
 - Every crate that currently performs zero I/O / `unsafe` / FFI is locked to
-  `effects = []` (regression-proofed immediately by Lean-proved `tauten-analyzer-kernel`).
+  `effects = []`, so `cargo tauten check` reports `TAU-E001` when the analyzer sees
+  a new effect in it. The budget comparison is proved in Lean; that effects reach
+  every caller is not yet ([#300](https://github.com/tauten-dev/tauten/issues/300)), and effects the analyzer cannot see
+  are not reported ([proofs/TRUST.md](../proofs/TRUST.md)).
 - Every crate that currently performs I/O gets its exact observed effect set
   (`fs.read`, `fs.write`, `net`, `clock`, `env`, `process`, `unsafe`, `ffi`).
 - If pre-existing detached `JoinHandle` drops (`TAU-A020`) are detected, `init`
@@ -216,7 +219,7 @@ the version that introduced them.
    `extracted = "proofs/Extracted"`, `split = "module"`) and replace custom
    `proofs/extract.sh` + `proofs/split.py` with `cargo tauten proofs extract`
    (and `--check` for CI drift verification, or `cargo tauten split-lean DIR --narrow-imports ...`).
-3. Delete legacy `proofs/mutants.py` and keep a single `proofs/gate.sh` (see
+3. Delete the Python mutant runner of 0.x under `proofs/` and keep a single `proofs/gate.sh` (see
    tauten's own `proofs/gate.sh`) that runs Charon + Aeneas drift check and
    `lake build` (with `Audit.lean` calling `runCalibration`, `runCalibrationMulti`,
    or `runCalibrationChunks`).
@@ -235,4 +238,6 @@ the version that introduced them.
    under 1 second with zero Aeneas/Mathlib boilerplate — or pass
    `--predicates-only` to extract only `#[tauten::refined]` `*_check` and
    `#[tauten::requires]`/`#[tauten::ensures]` `*_requires`/`*_ensures` Lean 4
-   predicates.
+   predicates. What you prove about this output is about a model: it is a second
+   translator, outside tauten's proofs, and it treats machine integers as unbounded
+   ([proofs/TRUST.md](../proofs/TRUST.md)).
