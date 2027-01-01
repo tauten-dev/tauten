@@ -72,7 +72,7 @@ Tier a. The closure rule is a join of `make`, `impl` and `part` against a short 
 
 ## Limits
 
-One build configuration; `unsafe` byte casts; the invariant is the author's; a product's own type in the role of a construct is not recognised. Wiki page, 3.6.
+One build configuration; `unsafe` byte casts; the invariant is the author's; a product's own type in the role of a construct is not recognised; a directory chosen by a command at run time has no route yet: the mathematics names narrowing functions, and no request in the capability vocabulary narrows a capability (open). Wiki page, 3.6.
 
 ## If the author does not use it
 
