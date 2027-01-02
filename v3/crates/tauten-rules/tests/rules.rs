@@ -28,7 +28,7 @@ fn clean() -> Facts {
         constructs: vec![],
         given: vec![],
         bodies: vec![body(def)],
-        functions: vec![Function { body: BodyId(0), at: place, derived: false, open: false, takes: vec![], returns: TypeId(0) }],
+        functions: vec![Function { body: BodyId(0), at: place, derived: false, exported: true, marked: false, open: false, takes: vec![], returns: TypeId(0) }],
         items: vec![],
     }
 }
@@ -124,7 +124,7 @@ fn an_overflow_check_that_two_crates_share_is_refused_where_their_options_may_di
     let mut f = clean();
     f.defs.push(Def { krate: CrateId(1), path: "g".into(), printed: "g".into() });
     f.bodies.push(Body { shared_check: true, ..body(DefId(1)) });
-    f.bodies[0].next.push(Edge { to: BodyId(1), at: Place { file: FileId(0), line: 2 } });
+    f.bodies[0].next.push(Edge { to: BodyId(1), at: Place { file: FileId(0), line: 2 }, call: true });
     assert!(only(&f).accepted);
     f.header.beside = vec![CrateId(0)];
     assert_eq!(causes(&f), [Cause::SharedCheck]);

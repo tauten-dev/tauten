@@ -144,6 +144,8 @@ pub struct Adt {
     pub def: DefId,
     pub union: bool,
     pub cell: bool,
+    /// How many variants an enum has; 1 for a struct or a union.
+    pub variants: u32,
     /// The type arguments, for a type that came with the compiler.
     pub arguments: Vec<TypeId>,
     /// Who wrote the `Ord` that runs for it. `None` where nobody asked, as for a type in a body only.
@@ -245,6 +247,8 @@ pub enum Code {
 pub struct Edge {
     pub to: BodyId,
     pub at: Place,
+    /// Is this a call that stands here, by the code that it runs? Not so for what is handed on, named or run at the end of a value.
+    pub call: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -297,6 +301,10 @@ pub struct Function {
     pub body: BodyId,
     pub at: Place,
     pub derived: bool,
+    /// Can code of another crate come to it: by its name, or through a value that it is given?
+    pub exported: bool,
+    /// Does the attribute `tauten::law` stand on it? That it is a law takes more.
+    pub marked: bool,
     /// Has it a type or a constant as a parameter?
     pub open: bool,
     pub takes: Vec<TypeId>,

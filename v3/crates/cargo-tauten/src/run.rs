@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::{env, fs};
 use tauten_facts::told;
-use tauten_rules::{Answer, Lists, Outcome, Unit};
+use tauten_rules::{Answer, Duties, Fault, Lists, Outcome, State, Unit, Waiver};
 
 /// `tauten.toml` beside the manifest of the workspace. A key that nobody reads is an error.
 #[derive(Deserialize)]
@@ -17,6 +17,9 @@ use tauten_rules::{Answer, Lists, Outcome, Unit};
 struct Policy {
     /// The packages that are kernels.
     kernels: BTreeSet<String>,
+    /// The functions that owe no law, each with the reason. Each counts.
+    #[serde(default)]
+    waived: Vec<Waiver>,
 }
 
 /// `target/tauten/result.json`.
@@ -27,14 +30,50 @@ struct Record<'a> {
     toolchain: &'a str,
     answer: &'a Answer,
     kernels: &'a [Unit],
+    owed: &'a [Duties],
+    /// What is wrong in the manifest.
+    manifest: &'a [Fault],
     /// The packages of the workspace that are not marked. Nothing is said of them.
-    not_kernels: Vec<&'a str>,
+    not_kernels: &'a [String],
 }
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 
-type Why = String;
+pub type Why = String;
 
-fn said_by(command: &mut Command) -> Result<String, Why> {
+/// What was read of a workspace, and what the rules say of it.
+pub struct Read {
+    /// The root of the workspace.
+    pub root: PathBuf,
+    /// Where the files of this tool lie.
+    pub target: PathBuf,
+    /// Of the effects and the lists alone.
+    pub kernels: Answer,
+    /// With the laws that are missing.
+    pub answer: Answer,
+    /// One for each unit of a kernel, with where it came from.
+    pub duties: Vec<Duties>,
+    pub from: Vec<From>,
+    pub manifest: Vec<Fault>,
+    /// The bytes of the facts, in the order of the units.
+    pub facts: Vec<Vec<u8>>,
+}
+/// Where the text of a unit lies.
+pub struct From {
+    /// Of a library; nothing else can be handed to the verifier.
+    pub library: bool,
+    pub name: String,
+    /// Below the root of the workspace.
+    pub source: PathBuf,
+    pub edition: String,
+    /// The list of the files that the compiler read.
+    pub files: PathBuf,
+    /// The variables that the source reads while it is compiled.
+    pub variables: Vec<String>,
+    facts: PathBuf,
+    package: String,
+}
+
+pub fn said_by(command: &mut Command) -> Result<String, Why> {
     let out = command.stderr(Stdio::inherit()).output().map_err(|e| format!("{command:?}: {e}"))?;
     if !out.status.success() {
         return Err(format!("{command:?}: {}", out.status));
@@ -43,6 +82,10 @@ fn said_by(command: &mut Command) -> Result<String, Why> {
 }
 
 pub fn check(options: &Check) -> Result<Answer, Why> {
+    read(options).map(|read| read.answer)
+}
+
+pub fn read(options: &Check) -> Result<Read, Why> {
     let mut metadata = MetadataCommand::new();
     if let Some(path) = &options.manifest_path {
         metadata.manifest_path(path);
@@ -55,7 +98,7 @@ pub fn check(options: &Check) -> Result<Answer, Why> {
 
     let policy = root.join("tauten.toml");
     let text = fs::read_to_string(&policy).map_err(|e| format!("{}: {e}", policy.display()))?;
-    let Policy { kernels } = toml::from_str(&text).map_err(|e| format!("{}: {e}", policy.display()))?;
+    let Policy { kernels, waived } = toml::from_str(&text).map_err(|e| format!("{}: {e}", policy.display()))?;
     if let Some(name) = kernels.iter().find(|k| !members.values().any(|p| p.name.as_str() == k.as_str())) {
         return Err(format!("{}: the workspace has no package `{name}`", policy.display()));
     }
@@ -89,7 +132,7 @@ pub fn check(options: &Check) -> Result<Answer, Why> {
     cargo.env(told::KERNELS, directories.join("\n")).env(told::FACTS, &facts).env(told::READER, &id).env(told::SYSROOT, sysroot);
     let mut build = cargo.stdout(Stdio::piped()).spawn().map_err(|e| format!("cargo: {e}"))?;
     let messages = BufReader::new(build.stdout.take().ok_or("cargo has no output")?);
-    let mut files: Vec<(&str, PathBuf)> = vec![];
+    let mut files: Vec<From> = vec![];
     for m in Message::parse_stream(messages) {
         let Message::CompilerArtifact(a) = m.map_err(|e| format!("cargo: {e}"))? else { continue };
         let Some(package) = members.get(&a.package_id) else { continue };
@@ -97,25 +140,44 @@ pub fn check(options: &Check) -> Result<Answer, Why> {
             continue;
         }
         let file = a.filenames.first().and_then(|f| f.file_stem()).ok_or_else(|| format!("cargo names no file of `{}`", a.target.name))?;
-        files.push((package.name.as_str(), facts.join(format!("{}.facts", file.strip_prefix("lib").unwrap_or(file)))));
+        let stem = file.strip_prefix("lib").unwrap_or(file);
+        files.push(From {
+            library: a.target.kind.iter().any(|k| matches!(k, TargetKind::Lib | TargetKind::RLib)),
+            name: a.target.name.replace('-', "_"),
+            source: a.target.src_path.strip_prefix(&metadata.workspace_root).unwrap_or(&a.target.src_path).into(),
+            edition: a.target.edition.to_string(),
+            files: a.filenames[0].with_file_name(format!("{stem}.d")).into(),
+            variables: vec![],
+            facts: facts.join(format!("{stem}.facts")),
+            package: package.name.to_string(),
+        });
     }
     let done = build.wait().map_err(|e| format!("cargo: {e}"))?;
     if !done.success() {
         return Err(format!("the workspace was not read to its end ({done})"));
     }
 
-    files.sort();
-    let mut units = vec![];
-    for (package, file) in &files {
-        units.extend(judged(package, file, &id, &lists, kernels.contains(*package))?);
+    files.sort_by(|a, b| (&a.package, &a.facts).cmp(&(&b.package, &b.facts)));
+    let (mut units, mut duties, mut from, mut all) = (vec![], vec![], vec![], vec![]);
+    for mut file in files {
+        if let Some((unit, owed, bytes)) = judged(&file.package, &file.facts, &id, &lists, kernels.contains(&file.package), &waived)? {
+            file.variables = unit.environment.iter().map(|(name, _)| name.clone()).collect();
+            units.push(unit);
+            duties.push(owed);
+            from.push(file);
+            all.push(bytes);
+        }
     }
-    let answer = tauten_rules::answer(&kernels, &units);
-    let not_kernels: Vec<&str> = members.values().map(|p| p.name.as_str()).filter(|p| !kernels.contains(*p)).collect();
-    let record = Record { format: FORMAT, toolchain: lists.toolchain(), answer: &answer, kernels: &units, not_kernels };
+    let manifest = tauten_rules::unused(&waived, &duties);
+    let kernels_answer = tauten_rules::answer(&kernels, &units);
+    let missing = duties.iter().any(Duties::refused) || !manifest.is_empty();
+    let answer = if missing && kernels_answer == Answer::Accepted { Answer::Refused } else { kernels_answer.clone() };
+    let not_kernels: Vec<String> = members.values().map(|p| p.name.to_string()).filter(|p| !kernels.contains(p)).collect();
+    let record = Record { format: FORMAT, toolchain: lists.toolchain(), answer: &answer, kernels: &units, owed: &duties, manifest: &manifest, not_kernels: &not_kernels };
     let text = serde_json::to_string_pretty(&record).map_err(|e| e.to_string())?;
     fs::write(&result, text).map_err(|e| format!("{}: {e}", result.display()))?;
     print(&record).map_err(|e| format!("the output: {e}"))?;
-    Ok(answer)
+    Ok(Read { root: root.to_owned(), target, kernels: kernels_answer, answer, duties, from, manifest, facts: all })
 }
 
 /// The reader lies beside this program. What it is known by is a hash of it, so that another one reads everything again.
@@ -130,7 +192,7 @@ fn reader() -> Result<(PathBuf, String), Why> {
 
 /// The judgement about one unit, or none if its package is not marked. That there are no facts is an error, and so is it if they
 /// are not the ones that this run asked for.
-fn judged(package: &str, file: &Path, reader: &str, lists: &Lists, marked: bool) -> Result<Option<Unit>, Why> {
+fn judged(package: &str, file: &Path, reader: &str, lists: &Lists, marked: bool, waived: &[Waiver]) -> Result<Option<(Unit, Duties, Vec<u8>)>, Why> {
     let at = |why: String| format!("the facts of `{package}`, {}: {why}", file.display());
     let bytes = fs::read(file).map_err(|e| at(format!("{e}; remove the directory `tauten` above them, and run again")))?;
     let facts = tauten_facts::read(&bytes).map_err(|e| at(e.to_string()))?;
@@ -140,7 +202,7 @@ fn judged(package: &str, file: &Path, reader: &str, lists: &Lists, marked: bool)
     match tauten_rules::judge(&facts, lists) {
         Outcome::NotAKernel => Ok(None),
         Outcome::OtherToolchain { facts, lists } => Err(at(format!("they are of rustc {facts}, and the lists are for rustc {lists}"))),
-        Outcome::Kernel(unit) => Ok(Some(unit)),
+        Outcome::Kernel(unit) => Ok(Some((unit, tauten_rules::duties(&facts, waived), bytes))),
     }
 }
 
@@ -163,12 +225,38 @@ fn print(r: &Record<'_>) -> std::io::Result<()> {
             }
         }
     }
+    for d in r.owed {
+        for f in &d.faults {
+            writeln!(out, "{}: {} (rule L)", f.at.as_ref().map_or_else(|| d.package.clone(), ToString::to_string), f.text)?;
+        }
+        for o in &d.owes {
+            let state = match &o.state {
+                State::Law(laws) => format!("law found: {}", laws.join(", ")),
+                State::Waived(why) => format!("waived: {why}"),
+                State::OwesALaw => "OWES A LAW (rule L)".into(),
+            };
+            writeln!(out, "{}: {}: {}: {state}", o.at, o.function, o.choice)?;
+        }
+        for (function, stopped) in &d.nothing {
+            let stopped = if stopped.is_empty() { String::new() } else { format!("; nobody looked into {}", stopped.join(", ")) };
+            writeln!(out, "  {function} owes nothing: no choice shows in its answer{stopped}")?;
+        }
+    }
+    for f in r.manifest {
+        writeln!(out, "tauten.toml: {} (rule L)", f.text)?;
+    }
     for u in r.kernels {
         let refused = u.functions.iter().filter(|f| !f.accepted).count();
         writeln!(out, "kernel {} ({}): {} functions, {refused} refused; {} items refused", u.package, u.unit, u.functions.len(), u.items.len())?;
         for (name, value) in &u.environment {
             writeln!(out, "  compiled with the variable {name} = {value:?}, which no rule judges")?;
         }
+    }
+    for d in r.owed {
+        let count = |which: fn(&State) -> bool| d.owes.iter().filter(|o| which(&o.state)).count();
+        let (laws, waived) = (count(|s| matches!(s, State::Law(_))), count(|s| matches!(s, State::Waived(_))));
+        let missing = count(|s| *s == State::OwesALaw);
+        writeln!(out, "  {} functions owe a law: {laws} have one, {waived} waived, {missing} without", d.owes.len())?;
     }
     if !r.not_kernels.is_empty() {
         writeln!(out, "not marked as kernels, and not judged: {}", r.not_kernels.join(", "))?;

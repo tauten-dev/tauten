@@ -1,6 +1,6 @@
 [package]
 name = "cargo-tauten"
-description = "The command: cargo tauten check."
+description = "The commands: cargo tauten check and cargo tauten test."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,8 +15,11 @@ cargo_metadata.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tauten-engines.workspace = true
 tauten-facts.workspace = true
+tauten-records.workspace = true
 tauten-rules.workspace = true
+tauten-verdict.workspace = true
 toml.workspace = true
 
 [dev-dependencies]

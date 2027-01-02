@@ -4,7 +4,7 @@ use std::fmt;
 
 pub const MAGIC: [u8; 8] = *b"tautenfx";
 /// Goes up with every change of a type in this crate. There is no reading of an older one: the reader is run again.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FactError {

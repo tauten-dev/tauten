@@ -136,7 +136,9 @@ fn main() -> ExitCode {
     let build_script = value("--crate-name").is_some_and(|n| n.starts_with("build_script_"));
     let mut args = args.to_vec();
     args.extend(["--sysroot".to_owned(), told_or_exit(told::SYSROOT), "-Zalways-encode-mir".to_owned()]);
+    // `tauten::law` is an attribute of this tool only, so a product depends on nothing for it.
     args.extend(["--cfg", "tauten_reader", "--check-cfg", "cfg(tauten_reader)"].map(str::to_owned));
+    args.extend(["-Zcrate-attr=feature(register_tool)", "-Zcrate-attr=register_tool(tauten)"].map(str::to_owned));
     if env::var_os("CARGO_PRIMARY_PACKAGE").is_none() || build_script {
         return rustc_driver::catch_with_exit_code(|| rustc_driver::run_compiler(&args, &mut Beside));
     }

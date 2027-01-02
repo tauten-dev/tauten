@@ -1,0 +1,12 @@
+[package]
+name = "locker"
+description = "An example of a kernel under laws: the decisions of a wall of parcel lockers."
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Nobody else sets these two conditions: the reader of tauten sets the first, the verifier the second.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(tauten_reader)", "cfg(verus_keep_ghost)"] }
+
+[workspace]

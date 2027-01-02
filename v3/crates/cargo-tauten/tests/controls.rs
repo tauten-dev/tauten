@@ -201,6 +201,7 @@ pub fn join(a: &str, b: &str) -> String { let mut s = String::new(); s.push_str(
 fn a_clean_kernel_is_accepted_and_an_empty_one_is_not() {
     // `Step::Go` as a function is a constructor, which is code of the kernel itself.
     let dir = workspace("clean", &CLEAN.replace("#[derive(Debug, Clone", "#[derive(Clone"), "");
+    write(&dir, &[("tauten.toml", "kernels = [\"k\"]\n[[waived]]\nfunction = \"k::next\"\nbecause = \"its laws are not what is tried here\"\n")]);
     let ran = check(&dir);
     assert_eq!((ran.code, ran.answer()), (0, &Answer::Accepted), "{}{}", ran.out, ran.err);
     assert!(ran.functions().count() >= 4, "{}", ran.out);
@@ -271,7 +272,7 @@ fn without_the_facts_of_this_run_there_is_no_answer() {
     old[8..12].copy_from_slice(&(tauten_facts::FORMAT - 1).to_le_bytes());
     fs::write(&file, old).unwrap();
     let ran = check(&dir);
-    assert!(ran.code == 2 && ran.result.is_none() && ran.err.contains("the facts are of format 0"), "{}{}", ran.out, ran.err);
+    assert!(ran.code == 2 && ran.result.is_none() && ran.err.contains(&format!("the facts are of format {}", tauten_facts::FORMAT - 1)), "{}{}", ran.out, ran.err);
 
     fs::write(&file, &whole[..whole.len() / 2]).unwrap();
     let ran = check(&dir);

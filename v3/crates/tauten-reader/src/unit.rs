@@ -10,7 +10,7 @@ use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE};
 use rustc_middle::middle::codegen_fn_attrs::CodegenFnAttrFlags;
 use rustc_middle::mir::Promoted;
 use rustc_middle::ty::{self, GenericArgsRef, Instance, Ty, TyCtxt, TyKind, TypeVisitableExt};
-use rustc_span::{Span, sym};
+use rustc_span::{Span, Symbol, sym};
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use tauten_facts as facts;
@@ -120,6 +120,8 @@ impl<'tcx> Unit<'tcx> {
             body,
             at: self.place(tcx.def_span(d)),
             derived: derived(tcx, d),
+            exported: d.as_local().is_some_and(|d| tcx.effective_visibilities(()).is_reachable(d)),
+            marked: tcx.get_attrs_by_path(d, &[Symbol::intern("tauten"), Symbol::intern("law")]).next().is_some(),
             open: tcx.generics_of(d).requires_monomorphization(tcx),
             takes: takes.to_vec(),
             returns: *returns,
@@ -181,6 +183,7 @@ impl<'tcx> Unit<'tcx> {
             def: self.def(a.did()),
             union: a.is_union(),
             cell: a.is_unsafe_cell(),
+            variants: if a.is_enum() { u32::try_from(a.variants().len()).unwrap_or(u32::MAX) } else { 1 },
             arguments: vec![],
             order: None,
         });

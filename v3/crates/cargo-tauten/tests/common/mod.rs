@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
-use tauten_rules::{Answer, Judged, Unit};
+use tauten_rules::{Answer, Duties, Fault, Judged, State, Unit};
 
 pub struct Ran {
     pub code: i32,
@@ -12,6 +12,9 @@ pub struct Ran {
     pub err: String,
     /// The answer and the kernels of `result.json`, if it was written.
     pub result: Option<(Answer, Vec<Unit>)>,
+    /// What each unit owes, and what is wrong in the manifest.
+    pub owed: Vec<Duties>,
+    pub manifest: Vec<Fault>,
 }
 
 impl Ran {
@@ -24,6 +27,10 @@ impl Ran {
         assert_eq!(all.len(), 1, "functions with the name {name}");
         all[0]
     }
+    /// Whether the function with this name owes a law, and how that stands.
+    pub fn state(&self, name: &str) -> Option<&State> { self.owed.iter().flat_map(|d| &d.owes).find(|o| o.name == name).map(|o| &o.state) }
+    /// What is said of a mark or a waiver that is none.
+    pub fn faults(&self) -> Vec<&str> { self.owed.iter().flat_map(|d| &d.faults).chain(&self.manifest).map(|f| f.text.as_str()).collect() }
     pub fn answer(&self) -> &Answer { &self.result.as_ref().unwrap_or_else(|| panic!("no result: {}{}", self.out, self.err)).0 }
 }
 
@@ -60,13 +67,16 @@ pub fn check_with(dir: &Path, variables: &[(&str, &str)]) -> Ran {
         command.env_remove(name);
     }
     let out = command.args(["tauten", "check", "--offline"]).envs(variables.iter().copied()).current_dir(dir).output().unwrap();
+    let (mut owed, mut manifest) = (vec![], vec![]);
     let result = fs::read_to_string(dir.join("target/tauten/result.json")).ok().map(|text| {
         let all: BTreeMap<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
-        assert_eq!(all["format"], 1);
+        assert_eq!(all["format"], 2);
+        owed = serde_json::from_value(all["owed"].clone()).unwrap();
+        manifest = serde_json::from_value(all["manifest"].clone()).unwrap();
         (serde_json::from_value(all["answer"].clone()).unwrap(), serde_json::from_value(all["kernels"].clone()).unwrap())
     });
     let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
-    Ran { code: out.status.code().unwrap(), out: text(&out.stdout), err: text(&out.stderr), result }
+    Ran { code: out.status.code().unwrap(), out: text(&out.stdout), err: text(&out.stderr), result, owed, manifest }
 }
 
 /// What the reader prints when it is called by hand.

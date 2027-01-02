@@ -28,9 +28,9 @@ fn small() -> Facts {
             cyclic: false,
             shared_check: false,
             uses: vec![],
-            next: vec![Edge { to: BodyId(0), at: Place { file, line: 1 } }],
+            next: vec![Edge { to: BodyId(0), at: Place { file, line: 1 }, call: true }],
         }],
-        functions: vec![Function { body: BodyId(0), at: Place { file, line: 1 }, derived: false, open: false, takes: vec![], returns: TypeId(0) }],
+        functions: vec![Function { body: BodyId(0), at: Place { file, line: 1 }, derived: false, exported: true, marked: false, open: false, takes: vec![], returns: TypeId(0) }],
         items: vec![],
     }
 }

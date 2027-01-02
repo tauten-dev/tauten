@@ -151,7 +151,7 @@ impl<'tcx> Reader<'_, 'tcx> {
     }
 
     fn lead(&mut self, n: Node<'tcx>) {
-        let edge = facts::Edge { to: self.unit.node(self.owner, n), at: self.unit.place(self.at) };
+        let edge = facts::Edge { to: self.unit.node(self.owner, n), at: self.unit.place(self.at), call: false };
         self.row.next.push(edge);
     }
 
@@ -397,7 +397,9 @@ impl<'tcx> Reader<'_, 'tcx> {
                 let known = named.is_some_and(|(d, a)| !matches!(self.step.runs(d, a), Ok(Runs::Hidden(_))));
                 self.construct("TerminatorKind", name, &[(Condition::KnownTarget, known)]);
                 if let Some((d, a)) = named {
+                    let before = self.row.next.len();
                     self.callee(d, a)?;
+                    self.row.next[before..].iter_mut().for_each(|e| e.call = true);
                 }
                 args.iter().try_for_each(|a| self.operand(&a.node))?;
                 // A function that its type names is led to above. A constant that holds a pointer to one is read like any other.
