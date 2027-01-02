@@ -49,10 +49,10 @@ R07-47	lean	Server.Small.entry_about_something_else	breaks	excluded by lean:Serv
 R07-48	lean	Server.Small.entry_at_the_end	breaks	excluded by lean:Server.Small.entry_at_the_end	79119fed3c218887
 R07-49	lean	Server.Small.run_that_died	breaks	excluded by lean:Server.Small.run_that_died	d14e5bf83a06a7f9
 R07-50	lean	Server.Small.check_then_publish	breaks	excluded by lean:Server.Small.check_then_publish	87df4549be1842c5
-R07-51	run	trace/controls.txt#  what the run that draws it leaves:	law gate only_b, refuted by Four::D at d	kept	-
+R07-51	run	trace/controls.txt#  what the run that draws it leaves:	law gate only_b, refuted by crate::policy::Four::D at d	kept	-
 R07-52	run	trace/controls.txt#  the same commit, and the next run draws another:	status 1, count 0, the input is run again and fails	kept	-
 R07-53	run	trace/controls.txt#  the function is mended, and nothing can show that the old input passes:	status 0, count 1	kept	-
-R07-54	run	trace/controls.txt#  what that run leaves:	law may_remind reminds_of_what_goes_out, no answer from the stated draw at b c d; law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true } at d	kept	-
+R07-54	run	trace/controls.txt#  what that run leaves:	law may_remind reminds_of_what_goes_out, no answer from the stated draw at b c d; law may_remind reminds_of_what_goes_out, refuted by crate::policy::Draft { approved: false, blocked: true } at d	kept	-
 R07-55	lean	Ratchet.unreleased_tool	breaks	excluded by lean:Ratchet.released_only	20259fa39be1cfcd
 R07-56	lean	Release.Trace.history_rewritten	breaks	excluded by lean:Server.against_the_last	79def9201c210c16
 R07-57	lean	Server.Small.strengthened	breaks	excluded by lean:Server.Small.strengthened	7acbfff1160a2f93
