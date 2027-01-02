@@ -1,0 +1,22 @@
+query   form:keeps_the_choice
+answer  determined by its form
+
+fn keeps_the_choice(_1: &bool, _2: &A) -> bool {
+    let mut _0: bool;
+    let mut _3: &A;
+    let mut _4: &B;
+    let _5: B;
+    let mut _6: bool;
+
+    bb0: {
+        _3 = &(*_2);
+        _6 = copy (*_1);
+        _5 = B(move _6);
+        _4 = &_5;
+        _0 = <A as std::cmp::PartialEq<B>>::eq(move _3, move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

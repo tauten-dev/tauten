@@ -61,8 +61,8 @@ All of it is computed from the [facts](01-facts.md), for each function of a kern
 1. **Level.** Follow the calls from the roots of the artifact. What they reach is a subject, everything else a statement. For a statement, its role gives a fixed list and the derivation is done with it.
 2. **Origin.** A function that the compiler's own record of expansion gives to a standard derive owes nothing. The attribute `automatically_derived` is not read, since anybody can write it.
 3. **Fragment.** If a mutable reference can leave the function, in the returned type or behind a `&mut` parameter, the function is outside the definitions of wiki page 4. Its claims rest on tried inputs, and no grade above `mutants` is given.
-4. **Positions.** Walk the returned type, and what each `&mut` parameter points to, through fields, references and boxes. Stop at a collection and where a type would be entered inside itself. Print where it stopped. Answer "unknown" for a type that cannot be seen into, and for more than 1,000 types or positions.
-5. **Equality.** For the grade by the form of a law, ask whether `==` of the answer's type is the language's own, and not of a float, or derived for every part.
+4. **Positions.** Walk the returned type, and what each `&mut` parameter points to, through fields, references and boxes. Look at each type once for the types it stands in, so that sharing costs nothing. Stop at a collection and where a type would be entered inside itself. Print where it stopped. Answer "unknown" for a type that cannot be seen into, and for more than 1,000 types or positions.
+5. **Equality.** For the grade by the form of a law, take the `==` that the body of the law resolves to. It has to compare the answer with a value of the same type. Then ask whether `==` of that type is the language's own, and not of a float, or derived for every part.
 
 The attack corpus has a first version of these rules, `spec/3.0/attacks/probe/src/rules/nv.rs`. It is an instrument for trying the definitions and no draft of the reader. What it says about the two functions of the example with levels:
 
@@ -76,6 +76,26 @@ The attack corpus has a first version of these rules, `spec/3.0/attacks/probe/sr
 An engine is behind an adapter, and the adapter is tauten's code. It is two functions without effects: one turns a claim into a program to start with its arguments, the other turns what the program wrote into a record. The loop starts the program. So the adapters stay under the empty budget.
 
 An adapter gives a record only when every case and witness evaluated inside the engine gave the answer of the compiled function. A disagreement gives no record and is an error of the run, "engine and compiled code disagree".
+
+**An engine runs no code of the product that the claim does not name.** The first skeleton gave the function a copy of the input, made by the product's own `Clone`. With a `Clone` that loses a part, a wrong function was held:
+
+<!-- out sketch/expected/engines.txt#a `Clone` that gives another value -->
+
+```text
+a `Clone` that gives another value, and a `Debug` that ends the process
+```
+
+<!-- end -->
+
+Now an input is made and lent, to the function and to the laws. An argument that the function takes for itself is made again, in the same way. Nothing is copied, compared, sorted or dropped by the engine. The job of a case asks every law about the actual answer, and the laws are in its key. An input without a generator is drawn by its number, so a type with many values is no work. An engine that tries every value refuses a type with more than 65,536 of them and says so:
+
+<!-- out sketch/expected/engines.txt#an input with 32 parts -->
+
+```text
+an input with 32 parts of two values each
+```
+
+<!-- end -->
 
 **No engine ties its result to the function.** In a bake-off, deleting the one attribute that connected a function to its specification let a changed function pass in two tools; only a count of verified items fell by one. So the link is tauten's:
 

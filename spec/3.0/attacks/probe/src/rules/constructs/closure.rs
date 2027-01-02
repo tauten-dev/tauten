@@ -5,7 +5,7 @@
 //! argument is filled in: functions, closures, constants, statics, and the values that the compiler promotes.
 use crate::rules::effects::fragment;
 use crate::rules::{Answer, adt_named};
-use crate::types::{is_std, path, reachable};
+use crate::types::{is_std, parts, path, reachable};
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{DefId, LocalDefId};
 use rustc_hir::intravisit::{self, Visitor};
@@ -110,7 +110,7 @@ fn refined_impls(tcx: TyCtxt<'_>, t: DefId) -> Vec<DefId> {
 
 /// Did a derive of the standard library write this function? By the compiler's record of the expansion, and not by the
 /// attribute `automatically_derived`, which anybody can write.
-fn derived(tcx: TyCtxt<'_>, d: DefId) -> bool {
+pub fn derived(tcx: TyCtxt<'_>, d: DefId) -> bool {
     let expansion = tcx.def_span(d).ctxt().outer_expn_data();
     let derive = matches!(expansion.kind, ExpnKind::Macro(MacroKind::Derive, _));
     derive && expansion.macro_def_id.is_some_and(|m| is_std(tcx, m))
@@ -278,6 +278,29 @@ pub fn effects_of<'tcx>(tcx: TyCtxt<'tcx>, body: &Body<'tcx>, t: &Terminator<'tc
     }
 }
 
+/// The types whose own drop code runs when a value of this type ends: itself and what it owns, however deep. Drop code of
+/// the standard library is not among them: it ends what it owns, and looks at nothing behind a reference.
+fn drop_code<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Vec<Ty<'tcx>> {
+    let (mut seen, mut todo, mut found) = (HashSet::new(), vec![ty], vec![]);
+    while let Some(t) = todo.pop() {
+        if !seen.insert(t) {
+            continue;
+        }
+        match t.kind() {
+            TyKind::Dynamic(..) => found.push(t),
+            TyKind::Ref(..) | TyKind::RawPtr(..) => {}
+            TyKind::Adt(a, args) if is_std(tcx, a.did()) => todo.extend(args.types()),
+            _ => {
+                if t.ty_adt_def().is_some_and(|a| tcx.adt_destructor(a.did()).is_some()) {
+                    found.push(t);
+                }
+                todo.extend(parts(tcx, t, true));
+            }
+        }
+    }
+    found
+}
+
 /// A value of this type cannot carry a unique loan, or hide one.
 fn carries_a_loan<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
     let mut flags = BTreeSet::new();
@@ -315,6 +338,14 @@ fn keeps_it_to_itself<'tcx>(tcx: TyCtxt<'tcx>, d: LocalDefId, body: &Body<'tcx>,
             let sees = |ty: &Ty<'tcx>| reachable(tcx, tcx.erase_and_anonymize_regions(*ty), true).iter().any(|p| is(t, *p));
             if types.iter().any(sees) {
                 found.refuse("seen-while-open", format!("{who}: a call is given the value after the first change"));
+            }
+        }
+        if let TerminatorKind::Drop { place, .. } = &terminator.kind {
+            let ty = tcx.erase_and_anonymize_regions(place.ty(&body.local_decls, tcx).ty);
+            for d in drop_code(tcx, ty) {
+                if reachable(tcx, d, true).iter().any(|p| is(t, *p) || matches!(p.kind(), TyKind::Dynamic(..))) {
+                    found.refuse("dropped-while-open", format!("{who}: the drop code of `{d}` can see the value after the first change"));
+                }
             }
         }
     }

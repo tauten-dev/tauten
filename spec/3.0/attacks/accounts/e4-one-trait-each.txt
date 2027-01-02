@@ -1,0 +1,73 @@
+query   fragment:by_clone+by_debug+by_display+by_eq+by_partial_cmp+by_cmp+by_hash+by_hasher+by_default+by_deref+by_deref_mut+by_index+by_index_mut+by_next+by_into_iter+by_from+by_try_from+by_from_str+by_as_ref+by_borrow+by_add+by_ends+by_own
+answer  {panic,unknown} | {state}
+        eff(by_clone) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_debug) = {panic,unknown}
+          panic: a call that does not return in std::slice::from_raw_parts::precondition_check
+          unknown: transmute in std::fmt::format
+          rests on no catalogue entry
+        eff(by_display) = {panic,unknown}
+          panic: a call that does not return in std::slice::from_raw_parts::precondition_check
+          unknown: transmute in std::fmt::format
+          rests on no catalogue entry
+        eff(by_eq) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_partial_cmp) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_cmp) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_hash) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_hasher) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_default) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_deref) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_deref_mut) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_index) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_index_mut) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_next) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_into_iter) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_from) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_try_from) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_from_str) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_as_ref) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_borrow) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_add) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_ends) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+        eff(by_own) = {state}
+          state: static CALLS in count
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new

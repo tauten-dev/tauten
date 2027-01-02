@@ -1,0 +1,8 @@
+{"case":["Facts.cone_of_unchanged"],"name":"Facts.cone_of_unchanged.case"}
+{"case":["Facts.missingLaw_stratified"],"name":"Facts.missingLaw_stratified.case"}
+{"name":"Facts.nextOne","predicate":true}
+{"case":["Facts.reach_least"],"name":"Facts.reach_least.case"}
+{"case":["Facts.reach_mono"],"name":"Facts.reach_mono.case"}
+{"case":["Facts.refers_least"],"name":"Facts.refers_least.case"}
+{"name":"Facts.small","predicate":true}
+{"name":"Facts.smallChanged","predicate":true}

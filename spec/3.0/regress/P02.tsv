@@ -59,3 +59,6 @@ R02-57	lean	Effects.own_cycles_are_not_enough	breaks	excluded by lean:Effects.re
 R02-58	attack	e4-one-line-each	holds	holds	-
 R02-59	attack	i-symbols	holds	holds	-
 R02-60	attack	i-open-parameter	holds	holds	-
+R02-61	attack	e4-unlawful-order	caught	stopped	-
+R02-62	attack	e4-unlawful-borrow	caught	stopped	-
+R02-63	attack	e4-one-trait-each	caught	stopped	-

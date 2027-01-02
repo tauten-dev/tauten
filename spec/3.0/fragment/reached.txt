@@ -1,15 +1,15 @@
 entries listed            184
 entries refused by name   12
-reached by a kernel       210
-  and not on the list     69
+reached by a kernel       216
+  and not on the list     73
 tried by a program        54
 constructs allowed        78
-used by a kernel          58
+used by a kernel          59
 used by a program         49
 
 sketch-batch 64 entries, 64 definitions, 48 constructs
   unknown: an overflow check that may be the one of the crate `tauten_iface`, whose options nobody compared, in <usize as std::iter::Sum>::sum::{closure#0}
-sketch-cargo-tauten 194 entries, 200 definitions, 58 constructs
+sketch-cargo-tauten 201 entries, 207 definitions, 59 constructs
   unknown: a local with the type `*const tauten_iface::design::verdict::Found`, TyKind::RawPtr, in <kernel::CargoTauten<R> as tauten_iface::design::Kernel>::step
 sketch-interactive 47 entries, 47 definitions, 48 constructs
 

@@ -1,0 +1,5 @@
+{"hypotheses":1,"name":"Effects.chain_climbs"}
+{"hypotheses":1,"name":"Effects.chain_ends"}
+{"case":["Effects.e1_unique"],"name":"Effects.e1_unique.case"}
+{"case":["Effects.e2"],"name":"Effects.e2.case"}
+{"case":["Effects.returns_by_rule"],"name":"Effects.returns_by_rule.case"}

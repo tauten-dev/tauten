@@ -36,7 +36,7 @@ tool: commits that change nothing that is promised, qualified against the manife
   the same tree, with the fresh draws of each run in the manifest: status 0, count 1
 
 tool: commits that change what is promised:
-  the law, the function and not the case: status 1, count 7: case finish: a counterexample; answers finish: a counterexample
+  the law, the function and not the case: status 1, count 10: case finish: a counterexample; answers finish: a counterexample
   the type of the input: status 1, count 11: finish: no case gives `Ending::Verdict(Color::Blue)`
   a case less: status 1, count 6: finish: no case gives `Ending::OverBudget`
   the pin of the toolchain: status 0, count 1
@@ -53,7 +53,7 @@ draft: commits that change nothing that is promised, qualified against the manif
   the same tree, with the fresh draws of each run in the manifest: status 0, count 1
 
 draft: commits that change what is promised:
-  the law, the function and not the case: status 1, count 7: case may_publish: a counterexample; answers may_publish: a counterexample
+  the law, the function and not the case: status 1, count 10: case may_publish: a counterexample; answers may_publish: a counterexample
   the type of the input: status 0, count 11
   a case less: status 0, count 6
   the pin of the toolchain: status 0, count 1

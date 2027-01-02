@@ -1,0 +1,5 @@
+# label	by
+E1	case:Effects.e1_unique.case
+E2	case:Effects.e2.case
+loops	no-goal
+returns	case:Effects.returns_by_rule.case

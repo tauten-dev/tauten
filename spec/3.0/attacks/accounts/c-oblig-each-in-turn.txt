@@ -1,0 +1,2 @@
+query   finished:Tx:commit
+answer  every value is finished

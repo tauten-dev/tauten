@@ -28,12 +28,12 @@ pub fn form(path: &str, fields: &Fields, each: &[String]) -> String {
     }
 }
 
-/// The functions that write the types, for the program of an engine, and the expression that writes its input `x`.
+/// The functions that write the types, for the program of an engine, and the expression that writes its inputs, which it holds as `x0`, `x1` and so on.
 pub fn writers(inputs: &Inputs, types: &[Item]) -> (String, String) {
     let call = |ty: &Type, of: &str| match name(ty) {
         n if n == "bool" => format!("format!(\"{{}}\", {of})"),
         n if INTEGERS.iter().any(|(i, ..)| *i == n) => format!("format!(\"{{}}{n}\", {of})"),
-        n if forms(&n, types).is_some() => format!("written_{n}({of})"),
+        n if forms(&n, types).is_some() => format!("__written_{n}({of})"),
         _ => "String::from(\"?\")".into(),
     };
     let mut functions = String::new();
@@ -47,11 +47,11 @@ pub fn writers(inputs: &Inputs, types: &[Item]) -> (String, String) {
             let holes = form(path, fields, &vec!["\u{1}".into(); names.len()]).replace('{', "{{").replace('}', "}}").replace('\u{1}', "{}");
             format!("{pattern} => format!({holes:?}{}),", fields.iter().zip(&names).map(|(f, n)| format!(", {}", call(&f.ty, n))).collect::<String>())
         }).collect();
-        functions += &format!("fn written_{of}(x: &{of}) -> String {{ match x {{ {} }} }}\n", arms.join(" "));
+        functions += &format!("fn __written_{of}(x: &{of}) -> String {{ match x {{ {} }} }}\n", arms.join(" "));
     }
     let whole = match inputs {
-        [(ty, _)] => call(ty, "&x"),
-        all => format!("format!(\"({})\"{})", vec!["{}"; all.len()].join(", "), all.iter().enumerate().map(|(i, (ty, _))| format!(", {}", call(ty, &format!("&x.{i}")))).collect::<String>()),
+        [(ty, _)] => call(ty, "&*x0"),
+        all => format!("format!(\"({})\"{})", vec!["{}"; all.len()].join(", "), all.iter().enumerate().map(|(i, (ty, _))| format!(", {}", call(ty, &format!("&*x{i}")))).collect::<String>()),
     };
     (functions, whole)
 }

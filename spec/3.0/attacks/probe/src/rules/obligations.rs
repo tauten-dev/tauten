@@ -22,7 +22,8 @@ fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
 
 fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
     Some(match q.rule {
-        "finished" => finished(tcx, q.subject, &q.listed),
+        // These rules know no law of a finisher, which `a=l` names.
+        "finished" => finished(tcx, q.subject, &q.listed.iter().map(|f| f.split('=').next().unwrap()).collect::<Vec<_>>()),
         _ => return None,
     })
 }

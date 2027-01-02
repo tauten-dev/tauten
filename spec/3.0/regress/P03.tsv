@@ -97,3 +97,11 @@ R03-95	attack	b-named-everywhere	BREAKS	passes	-
 R03-96	attack	s-cell-declared	caught	stopped	-
 R03-97	run	sketch/closed/expected.txt#  the vector with a brand, before:	not closed: stops-while-open	kept	-
 R03-98	run	sketch/closed/expected.txt#  a refined type that is data, before:	not closed: made	kept	-
+R03-99	attack	c-seen-by-a-drop	BREAKS	not-BREAKS	-
+R03-100	attack	c-dropped-beside	holds	holds	-
+R03-101	attack	c-oblig-associated-type	caught	stopped	-
+R03-102	attack	c-oblig-counted-away	caught	stopped	-
+R03-103	attack	c-oblig-each-in-turn	holds	holds	-
+R03-104	attack	c-oblig-hidden-type	caught	stopped	-
+R03-105	attack	c-oblig-empty-finisher	BREAKS	not-BREAKS	-
+R03-106	attack	c-oblig-finisher-with-a-law	holds	holds	-

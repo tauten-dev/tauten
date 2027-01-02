@@ -1,15 +1,22 @@
 //! Page 4, rule NV: what is a decision, and its outcome classes. Family `n`.
 //!
 //! `old` is the rules of commit `7f12dd5`, frozen. `new` is page 4 as it stands. The query is
-//! `decision:function:roots`; without roots the function is taken as one the artifact reaches.
+//! `decision:function:roots`; without roots the function is taken as one the artifact reaches. `form:law` asks whether a
+//! law determines the answer by its form.
+use super::constructs::closure::Findings;
 use super::{Answer, Query, Rules, named, signature};
 use crate::graph::Graph;
-use crate::types::{is_collection, is_std, parts};
+use crate::types::{is_collection, is_std, parts, path, reachable};
 use rustc_hir::def_id::DefId;
 use rustc_hir::def::CtorKind;
-use rustc_middle::ty::{AdtDef, GenericArgsRef, Mutability, Ty, TyCtxt, TyKind, TypeVisitableExt};
+use rustc_middle::mir::visit::{PlaceContext, Visitor};
+use rustc_middle::mir::{
+    BinOp, Body, Local, Location, Operand, ProjectionElem, RETURN_PLACE, Rvalue, StatementKind, TerminatorKind,
+};
+use rustc_middle::ty::{AdtDef, GenericArgsRef, Instance, Mutability, Ty, TyCtxt, TyKind, TypeVisitableExt, TypingEnv};
 use rustc_span::{ExpnKind, MacroKind};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answer> {
     match rules {
@@ -21,6 +28,7 @@ pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answe
 fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
     Some(match q.rule {
         "decision" => owed(tcx, q.subject, &q.listed),
+        "form" => form(tcx, q.subject),
         _ => return None,
     })
 }
@@ -48,18 +56,18 @@ fn owed(tcx: TyCtxt<'_>, name: &str, roots: &[&str]) -> Answer {
         }
     }
     let mut why: Vec<String> = answer.iter().map(|(place, t)| format!("{place}: {t}")).collect();
-    let mut found = Positions::default();
+    let (mut search, mut found, mut unknown) = (Search::default(), Below::default(), None);
     for (place, t) in &answer {
         match lends(tcx, *t) {
-            Ok(false) => found.walk(tcx, *t, place.clone(), &mut vec![]),
+            Ok(false) => unknown = unknown.or(search.below(tcx, *t, &mut vec![]).and_then(|b| found.take(place, &*b)).err()),
             Ok(true) => {
                 why.push(format!("{place}: has a mutable reference in it"));
                 return ("outside the fragment: hands out a mutable reference".into(), why);
             }
-            Err(e) => found.unknown = Some(e),
+            Err(e) => unknown = unknown.or(Some(e)),
         }
     }
-    if let Some(e) = found.unknown {
+    if let Some(e) = unknown {
         why.push(e);
         return ("unknown".into(), why);
     }
@@ -116,51 +124,75 @@ fn lends<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Result<bool, String> {
     Ok(false)
 }
 
+/// What is found below one type: the positions with their choices, and the places where the search stopped. Each place is
+/// written from that type on, so that one summary serves wherever the type stands.
 #[derive(Default)]
-struct Positions {
+struct Below {
     owed: Vec<(String, Vec<String>)>,
     boundary: Vec<(String, &'static str)>,
-    unknown: Option<String>,
 }
 
-impl Positions {
+impl Below {
+    /// What `part` has, at the place `at` of this type.
+    fn take(&mut self, at: &str, part: &Below) -> Result<(), String> {
+        if self.owed.len() + part.owed.len() > MANY || self.boundary.len() + part.boundary.len() > MANY {
+            return Err(format!("more than {MANY} positions"));
+        }
+        self.owed.extend(part.owed.iter().map(|(p, v)| (format!("{at}{p}"), v.clone())));
+        self.boundary.extend(part.boundary.iter().map(|(p, w)| (format!("{at}{p}"), *w)));
+        Ok(())
+    }
+}
+
+/// The search for the positions of a type. A type inside is opened once for each set of types that are open around it and
+/// that it can come back to: nothing else decides what is found below it. That bounds the work. A type that can come back
+/// has a place where the search stops, each of those counts against `MANY`, and every other type is opened once.
+#[derive(Default)]
+struct Search<'tcx> {
+    done: HashMap<(Ty<'tcx>, Vec<Ty<'tcx>>), Rc<Below>>,
+    inside: HashMap<Ty<'tcx>, Rc<HashSet<Ty<'tcx>>>>,
+}
+
+impl<'tcx> Search<'tcx> {
     /// Every `bool` and every enum on a way through the fields on which no type comes twice. `open` are the types on the way.
-    fn walk<'tcx>(&mut self, tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, place: String, open: &mut Vec<Ty<'tcx>>) {
-        if self.unknown.is_some() {
-            return;
+    fn below(&mut self, tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, open: &mut Vec<Ty<'tcx>>) -> Result<Rc<Below>, String> {
+        let inside = self.inside.entry(ty).or_insert_with(|| Rc::new(reachable(tcx, ty, true).into_iter().collect())).clone();
+        let key = (ty, open.iter().filter(|t| inside.contains(t)).copied().collect::<Vec<_>>());
+        if let Some(known) = self.done.get(&key) {
+            return Ok(known.clone());
         }
-        if self.owed.len() > MANY || open.len() > MANY {
-            self.unknown = Some(format!("more than {MANY} positions"));
-            return;
-        }
+        let mut found = Below::default();
         match ty.kind() {
-            TyKind::Bool => self.owed.push((place, vec!["false".into(), "true".into()])),
-            TyKind::Ref(_, t, _) => self.walk(tcx, *t, place, open),
+            TyKind::Bool => found.owed.push((String::new(), vec!["false".into(), "true".into()])),
+            TyKind::Ref(_, t, _) => found.take("", &*self.below(tcx, *t, open)?)?,
             TyKind::Tuple(ts) => {
                 for (n, t) in ts.iter().enumerate() {
-                    self.walk(tcx, t, format!("{place}.{n}"), open);
+                    found.take(&format!(".{n}"), &*self.below(tcx, t, open)?)?;
                 }
             }
-            TyKind::Array(..) | TyKind::Slice(..) => self.boundary.push((place, "a collection")),
+            TyKind::Array(..) | TyKind::Slice(..) => found.boundary.push((String::new(), "a collection")),
             TyKind::Adt(adt, _) if adt.is_phantom_data() => {}
-            TyKind::Adt(adt, args) if is_one_pointer(tcx, *adt) => self.walk(tcx, args.type_at(0), place, open),
-            TyKind::Adt(adt, _) if is_collection(tcx, adt.did()) => self.boundary.push((place, "a collection")),
-            TyKind::Adt(..) if open.contains(&ty) => self.boundary.push((place, "a type inside itself")),
+            TyKind::Adt(adt, args) if is_one_pointer(tcx, *adt) => found.take("", &*self.below(tcx, args.type_at(0), open)?)?,
+            TyKind::Adt(adt, _) if is_collection(tcx, adt.did()) => found.boundary.push((String::new(), "a collection")),
+            TyKind::Adt(..) if open.contains(&ty) => found.boundary.push((String::new(), "a type inside itself")),
             TyKind::Adt(adt, args) if !adt.is_union() => {
                 // A type with one variant leaves nothing to choose.
                 if adt.variants().len() > 1 {
-                    self.owed.push((place.clone(), adt.variants().iter().map(|v| v.name.to_string()).collect()));
+                    found.owed.push((String::new(), adt.variants().iter().map(|v| v.name.to_string()).collect()));
                 }
                 open.push(ty);
-                for (place, t) in fields(tcx, *adt, args, &place) {
-                    self.walk(tcx, t, place, open);
+                for (place, t) in fields(tcx, *adt, args, "") {
+                    found.take(&place, &*self.below(tcx, t, open)?)?;
                 }
                 open.pop();
             }
             TyKind::Int(_) | TyKind::Uint(_) | TyKind::Float(_) | TyKind::Char | TyKind::Str | TyKind::Never => {}
             TyKind::RawPtr(..) | TyKind::Pat(..) | TyKind::FnDef(..) => {}
-            _ => self.unknown = Some(format!("cannot see into {ty}")),
+            _ => return Err(format!("cannot see into {ty}")),
         }
+        let found = Rc::new(found);
+        self.done.insert(key, found.clone());
+        Ok(found)
     }
 }
 
@@ -220,8 +252,131 @@ fn equality<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, seen: &mut HashSet<Ty<'tcx>>)
             }
             fields(tcx, *adt, args, "").into_iter().try_for_each(|(_, t)| equality(tcx, t, seen))
         }
+        TyKind::Dynamic(..) | TyKind::Param(..) | TyKind::Alias(..) => Err(format!("{ty}: its `==` is not known")),
         _ => Ok(()),
     }
+}
+
+/// 4.4: is a law of the form `out == e(x)`, and is its `==` equality of values? The answer is the last parameter. The body
+/// is read, and not the text: which `==` runs is what the compiler resolved.
+fn form(tcx: TyCtxt<'_>, law: &str) -> Answer {
+    let d = named(tcx, law)[0].to_def_id();
+    let body = tcx.optimized_mir(d);
+    let mut found = Findings::default();
+    let answer = Local::from_usize(body.arg_count);
+    let Some((a, b, by)) = compared(tcx, body) else {
+        return ("not of the form".into(), vec!["what it returns is not the result of one `==`".into()]);
+    };
+    // Which operand is the answer, whole, and whether the other one depends on it.
+    let whole = [&a, &b].map(|o| of_the_answer(body, o, answer));
+    let free = [&a, &b].map(|o| !depends(body, o, answer));
+    if !(whole[0] && free[1] || whole[1] && free[0]) {
+        return ("not of the form".into(), vec!["it does not compare the whole answer with something made from the input".into()]);
+    }
+    let [left, right] = [&a, &b].map(|o| {
+        let mut t = o.ty(&body.local_decls, tcx);
+        while let TyKind::Ref(_, inner, _) = t.kind() {
+            t = *inner;
+        }
+        tcx.erase_and_anonymize_regions(t)
+    });
+    if left != right {
+        found.refuse("eq-of-another-type", format!("it compares `{left}` with `{right}`, by {by}"));
+    } else if let Err(e) = equality(tcx, left, &mut HashSet::new()) {
+        found.refuse("eq-of-values", e);
+    }
+    let (answer, mut why) = found.answer("of the form", "its `==` is not equality of values");
+    why.push(format!("compares `{left}` by {by}"));
+    (answer, why)
+}
+
+/// The two sides of the `==` whose result a body returns, and the function that compares them.
+fn compared<'tcx>(tcx: TyCtxt<'tcx>, body: &Body<'tcx>) -> Option<(Operand<'tcx>, Operand<'tcx>, String)> {
+    let mut all = vec![];
+    for data in body.basic_blocks.iter() {
+        for s in &data.statements {
+            if let StatementKind::Assign(a) = &s.kind
+                && a.0.local == RETURN_PLACE
+            {
+                all.push(match &a.1 {
+                    Rvalue::BinaryOp(BinOp::Eq, o) => Some((o.0.clone(), o.1.clone(), "the language".to_owned())),
+                    _ => None,
+                });
+            }
+        }
+        if let TerminatorKind::Call { func, args, destination, .. } = &data.terminator().kind
+            && destination.local == RETURN_PLACE
+        {
+            let eq = tcx.associated_item_def_ids(tcx.lang_items().eq_trait()?)[0];
+            let TyKind::FnDef(d, a) = func.ty(&body.local_decls, tcx).kind() else { return None };
+            let a = tcx.erase_and_anonymize_regions(tcx.instantiate_bound_regions_with_erased(*a));
+            let run = Instance::try_resolve(tcx, TypingEnv::post_analysis(tcx, body.source.def_id()), *d, a).ok()??;
+            all.push((*d == eq).then(|| (args[0].node.clone(), args[1].node.clone(), path(tcx, run.def_id()))));
+        }
+    }
+    if all.len() == 1 { all.pop()? } else { None }
+}
+
+/// Is this the whole answer: the parameter, through references only?
+fn of_the_answer<'tcx>(body: &Body<'tcx>, o: &Operand<'tcx>, answer: Local) -> bool {
+    let (mut at, mut seen) = (o.place(), HashSet::new());
+    while let Some(p) = at {
+        if !p.projection.iter().all(|e| e == ProjectionElem::Deref) || !seen.insert(p.local) {
+            return false;
+        }
+        if p.local == answer {
+            return true;
+        }
+        let assigned = body.basic_blocks.iter().flat_map(|d| &d.statements).filter_map(|s| match &s.kind {
+            StatementKind::Assign(a) if a.0.local == p.local => Some(a),
+            _ => None,
+        });
+        // Assigned once, and as a whole. A local that a call fills has no assignment here.
+        at = match &assigned.collect::<Vec<_>>()[..] {
+            [a] if a.0.as_local().is_some() => match &a.1 {
+                Rvalue::Use(Operand::Copy(p) | Operand::Move(p), _) | Rvalue::Ref(_, _, p) | Rvalue::CopyForDeref(p) => Some(*p),
+                _ => None,
+            },
+            _ => None,
+        };
+    }
+    false
+}
+
+#[derive(Default)]
+struct Mentions(Vec<Local>);
+impl Visitor<'_> for Mentions {
+    fn visit_local(&mut self, l: Local, _: PlaceContext, _: Location) { self.0.push(l); }
+}
+
+/// Can this depend on the answer, by any way through the body? Whatever stands in one statement or one call with something
+/// that does, does: a call can write to what it is given, and a reference leads back to what it was taken from. The call
+/// that compares is left out.
+fn depends<'tcx>(body: &Body<'tcx>, o: &Operand<'tcx>, answer: Local) -> bool {
+    let mut groups = vec![];
+    for data in body.basic_blocks.iter() {
+        for s in &data.statements {
+            if let StatementKind::Assign(a) = &s.kind
+                && a.0.local != RETURN_PLACE
+            {
+                let mut seen = Mentions(vec![a.0.local]);
+                seen.visit_rvalue(&a.1, Location::START);
+                groups.push(seen.0);
+            }
+        }
+        if let TerminatorKind::Call { args, destination, .. } = &data.terminator().kind
+            && destination.local != RETURN_PLACE
+        {
+            let mut seen = Mentions(vec![destination.local]);
+            args.iter().for_each(|a| seen.visit_operand(&a.node, Location::START));
+            groups.push(seen.0);
+        }
+    }
+    let mut reached = HashSet::from([answer]);
+    while let Some(g) = groups.iter().find(|g| g.iter().any(|l| reached.contains(l)) && !g.iter().all(|l| reached.contains(l))) {
+        reached.extend(g);
+    }
+    o.place().is_some_and(|p| reached.contains(&p.local))
 }
 
 /// The allocator and the hasher of a collection hold no part of its value.
@@ -234,6 +389,8 @@ fn is_std_state<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
 fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
     Some(match q.rule {
         "decision" => decision(tcx, q.subject),
+        // The page took every law of this form, whatever its `==` was.
+        "form" => ("determined by its form".into(), vec![]),
         _ => return None,
     })
 }

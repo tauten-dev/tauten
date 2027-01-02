@@ -6,7 +6,7 @@ std::vec::Vec::new	returns	an empty list	tried by c-oblig-kept
 std::vec::Vec::push	keeps	the list has it	tried by c-oblig-kept
 std::vec::Vec::pop	returns	the last one	tried by c-oblig-kept
 std::option::Option::take	returns	what was there	tried by c-oblig-kept
-std::option::Option::is_some	looks	takes a reference	tried by c-oblig-kept
+std::option::Option::is_some	looks	takes a reference	tried by c-oblig-counted-away
 std::mem::replace	returns	what was there; the place has the new one	tried by c-oblig-kept
 std::mem::forget	refused	the value never ends	tried by s-oblig-forget
 std::mem::drop	refused	the value ends here	tried by c-oblig-one-line-each
@@ -17,3 +17,4 @@ std::boxed::Box::into_raw	refused	only an address is left	tried by c-oblig-into-
 std::boxed::Box::leak	refused	the value never ends	tried by c-oblig-one-line-each
 std::rc::Rc::new	refused	a cycle of them never ends	tried by c-oblig-one-line-each
 std::sync::Arc::new	refused	a cycle of them never ends	tried by c-oblig-one-line-each
+<I as std::iter::IntoIterator>::into_iter	returns	the iterator that it was given	tried by c-oblig-each-in-turn

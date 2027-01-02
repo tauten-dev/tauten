@@ -79,14 +79,73 @@ pub fn turned(list: &str, name: &str, refuses: bool) -> bool {
     turned
 }
 
-/// What the line of a type says in one of its two columns; `None` when there is no line.
+/// `traits.tsv`: the traits of the standard library of which an implementation by the product is read like any function.
+static TRAITS: LazyLock<HashSet<&str>> = LazyLock::new(|| {
+    let lines = list("traits.tsv", include_str!("../../../../../fragment/traits.tsv"));
+    lines.into_iter().filter(|c| c[2] == "read").map(|c| c[0]).collect()
+});
+
+/// Is this function of the product read because its line in `traits.tsv` says so? It always is, except while that line is
+/// turned round. A function in no implementation of a trait has no line.
+fn read_by_its_trait(tcx: TyCtxt<'_>, d: DefId) -> bool {
+    let Some(i) = tcx.trait_impl_of_assoc(d).filter(|_| !is_std(tcx, d)) else { return true };
+    let of = tcx.impl_trait_id(i);
+    let name = path(tcx, of);
+    let line = match TRAITS.contains(name.as_str()) {
+        true => name.as_str(),
+        false if is_std(tcx, of) => "any other trait of the standard library",
+        false => "a trait of a crate",
+    };
+    assert!(TRAITS.contains(line), "fragment/traits.tsv has no line `{line}`");
+    !turned("trait", line, true)
+}
+
+/// What the line of a type says in one of its two columns; `None` when there is no line. A line with a condition allows
+/// here, and [`keys_in_order`] asks the condition.
 fn type_line(column: &str, name: &str) -> Option<bool> {
     // A type of the standard library without a line is not data. That can be turned round like a line.
     let Some(line) = TYPES.get(name) else {
         return (column == "data" && turned(column, name, true)).then_some(true);
     };
-    let allows = if column == "data" { line.0 } else { line.1 };
+    if column == "data" && line.0 == "when" {
+        return Some(true);
+    }
+    let allows = if column == "data" { line.0 == "yes" } else { line.1 };
     Some(allows != turned(column, name, !allows))
+}
+
+/// The condition of a line of list 2: a tree is the list of its entries only if the order of its keys is one.
+fn keys_in_order<'tcx>(tcx: TyCtxt<'tcx>, name: &str, args: GenericArgsRef<'tcx>) -> bool {
+    TYPES.get(name).is_none_or(|l| l.0 != "when") || ordered(tcx, args.type_at(0)) || turned("data", name, true)
+}
+
+/// Is the order of this type known: the language's own or the library's, or derived for every part? `Ord` is a promise that
+/// the compiler does not check. A type that is not data is refused for that, whatever its order is.
+fn ordered<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
+    let (mut seen, mut todo) = (HashSet::new(), vec![ty]);
+    while let Some(t) = todo.pop() {
+        if !seen.insert(t) {
+            continue;
+        }
+        match t.kind() {
+            TyKind::Adt(a, args) if is_std(tcx, a.did()) => todo.extend(args.types()),
+            TyKind::Adt(a, args) => {
+                let Some(ord) = tcx.get_diagnostic_item(sym::Ord) else { return false };
+                let of_a = |i: &DefId| {
+                    let of = tcx.type_of(*i).instantiate_identity().skip_norm_wip();
+                    of.ty_adt_def().is_some_and(|b| b.did() == a.did())
+                };
+                if !tcx.all_impls(ord).find(of_a).is_some_and(|i| super::super::constructs::closure::derived(tcx, i)) {
+                    return false;
+                }
+                todo.extend(a.all_fields().map(|f| f.ty(tcx, args).skip_norm_wip()));
+            }
+            TyKind::Ref(_, t, _) | TyKind::Array(t, _) | TyKind::Slice(t) => todo.push(*t),
+            TyKind::Tuple(ts) => todo.extend(ts.iter()),
+            _ => {}
+        }
+    }
+    true
 }
 
 /// Every item that the probe finds is refused, as long as its line stands as it is written.
@@ -95,9 +154,9 @@ fn item_refused(name: &'static str) -> bool {
     !turned("item", name, true)
 }
 /// Of each kind of type, and of each listed type of the standard library: data, and allowed in a body.
-static TYPES: LazyLock<HashMap<&str, (bool, bool)>> = LazyLock::new(|| {
+static TYPES: LazyLock<HashMap<&str, (&str, bool)>> = LazyLock::new(|| {
     let lines = list("types.tsv", include_str!("../../../../../fragment/types.tsv"));
-    lines.into_iter().map(|c| (c[0], (c[1] == "yes", c[2] == "yes"))).collect()
+    lines.into_iter().map(|c| (c[0], (c[1], c[2] == "yes"))).collect()
 });
 pub static ENTRIES: LazyLock<HashMap<&str, Entry>> = LazyLock::new(|| {
     let lines = list("entries.tsv", include_str!("../../../../../fragment/entries.tsv"));
@@ -312,13 +371,14 @@ impl<'tcx> Walk<'tcx> {
     /// Can an iterator among these types run for ever: one that the product wrote, or a range without an end?
     fn endless(&self, args: GenericArgsRef<'tcx>) -> bool {
         let Some(iterator) = self.tcx.get_diagnostic_item(sym::Iterator) else { return true };
+        let by_product = |t| self.tcx.non_blanket_impls_for_ty(iterator, t).next().is_some();
         args.types().flat_map(|t| self.inside(t)).any(|t| match t.kind() {
             TyKind::Param(_) | TyKind::Alias(..) => true,
             TyKind::Adt(a, _) if is_std(self.tcx, a.did()) => {
                 ["RangeFrom", "Repeat", "Cycle", "Successors", "FromFn", "RepeatWith"]
                     .contains(&self.tcx.item_name(a.did()).as_str())
             }
-            TyKind::Adt(..) => self.tcx.non_blanket_impls_for_ty(iterator, t).next().is_some(),
+            TyKind::Adt(..) => by_product(t) && !turned("trait", "an iterator of the product", true),
             _ => false,
         })
     }
@@ -486,7 +546,9 @@ impl<'tcx> Reader<'_, 'tcx> {
                 if self.judge && is_std(tcx, i.def_id()) && !matches!(i.def, InstanceKind::Virtual(..)) {
                     self.entry(i);
                 }
-                self.row.next.push(Node::Code(i));
+                if read_by_its_trait(tcx, i.def_id()) {
+                    self.row.next.push(Node::Code(i));
+                }
             }
             _ => self.row.own.push(("unknown", format!("a call of {} that no type argument settles", path(tcx, d)))),
         }
@@ -650,6 +712,9 @@ impl<'tcx> Reader<'_, 'tcx> {
         if refuses && turned("entry", &name, true) {
             return;
         }
+        if let Some(why) = self.other_key(i) && !turned("trait", "std::borrow::Borrow", true) {
+            self.row.own.push(("unknown", why));
+        }
         let Some(e) = ENTRIES.get(name.as_str()) else {
             self.row.own.push(("unknown", format!("no entry for {name}, called")));
             return;
@@ -660,6 +725,25 @@ impl<'tcx> Reader<'_, 'tcx> {
         if e.loops == "iterator" && self.walk.endless(i.args) {
             self.row.own.push(("loops", format!("an iterator without a known end, given to {name},")));
         }
+    }
+}
+
+impl<'tcx> Reader<'_, 'tcx> {
+    /// A lookup by something else than the key, for which the product says that a key can be borrowed as it. That both
+    /// have one order is a promise that nobody checks; the implementations of the standard library keep it.
+    fn other_key(&self, i: Instance<'tcx>) -> Option<String> {
+        let (tcx, env) = (self.walk.tcx, self.walk.env);
+        let borrow = tcx.get_diagnostic_item(sym::Borrow)?;
+        let method = tcx.associated_item_def_ids(borrow)[0];
+        let bounds = tcx.param_env(i.def_id()).caller_bounds();
+        let asked = bounds.filter_map(|c| c.as_trait_clause()).map(|c| c.skip_binder().trait_ref);
+        let mut clauses = asked.map(|t| EarlyBinder::bind(tcx, t).instantiate(tcx, i.args).skip_norm_wip());
+        let by_hand = |t: &ty::TraitRef<'tcx>| {
+            let args = tcx.erase_and_anonymize_regions(t.args);
+            !matches!(Instance::try_resolve(tcx, env, method, args), Ok(Some(i)) if is_std(tcx, i.def_id()))
+        };
+        let t = clauses.find(|t| t.def_id == borrow && by_hand(t))?;
+        Some(format!("a lookup of a `{}` by a `{}`, as the product borrows it,", t.args.type_at(0), t.args.type_at(1)))
     }
 }
 
@@ -733,6 +817,8 @@ pub fn data<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static
                 let name = path(tcx, a.did());
                 if type_line("data", &name) != Some(true) {
                     flags.insert(if a.is_unsafe_cell() { "cell" } else { "unlisted" });
+                } else if !keys_in_order(tcx, &name, args) {
+                    flags.insert("unordered");
                 } else if !a.is_phantom_data() {
                     todo.extend(args.types());
                 }

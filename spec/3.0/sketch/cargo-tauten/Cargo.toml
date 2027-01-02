@@ -16,6 +16,10 @@ path = "src/trace.rs"
 name = "sketch-change"
 path = "src/change.rs"
 
+[[bin]]
+name = "sketch-engines"
+path = "src/cases.rs"
+
 [dependencies]
 tauten = { package = "tauten-iface", path = "../iface" }
 sketch-facts = { path = "../facts" }
