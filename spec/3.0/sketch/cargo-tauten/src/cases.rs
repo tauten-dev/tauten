@@ -1,7 +1,8 @@
 //! What an engine may not rely on in a product's code. Each case is a product of one file, judged by the skeleton up to
 //! the tier of a merge. Beside what its engines say stands what their first program said: it gave the function a copy made by the
 //! product's `Clone`, asked a case about its outcome and about no law, and held every value of a type as text.
-use sketch_cargo_tauten::{engines::outcomes, kernel::*, site::{self, *}};
+use quote::ToTokens;
+use sketch_cargo_tauten::{engines::outcomes, kernel::*, site::{self, *}, witness};
 use std::{collections::BTreeMap, sync::mpsc, thread, time::Duration};
 use tauten::design::{explore::follow, *};
 
@@ -104,6 +105,67 @@ fn levels() -> BTreeMap<String, String> {
     (0..33).map(|i| (format!("D{i}"), match i { 0 => "struct D0;".into(), _ => format!("struct D{i}(D{0}, D{0});", i - 1) })).collect()
 }
 
+/// An answer that can only be right, by its type.
+const NEVER: &str = "
+#[derive(Debug, Clone)]
+pub enum Never {}
+pub fn f(x: bool) -> Result<bool, Never> { Ok(x) }
+#[tauten::law(of = f)]
+pub fn same(x: &bool, out: &Result<bool, Never>) -> bool { matches!(out, Ok(y) if y == x) }
+#[tauten::case(of = f, gives = Ok(false))]
+pub fn no() -> bool { false }
+#[tauten::case(of = f, gives = Ok(true))]
+pub fn yes() -> bool { true }
+";
+/// A type whose name is a word of the language. Its law is broken by one input.
+const WORD: &str = "
+#[derive(Debug, Clone)]
+pub struct r#type { pub r#fn: bool }
+pub fn f(x: &r#type) -> bool { x.r#fn }
+#[tauten::law(of = f)]
+pub fn never(_: &r#type, out: &bool) -> bool { !*out }
+#[tauten::case(of = f, gives = false)]
+pub fn no() -> r#type { r#type { r#fn: false } }
+#[tauten::case(of = f, gives = true)]
+pub fn yes() -> r#type { r#type { r#fn: true } }
+";
+/// Kinds of types that are easy to forget, with a value of each and how it has to be written. The writer is compiled and run, and what
+/// it wrote is read back.
+fn written() {
+    println!("a value of each kind of type, as the tool writes it and reads it back");
+    for (what, of, types, value, expected) in [
+        ("no input", "", "", "", "()"),
+        ("an enum without variants beside it", "bool", "enum Never {}", "true", "true"),
+        ("a variant that holds one without variants", "Answer", "enum Never {} enum Answer { Is(bool), Not(Never) }", "Answer::Is(true)", "Answer::Is(true)"),
+        ("a struct that holds one without variants, beside it", "bool", "enum Never {} struct Holds { a: bool, b: Never }", "true", "true"),
+        ("an enum with one variant", "One", "enum One { Only }", "One::Only", "One::Only"),
+        ("a unit struct", "Unit", "struct Unit;", "Unit", "Unit"),
+        ("a struct with no fields in braces", "Braces", "struct Braces {}", "Braces {}", "Braces {  }"),
+        ("a struct with no fields in parentheses", "Parens", "struct Parens();", "Parens()", "Parens()"),
+        ("variants with no fields in braces and in parentheses", "Two, Two", "enum Two { A {}, B() }", "Two::A {}, Two::B()", "(Two::A {  }, Two::B())"),
+        ("a field without a size", "Tagged", "struct Mark; struct Tagged { mark: Mark, n: i8 }", "Tagged { mark: Mark, n: -128 }", "Tagged { mark: Mark, n: -128i8 }"),
+        ("a name and a field that are words of the language", "r#type", "struct r#type { r#fn: bool }", "r#type { r#fn: true }", "r#type { r#fn: true }"),
+        ("a product with a type called `String`", "String", "struct String(bool);", "String(true)", "String(true)"),
+        ("a reference", "&'static bool", "", "&true", "?"),
+        ("a reference to a reference, in a field", "Far", "struct Far(&'static &'static bool);", "Far(&&true)", "Far(?)"),
+        ("nothing, as a field", "Empty", "struct Empty(());", "Empty(())", "Empty(?)"),
+    ] {
+        let inputs: Vec<(syn::Type, bool)> = syn::parse::Parser::parse_str(syn::punctuated::Punctuated::<syn::Type, syn::Token![,]>::parse_terminated, of).expect("types").into_iter().map(|t| (t, false)).collect();
+        let items = syn::parse_file(types).expect("items").items;
+        let (writers, expression) = witness::writers(&inputs, &items);
+        let values: syn::punctuated::Punctuated<syn::Expr, syn::Token![,]> = syn::parse::Parser::parse_str(syn::punctuated::Punctuated::parse_terminated, value).expect("values");
+        let lets: String = values.iter().zip(&inputs).enumerate().map(|(i, (v, (t, _)))| format!("let x{i}: &{} = &{}; ", t.to_token_stream(), v.to_token_stream())).collect();
+        let ended = site::run(&format!("#![allow(warnings)]\n{types}\n{writers}fn main() {{ {lets}print!(\"{{}}\", {expression}) }}"));
+        let text = String::from_utf8_lossy(&ended.out).into_owned();
+        let said = match (ended.code, text.as_str()) {
+            (Some(0), text) if text != expected => format!("WRONG: {text}"),
+            (Some(0), text) => format!("{text}, {}", match witness::read(text.as_bytes(), &inputs, &items) { Some(again) if again == text => "read back", Some(_) => "WRONG: read as another", None => "not read back" }),
+            _ => said(&ended),
+        };
+        println!("  {what}: {said}");
+    }
+}
+
 fn main() {
     // An engine that writes all values of a wide type does not come to an end, and then this program does not either.
     let (done, waits) = mpsc::channel::<()>();
@@ -114,6 +176,9 @@ fn main() {
     case("a `Clone` that gives another value, and a `Debug` that ends the process", PAIR, Some(("[Pair(false, false), Pair(false, true), Pair(true, false), Pair(true, true)]", "never(&x, &f(x.clone()))")));
     case("a case whose answer the law rejects", REJECTED, Some(("[yes()]", "matches!(f(x.clone()), true)")));
     case("implementations of `Clone`, `Drop`, `Default`, `PartialEq`, `PartialOrd`, `Ord`, `Hash` and `Deref` that end the process", ABORTS, Some(("[yes()]", "matches!(f(x.0.clone(), &x.1.clone()), true)")));
+    case("an answer with an enum without variants in it", NEVER, None);
+    case("a type whose name is a word of the language", WORD, None);
+    written();
     case("an input with 32 parts of two values each", &wide(), None);
     let wide = BTreeMap::from([("Wide".into(), format!("struct Wide {{ {} }}", (0..32).map(|i| format!("b{i}: bool, ")).collect::<String>()))]);
     println!("an answer with 32 parts of two values each: {} outcomes are listed", outcomes("Wide", &wide).len());
