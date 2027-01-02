@@ -1,0 +1,374 @@
+//! The tables of one unit: every function of the crate, every body that one leads to, and every type that a signature holds.
+//!
+//! A body of the product (or of any crate that did not come with the compiler) is written down operation by operation. A body of
+//! the library is only walked, to find the code that the product supplied: a `clone`, a comparison, a closure, a drop.
+use crate::body;
+use crate::step::{Resolved, Step, as_written, came_with_the_compiler, derived, diagnostic, library, printed, too_large};
+use crate::variants;
+use rustc_hir::def::DefKind;
+use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE};
+use rustc_middle::middle::codegen_fn_attrs::CodegenFnAttrFlags;
+use rustc_middle::mir::Promoted;
+use rustc_middle::ty::{self, GenericArgsRef, Instance, Ty, TyCtxt, TyKind, TypeVisitableExt};
+use rustc_span::{Span, sym};
+use std::collections::{HashMap, HashSet};
+use std::hash::Hash;
+use tauten_facts as facts;
+
+/// One body: an instance, or a constant (with the number of the value that the compiler promoted out of it).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Node<'tcx> {
+    Code(Instance<'tcx>),
+    Constant(DefId, GenericArgsRef<'tcx>, Option<Promoted>),
+}
+
+impl<'tcx> Node<'tcx> {
+    pub fn def(self) -> DefId {
+        match self {
+            Node::Code(i) => i.def_id(),
+            Node::Constant(d, ..) => d,
+        }
+    }
+    pub fn args(self) -> GenericArgsRef<'tcx> {
+        match self {
+            Node::Code(i) => i.args,
+            Node::Constant(_, args, _) => args,
+        }
+    }
+}
+
+/// The function whose parameters are open in a body or a type; none where nothing is open. What is not open is read once for all.
+type Owner = Option<DefId>;
+
+/// Rows that are written once, each with a number.
+struct Table<K, R> {
+    known: HashMap<K, u32>,
+    rows: Vec<R>,
+}
+impl<K: Hash + Eq, R> Table<K, R> {
+    fn new() -> Self { Table { known: HashMap::new(), rows: vec![] } }
+    fn add(&mut self, key: K, row: impl FnOnce() -> R) -> u32 {
+        *self.known.entry(key).or_insert_with(|| {
+            self.rows.push(row());
+            u32::try_from(self.rows.len() - 1).expect("fewer rows than 2^32")
+        })
+    }
+}
+
+pub struct Unit<'tcx> {
+    pub tcx: TyCtxt<'tcx>,
+    files: Table<String, String>,
+    crates: Table<CrateNum, facts::Crate>,
+    defs: Table<DefId, facts::Def>,
+    types: Table<(Owner, Ty<'tcx>), facts::Type>,
+    /// Of each row of `types`, what it stands for.
+    typed: Vec<(Owner, Ty<'tcx>)>,
+    constructs: Table<facts::Construct, facts::Construct>,
+    given: Table<(Owner, Vec<Ty<'tcx>>), Vec<facts::Given>>,
+    bodies: Table<(Owner, Node<'tcx>), facts::Body>,
+    nodes: Vec<(Owner, Node<'tcx>)>,
+}
+
+impl<'tcx> Unit<'tcx> {
+    pub fn read(tcx: TyCtxt<'tcx>, mut header: facts::Header) -> Resolved<facts::Facts> {
+        let mut u = Unit {
+            tcx,
+            files: Table::new(),
+            crates: Table::new(),
+            defs: Table::new(),
+            types: Table::new(),
+            typed: vec![],
+            constructs: Table::new(),
+            given: Table::new(),
+            bodies: Table::new(),
+            nodes: vec![],
+        };
+        u.krate(LOCAL_CRATE);
+        for c in tcx.crates(()).iter().filter(|c| !came_with_the_compiler(tcx, **c)) {
+            header.beside.push(u.krate(*c));
+        }
+        let mut functions = vec![];
+        for d in tcx.hir_body_owners().filter(|d| matches!(tcx.def_kind(*d), DefKind::Fn | DefKind::AssocFn)) {
+            functions.push(u.function(d.to_def_id())?);
+        }
+        let items = u.items();
+        Ok(facts::Facts {
+            header,
+            functions,
+            items,
+            files: u.files.rows,
+            crates: u.crates.rows,
+            defs: u.defs.rows,
+            types: u.types.rows,
+            constructs: u.constructs.rows,
+            given: u.given.rows,
+            bodies: u.bodies.rows,
+        })
+    }
+
+    fn function(&mut self, d: DefId) -> Resolved<facts::Function> {
+        let tcx = self.tcx;
+        let root = as_written(tcx, d);
+        let body = self.node(Some(d), Node::Code(root));
+        self.walk(body)?;
+        let step = Step::within(tcx, d);
+        let sig = tcx.instantiate_bound_regions_with_erased(tcx.fn_sig(d).instantiate_identity().skip_norm_wip());
+        let owner = Some(d);
+        let all: Vec<_> = sig.inputs_and_output.iter().map(|t| self.signed(step, owner, t)).collect::<Resolved<_>>()?;
+        let (returns, takes) = all.split_last().ok_or("a signature without a result")?;
+        Ok(facts::Function {
+            body,
+            at: self.place(tcx.def_span(d)),
+            derived: derived(tcx, d),
+            open: tcx.generics_of(d).requires_monomorphization(tcx),
+            takes: takes.to_vec(),
+            returns: *returns,
+        })
+    }
+
+    // Bodies.
+
+    pub fn node(&mut self, owner: Owner, n: Node<'tcx>) -> facts::BodyId {
+        let owner = owner.filter(|_| n.args().has_param());
+        let (def, within) = (self.def(n.def()), self.def(self.tcx.typeck_root_def_id(n.def())));
+        let id = self.bodies.add((owner, n), || facts::Body {
+            def,
+            within,
+            constant: matches!(n, Node::Constant(..)),
+            code: facts::Code::Unread,
+            derived: false,
+            cyclic: false,
+            shared_check: false,
+            uses: vec![],
+            next: vec![],
+        });
+        if id as usize == self.nodes.len() {
+            self.nodes.push((owner, n));
+        }
+        facts::BodyId(id)
+    }
+
+    /// Reads everything below a body, up to the limit.
+    fn walk(&mut self, root: facts::BodyId) -> Resolved<()> {
+        let (mut seen, mut todo) = (HashSet::from([root]), vec![root]);
+        while let Some(n) = todo.pop() {
+            if self.bodies.rows[n.index()].code == facts::Code::Unread {
+                let (owner, node) = self.nodes[n.index()];
+                let row = match too_large(node.args()) {
+                    true => facts::Body { code: facts::Code::PastTheLimit, ..self.bodies.rows[n.index()].clone() },
+                    false => body::read(self, owner, node, self.bodies.rows[n.index()].clone())?,
+                };
+                self.bodies.rows[n.index()] = row;
+            }
+            for e in &self.bodies.rows[n.index()].next {
+                if seen.len() < facts::BODIES && seen.insert(e.to) {
+                    todo.push(e.to);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    // Types.
+
+    /// The row of a type that is as the compiler takes it.
+    pub fn ty(&mut self, owner: Owner, t: Ty<'tcx>) -> facts::TypeId {
+        let owner = owner.filter(|_| t.has_param());
+        if let Some(id) = self.types.known.get(&(owner, t)) {
+            return facts::TypeId(*id);
+        }
+        let adt = t.ty_adt_def().map(|a| facts::Adt {
+            def: self.def(a.did()),
+            union: a.is_union(),
+            cell: a.is_unsafe_cell(),
+            arguments: vec![],
+            order: None,
+        });
+        let row = facts::Type {
+            kind: format!("TyKind::{}", variants::ty(t.kind())),
+            printed: ty::print::with_no_trimmed_paths!(t.to_string()),
+            adt,
+            unique: matches!(t.kind(), TyKind::Ref(_, _, m) if m.is_mut()),
+            parts: None,
+        };
+        self.typed.push((owner, t));
+        facts::TypeId(self.types.add((owner, t), || row))
+    }
+
+    /// The row of a type of a signature, with everything below it, up to the limit.
+    fn signed(&mut self, step: Step<'tcx>, owner: Owner, t: Ty<'tcx>) -> Resolved<facts::TypeId> {
+        let root = match step.normal(t) {
+            Ok(t) => self.ty(owner, t),
+            Err(why) => {
+                let id = self.ty(owner, self.tcx.erase_and_anonymize_regions(t));
+                self.types.rows[id.index()].parts = Some(facts::Parts::Unsettled(why));
+                return Ok(id);
+            }
+        };
+        let (mut seen, mut todo) = (HashSet::from([root]), vec![root]);
+        while let Some(id) = todo.pop() {
+            if self.types.rows[id.index()].parts.is_none() {
+                self.open(step, id)?;
+            }
+            let row = &self.types.rows[id.index()];
+            let parts = match &row.parts {
+                Some(facts::Parts::Are(all)) => all.as_slice(),
+                _ => &[],
+            };
+            let arguments = row.adt.iter().flat_map(|a| &a.arguments);
+            for p in parts.iter().chain(arguments) {
+                if seen.len() < facts::TYPES && seen.insert(*p) {
+                    todo.push(*p);
+                }
+            }
+        }
+        Ok(root)
+    }
+
+    fn open(&mut self, step: Step<'tcx>, id: facts::TypeId) -> Resolved<()> {
+        let (owner, t) = self.typed[id.index()];
+        let parts = match step.inside(t, true) {
+            Ok(all) => facts::Parts::Are(all.into_iter().map(|t| self.ty(owner, t)).collect()),
+            Err(why) => facts::Parts::Unsettled(why),
+        };
+        if let TyKind::Adt(a, args) = t.kind() {
+            let order = step.written(diagnostic(self.tcx, sym::Ord)?, &[t]);
+            let arguments = match library(self.tcx, a.did()) && !too_large(args) {
+                true => args.types().map(|t| self.ty(owner, step.normal(t).unwrap_or(t))).collect(),
+                false => vec![],
+            };
+            let adt = self.types.rows[id.index()].adt.as_mut().ok_or("a struct without its row")?;
+            (adt.order, adt.arguments) = (Some(order), arguments);
+        }
+        self.types.rows[id.index()].parts = Some(parts);
+        Ok(())
+    }
+
+    /// What the types hold that a function of the library is given: an iterator that the product wrote, or one of the library, by
+    /// itself or as what a type of the product is made into. `&T` is asked beside `T`.
+    pub fn given(&mut self, step: Step<'tcx>, owner: Owner, args: GenericArgsRef<'tcx>) -> Resolved<facts::GivenId> {
+        let types: Vec<_> = args.types().collect();
+        let owner = owner.filter(|_| types.iter().any(|t| t.has_param()));
+        let key = (owner, types);
+        if let Some(id) = self.given.known.get(&key) {
+            return Ok(facts::GivenId(*id));
+        }
+        let mut found = vec![];
+        for t in &key.1 {
+            self.given_by(step, *t, &mut found)?;
+        }
+        Ok(facts::GivenId(self.given.add(key, || found)))
+    }
+
+    fn given_by(&mut self, step: Step<'tcx>, root: Ty<'tcx>, found: &mut Vec<facts::Given>) -> Resolved<()> {
+        let (iterator, into) = (diagnostic(self.tcx, sym::Iterator)?, diagnostic(self.tcx, sym::IntoIterator)?);
+        let (mut seen, mut todo) = (HashSet::new(), vec![root]);
+        let mut add = |g| if !found.contains(&g) { found.push(g) };
+        while let Some(t) = todo.pop() {
+            let t = match step.normal(t) {
+                Ok(t) => t,
+                Err(why) => return Ok(add(facts::Given::Unsettled(why))),
+            };
+            if !seen.insert(t) {
+                continue;
+            }
+            if seen.len() > facts::TYPES {
+                return Ok(add(facts::Given::Unsettled(format!("more than {} types inside `{root}`", facts::TYPES))));
+            }
+            if matches!(t.kind(), TyKind::Param(_) | TyKind::Alias(..)) {
+                add(facts::Given::Open(t.to_string()));
+                continue;
+            }
+            if let Some(a) = t.ty_adt_def().filter(|a| library(self.tcx, a.did())) {
+                add(facts::Given::Library(self.def(a.did())));
+            }
+            match step.written(iterator, &[t]) {
+                facts::Written::ByHand | facts::Written::Derived => {
+                    add(facts::Given::OwnIterator(t.to_string()));
+                    continue;
+                }
+                facts::Written::Unsettled(why) => return Ok(add(facts::Given::Unsettled(why))),
+                facts::Written::Library | facts::Written::Missing => {}
+            }
+            let inside = match step.written(into, &[t]) {
+                // A type of the product that is made into an iterator: what it is made into, and no more of the type itself.
+                facts::Written::ByHand => step.associated(into, "IntoIter", t).map(|t| vec![t]).ok_or_else(|| format!("nothing settles what `{t}` is made into")),
+                facts::Written::Unsettled(why) => Err(why),
+                _ => step.inside(t, false),
+            };
+            match inside {
+                Ok(all) => todo.extend(all),
+                Err(why) => return Ok(add(facts::Given::Unsettled(why))),
+            }
+        }
+        Ok(())
+    }
+
+    // Names and places.
+
+    pub fn krate(&mut self, c: CrateNum) -> facts::CrateId {
+        let tcx = self.tcx;
+        facts::CrateId(self.crates.add(c, || facts::Crate {
+            name: tcx.crate_name(c).to_string(),
+            id: tcx.stable_crate_id(c).as_u64(),
+            came_with_the_compiler: came_with_the_compiler(tcx, c),
+        }))
+    }
+
+    pub fn def(&mut self, d: DefId) -> facts::DefId {
+        let (tcx, krate) = (self.tcx, self.krate(d.krate));
+        facts::DefId(self.defs.add(d, || facts::Def { krate, path: definition(tcx, d), printed: printed(tcx, d) }))
+    }
+
+    pub fn construct(&mut self, c: facts::Construct) -> facts::ConstructId {
+        if let Some(id) = self.constructs.known.get(&c) {
+            return facts::ConstructId(*id);
+        }
+        facts::ConstructId(self.constructs.add(c.clone(), || c))
+    }
+
+    /// Where the product's text stands that a span comes from: for what a macro wrote, the line that calls the macro.
+    pub fn place(&mut self, span: Span) -> facts::Place {
+        let at = self.tcx.sess.source_map().lookup_char_pos(span.source_callsite().lo());
+        let name = at.file.name.prefer_local_unconditionally().to_string();
+        let line = u32::try_from(at.line).unwrap_or(u32::MAX);
+        facts::Place { file: facts::FileId(self.files.add(name.clone(), || name)), line }
+    }
+
+    /// What the crate has that no body holds.
+    fn items(&mut self) -> Vec<facts::Item> {
+        let tcx = self.tcx;
+        let mut found: Vec<(&str, Option<Span>)> = vec![];
+        if !tcx.sess.edition().at_least_rust_2024() {
+            found.push(("edition-2024", None));
+        }
+        for d in tcx.hir_crate_items(()).definitions() {
+            let at = Some(tcx.def_span(d));
+            match tcx.def_kind(d) {
+                DefKind::GlobalAsm => found.push(("global_asm", at)),
+                DefKind::Fn | DefKind::AssocFn | DefKind::Static { .. } => {
+                    let a = tcx.codegen_fn_attrs(d);
+                    let has = |flags| a.flags.intersects(flags);
+                    let all = [
+                        ("link_section", a.link_section.is_some()),
+                        ("export_name", a.symbol_name.is_some()),
+                        ("no_mangle", has(CodegenFnAttrFlags::NO_MANGLE)),
+                        ("used", has(CodegenFnAttrFlags::USED_COMPILER | CodegenFnAttrFlags::USED_LINKER)),
+                    ];
+                    found.extend(all.into_iter().filter(|(_, has)| *has).map(|(name, _)| (name, at)));
+                }
+                _ => {}
+            }
+        }
+        if std::iter::once(LOCAL_CRATE).chain(tcx.crates(()).iter().copied()).any(|c| tcx.has_global_allocator(c)) {
+            found.push(("global_allocator", None));
+        }
+        found.into_iter().map(|(name, at)| facts::Item { name: name.to_owned(), at: at.map(|s| self.place(s)) }).collect()
+    }
+}
+
+/// The name of a definition in its crate: the compiler's own path, in which each implementation has its number.
+pub fn definition(tcx: TyCtxt<'_>, d: DefId) -> String {
+    let path = tcx.def_path(d).to_string_no_crate_verbose();
+    path.strip_prefix("::").unwrap_or(&path).to_owned()
+}

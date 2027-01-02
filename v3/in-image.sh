@@ -9,7 +9,8 @@ cd "$v3"
 [ "$image" != none ] || exec nice -n 10 "$@"
 more=()
 [ -z "${TAUTEN_ADOPTER:-}" ] || more=(-v "$(cd "$TAUTEN_ADOPTER" && pwd):/work/adopter:ro" -e TAUTEN_ADOPTER=/work/adopter)
-mkdir -p target/home
+# The place of the registry too: docker makes a place that is not there as root, and the caller could not remove it.
+mkdir -p target/home/cargo/registry
 exec nice -n 10 docker run --init --rm --pull never --network none --cpus 6 --memory 12g --user "$(id -u):$(id -g)" \
   -e HOME=/work/tauten/v3/target/home -e CARGO_HOME=/work/tauten/v3/target/home/cargo -e CARGO_BUILD_JOBS=6 -e CARGO_TERM_COLOR=never \
   -e CARGO_NET_OFFLINE=true -e TMPDIR=/work/tauten/v3/target/home -e TAUTEN_BLESS -e TAUTEN_IMAGE=none \

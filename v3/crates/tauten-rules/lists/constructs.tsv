@@ -1,0 +1,123 @@
+construct	allowed	when	effect	why
+StatementKind::Assign	yes	-	-	the value and the place have rows of their own
+StatementKind::FakeRead	yes	-	-	erased before the program runs
+StatementKind::SetDiscriminant	no	-	-	the compiler writes it only inside coroutines
+StatementKind::StorageLive	yes	-	-	storage only; no value
+StatementKind::StorageDead	yes	-	-	storage only; no value
+StatementKind::PlaceMention	yes	-	-	erased before the program runs
+StatementKind::AscribeUserType	yes	-	-	erased before the program runs
+StatementKind::Coverage	yes	-	-	erased before the program runs
+StatementKind::Intrinsic	no	-	-	unsafe code only
+StatementKind::ConstEvalCounter	yes	-	-	erased before the program runs
+StatementKind::Nop	yes	-	-	erased before the program runs
+StatementKind::BackwardIncompatibleDropHint	yes	-	-	erased before the program runs
+NonDivergingIntrinsic::Assume	no	-	-	unsafe code only
+NonDivergingIntrinsic::CopyNonOverlapping	no	-	-	unsafe code only
+Rvalue::Use	yes	-	-	copies or moves a value
+Rvalue::Repeat	yes	-	-	copies or moves a value
+Rvalue::Ref	yes	-	-	a shared or a unique borrow; what the reference is worth is the value behind it
+Rvalue::ThreadLocalRef	no	-	-	memory that outlives the call
+Rvalue::RawPtr	when	length-only	-	the address of a value becomes a value; the compiler also writes it to read the length of a slice
+Rvalue::Cast	yes	-	-	see the row of its kind
+Rvalue::BinaryOp	yes	-	-	see the row of its kind
+Rvalue::UnaryOp	yes	-	-	see the row of its kind
+Rvalue::Discriminant	yes	-	-	which variant a value is
+Rvalue::Aggregate	yes	-	-	see the row of its kind
+Rvalue::CopyForDeref	yes	-	-	copies or moves a value
+Rvalue::WrapUnsafeBinder	no	-	-	unstable
+Rvalue::Reborrow	no	-	-	unstable
+TerminatorKind::Goto	yes	-	-	control flow; a cycle gives the kind `loops`
+TerminatorKind::SwitchInt	yes	-	-	control flow; a cycle gives the kind `loops`
+TerminatorKind::UnwindResume	yes	-	-	the end of a path that a panic began
+TerminatorKind::UnwindTerminate	yes	-	-	the end of a path that a panic began
+TerminatorKind::Return	yes	-	-	the end of a path
+TerminatorKind::Unreachable	yes	-	-	the end of a path
+TerminatorKind::Drop	yes	-	-	runs the drop code of the type, which is an edge
+TerminatorKind::Call	when	known-target	-	an edge; a call through a pointer or a trait object has no target
+TerminatorKind::TailCall	no	-	-	unstable, or gone before the compiled form
+TerminatorKind::Assert	yes	-	-	gives the kind `panic`
+TerminatorKind::Yield	no	-	-	coroutines only
+TerminatorKind::CoroutineDrop	no	-	-	coroutines only
+TerminatorKind::FalseEdge	no	-	-	unstable, or gone before the compiled form
+TerminatorKind::FalseUnwind	no	-	-	unstable, or gone before the compiled form
+TerminatorKind::InlineAsm	no	-	-	unsafe code only
+CastKind::PointerExposeProvenance	no	-	-	turns an address into a number
+CastKind::PointerWithExposedProvenance	no	-	-	turns a number into an address
+CastKind::ReifyFnPointer	no	-	-	makes a function pointer
+CastKind::UnsafeFnPointer	no	-	-	makes or changes a function pointer
+CastKind::ClosureFnPointer	no	-	-	makes or changes a function pointer
+CastKind::MutToConstPointer	no	-	-	changes the type of an address
+CastKind::ArrayToPointer	no	-	-	changes the type of an address
+CastKind::Unsize	when	array-to-slice	-	an array seen as a slice; a trait object hides the type, and only a standard derive of `Debug` may make one
+CastKind::IntToInt	yes	-	-	a function of the number
+CastKind::FloatToInt	no	-	-	floats are not data
+CastKind::FloatToFloat	no	-	-	floats are not data
+CastKind::IntToFloat	no	-	-	floats are not data
+CastKind::PtrToPtr	when	check-of-a-box	-	changes the type of an address; the compiler also writes it in the check before it reads a `Box`
+CastKind::FnPtrToPtr	no	-	-	makes or changes a function pointer
+CastKind::Transmute	when	check-of-a-box	-	unsafe code only, but for the same check
+CastKind::BoxDerefTransmute	yes	-	-	how the compiler writes the content of a `Box`
+CastKind::Subtype	when	no-function-pointer	-	changes lifetimes only; on a function pointer it changes the shape
+AggregateKind::Array	yes	-	-	builds a value from its parts
+AggregateKind::Tuple	yes	-	-	builds a value from its parts
+AggregateKind::Adt	when	not-a-union	-	builds a value from its parts
+AggregateKind::Closure	yes	-	-	builds a value from its parts
+AggregateKind::Coroutine	no	-	-	builds a body that runs later
+AggregateKind::CoroutineClosure	no	-	-	builds a body that runs later
+AggregateKind::RawPtr	no	-	-	unsafe code only
+BinOp::Add	when	constants	-	on integers it stands only in a body that was compiled without the overflow check, or between two constants of the compiler; floats are not data
+BinOp::AddUnchecked	no	-	-	unsafe code only
+BinOp::AddWithOverflow	yes	-	-	on integers; the assertion after it gives `panic`
+BinOp::Sub	when	constants	-	on integers it stands only in a body that was compiled without the overflow check, or between two constants of the compiler; floats are not data
+BinOp::SubUnchecked	no	-	-	unsafe code only
+BinOp::SubWithOverflow	yes	-	-	on integers; the assertion after it gives `panic`
+BinOp::Mul	when	constants	-	on integers it stands only in a body that was compiled without the overflow check, or between two constants of the compiler; floats are not data
+BinOp::MulUnchecked	no	-	-	unsafe code only
+BinOp::MulWithOverflow	yes	-	-	on integers; the assertion after it gives `panic`
+BinOp::Div	when	scalars	-	on integers a function of the numbers; floats are not data
+BinOp::Rem	when	scalars	-	on integers a function of the numbers; floats are not data
+BinOp::BitXor	yes	-	-	a function of the numbers; the language has it for nothing else
+BinOp::BitAnd	yes	-	-	a function of the numbers; the language has it for nothing else
+BinOp::BitOr	yes	-	-	a function of the numbers; the language has it for nothing else
+BinOp::Shl	yes	-	-	a function of the numbers; the language has it for nothing else
+BinOp::ShlUnchecked	no	-	-	unsafe code only
+BinOp::Shr	yes	-	-	a function of the numbers; the language has it for nothing else
+BinOp::ShrUnchecked	no	-	-	unsafe code only
+BinOp::Eq	when	scalars	-	on raw pointers it reads addresses
+BinOp::Lt	when	scalars	-	on raw pointers it reads addresses
+BinOp::Le	when	scalars	-	on raw pointers it reads addresses
+BinOp::Ne	when	scalars	-	on raw pointers it reads addresses
+BinOp::Ge	when	scalars	-	on raw pointers it reads addresses
+BinOp::Gt	when	scalars	-	on raw pointers it reads addresses
+BinOp::Cmp	when	scalars	-	on raw pointers it reads addresses
+BinOp::Offset	no	-	-	unsafe code only
+UnOp::Not	yes	-	-	a function of the numbers; the language has it for nothing else
+UnOp::Neg	when	scalars	-	a function of the number
+UnOp::PtrMetadata	when	slice	-	the length of a slice
+Operand::Copy	yes	-	-	the value of a place
+Operand::Move	yes	-	-	the value of a place
+Operand::Constant	yes	-	-	an edge to the body of the constant, and to the initializer of a static
+Operand::RuntimeChecks(UbChecks)	no	-	-	stands in bodies of the standard library only; there, an overflow check is the one of the crate that compiled the copy
+Operand::RuntimeChecks(ContractChecks)	no	-	-	stands in bodies of the standard library only; there, an overflow check is the one of the crate that compiled the copy
+Operand::RuntimeChecks(OverflowChecks)	no	-	-	stands in bodies of the standard library only; there, an overflow check is the one of the crate that compiled the copy
+ProjectionElem::Deref	when	not-a-raw-pointer	-	the value behind a reference or in a `Box`
+ProjectionElem::Field	when	not-a-union	-	a part of a value; `vec!` fills a `Box` through the private fields of the union `MaybeUninit`
+ProjectionElem::Index	yes	-	-	a part of a value
+ProjectionElem::ConstantIndex	yes	-	-	a part of a value
+ProjectionElem::Subslice	yes	-	-	a part of a value
+ProjectionElem::Downcast	yes	-	-	a part of a value
+ProjectionElem::OpaqueCast	no	-	-	unstable, or gone before the compiled form
+ProjectionElem::UnwrapUnsafeBinder	no	-	-	unstable, or gone before the compiled form
+ProjectionElem::PhantomDeref	no	-	-	unstable, or gone before the compiled form
+AssertKind::BoundsCheck	yes	-	panic	a function of the numbers it compares; gives `panic`
+AssertKind::Overflow	yes	-	panic	a function of the numbers it compares; gives `panic`
+AssertKind::OverflowNeg	yes	-	panic	a function of the numbers it compares; gives `panic`
+AssertKind::DivisionByZero	yes	-	panic	a function of the numbers it compares; gives `panic`
+AssertKind::RemainderByZero	yes	-	panic	a function of the numbers it compares; gives `panic`
+AssertKind::ResumedAfterReturn	no	-	panic	coroutines only
+AssertKind::ResumedAfterPanic	no	-	panic	coroutines only
+AssertKind::ResumedAfterDrop	no	-	panic	coroutines only
+AssertKind::MisalignedPointerDereference	yes	-	-	the check before a pointer is read. It never fails for a `Box`, and every other raw pointer is refused by its type and where it is read
+AssertKind::NullPointerDereference	yes	-	-	the check before a pointer is read. It never fails for a `Box`, and every other raw pointer is refused by its type and where it is read
+AssertKind::NullReferenceConstructed	no	-	panic	unsafe code only
+AssertKind::InvalidEnumConstruction	no	-	panic	unsafe code only

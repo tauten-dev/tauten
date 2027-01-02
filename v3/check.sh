@@ -4,6 +4,7 @@
 #                        stage 0, which shows that the judge is its definition (stage0/check.sh)
 #   ./check.sh --tests   that alone, without the control of this script
 #   ./check.sh --spec    also runs spec/3.0/check.sh, which checks the design and takes much longer
+# ADOPTER=<checkout> CRATE=<its kernel> also runs measure/run.sh, which reads the kernel of an adopter and holds the times against their limits.
 # TAUTEN_IMAGE=none uses the tools of this machine.
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -20,9 +21,17 @@ if [ "${TAUTEN_IMAGE:-}" != none ]; then
   if [ $only = no ]; then
     # In a container of its own: the library of Lean in the image can be read by its root alone.
     if stage0/check.sh; then echo "green  stage 0"; else echo "RED    stage 0"; red=1; fi
+    if [ -n "${ADOPTER:-}" ]; then
+      measure/run.sh && echo "green  the kernel of an adopter, and the time" || { echo "RED    the kernel of an adopter, and the time"; red=1; }
+    else
+      echo "NOT RUN  the kernel of an adopter, and the time: ADOPTER and CRATE name none"
+    fi
   fi
   if [ $spec = yes ]; then ../spec/3.0/check.sh || red=1; fi
-  echo "v3: $([ $red = 0 ] && echo "all green" || echo RED)"
+  # What a container leaves as another user, the person who started it cannot remove.
+  if foreign=$(find target ! -user "$(id -un)" 2>&1) && [ -z "$foreign" ]; then echo "green  nothing in target/ belongs to another user"
+  else echo "RED    files in target/ belong to another user:"; echo "$foreign" | head -20; red=1; fi
+  echo "v3: $([ $red = 0 ] && echo "green" || echo RED)"
   exit $red
 fi
 
@@ -38,6 +47,7 @@ part "build" cargo build --workspace --release --locked --quiet
 part "tests" cargo test --workspace --release --locked --quiet
 if [ $only = no ]; then
   part "control: one failing test turns this script red" tests/control.sh
+  part "planted faults: a test goes red for each" tests/planted.sh
   # Started by the lines above, stage 0 follows in its own container.
   [ "${TAUTEN_STAGE0:-}" = outside ] || part "stage 0" stage0/check.sh
 fi

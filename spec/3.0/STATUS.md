@@ -21,7 +21,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 6 | 1 | 6 | 6 | 0 | yes |
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 1 | 0 | 10 | 0 | yes |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 35 | 7 | 0 | 10 | 3 | 3 | yes |
-| [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 27 | 2 | 0 | 12 | 9 | 0 | yes |
+| [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 28 | 2 | 0 | 13 | 9 | 1 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 35 | 2 | 1 | 14 | 1 | 17 | yes |
 | [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 41 | 6 | 7 | 17 | 14 | 46 | yes |
 | [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 11 | 1 | 1 | 6 | 2 | 8 | yes |
@@ -29,7 +29,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 10 | 2 | 0 | 4 | 1 | 6 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 18 | 2 | 1 | 7 | 4 | 13 | yes |
-| all | 211 | 39 | 46 | 88 | 59 | 99 |  |
+| all | 212 | 39 | 46 | 89 | 59 | 100 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -210,10 +210,13 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | sync-view | proved | 5.2: a reader sees no difference when a sync happens. | `Durability.sync_view` |
 | directory-needs-its-parent | proved | 5.2: a file is durable when the entries of every directory on the way to it were synced, and only then. | `Durability.path_needs_every_parent` |
 | failed-sync | open | 5.2: a sync that fails may drop what was pending, and the next one may report success. The model keeps it pending. Settled by adding that outcome; the publishing kernel gives up at a failed sync and does not sync the same file again. [#456](https://github.com/tauten-dev/tauten/issues/456). | nothing |
+| world.telling | defined | 5.3: when a request has come to an answer, and a world that says which of its answers report a failure. | `Model.Answers`, `Model.Telling` |
 | world.assumption | defined | 5.3: what an assumption may take away from a world, and what it must leave. | `Model.Assumes` |
 | W1 | proved | 5.3: what holds without an assumption holds with it: invariants, coming to rest, goals. | `Model.w1` |
 | W1.converse | proved | 5.3: the converse is false. | `Model.w1_converse_false` |
 | assumption-not-empty | proved | 5.3: no assumption empties a claim, and every power loss stays. | `Model.assumption_is_not_empty`, `Model.empty_start_rejected` |
+| assumption-keeps-answers | proved | 5.3: an assumption leaves, for every request, each answer that is no failure. | `Model.assumption_keeps_answers` |
+| assumption.old | refuted | As written before, 5.3: whoever states an assumption says which answers are failures, and something left of a request is enough of an answer. It accepts a world in which no request has an answer. | `Model.assumed_without_answers` |
 | power-not-narrowed | proved | 5.3: why an assumption may not touch the power loss. If everything pending were kept, a publisher without the sync of the data would pass. | `Durability.narrowed_power_hides_the_fault` |
 | W2 | proved | 5.4: what holds at the start and is kept by every rule holds in every reachable configuration, with a history too. | `Model.w2`, `Model.w2_history` |
 | W3 | proved | 5.4: no running process is stuck. That is less than coming to rest. | `Model.w3`, `Model.w3_is_not_progress` |
@@ -646,18 +649,59 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 |---|---|---|---|---|---|---|
 | 0 The model: a product as a transition system | 8 | 8 | 0 | 6 | 2 | 4 |
 | 1 Facts | 4 | 4 | 0 | 2 | 0 | 2 |
-| 2 Effects and the fragment | 3 | 3 | 0 | 1 | 0 | 1 |
+| 2 Effects and the fragment | 4 | 3 | 0 | 1 | 0 | 1 |
 | 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 | 0 |
-| 4 Laws: one statement, several strengths, and adequacy | 27 | 27 | 9 | 9 | 7 | 2 |
-| 5 World as code | 18 | 18 | 1 | 7 | 6 | 1 |
-| 6 The verdict algebra | 26 | 26 | 0 | 4 | 4 | 0 |
-| 7 The ratchet | 33 | 33 | 0 | 4 | 4 | 0 |
+| 4 Laws: one statement, several strengths, and adequacy | 28 | 27 | 16 | 9 | 7 | 2 |
+| 5 World as code | 22 | 20 | 8 | 8 | 7 | 1 |
+| 6 The verdict algebra | 28 | 16 | 4 | 4 | 4 | 0 |
+| 7 The ratchet | 33 | 25 | 2 | 4 | 4 | 0 |
 | 8 Derive and compare | 7 | 7 | 0 | 1 | 1 | 0 |
-| 9 The trusted base, and what green means | 6 | 6 | 1 | 1 | 1 | 0 |
-| 10 Nothing is opt-in | 9 | 9 | 0 | 1 | 1 | 0 |
+| 9 The trusted base, and what green means | 6 | 3 | 1 | 1 | 1 | 0 |
+| 10 Nothing is opt-in | 9 | 5 | 0 | 1 | 1 | 0 |
 | 11 tauten under itself | 6 | 6 | 0 | 1 | 1 | 0 |
-| 12 Tiers and cost | 14 | 14 | 0 | 1 | 1 | 0 |
-| all | 161 | 161 | 11 | 38 | 28 | 10 |
+| 12 Tiers and cost | 15 | 10 | 0 | 1 | 1 | 0 |
+| all | 170 | 134 | 31 | 39 | 29 | 10 |
+
+## Sentences that say every, all, no, never, always or only
+
+Outside the sections of limits. On a wiki page each one names the rows it rests on, and has to say so where a row is open or assumed; or it says that it promises nothing of the design; or that no row carries it, with an issue. The pages on the engineering are counted and not compared. What a sentence means is not compared anywhere.
+
+| Page | rests on rows | promises nothing | no row carries it | not compared |
+|---|---|---|---|---|
+| architecture/3.0.md | 0 | 0 | 0 | 33 |
+| architecture/3.0/01-facts.md | 0 | 0 | 0 | 18 |
+| architecture/3.0/02-effects.md | 0 | 0 | 0 | 13 |
+| architecture/3.0/03-constructs.md | 0 | 0 | 0 | 22 |
+| architecture/3.0/04-laws.md | 0 | 0 | 0 | 43 |
+| architecture/3.0/05-world.md | 0 | 0 | 0 | 33 |
+| architecture/3.0/06-verdict.md | 0 | 0 | 0 | 23 |
+| architecture/3.0/07-ratchet.md | 0 | 0 | 0 | 16 |
+| architecture/3.0/08-derive-and-compare.md | 0 | 0 | 0 | 12 |
+| architecture/3.0/09-trusted-base.md | 0 | 0 | 0 | 9 |
+| architecture/3.0/10-nothing-is-opt-in.md | 0 | 0 | 0 | 22 |
+| architecture/3.0/11-tauten-under-itself.md | 0 | 0 | 0 | 13 |
+| architecture/3.0/12-tiers-and-cost.md | 0 | 0 | 0 | 21 |
+| architecture/3.0/13-frame.md | 0 | 0 | 0 | 47 |
+| architecture/3.0/14-fault-map.md | 0 | 0 | 0 | 40 |
+| architecture/3.0/15-open-measurements.md | 0 | 0 | 0 | 23 |
+| architecture/3.0/16-decisions.md | 0 | 0 | 0 | 108 |
+| wiki/3.0/3.0-00-Model.md | 28 | 5 | 1 | 0 |
+| wiki/3.0/3.0-01-Facts.md | 10 | 6 | 4 | 0 |
+| wiki/3.0/3.0-02-Effects.md | 39 | 19 | 2 | 0 |
+| wiki/3.0/3.0-03-Constructs.md | 35 | 20 | 2 | 0 |
+| wiki/3.0/3.0-04-Laws.md | 58 | 13 | 5 | 0 |
+| wiki/3.0/3.0-05-World.md | 39 | 11 | 7 | 0 |
+| wiki/3.0/3.0-06-Verdict.md | 41 | 18 | 6 | 0 |
+| wiki/3.0/3.0-07-Ratchet.md | 53 | 40 | 1 | 0 |
+| wiki/3.0/3.0-08-Derive-and-compare.md | 15 | 6 | 8 | 0 |
+| wiki/3.0/3.0-09-Trusted-base.md | 26 | 11 | 5 | 0 |
+| wiki/3.0/3.0-10-Nothing-is-opt-in.md | 27 | 10 | 7 | 0 |
+| wiki/3.0/3.0-11-Tauten-under-itself.md | 10 | 11 | 12 | 0 |
+| wiki/3.0/3.0-12-Tiers-and-cost.md | 30 | 14 | 12 | 0 |
+| wiki/3.0/3.0-13-The-design-under-its-own-rules.md | 1 | 13 | 0 | 0 |
+| wiki/3.0/3.0-14-One-change-from-start-to-release.md | 7 | 11 | 0 | 0 |
+| wiki/3.0/3.0.md | 0 | 10 | 0 | 0 |
+| all | 419 | 218 | 72 | 496 |
 
 ## Controls
 
@@ -670,7 +714,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 2 Effects and the fragment | 4 | 69 | 0 | 0 |
 | 3 Constructs: invariants by construction | 0 | 103 | 16 | 2 |
 | 4 Laws: one statement, several strengths, and adequacy | 31 | 36 | 4 | 16 |
-| 5 World as code | 22 | 11 | 11 | 36 |
+| 5 World as code | 23 | 11 | 11 | 36 |
 | 6 The verdict algebra | 78 | 0 | 4 | 5 |
 | 7 The ratchet | 53 | 0 | 0 | 14 |
 | 8 Derive and compare | 9 | 0 | 0 | 1 |
@@ -782,6 +826,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.downClosed_iff_perObject.case2` | Quot.sound, propext | - |
 | `Durability.durable_mem_after` | Classical.choice, Quot.sound, propext | - |
 | `Durability.failure_may_have_published` | Quot.sound, propext | publication-failed |
+| `Durability.filled` | propext | - |
 | `Durability.filter_bytes` | Classical.choice, Quot.sound, propext | - |
 | `Durability.fresh_filter` | Classical.choice, Quot.sound, propext | - |
 | `Durability.going_effect` | Classical.choice, Quot.sound, propext | - |
@@ -1224,6 +1269,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ledger.replays_exact` | Quot.sound, propext | ledger.jobs |
 | `Ledger.settled_iff` | Quot.sound, propext | - |
 | `Model.Assumes.narrows` | none | - |
+| `Model.Assumes.sem_ne` | none | - |
 | `Model.Narrows.endsIn` | propext | - |
 | `Model.Narrows.step` | propext | - |
 | `Model.Reach.quiet` | propext | - |
@@ -1235,9 +1281,13 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.after_kill_not_only_start` | propext | - |
 | `Model.answersNext_append` | propext | - |
 | `Model.asking_is_not_quiescent` | propext | - |
+| `Model.assumed_without_answers` | none | assumption.old |
 | `Model.assumption_is_not_empty` | propext | assumption-not-empty |
-| `Model.assumption_is_not_empty.case` | Classical.choice, Quot.sound, propext | - |
+| `Model.assumption_is_not_empty.case` | propext | - |
 | `Model.assumption_is_not_empty.case2` | propext | - |
+| `Model.assumption_keeps_answers` | none | assumption-keeps-answers |
+| `Model.assumption_keeps_answers.case` | none | - |
+| `Model.assumption_keeps_answers.case2` | none | - |
 | `Model.atRest_reached` | propext | - |
 | `Model.atRest_round` | propext | - |
 | `Model.batch_never_waits` | propext | batch.at-rest |
@@ -1246,12 +1296,13 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.begun_steps` | propext | - |
 | `Model.blocked_reachable` | propext | - |
 | `Model.blocked_until_power` | propext | - |
-| `Model.calm_is_narrower` | propext | - |
 | `Model.carried_finishes` | Classical.choice, Quot.sound, propext | carried.finished |
 | `Model.carried_finishes.case` | Quot.sound, propext | - |
 | `Model.carried_is_finished` | Quot.sound, propext | carried.finished |
 | `Model.carried_is_finished.case` | Quot.sound, propext | - |
 | `Model.cheerful_is_an_assumption` | none | - |
+| `Model.cheerful_is_narrower` | none | - |
+| `Model.cheerful_speaks` | none | - |
 | `Model.clock_that_nobody_asked_for` | Classical.choice, Quot.sound, propext | clock-not-asked-for |
 | `Model.empty_start_is_vacuous` | propext | - |
 | `Model.empty_start_rejected` | none | assumption-not-empty |
@@ -1262,8 +1313,12 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.endsIn_stuck` | propext | - |
 | `Model.ends_on_event_not_free` | propext | - |
 | `Model.event_while_off_blocks_start` | propext | - |
+| `Model.gave_up` | propext | - |
 | `Model.gives_up_reached` | propext | - |
 | `Model.giving_up_meets_the_other_claims` | Classical.choice, Quot.sound, propext | waiting.not-enough |
+| `Model.giving_up_meets_the_other_claims.case` | propext | - |
+| `Model.giving_up_meets_the_other_claims.case2` | propext | - |
+| `Model.giving_up_meets_the_other_claims.case3` | propext | - |
 | `Model.giving_up_rejected` | propext | carried.giving-up |
 | `Model.goal_not_free_excludes_empty_start` | none | - |
 | `Model.handed_back_rejected` | propext | - |
@@ -1285,6 +1340,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.kill_then_power.case` | propext | - |
 | `Model.left_falls` | propext | - |
 | `Model.lost_never_ends` | propext | - |
+| `Model.mute_is_never_busy_with_history` | propext | - |
+| `Model.no_answers_rejected` | none | - |
 | `Model.no_delivery_no_progress` | propext | carried.delivery |
 | `Model.others_anywhere` | propext | others-anywhere |
 | `Model.others_anywhere.case` | propext | - |
@@ -1320,27 +1377,34 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.runH_rest` | propext | - |
 | `Model.shared_answers` | none | - |
 | `Model.startsNext_append` | propext | - |
+| `Model.steady_is_narrower` | propext | - |
 | `Model.steady_power` | propext | - |
 | `Model.steady_remembers` | propext | - |
 | `Model.steady_step` | propext | - |
 | `Model.trying_again_advances` | Quot.sound, propext | - |
 | `Model.trying_again_is_carried` | Quot.sound, propext | carried.giving-up |
+| `Model.trying_again_is_carried.case` | propext | - |
 | `Model.twoTicks_asks` | propext | - |
 | `Model.twoTicks_is_carried` | Quot.sound, propext | - |
 | `Model.twoTicks_round` | Quot.sound, propext | - |
+| `Model.twoTicks_speaks` | propext | - |
 | `Model.unasked_clock_rejected` | propext | clock-not-asked-for |
 | `Model.w1` | propext | W1 |
-| `Model.w1.case` | Classical.choice, Quot.sound, propext | - |
-| `Model.w1.case2` | Classical.choice, Quot.sound, propext | - |
-| `Model.w1.case3` | Classical.choice, Quot.sound, propext | - |
-| `Model.w1.case4` | Classical.choice, Quot.sound, propext | - |
-| `Model.w1.case5` | Classical.choice, Quot.sound, propext | - |
-| `Model.w1.case6` | Classical.choice, Quot.sound, propext | - |
-| `Model.w1.case7` | Classical.choice, Quot.sound, propext | - |
-| `Model.w1.case8` | Classical.choice, Quot.sound, propext | - |
-| `Model.w1.case9` | Classical.choice, Quot.sound, propext | - |
+| `Model.w1.case` | propext | - |
+| `Model.w1.case2` | propext | - |
+| `Model.w1.case3` | propext | - |
+| `Model.w1.case4` | propext | - |
+| `Model.w1.case5` | propext | - |
+| `Model.w1.case6` | propext | - |
+| `Model.w1.case7` | propext | - |
+| `Model.w1.case8` | propext | - |
+| `Model.w1.case9` | propext | - |
 | `Model.w1_converse_false` | propext | W1.converse |
 | `Model.w1_converse_false.case` | propext | - |
+| `Model.w1_converse_false.case2` | propext | - |
+| `Model.w1_converse_false.case3` | propext | - |
+| `Model.w1_converse_false.case4` | propext | - |
+| `Model.w1_converse_false.case5` | propext | - |
 | `Model.w1_invariant` | propext | - |
 | `Model.w1_progress` | propext | - |
 | `Model.w1_progress_needs_answers` | propext | - |
@@ -1358,6 +1422,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.waiter_ends_on_event` | propext | - |
 | `Model.waiter_is_reactive` | propext | - |
 | `Model.waiting_idle` | none | - |
+| `Model.withoutAnswers_has_none` | none | - |
 | `Omission.another_limit` | Quot.sound, propext | N.counted.same-job |
 | `Omission.each_way_alone` | Quot.sound, propext | N.each |
 | `Omission.each_way_alone.case` | Quot.sound, propext | - |

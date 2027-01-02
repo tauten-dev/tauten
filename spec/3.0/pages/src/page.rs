@@ -13,6 +13,7 @@ pub struct Page {
     pub text: String,
     pub converted: bool,
     pub errors: Vec<String>,
+    pub said: prose::Said,
 }
 
 pub fn options() -> Options { Options::ENABLE_TABLES | Options::ENABLE_MATH | Options::ENABLE_STRIKETHROUGH }
@@ -76,10 +77,13 @@ pub fn fill(s: &Sources, file: &Path, text: &str) -> Page {
     }
     out += &text[done..];
     words += &text[done..];
+    let mut said = prose::Said::default();
     if converted {
         let engineering = !file.to_string_lossy().contains("/wiki/");
-        errors.extend(prose::check(s, &words.replace(CONVERTED, ""), engineering));
+        let (found, counted) = prose::check(s, &words.replace(CONVERTED, ""), engineering);
+        errors.extend(found);
+        said = counted;
     }
     // A block that could not be filled leaves the page as it was.
-    Page { text: if errors.is_empty() { out } else { text.to_owned() }, converted, errors }
+    Page { text: if errors.is_empty() { out } else { text.to_owned() }, converted, errors, said }
 }

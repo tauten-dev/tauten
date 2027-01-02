@@ -1,6 +1,6 @@
 # id	kind	name	old	new	statement
-R05-01	lean	Model.w1_progress_needs_answers	breaks	excluded by lean:Model.w1	1dede15bc1047868
-R05-02	lean	Model.empty_start_is_vacuous	breaks	excluded by lean:Model.empty_start_rejected	4d509b85cbed6771
+R05-01	lean	Model.w1_progress_needs_answers	breaks	excluded by lean:Model.w1	fc61f678dab3d28b
+R05-02	lean	Model.empty_start_is_vacuous	breaks	excluded by lean:Model.empty_start_rejected	2defa09c2ce2b0a9
 R05-03	lean	Model.wait_has_no_progress	breaks	excluded by lean:Model.waiter_is_reactive	7692a6092beb9e2a
 R05-04	lean	Model.abstract_world_needs_reading	breaks	excluded by lean:Model.abstract_world	8189067d4d8c53cd
 R05-05	lean	Durability.second_publish_recovers_A	breaks	excluded by lean:Durability.publish_keeps_history	f77df8520420b309
@@ -44,7 +44,7 @@ R05-42	sketch	I-03	stuck	decided	-
 R05-43	sketch	I-04	stuck	decided	-
 R05-44	sketch	I-08	stuck	decided	-
 R05-45	sketch	X-04	stuck	decided	-
-R05-46	lean	Durability.narrowed_power_hides_the_fault	breaks	excluded by lean:Model.assumption_is_not_empty	f50619ba52fa0dcd
+R05-46	lean	Durability.narrowed_power_hides_the_fault	breaks	excluded by lean:Model.assumption_is_not_empty	b806cfbf47b2b0ea
 R05-47	lean	Model.giving_up_meets_the_other_claims	breaks	excluded by lean:Model.giving_up_rejected	25887dff62965ace
 R05-48	lean	Durability.reused_name_breaks	breaks	excluded by lean:Durability.history_invariant; run:sketch/expected/publish.txt#now: start, a rename of dst to tmp is pending:	669f49d598d5525b
 R05-49	lean	Model.handing_back_rejected	rejected	rejected	0fa9c8cf27d56f5b
@@ -79,3 +79,4 @@ R05-77	attack	i-growing-reach	holds	holds	-
 R05-78	attack	i-wrapped-object	BREAKS	not-BREAKS	-
 R05-79	attack	i-pointer-in-a-constant	BREAKS	not-BREAKS	-
 R05-80	attack	i-pointer-of-another-type	BREAKS	not-BREAKS	-
+R05-81	lean	Model.assumed_without_answers	breaks	excluded by lean:Model.no_answers_rejected	965cc8b3563a0f1f

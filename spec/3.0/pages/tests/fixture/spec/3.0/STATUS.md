@@ -46,6 +46,17 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | 9 Trust | 0 | 0 | 0 | 0 | 0 | 0 |
 | all | 1 | 1 | 0 | 1 | 1 | 0 |
 
+## Sentences that say every, all, no, never, always or only
+
+Outside the sections of limits. On a wiki page each one names the rows it rests on, and has to say so where a row is open or assumed; or it says that it promises nothing of the design; or that no row carries it, with an issue. The pages on the engineering are counted and not compared. What a sentence means is not compared anywhere.
+
+| Page | rests on rows | promises nothing | no row carries it | not compared |
+|---|---|---|---|---|
+| architecture/3.0.md | 0 | 0 | 0 | 0 |
+| wiki/3.0/3.0-01-Lamp.md | 3 | 0 | 0 | 0 |
+| wiki/3.0/3.0-09-Trust.md | 0 | 0 | 0 | 0 |
+| all | 3 | 0 | 0 | 0 |
+
 ## Controls
 
 Everything that was ever shown against a statement or a program, from `regress/`. Each stays.

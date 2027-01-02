@@ -14,8 +14,9 @@ if ! docker image inspect "$image" >/dev/null 2>&1; then
 fi
 while awk '{exit !($1>24)}' /proc/loadavg; do echo "stage 0: waits, the load is above 24" >&2; sleep 20; done
 mkdir -p "$repo/v3/target/stage0"
-# As the container's root, who alone can read the library of Lean in the image. What it writes is given back.
+# As the container's root, who alone can read the library of Lean in the image. What it writes is given back,
+# also when the run fails or is stopped.
 # shellcheck disable=SC2016
 exec nice -n 10 docker run --init --rm --pull never --network none --cpus 6 --memory 12g -e HOME=/tmp -e OWNER="$(id -u):$(id -g)" \
   -v "$repo:/work/tauten" -w /work/tauten/v3/stage0 --entrypoint bash "$image" \
-  -c './inside.sh "$@"; s=$?; chown -R "$OWNER" ../target/stage0 proof/Translated; exit $s' _ "$@"
+  -c 'trap "chown -R $OWNER ../target/stage0 proof/Translated" EXIT; ./inside.sh "$@"' _ "$@"

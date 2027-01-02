@@ -1,0 +1,16 @@
+[package]
+name = "tauten-rules"
+description = "Rule B and rule C over the facts of a crate: pure, no input and no output."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+csv.workspace = true
+serde.workspace = true
+tauten-facts.workspace = true

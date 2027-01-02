@@ -104,6 +104,47 @@ fn theorem_of_a_row_that_is_not_proved() {
 }
 
 #[test]
+fn a_sentence_that_says_every_and_names_no_row() {
+    for (n, words) in [
+        "\nEvery lamp is on.\n",
+        "\n- A lamp never fails.\n",
+        "\n## No lamp fails\n",
+        "\n| a | b |\n|---|---|\n| lamp | always on |\n",
+        "\nA lamp is on. Only a lamp is<!-- on L1 -->. All lamps are.\n",
+    ].iter().enumerate() {
+        let t = Tree::fixture(&format!("every{n}"));
+        t.append(words);
+        t.red_after_write("no tag says what it rests on");
+    }
+}
+
+#[test]
+fn a_sentence_that_says_more_than_its_row() {
+    for (n, (words, reason)) in [
+        ("\nEvery lamp lasts<!-- on L4 -->.\n", "rests on L4, its row says open"),
+        ("\nEvery lamp lasts<!-- on L1, L4 -->.\n", "rests on L4, its row says open"),
+        ("\nEvery \"open\" lamp lasts<!-- on L4 -->.\n", "rests on L4, its row says open"),
+        ("\nEvery lamp has current<!-- on T1 -->.\n", "rests on T1, its row says assumed"),
+        ("\nEvery lamp is on<!-- on L3 -->.\n", "rests on L3, and its row says refuted"),
+        ("\nEvery lamp is on<!-- on L9 -->.\n", "rests on L9, which has no row"),
+        ("\nEvery lamp is on<!-- owed later -->.\n", "`owed` names an issue"),
+        ("\nEvery lamp is on<!-- aside --><!-- on L1 -->.\n", "two tags"),
+    ].iter().enumerate() {
+        let t = Tree::fixture(&format!("rests{n}"));
+        t.append(words);
+        t.red_after_write(reason);
+    }
+}
+
+#[test]
+fn a_row_that_is_opened_again_takes_its_sentence_with_it() {
+    let t = Tree::fixture("opened-again");
+    t.edit(PAGE, "Theorem L1 says when it is on. ", "");
+    t.edit(STATUS, "L1\tproved", "L1\topen");
+    t.red_after_write("rests on L1, its row says open");
+}
+
+#[test]
 fn a_theorem_without_a_label() {
     let t = Tree::fixture("nameless");
     t.append("\nA theorem says so.\n");
@@ -295,6 +336,8 @@ fn a_witness_that_shows_too_little_is_owed() {
     for (n, (file, from, to, reason)) in [
         (shapes, r#""of":"Lamp.bright","#, r#""lacks":"is empty","of":"Lamp.bright","#, "L1: no case in which the hypotheses hold together of `Lamp.bright`: `Lamp.bright.case` is empty"),
         (shapes, r#""places":1"#, r#""places":2"#, "L1: no case in which the hypotheses hold together of `Lamp.bright` at 2 of 2"),
+        (shapes, r#""name":"Lamp.bright","places":1"#, r#""name":"nobody","places":1"#, "L1: `Lamp.bright`: its shape was not read"),
+        (shapes, r#""places":1"#, r#""places":1,"shut":["Or"]"#, "L1: `Lamp.bright`: nobody can say whether there is an \"if\" in `Or`"),
         (WITNESS, "Lamp.offLamp=", "Lamp.On=", "On: `Lamp.off_lamp_rejected` does not deny it of `Lamp.On`"),
         (WITNESS, "=Lamp.off_lamp_rejected", "=Lamp.off_exists", "On: `Lamp.off_exists` is the denial of none of `Lamp.On`, or has a hypothesis"),
     ]
