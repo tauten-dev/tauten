@@ -1,0 +1,402 @@
+file	command	kind	scope	answer
+Objectives4.als	All_O1_green	check	3 but 4 Min, 2 Level	none found
+Objectives4.als	All_O1_true	check	3 but 4 Min, 2 Level	none found
+Objectives4.als	All_O1_strength	check	3 but 4 Min, 2 Level	none found
+Objectives4.als	All_O1_left_out	check	3 but 4 Min, 2 Level	none found
+Objectives4.als	All_O2_source	check	3 but 4 Min, 2 Level	none found
+Objectives4.als	All_O3_run	check	3 but 4 Min, 2 Level	none found
+Objectives4.als	All_O3_release	check	3 but 4 Min, 2 Level	none found
+Objectives4.als	Four_O1_green	check	4 but 2 Level	none found
+Objectives4.als	Four_O1_true	check	4 but 2 Level	none found
+Objectives4.als	Four_O1_strength	check	4 but 2 Level	none found
+Objectives4.als	Four_O1_left_out	check	4 but 2 Level	none found
+Objectives4.als	Four_O2_source	check	4 but 2 Level	none found
+Objectives4.als	Four_O3_run	check	4 but 2 Level	none found
+Objectives4.als	Four_O3_release	check	4 but 2 Level	none found
+Objectives4.als	Reach_green	run	3 but 4 Min, 2 Level	instance
+Objectives4.als	Reach_release	run	3 but 4 Min, 2 Level	instance
+Objectives4.als	Reach_quiet	run	3 but 4 Min, 2 Level	instance
+Objectives4.als	Reach_weakened	run	3 but 4 Min, 2 Level	instance
+Objectives4.als	Reach_both	run	3 but 4 Min, 2 Level	instance
+Objectives4.als	Cheat_DoesNothing__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_DoesNothing__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_DoesNothing__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_DoesNothing__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_DoesNothing__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_DoesNothing__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_DoesNothing__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_AlwaysRed__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AlwaysRed__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_AlwaysRed__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_AlwaysRed__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_AlwaysRed__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_AlwaysRed__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_AlwaysRed__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_AlwaysGreen__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AlwaysGreen__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AlwaysGreen__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AlwaysGreen__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AlwaysGreen__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AlwaysGreen__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AlwaysGreen__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AnyRecord__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AnyRecord__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AnyRecord__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_AnyRecord__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_AnyRecord__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_AnyRecord__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_AnyRecord__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_CountsAll__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_CountsAll__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_CountsAll__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_CountsAll__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_CountsAll__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_CountsAll__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_CountsAll__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_SaysAll__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_SaysAll__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_SaysAll__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_SaysAll__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_SaysAll__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_SaysAll__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_SaysAll__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_IgnoresBad__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_IgnoresBad__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_IgnoresBad__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_IgnoresBad__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Cheat_IgnoresBad__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_IgnoresBad__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_IgnoresBad__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_ListsNothing__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_ListsNothing__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_ListsNothing__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_ListsNothing__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_ListsNothing__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_ListsNothing__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Cheat_ListsNothing__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_NoError__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_Concluded__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_Agree__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_Asked__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_NotRefuted__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_Meets__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_DerivesLaw__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_DerivesGrade__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_TieRed__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_PrintsRelaxed__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_PrintsLowered__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_PrintsUntied__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_PrintsPlain__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_PrintsUnmet__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_SaysRecords__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_SaysTied__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_SaysPassed__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_TieRed__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_PrintsUntied__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_SaysTied__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_SaysPassed__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_Meets__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_NotRefuted__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Without_DerivesLaw__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_DerivesGrade__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_PrintsLowered__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_CountsPromise__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_CountsTasks__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_CountsShown__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_CountsRelaxed__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_CountsTie__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_CountsPin__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_GateGreen__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Without_GateBase__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_EngineRight__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_EngineRight__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_EngineRight__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_EngineRight__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_EngineRight__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_EngineRight__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_EngineRight__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_Reader__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_Reader__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_Reader__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_Reader__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_Reader__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_Reader__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_Reader__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_GradeAll__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_GradeAll__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_GradeAll__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_GradeAll__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_GradeAll__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_GradeAll__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_GradeAll__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_TieSees__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_TieSees__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_TieSees__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_TieSees__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_TieSees__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_TieSees__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_TieSees__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_PinIsA3__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_PinIsA3__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_PinIsA3__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_PinIsA3__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_PinIsA3__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_PinIsA3__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_PinIsA3__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_History__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_History__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_History__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_History__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_History__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_History__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_History__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_Stored__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_Stored__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_Stored__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_Stored__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_Stored__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_Stored__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_Stored__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_ServerRuns__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_ServerRuns__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_ServerRuns__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_ServerRuns__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_ServerRuns__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_ServerRuns__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	none found
+Objectives4.als	Drop_ServerRuns__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_five__O1_green	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_five__O1_true	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_five__O1_strength	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_five__O1_left_out	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_five__O2_source	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_five__O3_run	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Drop_five__O3_release	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Grade_weaker	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	Pin_listed	check	3 but 4 Min, 2 Level	none found
+Objectives4.als	Pin_later	run	3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release	instance
+Objectives4.als	History_last	check	3 but 4 Min, 2 Level	none found
+Objectives4.als	Tie_only	check	3 but 4 Min, 2 Level	none found
+Protocol4.als	Two_releases	run	3 but 4 Min, 8 Time, 2 Level	instance
+Protocol4.als	Requalified	run	3 but 4 Min, 8 Time, 2 Level	instance
+Protocol4.als	Plain_refuted	run	3 but 4 Min, 7 Time, 2 Level	instance
+Protocol4.als	Plain_missed	run	3 but 4 Min, 7 Time, 2 Level	instance
+Protocol4.als	Plain_lost	run	3 but 4 Min, 8 Time, 2 Level	instance
+Protocol4.als	Plain_new_line	run	3 but 4 Min, 7 Time, 2 Level	instance
+Protocol4.als	Chosen_refuted	check	3 but 4 Min, 8 Time, 2 Level	none found
+Protocol4.als	Chosen_missed	check	3 but 4 Min, 8 Time, 2 Level	none found
+Protocol4.als	Chosen_lost	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Chosen_new_line	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	No_fresh	run	3 but 4 Min, 8 Time, 2 Level	instance
+Protocol4.als	No_latest	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	Behind_only	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	No_first	run	3 but 4 Min, 8 Time, 2 Level	instance
+Protocol4.als	Anybody_acks	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	Narrow_refuted	check	3 but 4 Min, 8 Time, 2 Level	none found
+Protocol4.als	Narrow_missed	check	3 but 4 Min, 8 Time, 2 Level	none found
+Protocol4.als	Wide_blocks	run	3 but 4 Min, 8 Time, 2 Level	instance
+Protocol4.als	In_flight	run	3 but 4 Min, 8 Time, 2 Level	instance
+Protocol4.als	Two_steps	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	No_record	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	No_record_ended	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Chosen_unlisted	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Hop	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	Heads_behind	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Heads_lost	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Heads_unlisted	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Heads_useful	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	Wide_refuted	check	3 but 4 Min, 4 Run, 4 Commit, 10 Time, 2 Level	none found
+Protocol4.als	Wide_lost	check	3 but 4 Min, 4 Run, 4 Commit, 11 Time, 2 Level	none found
+Protocol4.als	Small_refuted	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Small_missed	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Small_lost	check	3 but 4 Min, 4 Run, 4 Commit, 11 Time, 2 Level	none found
+Protocol4.als	Small_wide	check	3 but 4 Min, 4 Run, 4 Commit, 10 Time, 2 Level	none found
+Protocol4.als	Small_no_line	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	Small_no_first	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	Retried	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	First_of_all	run	3 but 4 Min, 8 Time, 2 Level	instance
+Protocol4.als	Beside	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	Stronger	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	Stronger_is_met	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	No_noise	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	No_noise_wide	check	3 but 4 Min, 4 Run, 4 Commit, 11 Time, 2 Level	none found
+Protocol4.als	Noise_if_new	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	State_before_end	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	State_stopped	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	State_twice	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	State_all	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Rebuilt	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Late	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Late_line	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_all	check	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	none found
+Protocol4.als	Tips_rich	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Tips_five	check	2 but 3 Min, 5 Run, 5 Commit, 3 Line, 15 Time, 2 Level	none found
+Protocol4.als	Tips_ledger	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Tips_useful	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_new_line_quiet	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_one_line	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_only_once	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_no_heads	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_no_root	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_no_recheck	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_not_onward	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Order_free	check	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	none found
+Protocol4.als	Order_matters	run	2 but 3 Min, 5 Run, 5 Commit, 3 Line, 15 Time, 2 Level	instance
+Protocol4.als	First_relaxed	check	3 but 4 Min, 9 Time, 2 Level	none found
+World3.als	A_off	run	4 but 3 Commit, 3 Run	instance
+World3.als	A_same_draw	run	4 but 3 Commit, 3 Run	none found
+World3.als	A_ways	check	4 but 3 Commit, 3 Run	none found
+World3.als	A_ledger	run	4 but 3 Commit, 3 Run	instance
+World3.als	A_ledger_same	run	4 but 3 Commit, 3 Run	none found
+World3.als	B_off	run	4 but 3 Commit, 3 Run	instance
+World3.als	B_ways	run	4 but 3 Commit, 3 Run	instance
+World3.als	B_ledger	run	4 but 3 Commit, 3 Run	none found
+World3.als	B_counted_against_the_red_commit	check	4 but 3 Commit, 3 Run	none found
+World3.als	Round_first	run	4 but 4 Commit, 3 Run	instance
+World3.als	Round_without_SameCommit	run	4 but 4 Commit, 3 Run	none found
+World3.als	Round_without_WholePromise	run	4 but 4 Commit, 3 Run	instance
+World3.als	Round_without_AnyBranch	run	4 but 4 Commit, 3 Run	instance
+World3.als	Round_without_FromBase	run	4 but 4 Commit, 3 Run	instance
+World3.als	Round_without_NoVerdictToo	run	4 but 4 Commit, 3 Run	instance
+World3.als	Round_all	check	4 but 4 Commit, 3 Run	none found
+World3.als	Rename	run	4 but 4 Commit, 3 Run	none found
+World3.als	Name_kept_other_law	run	4 but 4 Commit, 3 Run	instance
+World3.als	Name_kept_other_input	run	4 but 4 Commit, 3 Run	instance
+World3.als	Narrowed_by_type	run	4 but 4 Commit, 3 Run	none found
+World3.als	Split	run	4 but 5 Commit, 4 Run	none found
+World3.als	Split_check	check	4 but 5 Commit, 4 Run	none found
+World3.als	Unshown_removed	run	4 but 3 Commit, 3 Run	instance
+World3.als	Mended_law_is_counted	run	4 but 3 Commit, 3 Run	instance
+World3.als	Local_unseen	run	4 but 3 Commit, 3 Run	instance
+World3.als	Local_mutants_killed	run	4 but 3 Commit, 3 Run	instance
+World3.als	Local_determined	run	4 but 3 Commit, 3 Run	instance
+World3.als	Determined_holds_the_code	check	4 but 2 Commit, 1 Run	none found
+World3.als	Gone_means_repaired	check	4 but 4 Commit, 3 Run	none found
+World3.als	Added_without_refutation	run	4 but 3 Commit, 3 Run	instance
+World3.als	Second	run	4 but 4 Commit, 4 Run	instance
+World3.als	Second_settled_elsewhere	run	4 but 4 Commit, 4 Run	instance
+World3.als	Second_comes_back	run	4 but 4 Commit, 4 Run	instance
+World3.als	Second_replay_only	run	4 but 4 Commit, 4 Run	instance
+World3.als	Without_behind	run	4 but 4 Commit, 4 Run	none found
+World3.als	Without_always	run	4 but 4 Commit, 4 Run	none found
+World3.als	Without_ack_only	run	4 but 4 Commit, 4 Run	instance
+World3.als	Third	check	4 but 4 Commit, 4 Run	none found
+World3.als	Unshown_second	run	4 but 4 Commit, 4 Run	instance
+World3.als	Unshown_third	check	4 but 4 Commit, 4 Run	none found
+World3.als	Noise_third	run	4 but 4 Commit, 3 Run	instance
+World3.als	Old_quiet	check	4 but 4 Commit, 4 Run	none found
+World3.als	Old_quiet_unshown	check	4 but 4 Commit, 4 Run	none found
+World3.als	Old_noise_left	run	4 but 4 Commit, 3 Run	instance
+World3.als	Read_elsewhere	run	4 but 4 Commit, 4 Run	instance
+World3.als	Read_before_it_came	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth	check	4 but 4 Commit, 4 Run	none found
+World3.als	Fourth_old	check	4 but 4 Commit, 4 Run	none found
+World3.als	Fourth_without_WholePromise	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_AnyBranch	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_NoVerdictToo	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_Unshown	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_Settled	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_AckOnly	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_without_AckCode	run	4 but 4 Commit, 4 Run	instance
+World3.als	Moved_name_gone	check	4 but 4 Commit, 3 Run	none found
+World3.als	Moved_name_filled	run	4 but 4 Commit, 3 Run	instance
+World3.als	Skip_absent	run	4 but 4 Commit, 3 Run	instance
+World3.als	Fourth_settles	run	4 but 4 Commit, 4 Run	instance
+World3.als	Fourth_mended	run	4 but 4 Commit, 3 Run	instance
+World3.als	Fourth_noise	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_error	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_demand	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_concluded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_record	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_conflict	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_removed	run	4 but 4 Commit, 3 Run	instance
+World3.als	Left_lowered	run	4 but 4 Commit, 3 Run	none found
+World3.als	Left_refutation	run	4 but 4 Commit, 3 Run	none found
+World3.als	Third_repaired	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_ErrorGone	run	4 but 4 Commit, 3 Run	instance
+World3.als	Keeps_ErrorGone	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_JobConcluded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Keeps_JobConcluded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_RecordAdded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Keeps_RecordAdded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_ConflictGone	run	4 but 4 Commit, 3 Run	instance
+World3.als	Keeps_ConflictGone	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_JobRemoved	run	4 but 4 Commit, 3 Run	instance
+World3.als	Keeps_JobRemoved	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_FirstDemand	run	4 but 4 Commit, 3 Run	none found
+World3.als	Keeps_FirstDemand	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_promise_only	run	4 but 4 Commit, 3 Run	instance
+World3.als	Drops_task_only	run	4 but 4 Commit, 3 Run	instance
+World3.als	Fifth_drops	check	4 but 4 Commit, 4 Run	none found
+World3.als	Fifth_same	check	4 but 4 Commit, 4 Run	none found
+World3.als	Demand_is_from_nothing	check	4 but 4 Commit, 3 Run	none found
+World3.als	Demand_structural	run	4 but 4 Commit, 3 Run	instance
+World3.als	Behind	run	4 but 4 Commit, 4 Run	instance
+World3.als	Behind_no_merge	run	4 but 4 Commit, 4 Run	instance
+World3.als	Merge_ancestors_only	run	4 but 4 Commit, 4 Run	instance
+World3.als	Merge_listed	run	4 but 4 Commit, 3 Run	instance
+World3.als	Merge_mended	run	4 but 4 Commit, 3 Run	instance
+World3.als	Merge_read_on_one_side	run	4 but 4 Commit, 4 Run	instance
+World3.als	Merge_drops	check	4 but 5 Commit, 4 Run	none found
+World3.als	Alone_ErrorGone	run	4 but 4 Commit, 3 Run	none found
+World3.als	Alone_JobConcluded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Alone_RecordAdded	run	4 but 4 Commit, 3 Run	instance
+World3.als	Alone_ConflictGone	run	4 but 4 Commit, 3 Run	instance
+World3.als	Alone_JobRemoved	run	4 but 4 Commit, 3 Run	instance
+World3.als	Met_and_dropped	run	4 but 4 Commit, 3 Run	instance
+World3.als	Fifth_drops_wider	check	4 but 5 Commit, 5 Run	none found
+World3.als	Fifth_old_drops	check	4 but 5 Commit, 5 Run	none found
+World3.als	Fifth_drops_five	check	5 but 4 Commit, 4 Run	none found
+World3.als	Fifth_old_tasks	check	4 but 5 Commit, 5 Run	none found
+World3.als	Design	check	4 but 4 Commit, 4 Run	none found
+World3.als	Design_wider	check	4 but 5 Commit, 5 Run	none found
+World3.als	Design_without_Ledger	run	4 but 4 Commit, 4 Run	instance
+World3.als	Design_without_WholePromise	run	4 but 4 Commit, 4 Run	instance
+World3.als	Design_without_AnyBranch	run	4 but 4 Commit, 4 Run	instance
+World3.als	Design_without_NoVerdictToo	run	4 but 4 Commit, 4 Run	instance
+World3.als	Design_without_Unshown	run	4 but 4 Commit, 4 Run	instance
+World3.als	Design_without_Settled	run	4 but 4 Commit, 4 Run	instance
+World3.als	Design_without_AckOnly	run	4 but 4 Commit, 4 Run	instance
+World3.als	Design_without_AckCode	run	4 but 4 Commit, 4 Run	instance
+World3.als	Design_without_AnyReason	run	4 but 4 Commit, 4 Run	instance
+World3.als	Design_without_WithTasks	run	4 but 4 Commit, 4 Run	instance
+World3.als	Design_without_OldStatement	run	4 but 4 Commit, 3 Run	instance
+Stages3.als	Circle_self_only	run	4	instance
+Stages3.als	Circle_prev_right	run	4	instance
+Stages3.als	S_repaired	check	4	none found
+Stages3.als	S_without_B5	run	4	instance
+Stages3.als	S_as_it_was	check	4	counterexample
+Stages3.als	S_elsewhere	check	4	counterexample
+Stages3.als	Full_no_wrong_tool	check	4	counterexample
+Stages3.als	Full_prev_right	check	4	counterexample
+Stages3.als	First_no_wrong_tool	check	4	counterexample
+Stages3.als	Only_B1	run	4	instance
+Stages3.als	Only_B2	run	4	instance
+Stages3.als	Only_B3	run	4	instance
+Stages3.als	Only_B4	run	4	instance
+Stages3.als	Only_B5	run	4	instance
+Stages3.als	Only_Stage0	run	4	instance
+Stages3.als	Only_Metamorphic	run	4	instance
+Stages3.als	Passed_by_listing	run	4	instance
+Stages3.als	Full_Reachable	run	4	instance
+Stages3.als	Nothing_passes_B1	run	4	instance
+Stages3.als	Red_passes_B1	run	4	instance
+Stages3.als	Nothing_passes_B2	run	4	instance
+Stages3.als	Red_passes_B2	run	4	none found
+Stages3.als	Nothing_passes_B3	run	4	none found
+Stages3.als	Red_passes_B3	run	4	none found
+Stages3.als	Nothing_passes_B4	run	4	none found
+Stages3.als	Red_passes_B4	run	4	none found
+Stages3.als	Nothing_passes_B5	run	4	none found
+Stages3.als	Red_passes_B5	run	4	none found
+Steps3.als	Start_when_off	check	3 but 4 Conf, 3 seq	none found
+Steps3.als	W3	check	3 but 5 Conf, 4 seq	none found
+Steps3.als	W3_needs_answers	run	3 but 5 Conf, 4 seq	instance
+Steps3.als	Quiet_runs_end	check	3 but 4 Conf, 4 seq	counterexample
+Steps3.als	Quiet_runs_end_without_wait	check	3 but 6 Conf, 4 seq	none found
+Steps3.als	Quiet_if_it_waits	run	3 but 4 Conf, 4 seq	instance
+Steps3.als	Quiet_if_it_loses	run	3 but 4 Conf, 4 seq	instance
+Steps3.als	Quiet_if_it_loses_6	run	3 but 6 Conf, 4 seq	instance
+Steps3.als	Quiet_if_it_waits_6	run	3 but 6 Conf, 4 seq	instance
+Steps3.als	Gap_six_rules	run	3 but 5 Conf, 4 seq	instance
+Steps3.als	Gap_one_step	run	3 but 5 Conf, 4 seq	none found
+Steps3.als	A_second_command_after_a_kill	run	3 but 6 Conf, 4 seq	instance

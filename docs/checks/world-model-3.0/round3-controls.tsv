@@ -1,0 +1,52 @@
+ok 	stale	Stale	SAT	a release uses a qualification that read the ledger before a refutation was in it
+ok 	stale	FreshBook	UNSAT	a release uses a qualification that read the ledger before a refutation was in it
+ok 	tag-later	TagLater	SAT	and without that change: nothing stops a tag that comes after a later refutation
+ok 	all-on	AllOn	SAT	with literally every switch of the ledger on there is a silent drop
+ok 	all-on	AllOnInOrder	SAT	with literally every switch of the ledger on there is a silent drop
+ok 	dead-switches	DeadSame	UNSAT	SameCommit and FromBase change nothing in the chosen configuration
+ok 	dead-switches	DeadFrom	UNSAT	SameCommit and FromBase change nothing in the chosen configuration
+ok 	stronger-min	Stronger	SAT	a minimum that got stronger after an unmet obligation: the promise differs, count 0
+ok 	seventh-tool	All_O1_green	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	All_O1_strength	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	All_O1_left_out	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	All_O2_source	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	All_O3_run	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	All_O3_release	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	All_Useful	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	All_NoNoise	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	Four_O1_green	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	Four_O1_strength	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	Four_O1_left_out	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	Four_O2_source	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	Four_O3_run	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	Four_O3_release	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	Four_Useful	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	Four_NoNoise	UNSAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	seventh-tool	Ignores	SAT	a tool that ignores errors, conclusions, conflicts and refutations, says nothing and prints everything passes all
+ok 	task-removed	TaskGone	SAT	a task of evidence is removed between two green commits, and the release lists nothing
+ok 	task-in-the-oracle	All_O3_run	SAT	with lost tasks in what 'looser' means, both checks of O3 fail
+ok 	task-in-the-oracle	All_O3_release	SAT	with lost tasks in what 'looser' means, both checks of O3 fail
+ok 	fresh-counted	All_NoNoise	SAT	the count takes fresh draws for what was shown; an oracle that leaves them out shows it
+ok 	kinds-collapse	Collapse	SAT	a promise lost and evidence lost for one claim are one atom in the count
+ok 	retry	Retry	UNSAT	a job that was stopped and then run again with success is not a history of the model
+ok 	retry-delivered	Retry	SAT	it is one when only delivered records have to agree
+ok 	replay-is-truth	NoJob	SAT	a run is red for a witness although no record of it says so
+ok 	ack-actor	NotRead	SAT	an acknowledgement that the owner did not make settles an entry
+ok 	no-first-release	NoFirst	UNSAT	a first release, and a release off the line of its base, are not in the model
+ok 	no-first-release	OnLine	UNSAT	a first release, and a release off the line of its base, are not in the model
+ok 	W3	W3	SAT	W3 follows from the fact that the world answers
+ok 	S-repaired	S_repaired	SAT	S_repaired is what B5 asks
+ok 	kind-dropped	No_kind_dropped_unlisted	SAT	No_kind_dropped_unlisted is a line of agree
+ok 	noise	Old_no_noise	SAT	the two checks on noise are the line of the rule that they check
+ok 	noise	Fourth_old_noise	SAT	the two checks on noise are the line of the rule that they check
+ok 	release-copies	All_O3_release	SAT	O3 at a release holds because a fact copies the count
+ok 	two-needs	TwoNeeds	UNSAT	at scope 3 there are never two minimums that ask for evidence
+ok 	two-needs	Weakened	SAT	at scope 3 there are never two minimums that ask for evidence
+ok 	pin-entry	PinNeeded	SAT	the entry for the pin is needed only where a base was never run
+ok 	pin-entry	PinNeededRun	UNSAT	the entry for the pin is needed only where a base was never run
+ok 	unchecked	All_O1_left_out	SAT	with the design's own criterion for a function without a claim, 'left out' fails
+ok 	off-keeps	Start_when_off	SAT	worth keeping: if an event is delivered while the process is off, the check fails
+ok 	quiet-by-scope	Quiet_runs_end_without_wait	UNSAT	with five configurations a final wait is out of reach, even where waiting is allowed
+ok 	quiet-by-scope	AtFour	SAT	with five configurations a final wait is out of reach, even where waiting is allowed
+ok 	quiet-lost-request	Quiet_runs_end_without_wait	UNSAT	a rule that may lose a request passes at five and fails at four
+ok 	quiet-lost-request	AtFour	SAT	a rule that may lose a request passes at five and fails at four
