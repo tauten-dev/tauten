@@ -143,6 +143,19 @@ red(594, "arrays that hold the same", "@S[r => ensures r == (w@.len() == 2 && w@
 red(594, "a parameter that holds a `&mut`", "@S[r => ensures r == (x is Some)]@\npub fn some(x: Option<&mut u32>) -> bool { x.is_some() }\n@L\npub fn l(x: u32) -> bool { let mut a = x; some(Some(&mut a)) }\n", "a unique reference below the top of a parameter", own=True)
 red(594, "a parameter with a pattern", "@S[r => ensures r == (x > y)]@\npub fn more((x, y): (u32, u32)) -> bool { x > y }\n@L\npub fn l(x: u32, y: u32) -> bool { more((x, y)) == (x > y) }\n", "NOT CONCLUDED: k::more by k::l", own=True)
 
+# What looks alike is one value, or the law would seem to need the answer.
+LONG = "@S[r => ensures r == (%s@.len() > 3)]@\npub fn f(s: %s) -> bool { %s.len() > 3 }\n@L\npub fn l(x: u32) -> bool { "
+TWO = "let mut a: Vec<u32> = Vec::new(); let mut b: Vec<u32> = Vec::new(); a.push(x); b.push(x); "
+SAME = NOTHING + "`k::f`"
+red(594, "two vectors that are alike", LONG % ("s", "Vec<u32>", "s") + TWO + "f(a) == f(b) }\n", SAME, own=True)
+red(594, "two vectors behind a parameter", LONG.replace("%s@", "old(%s)@") % ("s", "&mut Vec<u32>", "s") + TWO + "f(&mut a) == f(&mut b) }\n", SAME, own=True)
+red(594, "two vectors in a type", "pub struct W { pub v: Vec<u32> }\n" + LONG % ("s.v", "W", "s.v") + TWO + "f(W { v: a }) == f(W { v: b }) }\n", SAME, own=True)
+red(594, "two vectors of vectors", LONG % ("s", "Vec<Vec<u32>>", "s") + TWO + "let mut c = Vec::new(); let mut d = Vec::new(); c.push(a); d.push(b); f(c) == f(d) }\n", SAME, own=True)
+red(594, "two texts", LONG % ("s", "Vec<String>", "s") + "let mut c = Vec::new(); let mut d = Vec::new(); c.push(String::new()); d.push(String::new()); f(c) == f(d) }\n", "NOT CONCLUDED: k::f by k::l", own=True)
+red(594, "two arrays in a type", "pub struct W { pub v: [u32; 2] }\npub fn f(s: W) -> bool { s.v[0] > 3 }\n@L\npub fn l(x: u32) -> bool { let mut a = [0, 1]; a[0] = x; f(W { v: a }) == f(W { v: [x, 1] }) }\n", SAME, own=True)
+green(594, "a law about a vector", LONG % ("s", "Vec<u32>", "s") + "let a: Vec<u32> = Vec::new(); !f(a) && x == x }\n", own=True)
+green(594, "a law about a vector without the standard library", "#![no_std]\nextern crate alloc;\nuse alloc::vec::Vec;\n" + LONG % ("s", "Vec<u32>", "s") + "let a: Vec<u32> = Vec::new(); !f(a) && x == x }\n", own=True)
+
 # E: what is true can be shown, and what is wrong cannot.
 def method(name, source, wrong, issue=595, **more):
     green(issue, name, source, **more)

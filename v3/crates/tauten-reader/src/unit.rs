@@ -160,6 +160,7 @@ impl<'tcx> Unit<'tcx> {
             body,
             at: self.place(tcx.def_span(d)),
             derived: false,
+            // No constant can call a closure, so it is there to be handed on. The facts say so too, for each way that is known.
             exported: true,
             marked: false,
             open: tcx.generics_of(tcx.typeck_root_def_id(d)).requires_monomorphization(tcx),

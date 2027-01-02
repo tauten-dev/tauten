@@ -384,7 +384,7 @@ fn print(c: &Concluded, v: &Verdict, outcome: &tauten_records::Outcome, compared
     for line in compared {
         writeln!(out, "{line}")?;
     }
-    writeln!(out, "not checked: how much of the answer a law fixes")?;
+    writeln!(out, "not checked: how much of the answer a law fixes, and whether a law needs the answer where the verifier cannot decide that")?;
     match v {
         Verdict::Green(_) => writeln!(out, "verdict: green")?,
         Verdict::Red(reasons) => {

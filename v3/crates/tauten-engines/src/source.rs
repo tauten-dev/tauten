@@ -225,7 +225,7 @@ fn copy(root: &str, files: &BTreeMap<String, String>, duties: &Duties, given: &G
                 continue;
             }
         };
-        let mut f = Copying { path, text, w: &w, duties, given, needs: &needs, laws: &laws, totals: &totals, hidden, edits: vec![], out: &mut p, annotated: &mut annotated };
+        let mut f = Copying { path, text, w: &w, duties, given, needs: &needs, laws: &laws, totals: &totals, hidden, edits: vec![], alike: BTreeSet::new(), out: &mut p, annotated: &mut annotated };
         f.all();
         let edits = std::mem::take(&mut f.edits);
         let (new, areas) = edited(path, text, &w, edits);
@@ -264,6 +264,8 @@ struct Copying<'a> {
     totals: &'a BTreeMap<&'a Spot, String>,
     hidden: &'a BTreeSet<&'a Spot>,
     edits: Vec<Edit>,
+    /// The modules that have [`ALIKE`].
+    alike: BTreeSet<String>,
     out: &'a mut Prepared,
     annotated: &'a mut BTreeSet<Spot>,
 }
@@ -596,6 +598,9 @@ impl Copying<'_> {
             self.add(f.whole.end, new, spot);
         }
         let module = law.printed.rsplit_once("::").map_or(String::new(), |(m, _)| format!("{m}::"));
+        if !self.hidden.is_empty() && self.alike.insert(module.clone()) {
+            self.add(f.whole.end, format!(" #[cfg({VERIFIER})] mod tauten_alike {{ extern crate std as tauten_std; {} }} {}", item(ALIKE), item(ALIKE_HERE)), spot);
+        }
         for about in &law.about {
             let total = about.spot.as_ref().and_then(|s| self.totals.get(s)).cloned().unwrap_or_default();
             self.out.claims.push(Claim {
@@ -612,6 +617,22 @@ impl Copying<'_> {
         }
     }
 }
+
+/// In a copy where functions are hidden, two containers with the same content are one value. The verifier does not know that, and
+/// then `f(a) == f(b)` would fail for two of them that are made alike, and the law would seem to need the answer of `f`. Whatever is
+/// assumed here can only make a law hold that says nothing, and that is red; nothing is shown in such a copy.
+const ALIKE: &str = "use ::vstd::prelude::*; \
+    pub broadcast axiom fn vec<T>(a: tauten_std::vec::Vec<T>, b: tauten_std::vec::Vec<T>) ensures (#[trigger] a@) =~= (#[trigger] b@) ==> a == b; \
+    pub broadcast axiom fn deque<T>(a: tauten_std::collections::VecDeque<T>, b: tauten_std::collections::VecDeque<T>) ensures (#[trigger] a@) =~= (#[trigger] b@) ==> a == b; \
+    pub broadcast axiom fn map<K, V>(a: tauten_std::collections::BTreeMap<K, V>, b: tauten_std::collections::BTreeMap<K, V>) ensures (#[trigger] a@) =~= (#[trigger] b@) ==> a == b; \
+    pub broadcast axiom fn set<K>(a: tauten_std::collections::BTreeSet<K>, b: tauten_std::collections::BTreeSet<K>) ensures (#[trigger] a@) =~= (#[trigger] b@) ==> a == b; \
+    pub broadcast axiom fn string(a: tauten_std::string::String, b: tauten_std::string::String) ensures (#[trigger] a@) =~= (#[trigger] b@) ==> a == b; \
+    pub broadcast axiom fn text(a: &str, b: &str) ensures (#[trigger] a@) =~= (#[trigger] b@) ==> a == b; \
+    pub broadcast axiom fn slice<T>(a: &[T], b: &[T]) ensures (#[trigger] a@) =~= (#[trigger] b@) ==> a == b; \
+    pub broadcast axiom fn array<T, const N: usize>(a: [T; N], b: [T; N]) ensures a@.len() == N, b@.len() == N, (#[trigger] a@) =~= (#[trigger] b@) ==> a == b; \
+    pub broadcast axiom fn changed<T, const N: usize>(a: [T; N], i: int, t: T) ensures (#[trigger] ::vstd::array::spec_array_update(a, i, t))@.len() == N;";
+/// One statement for a module, which takes no second one.
+const ALIKE_HERE: &str = "broadcast use {tauten_alike::vec, tauten_alike::deque, tauten_alike::map, tauten_alike::set, tauten_alike::string, tauten_alike::text, tauten_alike::slice, tauten_alike::array, tauten_alike::changed};";
 
 /// The specification that stands for a function has to be in the same block.
 fn beside(f: &Function, i: Option<&Implementation>) -> usize { i.map_or(f.whole.end, |i| i.whole.end - 1) }
