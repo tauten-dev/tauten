@@ -6,9 +6,9 @@ Rests on:  the copies below, made by hand. `Defs4` is compared with the Lean tex
 
 | File | What it is | Copies the design at |
 |---|---|---|
-| `Defs4` | evidence, minimum, green, what was not met, promise, the counted kinds, settled, listed | Lean `30a9845`; the same text at `5dfec48`. **At `e1c54f1` a failure has two more forms, and the comparison stops there**; the copy waits for the server as one machine |
+| `Defs4` | evidence, minimum, green, what was not met, promise, the counted kinds, settled, listed | Lean `30a9845`; the same text at `5dfec48`. **Older than the design**: at `6c39972` a failure has two more forms. The copy that follows it is `Defs.als` in `spec/3.0/model`, on the branch `model/server-correspondence` |
 | `Objectives4` | the tool's outputs, and what each ought to be | `Defs4`; pages 4, 6 to 9 at `ead1a11` |
-| `Protocol4` | runs, entries, releases and acknowledgements as events | `Defs4`; page 7 at `ead1a11`; the rule of publication, which is no page's yet |
+| `Protocol4` | runs, entries, releases and acknowledgements as events | `Defs4`; page 7 at `ead1a11`; the rule of publication, which is no page's yet. At `6c39972` the server is one machine in Lean; its copy is `Server.als` in `spec/3.0/model`, and not this file |
 | `World3`, `Judge3` | the ledger, rule by rule | `aa6f635`, **without the three bounds of a promise**; not in the comparison |
 | `Stages3`, `Steps3` | pages 11 and 0 | `aa6f635`; not in the comparison. Page 0 was rewritten since (`5dfec48`), and `Steps3` does not follow it |
 
@@ -53,8 +53,8 @@ A minimum that was made stronger after an obligation was not met: **"weakened or
 ## Repaired, and what stays from the third round
 Of the checks that could not fail: W3 now names its assumption; quiet progress is asked at 4, 5 and 6 configurations, and of a kernel that waits and one that loses a request; noise is asked of whole histories (`No_noise`); the release is compared with the two commits. "No kind dropped unlisted" is gone, and `S_repaired` stays as a check of wording only. The ledger has exactly the design's rules (`design`), each with a run without it; two switches that did nothing and the rejected rule are named there.
 The limits of the ledger (#464) stay, as do the findings on a new version that is wrong (`Stages3`). `Objectives3` is taken out; `Objectives4` replaces it.
-## Where the comparison should live
-In `spec/3.0/check.sh`, as one part beside `trace` (#464), after this model is merged: it takes 7 seconds once Lean is built, and needs Java and Lean. With `--mutants` it takes about 4 minutes, for the nightly run. A change of a definition in Lean then turns the design's check red until the copy follows.
+## Where the comparison lives
+In `spec/3.0/model`, as a part of `spec/3.0/check.sh` (#464), on the branch `model/server-correspondence`. There the server is copied as the machine that Lean has at `6c39972`: the same state, the same six events, and a switch for each field of `Rules`. The definitions are compared on the same cases as here, with the new failures, and the machine step by step on the same events. `Protocol4` stays as the record of how the wording of the bases was found. Its switches that have no field in `Rules`: `OneStep` (one step by construction), `OwnersAck` (Lean has no actor), `FreshList` (the count is computed again in any case), and the rejected wordings `FreshBook`, `LatestBehind`, `FirstHasBase`, `LineFits`.
 ## Not done
-Tests that no claim names; identity and admission of cached records (tier c reads caches); O4 with budgets and a growing ledger; coming to rest, and durability; the ranking of strengths; a comparison with Lean for `World3`, `Stages3` and `Steps3`, and for whole histories. In `Protocol4` all counterexamples to one claim in one run are admitted at one moment.
+Tests that no claim names; identity and admission of cached records (tier c reads caches); O4 with budgets and a growing ledger; coming to rest, and durability; the ranking of strengths; a comparison with Lean for `World3`, `Stages3` and `Steps3`. In `Protocol4` all counterexamples to one claim in one run are admitted at one moment.
 One author wrote the copies, the asserts and the cheats. Changes after a first run: [changes.md](world-model-3.0/changes.md). Status proposed for the charter: none.
