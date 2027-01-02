@@ -109,6 +109,16 @@ a run on the server that has no ledger, or one that cannot be read:
   none: c 0, d 1
   with a field that is not known: c 1, d 1
 
+a type whose two values print the same; a law that one of them breaks:
+  what the run that draws it leaves: refuted by A
+  the same commit, and the next run draws another: status 0, count 0
+
+a claim with two jobs, of which one refutes it and the other gives no answer:
+  what it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }
+
+an engine that takes 100 seconds, for a job whose limit is 60, in a run that may take 7200:
+  the limit in the key, and how the run ends: 60 seconds, status 0
+
 every run of the table:
   status 0 and a green verdict, 34 of 40: together in each
   asked for help; to qualify on no build server; for nothing; for no command; to test: told, status 0; usage; usage; usage; a check

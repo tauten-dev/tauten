@@ -71,6 +71,7 @@ pub fn all(runs: &[(&str, Tier, Ran)], literals: &mut Literals) -> (String, bool
     for (product, before) in PRODUCTS.iter().zip(&befores) { taken_away(&mut o, product, before, literals); }
     not_checked(&mut o, &befores[1].files);
     the_ledger(&mut o, &befores[1].files, literals);
+    at_the_seams(&mut o, &befores[1].files);
     statuses(&mut o, runs);
     (o.text, o.fine)
 }
@@ -367,6 +368,54 @@ fn the_ledger(o: &mut Out, files: &Files, literals: &mut Literals) {
         }).collect();
         o.line(what, status.join(", "), status[1] == "d 1");
     }
+}
+
+/// Two inputs that print the same. Only `D` breaks the law, and no case is about it.
+const FOUR: &str = "
+#[derive(Clone, PartialEq)]
+pub enum Four { A, B, C, D }
+impl std::fmt::Debug for Four { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(\"A\") } }
+pub fn gate(x: &Four) -> bool { matches!(x, Four::B | Four::D) }
+#[tauten::law(of = gate)]
+pub fn only_b(x: &Four, out: &bool) -> bool { *out == matches!(x, Four::B) }
+#[tauten::case(of = gate, gives = false)]
+pub fn a_stays() -> Four { Four::A }
+#[tauten::case(of = gate, gives = true)]
+pub fn b_goes() -> Four { Four::B }
+";
+/// What one part hands to the next, with values that are not the trivial ones.
+fn at_the_seams(o: &mut Out, files: &Files) {
+    let base = replaced(&replaced(files, "tauten.toml", "samples = 16", "samples = 1"), "tauten.toml", "class = \"decision\"", "class = \"law\"");
+    let manifest = run(Tier::D, Site::of(&base, &Kept::new(), 1)).site.written("manifest.json").unwrap().clone();
+    let with = |more: &str| { let mut f = base.clone(); f.get_mut("src/policy.rs").unwrap().push_str(more); f };
+    let kept = |entries: Vec<_>| { let mut k = with_base(Kept::new(), &manifest); k.insert("ledger.json".into(), files::write_book(&Book { entries, acks: vec![] })); k };
+    let word = |f: &Failure| match f { Failure::Refuted(x) => format!("refuted by {}", String::from_utf8_lossy(x)), Failure::Unmet => "not met".into() };
+
+    o.title("a type whose two values print the same; a law that one of them breaks:");
+    let four = with(FOUR);
+    let by = |status: u8| (2..=60).find(|n| run(Tier::D, Site::of(&four, &kept(vec![]), *n)).status == status).expect("one draw in four meets the input");
+    let (unlucky, lucky) = (by(1), by(0));
+    let first = run(Tier::D, Site::of(&four, &kept(vec![]), unlucky));
+    o.line("what the run that draws it leaves", first.work.failed.iter().map(|f| word(&f.what.failure)).collect::<Vec<_>>().join("; "), true);
+    let second = run(Tier::D, Site::of(&four, &kept(first.work.failed.clone()), lucky));
+    o.line("the same commit, and the next run draws another", format!("status {}, {}", second.status, count(&second)), true);
+
+    o.title("a claim with two jobs, of which one refutes it and the other gives no answer:");
+    let added = with(REMINDER);
+    let refuted = |r: &Ran| r.work.found.iter().position(|(f, _)| matches!(f.record.evidence, Evidence::Refuted { .. }));
+    let unlucky = (2..=40).find(|n| run(Tier::D, Site::of(&added, &kept(vec![]), *n)).status == 1).unwrap();
+    let engine = refuted(&run(Tier::D, Site::of(&added, &kept(vec![]), unlucky))).unwrap();
+    let mut site = Site::of(&added, &kept(vec![]), unlucky);
+    site.faults.silent = Some(engine - 1);
+    let r = run(Tier::D, site);
+    o.line("what it leaves", r.work.failed.iter().map(|f| format!("{}, {}", f.what.claim.name(), word(&f.what.failure))).collect::<Vec<_>>().join("; "), true);
+
+    o.title("an engine that takes 100 seconds, for a job whose limit is 60, in a run that may take 7200:");
+    let mut site = Site::of(&base, &kept(vec![]), 3);
+    site.faults.slow = Some((0, 100));
+    let r = run(Tier::D, site);
+    let limit = r.work.inputs[0].config.seconds;
+    o.line("the limit in the key, and how the run ends", format!("{limit} seconds, status {}", r.status), true);
 }
 
 fn statuses(o: &mut Out, runs: &[(&str, Tier, Ran)]) {
