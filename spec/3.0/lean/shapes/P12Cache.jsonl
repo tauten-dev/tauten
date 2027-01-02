@@ -36,4 +36,7 @@
 {"name":"Judge.Tiers.q0_tree_alone","places":1}
 {"name":"Judge.Tiers.q1","places":1}
 {"name":"Judge.Tiers.q1_admitted","places":1}
+{"name":"Judge.Tiers.role_by_name","places":1}
+{"name":"Judge.Tiers.role_tier","places":1}
 {"name":"Judge.Tiers.upTo_mono","places":1}
+{"name":"Judge.Tiers.verdict_and_ledger","places":2}

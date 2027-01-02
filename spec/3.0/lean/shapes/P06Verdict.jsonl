@@ -19,6 +19,7 @@
 {"name":"Judge.admitted_meets","places":1}
 {"name":"Judge.answered_iff","places":1}
 {"deeper":1,"name":"Judge.decided_iff","places":1}
+{"name":"Judge.green_iff_nothing_left","places":1}
 {"name":"Judge.green_leaves_nothing","places":1}
 {"name":"Judge.not_spec","places":1}
 {"name":"Judge.plan_mono","places":1}

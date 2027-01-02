@@ -2,8 +2,10 @@
 ways	defined	lean:Omission.Way; lean:Omission.Way.Taken	0f421578e3467649	10.3: the ways from a red run to a green one.
 N	proved	lean:Omission.red_to_green	3951cf795678435c	10.3: from red to green there is no way but these eight.
 N.each	proved	lean:Omission.each_way_alone	87ba300bdb082d9a	10.3: none of the eight can be left out.
-N.counted	proved	lean:Omission.owing_less_is_counted	f6db4c5f839a5960	10.3: with a count of 0 no obligation was dropped or lowered. And each job of the red run that the ledger did not ask for has one in the green run that is about the same claim and plays the same part, and that has an answer. It may be another job: a new draw, or another limit.
-N.first-demand	proved	lean:Omission.first_demand_not_counted	1fd72e78defc774c	10.3: a first demand in a tree that had none is an entry, and it is not counted.
+N.counted	proved	lean:Omission.owing_less_is_counted	cbe20a0a8b9d267f	10.3: with a count of 0 no obligation was dropped or lowered. And each job of the red run that the ledger did not ask for has one in the green run that is about the same claim and plays the same role, and that has an answer. It may be another job: a new draw, or another limit. Both runs are of the last tier, and what they owe is computed from their trees.
+role	defined	lean:Judge.Tiers.Role; lean:Judge.Tiers.roleOf; lean:Judge.Tiers.Role.name	0ffa7a413245f0ff	10.3: a role is an engine, the tier that adds the job, and its purpose. A job of the ledger has none.
+role.name	proved	lean:Judge.Tiers.role_by_name	ac47750153563589	10.3: two roles with one name in the manifest are one role.
+N.first-demand	proved	lean:Omission.first_demand_not_counted	a45a8731d2e5c140	10.3: a first demand in a tree that had none is an entry, and it is not counted.
 owed	defined	lean:Omission.Derivation; lean:Omission.Derivation.owed	6cea59a932f75e5a	10.2: what is owed has a part for the subjects and a part for the statements.
 N-principle	proved	lean:Omission.principle_n_subjects	57546301f88f8435	10.2: no statement changes what a subject owes, a statement only adds, and a promise that is gone is counted.
 direction.record	proved	lean:Omission.without_a_record	60e7e8f404a9f263	10.3: without the records of a required job the run is red.
@@ -18,4 +20,5 @@ N-principle.old	refuted	lean:Omission.owed_depends_on_statements	435d616a51ffa2d
 N.old	refuted	lean:Omission.n_false_error_gone; lean:Omission.n_false_evidence_removed	e474d74f36199acf	As first written, 10.1: there is no way to green by omission but the four listed. Finding F10.
 N.first-repair	refuted	lean:Omission.first_repair_incomplete	f9ef528ff7db41f1	10.3, an earlier form: an error went away, an obligation that failed was dropped or lowered, a refutation went away, or a record was added.
 local-closure.old	refuted	attack:l=3	-	As first written, 10.4: every function value that a function of kernel shape can call was made in its crate or below it.
-N.counted.same-job	refuted	lean:Omission.another_limit	e8e61f71f95048af	10.3, an earlier form: a required job that is gone is one that only the ledger asked for. A job with another limit is another job.
+N.counted.same-job	refuted	lean:Omission.another_limit	184d5e2422fc787f	10.3, an earlier form: a required job that is gone is one that only the ledger asked for. A job with another limit is another job.
+role.any-name	refuted	lean:Omission.role_without_a_purpose	6110fdf290dfcb7c	10.3, an earlier form: a role is any name that is given to a task. A name of the engine alone is the same for the job that shows something and for the fresh draw, and the draw can go without a count.

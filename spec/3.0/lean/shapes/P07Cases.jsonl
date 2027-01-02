@@ -1,34 +1,74 @@
-{"name":"Ledger.Case.Breaking","predicate":true}
-{"name":"Ledger.Case.isOwed","places":1}
-{"name":"Ledger.Case.onlyEntry","places":1}
-{"name":"Ledger.Case.right","places":1}
-{"name":"Ledger.Case.stated","places":1}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ c p a, True","of":"Ledger.no_silent_drop","place":1}],"name":"Ledger.no_silent_drop.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ c p a, True","of":"Ledger.no_silent_release","place":1}],"name":"Ledger.no_silent_release.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ c p a, True","of":"Ledger.refuted_code","place":1}],"name":"Ledger.refuted_code.case"}
-{"case":[{"of":"Ledger.unmet_is_kept","place":1}],"name":"Ledger.unmet_is_kept.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ c p a, True","of":"Ledger.unmet_is_met","place":1}],"name":"Ledger.unmet_is_met.case"}
+{"case":[{"of":"Ledger.binds_until_read","place":1}],"name":"Ledger.binds_until_read.case"}
+{"name":"Ratchet.Case.both_met","places":3}
 {"name":"Ratchet.Case.keyed","places":1}
 {"name":"Ratchet.Case.stated","places":1}
 {"case":[{"of":"Ratchet.atLeast_trans","place":1}],"name":"Ratchet.atLeast_trans.case"}
 {"case":[{"of":"Ratchet.below_default_counts","place":1}],"name":"Ratchet.below_default_counts.case"}
 {"denies":[{"of":["Ratchet.Case.both"],"predicate":"Ratchet.Apart"}],"name":"Ratchet.both_are_not_apart"}
 {"case":[{"of":"Ratchet.compared_after_the_engines","place":1}],"name":"Ratchet.compared_after_the_engines.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ B C L a a, True","of":"Ratchet.countSpec_unique","place":1}],"name":"Ratchet.countSpec_unique.case"}
+{"case":[{"of":"Ratchet.countSpec_unique","place":1}],"name":"Ratchet.countSpec_unique.case"}
+{"case":[{"of":"Ratchet.count_spec","place":1}],"name":"Ratchet.count_spec.case"}
 {"case":[{"of":"Ratchet.floor_asks_no_less","place":1}],"name":"Ratchet.floor_asks_no_less.case"}
-{"denies":[{"of":["Ratchet.Man.at","Ratchet.Man.at"],"predicate":"Ratchet.Tight"},{"of":["Ratchet.Case.slower"],"predicate":"Ratchet.AtLeast"}],"name":"Ratchet.looser_is_not_tight"}
+{"denies":[{"of":["Ratchet.Case.gone","Ratchet.Man.at"],"predicate":"Ratchet.Tight"},{"of":["Ratchet.Case.slower"],"predicate":"Ratchet.AtLeast"}],"name":"Ratchet.looser_is_not_tight"}
 {"case":[{"of":"Ratchet.markSpec_unique","place":1}],"name":"Ratchet.markSpec_unique.case"}
 {"denies":[{"of":["Ratchet.cNone"],"predicate":"Ratchet.CountSpec"}],"name":"Ratchet.no_count_rejected"}
+{"case":[{"of":"Ratchet.pin_change_alone","place":1}],"name":"Ratchet.pin_change_alone.case"}
+{"case":[{"of":"Ratchet.pin_change_alone","place":2}],"name":"Ratchet.pin_change_alone.case2"}
+{"case":[{"of":"Ratchet.pin_change_alone","place":3}],"name":"Ratchet.pin_change_alone.case3"}
+{"case":[{"of":"Ratchet.pin_change_alone","place":4}],"name":"Ratchet.pin_change_alone.case4"}
+{"case":[{"of":"Ratchet.pin_change_alone","place":5}],"name":"Ratchet.pin_change_alone.case5"}
+{"case":[{"of":"Ratchet.pin_change_alone","place":6}],"name":"Ratchet.pin_change_alone.case6"}
 {"case":[{"of":"Ratchet.r1_what_holds","place":1}],"name":"Ratchet.r1_what_holds.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ c p a, True","of":"Ratchet.r1a","place":1}],"name":"Ratchet.r1a.case"}
+{"case":[{"of":"Ratchet.r1_what_holds","place":2}],"name":"Ratchet.r1_what_holds.case2"}
+{"case":[{"of":"Ratchet.r1_what_holds","place":3}],"name":"Ratchet.r1_what_holds.case3"}
+{"case":[{"of":"Ratchet.r1_what_holds","place":4}],"name":"Ratchet.r1_what_holds.case4"}
+{"case":[{"of":"Ratchet.r1_what_holds","place":5}],"name":"Ratchet.r1_what_holds.case5"}
+{"case":[{"of":"Ratchet.r1_what_holds","place":6}],"name":"Ratchet.r1_what_holds.case6"}
+{"case":[{"of":"Ratchet.r1_what_holds","place":7}],"name":"Ratchet.r1_what_holds.case7"}
+{"case":[{"of":"Ratchet.r1a","place":1}],"name":"Ratchet.r1a.case"}
+{"case":[{"of":"Ratchet.r1a","place":2}],"name":"Ratchet.r1a.case2"}
+{"case":[{"of":"Ratchet.r1a","place":3}],"name":"Ratchet.r1a.case3"}
+{"case":[{"of":"Ratchet.r1a","place":4}],"name":"Ratchet.r1a.case4"}
 {"case":[{"of":"Ratchet.r1a_policy","place":1}],"name":"Ratchet.r1a_policy.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ k e a, True","of":"Ratchet.r2","place":1}],"name":"Ratchet.r2.case"}
+{"case":[{"of":"Ratchet.r1a_policy","place":2}],"name":"Ratchet.r1a_policy.case2"}
+{"case":[{"of":"Ratchet.r1a_policy","place":3}],"name":"Ratchet.r1a_policy.case3"}
+{"case":[{"of":"Ratchet.r1a_policy","place":4}],"name":"Ratchet.r1a_policy.case4"}
+{"case":[{"of":"Ratchet.r1a_policy","place":5}],"name":"Ratchet.r1a_policy.case5"}
+{"case":[{"of":"Ratchet.r1a_policy","place":6}],"name":"Ratchet.r1a_policy.case6"}
+{"case":[{"of":"Ratchet.r1a_policy","place":7}],"name":"Ratchet.r1a_policy.case7"}
+{"case":[{"of":"Ratchet.r1a_policy","place":8}],"name":"Ratchet.r1a_policy.case8"}
+{"case":[{"of":"Ratchet.r2","place":1}],"name":"Ratchet.r2.case"}
 {"case":[{"of":"Ratchet.released_only","place":1}],"name":"Ratchet.released_only.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ a, True","of":"Ratchet.rest_counts","place":1}],"name":"Ratchet.rest_counts.case"}
+{"case":[{"of":"Ratchet.rest_counts","place":1}],"name":"Ratchet.rest_counts.case"}
 {"case":[{"of":"Ratchet.same_draws_kept","place":1}],"name":"Ratchet.same_draws_kept.case"}
 {"case":[{"of":"Ratchet.shown_lasts","place":1}],"name":"Ratchet.shown_lasts.case"}
+{"case":[{"of":"Ratchet.shown_of","place":1}],"name":"Ratchet.shown_of.case"}
+{"case":[{"of":"Ratchet.shown_of","place":2}],"name":"Ratchet.shown_of.case2"}
 {"case":[{"of":"Ratchet.tight_antisymm","place":1}],"name":"Ratchet.tight_antisymm.case"}
 {"case":[{"of":"Ratchet.wrong_comparers_rejected","place":1}],"name":"Ratchet.wrong_comparers_rejected.case"}
-{"case":[{"of":"Release.against_the_last","place":1}],"name":"Release.against_the_last.case"}
-{"case":[{"of":"Release.nothing_new","place":1}],"name":"Release.nothing_new.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ c p a, True","of":"Release.published","place":1}],"name":"Release.published.case"}
+{"name":"Server.Case.Breaking","predicate":true}
+{"name":"Server.Case.reachable_play","places":1}
+{"name":"Server.Case.told","places":1}
+{"case":[{"of":"Server.against_the_last","place":1}],"name":"Server.against_the_last.case"}
+{"case":[{"of":"Server.an_error_is_red","place":1}],"name":"Server.an_error_is_red.case"}
+{"case":[{"of":"Server.bases_are_releases","place":1}],"name":"Server.bases_are_releases.case"}
+{"case":[{"of":"Server.bases_by_set","place":1}],"name":"Server.bases_by_set.case"}
+{"case":[{"of":"Server.candidates_tool_only_stops","place":1}],"name":"Server.candidates_tool_only_stops.case"}
+{"case":[{"of":"Server.each_release_has_a_base","place":1}],"name":"Server.each_release_has_a_base.case"}
+{"case":[{"of":"Server.first_of_a_line_bases","place":1}],"name":"Server.first_of_a_line_bases.case"}
+{"case":[{"of":"Server.frozen","place":1}],"name":"Server.frozen.case"}
+{"case":[{"of":"Server.green_leaves_no_entry","place":1}],"name":"Server.green_leaves_no_entry.case"}
+{"case":[{"of":"Server.green_leaves_no_entry","place":2}],"name":"Server.green_leaves_no_entry.case2"}
+{"case":[{"of":"Server.ledger_only_grows","place":1}],"name":"Server.ledger_only_grows.case"}
+{"case":[{"of":"Server.main_moves_on","place":1}],"name":"Server.main_moves_on.case"}
+{"case":[{"of":"Server.missed_is_kept","place":1}],"name":"Server.missed_is_kept.case"}
+{"case":[{"of":"Server.no_silent_drop","place":1}],"name":"Server.no_silent_drop.case"}
+{"case":[{"of":"Server.no_silent_release","place":1}],"name":"Server.no_silent_release.case"}
+{"case":[{"of":"Server.nothing_is_heard_after_the_end","place":1}],"name":"Server.nothing_is_heard_after_the_end.case"}
+{"case":[{"of":"Server.release_from_passed","place":1}],"name":"Server.release_from_passed.case"}
+{"case":[{"of":"Server.release_is_counted","place":1}],"name":"Server.release_is_counted.case"}
+{"case":[{"of":"Server.release_keeps","place":1}],"name":"Server.release_keeps.case"}
+{"case":[{"of":"Server.released_once","place":1}],"name":"Server.released_once.case"}
+{"denies":[{"of":["Server.Case.releasedTwice","Server.Case.silence"],"predicate":"Server.Reachable"}],"name":"Server.released_twice_is_not_reachable"}
+{"case":[{"of":"Server.republishing_changes_nothing","place":1}],"name":"Server.republishing_changes_nothing.case"}
+{"case":[{"of":"Server.what_is_read","place":1}],"name":"Server.what_is_read.case"}

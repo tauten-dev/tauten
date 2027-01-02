@@ -233,6 +233,7 @@ structure Found where
   key : Nat
   /-- of the run that wrote it -/
   nonce : Nat
+deriving DecidableEq
 
 /-- What is fixed before the first engine is started. -/
 structure Run where

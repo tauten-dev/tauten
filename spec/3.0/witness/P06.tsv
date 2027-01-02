@@ -1,12 +1,12 @@
 # label	by
 coverage	rejects:Judge.Case.k2=Judge.everything_is_not_covered
-coverage-order	case:Judge.covLe_trans.case; case:Judge.covLe_antisymm.case
+coverage-order	case:Judge.covLe_iff.case; case:Judge.covLe_trans.case; case:Judge.covLe_antisymm.case
 coverage-sound	case:Judge.covLe_sound.case
 more-draws	case:Judge.sampled_more.case
 larger-bound	case:Judge.explored_more.case
-evidence-order	case:Judge.evLe_trans.case; case:Judge.evLe_antisymm.case
-meets	rejects:Judge.Case.failed=Judge.failed_meets_nothing
-minimum-order	case:Judge.minLe_trans.case; case:Judge.minLe_antisymm.case
+evidence-order	case:Judge.evLe_held_iff.case; case:Judge.evLe_trans.case; case:Judge.evLe_antisymm.case
+meets	rejects:Judge.Case.counterexample=Judge.failed_meets_nothing
+minimum-order	case:Judge.minLe_need_iff.case; case:Judge.minLe_trans.case; case:Judge.minLe_antisymm.case
 meets-stronger	case:Judge.meets_mono.case
 meets-lower	case:Judge.meets_anti.case
 bounded-misses-all	case:Judge.bounded_misses_all.case
@@ -25,3 +25,7 @@ V7	case:Judge.V7.case
 V8	case:Judge.V8.case
 V9	case:Judge.V9.case
 V10	case:Judge.V10.case
+meets-function	case:Judge.meets_iff.case
+strengths-nested	case:Judge.strengths_nested.case; case:Judge.strengths_nested.case2; case:Judge.strengths_nested.case3
+unchecked.exact	case:Judge.unchecked_exact.case
+V6	case:Judge.V6.case; case:Judge.V6.case2

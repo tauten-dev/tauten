@@ -23,13 +23,13 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 35 | 7 | 0 | 10 | 3 | 3 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 27 | 2 | 0 | 12 | 9 | 0 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 35 | 2 | 1 | 14 | 1 | 17 | yes |
-| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 32 | 6 | 7 | 13 | 14 | 37 | yes |
+| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 41 | 6 | 7 | 17 | 14 | 46 | yes |
 | [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 11 | 1 | 1 | 6 | 2 | 8 | yes |
 | [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 7 | 0 | 26 | 1 | 5 | 4 | yes |
-| [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 2 | 0 | 3 | 1 | 5 | yes |
+| [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 10 | 2 | 0 | 4 | 1 | 6 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
-| [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 17 | 2 | 1 | 7 | 4 | 12 | yes |
-| all | 200 | 39 | 46 | 83 | 58 | 88 |  |
+| [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 18 | 2 | 1 | 7 | 4 | 13 | yes |
+| all | 211 | 39 | 46 | 88 | 58 | 99 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -357,42 +357,55 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | shown.lasts | proved | 7.2: what was shown for a claim is the evidence of records that last. A fresh draw and a replay are never in it. | `Ratchet.shown_lasts` |
 | floor | defined | 7.2: the default minimum of a kind at a tier, before a claim is known: a number of draws or a bound, and no points. | `Ratchet.Amount`, `Ratchet.Floor`, `Ratchet.Floor.at` |
 | floor.order | proved | 7.2: a floor that is no lower asks no less of any claim, whatever its stream and its bounds are. | `Ratchet.floor_asks_no_less` |
-| ledger | defined | 7.8: what the server keeps of a run, and what it has stored. A counterexample that is read back and does not fail again is kept as unresolved. | `Ledger.What`, `Ledger.Entry`, `Ledger.Tree`, `Ledger.kept`, `Ledger.Ack`, `Ledger.Book` |
-| ledger.binding | defined | 7.8: which entries bind a candidate. | `Ledger.settled`, `Ledger.Book.binding` |
+| ledger | defined | 7.8: what a run has in the ledger: its counterexamples while it goes on, and all that it did not see met when it has ended in any way. Each entry has the tier that failed and the minimum that this tier asked for. A counterexample that is read back and does not fail again is kept as unresolved. | `Ledger.What`, `Ledger.Entry`, `Ledger.Tree`, `Server.Row`, `Server.Going.rows`, `Server.ledger` |
+| ledger.binding | defined | 7.8: which entries bind a candidate. | `Ledger.settled`, `Server.binding` |
 | released | proved | 7.6: if there is a number, the tauten that the base pins and the one that the candidate pins are both on the server's list of released versions. | `Ratchet.released_only` |
 | released.list | assumed | 7.6: the server's list names the released versions of tauten and no other. | trusted T25 |
-| main-base | proved | 7.6: a count against the main line is against the last commit of it that the server qualified, and the candidate has that commit behind it. | `Release.against_the_last` |
+| main-base | proved | 7.6: a count against the main line is against the last commit of it that the server qualified, and the candidate has that commit behind it. When another commit takes its place, that one has it behind. | `Server.against_the_last`, `Server.main_moves_on` |
 | main-base.kept | assumed | 7.6: the server knows which commit of the main line it qualified last, and which commits a candidate has behind it. | trusted T12 |
-| ledger.list | defined | 7.8: which of those are on its list, and the count with them. An unresolved entry is always on it. A promise that is weaker, or that cannot be compared, puts an entry on it. A stronger one does not. | `Ledger.parted`, `Ledger.excused`, `Ledger.Book.listed`, `Ledger.count` |
-| ledger.again | defined | 7.8: the jobs that the ledger asks for. | `Ledger.again`, `Ledger.Book.replays` |
-| ledger.keeps | proved | 7.8: each counterexample of a run, each job of it without an answer, and each claim that was answered and not shown has an entry of its own, whatever the reason and however the run ended. | `Ledger.unmet_is_kept` |
+| inputs-by-type | defined | 7.6: who computed a value is in its type: the server, the tool of the base, or the tool of the candidate. The list and the count take the first two and have no argument for the third. | `Server.Who`, `Server.By`, `Server.Git`, `Server.Reading`, `Server.Sources`, `Server.World` |
+| candidates-tool | proved | 7.6: what the tool of the candidate says can stop a publication, and can change nothing else that the server does. | `Server.candidates_tool_only_stops` |
+| ledger.list | defined | 7.8: which of those are on its list, and the count with them. An unresolved entry is always on it. A promise that is weaker, or that cannot be compared, puts an entry on it, and so does a lower minimum at the tier that failed. A stronger one does not. | `Ledger.parted`, `Ledger.excused`, `Server.Reading.drops`, `Server.report`, `Server.Report.count` |
+| ledger.again | defined | 7.8: the jobs that the ledger asks for. | `Ledger.again`, `Ledger.Book.replays`, `Server.replays` |
+| ledger.keeps | proved | 7.8: in each state that the server can reach, whatever a run did not see met has an entry, at each of its tiers: a counterexample at once, and anything else when the run has ended, in any way. And no step takes an entry out. | `Server.missed_is_kept`, `Server.ledger_only_grows` |
+| ledger.one-thing | proved | 7.8: in each state that the server can reach, a run that came to its end was green exactly when it had no error, each of its tiers asked for something and it left no entry. So nothing but an error makes a run red and leaves the ledger empty. | `Server.green_leaves_no_entry` |
 | ledger.until-read | proved | 7.8: an entry binds until the owner acknowledged a list with it. For code that was refuted, the list has to be of a commit with that code. | `Ledger.binds_until_read` |
+| ledger.what-is-read | proved | 7.8: what counts as read is the whole report of a green run at the last tier, against the bases of that moment, and only an acknowledgement adds to it. | `Server.what_is_read` |
 | ledger.jobs | proved | 7.8: the ledger asks for one job for each counterexample that binds, where the candidate has the point and accepts the witness, and for no other. | `Ledger.replays_exact` |
-| ledger.count-zero | proved | 7.8: the count is 0 exactly when nothing got looser against the base and the list is empty. | `Ledger.count_zero` |
-| ledger.refuted-code | proved | 7.8: code that a run of the server refuted does not qualify with a count of 0 under the same name, unless the owner acknowledged the list of a commit with that code. For any number of commits and runs. It supposes that the answers of the engines about that one input are right, and that the server keeps its ledger (T6, T12). A counterexample that is unresolved counts as one here. | `Ledger.refuted_code`, `Ledger.no_silent_release` |
-| ledger.not-dropped | proved | 7.8: a job without an answer, or a claim that was not shown, is owed as before in a green candidate with a count of 0, by a promise at least as tight and with the same engines. It is satisfied at what the tier owes, and at the tier that owes the whole minimum, at the minimum of the entry. Or the owner acknowledged a list with it. | `Ledger.unmet_is_met`, `Ledger.no_silent_drop` |
-| ledger.way-out | proved | 7.8: in the small world, mended code has a count of 0, and so has a list that was acknowledged. | `Ledger.Trace.mended`, `Ledger.Trace.read_on_this_code` |
+| ledger.count-zero | proved | 7.8: the count is 0 exactly when nothing got looser against any base and the list is empty. | `Server.count_zero` |
+| ledger.refuted-code | proved | 7.8: code that a run of the server refuted is not released under the same name, unless the owner acknowledged the list of a commit with that code. For any events in any order. It supposes that the answers of the engines about that one input are right, and that the server keeps its ledger (T6, T12). | `Server.no_silent_release` |
+| ledger.not-dropped | proved | 7.8: a job without an answer, or a claim that was not shown, is owed as before in each later release, by a promise at least as tight and with the same engines. It is satisfied at the minimum that the tier asked for that failed, on the records of that tier. Or the owner acknowledged a list with it. | `Server.release_keeps`, `Server.no_silent_drop` |
+| ledger.way-out | proved | 7.8: in the small world, mended code is released with a count of 0, and so is code whose list was acknowledged. | `Server.Small.mended`, `Server.Small.read_on_this_code` |
 | witness.written | argued | 7.8: the skeleton writes a counterexample in one form for each value of its type, reads it back and runs it again before its entry is made. Where that is not possible the entry is unresolved, listed and counted. Two types that are made to go wrong, and fifteen kinds of types that are easy to forget, one without values among them. A reference and the type `()` are not read back. For every type it is not shown. | `trace/controls.txt#a type whose four values print the same`, `trace/controls.txt#a counterexample of a type that nobody can write down:`, `sketch/expected/engines.txt#a value of each kind of type, as the tool writes it and reads it back` |
 | handovers | argued | 7.10: each place of the skeleton where one part hands a value to the next, with one value that is not the trivial one. Nine runs. | `trace/handovers.tsv#facts claims a law whose helper in another function changes`, `trace/handovers.tsv#claim key a generator of its own, which changes`, `trace/handovers.tsv#plan engine a limit that is not the one of the tier`, `trace/handovers.tsv#record ledger a counterexample that prints as another input`, `trace/handovers.tsv#record ledger a counterexample that cannot be written down`, `trace/handovers.tsv#record ledger a counterexample beside a job without an answer`, `trace/handovers.tsv#ledger plan that counterexample, at a run that draws another input`, `trace/handovers.tsv#run manifest a result under an assumption`, `trace/handovers.tsv#manifest comparison the same result, against a base that had it without the assumption` |
 | count-inputs | argued | 7.6: for each thing that the count depends on, a tool of the candidate that says something wrong about it does not get the number it asks for. Runs of the skeleton, one for each. | `trace/count-inputs.tsv#the version of tauten that is run`, `trace/count-inputs.tsv#the pins of the candidate`, `trace/count-inputs.tsv#the rest of the tree, beside a pin that moved`, `trace/count-inputs.tsv#what the tree promises, and its policy`, `trace/count-inputs.tsv#what was shown`, `trace/count-inputs.tsv#the stored manifest of the base`, `trace/count-inputs.tsv#the ledger, and what the candidate parted from` |
-| bases | defined | 7.9: what a qualification is counted against. | `Release.Released`, `Release.latest`, `Release.nearest`, `Release.bases` |
-| publish.condition | defined | 7.9: when a qualification may be published. | `Release.touches`, `Release.current` |
-| publish | proved | 7.9: a qualification that may be published has the count of a run that began at that moment; and code that a counterexample of the ledger refutes, one that came since the run began too, is not published under its name, unless the owner acknowledged the list of a commit with that code. | `Release.nothing_new`, `Release.published` |
+| bases | defined | 7.9: what a qualification is counted against. When something was published is no argument. | `Server.tips`, `Server.bases` |
+| bases.computed | proved | 7.9: a base is a release, and the same set of releases gives the same bases, in whatever order they were published. | `Server.bases_are_releases`, `Server.bases_by_set` |
+| bases.new-line | proved | 7.9: the first release of a line, and a commit with no release behind it, are counted against each release that no other release has behind it. | `Server.first_of_a_line_bases` |
+| bases.none-passed-over | proved | 7.9: each release behind the commit, each of its line, each of the line of a last release behind it, and for a new line each release of all, is a base or is behind one. It supposes that no commit is behind itself. | `Server.each_release_has_a_base` |
+| publish.condition | defined | 7.9: when a run may be published. | `Server.publishable` |
+| publish | proved | 7.9: a commit is released only from a run that came to its end and was green at the last tier, and the condition holds at that moment. Each key that got looser against a base of that moment was read by the owner, for this commit. | `Server.release_from_passed`, `Server.release_is_counted` |
+| machine | defined | 7.9: the server: what it keeps, what can happen, and the one step. | `Server.Phase`, `Server.Going`, `Server.State`, `Server.Event`, `Server.step` |
+| machine.reachable | defined | 7.9: the states that it can reach, from the empty one, by any events in any order. | `Server.Reachable` |
+| publish.once | proved | 7.9: a commit is released once. To publish a commit that is a release, or that a release has behind it, changes nothing. | `Server.released_once`, `Server.republishing_changes_nothing` |
+| runs.frozen | proved | 7.9: whatever happens after a run has ended, its records, its errors and its verdict stay, and a record that comes then changes nothing. | `Server.frozen`, `Server.nothing_is_heard_after_the_end` |
+| runs.error | proved | 7.9: a run that ends with an error is red, whatever was shown. | `Server.an_error_is_red` |
+| machine.searched | defined | 7.9: a search that tries the same step in a small world of six commits, and looks at each step for a bad one. The build of the Lean files runs it. Beside the first release: every sequence of events with two runs, of any length, 2839 states; and every sequence of six events with three runs, 18293 states. It finds none. On nine servers that have one thing wrong it finds a trace for each. | `Server.Small.moves`, `Server.Small.bad`, `Server.Small.search` |
 | publish.one-step | assumed | 7.9: no record is admitted between the check and the publication. | trusted T12 |
 | publish.runs-end | assumed | 7.9: the server ends every run, and then enters what it did not see met. | trusted T12 |
 | publish.owner-reads | assumed | 7.9: an acknowledgement is the act of the owner. | trusted T24 |
-| publish.searched | open | 7.9: no counterexample was found for these rules at 3 commits, 3 runs and 9 moments, and none to a silent release or a dropped law at 4, 4 and 10 or 11. A search over the world model (pull request [#404](https://github.com/tauten-dev/tauten/issues/404)), which is not a part of the checks here. Settled when the model is merged and its search is run by them. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
-| publish.still-running | open | 7.9, limit: until a run has reported a record or ended, nothing says what it will find. A release may come before. The entry then binds the next candidate. Settled by a decision whether a release waits for the runs that go on. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Release.Trace.still_running` |
+| publish.searched | open | 7.9: no counterexample was found for the bases and the states of a run as they are here: no law was lost at 5 commits, 5 runs and 15 moments. For an earlier form of the bases, none was found to a silent release at 4, 4 and 11. A search over the world model (pull request [#404](https://github.com/tauten-dev/tauten/issues/404)), which is not a part of the checks here. Settled when the model is merged and its search is run by them. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
+| publish.still-running | open | 7.9, limit: until a run has reported a record or ended, nothing says what it will find. A release may come before. The entry then binds the next candidate. Settled by a decision whether a release waits for the runs that go on. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Server.Small.still_running` |
 | events.replay | open | 7.8, limit: that an engine answered, that its record was delivered, that the job of a replay ran and that its record was admitted are four events. The ledger knows the last only. A job that was stopped and a second one that succeeded are an allowed history, and the first leaves no trace once the run is green. Settled by a decision whether the result names such jobs. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
 | ledger.on-the-tool | argued | 7.8: the skeleton of the tool does it. One refuted law goes into the ledger and comes back as a job, and the same runs are made on a server that keeps nothing. Lean computes the ledger, the jobs and the list of each run again (row tie.conversion). | `trace/controls.txt#the ledger: a commit adds a function with a law that it breaks for one input, and a run draws one input for each law:`, `trace/controls.txt#a run that does not come to its end, on the commit that breaks its law:`, `trace/controls.txt#a run on the server that has no ledger, or one that cannot be read:` |
 | ledger.old-statement | open | 7.8: the skeleton does not run a counterexample under the law of its entry, and lists the entry. Settled when the built tool keeps that law with what it refers to, and builds it with a candidate. [#463](https://github.com/tauten-dev/tauten/issues/463). | nothing |
 | ledger.searched | open | 7.8: no counterexample was found for up to 5 commits and 5 server runs, with at most 4 of everything else and commits of one or two parents: an obligation that a run at tier c or d did not see met is not dropped or changed, its tasks included, in a release with count 0 whose function has the same code under the same name, unless the owner acknowledged the list of a commit with that code. A search over the world model (pull request [#404](https://github.com/tauten-dev/tauten/issues/404)), which is not a part of the checks here. Settled when the model is merged and its search is run by them. [#464](https://github.com/tauten-dev/tauten/issues/464). It was made on the ledger before its entries were divided by job. | nothing |
-| price.mended-law | open | 7.8, price: a law was wrong and its code was right. Mending the law is counted, unless the code passes the old law. Settled by the number of such acknowledgements in the first products. [#463](https://github.com/tauten-dev/tauten/issues/463). | `Ledger.Trace.price` |
-| price.other-branch | open | 7.8, price: a branch that never had the function gets the entry of another branch on its list. It takes one acknowledgement. Settled as the row before. [#463](https://github.com/tauten-dev/tauten/issues/463). | `Ledger.Trace.price` |
+| price.mended-law | open | 7.8, price: a law was wrong and its code was right. Mending the law is counted, unless the code passes the old law. Settled by the number of such acknowledgements in the first products. [#463](https://github.com/tauten-dev/tauten/issues/463). | `Server.Small.price` |
+| price.other-branch | open | 7.8, price: a branch that never had the function gets the entry of another branch on its list. It takes one acknowledgement. Settled as the row before. [#463](https://github.com/tauten-dev/tauten/issues/463). | `Server.Small.price` |
 | price.replays | open | 7.8, price: the ledger only grows until the owner acknowledges, and each mended entry stays as one job at tiers c and d. What that costs against the time of a tier is not measured. Settled by a measurement on the built tool. [#463](https://github.com/tauten-dev/tauten/issues/463). | nothing |
-| limit.never-run | open | 7.8, limit: a law that no run of the server saw is taken out without a trace. The default minimum of a decision does not prevent it. Settled only by what the program owes without that law. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Ledger.Trace.never_run` |
-| limit.renamed | open | 7.8, limit: refuted code under a new name, while the old name gets code that passes, is not counted. Settled by a comparison of code under all names, if the noise of it can be borne. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Ledger.Trace.renamed` |
-| limit.met-and-dropped | open | 7.8, limit: a run is red for one claim, and another claim, which was met in it, is then taken out. It is in no ledger and the count is 0. Nothing that was not met is hidden by it. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Ledger.Trace.met_and_dropped` |
+| limit.never-run | open | 7.8, limit: a law that no run of the server saw is taken out without a trace. The default minimum of a decision does not prevent it. Settled only by what the program owes without that law. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Server.Small.never_run` |
+| limit.renamed | open | 7.8, limit: refuted code under a new name, while the old name gets code that passes, is not counted. Settled by a comparison of code under all names, if the noise of it can be borne. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Server.Small.renamed` |
+| limit.met-and-dropped | open | 7.8, limit: a run is red for one claim, and another claim, which was met in it, is then taken out. It is in no ledger and the count is 0. Nothing that was not met is hidden by it. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Server.Small.met_and_dropped` |
 | limit.first-demand | open | 7.8, limit: a tree with waivers only gets one structural claim and is green with a count of 0. What guards it is what the program itself owes (page 10). [#461](https://github.com/tauten-dev/tauten/issues/461). | `Omission.first_demand_not_counted` |
 | limit.local-tiers | open | 7.8, limit: what fails at tiers a and b, on the machine of an author, is in no ledger. Those tiers are not in the world model either. Settled by a decision whether a local result may bind anybody. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
 | limit.before-the-plan | open | 7.8, limit: a run that ends before it has a plan keeps nothing, for nothing is known yet to be owed. Settled by a decision whether such a run is an entry of its own. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
@@ -400,16 +413,16 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | names-are-stable | assumed | 7.8: the reader gives a point that did not change the name that it had. | trusted T2 |
 | manifest-from-tree | argued | 7.11: the entries are what the tree says. The hash of a cone stays the same when something outside it is edited, when the version of the package rises and when items are put in another order. Pairs of commits, qualified by the skeleton of the tool. Its facts are read from the text of the sources; that the facts of the compiler are right is T2. | `trace/controls.txt#tool: commits that change nothing that is promised, qualified against the manifest before:`, `trace/controls.txt#draft: commits that change nothing that is promised, qualified against the manifest before:`, `trace/controls.txt#tool: commits that change what is promised:`, `trace/controls.txt#draft: commits that change what is promised:` |
 | points-keep-their-names | argued | 7.7: the points of a record have names that do not depend on the body of the function. Two manifests of two products, before and after an ordinary change of a body: the key is another one and the count is 0. With a seed that is made from the body it is not 0. | `trace/controls.txt#  another body of the function, and still right:`, `trace/controls.txt#  the same with a seed that is made from the body:` |
-| ledger.none | refuted | 7.8, an earlier form: the server keeps the manifests of qualified commits, and nothing of any other run. | `Ledger.Trace.red_again`, `Ledger.Trace.refuted_law_removed` |
-| ledger.pass-settles | refuted | 7.8, an earlier form: a replay that passes settles its entry. | `Ledger.Trace.sibling_settles` |
-| ledger.read-once | refuted | 7.8, an earlier form: an acknowledged list settles its entries for every code. | `Ledger.Trace.read_on_other_code` |
-| ledger.ancestors | refuted | 7.8, an earlier form: an entry binds the commits that come after it. | `Ledger.Trace.amended` |
-| ledger.not-behind-base | refuted | 7.8, an earlier form: an entry binds as long as its commit is not behind the base. | `Ledger.Trace.behind_the_base` |
-| ledger.with-a-verdict | refuted | 7.8, an earlier form: only runs that ended in a verdict are kept. | `Ledger.Trace.stopped` |
-| ledger.minimum-only | refuted | 7.8, an earlier form: an entry is compared with the minimum of the candidate, and not with its whole promise. | `Ledger.Trace.promise_changed` |
-| ledger.refutations-only | refuted | 7.8, an earlier form: only counterexamples are kept. | `Ledger.Trace.unmet_removed` |
-| ledger.promise-only | refuted | 7.8, an earlier form: a claim whose minimum was met has no entry though a job about it had no conclusion, or an entry does not have the tasks. | `Ledger.Trace.task_removed` |
-| claim.by-hash | refuted | 7.8, an earlier form: the hash of a statement is a part of the identity of its claim. | `Ledger.Trace.identity_by_hash` |
+| ledger.none | refuted | 7.8, an earlier form: the server keeps the manifests of qualified commits, and nothing of any other run. | `Server.Small.red_again`, `Server.Small.refuted_law_removed` |
+| ledger.pass-settles | refuted | 7.8, an earlier form: a replay that passes settles its entry. | `Server.Small.sibling_settles` |
+| ledger.read-once | refuted | 7.8, an earlier form: an acknowledged list settles its entries for every code. | `Server.Small.read_on_other_code` |
+| ledger.ancestors | refuted | 7.8, an earlier form: an entry binds the commits that come after it. | `Server.Small.amended` |
+| ledger.not-behind-base | refuted | 7.8, an earlier form: an entry binds as long as its commit is not behind the base. | `Server.Small.behind_the_base` |
+| ledger.with-a-verdict | refuted | 7.8, an earlier form: only runs that ended in a verdict are kept. | `Server.Small.stopped` |
+| ledger.minimum-only | refuted | 7.8, an earlier form: an entry is compared with the minimum of the candidate, and not with its whole promise. | `Server.Small.promise_changed` |
+| ledger.refutations-only | refuted | 7.8, an earlier form: only counterexamples are kept. | `Server.Small.unmet_removed` |
+| ledger.promise-only | refuted | 7.8, an earlier form: a claim whose minimum was met has no entry though a job about it had no conclusion, or an entry does not have the tasks. | `Server.Small.task_removed` |
+| claim.by-hash | refuted | 7.8, an earlier form: the hash of a statement is a part of the identity of its claim. | `Server.Small.identity_by_hash` |
 | shown.fresh | refuted | 7.2, an earlier form: what was shown has the fresh draws of the run. | `Ratchet.fresh_in_shown` |
 | floor.points | refuted | 7.2, an earlier form: a floor holds the points that it asks for. | `Ratchet.floor_with_points` |
 | marks-order.old | refuted | As first written, 7.2: the four marks order the changes. Tighter and looser could both apply. Finding F23. | `Ratchet.changed_reason_is_tighter`, `Ratchet.lowering_reads_as_tighter` |
@@ -425,19 +438,28 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | R1b.before | refuted | 7.4, an earlier form: the two manifests are compared before the engines of the candidate have run. | `Ratchet.compared_before_the_engines` |
 | pin-change.any-tool | refuted | 7.6, an earlier form: the server runs whatever tauten a tree pins. Only the first commit with it lists the pin. | `Ratchet.unreleased_tool` |
 | main-base.repository | refuted | 7.6, an earlier form: a change is counted against the commit that it started from, as the repository shows it. | `Release.Trace.history_rewritten` |
-| ledger.any-other-promise | refuted | 7.8, an earlier form: an entry is listed whenever the promise differs. A promise with a stronger minimum drops nothing. | `Ledger.Trace.strengthened` |
+| ledger.any-other-promise | refuted | 7.8, an earlier form: an entry is listed whenever the promise differs. A promise with a stronger minimum drops nothing. | `Server.Small.strengthened` |
 | pin-change.all-but-pins | refuted | 7.6, an earlier form: the two versions have to agree on everything but the pins. | `Ratchet.pins_disagree` |
-| ledger.witness-text | refuted | 7.8, an earlier form: a counterexample is kept as the text that its value prints. | `Ledger.Trace.witness_by_its_text` |
-| ledger.refutation-hides | refuted | 7.8, an earlier form: a claim with a counterexample has one entry, the counterexample. | `Ledger.Trace.silent_beside_refuted` |
+| ledger.witness-text | refuted | 7.8, an earlier form: a counterexample is kept as the text that its value prints. | `Server.Small.witness_by_its_text` |
+| ledger.refutation-hides | refuted | 7.8, an earlier form: a claim with a counterexample has one entry, the counterexample. | `Server.Small.silent_beside_refuted` |
 | bases.line-only | refuted | 7.9, an earlier form: the base is the latest release of the line. | `Release.Trace.from_another_line` |
-| bases.first-of-a-line | refuted | 7.9, an earlier form: the first release of a line has no other base than the releases behind it. | `Release.Trace.first_of_a_line` |
-| bases.behind-only | refuted | 7.9, an earlier form: the bases are the releases behind the commit. | `Release.Trace.beside_a_release` |
-| bases.at-the-start | refuted | 7.9, an earlier form: the bases are looked up when the run begins, and not again. | `Release.Trace.bases_moved` |
+| bases.first-of-a-line | refuted | 7.9, an earlier form: the first release of a line has no other base than the releases behind it. | `Server.Small.first_of_a_line` |
+| bases.behind-only | refuted | 7.9, an earlier form: the bases are the releases behind the commit. | `Server.Small.beside_a_release` |
+| bases.at-the-start | refuted | 7.9, an earlier form: the bases are looked up when the run begins, and not again. | `Server.Small.bases_moved` |
+| bases.by-time | refuted | 7.9, an earlier form: the base is the release that was published last. An older release that is built and published again changes what a new line is counted against. | `Server.Small.rebuilt_release` |
+| bases.joined | refuted | 7.9, an earlier form: the bases are the last releases behind the commit and those of the line that it names. A commit that joins two lines names the one that asks for less. | `Server.Small.joins_two_lines` |
+| bases.late-ancestor | refuted | 7.9, an earlier form: a commit may be released when a release has it behind. | `Server.Small.older_released_late` |
+| bases.any-manifest | refuted | 7.9, an earlier form: a count of 0 against some manifest is enough, and nothing says that it is the one of a base. | `Server.Small.base_apart` |
+| bases.no-release | refuted | 7.9, an earlier form: the count is 0 against each release that there is. Where there is none, that says nothing, and the relaxations of the first release are not counted. | `Server.Small.first_of_all` |
 | publish.at-the-start | refuted | 7.9, an earlier form: the ledger is read when the run begins, and not again. | `Release.Trace.entry_added` |
-| publish.any-entry | refuted | 7.9, an earlier form: every entry that binds and came since the run began stops the publication. It stops a release for a failure that says nothing about it. | `Release.Trace.entry_about_something_else` |
-| ledger.at-the-end | refuted | 7.9, an earlier form: the entry of a counterexample is made when its run ends. | `Release.Trace.entry_at_the_end` |
-| publish.dead-runs | refuted | 7.9, an earlier form: a run that dies leaves what it had reported, and nothing else. | `Release.Trace.run_that_died` |
-| publish.two-steps | refuted | 7.9, an earlier form: the check and the publication are two steps. | `Release.Trace.check_then_publish` |
+| publish.any-entry | refuted | 7.9, an earlier form: every entry that binds and came since the run began stops the publication. It stops a release for a failure that says nothing about it. | `Server.Small.entry_about_something_else` |
+| ledger.at-the-end | refuted | 7.9, an earlier form: the entry of a counterexample is made when its run ends. | `Server.Small.entry_at_the_end` |
+| publish.dead-runs | refuted | 7.9, an earlier form: a run that dies leaves what it had reported, and nothing else. | `Server.Small.run_that_died` |
+| publish.two-steps | refuted | 7.9, an earlier form: the check and the publication are two steps. | `Server.Small.check_then_publish` |
+| publish.any-phase | refuted | 7.9, an earlier form: the condition of publication does not say how far the run has come. A run that was stopped is released, one that goes on is, and a commit is twice. | `Server.Small.phases_matter` |
+| runs.heard-late | refuted | 7.9, an earlier form: a record is admitted whenever it comes. What a run did not see met is then gone from the ledger. | `Server.Small.admitted_after_the_end` |
+| ledger.one-tier | refuted | 7.8, an earlier form: the ledger has what the last tier of a run did not see met. What made an earlier tier red is not in it. | `Server.Small.missed_at_an_earlier_tier` |
+| ledger.promise-not-tier | refuted | 7.8, an earlier form: an entry is compared with the promise, and not with what the failed tier asks for. | `Server.Small.asked_for_less` |
 
 ## 8 Derive and compare
 
@@ -528,7 +550,9 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | ways | defined | 10.3: the ways from a red run to a green one. | `Omission.Way`, `Omission.Way.Taken` |
 | N | proved | 10.3: from red to green there is no way but these eight. | `Omission.red_to_green` |
 | N.each | proved | 10.3: none of the eight can be left out. | `Omission.each_way_alone` |
-| N.counted | proved | 10.3: with a count of 0 no obligation was dropped or lowered. And each job of the red run that the ledger did not ask for has one in the green run that is about the same claim and plays the same part, and that has an answer. It may be another job: a new draw, or another limit. | `Omission.owing_less_is_counted` |
+| N.counted | proved | 10.3: with a count of 0 no obligation was dropped or lowered. And each job of the red run that the ledger did not ask for has one in the green run that is about the same claim and plays the same role, and that has an answer. It may be another job: a new draw, or another limit. Both runs are of the last tier, and what they owe is computed from their trees. | `Omission.owing_less_is_counted` |
+| role | defined | 10.3: a role is an engine, the tier that adds the job, and its purpose. A job of the ledger has none. | `Judge.Tiers.Role`, `Judge.Tiers.roleOf`, `Judge.Tiers.Role.name` |
+| role.name | proved | 10.3: two roles with one name in the manifest are one role. | `Judge.Tiers.role_by_name` |
 | N.first-demand | proved | 10.3: a first demand in a tree that had none is an entry, and it is not counted. | `Omission.first_demand_not_counted` |
 | owed | defined | 10.2: what is owed has a part for the subjects and a part for the statements. | `Omission.Derivation`, `Omission.Derivation.owed` |
 | N-principle | proved | 10.2: no statement changes what a subject owes, a statement only adds, and a promise that is gone is counted. | `Omission.principle_n_subjects` |
@@ -545,6 +569,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | N.first-repair | refuted | 10.3, an earlier form: an error went away, an obligation that failed was dropped or lowered, a refutation went away, or a record was added. | `Omission.first_repair_incomplete` |
 | local-closure.old | refuted | As first written, 10.4: every function value that a function of kernel shape can call was made in its crate or below it. | 3 attacks `l-*` |
 | N.counted.same-job | refuted | 10.3, an earlier form: a required job that is gone is one that only the ledger asked for. A job with another limit is another job. | `Omission.another_limit` |
+| role.any-name | refuted | 10.3, an earlier form: a role is any name that is given to a task. A name of the engine alone is the same for the job that shows something and for the fresh draw, and the draw can go without a count. | `Omission.role_without_a_purpose` |
 
 ## 11 tauten under itself
 
@@ -576,7 +601,8 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | adequacy-claims | open | 12.2: the skeleton makes no claim that the laws are adequate; the table has the kind. Settled by the changed copies that the policy makes (page 4), derived by the built tool. [#465](https://github.com/tauten-dev/tauten/issues/465). | nothing |
 | Q0 | proved | 12.3: at the first tier the verdict is a function of the tree and the inputs of the build. | `Judge.Tiers.q0` |
 | Q1 | proved | 12.3: with one list of admitted records for both tiers, green at the later one is green at the earlier one. A record that was admitted for the later tier can be one that the earlier one does not admit, so this is about the function and not yet about a run. | `Judge.Tiers.q1` |
-| tier-verdict | defined | 12.3: the verdict of a tier. Each tier up to it is judged on the records that are admitted for its own jobs. | `Judge.Tiers.runAt`, `Judge.Tiers.judgeAt` |
+| tier-verdict | defined | 12.3: the verdict of a tier, and what it leaves for the ledger, from one function. Each tier up to it is judged on the records that are admitted for its own jobs. | `Judge.Tiers.runAt`, `Judge.Tiers.Missed`, `Judge.Tiers.outcomeAt`, `Judge.Tiers.judgeAt` |
+| tier-verdict.and-ledger | proved | 12.3: a run is green exactly when it has no error, each tier asked for something and nothing is left for the ledger. | `Judge.Tiers.verdict_and_ledger` |
 | Q1.admitted | proved | 12.3: for one run, after its records are admitted, green at a later tier is green at each earlier one. | `Judge.Tiers.judgeAt_green`, `Judge.Tiers.q1_admitted` |
 | tier-verdict.on-the-tool | argued | 12.3: the skeleton judges each earlier tier on its own records. One run. | `trace/controls.txt#the job of an earlier tier shows less than it should, and a job of a later tier shows all:` |
 | clean-checkout | proved | 12.3: where some tier was green without an error, the first tier is green with no record. | `Judge.Tiers.clean_checkout` |
@@ -609,6 +635,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | default-tiers.old | refuted | As first written, 12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2. | `Cache.default_tiers_not_nested` |
 | Q2.old | refuted | As first written, 12.3: reuse by key is sound. Finding F4. | `Cache.q2_type_predicate`, `Cache.q2_generator_and_seed`, `Cache.q2_closure_forgets_whose_body` |
 | Q1.running-tier | refuted | 12.3, an earlier form: a run is judged at the tier that runs, and the earlier ones are green with it. | `Judge.Tiers.q1_of_the_running_tier` |
+| ledger.running-tier | refuted | 12.3, an earlier form: the ledger is made from the tier that runs, and the verdict from each tier. A run is red and leaves nothing. | `Judge.Tiers.ledger_of_the_running_tier` |
 
 ## Rows that are not empty
 
@@ -622,14 +649,14 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 | 0 |
 | 4 Laws: one statement, several strengths, and adequacy | 27 | 27 | 9 | 9 | 7 | 2 |
 | 5 World as code | 18 | 18 | 1 | 7 | 6 | 1 |
-| 6 The verdict algebra | 26 | 10 | 0 | 4 | 3 | 0 |
-| 7 The ratchet | 24 | 11 | 0 | 3 | 2 | 0 |
+| 6 The verdict algebra | 26 | 26 | 0 | 4 | 4 | 0 |
+| 7 The ratchet | 33 | 33 | 0 | 4 | 4 | 0 |
 | 8 Derive and compare | 7 | 7 | 0 | 1 | 1 | 0 |
 | 9 The trusted base, and what green means | 6 | 6 | 1 | 1 | 1 | 0 |
-| 10 Nothing is opt-in | 8 | 4 | 0 | 1 | 1 | 0 |
+| 10 Nothing is opt-in | 9 | 9 | 0 | 1 | 1 | 0 |
 | 11 tauten under itself | 6 | 6 | 0 | 1 | 1 | 0 |
-| 12 Tiers and cost | 13 | 6 | 0 | 1 | 1 | 0 |
-| all | 150 | 110 | 11 | 37 | 25 | 10 |
+| 12 Tiers and cost | 14 | 14 | 0 | 1 | 1 | 0 |
+| all | 161 | 161 | 11 | 38 | 28 | 10 |
 
 ## Controls
 
@@ -644,12 +671,12 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 4 Laws: one statement, several strengths, and adequacy | 29 | 34 | 4 | 16 |
 | 5 World as code | 22 | 8 | 11 | 36 |
 | 6 The verdict algebra | 78 | 0 | 4 | 5 |
-| 7 The ratchet | 44 | 0 | 0 | 14 |
+| 7 The ratchet | 53 | 0 | 0 | 14 |
 | 8 Derive and compare | 9 | 0 | 0 | 1 |
 | 9 The trusted base, and what green means | 3 | 0 | 0 | 0 |
-| 10 Nothing is opt-in | 5 | 3 | 2 | 2 |
+| 10 Nothing is opt-in | 6 | 3 | 2 | 2 |
 | 11 tauten under itself | 4 | 0 | 0 | 5 |
-| 12 Tiers and cost | 17 | 0 | 0 | 7 |
+| 12 Tiers and cost | 18 | 0 | 0 | 7 |
 | 13 The design under its own rules | 0 | 0 | 7 | 5 |
 
 ## Every theorem and the axioms it rests on
@@ -881,6 +908,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Key.artifact_forgotten` | none | key-without-parts |
 | `Judge.Key.changed_law_same_claim` | Quot.sound, propext | name-and-key |
 | `Judge.Key.cone_least` | none | cone |
+| `Judge.Key.cone_least.case` | Quot.sound, propext | - |
+| `Judge.Key.cone_least.case2` | Quot.sound, propext | - |
+| `Judge.Key.cone_least.case3` | Quot.sound, propext | - |
 | `Judge.Key.outside_the_cone` | none | cone-table |
 | `Judge.Key.outside_the_cone.case` | Quot.sound, propext | - |
 | `Judge.Key.parts_forgotten` | Quot.sound, propext | key-without-parts |
@@ -891,6 +921,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Key.seed_of_everything` | Classical.choice, Quot.sound, propext | seed-of-the-input |
 | `Judge.Key.seed_sees_the_claim` | Classical.choice, Quot.sound, propext | seed.claim |
 | `Judge.Key.seed_sees_the_claim.case` | Classical.choice, Quot.sound, propext | - |
+| `Judge.Key.seed_sees_the_claim.case2` | Classical.choice, Quot.sound, propext | - |
 | `Judge.Key.table_is_enough` | propext | cone-table |
 | `Judge.Key.table_is_enough.case` | Quot.sound, propext | - |
 | `Judge.Key.unsound` | none | - |
@@ -930,7 +961,10 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Tiers.every_answer_needs_all.case` | Quot.sound, propext | - |
 | `Judge.Tiers.first_tier` | Classical.choice, Quot.sound, propext | first-tier |
 | `Judge.Tiers.judgeAt_green` | Classical.choice, Quot.sound, propext | Q1.admitted |
+| `Judge.Tiers.judgeAt_green.case` | Quot.sound, propext | - |
+| `Judge.Tiers.ledger_of_the_running_tier` | Quot.sound, propext | ledger.running-tier |
 | `Judge.Tiers.limits_of_the_running_tier` | Quot.sound, propext | limits.running-tier |
+| `Judge.Tiers.mem_missed` | Quot.sound, propext | - |
 | `Judge.Tiers.mem_owedAt` | Quot.sound, propext | - |
 | `Judge.Tiers.over_budget_is_no_verdict` | propext | over-budget |
 | `Judge.Tiers.planAt_mono` | Quot.sound, propext | - |
@@ -944,7 +978,13 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Tiers.q1_admitted.case` | Quot.sound, propext | - |
 | `Judge.Tiers.q1_jobs_not_repeated` | Quot.sound, propext | Q1.jobs |
 | `Judge.Tiers.q1_of_the_running_tier` | Quot.sound, propext | Q1.running-tier |
+| `Judge.Tiers.role_by_name` | Quot.sound, propext | role.name |
+| `Judge.Tiers.role_by_name.case` | none | - |
+| `Judge.Tiers.role_tier` | none | - |
 | `Judge.Tiers.upTo_mono` | propext | - |
+| `Judge.Tiers.verdict_and_ledger` | Classical.choice, Quot.sound, propext | tier-verdict.and-ledger |
+| `Judge.Tiers.verdict_and_ledger.case` | Quot.sound, propext | - |
+| `Judge.Tiers.verdict_and_ledger.case2` | Quot.sound, propext | - |
 | `Judge.V1` | Classical.choice, Quot.sound, propext | V1 |
 | `Judge.V1.case` | Quot.sound, propext | - |
 | `Judge.V10` | Classical.choice, Quot.sound, propext | V10 |
@@ -958,6 +998,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.V5` | Classical.choice, Quot.sound, propext | V5 |
 | `Judge.V5.case` | Quot.sound, propext | - |
 | `Judge.V6` | Classical.choice, Quot.sound, propext | V6 |
+| `Judge.V6.case` | Quot.sound, propext | - |
+| `Judge.V6.case2` | Quot.sound, propext | - |
 | `Judge.V7` | Classical.choice, Quot.sound, propext | V7 |
 | `Judge.V7.case` | Classical.choice, Quot.sound, propext | - |
 | `Judge.V8` | Classical.choice, Quot.sound, propext | V8 |
@@ -1012,6 +1054,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.covLe_antisymm` | Quot.sound, propext | coverage-order |
 | `Judge.covLe_antisymm.case` | Quot.sound, propext | - |
 | `Judge.covLe_iff` | Quot.sound, propext | coverage-order |
+| `Judge.covLe_iff.case` | Quot.sound, propext | - |
 | `Judge.covLe_refl` | Quot.sound, propext | coverage-order |
 | `Judge.covLe_sound` | Quot.sound, propext | coverage-sound |
 | `Judge.covLe_sound.case` | Quot.sound, propext | - |
@@ -1021,6 +1064,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.evLe_antisymm` | Quot.sound, propext | evidence-order |
 | `Judge.evLe_antisymm.case` | Quot.sound, propext | - |
 | `Judge.evLe_held_iff` | Quot.sound, propext | evidence-order |
+| `Judge.evLe_held_iff.case` | Quot.sound, propext | - |
 | `Judge.evLe_refl` | Classical.choice, Quot.sound, propext | evidence-order |
 | `Judge.evLe_trans` | Quot.sound, propext | evidence-order |
 | `Judge.evLe_trans.case` | Quot.sound, propext | - |
@@ -1029,6 +1073,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.explored_more.case` | Quot.sound, propext | - |
 | `Judge.failed_meets_nothing` | Quot.sound, propext | - |
 | `Judge.failures_exact` | Quot.sound, propext | failures.exact |
+| `Judge.green_iff_nothing_left` | Classical.choice, Quot.sound, propext | - |
 | `Judge.green_leaves_nothing` | Classical.choice, Quot.sound, propext | failures.exact |
 | `Judge.green_leaves_nothing.case` | Quot.sound, propext | - |
 | `Judge.green_or_red` | propext | - |
@@ -1038,6 +1083,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.meets_anti.case` | Quot.sound, propext | - |
 | `Judge.meets_anti_fails_below_need` | Quot.sound, propext | meets-lower.early |
 | `Judge.meets_iff` | Quot.sound, propext | meets-function |
+| `Judge.meets_iff.case` | Quot.sound, propext | - |
 | `Judge.meets_mono` | Quot.sound, propext | meets-stronger |
 | `Judge.meets_mono.case` | Quot.sound, propext | - |
 | `Judge.mem_admit` | Quot.sound, propext | valid-function |
@@ -1045,6 +1091,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.minLe_antisymm` | Quot.sound, propext | minimum-order |
 | `Judge.minLe_antisymm.case` | Quot.sound, propext | - |
 | `Judge.minLe_need_iff` | Quot.sound, propext | minimum-order |
+| `Judge.minLe_need_iff.case` | Quot.sound, propext | - |
 | `Judge.minLe_refl` | Quot.sound, propext | minimum-order |
 | `Judge.minLe_trans` | Quot.sound, propext | minimum-order |
 | `Judge.minLe_trans.case` | Quot.sound, propext | - |
@@ -1073,7 +1120,11 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.spec_unique.case` | Classical.choice, Quot.sound, propext | - |
 | `Judge.stale_and_boastful` | Quot.sound, propext | - |
 | `Judge.strengths_nested` | Quot.sound, propext | strengths-nested |
+| `Judge.strengths_nested.case` | Quot.sound, propext | - |
+| `Judge.strengths_nested.case2` | Quot.sound, propext | - |
+| `Judge.strengths_nested.case3` | Quot.sound, propext | - |
 | `Judge.unchecked_exact` | Quot.sound, propext | unchecked.exact |
+| `Judge.unchecked_exact.case` | Quot.sound, propext | - |
 | `Judge.valid_iff` | Quot.sound, propext | valid-function |
 | `Judge.verified_meets_sampled` | Quot.sound, propext | worked-example |
 | `Judge.worked_example_green` | Quot.sound, propext | worked-example |
@@ -1164,47 +1215,11 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.wrong_functions_rejected` | propext | laws.wrong |
 | `Laws.wrong_functions_rejected.case` | none | - |
 | `Laws.zeroOrTwo_open` | none | - |
-| `Ledger.Case.isOwed` | Quot.sound, propext | - |
-| `Ledger.Case.onlyEntry` | Quot.sound, propext | - |
-| `Ledger.Case.right` | Quot.sound, propext | - |
-| `Ledger.Case.stated` | Quot.sound, propext | - |
-| `Ledger.Trace.amended` | Quot.sound, propext | ledger.ancestors |
-| `Ledger.Trace.behind_the_base` | Quot.sound, propext | ledger.not-behind-base |
-| `Ledger.Trace.identity_by_hash` | Quot.sound, propext | claim.by-hash |
-| `Ledger.Trace.mended` | Quot.sound, propext | ledger.way-out |
-| `Ledger.Trace.met_and_dropped` | Quot.sound, propext | limit.met-and-dropped |
-| `Ledger.Trace.never_run` | Quot.sound, propext | limit.never-run |
-| `Ledger.Trace.price` | Quot.sound, propext | price.mended-law, price.other-branch |
-| `Ledger.Trace.promise_changed` | Quot.sound, propext | ledger.minimum-only |
-| `Ledger.Trace.read_on_other_code` | Quot.sound, propext | ledger.read-once |
-| `Ledger.Trace.read_on_this_code` | Quot.sound, propext | ledger.way-out |
-| `Ledger.Trace.red_again` | Quot.sound, propext | ledger.none |
-| `Ledger.Trace.refuted_law_removed` | Quot.sound, propext | ledger.none |
-| `Ledger.Trace.renamed` | Quot.sound, propext | limit.renamed |
-| `Ledger.Trace.sibling_settles` | Quot.sound, propext | ledger.pass-settles |
-| `Ledger.Trace.silent_beside_refuted` | Quot.sound, propext | ledger.refutation-hides |
-| `Ledger.Trace.stopped` | Quot.sound, propext | ledger.with-a-verdict |
-| `Ledger.Trace.strengthened` | Quot.sound, propext | ledger.any-other-promise |
-| `Ledger.Trace.task_removed` | Quot.sound, propext | ledger.promise-only |
-| `Ledger.Trace.unmet_removed` | Quot.sound, propext | ledger.refutations-only |
-| `Ledger.Trace.witness_by_its_text` | Quot.sound, propext | ledger.witness-text |
 | `Ledger.binds_until_read` | Classical.choice, Quot.sound, propext | ledger.until-read |
-| `Ledger.book_acks` | Quot.sound, propext | - |
-| `Ledger.book_keeps` | Quot.sound, propext | - |
-| `Ledger.count_zero` | Classical.choice, Quot.sound, propext | ledger.count-zero |
-| `Ledger.kept_exact` | Quot.sound, propext | - |
-| `Ledger.no_silent_drop` | Classical.choice, Quot.sound, propext | ledger.not-dropped |
-| `Ledger.no_silent_drop.case` | Quot.sound, propext | - |
-| `Ledger.no_silent_release` | Classical.choice, Quot.sound, propext | ledger.refuted-code |
-| `Ledger.no_silent_release.case` | Quot.sound, propext | - |
-| `Ledger.refuted_code` | Classical.choice, Quot.sound, propext | ledger.refuted-code |
-| `Ledger.refuted_code.case` | Quot.sound, propext | - |
+| `Ledger.binds_until_read.case` | Quot.sound, propext | - |
+| `Ledger.distinct_zero` | Classical.choice, Quot.sound, propext | - |
 | `Ledger.replays_exact` | Quot.sound, propext | ledger.jobs |
 | `Ledger.settled_iff` | Quot.sound, propext | - |
-| `Ledger.unmet_is_kept` | Classical.choice, Quot.sound, propext | ledger.keeps |
-| `Ledger.unmet_is_kept.case` | Quot.sound, propext | - |
-| `Ledger.unmet_is_met` | Classical.choice, Quot.sound, propext | ledger.not-dropped |
-| `Ledger.unmet_is_met.case` | Quot.sound, propext | - |
 | `Model.Assumes.narrows` | none | - |
 | `Model.Narrows.endsIn` | propext | - |
 | `Model.Narrows.step` | propext | - |
@@ -1342,6 +1357,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.waiting_idle` | none | - |
 | `Omission.another_limit` | Quot.sound, propext | N.counted.same-job |
 | `Omission.each_way_alone` | Quot.sound, propext | N.each |
+| `Omission.each_way_alone.case` | Quot.sound, propext | - |
 | `Omission.first_demand_not_counted` | Quot.sound, propext | limit.first-demand, N.first-demand |
 | `Omission.first_repair_incomplete` | Quot.sound, propext | N.first-repair |
 | `Omission.moving_out_is_counted` | Classical.choice, Quot.sound, propext | crates.counted |
@@ -1352,9 +1368,13 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Omission.owed_depends_on_statements` | Quot.sound, propext | N-principle.old |
 | `Omission.owing_less_is_counted` | Classical.choice, Quot.sound, propext | N.counted |
 | `Omission.owing_less_is_counted.case` | Quot.sound, propext | - |
+| `Omission.owing_less_is_counted.case2` | Quot.sound, propext | - |
 | `Omission.principle_n_subjects` | Classical.choice, Quot.sound, propext | N-principle |
+| `Omission.principle_n_subjects.case` | propext | - |
+| `Omission.principle_n_subjects.case2` | Quot.sound, propext | - |
 | `Omission.red_to_green` | Classical.choice, Quot.sound, propext | N |
 | `Omission.red_to_green.case` | Quot.sound, propext | - |
+| `Omission.role_without_a_purpose` | Quot.sound, propext | role.any-name |
 | `Omission.with_a_relaxation` | Classical.choice, Quot.sound, propext | direction.relaxation |
 | `Omission.with_a_relaxation.case` | propext | - |
 | `Omission.without_a_record` | Classical.choice, Quot.sound, propext | direction.record |
@@ -1394,10 +1414,14 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Pool.wrap_breaks_promise` | propext | pool.first-law-is-weak |
 | `Pool.wrap_differs_after_alloc` | propext | - |
 | `Ratchet.Case.at_cons` | propext | - |
+| `Ratchet.Case.both_met` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.Case.green` | Quot.sound, propext | - |
+| `Ratchet.Case.green_beside` | Quot.sound, propext | - |
 | `Ratchet.Case.keyed` | Quot.sound, propext | - |
+| `Ratchet.Case.moved` | propext | - |
 | `Ratchet.Case.rises` | Quot.sound, propext | - |
 | `Ratchet.Case.stated` | Quot.sound, propext | - |
+| `Ratchet.Case.two_marks` | Quot.sound, propext | - |
 | `Ratchet.amount_antisymm` | Quot.sound, propext | - |
 | `Ratchet.amount_refl` | Quot.sound, propext | - |
 | `Ratchet.amount_trans` | Quot.sound, propext | - |
@@ -1425,6 +1449,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.countSpec_unique` | Quot.sound, propext | count.exact |
 | `Ratchet.countSpec_unique.case` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.count_spec` | Classical.choice, Quot.sound, propext | count.exact |
+| `Ratchet.count_spec.case` | Quot.sound, propext | - |
 | `Ratchet.count_zero_iff` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.counted_nodup` | Quot.sound, propext | - |
 | `Ratchet.counted_pos` | Classical.choice, Quot.sound, propext | - |
@@ -1456,13 +1481,28 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.not_counts` | propext | - |
 | `Ratchet.not_counts_iff` | propext | - |
 | `Ratchet.pin_change_alone` | Classical.choice, Quot.sound, propext | pin-change |
+| `Ratchet.pin_change_alone.case` | propext | - |
+| `Ratchet.pin_change_alone.case2` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.pin_change_alone.case3` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.pin_change_alone.case4` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.pin_change_alone.case5` | propext | - |
+| `Ratchet.pin_change_alone.case6` | propext | - |
 | `Ratchet.pins_disagree` | propext | pin-change.all-but-pins |
 | `Ratchet.policy_at` | Quot.sound, propext | - |
 | `Ratchet.policy_zero` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r1_what_holds` | Classical.choice, Quot.sound, propext | R1.part.old |
 | `Ratchet.r1_what_holds.case` | propext | - |
+| `Ratchet.r1_what_holds.case2` | propext | - |
+| `Ratchet.r1_what_holds.case3` | propext | - |
+| `Ratchet.r1_what_holds.case4` | propext | - |
+| `Ratchet.r1_what_holds.case5` | propext | - |
+| `Ratchet.r1_what_holds.case6` | propext | - |
+| `Ratchet.r1_what_holds.case7` | propext | - |
 | `Ratchet.r1a` | Classical.choice, Quot.sound, propext | R1a, G.count |
 | `Ratchet.r1a.case` | Quot.sound, propext | - |
+| `Ratchet.r1a.case2` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.r1a.case3` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.r1a.case4` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r1a.covers1` | Quot.sound, propext | - |
 | `Ratchet.r1a.covers2` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r1a.covers3` | Classical.choice, Quot.sound, propext | - |
@@ -1470,6 +1510,13 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.r1a_at_an_earlier_tier` | Quot.sound, propext | R1a.any-tier |
 | `Ratchet.r1a_policy` | Classical.choice, Quot.sound, propext | R1a.policy |
 | `Ratchet.r1a_policy.case` | Quot.sound, propext | - |
+| `Ratchet.r1a_policy.case2` | Quot.sound, propext | - |
+| `Ratchet.r1a_policy.case3` | Quot.sound, propext | - |
+| `Ratchet.r1a_policy.case4` | Quot.sound, propext | - |
+| `Ratchet.r1a_policy.case5` | propext | - |
+| `Ratchet.r1a_policy.case6` | Quot.sound, propext | - |
+| `Ratchet.r1a_policy.case7` | Quot.sound, propext | - |
+| `Ratchet.r1a_policy.case8` | Quot.sound, propext | - |
 | `Ratchet.r1b_shown` | Classical.choice, Quot.sound, propext | R1b, G.count |
 | `Ratchet.r1b_shown.case` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r2` | Classical.choice, Quot.sound, propext | R2 |
@@ -1485,6 +1532,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.shown_lasts` | Classical.choice, Quot.sound, propext | shown.lasts |
 | `Ratchet.shown_lasts.case` | Quot.sound, propext | - |
 | `Ratchet.shown_of` | Classical.choice, Quot.sound, propext | shown.whole |
+| `Ratchet.shown_of.case` | Quot.sound, propext | - |
+| `Ratchet.shown_of.case2` | Quot.sound, propext | - |
 | `Ratchet.shown_strength_falls_at_zero` | propext | R1.old, R2.old, G.count.old |
 | `Ratchet.strongest_apart` | Quot.sound, propext | - |
 | `Ratchet.tight_antisymm` | Quot.sound, propext | tight.partial |
@@ -1495,25 +1544,124 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.worked_example_counts_two` | Quot.sound, propext | worked-example-count |
 | `Ratchet.wrong_comparers_rejected` | Classical.choice, Quot.sound, propext | count.wrong |
 | `Ratchet.wrong_comparers_rejected.case` | Classical.choice, Quot.sound, propext | - |
-| `Release.Trace.bases_moved` | Quot.sound, propext | bases.at-the-start |
-| `Release.Trace.beside_a_release` | Quot.sound, propext | bases.behind-only |
-| `Release.Trace.check_then_publish` | Quot.sound, propext | publish.two-steps |
-| `Release.Trace.entry_about_something_else` | Quot.sound, propext | publish.any-entry |
 | `Release.Trace.entry_added` | Quot.sound, propext | publish.at-the-start |
-| `Release.Trace.entry_at_the_end` | Quot.sound, propext | ledger.at-the-end |
-| `Release.Trace.first_of_a_line` | Quot.sound, propext | bases.first-of-a-line |
 | `Release.Trace.from_another_line` | Quot.sound, propext | bases.line-only |
 | `Release.Trace.history_rewritten` | Quot.sound, propext | main-base.repository |
-| `Release.Trace.run_that_died` | Quot.sound, propext | publish.dead-runs |
-| `Release.Trace.still_running` | Quot.sound, propext | publish.still-running |
-| `Release.against_the_last` | Quot.sound, propext | main-base |
-| `Release.against_the_last.case` | Quot.sound, propext | - |
-| `Release.mem_binding` | propext | - |
-| `Release.nothing_new` | Quot.sound, propext | publish |
-| `Release.nothing_new.case` | Quot.sound, propext | - |
-| `Release.published` | Classical.choice, Quot.sound, propext | publish |
-| `Release.published.case` | Quot.sound, propext | - |
-| `Release.settled_later` | Quot.sound, propext | - |
+| `Server.Case.honest` | Classical.choice, Quot.sound, propext | - |
+| `Server.Case.may_again` | Classical.choice, Quot.sound, propext | - |
+| `Server.Case.may_lost` | Classical.choice, Quot.sound, propext | - |
+| `Server.Case.may_read` | Classical.choice, Quot.sound, propext | - |
+| `Server.Case.ordered` | propext | - |
+| `Server.Case.reachable` | Quot.sound, propext | - |
+| `Server.Case.reachable_play` | Quot.sound, propext | - |
+| `Server.Case.told` | Quot.sound, propext | - |
+| `Server.Small.admitted_after_the_end` | Quot.sound, propext | runs.heard-late |
+| `Server.Small.amended` | Quot.sound, propext | ledger.ancestors |
+| `Server.Small.asked_for_less` | Quot.sound, propext | ledger.promise-not-tier |
+| `Server.Small.base_apart` | Quot.sound, propext | bases.any-manifest |
+| `Server.Small.bases_moved` | Quot.sound, propext | bases.at-the-start |
+| `Server.Small.behind_the_base` | Quot.sound, propext | ledger.not-behind-base |
+| `Server.Small.beside_a_release` | Quot.sound, propext | bases.behind-only |
+| `Server.Small.check_then_publish` | Quot.sound, propext | publish.two-steps |
+| `Server.Small.entry_about_something_else` | Quot.sound, propext | publish.any-entry |
+| `Server.Small.entry_at_the_end` | Quot.sound, propext | ledger.at-the-end |
+| `Server.Small.first_of_a_line` | Quot.sound, propext | bases.first-of-a-line |
+| `Server.Small.first_of_all` | Quot.sound, propext | bases.no-release |
+| `Server.Small.identity_by_hash` | Quot.sound, propext | claim.by-hash |
+| `Server.Small.joins_two_lines` | Quot.sound, propext | bases.joined |
+| `Server.Small.mended` | Quot.sound, propext | ledger.way-out |
+| `Server.Small.met_and_dropped` | Quot.sound, propext | limit.met-and-dropped |
+| `Server.Small.missed_at_an_earlier_tier` | Quot.sound, propext | ledger.one-tier |
+| `Server.Small.never_run` | Quot.sound, propext | limit.never-run |
+| `Server.Small.older_released_late` | Quot.sound, propext | bases.late-ancestor |
+| `Server.Small.phases_matter` | Quot.sound, propext | publish.any-phase |
+| `Server.Small.price` | Quot.sound, propext | price.mended-law, price.other-branch |
+| `Server.Small.promise_changed` | Quot.sound, propext | ledger.minimum-only |
+| `Server.Small.read_on_other_code` | Quot.sound, propext | ledger.read-once |
+| `Server.Small.read_on_this_code` | Quot.sound, propext | ledger.way-out |
+| `Server.Small.rebuilt_release` | Quot.sound, propext | bases.by-time |
+| `Server.Small.red_again` | Quot.sound, propext | ledger.none |
+| `Server.Small.refuted_law_removed` | Quot.sound, propext | ledger.none |
+| `Server.Small.renamed` | Quot.sound, propext | limit.renamed |
+| `Server.Small.run_that_died` | Quot.sound, propext | publish.dead-runs |
+| `Server.Small.sibling_settles` | Quot.sound, propext | ledger.pass-settles |
+| `Server.Small.silent_beside_refuted` | Quot.sound, propext | ledger.refutation-hides |
+| `Server.Small.still_running` | Quot.sound, propext | publish.still-running |
+| `Server.Small.stopped` | Quot.sound, propext | ledger.with-a-verdict |
+| `Server.Small.strengthened` | Quot.sound, propext | ledger.any-other-promise |
+| `Server.Small.task_removed` | Quot.sound, propext | ledger.promise-only |
+| `Server.Small.unmet_removed` | Quot.sound, propext | ledger.refutations-only |
+| `Server.Small.witness_by_its_text` | Quot.sound, propext | ledger.witness-text |
+| `Server.against_the_last` | Quot.sound, propext | main-base |
+| `Server.against_the_last.case` | Quot.sound, propext | - |
+| `Server.an_error_is_red` | Classical.choice, Quot.sound, propext | runs.error |
+| `Server.an_error_is_red.case` | Quot.sound, propext | - |
+| `Server.at_get` | propext | - |
+| `Server.at_none` | propext | - |
+| `Server.bases_are_releases` | propext | bases.computed |
+| `Server.bases_are_releases.case` | Quot.sound, propext | - |
+| `Server.bases_by_set` | Classical.choice, Quot.sound, propext | bases.computed |
+| `Server.bases_by_set.case` | Quot.sound, propext | - |
+| `Server.candidates_tool_only_stops` | Quot.sound, propext | candidates-tool |
+| `Server.candidates_tool_only_stops.case` | Quot.sound, propext | - |
+| `Server.claims_iff` | Classical.choice, Quot.sound, propext | - |
+| `Server.count_zero` | Classical.choice, Quot.sound, propext | ledger.count-zero |
+| `Server.each_release_has_a_base` | Classical.choice, Quot.sound, propext | bases.none-passed-over |
+| `Server.each_release_has_a_base.case` | Quot.sound, propext | - |
+| `Server.each_run` | Quot.sound, propext | - |
+| `Server.first_of_a_line_bases` | Classical.choice, Quot.sound, propext | bases.new-line |
+| `Server.first_of_a_line_bases.case` | Quot.sound, propext | - |
+| `Server.frozen` | Classical.choice, Quot.sound, propext | runs.frozen |
+| `Server.frozen.case` | Quot.sound, propext | - |
+| `Server.green_leaves_no_entry` | Classical.choice, Quot.sound, propext | ledger.one-thing |
+| `Server.green_leaves_no_entry.case` | Quot.sound, propext | - |
+| `Server.green_leaves_no_entry.case2` | Quot.sound, propext | - |
+| `Server.ledger_only_grows` | Quot.sound, propext | ledger.keeps |
+| `Server.ledger_only_grows.case` | Quot.sound, propext | - |
+| `Server.main_moves_on` | Quot.sound, propext | main-base |
+| `Server.main_moves_on.case` | Quot.sound, propext | - |
+| `Server.man_at_promise` | Classical.choice, Quot.sound, propext | - |
+| `Server.man_at_tasks` | Quot.sound, propext | - |
+| `Server.man_of_release` | Classical.choice, Quot.sound, propext | - |
+| `Server.may_publish` | Classical.choice, Quot.sound, propext | - |
+| `Server.mem_against` | Quot.sound, propext | - |
+| `Server.mem_bases` | Quot.sound, propext | - |
+| `Server.mem_binding` | Quot.sound, propext | - |
+| `Server.mem_ledger` | Quot.sound, propext | - |
+| `Server.mem_released` | Quot.sound, propext | - |
+| `Server.mem_roles` | Quot.sound, propext | - |
+| `Server.mem_rows` | Quot.sound, propext | - |
+| `Server.mem_tips` | Quot.sound, propext | - |
+| `Server.missed_is_kept` | Classical.choice, Quot.sound, propext | ledger.keeps |
+| `Server.missed_is_kept.case` | Quot.sound, propext | - |
+| `Server.missed_is_stated` | Classical.choice, Quot.sound, propext | - |
+| `Server.no_silent_drop` | Classical.choice, Quot.sound, propext | ledger.not-dropped |
+| `Server.no_silent_drop.case` | Classical.choice, Quot.sound, propext | - |
+| `Server.no_silent_release` | Classical.choice, Quot.sound, propext | ledger.refuted-code |
+| `Server.no_silent_release.case` | Classical.choice, Quot.sound, propext | - |
+| `Server.nothing_is_heard_after_the_end` | Quot.sound, propext | runs.frozen |
+| `Server.nothing_is_heard_after_the_end.case` | Quot.sound, propext | - |
+| `Server.promise_at` | Quot.sound, propext | - |
+| `Server.promise_eq` | Classical.choice, Quot.sound, propext | - |
+| `Server.release_from_passed` | Classical.choice, Quot.sound, propext | publish |
+| `Server.release_from_passed.case` | Quot.sound, propext | - |
+| `Server.release_is_counted` | Quot.sound, propext | publish |
+| `Server.release_is_counted.case` | Classical.choice, Quot.sound, propext | - |
+| `Server.release_keeps` | Classical.choice, Quot.sound, propext | ledger.not-dropped |
+| `Server.release_keeps.case` | Classical.choice, Quot.sound, propext | - |
+| `Server.released_once` | Classical.choice, Quot.sound, propext | publish.once |
+| `Server.released_once.case` | Quot.sound, propext | - |
+| `Server.released_twice_is_not_reachable` | Classical.choice, Quot.sound, propext | - |
+| `Server.republishing_changes_nothing` | Classical.choice, Quot.sound, propext | publish.once |
+| `Server.republishing_changes_nothing.case` | Quot.sound, propext | - |
+| `Server.sound` | Classical.choice, Quot.sound, propext | - |
+| `Server.step_keeps` | Quot.sound, propext | - |
+| `Server.step_new` | Quot.sound, propext | - |
+| `Server.tasks_eq` | Quot.sound, propext | - |
+| `Server.top` | Classical.choice, Quot.sound, propext | - |
+| `Server.upTo_d` | propext | - |
+| `Server.what_is_read` | Quot.sound, propext | ledger.what-is-read |
+| `Server.what_is_read.case` | Quot.sound, propext | - |
 | `Source.below_not_kept` | Quot.sound, propext | - |
 | `Source.blind_same` | Quot.sound, propext | - |
 | `Source.claim_from_outside` | Quot.sound, propext | grade.claim-handed-in |

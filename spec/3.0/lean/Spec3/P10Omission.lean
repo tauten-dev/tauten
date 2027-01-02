@@ -1,4 +1,4 @@
-import Spec3.P07Ledger
+import Spec3.P07Invariant
 /-!
 # Page 10: what can turn a red run green
 
@@ -250,118 +250,114 @@ theorem first_repair_incomplete : ∀ w ∈ [Way.firstDemand, .jobRemoved, .conf
 /-! ## What the ratchet sees of it -/
 
 open Spec3.Ratchet (Man Key Entry Kind counted policy counted_zero_iff policy_at Tight AtLeast mark)
+open Spec3.Judge.Tiers Spec3.Server
 
-/-- Two jobs play one **role**: they are about one claim, and their tasks have one name. The name says which engine is asked, at which
-tier and for what, and leaves out the numbers that a run or a policy fills in: the draw, the seed, the limit. So the job of one
-run and the one that stands in its place in the next are two jobs with one role. -/
-def SameRole (role : Task → Nat) (j j' : Job) : Prop := j.claim = j'.claim ∧ role j.task = role j'.task
+/-- What the judge is given for the last tier of a commit: the obligations and the jobs are those that the server computes from what the tool of
+the base read. `again` is what the ledger asked for. -/
+def given (r : Reading) (again : Plan) (records : List Record) (errors : List Judge.Err) : Given :=
+  ⟨owedAt r.min r.claims .d, planAt r.own r.min r.claims again .d, records, errors⟩
 
-/-- The manifest says what is owed in the run and the roles that its jobs play. Each required job plays a role that the manifest names, or
-the ledger asked for it; and each role that the manifest names is played by a required job. The jobs of the ledger are no entries of the
-manifest: the tree does not say what they are. -/
-structure Describes (M : Man) (role : Task → Nat) (again : Plan) (g : Given) : Prop where
-  owed : ∀ c m, (c, m) ∈ g.obs ↔ ∃ p, M.at ⟨.promise, c⟩ = some (.promise p) ∧ p.min = m
-  named : ∀ j ∈ g.plan, j ∈ again ∨ ∃ s, M.at ⟨.tasks, j.claim⟩ = some (.tasks s) ∧ role j.task ∈ s
-  played : ∀ c s r, M.at ⟨.tasks, c⟩ = some (.tasks s) → r ∈ s → ∃ j ∈ g.plan, j.claim = c ∧ role j.task = r
+/-- Two jobs play one **role**: they are about one claim, and each is one that its commit asks of the same engine, at the same tier and for the
+same purpose. The draw, the seed and the limit may differ. A job of the ledger plays none. -/
+def SameRole (a b : Reading) (j j' : Job) : Prop := j.claim = j'.claim ∧ ∃ (t : Tier) (ρ : Role),
+  j.task ∈ a.own t j.claim ∧ roleOf t j.task = some ρ ∧ j'.task ∈ b.own t j'.claim ∧ roleOf t j'.task = some ρ
 
 /-- **Owing less is counted.** If the count of the policies is 0, a red run does not become green by an obligation that
 was dropped or lowered. And each job of the red run that the ledger did not ask for has one in the green run that plays its role, and that
 one has a conclusion. It may be another job: a new draw, or another limit. -/
-theorem owing_less_is_counted {A B : Man} {role : Task → Nat} {again again' : Plan} {a b : Given}
-    (ha : Describes A role again a) (hb : Describes B role again' b) (zero : counted (policy A) (policy B) = 0)
-    (red : a.color = .red) (green : b.color = .green) :
-    (∃ w : Way, w.Taken a b) ∧ ¬ Way.lowered.Taken a b ∧
-      ∀ j ∈ a.plan, j ∉ again → ∃ j' ∈ b.plan, SameRole role j j' ∧ ∃ r ∈ b.records, r.job = j' := by
+theorem owing_less_is_counted {A B : Reading} {again again' : Plan} {R R' : List Record} {X X' : List Judge.Err}
+    (zero : counted (policy A.man) (policy B.man) = 0) (red : (given A again R X).color = .red) (green : (given B again' R' X').color = .green) :
+    (∃ w : Way, w.Taken (given A again R X) (given B again' R' X')) ∧ ¬ Way.lowered.Taken (given A again R X) (given B again' R' X') ∧
+      ∀ j ∈ (given A again R X).plan, j ∉ again → ∃ j' ∈ (given B again' R' X').plan, SameRole A B j j' ∧ ∃ r ∈ R', r.job = j' := by
   have ht := counted_zero_iff.1 zero
-  refine ⟨red_to_green red green, fun hw => ?_, fun j hj h => ?_⟩
-  · obtain ⟨⟨c, m⟩, ho, _, h⟩ := hw
-    obtain ⟨p, hp, rfl⟩ := (ha.owed c m).1 ho
+  -- each claim of the one is a claim of the other, which asks for no less
+  have keep : ∀ c ∈ A.claims, c ∈ B.claims ∧ (A.min .d c).le (B.min .d c) = true := fun c hc => by
+    obtain ⟨p, hp⟩ := claims_iff.1 hc
     have := ht ⟨.promise, c⟩
-    rw [policy_at (by simp), policy_at (by simp), hp] at this
-    cases hc : B.at ⟨.promise, c⟩ with
-    | none => rw [hc] at this; cases this
+    rw [policy_at (by simp), policy_at (by simp), promise_at.1 hp] at this
+    cases hb : B.man.at ⟨.promise, c⟩ with
+    | none => rw [hb] at this; cases this
     | some e =>
-      rw [hc] at this
+      rw [hb] at this
       cases e <;> simp only [Tight] at this <;> try exact this.elim
       rename_i p'
-      have hn := h (c, p'.min) ((hb.owed _ _).2 ⟨p', hc, rfl⟩) rfl
-      rw [this.2.2.2.1] at hn; cases hn
-  · obtain ⟨s, hs, hn⟩ := (ha.named j hj).resolve_left h
-    have := ht ⟨.tasks, j.claim⟩
-    rw [policy_at (by simp), policy_at (by simp), hs] at this
-    cases hc : B.at ⟨.tasks, j.claim⟩ with
-    | none => rw [hc] at this; cases this
-    | some e =>
-      rw [hc] at this
-      cases e <;> simp only [Tight] at this <;> try exact this.elim
-      rename_i s'
-      obtain ⟨j', hj', h1, h2⟩ := hb.played _ _ _ hc (Judge.FSet.sub_iff.1 this _ hn)
-      exact ⟨j', hj', ⟨h1.symm, h2.symm⟩, ((Judge.judge_spec _ _ _ _).1 green).allConcluded j' hj'⟩
+      have hp' := promise_at.2 hb
+      refine ⟨claims_iff.2 ⟨p', hp'⟩, ?_⟩
+      simp only [Reading.min, hp, hp']; exact this.2.2.2.1
+  refine ⟨red_to_green red green, fun hw => ?_, fun j hj h => ?_⟩
+  · obtain ⟨⟨c, m⟩, ho, _, h⟩ := hw
+    obtain ⟨hc, rfl⟩ := mem_owedAt.1 ho
+    obtain ⟨hc', hl⟩ := keep c hc
+    have hn := h (c, B.min .d c) (mem_owedAt.2 ⟨hc', rfl⟩) rfl
+    rw [hl] at hn; cases hn
+  · obtain ⟨k, b, a, hm, hk⟩ := (Judge.mem_plan.1 hj).resolve_right h
+    obtain ⟨hc, hmin⟩ := mem_owedAt.1 hm
+    obtain ⟨hc', hl⟩ := keep _ hc
+    obtain ⟨t, ht', hk⟩ := List.mem_flatMap.1 hk
+    obtain ⟨hask, hrole⟩ := List.mem_filter.1 hk
+    obtain ⟨ρ, hρ⟩ := Option.isSome_iff_exists.1 hrole
+    have tight := ht ⟨.tasks, j.claim⟩
+    rw [policy_at (by simp), policy_at (by simp), tasks_eq, tasks_eq, ite_eq_left hc, ite_eq_left hc'] at tight
+    obtain ⟨t', k', hask', ρ', hρ', he⟩ := mem_roles.1 (Judge.FSet.sub_iff.1 tight _ (mem_roles.2 ⟨t, _, hask, ρ, hρ, rfl⟩))
+    obtain rfl := role_by_name he
+    obtain rfl : t' = t := (role_tier hρ').symm.trans (role_tier hρ)
+    have own' : k' ∈ B.own t' j.claim := List.mem_filter.2 ⟨hask', by rw [hρ']; rfl⟩
+    have need : ∃ k b a, B.min .d j.claim = .need k b a := by
+      rw [← hmin] at hl
+      cases hb : B.min .d j.claim with
+      | need k b a => exact ⟨k, b, a, rfl⟩
+      | waived => rw [hb] at hl; cases hl
+      | structural => rw [hb] at hl; cases hl
+    obtain ⟨k2, b2, a2, hn⟩ := need
+    have hj' : (⟨j.claim, k'⟩ : Job) ∈ (given B again' R' X').plan :=
+      Judge.mem_plan.2 (.inl ⟨k2, b2, a2, mem_owedAt.2 ⟨hc', hn.symm⟩, List.mem_flatMap.2 ⟨t', ht', own'⟩⟩)
+    exact ⟨_, hj', ⟨rfl, t', ρ', List.mem_filter.2 ⟨hask, hrole⟩, hρ, own', hρ'⟩, ((Judge.judge_spec _ _ _ _).1 green).allConcluded _ hj'⟩
 
-/-- The premise as it was: every job whose task has a name of the manifest is required, and not only one of them. -/
-def EveryJobOfTheName (M : Man) (role : Task → Nat) (again : Plan) (g : Given) : Prop :=
-  ∀ j : Job, j ∈ g.plan ↔ (∃ s, M.at ⟨.tasks, j.claim⟩ = some (.tasks s) ∧ role j.task ∈ s) ∨ j ∈ again
+namespace Small
+def min : Min := .need (.of [1] (by simp)) Judge.Strength.sampled.admits (.of [])
+/-- A commit with one claim, and what its last tier asks. -/
+def reading (stated : List (Nat × Ratchet.Promise)) (tasks : List Task) : Reading where
+  stated := stated
+  early _ _ := .structural
+  asks t _ := if t = .d then tasks else []
+  rest := []
+  code _ := some 1
+  accepts _ _ := true
+  fails _ _ := false
+  old _ := none
+  key _ := 0
+  grant _ := ⟨.of [1] (by simp), Judge.Base.sampler, .of []⟩
+  runner := 9
+  limits := 0
+def promise (m : Min) : Ratchet.Promise := ⟨1, 1, 1, m, (0, 0, 0)⟩
+def one (tasks : List Task) : Reading := reading [(1, promise min)] tasks
+def job (k : Task) : Job := ⟨1, k⟩
+def held (k : Task) : Record := ⟨job k, .held (.of [1] (by simp)) Judge.Base.sampler (.of [])⟩
+def sampler (seconds : Nat) : Task := ⟨100, 0, seconds, .evidence⟩
+end Small
+open Small
 
-/-- **Countermodel: one name, one job.** The budget of a sampler goes from 60 to 59 seconds, and its task keeps its name. In the old run
-the job has no answer, and in the new one it has. Red becomes green with a count of 0. The manifest describes both runs by roles, and the
-two jobs are not the same. By the premise as it was it does not describe the first run, for the name has a second job. -/
-theorem another_limit :
-    let job (seconds : Nat) : Job := ⟨1, ⟨100, 0, seconds, .evidence⟩⟩
-    let min : Min := .need (.of [1] (by simp)) Judge.Strength.sampled.admits (.of [])
-    let run (seconds : Nat) (R : List Record) : Given := ⟨[(1, min)], [job seconds], R, []⟩
-    let old := run 60 []
-    let new := run 59 [⟨job 59, .held (.of [1] (by simp)) Judge.Base.sampler (.of [])⟩]
-    let M : Man := [(⟨.promise, 1⟩, .promise ⟨1, 1, 1, min, (0, 0, 0)⟩), (⟨.tasks, 1⟩, .tasks (.of [7]))]
-    let role (_ : Task) := 7
-    Describes M role [] old ∧ Describes M role [] new ∧ counted (policy M) (policy M) = 0 ∧ old.color = .red ∧
-      new.color = .green ∧ job 60 ∉ new.plan ∧ SameRole role (job 60) (job 59) ∧ ¬ EveryJobOfTheName M role [] old := by
-  have desc : ∀ (seconds : Nat) (R : List Record), Describes
-      [(⟨.promise, 1⟩, .promise ⟨1, 1, 1, .need (.of [1] (by simp)) Judge.Strength.sampled.admits (.of []), (0, 0, 0)⟩),
-        (⟨.tasks, 1⟩, .tasks (.of [7]))] (fun _ => 7) []
-      ⟨[(1, .need (.of [1] (by simp)) Judge.Strength.sampled.admits (.of []))], [⟨1, ⟨100, 0, seconds, .evidence⟩⟩], R, []⟩ := by
-    intro seconds R
-    refine ⟨fun c m => ?_, fun j hj => .inr ?_, fun c s r hs hr => ?_⟩
-    · simp only [Ratchet.man_cons, Ratchet.Key.mk.injEq]
-      by_cases h : 1 = c
-      · subst h; simp [eq_comm]
-      · simp [h, Ne.symm h, Man.at]
-    · cases List.mem_singleton.1 hj
-      exact ⟨.of [7], rfl, by decide⟩
-    · simp only [Ratchet.man_cons, Ratchet.Key.mk.injEq] at hs
-      by_cases h : 1 = c
-      · subst h
-        simp at hs
-        subst hs
-        refine ⟨_, List.mem_singleton.2 rfl, rfl, ?_⟩
-        have : ∀ x, x ∈ Judge.FSet.of [7] → x = 7 := fun x hx => by
-          have : x ∈ [7] := hx
-          simpa using this
-        exact (this r hr).symm
-      · simp [h, Man.at] at hs
-  refine ⟨desc 60 _, desc 59 _, by decide, by decide, by decide, by decide, ⟨rfl, rfl⟩, fun h => ?_⟩
-  have := (h ⟨1, ⟨100, 0, 61, .evidence⟩⟩).2 (.inl ⟨.of [7], by decide, by decide⟩)
-  revert this; decide
+/-- **Countermodel: one name, one job.** The budget of a sampler goes from 60 to 59 seconds, and its task keeps its role. In the old run
+the job has no answer, and in the new one it has. Red becomes green with a count of 0, and the two jobs are not the same. -/
+theorem another_limit : let old := given (one [sampler 60]) [] [] []
+    let new := given (one [sampler 59]) [] [held (sampler 59)] []
+    counted (policy (one [sampler 60]).man) (policy (one [sampler 59]).man) = 0 ∧ old.color = .red ∧ new.color = .green ∧
+      job (sampler 60) ∈ old.plan ∧ job (sampler 60) ∉ new.plan ∧ SameRole (one [sampler 60]) (one [sampler 59]) (job (sampler 60)) (job (sampler 59)) :=
+  ⟨by decide, by decide, by decide, by decide, by decide, rfl, .d, ⟨100, .d, .evidence⟩, by decide, rfl, by decide, rfl⟩
+
+/-- **Countermodel: a role that is any name.** An engine is asked twice about a claim: for evidence, and with a fresh draw. The next commit asks
+for the evidence alone. Where the name of a role may be any function of the task, it may be that of the engine, and then both commits have
+the same names. Here the purpose is in the role, and the fresh draw that is gone is counted. And a job of the ledger has no role. -/
+theorem role_without_a_purpose : let fresh : Task := ⟨100, 0, 60, .fresh⟩
+    Judge.FSet.of ([sampler 60, fresh].map (·.issuer)) = .of ([sampler 60].map (·.issuer)) ∧
+      roleOf .d fresh ≠ roleOf .d (sampler 60) ∧ counted (policy (one [sampler 60, fresh]).man) (policy (one [sampler 60]).man) = 1 ∧
+      roleOf .d ⟨100, 0, 60, .replay 7⟩ = none := by decide
 
 /-- **The first demand is an entry and is not counted**: a new promise is tighter. So this one way from red to green shows
 no number, and the waivers are what a reader sees. -/
-theorem first_demand_not_counted : ∃ (A B : Man) (role : Task → Nat) (a b : Given), Describes A role [] a ∧
-    Describes B role [] b ∧ counted A B = 0 ∧ a.color = .red ∧ b.color = .green := by
-  let waived : Key × Entry := (⟨.promise, 0⟩, .promise ⟨1, 1, 1, .waived, (0, 0, 0)⟩)
-  let asked : Key × Entry := (⟨.promise, 1⟩, .promise ⟨2, 1, 1, .structural, (0, 0, 0)⟩)
-  refine ⟨[waived], [waived, asked], fun _ => 0, ⟨[(0, .waived)], [], [], []⟩,
-    ⟨[(0, .waived), (1, .structural)], [], [], []⟩, ⟨fun c m => ?_, fun _ h => absurd h List.not_mem_nil, fun c s r h _ => ?_⟩,
-    ⟨fun c m => ?_, fun _ h => absurd h List.not_mem_nil, fun c s r h _ => ?_⟩, by decide, by decide, by decide⟩
-  all_goals simp only [waived, asked, Ratchet.man_cons, Ratchet.Key.mk.injEq] at *
-  · by_cases h : 0 = c
-    · subst h; simp [eq_comm]
-    · simp [h, Ne.symm h, Man.at]
-  · simp [Man.at] at h
-  · by_cases h : 0 = c
-    · subst h; simp [eq_comm]
-    · by_cases h1 : 1 = c
-      · subst h1; simp [eq_comm]
-      · simp [h, h1, Ne.symm h, Ne.symm h1, Man.at]
-  · simp [Man.at] at h
+theorem first_demand_not_counted : let waived := reading [(0, promise .waived)] []
+    let asked := reading [(0, promise .waived), (1, promise .structural)] []
+    counted waived.man asked.man = 0 ∧ (given waived [] [] []).color = .red ∧ (given asked [] [] []).color = .green := by decide
 
 /-! ## What is owed for a subject, and for a statement -/
 

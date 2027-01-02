@@ -17,8 +17,9 @@ import Spec3.P06Verdict
 import Spec3.P06Wrong
 import Spec3.P06Cases
 import Spec3.P07Ratchet
-import Spec3.P07Ledger
-import Spec3.P07Release
+import Spec3.P07Server
+import Spec3.P07Invariant
+import Spec3.P07Search
 import Spec3.P07Cases
 import Spec3.P08Derive
 import Spec3.P09Means
