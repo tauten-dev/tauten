@@ -118,11 +118,11 @@ pub fn all(files: &Files) -> (String, bool) {
     let (n, _) = went::<Right>(&mut m, 1, Tier::D, way(3));
     m.merge(n).expect("nothing is lost");
     let local = run(Tier::D, Site::of(files, &[("base.json".to_owned(), fetched)].into(), 4));
-    let says = String::from_utf8_lossy(local.site.written("result.txt").unwrap()).lines().find(|l| l.starts_with("base: ")).unwrap_or("nothing").to_owned();
+    let local_says = String::from_utf8_lossy(local.site.written("result.txt").unwrap()).lines().find(|l| l.starts_with("base: ")).unwrap_or("nothing").to_owned();
     let (held, runs) = (m.state().baseline.commit, m.state().runs.len());
     let (n, _) = went::<Right>(&mut m, 0, Tier::D, way(4));
     let at_the_server = number(&m, n);
-    o.line("what it says", &says, says == "base: commit 0, count 0");
+    o.line("what it says", &local_says, local_says == "base: commit 0, count 0");
     o.line("what the server has of it", format!("its baseline is of commit {}, and it has {runs} runs", held.unwrap()), (held, runs) == (Some(1), 2));
     o.line("the same commit at the server", &at_the_server, at_the_server.strip_prefix("count ").is_some_and(|n| n != "0"));
 
@@ -135,6 +135,8 @@ pub fn all(files: &Files) -> (String, bool) {
     let (n, _) = went::<Right>(&mut m, 0, Tier::C, way(3));
     line("a release after a run at tier c", tried(m.release(n)), "refused, the run was not at the last tier");
     line("a merge after one, against what tier d had shown", tried(m.merge(n)), "refused, 3 things that the owner has not read");
+    let (n, _) = went::<Right>(&mut m, 0, Tier::D, Way { faults: Faults { silent: Some(0), ..Faults::default() }, ..way(4) });
+    line("a release after a run that was red", tried(m.release(n)), "refused, the run did not pass");
     let base = m.state().baseline.clone();
     line("a release, and then the same again", format!("{}; {}", tried(m.release(0)), tried(m.release(0))), "accepted; refused, the run was released");
     line("a merge of a run that was merged", tried(m.merge(0)), "refused, the run was merged");
@@ -143,10 +145,14 @@ pub fn all(files: &Files) -> (String, bool) {
     m.acknowledge(n).expect("a report");
     let (other, _) = went::<Right>(&mut m, 2, Tier::D, way(6));
     m.merge(other).expect("nothing is lost");
+    let (old, _) = went::<Right>(&mut m, 0, Tier::D, way(7));
+    line("a release of an older baseline, which lacks what was added since", tried(m.release(old)), "refused, 15 things that the owner has not read");
     line("a merge whose losses were read against the baseline before", tried(m.merge(n)), "refused, 21 things that the owner has not read");
     let mut m = server(&[files, &lost, &replaced(&lost, "Cargo.toml", "version.workspace = true", "version = \"9.9.9\"")]);
     let (n, _) = went::<Right>(&mut m, 1, Tier::D, way(5));
     m.acknowledge(n).expect("a report");
+    let (less, _) = went::<Right>(&mut m, 1, Tier::C, way(5));
+    line("a merge after a run at tier c, whose losses were read after one at tier d", tried(m.merge(less)), "refused, 3 things that the owner has not read");
     let (n, _) = went::<Right>(&mut m, 2, Tier::D, way(5));
     line("a merge whose losses were read for another commit", tried(m.merge(n)), "refused, 6 things that the owner has not read");
     let mut m = server(&[&small.base, &added]);
@@ -155,6 +161,15 @@ pub fn all(files: &Files) -> (String, bool) {
     line("a merge of a run that drew well, after another run of the commit found an input", tried(m.merge(n)), "refused, the ledger asks for an input that this run did not have");
     line("a merge of the run that found it", tried(m.merge(red)), "refused, the run did not pass");
     line("the owner reads the report of that run", tried(m.acknowledge(red).map(|_| ())), "refused, the run did not pass");
+
+    let mended = replaced(&added, "src/policy.rs", "draft.approved != draft.blocked", "draft.approved && !draft.blocked");
+    let mut m = server(&[&small.base, &added, &mended]);
+    went::<Right>(&mut m, 1, Tier::D, way(unlucky));
+    let (n, _) = went::<Right>(&mut m, 2, Tier::D, way(3));
+    let read = m.acknowledge(n).expect("a report").count();
+    let (_, next) = went::<Right>(&mut m, 2, Tier::D, way(4));
+    let again = next.work.inputs.iter().filter(|i| i.only.is_some()).count();
+    o.line("the owner reads a report that does not list an old input; how many are run again after it", format!("{read} read, {again} run again"), (read, again) == (0, 1));
 
     o.title("what the server measures itself, where the run is green or says so:");
     let mut each = |what: &str, go: &dyn Fn(&mut Machine) -> (usize, Ran), is: (u8, Phase)| {
@@ -173,11 +188,12 @@ pub fn all(files: &Files) -> (String, bool) {
     each("the run makes no facts", &|m| went::<Right>(m, 0, Tier::D, Way { faults: Faults { no_facts: true, ..Faults::default() }, ..way(3) }), (1, Phase::Failed));
 
     o.title("what the server reads of a run by itself, beside what an honest run says:");
-    for (what, commit, id) in [("green", &small.base, 3), ("with a counterexample", &added, unlucky), ("with an input that cannot be written down", &small.with(WORDS), 2)] {
+    for (what, commit, id) in [("green", &small.base, 3), ("with a counterexample", &added, unlucky), ("with an input that cannot be written down", &small.with(WORDS), 2), ("with an engine that says something that cannot be read", &small.base, 4)] {
         let mut m = server(&[&small.base, commit]);
-        let (n, ran) = went::<Right>(&mut m, 1, Tier::D, way(id));
-        let same = (rows(&m, n) == ran.work.failed, m.state().runs[n].read.as_ref().map(|r| &r.get().manifest) == ran.work.manifest.as_ref(), m.state().runs[n].read.as_ref().is_some_and(|r| r.get().green) == (ran.status == 0));
-        o.line(&format!("{what}: the rows, the manifest and the colour"), format!("{same:?}"), same == (true, true, true));
+        let faults = if id == 4 { says(0, 0, b"no answer of an engine") } else { Faults::default() };
+        let (n, ran) = went::<Right>(&mut m, 1, Tier::D, Way { faults, ..way(id) });
+        let same = (rows(&m, n) == ran.work.failed, m.state().runs[n].read.as_ref().map(|r| &r.get().manifest) == ran.work.manifest.as_ref(), m.state().runs[n].read.as_ref().is_some_and(|r| r.get().green) == (ran.status == 0), m.state().runs[n].errors == ran.work.errors);
+        o.line(&format!("{what}: the rows, the manifest, the colour and the {} errors", ran.work.errors.len()), format!("{same:?}"), same == (true, true, true, true) && (id == 4) == (ran.work.errors.len() == 1));
     }
     (format!("\n{}", o.text), o.fine)
 }

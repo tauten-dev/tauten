@@ -209,14 +209,18 @@ what the server does not accept:
   a release of a commit that was never the baseline: refused, the commit was never the baseline
   a release after a run at tier c: refused, the run was not at the last tier
   a merge after one, against what tier d had shown: refused, 3 things that the owner has not read
+  a release after a run that was red: refused, the run did not pass
   a release, and then the same again: accepted; refused, the run was released
   a merge of a run that was merged: refused, the run was merged
   the baseline after a release: the same
+  a release of an older baseline, which lacks what was added since: refused, 15 things that the owner has not read
   a merge whose losses were read against the baseline before: refused, 21 things that the owner has not read
+  a merge after a run at tier c, whose losses were read after one at tier d: refused, 3 things that the owner has not read
   a merge whose losses were read for another commit: refused, 6 things that the owner has not read
   a merge of a run that drew well, after another run of the commit found an input: refused, the ledger asks for an input that this run did not have
   a merge of the run that found it: refused, the run did not pass
   the owner reads the report of that run: refused, the run did not pass
+  the owner reads a report that does not list an old input; how many are run again after it: 0 read, 1 run again
 
 what the server measures itself, where the run is green or says so:
   the time of the run is over, and the tool says that it is not: status 0, and at the server Stopped
@@ -229,9 +233,10 @@ what the server measures itself, where the run is green or says so:
   the run makes no facts: status 1, and at the server Failed
 
 what the server reads of a run by itself, beside what an honest run says:
-  green: the rows, the manifest and the colour: (true, true, true)
-  with a counterexample: the rows, the manifest and the colour: (true, true, true)
-  with an input that cannot be written down: the rows, the manifest and the colour: (true, true, true)
+  green: the rows, the manifest, the colour and the 0 errors: (true, true, true, true)
+  with a counterexample: the rows, the manifest, the colour and the 0 errors: (true, true, true, true)
+  with an input that cannot be written down: the rows, the manifest, the colour and the 0 errors: (true, true, true, true)
+  with an engine that says something that cannot be read: the rows, the manifest, the colour and the 1 errors: (true, true, true, true)
 
 what the table cites, and the crates:
   cited and not there: nothing

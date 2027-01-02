@@ -204,8 +204,8 @@ impl Machine {
         host.heard.truncate(way.killed.unwrap_or(usize::MAX));
         host.site.memory.files.extend(way.writes.into_iter().map(|(path, bytes)| (format!("./{path}"), bytes)));
         let took = host.clock.last().zip(host.clock.first()).map_or(0, |(end, start)| end.saturating_sub(*start));
-        // The loop gave the run the name that this machine drew for it. So it is none that the candidate chose.
-        let run = work.header.as_ref().map(|h| h.run).filter(|run| run.bytes() == [way.id; 16]);
+        // The name, from which the draws follow, is of the loop that the machine runs the tool in: only that makes a `RunId`.
+        let run = work.header.as_ref().map(|h| h.run);
         let says = host.site.written("manifest.json").map(|b| By::made(files::read_manifest(b)));
         let read = run.ok_or("the run has no plan".to_owned()).and_then(|run| self.read(n, run, &By::made(host.heard)));
         let in_time = self.policy(commit).is_ok_and(|p| took <= u64::from(p.seconds[&tier]));
