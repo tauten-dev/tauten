@@ -1,19 +1,19 @@
 # input	computed by	the tool of the candidate	counts itself	the server gets	definition
 the pins of the candidate	the server	says that no pin moved	count 0	no number: the two tools differ at Pin toolchain	Ratchet.pins_disagree
-the pins of the candidate	the server	says what is there	count 1	count 1	Ratchet.across
-the rest of the tree, beside a pin that moved	the server	says nothing of a function that came with the pin	count 1	no number: a pin is changed, and something else with it	Ratchet.Pinned
+the pins of the candidate	the server	says what is there	count 1	count 1	Ratchet.counted
+the rest of the tree, beside a pin that moved	the tool of the base, entry by entry	asks for half the draws in the commit that moves the pin	count 7	count 7	Ratchet.counted
 the version of tauten that is run	the server, from its own list of released versions	is one that was never released	count 1	no number: a pinned tauten is no released version	Ratchet.unreleased_tool
 the version of tauten that is run	the server, from its own list of released versions	is one that was never released, beside an engine called `tauten`	status 2, and it starts nothing	no number: no engine is called `tauten`	Ratchet.unreleased_tool
 what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	says that the floors are those of the base	count 1	no number: the two tools differ at Floor decision b	Ratchet.across
 what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	says what is there	count 6	count 6	Ratchet.across
-what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	reads the policy as it was	count 0	no number: the two tools differ at Floor decision b	Ratchet.across
-what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	takes a law for the one that it was	count 0	no number: the two tools differ at Promise answers may_publish	Ratchet.across
+what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	reads the policy as it was	count 0	red, and no number: the two tools differ at Floor decision b	Ratchet.across
+what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	takes a law for the one that it was	count 0	red, and no number: the two tools differ at Promise answers may_publish	Ratchet.across
 what was shown	the tool of the base, from the records that last, after the engines	leaves an assumption out	count 0	no number: the two tools differ at Shown	Ratchet.compared_after_the_engines
 what was shown	the tool of the base, from the records that last, after the engines	says what is there	count 1	count 1	Ratchet.compared_after_the_engines
-the stored manifest of the base	the server	takes one that it cannot read for an empty one	count 0	no number: schema 2	Ratchet.across
+the stored manifest of the base	the server, which made it and keeps it	takes one that it cannot read for an empty one	count 0	count 60	Ratchet.counted
+which manifest is the baseline	the server: one of its own, and only a merge that it accepts moves it	counts against one that it has from elsewhere	count 0	count 15	Ratchet.counted
 the ledger, and what the candidate parted from	the server keeps it, and the tool of the base makes the list	says that the ledger is empty	count 0	count 1	Ledger.count
-which commit of the main line is the base	the server, which keeps the last one that it qualified	has no part in it	-	stated in Lean	Release.Trace.history_rewritten
-which releases are the bases	the server, when the run begins and again at publication	has no part in it	-	stated in Lean	Release.Trace.from_another_line
-whether an entry came since the run began	the server, in one step with the publication	has no part in it	-	stated in Lean	Release.Trace.entry_added
-which entries the owner acknowledged	the server keeps them, and who may add one is an assumption	has no part in it	-	stated in Lean	Ledger.binds_until_read
+what the engines answered	the server, which started them	takes a counterexample for a proof	status 0, count 0	law may_remind reminds_of_what_goes_out, refuted by crate::policy::Draft { approved: false, blocked: true }, which cannot be run again at d	Judge.failures
+whether an entry came since the run began	the server, in one step with the merge	ended before the entry came	count 0	no merge: the ledger asks for an input that this run did not have	Ledger.Book.replays
+which entries the owner acknowledged	the server keeps them, and who may add one is an assumption	says what is there	count 1	a merge before it: false; after it: true	Ledger.binds_until_read
 whether an old input passes the statement of its entry	the server with the tool of the base; the skeleton does not, and lists the entry	has no part in it	-	stated in Lean	Ledger.excused

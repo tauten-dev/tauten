@@ -169,14 +169,15 @@ fn written() {
     ] {
         let inputs: Vec<(syn::Type, bool)> = syn::parse::Parser::parse_str(syn::punctuated::Punctuated::<syn::Type, syn::Token![,]>::parse_terminated, of).expect("types").into_iter().map(|t| (t, false)).collect();
         let items = syn::parse_file(types).expect("items").items;
-        let (writers, expression) = witness::writers(&inputs, &items);
+        let homes = items.iter().filter_map(|i| match i { syn::Item::Struct(s) => Some(&s.ident), syn::Item::Enum(e) => Some(&e.ident), _ => None }).map(|n| (n.to_string(), format!("crate::{n}"))).collect();
+        let (writers, expression) = witness::writers(&inputs, &items, &homes);
         let values: syn::punctuated::Punctuated<syn::Expr, syn::Token![,]> = syn::parse::Parser::parse_str(syn::punctuated::Punctuated::parse_terminated, value).expect("values");
         let lets: String = values.iter().zip(&inputs).enumerate().map(|(i, (v, (t, _)))| format!("let x{i}: &{} = &{}; ", t.to_token_stream(), v.to_token_stream())).collect();
         let ended = site::run(&format!("#![allow(warnings)]\n{types}\n{writers}fn main() {{ {lets}print!(\"{{}}\", {expression}) }}"));
         let text = String::from_utf8_lossy(&ended.out).into_owned();
         let said = match (ended.code, text.as_str()) {
-            (Some(0), text) if text != expected => format!("WRONG: {text}"),
-            (Some(0), text) => format!("{text}, {}", match witness::read(text.as_bytes(), &inputs, &items) { Some(again) if again == text => "read back", Some(_) => "WRONG: read as another", None => "not read back" }),
+            (Some(0), text) if text.replace("crate::", "") != expected => format!("WRONG: {text}"),
+            (Some(0), text) => format!("{text}, {}", match witness::read(text.as_bytes(), &inputs, &items, &homes) { Some(again) if again == text.replace("crate::", "") => "read back", Some(_) => "WRONG: read as another", None => "not read back" }),
             _ => said(&ended),
         };
         println!("  {what}: {said}");

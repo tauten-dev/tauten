@@ -1,12 +1,13 @@
 //! A world for the skeleton: the files in memory, a reader that parses them, and engines that are programs, compiled and
 //! run. Nothing in it is part of the tool.
-use crate::kernel::{ENGINE, READER};
+use crate::kernel::{CargoTauten, ENGINE, READER, Rules, SERVER, Work};
+use crate::policy::Tier;
 use sketch_proposed::testing::{Memory, Sent};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
-use tauten::design::{*, opening::Got, verdict::{Build, Panic}};
+use tauten::design::{*, explore::{Rest, follow}, opening::Got, verdict::{Build, Panic}};
 
 pub struct Site {
     pub memory: Memory,
@@ -35,6 +36,28 @@ pub struct Faults {
     pub edited: Option<(String, String)>,
 }
 pub type Files = BTreeMap<String, String>;
+
+/// A run from its first argument to its status, with all that it knew at the end.
+pub struct Ran { pub status: u8, pub site: Site, pub work: Work }
+/// Nothing: what reads a run here reads the state, and not the history.
+#[derive(Debug, PartialEq, Eq, Hash, Data)]
+struct Nothing;
+impl<K: Kernel> History<K> for Nothing {
+    fn begin() -> Self { Nothing }
+    fn told(self, _: &Input<K::Command, K::Event>, _: &Action<K::Pass>) -> Self { self }
+}
+pub fn verb(tier: Tier) -> &'static str { ["build", "test", "merge", "qualify"][tier as usize] }
+/// The tool in this world, up to its status.
+pub fn to_its_end<R: Rules>(tier: Tier, world: &mut impl World) -> (u8, Work) {
+    let inv = Invocation { args: vec!["tauten".into(), verb(tier).into()], vars: [(SERVER, "1".into())].into() };
+    let mut work = None;
+    let status = match follow::<CargoTauten<R>, _, Nothing>(&inv, world, |c, _| work = Some(c.state.work.clone())) {
+        Ok(status) => status.number(),
+        Err(Rest::Broken) => 70,
+        Err(other) => panic!("{other:?}"),
+    };
+    (status, *work.expect("a run has a state"))
+}
 
 /// The files of a directory of the sketch: its package, its policy and its sources.
 pub fn files_of(member: &str) -> Files {

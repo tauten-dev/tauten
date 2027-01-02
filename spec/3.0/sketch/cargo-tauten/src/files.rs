@@ -16,6 +16,10 @@ struct RecordFile { schema: u32, kind: String, subject: String, statement: Strin
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ManifestFile { schema: u32, entries: Vec<(String, String, WireEntry)> }
+/// The manifest that a run is compared with, and the commit that it is of.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BaseFile { commit: String, manifest: serde_json::Value }
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum WirePurpose { Show, FreshDraw, Replay(Hex) }
@@ -206,6 +210,26 @@ pub fn read_manifest(bytes: &[u8]) -> Result<Manifest, String> {
     }
     Ok(all)
 }
+/// What the server hands to a run, and writes as a ref of the repository. What the manifest is, is read apart from it.
+pub fn write_base(commit: &str, manifest: &[u8]) -> Vec<u8> {
+    serde_json::to_vec_pretty(&BaseFile { commit: commit.into(), manifest: serde_json::from_slice(manifest).expect("a manifest is JSON") }).expect("plain data")
+}
+pub fn read_base(bytes: &[u8]) -> Result<(String, Result<Manifest, String>), String> {
+    let BaseFile { commit, manifest } = serde_json::from_slice(bytes).map_err(|e| format!("no base: {e}"))?;
+    Ok((commit, read_manifest(&serde_json::to_vec(&manifest).expect("plain data"))))
+}
+/// **The entries of a stored manifest, each by its name.** One that this tool cannot read has no value, and so has every one of a file with
+/// another schema, where the same words may mean another thing. A file that does not even list its entries is an error.
+pub fn entries_by_name(bytes: &[u8]) -> Result<Vec<(String, Option<(EntryKey, Entry)>)>, String> {
+    #[derive(Deserialize)]
+    struct Any { schema: u32, entries: Vec<(String, String, serde_json::Value)> }
+    let file: Any = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+    Ok(file.entries.into_iter().map(|(about, subject, entry)| {
+        let name = format!("{about} {subject}").trim_end().to_owned();
+        let one = serde_json::json!({ "schema": file.schema, "entries": [(about, subject, entry)] });
+        (name, read_manifest(&serde_json::to_vec(&one).expect("plain data")).ok().and_then(|mut one| one.pop_first()))
+    }).collect())
+}
 fn failed_out(Failed { run, what }: &Failed) -> WireFailed {
     let What { claim, promise, tasks, code, failure } = what;
     WireFailed { run: hex(run), kind: claim.kind.clone(), subject: claim.subject.clone(), statement: claim.statement.clone(), promise: entry_out(promise), tasks: entry_out(tasks), code: hex(&code.0), failure: match failure {
@@ -284,5 +308,13 @@ mod tests {
         let of = |about: &str, subject: &str| format!("[\"{about}\", \"{subject}\", {{\"seconds\": 1}}]");
         assert!(with(&of("tool", "")).is_ok());
         for bad in [of("pin", "tauten"), of("engine tauten", ""), of("tool", "x"), [of("tool", ""), of("tool", "")].join(",")] { assert!(with(&bad).is_err(), "{bad}"); }
+    }
+    #[test]
+    fn an_entry_that_is_not_known_has_its_name_and_no_value() {
+        let text = |schema: u32| format!("{{\"schema\": {schema}, \"entries\": [[\"seconds\", \"a\", {{\"seconds\": 1}}], [\"tool\", \"\", {{\"later\": 1}}], [\"later\", \"x\", {{\"seconds\": 1}}]]}}").into_bytes();
+        let names = |schema| entries_by_name(&text(schema)).unwrap().into_iter().map(|(name, e)| format!("{name}: {}", e.is_some())).collect::<Vec<_>>();
+        assert_eq!(names(SCHEMA), ["seconds a: true", "tool: false", "later x: false"]);
+        assert_eq!(names(SCHEMA + 1), ["seconds a: false", "tool: false", "later x: false"]);
+        assert!(entries_by_name(b"{}").is_err());
     }
 }

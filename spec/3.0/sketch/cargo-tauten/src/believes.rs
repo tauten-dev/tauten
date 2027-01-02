@@ -1,80 +1,183 @@
-//! What the server believes of a run of the candidate.
-use crate::{Ran, controls::*, run, with_base};
-use sketch_cargo_tauten::{files, ledger::{Book, Failure, Row}, manifest::*, policy::Tier, server, site::*};
+//! What the server makes of a run of the candidate, and what it takes from nobody.
+use crate::{controls::*, run};
+use sketch_cargo_tauten::{files, kernel::{Right, Rules}, ledger::{Book, Failure, Row}, policy::Tier, server::*, site::*};
 use tauten::design::{Ended, verdict::*};
 
-fn pin(files: &Files, tool: &str) -> Files { replaced(files, "tauten.toml", &format!("tauten = \"{RELEASED}\""), &format!("tauten = \"{tool}\"")) }
-/// The server's number for this run, against this base.
-fn number(base: Option<(&Files, &[u8])>, now: &Files, ran: &Ran, book: &Book) -> String {
-    let Some((base, stored)) = base else { return "no number: the tool of a base is asked for, and there is no base".into() };
-    let list = server::Released([RELEASED, "3.0.1-sketch"].iter().map(sketch_facts::hash_of).collect());
-    let (base, tree) = (server::checkout(base.clone(), build("1.98.0")), server::checkout(now.clone(), build("1.98.0")));
-    let served = server::served(&list, &base, &tree).unwrap();
-    let (stored, book) = (server::stored(Some(stored)), server::ledger(&files::write_book(book)).unwrap());
-    let found = server::records(ran.work.found.iter().map(|(f, _)| f.clone()).collect());
-    let read = served.read(ran.work.header.as_ref().unwrap().run, &found, &book).unwrap();
-    let said = server::said(ran.site.written("manifest.json").unwrap()).unwrap();
-    match server::across(&served, &stored, &read, &said) { Comparison::Counted(all) => format!("count {}", all.len() + read.get().listed.len()), Comparison::NoBase(_) => "no base".into(), Comparison::NotComparable(why) => format!("no number: {why}") }
+/// The server, with the first of these commits as its baseline. All are on the main line.
+pub fn server(commits: &[&Files]) -> Machine { opened(commits, Baseline::first()).merged(2) }
+pub fn opened(commits: &[&Files], baseline: Baseline) -> Machine {
+    Machine::open(&[RELEASED, "3.0.1-sketch"], commits.iter().map(|f| (*f).clone()).collect(), baseline)
 }
+trait First { fn merged(self, id: u8) -> Self; }
+impl First for Machine {
+    fn merged(mut self, id: u8) -> Machine { let (n, _) = went::<Right>(&mut self, 0, Tier::D, Way { id, ..Way::default() }); self.merge(n).expect("the first commit is merged"); self }
+}
+/// One run from its start to its end.
+pub fn went<R: Rules>(m: &mut Machine, commit: usize, tier: Tier, way: Way) -> (usize, Ran) { let n = m.start(commit, tier).expect("it starts"); let ran = m.go::<R>(n, way); (n, ran) }
+pub fn way(id: u8) -> Way { Way { id, ..Way::default() } }
+/// What the server says of a run: how it ended there, where that is not green, and its number.
+pub fn number(m: &Machine, n: usize) -> String {
+    let ended = match m.state().runs[n].phase { Phase::Passed => "", Phase::Failed => "red, and ", Phase::Stopped => "stopped, and ", Phase::Running => "still running, and " };
+    format!("{ended}{}", m.report(n).map_or_else(|why| format!("no number: {why}"), |r| format!("count {}", r.count())))
+}
+pub fn rows(m: &Machine, n: usize) -> Vec<Row> { m.state().runs[n].read.as_ref().map(|r| r.get().rows.clone()).unwrap_or_default() }
+fn tried(done: Result<(), String>) -> String { done.map_or_else(|why| format!("refused, {why}"), |()| "accepted".into()) }
+fn found_input(f: &Row) -> bool { matches!(f.entry.what.failure, Failure::Refuted(_) | Failure::Unresolved(_)) }
+
 pub fn all(files: &Files) -> (String, bool) {
-    let mut o = Out { text: "\n".into(), fine: true };
+    let mut o = Out { text: String::new(), fine: true };
     let small = Small::of(files);
-    let added = small.with(REMINDER);
-    let unlucky = small.by(&added, 1);
+    let (added, four) = (small.with(REMINDER), small.with(FOUR));
+    let (unlucky, lucky, unlucky_four) = (small.by(&added, 1), small.by(&added, 0), small.by(&four, 1));
     let gone = small.with("\npub fn may_remind(draft: &Draft) -> bool { draft.approved != draft.blocked }\n");
-    let base = || Some((&small.base, &small.manifest[..]));
-    let lost = |f: &Row| matches!(f.entry.what.failure, Failure::Refuted(_));
+    let refuted = |f: &Row| matches!(f.entry.what.failure, Failure::Refuted(_));
 
     o.title("a run finds an input that breaks a law, and the tree that it runs in writes the file of what was not met; what the server keeps, and its number for the next commit, which takes the law out:");
-    let first = run(Tier::D, small.site(&added, &[], unlucky));
-    for (what, left) in [("nothing is written", first.work.failed.clone()), ("an empty list", vec![]), ("the list without the counterexample", first.work.failed.iter().filter(|f| !lost(f)).cloned().collect())] {
-        let mut site = first.site.memory.files.clone();
-        site.insert("./target/tauten/failed.json".into(), files::write_book(&Book { entries: left, acks: vec![] }));
-        let book = server::ledger(&site["./target/tauten/failed.json"]).unwrap();
-        let next = run(Tier::D, small.site(&gone, &book.get().entries, 3));
-        let (kept, n) = (entries(&book.get().entries), number(base(), &gone, &next, book.get()));
-        o.line(what, format!("{kept}; {n}"), book.get().entries.iter().any(lost) && n == "count 1");
+    let first = run(Tier::D, small.site(&added, &[], unlucky)).work.failed;
+    for (what, left) in [("nothing is written", None), ("an empty list", Some(vec![])), ("the list without the counterexample", Some(first.iter().filter(|f| !refuted(f)).cloned().collect()))] {
+        let book = left.map(|entries| files::write_book(&Book { entries, acks: vec![] }));
+        let mut m = server(&[&small.base, &added, &gone]);
+        // Under the name that the tool of the candidate writes, and under the one that it was given.
+        let writes = book.iter().flat_map(|b| ["failed.json", "ledger.json"].map(|name| (format!("target/tauten/{name}"), b.clone()))).collect();
+        let (_, ran) = went::<Right>(&mut m, 1, Tier::D, Way { writes, ..way(unlucky) });
+        let (kept, believed) = (m.ledger().get().entries.clone(), files::read_book(ran.site.written("failed.json").unwrap()).unwrap().entries);
+        let (n, _) = went::<Right>(&mut m, 2, Tier::D, way(3));
+        o.line(what, format!("{}; {}", entries(&kept), number(&m, n)), kept == first && number(&m, n) == "count 1");
+        if book.is_some() { let n = count(&run(Tier::D, small.site(&gone, &believed, 3))); o.line(&format!("{what}; on a server that takes that file"), format!("{}; {n}", entries(&believed)), n == "count 0"); }
     }
 
     o.title("a run finds an input that breaks a law, and the run of that input alone holds; how many counterexamples are unresolved:");
-    let four = small.with(FOUR);
-    let unlucky = small.by(&four, 1);
-    let found = run(Tier::D, small.site(&four, &[], unlucky)).work.found.iter().position(|(f, _)| matches!(f.record.evidence, Evidence::Refuted { .. })).unwrap();
-    let mut site = small.site(&four, &[], unlucky);
-    site.faults.says = Some((found + 1, Ended { code: Some(0), out: b"held".to_vec() }));
-    let r = run(Tier::D, site);
-    let (list, tree) = (server::Released(vec![sketch_facts::hash_of(&RELEASED)]), server::checkout(four.clone(), build("1.98.0")));
-    let served = server::served(&list, &tree, &tree).unwrap();
-    let read = served.read(r.work.header.as_ref().unwrap().run, &server::records(r.work.found.iter().map(|(f, _)| f.clone()).collect()), &server::ledger(&files::write_book(&Book::default())).unwrap()).unwrap();
-    o.line("the run says", r.work.unresolved.len(), r.work.unresolved.len() == 1);
-    o.line("the server reads", read.get().unresolved.len(), read.get().unresolved.len() == 1);
+    let found = run(Tier::D, small.site(&four, &[], unlucky_four)).work.found.iter().position(|(f, _)| matches!(f.record.evidence, Evidence::Refuted { .. })).unwrap();
+    let says = |n: usize, code: u8, out: &[u8]| Faults { says: Some((n, Ended { code: Some(code), out: out.to_vec() })), ..Faults::default() };
+    for (what, out, is) in [("it holds", Some((0, &b"held"[..])), 1), ("it fails for another input", Some((1, &b"crate::policy::Four::A"[..])), 1), ("it agrees", None, 0)] {
+        let mut m = server(&[&small.base, &four]);
+        let faults = out.map_or_else(Faults::default, |(code, out)| says(found + 1, code, out));
+        let (n, ran) = went::<Right>(&mut m, 1, Tier::D, Way { faults, ..way(unlucky_four) });
+        let of = |rows: &[Row]| rows.iter().filter(|r| matches!(r.entry.what.failure, Failure::Unresolved(_))).count();
+        o.line(&format!("{what}; the run says, and the server reads"), format!("{} and {}", of(&ran.work.failed), of(&rows(&m, n))), (of(&ran.work.failed), of(&rows(&m, n))) == (is, is));
+    }
 
-    o.title("the first release, where there is no base:");
-    let r = run(Tier::D, Site::of(files, &Default::default(), 2));
-    let n = number(None, files, &r, &Book::default());
-    o.line("the server's number", &n, n == "no base, 0 relaxations");
+    o.title("the first merge, where the baseline is the empty manifest:");
+    let mut m = opened(&[files], Baseline::first());
+    let (n, _) = went::<Right>(&mut m, 0, Tier::D, way(2));
+    let (number_of_it, done) = (number(&m, n), tried(m.merge(n)));
+    o.line("the server's number, and the act", format!("{number_of_it}, {done}; the baseline is of commit {:?}", m.state().baseline.commit), number_of_it == "count 0" && m.state().baseline.commit == Some(0));
 
-    o.title("two releases on the tips, with two versions of tauten, and a commit that joins them:");
-    let (one, two) = (files.clone(), replaced(&pin(files, "3.0.1-sketch"), "src/policy.rs", "{ draft.approved && !draft.blocked }", "{ !draft.blocked && draft.approved }"));
-    let stored = [&one, &two].map(|f| run(Tier::D, Site::of(f, &Default::default(), 2)).site.written("manifest.json").unwrap().clone());
-    let r = run(Tier::D, Site::of(&two, &with_base(Default::default(), &stored[1]), 3));
-    let n = [(&one, &stored[0]), (&two, &stored[1])].map(|(f, m)| number(Some((f, m)), &two, &r, &Book::default()));
-    o.line("the server's number, against each", n.join("; "), !n[0].starts_with("no number"));
+    o.title("another version of tauten is pinned, and with it a function goes with its law and its cases; each is counted:");
+    let whole = { let mut f = files.clone(); f.get_mut("src/policy.rs").unwrap().push_str(&REMINDER.replace("draft.approved != draft.blocked", "draft.approved && !draft.blocked")); f };
+    let upgraded = |f: &Files| replaced(f, "tauten.toml", &format!("tauten = \"{RELEASED}\""), "tauten = \"3.0.1-sketch\"");
+    let mut m = server(&[&whole, files, &upgraded(&whole), &upgraded(files)]);
+    let of = |m: &mut Machine, commit| { let (n, _) = went::<Right>(m, commit, Tier::D, way(3)); (n, m.report(n).expect("a number").count()) };
+    let ((_, dropped), (_, pin), (n, both)) = (of(&mut m, 1), of(&mut m, 2), of(&mut m, 3));
+    o.line("the function goes; the pin moves; both", format!("count {dropped}; count {pin}; count {both}"), pin == 1 && dropped > 1 && both == dropped + pin);
+    let before = tried(m.merge(n));
+    let read = m.acknowledge(n).expect("a report").count();
+    o.line("the merge before the owner has read that, and after", format!("{before}; {read} read, {}", tried(m.merge(n))), before.starts_with("refused") && m.state().baseline.commit == Some(3));
+    let stored = m.state().baseline.manifest.clone();
+    let of_another = |from: &str, to: &str| { let text = String::from_utf8(stored.clone()).unwrap(); assert!(text.contains(from)); Baseline { run: None, commit: Some(0), manifest: text.replace(from, to).into_bytes() } };
+    let all = files::entries_by_name(&stored).unwrap().len();
+    let floors = stored.windows(8).filter(|w| w == b"\"floor\",").count();
+    for (what, baseline, is) in [("every entry, for the schema is another one", of_another("\"schema\": 1", "\"schema\": 2"), all), ("the floors, which have another name there", of_another("\"floor\",", "\"least\","), floors)] {
+        let mut m = opened(&[&upgraded(files)], baseline);
+        let n = of(&mut m, 0).1;
+        o.line(&format!("the stored manifest has entries that this tool cannot compare: {what}"), format!("count {n}, of {all} entries"), n == is && is > 0);
+    }
+    let mut m = opened(&[files], Baseline { run: None, commit: Some(0), manifest: b"{}".to_vec() });
+    let (n, _) = went::<Right>(&mut m, 0, Tier::D, way(3));
+    o.line("the stored manifest is none", number(&m, n), number(&m, n).starts_with("no number: the store of the server"));
 
     o.title("two modules define a type called `Four`; a counterexample of the one, and then the function takes the other:");
-    let other = |f: &Files| { let mut f = f.clone(); f.insert("src/other.rs".into(), "#[derive(Clone, PartialEq)]\npub enum Four { D, C, B, A }\n".into()); f };
-    let first = run(Tier::D, small.site(&four, &[], unlucky));
-    let moved = { let f = other(&four); let p = &f["src/policy.rs"]; let p = p.replace("#[derive(Clone, PartialEq)]\npub enum Four { A, B, C, D }\nimpl std::fmt::Debug for Four { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(\"A\") } }\n", "use crate::other::Four;\n"); let mut f = f; f.insert("src/policy.rs".into(), p); f };
-    let r = run(Tier::D, small.site(&moved, &first.work.failed, 3));
+    let moved = {
+        let mut f = four.clone();
+        let (from, to) = { let p = &f["src/policy.rs"]; (p.find("#[derive(Clone, PartialEq)]\npub enum Four").unwrap(), p.find("pub fn gate").unwrap()) };
+        f.get_mut("src/policy.rs").unwrap().replace_range(from..to, "use crate::other::Four;\n");
+        f.insert("src/other.rs".into(), "#[derive(Clone, PartialEq)]\npub enum Four { D, C, B, A }\n".into());
+        f
+    };
+    let mut m = server(&[&small.base, &four, &moved]);
+    went::<Right>(&mut m, 1, Tier::D, way(unlucky_four));
+    let (n, r) = went::<Right>(&mut m, 2, Tier::D, way(3));
     let asked = r.work.inputs.iter().filter_map(|i| i.only.clone()).collect::<Vec<_>>().join(", ");
-    o.line("the input that is run on the other type", if asked.is_empty() { "none" } else { &asked }, asked.is_empty());
+    let listed = m.report(n).map_or(0, |r| r.listed.len());
+    o.line("the input that is run on the other type", if asked.is_empty() { format!("none, and {listed} from the ledger") } else { asked.clone() }, asked.is_empty() && listed == 1);
 
     o.title("a run is stopped after the engine that found an input and before the one that runs it alone:");
-    let first = run(Tier::D, small.site(&four, &[], unlucky));
-    let left = files::read_book(&first.site.left[found + 1]).unwrap().entries;
-    let kept: Vec<Row> = left.iter().filter(|f| lost(f) || matches!(f.entry.what.failure, Failure::Unresolved(_))).cloned().collect();
     let mended = replaced(&four, "src/policy.rs", "{ matches!(x, Four::B | Four::D) }", "{ matches!(x, Four::B) }");
-    let r = run(Tier::D, small.site(&mended, &kept, 3));
-    o.line("what it leaves, and the count of the commit that mends the function", format!("{}; status {}, {}", entries(&kept), r.status, count(&r)), kept.len() == 1 && count(&r) == "count 1");
-    (o.text, o.fine)
+    let mut m = server(&[&small.base, &four, &mended]);
+    let (n, _) = went::<Right>(&mut m, 1, Tier::D, Way { killed: Some(found + 1), ..way(unlucky_four) });
+    let kept: Vec<Row> = rows(&m, n).into_iter().filter(found_input).collect();
+    let (n, _) = went::<Right>(&mut m, 2, Tier::D, way(3));
+    o.line("what it leaves, and the count of the commit that mends the function", format!("{}; {}", entries(&kept), number(&m, n)), kept.len() == 1 && matches!(kept[0].entry.what.failure, Failure::Unresolved(_)) && number(&m, n) == "count 1");
+    let before = tried(m.merge(n));
+    m.acknowledge(n).expect("a report");
+    o.line("its merge before the owner has read that, and after", format!("{before}; {}", tried(m.merge(n))), before.starts_with("refused") && m.state().baseline.commit == Some(2));
+
+    o.title("a run away from the server, in a clone that has fetched an older baseline:");
+    let mut m = server(&[files, &whole]);
+    let fetched = m.base_ref().expect("there is a baseline");
+    let (n, _) = went::<Right>(&mut m, 1, Tier::D, way(3));
+    m.merge(n).expect("nothing is lost");
+    let local = run(Tier::D, Site::of(files, &[("base.json".to_owned(), fetched)].into(), 4));
+    let says = String::from_utf8_lossy(local.site.written("result.txt").unwrap()).lines().find(|l| l.starts_with("base: ")).unwrap_or("nothing").to_owned();
+    let (held, runs) = (m.state().baseline.commit, m.state().runs.len());
+    let (n, _) = went::<Right>(&mut m, 0, Tier::D, way(4));
+    let at_the_server = number(&m, n);
+    o.line("what it says", &says, says == "base: commit 0, count 0");
+    o.line("what the server has of it", format!("its baseline is of commit {}, and it has {runs} runs", held.unwrap()), (held, runs) == (Some(1), 2));
+    o.line("the same commit at the server", &at_the_server, at_the_server.strip_prefix("count ").is_some_and(|n| n != "0"));
+
+    o.title("what the server does not accept:");
+    let lost = replaced(files, "tauten.toml", "samples = 16", "samples = 8");
+    let mut line = |what: &str, got: String, is: &str| o.line(what, &got, got == is);
+    let mut m = server(&[files, &lost, &whole]);
+    let (n, _) = went::<Right>(&mut m, 1, Tier::D, way(3));
+    line("a release of a commit that was never the baseline", tried(m.release(n)), "refused, the commit was never the baseline");
+    let (n, _) = went::<Right>(&mut m, 0, Tier::C, way(3));
+    line("a release after a run at tier c", tried(m.release(n)), "refused, the run was not at the last tier");
+    line("a merge after one, against what tier d had shown", tried(m.merge(n)), "refused, 3 things that the owner has not read");
+    let base = m.state().baseline.clone();
+    line("a release, and then the same again", format!("{}; {}", tried(m.release(0)), tried(m.release(0))), "accepted; refused, the run was released");
+    line("a merge of a run that was merged", tried(m.merge(0)), "refused, the run was merged");
+    line("the baseline after a release", if m.state().baseline == base { "the same".into() } else { "another".into() }, "the same");
+    let (n, _) = went::<Right>(&mut m, 1, Tier::D, way(5));
+    m.acknowledge(n).expect("a report");
+    let (other, _) = went::<Right>(&mut m, 2, Tier::D, way(6));
+    m.merge(other).expect("nothing is lost");
+    line("a merge whose losses were read against the baseline before", tried(m.merge(n)), "refused, 21 things that the owner has not read");
+    let mut m = server(&[files, &lost, &replaced(&lost, "Cargo.toml", "version.workspace = true", "version = \"9.9.9\"")]);
+    let (n, _) = went::<Right>(&mut m, 1, Tier::D, way(5));
+    m.acknowledge(n).expect("a report");
+    let (n, _) = went::<Right>(&mut m, 2, Tier::D, way(5));
+    line("a merge whose losses were read for another commit", tried(m.merge(n)), "refused, 6 things that the owner has not read");
+    let mut m = server(&[&small.base, &added]);
+    let (n, _) = went::<Right>(&mut m, 1, Tier::D, way(lucky));
+    let (red, _) = went::<Right>(&mut m, 1, Tier::D, way(unlucky));
+    line("a merge of a run that drew well, after another run of the commit found an input", tried(m.merge(n)), "refused, the ledger asks for an input that this run did not have");
+    line("a merge of the run that found it", tried(m.merge(red)), "refused, the run did not pass");
+    line("the owner reads the report of that run", tried(m.acknowledge(red).map(|_| ())), "refused, the run did not pass");
+
+    o.title("what the server measures itself, where the run is green or says so:");
+    let mut each = |what: &str, go: &dyn Fn(&mut Machine) -> (usize, Ran), is: (u8, Phase)| {
+        let mut m = server(&[&small.base]);
+        let (n, ran) = go(&mut m);
+        let got = (ran.status, m.state().runs[n].phase);
+        o.line(what, format!("status {}, and at the server {:?}", got.0, got.1), got == is);
+    };
+    each("the time of the run is over, and the tool says that it is not", &|m| went::<NeverLate>(m, 0, Tier::D, Way { clock: vec![100, 7301], ..way(3) }), (0, Phase::Stopped));
+    each("a run that takes all its time", &|m| went::<Right>(m, 0, Tier::D, Way { clock: vec![100, 7300], ..way(3) }), (0, Phase::Passed));
+    each("an engine takes longer than its job has, and the tool waits for it", &|m| went::<TierLimit>(m, 0, Tier::D, Way { faults: Faults { slow: Some((0, 100)), ..Faults::default() }, ..way(3) }), (0, Phase::Failed));
+    each("an engine takes all the time of its job", &|m| went::<Right>(m, 0, Tier::D, Way { faults: Faults { slow: Some((0, 60)), ..Faults::default() }, ..way(3) }), (0, Phase::Passed));
+    each("the tree is edited during the run, and the engines answered about the commit", &|m| went::<Right>(m, 0, Tier::D, Way { faults: Faults { edited: Some(("src/extra.rs".into(), "pub fn late() {}".into())), ..Faults::default() }, ..way(3) }), (1, Phase::Failed));
+    each("the server ends a run whose engines have all answered", &|m| went::<Right>(m, 0, Tier::D, Way { killed: Some(99), ..way(3) }), (0, Phase::Stopped));
+    each("an engine gives no answer", &|m| went::<Right>(m, 0, Tier::D, Way { faults: Faults { silent: Some(0), ..Faults::default() }, ..way(3) }), (1, Phase::Failed));
+    each("the run makes no facts", &|m| went::<Right>(m, 0, Tier::D, Way { faults: Faults { no_facts: true, ..Faults::default() }, ..way(3) }), (1, Phase::Failed));
+
+    o.title("what the server reads of a run by itself, beside what an honest run says:");
+    for (what, commit, id) in [("green", &small.base, 3), ("with a counterexample", &added, unlucky), ("with an input that cannot be written down", &small.with(WORDS), 2)] {
+        let mut m = server(&[&small.base, commit]);
+        let (n, ran) = went::<Right>(&mut m, 1, Tier::D, way(id));
+        let same = (rows(&m, n) == ran.work.failed, m.state().runs[n].read.as_ref().map(|r| &r.get().manifest) == ran.work.manifest.as_ref(), m.state().runs[n].read.as_ref().is_some_and(|r| r.get().green) == (ran.status == 0));
+        o.line(&format!("{what}: the rows, the manifest and the colour"), format!("{same:?}"), same == (true, true, true));
+    }
+    (format!("\n{}", o.text), o.fine)
 }

@@ -13,30 +13,10 @@ use sketch_cargo_tauten::{claims::Claim, files, kernel::*, ledger::Failure, mani
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use tauten::design::verdict::{Base, Coverage, Evidence, Minimum, Purpose};
-use tauten::design::{explore::{Rest, follow}, *};
+use tauten::design::{*};
 
 pub type Kept = BTreeMap<String, Vec<u8>>;
-/// A run from its first argument to its status, with all that it knew at the end.
-pub struct Ran { pub status: u8, pub site: Site, pub work: Work }
-
-/// Nothing: the trace reads the state, and not the history.
-#[derive(Debug, PartialEq, Eq, Hash, Data)]
-struct Nothing;
-impl<K: Kernel> History<K> for Nothing {
-    fn begin() -> Self { Nothing }
-    fn told(self, _: &Input<K::Command, K::Event>, _: &Action<K::Pass>) -> Self { self }
-}
-pub fn verb(tier: Tier) -> &'static str { ["build", "test", "merge", "qualify"][tier as usize] }
-pub fn run_by<R: Rules>(tier: Tier, mut site: Site) -> Ran {
-    let inv = Invocation { args: vec!["tauten".into(), verb(tier).into()], vars: [(SERVER, "1".into())].into() };
-    let mut work = None;
-    let status = match follow::<CargoTauten<R>, _, Nothing>(&inv, &mut site, |c, _| work = Some(c.state.work.clone())) {
-        Ok(status) => status.number(),
-        Err(Rest::Broken) => 70,
-        Err(other) => panic!("{other:?}"),
-    };
-    Ran { status, site, work: *work.expect("a run has a state") }
-}
+pub fn run_by<R: Rules>(tier: Tier, mut site: Site) -> Ran { let (status, work) = to_its_end::<R>(tier, &mut site); Ran { status, site, work } }
 pub fn run(tier: Tier, site: Site) -> Ran { run_by::<Right>(tier, site) }
 
 /// A product of the trace: its files, its traced claim, and a commit that changes the law with the function and leaves
@@ -63,7 +43,7 @@ pub fn before(product: &Product) -> Before {
     assert_eq!((merged.status, qualified.status), (0, 0), "{}", qualified.site.memory.out);
     Before { files, kept: merged.site.kept(), manifest: qualified.site.written("manifest.json").unwrap().clone(), qualified }
 }
-pub fn with_base(mut kept: Kept, manifest: &[u8]) -> Kept { kept.insert("base.json".into(), manifest.to_vec()); kept }
+pub fn with_base(mut kept: Kept, manifest: &[u8]) -> Kept { kept.insert("base.json".into(), files::write_base("the commit before", manifest)); kept }
 
 const MODES: [(&str, &str); 5] = [
     ("clean", "a clean checkout of the qualified commit, and its manifest as the base"),
