@@ -2,7 +2,7 @@ import Spec3.P12Cache
 /-!
 # Page 7: the server, as one machine
 
-The server keeps what its runs reported. From that it computes what a commit is counted against, the verdict of a run with the entries
+The server keeps what its runs reported. From that it computes the verdict of a run with the entries
 that the run leaves in the ledger, and the count. First comes the ledger: what an entry is, which bind, and what becomes of them. Then
 the machine: a state, the events, and one step. Then what holds in every state that it can reach. `P07Search` tries it in a small world.
 -/
@@ -47,10 +47,10 @@ def Tree.tasks (t : Tree) (c : Claim) : FSet := match t.man.at ⟨.tasks, c⟩ w
 /-- What is kept for a claim of this tree. -/
 def Tree.what (t : Tree) (c : Claim) (p : Promise) (f : Failure) : What := ⟨c, p, t.tasks c, t.code c, f⟩
 
-/-- Did the claim of the same tree fail again, when the server read the witness back from what it wrote down and ran it? -/
+/-- Was the witness read back from what was written down and run again, and did the claim of the same tree fail again? -/
 abbrev Fails := Claim → Nat → Bool
 
-/-- A counterexample that did not fail again is kept as unresolved. -/
+/-- A counterexample that did not fail again, or that nobody ran again, is kept as unresolved. -/
 def resolved (fails : Fails) (c : Claim) : Failure → Failure
   | .refuted w => if fails c w then .refuted w else .unresolved w
   | f => f
@@ -181,12 +181,6 @@ inductive Who where | server | base | candidate
 structure By (who : Who) (α : Type) where
   val : α
 
-/-- What the repository says of a commit: its line, whether that is the main line, and the commits behind it. -/
-structure Git where
-  line : Nat
-  main : Bool := true
-  behind : List Nat
-
 /-- What the tool of the base reads in the files of a commit. -/
 structure Reading where
   /-- the claims, each with its promise -/
@@ -210,12 +204,14 @@ structure Reading where
   runner : Nat
   limits : Nat
 
-/-- Everything that the count may depend on, beside the state. The tool of the candidate is not in it. -/
+/-- Everything that the count may depend on, beside the state. The tool of the candidate is not in it, and nor is the history of a commit:
+what it has behind it, its branch and its line are read by nothing here. -/
 structure Sources where
-  git : By .server (Nat → Git)
   /-- the digests of the released versions of tauten -/
   tools : By .server (List Nat)
   read : By .base (Nat → Reading)
+  /-- when this commit is counted against the stored manifest of that one: can the tool compare this entry of it? -/
+  comparable : By .base (Nat → Nat → Key → Bool)
 
 /-- And what the tool of the candidate says: a manifest of its own. It is compared, and nothing else is done with it. -/
 structure World extends Sources where
@@ -245,8 +241,8 @@ def Sources.serves (s : Sources) (commit : Nat) : Bool := match (s.of commit).ma
 
 /-! ## The state -/
 
-/-- A run goes on, or it came to its end and was green or not, or the server stopped it. A green one may be published. -/
-inductive Phase where | running | passed | failed | stopped | published
+/-- A run goes on, or it came to its end and was green or not, or the server stopped it. -/
+inductive Phase where | running | passed | failed | stopped
 deriving DecidableEq, Repr
 
 structure Going where
@@ -254,27 +250,30 @@ structure Going where
   tier : Tier
   /-- what the ledger asked for when it began -/
   again : List Job
-  /-- what it was to be counted against when it began -/
-  bases : List Nat
   found : List Found := []
+  /-- the counterexamples that were run again and failed again -/
+  confirmed : List (Claim × Nat) := []
   errors : List Err := []
   phase : Phase := .running
 deriving DecidableEq
 
-/-- The owner acknowledged a report: of which commit, which keys changed against which base, and which entries were listed. -/
+/-- The owner acknowledged a report: of which commit, which keys changed against which baseline, and which entries were listed. A baseline
+is known by the number of its run; `none` is the first one, the empty manifest. -/
 structure Read where
   commit : Nat
   looser : List (Option Nat × Key)
   listed : List Ledger.Entry
 deriving DecidableEq
 
-/-- **All that the server keeps.** The number of a run is its place in the list. The ledger, the releases and the bases are no part of
-it, for each is a function of it. So they cannot disagree with the runs. -/
+/-- **All that the server keeps.** The number of a run is its place in the list. The ledger is no part of it, for it is a function of the
+runs. Nor is a manifest: that of a run that has ended is one too. -/
 structure State where
   runs : List Going := []
   reads : List Read := []
-  /-- the run that qualified the last commit of the main line -/
-  main : Option Nat := none
+  /-- the runs whose commit was merged into the main line, the last one first. The first in this list is the **baseline** -/
+  merged : List Nat := []
+  /-- the runs whose commit was released -/
+  tagged : List Nat := []
 deriving DecidableEq
 
 /-! ## What is computed from it -/
@@ -297,29 +296,34 @@ structure Row where
   entry : Ledger.Entry
 deriving DecidableEq
 
+/-- **Was this counterexample run again, and did it fail again?** The server ran it, or it is the old input that the ledger had asked for. -/
+def Going.agreed (g : Going) : Fails := fun c x => g.confirmed.contains (c, x) ||
+  g.found.any fun f => f.record.job.claim == c && f.record.job.task.purpose == .replay x && f.record.ev == .refuted x
+
 def Failure.isRefuted : Failure → Bool
   | .refuted _ => true
   | _ => false
 
-/-- **What a run has in the ledger.** While it goes on, its counterexamples; when it has ended in any way, all that it did not see met. -/
+/-- **What a run has in the ledger.** While it goes on, its counterexamples; when it has ended in any way, all that it did not see met. A
+counterexample that was not run again is unresolved. -/
 def Going.rows (s : Sources) (n : Nat) (g : Going) : List Row :=
   ((g.outcome s n).2.filter fun m => g.phase != .running || Failure.isRefuted m.failure).filterMap fun m =>
-    ((s.of g.commit).tree.entry n (s.of g.commit).fails m.claim m.failure).map (Row.mk m.tier m.asked)
+    ((s.of g.commit).tree.entry n g.agreed m.claim m.failure).map (Row.mk m.tier m.asked)
 
-def State.released (st : State) : List Nat := (st.runs.filter (·.phase == .published)).map (·.commit)
+def State.commit (st : State) (n : Nat) : Nat := (st.runs[n]?.map (·.commit)).getD 0
+def State.released (st : State) : List Nat := st.tagged.map st.commit
+/-- **The baseline**: the run that was merged last. -/
+def State.baseline (st : State) : Option Nat := st.merged.head?
+/-- Each baseline that there ever was, the last one first. It begins with the empty manifest. -/
+def State.history (st : State) : List (Option Nat) := st.merged.map some ++ [none]
+/-- The manifest that the server computed for a baseline. -/
+def State.man (st : State) (s : Sources) : Option Nat → Man
+  | none => []
+  | some n => (st.runs[n]?.map (·.man s n)).getD []
 
-/-- The **tips** of a set of releases: those that no other release in the set has behind it. -/
-def tips (git : Nat → Git) (set : List Nat) : List Nat := set.filter fun r => !set.any fun r' => (git r').behind.contains r
-
-/-- **What a commit is counted against**: the tips of the releases behind it; the tips of the line of each of those; the tips of the line
-that it names; and the tips of all releases, where that line is new or no release is behind the commit. It is a choice from a set: when
-something was published is not known here. -/
-def bases (git : Nat → Git) (released : List Nat) (commit : Nat) : List Nat :=
-  let line (l : Nat) := released.filter fun r => (git r).line == l
-  let behind := tips git (released.filter (git commit).behind.contains)
-  let chosen := behind ++ behind.flatMap (fun b => tips git (line (git b).line)) ++ tips git (line (git commit).line) ++
-    if (line (git commit).line).isEmpty || behind.isEmpty then tips git released else []
-  released.filter chosen.contains
+/-- **The keys that count**: what got looser or cannot be compared in the order, and each entry of the baseline that the tool cannot compare. -/
+def lostKeys (can : Key → Bool) (base now : Man) : List Key :=
+  (Ratchet.keysOf base now).filter fun k => (mark (base.at k) (now.at k)).counts || ((base.at k).isSome && !can k)
 
 /-- The candidate does not keep what the entry is about, or asks for less than the tier asked for that failed. -/
 def Reading.drops (r : Reading) (x : Row) : Bool := parted r.tree x.entry || !x.asked.le (r.min x.tier x.entry.what.claim)
@@ -334,17 +338,23 @@ structure Rules where
   binds : Sources → State → Nat → Ledger.Entry → Bool := fun s st commit e => !settled (st.acks s) (s.of commit).tree e
   /-- did the candidate part from it? -/
   drops : Reading → Row → Bool := Reading.drops
-  bases : (Nat → Git) → List Nat → Nat → List Nat := bases
-  /-- are the bases computed again at publication? -/
-  basesAgain : Bool := true
+  /-- what this commit is counted against. Here the commit has no say -/
+  base : State → Nat → Option Nat := fun st _ => st.baseline
+  /-- which keys count? -/
+  compares : (Key → Bool) → Man → Man → List Key := lostKeys
   /-- in which phase are records admitted? -/
   hears : Phase → Bool := (· == .running)
-  /-- from which phase is a run published? -/
-  publishes : Phase → Bool := (· == .passed)
-  /-- is a commit released only once? -/
+  /-- from which phase is a commit merged or released? -/
+  accepts : Phase → Bool := (· == .passed)
+  /-- do both tools have to read the same manifest in the files? -/
+  agree : Bool := true
+  /-- does each old input that the ledger asks for now have to be in the run? -/
+  replayed : Bool := true
+  /-- is a run merged only once? -/
   once : Bool := true
-  /-- is a commit refused that a release has behind it? -/
-  onward : Bool := true
+  /-- does a release need the last tier, and a commit that was the baseline? -/
+  lastTier : Bool := true
+  wasBaseline : Bool := true
 
 variable (rules : Rules)
 
@@ -354,24 +364,20 @@ def binding (s : Sources) (st : State) (commit : Nat) : List Row := (ledger rule
 /-- The jobs that it asks for. -/
 def replays (s : Sources) (st : State) (commit : Nat) : List Job :=
   (⟨(binding rules s st commit).map (·.entry), []⟩ : Book).replays (s.of commit).runner (s.of commit).limits (s.of commit).tree
-def basesNow (s : Sources) (st : State) (commit : Nat) : List Nat := rules.bases s.git.val st.released commit
+/-- What a commit with this manifest loses of a baseline. -/
+def State.lost (s : Sources) (st : State) (commit : Nat) (now : Man) (base : Option Nat) : List Key :=
+  rules.compares (s.comparable.val commit ((base.map st.commit).getD commit)) (st.man s base) now
 
-/-- The manifest that a release is stored with. -/
-def State.manOf (st : State) (s : Sources) (commit : Nat) : Man :=
-  ((st.runs.zipIdx.find? fun (g, _) => g.phase == .published && g.commit == commit).map fun (g, n) => g.man s n).getD []
-/-- The manifests to compare with. Where there is no release it is the empty one. -/
-def State.against (st : State) (s : Sources) (bases : List Nat) : List (Option Nat × Man) :=
-  if bases.isEmpty then [(none, [])] else bases.map fun b => (some b, st.manOf s b)
-
-/-- What the owner reads: each key that got looser, or that cannot be compared, with the base; and the entries of the ledger. -/
+/-- What the owner reads: each key that got looser, or that cannot be compared, with the baseline; and the entries of the ledger. -/
 structure Report where
   looser : List (Option Nat × Key)
   listed : List Row
 deriving DecidableEq
 
-/-- **The report of a run against these bases.** Its arguments are what the server keeps and what the tool of the base read. -/
-def report (s : Sources) (st : State) (n : Nat) (g : Going) (bases : List Nat) : Report where
-  looser := (st.against s bases).flatMap fun (b, m) => (countedWith mark m (g.man s n)).map (b, ·)
+/-- **The report of a run**, at any tier and of any commit, against the baseline as it is now. Its arguments are what the server keeps and
+what the tool of the base read. -/
+def report (s : Sources) (st : State) (n : Nat) (g : Going) : Report where
+  looser := (st.lost rules s g.commit (g.man s n) (rules.base st g.commit)).map (rules.base st g.commit, ·)
   listed := (binding rules s st g.commit).filter fun x => rules.drops (s.of g.commit) x && !excused (s.of g.commit).old x.entry
 /-- **The count.** -/
 def Report.count (r : Report) : Nat := r.looser.length + distinct (r.listed.map (·.entry))
@@ -379,35 +385,35 @@ def Report.count (r : Report) : Nat := r.looser.length + distinct (r.listed.map 
 def unread (st : State) (commit : Nat) (r : Report) : Report :=
   { r with looser := r.looser.filter fun k => !st.reads.any fun x => x.commit == commit && x.looser.contains k }
 
-/-- The number of a change against the main line: against the last commit that qualified there. Where the candidate does not have it
-behind there is no number. -/
-def againstMain (s : Sources) (st : State) (n : Nat) (g : Going) : Option Nat := match st.main with
-  | none => some (counted [] (g.man s n))
-  | some m => (st.runs[m]?).bind fun last =>
-    if (s.git.val g.commit).behind.contains last.commit then some (counted (last.man s m) (g.man s n)) else none
-
-/-- **May it be published?** It came to its end and was green, at the last tier. Its commit is no release yet, and no
-release has it behind. Both tools read the same
-manifest in the files. Its bases are still those that it began with. Each old input that the ledger asks for now was run. And its
-count, computed now, is 0, or the owner has read what is in it. -/
-def publishable (w : World) (st : State) (n : Nat) (g : Going) : Bool :=
-  let now := basesNow rules w.toSources st g.commit
-  rules.publishes g.phase && g.tier == .d && !(rules.once && st.released.contains g.commit) &&
-    !(rules.onward && st.released.any fun r => (w.git.val r).behind.contains g.commit) &&
-    w.says.val g.commit == (w.of g.commit).man && (!rules.basesAgain || g.bases == now) &&
-    (replays rules w.toSources st g.commit).all g.again.contains &&
-    (unread st g.commit (report rules w.toSources st n g (if rules.basesAgain then now else g.bases))).count == 0
+/-- **What a merge and a release both ask of a run.** It came to its end and was green. Both tools read the same manifest in the files. Each
+old input that the ledger asks for now was run. And its count, computed now, is 0, or the owner has read what is in it. -/
+def acceptable (w : World) (st : State) (n : Nat) (g : Going) : Bool :=
+  rules.accepts g.phase && (!rules.agree || w.says.val g.commit == (w.of g.commit).man) &&
+    (!rules.replayed || (replays rules w.toSources st g.commit).all g.again.contains) &&
+    (unread st g.commit (report rules w.toSources st n g)).count == 0
+/-- A run is merged once. So what the owner read of one merge is not taken for the next. -/
+def mergeable (w : World) (st : State) (n : Nat) (g : Going) : Bool :=
+  !(rules.once && st.merged.contains n) && acceptable rules w st n g
+/-- A release is a tag on a commit that was the baseline, after a run at the last tier. -/
+def releasable (w : World) (st : State) (n : Nat) (g : Going) : Bool :=
+  (!rules.lastTier || g.tier == .d) && (!rules.wasBaseline || (st.merged.map st.commit).contains g.commit) && !st.tagged.contains n &&
+    acceptable rules w st n g
 
 /-! ## The step -/
 
 inductive Event where
   | start (commit : Nat) (tier : Tier)
   | admit (run : Nat) (found : Found)
+  /-- a counterexample of the run is read back from what was written down, and run again -/
+  | confirm (run : Nat) (claim : Claim) (input : Nat)
   /-- its last engine has ended, with these errors -/
   | complete (run : Nat) (errors : List Err)
   /-- its time is over, or the server finds it dead -/
   | stop (run : Nat)
-  | publish (run : Nat)
+  /-- its commit, which is the merged result, is accepted on the main line, and is the baseline from now on -/
+  | merge (run : Nat)
+  /-- its commit is tagged as a release. The baseline does not move -/
+  | release (run : Nat)
   /-- the owner has read the report of this run -/
   | acknowledge (run : Nat)
 deriving DecidableEq
@@ -417,28 +423,33 @@ def State.at (st : State) (n : Nat) (g : Going) : State := { st with runs := st.
 /-- **The step.** What is not allowed changes nothing. -/
 def step (w : World) (st : State) : Event → State
   | .start c t => if t.server && w.serves c then
-      { st with runs := st.runs ++ [{ commit := c, tier := t, again := replays rules w.toSources st c, bases := basesNow rules w.toSources st c }] }
+      { st with runs := st.runs ++ [{ commit := c, tier := t, again := replays rules w.toSources st c }] }
     else st
   | .admit n f => match st.runs[n]? with
     | some g => if rules.hears g.phase && (g.run w.toSources n).valid f then st.at n { g with found := g.found ++ [f] } else st
     | none => st
+  | .confirm n c x => match st.runs[n]? with
+    | some g => if rules.hears g.phase && (g.found.any fun f => f.record.job.claim == c && f.record.ev == .refuted x) &&
+        (w.of g.commit).fails c x then st.at n { g with confirmed := (c, x) :: g.confirmed } else st
+    | none => st
   | .complete n X => match st.runs[n]? with
     | some g => if g.phase == .running then
         let g := { g with errors := X }
-        let green := (g.outcome w.toSources n).1 == .green
-        { st.at n { g with phase := if green then .passed else .failed } with
-          main := if green && (w.git.val g.commit).main && (againstMain w.toSources st n g).isSome then some n else st.main }
+        st.at n { g with phase := if (g.outcome w.toSources n).1 == .green then .passed else .failed }
       else st
     | none => st
   | .stop n => match st.runs[n]? with
     | some g => if g.phase == .running then st.at n { g with phase := .stopped } else st
     | none => st
-  | .publish n => match st.runs[n]? with
-    | some g => if publishable rules w st n g then st.at n { g with phase := .published } else st
+  | .merge n => match st.runs[n]? with
+    | some g => if mergeable rules w st n g then { st with merged := n :: st.merged } else st
+    | none => st
+  | .release n => match st.runs[n]? with
+    | some g => if releasable rules w st n g then { st with tagged := n :: st.tagged } else st
     | none => st
   | .acknowledge n => match st.runs[n]? with
-    | some g => if g.phase == .passed && g.tier == .d then
-        let r := report rules w.toSources st n g (basesNow rules w.toSources st g.commit)
+    | some g => if g.phase == .passed then
+        let r := report rules w.toSources st n g
         let read := ⟨g.commit, r.looser, r.listed.map (·.entry)⟩
         if st.reads.contains read then st else { st with reads := read :: st.reads }
       else st
