@@ -77,7 +77,62 @@ owes planted "a case over an empty list is none"
 empty 'theorem small (n : Nat) (h : n < 2) : Small n := by unfold Small; omega
 theorem small.case : case% small covering True := ⟨⟨0, by decide, trivial⟩, ⟨3, by unfold Small; decide⟩⟩'
 owes planted "  and so is one that does not say what it covers"
+# What the audit cannot decide is owed. Each of these was accepted once.
+empty 'theorem small (n : Nat) (h : n < 2) : Small n := by unfold Small; omega
+theorem small.case : case% small covering n = n := ⟨⟨0, by decide, rfl⟩, ⟨3, by unfold Small; decide⟩⟩'
+owes planted "  and so is one that covers what holds by reflexivity"
+empty 'theorem small (n : Nat) (h : n < 2) : Small n := by unfold Small; omega
+theorem small.case : case% small covering n < n + 1 ∨ n = 5 := ⟨⟨0, by decide, .inl (by decide)⟩, ⟨3, by unfold Small; decide⟩⟩'
+owes planted "  and one that covers what holds of every value"
+empty 'structure All (l : List Nat) : Prop where
+  each : ∀ x ∈ l, x < x
+theorem small (l : List Nat) (h : All l) : l.length = 0 := by
+  cases l with
+  | nil => rfl
+  | cons a l => exact absurd (h.each a (List.mem_cons_self ..)) (Nat.lt_irrefl a)
+theorem small.case : case% small covering l = [] := ⟨⟨[], ⟨fun _ h => (nomatch h)⟩, rfl⟩, ⟨[1], by decide⟩⟩'
+owes planted "  and one over an empty list, with the \"for all\" inside a structure"
+empty 'inductive All (l : List Nat) : Prop where
+  | each : (∀ x ∈ l, x < x) → All l
+  | none : l = [] → All l
+theorem small (l : List Nat) (h : All l) : l.length = 0 := by
+  cases h with
+  | none h => rw [h]; rfl
+  | each h => cases l with
+    | nil => rfl
+    | cons a l => exact absurd (h a (List.mem_cons_self ..)) (Nat.lt_irrefl a)
+theorem small.case : case% small covering l = [] := ⟨⟨[], .none rfl, rfl⟩, ⟨[1], by decide⟩⟩'
+owes planted "  and one with a \"for all\" inside a proposition of several constructors"
+empty 'theorem small (l : List Nat) (h : l ⊆ []) : l.length = 0 := by
+  cases l with
+  | nil => rfl
+  | cons a l => exact absurd (h (List.mem_cons_self ..)) (by simp)
+theorem small.case : case% small covering l = [] := ⟨⟨[], fun _ h => h, rfl⟩, ⟨[1], by decide⟩⟩'
+owes planted "  and one with a \"for all\" inside a definition of the library"
+sed -i '/^planted\t/d' "$spec/witness/P00.tsv"
+empty 'structure Hidden (n : Nat) : Prop where
+  says : n < n → 0 = 1
+theorem small : Hidden 3 := ⟨fun h => absurd h (Nat.lt_irrefl 3)⟩'
+owes planted "a hypothesis inside a structure is owed a case"
+empty 'theorem small : let n := 3; n < n → 0 = 1 := fun h => absurd h (Nat.lt_irrefl 3)'
+owes planted "  and so is one behind a \"let\""
+empty 'def Split : Option Nat → Prop
+  | none => True
+  | some n => n < n → 0 = 1
+theorem small (o : Option Nat) : Split o := by cases o with | none => trivial | some n => exact fun h => absurd h (Nat.lt_irrefl n)'
+owes planted "  and one that stands in one case of a definition by cases"
+empty 'theorem small (n : Nat) (h : { k : Nat // k < n ∧ n = 0 }) : n = n + 1 := by have := h.2; omega'
+owes planted "  and a variable of a type without values is a hypothesis"
+state 'n < 3' 'def Goal (_ : Nat) : Prop := True
+def idle : Nat := 0
+theorem small : Small 2 := by unfold Small; omega
+theorem not_both (n : Nat) (h : { k : Nat // k < n ∧ n = 0 }) : ¬ Goal idle := by have := h.2; omega
+theorem idle_is_fine : Goal idle := trivial'
+pages --pin planted planted.goal > /dev/null
+pages > /dev/null || true
+owes planted.goal "a rejection for all values of a type without values is none"
 # Without --write, Lean's own check sees that the recorded statements are old.
+empty 'theorem small (n : Nat) (h : n < 2) : Small n := by unfold Small; omega'
 sed -i 's/h : n < 2/h : n < 1/' "$module"
 if ../in-image.sh "$spec" ./check.sh > "$work/log" 2>&1; then echo "WRONG lean/check.sh accepts old statements" >&2; exit 1; fi
 grep -q 'statements/ is not what the sources state' "$work/log" || { cat "$work/log" >&2; exit 1; }
