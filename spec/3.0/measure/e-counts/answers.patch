@@ -1,0 +1,63 @@
+diff -ru a/rules/nv.rs b/rules/nv.rs
+--- a/rules/nv.rs
++++ b/rules/nv.rs
+@@ -9,7 +9,7 @@
+ use crate::graph::Graph;
+ use crate::step::{Look, Resolved, Step, Written, as_written, derived, is_collection, lang, one_of, refused};
+ use crate::types::path;
+-use rustc_hir::def::CtorKind;
++use rustc_hir::def::{CtorKind, DefKind};
+ use rustc_hir::def_id::DefId;
+ use rustc_middle::mir::visit::{PlaceContext, Visitor};
+ use rustc_middle::mir::{
+@@ -30,10 +30,38 @@
+     Some(match q.rule {
+         "decision" => owed(tcx, q.subject, &q.listed),
+         "form" => form(tcx, q.subject),
++        "answers" => answers(tcx),
+         _ => return None,
+     })
+ }
+ 
++/// Measurement only. What the rule does not ask below the answer of each function of the crate that no derive wrote.
++///   answer  file  exported|inside  owed outcomes  what the answer is (a number, a text, a collection or -)  what is somewhere in it
++fn answers(tcx: TyCtxt<'_>) -> Answer {
++    let (mut why, mut unseen) = (vec![], 0);
++    for d in tcx.hir_body_owners().filter(|d| matches!(tcx.def_kind(*d), DefKind::Fn | DefKind::AssocFn)) {
++        let d = d.to_def_id();
++        if derived(tcx, d) {
++            continue;
++        }
++        let step = Step::within(tcx, d, "positions");
++        let below = step.signature(d).and_then(|t| Search::new(step).below(*t.last().unwrap(), &mut vec![]));
++        let Ok(below) = below else {
++            unseen += 1;
++            continue;
++        };
++        let itself: Vec<_> = below.boundary.iter().filter(|(p, _)| p.is_empty()).map(|(_, w)| *w).collect();
++        let mut inside: Vec<_> = below.boundary.iter().map(|(_, w)| *w).collect();
++        inside.sort();
++        inside.dedup();
++        let at = tcx.sess.source_map().span_to_diagnostic_string(tcx.def_span(d));
++        let seen = if tcx.effective_visibilities(()).is_exported(d.expect_local()) { "exported" } else { "inside" };
++        let owed: usize = below.owed.iter().map(|(_, v)| v.len()).sum();
++        why.push(format!("answer\t{}\t{seen}\t{owed}\t{}\t{}", at.split(':').next().unwrap(), itself.join(","), inside.join(",")));
++    }
++    (format!("{} answers, {unseen} that the rule cannot see into", why.len()), why)
++}
++
+ /// A type with more positions inside than this is not answered for.
+ const MANY: usize = 1000;
+ 
+@@ -204,7 +232,10 @@
+                 }
+                 open.pop();
+             }
+-            TyKind::Int(_) | TyKind::Uint(_) | TyKind::Float(_) | TyKind::Char | TyKind::Str | TyKind::Never => {}
++            // Measurement only: the rule itself says nothing of these.
++            TyKind::Int(_) | TyKind::Uint(_) | TyKind::Float(_) => found.boundary.push((String::new(), "a number")),
++            TyKind::Char | TyKind::Str => found.boundary.push((String::new(), "a text")),
++            TyKind::Never => {}
+             TyKind::RawPtr(..) | TyKind::Pat(..) | TyKind::FnDef(..) => {}
+             _ => return Err(format!("cannot see into {ty}")),
+         }

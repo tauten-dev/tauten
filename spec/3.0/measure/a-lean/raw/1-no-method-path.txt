@@ -1,0 +1,26 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-1-no-method-path v0.0.0 (/work/spec/measure/a-lean/target/crate-1-no-method-path)
+warning: method `of` is never used
+   --> src/verdict.rs:158:19
+    |
+157 | impl Green {
+    | ---------- method in this implementation
+158 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `verdict-1-no-method-path` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.48s
+
+real	0m0.790s
+[Info ] Imported: /work/spec/measure/a-lean/target/1-no-method-path/verdict_1_no_method_path.llbc
+Fatal error: exception Aeneas.Errors.CFailure(_)
+[Error] Internal error, please file an issue
+Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 42:0-42:24
+aeneas: status 2
+
+real	0m0.473s

@@ -1,0 +1,26 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-2-loops v0.0.0 (/work/spec/measure/a-lean/target/crate-2-loops)
+warning: method `of` is never used
+   --> src/verdict.rs:158:19
+    |
+157 | impl Green {
+    | ---------- method in this implementation
+158 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `verdict-2-loops` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s
+
+real	0m0.498s
+[Info ] Imported: /work/spec/measure/a-lean/target/2-loops/verdict_2_loops.llbc
+[Info ] Generated: /work/spec/measure/a-lean/target/2-loops/Verdict2Loops.lean
+[Warn ] The crate contains extracted external, unknown definitions: we advise using the option -split-files to allow manually providing these definitions in separate files.
+[Info ] Total execution time: 11.861732 seconds
+
+real	0m12.050s
+1470 /work/spec/measure/a-lean/target/2-loops/Verdict2Loops.lean

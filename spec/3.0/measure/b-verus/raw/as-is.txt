@@ -1,0 +1,33 @@
+== lib
+error: `alloc::collections::btree::set::impl&%14::is_superset` is not supported (note: you may be able to add a Verus specification to this function with `assume_specification`) (note: the vstd library provides some specification for the Rust std library, but it is currently limited)
+  --> target/as-is/lib.rs:75:51
+   |
+error: `alloc::collections::btree::set::impl&%14::is_subset` is not supported (note: you may be able to add a Verus specification to this function with `assume_specification`) (note: the vstd library provides some specification for the Rust std library, but it is currently limited)
+   --> target/as-is/lib.rs:155:13
+    |
+error: Verus does not currently support using a datatype constructor as a function value
+   --> target/as-is/lib.rs:177:59
+    |
+error: `alloc::collections::btree::set::impl&%14::is_subset` is not supported (note: you may be able to add a Verus specification to this function with `assume_specification`) (note: the vstd library provides some specification for the Rust std library, but it is currently limited)
+   --> target/as-is/lib.rs:196:162
+    |
+error: aborting due to 4 previous errors
+
+== given
+error: Verus does not currently support using a datatype constructor as a function value
+   --> target/as-is/given.rs:178:59
+    |
+error: aborting due to 1 previous error
+
+== closure
+error: `core::iter::adapters::cloned::Cloned` is not supported (note: you may be able to add a Verus specification to this type with the `external_type_specification` attribute) (note: the vstd library provides some specification for the Rust std library, but it is currently limited)
+   --> target/as-is/closure.rs:178:32
+    |
+error: cannot use the default implementation of trait method `cloned` here: Verus has no specification connecting this call to the trait's default method body
+   --> target/as-is/closure.rs:178:32
+    |
+error: `alloc::vec::impl&%21::extend` is not supported (note: you may be able to add a Verus specification to this function with `assume_specification`) (note: the vstd library provides some specification for the Rust std library, but it is currently limited)
+   --> target/as-is/closure.rs:179:5
+    |
+error: aborting due to 3 previous errors
+

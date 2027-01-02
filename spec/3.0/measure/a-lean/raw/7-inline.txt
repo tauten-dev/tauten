@@ -1,0 +1,40 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-7-inline v0.0.0 (/work/spec/measure/a-lean/target/crate-7-inline)
+warning: method `of` is never used
+   --> src/verdict.rs:158:19
+    |
+157 | impl Green {
+    | ---------- method in this implementation
+158 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `refuted` is never used
+   --> src/verdict.rs:205:4
+    |
+205 | fn refuted(records: &[ValidRecord], claim: &ClaimId) -> bool {
+    |    ^^^^^^^
+
+warning: `verdict-7-inline` (lib) generated 2 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s
+
+real	0m0.492s
+[Info ] Imported: /work/spec/measure/a-lean/target/7-inline/verdict_7_inline.llbc
+[Error] Could not match the contexts
+Source: 'src/verdict.rs', lines 183:8-183:149
+[Warn ] Could not translate the body of function 'verdict_7_inline::verdict::verdict because of previous error
+Name pattern: 'verdict_7_inline::verdict::verdict'
+Definition span: 'src/verdict.rs', lines 170:0-188:1
+Source: 'src/verdict.rs', lines 183:8-183:149
+Compiler source: interp/Interp.ml, line 686
+
+[Info ] Generated the partial file (because of 1 errors, including 1 unique errors): /work/spec/measure/a-lean/target/7-inline/Verdict7Inline.lean
+[Warn ] The crate contains extracted external, unknown definitions: we advise using the option -split-files to allow manually providing these definitions in separate files.
+[Info ] Total execution time: 7.568503 seconds
+
+real	0m7.741s
+aeneas: status 1

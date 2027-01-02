@@ -1,0 +1,39 @@
+answers: 542 answers, 0 that the rule cannot see into
+
+all: 542 functions
+  a number               is the answer   22   stands somewhere in it  152
+  a text                 is the answer    0   stands somewhere in it    0
+  a collection           is the answer   61   stands somewhere in it  165
+  a type inside itself   is the answer    0   stands somewhere in it    4
+  none of these           297
+  one of these, and no position where the rule asks for an outcome  103
+
+without the implementations written instead of derived (`convenience`): 388 functions
+  a number               is the answer   22   stands somewhere in it  130
+  a text                 is the answer    0   stands somewhere in it    0
+  a collection           is the answer   59   stands somewhere in it  141
+  a type inside itself   is the answer    0   stands somewhere in it    4
+  none of these           178
+  one of these, and no position where the rule asks for an outcome   92
+
+of those, callable from outside the crate: 188 functions
+  a number               is the answer   10   stands somewhere in it   55
+  a text                 is the answer    0   stands somewhere in it    0
+  a collection           is the answer   32   stands somewhere in it   70
+  a type inside itself   is the answer    0   stands somewhere in it    1
+  none of these            86
+  one of these, and no position where the rule asks for an outcome   50
+
+where values come in: bare at 450 of 591 positions: entry-point
+    53  has a bare `[u8; 32]`
+    53  has a bare `u16`
+    42  has a bare `[<a type of the crate>]`
+    36  has a bare `std::<a type of the crate><<a type of the crate>>`
+    34  has a bare `usize`
+    33  has a bare `u32`
+    28  has a bare `[u8]`
+    21  has a bare `u64`
+    12  has a bare `std::<a type of the crate><u32>`
+    11  has a bare `[std::<a type of the crate><u8>]`
+     8  has a bare `std::<a type of the crate><u8>`
+     7  has a bare `[u32]`

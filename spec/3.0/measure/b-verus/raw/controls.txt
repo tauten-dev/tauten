@@ -1,0 +1,27 @@
+seven false statements, five of them false itself: seven assertions have to fail
+    7 error: assertion failed
+    1 verification results:: 140 verified, 7 errors
+a conflict is not seen
+    1 error: invariant not satisfied at end of loop body
+    1 verification results:: 139 verified, 1 errors
+a job without a record is not seen
+    1 error: invariant not satisfied at end of loop body
+    1 verification results:: 139 verified, 1 errors
+a refutation is not seen
+    1 error: invariant not satisfied at end of loop body
+    1 verification results:: 139 verified, 1 errors
+nothing asked for is green
+    1 error: invariant not satisfied before loop
+    1 verification results:: 139 verified, 1 errors
+a record of another run counts
+    1 error: invariant not satisfied at end of loop body
+    1 verification results:: 139 verified, 1 errors
+fewer draws are enough
+    1 error: postcondition not satisfied
+    1 verification results:: 139 verified, 1 errors
+an assumption is hidden
+    1 error: postcondition not satisfied
+    1 verification results:: 139 verified, 1 errors
+the green names no tree of the plan
+    1 error: postcondition not satisfied
+    1 verification results:: 139 verified, 1 errors

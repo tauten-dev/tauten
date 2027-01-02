@@ -1,0 +1,51 @@
+run 1, load 12.64 14.16 14.06
+  charon, with the build: 0.472 s
+  aeneas: 9.694 s
+  Types.lean: as committed
+  Funs.lean: as committed
+  proof:
+    Translated/TypesExternal: 1.6 s
+    Translated/Types: 1.8 s
+    Translated/FunsExternal: 1.6 s
+    Translated/Funs: 2.1 s
+    Abstract: 2.5 s
+    Loops: 2.4 s
+    Verdict: 2.3 s
+    'translated.verdict_is_the_judge' depends on axioms: [propext, Classical.choice, Quot.sound]
+    Equal: 2.5 s
+    'translated.there_are_names' depends on axioms: [propext, Classical.choice, Quot.sound]
+    Names: 2.0 s
+run 2, load 14.14 14.44 14.16
+  charon, with the build: 0.479 s
+  aeneas: 10.278 s
+  Types.lean: as committed
+  Funs.lean: as committed
+  proof:
+    Translated/TypesExternal: 1.7 s
+    Translated/Types: 1.8 s
+    Translated/FunsExternal: 1.7 s
+    Translated/Funs: 2.3 s
+    Abstract: 2.2 s
+    Loops: 2.4 s
+    Verdict: 2.4 s
+    'translated.verdict_is_the_judge' depends on axioms: [propext, Classical.choice, Quot.sound]
+    Equal: 2.3 s
+    'translated.there_are_names' depends on axioms: [propext, Classical.choice, Quot.sound]
+    Names: 1.9 s
+run 3, load 15.93 14.95 14.35
+  charon, with the build: 0.453 s
+  aeneas: 10.309 s
+  Types.lean: as committed
+  Funs.lean: as committed
+  proof:
+    Translated/TypesExternal: 1.5 s
+    Translated/Types: 1.8 s
+    Translated/FunsExternal: 1.6 s
+    Translated/Funs: 1.8 s
+    Abstract: 2.5 s
+    Loops: 2.4 s
+    Verdict: 2.3 s
+    'translated.verdict_is_the_judge' depends on axioms: [propext, Classical.choice, Quot.sound]
+    Equal: 2.4 s
+    'translated.there_are_names' depends on axioms: [propext, Classical.choice, Quot.sound]
+    Names: 1.9 s

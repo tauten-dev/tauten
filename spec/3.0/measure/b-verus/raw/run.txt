@@ -1,0 +1,27 @@
+run 1, load 8.89 8.91 11.26
+  verification results:: 140 verified, 0 errors
+  total-time:            3268 ms    (estimated total cpu time 3471 ms)
+  total verify-time:           2253 ms   (3 threads)
+  total air-time:               423 ms   (3 threads)
+  total smt-time:              1207 ms   (3 threads)
+  total smt-init:                20 ms,    22959 rlimit (3 threads)
+  total smt-run:               1187 ms,  3979298 rlimit (3 threads)
+  4.051 s with the start of the container
+run 2, load 8.81 8.89 11.24
+  verification results:: 140 verified, 0 errors
+  total-time:            3372 ms    (estimated total cpu time 3480 ms)
+  total verify-time:           1967 ms   (3 threads)
+  total air-time:               411 ms   (3 threads)
+  total smt-time:              1075 ms   (3 threads)
+  total smt-init:                19 ms,    22959 rlimit (3 threads)
+  total smt-run:               1056 ms,  3979298 rlimit (3 threads)
+  4.064 s with the start of the container
+run 3, load 9.55 9.04 11.28
+  verification results:: 140 verified, 0 errors
+  total-time:            4256 ms    (estimated total cpu time 4390 ms)
+  total verify-time:           2877 ms   (3 threads)
+  total air-time:               570 ms   (3 threads)
+  total smt-time:              1662 ms   (3 threads)
+  total smt-init:                21 ms,    22959 rlimit (3 threads)
+  total smt-run:               1641 ms,  3979298 rlimit (3 threads)
+  4.964 s with the start of the container
