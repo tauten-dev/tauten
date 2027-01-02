@@ -126,6 +126,7 @@ premises and on what the check cannot say.
 
 ### What it must contain
 
+- At its beginning: what the check is evidence for, and what it is not.
 - The exact commands run, with versions.
 - The referee's numbers and flags as printed, with the raw report beside it.
 - For every counterexample: a replay status from the fixed list `reproduced`, `not reproduced:
@@ -137,6 +138,8 @@ premises and on what the check cannot say.
   the design, a signed assumption about the environment, or a search bound
   ([the test](step-4-candidate.md#2-the-model-is-of-the-design)). One that no citation justifies is an
   `unlisted premise`, and the pass is reported as resting on it.
+- For a model: each assumption with its [fate](../../objective-check/SKILL.md#the-work-in-order) (granted, a control
+  that runs, or a limit) and what failed when it alone was dropped.
 - For a model: the witness runs, that each boundary case and each move of an actor is reachable in the scope used;
   and for each set of laws the run that searched for a second mechanism or input with the same result.
 - For every assert, and for every family of a test: the outcome of each

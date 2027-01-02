@@ -57,7 +57,7 @@ Statement:  One sentence about this project's entities and verbs.
 Protects:   T2, T5 (brief).
 Parameter:  D2, D3.
 Cheapest cheat: does nothing, always refuses: rejected by "and an ordinary file is written" (or: by O2, tested
-            with this one); always accepts: by "..."; returns its input: cannot be expressed; published
+            with this one); always accepts: by "..."; always fails: by "..."; returns its input: cannot be expressed; published
             examples only: by "whatever the path".
 Accepts / refuses: accepts <one concrete outcome>; must refuse <a near miss>. Judged by the owner: <date>.
 Status:     proposed

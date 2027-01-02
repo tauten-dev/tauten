@@ -40,12 +40,23 @@ deferred row: no check.
    again when one changes: this is
    [gate 2b](../project-flow/references/step-4-candidate.md#2b-the-objectives-asked-of-the-design) of the design.
    Before that, list every mechanism you had to guess as an unlisted premise.
+   When the objective is about a sequence (start, end, publish) or about who did something, give the model
+   separate events and separate actors, and ask what happens
+   [between the check and the act](../project-flow/references/step-4-candidate.md#between-the-check-and-the-act).
 4. **Measure a model** with the referee (below). Report its numbers and flags as printed. For each assert
    that passed, list all it rests on, from the referee's core and your own reading, and class each
    restriction: a definition of the design, a signed assumption about the environment, or a search bound.
    One that no citation justifies is an `unlisted premise`: report the pass as resting on it. Add the
    [witness runs](../project-flow/references/step-4-candidate.md#2-the-model-is-of-the-design): each boundary
    case, each actor's move. Search once per set of laws for a second mechanism or input with the same result.
+   **Give every assumption a fate**, one of three: *granted* by the design (cite where); turned into a *control*
+   that runs (a probe, a test, a check in the product); or stated as a *limit*. A signed
+   assumption with a probe has its control; one that reads `unprobed` is a limit. Drop each alone, run again, and
+   record what fails. That the objectives fail without an assumption shows that it is needed, not that it is
+   true: it is no reason to keep it without a fate. If nothing fails without it, take it out.
+   For example, a model of a mail queue assumes that no message arrives twice. Without it, "each order is charged
+   once" fails. So the queue's own documents grant it and a probe shows it, or the product refuses a repeated
+   message, or the report says "charged once, if no message arrives twice".
 5. **Cheat.** For each assert, or family of a test, put each
    [cheat on the list](../project-flow/references/flow.md#the-cheapest-cheat) in place of the mechanism,
    and run. Keep the witness, and an input on which the real mechanism passes and the cheat fails. Test
@@ -57,7 +68,8 @@ deferred row: no check.
 7. **Route the rest.** List what the check cannot say. Send each item to a probe, the skeleton or the
    replay, or mark it `unchecked`.
 8. **Report.** Fill [check-report-template.md](references/check-report-template.md), at most 60
-   lines without its last tables, with the raw outputs beside it.
+   lines without its last tables, with the raw outputs beside it. It begins with what the check is evidence for,
+   and what it is not.
 9. **Review.** A second session reads the check against the charter and the code, and fills
    "Compared with the held-back failures". A check that finds none of the known open failures has
    told us about the check. The reviewer also chooses at least one cheat of their own, and has the failure

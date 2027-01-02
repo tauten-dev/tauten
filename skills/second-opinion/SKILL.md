@@ -26,7 +26,7 @@ A design or a charter that has not been attacked by a seat that did not write it
 ## How
 
 1. Make a detached work tree of the head under review: `git worktree add --detach ../opinion-NAME HEAD`. Remove it afterwards.
-2. Write the prompt to a file. Say what the project needs, the hard requirements (the project's own rules for accepting a proposal), which files to read, and six to nine sharp questions of your own: where do you doubt your design? Ask for file and line, for a sequence of steps wherever a fault is claimed, for what was verified against what is assumed, and for an end in "must fix, should fix, leave out". Ask for at most three ideas: "what would you do that is not here?" For a design, always ask these three: which assumption about a platform is missing from the list; what is the cheapest thing that satisfies each law; where do two parts give one item different meanings? Ask it to choose the challenges: at least one cheat, one planted fault and one case of its own, each written so that somebody else can run it. Ask whether the `Checked` line agrees with the evidence rows. Where the runner gives a sandbox, name the command that runs the checks and say what may be run, so that the reviewer tries a claim and does not only read it. Describe a corpus of test programs in neutral, accurate words from the start ("programs that the checker must refuse"): the provider's automatic filter reads words, not purpose.
+2. Write [the packet](#the-packet), then the prompt to a file, which points to it. Say what the project needs, the hard requirements (the project's own rules for accepting a proposal), which files to read, and six to nine sharp questions of your own: where do you doubt your design? Ask for file and line, for a sequence of steps wherever a fault is claimed, for what was verified against what is assumed, and for an end in "must fix, should fix, leave out". Ask for at most three ideas: "what would you do that is not here?" For a design, always ask these three: which assumption about a platform is missing from the list; what is the cheapest thing that satisfies each law; where do two parts give one item different meanings? Ask it to choose the challenges: at least one cheat, one planted fault and one case of its own, each written so that somebody else can run it. Ask whether the `Checked` line agrees with the evidence rows. Where the runner gives a sandbox, name the command that runs the checks and say what may be run, so that the reviewer tries a claim and does not only read it. Describe a corpus of test programs in neutral, accurate words from the start ("programs that the checker must refuse"): the provider's automatic filter reads words, not purpose.
 3. Run `ask.sh`, which is beside this file, in the background; a deep answer takes several minutes:
 
    ```sh
@@ -44,13 +44,33 @@ A design or a charter that has not been attacked by a seat that did not write it
 4. Test each point before you believe it. A claim about the program is run against the program; a claim about a law is a planted mistake or a counterexample from a model or a proof attempt. Every counterexample that stands becomes a [permanent control](../project-flow/references/repair.md#inside-a-package).
 5. Answer each point in one line: **taken** (what changed), **refused** (why, with evidence) or **open** (what would settle it). An idea is taken, refused or parked.
 6. Repair by class (below).
-7. Round 2, if a point that must be fixed is still disputed: only those points, each with your evidence, and the classes and grounds you sorted the others under.
+7. Round 2 goes to the same reviewer, when a point that must be fixed was repaired or is still disputed. It gets the packet at the new commit, the repairs, each disputed point with your evidence, and the classes and grounds you sorted the others under. Ask it to break the repairs: it knows what it meant, and a repair can answer the example and miss the point.
+
+## The packet
+
+What a reviewer needs in order to run the design and not only read it. It is an artifact of the design: a file beside it, kept up to date with it, and not a message written on the day. It is another thing than the [writer's packet](../objective-check/references/writers-packet-template.md) of an objective check, which holds the known failures back.
+
+| Part | Says |
+|---|---|
+| Commit | the exact commit under review |
+| Commands | each command to run from a clean checkout, and what it checks |
+| Statuses | what each result word and exit status means, "not run" and "could not tell" included |
+| Press here | the statements that the authors most want attacked |
+| Plant a fault | how to break one thing, which command then goes red, and how to restore it, with one example that was run |
+| Already known | the open items and stated limits that are not worth the reviewer's time, as a plain list without the authors' reasons |
+
+- Its commands are run once from a clean checkout before it is sent. One that does not run is a fault of the design.
+- What the [rules](#rules) keep out of a prompt stays out of the packet too.
+- "Press here" is where to begin, not a fence: the reviewer still chooses challenges of its own.
+- Name test inputs in neutral words, as in step 2.
+
+For example, for a tool that sorts photographs: "Press here: no photograph is ever lost when two have the same name. Plant a fault: remove the line that adds a number to the second name; `check-names` must go red."
 
 ## When the other maker's model cannot be reached
 
 Use a fresh agent: a new session with no memory of this one. "Cannot be reached" means no access or no quota left, not that it is slow.
 
-1. Give it the detached work tree and the prompt of step 2. Do not give it your conversation, your reasons, earlier reviews or what you expect it to find; a reader who knows why a sentence was written no longer sees what it says. Take the decision log out of its work tree, or tell it not to read it.
+1. Give it the detached work tree, and the prompt and packet of step 2. Do not give it your conversation, your reasons, earlier reviews or what you expect it to find; a reader who knows why a sentence was written no longer sees what it says. Take the decision log out of its work tree, or tell it not to read it.
 2. It may run things: compile the snippets, write attack programs, run the model. It changes nothing in the document.
 3. The same limits hold: two rounds, points with evidence, each answered in one line.
 4. The document says which it was: `attacked by: a model of another maker` or `attacked by: a fresh agent of the same maker`. The second is weaker, because it shares your blind spots. When the other model is back and the owner has not yet accepted, ask it too.
@@ -82,7 +102,7 @@ A repair that patches the listed items only is not done. What more is owed depen
 ## When it ends
 
 - After two rounds. The script holds this and starts no third.
-- Earlier, when nothing is left that must be fixed.
+- After one, when it left nothing that must be fixed.
 - A point without steps, a counterexample, a file and line or a theorem does not count. Taste is not a point.
 - What is disputed after round 2 is settled by a run, a model or a proof. Failing that, it goes into the RFC's open questions, or the charter's decisions, with a proposed answer and the evidence against it, and the owner rules.
 

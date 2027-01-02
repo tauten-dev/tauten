@@ -52,6 +52,10 @@ then drafts the header and section 1, asks a second session what is missing from
 actor, a verb, something the tool needs from a platform), and asks the owner one question, D1: is this
 the world? It does not draft objectives before the answer.
 
+When the tool judges something (a checker, a test runner, a comparison), **the thing being judged is listed among
+those who can interfere**. Write what it can change: the output, a count, the files it leaves, the time it takes.
+Step 4 then asks [who computes each input of the verdict](step-4-candidate.md#who-computes-each-input-of-a-judgement).
+
 Every assumption about a platform names its probe or reads `unprobed`. With no code, write the probes
 that are cheap now: they need the platform and not the product. The rest are due in step 4.
 

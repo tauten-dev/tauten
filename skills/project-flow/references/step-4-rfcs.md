@@ -87,7 +87,7 @@ written in the future tense.
 ## Exit condition (observable)
 
 1. The RFC's status is `accepted`, set in a commit that quotes the owner and links where it was
-   said.
+   said. In a public repository the commit [paraphrases, with the date](flow.md#the-owners-words-in-public-text).
 2. The charter's amendment log has the entry for the world delta, and section 1 matches.
 3. Each "Tests owed" row has an issue or is in the implementation plan.
 4. Nothing was built, scheduled in a milestone, or given an implementation issue before 1, other than

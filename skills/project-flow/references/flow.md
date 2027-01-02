@@ -129,11 +129,14 @@ statement rejects it. "It holds" never asks whether something else would satisfy
    | does nothing | rejected, or gets through | the failing run, or the implementation that survived |
    | always refuses | | |
    | always accepts | | |
+   | always fails: ends in an error, or never answers, on every input | | |
    | returns its input | | |
    | answers the published examples only | | |
    | at least one that the reviewer adds | | |
 
    A cheat that the statement's form cannot express is written so, with the reason.
+   "Always fails" is not "always refuses": a refusal is an answer. "Every total that is printed is right" is
+   satisfied by a program that crashes before it prints.
 2. **Show each rejection on the statement's own ground:** a counterexample with the cheat in place of the
    mechanism, a failing test, a run. At step 2 nothing can be run yet: quote the words of the statement
    that reject the cheat, and step 3 runs it.
@@ -143,6 +146,7 @@ statement rejects it. "It holds" never asks whether something else would satisfy
    Where the missing half has another shape ("never accepts a bad one" is satisfied by refusing
    everything), it is a second statement. The two cite each other by id, they are **tested together**, the
    cheat must be rejected by one of them, and neither is relied on without the other.
+   A statement that no cheat on the list fails is not a goal by itself. Say which statement beside it is.
 5. **A cheat that is rejected earns nothing more.** It shows that the statement excludes this cheat, not
    that the check is sensitive. Rule 7 below stands.
 6. **Replay the failure that motivated the statement** against it, as a case of its own. An objective can
@@ -305,6 +309,19 @@ it. Each is entered in **one table for the project**:
   ([step 5](step-5-build.md#who-writes-who-checks-what-the-owner-signs), for example). "Do not wait" does not
   cover these.
 - A row is not the owner's answer. It becomes one when they rule on it, in their words.
+
+### The owner's words in public text
+
+An owner's sentence can carry personal detail that the decision does not need.
+
+- **In a public repository a decision is paraphrased, with its date.** The owner's sentences are not copied in.
+  Wherever a page of this flow asks for the owner's words in an acceptance record, a log, a table or a commit,
+  a public repository gets the paraphrase, and the words stay in a private document. For example: "3 March: the
+  owner chose to keep the old file format for one more release."
+- **The brief is different**: it is the owner's own text. They read it as it will be published before they sign it.
+- **A quotation is found in its source first.** Where words are given as the owner's, in a private document or in
+  a table of decisions, whoever writes them finds the sentence where it was said. A quotation that nobody can find
+  is a fault: take it out, and ask again for the decision that rested on it.
 
 ### Review in batches
 
