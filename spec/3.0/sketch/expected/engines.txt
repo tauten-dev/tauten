@@ -39,6 +39,15 @@ a type whose name is a word of the language
   the program now:   refuted by r#type { r#fn: true }
   the program now:   refuted by r#type { r#fn: true }
   status 1
+types with the names of integers
+  the program now:   refuted by (u8(true), u64)
+  the program now:   refuted by (u8(true), u64)
+  the program now:   refuted by (u8(true), u64)
+  the program now:   refuted by (u8(true), u64)
+  the program now:   held
+  the program now:   refuted by (u8(true), u64)
+  the program now:   refuted by (u8(true), u64)
+  status 1
 a value of each kind of type, as the tool writes it and reads it back
   no input: (), read back
   an enum without variants beside it: true, read back
@@ -52,6 +61,9 @@ a value of each kind of type, as the tool writes it and reads it back
   a field without a size: Tagged { mark: Mark, n: -128i8 }, read back
   a name and a field that are words of the language: r#type { r#fn: true }, read back
   a product with a type called `String`: String(true), read back
+  a product with its own type called `u8`, which prints as `0`: u8(true), read back
+  a product with its own type called `bool`: bool::Yes, read back
+  a field whose type is one called `u8`: Byte { of: u8 }, read back
   a reference: ?, not read back
   a reference to a reference, in a field: Far(?), not read back
   nothing, as a field: Empty(?), not read back
