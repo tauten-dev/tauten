@@ -28,7 +28,7 @@ TyKind::CoroutineWitness	no	no	none: a body that runs later	-	-
 TyKind::Never	yes	yes	there is none	tried by e4-one-line-each	tried by e4-in-the-lists
 TyKind::Tuple	yes	yes	the values of its parts in order	tried by e4-in-the-lists	tried by e4-code-under-a-format
 TyKind::Alias	no	no	none until the compiler has replaced it by the type it stands for	-	-
-TyKind::Param	no	no	none: open until somebody fills it in	-	tried by i-open-parameter
+TyKind::Param	no	no	none: open until somebody fills it in	tried by s-closure-argument	tried by i-open-parameter
 TyKind::Bound	no	no	none: not in a compiled body	-	-
 TyKind::Placeholder	no	no	none: not in a compiled body	-	-
 TyKind::Infer	no	no	none: not in a compiled body	-	-
