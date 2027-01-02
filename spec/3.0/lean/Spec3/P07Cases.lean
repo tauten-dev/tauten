@@ -244,23 +244,36 @@ theorem reachable {w : World} (acts : List Act) : Reachable w (script {} w acts)
       | read c => exact reachable_play (reachable_play (h.step _) _) _
   exact go _ .start
 
-def nobody : Going := { commit := 0, tier := .d, again := [], bases := [] }
+def nobody : Going := { commit := 0, tier := .d, again := [] }
 def _root_.Spec3.Server.State.run (st : State) (n : Nat) : Going := st.runs[n]?.getD nobody
 
-/-- The law of commit 2 is refuted. Commit 3 keeps the code and asks for less. The owner has read that, and it may be published. -/
+/-- The law of commit 2 is refuted. Commit 3 keeps the code and asks for less. The owner has read that, and it may be merged. -/
 def refuted : World := world [first, commit 2 [1] [wrong], commit 3 [2, 1] [weak]]
 def read : State := script {} refuted ([.whole 1] ++ red 1 2 ++ [.ev (.start 3 .d), .rest 2, .ev (.complete 2 []), .ev (.acknowledge 2)])
-theorem may_read : MayPublish refuted read 2 (read.run 2) := may_publish (by decide +kernel)
+theorem may_read : MayAccept refuted read 2 (read.run 2) := may_accept (by decide +kernel)
 /-- The run of commit 2 was stopped before it had an answer. Commit 3 is the same, and its run has every answer. -/
 def silence : World := world [first, commit 2 [1] [mend], commit 3 [2, 1] [mend]]
 def again : State := script {} silence ([.whole 1, .ev (.start 2 .d), .ev (.stop 1), .ev (.start 3 .d), .rest 2, .ev (.complete 2 [])])
-theorem may_again : MayPublish silence again 2 (again.run 2) := may_publish (by decide +kernel)
-/-- Commit 3 takes the law out, the owner has read that, and it may be published. -/
+theorem may_again : MayAccept silence again 2 (again.run 2) := may_accept (by decide +kernel)
+/-- Commit 3 takes the law out, the owner has read that, and it may be merged. -/
 def without : World := world [first, commit 2 [1] [mend], commit 3 [2, 1] []]
 def lost : State := script {} without ([.whole 1, .whole 2, .ev (.start 3 .d), .rest 2, .ev (.complete 2 []), .ev (.acknowledge 2)])
-theorem may_lost : MayPublish without lost 2 (lost.run 2) := may_publish (by decide +kernel)
-/-- Commit 1 is released, and a second run of it has passed. -/
-def twice : State := script {} silence [.whole 1, .ev (.start 1 .d), .rest 1, .ev (.complete 1 [])]
+theorem may_lost : MayAccept without lost 2 (lost.run 2) := may_accept (by decide +kernel)
+/-- And it is merged and released. -/
+def gone : State := script {} without [.whole 1, .whole 2, .read 3]
+/-- The same runs, and nobody read anything. -/
+def silent : State := { gone with reads := [] }
+theorem keyed {works : List Work} (h : ∀ x ∈ works, x.rest = []) : (world works).toSources.Keyed := by
+  intro c e he
+  have : ∃ x : Work, x.rest = [] ∧ (world works).toSources.of c = x.reading := by
+    refine ⟨(works.find? (·.name == c)).getD { name := c }, ?_, rfl⟩
+    cases hc : works.find? (·.name == c) with
+    | none => rfl
+    | some x => exact h x (List.mem_of_find?_eq_some hc)
+  obtain ⟨x, hx, hr⟩ := this
+  rw [hr] at he
+  simp only [Work.reading, hx, List.mem_singleton] at he
+  subst he; simp [Ratchet.Entry.Fits]
 /-- A run of commit 2 goes on, and has found the counterexample. -/
 def going : State := script {} refuted (.whole 1 :: draws 1 2)
 def found : Found := ⟨⟨⟨1, sampling⟩, .refuted 7⟩, 0, 1⟩
@@ -297,6 +310,12 @@ theorem honest : Honest Breaking refuted read where
       exact fun h => by
         have h : breaks e.what.promise.meaning 1 (some q.code) y = true := h
         rw [ho] at h; cases h
+  refutes n g here f hf y p hy _ he := by
+    have all : ∀ g ∈ read.runs, ∀ f ∈ g.found, (match f.record.job.task.purpose, f.record.ev with
+        | .replay _, .refuted _ => true
+        | _, _ => false) = false := by decide +kernel
+    have := all g (List.mem_of_getElem? here) f hf
+    rw [hy, he] at this; cases this
   replays n g here f hf y p hy hp _ := by
     have all : ∀ g ∈ read.runs, ∀ f ∈ g.found, (match f.record.job.task.purpose, (refuted.of g.commit).tree.promise f.record.job.claim with
         | .replay y, some p => breaks p.meaning p.domain ((refuted.of g.commit).code f.record.job.claim) y
@@ -304,19 +323,12 @@ theorem honest : Honest Breaking refuted read where
     have := all g (List.mem_of_getElem? here) f hf
     rw [hy, hp] at this; exact fun h => by cases h.symm.trans this
 
-/-- Commit 3 has commit 1 behind it. -/
-def line (c : Nat) : Git := ⟨if c = 4 then 2 else 1, true, if c = 3 then [1] else []⟩
-theorem ordered : Git.Ordered line where
-  irrefl c h := by unfold line at h; simp only at h; split at h <;> simp_all
-  trans a b c h h' := by
-    unfold line at h h'; simp only at h h'
-    split at h' <;> simp_all
 end Case
 open Case
 
 theorem frozen.case : case% frozen covering g.phase = .failed ∧ events.length = 3 :=
-  ⟨⟨refuted, 1, read.run 1, [.admit 1 found, .stop 1, .publish 1], read, by decide +kernel, by decide +kernel, by decide +kernel⟩,
-    refuted, 1, nobody, [], {}, by rintro ⟨_, h, _⟩; cases h⟩
+  ⟨⟨refuted, 1, read.run 1, [.admit 1 found, .stop 1, .merge 1], read, by decide +kernel, by decide +kernel, by decide +kernel⟩,
+    refuted, 1, nobody, [], {}, by intro h; cases h⟩
 theorem nothing_is_heard_after_the_end.case : case% nothing_is_heard_after_the_end covering (g.run w.toSources n).valid f = true :=
   ⟨⟨refuted, read, 1, read.run 1, by decide +kernel, by decide +kernel, found, by decide +kernel⟩,
     refuted, script {} refuted [.ev (.start 2 .d)], 0, nobody, ⟨⟨⟨1, sampling⟩, .refuted 7⟩, 0, 0⟩, by decide +kernel⟩
@@ -339,7 +351,10 @@ theorem missed_is_kept.case : case% missed_is_kept covering g.phase = .running �
     refuted, {}, 1, nobody, missed (.refuted 7), by rintro ⟨_, _, h⟩; exact absurd h List.not_mem_nil⟩
 theorem ledger_only_grows.case : case% ledger_only_grows covering x.entry.run = 1 ∧ e = .stop 1 :=
   ⟨⟨refuted, going, (ledger {} refuted.toSources going).headD ⟨.a, .waived, ⟨0, ⟨0, budget, .of [], none, .unmet⟩⟩⟩, by decide +kernel, .stop 1, by decide +kernel⟩,
-    refuted, {}, ⟨.a, .waived, ⟨0, ⟨0, budget, .of [], none, .unmet⟩⟩⟩, .stop 1, by decide +kernel⟩
+    refuted, {}, ⟨.a, .waived, ⟨0, ⟨0, budget, .of [], none, .unmet⟩⟩⟩, .stop 1, by
+      rintro (h | ⟨_, h, _⟩)
+      · revert h; decide +kernel
+      · cases h⟩
 theorem release_keeps.case : case% release_keeps covering x.entry.run = 1 ∧ st.reads = [] :=
   ⟨⟨silence, again, 2, again.run 2, may_again, (ledger {} silence.toSources again).headD ⟨.a, .waived, ⟨0, ⟨0, budget, .of [], none, .unmet⟩⟩⟩,
       by decide +kernel, by decide +kernel⟩,
@@ -347,36 +362,49 @@ theorem release_keeps.case : case% release_keeps covering x.entry.run = 1 ∧ st
       rintro (⟨_, h, _⟩ | ⟨h, _⟩)
       · cases h
       · exact absurd h (by decide +kernel)⟩
-theorem release_from_passed.case : case% release_from_passed covering g.again = [] ∧ st.released = [1] :=
-  ⟨⟨silence, again, .publish 2, 2, again.run 2, { again.run 2 with phase := .published }, by decide +kernel, by decide +kernel,
-      by decide +kernel, rfl, by decide +kernel⟩,
-    silence, {}, .stop 0, 0, nobody, nobody, fun h => by cases h.1⟩
-theorem released_once.case : case% released_once covering st.released = [1] ∧ st.runs.length = 2 :=
-  ⟨⟨silence, twice, reachable _, 0, 0, twice.run 0, twice.run 0, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, rfl, by decide +kernel⟩,
-    silence, {}, 0, 1, nobody, nobody, by decide⟩
-theorem republishing_changes_nothing.case : case% republishing_changes_nothing covering g.phase = .passed ∧ g.tier = .d :=
-  ⟨⟨silence, twice, 1, twice.run 1, by decide +kernel, .inl (by decide +kernel), by decide +kernel⟩,
-    silence, again, 2, nobody, by decide +kernel⟩
-theorem bases_are_releases.case : case% bases_are_releases covering released.length = 2 :=
-  ⟨⟨line, [1, 3], 3, 1, by decide, by decide⟩, line, [], 3, 1, by decide⟩
-theorem bases_by_set.case : case% bases_by_set covering released ≠ released' ∧ b ∈ bases git released c :=
-  ⟨⟨line, [1, 4], [4, 1, 4], by simp [or_comm], 3, 1, by decide⟩, line, [1], [], 3, 1, by decide⟩
-theorem first_of_a_line_bases.case : case% first_of_a_line_bases covering tips git released = [3] ∧ released.length = 2 :=
-  ⟨⟨line, [1, 3], 4, .inl (by decide), 3, by decide, by decide⟩, line, [1, 4], 3, 4, by decide⟩
-theorem each_release_has_a_base.case : case% each_release_has_a_base covering r ∉ bases git released c :=
-  ⟨⟨line, ordered, [1, 3], 4, 1, by decide, .inr (.inr (.inr (.inl (by decide)))), by decide⟩, line, [], 4, 1, by
-    rintro ⟨_, h, _⟩; exact absurd h List.not_mem_nil⟩
+/-- The same run, and its commit was the baseline before it. -/
+def Case.twice : State := script {} without [.whole 1, .whole 2, .ev (.start 2 .d), .rest 2, .ev (.complete 2 [])]
+theorem release_from_passed.case : case% release_from_passed covering st.tagged = [1, 0] ∧ st.merged = [1, 0] :=
+  ⟨⟨without, twice, .release 2, 2, by decide +kernel, by decide +kernel, by decide +kernel⟩,
+    without, {}, .stop 0, 0, fun h => by cases h.1⟩
+theorem only_a_merge_moves.case : case% only_a_merge_moves covering st.baseline = some 1 ∧ st.reads ≠ [] :=
+  ⟨⟨without, lost, .merge 2, by decide +kernel, by decide +kernel⟩, without, {}, .stop 0, by rintro ⟨_, _, h, _⟩; cases h⟩
+theorem merged_passed.case : case% merged_passed covering st.merged = [2, 1, 0] :=
+  ⟨⟨without, gone, reachable _, by decide +kernel⟩, without, { merged := [0, 0] }, by decide⟩
+theorem man_stays.case : case% man_stays covering b = some 1 ∧ st.baseline = some 2 :=
+  ⟨⟨without, gone, reachable _, some 1, by decide +kernel, .release 2, by decide +kernel⟩,
+    without, script {} without [.whole 1, .ev (.start 2 .d)], some 1, .admit 1 ⟨⟨⟨1, sampling⟩, .held (covers [1, 2]) Base.sampler (.of [])⟩, 0, 1⟩,
+      fun h => by have := h.1; revert this; decide +kernel⟩
+/-- The law was in the baseline, and the next one has lost it. The owner has read that. In the state where nobody has, the loss is silent. -/
+theorem no_loss_is_silent.case : case% no_loss_is_silent covering st.merged = [2, 1, 0] ∧
+    (report {} w.toSources (lost) 2 (lost.run 2)).looser.length = 3 :=
+  ⟨⟨without, keyed (by simp [first, commit]), gone, reachable _, ⟨1, (Ratchet.toolPin, .fixed 1), by decide, trivial⟩, by decide +kernel⟩,
+    without, silent, fun h => by
+      have := Oracle.allHidden_none.2 h
+      revert this; decide +kernel⟩
+theorem no_number_hides_a_loss.case : case% no_number_hides_a_loss covering st.baseline = some 1 ∧ m = some 1 ∧ k = ⟨.promise, 1⟩ ∧ st.reads = [] :=
+  ⟨⟨without, keyed (by simp [first, commit]), script {} without [.whole 1, .whole 2, .ev (.start 3 .c), .rest 2, .ev (.complete 2 [])], reachable _, 2, lost.run 2,
+      [], [some 0, none], some 1, by decide +kernel, ⟨.promise, 1⟩, ⟨1, (Ratchet.toolPin, .fixed 1), by decide, trivial⟩, by decide +kernel⟩,
+    without, silent, 2, gone.run 2, [some 2], [some 0, none], some 1, ⟨.promise, 1⟩, by
+      unfold Oracle.Kept; decide +kernel⟩
+/-- A run found the input 7, and was stopped before that was run again. The owner has read it with commit 3. -/
+def Case.unproved : State := script {} refuted [.whole 1, .ev (.start 2 .d), .ev (.admit 1 found), .ev (.stop 1), .ev (.start 3 .d), .rest 2,
+  .ev (.complete 2 []), .ev (.acknowledge 2)]
+theorem not_run_again_is_read.case : case% not_run_again_is_read covering g'.phase = .stopped ∧ st.reads.length = 1 :=
+  ⟨⟨refuted, unproved, 2, unproved.run 2, may_accept (by decide +kernel), 1, unproved.run 1, by decide +kernel, missed (.refuted 7),
+      by decide +kernel, 7, rfl, by decide +kernel, by decide +kernel⟩,
+    refuted, {}, 0, nobody, 1, nobody, missed (.refuted 7), 7, by rintro ⟨_, h, _⟩; cases h⟩
 theorem no_silent_drop.case : case% no_silent_drop covering st.reads = [] ∧ g'.phase = .stopped :=
   ⟨⟨silence, again, reachable _, 2, again.run 2, by decide +kernel, may_again, 1, again.run 1, by decide +kernel, by decide +kernel,
-      missed (.unanswered sampling), by decide +kernel, rfl, by decide +kernel⟩,
+      missed (.unanswered sampling), by decide +kernel, rfl, by decide +kernel, by decide +kernel⟩,
     silence, {}, 0, nobody, 1, nobody, missed .unmet, by rintro ⟨_, h, _⟩; cases h⟩
 theorem no_silent_release.case : case% no_silent_release covering (w.of g.commit).tree.promise m.claim ≠ (w.of g'.commit).tree.promise m.claim :=
   ⟨⟨Breaking, refuted, read, reachable _, honest, 2, read.run 2, by decide +kernel, may_read, 1, read.run 1, by decide +kernel,
       missed (.refuted 7), by decide +kernel, 7, rfl, by decide +kernel, by decide +kernel⟩,
     Breaking, refuted, {}, 0, nobody, 1, nobody, missed (.refuted 7), 7, by rintro ⟨_, h, _⟩; cases h⟩
-theorem release_is_counted.case : case% release_is_counted covering bases w.git.val st.released g.commit = [2] :=
-  ⟨⟨without, lost, 2, lost.run 2, may_lost, (some 2, lost.manOf without.toSources 2), by decide +kernel, ⟨.promise, 1⟩, by decide +kernel, by decide +kernel⟩,
-    without, {}, 0, nobody, (none, []), ⟨.promise, 1⟩, by rintro ⟨_, h, _⟩; cases h⟩
+theorem release_is_counted.case : case% release_is_counted covering st.baseline = some 1 :=
+  ⟨⟨without, lost, 2, lost.run 2, may_lost, ⟨.promise, 1⟩, by decide +kernel, by decide +kernel⟩,
+    without, {}, 0, nobody, ⟨.promise, 1⟩, by rintro ⟨_, h, _⟩; cases h⟩
 /-- The owner reads that the law of commit 2 is gone. -/
 def Case.shown : State := script {} without ([.whole 1, .whole 2, .ev (.start 3 .d), .rest 2, .ev (.complete 2 [])])
 theorem what_is_read.case : case% what_is_read covering x.looser ≠ [] ∧ st.reads = [] :=
@@ -387,23 +415,18 @@ def Case.answered : State := script {} silence [.whole 1, .ev (.start 2 .d), .re
 theorem an_error_is_red.case : case% an_error_is_red covering (g.outcome w.toSources n).1 = .green ∧ X = [1] :=
   ⟨⟨silence, answered, 1, answered.run 1, [1], by decide +kernel, by decide +kernel, by decide, by decide +kernel, rfl⟩,
     silence, {}, 0, nobody, [1], by decide +kernel⟩
-theorem main_moves_on.case : case% main_moves_on covering m' ≠ m :=
-  ⟨⟨silence, script {} silence [.whole 1, .ev (.start 2 .d), .rest 1], .complete 1 [], 0, 1,
-      (script {} silence [.whole 1]).run 0, by decide +kernel, by decide +kernel, by decide +kernel, by decide⟩,
-    silence, {}, .stop 0, 0, 1, nobody, by rintro (h | ⟨_, h, _⟩) <;> cases h⟩
-theorem against_the_last.case : case% against_the_last covering k = 3 :=
-  ⟨⟨without.toSources, script {} without [.whole 1, .whole 2, .ev (.start 3 .c)], 2, 1, 3, { nobody with commit := 3, tier := .c }, lost.run 1, by decide +kernel, by decide +kernel, by decide +kernel, rfl⟩,
-    without.toSources, {}, 0, 0, 0, nobody, nobody, by decide +kernel⟩
 theorem candidates_tool_only_stops.case : case% candidates_tool_only_stops covering step {} w st e ≠ st ∧ step {} w' st e = st :=
-  ⟨⟨silence, { silence with says := ⟨fun _ => []⟩ }, rfl, again, .publish 2, by decide +kernel⟩,
+  ⟨⟨silence, { silence with says := ⟨fun _ => []⟩ }, rfl, again, .merge 2, by decide +kernel⟩,
     silence, { silence with tools := ⟨[]⟩ }, {}, .start 1 .d, by
-      rintro (h | ⟨_, h, _⟩)
+      rintro (h | ⟨⟨_, h | h⟩, _⟩)
       · revert h; decide +kernel
+      · cases h
       · cases h⟩
 
-/-- One commit is released by two runs. No events give this state. -/
-def Case.releasedTwice : State := { runs := [{ nobody with commit := 1, phase := .published }, { nobody with commit := 1, phase := .published }] }
-theorem released_twice_is_not_reachable : ¬ Reachable silence releasedTwice := fun h =>
-  absurd (released_once h (n := 0) (n' := 1) rfl rfl rfl rfl rfl) (by decide)
+/-- The baseline is of a run that was red. No events give this state. -/
+def Case.mergedRed : State := { runs := [{ nobody with commit := 1, phase := .failed }], merged := [0] }
+theorem merged_red_is_not_reachable : ¬ Reachable silence mergedRed := fun h => by
+  obtain ⟨g, hg, p⟩ := (merged_passed h).2 0 (by decide)
+  cases hg; cases p
 
 end Spec3.Server

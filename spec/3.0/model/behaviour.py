@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does the machine of Server.als do what the Lean machine of P07Server does?
 
-Reads what Behaviour.lean printed: worlds, trees of events, and after each event the releases, the phases, the ledger, the bases, the old
+Reads what Behaviour.lean printed: worlds, trees of events, and after each event the baselines, the releases, the phases, the ledger, the old
 inputs, and the report with its count. Gives Server.als each state with the next event, and compares what it makes of them. A sequence
 starts with the empty state. So where no step differs, no sequence of these events does.
 
@@ -29,21 +29,22 @@ def read(path):
 
 def safe(text): return re.sub(r"\W", "_", text)
 
-STATE = {"on": "Run->Commit", "tier": "Run->Tier", "phase": "Run->Phase", "again": "Run->Claim->Task", "against": "Run->Commit", "records": "Run->Record",
-         "erred": "Run", "reads": "State", "main": "Run", "ledgerC": "Run->Claim->Failure", "ledgerD": "Run->Claim->Failure",
+STATE = {"on": "Run->Commit", "tier": "Run->Tier", "phase": "Run->Phase", "again": "Run->Claim->Task", "records": "Run->Record", "confirmed": "Run->Claim->Point",
+         "erred": "Run", "reads": "State", "baseline": "Run", "merged": "Run", "tagged": "Run", "input_": "Claim->Point", "ledgerC": "Run->Claim->Failure", "ledgerD": "Run->Claim->Failure",
          "readOf": "Commit", "looserRead": "Basis->Kind->Claim", "listedRead": "Run->Claim->Failure",
          "from": "State", "op": "Op", "ofCommit": "Commit", "atTier": "Tier", "ofRun": "Run", "found": "Record", "errors": "Yes", "rightKey": "Yes", "rightRun": "Yes", "rules": "Rules"}
-DESIGN = dict(stores="StoresAll", binds="Unsettled", drops="PartedOrLess", bases="Tips", basesAgain="Yes", hears="Running", publishes="Passed", onlyOnce="Yes", onward="Yes")
+DESIGN = dict(stores="StoresAll", binds="Unsettled", drops="PartedOrLess", counts="Baseline", hears="Running", accepts_="Passed", byName="Yes", agree="Yes",
+              replayed_="Yes", onlyOnce="Yes", lastTier="Yes", wasBaseline="Yes")
 TASK = r"\d+\.\d+\.\d+\.\w+"
 
 # Where a step may differ: what Server.als makes of it against what the Lean machine made. What an acknowledgement adds is compared by
 # what was read, for the Lean side keeps one of two that are the same.
-PARTS = {"runs": "s.on != nextOn[s] or s.tier != nextTier[s]", "phase": "s.phase != nextPhase[s]", "main": "s.main != nextMain[s]",
-         "again": "s.again != nextAgain[s]", "bases": "s.against != nextAgainst[s]", "records": "s.records != nextRecords[s]", "errors": "s.erred != nextErred[s]",
+PARTS = {"runs": "s.on != nextOn[s] or s.tier != nextTier[s]", "phase": "s.phase != nextPhase[s]", "merged": "s.baseline != nextBaseline[s] or s.merged != nextMerged[s]",
+         "again": "s.again != nextAgain[s]", "confirmed": "s.confirmed != nextConfirmed[s]", "records": "s.records != nextRecords[s]", "errors": "s.erred != nextErred[s]",
          "reads": "(acknowledges[s] implies no r: s.reads | r.readOf = nowRead[s] and r.looserRead = nowLooser[s] and r.listedRead = nowListed[s]) "
                   "and not (not acknowledges[s] and s.reads = s.from.reads) or s.from.reads not in s.reads or some s.reads - s.from.reads and not acknowledges[s]",
-         "ledger": "s.ledgerC != rowsOf[s, TierC] or s.ledgerD != rowsOf[s, TierD]", "released": "s.lean_released != released[s]",
-         "looser": "some about[s] and s.lean_looser != unreadLooser[s, target[s], basesOf[s, about[s]]]",
+         "ledger": "s.ledgerC != rowsOf[s, TierC] or s.ledgerD != rowsOf[s, TierD]", "released": "s.tagged != nextTagged[s]",
+         "looser": "some about[s] and s.lean_looser != unreadLooser[s, target[s]]",
          "listed": "some about[s] and some q: Run, k: Claim, f: Failure | not (q->k->f in s.lean_listedC iff q->TierC->k->f in listed[s, about[s]]) "
                    "or not (q->k->f in s.lean_listedD iff q->TierD->k->f in listed[s, about[s]])",
          "count": "some about[s] and s.lean_count != #(distinct[s, about[s]])"}
@@ -93,13 +94,14 @@ class Batch:
         return k if not v else "F" + {"IsRefuted": "r_P" + v, "IsUnresolved": "u_P" + v, "IsUnanswered": "s_T" + safe(v)}[k]
     def commit(self, world, n):
         """The atom of a commit with all that is said of it, with the commits behind it. Two with one content are one atom."""
-        lines = world[n]; _, _, line, main, agreed, *behind = lines[0]
+        lines = world[n]; _, _, agreed, *behind = lines[0]
         behind = [self.commit(world, b) for b in behind[0].split(",")] if behind else []
-        key = (n, main, agreed, line, tuple(behind), tuple(map(tuple, lines[1:])))
+        key = (n, agreed, tuple(behind), tuple(map(tuple, lines[1:])))
         if key not in self.commits:
-            f = {k: [] for k in ("promise", "early", "asks", "code", "accepts", "fails", "fixed", "relaxed", "passesOld")}
+            f = {k: [] for k in ("unread", "promise", "early", "asks", "code", "accepts", "fails", "fixed", "relaxed", "passesOld")}
             for w in lines[1:]:
                 if w[0] == "promise": f["promise"].append(f"{self.claim(w[2])}->{self.promise(w[3])}")
+                elif w[0] == "unread": f["unread"].append(f"{w[2]}->{self.claim(w[3])}")
                 elif w[0] == "early": f["early"].append(f"{self.claim(w[2])}->{self.minimum(w[3])}")
                 elif w[0] == "asks":
                     if w[2] not in ("TierC", "TierD"): sys.exit("a job at a tier that the server does not run")
@@ -109,7 +111,7 @@ class Batch:
                 elif w[0] in ("fixed", "relaxed") and w[2] != "not": f[w[0]].append(f"{self.claim(w[3])}->{self.hash(w[4])}")
                 elif w[0] == "old": f["passesOld"].append(f"{self.claim(w[2])}->{self.promise(w[3])}->{self.point(w[4])}")
                 else: sys.exit(f"not copied: {w}")
-            self.commits[key] = self.atom("Commit", f"N{n}_{len(self.commits)}", line=[self.atom("Line", "Y" + line)], behind=behind, **f)
+            self.commits[key] = self.atom("Commit", f"N{n}_{len(self.commits)}", behind=behind, **f)
         return self.commits[key]
     def reading(self, words, by_n):
         """The atom that keeps what was read once: a state of its own, with nothing else in it."""
@@ -117,7 +119,7 @@ class Batch:
         if name not in self.given:
             rows = {"readOf": [by_n[words[1]]], "looserRead": [], "listedRead": []}
             for x in filter(None, words[2].split(";")):
-                b, k, c = x.split(","); rows["looserRead"].append(f"{by_n.get(b, b)}->{k}->{self.claim(c)}")
+                b, k, c = x.split(","); rows["looserRead"].append(f"{b if b == 'Empty' else self.run(b)}->{k}->{self.claim(c)}")
             for x in filter(None, words[3].split(";")):
                 r, c, f = x.split(",", 2); rows["listedRead"].append(f"{self.run(r)}->{self.claim(c)}->{self.failure(f)}")
             self.given[name] = rows
@@ -128,17 +130,17 @@ class Batch:
         if name in self.given: return name
         by_n = {n: self.commit(world, n) for n in world if n != "tools"}
         self.by_n[name] = by_n
-        rules = {**DESIGN, **{k.replace("once", "onlyOnce"): v for k, v in (x.split("=") for x in server)}}
+        rules = {**DESIGN, **dict(x.split("=") for x in server)}
         rows = {k: [] for k in STATE}
-        rows["rules"] = [self.atom("Rules", "Z" + safe("_".join(server)), **{k: [v] if v != "Phase" else ["Running", "Passed", "Failed", "Stopped", "Published"] for k, v in rules.items() if v})]
+        rows["rules"] = [self.atom("Rules", "Z" + safe("_".join(server)), **{k: [v] if v != "Phase" else ["Running", "Passed", "Failed", "Stopped"] for k, v in rules.items() if v})]
         for x in nodes[i][2]:
             w = x.split(" ")
             if w[0] == "on": rows["on"].append(f"{self.run(w[1])}->{by_n[w[2]]}")
             elif w[0] in ("tier", "phase"): rows[w[0]].append(f"{self.run(w[1])}->{w[2]}")
             elif w[0] == "again": rows["again"].append(f"{self.run(w[1])}->{self.claim(w[2])}->{self.task(w[3])}")
-            elif w[0] == "against": rows["against"].append(f"{self.run(w[1])}->{by_n[w[2]]}")
+            elif w[0] == "confirmed": rows["confirmed"].append(f"{self.run(w[1])}->{self.claim(w[2])}->{self.point(w[3])}")
             elif w[0] == "record": rows["records"].append(f"{self.run(w[1])}->{self.record(*w[2:])}")
-            elif w[0] in ("erred", "main"): rows[w[0]].append(self.run(w[1]))
+            elif w[0] in ("erred", "baseline", "merged", "tagged"): rows[w[0]].append(self.run(w[1]))
             elif w[0] == "ledger": rows["ledger" + w[2][-1]].append(f"{self.run(w[1])}->{self.claim(w[3])}->{self.failure(w[4])}")
             elif w[0] == "read": rows["reads"].append(self.reading(w, by_n))
         self.given[name] = rows
@@ -152,6 +154,7 @@ class Batch:
         else: rows["ofRun"] = [self.run(e[1])]
         if e[0] == "Admit":
             rows["found"] = [self.record(*e[2:5])]; rows["rightKey"] = ["Yes"] * (e[5] == "1"); rows["rightRun"] = ["Yes"] * (e[6] == "1")
+        if e[0] == "Confirm": rows["input_"] = [f"{self.claim(e[2])}->{self.point(e[3])}"]
         if e[0] == "Complete" and e[2] == "1": rows["errors"] = ["Yes"]
         self.asked[name] = facts
     def size(self): return len(self.atoms) + len(self.given) + 2 * sum(s == "Point" for s in self.atoms.values()) + sum(s == "Task" for s in self.atoms.values()) + 95
@@ -168,14 +171,13 @@ class Batch:
         kinds["Level"] = ["L0"]
         for s, facts in self.asked.items():
             for w in (x.split(" ") for x in facts):
-                if w[0] == "looser": rows.setdefault("lean_looser", []).append(f"{s}->{self.by_n[s].get(w[1], w[1])}->{w[2]}->{self.claim(w[3])}")
+                if w[0] == "looser": rows.setdefault("lean_looser", []).append(f"{s}->{w[1] if w[1] == 'Empty' else self.run(w[1])}->{w[2]}->{self.claim(w[3])}")
                 elif w[0] == "listed": rows.setdefault("lean_listed" + w[2][-1], []).append(f"{s}->{self.run(w[1])}->{self.claim(w[3])}->{self.failure(w[4])}")
-                elif w[0] == "released": rows.setdefault("lean_released", []).append(f"{s}->{self.by_n[s][w[1]]}")
                 elif w[0] == "count": rows.setdefault("lean_count", []).append(f"{s}->{int(w[1]) - sum(x.startswith('looser ') for x in facts)}")
-        seen = {"lean_looser": "Basis->Kind->Claim", "lean_listedC": "Run->Claim->Failure", "lean_listedD": "Run->Claim->Failure", "lean_released": "Commit", "lean_count": "Int"}
+        seen = {"lean_looser": "Basis->Kind->Claim", "lean_listedC": "Run->Claim->Failure", "lean_listedD": "Run->Claim->Failure", "lean_count": "Int"}
         rows = {**rows, "most": [f"Grant->{self.grant}"]}
         sets = {"Beyond": ["PBeyond"], "ToolPin": ["C1"], "Served": ["H" + x for x in self.tools if "H" + x in self.atoms],
-                "Main": [a for k, a in self.commits.items() if k[1] == "1"], "Agreed": [a for k, a in self.commits.items() if k[2] == "1"]}
+                "Agreed": [a for k, a in self.commits.items() if k[1] == "1"]}
         nexts = [f"{a}->{b}" for a, b in zip(kinds["Run"], kinds["Run"][1:])]
         out = [with_constants(model, rows, sets), f"fun afterRun: Run -> Run {{ {' + '.join(nexts) or 'none->none'} }}"]
         out += [f"one sig {', '.join(ns)} extends {s} {{}}" for s, ns in kinds.items() if ns]
@@ -220,7 +222,7 @@ def cut(trees, limit):
     for t, (_, server, world, nodes) in enumerate(trees):
         whole = {}
         def content(n):
-            if n not in whole: whole[n] = (tuple(map(tuple, world[n])), tuple(content(b) for b in (world[n][0][5].split(",") if len(world[n][0]) > 5 else [])))
+            if n not in whole: whole[n] = (tuple(map(tuple, world[n])), tuple(content(b) for b in (world[n][0][3].split(",") if len(world[n][0]) > 3 else [])))
             return whole[n]
         for i, (parent, e, facts) in nodes.items():
             if parent is None or e[0] == "Start" and e[2] in ("TierA", "TierB"): continue   # no run of the server: the Lean machine refuses it
