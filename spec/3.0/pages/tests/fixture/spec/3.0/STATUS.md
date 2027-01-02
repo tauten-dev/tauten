@@ -36,6 +36,16 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 |---|---|---|---|
 | T1 | assumed | 9.1: there is current. | trusted T1 |
 
+## Rows that are not empty
+
+From `witness/`. A theorem with hypotheses says nothing where they cannot hold together, so a proved row that has any names a case: one in which they hold, and one in which the conclusion fails without them. A goal names a wrong implementation that it rejects.
+
+| Page | proved, with hypotheses | with a case | predicates defined | rejects something | no goal |
+|---|---|---|---|---|---|
+| 1 Lamps | 1 | 1 | 1 | 1 | 0 |
+| 9 Trust | 0 | 0 | 0 | 0 | 0 |
+| all | 1 | 1 | 1 | 1 | 0 |
+
 ## Controls
 
 Everything that was ever shown against a statement or a program, from `regress/`. Each stays.
@@ -49,4 +59,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | Theorem | Axioms | In a row of the tables above |
 |---|---|---|
 | `Lamp.bright` | none | L1 |
+| `Lamp.bright.case` | none | - |
 | `Lamp.off_exists` | none | L3 |
+| `Lamp.off_lamp_rejected` | none | - |
+| `Lamp.other.case` | none | - |

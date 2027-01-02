@@ -25,7 +25,7 @@ starts at the top of the repository.
 | Command | What it runs |
 |---|---|
 | `spec/3.0/check.sh` | every part, and one line for each at the end |
-| `spec/3.0/check.sh --strict` | the same, and red while something is still owed: a page not converted, a repaired statement that was not yet seen to reject what broke the old one, an open row without an issue. It also lists every open row with its issue, which is not red |
+| `spec/3.0/check.sh --strict` | the same, and red while something is still owed: a page not converted, a repaired statement that was not yet seen to reject what broke the old one, a row that names nothing that shows it is not empty, an open row without an issue. It also lists every open row with its issue, which is not red |
 | `spec/3.0/in-image.sh spec/3.0 ./check.sh` | Lean: builds the statements, audits the axioms, compares with what is recorded |
 | `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/attacks/run.sh` | the programs that test the rules about Rust; then each line of the lists and each condition turned round alone |
 | `spec/3.0/sketch/check.sh --strict` | the interfaces, the snippets of the pages, the example products, the skeleton of the tool |
@@ -86,6 +86,7 @@ command beside it. Undo each with `git checkout -- spec/3.0`.
 
 | The fault | Planted by | Found by |
 |---|---|---|
+| a case for other hypotheses than those of its row | `sed -i 's/w3.case/w2.case/' spec/3.0/witness/P05.tsv` | `spec/3.0/pages/build.sh --check` |
 | a definition is called proved | `sed -i 's/^tiers\tdefined/tiers\tproved/' spec/3.0/status/P12.tsv` | `spec/3.0/pages/build.sh --check` |
 | evidence of an engine that was not admitted is enough | `sed -i 's/ && decide (b ∈ bm)//' spec/3.0/lean/Spec3/P06Interface.lean` | `spec/3.0/in-image.sh spec/3.0 ./check.sh` |
 | the tool calls a run past its time red | `sed -i 's/else { Ending::OverBudget }/else { Ending::Verdict(Color::Red) }/' spec/3.0/sketch/cargo-tauten/src/ending.rs` | `spec/3.0/trace/check.sh` |

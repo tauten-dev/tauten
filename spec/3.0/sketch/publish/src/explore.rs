@@ -268,7 +268,8 @@ pub fn old_progress(v: &Version, b: &Bound) -> (usize, usize, bool) {
 }
 
 /// P4: from every world that is left when no process runs, a command in a quiet world in which a request fails only
-/// when it must ends with the status of success, which is what the caller sees, and then a power loss leaves the new value and nothing else.
+/// when it must ends with the status of success, which is what the caller sees, and then a power loss leaves the new
+/// value and nothing else.
 pub fn p4(v: &Version, reached: &Explored<History>) -> (usize, usize, Option<Dir>) {
     let (mut worlds, mut longest, mut missed) = (HashSet::new(), 0, None);
     for (c, ..) in &reached.nodes {

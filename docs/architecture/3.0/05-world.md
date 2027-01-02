@@ -30,7 +30,7 @@ The trial's verdict on "can the world be code" was "partly", because of the copy
 4. **The default world is derived** from the models of the requests. An abstract world, written by hand, is for cost only, and its reading is owed.
 5. **Durability is the world's vocabulary.** Every change is pending until a sync of its object. The product has no say, and no assumption may touch it.
 6. **Claims read a history**, folded over what the kernel was told and did.
-7. **Progress is two claims**, coming to rest and a goal for each input, from every reachable configuration. A kernel that waits owes more, and above all that what is begun is carried to its end.
+7. **Progress is two claims**, coming to rest and a goal for each input, from every reachable configuration. A kernel that waits owes more, and above all that what is begun is carried to its end: every event that it needs is one that the wait asks for, and that it is finished rests on those events being delivered. The goals read what the caller sees, so the status at the end and not the state inside.
 8. **An assumption has to be seen to matter**, by a committed run.
 9. **Tied only when replayed in the same run**, against the harness's own log of what is pending.
 
@@ -174,7 +174,7 @@ A shell that sequences effects today is rewritten. Each position in a sequence b
 
 What runs today, in `spec/3.0`:
 
-- the publishing kernel over the required shape, with nine wrong versions, each rejected by the claims named for it;
+- the publishing kernel over the required shape, with ten wrong versions, each rejected by the claims named for it;
 - the first design of that kernel and of its claim, kept as controls: "old or new" breaks after 9 moves, and after 11 without a crash;
 - a start with the pending rename of something else, in both directions, and a start in which both names are one file;
 - in Lean: a kernel that reads for ever after one disturbance, one that ignores everything, one that gives its command up, one that hands an obligation back for ever. Each passes the older claims and fails the present one.

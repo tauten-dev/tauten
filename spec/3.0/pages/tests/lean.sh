@@ -15,7 +15,7 @@ module=$spec/lean/Spec3/P99Planted.lean
 pages() { ./build.sh --root "$work" "$@"; }
 
 state() { # the definition, the theorem
-  printf 'namespace Spec3.Planted\n/-- Planted. -/\ndef Small (n : Nat) : Prop := %s\n/-- Planted. -/\n%s\nend Spec3.Planted\n' "$1" "$2" > "$module"
+  printf 'import Shape\nnamespace Spec3.Planted\n/-- Planted. -/\ndef Small (n : Nat) : Prop := %s\n/-- Planted. -/\n%s\nend Spec3.Planted\n' "$1" "$2" > "$module"
   ../in-image.sh "$spec" ./check.sh --write > "$work/log" 2>&1 || { cat "$work/log" >&2; echo "lean.sh: Lean refused the planted module" >&2; exit 1; }
   pages > /dev/null || true # the author runs the generator; the fault has to survive it
 }
@@ -40,8 +40,20 @@ expect 'status/P00.tsv: planted: `Planted.small` states `True`' "a theorem that 
 expect 'planted: the Lean statement is not the one this row was written for' "  and by its hash alone"
 state 'n < 4' 'theorem small : Small 2 := by unfold Small; omega'
 expect 'planted: the Lean statement is not the one this row was written for' "the same words over another definition are red"
+# A case is computed from its theorem, so one for other hypotheses is none.
+printf 'planted\tcase:Planted.small.case\n' >> "$spec/witness/P00.tsv"
+with_case() { state 'n < 3' "theorem small (n : Nat) (h : n < $1) : Small n := by unfold Small; omega"$'\n'"$2"; pages --pin planted > /dev/null; pages > /dev/null || true; }
+with_case 2 'theorem small.case : case% small with 0 < n := ⟨⟨1, by decide, by decide⟩, ⟨3, by unfold Small; decide⟩⟩'
+expect green "a theorem with a hypothesis and its case is green"
+with_case 2 'theorem small.case : (∃ n, ∃ _ : n < 3, 0 < n) ∧ ∃ n, ¬ Small n := ⟨⟨1, by decide, by decide⟩, ⟨3, by unfold Small; decide⟩⟩'
+expect 'planted: case:Planted.small.case: it is no case' "a case with another hypothesis than its theorem is red"
+with_case 2 'theorem small.case : (∃ n, ∃ _ : n < 2, 0 < n) ∧ ∃ n, ¬ Small (n + 1) := ⟨⟨1, by decide, by decide⟩, ⟨3, by unfold Small; decide⟩⟩'
+expect 'planted: case:Planted.small.case: it is no case' "  and so is one in which something else than its conclusion fails"
+with_case 2 'theorem other (n : Nat) (h : n < 1) : Small n := by unfold Small; omega
+theorem small.case : case% other with True := ⟨⟨0, by decide, trivial⟩, ⟨3, by unfold Small; decide⟩⟩'
+expect 'its hypotheses are those of `Planted.other`' "  and so is the case of another theorem"
 # Without --write, Lean's own check sees that the recorded statements are old.
-sed -i 's/small : Small 2/small : Small 1/' "$module"
+sed -i 's/h : n < 2/h : n < 1/' "$module"
 if ../in-image.sh "$spec" ./check.sh > "$work/log" 2>&1; then echo "WRONG lean/check.sh accepts old statements" >&2; exit 1; fi
 grep -q 'statements/ is not what the sources state' "$work/log" || { cat "$work/log" >&2; exit 1; }
 echo "ok   lean/check.sh is red while the recorded statements are old"
