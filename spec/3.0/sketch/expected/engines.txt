@@ -63,6 +63,7 @@ a value of each kind of type, as the tool writes it and reads it back
   a product with a type called `String`: String(true), read back
   a product with its own type called `u8`, which prints as `0`: u8(true), read back
   a product with its own type called `bool`: bool::Yes, read back
+  an enum of the product called `u8`: u8::High(true), read back
   a field whose type is one called `u8`: Byte { of: u8 }, read back
   a reference: ?, not read back
   a reference to a reference, in a field: Far(?), not read back

@@ -71,7 +71,8 @@ pub fn derive(facts: &UnitFacts, policy: &Policy, seed: crate::key::Seed) -> (Ve
             claims.push(claim("answers", &case.name, case.gives.clone(), roots, &|_| Kind::EveryAnswer, BTreeSet::new()));
         }
         // Every outcome is given by some case. A type with many values has no list, and its law's partings are the rule.
-        for outcome in crate::engines::outcomes(&item.output, &facts.cone([item.output.as_str()])) {
+        let outcomes = crate::engines::listed(&item.output, &facts.cone([item.output.as_str()])).unwrap_or_else(|why| { wrong.push(RunError(format!("{subject}: {why}"))); vec![] });
+        for outcome in outcomes {
             if !of(Role::Case).any(|c| c.gives.as_deref().is_some_and(|g| squeeze(g) == squeeze(&outcome))) { wrong.push(RunError(format!("{subject}: no case gives `{outcome}`"))); }
         }
     }
@@ -110,6 +111,12 @@ mod tests {
         let facts = |gives: &str| sketch_facts::read(&[("a.rs".to_owned(), format!("fn f(x: bool) -> u8 {{ 1 }} #[tauten::law(of = f)] fn l(x: &bool, y: &u8) -> bool {{ true }} #[tauten::case(of = f{gives})] fn c() -> bool {{ true }}"))].into(), crate::site::build("t")).unwrap();
         let wrong = |gives: &str| derive(&facts(gives), &policy, crate::key::seed).1;
         assert_eq!(wrong(", gives = 1"), []);
+        // A list of outcomes that is too long to write is refused, and not taken for a type without a list.
+        let mut long = "struct Z0;".to_owned();
+        for n in 1..=14 { long += &format!("struct Z{n}(Z{0}, Z{0});", n - 1); }
+        let text = format!("{long} struct Long(Z14, {}); fn f(x: bool) -> Long {{ loop {{}} }} #[tauten::law(of = f)] fn l(x: &bool, y: &Long) -> bool {{ true }}", ["bool"; 12].join(", "));
+        let refused = derive(&sketch_facts::read(&[("a.rs".to_owned(), text)].into(), crate::site::build("t")).unwrap(), &policy, crate::key::seed).1;
+        assert!(refused.len() == 1 && refused[0].0.contains("more than 1048576 bytes"), "{refused:?}");
         assert_eq!(wrong(""), [RunError("c: a case says what it `gives`".into())]);
     }
 }

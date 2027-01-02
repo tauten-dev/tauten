@@ -35,11 +35,9 @@ type Table = BTreeMap<String, String>;
 fn types(table: &Table) -> Vec<syn::Item> { table.values().filter_map(|t| syn::parse_file(t).ok()).flat_map(|f| f.items).collect() }
 
 /// The outcomes that a case has to give, each as an expression; none for a type that has too many, or that is not in the table.
-/// Where the list would be too long to write down, it is one entry that no case can give, so the claim is refused and not
-/// skipped.
-pub fn outcomes(of: &str, table: &Table) -> Vec<String> { listed(of, table).unwrap_or_else(|why| vec![format!("({why})")]) }
-/// The same, with the refusal by itself. How long the list is, is computed before any of it is written.
-fn listed(of: &str, table: &Table) -> Result<Vec<String>, String> {
+/// Where the list would be too long to write down, there is none and the claim is refused. How long it is, is computed before any
+/// of it is written.
+pub fn listed(of: &str, table: &Table) -> Result<Vec<String>, String> {
     let types = types(table);
     let few = |t: &syn::Type| Draw::of(&types).size(t).is_some_and(|(count, parts)| count <= LISTED && parts <= PARTS);
     let Some(of) = syn::parse_str(of).ok().filter(few) else { return Ok(vec![]) };
@@ -50,17 +48,12 @@ fn listed(of: &str, table: &Table) -> Result<Vec<String>, String> {
 const LISTED: u128 = 1 << 12;
 /// And a list of more bytes than this is not written: the outcomes of a type, or of a part of it.
 const WRITTEN: u128 = 1 << 20;
-/// Is this the `bool` of the language? A product may call a type of its own so.
-fn is_bool(name: &str, types: &[syn::Item]) -> bool {
-    name == "bool" && !types.iter().any(|i| matches!(i, syn::Item::Struct(syn::ItemStruct { ident, .. }) | syn::Item::Enum(syn::ItemEnum { ident, .. }) if ident == name))
-}
-
 /// How many expressions [`values`] makes of a type, and how many bytes they are together. Each type is counted once.
 struct Text<'a> { types: &'a [syn::Item], known: BTreeMap<String, (u128, u128)> }
 impl Text<'_> {
     fn of(&mut self, of: &syn::Type) -> Result<(u128, u128), String> {
         let (name, types) = (of.to_token_stream().to_string(), self.types);
-        if is_bool(&name, types) { return Ok((2, 9)) }
+        if witness::is_bool(of, types) { return Ok((2, 9)) }
         if let Some(known) = self.known.get(&name) { return Ok(*known) }
         let size = types.iter().find_map(|i| match i {
             syn::Item::Struct(s) if s.ident == name => Some(self.fields(&s.fields, name.len())),
@@ -90,7 +83,7 @@ fn within(size: (u128, u128)) -> Result<(u128, u128), String> {
 }
 fn values(of: &syn::Type, types: &[syn::Item]) -> Option<Vec<String>> {
     let name = of.to_token_stream().to_string();
-    if is_bool(&name, types) { return Some(vec!["false".into(), "true".into()]) }
+    if witness::is_bool(of, types) { return Some(vec!["false".into(), "true".into()]) }
     let fields = |fields: &syn::Fields, path: &str| -> Option<Vec<String>> {
         let mut all = vec![String::new()];
         for (at, field) in fields.iter().enumerate() {
@@ -298,8 +291,7 @@ mod the_list_of_outcomes {
         let bools = ["bool"; 12].join(", ");
         text += &format!("struct Long(Z14, {bools}); enum Never {{}} struct None(Long, Never); struct Short({bools});");
         for of in ["Long", "None"] {
-            assert!(listed(of, &table(&text)).is_err(), "{of}");
-            assert!(outcomes(of, &table(&text))[0].contains("more than 1048576 bytes"), "{of}");
+            assert!(listed(of, &table(&text)).unwrap_err().contains("more than 1048576 bytes"), "{of}");
         }
         assert_eq!(listed("Short", &table(&text)).unwrap().len(), 4096);
     }

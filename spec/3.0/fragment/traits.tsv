@@ -52,4 +52,4 @@ std::cmp::Ord, std::cmp::PartialOrd, std::hash::Hash and std::ops::Deref by an e
 std::cmp::Eq and std::hash::Hash of a state	that the explorer takes no two states for one	open	it looks a state up among those it has seen	see issue #474
 tauten::design::Data of a state	the same	open	it goes on from a copy of the state	see issue #474
 std::fmt::Debug of an input	that a written witness names the input	not used	the tool writes an input from the definitions of its types	see run a `Debug` that ends the process
-std::fmt::Display of an input	the same	open	the tool prints a number with it, and takes a type for a number by its name; the product may have a type `u8`	see issue #485
+std::fmt::Display of an input	the same	not used	the tool prints only numbers and `bool` of the language with it, and looks a name such as `u8` up among the types of the product first	see run a product with its own type called `u8`
