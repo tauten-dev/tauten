@@ -4,10 +4,10 @@ This is for somebody who did not write the design and can run commands. Reading 
 is a file that runs: a wrong implementation that a statement accepts, a program that a rule lets through, or a run that
 ends otherwise than a page says.
 
-**The commit.** Review `3a81b0f310ff21b65a16a253afef9d5dd18e2058`, a commit of the branch `docs/v3-architecture`, in a work tree of its
+**The commit.** Review `2565ec5c87e8a3391c7d95aada88fdb40a4c9740`, a commit of the branch `docs/v3-architecture`, in a work tree of its
 own (`git worktree add --detach DIR COMMIT`), and give the hash with every finding. The pull request that changes the spec moves
-this pin. If the request for a review names a later commit, take that one. The pages, the sources and the outputs belong together
-at one commit only.
+this pin, and the commit after the pinned one changes nothing but this paragraph. If the request for a review names a later
+commit, take that one. The pages, the sources and the outputs belong together at one commit only.
 
 ## Read first
 
