@@ -29,8 +29,7 @@ theorem red_is_reached : ∃ red, verdict.verdict plan (slice [owed .All (vec []
 theorem conditions_can_be_met : validate plan shownByKernel.found = ok (.Ok shownByKernel) ∧ Covers (ev shownByKernel) ∧
     Sorted (ev shownByKernel) ∧ Asks (owed .All (vec [])).minimum := by
   refine ⟨?_, by simp [Covers, record, Empty], by simp [Sorted, record, Rising], by simp [Asks, owed, Empty]⟩
-  simp [validate, planned_job_eq, deref_val, ne_hash, ne_base, includes_eq, within_eq, run.RunId.bytes, core.array.equality.PartialEqArray.ne,
-    array_eq, plan, record, Includes, Empty]
+  simp [validate, planned_job_eq, deref_val, ne_hash, ne_base, includes_eq, within_eq, run.RunId.drawn, ne_run, plan, record, Includes, Empty]
 /-- So do those of `verdict_of_built_values`: what this run is made of came from the constructors. -/
 theorem built_conditions_can_be_met : MadeSets (ev shownByKernel) ∧ MadeAsked (owed .All (vec [])).minimum := by
   refine ⟨⟨⟨vec [], ?_⟩, fun _ h => by simp at h⟩, ?_⟩

@@ -215,7 +215,7 @@ pub fn validate(plan: &Plan, found: Found) -> Result<ValidRecord, Invalid> {
         return Err(Invalid::AnotherKey);
     }
     let cached = plan.cache && job.job.purpose == Purpose::Show;
-    if found.run != plan.header.run.bytes() && !cached {
+    if RunId::drawn(found.run) != plan.header.run && !cached {
         return Err(Invalid::AnotherRun);
     }
     if let Evidence::Held { cover, base, assumes } = &found.record.evidence {

@@ -2239,9 +2239,10 @@ def verdict.validate
           verdict.Purpose.Insts.CoreCmpPartialEqPurpose.eq job.job.purpose
             verdict.Purpose.Show
         else ok false
-      let a ← run.RunId.bytes plan.header.run
+      let ri ← run.RunId.drawn found.run
       let b1 ←
-        core.array.equality.PartialEqArray.ne core.cmp.PartialEqU8 found.run a
+        core.cmp.PartialEq.ne.trait_default
+          run.RunId.Insts.CoreCmpPartialEqRunId ri plan.header.run
       if b1
       then
         if cached

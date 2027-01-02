@@ -23,8 +23,7 @@ theorem ne_hash (a b) : core.cmp.PartialEq.ne.trait_default Hash256.Insts.CoreCm
 theorem validate_lets_through {plan : Plan} {found : Found} {v : ValidRecord} (h : validate plan found = ok (.Ok v)) :
     v.found = found ∧ OfRun plan v ∧ Covers (ev v) := by
   obtain ⟨⟨j, e⟩, k, r⟩ := found
-  simp only [validate, planned_job_eq, bind_ok, deref_val, ne_hash, ne_base, includes_eq, within_eq, run.RunId.bytes,
-    core.array.equality.PartialEqArray.ne, array_eq, purpose_eq] at h
+  simp only [validate, planned_job_eq, bind_ok, deref_val, ne_hash, ne_base, includes_eq, within_eq, run.RunId.drawn, ne_run, purpose_eq] at h
   cases at' : plan.jobs.val.find? (fun p => p.job = j) with
   | none => simp [at'] at h
   | some p =>
