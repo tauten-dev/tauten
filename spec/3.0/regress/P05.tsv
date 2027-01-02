@@ -79,4 +79,4 @@ R05-77	attack	i-growing-reach	holds	holds	-
 R05-78	attack	i-wrapped-object	BREAKS	not-BREAKS	-
 R05-79	attack	i-pointer-in-a-constant	BREAKS	not-BREAKS	-
 R05-80	attack	i-pointer-of-another-type	BREAKS	not-BREAKS	-
-R05-78	lean	Model.assumed_without_answers	breaks	excluded by lean:Model.no_answers_rejected	965cc8b3563a0f1f
+R05-81	lean	Model.assumed_without_answers	breaks	excluded by lean:Model.no_answers_rejected	965cc8b3563a0f1f
