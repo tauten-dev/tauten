@@ -1,0 +1,704 @@
+{
+  "format": 2,
+  "toolchain": "1.100.0-nightly (923c95cdf 2026-09-16)",
+  "answer": "accepted",
+  "kernels": [
+    {
+      "package": "locker",
+      "unit": "locker-c582102164d4e212",
+      "accepted": true,
+      "items": [],
+      "environment": [],
+      "functions": [
+        {
+          "name": "<decide::Size as std::clone::Clone>::clone",
+          "definition": "decide::{impl#1}::clone",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 3
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Size as std::cmp::PartialEq>::eq",
+          "definition": "decide::{impl#4}::eq",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 3
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Locker as std::clone::Clone>::clone",
+          "definition": "decide::{impl#7}::clone",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 10
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Locker as std::cmp::PartialEq>::eq",
+          "definition": "decide::{impl#10}::eq",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 10
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Locker as std::cmp::Eq>::assert_fields_are_eq",
+          "definition": "decide::{impl#11}::assert_fields_are_eq",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 10
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Denied as std::clone::Clone>::clone",
+          "definition": "decide::{impl#13}::clone",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 24
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Denied as std::cmp::PartialEq>::eq",
+          "definition": "decide::{impl#16}::eq",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 24
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Denied as std::cmp::Eq>::assert_fields_are_eq",
+          "definition": "decide::{impl#17}::assert_fields_are_eq",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 24
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Door as std::clone::Clone>::clone",
+          "definition": "decide::{impl#19}::clone",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 30
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Door as std::cmp::PartialEq>::eq",
+          "definition": "decide::{impl#22}::eq",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 30
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Event as std::clone::Clone>::clone",
+          "definition": "decide::{impl#25}::clone",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 37
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "<decide::Event as std::cmp::PartialEq>::eq",
+          "definition": "decide::{impl#28}::eq",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 37
+          },
+          "derived": true,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "decide::fits",
+          "definition": "decide::fits",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 46
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "decide::charge",
+          "definition": "decide::charge",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 56
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [
+            "panic"
+          ],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "decide::may_open",
+          "definition": "decide::may_open",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 67
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [
+            "panic"
+          ],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "decide::next",
+          "definition": "decide::next",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 78
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "decide::first_free",
+          "definition": "decide::first_free",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 92
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [
+            "loops",
+            "panic"
+          ],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "decide::rest",
+          "definition": "decide::rest",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 107
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "laws::width",
+          "definition": "laws::width",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 5
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "laws::fits_by_width",
+          "definition": "laws::fits_by_width",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 15
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "laws::a_day_more_costs_a_day",
+          "definition": "laws::a_day_more_costs_a_day",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 19
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [
+            "panic"
+          ],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "laws::three_tries",
+          "definition": "laws::three_tries",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 28
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [
+            "panic"
+          ],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "laws::the_door_keeps_shut",
+          "definition": "laws::the_door_keeps_shut",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 38
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "laws::takes",
+          "definition": "laws::takes",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 51
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        },
+        {
+          "name": "laws::none_before_takes_it",
+          "definition": "laws::none_before_takes_it",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 55
+          },
+          "derived": false,
+          "accepted": true,
+          "effects": [
+            "loops",
+            "panic"
+          ],
+          "unknown": false,
+          "shape": [],
+          "own": [],
+          "below": [],
+          "signature": []
+        }
+      ]
+    }
+  ],
+  "owed": [
+    {
+      "package": "locker",
+      "unit": "locker-c582102164d4e212",
+      "owes": [
+        {
+          "function": "locker::decide::fits",
+          "name": "decide::fits",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 46
+          },
+          "choice": "the answer is `bool`",
+          "state": {
+            "law": [
+              "laws::fits_by_width"
+            ]
+          }
+        },
+        {
+          "function": "locker::decide::charge",
+          "name": "decide::charge",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 56
+          },
+          "choice": "the answer is `std::option::Option<u32>`",
+          "state": {
+            "law": [
+              "laws::a_day_more_costs_a_day"
+            ]
+          }
+        },
+        {
+          "function": "locker::decide::may_open",
+          "name": "decide::may_open",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 67
+          },
+          "choice": "the answer is `std::result::Result<(), decide::Denied>`",
+          "state": {
+            "law": [
+              "laws::three_tries"
+            ]
+          }
+        },
+        {
+          "function": "locker::decide::next",
+          "name": "decide::next",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 78
+          },
+          "choice": "the answer is `decide::Door`",
+          "state": {
+            "law": [
+              "laws::the_door_keeps_shut"
+            ]
+          }
+        },
+        {
+          "function": "locker::decide::first_free",
+          "name": "decide::first_free",
+          "at": {
+            "file": "src/decide.rs",
+            "line": 92
+          },
+          "choice": "the answer is `std::option::Option<usize>`",
+          "state": {
+            "law": [
+              "laws::none_before_takes_it"
+            ]
+          }
+        }
+      ],
+      "laws": [
+        {
+          "name": "laws::fits_by_width",
+          "printed": "laws::fits_by_width",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 15
+          },
+          "about": [
+            {
+              "name": "decide::fits",
+              "printed": "decide::fits"
+            }
+          ],
+          "needs": [
+            {
+              "printed": "decide::fits",
+              "at": {
+                "file": "src/decide.rs",
+                "line": 46
+              },
+              "constant": false,
+              "alone": true
+            },
+            {
+              "printed": "laws::width",
+              "at": {
+                "file": "src/laws.rs",
+                "line": 5
+              },
+              "constant": false,
+              "alone": true
+            }
+          ]
+        },
+        {
+          "name": "laws::a_day_more_costs_a_day",
+          "printed": "laws::a_day_more_costs_a_day",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 19
+          },
+          "about": [
+            {
+              "name": "decide::charge",
+              "printed": "decide::charge"
+            }
+          ],
+          "needs": [
+            {
+              "printed": "decide::charge",
+              "at": {
+                "file": "src/decide.rs",
+                "line": 56
+              },
+              "constant": false,
+              "alone": true
+            },
+            {
+              "printed": "decide::LAST_DAY",
+              "at": null,
+              "constant": true,
+              "alone": true
+            },
+            {
+              "printed": "decide::FREE_DAYS",
+              "at": null,
+              "constant": true,
+              "alone": true
+            },
+            {
+              "printed": "decide::CENTS_A_DAY",
+              "at": null,
+              "constant": true,
+              "alone": true
+            }
+          ]
+        },
+        {
+          "name": "laws::three_tries",
+          "printed": "laws::three_tries",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 28
+          },
+          "about": [
+            {
+              "name": "decide::may_open",
+              "printed": "decide::may_open"
+            }
+          ],
+          "needs": [
+            {
+              "printed": "decide::may_open",
+              "at": {
+                "file": "src/decide.rs",
+                "line": 67
+              },
+              "constant": false,
+              "alone": true
+            },
+            {
+              "printed": "decide::TRIES",
+              "at": null,
+              "constant": true,
+              "alone": true
+            }
+          ]
+        },
+        {
+          "name": "laws::the_door_keeps_shut",
+          "printed": "laws::the_door_keeps_shut",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 38
+          },
+          "about": [
+            {
+              "name": "decide::next",
+              "printed": "decide::next"
+            }
+          ],
+          "needs": [
+            {
+              "printed": "decide::next",
+              "at": {
+                "file": "src/decide.rs",
+                "line": 78
+              },
+              "constant": false,
+              "alone": true
+            }
+          ]
+        },
+        {
+          "name": "laws::none_before_takes_it",
+          "printed": "laws::none_before_takes_it",
+          "at": {
+            "file": "src/laws.rs",
+            "line": 55
+          },
+          "about": [
+            {
+              "name": "decide::first_free",
+              "printed": "decide::first_free"
+            }
+          ],
+          "needs": [
+            {
+              "printed": "decide::fits",
+              "at": {
+                "file": "src/decide.rs",
+                "line": 46
+              },
+              "constant": false,
+              "alone": true
+            },
+            {
+              "printed": "decide::first_free",
+              "at": {
+                "file": "src/decide.rs",
+                "line": 92
+              },
+              "constant": false,
+              "alone": true
+            },
+            {
+              "printed": "laws::width",
+              "at": {
+                "file": "src/laws.rs",
+                "line": 5
+              },
+              "constant": false,
+              "alone": true
+            },
+            {
+              "printed": "laws::takes",
+              "at": {
+                "file": "src/laws.rs",
+                "line": 51
+              },
+              "constant": false,
+              "alone": true
+            }
+          ]
+        }
+      ],
+      "faults": [],
+      "nothing": [
+        [
+          "locker::decide::rest",
+          []
+        ]
+      ]
+    }
+  ],
+  "manifest": [],
+  "not_kernels": []
+}

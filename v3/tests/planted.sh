@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Changes tauten-rules and tauten-verdict in small ways, each in a copy, and expects a test to go red for each. Which test caught which is compared with
-# recorded/planted.tsv, or written there while TAUTEN_BLESS is set.
+# Changes tauten-rules, tauten-engines and tauten-verdict in small ways, each in a copy, and expects a test to go red for each. Which test
+# caught which is compared with recorded/planted.tsv, or written there while TAUTEN_BLESS is set.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 v3=$PWD copy=$PWD/target/planted
@@ -35,6 +35,22 @@ plant "a crate without the mark is judged" judge.rs 's/if !facts.header.kernel {
 plant "a body that the compiler does not have is passed over" judge.rs 's/Code::Missing if product => .*/Code::Missing if product => {}/'
 plant "a kernel without a function is accepted" judge.rs 's/unit.accepted = !unit.refused() \&\& !unit.functions.is_empty();/unit.accepted = !unit.refused();/'
 plant "a construct whose condition does not hold is allowed" judge.rs 's/Allowed::When => line.when.is_some_and(holds),/Allowed::When => line.when.is_some_and(holds) || true,/'
+plant "a function that answers with an enum owes nothing" owed.rs 's/if a.variants > 1 {/if false {/'
+plant "a function that no other crate can call owes a law" owed.rs 's/for (d, f) in subjects.iter().filter(|(_, f)| f.exported) {/for (d, f) in \&subjects {/'
+plant "a law counts for a function that it names and does not call" owed.rs 's/\.filter(|e| e\.call)\.map/.map/'
+plant "a parameter that the function changes is no answer" owed.rs 's/let after = f.takes.iter().filter(|t| .*/let after = f.takes.iter().filter(|_| false);/'
+plant "a waiver that names nothing is passed over" owed.rs 's/() if !owes.contains(w.function.as_str()) => .*/() if !owes.contains(w.function.as_str()) => continue,/'
+plant "a missing law is not red" owed.rs 's/|| self.owes.iter().any(|o| o.state == State::OwesALaw)//'
+
+crate=tauten-engines
+plant "a report of another version is read" report.rs 's/^    if (said("version").as_str(), said("commit").as_str()) != (VERSION, COMMIT) {/    if said("version").is_empty() {/'
+plant "a verifier that was stopped has a report" report.rs 's/Ended::Killed => return Err.*/Ended::Killed => {}/'
+plant "of a name that is there twice the last one counts" report.rs 's/\.and_modify(|all| \*all &= success)/.and_modify(|all| *all = success)/'
+plant "what is taken on trust is not listed" report.rs 's/^            r.trusted.extend(here);/            drop(here);/'
+plant "the limit of the solver is passed over" report.rs 's/^            r.limits.extend(places());/            drop(places());/'
+plant "a claim that the report does not name is shown" conclude.rs 's/^        None => Err(format!("the report does not name {what}")),/        None => Ok(()),/'
+plant "a function that the law leads to need not be shown" conclude.rs 's/^    for (name, at) in &c.needs {/    for (name, at) in c.needs.iter().take(0) {/'
+plant "the opposite of the law may be shown too" conclude.rs 's/Some(true) => Err("the opposite of the law.*/Some(true) => Ok(()),/'
 
 # Stage 0 refutes each of these too (stage0/wrong.py); this asks whether the tests, which run what is compiled, see them without it.
 crate=tauten-verdict

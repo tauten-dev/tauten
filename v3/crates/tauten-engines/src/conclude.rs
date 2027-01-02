@@ -168,7 +168,7 @@ fn saying(c: &Claim, p: &Prepared, r: &Report, name: &str) -> String {
     };
     let silent: Vec<&str> = c.needs.iter().map(|(n, _)| n.as_str()).filter(|n| p.silent.contains(*n)).collect();
     if !silent.is_empty() {
-        text += &format!("; nothing is said of the answer of {}, which has a loop or an early return and no `verus_spec`", silent.join(", "));
+        text += &format!("; nothing is said of the answer of {}, which has a loop, an early return or a `&mut` parameter, and no `verus_spec`", silent.join(", "));
     }
     text
 }

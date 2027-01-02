@@ -6,7 +6,7 @@ use std::fmt;
 use std::ops::{Range, RangeInclusive};
 use syn::spanned::Spanned;
 use syn::visit::Visit;
-use syn::{Attribute, Block, Expr, Field, File, ImplItemFn, Item, ItemConst, ItemFn, ItemImpl, ItemMod, ItemStruct, Signature, Visibility};
+use syn::{Attribute, Block, Expr, Field, File, FnArg, ImplItemFn, Item, ItemConst, ItemFn, ItemImpl, ItemMod, ItemStruct, ReceiverKind, Signature, Type, Visibility};
 use tauten_rules::{At, Duties, Law, Need};
 
 /// The condition of compilation under which the verifier compiles, and nobody else. An annotation stands below it.
@@ -50,7 +50,7 @@ pub struct Prepared {
     pub claims: Vec<Claim>,
     /// The functions whose body the source tells the verifier not to look at.
     pub trusted: BTreeSet<At>,
-    /// What a law leads to and nothing is said of: it has a loop or an early return, and no `verus_spec`.
+    /// What a law leads to and nothing is said of: it has a loop, an early return or a `&mut` parameter, and no `verus_spec`.
     pub silent: BTreeSet<String>,
 }
 
@@ -221,7 +221,7 @@ struct Written {
     answers: Option<Range<usize>>,
     /// The block, with its braces.
     body: Range<usize>,
-    /// A loop, or an end before its end.
+    /// A loop, an end before its end, or a parameter that it changes: then its body is no specification.
     winding: bool,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -383,7 +383,16 @@ impl Seen {
         let first = if matches!(vis, Visibility::Inherited) { sig.span() } else { vis.span() };
         let whole_range = whole.byte_range();
         let (item, place) = self.around.clone().unwrap_or((whole_range.clone(), Stands::InAModule));
-        let mut body = Body { winding: false };
+        let unique = |t: &Type| matches!(t, Type::Reference(r) if r.mutability.is_some());
+        let changes = sig.inputs.iter().any(|i| match i {
+            FnArg::Receiver(r) => match &r.kind {
+                ReceiverKind::Reference(_, _, m) => m.is_some(),
+                ReceiverKind::Typed(_, t) => unique(t),
+                _ => false,
+            },
+            FnArg::Typed(t) => unique(&t.ty),
+        });
+        let mut body = Body { winding: changes };
         body.visit_block(block);
         self.functions.push(Written {
             name: sig.ident.to_string(),

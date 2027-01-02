@@ -7,8 +7,8 @@
 //!
 //! - a law is claimed to answer `true` on every input, and a second copy of it to answer `false` on every input. The second has to
 //!   fail: if both are shown, the lines that the verifier takes on trust contradict each other, and nothing is shown;
-//! - the body of a function that a law leads to, without a loop and without an early return, is its own specification. One with
-//!   either has a `verus_spec` in the source, below `cfg_attr(verus_keep_ghost, ..)`, which the verifier has to show of the body;
+//! - the body of a function that a law leads to, without a loop, an early return or a `&mut` parameter, is its own
+//!   specification. One with any of them has a `verus_spec` in the source, below `cfg_attr(verus_keep_ghost, ..)`, which the verifier has to show of the body;
 //! - for each law and each function that it is about, one statement with the id of the claim: the law takes every input and
 //!   answers `true`, and the function takes every input.
 //!
