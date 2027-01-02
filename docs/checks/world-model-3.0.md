@@ -1,60 +1,60 @@
-# Trial check: tauten 3.0 after its rewrite, against O1 to O3 of the charter draft
-Objective: O1, O2, O3, [charter](../world-charter.md), all `proposed`. A trial of the wording; it informs an answer and is not one.
-Rests on:  the definitions of `spec/3.0/lean/Spec3` at `aa6f635` (unchanged at `ca3db22`, but for the seed of a sampler), and wiki pages 6 to 12. Each Alloy definition names the Lean definition that it copies. The copy was made by hand, and no tool compares the two.
-Inputs:    `Judge3`, `Objectives3`, `World3`, `Stages3`, `Steps3` in `models/relational/tauten-world/`; every command and answer in [results.tsv](world-model-3.0/results.tsv). No binary was run: there is none.
-Tool:      Alloy 6.2.0 through `alloy-capped`, its default solver; referee 4.
-Bound:     `Objectives3` scope 3, and 4 for the eight asserts; `World3` 3 to 5 commits and 3 to 5 runs with 4 of each other set, stated at each command; `Stages3` 4, and 5 for the answers "none"; `Steps3` as written there.
-**Strength: argued, checked for the worlds listed (up to the bound).** The report on [the design before the rewrite](world-model-O1-O4.md) stays as it was.
-## What the check says
-Read as the design reads them, O1 and O3 have no counterexample up to the bound, if all ten assumptions below are granted. O2 has none where "printed as not tied" is enough. As the charter words them, four sentences do:
-1. **Green with nothing checked.** One structural claim is enough for "something was owed" (V3). `Worded_checked`.
-2. **Functions that owe nothing are not named.** A result says how many claims are structural only (6.9), not which functions have no claim. `Rest_O1_left_out__PrintsPlain`, `Worded_green`.
-3. **A statement keeps its strength where the text that it rests on is not tied, and differs.** The result names the text and still says "verified". O2 says that it is then never counted as checked. `Worded_source`.
-4. **A law that does not look at its function is called verified** where no grade is owed. `Worded_strength`.
-## What each pass rests on
-Each part was taken out alone, scope 3. Listed: the parts without which a counterexample appears. The search bound is the third thing that every line rests on.
+# Trial check: tauten 3.0 against O1 to O3 of the charter draft, fourth round
+Objective: O1, O2, O3, [charter](../world-charter.md), all `proposed`. It informs an answer and is not one.
+**Evidence for:** that the written rules of green, of the count, of the ledger and of publication fit together as stated below, in every small world up to the bound. **Not evidence for:** O1 to O3 of a tool. There is no binary; the engines, the reader and the server are assumed; four named assumptions are not granted by the design as it stands.
+**Strength: argued, checked for the worlds listed (up to the bound).**
+Rests on:  the copies below, made by hand. `Defs4` is compared with the Lean text on 276 facts by [a test](../../models/relational/tauten-world/correspondence/correspond.py); nothing else is.
 
-| Assert | Clauses of the design | Assumptions |
+| File | What it is | Copies the design at |
 |---|---|---|
-| O1, green | something is owed; the minimum is met; a law and a grade are derived | engines right; reader right; **a grade that held means that no law of the function is idle**; the candidate's pin is a 3.0 |
-| O1, strength | a strength is copied from the records | engines right; the pin is a 3.0 |
-| O1, left out | relaxations, untied files **and functions without a claim** are printed (the last is in no page) | reader right; the pin is a 3.0 |
-| O2, tied or printed | untied files are printed | a tie sees the drift there is; the pin is a 3.0 |
-| O3, in a run | entries for promises, relaxations, ties, what was shown, the pin; two bases | equal hash, equal text; **the repository shows where the change began**; the store is right |
-| O3, at a release | the same without "shown"; a release needs a green | equal hash; the store; **no release between the run and the tag**; the server ran the released commit |
-| a faultless tree is green (not in the charter) | none alone | reader right; the pin is a 3.0 |
-| nothing looser, nothing counted (not in the charter) | none alone | where the change began; the store |
+| `Defs4` | evidence, minimum, green, what was not met, promise, the counted kinds, settled, listed | Lean `30a9845`; the same text at `ead1a11` |
+| `Objectives4` | the tool's outputs, and what each ought to be | `Defs4`; pages 4, 6 to 9 at `ead1a11` |
+| `Protocol4` | runs, entries, releases and acknowledgements as events | `Defs4`; page 7 at `ead1a11`; the rule of publication, which is no page's yet |
+| `World3`, `Judge3` | the ledger, rule by rule | `aa6f635`, **without the three bounds of a promise**; not in the comparison |
+| `Stages3`, `Steps3` | pages 11 and 0 | `aa6f635`; not in the comparison |
 
-None of these assumptions is signed. Of the charter's own, M2 covers the engines and hashes, M3 the store and the server. In bold, and the pin: in no row of T1 to T14 as such. "No error", "every job concluded", "no conflict" and "not refuted" are not needed for O1 here: if engines are right, a met minimum is already true. They protect against wrong engines, which this row does not ask.
-## The cheapest cheats
-Run on the same worlds; listed is every assert with a run that rejects the tool.
+Tool:      Alloy 6.2.0 through `alloy-capped`, its default solver. The referee was not run in this round. Every command, bound and answer: [results.tsv](world-model-3.0/results.tsv).
+Bound:     `Objectives4` 3 of each (4 minimums), and 4 of each; `Protocol4` 3 commits, 3 runs, 9 moments, some with 4, 4 and 10 or 11; `World3` up to 5 commits and 5 runs.
+## Why a fourth round
+An outside review of the third found that its asserts were too weak, that some checks could not fail, and that the copies differ from Lean. Each finding that it had tested is a command on the model as it stood, in [controls.py](../../models/relational/tauten-world/round3-controls/controls.py). **All reproduce** (52 commands, [answers](world-model-3.0/round3-controls.tsv)). The comparison with Lean fails on the third round's rules in 47 places: bounds, tasks, fresh draws, two kinds in one entry, functions that owe nothing. It has no difference for `Defs4`, and 40 changed words in `Defs4` are each seen.
+## What the check says
+No counterexample up to the bound, for the design with the changes in the next section:
+- a run is green exactly if nothing went wrong, each job has one answer, everything owed is met, and nothing owed is absent;
+- what was owed is then true where it was owed; each function that decides has a law that looks at it and was met, or a claim that is printed as waived or structural;
+- the words, the list of what was left out and both counts are exactly what the records and the two commits give, by kind;
+- a release lists what it lost against the last one; refuted code, or an obligation not met, is not released in silence unless the owner read it on that code.
+
+Each of 25 clauses was taken out alone, and each gives a counterexample. The cheats:
 
 | Tool | Rejected by |
 |---|---|
-| does nothing: no colour, no text, no count | left out; O3 in a run; useful |
-| always red, and prints everything | **only "a faultless tree is green", which is not in the charter** |
-| always green, says nothing | green; left out; O2; O3 twice |
-| green when any record exists | green; O2 |
-| calls everything verified | strength |
-| counts everything | **only "nothing looser, nothing counted", which is not in the charter** |
+| always red, and honest otherwise | green, which is now an equivalence. The charter's O1 alone accepts it (D8) |
+| counts everything | the exact count. The charter's O3 alone accepts it (D9) |
+| ignores errors, conflicts and refutations, says nothing, prints everything | green, words, left out. The third round accepted it |
+| green on any record; calls everything verified; does nothing; always green; releases without a list | at least one each |
+## What the design has to change
+1. **Publication (A15).** Taken by the design's author in this wording: counted against the latest release of its line (for a first release, the latest of all) and every release behind the commit with none between; published only if these are the same at publication and no entry was added that it would list or replay. Each part taken out gives a trace.
+2. **An entry is written when its record is admitted** (`In_flight`), **the check and the publication are one step** (`Two_steps`), **and the server ends every run** (`No_record`). The last two are proposed.
+3. **A word over a failed tie.** Page 8.5 prints a strength where every file is tied. If the tie fails, the run is red and the word still stands. Proposed: every file under it is tied, and no tie among them failed (`Without_SaysPassed`).
+## The assumptions that were not granted
+Each dropped alone, and all together (`Drop_*`). Together, every assert fails.
 
-So the charter's three objectives accept a tool that is never green. Two companions are proposed there, unanswered: D8 and D9.
-For the stages: a new version that knows no claim passes B1 and B2 alone, and is refused by B3, B4 and B5; one that is always red passes B1 alone.
-## A red that is forgotten, and the ledger
-In the definitions as they are, two disagreements of the old design remain: a run is repeated on a fresh draw until it is green (`A_off`), and a refuted law is removed on its branch (`B_off`), both with a count of 0. A ledger of what runs did not see met is a **proposal**, in `World3`, rule by rule; each rule has a run that shows what it stops.
-With all of them, and with merges: no counterexample, up to 5 commits and 5 runs, to "an obligation that a server run did not see met is not followed by a release with a count of 0 in which that function has the same code under the same name and the obligation was dropped or changed, unless the refuted code was in a commit whose list the owner acknowledged".
-Limits, each with a trace: a law that no server run saw; a claim that was met in a run that was red for another reason; the refuted code under a new name while the old name gets other code; an author who mends a wrong law is counted; a branch without the function lists the entry once.
-## What became of the old disagreements
-| Before | Now |
-|---|---|
-| A1, A2 a red forgotten, a refuted law removed | remain; closed by the proposed ledger only |
-| A3 the green is the pinned tool's word | remains; the pin is counted, and the green is not marked |
-| A4 to A7: emptied content, a proof that became a sample, a reworded assumption | now entries: counted. The content of a test that no claim names was not modelled again. A7, a fix without a test, is a stated limit of page 7 |
-| B1, B2, B3, B5: history, store, a release between, a tie's sight | each still needed, see the table above. B4, B6: not modelled again |
-| C1 to C8 | repaired in Lean. Here: the eight ways are used as defined; the repaired Theorem S has none found, the old sentence still fails (`S_as_it_was`). C5, C6, C8: not modelled again |
-| C9 nothing starts after an event; C10 a waiting kernel never ends | closed: none found (`Steps3`, `Start_when_off`). C10: still so for the old sentence; page 5 has another sentence now, not modelled |
-| D1, D2 agreement refuses nothing, or misses a dropped kind | changed: B3 refuses some tool that no other check does; a dropped kind has to be listed. D3, D4, D5 (a wrong tool after a right one; let through by listing; the first release) remain |
-## Referee, and limits
-Referee 4: self-check ok, nothing inconclusive. `Steps3` (226 solves) and `Stages3` (103) in full: `core-size<=3` on the three asserts of `Steps3`, `holds-without-facts` and `core-empty` on the two of `Stages3`, so those two follow from the definitions alone. `Objectives3` (322): parser, base answers and self-check only; the parts taken out above do the work of its kill matrix. `World3`: not run, for its cost; each rule taken out does that work there too.
-One author wrote the copy, the asserts and the cheats, and knew the old findings. What "weaker" means for what was shown is the design's own definition, on both sides of the assert. Not modelled: tiers a and b, caches, budgets, products' worlds, O4.
-Asserts changed after a failing run: [changes.md](world-model-3.0/changes.md). Status proposed for the charter: none.
+| Assumption | What appears without it | Proposal |
+|---|---|---|
+| no law of a graded function is idle | a green function whose laws do not look at it | **Replaced.** "Some law looks at it" is enough. A control: a grade needs one mutant that a law killed; with none, it is not a grade |
+| a tie sees the drift there is | a green, and a word, over a text that differs | **A limit.** It is confined to tied files whose tie saw nothing (`Tie_only`). Generated files are compared byte for byte and do not need it; for the others the result should say "compared by a tie" |
+| the candidate's pin is a 3.0 | green, words and lists are whatever that tool puts out; the count is not, since the base's tool makes it | **A control.** The server runs only digests of released tautens. The first release with another tool lists the pin (`Pin_listed`), the next one does not (`Pin_later`) |
+| the repository shows where the change began | a loosening against the main branch is not counted | **A control.** The server takes the last commit of main that it qualified, and the candidate has to have it behind. The count against the last release does not need it (`History_last`) |
+| no release between the run and the tag | a list against an older release | **Repaired** by A15 (`GateBase`) |
+
+Still assumed: engines right (T6), reader right (T2), the store and the server right (T12), one meaning for a hash (T11).
+**Who acknowledges (A16).** If an agent can, refuted code is released unread (`Anybody_acks`). No rule of the server tells the two apart.
+## The open question
+A minimum that was made stronger after an obligation was not met: **"weakened or incomparable"**, as Lean has it, and not "differs". The release is silent (`Stronger`), and the old minimum was met in it (`Stronger_is_met`, none found), so there is nothing to read.
+## Repaired, and what stays from the third round
+Of the checks that could not fail: W3 now names its assumption; quiet progress is asked at 4, 5 and 6 configurations, and of a kernel that waits and one that loses a request; noise is asked of whole histories (`No_noise`); the release is compared with the two commits. "No kind dropped unlisted" is gone, and `S_repaired` stays as a check of wording only. The ledger has exactly the design's rules (`design`), each with a run without it; two switches that did nothing and the rejected rule are named there.
+The limits of the ledger (#464) stay, as do the findings on a new version that is wrong (`Stages3`). `Objectives3` is taken out; `Objectives4` replaces it.
+## Where the comparison should live
+In `spec/3.0/check.sh`, as one part beside `trace` (#464), after this model is merged: it takes 7 seconds once Lean is built, and needs Java and Lean. With `--mutants` it takes about 4 minutes, for the nightly run. A change of a definition in Lean then turns the design's check red until the copy follows.
+## Not done
+Tests that no claim names; identity and admission of cached records (tier c reads caches); O4 with budgets and a growing ledger; coming to rest, and durability; the ranking of strengths; a comparison with Lean for `World3`, `Stages3` and `Steps3`, and for whole histories. In `Protocol4` all counterexamples to one claim in one run are admitted at one moment.
+One author wrote the copies, the asserts and the cheats. Changes after a first run: [changes.md](world-model-3.0/changes.md). Status proposed for the charter: none.
