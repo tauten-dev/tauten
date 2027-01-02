@@ -19,6 +19,13 @@ a parser and a formatter described on one page are two parts if each has its own
 
 Every row ends with the rule for [every merge](step-5-build.md#before-a-merge).
 
+## The same cause in two projects
+
+When reviews find the same cause in two projects, the skill that both were written under is at fault. Repair the
+skill first, then hold each project to the new wording. Otherwise each project gets a patch of its own, and the next
+one starts with the fault. It happened on 3 January 2027, with
+[three bounded models](https://github.com/tauten-dev/tauten/blob/v3/docs/method/2027-01-01-four-grounds.md#what-reviews-of-three-models-taught).
+
 ## Whatever is derived
 
 A model, a skeleton, a page, a probe, a generated file: anything that mirrors a definition is derived from it.

@@ -43,12 +43,18 @@ deferred row: no check.
    When the objective is about a sequence (start, end, publish) or about who did something, give the model
    separate events and separate actors, and ask what happens
    [between the check and the act](../project-flow/references/step-4-candidate.md#between-the-check-and-the-act).
-4. **Measure a model** with the referee (below). Report its numbers and flags as printed. For each assert
-   that passed, list all it rests on, from the referee's core and your own reading, and class each
-   restriction: a definition of the design, a signed assumption about the environment, or a search bound.
-   One that no citation justifies is an `unlisted premise`: report the pass as resting on it. Add the
-   [witness runs](../project-flow/references/step-4-candidate.md#2-the-model-is-of-the-design): each boundary
-   case, each actor's move. Search once per set of laws for a second mechanism or input with the same result.
+   Give each check with a condition [its witness run](references/model-rules.md#a-conditional-check-names-its-case),
+   at the check's own scope. Let
+   [nothing under suspicion switch a safety statement off](references/model-rules.md#nothing-under-suspicion-switches-a-safety-statement-off).
+   Set the scope of the checks [beyond the longest scenario](references/model-rules.md#search-further-than-the-longest-scenario).
+4. **Measure a model** with the referee (below). Report its numbers and flags as printed, and
+   [never waive a restatement](references/model-rules.md#no-waiver-for-a-restatement). Run
+   [the generated faults](references/model-rules.md#every-fault-turns-a-check-red): each turns a check red, or is a
+   finding. For each assert that passed, list all it rests on, from the referee's core and your own reading, and
+   class each restriction: a definition of the design, a signed assumption about the environment, or a search bound.
+   One that no citation justifies is an `unlisted premise`: report the pass as resting on it. Add the runs for
+   [each boundary case and each actor's move](../project-flow/references/step-4-candidate.md#2-the-model-is-of-the-design).
+   Search once per set of laws for a second mechanism or input with the same result.
    **Give every assumption a fate**, one of three: *granted* by the design (cite where); turned into a *control*
    that runs (a probe, a test, a check in the product); or stated as a *limit*. A signed
    assumption with a probe has its control; one that reads `unprobed` is a limit. Drop each alone, run again, and
@@ -66,11 +72,15 @@ deferred row: no check.
    processes: `reproduced`, `not reproduced: <why>` or `not yet run`. File an issue for each
    reproduced one.
 7. **Route the rest.** List what the check cannot say. Send each item to a probe, the skeleton or the
-   replay, or mark it `unchecked`.
+   replay, or mark it `unchecked`. Fill the objective's rows in
+   [the coverage table](../project-flow/references/step-3-objective-checks.md#every-clause-has-a-check-or-another-ground-that-runs),
+   one per clause. A reason in prose is not a ground: without a check or another ground that runs, the clause is
+   `not covered`, with an issue.
 8. **Report.** Fill [check-report-template.md](references/check-report-template.md), at most 60
    lines without its last tables, with the raw outputs beside it. It begins with what the check is evidence for,
    and what it is not.
-9. **Review.** A second session reads the check against the charter and the code, and fills
+9. **Review.** For a model, first [ten minutes against it](#ten-minutes-against-the-model). Then a second
+   session, which may be the same one, reads the check against the charter and the code, and fills
    "Compared with the held-back failures". A check that finds none of the known open failures has
    told us about the check. The reviewer also chooses at least one cheat of their own, and has the failure
    that motivated the objective replayed against the check. An unexplained miss keeps the objective below
@@ -80,6 +90,29 @@ deferred row: no check.
 **Put to the owner** (as a [step 6](../project-flow/references/step-6-loop-back.md) proposal; go on
 with other work meanwhile): a model changed after a failing run; a real counterexample where the
 choice is between fixing the tool and narrowing the charter; a change to the referee's allow file.
+
+## Ten minutes against the model
+
+- **Who:** a fresh agent who did not write the model. It gets the model, the charter and the design's definitions,
+  and neither the report nor the author's reasons.
+- **When:** before the model is called done, and again after a repair.
+- **Kept:** its output, beside the report.
+
+1. **Conditions.** List every condition in the statements and in the predicates they call. For each, write a
+   one-line fault that breaks the objective in the same step that makes the condition false, and run the check.
+   Green condemns the statement.
+2. **Faults.** Against checks only, with the statements frozen: narrow each standing predicate (one that is to hold
+   in every state), and make the main step impossible while its guard stays. If all stay green, a predicate is tested
+   on one side only, or progress reports on itself.
+3. **Scope.** Run the longest scenarios, the usual ones and the limits, at the check's exact scope under each
+   variant. Then ask the safety statements with one atom and one step more.
+4. **Three readings.** The charter against the model
+   ([the coverage table](../project-flow/references/step-3-objective-checks.md#every-clause-has-a-check-or-another-ground-that-runs)),
+   and the model against the design's function and against its stored or sent format
+   ([field by field](../project-flow/references/step-4-candidate.md#the-model-and-the-design-field-by-field)).
+
+Invented: "while the lock is held, no photo is moved". The fault of item 1 is one step that drops the lock and moves
+a photo. If the check stays green, the statement looks away at the moment of harm.
 
 ## Running Alloy
 
@@ -94,8 +127,9 @@ that no flag was found, not that the asserts test anything.
 ## Never
 
 - Write a check and the result it is expected to give, or a gate and its expected count.
-- Pick the faults that show your own check can fail. The cheapest cheat is not one: it can condemn a
-  statement, and is never evidence that the check is sensitive.
+- Pick the faults that show your own check can fail. The author runs all the faults that a rule generates; the
+  stranger chooses others. The cheapest cheat is not one: it can condemn a statement, and is never evidence that the
+  check is sensitive.
 - Weaken an assert, add a fact, restrict an actor or lower a scope after a failing run without
   recording it in the report.
 - Write "verified", "proved", "holds", "sound" or "complete". Write "no counterexample found up to

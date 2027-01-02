@@ -9,7 +9,8 @@
 4. **Write each outside actor's moves as events**, beside the tool's own. A fact that forbids a
    move hides the case the check is for.
 5. **Show that the honest path exists.** A `run` that reaches each honest step guards against facts
-   that contradict each other. It says nothing about the asserts.
+   that contradict each other. It says nothing about the asserts, and a fault
+   that turns only runs red [does not count](model-rules.md#every-fault-turns-a-check-red).
 6. **Extra moves for an outside actor make a safety result safer. Extra knowledge or power for the
    tool makes a "can do" result worthless.** In a model of what the tool can achieve, give the tool
    only what it can see and do at that moment.

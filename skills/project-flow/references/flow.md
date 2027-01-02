@@ -17,7 +17,7 @@ Two minutes. The rest of this page, and every page it links, only elaborates thi
 |---|---|---|---|
 | 1 Why | says why, for which tasks, and what would cancel it; signs | asks, and writes it in the owner's words | the *brief*, a page |
 | 2 What must hold | chooses the few properties that must hold (*objectives*); signs | lists what exists and who can interfere; proposes | the *charter* |
-| 3 Try to break it | nothing, unless a result questions the charter | looks for a case that breaks an objective; replays it on the binary, if there is one | such cases, or "none found up to this size" |
+| 3 Try to break it | nothing, unless a result questions the charter | looks for a case that breaks an objective; replays it on the binary, if there is one; has a stranger attack the model | such cases, or "none found up to this size" |
 | 4 Design | judges the sketch; accepts the candidate | designs a command or a change, and takes it through the gates below | an accepted design |
 | 5 Build | is asked before a promise or a check is weakened | builds it; every breaking case becomes a test | code, tests, proofs |
 | 6 Loop back | answers each proposed change to the charter | proposes one when evidence contradicts the charter | a changed charter, or a no |
