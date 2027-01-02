@@ -103,6 +103,19 @@ an input with 32 parts of two values each
 - only a record with that id counts. A total or a summary is never read;
 - where a function needs a second text as its specification, because it has a loop or returns early, "the function equals its text" is one of the listed claims. Without the attribute that claim has no record, and the run is red.
 
+### What a verdict is of
+
+Decided on [#567](https://github.com/tauten-dev/tauten/issues/567) for the verifier, after a comparison of guessed configurations was defeated twice.
+
+- **One named build, taken from the compiler's own invocation.** `tauten.toml` lists the artifacts that are released, with their profiles (`[[released]]`). With none it is what `cargo build --release` makes: each program of the workspace, or its libraries. Cargo builds each of them with the reader in the place of the compiler. The facts, what is owed and the input of the verifier come from that one invocation. Its arguments, in their order, and the libraries of the toolchain make the hash in the header. Each build has its own verdict, and the result prints each.
+- **Overflow checks are on** for a kernel in every build that is listed, or it is red.
+- **The conditions of the verifier are those of the build**, except for three of its own. Both print theirs, and a difference is red. The compiler reports each use of one of the three outside of an annotation, and that is red too.
+- **The names of the verifier's library are in no scope of the author's code.** What is generated calls them by their full path.
+- **What is assumed of the standard library is listed** for the verified laws, and counted.
+- **A law depends on the answer of its function** only if that is shown: it fails when the function is hidden, and the verifier knows one answer for everything else that the law leads to. Otherwise nobody knows, and that is red.
+
+A green says nothing of a kernel that somebody else builds, as a library with flags of his own. That an artifact is released from the build that was listed is a condition of the release tier, and it is printed with every result.
+
 ### The position, and its grounds
 
 Three adapters: a sampler (proptest), a verifier (Verus), and a proof kernel (Lean, over the translation by Charon and Aeneas). Accepting this is decision 1 of [the owner's decisions](16-decisions.md). The bake-off of 1 January 2027 gave each tool the same kernel decision with its step machine, one invariant, one positive obligation and six planted faults:

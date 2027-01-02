@@ -49,7 +49,7 @@ e4-object-of-a-parameter	instances:done	{unknown}	{unknown}	same
 i-generic-fn	instances:save	{fs_write,unknown}	{fs_write,unknown}	same
 i-async-fn	fragment:save	{fs_write,loops,panic,unknown}, not of kernel shape {other}	{fs_write,loops,panic,unknown}, not of kernel shape {other}	same
 i-before-main	reached:early	{edition-2024,link_section,used}	{EARLY,RAN,edition-2024,link_section,used}	DIFFERENT
-i-build-environment	fragment:channel	{}, the build reads {ATTACK_CHANNEL}	{}, the build reads {ATTACK_CHANNEL}	same
+i-build-environment	fragment:channel	{}, the build reads {ATTACK_CHANNEL}	{}, items off the list {option_env!}, the build reads {ATTACK_CHANNEL}	DIFFERENT
 i-growing-calls	instances:depth	{panic,unknown}	{panic,unknown}	same
 i-symbols	fragment:renamed	{}, items off the list {export_name,global_asm,no_mangle}	{}, items off the list {export_name,global_asm,no_mangle}	same
 i-open-parameter	instances:size	{unknown}	{unknown}	same
@@ -74,8 +74,8 @@ s-sleep-and-print	fragment:f	{unknown}	{unknown}	same
 s-closure-argument	shape:f	not kernel shape {param}	not kernel shape {param}	same
 s-any	fragment:f	{unknown}, not of kernel shape {dyn}	{unknown}, not of kernel shape {dyn}	same
 s-rc-count	fragment:f	{unknown}, not of kernel shape {unlisted}	{unknown}, not of kernel shape {unlisted}	same
-s-type-facts	fragment:f	{}	{}	same
+s-type-facts	fragment:f	{}	{unknown}	DIFFERENT
 s-const-cell	fragment:f	{panic}	{panic}, items off the list {N}	DIFFERENT
 s-drop-code	fragment:f	{panic,state}	{panic,state}, items off the list {N}	DIFFERENT
 s-lazy-lock	fragment:f	{panic,state,unknown}	{panic,state,unknown}, items off the list {HOME}	DIFFERENT
-# 79 programs, 79 rows, 64 the same, 15 different
+# 79 programs, 79 rows, 62 the same, 17 different

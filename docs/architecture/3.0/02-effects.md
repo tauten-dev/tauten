@@ -28,6 +28,14 @@ Decisions, with reasons:
 5. **Purity needs more than an empty set.** It needs kernel shape and equal options as well. The corpus has a program for each condition.
 6. **The library's own bodies are not judged.** Reading them construct by construct would call all of them `unknown`. The list of entries is trusted in their place, and its length is a number that we watch.
 
+## What a kernel is
+
+Decided on [#567](https://github.com/tauten-dev/tauten/issues/567), and checked by `cargo tauten check`. Each is red with the name.
+
+- **A leaf.** It depends on the standard library and on other kernels of the same workspace that are judged in the same run, and on nothing else. It has no procedural macro and no build script, and neither has what it depends on.
+- **Nothing of the place where it is built.** No call of `file!`, `line!`, `column!`, `module_path!`, `env!`, `option_env!`, `include!`, `include_str!` or `include_bytes!`, whatever macro wrote it and whatever name it has there. The compiler's table of expansions says which there were. `type_name` is on the list of functions as refused.
+- **No open parameter**, neither on a function nor on a constant whose value depends on it. So a method that a trait gives by default, a method with a type parameter, and one of a type with a number are refused by name ([#608](https://github.com/tauten-dev/tauten/issues/608), [#609](https://github.com/tauten-dev/tauten/issues/609)). A constant that a trait declares and an implementation gives is the one of the implementation.
+
 ## The four lists
 
 | List | File | Lines |

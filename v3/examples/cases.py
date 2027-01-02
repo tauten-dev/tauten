@@ -85,8 +85,8 @@ red(590, "a source beside the package", LIMIT.replace("mod limit;", '#[path = ".
 
 LIVE = '[features]\ndefault = ["live"]\nlive = []\n'
 ON = 'macro_rules! on { ($c:ident, $n:literal, $($s:tt)*) => { #[$c(feature = $n)] { $($s)* } } }\n'
-red(597, "a feature that is on returns early", ON + 'pub fn f(x: u32) -> bool { on!(cfg, "live", if x == 0 { return true; }); x > 3 }\n' + LAW, "features live", "NOT CONCLUDED: k::f by k::l", manifest=LIVE)
-green(597, "a feature that adds a function", GOOD + '#[cfg(feature = "live")]\npub fn g(x: u32) -> u32 { x }\n', "`k` for x86_64-unknown-linux-gnu, features live", manifest=LIVE + "more = []\n")
+red(597, "a feature that is on returns early", ON + 'pub fn f(x: u32) -> bool { on!(cfg, "live", if x == 0 { return true; }); x > 3 }\n' + LAW, "features default live", "NOT CONCLUDED: k::f by k::l", manifest=LIVE)
+green(597, "a feature that adds a function", GOOD + '#[cfg(feature = "live")]\npub fn g(x: u32) -> u32 { x }\n', "`k` for x86_64-unknown-linux-gnu, features default live", manifest=LIVE + "more = []\n")
 green(597, "a feature that is off changes a constant", '#[cfg(feature = "wide")] const K: u32 = 9;\n#[cfg(not(feature = "wide"))] const K: u32 = 3;\npub fn f(x: u32) -> bool { x > K }\n' + LAW, "no feature", manifest="[features]\nwide = []\n", own=True)
 green(597, "a feature that is off changes a type", '#[cfg(feature = "wide")] pub type N = u64;\n#[cfg(not(feature = "wide"))] pub type N = u32;\npub fn f(x: N) -> bool { x > 3 }\n@L\npub fn l(x: N) -> bool { f(x) == (x >= 4) }\n', "no feature", manifest="[features]\nwide = []\n", own=True)
 
@@ -439,6 +439,11 @@ def one(c):
     bad += [f"it does not say '{t}'" for t in c["says"] if t not in (out if status < 2 else out + err)]
     bad += [f"it says '{t}'" for t in (*c["never"], *([] if c["mixed"] else ["verdict: RED"] if c["green"] else ["verdict: green"])) if t in out]
     return f"#{c['issue']}{' own' if c['own'] else ''}: {c['name']}", "; ".join(bad), out + err
+
+# The kernels with which the design before this one was attacked, and what each has to get now. They are kept as they were made.
+with open(os.path.join(HERE, "attacks.json")) as f:
+    for name, a in json.load(f).items():
+        case(567, "attack " + name, "", *a["says"], green=a["status"] == 0, status=a["status"], files=a["files"])
 
 if __name__ == "__main__":
     args = sys.argv[1:]

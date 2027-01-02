@@ -444,7 +444,7 @@ fn end_of(all: &[TokenTree], start: usize, word: impl Fn(&TokenTree) -> bool) ->
             Some(TokenTree::Punct(p)) => !['@', '?'].contains(&p.as_char()),
             _ => word_before(&["forall", "exists", "choose", "move", "return", "else", "in"]),
         };
-        let of_a_type = matches!(before, Some(TokenTree::Ident(_))) && (bars || angles > 0 || n >= start + 2 && matches!(&all[n - 2], TokenTree::Ident(i) if i == "as"));
+        let of_a_type = matches!(before, Some(TokenTree::Ident(_))) && (bars || angles > 0);
         let many = all[n..].iter().take_while(|t| is(t, '|')).count();
         match t {
             _ if is(t, '|') && bars => bars = false,

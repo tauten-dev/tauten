@@ -186,7 +186,7 @@ fn main() -> ExitCode {
     }
     let compiled = told_or_exit(told::COMPILED);
     let root = args.iter().find(|a| a.ends_with(".rs") && !a.starts_with('-')).and_then(|a| Path::new(a).canonicalize().ok());
-    if !root.is_some_and(|r| compiled.lines().any(|c| Path::new(c) == r)) {
+    if !root.is_some_and(|r| compiled.lines().any(|c| Path::new(c).canonicalize().is_ok_and(|c| c == r))) {
         eprintln!("tauten-reader: this crate is no kernel, and no kernel depends on it, so it is not compiled");
         return ExitCode::from(1);
     }

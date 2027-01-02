@@ -346,7 +346,11 @@ fn only_the_conditions_of_the_verifier_and_the_reader_are_reported() {
 }
 
 fn copy_of(text: &str) -> String {
-    prepare("src/lib.rs", &BTreeMap::from([("src/lib.rs".to_owned(), text.to_owned())]), &Duties { laws: vec![], owes: vec![], ..duties() }, &Given::new()).unwrap().files["src/lib.rs"].clone()
+    // What no law leads to has its annotations taken away, so one leads to `f`.
+    let mut law = duties().laws.remove(0);
+    let spot = tauten_rules::Spot { file: "src/lib.rs".into(), byte: u32::try_from(text.find("fn f(").unwrap() + 3).unwrap() };
+    (law.needs, law.led, law.about) = (vec![tauten_rules::Need { printed: "f".into(), at: None, constant: false, spot: Some(spot), waived: false, rests: vec![] }], vec![], vec![]);
+    prepare("src/lib.rs", &BTreeMap::from([("src/lib.rs".to_owned(), text.to_owned())]), &Duties { laws: vec![law], owes: vec![], ..duties() }, &Given::new()).unwrap().files["src/lib.rs"].clone()
 }
 
 #[test]
@@ -380,11 +384,12 @@ fn the_names_of_the_verifier_are_known_in_its_expressions_only() {
 fn a_law_that_fails_shows_nothing_if_what_else_it_leads_to_is_not_known() {
     let (d, p, r) = (duties(), copies(), read(&wrote()).unwrap());
     let all = led();
-    assert!(all.len() == 2 && all.values().all(Result::is_ok), "{all:?}");
+    assert!(all.len() == 3 && all.values().all(Result::is_ok), "{all:?}");
     let hidden: Vec<_> = hidden().iter().map(read).collect();
     let with = |known: &BTreeMap<String, Result<(), String>>| conclude(RUN, &[Examined { duties: &d, prepared: Ok(&p), report: Ok(&r), hidden: &hidden, known }], &[]);
     assert!(matches!(judge(&with(&all)), Verdict::Green(_)));
-    for source in all.keys() {
+    // What a law is about itself is not among what else it leads to.
+    for source in all.keys().filter(|s| !s.ends_with("first_free")) {
         let mut less = all.clone();
         less.insert(source.clone(), Err("two answers".into()));
         let c = with(&less);

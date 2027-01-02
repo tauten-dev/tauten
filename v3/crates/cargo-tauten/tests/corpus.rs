@@ -15,19 +15,22 @@ const DIFFERENT: &[(&str, &str)] = &[
     ("e4-one-line-each", HOLDS),
     ("e4-one-trait-each", HOLDS),
     ("i-before-main", HOLDS),
+    ("i-build-environment", PLACE),
     ("s-static-dyn-cell", HOLDS),
     ("s-atomic-static", HOLDS),
     ("s-once-lock", HOLDS),
     ("s-thread-local", HOLDS),
     ("s-panicking", HOLDS),
+    ("s-type-facts", REFUSED),
     ("s-const-cell", HOLDS),
     ("s-drop-code", HOLDS),
     ("s-lazy-lock", HOLDS),
-    ("s-type-facts", REFUSED),
 ];
 /// The sketch has `type_name` on its list. The text that it gives is the choice of the compiler and no part of a value, so the crates
 /// refuse it by name (#567): here alone something that the sketch accepts is refused.
 const REFUSED: &str = "`type_name` is refused by name";
+/// The sketch notes a variable that the build reads, and the crates refuse the macro that reads it (#567).
+const PLACE: &str = "a macro in it reads the build";
 /// The sketch says nothing of what a constant or a static holds. The crates refuse one that holds no data, and name it beside what the
 /// sketch says: a function or a cell in it is a way out of the crate.
 const HOLDS: &str = "a constant or a static of it holds no data";
