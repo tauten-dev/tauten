@@ -258,3 +258,23 @@ Small_wide: check { rules[small] implies no q, r: Run, k: Claim | refutedRelease
 /* Is each rule of the small set needed? */
 Small_no_line: run { rules[small - LatestInLine] and some p, r: Run, k: Claim | lostSinceLast[p, r, k] or lostInNewLine[p, r, k] or lostFromBehind[p, r, k] } for 3 but 4 Min, 9 Time, 2 Level
 Small_no_first: run { rules[small - FirstHasBase] and some p, r: Run, k: Claim | lostInNewLine[p, r, k] } for 3 but 4 Min, 9 Time, 2 Level
+
+// ---- what the third round could not say
+/* A job is stopped and run again, with success: a history like any other. */
+Retried: run { rules[small] and some q, r: Run, k: Claim | q in Stopped and some q.end and q.end in prior[r.start] and q.on = r.on and k in q.missed
+  and no k.(q.records) and some k.(r.records) and some r.pub and quiet[r] } for 3 but 4 Min, 9 Time, 2 Level
+First_of_all: run { rules[small] and some r: Run | some r.pub and no r.bases and quiet[r] and some r.records } for 3 but 4 Min, 8 Time, 2 Level
+/* The base is not behind the commit: two lines that parted. */
+Beside: run { rules[small] and some r, p: Run | some r.pub and p in r.bases and p.on not in r.on.*parents and r.on not in p.on.*parents and quiet[r] } for 3 but 4 Min, 9 Time, 2 Level
+/* An obligation was not met, and its minimum is then made stronger: the promise is another one, and nothing is listed. */
+Stronger: run { rules[small] and some q, r: Run, k: Claim | silent[r] and q -> k in stored[r.start] and k in q.missed
+  and k.(r.on.promise).min != k.(q.on.promise).min and some k.(r.on.promise) } for 3 but 4 Min, 9 Time, 2 Level
+/* It is then met at the old minimum too, so there is nothing to read. */
+Stronger_is_met: check { rules[small] implies no q, r: Run, k: Claim | silent[r] and q -> k in stored[r.chk] and k in q.missed and no Ack
+  and k.(q.on.promise).min in Need and (no k.(r.on.promise) or no e: k.(r.records)[Task] | meets[e, k.(q.on.promise).min]) } for 3 but 4 Min, 9 Time, 2 Level
+/* Noise: a commit that is as its base in all that the server reads, with no new entry since the base, has an empty list. */
+pred asBefore[c, b: Commit] { c.body = b.body and c.promise = b.promise and c.tasks = b.tasks and c.accepts = b.accepts and c.relaxed = b.relaxed }
+No_noise: check { rules[small] implies no p, r: Run | p in r.bases and asBefore[r.on, p.on] and no stored[r.start] - stored[p.chk] and some r.(Book.lists) } for 3 but 4 Min, 9 Time, 2 Level
+No_noise_wide: check { rules[small] implies no p, r: Run | p in r.bases and asBefore[r.on, p.on] and no stored[r.start] - stored[p.chk] and some r.(Book.lists) } for 3 but 4 Min, 4 Run, 4 Commit, 11 Time, 2 Level
+/* and if anything of the entries is new, it can have one */
+Noise_if_new: run { rules[small] and some p, r: Run | p in r.bases and asBefore[r.on, p.on] and some r.(Book.lists) } for 3 but 4 Min, 9 Time, 2 Level

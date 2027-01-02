@@ -79,12 +79,14 @@ assert S_as_it_was { (Used.on = B1 + B2 + B3 + B4 + B5 and accepted and some Ste
   all a: AdopterSource, d: a.has | some d.family & Step.prev.asks implies d in sees[Step.next] }
 assert S_elsewhere { (Full and correctOn[Step.prev, Step.next] and no Step.next.(lists + listsKinds)) implies
   all d: Defect | d in sees[Step.prev] implies d in sees[Step.next] }
-assert No_kind_dropped_unlisted { Full implies Step.prev.asks - Step.next.asks in Step.next.listsKinds }
+/* That a kind of claim is not dropped unlisted is a line of `agree`. It was a check here; it could not fail, and is gone. */
 
+/* This is B3 and B5 read out: a check of the wording, and nothing found. Without B5 it fails. */
 check S_repaired for 4
+run S_without_B5 { Used.on = B1 + B2 + B3 + B4 and accepted and some Step.prev and some a: AdopterSource,
+  d: a.has - Step.next.lists - family.(Step.next.listsKinds) | d in sees[Step.prev] and d not in sees[Step.next] } for 4
 check S_as_it_was for 4
 check S_elsewhere for 4
-check No_kind_dropped_unlisted for 4
 check Full_no_wrong_tool for 4
 check Full_prev_right for 4
 check First_no_wrong_tool for 4

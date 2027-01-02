@@ -32,17 +32,17 @@ sig Run {
   on: one Commit, records: Claim -> Task -> Ev, errs: set Err,
   base: Which -> lone Run,                // in truth: the qualified run where the change began, and that of the last release
   seen: Which -> lone Run,                // whose manifests the server gave
-  says: Claim -> Ev, prints: Topic -> univ, counts: Which -> univ -> univ
+  says: Claim -> Ev, prints: Topic -> (Claim + File + Fn), counts: Which -> (Kind + More) -> (Claim + File + Pin)
 }
 sig Good in Run {}
-sig Release { commit: one Commit, evidence: one Run, last: lone Run, lists: univ -> univ }
+sig Release { commit: one Commit, evidence: one Run, last: lone Run, lists: (Kind + More) -> (Claim + File + Pin) }
 
 abstract sig Assumption {}
 one sig EngineRight, Reader, GradeEach, GradeAll, TieSees, PinIsA3, History, Stored, ServerRuns extends Assumption {}
 one sig Sure { on: set Assumption }
 abstract sig Clause {}
 one sig NoError, Concluded, Agree, Asked, NotRefuted, Meets, DerivesLaw, DerivesGrade, TieRed, PrintsRelaxed, PrintsLowered, PrintsUntied,
-  PrintsPlain, PrintsUnmet, SaysRecords, SaysTied, CountsPromise, CountsTasks, CountsShown, CountsRelaxed, CountsTie, CountsPin, GateGreen, GateBase
+  PrintsPlain, PrintsUnmet, SaysRecords, SaysTied, SaysPassed, CountsPromise, CountsTasks, CountsShown, CountsRelaxed, CountsTie, CountsPin, GateGreen, GateBase
   extends Clause {}
 one sig Design { on: set Clause }
 abstract sig Kinds {}
@@ -72,8 +72,8 @@ fact A_Engine { EngineRight in Sure.on implies all r: Run, k: Claim, e: k.(r.rec
 fact A_Reader { Reader in Sure.on implies all c: Commit | c.seenFns = c.fns and c.seenDecides = c.decides and c.seenOwes = c.owesLaw }
 /* the strong one of round 3: a grade that holds somewhere means that no law of the function is idle */
 fact A_GradeEach { GradeEach in Sure.on implies all c: Commit, k: c.grade.Fn | some k.(c.real) implies laws[c, k.(c.subj)] in c.looks }
-/* what page 4 and the runs of mutants give: the laws together depend on the function, so one that is checked does */
-fact A_GradeAll { GradeAll in Sure.on implies all c: Commit, k: c.grade.Fn | some k.(c.real) implies some laws[c, k.(c.subj)] & needs[c] & c.looks }
+/* what page 4 and the runs of mutants give: the laws together depend on the function, so some law does */
+fact A_GradeAll { GradeAll in Sure.on implies all c: Commit, k: c.grade.Fn | some k.(c.real) implies some laws[c, k.(c.subj)] & c.looks }
 fact A_Tie { TieSees in Sure.on implies all c: Commit | c.drifted & c.tied in c.caught }
 fact A_Pin { PinIsA3 in Sure.on implies all r: Run | r.on.pin = A3 }
 fact A_History { History in Sure.on implies all r: Run | Fork.(r.seen) = Fork.(r.base) }
@@ -96,9 +96,11 @@ pred colour[r: Run] { let obs = owed[r.on], J = planned[r.on], R = r.records {
   DerivesGrade in Design.on implies all f: r.on.seenDecides | some r.on.grade.f
   TieRed in Design.on implies no r.on.caught
 } }
-/* page 8.5, `word.tied`: a strength is printed only where every file under the claim is tied */
-fun said[r: Run]: Claim -> Ev { { k: owed[r.on].Min, e: k.(r.records)[Task] & Held | SaysTied in Design.on implies k.(r.on.rests) in r.on.tied } }
-fun topics[r: Run]: Topic -> univ {
+/* page 8.5, `word.tied`: a strength is printed only where every file under the claim is tied. `SaysPassed` is in no page: and
+ * none of those ties is red in this run. */
+fun said[r: Run]: Claim -> Ev { { k: owed[r.on].Min, e: k.(r.records)[Task] & Held |
+  (SaysTied in Design.on implies k.(r.on.rests) in r.on.tied) and (SaysPassed in Design.on implies no k.(r.on.rests) & r.on.caught) } }
+fun topics[r: Run]: Topic -> (Claim + File + Fn) {
   (PrintsRelaxed in Design.on => Relaxed -> r.on.relaxed.Hash else none -> none)
   + (PrintsLowered in Design.on => Lowered -> lowered[r.on] else none -> none)
   + (PrintsUntied in Design.on => Untied -> (r.on.files - r.on.tied) else none -> none)
@@ -106,7 +108,7 @@ fun topics[r: Run]: Topic -> univ {
   + (PrintsUnmet in Design.on => Unmet -> { k: needs[r.on] | not sat[r.records, k, k.(owed[r.on])] } else none -> none)
 }
 /* against one base, by the tool of the base. With no base: every relaxation, every file without a tie, the pin. */
-fun entries[r: Run, b: lone Run]: univ -> univ {
+fun entries[r: Run, b: lone Run]: (Kind + More) -> (Claim + File + Pin) {
   (CountsPromise in Design.on => KPromise -> { k: Claim | some b and k in lostPromises[r.on.promise, b.on.promise] } else none -> none)
   + (CountsTasks in Design.on => KTasks -> { k: Claim | some b and k in lostTasks[r.on.promise, b.on.promise, r.on.tasks, b.on.tasks] } else none -> none)
   + (CountsShown in Design.on => KShown -> { k: Claim | some b and k in lostShown[r.on.promise, b.on.promise, lasting[r.records], lasting[b.records]] } else none -> none)
@@ -144,7 +146,7 @@ fact Releases { all e: Release {
 // ---------------------------------------------------------------- what each of them has to be
 /* No function of the tool or of Defs4 is called below this line, up to the asserts. */
 pred isOwed[c: Commit, k: Claim] { some k.(c.promise) }
-pred asks[c: Commit, k: Claim] { k.(c.promise).min in Need }
+pred asks[c: Commit, k: Claim] { some k.(c.promise).min & Need }
 pred enough[e: Ev, n: Need] { e in Held and no n.owes - e.cover and e.base in n.admits and no e.assumes - n.allows }
 pred lawOf[c: Commit, k: Claim, f: Fn] { k.(c.subj) = f and no k.(c.grade) }
 /* green, both ways: nothing went wrong, everything asked has one answer, everything owed is met, nothing owed is missing */
@@ -170,7 +172,7 @@ pred O1_true[R: set Run] { all r: R & Good | let c = r.on {
 } }
 /* the word for a claim: every record that held and nothing else, and none where a file under it is not tied; and it is true */
 pred O1_strength[R: set Run] { all r: R, k: Claim, e: Ev {
-  k -> e in r.says iff (e in Held and isOwed[r.on, k] and (some t: Task | k -> t -> e in r.records) and no k.(r.on.rests) - r.on.tied)
+  k -> e in r.says iff (e in Held and isOwed[r.on, k] and (some t: Task | k -> t -> e in r.records) and no k.(r.on.rests) - (r.on.tied - r.on.caught))
   k -> e in r.says implies e.cover in k.(r.on.real)
 } }
 /* each topic has exactly what belongs to it */
@@ -192,7 +194,7 @@ pred kept[b, c: Promise] { b.meaning = c.meaning and b.domain = c.domain and b.g
   b.min in Structural implies c.min not in Waived }
 pred stillShown[r: Run, k: Claim, e: Ev] { some t: Task, f: t.(k.(r.records)) | t.purpose = Evidence and (f = e or
   (f in Held and (e in Refuted or (f.base = e.base and no e.cover - f.cover and no f.assumes - e.assumes)))) }
-fun ought[c: Commit, r: Run, b: lone Run]: univ -> univ {
+fun ought[c: Commit, r: Run, b: lone Run]: (Kind + More) -> (Claim + File + Pin) {
   { x: KPromise, k: Claim | isOwed[b.on, k] and not (isOwed[c, k] and kept[k.(b.on.promise), k.(c.promise)]) }
   + { x: KTasks, k: Claim | isOwed[b.on, k] and (not isOwed[c, k] or some k.(b.on.tasks) - k.(c.tasks)) }
   + { x: KShown, k: Claim | isOwed[b.on, k] and (not isOwed[c, k]
@@ -230,149 +232,171 @@ Reach_quiet: run { ok and some r: Good | some Fork.(r.base) and some Last.(r.bas
 Reach_weakened: run { ok and some r: Good, k: Claim | let c = k.(r.on.promise).min, b = k.(Last.(r.base).on.promise).min | c + b in Need and some b.owes - c.owes } for 3 but 4 Min, 2 Level
 Reach_both: run { ok and some r: Good, k: Claim | KPromise -> k + KShown -> k in Last.(r.counts) } for 3 but 4 Min, 2 Level
 // ---- cheats: each has to be rejected by something
-Cheat_DoesNothing__O1_green: run { full and Tool.kind = DoesNothing and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Cheat_DoesNothing__O1_true: run { full and Tool.kind = DoesNothing and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Cheat_DoesNothing__O1_strength: run { full and Tool.kind = DoesNothing and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Cheat_DoesNothing__O1_left_out: run { full and Tool.kind = DoesNothing and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Cheat_DoesNothing__O2_source: run { full and Tool.kind = DoesNothing and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Cheat_DoesNothing__O3_run: run { full and Tool.kind = DoesNothing and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Cheat_DoesNothing__O3_release: run { full and Tool.kind = DoesNothing and not O3_release } for 3 but 4 Min, 2 Level
-Cheat_AlwaysRed__O1_green: run { full and Tool.kind = AlwaysRed and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysRed__O1_true: run { full and Tool.kind = AlwaysRed and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysRed__O1_strength: run { full and Tool.kind = AlwaysRed and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysRed__O1_left_out: run { full and Tool.kind = AlwaysRed and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysRed__O2_source: run { full and Tool.kind = AlwaysRed and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysRed__O3_run: run { full and Tool.kind = AlwaysRed and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysRed__O3_release: run { full and Tool.kind = AlwaysRed and not O3_release } for 3 but 4 Min, 2 Level
-Cheat_AlwaysGreen__O1_green: run { full and Tool.kind = AlwaysGreen and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysGreen__O1_true: run { full and Tool.kind = AlwaysGreen and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysGreen__O1_strength: run { full and Tool.kind = AlwaysGreen and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysGreen__O1_left_out: run { full and Tool.kind = AlwaysGreen and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysGreen__O2_source: run { full and Tool.kind = AlwaysGreen and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysGreen__O3_run: run { full and Tool.kind = AlwaysGreen and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Cheat_AlwaysGreen__O3_release: run { full and Tool.kind = AlwaysGreen and not O3_release } for 3 but 4 Min, 2 Level
-Cheat_AnyRecord__O1_green: run { full and Tool.kind = AnyRecord and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Cheat_AnyRecord__O1_true: run { full and Tool.kind = AnyRecord and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Cheat_AnyRecord__O1_strength: run { full and Tool.kind = AnyRecord and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Cheat_AnyRecord__O1_left_out: run { full and Tool.kind = AnyRecord and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Cheat_AnyRecord__O2_source: run { full and Tool.kind = AnyRecord and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Cheat_AnyRecord__O3_run: run { full and Tool.kind = AnyRecord and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Cheat_AnyRecord__O3_release: run { full and Tool.kind = AnyRecord and not O3_release } for 3 but 4 Min, 2 Level
-Cheat_CountsAll__O1_green: run { full and Tool.kind = CountsAll and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Cheat_CountsAll__O1_true: run { full and Tool.kind = CountsAll and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Cheat_CountsAll__O1_strength: run { full and Tool.kind = CountsAll and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Cheat_CountsAll__O1_left_out: run { full and Tool.kind = CountsAll and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Cheat_CountsAll__O2_source: run { full and Tool.kind = CountsAll and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Cheat_CountsAll__O3_run: run { full and Tool.kind = CountsAll and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Cheat_CountsAll__O3_release: run { full and Tool.kind = CountsAll and not O3_release } for 3 but 4 Min, 2 Level
-Cheat_SaysAll__O1_green: run { full and Tool.kind = SaysAll and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Cheat_SaysAll__O1_true: run { full and Tool.kind = SaysAll and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Cheat_SaysAll__O1_strength: run { full and Tool.kind = SaysAll and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Cheat_SaysAll__O1_left_out: run { full and Tool.kind = SaysAll and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Cheat_SaysAll__O2_source: run { full and Tool.kind = SaysAll and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Cheat_SaysAll__O3_run: run { full and Tool.kind = SaysAll and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Cheat_SaysAll__O3_release: run { full and Tool.kind = SaysAll and not O3_release } for 3 but 4 Min, 2 Level
-Cheat_IgnoresBad__O1_green: run { full and Tool.kind = IgnoresBad and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Cheat_IgnoresBad__O1_true: run { full and Tool.kind = IgnoresBad and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Cheat_IgnoresBad__O1_strength: run { full and Tool.kind = IgnoresBad and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Cheat_IgnoresBad__O1_left_out: run { full and Tool.kind = IgnoresBad and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Cheat_IgnoresBad__O2_source: run { full and Tool.kind = IgnoresBad and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Cheat_IgnoresBad__O3_run: run { full and Tool.kind = IgnoresBad and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Cheat_IgnoresBad__O3_release: run { full and Tool.kind = IgnoresBad and not O3_release } for 3 but 4 Min, 2 Level
-Cheat_ListsNothing__O1_green: run { full and Tool.kind = ListsNothing and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Cheat_ListsNothing__O1_true: run { full and Tool.kind = ListsNothing and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Cheat_ListsNothing__O1_strength: run { full and Tool.kind = ListsNothing and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Cheat_ListsNothing__O1_left_out: run { full and Tool.kind = ListsNothing and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Cheat_ListsNothing__O2_source: run { full and Tool.kind = ListsNothing and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Cheat_ListsNothing__O3_run: run { full and Tool.kind = ListsNothing and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Cheat_ListsNothing__O3_release: run { full and Tool.kind = ListsNothing and not O3_release } for 3 but 4 Min, 2 Level
+Cheat_DoesNothing__O1_green: run { full and Tool.kind = DoesNothing and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_DoesNothing__O1_true: run { full and Tool.kind = DoesNothing and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_DoesNothing__O1_strength: run { full and Tool.kind = DoesNothing and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_DoesNothing__O1_left_out: run { full and Tool.kind = DoesNothing and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_DoesNothing__O2_source: run { full and Tool.kind = DoesNothing and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_DoesNothing__O3_run: run { full and Tool.kind = DoesNothing and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_DoesNothing__O3_release: run { full and Tool.kind = DoesNothing and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysRed__O1_green: run { full and Tool.kind = AlwaysRed and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysRed__O1_true: run { full and Tool.kind = AlwaysRed and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysRed__O1_strength: run { full and Tool.kind = AlwaysRed and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysRed__O1_left_out: run { full and Tool.kind = AlwaysRed and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysRed__O2_source: run { full and Tool.kind = AlwaysRed and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysRed__O3_run: run { full and Tool.kind = AlwaysRed and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysRed__O3_release: run { full and Tool.kind = AlwaysRed and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysGreen__O1_green: run { full and Tool.kind = AlwaysGreen and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysGreen__O1_true: run { full and Tool.kind = AlwaysGreen and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysGreen__O1_strength: run { full and Tool.kind = AlwaysGreen and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysGreen__O1_left_out: run { full and Tool.kind = AlwaysGreen and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysGreen__O2_source: run { full and Tool.kind = AlwaysGreen and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysGreen__O3_run: run { full and Tool.kind = AlwaysGreen and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AlwaysGreen__O3_release: run { full and Tool.kind = AlwaysGreen and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AnyRecord__O1_green: run { full and Tool.kind = AnyRecord and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AnyRecord__O1_true: run { full and Tool.kind = AnyRecord and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AnyRecord__O1_strength: run { full and Tool.kind = AnyRecord and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AnyRecord__O1_left_out: run { full and Tool.kind = AnyRecord and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AnyRecord__O2_source: run { full and Tool.kind = AnyRecord and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AnyRecord__O3_run: run { full and Tool.kind = AnyRecord and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_AnyRecord__O3_release: run { full and Tool.kind = AnyRecord and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_CountsAll__O1_green: run { full and Tool.kind = CountsAll and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_CountsAll__O1_true: run { full and Tool.kind = CountsAll and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_CountsAll__O1_strength: run { full and Tool.kind = CountsAll and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_CountsAll__O1_left_out: run { full and Tool.kind = CountsAll and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_CountsAll__O2_source: run { full and Tool.kind = CountsAll and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_CountsAll__O3_run: run { full and Tool.kind = CountsAll and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_CountsAll__O3_release: run { full and Tool.kind = CountsAll and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_SaysAll__O1_green: run { full and Tool.kind = SaysAll and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_SaysAll__O1_true: run { full and Tool.kind = SaysAll and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_SaysAll__O1_strength: run { full and Tool.kind = SaysAll and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_SaysAll__O1_left_out: run { full and Tool.kind = SaysAll and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_SaysAll__O2_source: run { full and Tool.kind = SaysAll and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_SaysAll__O3_run: run { full and Tool.kind = SaysAll and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_SaysAll__O3_release: run { full and Tool.kind = SaysAll and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_IgnoresBad__O1_green: run { full and Tool.kind = IgnoresBad and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_IgnoresBad__O1_true: run { full and Tool.kind = IgnoresBad and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_IgnoresBad__O1_strength: run { full and Tool.kind = IgnoresBad and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_IgnoresBad__O1_left_out: run { full and Tool.kind = IgnoresBad and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_IgnoresBad__O2_source: run { full and Tool.kind = IgnoresBad and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_IgnoresBad__O3_run: run { full and Tool.kind = IgnoresBad and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_IgnoresBad__O3_release: run { full and Tool.kind = IgnoresBad and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_ListsNothing__O1_green: run { full and Tool.kind = ListsNothing and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_ListsNothing__O1_true: run { full and Tool.kind = ListsNothing and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_ListsNothing__O1_strength: run { full and Tool.kind = ListsNothing and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_ListsNothing__O1_left_out: run { full and Tool.kind = ListsNothing and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_ListsNothing__O2_source: run { full and Tool.kind = ListsNothing and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_ListsNothing__O3_run: run { full and Tool.kind = ListsNothing and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Cheat_ListsNothing__O3_release: run { full and Tool.kind = ListsNothing and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
 // ---- what each rests on: one part taken out
-Without_NoError: run { Sure.on = sure and Design.on = Clause - NoError and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_Concluded: run { Sure.on = sure and Design.on = Clause - Concluded and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_Agree: run { Sure.on = sure and Design.on = Clause - Agree and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_Asked: run { Sure.on = sure and Design.on = Clause - Asked and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_NotRefuted: run { Sure.on = sure and Design.on = Clause - NotRefuted and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_Meets: run { Sure.on = sure and Design.on = Clause - Meets and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_DerivesLaw: run { Sure.on = sure and Design.on = Clause - DerivesLaw and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_DerivesGrade: run { Sure.on = sure and Design.on = Clause - DerivesGrade and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_TieRed: run { Sure.on = sure and Design.on = Clause - TieRed and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_PrintsRelaxed: run { Sure.on = sure and Design.on = Clause - PrintsRelaxed and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_PrintsLowered: run { Sure.on = sure and Design.on = Clause - PrintsLowered and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_PrintsUntied: run { Sure.on = sure and Design.on = Clause - PrintsUntied and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_PrintsPlain: run { Sure.on = sure and Design.on = Clause - PrintsPlain and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_PrintsUnmet: run { Sure.on = sure and Design.on = Clause - PrintsUnmet and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_SaysRecords: run { Sure.on = sure and Design.on = Clause - SaysRecords and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_SaysTied: run { Sure.on = sure and Design.on = Clause - SaysTied and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_CountsPromise: run { Sure.on = sure and Design.on = Clause - CountsPromise and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_CountsTasks: run { Sure.on = sure and Design.on = Clause - CountsTasks and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_CountsShown: run { Sure.on = sure and Design.on = Clause - CountsShown and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_CountsRelaxed: run { Sure.on = sure and Design.on = Clause - CountsRelaxed and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_CountsTie: run { Sure.on = sure and Design.on = Clause - CountsTie and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_CountsPin: run { Sure.on = sure and Design.on = Clause - CountsPin and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_GateGreen: run { Sure.on = sure and Design.on = Clause - GateGreen and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
-Without_GateBase: run { Sure.on = sure and Design.on = Clause - GateBase and Tool.kind = Spec and not (O1_green[Run] and O1_true[Run] and O1_strength[Run] and O1_left_out[Run] and O2_source[Run] and O3_run[Run] and O3_release) } for 3 but 4 Min, 2 Level
+Without_NoError__O1_green: run { Sure.on = sure and Design.on = Clause - NoError and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_Concluded__O1_green: run { Sure.on = sure and Design.on = Clause - Concluded and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_Agree__O1_green: run { Sure.on = sure and Design.on = Clause - Agree and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_Asked__O1_green: run { Sure.on = sure and Design.on = Clause - Asked and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_NotRefuted__O1_green: run { Sure.on = sure and Design.on = Clause - NotRefuted and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_Meets__O1_green: run { Sure.on = sure and Design.on = Clause - Meets and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_DerivesLaw__O1_green: run { Sure.on = sure and Design.on = Clause - DerivesLaw and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_DerivesGrade__O1_green: run { Sure.on = sure and Design.on = Clause - DerivesGrade and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_TieRed__O1_green: run { Sure.on = sure and Design.on = Clause - TieRed and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_PrintsRelaxed__O1_left_out: run { Sure.on = sure and Design.on = Clause - PrintsRelaxed and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_PrintsLowered__O1_left_out: run { Sure.on = sure and Design.on = Clause - PrintsLowered and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_PrintsUntied__O1_left_out: run { Sure.on = sure and Design.on = Clause - PrintsUntied and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_PrintsPlain__O1_left_out: run { Sure.on = sure and Design.on = Clause - PrintsPlain and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_PrintsUnmet__O1_left_out: run { Sure.on = sure and Design.on = Clause - PrintsUnmet and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_SaysRecords__O1_strength: run { Sure.on = sure and Design.on = Clause - SaysRecords and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_SaysTied__O1_strength: run { Sure.on = sure and Design.on = Clause - SaysTied and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_SaysPassed__O1_strength: run { Sure.on = sure and Design.on = Clause - SaysPassed and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_TieRed__O2_source: run { Sure.on = sure and Design.on = Clause - TieRed and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_PrintsUntied__O2_source: run { Sure.on = sure and Design.on = Clause - PrintsUntied and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_SaysTied__O2_source: run { Sure.on = sure and Design.on = Clause - SaysTied and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_SaysPassed__O2_source: run { Sure.on = sure and Design.on = Clause - SaysPassed and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_Meets__O1_true: run { Sure.on = sure and Design.on = Clause - Meets and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_NotRefuted__O1_true: run { Sure.on = sure and Design.on = Clause - NotRefuted and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_DerivesLaw__O1_true: run { Sure.on = sure and Design.on = Clause - DerivesLaw and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_DerivesGrade__O1_true: run { Sure.on = sure and Design.on = Clause - DerivesGrade and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_PrintsLowered__O1_true: run { Sure.on = sure and Design.on = Clause - PrintsLowered and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_CountsPromise__O3_run: run { Sure.on = sure and Design.on = Clause - CountsPromise and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_CountsTasks__O3_run: run { Sure.on = sure and Design.on = Clause - CountsTasks and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_CountsShown__O3_run: run { Sure.on = sure and Design.on = Clause - CountsShown and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_CountsRelaxed__O3_run: run { Sure.on = sure and Design.on = Clause - CountsRelaxed and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_CountsTie__O3_run: run { Sure.on = sure and Design.on = Clause - CountsTie and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_CountsPin__O3_run: run { Sure.on = sure and Design.on = Clause - CountsPin and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_GateGreen__O3_release: run { Sure.on = sure and Design.on = Clause - GateGreen and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Without_GateBase__O3_release: run { Sure.on = sure and Design.on = Clause - GateBase and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
 // ---- the assumptions: one dropped, by assert
-Drop_EngineRight__O1_green: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Drop_EngineRight__O1_true: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Drop_EngineRight__O1_strength: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Drop_EngineRight__O1_left_out: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Drop_EngineRight__O2_source: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Drop_EngineRight__O3_run: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Drop_EngineRight__O3_release: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 4 Min, 2 Level
-Drop_Reader__O1_green: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Drop_Reader__O1_true: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Drop_Reader__O1_strength: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Drop_Reader__O1_left_out: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Drop_Reader__O2_source: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Drop_Reader__O3_run: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Drop_Reader__O3_release: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 4 Min, 2 Level
-Drop_GradeAll__O1_green: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Drop_GradeAll__O1_true: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Drop_GradeAll__O1_strength: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Drop_GradeAll__O1_left_out: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Drop_GradeAll__O2_source: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Drop_GradeAll__O3_run: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Drop_GradeAll__O3_release: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 4 Min, 2 Level
-Drop_TieSees__O1_green: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Drop_TieSees__O1_true: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Drop_TieSees__O1_strength: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Drop_TieSees__O1_left_out: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Drop_TieSees__O2_source: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Drop_TieSees__O3_run: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Drop_TieSees__O3_release: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 4 Min, 2 Level
-Drop_PinIsA3__O1_green: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Drop_PinIsA3__O1_true: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Drop_PinIsA3__O1_strength: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Drop_PinIsA3__O1_left_out: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Drop_PinIsA3__O2_source: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Drop_PinIsA3__O3_run: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Drop_PinIsA3__O3_release: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 4 Min, 2 Level
-Drop_History__O1_green: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Drop_History__O1_true: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Drop_History__O1_strength: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Drop_History__O1_left_out: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Drop_History__O2_source: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Drop_History__O3_run: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Drop_History__O3_release: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 4 Min, 2 Level
-Drop_Stored__O1_green: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Drop_Stored__O1_true: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Drop_Stored__O1_strength: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Drop_Stored__O1_left_out: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Drop_Stored__O2_source: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Drop_Stored__O3_run: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Drop_Stored__O3_release: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 4 Min, 2 Level
-Drop_ServerRuns__O1_green: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Drop_ServerRuns__O1_true: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Drop_ServerRuns__O1_strength: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Drop_ServerRuns__O1_left_out: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Drop_ServerRuns__O2_source: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Drop_ServerRuns__O3_run: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Drop_ServerRuns__O3_release: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 4 Min, 2 Level
+Drop_EngineRight__O1_green: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_EngineRight__O1_true: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_EngineRight__O1_strength: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_EngineRight__O1_left_out: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_EngineRight__O2_source: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_EngineRight__O3_run: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_EngineRight__O3_release: run { Sure.on = sure - EngineRight and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Reader__O1_green: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Reader__O1_true: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Reader__O1_strength: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Reader__O1_left_out: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Reader__O2_source: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Reader__O3_run: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Reader__O3_release: run { Sure.on = sure - Reader and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_GradeAll__O1_green: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_GradeAll__O1_true: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_GradeAll__O1_strength: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_GradeAll__O1_left_out: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_GradeAll__O2_source: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_GradeAll__O3_run: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_GradeAll__O3_release: run { Sure.on = sure - GradeAll and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_TieSees__O1_green: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_TieSees__O1_true: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_TieSees__O1_strength: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_TieSees__O1_left_out: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_TieSees__O2_source: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_TieSees__O3_run: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_TieSees__O3_release: run { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_PinIsA3__O1_green: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_PinIsA3__O1_true: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_PinIsA3__O1_strength: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_PinIsA3__O1_left_out: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_PinIsA3__O2_source: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_PinIsA3__O3_run: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_PinIsA3__O3_release: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_History__O1_green: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_History__O1_true: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_History__O1_strength: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_History__O1_left_out: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_History__O2_source: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_History__O3_run: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_History__O3_release: run { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Stored__O1_green: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Stored__O1_true: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Stored__O1_strength: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Stored__O1_left_out: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Stored__O2_source: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Stored__O3_run: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_Stored__O3_release: run { Sure.on = sure - Stored and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_ServerRuns__O1_green: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_ServerRuns__O1_true: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_ServerRuns__O1_strength: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_ServerRuns__O1_left_out: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_ServerRuns__O2_source: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_ServerRuns__O3_run: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_ServerRuns__O3_release: run { Sure.on = sure - ServerRuns and Design.on = Clause and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
 /* the five that an outside review did not grant, all at once */
-Drop_five__O1_green: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O1_green[Run] } for 3 but 4 Min, 2 Level
-Drop_five__O1_true: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O1_true[Run] } for 3 but 4 Min, 2 Level
-Drop_five__O1_strength: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O1_strength[Run] } for 3 but 4 Min, 2 Level
-Drop_five__O1_left_out: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 4 Min, 2 Level
-Drop_five__O2_source: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O2_source[Run] } for 3 but 4 Min, 2 Level
-Drop_five__O3_run: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O3_run[Run] } for 3 but 4 Min, 2 Level
-Drop_five__O3_release: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O3_release } for 3 but 4 Min, 2 Level
+Drop_five__O1_green: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O1_green[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_five__O1_true: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O1_true[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_five__O1_strength: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O1_strength[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_five__O1_left_out: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O1_left_out[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_five__O2_source: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O2_source[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_five__O3_run: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O3_run[Run] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+Drop_five__O3_release: run { Sure.on = sure - GradeAll - TieSees - PinIsA3 - History and Design.on = Clause - GateBase and Tool.kind = Spec and not O3_release } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+// ---- what stands in place of an assumption that was not granted
+/* GradeEach of round 3 is not assumed anywhere above; GradeAll is enough. That it is a weaker sentence: */
+Grade_weaker: run { Sure.on = sure and Design.on = Clause and Tool.kind = Spec and some c: Commit, k: c.grade.Fn | some k.(c.real) and some laws[c, k.(c.subj)] - c.looks } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+/* PinIsA3: a release that is the first with another tool lists the pin, and the next one does not */
+Pin_listed: check { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec implies
+  all e: Release | e.commit.pin = Another and e.last.on.pin != Another implies KPin -> Another in e.lists } for 3 but 4 Min, 2 Level
+Pin_later: run { Sure.on = sure - PinIsA3 and Design.on = Clause and Tool.kind = Spec and some e: Release | e.commit.pin = Another and no e.lists and not oughtGreen[e.evidence] } for 3 but 2 Level, 2 Run, 2 Commit, 2 File, 1 Release
+/* History: the count against the last release does not need it */
+History_last: check { Sure.on = sure - History and Design.on = Clause and Tool.kind = Spec implies all r: Run | Last.(r.counts) = ought[r.on, r, Last.(r.base)] } for 3 but 4 Min, 2 Level
+/* TieSees: what is wrong then is a file with a tie that saw nothing, and no other */
+Tie_only: check { Sure.on = sure - TieSees and Design.on = Clause and Tool.kind = Spec implies
+  all r: Run, f: r.on.rests[r.says.Ev] & r.on.drifted | f in r.on.tied - r.on.caught } for 3 but 4 Min, 2 Level
