@@ -1,28 +1,55 @@
 # fault	the tests that go red
 every function is refused	a_clean_kernel_is_accepted_and_an_empty_one_is_not, a_function_that_does_nothing_is_accepted, a_kernel_without_the_standard_library_gets_the_same_answers, a_law_counts_for_the_functions_that_it_calls, a_name_of_the_library_helps_only_in_the_library, a_waiver_is_written_named_and_counted, an_item_refuses_the_unit_and_not_its_functions, an_overflow_check_that_two_crates_share_is_refused_where_their_options_may_differ, each_way_to_an_effect_is_refused_where_it_stands, the_answer_needs_a_function_in_every_marked_package, the_compiler_checks_a_box_only_where_there_is_a_handler_for_panics, the_same_code_is_refused_in_a_kernel_only, without_the_facts_of_this_run_there_is_no_answer
 what stands below a function does not refuse it	an_overflow_check_that_two_crates_share_is_refused_where_their_options_may_differ, each_way_to_an_effect_is_refused_where_it_stands
-a kernel may write files	each_way_to_an_effect_is_refused_where_it_stands
+a kernel may write files	an_effect_in_a_closure_of_a_constant_is_refused, each_way_to_an_effect_is_refused_where_it_stands
 a function without a line is passed over	a_kernel_without_the_standard_library_gets_the_same_answers, a_name_of_the_library_helps_only_in_the_library, each_way_to_an_effect_is_refused_where_it_stands, every_program_gets_the_recorded_answer, the_same_code_is_refused_in_a_kernel_only
 a crate without the mark is judged	each_way_to_an_effect_is_refused_where_it_stands, nothing_is_said_of_a_crate_without_the_mark_or_of_another_compiler, the_same_code_is_refused_in_a_kernel_only
 a body that the compiler does not have is passed over	a_body_that_was_not_read_is_refused, each_way_to_an_effect_is_refused_where_it_stands, every_program_gets_the_recorded_answer
 a kernel without a function is accepted	the_answer_needs_a_function_in_every_marked_package
 a construct whose condition does not hold is allowed	each_way_to_an_effect_is_refused_where_it_stands, every_program_gets_the_recorded_answer
-a function that answers with an enum owes nothing	a_clean_kernel_is_accepted_and_an_empty_one_is_not, what_another_crate_can_call_and_answers_with_a_choice_owes_a_law
-a function that no other crate can call owes a law	what_another_crate_can_call_and_answers_with_a_choice_owes_a_law
+a function that answers with an enum owes nothing	a_choice_is_found_wherever_it_stands_in_a_type, a_clean_kernel_is_accepted_and_an_empty_one_is_not, what_another_crate_can_call_and_answers_with_a_choice_owes_a_law
+a function that no other crate can call owes a law	what_another_crate_can_call_and_answers_with_a_choice_owes_a_law, whatever_leaves_the_crate_owes_a_law
 a law counts for a function that it names and does not call	a_law_counts_for_the_functions_that_it_calls
-a parameter that the function changes is no answer	what_another_crate_can_call_and_answers_with_a_choice_owes_a_law
+a parameter that the function changes is no answer	a_choice_is_found_wherever_it_stands_in_a_type, what_another_crate_can_call_and_answers_with_a_choice_owes_a_law
 a waiver that names nothing is passed over	a_waiver_is_written_named_and_counted
 a missing law is not red	a_law_counts_for_the_functions_that_it_calls
+a function that is handed on as a value owes nothing	whatever_leaves_the_crate_owes_a_law
+nobody looks at the arguments of a type	a_choice_is_found_wherever_it_stands_in_a_type
+nobody looks into an array	a_choice_is_found_wherever_it_stands_in_a_type
+two laws may have one name	a_law_is_about_what_owes_one_and_has_a_name_of_its_own
+a law is about what owes nothing too	a_law_is_about_what_owes_one_and_has_a_name_of_its_own
+a constant may hold what is no data	every_program_gets_the_recorded_answer
+a method of a trait leaves no crate	whatever_leaves_the_crate_owes_a_law
+a method of a type that nobody can name leaves no crate	whatever_leaves_the_crate_owes_a_law
 a report of another version is read	without_a_whole_report_of_the_right_version_there_is_none
 a verifier that was stopped has a report	without_a_whole_report_of_the_right_version_there_is_none
 of a name that is there twice the last one counts	a_name_that_is_there_twice_is_shown_if_both_are
-what is taken on trust is not listed	what_is_taken_on_trust_is_counted_and_has_to_be_declared
+what is taken on trust is not listed	what_is_taken_on_trust_is_counted_one_by_one
 the limit of the solver is passed over	a_solver_at_its_limit_has_shown_nothing
 a claim that the report does not name is shown	every_name_that_a_claim_needs_has_to_be_there_and_shown
-a function that the law leads to need not be shown	every_name_that_a_claim_needs_has_to_be_there_and_shown
+a function that the law leads to need not be shown	a_function_is_known_by_its_place_and_not_by_its_line, every_name_that_a_claim_needs_has_to_be_there_and_shown
 the opposite of the law may be shown too	every_name_that_a_claim_needs_has_to_be_there_and_shown
 nobody asks whether a law depends on the answer	a_law_that_holds_of_every_answer_is_red
-a function that is hidden keeps its body	a_hidden_function_has_no_body_and_no_annotation
+a function that is hidden keeps its body	nothing_is_known_of_a_hidden_function
+what the verifier trusts is not held against the source	what_is_taken_on_trust_is_counted_one_by_one
+an assumption in a body is passed over	an_assumption_in_a_body_is_red_wherever_it_stands
+a condition that the build sets is passed over	an_argument_that_could_change_the_program_is_named
+the copy for the verifier is not compared	#588 own: the column as the length of an array, #588 own: the column through a macro, #588: a constant that asks for its column, #588: a function that asks for its column, #589: a function takes the place of `Some`, #589: a pattern becomes a constant
+the release build is not compared	#587: a condition on a statement through a macro, #587: a condition on an item through a macro, #587: a condition through a macro
+the build that aborts is not compared	#587 own: a body that asks how a panic ends
+the build for tests is not compared	#587 own: a body that is another one in tests
+the features are not compared	#597 own: a feature that is off changes a constant, #597 own: a feature that is off changes a type, #597 own: two features of four together, #597: a feature that is on returns early
+the compiler is not asked for the conditions of the verifier	#587 own: a condition of the verifier on the crate, #587 own: a condition on the system, #587 own: an annotation that says more than one thing, #587: a condition of the verifier through a macro
+the crate may have the name of the library of the verifier	#587 own: the library of the verifier is the crate itself
+a macro may ask for the target	#587 own: a condition on the target through a macro
+a hidden function leaves something known behind a parameter	#594 own: two parameters that change, #594: only what is left behind
+two containers that are alike are not one value	#594 own: two arrays in a type, #594 own: two texts, #594 own: two vectors behind a parameter, #594 own: two vectors in a type, #594 own: two vectors of vectors, #594 own: two vectors that are alike
+nobody asks whether the function takes every input	#594 own: a function that does not take every input
+a function that is waived makes a law red	#596 own: a law that leads to a function that cannot be read and is waived
+what the verifier cannot read sinks every law	#595 own: a trait for a type of the library, #596 own: a law that leads to a function that cannot be read and is waived, #596: `&` of two answers, #596: `assert!`, #596: `if let` with a condition, #596: `unreachable!`, #596: a `const fn` that a constant calls, #596: a constant array, #596: a law about a function that cannot be read, #596: an ordering, #596: the smaller one
+a kernel may have a build script	a_kernel_has_no_source_that_its_package_does_not_have
+a kernel may have a source from elsewhere	a_kernel_has_no_source_that_its_package_does_not_have
+the result of an older run stays	stale  the rules refuse the kernel, stale  the source does not compile
 the key of a record is not compared	a_record_has_to_fit_its_job, the_crate_is_its_definition
 the run of a record is not compared	a_cached_record_counts_where_the_tier_reads_a_cache, a_record_has_to_fit_its_job, the_crate_is_its_definition
 the base of a record is not compared	a_record_has_to_fit_its_job, the_crate_is_its_definition
