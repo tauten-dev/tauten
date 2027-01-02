@@ -233,6 +233,8 @@ theorem keyed : ∀ m, (man m).Keyed := fun m k e h => by
     · rename_i hk; cases h; rw [← of_decide_eq_true hk]; exact .inl rfl
     · cases h
   · cases h
+/-- The owner reads nothing. -/
+def unread : Option Nat → List (Option Nat × Key) := fun _ => []
 def read : Option Nat → List (Option Nat × Key)
   | some 2 => [(some 1, pin)]
   | _ => []
@@ -247,6 +249,13 @@ theorem holds_next.case : case% holds_next covering q = some 2 ∧ b = some 1 �
   ⟨⟨man, read, some 2, some 1, [none], allHidden_none.1 (by decide), keyed, counted, ⟨[some 1], none, [], rfl, pin, trivial⟩, ⟨some 1, pin, .fixed 1, rfl, trivial⟩, ⟨pin, by decide, trivial⟩, rfl, rfl,
       by simp [man, pin, Man.at, Tight, Entry.relaxes]⟩,
     man, fun _ => [], some 2, some 1, [none], fun h => by have := allHidden_none.2 h; revert this; decide⟩
+theorem holds_next.case2 : case% holds_next at 2 covering q = some 2 ∧ b = some 1 :=
+  ⟨⟨man, read, some 2, some 1, [none], allHidden_none.1 (by decide), keyed, counted, [some 2], some 1, [none], rfl, pin,
+      ⟨[some 1], none, [], rfl, pin, trivial⟩, ⟨some 1, pin, .fixed 1, rfl, trivial⟩, ⟨pin, by decide, trivial⟩, rfl, rfl⟩,
+    man, unread, some 2, some 1, [none], [some 2], some 1, [none], pin, by unfold Kept; decide⟩
+/-- Nobody read that the baseline 2 has lost the pin. -/
+theorem unread_is_silent : ¬ Holds man unread [some 2, some 1, none] := fun h => by
+  have := allHidden_none.2 h; revert this; decide
 theorem tight_trans.case : case% tight_trans covering a = some (.seconds 3) ∧ c = some (.seconds 1) :=
   ⟨⟨⟨.seconds, 1⟩, some (.seconds 3), some (.seconds 2), some (.seconds 1), fun e h => by cases h; rfl, fun e h => by cases h; rfl,
       by decide, by decide, ⟨_, rfl, trivial⟩, ⟨_, rfl, trivial⟩, rfl, rfl⟩,
@@ -406,6 +415,11 @@ theorem only_a_merge_moves.case : case% only_a_merge_moves covering st.baseline 
   ⟨⟨without, lost, .merge 2, by decide +kernel, by decide +kernel⟩, without, {}, .stop 0, by rintro ⟨_, _, h, _⟩; cases h⟩
 theorem merged_passed.case : case% merged_passed covering st.merged = [2, 1, 0] :=
   ⟨⟨without, gone, reachable _, by decide +kernel⟩, without, { merged := [0, 0] }, by decide⟩
+theorem merged_passed.case2 : case% merged_passed at 2 covering st.merged = [2, 1, 0] ∧ n = 1 :=
+  ⟨⟨without, gone, reachable _, 1, by decide +kernel, by decide +kernel, rfl⟩, without, { merged := [0] }, 0, fun ⟨_, h, _⟩ => by cases h⟩
+theorem man_stays.case2 : case% man_stays at 2 covering b = some 1 ∧ st.baseline = some 2 :=
+  ⟨⟨without, gone, reachable _, some 1, by decide +kernel, .release 2, 1, rfl, rfl, by decide +kernel⟩,
+    without, {}, some 0, .start 2 .d, 0, by decide +kernel⟩
 theorem man_stays.case : case% man_stays covering b = some 1 ∧ st.baseline = some 2 :=
   ⟨⟨without, gone, reachable _, some 1, by decide +kernel, .release 2, by decide +kernel⟩,
     without, script {} without [.whole 1, .ev (.start 2 .d)], some 1, .admit 1 ⟨⟨⟨1, sampling⟩, .held (covers [1, 2]) Base.sampler (.of [])⟩, 0, 1⟩,
@@ -417,6 +431,10 @@ theorem no_loss_is_silent.case : case% no_loss_is_silent covering st.merged = [2
     without, silent, fun h => by
       have := Oracle.allHidden_none.2 h
       revert this; decide +kernel⟩
+theorem no_loss_is_silent.case2 : case% no_loss_is_silent at 2 covering st.merged = [2, 1, 0] ∧ m = some 1 :=
+  ⟨⟨without, keyed (by simp [first, commit]), gone, reachable _, [some 2], some 1, [some 0, none],
+      by decide +kernel, ⟨.promise, 1⟩, ⟨1, (Ratchet.toolPin, .fixed 1), by decide, trivial⟩, by decide +kernel, rfl⟩,
+    without, silent, [some 2], some 1, [some 0, none], ⟨.promise, 1⟩, by unfold Oracle.Kept; decide +kernel⟩
 theorem no_number_hides_a_loss.case : case% no_number_hides_a_loss covering st.baseline = some 1 ∧ m = some 1 ∧ k = ⟨.promise, 1⟩ ∧ st.reads = [] :=
   ⟨⟨without, keyed (by simp [first, commit]), script {} without [.whole 1, .whole 2, .ev (.start 3 .c), .rest 2, .ev (.complete 2 [])], reachable _, 2, lost.run 2,
       [], [some 0, none], some 1, by decide +kernel, ⟨.promise, 1⟩, ⟨1, (Ratchet.toolPin, .fixed 1), by decide, trivial⟩, by decide +kernel⟩,

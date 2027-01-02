@@ -22,13 +22,14 @@ ledger.keeps	case:Server.missed_is_kept.case; case:Server.ledger_only_grows.case
 ledger.refuted-code	case:Server.no_silent_release.case
 ledger.not-dropped	case:Server.no_silent_drop.case; case:Server.release_keeps.case
 publish	case:Server.release_from_passed.case; case:Server.release_is_counted.case
-main-base	case:Server.only_a_merge_moves.case; case:Server.man_stays.case
+main-base	case:Server.only_a_merge_moves.case; case:Server.man_stays.case; case:Server.man_stays.case2
 candidates-tool	case:Server.candidates_tool_only_stops.case
 ledger.one-thing	case:Server.green_leaves_no_entry.case; case:Server.green_leaves_no_entry.case2
-silent-loss	case:Server.no_loss_is_silent.case; case:Server.no_number_hides_a_loss.case
-silent-loss.step	case:Oracle.holds_next.case; case:Oracle.tight_trans.case
+silent-loss	case:Server.no_loss_is_silent.case; case:Server.no_loss_is_silent.case2; case:Server.no_number_hides_a_loss.case
+silent-loss.said	rejects:Oracle.Case.unread=Oracle.unread_is_silent
+silent-loss.step	case:Oracle.holds_next.case; case:Oracle.holds_next.case2; case:Oracle.tight_trans.case
 ledger.not-run-again	case:Server.not_run_again_is_read.case
-publish.once	case:Server.merged_passed.case
+publish.once	case:Server.merged_passed.case; case:Server.merged_passed.case2
 runs.frozen	case:Server.frozen.case; case:Server.nothing_is_heard_after_the_end.case
 machine.reachable	rejects:Server.Case.mergedRed=Server.merged_red_is_not_reachable
 pin-change	case:Ratchet.pin_change_alone.case; case:Ratchet.pin_change_alone.case2; case:Ratchet.pin_change_alone.case3; case:Ratchet.pin_change_alone.case4; case:Ratchet.pin_change_alone.case5; case:Ratchet.pin_change_alone.case6

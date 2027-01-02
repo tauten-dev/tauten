@@ -2,7 +2,9 @@
 {"name":"Oracle.Case.counted","places":1}
 {"name":"Oracle.Case.keyed","places":1}
 {"case":[{"of":"Oracle.holds_next","place":1}],"name":"Oracle.holds_next.case"}
+{"case":[{"of":"Oracle.holds_next","place":2}],"name":"Oracle.holds_next.case2"}
 {"case":[{"of":"Oracle.tight_trans","place":1}],"name":"Oracle.tight_trans.case"}
+{"denies":[{"of":["Oracle.Case.man","Oracle.Case.unread"],"predicate":"Oracle.Holds"}],"name":"Oracle.unread_is_silent"}
 {"name":"Ratchet.Case.both_met","places":3}
 {"name":"Ratchet.Case.keyed","places":1}
 {"name":"Ratchet.Case.stated","places":1}
@@ -61,10 +63,13 @@
 {"case":[{"of":"Server.green_leaves_no_entry","place":2}],"name":"Server.green_leaves_no_entry.case2"}
 {"case":[{"of":"Server.ledger_only_grows","place":1}],"name":"Server.ledger_only_grows.case"}
 {"case":[{"of":"Server.man_stays","place":1}],"name":"Server.man_stays.case"}
+{"case":[{"of":"Server.man_stays","place":2}],"name":"Server.man_stays.case2"}
 {"case":[{"of":"Server.merged_passed","place":1}],"name":"Server.merged_passed.case"}
+{"case":[{"of":"Server.merged_passed","place":2}],"name":"Server.merged_passed.case2"}
 {"denies":[{"of":["Server.Case.mergedRed","Server.Case.silence"],"predicate":"Server.Reachable"}],"name":"Server.merged_red_is_not_reachable"}
 {"case":[{"of":"Server.missed_is_kept","place":1}],"name":"Server.missed_is_kept.case"}
 {"case":[{"of":"Server.no_loss_is_silent","place":1}],"name":"Server.no_loss_is_silent.case"}
+{"case":[{"of":"Server.no_loss_is_silent","place":2}],"name":"Server.no_loss_is_silent.case2"}
 {"case":[{"of":"Server.no_number_hides_a_loss","place":1}],"name":"Server.no_number_hides_a_loss.case"}
 {"case":[{"of":"Server.no_silent_drop","place":1}],"name":"Server.no_silent_drop.case"}
 {"case":[{"of":"Server.no_silent_release","place":1}],"name":"Server.no_silent_release.case"}

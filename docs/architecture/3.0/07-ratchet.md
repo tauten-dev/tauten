@@ -3,7 +3,7 @@
 
 Map: [3.0](../3.0.md). Exact definitions and statements: [wiki page 7](../../wiki/3.0/3.0-07-Ratchet.md).
 
-**In short.** Everything that can make green easier is an entry of one manifest, computed from the source. The build server stores the manifest of each qualified commit, and a ledger of what its other runs did not see met. A candidate is compared with its base entry by entry, by the tool of the base. Every entry that is looser or incomparable is counted and shown.
+**In short.** Everything that can make green easier is an entry of one manifest, computed from the source. The build server stores one baseline, the manifest of the last commit that it merged into the main line, and a ledger of what its runs did not see met. A candidate is compared with the baseline entry by entry, by the tool of the baseline. Every entry that is looser or incomparable is counted and shown.
 
 ## What 2.x has, and what failed
 
@@ -79,15 +79,19 @@ pub struct What { pub claim: ClaimId, pub promise: Entry, pub tasks: Entry, pub 
 
 ```text
 1 check out the commit
-2 look up both tauten pins in the list of released versions; compute the bases (wiki 7.9), fetch their manifests and the ledger from the server's store
-3 read the pins of the base and of the candidate from their files; if one differs, nothing else may
-4 run the candidate's pinned tauten at tier d; enter each counterexample as its record is admitted
+2 look up both tauten pins in the list of released versions; fetch the baseline (wiki 7.9) and the ledger from the server's store
+3 read the pins of the baseline and of the candidate from their files; if one differs, nothing else may
+4 run the candidate's pinned tauten at tier d; enter each counterexample as its record is admitted;
+  when it was run again and failed again, confirm it; until then its entry is unresolved
 5 end the run, at its time budget or when it is dead, and enter what was not met at each tier; admit nothing after that
-6 run the tauten pinned by the BASE on the candidate's tree and on the records that last: its manifest, its list of the ledger
-7 the two manifests agree on every entry, and on the pins of step 3; then count against each base, and add the list
+6 run the tauten pinned by the BASELINE on the candidate's tree and on the records that last: its manifest, its list of the ledger
+7 the two manifests agree on every entry, and on the pins of step 3; then count against the baseline, each entry that
+  cannot be compared by its name, and add the list
 8 store the result and the manifest under the commit
-9 to publish: only a run that completed green; not a commit that is a release or that a release has behind it;
-  compute the bases, the list and the count again; if nothing is new and nothing is unread, publish in the same step
+9 to merge or to release: only a run that completed green, with each old input run that is owed now;
+  compute the count and the list again; if nothing is unread, act in the same step
+  a merge makes the manifest the baseline, and writes it as a ref; nothing else moves it
+  a release asks for tier d and for a commit that was the baseline, and adds a tag
 ```
 
 Step 7 gives a number only when both could read the tree and agree. Otherwise the answer is "not comparable", which is a value of its own and not a count.
@@ -104,8 +108,8 @@ What is checked now, in Lean:
 - 16 wrong comparers are rejected (row count.wrong);
 - a count of 0 keeps the promises and what was shown, along a line of commits too (rows R1a, R1b and R2);
 - the countermodels to the earlier forms still hold of those forms;
-- the server is one machine, `step` in `P07Server.lean`. For every state that it can reach: code that a run refuted is not released unless the owner read it, a run that has ended is frozen, a commit is released once, and the count is against the bases of that moment (rows ledger.refuted-code, runs.frozen, publish.once and publish);
-- the same step is searched in a small world. A server that leaves out one of the rules shows a trace (row machine.searched).
+- the server is one machine, `step` in `P07Server.lean`. For every state that it can reach: no promise that was ever in the baseline is lost unless the owner read it, code that a run refuted is not merged or released unless the owner read it, a run that has ended is frozen, and a run is merged once (rows silent-loss, ledger.refuted-code, runs.frozen and publish.once);
+- the same step is searched in small worlds. A server that leaves out one of the rules shows a trace (row machine.searched).
 
 What is checked on the skeleton, by `spec/3.0/trace/check.sh`: one refuted law goes into the ledger and comes back as a job of the next run; the law is taken out, weakened, or mended; the run is stopped. Two tables there have a run for each place where one part hands a value to the next, and for each input of the count (wiki 7.10 and 7.6).
 
@@ -121,7 +125,7 @@ What will be checked on the crate and the built tool:
 
 - **The facts of the compiler.** Pairs of commits with a count of 0, and pairs without, are run on the skeleton of the tool (rows manifest-from-tree and points-keep-their-names). Its facts are read from text. The same pairs have to be run when the reader exists.
 - **The old statement** (wiki 7.8). To run a counterexample under the law of its entry, the server needs that law and its helpers, built with the candidate. The skeleton does not do it and lists the entry. That is the safe direction, and costs an acknowledgement.
-- **Publication** (wiki 7.9). The skeleton has no server that publishes. The rules are in Lean, with a trace for each.
+- **Publication** (wiki 7.9). The skeleton has no server that merges or releases. The rules are in Lean, with a trace for each.
 - **Where the ledger is stored**, and who may write to it, is a matter of the server and not of the tool.
 
 ## Cost
@@ -130,7 +134,7 @@ Tier a for writing the manifest. The comparison is two file reads and a merge of
 
 ## Limits
 
-The base of the first release is the empty manifest. A rename is a claim lost and a claim gained. A fix without a test can be lost at a count of 0. The count does not weigh. The server has to be honest and keep its store. Refuted code that gets a new name is not followed. Wiki page, 7.8, 7.9 and 7.11.
+The baseline is the empty manifest before the first merge. There is one line for each repository, so a fix of an older commit is counted against all that came since. A rename is a claim lost and a claim gained. A fix without a test can be lost at a count of 0. The count does not weigh. The server has to be honest and keep its store. Refuted code that gets a new name is not followed. Wiki page, 7.8, 7.9 and 7.11.
 
 ## If the author does not use it
 
