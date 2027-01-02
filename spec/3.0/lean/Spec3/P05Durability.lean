@@ -659,35 +659,46 @@ structure Publisher where
   run : Nat → St → St
   saysDone : Nat
 
-/-- The law of one call, as `publish_keeps_history` and `publish_acknowledged` show it of the right kernel. -/
-def OneCall (p : Publisher) (st : St) (new : List Nat) : Prop :=
+/-- What a call may leave after each of its four requests: what it found or the new value, and only the new value once
+it has said "done", **if it says so by then**. -/
+def OneCallIfDone (p : Publisher) (st : St) (new : List Nat) : Prop :=
   (∀ n, n ≤ 4 → ∀ r ∈ (p.run n st).after, r ∈ st.after ∨ r = some new) ∧
   (∀ n, p.saysDone ≤ n → n ≤ 4 → ∀ r ∈ (p.run n st).after, r = some new)
 
+/-- The law of one call, as `publish_keeps_history` and `publish_acknowledged` show it of the right kernel: it says
+"done" within the four requests. -/
+def OneCall (p : Publisher) (st : St) (new : List Nat) : Prop := p.saysDone ≤ 4 ∧ OneCallIfDone p st new
+
 /-- **Control.** A publisher that does nothing, and would say "done" after five requests, meets the law in every
-state and for every value: the law looks at four. -/
-theorem idle_publisher_meets_one_call (st : St) (bs : List Nat) : OneCall ⟨idlePublisher, 5⟩ st bs :=
+state and for every value, when the law does not say by when. -/
+theorem idle_publisher_meets_one_call (st : St) (bs : List Nat) : OneCallIfDone ⟨idlePublisher, 5⟩ st bs :=
   ⟨fun _ _ _ hr => .inl hr, fun n h hn => absurd (Nat.le_trans h hn) (by decide)⟩
 
+/-- **Rejected**: a publisher that says "done" beyond the requests that the law looks at, whatever else it does. -/
+theorem late_publishers_rejected (p : Publisher) (st : St) (bs : List Nat) (h : 4 < p.saysDone) : ¬ OneCall p st bs :=
+  fun hc => absurd hc.1 (Nat.not_le.2 h)
+
 theorem publish_meets_one_call {i bs st} (h : Fresh i st) : OneCall ⟨publish i bs, 4⟩ st bs := by
-  refine ⟨fun n hn => publish_keeps_history h n hn, fun n h4 hn => ?_⟩
+  refine ⟨Nat.le_refl _, fun n hn => publish_keeps_history h n hn, fun n h4 hn => ?_⟩
   obtain rfl := Nat.le_antisymm hn h4
   exact publish_acknowledged h
 
-/-- **The law of one call rejects** a publisher that does nothing, one that leaves out the last sync, one that
-leaves out the sync of the data, one that says "done" before the last answer, and one that writes by name. -/
+/-- **The law of one call rejects** a publisher that does nothing, one that does nothing and never says "done", one
+that leaves out the last sync, one that leaves out the sync of the data, one that says "done" before the last answer,
+and one that writes by name. -/
 theorem wrong_publishers_rejected :
     ¬ OneCall ⟨idlePublisher, 4⟩ startA [11] ∧
+    ¬ OneCall ⟨idlePublisher, 5⟩ startA [11] ∧
     ¬ OneCall ⟨noDirSync 1 [11], 4⟩ startA [11] ∧
     ¬ OneCall ⟨noDataSync 1 [11], 4⟩ startA [11] ∧
     ¬ OneCall ⟨publish 1 [11], 3⟩ startA [11] ∧
     ¬ OneCall ⟨byName 1 [11, 12], 4⟩ startRenamed [11, 12] := by
-  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
-  · exact absurd (h.2 4 (by decide) (by decide)) (by decide)
-  · exact absurd (h.2 4 (by decide) (by decide)) (by decide)
-  · exact absurd (h.1 2 (by decide)) (by decide)
-  · exact absurd (h.2 3 (by decide) (by decide)) (by decide)
-  · exact absurd (h.1 1 (by decide)) (by decide)
+  refine ⟨fun h => ?_, late_publishers_rejected _ _ _ (by decide), fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+  · exact absurd (h.2.2 4 (by decide) (by decide)) (by decide)
+  · exact absurd (h.2.2 4 (by decide) (by decide)) (by decide)
+  · exact absurd (h.2.1 2 (by decide)) (by decide)
+  · exact absurd (h.2.2 3 (by decide) (by decide)) (by decide)
+  · exact absurd (h.2.1 1 (by decide)) (by decide)
 
 /-! ## The publishing kernel under the six rules -/
 
@@ -775,10 +786,20 @@ structure Asked where
 /-- At first, every content that a power loss can leave of the starting state counts as asked for. -/
 def publications : Fold St Asked (List Nat) Rq An Empty where
   first := fun st => ⟨st.after, st.after, none⟩
-  told := fun h i r => match i, r with
-    | .start bs, _ => ⟨some bs :: h.asked, some bs :: h.since, some bs⟩
-    | _, .exit 0 => { h with since := [h.now] }
-    | _, _ => h
+  told := fun h i r =>
+    let h := match i with
+      | .start bs => ⟨some bs :: h.asked, some bs :: h.since, some bs⟩
+      | _ => h
+    match r with
+    | .exit 0 => { h with since := [h.now] }
+    | _ => h
+
+/-- The history as it was first written. Success in the same step in which the command was taken is not seen. -/
+def publicationsAsWritten : Fold St Asked (List Nat) Rq An Empty :=
+  { publications with told := fun h i r => match i, r with
+      | .start bs, _ => ⟨some bs :: h.asked, some bs :: h.since, some bs⟩
+      | _, .exit 0 => { h with since := [h.now] }
+      | _, _ => h }
 
 /-- **The promise of publication**, P1 to P3. Contents are whole values, so "one of these" excludes a mixture. -/
 structure Promise (st : St) (h : Asked) : Prop where
@@ -820,30 +841,30 @@ theorem tmp_opened {i bs st} : (publish i bs 1 st).tmp = some i := by
 
 /-- Where a call is. `st0` is the state in which the temporary file is opened; it follows from the answer to
 `writeNew`, and from nothing else, that the inode is fresh in it. -/
-inductive Stage (bs : List Nat) (st0 : St) : PS → St → Pend Rq → List (Inp (List Nat) An Empty) → Prop where
+inductive Stage (bs : List Nat) (st0 : St) : PS → St → Pend Rq Empty → List (Inp (List Nat) An Empty) → Prop where
   | create (a) : Stage bs st0 (.opening bs a) st0 (.busy (.writeNew bs)) []
   | fill (a) {i pre rest} : Fresh i st0 → bs = pre ++ rest →
       Stage bs st0 (.opening bs a) (publish i pre 1 st0) (.busy (.fill i rest)) []
-  | opened (a) {i} : Fresh i st0 → Stage bs st0 (.opening bs a) (publish i bs 1 st0) .idle [.answer .done]
-  | taken (a) : Stage bs st0 (.opening bs a) st0 .idle [.answer .exists]
+  | opened (a) {i} : Fresh i st0 → Stage bs st0 (.opening bs a) (publish i bs 1 st0) (.idle []) [.answer .done]
+  | taken (a) : Stage bs st0 (.opening bs a) st0 (.idle []) [.answer .exists]
   | remove : Stage bs st0 (.removing bs) st0 (.busy .remove) []
-  | removed : Stage bs st0 (.removing bs) st0 .idle [.answer .done]
+  | removed : Stage bs st0 (.removing bs) st0 (.idle []) [.answer .done]
   | sync {i} : Fresh i st0 → Stage bs st0 (.syncing bs) (publish i bs 1 st0) (.busy .syncTmp) []
-  | synced {i} : Fresh i st0 → Stage bs st0 (.syncing bs) (publish i bs 2 st0) .idle [.answer .done]
+  | synced {i} : Fresh i st0 → Stage bs st0 (.syncing bs) (publish i bs 2 st0) (.idle []) [.answer .done]
   | rename {i} : Fresh i st0 → Stage bs st0 (.renaming bs) (publish i bs 2 st0) (.busy .rename) []
-  | renamed {i} : Fresh i st0 → Stage bs st0 (.renaming bs) (publish i bs 3 st0) .idle [.answer .done]
+  | renamed {i} : Fresh i st0 → Stage bs st0 (.renaming bs) (publish i bs 3 st0) (.idle []) [.answer .done]
   | settle {i} : Fresh i st0 → Stage bs st0 (.settling bs) (publish i bs 3 st0) (.busy .syncDir) []
-  | settled {i} : Fresh i st0 → Stage bs st0 (.settling bs) (publish i bs 4 st0) .idle [.answer .done]
-  | failed (s st) : Stage bs st0 s st .idle [.answer .failed]
+  | settled {i} : Fresh i st0 → Stage bs st0 (.settling bs) (publish i bs 4 st0) (.idle []) [.answer .done]
+  | failed (s st) : Stage bs st0 s st (.idle []) [.answer .failed]
 
 /-- The invariant that is carried through the rules. -/
 structure Going (c : Cfg PS St (List Nat) Rq An Empty) (h : Asked) : Prop where
   sub : ∀ r ∈ h.since, r ∈ h.asked
   after : ∀ r ∈ c.w.after, r ∈ h.since
-  stage : c.p = .off ∨ (∃ bs, c.p = .idle ∧ c.q = [.start bs]) ∨
+  stage : c.p.Off ∨ (∃ bs, (∃ l, c.p = .idle l) ∧ c.q = [.start bs]) ∨
     ∃ bs st0, h.now = some bs ∧ some bs ∈ h.since ∧ (∀ r ∈ st0.after, r ∈ h.since) ∧ Stage bs st0 c.s c.w c.p c.q
 
-theorem going_kernel {z s w i q h s' r} (g : Going ⟨s, w, .idle, i :: q⟩ h) (hk : (publisherEnding z).step s i = some (s', r)) :
+theorem going_kernel {z s w l i q h s' r} (g : Going ⟨s, w, .idle l, i :: q⟩ h) (hk : (publisherEnding z).step s i = some (s', r)) :
     Going (Model.after s' w r q) (publications.told h i r) := by
   obtain ⟨hsub, haft, hst⟩ := g
   rcases hst with hst | ⟨bs, _, hst⟩ | ⟨bs, st0, hn, hb, h0, hst⟩
@@ -860,28 +881,28 @@ theorem going_kernel {z s w i q h s' r} (g : Going ⟨s, w, .idle, i :: q⟩ h) 
     | taken a =>
       cases a
       · cases hk; exact ⟨hsub, haft, .inr (.inr ⟨bs, w, hn, hb, h0, .remove⟩)⟩
-      · cases hk; exact ⟨hsub, haft, .inl rfl⟩
+      · cases hk; exact ⟨hsub, haft, .inl trivial⟩
     | removed => cases hk; exact ⟨hsub, haft, .inr (.inr ⟨bs, w, hn, hb, h0, .create _⟩)⟩
     | synced hf => cases hk; exact ⟨hsub, haft, .inr (.inr ⟨bs, st0, hn, hb, h0, .rename hf⟩)⟩
     | renamed hf => cases hk; exact ⟨hsub, haft, .inr (.inr ⟨bs, st0, hn, hb, h0, .settle hf⟩)⟩
     | settled hf =>
       cases hk
       cases z with
-      | succ => exact ⟨hsub, haft, .inl rfl⟩
+      | succ => exact ⟨hsub, haft, .inl trivial⟩
       | zero =>
-        refine ⟨fun r hr => ?_, fun r hr => ?_, .inl rfl⟩
+        refine ⟨fun r hr => ?_, fun r hr => ?_, .inl trivial⟩
         · obtain rfl := List.mem_singleton.1 hr; rw [hn]; exact hsub _ hb
         · rw [publish_acknowledged hf r hr, ← hn]; exact List.mem_singleton.2 rfl
     | failed =>
       have : (publisherEnding z).step s (.answer .failed) = some (.ended false, .exit 1) := by
         cases s <;> first | rfl | (rename_i a; cases a <;> rfl)
       rw [this] at hk; cases hk
-      exact ⟨hsub, haft, .inl rfl⟩
+      exact ⟨hsub, haft, .inl trivial⟩
 
 theorem going_effect {s w e h w' o} (g : Going ⟨s, w, .busy e, []⟩ h) (he : effect w e w' o) :
     Going (landed s w' o []) h := by
   obtain ⟨hsub, _, hst⟩ := g
-  rcases hst with hst | ⟨bs, hst, _⟩ | ⟨bs, st0, hn, hb, h0, hst⟩
+  rcases hst with hst | ⟨bs, ⟨_, hst⟩, _⟩ | ⟨bs, st0, hn, hb, h0, hst⟩
   · cases hst
   · cases hst
   · have law : ∀ {i}, Fresh i st0 → ∀ n, n ≤ 4 → ∀ r ∈ (publish i bs n st0).after, r ∈ h.since := by
@@ -928,11 +949,11 @@ theorem going_step {z start r p p'} (g : Going p.1 p.2) (hs : StepH whenRunning 
   | kernel w q h hk => exact going_kernel g hk
   | keep h hn hs =>
     cases hs with
-    | start s w c => exact ⟨g.sub, g.after, .inr (.inl ⟨c, rfl, rfl⟩)⟩
+    | start s w c => exact ⟨g.sub, g.after, .inr (.inl ⟨c, ⟨_, rfl⟩, rfl⟩)⟩
     | kernel => exact absurd rfl hn
     | @perform w e w' o s q he =>
       have hq : q = [] := by
-        rcases g.stage with h | ⟨_, h, _⟩ | ⟨_, _, _, _, _, h⟩
+        rcases g.stage with h | ⟨_, ⟨_, h⟩, _⟩ | ⟨_, _, _, _, _, h⟩
         · cases h
         · cases h
         · cases h <;> rfl
@@ -944,15 +965,15 @@ theorem going_step {z start r p p'} (g : Going p.1 p.2) (hs : StepH whenRunning 
           · exact g.after
           · have := (going_effect g he).after
             cases o' <;> exact this
-        rcases g.stage with h | ⟨_, h, _⟩ | ⟨bs, st0, hn, hb, h0, _⟩
+        rcases g.stage with h | ⟨_, ⟨_, h⟩, _⟩ | ⟨bs, st0, hn, hb, h0, _⟩
         · cases h
         · cases h
         · exact ⟨g.sub, ha, .inr (.inr ⟨bs, st0, hn, hb, h0, .failed _ _⟩)⟩
     | others _ _ _ h => exact h.elim
-    | kill => exact ⟨g.sub, g.after, .inl rfl⟩
+    | kill => exact ⟨g.sub, g.after, .inl trivial⟩
     | power s p q h =>
       obtain ⟨K, hK, rfl⟩ := h
-      exact ⟨g.sub, fun r hr => g.after r (after_power hK r hr), .inl rfl⟩
+      exact ⟨g.sub, fun r hr => g.after r (after_power hK r hr), .inl trivial⟩
 
 /-- P1 to P3, whatever status the kernel ends with after a publication. -/
 theorem history_invariant_ending (z : Nat) (start : St → Prop) :
@@ -961,7 +982,7 @@ theorem history_invariant_ending (z : Nat) (start : St → Prop) :
   have : ∀ p, ReachH whenRunning (publisherEnding z) (disk start) publications p → Going p.1 p.2 := by
     intro p hp
     induction hp with
-    | init h0 => exact ⟨fun _ h => h, fun _ h => h, .inl rfl⟩
+    | init h0 => exact ⟨fun _ h => h, fun _ h => h, .inl trivial⟩
     | step _ hs ih => exact going_step ih hs
   have g := this _ hr
   exact ⟨g.sub _ (g.after _ (view_mem_after _)), g.sub _ (g.after _ (durable_mem_after _)),
@@ -975,9 +996,21 @@ theorem history_invariant (start : St → Prop) :
 
 /-! ### P4: the goal -/
 
-/-- **P4**: the kernel ended with success, and only the new content can be found, now and after a power loss. -/
+/-- **P4**: the process ended with status 0, which is what its caller sees, and only the new content can be found, now
+and after a power loss. -/
 def Published (bs : List Nat) (c : Cfg PS St (List Nat) Rq An Empty) : Prop :=
-  c.p = .off ∧ c.s = .ended true ∧ ∀ r ∈ c.w.after, r = some bs
+  c.p = .off (some 0) ∧ ∀ r ∈ c.w.after, r = some bs
+
+/-- P4 as it was first written. It asks the kernel's own state for the success, and nobody outside sees that. -/
+def PublishedInside (bs : List Nat) (c : Cfg PS St (List Nat) Rq An Empty) : Prop :=
+  c.p.Off ∧ c.s = .ended true ∧ ∀ r ∈ c.w.after, r = some bs
+
+/-- What a publication ends in, for a kernel that then ends with status `z`. -/
+def Settled (z : Nat) (bs : List Nat) (c : Cfg PS St (List Nat) Rq An Empty) : Prop :=
+  c.p = .off (some z) ∧ c.s = .ended true ∧ ∀ r ∈ c.w.after, r = some bs
+
+theorem Settled.quiescent {z bs c} (h : Settled z bs c) : Quiescent c := .inl (by rw [h.1]; trivial)
+theorem Published.quiescent {bs c} (h : Published bs c) : Quiescent c := .inl (by rw [h.1]; trivial)
 
 /-- "A request fails only when it can do nothing else" is an assumption in the sense of `Assumes`. -/
 theorem calm_is_an_assumption {start : St → Prop} (h : ∃ st, start st) :
@@ -1004,12 +1037,12 @@ theorem calm_step {z start s st e n st1 o1} {done : Cfg PS St (List Nat) Rq An E
 
 theorem calm_kernel {z start s st i n s' r} {done : Cfg PS St (List Nat) Rq An Empty → Prop}
     (hk : (publisherEnding z).step s i = some (s', r)) (h : EndsIn (publisherEnding z) (calm start) done n (Model.after s' st r [])) :
-    EndsIn (publisherEnding z) (calm start) done (n + 1) ⟨s, st, .idle, [i]⟩ := by
+    EndsIn (publisherEnding z) (calm start) done (n + 1) ⟨s, st, .idle [], [i]⟩ := by
   refine .inr ⟨quiet_kernel hk, fun c hc => ?_⟩
   rw [quiet_idle_eq hk hc]; exact h
 
 theorem published_from_open {z start st0 i bs a} (hf : Fresh i st0) :
-    EndsIn (publisherEnding z) (calm start) (Published bs) 7 ⟨.opening bs a, publish i bs 1 st0, .idle, [.answer .done]⟩ := by
+    EndsIn (publisherEnding z) (calm start) (Settled z bs) 7 ⟨.opening bs a, publish i bs 1 st0, .idle [], [.answer .done]⟩ := by
   refine calm_kernel (s' := .syncing bs) rfl (calm_step (st1 := publish i bs 2 st0) ⟨i, tmp_opened, rfl, rfl⟩ ?_)
   rintro _ _ ⟨j, hj, rfl, rfl⟩
   rw [tmp_opened] at hj; cases hj
@@ -1023,7 +1056,7 @@ theorem published_from_open {z start st0 i bs a} (hf : Fresh i st0) :
   exact calm_kernel (s' := .ended true) (r := .exit z) (n := 0) rfl ⟨rfl, rfl, publish_acknowledged hf⟩
 
 theorem published_from_fill {z start st0 i bs a} (hf : Fresh i st0) : ∀ rest pre, bs = pre ++ rest →
-    EndsIn (publisherEnding z) (calm start) (Published bs) (rest.length + 8)
+    EndsIn (publisherEnding z) (calm start) (Settled z bs) (rest.length + 8)
       ⟨.opening bs a, publish i pre 1 st0, .busy (.fill i rest), []⟩ := by
   intro rest
   induction rest with
@@ -1041,7 +1074,7 @@ theorem published_from_fill {z start st0 i bs a} (hf : Fresh i st0) : ∀ rest p
     rw [e]; exact ih _ (by simp [h])
 
 theorem published_from_create {z start st bs a} (room : ∃ i, Fresh i st) (ht : st.tmp = none) :
-    EndsIn (publisherEnding z) (calm start) (Published bs) (bs.length + 9) ⟨.opening bs a, st, .busy (.writeNew bs), []⟩ := by
+    EndsIn (publisherEnding z) (calm start) (Settled z bs) (bs.length + 9) ⟨.opening bs a, st, .busy (.writeNew bs), []⟩ := by
   obtain ⟨i, hi⟩ := room
   refine calm_step (.inr ⟨ht, i, hi, rfl, rfl⟩) ?_
   rintro _ _ (⟨h, _⟩ | ⟨_, j, hj, rfl, rfl⟩)
@@ -1050,7 +1083,7 @@ theorem published_from_create {z start st bs a} (room : ∃ i, Fresh i st) (ht :
 
 theorem publication_goal_ending {z : Nat} {start : St → Prop} {c : Cfg PS St (List Nat) Rq An Empty} (room : ∃ i, Fresh i c.w)
     (bs : List Nat) :
-    EndsIn (publisherEnding z) (calm start) (Published bs) (bs.length + 14) (given (publisherEnding z) c (.start bs)) := by
+    EndsIn (publisherEnding z) (calm start) (Settled z bs) (bs.length + 14) (given (publisherEnding z) c (.start bs)) := by
   refine calm_kernel (s' := .opening bs false) (r := .do (.writeNew bs)) (n := bs.length + 13) rfl ?_
   by_cases ht : c.w.tmp = none
   · exact endsIn_mono (published_from_create room ht) (by omega)
@@ -1071,23 +1104,90 @@ theorem publication_goal_ending {z : Nat} {start : St → Prop} {c : Cfg PS St (
 theorem publication_goal {start : St → Prop} {c : Cfg PS St (List Nat) Rq An Empty} (room : ∃ i, Fresh i c.w)
     (bs : List Nat) :
     EndsIn publisher (calm start) (Published bs) (bs.length + 14) (given publisher c (.start bs)) :=
-  publication_goal_ending room bs
+  endsIn_imp (fun _ h => ⟨h.1, h.2.2⟩) _ _ (publication_goal_ending room bs)
 
-/-- **Control: a publisher that always says it failed** meets P1 to P4, and never ends with status 0. -/
+/-- **Control: a publisher that always says it failed** meets P1 to P3, and P4 as it was first written. It never ends
+with status 0. -/
 theorem always_failing_publisher_accepted :
     (∀ start, InvariantH whenRunning alwaysFails (disk start) publications (fun c h => Promise c.w h)) ∧
     (∀ start c bs, (∃ i, Fresh i c.w) →
-      EndsIn alwaysFails (calm start) (Published bs) (bs.length + 14) (given alwaysFails c (.start bs))) ∧
+      EndsIn alwaysFails (calm start) (PublishedInside bs) (bs.length + 14) (given alwaysFails c (.start bs))) ∧
     ∀ s i s', alwaysFails.step s i ≠ some (s', .exit 0) := by
-  refine ⟨history_invariant_ending 1, fun _ _ bs room => publication_goal_ending room bs, fun s i s' h => ?_⟩
+  refine ⟨history_invariant_ending 1, fun _ _ bs room => endsIn_imp (fun _ h => ⟨by rw [h.1]; trivial, h.2⟩) _ _
+    (publication_goal_ending room bs), fun s i s' h => ?_⟩
   simp only [publisherEnding, Option.some.injEq] at h
   split at h <;> cases h
 
+theorem startA_has_room : ∃ i, Fresh i startA := ⟨1, by constructor <;> simp [startA]⟩
+
+/-- **P4 rejects it**, whatever the value and the bound, and it rejects the kernel that does nothing. -/
+theorem wrong_kernels_miss_the_goal :
+    (∀ bs n, ¬ EndsIn alwaysFails (calm (· = startA)) (Published bs) n ⟨.idle, startA, .idle [], [.start bs]⟩) ∧
+    ∀ bs n, ¬ EndsIn (ignoring .idle) (calm (· = startA)) (Published bs) n ⟨.idle, startA, .idle [], [.start bs]⟩ := by
+  constructor <;> intro bs n h
+  · have h1 := publication_goal_ending (z := 1) (start := (· = startA)) (c := ⟨.idle, startA, .off none, []⟩) startA_has_room bs
+    obtain ⟨c, h1, h2⟩ := endsIn_both (fun _ h => h.quiescent) (fun _ h => h.quiescent) _ _ _ h1 h
+    have := h1.1.symm.trans h2.1
+    cases this
+  · have h1 : EndsIn (ignoring PS.idle) (calm (· = startA)) Waiting 1 ⟨.idle, startA, .idle [], [.start bs]⟩ :=
+      .inr ⟨quiet_kernel rfl, fun c hc => by rw [quiet_idle_eq rfl hc]; exact waiting_idle⟩
+    obtain ⟨c, ⟨⟨_, h1⟩, _⟩, h2⟩ := endsIn_both (fun _ h => .inr h) (fun _ h => h.quiescent) _ _ _ h1 h
+    have := h1.symm.trans h2.1
+    cases this
+
 /-- **P4 is not free**: the kernel that does nothing misses it. -/
 theorem publication_goal_not_free : NotFree whenRunning PS.idle (calm (· = startA))
-    (fun _ i c' => match i with | .start bs => Published bs c' | _ => True) ⟨.idle, startA, .off, []⟩ (.start [11]) := by
-  refine ⟨.init rfl, rfl, fun h => ?_⟩
+    (fun _ i c' => match i with | .start bs => Published bs c' | _ => True) ⟨.idle, startA, .off none, []⟩ (.start [11]) := by
+  refine ⟨.init rfl, trivial, fun h => ?_⟩
   cases h.1
+
+/-! ### A kernel that says "done" at once -/
+
+/-- **Wrong**: ends with status 0 when it is told its command, and does nothing. -/
+def saysDoneAtOnce : Kernel PS (List Nat) Rq An Empty := ⟨.idle, fun s _ => some (s, .exit 0)⟩
+
+/-- **Control.** P1 to P3 accept it when the history does not see that success. -/
+theorem done_at_once_accepted (start : St → Prop) :
+    InvariantH whenRunning saysDoneAtOnce (disk start) publicationsAsWritten (fun c h => Promise c.w h) := by
+  have inv : InvariantH whenRunning saysDoneAtOnce (disk start) publicationsAsWritten fun c h =>
+      ((∀ r ∈ h.since, r ∈ h.asked) ∧ ∀ r ∈ c.w.after, r ∈ h.since) ∧
+        (c.p.Off ∨ (∃ l, c.p = .idle l) ∧ ∃ bs, c.q = [.start bs]) := by
+    refine w2_history (fun _ _ => ⟨⟨fun _ h => h, fun _ h => h⟩, .inl trivial⟩) ?_
+    rintro r ⟨s, w, p, q⟩ h c' h' ⟨ih, hp⟩ hs
+    cases hs with
+    | kernel _ q _ hk =>
+      rcases hp with hp | ⟨_, bs, hq⟩
+      · exact hp.elim
+      · cases hq; cases hk
+        refine ⟨⟨fun r hr => ?_, fun r hr => List.mem_cons_of_mem _ (ih.2 r hr)⟩, .inl trivial⟩
+        rcases List.mem_cons.1 hr with rfl | hr
+        · exact List.mem_cons_self ..
+        · exact List.mem_cons_of_mem _ (ih.1 r hr)
+    | keep _ hn hs =>
+      cases hs with
+      | start => exact ⟨ih, .inr ⟨⟨_, rfl⟩, _, rfl⟩⟩
+      | kernel => exact absurd rfl hn
+      | perform =>
+        rcases hp with hp | ⟨⟨_, hp⟩, _⟩
+        · exact hp.elim
+        · cases hp
+      | others _ _ _ h => exact h.elim
+      | kill => exact ⟨ih, .inl trivial⟩
+      | power _ _ _ h =>
+        obtain ⟨K, hK, rfl⟩ := h
+        exact ⟨⟨ih.1, fun r hr => ih.2 r (after_power hK r hr)⟩, .inl trivial⟩
+  intro c h hr
+  obtain ⟨⟨h1, h2⟩, _⟩ := inv c h hr
+  exact ⟨h1 _ (h2 _ (view_mem_after _)), h1 _ (h2 _ (durable_mem_after _)), h2 _ (durable_mem_after _), h2⟩
+
+/-- **The promise rejects it**: P3 breaks as soon as it has said "done". -/
+theorem done_at_once_rejected :
+    ¬ InvariantH whenRunning saysDoneAtOnce (disk (· = startA)) publications (fun c h => Promise c.w h) := by
+  intro hi
+  have r0 : ReachH whenRunning saysDoneAtOnce (disk (· = startA)) publications (⟨.idle, startA, .off none, []⟩, _) := .init rfl
+  have r1 := ReachH.step r0 (.keep _ (by decide) (.start _ _ [11]))
+  have r2 := ReachH.step r1 (.kernel _ _ _ rfl)
+  exact absurd (hi _ _ r2).since.1 (by decide)
 
 /-! ### What a reported failure says -/
 
@@ -1095,13 +1195,13 @@ theorem publication_goal_not_free : NotFree whenRunning PS.idle (calm (· = star
 reported as failed. The kernel ended with status 1, a reader sees B, and a power loss can leave A or B. So P1 to
 P3 are all that holds after a failure. -/
 theorem failure_may_have_published :
-    ∃ c h, ReachH whenRunning publisher (disk (· = startA)) publications (c, h) ∧ c.p = .off ∧ c.s = .ended false ∧
+    ∃ c h, ReachH whenRunning publisher (disk (· = startA)) publications (c, h) ∧ c.p = .off (some 1) ∧
       c.w.view = some [11] ∧ some [10] ∈ c.w.after ∧ some [11] ∈ c.w.after := by
   let w1 := startA.add (.create 1)
   let w2 := w1.add (.byte 1 11)
   let w3 := sync (.data 1) w2
   have hf : Fresh 1 startA := by constructor <;> simp [startA]
-  have r0 : ReachH whenRunning publisher (disk (· = startA)) publications (⟨.idle, startA, .off, []⟩, _) := .init rfl
+  have r0 : ReachH whenRunning publisher (disk (· = startA)) publications (⟨.idle, startA, .off none, []⟩, _) := .init rfl
   have r1 := ReachH.step r0 (.keep _ (by decide) (.start _ _ [11]))
   have r2 := ReachH.step r1 (.kernel _ _ _ rfl)
   have r3 := ReachH.step r2 (.keep _ (by decide)
@@ -1114,7 +1214,7 @@ theorem failure_may_have_published :
   have r8 := ReachH.step r7 (.kernel _ _ _ rfl)
   have r9 := ReachH.step r8 (.keep _ (by decide) (.perform (w' := w3.add .rename) (o := .inl .failed) _ _
     (.inr ⟨rfl, .inr ⟨.inl .done, by decide, rfl, rfl⟩⟩)))
-  exact ⟨_, _, .step r9 (.kernel _ _ _ rfl), rfl, rfl, by decide, by decide, by decide⟩
+  exact ⟨_, _, .step r9 (.kernel _ _ _ rfl), rfl, by decide, by decide, by decide⟩
 
 /-! ## Directories inside each other
 

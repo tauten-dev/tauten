@@ -8,8 +8,8 @@ use Do::*;
 
 /// A version: its requests in order, and what it does with a taken name and with the last answer.
 #[derive(Debug, Clone, Copy)]
-pub struct Version { pub order: &'static [Do], pub synced: &'static str, pub removes_leftover: bool, pub reads_last_answer: bool, pub works: bool }
-const fn version(order: &'static [Do]) -> Version { Version { order, synced: TMP, removes_leftover: true, reads_last_answer: true, works: true } }
+pub struct Version { pub order: &'static [Do], pub synced: &'static str, pub removes_leftover: bool, pub reads_last_answer: bool, pub works: bool, pub says_done: bool }
+const fn version(order: &'static [Do]) -> Version { Version { order, synced: TMP, removes_leftover: true, reads_last_answer: true, works: true, says_done: true } }
 
 // The first design: the temporary file is opened by name.
 pub const PAGE: Version = version(&[Write, SyncData, Rename, SyncEntries]);
@@ -21,7 +21,7 @@ pub const SYNC_ENTRIES_FIRST: Version = version(&[SyncEntries, Write, SyncData, 
 /// The kernel: the temporary file is created exclusively.
 pub const PUBLISHER: Version = version(&[WriteNew, SyncData, Rename, SyncEntries]);
 /// Its mutants, each with the claims that have to reject it.
-pub const MUTANTS: [(&str, Version, &[&str]); 9] = [
+pub const MUTANTS: [(&str, Version, &[&str]); 10] = [
     ("opens tmp by name", PAGE, &["P1", "P2", "P3"]),
     ("no creation", version(&[SyncData, Rename, SyncEntries]), &["P1", "P2", "P3", "P4"]),
     ("no sync of the data", version(&[WriteNew, Rename, SyncEntries]), &["P1", "P2", "P3", "P4"]),
@@ -31,6 +31,7 @@ pub const MUTANTS: [(&str, Version, &[&str]); 9] = [
     ("rename before the sync", Version { synced: DST, ..version(&[WriteNew, Rename, SyncData, SyncEntries]) }, &["P1", "P2", "P3"]),
     ("no removal of a leftover", Version { removes_leftover: false, ..PUBLISHER }, &["P4"]),
     ("does nothing", Version { works: false, ..PUBLISHER }, &["P4"]),
+    ("says it failed", Version { says_done: false, ..PUBLISHER }, &["P4"]),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -45,7 +46,7 @@ pub enum Leftover { #[default] NotMet, Removing, Removed }
 pub struct State { pub job: Option<Vec<u8>>, pub at: u8, pub leftover: Leftover, pub ended: Option<bool> }
 
 pub fn step(v: &Version, s: State, input: Input) -> (State, Action) {
-    let end = |s: State, ok| (State { ended: Some(ok), ..s }, Action::Exit(ok));
+    let end = |s: State, ok| (State { ended: Some(ok), ..s }, Action::Exit(ok && v.says_done));
     let s = match (input, s) {
         (Input::Start(value), _) => State { job: Some(value), ..State::default() },
         (Input::Answer(Answer::Done), s) if s.leftover == Leftover::Removing => State { leftover: Leftover::Removed, ..s },
