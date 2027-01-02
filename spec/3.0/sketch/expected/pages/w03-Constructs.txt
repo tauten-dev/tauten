@@ -12,6 +12,8 @@ w03-Constructs:11                taken from attacks/corpus/c-oblig-destructure/s
 w03-Constructs:12                taken from attacks/corpus/c-oblig-associated-type/src/main.rs#lose
 w03-Constructs:13                taken from attacks/corpus/c-oblig-kept/src/main.rs#finish_last
 w03-Constructs:14                taken from attacks/corpus/c-oblig-empty-finisher/src/main.rs#Tx::commit
-w03-Constructs:15                taken from attacks/corpus/c-brand-kept/src/main.rs#with_brand
-w03-Constructs:16                taken from attacks/corpus/b-command-payload/src/lib.rs#Command
-w03-Constructs:17                taken from attacks/corpus/b-named-everywhere/src/lib.rs#decode
+w03-Constructs:15                taken from attacks/corpus/c-oblig-entry-of-zero/src/main.rs#Tx::commit
+w03-Constructs:16                taken from attacks/corpus/c-oblig-entry-of-zero/src/main.rs#writes_an_entry
+w03-Constructs:17                taken from attacks/corpus/c-brand-kept/src/main.rs#with_brand
+w03-Constructs:18                taken from attacks/corpus/b-command-payload/src/lib.rs#Command
+w03-Constructs:19                taken from attacks/corpus/b-named-everywhere/src/lib.rs#decode

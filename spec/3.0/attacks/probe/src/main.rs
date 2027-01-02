@@ -16,6 +16,7 @@ extern crate rustc_span;
 mod graph;
 mod lines;
 mod rules;
+mod step;
 mod types;
 mod variants;
 

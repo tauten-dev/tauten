@@ -62,15 +62,23 @@ theorem nv_is_determination_needs_sat : ∃ (L : Bool → Bool → Prop) (f : Bo
     Out L id c ∧ ¬ ∃ x, (∃ y, f x = some y ∧ id y = c) ∧ Det L id (fun x' => x' = x) f :=
   ⟨fun _ _ => False, const false, true, ⟨true, fun _ h => h.elim⟩, by rintro ⟨x, ⟨y, h, h'⟩, _⟩; simp_all [const]⟩
 
-/-- **The rule with its run.** Without the run, a law that accepts nothing has every outcome forced; with it, no
-function has an outcome shown under such a law. And what was shown still excludes every function that never gives
-the outcome. -/
+/-- **The rule with its run.** Without the run, a law that accepts nothing at one input has every outcome forced there. With
+it, an outcome is shown only where the function returned and the law accepted the answer; and what was shown excludes every
+function that never gives the outcome. -/
 theorem out_needs_sat :
-    (∃ L : Bool → Bool → Prop, (∀ c, Out L id c) ∧ ∀ f c, ¬ OutRun L id f c) ∧
+    (∀ {X Y C : Type} (L : X → Y → Prop) (cls : Y → C) (x : X), (∀ y, ¬ L x y) → ∀ c, Out L cls c) ∧
+    (∀ {X Y C : Type} (L : X → Y → Prop) (cls : Y → C) (f : X → Option Y) (c : C), OutRun L cls f c →
+      ∃ x y, f x = some y ∧ L x y ∧ cls y = c) ∧
     ∀ {X Y C : Type} (L : X → Y → Prop) (cls : Y → C) (f : X → Option Y) (c : C), OutRun L cls f c →
       ∀ g : X → Option Y, (∀ x y, g x = some y → cls y ≠ c) → ¬ Sat L g :=
-  ⟨⟨fun _ _ => False, fun _ => ⟨true, fun _ h => h.elim⟩, fun _ _ ⟨_, ⟨_, _, h, _⟩, _⟩ => h⟩,
+  ⟨fun _ _ x h _ => ⟨x, fun y hy => absurd hy (h y)⟩, fun _ _ _ _ ⟨x, ⟨y, h⟩, _⟩ => ⟨x, y, h⟩,
     fun _ _ _ _ ⟨x, _, h⟩ _ hg => out_excludes ⟨x, h⟩ hg⟩
+
+/-- **The statement above as first written had a premise that nothing meets**: it named one law under which every outcome is
+forced and none is shown. Such a law accepts no answer at any input where it forces an outcome. -/
+theorem forced_and_never_shown {L : Bool → Bool → Prop} (h : (∀ c, Out L id c) ∧ ∀ f c, ¬ OutRun L id f c) {c x}
+    (hx : ∀ y, L x y → id y = c) (y) : ¬ L x y :=
+  fun hy => h.2 (const y) c ⟨x, ⟨y, rfl, hy, hx y hy⟩, hx⟩
 
 /-- **Countermodel: the claim about every answer, tried on a list of answers.** Whatever finite list a sampler or a
 bounded search draws, there is a law that forces the outcome among the answers of the list, and a function that
@@ -104,66 +112,20 @@ at `p`, and every answer that the law accepts there has it. -/
 def OutAt (L : X → Y → Prop) (p : Position Y C) (f : X → Option Y) (c : C) : Prop :=
   ∃ x, (∃ y, f x = some y ∧ L x y ∧ p y = some c) ∧ ∀ y, L x y → p y = some c
 
-/-- Rule NV: each choice of each position is shown. -/
-def NV (L : X → Y → Prop) (positions : List (Position Y C × List C)) (f : X → Option Y) : Prop :=
-  ∀ p ∈ positions, ∀ c ∈ p.2, OutAt L p.1 f c
-
-/-- Under rule NV, whatever passes the laws gives every choice of every position at some input. -/
-theorem nv_by_position {L : X → Y → Prop} {positions : List (Position Y C × List C)} {f g : X → Option Y}
-    (h : NV L positions f) (hg : Sat L g) :
-    ∀ p ∈ positions, ∀ c ∈ p.2, ∃ x y, g x = some y ∧ p.1 y = some c := by
-  intro p hp c hc
-  obtain ⟨x, _, all⟩ := h p hp c hc
-  obtain ⟨y, hy, hl⟩ := hg x
-  exact ⟨x, y, hy, all y hl⟩
-
-/-- A check that answers "malformed", "no" or "yes" as `Result<bool, Malformed>`. The first part of the input says
-whether it is well formed, the second whether the answer should be yes. This one never says yes. -/
-def neverYes (x : Bool × Bool) : Option (Except Unit Bool) := some (if x.1 then .ok false else .error ())
-def neverYesLaw (x : Bool × Bool) (y : Except Unit Bool) : Prop :=
-  (y = .ok true → x.2 = true) ∧ (y = .error () ↔ x.1 = false)
-def headOf : Position (Except Unit Bool) Bool := fun y => some (match y with | .ok _ => true | .error _ => false)
-def insideOk : Position (Except Unit Bool) Bool := fun y => match y with | .ok b => some b | .error _ => none
-
-/-- **Countermodel: classes by the head of the return type.** A function that never says yes passes its laws and has a
-case for `Ok` and one for `Err`. By position it is rejected. -/
-theorem head_classes_miss_the_answer :
-    Sat neverYesLaw neverYes ∧ NV neverYesLaw [(headOf, [true, false])] neverYes ∧
-    (∀ x, neverYes x ≠ some (.ok true)) ∧
-    ¬ NV neverYesLaw [(headOf, [true, false]), (insideOk, [true, false])] neverYes := by
-  have never : ∀ x, neverYes x ≠ some (.ok true) := by rintro ⟨a, b⟩; cases a <;> simp [neverYes]
-  have sat : Sat neverYesLaw neverYes := by
-    rintro ⟨a, b⟩; cases a <;> exact ⟨_, rfl, by simp [neverYesLaw]⟩
-  refine ⟨sat, ?_, never, ?_⟩
-  · intro p hp c hc
-    cases List.mem_singleton.1 hp
-    cases c
-    · refine ⟨(false, false), ⟨_, rfl, by simp [neverYesLaw], rfl⟩, fun y h => ?_⟩
-      rw [h.2.2 rfl]; rfl
-    · refine ⟨(true, false), ⟨_, rfl, by simp [neverYesLaw], rfl⟩, fun y h => ?_⟩
-      cases y with
-      | ok b => rfl
-      | error u => cases h.2.1 rfl
-  · intro h
-    obtain ⟨x, y, hy, hp⟩ := nv_by_position h sat (insideOk, [true, false]) (by simp) true (by simp)
-    cases y with
-    | error u => simp [insideOk] at hp
-    | ok b => simp only [insideOk, Option.some.injEq] at hp; exact never x (hp ▸ hy)
-
 /-! ## The positions of a type
 
 A type is a node, with an edge for each field of each variant. A position is a way from the type of the answer to a
 type inside it. -/
 
-abbrev Types (N : Type) := N → List (Nat × N)
+abbrev Types (K N : Type) := N → List (K × N)
 
 /-- `Way g a p ns c`: the fields `p`, one after the other, lead from `a` to `c`, through the types `ns`. -/
-inductive Way {N : Type} (g : Types N) : N → List Nat → List N → N → Prop
+inductive Way {K N : Type} (g : Types K N) : N → List K → List N → N → Prop
   | here (a) : Way g a [] [a] a
   | step {a b c field p ns} : (field, b) ∈ g a → Way g b p ns c → Way g a (field :: p) (a :: ns) c
 
 /-- **Countermodel: every way is a position.** A type with a field of its own type has more ways than any list. -/
-theorem all_positions_are_infinite : ∃ g : Types Unit, ∀ listed : List (List Nat), ∃ p ns, Way g () p ns () ∧ p ∉ listed := by
+theorem all_positions_are_infinite : ∃ g : Types Nat Unit, ∀ listed : List (List Nat), ∃ p ns, Way g () p ns () ∧ p ∉ listed := by
   refine ⟨fun _ => [(0, ())], fun listed => ?_⟩
   have long : ∀ k, ∃ p ns, Way (fun _ : Unit => [(0, ())]) () p ns () ∧ p.length = k := by
     intro k
@@ -182,7 +144,7 @@ theorem all_positions_are_infinite : ∃ g : Types Unit, ∀ listed : List (List
   obtain ⟨p, ns, h, e⟩ := long (b + 1)
   exact ⟨p, ns, h, fun hp => by have := hb p hp; omega⟩
 
-variable {N : Type} [DecidableEq N]
+variable {K N : Type} [DecidableEq N]
 
 def without (closed : List N) (a : N) : List N := closed.filter (· ≠ a)
 
@@ -191,7 +153,7 @@ theorem without_shorter {closed : List N} {a : N} (h : a ∈ closed) : (without 
 
 /-- The positions that are owed. `closed` are the types not yet entered on this way: a type is not entered again
 inside itself. -/
-def positions (g : Types N) (closed : List N) (a : N) : List (List Nat × N) :=
+def positions (g : Types K N) (closed : List N) (a : N) : List (List K × N) :=
   if _h : a ∈ closed then
     ([], a) :: (g a).flatMap fun e => (positions g (without closed a) e.2).map fun p => (e.1 :: p.1, p.2)
   else []
@@ -199,7 +161,7 @@ termination_by closed.length
 decreasing_by exact without_shorter ‹_›
 
 /-- They are exactly the ways on which no type comes twice. `positions` returns a list, so they are finitely many. -/
-theorem positions_spec (g : Types N) (closed : List N) (a : N) (p : List Nat) (c : N) :
+theorem positions_spec (g : Types K N) (closed : List N) (a : N) (p : List K) (c : N) :
     (p, c) ∈ positions g closed a ↔ ∃ ns, Way g a p ns c ∧ ns.Nodup ∧ ∀ n ∈ ns, n ∈ closed := by
   induction p generalizing closed a with
   | nil =>
@@ -245,7 +207,7 @@ theorem positions_spec (g : Types N) (closed : List N) (a : N) (p : List Nat) (c
 
 omit [DecidableEq N] in
 /-- The rest of a way from a type on it. -/
-theorem rest_of_way {g : Types N} {a b c : N} {q ms} (hw : Way g b q ms c) : ms.Nodup → a ∈ ms →
+theorem rest_of_way {g : Types K N} {a b c : N} {q ms} (hw : Way g b q ms c) : ms.Nodup → a ∈ ms →
     ∃ q' ms', Way g a q' ms' c ∧ ms'.Nodup ∧ ∀ m ∈ ms', m ∈ ms := by
   induction hw with
   | here d => intro _ h; cases List.mem_singleton.1 h; exact ⟨_, _, .here _, by simp, fun _ h => h⟩
@@ -257,7 +219,7 @@ theorem rest_of_way {g : Types N} {a b c : N} {q ms} (hw : Way g b q ms c) : ms.
       exact ⟨q', ms', h1, h2, fun m hm => List.mem_cons_of_mem _ (h3 m hm)⟩
 
 /-- What the boundary leaves out is never a whole type: each type that the answer can hold has a position. -/
-theorem every_type_has_a_position {g : Types N} {closed : List N} {a c : N} {p ns} (h : Way g a p ns c)
+theorem every_type_has_a_position {g : Types K N} {closed : List N} {a c : N} {p ns} (h : Way g a p ns c)
     (hc : ∀ n ∈ ns, n ∈ closed) : ∃ q, (q, c) ∈ positions g closed a := by
   have short : ∃ q ms, Way g a q ms c ∧ ms.Nodup ∧ ∀ m ∈ ms, m ∈ ns := by
     clear hc
@@ -275,6 +237,153 @@ theorem every_type_has_a_position {g : Types N} {closed : List N} {a c : N} {p n
         · exact List.mem_cons_of_mem _ (hs m hm)
   obtain ⟨q, ms, hw, hn, hs⟩ := short
   exact ⟨q, (positions_spec ..).2 ⟨ms, hw, hn, fun m hm => hc m (hs m hm)⟩⟩
+
+/-! ## The answers of a type, and rule NV
+
+What the compiler knows of a type: its variants, and the types of the fields of each. A `struct` has one variant. From this
+the positions and their choices are computed; nobody hands them in. -/
+
+section Answers
+variable {n : Nat}
+
+/-- `n` types. For each its variants, and for each variant the types of its fields. -/
+abbrev Decls (n : Nat) := Fin n → List (List (Fin n))
+
+/-- The fields of each type: which variant, which field of it, and its type. -/
+def fields (d : Decls n) : Types (Nat × Nat) (Fin n) := fun a =>
+  (d a).zipIdx.flatMap fun (bs, v) => bs.zipIdx.map fun (b, i) => ((v, i), b)
+
+/-- The positions of an answer of type `a`. -/
+def positionsOf (d : Decls n) (a : Fin n) : List (List (Nat × Nat) × Fin n) := positions (fields d) (List.finRange n) a
+
+/-- The choices that show at a position of type `a`: its variants, when there is more than one. -/
+def choices (d : Decls n) (a : Fin n) : List Nat := if 2 ≤ (d a).length then List.range (d a).length else []
+
+/-- A value: which variant, and its fields. -/
+inductive Tree where
+  | node (variant : Nat) (parts : List Tree)
+
+/-- The value has the type. -/
+inductive Has (d : Decls n) : Fin n → Tree → Prop
+  | node {a v parts bs} : (d a)[v]? = some bs → parts.length = bs.length →
+      (∀ (i : Nat) b t, bs[i]? = some b → parts[i]? = some t → Has d b t) → Has d a (.node v parts)
+
+abbrev Answer (d : Decls n) (a : Fin n) := {t : Tree // Has d a t}
+
+def Tree.variant : Tree → Nat
+  | .node v _ => v
+def Tree.parts : Tree → List Tree
+  | .node _ parts => parts
+
+/-- The value at the end of a way through the fields, if this value has the variants on it. -/
+def Tree.follow : List (Nat × Nat) → Tree → Option Tree
+  | [], t => some t
+  | (v, i) :: p, t => if t.variant = v then (t.parts[i]?).bind (follow p) else none
+
+/-- The choice that an answer shows at a position. -/
+def choiceAt {d : Decls n} {a : Fin n} (p : List (Nat × Nat)) : Position (Answer d a) Nat :=
+  fun t => (t.1.follow p).map Tree.variant
+
+/-- **The positions of a type** are exactly the ways through its fields on which no type comes twice. -/
+theorem positions_exact (d : Decls n) (a : Fin n) (p : List (Nat × Nat)) (c : Fin n) :
+    (p, c) ∈ positionsOf d a ↔ ∃ ns, Way (fields d) a p ns c ∧ ns.Nodup :=
+  (positions_spec ..).trans ⟨fun ⟨ns, h, h', _⟩ => ⟨ns, h, h'⟩, fun ⟨ns, h, h'⟩ => ⟨ns, h, h', fun _ _ => List.mem_finRange _⟩⟩
+
+/-- **No type is left out**: if a way leads to a type, some position does. -/
+theorem positions_whole {d : Decls n} {a c : Fin n} {p ns} (h : Way (fields d) a p ns c) : ∃ q, (q, c) ∈ positionsOf d a :=
+  every_type_has_a_position h fun _ _ => List.mem_finRange _
+
+/-- Rule NV: each choice of each position of the answer's type is shown. -/
+def NV {d : Decls n} {a : Fin n} (L : X → Answer d a → Prop) (f : X → Option (Answer d a)) : Prop :=
+  ∀ p ∈ positionsOf d a, ∀ c ∈ choices d p.2, OutAt L (choiceAt p.1) f c
+
+/-- Under rule NV, whatever passes the laws gives every choice of every position at some input. -/
+theorem nv_by_position {d : Decls n} {a : Fin n} {L : X → Answer d a → Prop} {f g : X → Option (Answer d a)}
+    (h : NV L f) (hg : Sat L g) :
+    ∀ p ∈ positionsOf d a, ∀ c ∈ choices d p.2, ∃ x y, g x = some y ∧ choiceAt p.1 y = some c := by
+  intro p hp c hc
+  obtain ⟨x, _, all⟩ := h p hp c hc
+  obtain ⟨y, hy, hl⟩ := hg x
+  exact ⟨x, y, hy, all y hl⟩
+
+/-- `Result<bool, Malformed>`, `bool` and `Malformed`. -/
+def resultTypes : Decls 3 := fun a => match a with
+  | 0 => [[1], [2]]
+  | 1 => [[], []]
+  | 2 => [[]]
+
+def okOf (b : Nat) (h : b < 2) : Answer resultTypes 0 := ⟨.node 0 [.node b []], by
+  refine .node (bs := [1]) rfl rfl fun i b' t h1 h2 => ?_
+  match i with
+  | 0 =>
+    cases h1; cases h2
+    have : (resultTypes 1)[b]? = some [] := by match b with | 0 => rfl | 1 => rfl
+    exact .node this rfl fun _ _ _ h => by simp at h
+  | i + 1 => simp at h1⟩
+def okFalse := okOf 0 (by decide)
+def okTrue := okOf 1 (by decide)
+def malformed : Answer resultTypes 0 := ⟨.node 1 [.node 0 []], by
+  refine .node (bs := [2]) rfl rfl fun i b' t h1 h2 => ?_
+  match i with
+  | 0 => cases h1; cases h2; exact .node (bs := []) rfl rfl fun _ _ _ h => by simp at h
+  | i + 1 => simp at h1⟩
+
+/-- A check that answers "malformed", "no" or "yes". The first part of the input says whether it is well formed, the second
+whether the answer should be yes. This one never says yes. -/
+def neverYes (x : Bool × Bool) : Option (Answer resultTypes 0) := some (if x.1 then okFalse else malformed)
+def neverYesLaw (x : Bool × Bool) (y : Answer resultTypes 0) : Prop :=
+  (y = okTrue → x.2 = true) ∧ (y.1.variant = 1 ↔ x.1 = false)
+
+theorem variant_of_result (y : Answer resultTypes 0) : y.1.variant = 0 ∨ y.1.variant = 1 := by
+  obtain ⟨t, h⟩ := y
+  cases h with
+  | @node _ v _ _ h _ _ =>
+    match v, h with
+    | 0, _ => exact .inl rfl
+    | 1, _ => exact .inr rfl
+    | v + 2, h => simp [resultTypes] at h
+
+/-- **Countermodel: only the head of the type.** A function that never says yes passes its laws and has a case for `Ok` and
+one for `Err`. By position it is rejected. -/
+theorem head_classes_miss_the_answer :
+    Sat neverYesLaw neverYes ∧ (∀ c ∈ choices resultTypes 0, OutAt neverYesLaw (choiceAt []) neverYes c) ∧
+    (∀ x, neverYes x ≠ some okTrue) ∧ ¬ NV neverYesLaw neverYes := by
+  have f : okFalse ≠ okTrue := fun h => by simp [okFalse, okTrue, okOf] at h
+  have m : malformed ≠ okTrue := fun h => by simp [malformed, okTrue, okOf] at h
+  have sat : Sat neverYesLaw neverYes := by
+    rintro ⟨a, b⟩; cases a
+    · exact ⟨_, rfl, fun h => absurd h m, ⟨fun _ => rfl, fun _ => rfl⟩⟩
+    · exact ⟨_, rfl, fun h => absurd h f, ⟨fun h => (nomatch h), fun h => (nomatch h)⟩⟩
+  refine ⟨sat, fun c hc => ?_, ?_, fun h => ?_⟩
+  · have hc : c = 0 ∨ c = 1 := by
+      have : c < 2 := by simpa [choices, resultTypes] using hc
+      omega
+    rcases hc with rfl | rfl
+    · obtain ⟨y, hy, hl⟩ := sat (true, false)
+      cases hy
+      refine ⟨(true, false), ⟨_, rfl, hl, rfl⟩, fun y h => ?_⟩
+      rcases variant_of_result y with e | e
+      · exact congrArg some e
+      · cases h.2.1 e
+    · obtain ⟨y, hy, hl⟩ := sat (false, false)
+      cases hy
+      exact ⟨(false, false), ⟨_, rfl, hl, rfl⟩, fun y h => congrArg some (h.2.2 rfl)⟩
+  · rintro ⟨a, b⟩ h; cases a
+    · exact m (Option.some.inj h)
+    · exact f (Option.some.inj h)
+  · obtain ⟨⟨a, b⟩, ⟨y, hy, _, hc⟩, _⟩ := h ([(0, 0)], 1)
+      ((positions_exact ..).2 ⟨[0, 1], .step (b := 1) (by decide) (.here _), by decide⟩) 1 (by decide)
+    cases a <;> cases b <;> cases hy <;> exact absurd hc (by decide)
+
+/-- Rule NV with positions that somebody hands in. -/
+def NVgiven (L : X → Y → Prop) (owed : List (Position Y C × List C)) (f : X → Option Y) : Prop :=
+  ∀ p ∈ owed, ∀ c ∈ p.2, OutAt L p.1 f c
+
+/-- **Countermodel: positions from outside.** With an empty list the check that never says yes meets the rule. -/
+theorem given_positions_can_be_empty : NVgiven (C := Nat) neverYesLaw [] neverYes ∧ ¬ NV neverYesLaw neverYes :=
+  ⟨fun _ h => (nomatch h), head_classes_miss_the_answer.2.2.2⟩
+
+end Answers
 
 /-! ## Determination -/
 
@@ -436,7 +545,7 @@ accept the function's answer and reject the mutant's. A mutant that gives no ans
 def Looked (L : X → Y → Prop) (M : (X → Option Y) → Prop) (f : X → Option Y) : Prop :=
   ∃ m, M m ∧ ∃ x y y', f x = some y ∧ L x y ∧ m x = some y' ∧ ¬ L x y'
 
-/-- A grade: its claim was shown, and a law looked. -/
+/-- A grade whose claim somebody hands in. -/
 def Grade (shown : Prop) (L : X → Y → Prop) (M : (X → Option Y) → Prop) (f : X → Option Y) : Prop :=
   shown ∧ Looked L M f
 
@@ -574,7 +683,7 @@ def lawSafe (x : Nat) (y : Bool) : Prop := y = true → x % 2 = 0
 /-- speaks about one input only -/
 def lawOnePoint (x : Nat) (y : Bool) : Prop := x = 0 → y = true
 /-- right at two inputs, silent elsewhere -/
-def lawTwoPoints (x : Nat) (y : Bool) : Prop := (x = 0 → y = true) ∧ (x = 1 → y = false)
+def lawTwoPoints (x : Nat) (y : Bool) : Prop := x < 2 → y = (x == 0)
 
 /-- Rule NV with its case run rejects the first four laws. -/
 theorem weak_laws_rejected_by_outcomes :
@@ -595,11 +704,11 @@ theorem lawTwoPoints_needs_determination :
     (∀ c, OutRun lawTwoPoints id right c) ∧ ¬ Determined lawTwoPoints right := by
   constructor
   · intro c; cases c
-    · exact ⟨1, ⟨false, rfl, ⟨by simp, by simp⟩, rfl⟩, fun y h => h.2 rfl⟩
-    · exact ⟨0, ⟨true, rfl, ⟨by simp, by simp⟩, rfl⟩, fun y h => h.1 rfl⟩
+    · exact ⟨1, ⟨false, rfl, fun _ => rfl, rfl⟩, fun y h => h (by decide)⟩
+    · exact ⟨0, ⟨true, rfl, fun _ => rfl, rfl⟩, fun y h => h (by decide)⟩
   · intro h
-    obtain ⟨z, hz, e⟩ := h 2 trivial false ⟨by simp, by simp⟩
-    simp [right] at hz; simp_all
+    obtain ⟨z, hz, e⟩ := h 2 trivial false (fun h => absurd h (by decide))
+    cases hz; cases e
 
 /-- Wrong functions under a determining law: always refuses, always accepts, does not return, wrong at one
 far input. None of them passes. -/
@@ -719,19 +828,18 @@ theorem derivation_terminates (calls calls' : F → F → Prop) (root added : F 
     | predicate b => cases b <;> decide
     | _ => decide
 
-/-- The committed inputs that a predicate owes. -/
-def Examples {I : Type} (bothOutcomes : Bool) (f : I → Bool) : Prop :=
-  (∃ i, f i = true) ∧ (bothOutcomes = true → ∃ i, f i = false)
+/-- What a predicate owes that is meant to hold everywhere, and what one owes that is meant to have both outcomes. -/
+def TrueSomewhere {I : Type} (f : I → Bool) : Prop := ∃ i, f i = true
+def BothSomewhere {I : Type} (f : I → Bool) : Prop := TrueSomewhere f ∧ ∃ i, f i = false
 
 /-- **Countermodel: one false and one true input for every statement.** A case has no arguments and holds, so it has no
 input at which it is false. By role: a predicate meant to hold everywhere can meet what it owes, one meant to have
 both outcomes can too, and a predicate that is always true cannot pass for the second kind. -/
 theorem examples_by_role :
-    (∀ case : Unit → Bool, ¬ Examples true case) ∧ Examples false (fun _ : Unit => true) ∧
-    Examples true (id : Bool → Bool) ∧ ∀ (I : Type), ¬ Examples true (fun _ : I => true) := by
-  refine ⟨fun case ⟨⟨u, h⟩, h'⟩ => ?_, ⟨⟨(), rfl⟩, by simp⟩, ⟨⟨true, rfl⟩, fun _ => ⟨false, rfl⟩⟩, fun I ⟨_, h⟩ => ?_⟩
-  · obtain ⟨u', h'⟩ := h' rfl; cases u; cases u'; rw [h] at h'; cases h'
-  · obtain ⟨_, h⟩ := h rfl; cases h
+    (∀ case : Unit → Bool, ¬ BothSomewhere case) ∧ TrueSomewhere (fun _ : Unit => true) ∧
+    BothSomewhere (id : Bool → Bool) ∧ ∀ (I : Type), ¬ BothSomewhere (fun _ : I => true) := by
+  refine ⟨fun case ⟨⟨u, h⟩, ⟨u', h'⟩⟩ => ?_, ⟨(), rfl⟩, ⟨⟨true, rfl⟩, false, rfl⟩, fun I ⟨_, _, h⟩ => nomatch h⟩
+  cases u; cases u'; rw [h] at h'; cases h'
 
 end Levels
 

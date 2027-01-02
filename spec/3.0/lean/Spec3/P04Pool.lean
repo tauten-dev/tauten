@@ -232,6 +232,13 @@ theorem law_accepts_never_raising :
     live (run nextSame [] [.alloc, .free (0, 0), .alloc]) (0, 0) = true :=
   ⟨law_accepts_any_unoccupied _ (by intro g; simp [nextSame]), by decide, by decide⟩
 
+/-- The version that leaves the generation alone, and the one that wraps at 3. -/
+def keepsGeneration : Free := freeWith nextSame
+def wrapsAtThree : Free := freeWith (nextWrap 3)
+
+theorem lazy_versions_rejected : ¬ FreeLaws keepsGeneration ∧ ¬ FreeLaws wrapsAtThree :=
+  ⟨(spent_kept 0).2.2.2.1, (spent_kept 3).2.2.1⟩
+
 def applyWith (free : Free) (t : Table) : Op → Table
   | .alloc => (alloc t).1
   | .free h => (free t h).1

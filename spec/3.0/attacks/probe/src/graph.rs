@@ -1,5 +1,5 @@
 //! The instance graph of page 1 and the effect sets of page 2.
-use crate::types::{flags, is_std, path};
+use crate::types::{flags, is_std, path, too_large};
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::DefId;
 use rustc_middle::mir::{
@@ -28,7 +28,12 @@ pub struct Graph<'tcx> {
     pub nodes: HashMap<Instance<'tcx>, Node<'tcx>>,
     pub order: Vec<Instance<'tcx>>,
     pub catalog: HashMap<String, Vec<&'static str>>,
+    /// Why the graph was not read to its end.
+    cut: Option<String>,
 }
+
+/// As many instances a graph may have.
+pub const INSTANCES: usize = 20_000;
 
 const KINDS: &[&str] = &[
     "fs_read", "fs_write", "net", "clock", "process", "random", "env", "state", "panic", "unknown",
@@ -67,6 +72,7 @@ impl<'tcx> Graph<'tcx> {
             nodes: HashMap::new(),
             order: vec![],
             catalog: catalog(),
+            cut: None,
         };
         let roots = tcx.hir_body_owners().filter(|d| {
             matches!(tcx.def_kind(*d), DefKind::Fn | DefKind::AssocFn)
@@ -78,6 +84,12 @@ impl<'tcx> Graph<'tcx> {
             if g.nodes.contains_key(&i) {
                 continue;
             }
+            // A function that calls itself with a larger type has instances without end.
+            if too_large(i.args) || g.nodes.len() >= INSTANCES {
+                g.cut.get_or_insert_with(|| format!("instances without end, as of {}", path(tcx, i.def_id())));
+                g.nodes.insert(i, Node { own: vec![], calls: vec![], indirect: vec![], reify: vec![], body: None });
+                continue;
+            }
             let node = g.read(i);
             todo.extend(node.calls.iter().map(|c| c.1));
             todo.extend(node.reify.iter().map(|r| r.0));
@@ -86,6 +98,9 @@ impl<'tcx> Graph<'tcx> {
         }
         g
     }
+
+    /// Was it read to its end?
+    pub fn whole(&self) -> Result<(), String> { self.cut.clone().map_or(Ok(()), Err) }
 
     fn body(&self, i: Instance<'tcx>) -> Option<Body<'tcx>> {
         let tcx = self.tcx;

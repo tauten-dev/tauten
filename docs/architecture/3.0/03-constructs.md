@@ -102,7 +102,7 @@ Two facts are missing for a wider rule, and the rule is strict in their place. W
 
 <!-- stmt conditions.tried -->
 
-**conditions.tried** (open). 3.5: that every condition of this page, and of the form of a law on page 4, matters, as far as `attacks/conditions.sh` can show. conditions: 49 tried, 4 shadowed, 0 untried. standard library: 16 tried, 0 shadowed, 0 untried. Settled by a program for each shadowed condition that only this condition refuses. [#445](https://github.com/tauten-dev/tauten/issues/445).
+**conditions.tried** (open). 3.5: that every condition of this page, and of the form of a law on page 4, matters, as far as `attacks/conditions.sh` can show. conditions: 50 tried, 4 shadowed, 0 untried. standard library: 16 tried, 0 shadowed, 0 untried. Settled by a program for each shadowed condition that only this condition refuses. [#445](https://github.com/tauten-dev/tauten/issues/445).
 
 <!-- end -->
 

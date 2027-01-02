@@ -1,0 +1,18 @@
+query   finished:Tx:commit
+answer  ends outside a finisher
+        drop: std::iter::Iterator::count::{closure#0}: Tx, normal  <- outside the finishers
+        drop: std::iter::Iterator::count::{closure#0}: Tx, unwind  <- outside the finishers
+
+fn how_many(_1: &mut Open) -> usize {
+    let mut _0: usize;
+    let mut _2: &mut Open;
+
+    bb0: {
+        _2 = &mut (*_1);
+        _0 = <&mut Open as std::iter::Iterator>::count(move _2) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

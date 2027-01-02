@@ -18,8 +18,17 @@ n-derived-by-hand	Rule NV (page 4)	caught	caught	new	3	decision:eq	a decision wi
 n-float-eq	`determined` by the shape of the law (page 4, 4.7) and A2	BREAKS	caught	new	1	decision:round	not a decision	owes no outcome; `==` of its answer is not equality of values	-	-
 n-law-owes-no-law	Rule NV and what is owed (page 4, 4.6)	BREAKS	passes	known	1	decision:law:within	a decision with 2 classes	a statement: owes no law and no outcome	-	-
 n-two-levels	Rule NV and what is owed (page 4, 4.6)	caught	caught	new	1	decision:fits:admit	a decision with 2 classes	owes 2 outcomes	-	-
-n-eq-of-another-type	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	1	form:keeps_the_choice	determined by its form	its `==` is not equality of values: eq-of-another-type	keeps_the_choice	-
+n-eq-of-another-type	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	1	form:keeps_the_choice	determined by its form	not determined by its form: eq-of-another-type	keeps_the_choice	-
 n-equation	`determined` by the shape of the law (page 4, 4.4) and A2	holds	holds	new	1	form:halves	determined by its form	of the form	-	-
 n-shared-type	Rule NV (page 4)	holds	holds	new	1	decision:answer	not a decision	owes no outcome	-	-
 n-shared-choices	Rule NV (page 4)	BREAKS	unknown	new	1	decision:answer	not a decision	unknown	-	-
-n-eq-written-for-a-part	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	1	form:is_the_first	determined by its form	its `==` is not equality of values: eq-of-values	is_the_first	-
+n-eq-written-for-a-part	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	1	form:is_the_first	determined by its form	not determined by its form: eq-of-values	is_the_first	-
+n-eq-of-a-reference	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	1	form:is_the_input	determined by its form	not determined by its form: eq-of-another-type	is_the_input	-
+n-branch-on-the-answer	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	1	form:is_the_input	determined by its form	not determined by its form: dependence	is_the_input	-
+n-law-that-remembers	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	2	form:is_the_input	determined by its form	not determined by its form: law-effect	is_the_input	-
+n-eq-of-a-path	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	1	form:is_below_a	determined by its form	not determined by its form: eq-of-values, law-effect	-	-
+n-eq-of-an-own-derive	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	1	form:is_the_input	determined by its form	not determined by its form: eq-of-values	-	-
+n-eq-of-a-trait-object	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	1	form:is_the_square	determined by its form	not determined by its form: eq-of-values, law-effect	-	-
+n-loan-behind-a-trait-object	`determined`, A1 and A2 (page 4)	BREAKS	unknown	new	2	decision:lend	not a decision	unknown	-	-
+n-answer-in-a-function	Rule NV (page 4)	BREAKS	unknown	new	1	decision:check	not a decision	unknown	-	-
+n-growing-instances	what a function owes (page 4, 4.6)	holds	holds	new	3	decision:admit:main	a decision with 2 classes	unknown	-	-

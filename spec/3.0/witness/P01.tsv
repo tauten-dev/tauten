@@ -1,7 +1,7 @@
 # label	by
 Refers	no-goal
 cone.defined	no-goal
-cone.least	case:Facts.refers_least.case
+cone.least	case:Facts.refers_least.case; case:Facts.cone_least.case; case:Facts.cone_least.case2; case:Facts.cone_least.case3
 cone.unchanged	case:Facts.cone_of_unchanged.case
 reach-least	case:Facts.reach_least.case; case:Facts.reach_mono.case
 rules-stratified	case:Facts.missingLaw_stratified.case

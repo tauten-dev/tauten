@@ -146,6 +146,7 @@ fi
 ./purity.sh || red=1
 ./lines.sh || red=1
 ./conditions.sh || red=1
+./steps.sh || red=1
 
 if [[ $bless == yes ]]; then
   [[ ! -d $work/accounts/old ]] || cp "$work"/accounts/old/* accounts/

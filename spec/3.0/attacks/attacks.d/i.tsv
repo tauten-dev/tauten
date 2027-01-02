@@ -8,3 +8,7 @@ i-const-generic-identity	Identity of instances (page 1, 1.1)	BREAKS	caught	known
 i-growing-calls	Rule I2 (page 5)	holds	holds	new	3	lib:instances:depth	0 instances, 0 keys	0 instances, 0 keys, as written {panic,unknown}	depth	depth
 i-symbols	List 4 of the fragment (page 2)	holds	holds	new	3	fragment:renamed	{}	{}, items off the list {export_name,global_asm,no_mangle}	-	-
 i-open-parameter	List 2 of the fragment (page 2)	holds	holds	new	3	lib:instances:size	0 instances, 0 keys	0 instances, 0 keys, as written {unknown}	-	-
+i-effect-through-a-pointer	Rule I4 (page 5)	BREAKS	caught	new	1	one-effect:perform	rule I4 holds	rule I4 is broken	perform	-
+i-growing-instances	Rule I2 (page 5)	holds	holds	new	3	instances:depth	9 instances, 9 keys	unknown	-	-
+i-effects-in-a-closure	Rule I4 (page 5)	BREAKS	caught	new	1	one-effect:perform	rule I4 holds	rule I4 is broken	perform	-
+i-growing-reach	Rule I3 (page 5)	holds	holds	new	3	reached:apart	not reached from main	unknown	-	-

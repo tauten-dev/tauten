@@ -8,7 +8,7 @@ std::vec::Vec::pop	returns	the last one	tried by c-oblig-kept
 std::option::Option::take	returns	what was there	tried by c-oblig-kept
 std::option::Option::is_some	looks	takes a reference	tried by c-oblig-counted-away
 std::mem::replace	returns	what was there; the place has the new one	tried by c-oblig-kept
-std::mem::forget	refused	the value never ends	tried by s-oblig-forget
+std::mem::forget	refused	the value never ends	tried by c-oblig-behind-many-types
 std::mem::drop	refused	the value ends here	tried by c-oblig-one-line-each
 std::mem::ManuallyDrop::new	refused	its drop code never runs	tried by c-oblig-one-line-each
 std::mem::MaybeUninit::new	refused	its drop code never runs	tried by c-oblig-maybe-uninit

@@ -95,7 +95,7 @@ fn set(kinds: impl Iterator<Item = &'static str>) -> String {
     format!("{{{}}}", kinds.collect::<Vec<_>>().join(","))
 }
 
-fn signature<'tcx>(tcx: TyCtxt<'tcx>, d: DefId) -> Vec<Ty<'tcx>> {
+pub fn signature<'tcx>(tcx: TyCtxt<'tcx>, d: DefId) -> Vec<Ty<'tcx>> {
     let sig = tcx.fn_sig(d).instantiate_identity().skip_norm_wip();
     let sig = tcx.instantiate_bound_regions_with_erased(sig);
     sig.inputs_and_output

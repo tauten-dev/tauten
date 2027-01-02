@@ -1,22 +1,22 @@
 # id	kind	name	old	new	statement
-R04-01	lean	Laws.out_vacuous	breaks	excluded by lean:Laws.out_needs_sat	c8853c9c0652dc7a
+R04-01	lean	Laws.out_vacuous	breaks	excluded by lean:Laws.out_needs_sat	f4d428eea6eebf0c
 R04-02	lean	Laws.lawFalse_passes_written_nv	breaks	excluded by lean:Laws.weak_laws_rejected_by_outcomes	432219b2fb511245
 R04-03	lean	Laws.nv_is_determination_needs_sat	breaks	excluded by lean:Laws.nv_is_determination	981012ae6fc8e26b
 R04-04	lean	Laws.determined_by_false	breaks	excluded by lean:Laws.sat_singleton	f07dd9e0df35aacd
-R04-05	lean	Laws.a2_fails_for_text	breaks	excluded by lean:Laws.a2_cone	eb9ade89f374e9d1
-R04-06	lean	Laws.mut_is_not_pointwise	breaks	excluded by lean:Laws.det_implies_mut	63b9f5f33dde9e0f
+R04-05	lean	Laws.a2_fails_for_text	breaks	excluded by lean:Source.no_drift	5843bbc4503c337e
+R04-06	lean	Laws.mut_is_not_pointwise	breaks	excluded by lean:Source.determined_mutants	d0b02f19956d5bee
 R04-07	lean	Laws.bounded_determination_is_not_unique	breaks	excluded by lean:Laws.g4_full	65b1432e03baa93d
-R04-08	lean	Laws.shape_does_not_determine	breaks	excluded by lean:Laws.g4_repaired	d8a5a22a69b958a1
+R04-08	lean	Laws.shape_does_not_determine	breaks	excluded by lean:Source.form_determines	a4579880e9abbd01
 R04-09	lean	Model.request_not_forced	breaks	excluded by lean:Laws.effect_forces_request	e682bc6b5c1ef4d1
-R04-10	lean	Laws.law_of_law_regress	breaks	excluded by lean:Laws.derivation_terminates	d724ff93908ddbf0
+R04-10	lean	Laws.law_of_law_regress	breaks	excluded by lean:Source.one_pass	9264204a105ccf7d
 R04-11	lean	Laws.weak_laws_rejected_by_outcomes	rejected	rejected	809cdf5fdc1aacc2
-R04-12	lean	Laws.lawTwoPoints_needs_determination	rejected	rejected	08abd23a89cde995
+R04-12	lean	Laws.lawTwoPoints_needs_determination	rejected	rejected	5d8f668a4f58a3d4
 R04-13	lean	Laws.wrong_functions_rejected	rejected	rejected	c55268d8e6b81f4f
 R04-14	lean	Pool.law_accepts_any_unoccupied	breaks	excluded by lean:Pool.spent_kept	7b3a5c0b9c3bd303
 R04-15	lean	Pool.right_and_wrap_both_pass	breaks	excluded by lean:Pool.spent_kept	87e8ef00c4a33e55
 R04-16	lean	Pool.wrap_differs_after_alloc	breaks	excluded by lean:Pool.laws_keep_promise	6718df09ca3d3c94
 R04-17	lean	Pool.wrap_breaks_promise	breaks	excluded by lean:Pool.laws_keep_promise	fe6c118d4c52bcd4
-R04-18	lean	Pool.liveness_is_not_preserved	breaks	excluded by lean:Laws.cong_required	2253b9e5ad490095
+R04-18	lean	Pool.liveness_is_not_preserved	breaks	excluded by lean:Source.up_to_needs_operations	1122339dff561154
 R04-19	attack	e4-diverges	BREAKS	not-BREAKS	-
 R04-20	attack	n-result-bool	BREAKS	caught	-
 R04-21	attack	n-error-variants	BREAKS	caught	-
@@ -37,12 +37,12 @@ R04-35	sketch	B-12	stuck	decided	-
 R04-36	sketch	T-09	stuck	decided	-
 R04-37	sketch	X-02	stuck	decided	-
 R04-38	sketch	X-03	stuck	decided	-
-R04-39	lean	Laws.head_classes_miss_the_answer	breaks	excluded by lean:Laws.nv_by_position	3cd70c77d887af86
-R04-40	lean	Laws.all_positions_are_infinite	breaks	excluded by lean:Laws.positions_spec	6b252e97231fa813
-R04-41	lean	Laws.out_on_some_answers_misses	breaks	excluded by lean:Laws.out_needs_sat	4b765f4ae7420aa5
+R04-39	lean	Laws.head_classes_miss_the_answer	breaks	excluded by lean:Laws.nv_by_position	3ea1d42b1c45905c
+R04-40	lean	Laws.all_positions_are_infinite	breaks	excluded by lean:Laws.positions_exact	622d064268f0873e
+R04-41	lean	Laws.out_on_some_answers_misses	breaks	excluded by lean:Laws.out_needs_sat	f47e67f1f387fe5f
 R04-42	lean	Laws.loans_are_not_values	breaks	excluded by lean:Laws.values_decide_uses	7a83cb941ccc04e8
 R04-43	lean	Pool.law_accepts_never_raising	breaks	excluded by lean:Pool.spent_kept	d08ee32a3411447f
-R04-44	lean	Laws.examples_by_role	rejected	rejected	16775428da39457a
+R04-44	lean	Laws.examples_by_role	rejected	rejected	1fd6018eb69d66e2
 R04-45	lean	Pool.spent_kept	rejected	rejected	6b07e2bb01ee5f17
 R04-46	attack	n-returned-loan	BREAKS	outside	-
 R04-47	attack	n-loan-through-parameter	BREAKS	outside	-
@@ -69,4 +69,16 @@ R04-67	attack	n-eq-written-for-a-part	BREAKS	not-BREAKS	-
 R04-68	attack	n-equation	holds	holds	-
 R04-69	attack	n-shared-type	holds	holds	-
 R04-70	attack	n-shared-choices	BREAKS	not-BREAKS	-
-R04-71	lean	Laws.idle_laws_get_a_grade	breaks	excluded by lean:Laws.grade_has_a_law_that_looks	cd52e8fa0e28f45f
+R04-71	lean	Laws.idle_laws_get_a_grade	breaks	excluded by lean:Source.given_has_a_law_that_looks	bd9b80e17ef1f2f9
+R04-72	attack	n-eq-of-a-reference	BREAKS	not-BREAKS	-
+R04-73	attack	n-branch-on-the-answer	BREAKS	not-BREAKS	-
+R04-74	attack	n-law-that-remembers	BREAKS	not-BREAKS	-
+R04-75	lean	Laws.given_positions_can_be_empty	breaks	excluded by lean:Laws.nv_by_position	bcd789b29b2e31da
+R04-76	lean	Source.claim_from_outside	breaks	excluded by lean:Source.given_has_a_law_that_looks	834125bf2585f73a
+R04-77	lean	Laws.forced_and_never_shown	breaks	excluded by lean:Laws.out_needs_sat	1076a369f7af142c
+R04-78	attack	n-eq-of-a-path	BREAKS	not-BREAKS	-
+R04-79	attack	n-eq-of-an-own-derive	BREAKS	not-BREAKS	-
+R04-80	attack	n-eq-of-a-trait-object	BREAKS	not-BREAKS	-
+R04-81	attack	n-loan-behind-a-trait-object	BREAKS	not-BREAKS	-
+R04-82	attack	n-answer-in-a-function	BREAKS	not-BREAKS	-
+R04-83	attack	n-growing-instances	holds	holds	-

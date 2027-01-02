@@ -5,7 +5,8 @@
 //! argument is filled in: functions, closures, constants, statics, and the values that the compiler promotes.
 use crate::rules::effects::fragment;
 use crate::rules::{Answer, adt_named};
-use crate::types::{is_std, parts, path, reachable};
+use crate::step::{self, Look, Resolved, Runs, Step, Written, derived, implements_for, library};
+use crate::types::path;
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{DefId, LocalDefId};
 use rustc_hir::intravisit::{self, Visitor};
@@ -13,8 +14,8 @@ use rustc_middle::mir::{
     AggregateKind, AssertKind, BasicBlock, Body, BorrowKind, Operand, Place, ProjectionElem, Rvalue, StatementKind, Terminator,
     TerminatorKind,
 };
-use rustc_middle::ty::{self, GenericArgsRef, Instance, Ty, TyCtxt, TyKind, TypeVisitableExt, TypingEnv};
-use rustc_span::{ExpnKind, MacroKind, Span};
+use rustc_middle::ty::{self, GenericArgsRef, Ty, TyCtxt, TyKind, TypeVisitableExt, TypingEnv};
+use rustc_span::Span;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -91,8 +92,7 @@ pub fn is_library(tcx: TyCtxt<'_>, d: DefId) -> bool { tcx.crate_name(d.krate).a
 
 /// The type an inherent function belongs to.
 pub fn owner(tcx: TyCtxt<'_>, d: DefId) -> Option<DefId> {
-    let i = tcx.inherent_impl_of_assoc(d)?;
-    tcx.type_of(i).instantiate_identity().skip_norm_wip().ty_adt_def().map(|a| a.did())
+    implements_for(tcx, tcx.inherent_impl_of_assoc(d)?)
 }
 
 /// The hand-written implementation of the library's marker makes a type a subject; it vouches for nothing.
@@ -101,19 +101,8 @@ pub fn is_refined(tcx: TyCtxt<'_>, t: DefId) -> bool { !refined_impls(tcx, t).is
 fn refined_impls(tcx: TyCtxt<'_>, t: DefId) -> Vec<DefId> {
     let all = tcx.all_local_trait_impls(()).iter();
     let marker = all.filter(|(tr, _)| is_library(tcx, **tr) && tcx.item_name(**tr).as_str() == "Refined");
-    let of_t = |i: &&LocalDefId| {
-        let ty = tcx.type_of(**i).instantiate_identity().skip_norm_wip();
-        ty.ty_adt_def().is_some_and(|a| a.did() == t)
-    };
+    let of_t = |i: &&LocalDefId| implements_for(tcx, i.to_def_id()) == Some(t);
     marker.flat_map(|(_, i)| i).filter(of_t).map(|i| i.to_def_id()).collect()
-}
-
-/// Did a derive of the standard library write this function? By the compiler's record of the expansion, and not by the
-/// attribute `automatically_derived`, which anybody can write.
-pub fn derived(tcx: TyCtxt<'_>, d: DefId) -> bool {
-    let expansion = tcx.def_span(d).ctxt().outer_expn_data();
-    let derive = matches!(expansion.kind, ExpnKind::Macro(MacroKind::Derive, _));
-    derive && expansion.macro_def_id.is_some_and(|m| is_std(tcx, m))
 }
 
 /// The first `unsafe` that the crate itself writes. What a macro of the standard library writes is that library's.
@@ -124,7 +113,7 @@ struct Unsafe<'tcx> {
 impl<'tcx> Unsafe<'tcx> {
     fn see(&mut self, span: Span) {
         let by = span.ctxt().outer_expn_data().macro_def_id;
-        if !by.is_some_and(|m| is_std(self.tcx, m)) {
+        if !by.is_some_and(|m| library(self.tcx, m)) {
             self.found.get_or_insert(span);
         }
     }
@@ -233,36 +222,33 @@ pub fn target<'tcx>(tcx: TyCtxt<'tcx>, body: &Body<'tcx>, func: &Operand<'tcx>) 
 pub fn effects_of<'tcx>(tcx: TyCtxt<'tcx>, body: &Body<'tcx>, t: &Terminator<'tcx>) -> BTreeMap<&'static str, String> {
     let kinds = |i| fragment::judge(tcx, i).kinds;
     let unknown = |why: &str| BTreeMap::from([("unknown", why.to_owned())]);
-    let env = TypingEnv::fully_monomorphized();
+    let step = Step::new(tcx, TypingEnv::fully_monomorphized(), "calls");
+    let missing = |why: String| step.or(Err(why), BTreeMap::new()).unwrap_or_else(|why| unknown(&why));
     match &t.kind {
         TerminatorKind::Call { func, .. } => match target(tcx, body, func) {
-            Some((d, a)) => match Instance::try_resolve(tcx, env, d, a) {
-                Ok(Some(i)) if !matches!(i.def, ty::InstanceKind::Virtual(..)) => {
+            Some((d, a)) => match step.runs(d, a) {
+                Ok(Runs::Code(i)) => {
                     let mut all = kinds(i);
                     // What the function itself does is on its line, which is read where a product calls it.
-                    if is_std(tcx, i.def_id()) {
+                    if library(tcx, i.def_id()) {
                         let name = path(tcx, i.def_id());
-                        match fragment::ENTRIES.get(name.as_str()) {
+                        match step::entry(tcx, i.def_id()) {
                             Some(e) => all.extend(e.kinds.iter().map(|k| (*k, name.clone()))),
                             None => all.extend(unknown(&format!("no entry for {name}"))),
                         }
                     }
                     all
                 }
-                _ => unknown("a call that nothing settles"),
+                Ok(Runs::Hidden(_)) => unknown("a method of a trait object"),
+                Err(why) => missing(why),
             },
             None => unknown("a call through a pointer"),
         },
-        TerminatorKind::Drop { place, .. } => {
-            let ty = tcx.erase_and_anonymize_regions(place.ty(&body.local_decls, tcx).ty);
-            if !ty.needs_drop(tcx, env) {
-                BTreeMap::new()
-            } else if ty.has_param() || matches!(ty.kind(), TyKind::Dynamic(..)) {
-                unknown("drop code of an open type")
-            } else {
-                kinds(Instance::resolve_drop_glue(tcx, ty))
-            }
-        }
+        TerminatorKind::Drop { place, .. } => match step.of(body, place).and_then(|ty| step.drop_code(ty)) {
+            Ok(None) => BTreeMap::new(),
+            Ok(Some(i)) => kinds(i),
+            Err(why) => missing(why),
+        },
         TerminatorKind::Assert { msg, .. } => {
             let check = matches!(**msg, AssertKind::MisalignedPointerDereference { .. } | AssertKind::NullPointerDereference);
             if check { BTreeMap::new() } else { BTreeMap::from([("panic", "an assertion".to_owned())]) }
@@ -278,41 +264,27 @@ pub fn effects_of<'tcx>(tcx: TyCtxt<'tcx>, body: &Body<'tcx>, t: &Terminator<'tc
     }
 }
 
-/// The types whose own drop code runs when a value of this type ends: itself and what it owns, however deep. Drop code of
-/// the standard library is not among them: it ends what it owns, and looks at nothing behind a reference.
-fn drop_code<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Vec<Ty<'tcx>> {
-    let (mut seen, mut todo, mut found) = (HashSet::new(), vec![ty], vec![]);
-    while let Some(t) = todo.pop() {
-        if !seen.insert(t) {
-            continue;
-        }
-        match t.kind() {
-            TyKind::Dynamic(..) => found.push(t),
-            TyKind::Ref(..) | TyKind::RawPtr(..) => {}
-            TyKind::Adt(a, args) if is_std(tcx, a.did()) => todo.extend(args.types()),
-            _ => {
-                if t.ty_adt_def().is_some_and(|a| tcx.adt_destructor(a.did()).is_some()) {
-                    found.push(t);
-                }
-                todo.extend(parts(tcx, t, true));
-            }
-        }
-    }
-    found
-}
-
 /// A value of this type cannot carry a unique loan, or hide one.
-fn carries_a_loan<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
+fn carries_a_loan<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>) -> bool {
     let mut flags = BTreeSet::new();
-    fragment::data(tcx, ty, &mut flags);
+    fragment::data(step, ty, &mut flags);
     // An open parameter was there before the loan was. Only a call through its bounds could put the loan into it, and
     // such a call has no known target.
     flags.iter().any(|f| !matches!(*f, "param" | "float"))
 }
 
+/// Can something of this type show a T, or hide one? A type with no end does, and one that does not resolve.
+fn shows<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>, t: DefId) -> Resolved<bool> {
+    let found = step.walk(ty, |p| {
+        Ok(if is(t, p) || matches!(p.kind(), TyKind::Dynamic(..)) { Look::Found(()) } else { Look::Fields })
+    });
+    Ok(step.or(found, None)?.is_some())
+}
+
 /// One of the construct's own functions: from the first change to the end, nobody else sees the T, and nothing stops.
 fn keeps_it_to_itself<'tcx>(tcx: TyCtxt<'tcx>, d: LocalDefId, body: &Body<'tcx>, t: DefId, rows: &[Row], found: &mut Findings) {
     let who = path(tcx, d.to_def_id());
+    let (part, seen, ends) = (Step::within(tcx, d.to_def_id(), "part"), Step::within(tcx, d.to_def_id(), "seen"), Step::within(tcx, d.to_def_id(), "ends"));
     let (mut open, mut todo) = (HashSet::new(), vec![]);
     for r in rows {
         if r.at_end { todo.extend(body[r.block].terminator().successors()) } else { todo.push(r.block) }
@@ -335,69 +307,65 @@ fn keeps_it_to_itself<'tcx>(tcx: TyCtxt<'tcx>, d: LocalDefId, body: &Body<'tcx>,
         if let TerminatorKind::Call { func, args, .. } = &terminator.kind {
             let mut types: Vec<_> = args.iter().map(|a| a.node.ty(&body.local_decls, tcx)).collect();
             types.extend(target(tcx, body, func).iter().flat_map(|(_, a)| a.types()));
-            let sees = |ty: &Ty<'tcx>| reachable(tcx, tcx.erase_and_anonymize_regions(*ty), true).iter().any(|p| is(t, *p));
-            if types.iter().any(sees) {
-                found.refuse("seen-while-open", format!("{who}: a call is given the value after the first change"));
+            for ty in types {
+                match shows(seen, ty, t) {
+                    Ok(false) => {}
+                    Ok(true) => found.refuse("seen-while-open", format!("{who}: a call is given the value after the first change")),
+                    Err(why) => found.refuse("seen-while-open", format!("{who}: {why}")),
+                }
             }
         }
         if let TerminatorKind::Drop { place, .. } = &terminator.kind {
-            let ty = tcx.erase_and_anonymize_regions(place.ty(&body.local_decls, tcx).ty);
-            for d in drop_code(tcx, ty) {
-                if reachable(tcx, d, true).iter().any(|p| is(t, *p) || matches!(p.kind(), TyKind::Dynamic(..))) {
-                    found.refuse("dropped-while-open", format!("{who}: the drop code of `{d}` can see the value after the first change"));
+            let all = ends.of(body, place).and_then(|ty| ends.ends(ty));
+            let all = ends.or(all, vec![]).and_then(|all| all.into_iter().map(|d| Ok((d, shows(ends, d, t)?))).collect::<Resolved<Vec<_>>>());
+            match all {
+                Ok(all) => {
+                    for (d, _) in all.into_iter().filter(|(_, sees)| *sees) {
+                        found.refuse("dropped-while-open", format!("{who}: the drop code of `{d}` can see the value after the first change"));
+                    }
                 }
+                Err(why) => found.refuse("dropped-while-open", format!("{who}: {why}")),
             }
         }
     }
     if rows.iter().any(|r| r.condition == "lent") {
         let all = crate::rules::signature(tcx, d.to_def_id());
         let (out, inputs) = all.split_last().unwrap();
-        if carries_a_loan(tcx, *out) {
+        if carries_a_loan(part, *out) {
             found.refuse("loan-returned", format!("{who}: `{out}` can carry the loan of a part"));
         }
         for i in inputs {
             let inner = if let TyKind::Ref(_, t, _) = i.kind() { *t } else { *i };
-            if carries_a_loan(tcx, inner) {
+            if carries_a_loan(part, inner) {
                 found.refuse("loan-in-argument", format!("{who}: `{i}` can carry away the loan of a part"));
             }
         }
     }
 }
 
-/// Does `clone` of this type give an equal value? By the derive for every part, down to types with a line in list 2.
-fn clones_faithfully<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
-    let (mut seen, mut todo) = (HashSet::new(), vec![ty]);
-    while let Some(t) = todo.pop() {
-        if !seen.insert(t) {
-            continue;
-        }
-        match t.kind() {
-            TyKind::Bool | TyKind::Char | TyKind::Int(_) | TyKind::Uint(_) | TyKind::Float(_) | TyKind::Str | TyKind::Never => {}
-            TyKind::Ref(_, _, m) if m.is_not() => {}
-            TyKind::Tuple(ts) => todo.extend(ts.iter()),
-            TyKind::Array(t, _) | TyKind::Slice(t) => todo.push(*t),
-            TyKind::Adt(a, _) if a.is_phantom_data() => {}
-            TyKind::Adt(a, args) if is_std(tcx, a.did()) => {
-                let mut flags = BTreeSet::new();
-                fragment::data(tcx, t, &mut flags);
-                if flags.iter().any(|f| *f != "float") {
-                    return false;
+/// Does `clone` of this type give an equal value? By the derive for every part, down to types with a line in list 2. Asked is
+/// the `clone` that runs.
+fn clones_faithfully<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>) -> bool {
+    let tcx = step.tcx;
+    let other = step.walk(ty, |t| {
+        Ok(match t.kind() {
+            TyKind::Bool | TyKind::Char | TyKind::Int(_) | TyKind::Uint(_) | TyKind::Float(_) | TyKind::Str | TyKind::Never => Look::Leaf,
+            TyKind::Ref(_, _, m) if m.is_not() => Look::Leaf,
+            TyKind::Tuple(_) | TyKind::Array(..) | TyKind::Slice(_) => Look::Inside,
+            TyKind::Adt(a, _) if a.is_phantom_data() => Look::Leaf,
+            TyKind::Adt(a, _) => match step.written(step::lang(tcx.lang_items().clone_trait()), &[t])? {
+                Written::Library if library(tcx, a.did()) => {
+                    let mut flags = BTreeSet::new();
+                    fragment::data(step, t, &mut flags);
+                    if flags.iter().any(|f| *f != "float") { Look::Found(()) } else { Look::Inside }
                 }
-                todo.extend(args.types());
-            }
-            TyKind::Adt(a, args) => {
-                let Some(clone) = tcx.lang_items().clone_trait() else { return false };
-                let of_a = |i: &DefId| is(a.did(), tcx.type_of(*i).instantiate_identity().skip_norm_wip());
-                let mut impls = tcx.all_impls(clone).filter(of_a);
-                if !impls.next().is_some_and(|i| derived(tcx, i)) {
-                    return false;
-                }
-                todo.extend(a.all_fields().map(|f| f.ty(tcx, args).skip_norm_wip()));
-            }
-            _ => return false,
-        }
-    }
-    true
+                Written::Derived => Look::Inside,
+                _ => Look::Found(()),
+            },
+            _ => Look::Found(()),
+        })
+    });
+    step.or(other, None) == Ok(None)
 }
 
 /// Is a function one of the construct's own? `Forged`: it has the name, and the library's macro did not write it.
@@ -417,11 +385,14 @@ fn bodies_closed<'tcx>(tcx: TyCtxt<'tcx>, t: DefId, own: &dyn Fn(DefId) -> Own, 
         let derived = derived(tcx, tcx.parent(root));
         let clone = tcx.trait_impl_of_assoc(root).is_some_and(|i| Some(tcx.impl_trait_id(i)) == tcx.lang_items().clone_trait());
         if derived && clone && stands("derived-clone") {
-            let args = ty::GenericArgs::identity_for_item(tcx, t);
-            for f in tcx.adt_def(t).all_fields().map(|f| f.ty(tcx, args).skip_norm_wip()) {
-                if !clones_faithfully(tcx, f) {
-                    found.refuse("clone-of-parts", format!("{who}: nothing says that a clone of `{f}` is equal to it"));
+            let copy = Step::within(tcx, t, "copy");
+            match copy.fields(tcx.adt_def(t), ty::GenericArgs::identity_for_item(tcx, t)) {
+                Ok(all) => {
+                    for (_, _, f) in all.into_iter().filter(|(_, _, f)| !clones_faithfully(copy, *f)) {
+                        found.refuse("clone-of-parts", format!("{who}: nothing says that a clone of `{f}` is equal to it"));
+                    }
                 }
+                Err(why) => found.refuse("clone-of-parts", format!("{who}: {why}")),
             }
             continue;
         }
@@ -460,7 +431,11 @@ fn sealed(tcx: TyCtxt<'_>, t: DefId, open_parameter: bool, found: &mut Findings)
         found.refuse("private-fields", format!("{name} can be made or changed by whoever can name it"));
     }
     let mut flags = BTreeSet::new();
-    fragment::data(tcx, tcx.type_of(t).instantiate_identity().skip_norm_wip(), &mut flags);
+    let part = Step::within(tcx, t, "part");
+    match part.item(t) {
+        Ok(ty) => fragment::data(part, ty, &mut flags),
+        Err(_) => drop(flags.insert("unknown")),
+    }
     flags.remove("float");
     if flags.remove("param") && !open_parameter {
         found.refuse("open-parameter", format!("{name}: what fills the parameter is not known here"));
@@ -489,7 +464,7 @@ pub fn closed(tcx: TyCtxt<'_>, name: &str, listed: &[&str]) -> Answer {
     no_unsafe(tcx, &mut found);
     for i in refined_impls(tcx, t) {
         for f in tcx.associated_item_def_ids(i) {
-            let kinds = fragment::judge(tcx, fragment::as_written(tcx, *f)).kinds;
+            let kinds = fragment::judge(tcx, step::as_written(tcx, *f)).kinds;
             if let Some((k, why)) = kinds.iter().find(|(k, _)| !matches!(**k, "panic" | "loops")) {
                 found.refuse("predicate", format!("the predicate of {name} has the effect `{k}`: {why}"));
             }
@@ -526,12 +501,13 @@ pub fn brand(tcx: TyCtxt<'_>, names: &str, listed: &[&str]) -> Answer {
     no_unsafe(tcx, &mut found);
     if let Some(clone) = tcx.lang_items().clone_trait() {
         for (t, condition) in [(vector, "vector-clone"), (token, "token-clone")] {
-            if tcx.all_impls(clone).any(|i| is(t, tcx.type_of(i).instantiate_identity().skip_norm_wip())) {
+            if step::implemented_for(tcx, Some(clone), t) {
                 found.refuse(condition, format!("{} can be cloned", path(tcx, t)));
             }
         }
     }
-    if !tcx.adt_def(vector).all_fields().any(|f| is(token, tcx.type_of(f.did).instantiate_identity().skip_norm_wip())) {
+    let held = Step::within(tcx, vector, "part").fields(tcx.adt_def(vector), ty::GenericArgs::identity_for_item(tcx, vector));
+    if !held.is_ok_and(|all| all.iter().any(|(_, _, f)| is(token, *f))) {
         found.refuse("token-held", format!("{} does not hold its token", path(tcx, vector)));
     }
     // `for<'b> FnOnce(Brand<'b>)`: the lifetime is bound in the clause, so the caller cannot choose it.

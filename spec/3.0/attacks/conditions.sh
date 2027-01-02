@@ -41,6 +41,7 @@ for f in "$work"/programs/*.txt; do
   awk -F'\t' -v OFS='\t' -v p="$(basename "$f" .txt)" '{
     rank = $1 == "tried" ? 0 : split($3, many, ", ")
     gsub(/condition:/, "", $3)
+    gsub(/step:/, "the step of the rule ", $3)
     gsub(/owned:/, "no line for ", $3)
     print $2, rank, p == "c-oblig-one-line-each", p, $1 == "tried" ? "tried by " p : "shadowed by " $3 " in " p
   }' "$f"

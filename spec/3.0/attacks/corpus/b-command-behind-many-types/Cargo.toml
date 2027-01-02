@@ -1,0 +1,9 @@
+[package]
+name = "b-command-behind-many-types"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+stand-ins.workspace = true
+wide = { path = "../../deps/wide" }

@@ -44,6 +44,7 @@ best() { # the folder with what the programs say
     rank = $1 == "tried" ? 0 : split($3, many, ", ")
     gsub(/(construct|data|body|item):/, "", $3)
     gsub(/entry:/, "no entry for ", $3)
+    gsub(/step:/, "the step of the rule ", $3)
     print $2, rank, p == "e4-one-line-each", p, $1 == "tried" ? "tried by " p : "shadowed by " $3 " in " p
   }' "$f"
   done | LC_ALL=C sort -t$'\t' -k1,1 -k2,2n -k3,3n -k4,4 | awk -F'\t' -v OFS='\t' '$1 != last { print $1, $5; last = $1 }'
