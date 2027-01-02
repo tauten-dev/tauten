@@ -603,20 +603,20 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 
 | Page | proved, with hypotheses | with every case | more, deeper down | predicates defined | rejects something | no goal |
 |---|---|---|---|---|---|---|
-| 0 The model: a product as a transition system | 8 | 4 | 0 | 6 | 2 | 4 |
+| 0 The model: a product as a transition system | 8 | 8 | 0 | 6 | 2 | 4 |
 | 1 Facts | 4 | 0 | 0 | 2 | 0 | 2 |
 | 2 Effects and the fragment | 3 | 0 | 0 | 1 | 0 | 1 |
 | 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 | 0 |
-| 4 Laws: one statement, several strengths, and adequacy | 29 | 2 | 8 | 8 | 6 | 1 |
+| 4 Laws: one statement, several strengths, and adequacy | 29 | 3 | 8 | 8 | 6 | 1 |
 | 5 World as code | 18 | 3 | 1 | 7 | 3 | 1 |
 | 6 The verdict algebra | 26 | 10 | 0 | 4 | 3 | 0 |
-| 7 The ratchet | 24 | 10 | 0 | 3 | 2 | 0 |
-| 8 Derive and compare | 7 | 4 | 0 | 1 | 1 | 0 |
-| 9 The trusted base, and what green means | 6 | 0 | 1 | 1 | 1 | 0 |
+| 7 The ratchet | 24 | 11 | 0 | 3 | 2 | 0 |
+| 8 Derive and compare | 7 | 7 | 0 | 1 | 1 | 0 |
+| 9 The trusted base, and what green means | 6 | 5 | 1 | 1 | 1 | 0 |
 | 10 Nothing is opt-in | 8 | 4 | 0 | 1 | 1 | 0 |
-| 11 tauten under itself | 6 | 0 | 0 | 1 | 1 | 0 |
+| 11 tauten under itself | 6 | 6 | 0 | 1 | 1 | 0 |
 | 12 Tiers and cost | 13 | 6 | 0 | 1 | 1 | 0 |
-| all | 152 | 43 | 10 | 36 | 21 | 9 |
+| all | 152 | 63 | 10 | 36 | 21 | 9 |
 
 ## Controls
 
@@ -648,13 +648,18 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Bootstrap.blind_tool_agrees` | none | B3-not-blind.old |
 | `Bootstrap.blind_tool_is_right` | none | - |
 | `Bootstrap.listed_gives_nothing` | none | S.listed |
+| `Bootstrap.listed_gives_nothing.case` | none | - |
+| `Bootstrap.listed_gives_nothing.case2` | none | - |
 | `Bootstrap.one_sided_is_listed` | Classical.choice, Quot.sound, propext | S.one-sided |
 | `Bootstrap.one_sided_is_listed.case` | Classical.choice, Quot.sound, propext | - |
 | `Bootstrap.s_false_on_adopters` | none | S.old |
 | `Bootstrap.s_one_source` | none | S.one-source.old |
 | `Bootstrap.s_one_source.case` | none | - |
+| `Bootstrap.s_one_source.case2` | none | - |
 | `Bootstrap.s_over_union` | none | S.union |
 | `Bootstrap.s_over_union.case` | none | - |
+| `Bootstrap.s_over_union.case2` | none | - |
+| `Bootstrap.s_over_union.case3` | none | - |
 | `Bootstrap.s_repaired` | none | S |
 | `Bootstrap.s_repaired.case` | Classical.choice, Quot.sound, propext | - |
 | `Bootstrap.wrong_tools_rejected` | none | - |
@@ -683,8 +688,11 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Derive.label_means_tied.case` | Quot.sound, propext | - |
 | `Derive.parting_shows_reader` | propext | tie.readers |
 | `Derive.parting_shows_reader.case` | none | - |
+| `Derive.parting_shows_reader.case2` | none | - |
+| `Derive.parting_shows_reader.case3` | none | - |
 | `Derive.saved_copies` | Classical.choice, Quot.sound, propext | tied.by-partings |
 | `Derive.statement_from_the_function` | Quot.sound | statement-apart |
+| `Derive.statement_from_the_function.case` | Quot.sound | - |
 | `Derive.tie_exact` | propext | tie.exact |
 | `Derive.tie_over_nothing` | Quot.sound, propext | tie.saw-nothing |
 | `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied.old |
@@ -835,10 +843,16 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Key.wrong_keys_rejected` | Quot.sound, propext | key-wrong |
 | `Judge.Means.accounting` | Classical.choice, Quot.sound, propext | G.accounting |
 | `Judge.Means.accounting.case` | Quot.sound, propext | - |
+| `Judge.Means.accounting.case2` | Quot.sound, propext | - |
+| `Judge.Means.accounting.case3` | Quot.sound, propext | - |
+| `Judge.Means.accounting.case4` | Quot.sound, propext | - |
 | `Judge.Means.green_without_a_check` | Quot.sound, propext | G.nothing-checked |
 | `Judge.Means.meaning` | Classical.choice, Quot.sound, propext | G.meaning |
 | `Judge.Means.meaning.case` | Quot.sound, propext | - |
 | `Judge.Means.no_more_than_was_asked` | Quot.sound, propext | G.no-more |
+| `Judge.Means.no_more_than_was_asked.case` | Quot.sound, propext | - |
+| `Judge.Means.no_more_than_was_asked.case2` | Quot.sound, propext | - |
+| `Judge.Means.no_more_than_was_asked.case3` | Quot.sound, propext | - |
 | `Judge.Means.says_held_rejected` | Quot.sound, propext | - |
 | `Judge.Means.without_the_assumptions` | Quot.sound, propext | G.assumptions-needed, G.old |
 | `Judge.Tiers.Case.empty_red` | Classical.choice, Quot.sound, propext | - |
@@ -1123,12 +1137,15 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.abstract_world_needs_reading` | propext | - |
 | `Model.after_kill_not_only_start` | propext | - |
 | `Model.answersNext_append` | propext | - |
+| `Model.asking_is_not_quiescent` | propext | - |
 | `Model.assumption_is_not_empty` | propext | assumption-not-empty |
 | `Model.assumption_is_not_empty.case` | Classical.choice, Quot.sound, propext | - |
 | `Model.atRest_reached` | propext | - |
 | `Model.atRest_round` | propext | - |
 | `Model.batch_never_waits` | propext | batch.at-rest |
 | `Model.batch_never_waits.case` | propext | - |
+| `Model.begun_reached` | propext | - |
+| `Model.begun_steps` | propext | - |
 | `Model.blocked_reachable` | propext | - |
 | `Model.blocked_until_power` | propext | - |
 | `Model.calm_is_narrower` | propext | - |
@@ -1157,11 +1174,14 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.ignoring_kernel_rejected` | propext | goal-not-free |
 | `Model.ignoring_kernel_rejected.case` | propext | - |
 | `Model.ignoring_kernel_rests` | propext | goal-not-free |
+| `Model.ignoring_kernel_rests.case` | propext | - |
+| `Model.ignoring_kernel_rests.case2` | propext | - |
 | `Model.ignoring_misses_a_goal` | propext | - |
 | `Model.kill_inside_a_request` | propext | request-in-parts |
 | `Model.kill_inside_a_request.case` | propext | - |
 | `Model.kill_then_power` | propext | kill-then-power |
 | `Model.kill_then_power.case` | propext | - |
+| `Model.left_falls` | propext | - |
 | `Model.lost_never_ends` | propext | - |
 | `Model.no_delivery_no_progress` | propext | carried.delivery |
 | `Model.others_anywhere` | propext | others-anywhere |
@@ -1188,7 +1208,11 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.request_not_forced` | propext | - |
 | `Model.rest_by_measure` | Classical.choice, Quot.sound, propext | rest.measure |
 | `Model.rest_by_measure.case` | propext | - |
+| `Model.rest_by_measure.case2` | propext | - |
 | `Model.rest_from_everywhere` | Classical.choice, Quot.sound, propext | rest.runs |
+| `Model.rest_from_everywhere.case` | propext | - |
+| `Model.rest_from_everywhere.case2` | propext | - |
+| `Model.rest_from_everywhere.case3` | propext | - |
 | `Model.runH_busy` | propext | - |
 | `Model.runH_idle` | propext | - |
 | `Model.runH_rest` | propext | - |
@@ -1273,6 +1297,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.amount_refl` | Quot.sound, propext | - |
 | `Ratchet.amount_trans` | Quot.sound, propext | - |
 | `Ratchet.apart_eq` | propext | - |
+| `Ratchet.asksMore_kept` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.assumption_body_weakened` | propext | R1.old |
 | `Ratchet.assumption_hidden` | Quot.sound, propext | shown-projected |
 | `Ratchet.assumptions_change_at_zero` | propext | R1.old |
@@ -1333,6 +1358,10 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.r1_what_holds.case` | propext | - |
 | `Ratchet.r1a` | Classical.choice, Quot.sound, propext | R1a, G.count |
 | `Ratchet.r1a.case` | Quot.sound, propext | - |
+| `Ratchet.r1a.covers1` | Quot.sound, propext | - |
+| `Ratchet.r1a.covers2` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.r1a.covers3` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.r1a.covers4` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r1a_at_an_earlier_tier` | Quot.sound, propext | R1a.any-tier |
 | `Ratchet.r1a_policy` | Classical.choice, Quot.sound, propext | R1a.policy |
 | `Ratchet.r1a_policy.case` | Quot.sound, propext | - |

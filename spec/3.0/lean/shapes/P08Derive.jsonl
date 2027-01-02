@@ -7,13 +7,16 @@
 {"name":"Derive.d","places":1}
 {"case":[{"of":"Derive.d","place":1}],"name":"Derive.d.case"}
 {"name":"Derive.generated_in_order","places":1}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ d a, True","of":"Derive.generated_in_order","place":1}],"name":"Derive.generated_in_order.case"}
+{"case":[{"of":"Derive.generated_in_order","place":1}],"name":"Derive.generated_in_order.case"}
 {"name":"Derive.label_ignores_the_text","places":1}
 {"name":"Derive.label_means_tied","places":1}
 {"case":[{"of":"Derive.label_means_tied","place":1}],"name":"Derive.label_means_tied.case"}
 {"name":"Derive.parting_shows_reader","places":3}
 {"case":[{"of":"Derive.parting_shows_reader","place":1}],"name":"Derive.parting_shows_reader.case"}
+{"case":[{"of":"Derive.parting_shows_reader","place":2}],"name":"Derive.parting_shows_reader.case2"}
+{"case":[{"of":"Derive.parting_shows_reader","place":3}],"name":"Derive.parting_shows_reader.case3"}
 {"name":"Derive.saved_copies","places":2}
 {"name":"Derive.statement_from_the_function","places":1}
+{"case":[{"of":"Derive.statement_from_the_function","place":1}],"name":"Derive.statement_from_the_function.case"}
 {"name":"Derive.two_sided_tie","places":1}
 {"case":[{"of":"Derive.two_sided_tie","place":1}],"name":"Derive.two_sided_tie.case"}

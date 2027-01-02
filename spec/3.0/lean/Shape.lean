@@ -33,7 +33,7 @@ def isHypothesis (x : Expr) : MetaM Bool := do isProp (← inferType x)
 
 def ours (env : Environment) (n : Name) : Bool := match env.getModuleIdxFor? n with
   | some i => (`Spec3).isPrefixOf env.header.moduleNames[i.toNat]!
-  | none => false
+  | none => (`Spec3).isPrefixOf env.mainModule
 
 /-- The name of the hypothesis that a thing under `∃` is what the statement says of it. -/
 def itself : Name := `itself
@@ -140,9 +140,10 @@ partial def denied (type : Expr) : MetaM (Array Expr) :=
 
 /-- `case% t covering E`, `case% t at 2 covering E`: the statement that shows a case for a place of the theorem `t`. With
 `with` in place of `covering` it leaves out that the hypotheses speak of something, and is a case only where there is nothing to show. -/
-def caseOf (t : Ident) (n : Option (TSyntax `num)) (e : Term) (all : Bool) : TermElabM Expr := do
+def caseOf (t : Ident) (k : Nat) (e : Term) (all : Bool) : TermElabM Expr := do
   let found ← places (statement (← getConstInfo (← realizeGlobalConstNoOverload t)))
-  let some place := found[(n.map (·.getNat)).getD 1 - 1]? | throwError "`{t.getId}` has {found.size} places with a hypothesis"
+  if k == 0 || k > found.size then throwError "`{t.getId}` has {found.size} places with a hypothesis"
+  let place := found[k - 1]!
   forallTelescope place fun xs conclusion => do
     let extra ← elabTermEnsuringType e (mkSort .zero)
     synthesizeSyntheticMVarsNoPostponing
@@ -150,7 +151,9 @@ def caseOf (t : Ident) (n : Option (TSyntax `num)) (e : Term) (all : Bool) : Ter
     let together := shown.foldr mkAnd (← instantiateMVars extra)
     return mkAnd (← xs.foldrM (bind · ·) together) (← fails xs conclusion)
 
-elab "case% " t:ident n:(" at " num)? " with " e:term : term => caseOf t (n.map fun n => ⟨n.raw[1]⟩) e false
-elab "case% " t:ident n:(" at " num)? " covering " e:term : term => caseOf t (n.map fun n => ⟨n.raw[1]⟩) e true
+elab "case% " t:ident " with " e:term : term => caseOf t 1 e false
+elab "case% " t:ident " at " n:num " with " e:term : term => caseOf t n.getNat e false
+elab "case% " t:ident " covering " e:term : term => caseOf t 1 e true
+elab "case% " t:ident " at " n:num " covering " e:term : term => caseOf t n.getNat e true
 
 end Shape

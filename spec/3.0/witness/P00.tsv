@@ -7,8 +7,9 @@ kill-then-power	case:Model.kill_then_power.case
 request-in-parts	case:Model.kill_inside_a_request.case
 start-after-kill	case:Model.repaired_start_enabled.case
 model.rest	rejects:Model.reader=Model.reader_has_no_rest
-rest.measure	case:Model.rest_by_measure.case
+rest.measure	case:Model.rest_by_measure.case; case:Model.rest_by_measure.case2
 model.goals	rejects:Model.ignoring=Model.ignoring_misses_a_goal
-goal-not-free	case:Model.ignoring_kernel_rejected.case
+goal-not-free	case:Model.ignoring_kernel_rejected.case; case:Model.ignoring_kernel_rests.case; case:Model.ignoring_kernel_rests.case2
 batch.at-rest	case:Model.batch_never_waits.case
 model.history	no-goal
+rest.runs	case:Model.rest_from_everywhere.case; case:Model.rest_from_everywhere.case2; case:Model.rest_from_everywhere.case3

@@ -21,6 +21,7 @@ import Spec3.P07Release
 import Spec3.P07Cases
 import Spec3.P08Derive
 import Spec3.P09Means
+import Spec3.P09Cases
 import Spec3.P10Omission
 import Spec3.P10Cases
 import Spec3.P11Bootstrap

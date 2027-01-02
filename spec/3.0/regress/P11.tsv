@@ -6,5 +6,5 @@ R11-04	run	sketch/expected/wrapper.txt#rustc-workspace-wrapper cargo check	error
 R11-05	run	sketch/expected/wrapper.txt#rustc-wrapper cargo check	builds	kept	-
 R11-06	run	sketch/expected/wrapper.txt#rustc-wrapper cargo doc	error: tauten must be built through its reader	kept	-
 R11-07	run	sketch/expected/wrapper.txt#rustc-wrapper cargo test --doc	builds	kept	-
-R11-08	lean	Bootstrap.listed_gives_nothing	breaks	excluded by lean:Bootstrap.one_sided_is_listed	7de4b761bbb74d25
+R11-08	lean	Bootstrap.listed_gives_nothing	breaks	excluded by lean:Bootstrap.one_sided_is_listed	7c437fd07b624f99
 R11-09	run	sketch/expected/wrapper.txt#  no wrapper               cargo check       --cfg doc	builds	kept	-
