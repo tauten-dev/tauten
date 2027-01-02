@@ -562,7 +562,7 @@ theorem endsIn_both {d d' : Cfg S W Cmd Req Ans Ext → Prop} (h : ∀ c, d c �
         · exact ih m c' (hd c' hq) (hd' c' hq)
 
 /-- **Control.** The kernel that does nothing comes to rest, and meets every goal that is free. -/
-theorem ignoring_kernel_rests {s0 : S} (hw : ∀ w e, ∃ w' o, 𝒲.sem w e w' o) :
+theorem ignoring_kernel_rests {s0 : S} :
     Rest listen (ignoring s0 : Kernel S Cmd Req Ans Ext) 𝒲 (fun c => c.q.length) ∧
     Goals listen (ignoring s0 : Kernel S Cmd Req Ans Ext) 𝒲 (fun _ _ _ => True) (fun _ => 1) := by
   have calm : ∀ c, Reach listen (ignoring s0 : Kernel S Cmd Req Ans Ext) 𝒲 c → ∀ e, c.p ≠ .busy e := by
@@ -577,14 +577,20 @@ theorem ignoring_kernel_rests {s0 : S} (hw : ∀ w e, ∃ w' o, 𝒲.sem w e w' 
       | others => exact ih
       | kill => intro e h; cases h
       | power => intro e h; cases h
-  refine ⟨rest_by_measure (fun s _ => ⟨(s, .wait []), rfl⟩) hw _ ?_, ?_⟩
-  · rintro ⟨s, w, p, q⟩ c' hc hq
+  have reads : ∀ (q : List (Inp Cmd Ans Ext)) s w asks,
+      EndsIn (ignoring s0 : Kernel S Cmd Req Ans Ext) 𝒲 Quiescent q.length ⟨s, w, .idle asks, q⟩ := by
+    intro q
+    induction q with
+    | nil => exact fun s w asks => .inr waiting_idle
+    | cons i q ih =>
+      refine fun s w asks => .inr ⟨quiet_kernel rfl, fun c' hq => ?_⟩
+      obtain rfl := quiet_idle_eq rfl hq
+      exact ih s w []
+  refine ⟨?_, ?_⟩
+  · rintro ⟨s, w, p, q⟩ hc
     cases p with
-    | off => exact absurd hq quiet_off
-    | idle =>
-      cases q with
-      | nil => exact absurd hq quiet_waiting
-      | cons i q => obtain ⟨_, _, hk, rfl⟩ := quiet_idle.1 hq; cases hk; exact Nat.lt_succ_self _
+    | off => exact endsIn_mono (n := 0) (.inl trivial) (Nat.zero_le _)
+    | idle => exact reads q s w _
     | busy e => exact absurd rfl (calm _ hc e)
   · rintro ⟨s, w, p, q⟩ _ i hi
     cases i with

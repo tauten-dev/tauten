@@ -1,0 +1,10 @@
+{"name":"Bootstrap.Agree","predicate":true}
+{"name":"Bootstrap.AgreeAll","predicate":true}
+{"name":"Bootstrap.AgreeBut","predicate":true}
+{"name":"Bootstrap.Correct","predicate":true}
+{"name":"Bootstrap.CorrectOnCommon","predicate":true}
+{"hypotheses":3,"name":"Bootstrap.agreement_keeps_errors"}
+{"hypotheses":2,"name":"Bootstrap.one_sided_is_listed"}
+{"hypotheses":2,"name":"Bootstrap.s_one_source"}
+{"hypotheses":2,"name":"Bootstrap.s_over_union"}
+{"hypotheses":4,"name":"Bootstrap.s_repaired"}

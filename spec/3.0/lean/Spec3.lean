@@ -1,10 +1,12 @@
 import Spec3.P00Model
+import Spec3.P00Cases
 import Spec3.P01Facts
 import Spec3.P02Effects
 import Spec3.P04Evidence
 import Spec3.P04Laws
 import Spec3.P04Pool
 import Spec3.P05Durability
+import Spec3.P05Cases
 import Spec3.P05World
 import Spec3.P06Interface
 import Spec3.P06Verdict

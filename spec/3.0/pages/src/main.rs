@@ -45,18 +45,22 @@ fn main() -> ExitCode {
         for o in &report.owed {
             println!("owed: {o}");
         }
+        for o in &report.no_case {
+            println!("unwitnessed: {o}");
+        }
         for o in &report.no_issue {
             println!("open, and names no issue: {o}");
         }
     }
     println!(
         "pages: {} errors; {} pages not converted; {} regression rows whose new outcome nothing shows yet; \
-         {} open rows without an issue",
+         {} rows that nothing shows not to be empty; {} open rows without an issue",
         report.errors.len(),
         report.not_converted.len(),
         report.owed.len(),
+        report.no_case.len(),
         report.no_issue.len()
     );
-    let complete = report.not_converted.is_empty() && report.owed.is_empty() && report.no_issue.is_empty();
+    let complete = report.not_converted.is_empty() && report.owed.is_empty() && report.no_case.is_empty() && report.no_issue.is_empty();
     ExitCode::from(u8::from(!report.errors.is_empty() || (strict && !complete)))
 }

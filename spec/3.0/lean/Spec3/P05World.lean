@@ -335,9 +335,11 @@ theorem assumption_is_not_empty {failed} (h : Assumes failed 𝒲' 𝒲) :
   refine ⟨⟨_, .init hw⟩, fun c c' hs => ?_⟩
   cases hs with | power s p q hp => exact .power s p q ((h.power _ _).2 hp)
 
+/-- **Wrong**: an assumption that leaves no starting state. -/
+def withoutStart (𝒲 : World W Req Ans Ext) : World W Req Ans Ext := { 𝒲 with init := fun _ => False }
+
 /-- The world without a starting state is no longer an assumption. -/
-theorem empty_start_rejected (failed) (𝒲 : World W Req Ans Ext) :
-    ¬ Assumes failed { 𝒲 with init := fun _ => False } 𝒲 := fun h => h.init_ne.elim fun _ h => h
+theorem empty_start_rejected (failed) (𝒲 : World W Req Ans Ext) : ¬ Assumes failed (withoutStart 𝒲) 𝒲 := fun h => h.init_ne.elim fun _ h => h
 
 /-- **W2 with a history.** -/
 theorem w2_history {Hist : Type} {F : Fold W Hist Cmd Req Ans Ext} {Inv : Cfg S W Cmd Req Ans Ext → Hist → Prop}
@@ -686,7 +688,7 @@ theorem patient_waiting_claims {retry also} (h : ∀ x ∈ also, x = .tick ∧ r
     obtain rfl := quiet_idle_eq (s' := s) (r := .exit 0) (by cases s <;> rfl) h
     exact endsIn_mono (n := 0) trivial (Nat.zero_le _)
   · exact ⟨⟨.s0, (false, false), .off none, []⟩, (), .init (w := (false, false)) rfl, trivial, by simp [patientGoal, given]⟩
-  · refine ⟨⟨.s0, (false, false), .idle [], []⟩, .quit, ?_, waiting_idle, by simp [patientGoal, given]⟩
+  · refine ⟨⟨.s0, (false, false), .idle [], []⟩, .quit, ?_, waiting_idle, by simp [patientGoal]⟩
     exact .step (.step (.init (w := (false, false)) rfl) (.start _ _ ())) (.kernel (r := .wait []) _ _ rfl)
   · exact fun c hc hw => ⟨.quit, quits c hc hw, .inl rfl⟩
   · rintro c asks hc hw hp x hx hk
@@ -770,7 +772,7 @@ theorem trying_again_advances (also) : Advances whenRunning (patient true also) 
     | @kernel _ i s' r _ _ q _ hk =>
       cases s <;> cases i <;> simp only [patient, Option.some.injEq] at hk <;>
         (try split at hk) <;> (try split at hk) <;> cases hk <;>
-        (try simp only [reduceCtorEq, false_or, startsNext, answersNext, Bool.false_eq_true, and_false, imp_false, not_true_eq_false, forall_const] at ih) <;>
+        (try simp only [startsNext, answersNext, Bool.false_eq_true, and_false, imp_false] at ih) <;>
         (try simp [after, jobs, answersNext]) <;> (try simp_all)
     | keep _ hn hs =>
       cases hs with

@@ -1,0 +1,15 @@
+{"name":"Pool.FreeLaws","predicate":true}
+{"name":"Pool.Law","predicate":true}
+{"name":"Pool.Same","predicate":true}
+{"name":"Pool.Spent","predicate":true}
+{"hypotheses":1,"name":"Pool.alloc_keeps_spent"}
+{"hypotheses":1,"name":"Pool.freed_stays_dead"}
+{"hypotheses":1,"name":"Pool.law_accepts_any_unoccupied"}
+{"hypotheses":2,"name":"Pool.law_determines_liveness"}
+{"hypotheses":2,"name":"Pool.laws_keep_promise"}
+{"denies":[{"of":["Pool.Handle","Pool.Table","Pool.apply","Pool.live","Pool.nextRight"],"predicates":["Pool.Same"]}],"name":"Pool.liveness_is_not_preserved"}
+{"hypotheses":1,"name":"Pool.raising_meets_laws"}
+{"hypotheses":3,"name":"Pool.same_is_coarsest"}
+{"hypotheses":1,"name":"Pool.same_is_congruence"}
+{"denies":[{"of":["Pool.freeWith","Pool.nextWrap"],"predicates":["Pool.FreeLaws"]},{"of":["Pool.freeWith","Pool.nextSame"],"predicates":["Pool.FreeLaws"]},{"of":["Pool.freeResetting"],"predicates":["Pool.FreeLaws"]}],"name":"Pool.spent_kept"}
+{"hypotheses":1,"name":"Pool.spent_not_live"}

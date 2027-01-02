@@ -1,0 +1,9 @@
+{"name":"Derive.Generated","predicate":true}
+{"name":"Derive.Observed","predicate":true}
+{"name":"Derive.Tied","predicate":true}
+{"hypotheses":1,"name":"Derive.coordinated_tie"}
+{"hypotheses":1,"name":"Derive.d"}
+{"hypotheses":4,"name":"Derive.generated_in_order"}
+{"hypotheses":3,"name":"Derive.label_means_tied"}
+{"hypotheses":1,"name":"Derive.parting_shows_reader"}
+{"hypotheses":2,"name":"Derive.two_sided_tie"}

@@ -625,11 +625,10 @@ def noDataSync (i : Nat) (bs : List Nat) : Nat → St → St
 
 /-- **Control: an assumption about the power loss hides that fault.** If a power loss kept everything, it would
 leave what a reader sees, and that is old or new at every point. -/
-theorem narrowed_power_hides_the_fault : ∀ n, n ≤ 4 →
-    (noDataSync 1 [11] n startA).view = some [10] ∨ (noDataSync 1 [11] n startA).view = some [11] := by
-  intro n hn
-  have : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl <;> decide
+theorem narrowed_power_hides_the_fault : ∀ n,
+    (noDataSync 1 [11] n startA).view = some [10] ∨ (noDataSync 1 [11] n startA).view = some [11]
+  | 0 | 1 | 2 => by decide
+  | n + 3 => .inr (show (noDataSync 1 [11] 3 startA).view = some [11] by decide)
 
 /-- The old first request. It writes to the **name** `tmp`: a file that stands there is cut and used again. -/
 def writeByName (i : Nat) (bs : List Nat) (st : St) : St :=

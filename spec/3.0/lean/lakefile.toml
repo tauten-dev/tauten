@@ -5,4 +5,5 @@ defaultTargets = ["Spec3"]
 
 [[lean_lib]]
 name = "Spec3"
+roots = ["Spec3", "Shape"]
 leanOptions = { linter.unusedSectionVars = false }
