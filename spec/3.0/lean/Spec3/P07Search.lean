@@ -485,9 +485,14 @@ def badRelease (w : World) (st : State) (n : Nat) (g : Going) : Bool :=
   -- an ended run did not see a claim met at its minimum, and it is neither read nor met by this run at that minimum
   (missed.any fun (h, q, m) => h.phase != .running && !Failure.isRefuted m.failure &&
     !(st.reads.any fun x => x.listed.any fun e => e.run == q && e.what.claim == m.claim) && !sat R (m.claim, m.asked)) ||
-  -- it is looser than one of its bases, and the owner did not read that
-  (st.against w.toSources (bases w.git.val st.released g.commit)).any fun (b, m) => (countedWith mark m (g.man w.toSources n)).any fun k =>
-    !st.reads.any fun x => x.commit == g.commit && x.looser.contains (b, k)
+  -- it is looser than a release that it has to keep up with, and the owner did not read that. Such a release is behind it or in its line, or is
+  -- any, where the line is new or nothing is behind; and no other such release has it behind. Where there is none it is the empty manifest
+  (let git := w.git.val
+    let any := !(st.released.any fun r => (git r).line == (git g.commit).line) || !st.released.any (git g.commit).behind.contains
+    let all := st.released.filter fun r => any || (git r).line == (git g.commit).line || (git g.commit).behind.contains r
+    let last := all.filter fun r => all.all fun r' => !(git r').behind.contains r
+    (if last.isEmpty then [(none, [])] else last.map fun r => (some r, st.manOf w.toSources r)).any fun (b, m) =>
+      (countedWith mark m (g.man w.toSources n)).any fun k => !st.reads.any fun x => x.commit == g.commit && x.looser.contains (b, k))
 
 /-- What is wrong with a step. Beside a bad release: a run that had ended has other records or another end, or is gone; or a run has an
 end that its verdict does not give. -/
