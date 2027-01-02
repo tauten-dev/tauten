@@ -1,0 +1,57 @@
+# The machine of Lean beside that of the skeleton: each field and event. Written by `sketch-trace`; `check.sh` compares it, and is red when one side has more.
+# in Lean	in the skeleton	where	the value comes from	what is not the same
+State.runs	State.runs	both	the server	-
+State.reads	State.reads	both	the server, for each acknowledgement	-
+State.merged	State.merged	both	the server, at a merge	the last one is the first of the list in Lean, and the last here
+State.tagged	State.tagged	both	the server, at a release	-
+-	State.baseline	the skeleton	the server, at a merge	Lean computes it from `merged`; the skeleton stores it, for a later version has to read it
+-	Baseline.run	the skeleton	the server, at a merge	the head of `merged` in Lean
+-	Baseline.commit	the skeleton	the server, at a merge	the commit of that run in Lean
+-	Baseline.manifest	the skeleton	the tool of the base, in the run that was merged	`State.man` in Lean
+Going.commit	Going.commit	both	who asks for the run	-
+Going.tier	Going.tier	both	who asks for the run	-
+Going.again	Going.again	both	the server, from its ledger	the jobs in Lean; here the ledger as it was, and the jobs follow from it
+Going.found	Going.found	both	the server, from the engines that it heard	-
+Going.confirmed	Going.confirmed	both	the server, from the engines that it heard	an old input that the ledger asked for, and that failed again, is on the list here; `Going.agreed` adds it in Lean
+Going.errors	Going.errors	both	the server, from the engines that it heard	a commit that its tool cannot read is an error here too
+Going.phase	Going.phase	both	the server	-
+-	Going.read	the skeleton	the tool of the base, from the files of the commit	Lean computes it each time; here it is kept with the run
+World.says	Going.says	both	the tool of the candidate	of a commit in Lean, and of a run here, so with what was shown. It is compared, and nothing else
+Phase.running	Phase.Running	both	the server	-
+Phase.passed	Phase.Passed	both	the server	here the status of the candidate's run has to be 0 too, which can only turn a run red
+Phase.failed	Phase.Failed	both	the server	-
+Phase.stopped	Phase.Stopped	both	the server, from its own clock	-
+Read.commit	Read.commit	both	the owner, who read the report that the server made	-
+Read.looser	Read.looser, Read.base	both	the owner, who read the report that the server made	Lean has the baseline beside each key, and here there is one for the list
+Read.listed	Read.listed	both	the owner, who read the report that the server made	-
+Report.looser	Report.looser	both	the server	without the baseline here, for there is one
+Report.listed	Report.listed	both	the server, from its ledger	-
+Event.start	Machine.start	both	who asks for the run	another reason for none here: a policy that the server cannot read
+Event.admit	Machine.admit	both	an engine that the server started	-
+Event.confirm	Machine.confirm	both	an engine that the server started	-
+Event.complete	Machine.complete	both	the server, when the last engine has ended	-
+Event.stop	Machine.stop	both	the server, from its own clock	-
+Event.merge	Machine.merge	both	who accepts the merge	-
+Event.release	Machine.release	both	who releases	-
+Event.acknowledge	Machine.acknowledge	both	the owner	the same list read twice is stored twice here, and changes nothing
+-	Machine.go	the skeleton	the server	one run as a whole: it starts the tool of the candidate, and gives the events from `admit` to `complete` or `stop`. In Lean other events can come between them
+-	Machine.hear	the skeleton	the server	a part of `go`
+-	Machine.end	the skeleton	the server	a part of `complete` and of `stop`
+-	Machine.state	the skeleton	the server	-
+Sources.tools	Machine.tools	both	the server, from its own list	-
+Sources.read	Machine.commits	both	the repository	the files here, and in Lean what the tool of the base reads in them
+Sources.comparable	-	Lean	the tool of the base	not a value here: an entry of the stored manifest that `files::entries_by_name` cannot read
+Reading.stated	Reading.claims	both	the tool of the base, from the files of the commit	-
+Reading.rest	Reading.manifest	both	the tool of the base, from the files of the commit	the whole manifest here, with what was shown
+Reading.code	Reading.facts	both	the tool of the base, from the files of the commit	-
+Reading.accepts	Reading.facts	both	the tool of the base, from the files of the commit	the types of the product say it
+Reading.early	-	Lean	the tool of the base, from the files of the commit	a function of the policy here, `policy::floor`
+Reading.asks	-	Lean	the tool of the base, from the files of the commit	a part of the plan here
+Reading.key	-	Lean	the tool of the base, from the files of the commit	a part of the plan here
+Reading.grant	-	Lean	the tool of the base, from the files of the commit	a part of the plan here
+Reading.runner	-	Lean	the tool of the base, from the files of the commit	a part of what an engine is asked here, `Engines::ask`
+Reading.limits	-	Lean	the tool of the base, from the files of the commit	a part of what an engine is asked here, `Engines::ask`
+Reading.fails	-	Lean	an engine that the server started	not a value here: the input is run again, and `confirm` has the answer
+Reading.old	-	Lean	the server, with the tool of the base	**not in the skeleton**: it does not run an old input under the statement of its entry, so it lists the entry
+-	Reading.rows	the skeleton	the server, from the records	`Going.rows` in Lean
+-	Reading.green	the skeleton	the server, from the records	`Going.outcome` in Lean

@@ -689,7 +689,7 @@ pub fn handovers(files: &Files) -> (String, bool, Vec<String>) {
     t.line(&["manifest", "comparison", "the same result, against a base that had it without the assumption"], &format!("{}; compared before the engines, {}", count(&r), number(&before)), "count 1; compared before the engines, count 0", "Ratchet.compared_before_the_engines");
     (t.text, t.fine, t.cited)
 }
-fn without_assumptions(m: &Manifest) -> Manifest {
+pub fn without_assumptions(m: &Manifest) -> Manifest {
     let mut m = m.clone();
     for e in m.values_mut() { if let Entry::Shown(all) = e { for e in all { if let Evidence::Held { assumes, .. } = e { assumes.clear(); } } } }
     m
@@ -749,7 +749,7 @@ pub fn count_inputs(files: &Files) -> (String, bool, Vec<String>) {
     let whole = { let mut f = files.clone(); f.get_mut("src/policy.rs").unwrap().push_str(&REMINDER.replace("draft.approved != draft.blocked", "draft.approved && !draft.blocked")); f };
     let own = count(&run(Tier::D, Site::of(files, &with_base(Kept::new(), &bytes), 3)));
     let (_, got) = judged::<Right>(server(&[&whole, files]), 1);
-    t.line(&["which manifest is the baseline", "the server: one of its own, and only a merge that it accepts moves it", "counts against one that it has from elsewhere", &own], &got, "count 15", "Ratchet.counted");
+    t.line(&["the baseline", "the server, which keeps the manifest of its last accepted merge", "counts against one that it has from elsewhere", &own], &got, "count 15", "Ratchet.counted");
 
     let added = small.with(REMINDER);
     let (unlucky, lucky) = (small.by(&added, 1), small.by(&added, 0));

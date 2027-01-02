@@ -1,6 +1,6 @@
 //! What the server makes of a run of the candidate, and what it takes from nobody.
-use crate::{controls::*, run};
-use sketch_cargo_tauten::{files, kernel::{Right, Rules}, ledger::{Book, Failure, Row}, policy::Tier, server::*, site::*};
+use crate::{Kept, controls::*, run};
+use sketch_cargo_tauten::{files, kernel::{Right, Rules}, ledger::{Book, Failure, Row}, manifest::{Entry, counted}, policy::Tier, server::*, site::*};
 use tauten::design::{Ended, verdict::*};
 
 /// The server, with the first of these commits as its baseline. All are on the main line.
@@ -171,6 +171,36 @@ pub fn all(files: &Files) -> (String, bool) {
     let again = next.work.inputs.iter().filter(|i| i.only.is_some()).count();
     o.line("the owner reads a report that does not list an old input; how many are run again after it", format!("{read} read, {again} run again"), (read, again) == (0, 1));
 
+    o.title("what the server accepts today though the owner has not read it. Lean has the same three, and they are open (#569):");
+    let by_another = {
+        let of = run(Tier::D, Site::of(files, &Kept::new(), 2)).site.written("manifest.json").unwrap().clone();
+        let mut all = files::read_manifest(&of).unwrap();
+        // The baseline has one answer shown by the kernel. Here tier d shows it by the explorer, and tier c does not show it.
+        all.retain(|k, _| k.name() == "Shown answers may_publish approved");
+        for e in all.values_mut() { if let Entry::Shown(all) = e { for e in all { if let Evidence::Held { base, .. } = e { *base = Base::Kernel; } } } }
+        files::write_manifest(&all)
+    };
+    let mut m = opened(&[files], Baseline { run: None, commit: Some(0), manifest: by_another });
+    let ((full, _), (less, _)) = (went::<Right>(&mut m, 0, Tier::D, way(3)), went::<Right>(&mut m, 0, Tier::C, way(4)));
+    let read = m.acknowledge(full).expect("a report").looser;
+    let made = |n: usize| m.state().runs[n].read.as_ref().unwrap().get().manifest.clone();
+    let less_shown: Vec<String> = counted(&made(full), &made(less)).into_iter().map(|(k, _)| k.name()).collect();
+    let done = tried(m.merge(less));
+    o.line("the owner reads what one run shows of a claim; another run of the commit, which shows less, is merged", format!("read: {}; less than that: {}; {done}", read.join(", "), less_shown.join(", ")), read.len() == 1 && less_shown.contains(&read[0]) && done == "accepted");
+    let loose = replaced(&replaced(files, "tauten.toml", "samples = 16", "samples = 1"), "tauten.toml", "d = 7200", "d = 1000000");
+    let mut m = opened(&[&loose], Baseline::first());
+    let (n, _) = went::<Right>(&mut m, 0, Tier::D, way(3));
+    let (got, done) = (number(&m, n), tried(m.merge(n)));
+    o.line("the first merge, with one draw for each law and a million seconds", format!("{got}; {done}"), got == "count 0" && done == "accepted");
+    let later = replaced(files, "src/policy.rs", "//! May this draft go out?", "//! May this draft go out? It is a later commit.");
+    let mut m = server(&[&whole, files, &later]);
+    let (n, _) = went::<Right>(&mut m, 1, Tier::D, way(3));
+    let read = m.acknowledge(n).expect("a report").count();
+    m.merge(n).expect("the owner has read it");
+    let (n, _) = went::<Right>(&mut m, 2, Tier::D, way(4));
+    let (got, done) = (number(&m, n), tried(m.merge(n)));
+    o.line("a fix of an older commit takes a law out, and the owner reads that; a later commit without the law", format!("{read} read; {got}; {done}"), read == 15 && got == "count 0" && done == "accepted");
+
     o.title("what the server measures itself, where the run is green or says so:");
     let mut each = |what: &str, go: &dyn Fn(&mut Machine) -> (usize, Ran), is: (u8, Phase)| {
         let mut m = server(&[&small.base]);
@@ -195,5 +225,13 @@ pub fn all(files: &Files) -> (String, bool) {
         let same = (rows(&m, n) == ran.work.failed, m.state().runs[n].read.as_ref().map(|r| &r.get().manifest) == ran.work.manifest.as_ref(), m.state().runs[n].read.as_ref().is_some_and(|r| r.get().green) == (ran.status == 0), m.state().runs[n].errors == ran.work.errors);
         o.line(&format!("{what}: the rows, the manifest, the colour and the {} errors", ran.work.errors.len()), format!("{same:?}"), same == (true, true, true, true) && (id == 4) == (ran.work.errors.len() == 1));
     }
+    let mut m = server(&[&small.base, &added]);
+    went::<Right>(&mut m, 1, Tier::D, way(unlucky));
+    let (n, ran) = went::<Right>(&mut m, 1, Tier::D, way(lucky));
+    let (confirmed, kept) = (m.state().runs[n].confirmed.get().len(), rows(&m, n));
+    o.line("an input that the ledger asked for fails again", format!("{confirmed} confirmed; {}; the same rows: {}", entries(&kept), kept == ran.work.failed), confirmed == 1 && kept == ran.work.failed && kept.iter().any(refuted));
+    let (n, _) = went::<Right>(&mut m, 0, Tier::D, Way { faults: Faults { no_facts: true, ..Faults::default() }, ..way(5) });
+    let why = m.state().runs[n].errors.iter().map(|e| e.0.as_str()).collect::<Vec<_>>().join(", ");
+    o.line("a run without a plan; its errors at the server", &why, why == "the run has no plan");
     (format!("\n{}", o.text), o.fine)
 }

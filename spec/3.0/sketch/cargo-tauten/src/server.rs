@@ -7,7 +7,7 @@
 //!
 //! **Who computed a value is in its type**, [`By`]. Only this module makes one, and each is made from what the machine holds: the commits
 //! of the repository, its list of released versions, its own runs, and what it heard from the engines, which it starts itself. No
-//! function here takes bytes and gives a value of the server. So nothing that a run writes can become one:
+//! public function here takes bytes and gives a value of the server. So nothing that a run writes can become one:
 //!
 //! ```
 //! use sketch_cargo_tauten::server::*;
@@ -200,26 +200,23 @@ impl Machine {
         let mut site = Site::of(self.files(commit), &kept, way.id);
         (site.clock, site.faults) = (way.clock, way.faults);
         let mut host = Host { site, heard: vec![], clock: vec![] };
-        let (status, work) = to_its_end::<R>(tier, &mut host);
+        let (status, ended) = to_its_end::<R>(tier, &mut host);
         host.heard.truncate(way.killed.unwrap_or(usize::MAX));
         host.site.memory.files.extend(way.writes.into_iter().map(|(path, bytes)| (format!("./{path}"), bytes)));
         let took = host.clock.last().zip(host.clock.first()).map_or(0, |(end, start)| end.saturating_sub(*start));
         // The name, from which the draws follow, is of the loop that the machine runs the tool in: only that makes a `RunId`.
-        let run = work.header.as_ref().map(|h| h.run);
-        let says = host.site.written("manifest.json").map(|b| By::made(files::read_manifest(b)));
-        let read = run.ok_or("the run has no plan".to_owned()).and_then(|run| self.read(n, run, &By::made(host.heard)));
+        let run = ended.header.as_ref().map(|h| h.run);
+        self.state.runs[n].says = host.site.written("manifest.json").map(|b| By::made(files::read_manifest(b)));
+        let heard = By::made(host.heard);
+        let work = run.ok_or("the run has no plan".to_owned()).and_then(|run| self.hear(n, run, &heard));
         let in_time = self.policy(commit).is_ok_and(|p| took <= u64::from(p.seconds[&tier]));
-        let g = &mut self.state.runs[n];
-        match read { Ok(read) => g.read = Some(By::made(read)), Err(why) => g.errors.push(RunError(why)) }
-        let green = g.read.as_ref().is_some_and(|r| r.get().green) && status == 0;
-        g.phase = if way.killed.is_some() || !in_time { Phase::Stopped } else if green { Phase::Passed } else { Phase::Failed };
-        g.says = says;
-        Ran { status, site: host.site, work }
+        if way.killed.is_some() || !in_time { self.stop(n, work) } else { self.complete(n, work, status) }
+        Ran { status, site: host.site, work: ended }
     }
-    /// **The tool of the base reads the candidate itself**: the policy and the sources from the files, what was shown from what the
-    /// engines answered, and what is run again from the ledger. An answer is that of a job if the engine was started for it, on the program
-    /// that this tool makes for it, within the time of it. A counterexample is unresolved until the run of it alone has agreed.
-    fn read(&mut self, n: usize, run: RunId, heard: &By<Server, Vec<Heard>>) -> Result<Reading, String> {
+    /// What the engines answered, as events. **The tool of the base makes the plan itself**: the policy and the sources are from the files, and
+    /// what is run again is from the ledger. An answer is that of a job if the engine was started for it, on the program that this tool makes
+    /// for it, within the time of it.
+    fn hear(&mut self, n: usize, run: RunId, heard: &By<Server, Vec<Heard>>) -> Result<Work, String> {
         let (commit, tier) = (self.state.runs[n].commit, self.state.runs[n].tier);
         let mut work = Work::new(tier);
         (work.policy, work.facts) = (Some(self.policy(commit)?), Some(self.facts(commit)?));
@@ -227,7 +224,6 @@ impl Machine {
         work.book = self.state.runs[n].again.get().clone();
         work.plan::<Right>(run);
         let jobs: Vec<Planned> = work.plan.iter().flat_map(|p| p.jobs.clone()).collect();
-        let mut confirmed = vec![];
         for (at, job) in jobs.iter().enumerate() {
             let input = work.inputs[at].clone();
             let answer = |alone: Option<String>| {
@@ -236,19 +232,38 @@ impl Machine {
                 (ask.files.iter().all(|(_, text)| *text == of.program) && of.took <= ask.limit.0).then(|| Engines::read(job, run, &of.ended))
             };
             let mut found = match answer(None) { None => continue, Some(Err(unread)) => { work.errors.push(RunError(unread.0)); continue } Some(Ok(found)) => found };
-            if let Evidence::Refuted { .. } = found.record.evidence {
-                let (was_asked, mut agrees) = asked(&input, &mut found);
-                if !was_asked { agrees = read_again(&found, &input).and_then(|x| answer(Some(x))).is_some_and(|second| second.is_ok_and(|s| s.record.evidence == found.record.evidence)); }
-                let Evidence::Refuted { witness } = &found.record.evidence else { unreachable!("it was asked") };
-                if agrees { &mut confirmed } else { &mut work.unresolved }.push((job.job.claim.clone(), witness.clone()));
-            }
-            work.found.push((found, false));
+            let (was_asked, mut agrees) = asked(&input, &mut found);
+            if !was_asked { agrees = read_again(&found, &input).and_then(|x| answer(Some(x))).is_some_and(|second| second.is_ok_and(|s| s.record.evidence == found.record.evidence)); }
+            self.admit(n, found.clone());
+            if let (true, Evidence::Refuted { witness }) = (agrees, found.record.evidence) { self.confirm(n, job.job.claim.clone(), witness); }
         }
-        let green = work.settle::<Right>().is_ok();
-        let manifest = work.derived().ok_or("the tree has no manifest")?;
+        Ok(work)
+    }
+    fn admit(&mut self, n: usize, found: Found) { self.state.runs[n].found.value.push(found); }
+    /// A counterexample was run again, and failed again. Until then it is unresolved.
+    fn confirm(&mut self, n: usize, claim: ClaimId, input: Vec<u8>) { self.state.runs[n].confirmed.value.push((claim, input)); }
+    /// The last engine has ended. Nothing but the phase of the run moves.
+    fn complete(&mut self, n: usize, work: Result<Work, String>, status: u8) {
+        let green = self.end(n, work) && status == 0;
+        self.state.runs[n].phase = if green { Phase::Passed } else { Phase::Failed };
+    }
+    /// The time of the run is over, or the server ended it. What it found is kept.
+    fn stop(&mut self, n: usize, work: Result<Work, String>) { self.end(n, work); self.state.runs[n].phase = Phase::Stopped; }
+    /// What the tool of the base makes of the records that were admitted. Is it green?
+    fn end(&mut self, n: usize, work: Result<Work, String>) -> bool {
         let g = &mut self.state.runs[n];
-        (g.found, g.confirmed, g.errors) = (By::made(work.found.into_iter().map(|(f, _)| f).collect()), By::made(confirmed), work.errors);
-        Ok(Reading { facts: work.facts.ok_or("no facts")?, claims: work.claims, manifest, rows: work.failed, green })
+        let read = work.and_then(|mut work| {
+            work.found = g.found.get().iter().map(|f| (f.clone(), false)).collect();
+            work.unresolved = g.found.get().iter().filter_map(|f| match &f.record.evidence { Evidence::Refuted { witness } => Some((f.record.job.claim.clone(), witness.clone())), _ => None }).filter(|x| !g.confirmed.get().contains(x)).collect();
+            let green = work.settle::<Right>().is_ok();
+            let manifest = work.derived().ok_or("the tree has no manifest")?;
+            g.errors = work.errors;
+            Ok(Reading { facts: work.facts.ok_or("no facts")?, claims: work.claims, manifest, rows: work.failed, green })
+        });
+        match read {
+            Ok(read) => { let green = read.green; g.read = Some(By::made(read)); green }
+            Err(why) => { g.errors.push(RunError(why)); false }
+        }
     }
 
     /// **The report of a run against the baseline of now**, or why there is none. The entry that the tool of the candidate says and the tool of

@@ -6,6 +6,7 @@
 mod cited;
 mod controls;
 mod believes;
+mod machine;
 mod literals;
 
 use controls::replaced;
@@ -178,6 +179,9 @@ fn main() {
     let follows: Vec<&str> = handovers.2.iter().chain(&inputs.2).map(String::as_str).collect();
     let (more, believed) = believes::all(&files);
     (text, fine) = (text + &more, fine && believed);
+    let (table, sides, same) = machine::table();
+    std::fs::write(out.join("machine.tsv"), table).unwrap();
+    (text, fine) = (text + &sides, fine && same);
     let (names, there) = cited::check(&follows, &STEPS.iter().map(|(_, i, d)| (*i, *d)).chain([FINISH]).collect::<Vec<_>>());
     (text, fine) = (text + &names, fine && there);
     std::fs::write(out.join("controls.txt"), text).unwrap();

@@ -11,7 +11,7 @@ what the tree promises, and its policy	the tool of the base, and the one of the 
 what was shown	the tool of the base, from the records that last, after the engines	leaves an assumption out	count 0	no number: the two tools differ at Shown	Ratchet.compared_after_the_engines
 what was shown	the tool of the base, from the records that last, after the engines	says what is there	count 1	count 1	Ratchet.compared_after_the_engines
 the stored manifest of the base	the server, which made it and keeps it	takes one that it cannot read for an empty one	count 0	count 60	Ratchet.counted
-which manifest is the baseline	the server: one of its own, and only a merge that it accepts moves it	counts against one that it has from elsewhere	count 0	count 15	Ratchet.counted
+the baseline	the server, which keeps the manifest of its last accepted merge	counts against one that it has from elsewhere	count 0	count 15	Ratchet.counted
 the ledger, and what the candidate parted from	the server keeps it, and the tool of the base makes the list	says that the ledger is empty	count 0	count 1	Ledger.count
 what the engines answered	the server, which started them	takes a counterexample for a proof	status 0, count 0	law may_remind reminds_of_what_goes_out, refuted by crate::policy::Draft { approved: false, blocked: true }, which cannot be run again at d	Judge.failures
 whether an entry came since the run began	the server, in one step with the merge	ended before the entry came	count 0	no merge: the ledger asks for an input that this run did not have	Ledger.Book.replays
