@@ -143,7 +143,7 @@ impl Literals {
         self.guard(&format!("status (finish {} ({whole})) = {status}", !w.late));
         let (Some(now), Some(compared)) = (&w.manifest, &w.compared) else { return };
         let (now, whole) = (self.manifest(now), w.tier == Tier::D);
-        if w.tier.has_a_ledger() { self.ledger(at, ran, &now, &again); }
+        if w.tier.has_a_ledger() { self.ledger(at, ran, &now, &again, &errors); }
         let part = |m: String| if whole { m } else { format!("(policy {m})") };
         match (&w.base, compared) {
             (None, Comparison::NoBase(all)) => self.guard(&format!("counted [] {} = {}", part(now), all.len())),
@@ -157,7 +157,7 @@ impl Literals {
         }
     }
     /// The ledger that the run was given, what it asks for again and lists, and what the run leaves.
-    fn ledger(&mut self, at: usize, ran: &Ran, now: &str, again: &[&Job]) {
+    fn ledger(&mut self, at: usize, ran: &Ran, now: &str, again: &[&Job], errors: &str) {
         let w = &ran.work;
         let facts = w.facts.as_ref().expect("a run with a plan has facts");
         let code: Vec<String> = w.claims.iter().map(|c| &c.id).chain(w.book.entries.iter().map(|r| &r.entry.what.claim)).filter_map(|id| Some((id, ledger::code(facts, id)?))).map(|(id, h)| format!("({}, {})", self.claim(id), self.n(("code", h)))).collect();
@@ -174,9 +174,10 @@ impl Literals {
         let (runner, limits) = again.first().map_or((0, 0), |j| (self.n(j.issuer), self.n(("config", j.configuration))));
         self.guard(&format!("(book{at}.replays {runner} {limits} tree{at}).eraseDups = again{at}"));
         self.guard(&format!("((book{at}.listed (fun _ => none) tree{at}).map (·.what)).eraseDups.length = {}", w.listed.len()));
-        let left: Vec<String> = w.failed.iter().map(|r| format!("(.{}, {}, {})", r.tier.letter(), self.min(&r.asked), self.failed(&r.entry))).collect();
+        let left: Vec<String> = w.failed.iter().map(|r| format!("⟨.{}, {}, {}⟩", r.tier.letter(), self.min(&r.asked), self.failed(&r.entry))).collect();
         let lost = list(w.unresolved.iter().map(|(c, x)| format!("({}, {})", self.claim(c), self.witness(x)))).replace("[]", "([] : List (Nat × Nat))");
-        self.guard(&format!("leaves (ownOf own{at}) (fun t c => minOf claims{at} c t) (claims{at}.map (·.1)) again{at} run{at} found{at} tree{at} (fun c x => !{lost}.contains (c, x)) .{} = {}", w.tier.letter(), list(left)));
+        let color = if w.reasons.is_empty() { ".green" } else { ".red" };
+        self.guard(&format!("rows run{at} tree{at} (fun c x => !{lost}.contains (c, x)) (outcomeAt (ownOf own{at}) (fun t c => minOf claims{at} c t) (claims{at}.map (·.1)) again{at} run{at} found{at} {errors} .{}) =\n  ({color}, {})", w.tier.letter(), list(left)));
     }
     /// The whole table of tiers, for draws that are numbers of a stream.
     fn table(&mut self) -> String {
@@ -201,7 +202,7 @@ impl Literals {
         out += "def runOf (nonce : Nat) (cache : Bool) (plan : Plan) (keys : List (Job × Nat)) (grants : List (Job × Grant)) : Run :=\n  ⟨nonce, cache, plan, fun j => ((keys.find? (·.1 == j)).map (·.2)).getD 0, fun j => ((grants.find? (·.1 == j)).map (·.2)).getD ⟨.of [0] (by simp), 0, .of []⟩⟩\n";
         out += "def ownOf (all : List (Tier × Claim × Task)) (t : Tier) (c : Claim) : List Task := (all.filter fun x => x.1 == t && x.2.1 == c).map (·.2.2)\n";
         out += "def minOf (all : List (Claim × Kind × FSet)) (c : Claim) (t : Tier) : Min := ((all.find? (·.1 == c)).map fun x => defaultMin x.2.1 x.2.2 t).getD .waived\n";
-        out += "/-- What the run leaves for the ledger: at each tier up to its own, the minimum that was asked for and the entry. -/\ndef leaves (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (claims : List Claim) (again : List Job) (run : Run) (found : List Found) (tree : Ledger.Tree) (fails : Ledger.Fails) (t : Tier) : List (Tier × Min × Ledger.Entry) :=\n  t.upTo.flatMap fun s => (Ledger.kept run.nonce tree fails (owedAt m claims s) (planAt own m claims again s) ((runAt own m claims again run s).admit found)).map fun e => (s, m s e.what.claim, e)\n";
+        out += "/-- The entries for what the run did not see met, of the one function that gives the verdict as well. -/\ndef rows (run : Run) (tree : Ledger.Tree) (fails : Ledger.Fails) (of : Color × List Missed) : Color × List Server.Row :=\n  (of.1, of.2.filterMap fun x => (tree.entry run.nonce fails x.claim x.failure).map (Server.Row.mk x.tier x.asked))\n";
         out += "def status : End → Nat\n  | .verdict .green => 0\n  | .verdict .red => 1\n  | .overBudget => 2\n\n";
         for (at, m) in self.manifests.iter().enumerate() { writeln!(out, "def man{at} : Man := {m}\n").unwrap(); }
         out += "/-! The table of tiers -/\n";

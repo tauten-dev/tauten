@@ -29,11 +29,11 @@ use std::marker::PhantomData;
 use tauten::design::{RunId, verdict::{Build, Found, Hash256}};
 
 /// The server reads the repository and keeps its own store. The tool of the base is a released version. The tool of the candidate is
-/// the one that is under examination. `Ledger.Who`.
+/// the one that is under examination. `Server.Who`.
 pub enum Server {}
 pub enum ToolOfTheBase {}
 pub enum ToolOfTheCandidate {}
-/// A value, with who computed it. `Ledger.By`.
+/// A value, with who computed it. `Server.By`.
 pub struct By<Who, T> { value: T, who: PhantomData<fn() -> Who> }
 impl<Who, T> By<Who, T> {
     fn made(value: T) -> Self { By { value, who: PhantomData } }
@@ -85,7 +85,7 @@ pub fn served<'a>(list: &Released, base: &By<Server, Checkout>, now: &'a By<Serv
     Ok(Served { base: old, now: new, tree: now })
 }
 
-/// What a tool reads in the tree of the candidate, and what it makes of it. `Ledger.Reading`.
+/// What a tool reads in the tree of the candidate, and what it makes of it. `Server.Reading`.
 pub struct Reading { pub manifest: Manifest, pub listed: Vec<What> }
 impl Served<'_> {
     /// **The tool of the base reads the candidate itself**: the policy and the sources from the files, what was shown from the records, and

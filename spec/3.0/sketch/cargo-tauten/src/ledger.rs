@@ -1,5 +1,5 @@
 //! What the build server keeps of a run that did not see everything met, and what a later run does with it, after
-//! `Spec3.Ledger` in `lean/Spec3/P07Ledger.lean`.
+//! `Spec3.Ledger` in `lean/Spec3/P07Server.lean`.
 use crate::claims::Claim;
 use crate::engines;
 use crate::manifest::{About, Entry, EntryKey, Manifest, at_least, no_higher, promised};
@@ -26,7 +26,7 @@ pub struct What { pub claim: ClaimId, pub promise: Entry, pub tasks: Entry, pub 
 /// `Ledger.Entry`: with the run that it is from.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
 pub struct Failed { pub run: [u8; 16], pub what: What }
-/// An entry with the tier that failed and the minimum that was asked for there. `Ledger.Row`.
+/// An entry with the tier that failed and the minimum that was asked for there. `Server.Row`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
 pub struct Row { pub tier: Tier, pub asked: Minimum, pub entry: Failed }
 /// The owner acknowledged the list of a qualified commit. `code`: what each claim was about there.
@@ -73,7 +73,7 @@ pub fn outcome(parts: &[Part], errors: &[RunError]) -> (Result<Green, Vec<(Tier,
     (green.filter(|_| red.is_empty()).ok_or(red), parts.iter().flat_map(failures).collect())
 }
 /// The entries for what a run did not see met. It is asked for when the run has a plan, after each counterexample and at the end;
-/// nothing says how the run ended. `unresolved`: the inputs that did not fail again, or that were not run again yet. `Ledger.kept`.
+/// nothing says how the run ended. `unresolved`: the inputs that did not fail again, or that were not run again yet. `Server.Going.rows`.
 pub fn kept(run: [u8; 16], claims: &[Claim], facts: &UnitFacts, missed: Vec<Missed>, unresolved: &[(ClaimId, Vec<u8>)]) -> Vec<Row> {
     missed.into_iter().filter_map(|Missed { tier, claim, asked, failure }| {
         let (promise, tasks) = promised(claims.iter().find(|c| c.id == claim)?);

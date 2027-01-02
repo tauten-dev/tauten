@@ -521,7 +521,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | T20 | assumed | 9.1, explorer: it visits every configuration within its bound, and takes no two for one. | trusted T20 |
 | T21 | assumed | 9.1, what is linked: the artifact holds nothing but the units that Cargo reports and the libraries that the count names. | trusted T21 |
 | T22 | assumed | 9.1, the tool that compares: the tool of the base, and the version before in a comparison of stages, are right on the inputs they compare. | trusted T22 |
-| T23 | assumed | 9.1, finishers: a function that is named as a finisher, and about whose answer no law is shown, finishes what it takes. | trusted T23 |
+| T23 | assumed | 9.1, finishers: a function that is named as a finisher finishes what it takes. A law about its answer does not remove the assumption. | trusted T23 |
 | T24 | assumed | 9.1, the owner reads: an acknowledgement is the act of the owner. | trusted T24 |
 | T25 | assumed | 9.1, released versions: the list on the server has the digests of the released versions of tauten, and no other. | trusted T25 |
 | G.truth | defined | 9.2: what it is for a record to say the truth. | `Judge.Means.World`, `Judge.Means.World.Truth` |

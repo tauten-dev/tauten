@@ -92,7 +92,7 @@ const STEPS: [(&str, &str, &str); 9] = [
     ("key", "sketch/cargo-tauten/src/key.rs#Input", "Judge.Key.Input"),
     ("record", "sketch/iface/src/design/verdict.rs#validate", "Judge.Run.valid"),
     ("verdict", "sketch/iface/src/design/verdict.rs#verdict", "Judge.judge"),
-    ("ledger", "sketch/cargo-tauten/src/ledger.rs#kept", "Ledger.kept"),
+    ("ledger", "sketch/cargo-tauten/src/ledger.rs#kept", "Server.Going.rows"),
     ("manifest", "sketch/cargo-tauten/src/manifest.rs#manifest", "Ratchet.Entry"),
     ("comparison", "sketch/cargo-tauten/src/manifest.rs#compare", "Ratchet.counted"),
 ];
