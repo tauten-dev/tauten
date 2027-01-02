@@ -21,7 +21,13 @@ pub fn report(mut answer: impl FnMut() -> String) -> String {
     let (base, asked) = ask(&Lines::new());
     let (mut text, mut silent) = (String::new(), vec![]);
     // ATTACKS_LINES=step: only the lines of steps.tsv, and only what shadows one of these.
-    let wanted = |l: &String| std::env::var("ATTACKS_LINES").is_ok_and(|only| only != "step" || l.starts_with("step:"));
+    // ATTACKS_LINES=place: only those of refusals.tsv. Elsewhere these are left as they are.
+    let only = std::env::var("ATTACKS_LINES").unwrap_or_default();
+    let wanted = |l: &String| match only.as_str() {
+        "step" => l.starts_with("step:"),
+        "place" => l.starts_with("place:"),
+        _ => !l.starts_with("place:"),
+    };
     for (line, refuses) in asked.iter().filter(|(l, _)| wanted(l)) {
         if ask(&one(line)).0 != base {
             text += &format!("tried\t{line}\n");
@@ -32,7 +38,7 @@ pub fn report(mut answer: impl FnMut() -> String) -> String {
     // Everything that refuses, loosened; and what is asked only then.
     let mut all = Lines::new();
     loop {
-        let more: Lines = ask(&all).1.into_iter().filter(|(_, refuses)| *refuses).map(|(l, _)| l).collect();
+        let more: Lines = ask(&all).1.into_iter().filter(|(l, refuses)| *refuses && (only == "place" || !l.starts_with("place:"))).map(|(l, _)| l).collect();
         if more.is_subset(&all) {
             break;
         }

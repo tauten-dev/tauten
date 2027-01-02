@@ -5,7 +5,7 @@ use super::constructs::closure::target;
 use super::effects::fragment;
 use super::{Answer, Query, Rules, named, set, successors};
 use crate::graph::Graph;
-use crate::step::{Runs, Step, as_written, entry};
+use crate::step::{Runs, Step, as_written, entry, refused};
 use crate::types::path;
 use rustc_middle::mir::{BasicBlock, TerminatorKind};
 use rustc_middle::ty::{Instance, TyCtxt};
@@ -79,7 +79,7 @@ fn one_operation(tcx: TyCtxt<'_>, name: &str) -> Answer {
                     Ok(()) => continue,
                     Err(why) => (why, "unknown"),
                 },
-                Some((d, a)) => match step.or(step.runs(d, a).map(Some), None) {
+                Some((d, a)) => match step.runs(d, a).map(Some).or_else(|why| refused("unsettled-call-of-a-request", None, || why)) {
                     Ok(Some(Runs::Code(c))) => (path(tcx, c.def_id()), match entry(tcx, c.def_id()) {
                         Some(e) if pure(c) => e.operations,
                         None if pure(c) => "0",
@@ -90,7 +90,7 @@ fn one_operation(tcx: TyCtxt<'_>, name: &str) -> Answer {
                     Err(why) => (why, "unknown"),
                 },
             },
-            TerminatorKind::Drop { place, .. } => match step.or(step.of(&body, place).and_then(|t| step.drop_code(t)), None) {
+            TerminatorKind::Drop { place, .. } => match step.of(&body, place).and_then(|t| step.drop_code(t)).or_else(|why| refused("unsettled-drop-of-a-request", None, || why)) {
                 Ok(None) => continue,
                 Ok(Some(c)) => ("the end of a value".to_owned(), if pure(c) { "0" } else { "unknown" }),
                 Err(why) => (why, "unknown"),

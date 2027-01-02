@@ -7,7 +7,7 @@ use super::constructs::closure::{Findings, target};
 use super::effects::fragment;
 use super::{Answer, Query, Rules, named, signature};
 use crate::graph::Graph;
-use crate::step::{Look, Resolved, Step, Written, as_written, derived, is_collection, lang, one_of};
+use crate::step::{Look, Resolved, Step, Written, as_written, derived, is_collection, lang, one_of, refused};
 use crate::types::path;
 use rustc_hir::def::CtorKind;
 use rustc_hir::def_id::DefId;
@@ -236,7 +236,7 @@ fn equality<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>) -> Resolved<()> {
                 }
                 Written::Library => Ok(Look::Into(step.derived_in_library(lang(tcx.lang_items().eq_trait()), *adt, args)?)),
                 Written::ByHand => Err(format!("{t}: its `==` is written by hand")),
-                Written::Missing => Err(format!("{t}: it has no `==` with itself")),
+                Written::Missing => refused("no-equality", Look::Leaf, || format!("{t}: it has no `==` with itself")),
             },
             _ => Err(format!("{t}: its `==` is not known")),
         }

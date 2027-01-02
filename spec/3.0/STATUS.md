@@ -18,7 +18,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 |---|---|---|---|---|---|---|---|
 | [0 The model: a product as a transition system](../../docs/wiki/3.0/3.0-00-Model.md) | 10 | 0 | 0 | 8 | 1 | 0 | yes |
 | [1 Facts](../../docs/wiki/3.0/3.0-01-Facts.md) | 5 | 4 | 8 | 2 | 2 | 0 | yes |
-| [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 6 | 1 | 6 | 5 | 0 | yes |
+| [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 6 | 1 | 6 | 6 | 0 | yes |
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 1 | 0 | 10 | 0 | yes |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 35 | 7 | 0 | 10 | 3 | 3 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 27 | 2 | 0 | 12 | 9 | 0 | yes |
@@ -29,7 +29,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 10 | 2 | 0 | 4 | 1 | 6 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 18 | 2 | 1 | 7 | 4 | 13 | yes |
-| all | 211 | 39 | 46 | 88 | 58 | 99 |  |
+| all | 211 | 39 | 46 | 88 | 59 | 99 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -107,14 +107,15 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | E4 | argued | 2.7: a function of the fragment with kernel shape, and at most `panic` and `loops` in its effect, depends on the values of its arguments and on nothing else. Its hypotheses hold together of the five functions of `e4-in-the-lists`, run on 200 drawn inputs. | 46 attacks `e4-*` |
 | unique-references | argued | 2.7: a function that returns or passes on a mutable reference is outside kernel shape. Such functions exist: both programs run. | attack `e4-mut-returned`, attack `e4-mut-stored` |
 | stack | assumed | 2.9: a deep recursion can fill the stack, as in `e4-stack-depth`, and then the process stops. That this does not happen is assumed. | trusted T15 |
-| step.rust | argued | 2.10: a rule takes each type and each call as the compiler resolves it, and refuses what does not resolve or is past a limit. A drop that the language leaves out is not refused, as in `c-drop-held-back`. | attack `n-eq-of-a-reference`, attack `c-oblig-by-reference`, attack `e4-endless-by-reference`, attack `e4-order-of-a-projection`, attack `e4-order-behind-many-types`, attack `e4-named-like-the-library`, attack `e4-borrow-of-a-parameter`, attack `c-clone-behind-many-types`, attack `c-loan-behind-endless-types`, attack `c-seen-behind-endless-types`, attack `c-oblig-behind-many-types`, attack `b-command-behind-many-types`, attack `c-drop-without-end`, attack `c-drop-held-back`, attack `i-growing-instances`, attack `n-eq-of-an-own-derive`, attack `n-growing-instances`, attack `i-growing-reach`, attack `e4-growing-instances`, attack `e4-in-a-crate-named-core`, attack `e4-endless-past-the-limit`, attack `c-oblig-growing`, attack `c-drop-of-a-trait-object`, attack `c-drop-past-the-limit` |
+| step.rust | argued | 2.10: a rule takes each type and each call as the compiler resolves it, and refuses what does not resolve or is past a limit. A drop that the language leaves out is not refused, as in `c-drop-held-back`. | attack `n-eq-of-a-reference`, attack `c-oblig-by-reference`, attack `e4-endless-by-reference`, attack `e4-order-of-a-projection`, attack `e4-order-behind-many-types`, attack `e4-named-like-the-library`, attack `e4-borrow-of-a-parameter`, attack `c-clone-behind-many-types`, attack `c-loan-behind-endless-types`, attack `c-seen-behind-endless-types`, attack `c-oblig-behind-many-types`, attack `b-command-behind-many-types`, attack `c-drop-without-end`, attack `c-drop-held-back`, attack `i-growing-instances`, attack `n-eq-of-an-own-derive`, attack `n-growing-instances`, attack `i-growing-reach`, attack `e4-growing-instances`, attack `e4-in-a-crate-named-core`, attack `e4-endless-past-the-limit`, attack `c-oblig-growing`, attack `c-drop-of-a-trait-object`, attack `c-drop-past-the-limit`, attack `n-unmet-bound`, attack `n-eq-of-an-own-hasher`, attack `c-clone-of-many-parameters` |
 | steps.tried | open | 2.10: that every rule refuses what the step has no answer for, as far as `attacks/steps.sh` can show. Turned round alone, a tried line changes the answer about a program; a shadowed line does so only when named others are loosened too. steps: 12 tried, 4 shadowed, 0 untried. Settled by a program for each shadowed line that only this line refuses. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
+| refusals.tried | open | 2.10: that each place where a missing answer is refused matters, as far as `attacks/steps.sh` can show. refusals: 2 tried, 9 shadowed, 4 untried, 0 of them open. For each place that no program tries the table says why. Settled by a program for each shadowed place that only this place refuses. [#481](https://github.com/tauten-dev/tauten/issues/481). | nothing |
 
 ## 3 Constructs: invariants by construction
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| C | argued | 3.1: in a program that the rule accepts, every value of a construct satisfies its invariant wherever code outside the construct can see it, if each function of the construct keeps it. The hypotheses hold together of `c-closed-operation`. | attack `c-field-method`, attack `c-field-getter-mut`, attack `c-pattern-ref-mut`, attack `c-take-field`, attack `c-nested-field`, attack `c-const-item`, attack `c-derive-clone`, attack `c-constructor-exposes`, attack `c-unwind-mid-change`, attack `c-generic-cell`, attack `c-kept-in-a-list`, attack `c-closed-operation`, attack `c-loan-returned`, attack `c-loan-through-argument`, attack `c-forged-constructor`, attack `c-constructor-as-function`, attack `c-promoted-value`, attack `c-made-in-a-closure`, attack `c-opened-by-a-closure`, attack `c-seen-while-open`, attack `c-public-field`, attack `c-unsafe-bytes`, attack `c-predicate-with-a-counter`, attack `c-clone-marked-derived`, attack `c-part-marked-derived`, attack `c-generic-cell-moved`, attack `s-derive-default`, attack `s-field-assignment`, attack `s-deserialize-by-field`, attack `s-macro-door`, attack `s-cell-inside`, attack `s-mem-swap`, attack `s-cell-declared`, attack `s-private-field`, attack `c-seen-by-a-drop`, attack `c-dropped-beside`, attack `c-clone-behind-many-types` |
+| C | argued | 3.1: in a program that the rule accepts, every value of a construct satisfies its invariant wherever code outside the construct can see it, if each function of the construct keeps it. The hypotheses hold together of `c-closed-operation`. | attack `c-field-method`, attack `c-field-getter-mut`, attack `c-pattern-ref-mut`, attack `c-take-field`, attack `c-nested-field`, attack `c-const-item`, attack `c-derive-clone`, attack `c-constructor-exposes`, attack `c-unwind-mid-change`, attack `c-generic-cell`, attack `c-kept-in-a-list`, attack `c-closed-operation`, attack `c-loan-returned`, attack `c-loan-through-argument`, attack `c-forged-constructor`, attack `c-constructor-as-function`, attack `c-promoted-value`, attack `c-made-in-a-closure`, attack `c-opened-by-a-closure`, attack `c-seen-while-open`, attack `c-public-field`, attack `c-unsafe-bytes`, attack `c-predicate-with-a-counter`, attack `c-clone-marked-derived`, attack `c-part-marked-derived`, attack `c-generic-cell-moved`, attack `s-derive-default`, attack `s-field-assignment`, attack `s-deserialize-by-field`, attack `s-macro-door`, attack `s-cell-inside`, attack `s-mem-swap`, attack `s-cell-declared`, attack `s-private-field`, attack `c-seen-by-a-drop`, attack `c-dropped-beside`, attack `c-clone-behind-many-types`, attack `c-clone-of-many-parameters` |
 | C.while-open | argued | 3.2: between the first change of a value and the end of the function that changes it, no other function sees the value, drop code included, and nothing can stop the function. They hold together of `c-dropped-beside`. | attack `c-constructor-exposes`, attack `c-seen-while-open`, attack `c-unwind-mid-change`, attack `c-opened-by-a-closure`, attack `c-closed-operation`, attack `c-seen-by-a-drop`, attack `c-dropped-beside`, attack `c-seen-behind-endless-types`, attack `c-drop-without-end`, attack `c-drop-held-back` |
 | C.loans | argued | 3.2: no `&mut` to a part of a value leaves a function of the construct, by return or through an argument. The hypotheses hold together of `c-brand-kept`, which fills its list through one. | attack `c-field-getter-mut`, attack `c-loan-returned`, attack `c-loan-through-argument`, attack `c-loan-behind-endless-types` |
 | C.operations | open | 3.1: that each function of a construct keeps the invariant. The rule asks who changes a value and not what they write. Settled by a law for each such function, shown by an engine. [#448](https://github.com/tauten-dev/tauten/issues/448). | nothing |
@@ -150,7 +151,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | positions.exact | proved | 4.3: the positions are exactly the ways through the fields on which no type comes twice. | `Laws.positions_exact` |
 | positions.whole | proved | 4.3: no type is left out by the boundary. If a way through the fields leads to a type, some position does. Its hypothesis holds of a tree with a `bool` in each node, and of a way that goes through the tree twice. | `Laws.positions_whole` |
 | positions.no-boundary | proved | 4.3: why there is a boundary. A type with a field of its own type has more ways than any list. | `Laws.all_positions_are_infinite` |
-| NV.rust | argued | 4.3: the rules find the positions of a compiled function, and say "unknown" where they cannot see into the type of an answer. A type that can be seen into is that of `n-law-owes-no-law`. | attack `n-result-bool`, attack `n-error-variants`, attack `n-tuple`, attack `n-struct-bool`, attack `n-out-parameter`, attack `n-recursive-type`, attack `n-async`, attack `n-growing-type`, attack `n-shared-type`, attack `n-shared-choices`, attack `n-answer-in-a-function`, attack `n-growing-instances` |
+| NV.rust | argued | 4.3: the rules find the positions of a compiled function, and say "unknown" where they cannot see into the type of an answer. A type that can be seen into is that of `n-law-owes-no-law`. | attack `n-result-bool`, attack `n-error-variants`, attack `n-tuple`, attack `n-struct-bool`, attack `n-out-parameter`, attack `n-recursive-type`, attack `n-async`, attack `n-growing-type`, attack `n-shared-type`, attack `n-shared-choices`, attack `n-answer-in-a-function`, attack `n-growing-instances`, attack `n-unmet-bound` |
 | NV.case-job | argued | 4.3: the job of a case asks every law of the function about the actual answer, and not about the outcome alone. | `sketch/expected/engines.txt#a case whose answer` |
 | NV.one-input | argued | 4.3: the function and its laws are given one input, and no implementation by the product stands between them. | `sketch/expected/engines.txt#a `Clone` that gives another value`, `sketch/expected/engines.txt#implementations of `Clone`` |
 | NV.not-asked | open | 4.3 and 4.8: outcomes that no position shows: a number used as an answer, an answer inside a collection, an answer below a type inside itself. Settled by a rule that finds them in the type, or by a decision that kernel functions may not answer so; the second needs a count of how many do. [#451](https://github.com/tauten-dev/tauten/issues/451). | attack `n-status-code`, attack `n-list-of-answers`, attack `n-below-boundary` |
@@ -174,7 +175,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | mutants-outcomes-incomparable | proved | 4.4: neither of the grades `mutants` and `outcomes` implies the other: each is given to a function that does not get the other. | `Source.mutants_outcomes_incomparable` |
 | shape-functional | proved | 4.4: a law that says "the answer equals this expression of the input" accepts one answer for each input. | `Laws.shape_is_functional` |
 | shape-determines | proved | 4.4: such a law, read off its body and held for all inputs, determines the function. They hold together of a function with the law that restates it and a second law. | `Source.form_determines` |
-| shape.rust | argued | 4.4: the rules take a law to have the form only where its `==` compares two values of one type, and is the language's own and not of a float, or derived for every part of the type; and where it has no branch on the answer and no effect. The law of `n-equation` is accepted. | attack `n-lying-eq`, attack `n-float-eq`, attack `n-eq-of-another-type`, attack `n-eq-written-for-a-part`, attack `n-equation`, attack `n-eq-of-a-reference`, attack `n-branch-on-the-answer`, attack `n-law-that-remembers`, attack `n-eq-of-a-path`, attack `n-eq-of-an-own-derive`, attack `n-eq-of-a-trait-object` |
+| shape.rust | argued | 4.4: the rules take a law to have the form only where its `==` compares two values of one type, and is the language's own and not of a float, or derived for every part of the type; and where it has no branch on the answer and no effect. The law of `n-equation` is accepted. | attack `n-lying-eq`, attack `n-float-eq`, attack `n-eq-of-another-type`, attack `n-eq-written-for-a-part`, attack `n-equation`, attack `n-eq-of-a-reference`, attack `n-branch-on-the-answer`, attack `n-law-that-remembers`, attack `n-eq-of-a-path`, attack `n-eq-of-an-own-derive`, attack `n-eq-of-a-trait-object`, attack `n-eq-of-an-own-hasher` |
 | Cong | defined | 4.4: every operation keeps an observation: what looks the same answers the same and goes on looking the same. | `Laws.Cong` |
 | up-to-needs-cong | proved | 4.4: with that, for every operation of the source, a function that its laws determine up to the observation cannot be told from another that passes them, by any later use. Without it, there are two that one operation tells apart. Each half has a case: an operation that keeps whether the state is 0, and one that does not. | `Source.up_to_needs_operations` |
 | step-effects | proved | 4.4: a run that makes a promise true has made a request that can make it true. Its hypotheses hold together of a file that is not there, and a run of one request that writes it. | `Laws.effect_forces_request` |
@@ -199,7 +200,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| rule-I | open | 5.1: no code of the product performs an effect. Four programs break the rule as first written; settled when the rules for effects stop all four. [#443](https://github.com/tauten-dev/tauten/issues/443). | attack `i-generic-fn`, attack `i-async-fn`, attack `i-before-main`, attack `i-two-effects-one-call` |
+| rule-I | open | 5.1: no code of the product performs an effect. Six programs break the rule as first written. Settled by a rule over the facts of a whole build that stops all six. [#443](https://github.com/tauten-dev/tauten/issues/443). | attack `i-generic-fn`, attack `i-async-fn`, attack `i-before-main`, attack `i-two-effects-one-call`, attack `i-effect-through-a-pointer`, attack `i-effects-in-a-closure` |
 | main-is-one-call | open | 5.1: the main function is one call, written by a macro. Settled by the rule, and by a product with a second call in it that is refused. [#443](https://github.com/tauten-dev/tauten/issues/443). | nothing |
 | world.requests | defined | 5.2: the requests, their answers, and which have a model. | `world/requests.tsv` |
 | world.events | defined | 5.2: the events, which may come late or never. | `world/events.tsv` |
@@ -667,8 +668,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 0 The model: a product as a transition system | 9 | 0 | 4 | 0 |
 | 1 Facts | 2 | 4 | 0 | 0 |
 | 2 Effects and the fragment | 4 | 68 | 0 | 0 |
-| 3 Constructs: invariants by construction | 0 | 100 | 16 | 2 |
-| 4 Laws: one statement, several strengths, and adequacy | 29 | 34 | 4 | 16 |
+| 3 Constructs: invariants by construction | 0 | 101 | 16 | 2 |
+| 4 Laws: one statement, several strengths, and adequacy | 31 | 36 | 4 | 16 |
 | 5 World as code | 22 | 8 | 11 | 36 |
 | 6 The verdict algebra | 78 | 0 | 4 | 5 |
 | 7 The ratchet | 53 | 0 | 0 | 14 |
@@ -1198,12 +1199,14 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.positions_whole.case` | Classical.choice, Quot.sound, propext | - |
 | `Laws.rest_of_way` | Classical.choice, Quot.sound, propext | - |
 | `Laws.restated_code_is_determined` | none | law-restates-code |
+| `Laws.role_as_a_premise` | none | - |
 | `Laws.sat_singleton` | Classical.choice, Quot.sound, propext | sat-singleton |
 | `Laws.sat_singleton.case` | none | - |
 | `Laws.shape_does_not_determine` | Quot.sound, propext | G.determined.old |
 | `Laws.shape_is_functional` | none | shape-functional |
 | `Laws.shape_is_functional.case` | none | - |
 | `Laws.silent_law_rejected` | none | - |
+| `Laws.two_halves_never_meet` | none | - |
 | `Laws.two_sat` | propext | - |
 | `Laws.two_true` | none | - |
 | `Laws.unlooked_rejected` | none | - |

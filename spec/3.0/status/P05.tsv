@@ -1,5 +1,5 @@
 # label	status	source	statement	note
-rule-I	open	attack:i-generic-fn; attack:i-async-fn; attack:i-before-main; attack:i-two-effects-one-call	-	5.1: no code of the product performs an effect. Four programs break the rule as first written; settled when the rules for effects stop all four. #443.
+rule-I	open	attack:i-generic-fn; attack:i-async-fn; attack:i-before-main; attack:i-two-effects-one-call; attack:i-effect-through-a-pointer; attack:i-effects-in-a-closure	-	5.1: no code of the product performs an effect. Six programs break the rule as first written. Settled by a rule over the facts of a whole build that stops all six. #443.
 main-is-one-call	open	-	-	5.1: the main function is one call, written by a macro. Settled by the rule, and by a product with a second call in it that is refused. #443.
 world.requests	defined	table:world/requests.tsv	-	5.2: the requests, their answers, and which have a model.
 world.events	defined	table:world/events.tsv	-	5.2: the events, which may come late or never.

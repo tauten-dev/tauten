@@ -34,6 +34,19 @@ static STEPS: LazyLock<HashSet<&str>> = LazyLock::new(|| {
     lines.map(|l| l.split('\t').next().unwrap()).collect()
 });
 
+/// `attacks/refusals.tsv`: the places where the step, or a rule by itself, refuses a missing answer.
+static PLACES: LazyLock<HashSet<&str>> = LazyLock::new(|| {
+    let lines = include_str!("../../refusals.tsv").lines().filter(|l| !l.starts_with("# ") && !l.is_empty());
+    lines.map(|l| l.split('\t').next().unwrap()).collect()
+});
+
+/// No answer, and why. Every refusal of the step is made here, so that none is without a line in refusals.tsv. Only while that
+/// line is turned round, it goes on with `otherwise`.
+pub fn refused<T>(place: &'static str, otherwise: T, why: impl FnOnce() -> String) -> Resolved<T> {
+    assert!(PLACES.contains(place), "attacks/refusals.tsv has no line `{place}`");
+    if turned("place", place, true) { Ok(otherwise) } else { Err(why()) }
+}
+
 /// What the compiler was asked about has no answer, and why.
 pub type Resolved<T> = Result<T, String>;
 
@@ -166,7 +179,7 @@ impl<'tcx> Step<'tcx> {
         match known {
             Ok(t) => Ok(t),
             Err(_) if ty.has_param() => Ok(ty),
-            Err(_) => Err(format!("nothing settles what `{ty}` is")),
+            Err(_) => refused("unsettled-type", ty, || format!("nothing settles what `{ty}` is")),
         }
     }
 
@@ -184,7 +197,7 @@ impl<'tcx> Step<'tcx> {
     /// The fields of a type, each with the variant it is in.
     pub fn fields(&self, adt: AdtDef<'tcx>, args: GenericArgsRef<'tcx>) -> Resolved<Vec<(&'tcx VariantDef, &'tcx FieldDef, Ty<'tcx>)>> {
         if too_large(args) {
-            return Err(format!("the arguments of a `{}` grow past the limit", path(self.tcx, adt.did())));
+            refused("fields-past-the-limit", (), || format!("the arguments of a `{}` grow past the limit", path(self.tcx, adt.did())))?;
         }
         let all = adt.variants().iter().flat_map(|v| v.fields.iter().map(move |f| (v, f)));
         all.map(|(v, f)| Ok((v, f, self.normal(f.ty(self.tcx, args).skip_norm_wip())?))).collect()
@@ -205,7 +218,9 @@ impl<'tcx> Step<'tcx> {
         match Instance::try_resolve(self.tcx, self.env, d, a) {
             Ok(Some(i)) if matches!(i.def, InstanceKind::Virtual(..)) => Ok(Runs::Hidden(i)),
             Ok(Some(i)) => Ok(Runs::Code(i)),
-            _ => Err(format!("a call of {} that no type argument settles", path(self.tcx, d))),
+            _ => refused("unsettled-call", Runs::Code(Instance::new_raw(d, a)), || {
+                format!("a call of {} that no type argument settles", path(self.tcx, d))
+            }),
         }
     }
 
@@ -213,7 +228,7 @@ impl<'tcx> Step<'tcx> {
     pub fn code(&self, d: DefId, a: GenericArgsRef<'tcx>) -> Resolved<Instance<'tcx>> {
         match self.runs(d, a)? {
             Runs::Code(i) => Ok(i),
-            Runs::Hidden(_) => Err(format!("a call of {} through a trait object", path(self.tcx, d))),
+            Runs::Hidden(i) => refused("hidden-call", i, || format!("a call of {} through a trait object", path(self.tcx, d))),
         }
     }
 
@@ -224,7 +239,7 @@ impl<'tcx> Step<'tcx> {
             return Ok(None);
         }
         if ty.has_param() || matches!(ty.kind(), TyKind::Dynamic(..) | TyKind::Alias(..)) {
-            return Err(format!("the drop code of the open type `{ty}`"));
+            return refused("open-drop-code", None, || format!("the drop code of the open type `{ty}`"));
         }
         Ok(Some(Instance::resolve_drop_glue(self.tcx, ty)))
     }
@@ -276,13 +291,16 @@ impl<'tcx> Step<'tcx> {
         });
         let Ok(Some(i)) = Instance::try_resolve(tcx, self.env, method, all) else {
             let what = || args.iter().map(|t| format!("`{t}`")).collect::<Vec<_>>().join(" with ");
-            return if open { Err(format!("nothing settles the `{}` of {}", tcx.item_name(of), what())) } else { Ok(Written::Missing) };
+            return match open {
+                true => refused("unsettled-implementation", Written::Library, || format!("nothing settles the `{}` of {}", tcx.item_name(of), what())),
+                false => Ok(Written::Missing),
+            };
         };
         Ok(match i.def {
             InstanceKind::Item(d) if library(tcx, d) => Written::Library,
             InstanceKind::Item(d) if tcx.trait_impl_of_assoc(d).is_some_and(|i| derived(tcx, i)) => Written::Derived,
             InstanceKind::Item(_) => Written::ByHand,
-            InstanceKind::Virtual(..) => return Err(format!("the `{}` of a trait object", tcx.item_name(of))),
+            InstanceKind::Virtual(..) => refused("hidden-implementation", Written::Library, || format!("the `{}` of a trait object", tcx.item_name(of)))?,
             _ => Written::Library,
         })
     }
@@ -292,7 +310,7 @@ impl<'tcx> Step<'tcx> {
     pub fn derived_in_library(&self, of: DefId, adt: AdtDef<'tcx>, args: GenericArgsRef<'tcx>) -> Resolved<Vec<Ty<'tcx>>> {
         let tcx = self.tcx;
         if !tcx.all_impls(of).any(|i| implements_for(tcx, i) == Some(adt.did()) && derived(tcx, i)) {
-            return Err(format!("no list says what the `{}` of {} does", tcx.item_name(of), path(tcx, adt.did())));
+            return refused("by-hand-in-the-library", vec![], || format!("no list says what the `{}` of {} does", tcx.item_name(of), path(tcx, adt.did())));
         }
         Ok(self.fields(adt, args)?.into_iter().map(|(_, _, t)| t).collect())
     }
@@ -339,7 +357,7 @@ impl<'tcx> Step<'tcx> {
                 continue;
             }
             if seen.len() > TYPES {
-                return Err(format!("more than {TYPES} types inside `{root}`"));
+                return refused("walk-types", None, || format!("more than {TYPES} types inside `{root}`"));
             }
             let into = look(t)?;
             let (fields, library_too) = match into {
@@ -357,7 +375,10 @@ impl<'tcx> Step<'tcx> {
                 TyKind::Adt(a, _) if a.is_phantom_data() && !library_too => {}
                 TyKind::Adt(a, args) => {
                     if too_large(args) {
-                        return Err(format!("the arguments of a `{}` inside `{root}` grow past the limit", path(tcx, a.did())));
+                        refused("walk-past-the-limit", (), || {
+                            format!("the arguments of a `{}` inside `{root}` grow past the limit", path(tcx, a.did()))
+                        })?;
+                        continue;
                     }
                     let closed = a.is_phantom_data() || library(tcx, a.did()) && !(library_too && !is_collection(tcx, *a));
                     if fields && !closed {
