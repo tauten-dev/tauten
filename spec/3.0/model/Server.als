@@ -155,10 +155,11 @@ pred bindsIt[s: State, c: Commit, r: Run, k: Claim, f: Failure] {
 }
 fun binding[s: State, c: Commit]: Run -> Tier -> Claim -> Failure {
   { r: Run, t: Tier, k: Claim, f: Failure | inLedger[s, r, t, k, f] and bindsIt[s, c, r, k, f] } }
-/* `replays` */
-fun replays[s: State, c: Commit]: Claim -> Task {
-  { k: Claim, x: Task | x.purpose in Replay and some r: Run, f: IsRefuted |
-      f.witnessed = x.purpose.input and (some t: Tier | r -> t -> k -> f in binding[s, c]) and replayed[none, k.(c.promise), k.(c.accepts), f.witnessed] } }
+/* `replays`: the old inputs of each claim, and the jobs that run them */
+fun oldInputs[s: State, c: Commit]: Claim -> Point {
+  { k: Claim, w: Point | some r: Run, t: Tier, f: IsRefuted |
+      f.witnessed = w and r -> t -> k -> f in binding[s, c] and replayed[none, k.(c.promise), k.(c.accepts), w] } }
+fun replays[s: State, c: Commit]: Claim -> Task { { k: Claim, x: Task | x.purpose in Replay and x.purpose.input in k.(oldInputs[s, c]) } }
 
 /* `Reading.drops` and `excused` */
 pred dropsIt[s: State, c: Commit, r: Run, t: Tier, k: Claim, f: Failure] {
@@ -193,7 +194,8 @@ pred publishable[s: State, r: Run] {
     some s.rules.onlyOnce implies c not in released[s]
     some s.rules.onward implies c not in released[s].behind
     some s.rules.basesAgain implies r.(s.against) = now
-    replays[s, c] in r.(s.again)
+    /* asked of the inputs: where there is no atom for a job, `replays` would say that there is nothing to run */
+    oldInputs[s, c] in { k: Claim, w: Point | w in k.(r.(s.again)).purpose.input }
     no unreadLooser[s, r, some s.rules.basesAgain implies now else r.(s.against)] and no listed[s, c]
   }
 }
