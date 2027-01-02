@@ -22,15 +22,15 @@ ledger.keeps	case:Server.missed_is_kept.case; case:Server.ledger_only_grows.case
 ledger.refuted-code	case:Server.no_silent_release.case
 ledger.not-dropped	case:Server.no_silent_drop.case; case:Server.release_keeps.case
 publish	case:Server.release_from_passed.case; case:Server.release_is_counted.case
-main-base	case:Server.against_the_last.case; case:Server.main_moves_on.case
+main-base	case:Server.only_a_merge_moves.case; case:Server.man_stays.case
 candidates-tool	case:Server.candidates_tool_only_stops.case
 ledger.one-thing	case:Server.green_leaves_no_entry.case; case:Server.green_leaves_no_entry.case2
-bases.computed	case:Server.bases_are_releases.case; case:Server.bases_by_set.case
-bases.new-line	case:Server.first_of_a_line_bases.case
-bases.none-passed-over	case:Server.each_release_has_a_base.case
-publish.once	case:Server.released_once.case; case:Server.republishing_changes_nothing.case
+silent-loss	case:Server.no_loss_is_silent.case; case:Server.no_number_hides_a_loss.case
+silent-loss.step	case:Oracle.holds_next.case; case:Oracle.tight_trans.case
+ledger.not-run-again	case:Server.not_run_again_is_read.case
+publish.once	case:Server.merged_passed.case
 runs.frozen	case:Server.frozen.case; case:Server.nothing_is_heard_after_the_end.case
-machine.reachable	rejects:Server.Case.releasedTwice=Server.released_twice_is_not_reachable
+machine.reachable	rejects:Server.Case.mergedRed=Server.merged_red_is_not_reachable
 pin-change	case:Ratchet.pin_change_alone.case; case:Ratchet.pin_change_alone.case2; case:Ratchet.pin_change_alone.case3; case:Ratchet.pin_change_alone.case4; case:Ratchet.pin_change_alone.case5; case:Ratchet.pin_change_alone.case6
 shown.whole	case:Ratchet.shown_of.case; case:Ratchet.shown_of.case2
 ledger.until-read	case:Ledger.binds_until_read.case

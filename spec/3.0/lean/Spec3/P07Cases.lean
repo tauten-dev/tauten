@@ -218,6 +218,41 @@ theorem pin_change_alone.case6 : case% pin_change_alone at 6 covering c = now.pi
 
 end Spec3.Ratchet
 
+namespace Spec3.Oracle
+open Spec3.Ratchet (Man Key Entry Tight)
+namespace Case
+def pin : Key := ⟨.pin, 1⟩
+/-- The baseline 1 has a pin. The first one and the baseline 2 do not. -/
+def man : Option Nat → Man
+  | some 1 => [(pin, .fixed 1)]
+  | _ => []
+theorem keyed : ∀ m, (man m).Keyed := fun m k e h => by
+  unfold man at h; split at h
+  · simp only [Man.at, List.find?_cons, List.find?_nil] at h
+    split at h
+    · rename_i hk; cases h; rw [← of_decide_eq_true hk]; exact .inl rfl
+    · cases h
+  · cases h
+def read : Option Nat → List (Option Nat × Key)
+  | some 2 => [(some 1, pin)]
+  | _ => []
+theorem counted (k : Key) (h : ¬ Tight ((man (some 2)).at k) ((man (some 1)).at k)) : (some 1, k) ∈ read (some 2) := by
+  by_cases hk : pin = k
+  · subst hk; exact List.mem_singleton.2 rfl
+  · refine absurd ?_ h
+    rw [show (man (some 1)).at k = none from by simp [man, Man.at, hk], show (man (some 2)).at k = none from rfl]; trivial
+end Case
+open Case
+theorem holds_next.case : case% holds_next covering q = some 2 ∧ b = some 1 ∧ Tight ((man q).at pin) ((man b).at pin) = False :=
+  ⟨⟨man, read, some 2, some 1, [none], allHidden_none.1 (by decide), keyed, counted, ⟨[some 1], none, [], rfl, pin, trivial⟩, ⟨some 1, pin, .fixed 1, rfl, trivial⟩, ⟨pin, by decide, trivial⟩, rfl, rfl,
+      by simp [man, pin, Man.at, Tight, Entry.relaxes]⟩,
+    man, fun _ => [], some 2, some 1, [none], fun h => by have := allHidden_none.2 h; revert this; decide⟩
+theorem tight_trans.case : case% tight_trans covering a = some (.seconds 3) ∧ c = some (.seconds 1) :=
+  ⟨⟨⟨.seconds, 1⟩, some (.seconds 3), some (.seconds 2), some (.seconds 1), fun e h => by cases h; rfl, fun e h => by cases h; rfl,
+      by decide, by decide, ⟨_, rfl, trivial⟩, ⟨_, rfl, trivial⟩, rfl, rfl⟩,
+    ⟨.seconds, 1⟩, some (.seconds 1), some (.seconds 2), some (.seconds 3), by decide⟩
+end Spec3.Oracle
+
 namespace Spec3.Server
 open Spec3.Judge hiding Cov
 open Spec3.Judge.Tiers Spec3.Ledger Small

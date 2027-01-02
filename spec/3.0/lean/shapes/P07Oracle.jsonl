@@ -1,0 +1,6 @@
+{"name":"Oracle.Holds","predicate":true}
+{"name":"Oracle.Kept","predicate":true}
+{"name":"Oracle.allHidden_none","places":1}
+{"name":"Oracle.holds_next","places":2}
+{"name":"Oracle.one_step","places":1}
+{"name":"Oracle.tight_trans","places":1}
