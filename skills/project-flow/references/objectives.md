@@ -193,7 +193,7 @@ checked. The "Search for" column is a reading pointer, not something to cite as 
 
 | Shape | Serves | Search for | Tool |
 | --- | --- | --- | --- |
-| **Invariant with the attacker's moves written out.** An invariant is a property that holds after every step. The attacker's steps are in the model, and each has a witness run showing the attempt reaches the guard. | Safety | Dolev-Yao attacker | Alloy or TLA+; proof for kernel code |
+| **Invariant with the attacker's moves written out.** An invariant is a property that holds after every step. The attacker's steps are in the model, and each has a witness run showing the attempt reaches the guard. | Safety | Dolev-Yao attacker | Alloy for the moves possible in one state; [an executable world](../../objective-check/references/world-rules.md) for their orders; proof for kernel code |
 | **Two-world property.** A statement that compares two worlds or two runs with each other, not about one alone. | Faithfulness, determinism, confidentiality (secrets do not show in outputs) | hyperproperties | A small static Alloy file (no steps); property tests that build both worlds |
 | **Limit.** Two situations that look the same to the tool and that the statement needs treated differently; or a move of an outside actor that no verb can answer. It states something the design does *not* give. | Deciding whether an objective, or an option in a decision row, can be met by any tool; naming the evidence or the authority that is missing | indistinguishability; safety games | The pair or the move in prose first. Where the situations are too many to list: a small static Alloy file in which each world is a set of events and a `run Limit_<name>` finds the pair. Never a file in which the author lists the worlds and then shows that they look alike |
 | **One-way measure.** A quantity that every verb moves in one direction only, such as a ratchet that only tightens or a trust rank that only drops. | Safety | order theory | Alloy; proof for kernel code |
@@ -289,7 +289,7 @@ The words "shipped", "proved" and "verified" are not used about unbuilt or bound
 | Claim | Tool |
 | --- | --- |
 | Relational structure, small what-if questions, and the section 3 objectives whose stated form is a model check | Alloy, in a small file separate from any large temporal model (one that describes sequences of steps) |
-| Protocols with interleavings (steps of several processes in any order), crashes and retries beyond about ten steps (a rule of thumb, not a measured limit) | TLA+ or a similar tool |
+| Protocols with interleavings (steps of several processes in any order), crashes and retries | An executable world under [the world rules](../../objective-check/references/world-rules.md). A model checker for temporal logic (TLA+ or a similar tool) remains an option that nobody here has used |
 | Arithmetic, geometry, timing | Property tests, benchmarks, or proof over extracted code; not Alloy, whose integers are a few bits wide |
 | Whether code conforms to the model | Tests generated from the model's counterexamples, and property tests against a small reference model |
 | Whether to build something | A decision record by the owner |

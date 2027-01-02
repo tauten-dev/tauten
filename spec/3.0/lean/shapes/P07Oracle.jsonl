@@ -1,0 +1,10 @@
+{"name":"Oracle.Holds","predicate":true}
+{"name":"Oracle.Kept","predicate":true}
+{"name":"Oracle.allHidden","predicate":false}
+{"name":"Oracle.allHidden_none","places":1}
+{"name":"Oracle.hidden","predicate":false}
+{"name":"Oracle.hidden_none","places":0,"shut":["Or"]}
+{"deeper":1,"name":"Oracle.holds_next","places":2}
+{"deeper":1,"name":"Oracle.one_step","places":1,"shut":["Or"]}
+{"name":"Oracle.tight_trans","places":1,"shut":["Ratchet.Tight.match_1"]}
+{"name":"Oracle.told","predicate":false}

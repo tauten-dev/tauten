@@ -10,7 +10,7 @@ T8	assumed	trusted:T8	-	9.1, the other code of tauten: the driver, the adapters,
 T9	assumed	trusted:T9	-	9.1, world models: they allow everything that the real system can do.
 T10	assumed	trusted:T10	-	9.1, product assumptions: each is true where the product runs.
 T11	assumed	trusted:T11	-	9.1, hashes: no two different inputs in use have one hash.
-T12	assumed	trusted:T12	-	9.1, build server: it runs the commit it names with the job it defines, and keeps the manifests, every obligation that a run did not see met, of stopped runs too, and the acknowledgements. It knows the last commit of the main line that it qualified, and what Git has behind a commit. It ends every run. It checks and publishes a release in one step.
+T12	assumed	trusted:T12	-	9.1, build server: it runs the commit it names with the job it defines, and keeps the manifests, every obligation that a run did not see met, of stopped runs too, and the acknowledgements. It knows which branch is the main line, as the owner set it. It ends every run. It checks a merge or a release and makes it in one step.
 T13	assumed	trusted:T13	-	9.1, allocation: it succeeds.
 T14	assumed	trusted:T14	-	9.1, lifetimes: the type checker tells two brands apart.
 T15	assumed	trusted:T15	-	9.1, stack: it is large enough for every chain of calls of a run.

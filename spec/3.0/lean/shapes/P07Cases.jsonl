@@ -1,4 +1,14 @@
 {"case":[{"of":"Ledger.binds_until_read","place":1}],"name":"Ledger.binds_until_read.case","places":0}
+{"name":"Oracle.Case.counted","places":1}
+{"name":"Oracle.Case.keyed","places":1}
+{"name":"Oracle.Case.man","predicate":false}
+{"name":"Oracle.Case.pin","predicate":false}
+{"name":"Oracle.Case.read","predicate":false}
+{"name":"Oracle.Case.unread","predicate":false}
+{"case":[{"of":"Oracle.holds_next","place":1}],"name":"Oracle.holds_next.case","places":0}
+{"case":[{"of":"Oracle.holds_next","place":2}],"name":"Oracle.holds_next.case2","places":0}
+{"case":[{"lacks":"has a hypothesis that could not be opened: [Spec3.Ratchet.Tight.match_1]","of":"Oracle.tight_trans","place":1}],"name":"Oracle.tight_trans.case","places":0}
+{"denies":[{"of":["Oracle.Case.man","Oracle.Case.unread"],"predicate":"Oracle.Holds"}],"name":"Oracle.unread_is_silent","places":0}
 {"name":"Ratchet.Case.at_cons","places":0}
 {"name":"Ratchet.Case.both","predicate":false}
 {"name":"Ratchet.Case.both_met","places":3}
@@ -72,46 +82,49 @@
 {"name":"Server.Case.entry","predicate":false}
 {"name":"Server.Case.found","predicate":false}
 {"name":"Server.Case.going","predicate":false}
-{"name":"Server.Case.honest","places":3}
-{"name":"Server.Case.line","predicate":false}
+{"name":"Server.Case.gone","predicate":false}
+{"name":"Server.Case.honest","places":4}
+{"name":"Server.Case.keyed","places":2}
 {"name":"Server.Case.lost","predicate":false}
-{"name":"Server.Case.may_again","places":3}
-{"name":"Server.Case.may_lost","places":3}
-{"name":"Server.Case.may_read","places":3}
+{"name":"Server.Case.may_again","places":2}
+{"name":"Server.Case.may_lost","places":2}
+{"name":"Server.Case.may_read","places":2}
+{"name":"Server.Case.mergedRed","predicate":false}
 {"name":"Server.Case.missed","predicate":false}
 {"name":"Server.Case.nobody","predicate":false}
-{"name":"Server.Case.ordered","places":1}
 {"name":"Server.Case.reachable","places":1}
 {"name":"Server.Case.reachable_play","places":1}
 {"name":"Server.Case.read","predicate":false}
 {"name":"Server.Case.refuted","predicate":false}
-{"name":"Server.Case.releasedTwice","predicate":false}
 {"name":"Server.Case.shown","predicate":false}
 {"name":"Server.Case.silence","predicate":false}
+{"name":"Server.Case.silent","predicate":false}
 {"name":"Server.Case.told","places":1}
 {"name":"Server.Case.twice","predicate":false}
+{"name":"Server.Case.unproved","predicate":false}
 {"name":"Server.Case.without","predicate":false}
 {"name":"Server.State.run","predicate":false}
-{"case":[{"of":"Server.against_the_last","place":1}],"name":"Server.against_the_last.case","places":0}
 {"case":[{"of":"Server.an_error_is_red","place":1}],"name":"Server.an_error_is_red.case","places":0}
-{"case":[{"of":"Server.bases_are_releases","place":1}],"name":"Server.bases_are_releases.case","places":0}
-{"case":[{"of":"Server.bases_by_set","place":1}],"name":"Server.bases_by_set.case","places":0}
 {"case":[{"of":"Server.candidates_tool_only_stops","place":1}],"name":"Server.candidates_tool_only_stops.case","places":0}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ a b c a a, True","of":"Server.each_release_has_a_base","place":1}],"name":"Server.each_release_has_a_base.case","places":0}
-{"case":[{"lacks":"has a hypothesis that could not be opened: [Or]","of":"Server.first_of_a_line_bases","place":1}],"name":"Server.first_of_a_line_bases.case","places":0}
 {"case":[{"of":"Server.frozen","place":1}],"name":"Server.frozen.case","places":0}
 {"case":[{"of":"Server.green_leaves_no_entry","place":1}],"name":"Server.green_leaves_no_entry.case","places":0}
 {"case":[{"of":"Server.green_leaves_no_entry","place":2}],"name":"Server.green_leaves_no_entry.case2","places":0}
 {"case":[{"of":"Server.ledger_only_grows","place":1}],"name":"Server.ledger_only_grows.case","places":0}
-{"case":[{"of":"Server.main_moves_on","place":1}],"name":"Server.main_moves_on.case","places":0}
+{"case":[{"of":"Server.man_stays","place":1}],"name":"Server.man_stays.case","places":0}
+{"case":[{"of":"Server.man_stays","place":2}],"name":"Server.man_stays.case2","places":0}
+{"case":[{"of":"Server.merged_passed","place":1}],"name":"Server.merged_passed.case","places":0}
+{"case":[{"of":"Server.merged_passed","place":2}],"name":"Server.merged_passed.case2","places":0}
+{"denies":[{"of":["Server.Case.mergedRed","Server.Case.silence"],"predicate":"Server.Reachable"}],"name":"Server.merged_red_is_not_reachable","places":0}
 {"case":[{"of":"Server.missed_is_kept","place":1}],"name":"Server.missed_is_kept.case","places":0}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ r a, True","of":"Server.no_silent_drop","place":1}],"name":"Server.no_silent_drop.case","places":0}
+{"case":[{"of":"Server.no_loss_is_silent","place":1}],"name":"Server.no_loss_is_silent.case","places":0}
+{"case":[{"of":"Server.no_loss_is_silent","place":2}],"name":"Server.no_loss_is_silent.case2","places":0}
+{"case":[{"of":"Server.no_number_hides_a_loss","place":1}],"name":"Server.no_number_hides_a_loss.case","places":0}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ j a, True","of":"Server.no_silent_drop","place":1}],"name":"Server.no_silent_drop.case","places":0}
 {"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ c k y p a a, True","of":"Server.no_silent_release","place":1}],"name":"Server.no_silent_release.case","places":0}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ j a, True","of":"Server.not_run_again_is_read","place":1}],"name":"Server.not_run_again_is_read.case","places":0}
 {"case":[{"of":"Server.nothing_is_heard_after_the_end","place":1}],"name":"Server.nothing_is_heard_after_the_end.case","places":0}
+{"case":[{"of":"Server.only_a_merge_moves","place":1}],"name":"Server.only_a_merge_moves.case","places":0}
 {"case":[{"of":"Server.release_from_passed","place":1}],"name":"Server.release_from_passed.case","places":0}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ r a, True","of":"Server.release_is_counted","place":1}],"name":"Server.release_is_counted.case","places":0}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ r a, True","of":"Server.release_keeps","place":1}],"name":"Server.release_keeps.case","places":0}
-{"case":[{"of":"Server.released_once","place":1}],"name":"Server.released_once.case","places":0}
-{"denies":[{"of":["Server.Case.releasedTwice","Server.Case.silence"],"predicate":"Server.Reachable"}],"name":"Server.released_twice_is_not_reachable","places":0}
-{"case":[{"of":"Server.republishing_changes_nothing","place":1}],"name":"Server.republishing_changes_nothing.case","places":0}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ j a, True","of":"Server.release_is_counted","place":1}],"name":"Server.release_is_counted.case","places":0}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ j a, True","of":"Server.release_keeps","place":1}],"name":"Server.release_keeps.case","places":0}
 {"case":[{"of":"Server.what_is_read","place":1}],"name":"Server.what_is_read.case","places":0}
