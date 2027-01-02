@@ -71,3 +71,5 @@ c-oblig-growing	C, obligation (page 3)	holds	holds	new	2	finished:Tx:commit,aban
 c-drop-of-a-trait-object	C (page 3)	holds	holds	new	2	closed:Span:new,shift	closed	not closed: dropped-while-open	-	-
 c-drop-past-the-limit	C (page 3)	holds	holds	new	2	closed:Span:new,shift	closed	not closed: dropped-while-open, stops-while-open	-	-
 c-clone-of-many-parameters	Theorem C (page 3)	BREAKS	caught	new	2	closed:SafeLevel:new	closed	not closed: clone-of-parts, frozen	-	-
+c-oblig-in-a-cow	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit	ends outside a finisher	can be lost: dropped	lose	-
+c-drop-in-a-cow	C (page 3)	BREAKS	caught	new	1	closed:Span:new,shift	closed	not closed: dropped-while-open	shift	-

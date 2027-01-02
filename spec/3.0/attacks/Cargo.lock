@@ -164,6 +164,10 @@ name = "c-drop-held-back"
 version = "0.0.0"
 
 [[package]]
+name = "c-drop-in-a-cow"
+version = "0.0.0"
+
+[[package]]
 name = "c-drop-of-a-trait-object"
 version = "0.0.0"
 
@@ -314,6 +318,10 @@ version = "0.0.0"
 
 [[package]]
 name = "c-oblig-hidden-type"
+version = "0.0.0"
+
+[[package]]
+name = "c-oblig-in-a-cow"
 version = "0.0.0"
 
 [[package]]
@@ -670,11 +678,23 @@ name = "i-open-parameter"
 version = "0.0.0"
 
 [[package]]
+name = "i-pointer-in-a-constant"
+version = "0.0.0"
+
+[[package]]
+name = "i-pointer-of-another-type"
+version = "0.0.0"
+
+[[package]]
 name = "i-symbols"
 version = "0.0.0"
 
 [[package]]
 name = "i-two-effects-one-call"
+version = "0.0.0"
+
+[[package]]
+name = "i-wrapped-object"
 version = "0.0.0"
 
 [[package]]
