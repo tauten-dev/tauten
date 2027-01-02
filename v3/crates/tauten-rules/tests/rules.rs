@@ -29,6 +29,8 @@ fn clean() -> Facts {
         given: vec![],
         bodies: vec![body(def)],
         functions: vec![Function { body: BodyId(0), at: place, derived: false, exported: true, marked: false, open: false, takes: vec![], returns: TypeId(0) }],
+        constants: vec![],
+        written: vec![],
         items: vec![],
     }
 }

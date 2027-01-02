@@ -5,7 +5,8 @@
 #   2  wrong copies of each function: its law has to refuse each. A law that refuses none is named, and this is red
 #      and laws that do not depend on the answer: each is red
 #   3  the verifier stopped, late, of another version, without a report, with one name missing; and what it takes on trust
-#   4  the time, and how much is written for the verifier
+#   4  the time, for a kernel of 50 functions too, and how much is written for the verifier
+#   5  small kernels, each with the answer that it has to get (cases.py)
 set -uo pipefail
 cd "$(dirname "$0")" || exit 2
 example=$PWD/locker work=$PWD/../target/examples
@@ -47,8 +48,8 @@ says 0 'verdict: green' 'counted relaxations: 0' '5 functions owe a law: 5 have 
   'verified: locker::decide::fits by' 'verified: locker::decide::charge by' 'verified: locker::decide::may_open by' \
   'verified: locker::decide::next by' 'verified: locker::decide::first_free by'
 if [ -n "${TAUTEN_BLESS:-}" ]; then # what the tests of tauten-engines read
-  cp "$dir"/target/tauten/run/*/locker-*/trusted.json ../recorded/locker/report.json
-  cp "$dir"/target/tauten/run/*/locker-*/trusted.messages ../recorded/locker/messages
+  cp "$dir"/target/tauten/run/*/locker-*/copy/trusted.json ../recorded/locker/report.json
+  cp "$dir"/target/tauten/run/*/locker-*/copy/trusted.messages ../recorded/locker/messages
   for h in "$dir"/target/tauten/run/*/locker-*/hidden-*; do
     cp "$h/proofs.json" "../recorded/locker/${h##*/}.json"
     cp "$h/proofs.messages" "../recorded/locker/${h##*/}.messages"
@@ -148,7 +149,7 @@ says 0 'verdict: green' 'verified: locker::decide::take by'
 new "a loop without annotations"
 edit $decide '/^ *#\[cfg_attr\(verus_keep_ghost/,/\)\]$/d'
 run
-says 1 'loop must have a `decreases` clause'
+says 1 'loop must have a `decreases` clause' 'verified: locker::decide::fits by'
 
 echo "-- the verifier"
 with() { # TEXT: a program in the place of the verifier; $real is the true one
@@ -175,14 +176,14 @@ new "no verifier"
 TAUTEN_VERIFIER=$dir/none run
 says 1 'verdict: RED' 'the verifier was not started'
 new "one claim less in the report and the same total"
-with '"$real" "$@" | sed "0,/\"def-path\": \"tauten_claims::claim_/s//\"def-path\": \"tauten_claims::other_/"; exit ${PIPESTATUS[0]}'
+with '"$real" "$@" | sed "0,/\(\"def-path\": \"[^\"]*\)tauten_holds_/s//\1tauten_other_/"; exit ${PIPESTATUS[0]}'
 instead
 says 1 'verdict: RED' 'the report does not name the claim'
 trust='s/^(pub fn rest)/#[cfg_attr(verus_keep_ghost, verifier::external_body)]\n\1/'
 new "one function taken on trust"
 edit $decide "$trust"
 run
-says 0 'verdict: green' 'counted relaxations: 1' 'taken on trust by the verifier: the function at src/decide.rs:'
+says 0 'verdict: green' 'counted relaxations: 1' 'taken on trust by the verifier: the function `decide::rest`, src/decide.rs:'
 new "two functions taken on trust"
 edit $decide "$trust"
 printf '#[cfg_attr(verus_keep_ghost, verifier::external_body)]\npub fn twice(n: u32) -> u32 { n.saturating_add(n) }\n' >>"$dir/$decide"
@@ -195,7 +196,7 @@ says 1 'verdict: RED' 'counted relaxations: 1' 'contradicts itself'
 new "compiled under a condition"
 edit $decide 's/^(pub fn rest)/#[cfg(not(windows))]\n\1/'
 run
-says 1 'verdict: RED' 'a condition of compilation'
+says 1 'verdict: RED' 'a condition on the target'
 
 echo "-- the time, against the 60 s of tier b"
 timed() { # WHAT
@@ -212,6 +213,13 @@ timed "from nothing"
 edit $decide 's/cents\.saturating_sub\(paid\)/if paid > cents { 0 } else { cents - paid }/'
 timed "after an edit of one line"
 
+./cases.py --many 50 60 || red=$((red + 1))
+
+echo "-- the conditions that the verifier sets and the compiler of the product does not"
+# The comparison of the two programs knows these three, and asks the compiler for each use of them. Another one would be a hole.
+more=$(comm -13 <(rustc --print cfg | sort -u) <("$real" --print cfg | sort -u) | paste -sd' ')
+if [ "$more" = "verus_keep_ghost verus_keep_ghost_body verus_only" ]; then echo "ok     $more"; else echo "RED    they are: $more"; red=$((red + 1)); fi
+
 echo "-- what is written for the verifier"
 # Lines that are neither empty nor a comment. An annotation is the lines from `#[cfg_attr(verus_keep_ghost` to the one that ends with `)]`.
 awk '
@@ -221,7 +229,13 @@ awk '
   /^pub fn / { name = $3; sub(/\(.*/, "", name); code = 0; own = 0; open = 1 }
   open { code++; own += waiting; waiting = 0 }
   open && (/^}/ || /^pub fn .*}$/) { printf "       %-12s %2d lines of code, %d of annotation\n", name, code, own; codes += code; open = 0 }
-  END { printf "       together     %2d lines of code, %d of annotation in %d annotations\n", codes, notes, all }' "$example/$decide"
+  END {
+    printf "       together     %2d lines of code, %d of annotation in %d annotations\n", codes, notes, all
+    printf "%-7s%d lines of annotation, of 6\n", notes > 6 ? "MISSED" : "met", notes
+    exit notes > 6
+  }' "$example/$decide" || red=$((red + 1))
 awk '/^ *(\/\/|$)/ { next } /cfg_attr\(tauten_reader/ { marks++; next } { lines++ } END { printf "       the laws     %2d lines, and %d marks of one line\n", lines, marks }' "$example/$laws"
+echo "-- small kernels"
+./cases.py || red=$((red + 1))
 echo "examples: $red red"
 [ $red = 0 ]

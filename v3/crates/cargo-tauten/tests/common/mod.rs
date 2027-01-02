@@ -70,7 +70,7 @@ pub fn check_with(dir: &Path, variables: &[(&str, &str)]) -> Ran {
     let (mut owed, mut manifest) = (vec![], vec![]);
     let result = fs::read_to_string(dir.join("target/tauten/result.json")).ok().map(|text| {
         let all: BTreeMap<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
-        assert_eq!(all["format"], 2);
+        assert_eq!(all["format"], 3);
         owed = serde_json::from_value(all["owed"].clone()).unwrap();
         manifest = serde_json::from_value(all["manifest"].clone()).unwrap();
         (serde_json::from_value(all["answer"].clone()).unwrap(), serde_json::from_value(all["kernels"].clone()).unwrap())

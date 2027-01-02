@@ -55,18 +55,81 @@ pub use shown::again;
 "#;
     let ran = check(&kernel("owes", text));
     assert_eq!((ran.code, ran.answer()), (1, &Answer::Refused), "{}{}", ran.out, ran.err);
-    let expected = ["Wall::is_empty", "behind_a_reference", "by_a_parameter", "door", "in_a_box", "in_a_field", "in_a_tuple", "maybe", "open", "shown::again", "tries", "yes"];
+    let expected = ["Wall::is_empty", "behind_a_reference", "by_a_parameter", "door", "in_a_box", "in_a_field", "in_a_tuple", "many", "maybe", "open", "shown::again", "tries", "yes"];
     let mut owes: Vec<&str> = ran.owed[0].owes.iter().map(|o| o.name.as_str()).collect();
     owes.sort_unstable();
     assert_eq!(owes, expected);
     assert!(ran.owed[0].owes.iter().all(|o| o.state == State::OwesALaw && ran.out.contains(&format!("{}: {}: {}: OWES A LAW", o.at, o.function, o.choice))), "{}", ran.out);
-    // The collection that nobody looked into is said.
-    let nothing = |name: &str| ran.owed[0].nothing.iter().find(|(f, _)| f == name).map(|(_, stopped)| stopped.len());
+    // Whoever owes nothing is named, and why.
+    let nothing = |name: &str| ran.owed[0].nothing.iter().find(|(f, _)| f == name).map_or("", |(_, why)| why);
     for name in ["k::number", "k::one", "k::count", "k::reads", "k::uses"] {
-        assert_eq!(nothing(name), Some(0), "{name}: {:#?}", ran.owed[0].nothing);
+        assert_eq!(nothing(name), "no choice stands in its answer", "{name}: {:#?}", ran.owed[0].nothing);
     }
-    assert_eq!(nothing("k::many"), Some(1), "{:#?}", ran.owed[0].nothing);
-    assert_eq!(ran.owed[0].nothing.len(), 6, "{:#?}", ran.owed[0].nothing);
+    for name in ["k::hidden", "k::inside", "k::private::unreachable"] {
+        assert_eq!(nothing(name), "no other crate can call it", "{name}: {:#?}", ran.owed[0].nothing);
+    }
+    assert!(nothing("k::<Door as std::cmp::PartialEq>::eq").contains("derive"), "{:#?}", ran.owed[0].nothing);
+}
+
+/// What owes a law in this text, and no more.
+fn owing(name: &str, text: &str) -> Vec<String> {
+    let ran = check(&kernel(name, text));
+    let mut all: Vec<String> = ran.owed[0].owes.iter().map(|o| o.name.clone()).collect();
+    all.sort();
+    all
+}
+
+#[test]
+fn whatever_leaves_the_crate_owes_a_law() {
+    // Behind an opaque type, and a trait that nobody can name.
+    let hidden = "pub trait T { fn ok(&self) -> bool; }\nstruct H(u32);\nimpl T for H { fn ok(&self) -> bool { self.0 == 5 } }\n";
+    assert_eq!(owing("opaque", &format!("{hidden}pub fn make(a: u32) -> impl T {{ H(a) }}\n")), ["<H as T>::ok"]);
+    assert_eq!(owing("trait", "mod p { pub trait T { fn ok(&self) -> bool; } }\nimpl p::T for u32 { fn ok(&self) -> bool { *self == 5 } }\n"), ["<impl p::T for u32>::ok"]);
+    // As a value: in a constant, a field, an array, and an argument. A closure of a function is a part of it.
+    let inner = "fn inner(n: u32) -> bool { n == 5 }\n";
+    for (n, out) in ["pub const G: fn(u32) -> bool = inner;", "pub struct O { pub f: fn(u32) -> bool }\npub static G: O = O { f: inner };", "pub const G: [fn(u32) -> bool; 1] = [inner];", "pub fn f(n: Option<u32>) -> u32 { n.map(inner).map_or(0, |_| 1) }"].iter().enumerate() {
+        assert_eq!(owing(&format!("value-{n}"), &format!("{inner}{out}\n")), ["inner"], "{out}");
+    }
+    assert_eq!(owing("closure", "pub const G: fn(u32) -> bool = |n| n == 5;\n"), ["G::{closure#0}"]);
+    assert_eq!(owing("part", "pub fn f(n: Option<u32>) -> u32 { n.map(|n| n == 5).map_or(0, |_| 1) }\n"), [""; 0]);
+    // A function that is only called goes nowhere.
+    assert_eq!(owing("called", &format!("{inner}pub fn f(n: u32) -> u32 {{ if inner(n) {{ 1 }} else {{ 0 }} }}\n")), [""; 0]);
+}
+
+#[test]
+fn a_choice_is_found_wherever_it_stands_in_a_type() {
+    let text = "
+pub enum Door { Open, Shut }
+pub struct Row { pub first: (u8, Door) }
+pub fn a(n: u32) -> core::cmp::Reverse<bool> { core::cmp::Reverse(n > 3) }
+pub fn b(n: u32) -> core::ops::Range<bool> { false..(n > 3) }
+pub fn c(n: u32) -> [bool; 1] { [n > 3] }
+pub fn d(out: &mut [Door; 1]) { out[0] = Door::Open; }
+pub fn e(r: [Row; 2]) -> [Row; 2] { r }
+pub fn f(w: &[bool]) -> &[bool] { w }
+pub fn g() -> core::marker::PhantomData<bool> { core::marker::PhantomData }
+pub fn no(n: u32) -> [(u8, core::cmp::Reverse<u32>); 1] { [(0, core::cmp::Reverse(n))] }
+";
+    assert_eq!(owing("places", text), ["a", "b", "c", "d", "e", "f", "g"]);
+}
+
+#[test]
+fn an_effect_in_a_closure_of_a_constant_is_refused() {
+    let ran = check(&kernel("constant-effect", "pub const G: fn() = || { let _ = std::fs::write(\"x\", \"x\"); };\npub fn id(n: u32) -> u32 { n }\n"));
+    assert_eq!((ran.code, ran.answer()), (1, &Answer::Refused), "{}{}", ran.out, ran.err);
+    assert!(ran.out.contains("G::{closure#0}: `std::fs::write` has the effect `fs_write` (rule B)"), "{}", ran.out);
+}
+
+#[test]
+fn a_kernel_has_no_source_that_its_package_does_not_have() {
+    let dir = kernel("script", SUBJECT);
+    let dir2 = dir.join("outside");
+    write(&dir, &[("build.rs", "fn main() {}\n")]);
+    let ran = check(&dir);
+    assert!(ran.code == 1 && ran.faults().iter().any(|f| f.contains("`k` has a build script")), "{:?}", ran.faults());
+    write(&dir2, &[("Cargo.toml", "[workspace]\nmembers = [\"k\"]\n"), ("k/Cargo.toml", &MANIFEST.replace("[workspace]\n", "")), ("tauten.toml", "kernels = [\"k\"]\n"), ("k/src/lib.rs", "#[path = \"../../more.rs\"] pub mod more;\n"), ("more.rs", "pub fn n(n: u32) -> u32 { n }\n")]);
+    let ran = check(&dir2);
+    assert!(ran.code == 1 && ran.faults().iter().any(|f| f.contains("no source of its package")), "{:?}", ran.faults());
 }
 
 const SUBJECT: &str = "pub fn over(n: u32) -> bool { n > 1 }\n";
@@ -105,6 +168,18 @@ fn a_law_counts_for_the_functions_that_it_calls() {
     // In a closure it calls it too.
     let ran = again(&dir, &law("[n].iter().all(|n| over(*n) == (*n >= 2))"), "");
     assert_eq!(ran.state("over"), Some(&State::Law(vec!["over_is_right".into()])), "{}", ran.out);
+}
+
+#[test]
+fn a_law_is_about_what_owes_one_and_has_a_name_of_its_own() {
+    let law = |name: &str, body: &str| format!("{MARK}\npub fn {name}(n: u32) -> bool {{ {body} }}\n");
+    let ran = check(&kernel("about", &format!("{SUBJECT}pub fn tag(n: u32) -> u32 {{ n }}\n{}", law("l", "tag(n) == n && over(n) == (n >= 2)"))));
+    assert_eq!(ran.owed[0].laws[0].about.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["over"]);
+    // And if nothing that it calls owes one, about all of that.
+    let ran = check(&kernel("about-tag", &format!("pub fn tag(n: u32) -> u32 {{ n }}\n{}", law("l", "tag(n) == n"))));
+    assert_eq!(ran.owed[0].laws[0].about.len(), 1);
+    let ran = check(&kernel("alike", &format!("{SUBJECT}const _: () = {{ {} }};\nconst _: () = {{ {} }};\n", law("l", "over(n)"), law("l", "over(n)"))));
+    assert!(ran.code == 1 && ran.faults().iter().any(|f| f.contains("two laws have the name `_::l`")), "{:?}", ran.faults());
 }
 
 #[test]

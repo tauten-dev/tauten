@@ -1,10 +1,10 @@
 //! The form of the facts as bytes: [`MAGIC`], the number of the format in little endian, and then the rows in `postcard`.
-use crate::{Code, Facts, Given, Parts, Place, What};
+use crate::{Code, Facts, Given, Made, Parts, Place, Spot, What};
 use std::fmt;
 
 pub const MAGIC: [u8; 8] = *b"tautenfx";
 /// Goes up with every change of a type in this crate. There is no reading of an older one: the reader is run again.
-pub const FORMAT: u32 = 2;
+pub const FORMAT: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FactError {
@@ -53,6 +53,16 @@ pub fn read(bytes: &[u8]) -> Result<Facts, FactError> {
     }
     whole(&facts)?;
     Ok(facts)
+}
+
+/// What was made of a crate, for the command that asked for it a moment ago.
+pub fn write_made(made: &Made) -> Result<Vec<u8>, FactError> { postcard::to_extend(made, vec![]).map_err(|e| FactError::Rows(e.to_string())) }
+pub fn read_made(bytes: &[u8]) -> Result<Made, FactError> {
+    match postcard::take_from_bytes(bytes) {
+        Ok((made, [])) => Ok(made),
+        Ok((_, left)) => Err(FactError::TooLong(left.len())),
+        Err(e) => Err(FactError::Rows(e.to_string())),
+    }
 }
 
 /// Every index has its row.
@@ -105,10 +115,19 @@ fn whole(f: &Facts) -> Result<(), FactError> {
             }
         }
     }
+    for (d, Spot { file, .. }) in &f.written {
+        def(*d)?;
+        within("files", file.index(), f.files.len())?;
+    }
     for x in &f.functions {
         body(x.body)?;
         place(x.at)?;
         x.takes.iter().chain([&x.returns]).try_for_each(|t| ty(*t))?;
+    }
+    for c in &f.constants {
+        body(c.body)?;
+        place(c.at)?;
+        ty(c.holds)?;
     }
     f.items.iter().filter_map(|i| i.at).try_for_each(place)
 }

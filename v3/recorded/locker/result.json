@@ -1,5 +1,5 @@
 {
-  "format": 2,
+  "format": 3,
   "toolchain": "1.100.0-nightly (923c95cdf 2026-09-16)",
   "answer": "accepted",
   "kernels": [
@@ -439,6 +439,10 @@
             "file": "src/decide.rs",
             "line": 46
           },
+          "spot": {
+            "file": "src/decide.rs",
+            "byte": 865
+          },
           "choice": "the answer is `bool`",
           "state": {
             "law": [
@@ -452,6 +456,10 @@
           "at": {
             "file": "src/decide.rs",
             "line": 56
+          },
+          "spot": {
+            "file": "src/decide.rs",
+            "byte": 1194
           },
           "choice": "the answer is `std::option::Option<u32>`",
           "state": {
@@ -467,6 +475,10 @@
             "file": "src/decide.rs",
             "line": 67
           },
+          "spot": {
+            "file": "src/decide.rs",
+            "byte": 1479
+          },
           "choice": "the answer is `std::result::Result<(), decide::Denied>`",
           "state": {
             "law": [
@@ -481,6 +493,10 @@
             "file": "src/decide.rs",
             "line": 78
           },
+          "spot": {
+            "file": "src/decide.rs",
+            "byte": 1770
+          },
           "choice": "the answer is `decide::Door`",
           "state": {
             "law": [
@@ -494,6 +510,10 @@
           "at": {
             "file": "src/decide.rs",
             "line": 92
+          },
+          "spot": {
+            "file": "src/decide.rs",
+            "byte": 2469
           },
           "choice": "the answer is `std::option::Option<usize>`",
           "state": {
@@ -511,10 +531,18 @@
             "file": "src/laws.rs",
             "line": 15
           },
+          "spot": {
+            "file": "src/laws.rs",
+            "byte": 540
+          },
           "about": [
             {
               "name": "decide::fits",
-              "printed": "decide::fits"
+              "printed": "decide::fits",
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 865
+              }
             }
           ],
           "needs": [
@@ -525,7 +553,11 @@
                 "line": 46
               },
               "constant": false,
-              "alone": true
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 865
+              },
+              "waived": false
             },
             {
               "printed": "laws::width",
@@ -534,7 +566,11 @@
                 "line": 5
               },
               "constant": false,
-              "alone": true
+              "spot": {
+                "file": "src/laws.rs",
+                "byte": 289
+              },
+              "waived": false
             }
           ]
         },
@@ -545,13 +581,51 @@
             "file": "src/laws.rs",
             "line": 19
           },
+          "spot": {
+            "file": "src/laws.rs",
+            "byte": 808
+          },
           "about": [
             {
               "name": "decide::charge",
-              "printed": "decide::charge"
+              "printed": "decide::charge",
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 1194
+              }
             }
           ],
           "needs": [
+            {
+              "printed": "decide::FREE_DAYS",
+              "at": null,
+              "constant": true,
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 378
+              },
+              "waived": false
+            },
+            {
+              "printed": "decide::LAST_DAY",
+              "at": null,
+              "constant": true,
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 444
+              },
+              "waived": false
+            },
+            {
+              "printed": "decide::CENTS_A_DAY",
+              "at": null,
+              "constant": true,
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 474
+              },
+              "waived": false
+            },
             {
               "printed": "decide::charge",
               "at": {
@@ -559,25 +633,11 @@
                 "line": 56
               },
               "constant": false,
-              "alone": true
-            },
-            {
-              "printed": "decide::LAST_DAY",
-              "at": null,
-              "constant": true,
-              "alone": true
-            },
-            {
-              "printed": "decide::FREE_DAYS",
-              "at": null,
-              "constant": true,
-              "alone": true
-            },
-            {
-              "printed": "decide::CENTS_A_DAY",
-              "at": null,
-              "constant": true,
-              "alone": true
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 1194
+              },
+              "waived": false
             }
           ]
         },
@@ -588,13 +648,31 @@
             "file": "src/laws.rs",
             "line": 28
           },
+          "spot": {
+            "file": "src/laws.rs",
+            "byte": 1204
+          },
           "about": [
             {
               "name": "decide::may_open",
-              "printed": "decide::may_open"
+              "printed": "decide::may_open",
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 1479
+              }
             }
           ],
           "needs": [
+            {
+              "printed": "decide::TRIES",
+              "at": null,
+              "constant": true,
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 299
+              },
+              "waived": false
+            },
             {
               "printed": "decide::may_open",
               "at": {
@@ -602,13 +680,11 @@
                 "line": 67
               },
               "constant": false,
-              "alone": true
-            },
-            {
-              "printed": "decide::TRIES",
-              "at": null,
-              "constant": true,
-              "alone": true
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 1479
+              },
+              "waived": false
             }
           ]
         },
@@ -619,10 +695,18 @@
             "file": "src/laws.rs",
             "line": 38
           },
+          "spot": {
+            "file": "src/laws.rs",
+            "byte": 1617
+          },
           "about": [
             {
               "name": "decide::next",
-              "printed": "decide::next"
+              "printed": "decide::next",
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 1770
+              }
             }
           ],
           "needs": [
@@ -633,7 +717,11 @@
                 "line": 78
               },
               "constant": false,
-              "alone": true
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 1770
+              },
+              "waived": false
             }
           ]
         },
@@ -644,10 +732,18 @@
             "file": "src/laws.rs",
             "line": 55
           },
+          "spot": {
+            "file": "src/laws.rs",
+            "byte": 2437
+          },
           "about": [
             {
               "name": "decide::first_free",
-              "printed": "decide::first_free"
+              "printed": "decide::first_free",
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 2469
+              }
             }
           ],
           "needs": [
@@ -658,7 +754,11 @@
                 "line": 46
               },
               "constant": false,
-              "alone": true
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 865
+              },
+              "waived": false
             },
             {
               "printed": "decide::first_free",
@@ -667,7 +767,11 @@
                 "line": 92
               },
               "constant": false,
-              "alone": true
+              "spot": {
+                "file": "src/decide.rs",
+                "byte": 2469
+              },
+              "waived": false
             },
             {
               "printed": "laws::width",
@@ -676,7 +780,11 @@
                 "line": 5
               },
               "constant": false,
-              "alone": true
+              "spot": {
+                "file": "src/laws.rs",
+                "byte": 289
+              },
+              "waived": false
             },
             {
               "printed": "laws::takes",
@@ -685,7 +793,11 @@
                 "line": 51
               },
               "constant": false,
-              "alone": true
+              "spot": {
+                "file": "src/laws.rs",
+                "byte": 2186
+              },
+              "waived": false
             }
           ]
         }
@@ -693,8 +805,311 @@
       "faults": [],
       "nothing": [
         [
+          "locker::<decide::Size as std::clone::Clone>::clone",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Size as std::cmp::PartialEq>::eq",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Locker as std::clone::Clone>::clone",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Locker as std::cmp::PartialEq>::eq",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Locker as std::cmp::Eq>::assert_fields_are_eq",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Denied as std::clone::Clone>::clone",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Denied as std::cmp::PartialEq>::eq",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Denied as std::cmp::Eq>::assert_fields_are_eq",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Door as std::clone::Clone>::clone",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Door as std::cmp::PartialEq>::eq",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Event as std::clone::Clone>::clone",
+          "a derive of the library wrote it"
+        ],
+        [
+          "locker::<decide::Event as std::cmp::PartialEq>::eq",
+          "a derive of the library wrote it"
+        ],
+        [
           "locker::decide::rest",
-          []
+          "no choice stands in its answer"
+        ],
+        [
+          "locker::laws::width",
+          "no other crate can call it"
+        ],
+        [
+          "locker::laws::takes",
+          "no other crate can call it"
+        ]
+      ],
+      "names": [
+        [
+          {
+            "file": "src/lib.rs",
+            "byte": 182
+          },
+          "decide"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 75
+          },
+          "decide::Size"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 168
+          },
+          "decide::Locker"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 299
+          },
+          "decide::TRIES"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 378
+          },
+          "decide::FREE_DAYS"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 444
+          },
+          "decide::LAST_DAY"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 474
+          },
+          "decide::CENTS_A_DAY"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 546
+          },
+          "decide::Denied"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 647
+          },
+          "decide::Door"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 735
+          },
+          "decide::Event"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 865
+          },
+          "decide::fits"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 1194
+          },
+          "decide::charge"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 1479
+          },
+          "decide::may_open"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 1770
+          },
+          "decide::next"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 2469
+          },
+          "decide::first_free"
+        ],
+        [
+          {
+            "file": "src/decide.rs",
+            "byte": 2995
+          },
+          "decide::rest"
+        ],
+        [
+          {
+            "file": "src/lib.rs",
+            "byte": 198
+          },
+          "laws"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 139
+          },
+          "laws::{use#1}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 152
+          },
+          "laws::{use#2}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 160
+          },
+          "laws::{use#3}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 166
+          },
+          "laws::{use#4}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 173
+          },
+          "laws::{use#5}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 181
+          },
+          "laws::{use#6}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 187
+          },
+          "laws::{use#7}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 195
+          },
+          "laws::{use#8}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 207
+          },
+          "laws::{use#9}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 213
+          },
+          "laws::{use#10}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 223
+          },
+          "laws::{use#11}"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 289
+          },
+          "laws::width"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 540
+          },
+          "laws::fits_by_width"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 808
+          },
+          "laws::a_day_more_costs_a_day"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 1204
+          },
+          "laws::three_tries"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 1617
+          },
+          "laws::the_door_keeps_shut"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 2186
+          },
+          "laws::takes"
+        ],
+        [
+          {
+            "file": "src/laws.rs",
+            "byte": 2437
+          },
+          "laws::none_before_takes_it"
         ]
       ]
     }

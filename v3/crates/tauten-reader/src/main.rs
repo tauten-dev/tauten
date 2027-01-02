@@ -5,6 +5,9 @@
 //! bodies kept and not optimised, so that a kernel's helpers can be read in another crate. What it is to do stands in the
 //! variables of [`tauten_facts::told`], since Cargo fixes the arguments.
 //!
+//! `tauten-reader --made <file> <rustc> <arguments>` writes what the compiler made of a crate into the file, and nothing else. The
+//! command asks for it, to compare two sources or two configurations.
+//!
 //! By hand: `tauten-reader --constructs` lists the variants of the compiler, `tauten-reader --definitions <sysroot>` the library.
 #![feature(rustc_private)]
 extern crate rustc_data_structures;
@@ -17,6 +20,7 @@ extern crate rustc_span;
 
 mod body;
 mod definitions;
+mod made;
 mod step;
 mod unit;
 mod variants;
@@ -45,6 +49,8 @@ impl Callbacks for Beside {
 struct Member {
     header: Header,
     out: PathBuf,
+    /// What Cargo asked for.
+    asked: Vec<String>,
 }
 
 impl Callbacks for Member {
@@ -68,7 +74,8 @@ impl Callbacks for Member {
         self.header.unit = format!("{}{}", tcx.crate_name(rustc_hir::def_id::LOCAL_CRATE), tcx.sess.opts.cg.extra_filename);
         let done = unit::Unit::read(tcx, self.header.clone())
             .and_then(|facts| tauten_facts::write(&facts).map_err(|e| e.to_string()))
-            .and_then(|bytes| keep(&self.out.join(format!("{}.facts", self.header.unit)), &bytes));
+            .and_then(|bytes| keep(&self.out.join(format!("{}.facts", self.header.unit)), &bytes))
+            .and_then(|()| keep(&self.out.join(format!("{}.asked", self.header.unit)), self.asked.join("\0").as_bytes()));
         if let Err(why) = done {
             tcx.dcx().fatal(format!("tauten: no facts about `{}`: {why}", self.header.unit));
         }
@@ -80,6 +87,25 @@ impl Callbacks for Member {
 fn keep(file: &Path, bytes: &[u8]) -> Result<(), String> {
     let part = file.with_extension("part");
     fs::write(&part, bytes).and_then(|()| fs::rename(&part, file)).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// What the compiler made of a crate, and no output of the compiler.
+struct Made(PathBuf);
+impl Callbacks for Made {
+    fn config(&mut self, config: &mut Config) {
+        configure(config);
+        // What a body is built from has to be there still.
+        config.opts.unstable_opts.no_steal_thir = true;
+    }
+    fn after_analysis<'tcx>(&mut self, _: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
+        if tcx.dcx().has_errors().is_none() {
+            let bytes = made::read(tcx).and_then(|m| tauten_facts::write_made(&m).map_err(|e| e.to_string()));
+            if let Err(why) = bytes.and_then(|b| keep(&self.0, &b)) {
+                tcx.dcx().fatal(format!("tauten: nothing is known of what was compiled: {why}"));
+            }
+        }
+        Compilation::Stop
+    }
 }
 
 struct Definitions(Result<String, String>);
@@ -118,6 +144,13 @@ fn main() -> ExitCode {
             }
             return ExitCode::SUCCESS;
         }
+        Some("--made") => {
+            let (Some(file), Some(rest)) = (args.get(2), args.get(3..)) else { return ExitCode::from(2) };
+            let mut all = rest.to_vec();
+            all.extend(["--sysroot".to_owned(), told_or_exit(told::SYSROOT), "-Zalways-encode-mir".to_owned(), "-Zspan-free-formats".to_owned()]);
+            limit();
+            return rustc_driver::catch_with_exit_code(|| rustc_driver::run_compiler(&all, &mut Made(file.into())));
+        }
         Some("--definitions") => return list(args.get(2).map_or("", String::as_str)),
         Some(_) => {}
     }
@@ -134,7 +167,8 @@ fn main() -> ExitCode {
         };
     }
     let build_script = value("--crate-name").is_some_and(|n| n.starts_with("build_script_"));
-    let mut args = args.to_vec();
+    let asked = args.to_vec();
+    let mut args = asked.clone();
     args.extend(["--sysroot".to_owned(), told_or_exit(told::SYSROOT), "-Zalways-encode-mir".to_owned()]);
     // `tauten::law` is an attribute of this tool only, so a product depends on nothing for it.
     args.extend(["--cfg", "tauten_reader", "--check-cfg", "cfg(tauten_reader)"].map(str::to_owned));
@@ -154,6 +188,7 @@ fn main() -> ExitCode {
             beside: vec![],
         },
         out: told_or_exit(told::FACTS).into(),
+        asked,
     };
     limit();
     rustc_driver::catch_with_exit_code(|| rustc_driver::run_compiler(&args, &mut member))

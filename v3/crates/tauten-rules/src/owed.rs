@@ -1,9 +1,15 @@
 //! What the functions of a kernel owe, from the facts and the waivers alone (pages 4 and 10).
 //!
-//! **Who owes.** A function that code of another crate can come to, and whose answer holds a choice. It is the definition of page 4
-//! of the design: a place of the answer where a `bool` stands, or an enum with more than one variant. The answer is what is
-//! returned, and what each `&mut` parameter points to after the call. The search goes through fields, tuples, references and boxes,
-//! and stops at a collection. What it cannot see into counts as a choice. What a derive of the library wrote owes nothing.
+//! **Who owes.** A function that code of another crate can come to, and whose answer holds a choice.
+//!
+//! *Can come to* is asked too widely and never too narrowly: what can be reached by a name or through a type, `impl Trait` included;
+//! every function of a trait or of an implementation of one; and every function or closure that is handed on as a value, into a
+//! constant, a field, an argument or an answer, since nobody follows where it goes. A closure in a function is part of the function.
+//!
+//! *A choice* is the definition of page 4 of the design: a place of the answer where a `bool` stands, or an enum with more than one
+//! variant. The answer is what is returned, and what each `&mut` parameter points to after the call. The search goes through fields,
+//! tuples, references, arrays, slices and every argument of a type of the library; there is no list of types that are passed over.
+//! What it cannot see into counts as a choice. What a derive of the library wrote owes nothing. Whoever owes nothing is named, and why.
 //!
 //! **What meets it.** A law: a function that is marked, that answers with a `bool`, that no other function of the unit leads to, and
 //! that **calls the function it is about**, by what the compiler resolved. The mark alone does nothing for anybody: a marked
@@ -42,6 +48,7 @@ pub struct Owes {
     pub function: String,
     pub name: String,
     pub at: At,
+    pub spot: Option<Spot>,
     /// Where its answer holds a choice, or why nobody can tell.
     pub choice: String,
     pub state: State,
@@ -55,8 +62,17 @@ pub struct Need {
     /// None for what is not a function of this unit.
     pub at: Option<At>,
     pub constant: bool,
-    /// Does nothing else in the facts have its last name? Then nobody takes another for it, wherever it can be seen.
-    pub alone: bool,
+    /// Where its name is written; none for what a macro wrote.
+    pub spot: Option<Spot>,
+    /// Does the manifest say that it owes no law?
+    pub waived: bool,
+}
+
+/// A place in a file, by its bytes.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct Spot {
+    pub file: String,
+    pub byte: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,8 +80,8 @@ pub struct Law {
     pub name: String,
     pub printed: String,
     pub at: At,
-    /// The functions that it calls itself and that another crate can call; if it calls none of these, every function of the unit that
-    /// it calls.
+    pub spot: Option<Spot>,
+    /// The functions that it calls itself and that owe a law; if it calls none of these, every function of the unit that it calls.
     pub about: Vec<About>,
     /// Every function and constant of the product that it leads to, without itself.
     pub needs: Vec<Need>,
@@ -74,6 +90,7 @@ pub struct Law {
 pub struct About {
     pub name: String,
     pub printed: String,
+    pub spot: Option<Spot>,
 }
 
 /// A statement that is none. Each is red.
@@ -92,8 +109,10 @@ pub struct Duties {
     pub owes: Vec<Owes>,
     pub laws: Vec<Law>,
     pub faults: Vec<Fault>,
-    /// The functions that another crate can call and that owe nothing, each with the collections where the search stopped (#451).
-    pub nothing: Vec<(String, Vec<String>)>,
+    /// Every other function, each with the reason why it owes nothing. None is left without a name.
+    pub nothing: Vec<(String, String)>,
+    /// The name of each definition of the unit, as the compiler prints it, by where it is written.
+    pub names: Vec<(Spot, String)>,
 }
 
 impl Duties {
@@ -141,30 +160,48 @@ pub fn duties(facts: &Facts, waivers: &[Waiver]) -> Duties {
         !used.contains_key(d)
     });
 
-    let subjects: BTreeMap<DefId, &Function> = facts.functions.iter().filter(|f| !f.derived && !laws.contains_key(&def(f))).map(|f| (def(f), f)).collect();
+    // Two laws that are printed alike are one to an engine, and it would answer for the one that it happens to mean.
+    for (d, f) in &laws {
+        if laws.keys().any(|o| o != d && r.printed(*o) == r.printed(*d)) {
+            faults.push(Fault { at: Some(r.at(f.at)), text: format!("two laws have the name `{}`; each needs one of its own", r.printed(*d)) });
+        }
+    }
+
+    let handed = r.handed(&laws);
+    let all: Vec<(DefId, &Function)> = facts.functions.iter().filter(|f| !laws.contains_key(&def(f))).map(|f| (def(f), f)).collect();
+    // Why each owes a law, or why it does not.
+    let mut choices: BTreeMap<DefId, (&Function, Result<String, String>)> = BTreeMap::new();
+    for (d, f) in all {
+        let why = match () {
+            () if f.derived => Err("a derive of the library wrote it".to_owned()),
+            () if !f.exported && !handed.contains(&d) => Err("no other crate can call it".to_owned()),
+            () => r.choice(f).map(|choice| if f.exported { choice } else { format!("it is handed on as a value, and {choice}") }),
+        };
+        choices.insert(d, (f, why));
+    }
     let mut found = vec![];
     let mut about: BTreeMap<DefId, Vec<String>> = BTreeMap::new();
     for (d, f) in &laws {
-        let called: BTreeSet<DefId> = r.called(*d).into_iter().filter(|c| subjects.contains_key(c)).collect();
-        let from_outside: BTreeSet<DefId> = called.iter().copied().filter(|c| subjects[c].exported).collect();
-        let these = if from_outside.is_empty() { called } else { from_outside };
+        let called: BTreeSet<DefId> = r.called(*d).into_iter().filter(|c| choices.get(c).is_some_and(|(f, _)| !f.derived)).collect();
+        let owing: BTreeSet<DefId> = called.iter().copied().filter(|c| choices[c].1.is_ok()).collect();
+        let these = if owing.is_empty() { called } else { owing };
         if these.is_empty() {
             faults.push(Fault { at: Some(r.at(f.at)), text: format!("the law `{}` calls no function of this crate, so it is about none", r.printed(*d)) });
         }
         for c in &these {
             about.entry(*c).or_default().push(r.name(*d));
         }
-        let these = these.iter().map(|c| About { name: r.name(*c), printed: r.printed(*c).to_owned() });
-        found.push(Law { name: r.name(*d), printed: r.printed(*d).to_owned(), at: r.at(f.at), about: these.collect(), needs: r.needs(f.body) });
+        let these = these.iter().map(|c| About { name: r.name(*c), printed: r.printed(*c).to_owned(), spot: r.spot(*c) });
+        found.push(Law { name: r.name(*d), printed: r.printed(*d).to_owned(), at: r.at(f.at), spot: r.spot(*d), about: these.collect(), needs: r.needs(f.body, waivers) });
     }
 
     let (mut owes, mut nothing) = (vec![], vec![]);
-    for (d, f) in subjects.iter().filter(|(_, f)| f.exported) {
-        let function = format!("{}::{}", facts.header.package, r.name(*d));
-        let choice = match r.choice(f) {
-            Ok(choice) => choice,
-            Err(stopped) => {
-                nothing.push((function, stopped));
+    for (d, (f, why)) in &choices {
+        let function = r.whole_name(*d);
+        let choice = match why {
+            Ok(choice) => choice.clone(),
+            Err(why) => {
+                nothing.push((function, why.clone()));
                 continue;
             }
         };
@@ -174,14 +211,14 @@ pub fn duties(facts: &Facts, waivers: &[Waiver]) -> Duties {
             (Some(laws), None) => State::Law(laws),
             (None, None) => State::OwesALaw,
         };
-        owes.push(Owes { function, name: r.name(*d), at: r.at(f.at), choice, state });
+        owes.push(Owes { function, name: r.name(*d), at: r.at(f.at), spot: r.spot(*d), choice, state });
     }
+    // What is no function of its own, for the list: a closure, and a constant in a body.
+    let parts: BTreeSet<(DefId, DefId)> = facts.bodies.iter().filter(|b| b.def != b.within && choices.contains_key(&b.within) && !choices.contains_key(&b.def)).map(|b| (b.def, b.within)).collect();
+    nothing.extend(parts.iter().map(|(d, within)| (format!("{}::{}", facts.header.package, r.printed(*d)), format!("it is a part of `{}`", r.printed(*within)))));
     owes.sort_by(|a, b| (&a.at.file, a.at.line, &a.name).cmp(&(&b.at.file, b.at.line, &b.name)));
-    Duties { package: facts.header.package.clone(), unit: facts.header.unit.clone(), owes, laws: found, faults, nothing }
+    Duties { package: facts.header.package.clone(), unit: facts.header.unit.clone(), owes, laws: found, faults, nothing, names: facts.written.iter().map(|(d, s)| (r.written(*s), r.printed(*d).to_owned())).collect() }
 }
-
-/// A pointer to one value: the value is looked at, and not the pointer.
-const ONE_POINTER: &[(&str, &str)] = &[("alloc", "boxed::Box"), ("alloc", "rc::Rc"), ("alloc", "sync::Arc")];
 
 struct Reading<'a> {
     facts: &'a Facts,
@@ -196,6 +233,16 @@ impl<'a> Reading<'a> {
         let one = alike.collect::<BTreeSet<_>>().len() < 2;
         if one { self.printed(d).to_owned() } else { self.facts.defs[d.index()].path.clone() }
     }
+    fn whole_name(&self, d: DefId) -> String { format!("{}::{}", self.facts.header.package, self.name(d)) }
+    fn spot(&self, d: DefId) -> Option<Spot> { self.facts.written.iter().find(|(o, _)| *o == d).map(|(_, s)| self.written(*s)) }
+    fn written(&self, s: tauten_facts::Spot) -> Spot { Spot { file: self.facts.files[s.file.index()].clone(), byte: s.byte } }
+
+    /// Every function that the product hands on as a value, and does not only call.
+    fn handed(&self, laws: &BTreeMap<DefId, &Function>) -> BTreeSet<DefId> {
+        let own = self.facts.bodies.iter().filter(|b| !self.library(b.def) && !laws.contains_key(&b.within));
+        own.flat_map(|b| &b.next).filter(|e| !e.call).map(|e| self.facts.bodies[e.to.index()].def).collect()
+    }
+
     fn library(&self, d: DefId) -> bool { self.facts.crates[self.facts.defs[d.index()].krate.index()].came_with_the_compiler }
 
     fn shape_of_a_law(&self, f: &Function) -> Result<(), &'static str> {
@@ -214,7 +261,7 @@ impl<'a> Reading<'a> {
         own.flat_map(|b| &b.next).filter(|e| e.call).map(|e| self.facts.bodies[e.to.index()].def).collect()
     }
 
-    fn needs(&self, root: BodyId) -> Vec<Need> {
+    fn needs(&self, root: BodyId, waivers: &[Waiver]) -> Vec<Need> {
         let own = self.facts.bodies[root.index()].within;
         let (mut seen, mut todo, mut found) = (BTreeSet::from([root]), vec![root], BTreeSet::new());
         while let Some(n) = todo.pop() {
@@ -225,20 +272,19 @@ impl<'a> Reading<'a> {
             todo.extend(b.next.iter().map(|e| e.to).filter(|to| seen.insert(*to)));
         }
         let at = |d: DefId| self.facts.functions.iter().find(|f| self.facts.bodies[f.body.index()].def == d).map(|f| self.at(f.at));
-        let name = |path: &str| path.rsplit("::").next().unwrap_or(path).to_owned();
-        let need = |d: DefId| {
-            let own = name(&self.facts.defs[d.index()].path);
-            let alone = self.facts.defs.iter().filter(|o| name(&o.path) == own).count() == 1;
-            let constant = self.facts.bodies.iter().any(|b| b.def == d && b.constant) && at(d).is_none();
-            Need { printed: self.printed(d).to_owned(), at: at(d), constant, alone }
+        let need = |d: DefId| Need {
+            printed: self.printed(d).to_owned(),
+            at: at(d),
+            constant: self.facts.bodies.iter().any(|b| b.def == d && b.constant) && at(d).is_none(),
+            spot: self.spot(d),
+            waived: waivers.iter().any(|w| w.function == self.whole_name(d)),
         };
         found.into_iter().map(need).collect()
     }
 
-    /// Where the answer holds a choice; or that it holds none, and the collections that nobody looked into.
-    fn choice(&self, f: &Function) -> Result<String, Vec<String>> {
+    /// Where the answer holds a choice, or why it holds none.
+    fn choice(&self, f: &Function) -> Result<String, String> {
         let after = f.takes.iter().filter(|t| self.facts.types[t.index()].unique);
-        let mut stopped = vec![];
         for (root, place) in std::iter::once((&f.returns, "the answer")).chain(after.map(|t| (t, "what it leaves behind a parameter"))) {
             let (mut seen, mut todo) = (BTreeSet::from([*root]), vec![*root]);
             while let Some(id) = todo.pop() {
@@ -249,27 +295,17 @@ impl<'a> Reading<'a> {
                 match t.kind.as_str() {
                     "TyKind::Bool" => return Ok(choice),
                     "TyKind::Int" | "TyKind::Uint" | "TyKind::Float" | "TyKind::Char" | "TyKind::Str" | "TyKind::Never" => continue,
-                    "TyKind::Array" | "TyKind::Slice" => {
-                        stopped.push(t.printed.clone());
-                        continue;
-                    }
-                    "TyKind::Ref" | "TyKind::Tuple" => {}
-                    "TyKind::Adt" => {
-                        let Some(a) = &t.adt else { return unseen("its definition is missing") };
-                        if a.variants > 1 {
-                            return Ok(choice);
-                        }
-                        let (name, path) = (&self.facts.crates[self.facts.defs[a.def.index()].krate.index()].name, &self.facts.defs[a.def.index()].path);
-                        if self.library(a.def) && !ONE_POINTER.contains(&(name, path)) {
-                            // One without arguments holds nothing of the product: a `String`.
-                            stopped.extend((!a.arguments.is_empty()).then(|| t.printed.clone()));
-                            continue;
-                        }
-                    }
+                    "TyKind::Ref" | "TyKind::Tuple" | "TyKind::Array" | "TyKind::Slice" => {}
+                    "TyKind::Adt" if t.adt.as_ref().is_some_and(|a| a.variants > 1) => return Ok(choice),
+                    "TyKind::Adt" => {}
                     kind => return unseen(kind),
                 }
                 match &t.parts {
-                    Some(Parts::Are(all)) => todo.extend(all.iter().filter(|p| seen.insert(**p))),
+                    Some(Parts::Are(all)) => {
+                        // Of a type of the library the arguments too: its fields are its own, and what it does with them nobody asks.
+                        let arguments = t.adt.iter().flat_map(|a| &a.arguments);
+                        todo.extend(all.iter().chain(arguments).copied().filter(|p| seen.insert(*p)));
+                    }
                     Some(Parts::Unsettled(why)) => return unseen(why),
                     None => return unseen("nobody looked into it"),
                 }
@@ -278,8 +314,6 @@ impl<'a> Reading<'a> {
                 }
             }
         }
-        stopped.sort();
-        stopped.dedup();
-        Err(stopped)
+        Err("no choice stands in its answer".into())
     }
 }

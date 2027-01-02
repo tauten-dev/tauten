@@ -15,5 +15,6 @@ proc-macro2.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 syn.workspace = true
+tauten-facts.workspace = true
 tauten-rules.workspace = true
 tauten-verdict.workspace = true

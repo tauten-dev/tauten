@@ -1,19 +1,22 @@
 //! `cargo tauten test`: starts the verifier on a copy of each kernel, and hands what it wrote to the judge. What is claimed, and what
 //! a report shows, is decided in `tauten-engines`; the colour in `tauten-verdict`, in [`judge`] and nowhere else.
 use crate::Test;
-use crate::run::{From, Read, Why, read, said_by};
+use crate::run::{From, Read, Why, read, said_by, sources};
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{Read as _, Write};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 use std::{env, fs};
 use tauten_engines::conclude::{Concluded, Examined, conclude};
 use tauten_engines::names::{Names, hash_of_all, hex};
 use tauten_engines::report::{self, Ask, Ended, Report, Wrote, arguments};
-use tauten_engines::source::{Prepared, prepare};
+use tauten_engines::same::{self, Asked, Text, Way, asked, differs, unasked};
+use tauten_engines::source::{Given, Prepared, bare, blamed, prepare};
+use tauten_facts::{Made, told};
 use tauten_rules::{Answer, Duties};
 use tauten_verdict::run::RunId;
 use tauten_verdict::verdict::{Build, Header, Panic, Plan, Reason, Verdict, unchecked, verdict};
@@ -27,34 +30,42 @@ pub fn test(options: &Test) -> Result<Answer, Why> {
     if read.kernels != Answer::Accepted {
         return Ok(read.kernels);
     }
-    let runs = read.target.join("run");
-    if runs.exists() {
-        fs::remove_dir_all(&runs).map_err(failed(&runs))?;
-    }
     let id = draw()?;
-    let run = runs.join(id.iter().map(|b| format!("{b:02x}")).collect::<String>());
+    let run = read.target.join("run").join(id.iter().map(|b| format!("{b:02x}")).collect::<String>());
     let verifier = Verifier { program: env::var_os("TAUTEN_VERIFIER").unwrap_or_else(|| "verus".into()).into(), seconds: options.stop_after, started: Instant::now() };
-    let mut units = vec![];
+    let (mut units, mut compared, mut texts) = (vec![], vec![], vec![]);
     for (duties, from) in read.duties.iter().zip(&read.from) {
-        let prepared = if duties.laws.is_empty() { Err("it has no law".to_owned()) } else { prepared(&read, from, duties) };
         let folder = run.join(&duties.unit);
-        let report = match &prepared {
-            Ok(p) => verifier.report(p, from, &folder)?,
-            Err(why) => Err(why.clone()),
+        let source = source(&read, from, duties);
+        if let Ok((files, _)) = &source {
+            texts.extend(files.iter().map(|(path, text)| format!("{path}\0{text}")));
+        }
+        let shown = match source {
+            Ok((files, asked)) => {
+                let shown = verifier.shown(&files, &asked, duties, from, &folder)?;
+                let same = match &shown.0 {
+                    Ok(p) => one_program(&read, &asked, &files, p, &folder)?,
+                    Err(_) => Ok(()),
+                };
+                compared.extend(asked.compared());
+                match same {
+                    Ok(()) => shown,
+                    Err(why) => (Err(why), shown.1, vec![]),
+                }
+            }
+            Err(why) => (Err(why.clone()), Err(why), vec![]),
         };
-        let hidden = match (&prepared, &report) {
-            (Ok(p), Ok(_)) => verifier.hidden(p, from, &folder)?,
-            _ => vec![],
-        };
-        units.push((duties, prepared, report, hidden));
+        units.push((duties, shown));
     }
     let seconds = verifier.started.elapsed().as_secs_f64();
-    let examined: Vec<Examined<'_>> = units.iter().map(|(duties, p, r, hidden)| Examined { hidden, duties, prepared: p.as_ref().map_err(Clone::clone), report: r.as_ref().map_err(Clone::clone) }).collect();
+    let examined: Vec<Examined<'_>> = units.iter().map(|(duties, (p, r, hidden))| Examined { hidden, duties, prepared: p.as_ref().map_err(Clone::clone), report: r.as_ref().map_err(Clone::clone) }).collect();
     let concluded = conclude(id, &examined, &read.manifest);
-    let header = header(&read, RunId::drawn(id))?;
+    let header = header(&read, &texts, RunId::drawn(id))?;
     let (verdict, outcome) = judge(header, &concluded)?;
     keep(&run, &concluded, &outcome)?;
-    print(&concluded, &verdict, &outcome, seconds, started.elapsed().as_secs_f64()).map_err(|e| format!("the output: {e}"))?;
+    compared.sort();
+    compared.dedup();
+    print(&concluded, &verdict, &outcome, &compared, [seconds, started.elapsed().as_secs_f64()]).map_err(|e| format!("the output: {e}"))?;
     Ok(if matches!(verdict, Verdict::Green(_)) { Answer::Accepted } else { Answer::Refused })
 }
 
@@ -75,8 +86,9 @@ fn draw() -> Result<[u8; 16], Why> {
     Ok(id)
 }
 
-/// Of the header the result names the run and the tree: here the facts of every kernel, which hold what the compiler resolved.
-fn header(read: &Read, run: RunId) -> Result<Header, Why> {
+/// Of the header the result names the run and the tree: here the facts of every kernel, which hold what the compiler resolved, and
+/// the text of its sources, which holds the annotations.
+fn header(read: &Read, texts: &[String], run: RunId) -> Result<Header, Why> {
     let mut names = Names::default();
     let version = said_by(Command::new(env::var_os("RUSTC").unwrap_or_else(|| "rustc".into())).arg("-vV").current_dir(&read.root))?;
     let host = version.lines().find_map(|l| l.strip_prefix("host: ")).ok_or("the compiler does not name its host")?;
@@ -91,17 +103,21 @@ fn header(read: &Read, run: RunId) -> Result<Header, Why> {
         profile: names.name("dev"),
         env: vec![],
     };
-    Ok(Header { schema: tauten_records::SCHEMA, tree: hash_of_all(read.facts.iter().map(Vec::as_slice)), build, run })
+    Ok(Header { schema: tauten_records::SCHEMA, tree: hash_of_all(read.facts.iter().map(Vec::as_slice).chain(texts.iter().map(String::as_bytes))), build, run })
 }
 
-/// The input of the verifier, from the files that the compiler says it read.
-fn prepared(read: &Read, from: &From, duties: &Duties) -> Result<Prepared, Why> {
+type Files = BTreeMap<String, String>;
+
+/// The files that the compiler says it read, and what it was asked.
+fn source(read: &Read, from: &From, duties: &Duties) -> Result<(Files, Asked), Why> {
+    if duties.laws.is_empty() {
+        return Err("it has no law".into());
+    }
     if !from.library {
         return Err("its laws are not in a library, and only a library is handed to the verifier".into());
     }
-    let list = fs::read_to_string(&from.files).map_err(failed(&from.files))?;
     let mut files = BTreeMap::new();
-    for file in sources(&list) {
+    for file in sources(&from.files)? {
         let path = Path::new(&file);
         if path.is_absolute() || path.components().any(|c| c.as_os_str() == "..") {
             return Err(format!("{file} lies outside the workspace, and is not handed to the verifier"));
@@ -112,14 +128,71 @@ fn prepared(read: &Read, from: &From, duties: &Duties) -> Result<Prepared, Why> 
     if let Some(name) = from.variables.first() {
         return Err(format!("its source reads the variable {name} while it is compiled, and the verifier might see another value"));
     }
-    prepare(&from.source.to_string_lossy(), &files, duties).map_err(|all| all.iter().map(ToString::to_string).collect::<Vec<_>>().join("; "))
+    if let Some(why) = same::on_the_target(&files) {
+        return Err(why);
+    }
+    Ok((files, asked(&from.asked)?))
 }
 
-/// The files in a list of the compiler: each has a line of its own, `name:`, with a backslash before a space in the name.
-fn sources(list: &str) -> Vec<String> {
-    let names = list.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.strip_suffix(':'));
-    names.map(|n| n.replace("\\ ", " ")).collect()
+/// Asks the compiler of the product what it makes of the source in every way that counts, and of the copies. The second error says
+/// where they are not one program.
+fn one_program(read: &Read, asked: &Asked, files: &Files, p: &Prepared, folder: &Path) -> Result<Result<(), Why>, Why> {
+    let (plain, untested) = match (bare(files, false), bare(files, true)) {
+        (Ok(a), Ok(b)) => (a, b),
+        (Err(o), _) | (_, Err(o)) => return Ok(Err(said(&o))),
+    };
+    let at = |t: Text| folder.join(match t {
+        Text::Source => "source",
+        Text::Bare => "bare",
+        Text::Untested => "untested",
+        Text::Copy => "copy",
+    });
+    for (text, files) in [(Text::Source, files), (Text::Bare, &plain), (Text::Untested, &untested), (Text::Copy, &p.files)] {
+        write(files, &at(text))?;
+    }
+    // The first is compiled where it lies, and the others from what was read there: then nothing has changed between the two.
+    let base = match made(read, &asked.base(), &read.root, &folder.join("built.made"))? {
+        (Some(m), _) => m,
+        (None, why) => return Ok(Err(format!("the source did not compile a second time: {why}"))),
+    };
+    if let Some(why) = unasked(&base) {
+        return Ok(Err(why));
+    }
+    let ways = asked.ways();
+    let one = |n: usize| -> Result<Option<Why>, Why> {
+        let way = &ways[n];
+        let (made, messages) = made(read, way, &at(way.text), &folder.join(format!("{n}.made")))?;
+        let strange = if way.text == Text::Bare { same::reported(&messages).into_iter().next() } else { None };
+        Ok(strange.or_else(|| match made {
+            Some(m) => differs(&base, &m, way),
+            None if way.may_fail() => None,
+            None => Some(format!("{} does not compile: {}", way.name, messages_of(&messages))),
+        }))
+    };
+    let answers = at_once(ways.len(), 4, one)?;
+    Ok(answers.into_iter().flatten().next().map_or(Ok(()), Err))
 }
+
+/// What the compiler makes of a source, or nothing if it does not compile; and what it said.
+fn made(read: &Read, way: &Way, folder: &Path, file: &Path) -> Result<(Option<Made>, String), Why> {
+    let mut reader = Command::new(&read.reader);
+    reader.arg("--made").arg(file).args(&way.arguments).current_dir(folder).env(told::SYSROOT, &read.sysroot);
+    let done = reader.stdin(Stdio::null()).output().map_err(failed(&read.reader))?;
+    let said = String::from_utf8_lossy(&done.stderr).into_owned();
+    if !done.status.success() || !file.exists() {
+        return Ok((None, said));
+    }
+    let bytes = fs::read(file).map_err(failed(file))?;
+    tauten_facts::read_made(&bytes).map(|m| (Some(m), said)).map_err(failed(file))
+}
+
+/// The first error in the messages of the compiler.
+fn messages_of(text: &str) -> String {
+    let wrote = Wrote { ended: Ended::Status(1), out: vec![], err: text.as_bytes().to_vec() };
+    report::messages(&wrote).into_iter().next().unwrap_or_else(|| "it does not say why".into())
+}
+
+fn said(all: &[tauten_engines::source::Obstacle]) -> Why { all.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ") }
 
 fn write(files: &BTreeMap<String, String>, folder: &Path) -> Result<(), Why> {
     for (path, text) in files {
@@ -131,6 +204,45 @@ fn write(files: &BTreeMap<String, String>, folder: &Path) -> Result<(), Why> {
     Ok(())
 }
 
+/// Does this for each number below `count`, in so many threads, and gives the answers in their order.
+fn at_once<T: Send>(count: usize, threads: usize, one: impl Fn(usize) -> Result<T, Why> + Sync) -> Result<Vec<T>, Why> {
+    let next = AtomicUsize::new(0);
+    let some = || {
+        let mut found = vec![];
+        loop {
+            match next.fetch_add(1, Ordering::Relaxed) {
+                n if n < count => found.push((n, one(n)?)),
+                _ => return Ok(found),
+            }
+        }
+    };
+    let all: Vec<Result<Vec<(usize, T)>, Why>> = std::thread::scope(|s| {
+        let all: Vec<_> = (0..threads.min(count)).map(|_| s.spawn(some)).collect();
+        all.into_iter().map(|t| t.join().unwrap_or_else(|_| Err("a part of this program stopped".into()))).collect()
+    });
+    let mut found = vec![];
+    for part in all {
+        found.extend(part?);
+    }
+    found.sort_by_key(|(n, _)| *n);
+    Ok(found.into_iter().map(|(_, t)| t).collect())
+}
+
+type Shown = (Result<Prepared, Why>, Result<Report, Why>, Vec<Result<Report, Why>>);
+
+/// Each of these items is given to the verifier in the next way. No: every one of them has been tried in every way.
+fn less(given: &mut Given, blamed: Given) -> bool {
+    const WAYS: usize = 4;
+    let mut new = false;
+    for (item, (_, why)) in blamed {
+        let (times, said) = given.entry(item).or_default();
+        new |= *times < WAYS;
+        *times += 1;
+        *said = why;
+    }
+    new
+}
+
 struct Verifier {
     program: PathBuf,
     /// For all units together, from `started`.
@@ -139,30 +251,63 @@ struct Verifier {
 }
 
 impl Verifier {
+    /// What the verifier says of a kernel, and of its copies without bodies. What it cannot read, it is given less of, item by item, so
+    /// that one function does not sink the laws of the others.
+    fn shown(&self, files: &Files, asked: &Asked, duties: &Duties, from: &From, folder: &Path) -> Result<Shown, Why> {
+        let root = from.source.to_string_lossy();
+        let prepare = |given: &Given| prepare(&root, files, duties, given).map_err(|o| said(&o));
+        let mut given = Given::new();
+        let (p, report) = loop {
+            let p = match prepare(&given) {
+                Ok(p) => p,
+                Err(why) => return Ok((Err(why.clone()), Err(why), vec![])),
+            };
+            let report = self.report(&p, from, asked, folder)?;
+            match &report {
+                Ok(r) if !r.looked() && less(&mut given, blamed(&p, None, r)) => {}
+                _ => break (p, report),
+            }
+        };
+        if !report.as_ref().is_ok_and(Report::looked) {
+            return Ok((Ok(p), report, vec![]));
+        }
+        let count = p.hidden.len();
+        // Each copy by itself: what one of them cannot say of a function, another one may.
+        let one = |n: usize| -> Result<Result<Report, Why>, Why> {
+            let (mut given, mut again) = (given.clone(), None);
+            loop {
+                let p: &Prepared = again.as_ref().unwrap_or(&p);
+                let folder = folder.join(format!("hidden-{n}"));
+                write(&p.hidden[n].files, &folder)?;
+                let report = self.start(Ask::Proofs, from, asked, &folder)?;
+                let new = match &report {
+                    Ok(r) if !r.looked() && less(&mut given, blamed(p, Some(n), r)) => prepare(&given).ok().filter(|new| new.hidden.len() == count),
+                    _ => None,
+                };
+                match new {
+                    Some(new) => again = Some(new),
+                    None => return Ok(report),
+                }
+            }
+        };
+        let hidden = at_once(count, 3, one)?;
+        Ok((Ok(p), report, hidden))
+    }
+
     /// The first error is one of this program; the second says why there is no report.
-    fn report(&self, p: &Prepared, from: &From, folder: &Path) -> Result<Result<Report, Why>, Why> {
-        write(&p.files, folder)?;
-        let trusted = match self.start(Ask::Trusted, from, folder)? {
+    fn report(&self, p: &Prepared, from: &From, asked: &Asked, folder: &Path) -> Result<Result<Report, Why>, Why> {
+        let folder = folder.join("copy");
+        write(&p.files, &folder)?;
+        let listed = match self.start(Ask::Trusted, from, asked, &folder)? {
             // Nothing is taken on trust: then this run has shown everything as well.
-            Ok(all) if all.trusted.is_empty() => return Ok(Ok(all)),
-            Ok(all) => all.trusted,
+            Ok(all) if all.trusted.is_empty() && all.assumed.is_empty() => return Ok(Ok(all)),
+            Ok(all) => all,
             Err(why) => return Ok(Err(why)),
         };
-        Ok(self.start(Ask::Proofs, from, folder)?.map(|r| Report { trusted, ..r }))
+        Ok(self.start(Ask::Proofs, from, asked, &folder)?.map(|r| Report { trusted: listed.trusted, assumed: listed.assumed, ..r }))
     }
 
-    /// The laws again, over functions without a body.
-    fn hidden(&self, p: &Prepared, from: &From, folder: &Path) -> Result<Vec<Result<Report, Why>>, Why> {
-        let mut all = vec![];
-        for (n, h) in p.hidden.iter().enumerate() {
-            let folder = folder.join(format!("hidden-{n}"));
-            write(&h.files, &folder)?;
-            all.push(self.start(Ask::Proofs, from, &folder)?);
-        }
-        Ok(all)
-    }
-
-    fn start(&self, ask: Ask, from: &From, folder: &Path) -> Result<Result<Report, Why>, Why> {
+    fn start(&self, ask: Ask, from: &From, asked: &Asked, folder: &Path) -> Result<Result<Report, Why>, Why> {
         let left = u64::from(self.seconds).saturating_sub(self.started.elapsed().as_secs());
         if left == 0 {
             return Ok(report::read(&Wrote { ended: Ended::OutOfTime, out: vec![], err: vec![] }));
@@ -172,7 +317,7 @@ impl Verifier {
         let (to, beside) = (File::create(&out).map_err(failed(&out))?, File::create(&err).map_err(failed(&err))?);
         // `timeout` stops the solver too, which is a program of its own.
         let mut command = Command::new("timeout");
-        command.arg("--signal=KILL").arg(left.to_string()).arg(&self.program).args(arguments(ask, &from.source.to_string_lossy(), &from.name, &from.edition));
+        command.arg("--signal=KILL").arg(left.to_string()).arg(&self.program).args(arguments(ask, &from.source.to_string_lossy(), &from.name, &from.edition, &asked.features));
         let status = command.current_dir(folder).stdin(Stdio::null()).stdout(to).stderr(beside).status();
         let ended = match status {
             Err(e) => Ended::NotStarted(format!("timeout: {e}")),
@@ -205,7 +350,7 @@ fn keep(run: &Path, c: &Concluded, outcome: &tauten_records::Outcome) -> Result<
     put(run.join("names.json"), serde_json::to_string_pretty(&names).map_err(|e| e.to_string())?.as_bytes())
 }
 
-fn print(c: &Concluded, v: &Verdict, outcome: &tauten_records::Outcome, verifier: f64, all: f64) -> std::io::Result<()> {
+fn print(c: &Concluded, v: &Verdict, outcome: &tauten_records::Outcome, compared: &[String], [verifier, all]: [f64; 2]) -> std::io::Result<()> {
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     writeln!(out, "\nlaws:")?;
     for s in &c.said {
@@ -223,12 +368,15 @@ fn print(c: &Concluded, v: &Verdict, outcome: &tauten_records::Outcome, verifier
         writeln!(out, "  {}", c.names.text(f))?;
     }
     writeln!(out, "time: {all:.1} s, of these {verifier:.1} s with the verifier")?;
+    for line in compared {
+        writeln!(out, "{line}")?;
+    }
     writeln!(out, "not checked: how much of the answer a law fixes")?;
     match v {
         Verdict::Green(_) => writeln!(out, "verdict: green")?,
         Verdict::Red(reasons) => {
             for r in reasons {
-                writeln!(out, "  {}", said(r, &c.names))?;
+                writeln!(out, "  {}", reason(r, &c.names))?;
             }
             writeln!(out, "verdict: RED")?;
         }
@@ -236,7 +384,7 @@ fn print(c: &Concluded, v: &Verdict, outcome: &tauten_records::Outcome, verifier
     out.flush()
 }
 
-fn said(r: &Reason, names: &Names) -> String {
+fn reason(r: &Reason, names: &Names) -> String {
     let claim = |c: &tauten_verdict::verdict::ClaimId| format!("`{}` by {}", names.text(&c.subject), names.text(&c.statement));
     match r {
         Reason::Error(e) => format!("error: {}", names.text(&e.0)),

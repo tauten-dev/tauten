@@ -7,7 +7,26 @@ use std::fs;
 use tauten_rules::{Judged, Unit};
 
 /// The rows that get another answer, each with the reason.
-const DIFFERENT: &[(&str, &str)] = &[];
+const DIFFERENT: &[(&str, &str)] = &[
+    ("e4-const-fn-table", HOLDS),
+    ("e4-fnptr-subtype", HOLDS),
+    ("e4-code-under-a-clone", HOLDS),
+    ("e4-code-under-a-format", HOLDS),
+    ("e4-one-line-each", HOLDS),
+    ("e4-one-trait-each", HOLDS),
+    ("i-before-main", HOLDS),
+    ("s-static-dyn-cell", HOLDS),
+    ("s-atomic-static", HOLDS),
+    ("s-once-lock", HOLDS),
+    ("s-thread-local", HOLDS),
+    ("s-panicking", HOLDS),
+    ("s-const-cell", HOLDS),
+    ("s-drop-code", HOLDS),
+    ("s-lazy-lock", HOLDS),
+];
+/// The sketch says nothing of what a constant or a static holds. The crates refuse one that holds no data, and name it beside what the
+/// sketch says: a function or a cell in it is a way out of the crate.
+const HOLDS: &str = "a constant or a static of it holds no data";
 
 struct Row {
     id: String,
@@ -100,6 +119,17 @@ fn said(row: &Row, unit: &Unit) -> String {
     }
 }
 
+/// Does each part of the answer begin with the recorded one, or for a list of items hold each of them?
+fn contains(now: &str, recorded: &str) -> bool {
+    let list = |s: &str| s.strip_prefix('{').and_then(|s| s.strip_suffix('}')).map(|s| s.split(',').map(str::to_owned).collect::<BTreeSet<_>>());
+    let (n, mut r) = (now.split(" | ").collect::<Vec<_>>(), recorded.split(" | ").collect::<Vec<_>>());
+    if r.len() == 1 {
+        r = vec![r[0]; n.len()];
+    }
+    let in_list = matches!((list(now), list(recorded)), (Some(n), Some(r)) if r.is_subset(&n));
+    in_list || n.len() == r.len() && n.iter().zip(r).all(|(n, r)| n.starts_with(r))
+}
+
 #[test]
 fn every_program_gets_the_recorded_answer() {
     let (rows, dir, from) = (rows(), directory("corpus"), repository().join("spec/3.0/attacks"));
@@ -123,7 +153,9 @@ fn every_program_gets_the_recorded_answer() {
         // A package has the same name as its units; the library and the program differ in `main`.
         let unit = units.iter().find(|u| u.package == r.id && r.library != u.functions.iter().any(|f| f.definition == "main"));
         let now = said(r, unit.unwrap_or_else(|| panic!("no unit of {}", r.id)));
+        // What is explained is an addition, and nothing of the recorded answer is missing.
         let same = now == r.answer;
+        assert!(same || contains(&now, &r.answer), "{}: {now}", r.id);
         table += &format!("{}\t{}:{}\t{}\t{}\t{}\n", r.id, r.rule, r.subject, r.answer, now, if same { "same" } else { "DIFFERENT" });
         if !same {
             different.push(r.id.as_str());

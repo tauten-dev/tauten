@@ -1,18 +1,18 @@
 //! From the source of a crate and its laws to what the verifier reads.
+//!
+//! The functions of the author stay as they are. What tauten adds stands below the condition of the verifier, so the compiler of the
+//! product does not see it, except that some names are made public; and [`crate::same`] asks that compiler whether the copy is still
+//! the same program.
+//!
+//! **A function whose body is its specification** gets a twin: the same body, read by the verifier as a specification. The function
+//! has to show that it answers as its twin does. So a twin that says something else, for whatever reason, is a proof that fails.
 use crate::names::{hash, hex};
-use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
+use crate::report::{Message, Report};
+use crate::written::{self, Behind, Bytes, Function, Implementation, Place, VERIFIER, Written, as_names};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::ops::{Range, RangeInclusive};
-use syn::spanned::Spanned;
-use syn::visit::Visit;
-use syn::{Attribute, Block, Expr, Field, File, FnArg, ImplItemFn, Item, ItemConst, ItemFn, ItemImpl, ItemMod, ItemStruct, ReceiverKind, Signature, Type, Visibility};
-use tauten_rules::{At, Duties, Law, Need};
-
-/// The condition of compilation under which the verifier compiles, and nobody else. An annotation stands below it.
-const VERIFIER: &str = "verus_keep_ghost";
-/// The same for the reader of tauten.
-const READER: &str = "tauten_reader";
+use std::ops::RangeInclusive;
+use tauten_rules::{About, At, Duties, Law, Need, Spot};
 
 /// Why the verifier is not given the source.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -27,20 +27,32 @@ impl fmt::Display for Obstacle {
 /// One law about one function.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Claim {
-    /// The function of the statement in the input of the verifier; it holds the id.
-    pub statement: String,
-    /// The function that it is about, as the result prints it: package and definition.
+    /// The functions of the two statements in the input of the verifier: of the law, and that the function takes every input. Their
+    /// names hold the id.
+    pub statements: [String; 2],
+    /// The function that it is about, as the result prints it: package and name.
     pub subject: String,
-    /// The law, by its definition and as the compiler prints it.
+    /// The law, by its name and as the compiler prints it.
     pub law: String,
     pub printed: String,
+    pub spot: Option<Spot>,
     /// The copy of the law that has to fail.
     pub opposite: String,
     /// The lines of the law.
     pub file: String,
     pub lines: RangeInclusive<u32>,
     /// What the law leads to, as the compiler prints it, and where it stands.
-    pub needs: Vec<(String, Option<At>)>,
+    pub needs: Vec<(String, Option<Spot>)>,
+}
+
+/// Something that the source tells the verifier not to look into.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Trusted {
+    /// As the compiler prints it, with what it is.
+    pub name: String,
+    pub at: At,
+    /// The verifier lists functions, and no types.
+    pub listed: bool,
 }
 
 /// What the verifier reads.
@@ -48,48 +60,137 @@ pub struct Claim {
 pub struct Prepared {
     pub files: BTreeMap<String, String>,
     pub claims: Vec<Claim>,
-    /// The functions whose body the source tells the verifier not to look at.
-    pub trusted: BTreeSet<At>,
-    /// What a law leads to and nothing is said of: it has a loop, an early return or a `&mut` parameter, and no `verus_spec`.
-    pub silent: BTreeSet<String>,
+    /// This one and the next ones by where the name of each is written: two functions can have one name, or one line.
+    pub trusted: BTreeMap<Spot, Trusted>,
+    /// What a law leads to and nothing is said of the answer of, and why.
+    pub silent: BTreeMap<Spot, String>,
+    /// What the verifier is not shown the body of, since it cannot read it, and why: what a law leads to, or a law.
+    pub unread: BTreeMap<Spot, String>,
+    /// Those of them that the manifest waives: nothing is known of them, and nobody has to show anything.
+    pub waived: BTreeSet<Spot>,
     /// More copies, in which functions have no body. Each function that a law is about is hidden in one of them.
     pub hidden: Vec<Hidden>,
+    /// The items of `unread`.
+    untold: BTreeSet<Spot>,
+    areas: Vec<Area>,
 }
 
-/// A copy in which nothing is known of these functions, only that each gives one answer, of its type, for one input. A law that
-/// holds here holds of every function in their place, so it says nothing about them.
+/// A copy in which nothing is known of these functions, only that each gives one answer of its type, and leaves one thing behind each
+/// `&mut` parameter, for one input. A law that holds here holds of every function in their place, so it says nothing about them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hidden {
-    /// As [`Claim::subject`].
-    pub subjects: BTreeSet<String>,
+    /// As [`Claim::subject`]. With a reason if it could not be written down that one input gives one answer: then a law that fails
+    /// here may fail for that.
+    pub subjects: BTreeMap<String, Option<String>>,
     pub files: BTreeMap<String, String>,
+    areas: Vec<Area>,
 }
 
+/// Which item a part of the copy belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Area {
+    file: String,
+    bytes: Bytes,
+    item: Spot,
+}
+
+/// How often the verifier could not read an item, and what it said at last. Each time it is given less of it.
+pub type Given = BTreeMap<Spot, (usize, String)>;
+
 /// `root`: which of the files the compiler is given. `files`: every file that it read, by the path in the facts.
-pub fn prepare(root: &str, files: &BTreeMap<String, String>, duties: &Duties) -> Result<Prepared, Vec<Obstacle>> {
-    let (mut p, annotated) = copy(root, files, duties, &BTreeSet::new())?;
+pub fn prepare(root: &str, files: &BTreeMap<String, String>, duties: &Duties, given: &Given) -> Result<Prepared, Vec<Obstacle>> {
+    let (mut p, annotated) = copy(root, files, duties, given, &BTreeSet::new())?;
     for group in together(duties, &annotated) {
-        let (c, _) = copy(root, files, duties, &group)?;
-        let named = duties.laws.iter().flat_map(|l| &l.about).filter(|a| group.contains(a.printed.as_str()));
-        p.hidden.push(Hidden { subjects: named.map(|a| format!("{}::{}", duties.package, a.name)).collect(), files: c.files });
+        let (c, _) = copy(root, files, duties, given, &group)?;
+        let named = duties.laws.iter().flat_map(|l| &l.about).filter(|a| a.spot.as_ref().is_some_and(|s| group.contains(s)));
+        let unknown = |a: &About| a.spot.as_ref().and_then(|s| c.silent.get(s)).cloned();
+        p.hidden.push(Hidden { subjects: named.map(|a| (format!("{}::{}", duties.package, a.name), unknown(a))).collect(), files: c.files, areas: c.areas });
     }
     Ok(p)
+}
+
+impl Prepared {
+    /// The item that the verifier speaks of when it names this place in the copy.
+    fn item_at(&self, s: &Spot) -> Option<&Spot> { innermost(&self.areas, s) }
+
+    /// Holds what the source tells the verifier to trust against what the verifier says that it trusts, one by one. Gives what does not
+    /// fit together. A type it does not list, so a type counts as soon as the source has it.
+    pub fn disagree(&self, listed: &[Message]) -> Vec<String> {
+        let mut found = vec![];
+        let mut times: BTreeMap<&Spot, usize> = BTreeMap::new();
+        for m in listed {
+            let item = m.spots.first().and_then(|s| self.item_at(s));
+            match item {
+                Some(i) if self.trusted.get(i).is_some_and(|t| t.listed) => *times.entry(i).or_default() += 1,
+                // A function of which it was told nothing, because it cannot read it. No law that leads there counts.
+                Some(i) if self.untold.contains(i) => {}
+                _ => found.push(format!("the verifier takes something on trust that the source does not declare: {}", m.text)),
+            }
+        }
+        for (spot, t) in self.trusted.iter().filter(|(_, t)| t.listed) {
+            match times.get(spot) {
+                Some(1) => {}
+                n => found.push(format!("{}: {} is declared as trusted once, and the verifier names it {} times", t.at, t.name, n.copied().unwrap_or(0))),
+            }
+        }
+        found
+    }
+}
+
+fn innermost<'a>(areas: &'a [Area], s: &Spot) -> Option<&'a Spot> {
+    areas.iter().filter(|a| a.file == s.file && a.bytes.contains(&(s.byte as usize))).min_by_key(|a| a.bytes.len()).map(|a| &a.item)
+}
+
+/// The source with a blank for each character of an annotation, and with one for each character of a module for tests too.
+pub fn bare(files: &BTreeMap<String, String>, tests: bool) -> Result<BTreeMap<String, String>, Vec<Obstacle>> {
+    files.iter().map(|(path, text)| {
+        let w = read(path, text).map_err(|o| vec![o])?;
+        let mut text = text.clone();
+        for r in w.annotations.iter().chain(w.tests.iter().filter(|_| tests)) {
+            // As many bytes, and the same lines: then every place below it is where it was.
+            let new: String = text[r.clone()].chars().map(|c| if matches!(c, '\n' | '\r') { c } else { ' ' }).collect();
+            let wide = r.len() - new.len();
+            text.replace_range(r.clone(), &(new + &" ".repeat(wide)));
+        }
+        Ok((path.clone(), text))
+    }).collect()
+}
+
+fn read(path: &str, text: &str) -> Result<Written, Obstacle> {
+    let at = |line| At { file: path.to_owned(), line };
+    if !path.ends_with(".rs") || text.starts_with('\u{feff}') {
+        return Err(Obstacle { at: at(1), why: "only files of Rust without a mark of the byte order are handed to the verifier".into() });
+    }
+    written::read(text).map_err(|(line, why)| Obstacle { at: at(line), why })
+}
+
+/// What the verifier could not read, of an item that can be given to it in another way. Empty: nothing more can be done.
+pub fn blamed(p: &Prepared, hidden: Option<usize>, r: &Report) -> Given {
+    let areas = hidden.map_or(&p.areas, |n| &p.hidden[n].areas);
+    let mut found = Given::new();
+    // It may have tried some proofs before it stopped, and one that fails is no reason to give it less.
+    for m in r.messages.iter().filter(|m| !m.proof) {
+        if let Some(item) = m.spots.iter().find_map(|s| innermost(areas, s)) {
+            found.entry(item.clone()).or_insert((1, m.text.clone()));
+        }
+    }
+    found
 }
 
 /// The functions that laws are about, in groups that are hidden in one copy. Two are together only if no law about one leads to
 /// the other: else the law could fail for the wrong one. What an annotation names is in no fact, so a law that leads to another
 /// annotated function has its function hidden alone.
-fn together<'a>(duties: &'a Duties, annotated: &BTreeSet<String>) -> Vec<BTreeSet<&'a str>> {
-    let mut groups: Vec<(bool, BTreeSet<&str>)> = vec![];
-    let all: BTreeSet<&str> = duties.laws.iter().flat_map(|l| &l.about).map(|a| a.printed.as_str()).collect();
-    let needs = |f: &str| -> BTreeSet<&str> {
-        let laws = duties.laws.iter().filter(|l| l.about.iter().any(|a| a.printed == f));
-        laws.flat_map(|l| &l.needs).map(|n| n.printed.as_str()).filter(|n| *n != f).collect()
+fn together<'a>(duties: &'a Duties, annotated: &BTreeSet<Spot>) -> Vec<BTreeSet<&'a Spot>> {
+    let mut groups: Vec<(bool, BTreeSet<&Spot>)> = vec![];
+    let all: BTreeSet<&Spot> = duties.laws.iter().flat_map(|l| &l.about).filter_map(|a| a.spot.as_ref()).collect();
+    let needs = |f: &Spot| -> BTreeSet<&Spot> {
+        let laws = duties.laws.iter().filter(|l| l.about.iter().any(|a| a.spot.as_ref() == Some(f)));
+        laws.flat_map(|l| &l.needs).filter_map(|n| n.spot.as_ref()).filter(|n| *n != f).collect()
     };
     for f in all {
         let own = needs(f);
         let alone = own.iter().any(|n| annotated.contains(*n));
-        let apart = |g: &BTreeSet<&str>| g.iter().all(|o| !own.contains(o) && !needs(o).contains(f));
+        let apart = |g: &BTreeSet<&Spot>| g.iter().all(|o| !own.contains(*o) && !needs(o).contains(f));
         match groups.iter_mut().find(|(closed, g)| !alone && !closed && apart(g)) {
             Some((_, g)) => drop(g.insert(f)),
             None => groups.push((alone, BTreeSet::from([f]))),
@@ -99,543 +200,498 @@ fn together<'a>(duties: &'a Duties, annotated: &BTreeSet<String>) -> Vec<BTreeSe
 }
 
 /// One copy, and which of the functions that the laws lead to have an annotation of their own.
-fn copy(root: &str, files: &BTreeMap<String, String>, duties: &Duties, hidden: &BTreeSet<&str>) -> Result<(Prepared, BTreeSet<String>), Vec<Obstacle>> {
+fn copy(root: &str, files: &BTreeMap<String, String>, duties: &Duties, given: &Given, hidden: &BTreeSet<&Spot>) -> Result<(Prepared, BTreeSet<Spot>), Vec<Obstacle>> {
     let mut obstacles = vec![];
-    let mut read: BTreeMap<&str, Source<'_>> = BTreeMap::new();
-    for (path, text) in files {
-        match Source::read(path, text) {
-            Ok(s) => {
-                obstacles.extend(s.obstacles.iter().cloned());
-                read.insert(path, s);
-            }
-            Err(o) => obstacles.push(o),
-        }
-    }
-    let mut p = Prepared { files: BTreeMap::new(), claims: vec![], trusted: BTreeSet::new(), silent: BTreeSet::new(), hidden: vec![] };
-    let mut annotated = BTreeSet::new();
-    let renamed: BTreeSet<String> = read.values().flat_map(|s| s.renamed.iter().cloned()).collect();
-    let behind = read.values().any(|s| s.behind);
-    if !behind {
-        read.values_mut().for_each(Source::open_fields);
-    }
-    let mut specified: BTreeSet<&str> = BTreeSet::new();
-    for law in &duties.laws {
-        match read.get_mut(law.at.file.as_str()).ok_or_else(|| "the compiler did not name its file".to_owned()).and_then(|s| s.law(law)) {
-            Ok((lines, opposite)) => p.claims.extend(law.about.iter().map(|about| claim(duties, law, &about.name, &lines, &opposite))),
-            Err(why) => obstacles.push(Obstacle { at: law.at.clone(), why }),
-        }
-        for need in &law.needs {
-            if !specified.insert(&need.printed) {
-                continue;
-            }
-            let name = need.printed.rsplit("::").next().unwrap_or_default();
-            let open = need.alone && !renamed.contains(name);
-            if need.constant {
-                constant(&mut read, name, open);
-            }
-            // What is none of this crate the report does not name, and then the claim is not concluded.
-            let Need { at: Some(at), .. } = need else { continue };
-            match read.get_mut(at.file.as_str()).ok_or_else(|| "the compiler did not name its file".to_owned()).and_then(|s| if hidden.contains(need.printed.as_str()) { s.hide(at.line, open) } else { s.specify(at.line, open) }) {
-                Ok(Said::ByItsBody) => {}
-                Ok(Said::ByAnnotation) => drop(annotated.insert(need.printed.clone())),
-                Ok(Said::Nothing) => drop(p.silent.insert(need.printed.clone())),
-                Err(why) => obstacles.push(Obstacle { at: at.clone(), why }),
-            }
-        }
-    }
     if !files.contains_key(root) {
         obstacles.push(Obstacle { at: At { file: root.to_owned(), line: 1 }, why: "the compiler did not read the root of the crate".into() });
     }
-    if !obstacles.is_empty() {
-        obstacles.sort();
-        obstacles.dedup();
-        return Err(obstacles);
-    }
-    for (path, s) in read {
-        p.trusted.extend(s.functions.iter().filter(|f| f.trusted).map(|f| At { file: path.to_owned(), line: f.lines.0 }));
-        let mut text = s.edited();
-        if path == root {
-            text += &statements(duties);
-        }
-        p.files.insert(path.to_owned(), text);
-    }
-    Ok((p, annotated))
-}
-
-/// Shows the value of a constant in every module. Of two with one name, neither: then the verifier does not know the value.
-fn constant(read: &mut BTreeMap<&str, Source<'_>>, name: &str, open: bool) {
-    let all: Vec<(&str, Constant)> = read.iter().flat_map(|(path, s)| s.constants.iter().filter(|c| c.name == name).map(|c| (*path, c.clone()))).collect();
-    if let [(path, c)] = all.as_slice()
-        && let Some(Source { edits, .. }) = read.get_mut(path)
-    {
-        edits.push((c.whole.start..c.whole.start, "verus! { ".into()));
-        if open {
-            edits.extend(c.opened.clone());
-        }
-        edits.push((c.whole.end..c.whole.end, " }".into()));
-    }
-}
-
-fn id(duties: &Duties, subject: &str, law: &str) -> String {
-    format!("claim_{}", &hex(&hash(format!("{}\n{subject}\n{law}", duties.package).as_bytes()))[..32])
-}
-
-fn claim(duties: &Duties, law: &Law, subject: &str, lines: &RangeInclusive<u32>, opposite: &str) -> Claim {
-    Claim {
-        statement: format!("{STATEMENTS}::{}", id(duties, subject, &law.name)),
-        subject: format!("{}::{subject}", duties.package),
-        law: format!("{}::{}", duties.package, law.name),
-        printed: law.printed.clone(),
-        opposite: opposite.to_owned(),
-        file: law.at.file.clone(),
-        lines: lines.clone(),
-        needs: law.needs.iter().map(|n| (n.printed.clone(), n.at.clone())).collect(),
-    }
-}
-
-const STATEMENTS: &str = "tauten_claims";
-
-/// The claims, in the words of the verifier. They follow the source, so no line of it moves.
-fn statements(duties: &Duties) -> String {
-    let mut text = format!("\nmod {STATEMENTS} {{ use vstd::prelude::*; verus! {{\n");
-    for law in &duties.laws {
-        for about in &law.about {
-            let (l, f) = (&law.printed, &about.printed);
-            text += &format!(
-                "proof fn {}() ensures forall|a| call_requires(crate::{l}, a), forall|a, held: bool| call_ensures(crate::{l}, a, held) ==> held, forall|a| call_requires(crate::{f}, a) {{}}\n",
-                id(duties, &about.name, &law.name)
-            );
+    let mut p = Prepared {
+        files: BTreeMap::new(), claims: vec![], trusted: BTreeMap::new(), silent: BTreeMap::new(), unread: BTreeMap::new(), waived: BTreeSet::new(), hidden: vec![], untold: BTreeSet::new(), areas: vec![],
+    };
+    let needs: BTreeMap<&Spot, &Need> = duties.laws.iter().flat_map(|l| &l.needs).filter_map(|n| Some((n.spot.as_ref()?, n))).collect();
+    let laws: BTreeMap<&Spot, &Law> = duties.laws.iter().filter_map(|l| Some((l.spot.as_ref()?, l))).collect();
+    let mut totals = BTreeMap::new();
+    for a in duties.laws.iter().flat_map(|l| &l.about) {
+        if let Some(s) = &a.spot {
+            totals.entry(s).or_insert_with(|| format!("tauten_total_{}", id(duties, &a.name, "")));
         }
     }
-    text + "} }\n"
-}
-
-struct Source<'a> {
-    text: &'a str,
-    functions: Vec<Written>,
-    obstacles: Vec<Obstacle>,
-    edits: Vec<Edit>,
-    /// What already stands in the macro of the verifier, by its first byte.
-    wrapped: BTreeSet<usize>,
-    constants: Vec<Constant>,
-    /// What makes each field public that is not.
-    fields: Vec<Edit>,
-    /// The names that an `as` gives.
-    renamed: BTreeSet<String>,
-    /// Does a type here stand for another one, by `Deref`? Then whether a field can be seen decides which field is meant.
-    behind: bool,
-}
-
-type Edit = (Range<usize>, String);
-
-#[derive(Clone)]
-struct Constant {
-    name: String,
-    whole: Range<usize>,
-    /// What makes it public, if it is not.
-    opened: Option<Edit>,
-}
-
-/// What makes something public whose visibility is this one, and that begins here without it.
-fn opened(vis: &Visibility, start: usize) -> Option<Edit> {
-    match vis {
-        Visibility::Public(_) => None,
-        Visibility::Inherited => Some((start..start, "pub ".into())),
-        Visibility::Restricted(r) => Some((r.span().byte_range(), "pub".into())),
-    }
-}
-
-/// One function as it is written.
-#[derive(Clone)]
-struct Written {
-    name: String,
-    /// The first line of its signature, the line of its name, and its last line.
-    lines: (u32, u32, u32),
-    whole: Range<usize>,
-    /// From the parameters to the end of the body.
-    rest: Range<usize>,
-    /// The item that goes into the macro of the verifier with it: itself, or the implementation that it stands in.
-    item: Range<usize>,
-    place: Stands,
-    /// What makes it public, if it is not.
-    opened: Option<Edit>,
-    mark: Option<Range<usize>>,
-    /// Has it a specification of its own?
-    specified: bool,
-    trusted: bool,
-    /// The type that it is written to return.
-    answers: Option<Range<usize>>,
-    /// The block, with its braces.
-    body: Range<usize>,
-    /// The same function without its body: see [`Source::hide`].
-    blank: Blank,
-    /// A loop, an end before its end, or a parameter that it changes: then its body is no specification.
-    winding: bool,
-}
-#[derive(Clone)]
-struct Blank {
-    /// Its visibility and `const`.
-    vis: String,
-    constant: &'static str,
-    generics: String,
-    bounds: String,
-    /// The parameters, each with a name of ours, and how the specification is called with them.
-    takes: String,
-    call: String,
-    /// Changes it a parameter? Then no specification can stand for it.
-    changes: bool,
-}
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Stands {
-    InAModule,
-    InItsImplementation,
-    /// As the implementation of a trait.
-    ForATrait,
-}
-
-/// What the verifier knows of the answer of a function.
-enum Said {
-    ByItsBody,
-    ByAnnotation,
-    Nothing,
-}
-
-fn line(n: usize) -> u32 { u32::try_from(n).unwrap_or(u32::MAX) }
-
-impl<'a> Source<'a> {
-    fn read(path: &str, text: &'a str) -> Result<Self, Obstacle> {
-        let at = |line| At { file: path.to_owned(), line };
-        if !path.ends_with(".rs") || text.starts_with('\u{feff}') {
-            return Err(Obstacle { at: at(1), why: "only files of Rust without a mark of the byte order are handed to the verifier".into() });
-        }
-        let refused = |span: Span, why: String| Obstacle { at: at(line(span.start().line)), why };
-        let tokens: TokenStream = text.parse().map_err(|e: proc_macro2::LexError| refused(e.span(), e.to_string()))?;
-        let file: File = syn::parse2(tokens.clone()).map_err(|e| refused(e.span(), e.to_string()))?;
-        let mut s = Source { text, functions: vec![], obstacles: vec![], edits: vec![], wrapped: BTreeSet::new(), constants: vec![], fields: vec![], renamed: BTreeSet::new(), behind: false };
-        let mut seen = Seen { text, functions: vec![], allowed: vec![], starts: vec![], around: None, constants: vec![], fields: vec![], behind: false };
-        seen.starts.extend(file.items.first().map(|i| i.span().byte_range().start));
-        seen.visit_file(&file);
-        // The names of the verifier, in each module; on a line that is there.
-        s.edits.extend(seen.starts.iter().map(|n| (*n..*n, "use vstd::prelude::*; ".to_owned())));
-        (s.functions, s.constants, s.fields, s.behind) = (seen.functions, seen.constants, seen.fields, seen.behind);
-        renamed(tokens.clone(), &mut s.renamed);
-        let mut found = vec![];
-        conditions(tokens, &seen.allowed, &mut found);
-        s.obstacles = found.into_iter().map(|(span, why)| refused(span, why)).collect();
-        Ok(s)
-    }
-
-    /// The one function whose signature begins on this line.
-    fn on(&self, line: u32) -> Result<Written, String> {
-        let mut all = self.functions.iter().filter(|f| (f.lines.0..=f.lines.1).contains(&line));
-        match (all.next(), all.next()) {
-            (Some(f), None) => Ok(f.clone()),
-            (None, _) => Err("no function is written here; one that a macro writes is not handed to the verifier".into()),
-            _ => Err("two functions begin on this line".into()),
-        }
-    }
-
-    /// Claims the law and its opposite. Gives its lines, and the opposite as the compiler prints it.
-    fn law(&mut self, law: &Law) -> Result<(RangeInclusive<u32>, String), String> {
-        let f = self.on(law.at.line)?;
-        let Some(mark) = f.mark.clone() else { return Err(format!("the mark of a law is written `#[cfg_attr({READER}, tauten::law)]`")) };
-        if f.place != Stands::InAModule {
-            return Err("a law is a function of a module, and no method".into());
-        }
-        if f.specified || f.trusted {
-            return Err("a law has no annotation: what is claimed of it, tauten writes".into());
-        }
-        self.edits.push((mark, "#[verus_spec(tauten_held => ensures tauten_held)]".into()));
-        let name = format!("tauten_not_{}", f.name);
-        // Without the comments and the ends of lines.
-        let rest: TokenStream = self.text[f.rest].parse().map_err(|e: proc_macro2::LexError| e.to_string())?;
-        let opposite = format!(" #[verus_spec(tauten_held => ensures !tauten_held)] fn {name}{rest}");
-        self.edits.push((f.whole.end..f.whole.end, opposite));
-        let printed = match law.printed.rsplit_once("::") {
-            Some((module, _)) => format!("{module}::{name}"),
-            None => name,
-        };
-        Ok((f.lines.0..=f.lines.2, printed))
-    }
-
-    /// A specification of the verifier is read in every module, and so is what it names. In the program nothing changes by it.
-    fn open_fields(&mut self) { self.edits.append(&mut self.fields); }
-
-    /// Makes the body of the function its specification, if it has no other and can be one. Else nothing is said of its answer.
-    fn specify(&mut self, line: u32, open: bool) -> Result<Said, String> {
-        let f = self.on(line)?;
-        // After what goes before it at the same place.
-        let opened = f.opened.clone().filter(|_| open && f.place != Stands::ForATrait);
-        if f.specified || f.trusted || f.mark.is_some() {
-            self.edits.extend(opened);
-            return Ok(Said::ByAnnotation);
-        }
-        let Some(answers) = f.answers.map(|t| &self.text[t]) else { return Ok(Said::ByItsBody) };
-        if f.winding || f.place == Stands::ForATrait {
-            self.edits.extend(opened);
-            return Ok(Said::Nothing);
-        }
-        if self.wrapped.insert(f.item.start) {
-            self.edits.push((f.item.start..f.item.start, "verus! { ".into()));
-            self.edits.push((f.item.end..f.item.end, " }".into()));
-        }
-        self.edits.push((f.whole.start..f.whole.start, "#[vstd::contrib::auto_spec] ".into()));
-        self.edits.extend(opened);
-        // In a specification a number that is written without a type has none, and the type of the answer does not reach it.
-        self.edits.push((f.body.start + 1..f.body.start + 1, format!(" let tauten_answer: {answers} = {{")));
-        self.edits.push((f.body.end - 1..f.body.end - 1, "}; tauten_answer ".into()));
-        Ok(Said::ByItsBody)
-    }
-
-    /// Puts a function without a body in its place, of which the verifier knows one thing: for the same input it gives the same
-    /// answer. Without that, `f(x) == f(x)` would seem to say something about `f`. Its annotations go.
-    fn hide(&mut self, line: u32, open: bool) -> Result<Said, String> {
-        let f = self.on(line)?;
-        let (b, name) = (&f.blank, &f.name);
-        let vis = if open && f.place != Stands::ForATrait { "pub " } else { b.vis.as_str() };
-        let (generics, bounds, takes) = (&b.generics, &b.bounds, &b.takes);
-        let head = format!("{vis}{}fn {name}{generics}({takes})", b.constant);
-        let new = match f.answers.map(|t| &self.text[t]) {
-            Some(answers) if !b.changes && f.place != Stands::ForATrait => {
-                let own = if f.place == Stands::InItsImplementation { "Self::" } else { "" };
-                let any = format!("tauten_any_{}", plain(name));
-                let spec = format!("{vis}uninterp spec fn {any}{generics}({takes}) -> {answers} {bounds};");
-                let fact = format!("ensures tauten_answer == {own}{any}({})", b.call);
-                format!("{spec} #[verifier::external_body] #[verifier::when_used_as_spec({any})] {head} -> (tauten_answer: {answers}) {bounds} {fact} {{ unimplemented!() }}")
-            }
-            answers => {
-                let answers = answers.map_or_else(String::new, |a| format!(" -> {a}"));
-                format!("#[verifier::external_body] {head}{answers} {bounds} {{ unimplemented!() }}")
-            }
-        };
-        if f.place != Stands::ForATrait && self.wrapped.insert(f.item.start) {
-            self.edits.push((f.item.start..f.item.start, "verus! { ".into()));
-            self.edits.push((f.item.end..f.item.end, " }".into()));
-        }
-        // The lines below it stay where they are.
-        let ends = |text: &str| text.matches('\n').count();
-        let lines = ends(&self.text[f.whole.clone()]).saturating_sub(ends(&new));
-        self.edits.push((f.whole, new + &"\n".repeat(lines)));
-        Ok(Said::Nothing)
-    }
-
-    fn edited(&self) -> String {
-        let mut edits: Vec<_> = self.edits.iter().collect();
-        // Of two at one place, the one that was asked for first stands first.
-        edits.sort_by_key(|(r, _)| (r.start, r.end));
-        let (mut out, mut from) = (String::new(), 0);
-        for (r, new) in edits {
-            // Inside a function that is hidden.
-            if r.start < from {
+    let mut annotated = BTreeSet::new();
+    for (path, text) in files {
+        let w = match read(path, text) {
+            Ok(w) => w,
+            Err(o) => {
+                obstacles.push(o);
                 continue;
             }
-            out += &self.text[from..r.start];
-            out += new;
-            from = r.end;
+        };
+        let mut f = Copying { path, text, w: &w, duties, given, needs: &needs, laws: &laws, totals: &totals, hidden, edits: vec![], out: &mut p, annotated: &mut annotated };
+        f.all();
+        let edits = std::mem::take(&mut f.edits);
+        let (new, areas) = edited(path, text, &w, edits);
+        p.files.insert(path.clone(), new);
+        p.areas.extend(areas);
+    }
+    for law in &duties.laws {
+        if law.spot.is_none() {
+            let why = "a macro writes it, and the verifier is given only what the author wrote";
+            obstacles.push(Obstacle { at: law.at.clone(), why: format!("the law `{}`: {why}", law.printed) });
         }
-        out + &self.text[from..]
     }
+    if obstacles.is_empty() { Ok((p, annotated)) } else { Err(obstacles) }
 }
 
-/// What the walk over a file finds.
-struct Seen<'a> {
+fn id(duties: &Duties, subject: &str, law: &str) -> String { hex(&hash(format!("{}\n{subject}\n{law}", duties.package).as_bytes()))[..32].to_owned() }
+
+/// What is added at a place, or put there, and for which item.
+struct Edit {
+    bytes: Bytes,
+    text: String,
+    item: Option<Spot>,
+    /// Does it go behind what else goes there? A `pub` stands below the attributes.
+    last: bool,
+}
+
+struct Copying<'a> {
+    path: &'a str,
     text: &'a str,
-    functions: Vec<Written>,
-    /// The annotations, which are the only conditions of compilation that there may be.
-    allowed: Vec<Range<usize>>,
-    /// The first item of each module.
-    starts: Vec<usize>,
-    around: Option<(Range<usize>, Stands)>,
-    constants: Vec<Constant>,
-    fields: Vec<Edit>,
-    behind: bool,
+    w: &'a Written,
+    duties: &'a Duties,
+    given: &'a Given,
+    needs: &'a BTreeMap<&'a Spot, &'a Need>,
+    laws: &'a BTreeMap<&'a Spot, &'a Law>,
+    /// The name of the statement that a function takes every input.
+    totals: &'a BTreeMap<&'a Spot, String>,
+    hidden: &'a BTreeSet<&'a Spot>,
+    edits: Vec<Edit>,
+    out: &'a mut Prepared,
+    annotated: &'a mut BTreeSet<Spot>,
 }
 
+fn attribute(what: &str) -> String { format!("#[cfg_attr({VERIFIER}, {what})] ") }
+/// An item for the verifier, in its own language.
+fn item(what: &str) -> String { format!(" #[cfg({VERIFIER})] ::vstd::prelude::verus! {{ {what} }} ") }
+fn specification(what: &str) -> String { attribute(&format!("::vstd::prelude::verus_spec({what})")) }
+
+/// What the verifier is given of a function that a law leads to. With each refusal the next one.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Annotation {
-    Mark,
-    Specification,
-    Trust,
-    Test,
+enum How {
+    /// A twin in the same place, or outside of the implementation: a type of another crate takes no function of ours.
+    Twin { outside: bool },
+    /// Its own `verus_spec`.
+    AsItIs,
+    /// Its body is shown to end and not to fail, and nothing is said of its answer.
+    Silent,
+    /// Nothing is known of it.
+    Unread,
 }
 
-/// What the attribute is, if it is one of the four that may stand here.
-fn annotation(a: &Attribute) -> Option<Annotation> {
-    let syn::Meta::List(list) = &a.meta else { return None };
-    let words: Vec<String> = list.tokens.clone().into_iter().take(6).map(|t| match t {
-        TokenTree::Group(_) => "(..)".to_owned(),
-        t => t.to_string(),
-    }).collect();
-    let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    let length = list.tokens.clone().into_iter().count();
-    if list.path.is_ident("cfg") {
-        return (words == ["test"]).then_some(Annotation::Test);
+impl Copying<'_> {
+    fn spot(&self, name: &Bytes) -> Spot { Spot { file: self.path.to_owned(), byte: u32::try_from(name.start).unwrap_or(u32::MAX) } }
+    fn refused(&self, s: &Spot) -> (usize, String) { self.given.get(s).cloned().unwrap_or_default() }
+    fn add(&mut self, at: usize, text: String, item: &Spot) { self.edits.push(Edit { bytes: at..at, text, item: Some(item.clone()), last: false }) }
+    fn open(&mut self, opened: &written::Opened, item: &Spot) {
+        if let Some((bytes, text)) = opened {
+            self.edits.push(Edit { bytes: bytes.clone(), text: text.clone(), item: Some(item.clone()), last: true });
+        }
     }
-    if !list.path.is_ident("cfg_attr") || length != words.len() {
-        return None;
+    /// Takes the annotations in these bytes away. The lines stay.
+    fn bare(&mut self, within: &Bytes, item: &Spot) {
+        for r in self.w.annotations.iter().filter(|r| within.start <= r.start && r.end <= within.end) {
+            let lines = "\n".repeat(self.text[r.clone()].matches('\n').count());
+            self.edits.push(Edit { bytes: r.clone(), text: lines, item: Some(item.clone()), last: false });
+        }
     }
-    match words.as_slice() {
-        [READER, ",", "tauten", ":", ":", "law"] => Some(Annotation::Mark),
-        [VERIFIER, ",", "verus_spec", "(..)"] => Some(Annotation::Specification),
-        [VERIFIER, ",", "verifier", ":", ":", "external_body"] => Some(Annotation::Trust),
-        _ => None,
-    }
-}
 
-impl Seen<'_> {
-    fn blank(&self, vis: &Visibility, sig: &Signature) -> Blank {
-        let unique = |t: &Type| matches!(t, Type::Reference(r) if r.mutability.is_some());
-        let (mut takes, mut call, mut changes) = (vec![], vec![], false);
-        for (n, i) in sig.inputs.iter().enumerate() {
-            match i {
-                FnArg::Receiver(r) => {
-                    changes |= match &r.kind {
-                        ReceiverKind::Reference(_, _, m) => m.is_some(),
-                        ReceiverKind::Typed(_, t) => unique(t),
-                        _ => false,
-                    };
-                    // `mut self` is nothing that a caller sees.
-                    takes.push(if matches!(r.kind, ReceiverKind::Value) { "self" } else { self.text(r) }.to_owned());
-                    call.push("self".to_owned());
-                }
-                FnArg::Typed(t) => {
-                    changes |= unique(&t.ty);
-                    takes.push(format!("tauten_{n}: {}", self.text(&*t.ty)));
-                    call.push(format!("tauten_{n}"));
+    fn all(&mut self) {
+        let w = self.w;
+        // The names of the verifier, in each module; on a line that is there.
+        for n in &w.starts {
+            self.edits.push(Edit { bytes: *n..*n, text: format!("#[cfg({VERIFIER})] use ::vstd::prelude::*; "), item: None, last: false });
+        }
+        // A specification is read in every module, and so is what it names.
+        for (bytes, text) in &w.fields {
+            self.edits.push(Edit { bytes: bytes.clone(), text: text.clone(), item: None, last: true });
+        }
+        let mut needed = BTreeSet::new();
+        for f in &w.functions {
+            let spot = self.spot(&f.name);
+            if let (Place::Implementation(n), true) = (f.place, self.needs.contains_key(&spot) || f.trusted) {
+                needed.insert(n);
+            }
+        }
+        needed.extend(w.constants.iter().filter(|c| self.needs.contains_key(&self.spot(&c.name))).filter_map(|c| c.within));
+        for (n, i) in w.implementations.iter().enumerate() {
+            self.implementation(i, needed.contains(&n));
+        }
+        for c in &w.constants {
+            self.constant(c);
+        }
+        for t in &w.types {
+            let spot = self.spot(&t.name);
+            if t.trusted {
+                let at = At { file: self.path.to_owned(), line: line(self.text, t.head) };
+                self.out.trusted.insert(spot, Trusted { name: format!("the type `{}`", self.printed(&t.name)), at, listed: false });
+            } else if self.refused(&spot).0 > 0 {
+                self.add(t.head, attribute("verifier::external"), &spot);
+            }
+        }
+        for f in &w.functions {
+            self.function(f, &needed);
+        }
+    }
+
+    /// As the compiler prints it; or by its place, for what it does not name there.
+    fn printed(&self, name: &Bytes) -> String {
+        let spot = self.spot(name);
+        let known = self.duties.names.iter().find(|(s, _)| *s == spot).map(|(_, n)| n.clone());
+        known.unwrap_or_else(|| self.text[name.clone()].to_owned())
+    }
+
+    /// One that stands in a pattern is in no fact, so each is handed over until the verifier cannot read it.
+    fn constant(&mut self, c: &written::Constant) {
+        let spot = self.spot(&c.name);
+        let read = self.refused(&spot).0 == 0;
+        if read || self.needs.contains_key(&spot) {
+            self.open(&c.opened, &spot);
+        }
+        // One of an implementation goes the way of the implementation.
+        if c.within.is_none() {
+            self.add(c.head, attribute(if read { "::vstd::prelude::verus_verify" } else { "verifier::external" }), &spot);
+        }
+    }
+
+    fn implementation(&mut self, i: &Implementation, needed: bool) {
+        let spot = self.spot(&i.whole);
+        let refused = self.refused(&spot).0;
+        if !needed {
+            // An implementation of a trait goes as a whole; the functions of another one each by itself.
+            if i.by.is_some() {
+                self.add(i.head, attribute("verifier::external"), &spot);
+            }
+            return;
+        }
+        self.add(i.head, attribute("::vstd::prelude::verus_verify"), &spot);
+        if let (0, Some(text)) = (refused, no_promise(i)) {
+            self.add(i.whole.end, item(&text), &spot);
+        }
+    }
+
+    fn function(&mut self, f: &Function, needed: &BTreeSet<usize>) {
+        let spot = self.spot(&f.name);
+        let name = self.text[f.name.clone()].to_owned();
+        let (refused, why) = self.refused(&spot);
+        if f.trusted {
+            let at = At { file: self.path.to_owned(), line: *f.lines.start() };
+            self.out.trusted.insert(spot.clone(), Trusted { name: format!("the function `{}`", self.printed(&f.name)), at, listed: true });
+        }
+        if let Some(law) = self.laws.get(&spot).copied() {
+            return self.law(f, law, &spot, refused, &why);
+        }
+        let need = self.needs.get(&spot).copied();
+        let implementation = match f.place {
+            Place::Implementation(n) => Some(&self.w.implementations[n]),
+            _ => None,
+        };
+        let of_a_trait = f.place == Place::Trait || implementation.is_some_and(|i| i.by.is_some());
+        let Some(need) = need else {
+            if f.trusted {
+                return;
+            }
+            let with_the_others = matches!(f.place, Place::Implementation(n) if of_a_trait && !needed.contains(&n));
+            self.bare(&f.whole, &spot);
+            if !of_a_trait {
+                self.add(f.head, attribute("verifier::external"), &spot);
+            } else if !with_the_others && refused > 0 {
+                self.add(f.head, attribute("verifier::external_body"), &spot);
+                self.out.untold.insert(spot.clone());
+            }
+            return;
+        };
+        if !of_a_trait {
+            self.open(&f.opened, &spot);
+        }
+        if let Some(total) = self.totals.get(&spot) {
+            self.total(f, implementation, total, &spot);
+        }
+        if self.hidden.contains(&spot) {
+            return self.hide(f, implementation, &name, refused, &spot);
+        }
+        let twin = |outside| How::Twin { outside };
+        let ways: &[How] = match () {
+            () if f.trusted => &[How::AsItIs],
+            () if f.specified.is_some() => &[How::AsItIs, How::Unread],
+            () if f.answers.is_none() || f.winding.is_some() || f.place == Place::Trait => &[How::Silent, How::Unread],
+            () if of_a_trait => &[twin(false), twin(true), How::Silent, How::Unread],
+            () => &[twin(false), How::Silent, How::Unread],
+        };
+        let how = ways[refused.min(ways.len() - 1)];
+        match how {
+            How::AsItIs => drop(self.annotated.insert(spot.clone())),
+            How::Twin { outside } => self.twin(f, implementation, &name, outside, &spot),
+            How::Silent => {
+                let why = match (&f.answers, f.winding) {
+                    (None, _) => "it is called for what it changes".to_owned(),
+                    (_, Some(w)) => format!("it has {w}"),
+                    _ => format!("its body cannot be a specification ({why})"),
+                };
+                self.out.silent.insert(spot.clone(), why);
+            }
+            How::Unread => {
+                self.bare(&f.whole, &spot);
+                self.add(f.head, attribute("verifier::external_body"), &spot);
+                self.out.unread.insert(spot.clone(), why);
+                self.out.untold.insert(spot.clone());
+                if need.waived {
+                    self.out.waived.insert(spot.clone());
                 }
             }
         }
-        Blank {
-            vis: if matches!(vis, Visibility::Inherited) { String::new() } else { format!("{} ", self.text(vis)) },
-            constant: if sig.constness.is_some() { "const " } else { "" },
-            generics: if sig.generics.lt_token.is_some() { self.text(&sig.generics).to_owned() } else { String::new() },
-            bounds: sig.generics.where_clause.as_ref().map_or_else(String::new, |w| self.text(w).to_owned()),
-            takes: takes.join(", "),
-            call: call.join(", "),
-            changes,
+    }
+
+    /// The function of the same body that the verifier reads as a specification, and that the function answers as it does.
+    fn twin(&mut self, f: &Function, i: Option<&Implementation>, name: &str, outside: bool, spot: &Spot) {
+        let (plain, answers) = (plain(name), f.answers.as_deref().unwrap_or("()"));
+        let of = i.map_or("", |i| i.of.as_str());
+        // Outside of its implementation `self` is a parameter as the others, and `Self` is written out.
+        let (own, whole) = (format!("({of})"), [("self", "tauten_self"), ("Self", of)]);
+        let with: &[(&str, &str)] = if outside { &whole } else { &[] };
+        let takes: Vec<String> = f.takes.iter().map(|p| match (p.receiver, outside) {
+            (true, false) if p.of == "Self" => "self".into(),
+            (true, false) => format!("self: {}", p.of),
+            (true, true) => format!("tauten_self: {}", word(&p.of, "Self", &own)),
+            (false, _) => format!("{}: {}", raw(p.name.as_deref().unwrap_or("_")), if outside { word(&p.of, "Self", &own) } else { p.of.clone() }),
+        }).collect();
+        let call = f.takes.iter().map(|p| if p.receiver { if outside { "tauten_self".into() } else { "self".into() } } else { raw(p.name.as_deref().unwrap_or("_")) }).collect::<Vec<String>>().join(", ");
+        let answers_here = if outside { word(answers, "Self", &own) } else { answers.to_owned() };
+        let Some(body) = as_names(&self.text[f.body.clone()], with) else { return };
+        let (generics, bounds, takes) = (&f.generics, &f.bounds, takes.join(", "));
+        // In a specification a number that is written without a type has none, and the type of the answer does not reach it.
+        let new = format!(
+            "#[vstd::contrib::auto_spec] pub fn tauten_twin_{plain}{generics}({takes}) -> {answers_here} {bounds} {{ let tauten_answer: {answers_here} = {body}; tauten_answer }}"
+        );
+        let own = if i.is_some() && !outside { "Self::" } else { "" };
+        // A specification that names the function means this.
+        let named = i.is_none_or(|i| i.by.is_none());
+        let (at, new) = placed(f, i, outside, new);
+        self.add(at, item(&new), spot);
+        if named {
+            let named = format!(" pub open spec fn tauten_spec_{plain}{generics}({takes}) -> {answers_here} {bounds} {{ {own}tauten_twin_{plain}({call}) }}");
+            self.add(beside(f, i), item(&named), spot);
+            self.add(f.head, attribute(&format!("verifier::when_used_as_spec(tauten_spec_{plain})")), spot);
+        }
+        let call = f.takes.iter().map(|p| p.name.clone().unwrap_or_default()).collect::<Vec<_>>().join(", ");
+        let twin = match i {
+            Some(i) if !outside => format!("<{}>::tauten_twin_{plain}", i.of),
+            _ => format!("tauten_twin_{plain}"),
+        };
+        self.add(f.head, specification(&format!("tauten_answer => ensures tauten_answer == {twin}({call})")), spot);
+    }
+
+    /// Takes the body and the annotations of a function away. What is left is that for the same input it gives the same answer, and
+    /// leaves the same behind each `&mut` parameter. Without that, `f(x) == f(x)` would seem to say something about `f`.
+    fn hide(&mut self, f: &Function, i: Option<&Implementation>, name: &str, refused: usize, spot: &Spot) {
+        self.bare(&f.whole, spot);
+        self.add(f.head, attribute("verifier::external_body"), spot);
+        let outside = refused % 2 == 1 && i.is_some_and(|i| i.by.is_some());
+        let of = i.map_or(String::new(), |i| format!("({})", i.of));
+        let within = |t: &str| if outside { word(t, "Self", &of) } else { t.to_owned() };
+        let (mut takes, mut call) = (vec![], vec![]);
+        for (n, p) in f.takes.iter().enumerate() {
+            // What is known could not name it. So nothing is, and nobody may take a law that fails for one that depends on the answer.
+            let Some(name) = &p.name else { return drop(self.out.silent.insert(spot.clone(), "it has a pattern as a parameter".into())) };
+            let (of, value) = match &p.behind {
+                None => match written::many(&p.of) {
+                    Some(t) => (format!("::vstd::prelude::Seq<{}>", within(&t)), format!("{name}@")),
+                    None => (within(&p.of), name.clone()),
+                },
+                Some(Behind::One(t)) => (within(t), format!("*old({name})")),
+                Some(Behind::Many(t)) => (format!("::vstd::prelude::Seq<{}>", within(t)), format!("old({name})@")),
+            };
+            takes.push(format!("tauten_{n}: {of}"));
+            call.push(value);
+        }
+        let (takes, call, plain) = (takes.join(", "), call.join(", "), plain(name));
+        let own = match i {
+            Some(i) if !outside => format!("<{}>::", i.of),
+            _ => String::new(),
+        };
+        let (generics, bounds) = (&f.generics, &f.bounds);
+        let (mut specs, mut facts) = (vec![], vec![]);
+        let mut unknown = |what: &str, of: &str, is: String| {
+            specs.push(format!("pub uninterp spec fn tauten_any_{plain}{what}{generics}({takes}) -> {of} {bounds};"));
+            facts.push(format!("{is} == {own}tauten_any_{plain}{what}({call})"));
+        };
+        if let Some(answers) = &f.answers {
+            unknown("", &within(answers), "tauten_answer".into());
+        }
+        for (n, p) in f.takes.iter().enumerate() {
+            match (&p.name, &p.behind) {
+                (Some(name), Some(Behind::One(t))) => unknown(&format!("_{n}"), &within(t), format!("*final({name})")),
+                (Some(name), Some(Behind::Many(t))) => unknown(&format!("_{n}"), &format!("::vstd::prelude::Seq<{}>", within(t)), format!("final({name})@")),
+                _ => {}
+            }
+        }
+        if facts.is_empty() {
+            return;
+        }
+        // The body of another function may name it as a specification.
+        let changes = f.takes.iter().any(|p| p.behind.is_some());
+        if let (false, Some(answers), true) = (changes, &f.answers, i.is_none_or(|i| i.by.is_none())) {
+            let as_written: Vec<String> = f.takes.iter().enumerate().map(|(n, p)| match p.receiver {
+                true if p.of == "Self" => "self".into(),
+                true => format!("self: {}", p.of),
+                false => format!("tauten_{n}: {}", p.of),
+            }).collect();
+            let names: Vec<String> = f.takes.iter().enumerate().map(|(n, p)| match (p.receiver, written::many(&p.of)) {
+                (true, _) => "self".into(),
+                (_, Some(_)) => format!("tauten_{n}@"),
+                _ => format!("tauten_{n}"),
+            }).collect();
+            let named = format!("pub open spec fn tauten_spec_{plain}{generics}({}) -> {answers} {bounds} {{ {own}tauten_any_{plain}({}) }}", as_written.join(", "), names.join(", "));
+            self.add(beside(f, i), item(&named), spot);
+            self.add(f.head, attribute(&format!("verifier::when_used_as_spec(tauten_spec_{plain})")), spot);
+        }
+        let (at, new) = placed(f, i, outside, specs.join(" "));
+        self.add(at, item(&new), spot);
+        let answer = if f.answers.is_some() { "tauten_answer => " } else { "" };
+        self.add(f.head, specification(&format!("{answer}ensures {}", facts.join(", "))), spot);
+    }
+
+    /// That the function takes every input.
+    fn total(&mut self, f: &Function, i: Option<&Implementation>, statement: &str, spot: &Spot) {
+        let name = &self.text[f.name.clone()];
+        let (path, generics, bounds, at) = match i {
+            None if f.place == Place::Trait => return,
+            None => (name.to_owned(), "", "", f.whole.end),
+            Some(i) => {
+                let by = i.by.as_ref().map_or_else(String::new, |(t, ..)| format!(" as {t}"));
+                (format!("<{}{by}>::{name}", i.of), i.generics.as_str(), i.bounds.as_str(), i.whole.end)
+            }
+        };
+        self.add(at, item(&format!("proof fn {statement}{generics}() {bounds} ensures forall|a| ::vstd::prelude::call_requires({path}, a) {{}}")), spot);
+    }
+
+    /// Claims the law and its opposite.
+    fn law(&mut self, f: &Function, law: &Law, spot: &Spot, refused: usize, why: &str) {
+        let name = self.text[f.name.clone()].to_owned();
+        let bad = match () {
+            () if !f.mark => Some(format!("the mark of a law is written `#[cfg_attr({}, tauten::law)]`", written::READER)),
+            () if f.place != Place::Module => Some("a law is a function of a module, and no method".into()),
+            () if f.specified.is_some() || f.trusted => Some("a law has no annotation: what is claimed of it, tauten writes".into()),
+            () if refused > 0 => Some(format!("the verifier cannot read it: {why}")),
+            () => None,
+        };
+        if let Some(why) = bad {
+            self.bare(&f.whole, spot);
+            self.add(f.head, attribute("verifier::external"), spot);
+            self.out.unread.insert(spot.clone(), why);
+        } else {
+            self.add(f.head, specification("tauten_held => ensures tauten_held"), spot);
+            // Without the comments and the ends of lines.
+            let rest = self.text[f.rest.clone()].parse::<proc_macro2::TokenStream>().map(|t| t.to_string()).unwrap_or_default();
+            let statement = id(self.duties, "", &law.name);
+            let says = format!("ensures forall|a| ::vstd::prelude::call_requires({name}, a), forall|a, held: bool| ::vstd::prelude::call_ensures({name}, a, held) ==> held");
+            let new = format!(" #[cfg({VERIFIER})] #[::vstd::prelude::verus_spec(tauten_held => ensures !tauten_held)] fn tauten_not_{}{rest}{}", plain(&name), item(&format!("proof fn tauten_holds_{statement}() {says} {{}}")));
+            self.add(f.whole.end, new, spot);
+        }
+        let module = law.printed.rsplit_once("::").map_or(String::new(), |(m, _)| format!("{m}::"));
+        for about in &law.about {
+            let total = about.spot.as_ref().and_then(|s| self.totals.get(s)).cloned().unwrap_or_default();
+            self.out.claims.push(Claim {
+                statements: [format!("tauten_holds_{}", id(self.duties, "", &law.name)), total],
+                subject: format!("{}::{}", self.duties.package, about.name),
+                law: format!("{}::{}", self.duties.package, law.name),
+                printed: law.printed.clone(),
+                spot: law.spot.clone(),
+                opposite: format!("{module}tauten_not_{}", plain(&name)),
+                file: self.path.to_owned(),
+                lines: f.lines.clone(),
+                needs: law.needs.iter().map(|n| (n.printed.clone(), n.spot.clone())).collect(),
+            });
         }
     }
-    fn text(&self, part: &impl Spanned) -> &str { &self.text[part.span().byte_range()] }
-    fn function(&mut self, attrs: &[Attribute], vis: &Visibility, sig: &Signature, block: &Block, whole: Span) {
-        let has = |which| attrs.iter().find(|a| annotation(a) == Some(which)).map(|a| a.span().byte_range());
-        let first = if matches!(vis, Visibility::Inherited) { sig.span() } else { vis.span() };
-        let whole_range = whole.byte_range();
-        let (item, place) = self.around.clone().unwrap_or((whole_range.clone(), Stands::InAModule));
-        let blank = self.blank(vis, sig);
-        let mut body = Body { winding: blank.changes };
-        body.visit_block(block);
-        self.functions.push(Written {
-            name: sig.ident.to_string(),
-            lines: (line(first.start().line), line(sig.ident.span().start().line), line(block.brace_token.span.close().end().line)),
-            rest: sig.ident.span().byte_range().end..whole_range.end,
-            whole: whole_range,
-            item,
-            place,
-            opened: opened(vis, sig.span().byte_range().start),
-            mark: has(Annotation::Mark),
-            specified: has(Annotation::Specification).is_some(),
-            trusted: has(Annotation::Trust).is_some(),
-            answers: match &sig.output {
-                syn::ReturnType::Type(_, t) => Some(t.span().byte_range()),
-                syn::ReturnType::Default => None,
-            },
-            body: block.brace_token.span.open().byte_range().start..block.brace_token.span.close().byte_range().end,
-            winding: body.winding,
-            blank,
-        });
+}
+
+/// The specification that stands for a function has to be in the same block.
+fn beside(f: &Function, i: Option<&Implementation>) -> usize { i.map_or(f.whole.end, |i| i.whole.end - 1) }
+/// Where the specifications of a function go, and with what around them.
+fn placed(f: &Function, i: Option<&Implementation>, outside: bool, text: String) -> (usize, String) {
+    match i {
+        Some(i) if outside => (i.whole.end, text),
+        // Its own implementation, since the one of a trait takes nothing beside the trait.
+        Some(i) => (i.whole.end, format!("impl{} {} {} {{ {text} }}", i.generics, i.of, i.bounds)),
+        None => (f.whole.end, text),
     }
 }
 
-impl<'ast> Visit<'ast> for Seen<'_> {
-    fn visit_attribute(&mut self, a: &'ast Attribute) { self.allowed.extend(annotation(a).map(|_| a.span().byte_range())); }
-    fn visit_item_fn(&mut self, f: &'ast ItemFn) {
-        self.function(&f.attrs, &f.vis, &f.sig, &f.block, f.span());
-        syn::visit::visit_item_fn(self, f);
-    }
-    fn visit_impl_item_fn(&mut self, f: &'ast ImplItemFn) {
-        self.function(&f.attrs, &f.vis, &f.sig, &f.block, f.span());
-        syn::visit::visit_impl_item_fn(self, f);
-    }
-    fn visit_item_const(&mut self, c: &'ast ItemConst) {
-        let opened = opened(&c.vis, c.const_token.span().byte_range().start);
-        self.constants.push(Constant { name: c.ident.to_string(), whole: c.span().byte_range(), opened });
-        syn::visit::visit_item_const(self, c);
-    }
-    fn visit_item_struct(&mut self, s: &'ast ItemStruct) {
-        for Field { vis, ident, ty, .. } in &s.fields {
-            let start = ident.as_ref().map_or_else(|| ty.span(), Spanned::span).byte_range().start;
-            self.fields.extend(opened(vis, start));
+/// The library of the verifier says of some traits what an implementation does, if it promises that. This one promises nothing: what
+/// it does its own functions say.
+fn no_promise(i: &Implementation) -> Option<String> {
+    let (_, name, with) = i.by.as_ref()?;
+    let (generics, bounds, of) = (&i.generics, &i.bounds, &i.of);
+    let with = with.as_deref().unwrap_or("Self");
+    let any = "{ ::vstd::prelude::arbitrary() }";
+    let no = |what: &str| format!("open spec fn obeys_{what}_spec() -> bool {{ false }}");
+    let (path, says) = match name.as_str() {
+        "From" => (format!("convert::FromSpecImpl<{with}>"), format!("{} open spec fn from_spec(tauten_0: {with}) -> Self {any}", no("from"))),
+        "PartialEq" => (format!("cmp::PartialEqSpecImpl<{with}>"), format!("{} open spec fn eq_spec(&self, tauten_0: &{with}) -> bool {any}", no("eq"))),
+        "PartialOrd" => (format!("cmp::PartialOrdSpecImpl<{with}>"), format!("{} open spec fn partial_cmp_spec(&self, tauten_0: &{with}) -> ::core::option::Option<::core::cmp::Ordering> {any}", no("partial_cmp"))),
+        "Ord" => ("cmp::OrdSpecImpl".into(), format!("{} open spec fn cmp_spec(&self, tauten_0: &Self) -> ::core::cmp::Ordering {any}", no("cmp"))),
+        "Not" | "Neg" => {
+            let f = name.to_lowercase();
+            (format!("ops::{name}SpecImpl"), format!("{} open spec fn {f}_req(self) -> bool {{ true }} open spec fn {f}_spec(self) -> <Self as ::core::ops::{name}>::Output {any}", no(&f)))
         }
-        syn::visit::visit_item_struct(self, s);
-    }
-    fn visit_item_impl(&mut self, i: &'ast ItemImpl) {
-        self.behind |= i.trait_.as_ref().and_then(|(t, _)| t.segments.last()).is_some_and(|s| s.ident == "Deref");
-        let place = if i.trait_.is_some() { Stands::ForATrait } else { Stands::InItsImplementation };
-        let before = self.around.replace((i.span().byte_range(), place));
-        syn::visit::visit_item_impl(self, i);
-        self.around = before;
-    }
-    fn visit_item_mod(&mut self, m: &'ast ItemMod) {
-        let first: Option<&Item> = m.content.as_ref().and_then(|(_, items)| items.first());
-        self.starts.extend(first.map(|i| i.span().byte_range().start));
-        syn::visit::visit_item_mod(self, m);
-    }
+        "Add" | "Sub" | "Mul" | "Div" | "Rem" | "BitAnd" | "BitOr" | "BitXor" | "Shl" | "Shr" => {
+            let f = name.to_lowercase();
+            let one = format!("self, tauten_0: {with}");
+            (format!("ops::{name}SpecImpl<{with}>"), format!("{} open spec fn {f}_req({one}) -> bool {{ true }} open spec fn {f}_spec({one}) -> <Self as ::core::ops::{name}<{with}>>::Output {any}", no(&f)))
+        }
+        _ => return None,
+    };
+    Some(format!("impl{generics} ::vstd::std_specs::{path} for {of} {bounds} {{ {says} }}"))
 }
 
-/// What a body has that keeps it from being a specification. A function inside it is one of its own.
-struct Body {
-    winding: bool,
-}
-impl<'ast> Visit<'ast> for Body {
-    fn visit_expr(&mut self, e: &'ast Expr) {
-        self.winding |= matches!(e, Expr::Loop(_) | Expr::While(_) | Expr::ForLoop(_) | Expr::Return(_) | Expr::Try(_));
-        syn::visit::visit_expr(self, e);
-    }
-    fn visit_item(&mut self, _: &'ast Item) {}
-}
-
-/// Every place where the compiler is asked under which conditions it compiles, and that is no annotation. In the text of a macro too.
-fn conditions(tokens: TokenStream, allowed: &[Range<usize>], found: &mut Vec<(Span, String)>) {
-    let all: Vec<TokenTree> = tokens.into_iter().collect();
-    for (n, t) in all.iter().enumerate() {
-        if allowed.iter().any(|a| a.contains(&t.span().byte_range().start)) {
+/// Puts the additions in, and says which part of the new text belongs to which item.
+fn edited(path: &str, text: &str, w: &Written, mut edits: Vec<Edit>) -> (String, Vec<Area>) {
+    // Of two at one place, the one that was asked for first stands first.
+    edits.sort_by_key(|e| (e.bytes.start, e.bytes.end, e.last));
+    let (mut out, mut from, mut areas, mut moved) = (String::new(), 0, vec![], vec![(0, 0)]);
+    for e in edits {
+        // An annotation is taken away once.
+        if e.bytes.start < from {
             continue;
         }
-        let (before, after) = (n.checked_sub(1).map(|n| all[n].to_string()), all.get(n + 1).map(ToString::to_string));
-        match t {
-            TokenTree::Group(g) => {
-                let attribute = g.delimiter() == Delimiter::Bracket && matches!(before.as_deref(), Some("#" | "!"));
-                let first = g.stream().into_iter().next().map(|t| t.to_string());
-                if attribute && first.as_deref().map(plain) == Some("cfg") && !allowed.iter().any(|a| a.contains(&g.span().byte_range().start)) {
-                    found.push((g.span(), "a condition of compilation: the verifier might see another program than the one that is built".into()));
-                }
-                conditions(g.stream(), allowed, found);
-            }
-            TokenTree::Ident(i) => {
-                let word = i.to_string();
-                let word = plain(&word);
-                let asked = word == "cfg" && (after.as_deref() == Some("!") || after.as_deref() == Some("as") || before.as_deref() == Some(":"));
-                let own = ["cfg_attr", "cfg_select", "cfg_eval", VERIFIER, READER, "tauten", "vstd", "verus", "verus_spec", "verifier"];
-                if asked || own.contains(&word) {
-                    let text = format!("`{word}` stands outside the annotations that there are: the mark of a law, `verus_spec(..)` and `verifier::external_body`, each alone in its `cfg_attr`");
-                    found.push((i.span(), text));
-                }
-            }
-            TokenTree::Punct(_) | TokenTree::Literal(_) => {}
-        }
+        out += &text[from..e.bytes.start];
+        let start = out.len();
+        out += &e.text;
+        areas.extend(e.item.map(|item| Area { file: path.to_owned(), bytes: start..out.len(), item }));
+        from = e.bytes.end;
+        moved.push((from, out.len()));
     }
+    out += &text[from..];
+    // Where a byte of the source is now.
+    let now = |b: usize| {
+        let n = moved.partition_point(|(old, _)| *old <= b) - 1;
+        moved[n].1 + (b - moved[n].0)
+    };
+    let items = w.functions.iter().map(|f| (&f.name, &f.whole)).chain(w.types.iter().map(|t| (&t.name, &t.whole))).chain(w.constants.iter().map(|c| (&c.name, &c.whole))).chain(w.implementations.iter().map(|i| (&i.whole, &i.whole)));
+    areas.extend(items.map(|(name, whole)| Area {
+        file: path.to_owned(),
+        bytes: now(whole.start)..now(whole.end),
+        item: Spot { file: path.to_owned(), byte: u32::try_from(name.start).unwrap_or(u32::MAX) },
+    }));
+    (out, areas)
 }
 
-fn renamed(tokens: TokenStream, found: &mut BTreeSet<String>) {
-    let mut after_as = false;
-    for t in tokens {
-        match &t {
-            TokenTree::Group(g) => renamed(g.stream(), found),
-            TokenTree::Ident(i) if after_as => drop(found.insert(plain(&i.to_string()).to_owned())),
-            _ => {}
-        }
-        after_as = matches!(&t, TokenTree::Ident(i) if *i == "as");
+fn line(text: &str, byte: usize) -> u32 { u32::try_from(text[..byte].matches('\n').count() + 1).unwrap_or(u32::MAX) }
+
+/// The text with one word put in the place of another.
+fn word(text: &str, old: &str, new: &str) -> String {
+    match text.parse::<proc_macro2::TokenStream>() {
+        Ok(t) if t.to_string().contains(old) => written::with_words(t, &[(old, new)]).to_string(),
+        _ => text.to_owned(),
     }
 }
-
+fn raw(name: &str) -> String { as_names(name, &[]).unwrap_or_else(|| name.to_owned()) }
 fn plain(word: &str) -> &str { word.strip_prefix("r#").unwrap_or(word) }

@@ -1,9 +1,9 @@
 //! From what the verifier wrote to what the judge is given: the plan, what is owed, the records as found, and what went wrong.
 use crate::names::{Names, hash_of_all};
-use crate::report::{COMMIT, Report, VERSION, WORK};
-use crate::source::{Claim, Prepared};
-use std::collections::{BTreeMap, BTreeSet};
-use tauten_rules::{At, Duties, Fault, State};
+use crate::report::{COMMIT, Report, VERSION, WORK, joined};
+use crate::source::{Claim, Prepared, Trusted};
+use std::collections::BTreeMap;
+use tauten_rules::{At, Duties, Fault, Spot, State};
 use tauten_verdict::coverage::{Coverage, Points};
 use tauten_verdict::hashes::{Hash256, Hashes, Name};
 use tauten_verdict::verdict::{Base, ClaimId, Evidence, Found, Grant, Issuer, Job, Minimum, Obligation, Planned, Purpose, Record, RunError};
@@ -59,23 +59,33 @@ pub fn conclude(run: [u8; 16], units: &[Examined<'_>], more: &[Fault]) -> Conclu
         let d = u.duties;
         errors.extend(d.faults.iter().map(|f| RunError(names.name(&fault(f)))));
         functions.extend(d.owes.iter().map(|o| &o.function).chain(d.nothing.iter().map(|(f, _)| f)).map(|f| names.name(f)));
+        // Trust in a function that is waived and that no law leads to says nothing more: the two count once.
+        let used = |s: &Spot| d.laws.iter().flat_map(|l| &l.needs).any(|n| n.spot.as_ref() == Some(s));
+        let waived = |s: &Spot| d.owes.iter().any(|o| o.spot.as_ref() == Some(s) && matches!(o.state, State::Waived(_)));
+        let (idle, trusted): (BTreeMap<&Spot, &Trusted>, BTreeMap<_, _>) = u.prepared.iter().flat_map(|p| &p.trusted).partition(|(s, _)| waived(s) && !used(s));
         for o in &d.owes {
             let minimum = match &o.state {
                 // The laws that are there are owed below.
                 State::Law(_) => continue,
                 State::Waived(because) => {
-                    relaxations.push(format!("waived: `{}`: {because}", o.function));
+                    let trusted = if o.spot.as_ref().is_some_and(|s| idle.contains_key(s)) { "; and the verifier is told not to look into it" } else { "" };
+                    relaxations.push(format!("waived: `{}`: {because}{trusted}", o.function));
                     Minimum::Waived
                 }
                 State::OwesALaw => verified(none()),
             };
             owed.push(Obligation { claim: claim(&mut names, &o.function, "no law"), minimum });
         }
-        let declared: BTreeSet<&At> = u.prepared.iter().flat_map(|p| &p.trusted).collect();
-        let listed: BTreeSet<&At> = u.report.iter().flat_map(|r| &r.trusted).collect();
-        relaxations.extend(declared.union(&listed).map(|at| trust(at)));
-        // What the source declares may be assumed, because it is counted. What the verifier lists beside that may not.
-        let (admitted, listed) = (set(&mut names, &declared), set(&mut names, &listed));
+        let trusted: Vec<String> = trusted.into_values().map(trust).collect();
+        relaxations.extend(trusted.iter().cloned());
+        // What the source declares may be assumed, because it is counted, one by one. If the verifier lists anything else, or one of them
+        // not, or is told to assume something in a body, then nobody knows what was assumed.
+        if let (Ok(p), Ok(r)) = (&u.prepared, &u.report) {
+            let assumed: Vec<String> = r.assumed.iter().map(|m| format!("the verifier is told to assume something: {}", m.text)).collect();
+            relaxations.extend(assumed.iter().cloned());
+            errors.extend(assumed.into_iter().chain(p.disagree(&r.trusted)).map(|why| RunError(names.name(&why))));
+        }
+        let admitted = set(&mut names, &trusted);
         for law in &d.laws {
             for about in &law.about {
                 let (subject, statement) = (format!("{}::{}", d.package, about.name), format!("{}::{}", d.package, law.name));
@@ -95,7 +105,7 @@ pub fn conclude(run: [u8; 16], units: &[Examined<'_>], more: &[Fault]) -> Conclu
                     },
                 };
                 if shown.is_ok() {
-                    let evidence = Evidence::Held { cover: every_input(), base: Base::Verifier, assumes: listed.clone() };
+                    let evidence = Evidence::Held { cover: every_input(), base: Base::Verifier, assumes: admitted.clone() };
                     found.push(Found { record: Record { job, evidence }, key, run });
                 }
                 said.push(Said { subject, law: statement, why_not: shown.err() });
@@ -114,7 +124,7 @@ pub fn conclude(run: [u8; 16], units: &[Examined<'_>], more: &[Fault]) -> Conclu
 
 fn fault(f: &Fault) -> String { f.at.as_ref().map_or_else(|| f.text.clone(), |at| format!("{at}: {}", f.text)) }
 
-fn trust(at: &At) -> String { format!("taken on trust by the verifier: the function at {at}") }
+fn trust(t: &Trusted) -> String { format!("taken on trust by the verifier: {}, {}", t.name, t.at) }
 
 fn claim(names: &mut Names, subject: &str, statement: &str) -> ClaimId {
     ClaimId { kind: names.name("law"), subject: names.name(subject), statement: names.name(statement) }
@@ -129,51 +139,70 @@ fn every_input() -> Coverage { Coverage::checked(Points::All).expect("every inpu
 
 fn none() -> Hashes { Hashes::checked(vec![]).expect("nothing is out of order in an empty list") }
 
-fn set(names: &mut Names, all: &BTreeSet<&At>) -> Hashes {
-    let rising: BTreeMap<[u8; 32], Name> = all.iter().map(|at| names.name(&trust(at))).map(|n| (n.0, n)).collect();
+fn set(names: &mut Names, all: &[String]) -> Hashes {
+    let rising: BTreeMap<[u8; 32], Name> = all.iter().map(|t| names.name(t)).map(|n| (n.0, n)).collect();
     Hashes::checked(rising.into_values().collect()).expect("the keys of a tree rise")
 }
 
 /// Does the report say that this claim holds? What it has to name for that, and how.
 fn shown(c: &Claim, p: &Prepared, r: &Report) -> Result<(), String> {
-    if r.shown.is_empty() {
-        return Err(format!("the verifier came to no function: {}", r.messages.first().map_or("it does not say why", String::as_str)));
+    if let Some(why) = c.spot.as_ref().and_then(|s| p.unread.get(s)) {
+        return Err(why.clone());
+    }
+    if !r.looked() {
+        return Err(format!("the verifier came to no function: {}", r.why()));
     }
     if let Some(at) = limit(c, r) {
         return Err(format!("the solver reached its limit at {at}"));
     }
-    let named = |name: &str, what: &str| match r.shown.get(name) {
+    let named = |name: &str, what: &str| match r.shown.get(&joined(name)) {
         Some(true) => Ok(()),
         Some(false) => Err(format!("{what} is not shown{}", saying(c, p, r, name))),
         None => Err(format!("the report does not name {what}")),
     };
-    named(&c.printed, "the law")?;
-    for (name, at) in &c.needs {
-        // Of what is taken on trust there is no proof, and it is counted.
-        if !at.as_ref().is_some_and(|at| p.trusted.contains(at) && r.trusted.contains(at)) {
-            named(name, &format!("`{name}`, which the law leads to,"))?;
+    // Of what is waived and not read there is no proof, and of what is taken on trust none either. Each of them is counted.
+    let needs = || c.needs.iter().filter(|(_, s)| !s.as_ref().is_some_and(|s| p.waived.contains(s)));
+    for (name, spot) in needs() {
+        if let Some(why) = spot.as_ref().and_then(|s| p.unread.get(s)) {
+            return Err(format!("the verifier cannot read `{name}`, which the law leads to: {why}. Write it in another way, or `{TRUST}` above it, which counts"));
         }
     }
-    named(&c.statement, "the claim")?;
-    match r.shown.get(&c.opposite) {
+    named(&c.printed, "the law")?;
+    for (name, _) in needs().filter(|(_, s)| !s.as_ref().and_then(|s| p.trusted.get(s)).is_some_and(|t| t.listed)) {
+        named(name, &format!("`{name}`, which the law leads to,"))?;
+    }
+    for (statement, what) in c.statements.iter().zip(["the claim", "that the function takes every input"]) {
+        // Whoever else has this name has to be shown too.
+        let all: Vec<_> = r.shown.iter().filter(|(name, _)| !statement.is_empty() && name.rsplit("::").next() == Some(statement)).collect();
+        if all.is_empty() {
+            return Err(format!("the report does not name {what}"));
+        }
+        if let Some((name, _)) = all.iter().find(|(_, shown)| !**shown) {
+            return Err(format!("{what} is not shown{}", saying(c, p, r, name)));
+        }
+    }
+    match r.shown.get(&joined(&c.opposite)) {
         Some(false) => Ok(()),
         Some(true) => Err("the opposite of the law is shown too: what the verifier takes on trust contradicts itself".into()),
         None => Err("the report does not name the opposite of the law".into()),
     }
 }
+const TRUST: &str = "#[cfg_attr(verus_keep_ghost, verifier::external_body)]";
 
 /// Does the law fail when nothing is known of the answer of its function? If it holds then too, it says nothing about it.
 fn depends(c: &Claim, p: &Prepared, hidden: &[Result<Report, String>]) -> Result<(), String> {
-    let mut tried = p.hidden.iter().zip(hidden).filter(|(h, _)| h.subjects.contains(&c.subject)).map(|(_, r)| r);
     let what = format!("whether the law depends on the answer of `{}` is not known", c.subject);
-    let r = tried.next().ok_or_else(|| format!("{what}: nobody tried"))?.as_ref().map_err(|why| format!("{what}: {why}"))?;
+    let mut tried = p.hidden.iter().zip(hidden).filter_map(|(h, r)| Some((h.subjects.get(&c.subject)?, r)));
+    let (unknown, r) = tried.next().ok_or_else(|| format!("{what}: a macro writes the function, so there is no copy without its body"))?;
+    let r = r.as_ref().map_err(|why| format!("{what}: {why}"))?;
     if let Some(at) = limit(c, r) {
         return Err(format!("{what}: the solver reached its limit at {at}"));
     }
-    match r.shown.get(&c.printed) {
-        Some(false) => Ok(()),
-        Some(true) => Err(format!("the law does not depend on the answer of `{}`", c.subject)),
-        None => Err(format!("{what}: {}", r.messages.first().map_or("the report does not name the law", String::as_str))),
+    match (r.shown.get(&joined(&c.printed)), unknown) {
+        (Some(true), _) => Err(format!("the law does not depend on the answer of `{}`", c.subject)),
+        (Some(false), Some(why)) => Err(format!("{what}: {why}")),
+        (Some(false), None) => Ok(()),
+        (None, _) => Err(format!("{what}: {}", r.why())),
     }
 }
 
@@ -181,14 +210,13 @@ fn limit<'a>(c: &Claim, r: &'a Report) -> Option<&'a At> { r.limits.iter().find(
 
 /// The first message in the lines of the law, and the functions of which the law knows nothing.
 fn saying(c: &Claim, p: &Prepared, r: &Report, name: &str) -> String {
-    let here = |m: &&String| c.lines.clone().any(|n| m.starts_with(&format!("{}:{n}: ", c.file)));
-    let mut text = match r.messages.iter().find(here) {
-        Some(m) if name == c.printed => format!(" ({m})"),
+    let here = |m: &str| c.lines.clone().any(|n| m.starts_with(&format!("{}:{n}: ", c.file)));
+    let mut text = match r.messages.iter().find(|m| here(&m.text)) {
+        Some(m) if name == c.printed => format!(" ({})", m.text),
         _ => String::new(),
     };
-    let silent: Vec<&str> = c.needs.iter().map(|(n, _)| n.as_str()).filter(|n| p.silent.contains(*n)).collect();
-    if !silent.is_empty() {
-        text += &format!("; nothing is said of the answer of {}, which has a loop, an early return or a `&mut` parameter, and no `verus_spec`", silent.join(", "));
+    for (name, why) in c.needs.iter().filter_map(|(n, s)| Some((n, p.silent.get(s.as_ref()?)?))) {
+        text += &format!("; nothing is said of the answer of `{name}`: {why}. Write what it answers above it, `#[cfg_attr(verus_keep_ghost, verus_spec(answer => ensures ..))]`");
     }
     text
 }

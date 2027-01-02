@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::fmt;
 use tauten_facts::{
-    BODIES, Body, BodyId, Code, Condition, DefId, Facts, Function, Given, LocalType, Open, Parts, Place, TYPES, TypeId, What, Written,
+    BODIES, Body, BodyId, Code, Condition, Constant, DefId, Facts, Function, Given, LocalType, Open, Parts, Place, TYPES, TypeId, What, Written,
 };
 
 /// What a function does beside computing its result from its arguments (page 2).
@@ -249,11 +249,12 @@ pub fn judge(facts: &Facts, lists: &Lists) -> Outcome {
         text: lists.items.get(&i.name).cloned().unwrap_or_else(|| "it is on no list".into()),
         at: i.at.map(|p| rules.at(p)),
     });
+    let constants = facts.constants.iter().flat_map(|c| rules.constant(c, &found));
     let mut unit = Unit {
         package: facts.header.package.clone(),
         unit: facts.header.unit.clone(),
         accepted: false,
-        items: loose.collect(),
+        items: loose.chain(constants).collect(),
         environment: facts.header.environment.clone(),
         functions,
     };
@@ -420,7 +421,8 @@ impl<'a> Rules<'a> {
 
     fn function(&self, f: &Function, found: &[Vec<Found>]) -> Judged {
         let root = &self.facts.bodies[f.body.index()];
-        let here = |n: BodyId| self.facts.bodies[n.index()].within == root.def;
+        // A closure of a constant is a function of its own, and lies in no other.
+        let here = |n: BodyId| n == f.body || self.facts.bodies[n.index()].within == root.def;
         // Breadth first, so the way to a reason is a shortest one.
         let mut from: From = HashMap::from([(f.body, None)]);
         let (mut order, mut todo, mut whole) = (vec![], VecDeque::from([f.body]), true);
@@ -487,6 +489,18 @@ impl<'a> Rules<'a> {
         }
     }
 
+    /// What a constant or a static holds is data, as what a function gives: a function that it held could be called by whoever can see
+    /// it, and nobody judges a call through a pointer. What the constant computes is over before the program runs, and only what the
+    /// compiler had no answer for is said of it.
+    fn constant(&self, c: &Constant, found: &[Vec<Found>]) -> Vec<Loose> {
+        let root = &self.facts.bodies[c.body.index()];
+        let mut flags = BTreeMap::new();
+        self.data(c.holds, "holds", &mut flags);
+        let own = found[c.body.index()].iter().map(|f| (f.text.clone(), f.at.unwrap_or(c.at)));
+        let all = flags.into_values().map(|text| (text, c.at)).chain(own);
+        all.map(|(text, at)| Loose { name: self.printed(root.def).to_owned(), text, at: Some(self.at(at)) }).collect()
+    }
+
     /// The way from a function to a body below it: where it leaves the function, where the last call stands, and the names between.
     fn way(&self, to: BodyId, from: &From, here: impl Fn(BodyId) -> bool, start: Place) -> (Place, Place, Vec<String>) {
         let (mut names, mut left, mut entered, mut n) = (vec![], start, None, to);
@@ -526,7 +540,7 @@ impl<'a> Rules<'a> {
             let t = &self.facts.types[id.index()];
             let whole = &self.facts.types[root.index()].printed;
             let mut flag = |flag, why: &str| {
-                flags.entry(flag).or_insert_with(|| format!("the signature {does} `{whole}`, and in it `{}` is no data: {why}", t.printed));
+                flags.entry(flag).or_insert_with(|| format!("the {} {does} `{whole}`, and in it `{}` is no data: {why}", if does == "holds" { "constant" } else { "signature" }, t.printed));
             };
             if !self.lists.kinds.get(&t.kind).is_some_and(|k| k.data) {
                 flag(Flag::of(&t.kind), &t.kind);

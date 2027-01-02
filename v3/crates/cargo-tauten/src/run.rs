@@ -36,7 +36,7 @@ struct Record<'a> {
     /// The packages of the workspace that are not marked. Nothing is said of them.
     not_kernels: &'a [String],
 }
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;
 
 pub type Why = String;
 
@@ -56,6 +56,9 @@ pub struct Read {
     pub manifest: Vec<Fault>,
     /// The bytes of the facts, in the order of the units.
     pub facts: Vec<Vec<u8>>,
+    /// The reader, and the toolchain that it reads for.
+    pub reader: PathBuf,
+    pub sysroot: String,
 }
 /// Where the text of a unit lies.
 pub struct From {
@@ -69,8 +72,12 @@ pub struct From {
     pub files: PathBuf,
     /// The variables that the source reads while it is compiled.
     pub variables: Vec<String>,
+    /// What Cargo asked of the compiler.
+    pub asked: Vec<String>,
     facts: PathBuf,
     package: String,
+    /// The directory of its manifest.
+    directory: PathBuf,
 }
 
 pub fn said_by(command: &mut Command) -> Result<String, Why> {
@@ -85,6 +92,20 @@ pub fn check(options: &Check) -> Result<Answer, Why> {
     read(options).map(|read| read.answer)
 }
 
+/// Takes the results of older runs away, of `check` and of `test`.
+fn forget(target: &Path) -> Result<(), Why> {
+    let (runs, result) = (target.join("tauten").join("run"), target.join("tauten").join("result.json"));
+    for (place, done) in [(&runs, fs::remove_dir_all(&runs)), (&result, fs::remove_file(&result))] {
+        if let Err(e) = done
+            && e.kind() != ErrorKind::NotFound
+        {
+            return Err(format!("{}: {e}", place.display()));
+        }
+    }
+    Ok(())
+}
+
+/// The first thing is that the result of an older run goes. However this run ends, nobody can take that one for its own.
 pub fn read(options: &Check) -> Result<Read, Why> {
     let mut metadata = MetadataCommand::new();
     if let Some(path) = &options.manifest_path {
@@ -92,7 +113,19 @@ pub fn read(options: &Check) -> Result<Read, Why> {
     }
     let handed = [(options.locked, "--locked"), (options.offline, "--offline")];
     let handed: Vec<String> = handed.into_iter().filter(|(on, _)| *on).map(|(_, flag)| flag.to_owned()).collect();
-    let metadata = metadata.no_deps().other_options(handed.clone()).exec().map_err(|e| e.to_string())?;
+    let metadata = metadata.no_deps().other_options(handed.clone()).exec();
+    match &metadata {
+        Ok(m) => forget(options.target_dir.as_deref().unwrap_or(m.target_directory.as_std_path()))?,
+        // Cargo cannot say where it builds, for a manifest that it cannot read. Then the places where it would.
+        Err(_) => {
+            let from = options.manifest_path.as_deref().and_then(Path::parent).map_or_else(|| ".".into(), Path::to_path_buf);
+            let from = from.canonicalize().unwrap_or(from);
+            let above = from.ancestors().filter(|d| d.join("tauten.toml").exists()).map(|d| d.join("target"));
+            let told = options.target_dir.clone().into_iter().chain(env::var_os("CARGO_TARGET_DIR").map(PathBuf::from));
+            told.chain(above).try_for_each(|d| forget(&d))?;
+        }
+    }
+    let metadata = metadata.map_err(|e| e.to_string())?;
     let root = metadata.workspace_root.as_std_path();
     let members: BTreeMap<_, _> = metadata.workspace_packages().into_iter().map(|p| (p.id.clone(), p)).collect();
 
@@ -129,7 +162,7 @@ pub fn read(options: &Check) -> Result<Read, Why> {
     cargo.args(["check", "--workspace", "--message-format=json-render-diagnostics"]).args(&handed);
     cargo.arg("--manifest-path").arg(root.join("Cargo.toml")).arg("--target-dir").arg(target.join("build"));
     cargo.env("RUSTC_WRAPPER", &reader).env_remove("RUSTC_WORKSPACE_WRAPPER");
-    cargo.env(told::KERNELS, directories.join("\n")).env(told::FACTS, &facts).env(told::READER, &id).env(told::SYSROOT, sysroot);
+    cargo.env(told::KERNELS, directories.join("\n")).env(told::FACTS, &facts).env(told::READER, &id).env(told::SYSROOT, &sysroot);
     let mut build = cargo.stdout(Stdio::piped()).spawn().map_err(|e| format!("cargo: {e}"))?;
     let messages = BufReader::new(build.stdout.take().ok_or("cargo has no output")?);
     let mut files: Vec<From> = vec![];
@@ -148,8 +181,10 @@ pub fn read(options: &Check) -> Result<Read, Why> {
             edition: a.target.edition.to_string(),
             files: a.filenames[0].with_file_name(format!("{stem}.d")).into(),
             variables: vec![],
+            asked: vec![],
             facts: facts.join(format!("{stem}.facts")),
             package: package.name.to_string(),
+            directory: package.manifest_path.parent().map_or_else(PathBuf::new, Into::into),
         });
     }
     let done = build.wait().map_err(|e| format!("cargo: {e}"))?;
@@ -159,8 +194,16 @@ pub fn read(options: &Check) -> Result<Read, Why> {
 
     files.sort_by(|a, b| (&a.package, &a.facts).cmp(&(&b.package, &b.facts)));
     let (mut units, mut duties, mut from, mut all) = (vec![], vec![], vec![], vec![]);
+    let mut manifest: Vec<Fault> = members.values().filter(|p| kernels.contains(p.name.as_str())).filter(|p| p.targets.iter().any(|t| t.kind.contains(&TargetKind::CustomBuild))).map(|p| Fault {
+        at: None,
+        text: format!("the kernel `{}` has a build script, which can write its source or change how it is compiled: a kernel has none", p.name),
+    }).collect();
     for mut file in files {
         if let Some((unit, owed, bytes)) = judged(&file.package, &file.facts, &id, &lists, kernels.contains(&file.package), &waived)? {
+            manifest.extend(strange(root, &file)?);
+            let asked = file.facts.with_extension("asked");
+            let asked = fs::read_to_string(&asked).map_err(|e| format!("{}: {e}", asked.display()))?;
+            file.asked = asked.split('\0').map(str::to_owned).collect();
             file.variables = unit.environment.iter().map(|(name, _)| name.clone()).collect();
             units.push(unit);
             duties.push(owed);
@@ -168,7 +211,7 @@ pub fn read(options: &Check) -> Result<Read, Why> {
             all.push(bytes);
         }
     }
-    let manifest = tauten_rules::unused(&waived, &duties);
+    manifest.extend(tauten_rules::unused(&waived, &duties));
     let kernels_answer = tauten_rules::answer(&kernels, &units);
     let missing = duties.iter().any(Duties::refused) || !manifest.is_empty();
     let answer = if missing && kernels_answer == Answer::Accepted { Answer::Refused } else { kernels_answer.clone() };
@@ -177,7 +220,28 @@ pub fn read(options: &Check) -> Result<Read, Why> {
     let text = serde_json::to_string_pretty(&record).map_err(|e| e.to_string())?;
     fs::write(&result, text).map_err(|e| format!("{}: {e}", result.display()))?;
     print(&record).map_err(|e| format!("the output: {e}"))?;
-    Ok(Read { root: root.to_owned(), target, kernels: kernels_answer, answer, duties, from, manifest, facts: all })
+    Ok(Read { root: root.to_owned(), target, kernels: kernels_answer, answer, duties, from, manifest, facts: all, reader, sysroot })
+}
+
+/// The files in a list of the compiler: each has a line of its own, `name:`, with a backslash before a space in the name.
+pub fn sources(list: &Path) -> Result<Vec<String>, Why> {
+    let text = fs::read_to_string(list).map_err(|e| format!("{}: {e}", list.display()))?;
+    let names = text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.strip_suffix(':'));
+    Ok(names.map(|n| n.replace("\\ ", " ")).collect())
+}
+
+/// The files that the compiler read for a kernel and that are not of its package: nobody could say who writes them.
+fn strange(root: &Path, from: &From) -> Result<Vec<Fault>, Why> {
+    let own = from.directory.canonicalize().map_err(|e| format!("{}: {e}", from.directory.display()))?;
+    let mut found = vec![];
+    for file in sources(&from.files)? {
+        let inside = root.join(&file).canonicalize().ok().and_then(|f| f.strip_prefix(&own).ok().map(Path::to_path_buf));
+        // What Cargo writes lies in `target`.
+        if inside.is_none_or(|f| f.starts_with("target")) {
+            found.push(Fault { at: None, text: format!("the kernel `{}` is compiled from {file}, which is no source of its package", from.package) });
+        }
+    }
+    Ok(found)
 }
 
 /// The reader lies beside this program. What it is known by is a hash of it, so that another one reads everything again.
@@ -237,9 +301,8 @@ fn print(r: &Record<'_>) -> std::io::Result<()> {
             };
             writeln!(out, "{}: {}: {}: {state}", o.at, o.function, o.choice)?;
         }
-        for (function, stopped) in &d.nothing {
-            let stopped = if stopped.is_empty() { String::new() } else { format!("; nobody looked into {}", stopped.join(", ")) };
-            writeln!(out, "  {function} owes nothing: no choice shows in its answer{stopped}")?;
+        for (function, why) in &d.nothing {
+            writeln!(out, "  {function} owes nothing: {why}")?;
         }
     }
     for f in r.manifest {

@@ -8,6 +8,7 @@ use crate::variants;
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE};
 use rustc_middle::middle::codegen_fn_attrs::CodegenFnAttrFlags;
+use rustc_middle::middle::privacy::Level;
 use rustc_middle::mir::Promoted;
 use rustc_middle::ty::{self, GenericArgsRef, Instance, Ty, TyCtxt, TyKind, TypeVisitableExt};
 use rustc_span::{Span, Symbol, sym};
@@ -88,13 +89,29 @@ impl<'tcx> Unit<'tcx> {
             header.beside.push(u.krate(*c));
         }
         let mut functions = vec![];
-        for d in tcx.hir_body_owners().filter(|d| matches!(tcx.def_kind(*d), DefKind::Fn | DefKind::AssocFn)) {
-            functions.push(u.function(d.to_def_id())?);
+        let mut constants = vec![];
+        // Every body that the compiler has. A closure in a function, and a constant without a name in one, the function leads to.
+        for d in tcx.hir_body_owners() {
+            let d = d.to_def_id();
+            match tcx.def_kind(d) {
+                DefKind::Fn | DefKind::AssocFn => functions.push(u.function(d)?),
+                DefKind::Closure if !matches!(tcx.def_kind(tcx.typeck_root_def_id(d)), DefKind::Fn | DefKind::AssocFn) => functions.push(u.closure(d)?),
+                DefKind::Const { .. } | DefKind::AssocConst { .. } | DefKind::Static { .. } => constants.push(u.constant(d)?),
+                _ => {}
+            }
+        }
+        let mut written = vec![];
+        for d in tcx.hir_crate_items(()).definitions() {
+            if let Some(spot) = u.spot(d.to_def_id()) {
+                written.push((u.def(d.to_def_id()), spot));
+            }
         }
         let items = u.items();
         Ok(facts::Facts {
             header,
             functions,
+            constants,
+            written,
             items,
             files: u.files.rows,
             crates: u.crates.rows,
@@ -120,12 +137,56 @@ impl<'tcx> Unit<'tcx> {
             body,
             at: self.place(tcx.def_span(d)),
             derived: derived(tcx, d),
-            exported: d.as_local().is_some_and(|d| tcx.effective_visibilities(()).is_reachable(d)),
+            exported: of_a_trait(tcx, d) || d.as_local().is_some_and(|d| tcx.effective_visibilities(()).is_public_at_level(d, Level::ReachableThroughImplTrait)),
             marked: tcx.get_attrs_by_path(d, &[Symbol::intern("tauten"), Symbol::intern("law")]).next().is_some(),
             open: tcx.generics_of(d).requires_monomorphization(tcx),
             takes: takes.to_vec(),
             returns: *returns,
         })
+    }
+
+    /// A closure that stands in a constant. Whoever takes the constant can call it.
+    fn closure(&mut self, d: DefId) -> Resolved<facts::Function> {
+        let tcx = self.tcx;
+        let TyKind::Closure(_, args) = tcx.type_of(d).instantiate_identity().skip_norm_wip().kind() else { return Err("a closure without its type".into()) };
+        let args = tcx.erase_and_anonymize_regions(*args);
+        let step = Step::within(tcx, d);
+        let body = self.node(Some(d), Node::Code(step.closure(d, args, None)));
+        self.walk(body)?;
+        let sig = tcx.instantiate_bound_regions_with_erased(args.as_closure().sig());
+        let all: Vec<_> = sig.inputs_and_output.iter().map(|t| self.signed(step, Some(d), t)).collect::<Resolved<_>>()?;
+        let (returns, takes) = all.split_last().ok_or("a signature without a result")?;
+        Ok(facts::Function {
+            body,
+            at: self.place(tcx.def_span(d)),
+            derived: false,
+            exported: true,
+            marked: false,
+            open: tcx.generics_of(tcx.typeck_root_def_id(d)).requires_monomorphization(tcx),
+            takes: takes.to_vec(),
+            returns: *returns,
+        })
+    }
+
+    fn constant(&mut self, d: DefId) -> Resolved<facts::Constant> {
+        let tcx = self.tcx;
+        let node = match tcx.def_kind(d) {
+            DefKind::Static { .. } => Node::Code(Instance::new_raw(d, ty::List::empty())),
+            _ => Node::Constant(d, as_written(tcx, d).args, None),
+        };
+        let body = self.node(Some(d), node);
+        self.walk(body)?;
+        let holds = self.signed(Step::within(tcx, d), Some(d), tcx.type_of(d).instantiate_identity().skip_norm_wip())?;
+        Ok(facts::Constant { body, at: self.place(tcx.def_span(d)), holds })
+    }
+
+    /// Where the name of a definition stands, if the product wrote it there and no macro did.
+    fn spot(&mut self, d: DefId) -> Option<facts::Spot> {
+        let span = self.tcx.def_ident_span(d).filter(|s| !s.from_expansion())?;
+        let at = self.tcx.sess.source_map().lookup_byte_offset(span.lo());
+        let name = at.sf.name.prefer_local_unconditionally().to_string();
+        let byte = at.sf.original_relative_byte_pos(span.lo()).0;
+        Some(facts::Spot { file: facts::FileId(self.files.add(name.clone(), || name)), byte })
     }
 
     // Bodies.
@@ -369,6 +430,9 @@ impl<'tcx> Unit<'tcx> {
         found.into_iter().map(|(name, at)| facts::Item { name: name.to_owned(), at: at.map(|s| self.place(s)) }).collect()
     }
 }
+
+/// Is it a function of a trait, or of an implementation of one?
+fn of_a_trait(tcx: TyCtxt<'_>, d: DefId) -> bool { tcx.trait_of_assoc(d).is_some() || tcx.trait_impl_of_assoc(d).is_some() }
 
 /// The name of a definition in its crate: the compiler's own path, in which each implementation has its number.
 pub fn definition(tcx: TyCtxt<'_>, d: DefId) -> String {

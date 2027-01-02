@@ -6,9 +6,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tauten_engines::conclude::{Concluded, Examined, conclude};
 use tauten_engines::names::{Names, hash};
-use tauten_engines::report::{Ended, Report, Wrote, read};
-use tauten_engines::source::{Prepared, prepare};
-use tauten_rules::{At, Duties, Owes, State};
+use tauten_engines::report::{Ended, Report, Wrote, joined, read};
+use tauten_engines::same::{asked, on_the_target};
+use tauten_engines::source::{Given, Prepared, bare, blamed, prepare};
+use tauten_rules::{Duties, Owes, State};
 use tauten_verdict::run::RunId;
 use tauten_verdict::verdict::{Build, Header, Panic, Plan, Reason, Verdict, verdict};
 
@@ -43,10 +44,16 @@ fn entries(all: &mut Value) -> impl Iterator<Item = &mut Vec<Value>> {
     modules.iter_mut().map(|m| m["function-breakdown"].as_array_mut().unwrap())
 }
 
-fn message(text: &str, place: Option<(&str, u32)>) -> Vec<u8> {
-    let spans: Vec<Value> = place.iter().map(|(file, line)| serde_json::json!({"file_name": file, "line_start": line, "is_primary": true})).collect();
+fn message(text: &str, place: Option<(&str, u32)>) -> Vec<u8> { messages(text, &place.map(|(f, line)| (f, line, 0)).into_iter().collect::<Vec<_>>()) }
+
+/// One message for each place: a file, a line and a byte. And one without a place, if there is none.
+fn messages(text: &str, places: &[(&str, u32, usize)]) -> Vec<u8> {
+    let span = |(file, line, byte): &(&str, u32, usize)| serde_json::json!([{"file_name": file, "line_start": line, "byte_start": byte, "is_primary": true}]);
+    let spans: Vec<Value> = if places.is_empty() { vec![serde_json::json!([])] } else { places.iter().map(span).collect() };
     let mut all = wrote().err;
-    all.extend(serde_json::json!({"level": "error", "message": text, "spans": spans}).to_string().into_bytes());
+    for s in spans {
+        all.extend(format!("{}\n", serde_json::json!({"level": "error", "message": text, "spans": s})).into_bytes());
+    }
     all
 }
 
@@ -56,7 +63,7 @@ fn hidden() -> Vec<Wrote> {
     (0..copies().hidden.len()).map(|n| Wrote { ended: Ended::Status(1), out: file(format!("hidden-{n}.json")), err: file(format!("hidden-{n}.messages")) }).collect()
 }
 
-fn copies() -> Prepared { prepare("src/lib.rs", &files(), &duties()).unwrap() }
+fn copies() -> Prepared { prepare("src/lib.rs", &files(), &duties(), &Given::new()).unwrap() }
 
 fn concluded(d: &Duties, p: Result<&Prepared, String>, r: Result<&Report, String>) -> Concluded {
     with_hidden(d, p, r, &hidden().iter().map(read).collect::<Vec<_>>())
@@ -75,14 +82,14 @@ fn judge(c: &Concluded) -> Verdict {
 }
 
 fn green(w: &Wrote) -> bool {
-    let (d, p) = (duties(), prepare("src/lib.rs", &files(), &duties()).unwrap());
+    let (d, p) = (duties(), prepare("src/lib.rs", &files(), &duties(), &Given::new()).unwrap());
     let r = read(w);
     matches!(judge(&concluded(&d, Ok(&p), r.as_ref().map_err(Clone::clone))), Verdict::Green(_))
 }
 
 #[test]
 fn the_report_of_the_example_is_green() {
-    let (d, p, r) = (duties(), prepare("src/lib.rs", &files(), &duties()).unwrap(), read(&wrote()).unwrap());
+    let (d, p, r) = (duties(), prepare("src/lib.rs", &files(), &duties(), &Given::new()).unwrap(), read(&wrote()).unwrap());
     let c = concluded(&d, Ok(&p), Ok(&r));
     assert!(matches!(judge(&c), Verdict::Green(_)), "{:#?}", c.said);
     assert_eq!((c.jobs.len(), c.owed.len(), c.found.len(), c.relaxations.len()), (5, 5, 5, 0));
@@ -120,15 +127,16 @@ fn without_a_whole_report_of_the_right_version_there_is_none() {
 
 #[test]
 fn every_name_that_a_claim_needs_has_to_be_there_and_shown() {
-    let p = prepare("src/lib.rs", &files(), &duties()).unwrap();
+    let p = prepare("src/lib.rs", &files(), &duties(), &Given::new()).unwrap();
     assert_eq!(p.claims.len(), 5);
     for c in &p.claims {
         assert!(!c.needs.is_empty(), "{c:?}");
-        for name in [&c.statement, &c.printed, &c.opposite].into_iter().chain(c.needs.iter().map(|(n, _)| n)) {
+        for name in c.statements.iter().chain([&c.printed, &c.opposite]).chain(c.needs.iter().map(|(n, _)| n)) {
+            let names = |f: &Value| f["def-path"].as_str().is_some_and(|p| p == name || p.ends_with(&format!("::{name}")));
             // The totals of the report stay as they are: nobody reads them.
-            assert!(!green(&changed(|a| entries(a).for_each(|f| f.retain(|f| f["def-path"] != name.as_str())))), "{name} is missing");
+            assert!(!green(&changed(|a| entries(a).for_each(|f| f.retain(|f| !names(f))))), "{name} is missing");
             assert!(
-                !green(&changed(|a| entries(a).flatten().filter(|f| f["def-path"] == name.as_str()).for_each(|f| f["success"] = (!f["success"].as_bool().unwrap()).into()))),
+                !green(&changed(|a| entries(a).flatten().filter(|f| names(f)).for_each(|f| f["success"] = (!f["success"].as_bool().unwrap()).into()))),
                 "{name} says the other thing"
             );
         }
@@ -150,31 +158,67 @@ fn a_name_that_is_there_twice_is_shown_if_both_are() {
     }
 }
 
-#[test]
-fn what_is_taken_on_trust_is_counted_and_has_to_be_declared() {
-    let says = "external_body/assume_specification not allowed with `--no-cheating`";
-    let listed = Wrote { err: message(says, Some(("src/decide.rs", 3))), ..wrote() };
-    let r = read(&listed).unwrap();
-    assert_eq!(r.trusted.iter().collect::<Vec<_>>(), [&At { file: "src/decide.rs".into(), line: 3 }]);
-    let (d, p) = (duties(), prepare("src/lib.rs", &files(), &duties()).unwrap());
-    let c = concluded(&d, Ok(&p), Ok(&r));
-    assert_eq!(c.relaxations.len(), 1);
-    // The source does not declare this one.
-    assert!(matches!(judge(&c), Verdict::Red(_)));
+const TRUSTED: &str = "`external_body`/`assume_specification` not allowed with `--no-cheating`";
 
-    let nowhere = Wrote { err: message(says, None), ..wrote() };
-    assert!(read(&nowhere).unwrap_err().contains("not where"));
-
-    // One that it declares.
+/// The example with this text at the end of one file, and what its source says then.
+fn with_text(text: &str) -> Prepared {
     let mut files = files();
-    let text = files["src/decide.rs"].replace("pub fn rest", "#[cfg_attr(verus_keep_ghost, verifier::external_body)]\npub fn rest");
-    let line = u32::try_from(text.lines().position(|l| l.starts_with("pub fn rest")).unwrap() + 1).unwrap();
+    files.get_mut("src/decide.rs").unwrap().push_str(text);
+    prepare("src/lib.rs", &files, &duties(), &Given::new()).unwrap()
+}
+
+#[test]
+fn what_is_taken_on_trust_is_counted_one_by_one() {
+    const X: &str = "#[cfg_attr(verus_keep_ghost, verifier::external_body)]";
+    let p = with_text(&format!("{X} fn one() {{}} {X} fn two() {{}} {X} struct Three;\n"));
+    assert_eq!(p.trusted.len(), 3);
+    let text = &p.files["src/decide.rs"];
+    let place = |name: &str| ("src/decide.rs", u32::try_from(text[..text.find(name).unwrap()].lines().count()).unwrap(), text.find(name).unwrap());
+    let d = duties();
+    let judged = |w: Wrote| {
+        let c = concluded(&d, Ok(&p), read(&w).as_ref().map_err(Clone::clone));
+        (c.relaxations.len(), matches!(judge(&c), Verdict::Green(_)))
+    };
+    let (one, two) = (place("fn one"), place("fn two"));
+    assert_eq!(one.1, two.1);
+    let listed = |places: &[(&str, u32, usize)]| judged(Wrote { err: messages(TRUSTED, places), ..wrote() });
+    // The verifier lists no type.
+    assert_eq!(listed(&[one, two]), (3, true));
+    for wrong in [&[one][..], &[two], &[one, one], &[one, two, two], &[one, two, place("struct Three")], &[one, two, place("pub fn rest")], &[one, two, ("src/other.rs", 1, 0)]] {
+        assert_eq!(listed(wrong), (3, false), "{wrong:?}");
+    }
+    assert!(read(&Wrote { err: message(TRUSTED, None), ..wrote() }).unwrap().trusted.len() == 1);
+    assert_eq!(listed(&[]), (3, false));
+}
+
+#[test]
+fn an_assumption_in_a_body_is_red_wherever_it_stands() {
+    let (d, p) = (duties(), copies());
+    for place in [Some(("src/decide.rs", 46)), None] {
+        let r = read(&Wrote { err: message("`assume`/`admit` not allowed with `--no-cheating`", place), ..wrote() }).unwrap();
+        let c = concluded(&d, Ok(&p), Ok(&r));
+        assert!(matches!(judge(&c), Verdict::Red(_)));
+        assert_eq!(c.relaxations.len(), 1);
+    }
+}
+
+#[test]
+fn a_function_is_known_by_its_place_and_not_by_its_line() {
+    // `charge` stands on the line of a trusted function, and is not shown.
+    let mut files = files();
+    let text = files["src/decide.rs"].replace("pub fn charge", "#[cfg_attr(verus_keep_ghost, verifier::external_body)] fn other() {} pub fn charge");
     files.insert("src/decide.rs".into(), text);
-    let p = prepare("src/lib.rs", &files, &d).unwrap();
-    let r = read(&Wrote { err: message(says, Some(("src/decide.rs", line))), ..wrote() }).unwrap();
-    let c = concluded(&d, Ok(&p), Ok(&r));
-    assert_eq!(c.relaxations.len(), 1);
-    assert!(matches!(judge(&c), Verdict::Green(_)));
+    let mut d = duties();
+    let text = &files["src/decide.rs"];
+    // The facts of the changed source: what stands behind the addition has moved.
+    let (from, by) = (self::files()["src/decide.rs"].find("charge(").unwrap(), text.len() - self::files()["src/decide.rs"].len());
+    let all = d.laws.iter_mut().flat_map(|l| l.needs.iter_mut().map(|n| &mut n.spot).chain(l.about.iter_mut().map(|a| &mut a.spot)));
+    all.flatten().filter(|s| s.file == "src/decide.rs" && s.byte as usize >= from).for_each(|s| s.byte += u32::try_from(by).unwrap());
+    let p = prepare("src/lib.rs", &files, &d, &Given::new()).unwrap();
+    let w = changed(|a| entries(a).flatten().filter(|f| f["def-path"] == "decide::charge").for_each(|f| f["success"] = false.into()));
+    let c = concluded(&d, Ok(&p), Ok(&read(&w).unwrap()));
+    let why = c.said.iter().find(|s| s.subject == "locker::decide::charge").unwrap().why_not.as_ref().unwrap();
+    assert!(why.contains("`decide::charge`, which the law leads to, is not shown"), "{why}");
 }
 
 #[test]
@@ -188,8 +232,8 @@ fn a_solver_at_its_limit_has_shown_nothing() {
 #[test]
 fn what_is_waived_or_has_no_law_reaches_the_judge() {
     let (mut d, r) = (duties(), read(&wrote()).unwrap());
-    let p = prepare("src/lib.rs", &files(), &d).unwrap();
-    let more = |state| Owes { function: "locker::more".into(), name: "more".into(), at: d.laws[0].at.clone(), choice: String::new(), state };
+    let p = prepare("src/lib.rs", &files(), &d, &Given::new()).unwrap();
+    let more = |state| Owes { function: "locker::more".into(), name: "more".into(), at: d.laws[0].at.clone(), spot: None, choice: String::new(), state };
     let (waived, missing) = (more(State::Waived("because".into())), more(State::OwesALaw));
     d.owes.push(waived);
     let c = concluded(&d, Ok(&p), Ok(&r));
@@ -203,64 +247,111 @@ fn what_is_waived_or_has_no_law_reaches_the_judge() {
 
 #[test]
 fn the_copy_has_the_lines_of_the_source() {
-    let (files, p) = (files(), prepare("src/lib.rs", &files(), &duties()).unwrap());
+    let (files, p) = (files(), prepare("src/lib.rs", &files(), &duties(), &Given::new()).unwrap());
     for (path, text) in &files {
         let (before, after): (Vec<_>, Vec<_>) = (text.lines().collect(), p.files[path].lines().collect());
-        assert!(after.len() >= before.len() && (path == "src/lib.rs" || after.len() == before.len()), "{path}");
+        assert_eq!(after.len(), before.len(), "{path}");
         for (b, a) in before.iter().zip(after).filter(|(b, _)| b.trim_start().starts_with("//")) {
             assert!(a.ends_with(b), "{path}: {a}");
         }
     }
-    let mut ids: Vec<_> = p.claims.iter().map(|c| &c.statement).collect();
+    let mut ids: Vec<_> = p.claims.iter().flat_map(|c| &c.statements).collect();
     ids.sort();
     ids.dedup();
-    assert_eq!(ids.len(), 5);
+    assert_eq!(ids.len(), 10);
     assert!(p.trusted.is_empty() && p.silent.is_empty());
 }
 
 #[test]
-fn a_source_that_the_verifier_might_see_otherwise_is_not_handed_over() {
+fn only_an_annotation_is_taken_away_before_the_compiler_is_asked() {
+    let of = |line: &str| bare(&BTreeMap::from([("a.rs".to_owned(), line.to_owned())]), false).unwrap()["a.rs"].clone();
     for line in [
-        "#[cfg(unix)] pub fn f() {}",
-        "#[cfg(not(test))] pub fn f() {}",
-        "#[cfg(verus_keep_ghost)] pub fn f() {}",
-        "#[cfg_attr(unix, inline)] pub fn f() {}",
-        "#[cfg_attr(verus_keep_ghost, verifier::external)] pub fn f() {}",
-        "#[cfg_attr(verus_keep_ghost, verifier::exec_allows_no_decreases_clause)] pub fn f() {}",
-        "#[cfg_attr(verus_keep_ghost, verus_spec(ensures true), inline)] pub fn f() {}",
-        "pub fn f() -> bool { cfg!(verus_keep_ghost) }",
-        "pub fn f() -> bool { r#cfg!(unix) }",
-        "macro_rules! m { () => { #[cfg(unix)] pub fn f() {} } }",
-        "#[verifier::external_body] pub fn f() {}",
-        "use std::cfg as c;",
+        "#[cfg_attr(tauten_reader, tauten::law)] fn f() {}",
+        "#[cfg_attr(verus_keep_ghost, verus_spec(ensures true))] fn f() {}",
+        "#[cfg_attr(verus_keep_ghost, verifier::external_body)] fn f() {}",
+        "#[cfg_attr(verus_keep_ghost, verifier::external_body)] struct S;",
+        "fn f() { #[cfg_attr(verus_keep_ghost, verus_spec(decreases 1 /* \u{e4} */))] while false {} }",
     ] {
-        let mut files = files();
-        let text = format!("{}{line}\n", files["src/decide.rs"]);
-        let last = u32::try_from(text.lines().count()).unwrap();
-        files.insert("src/decide.rs".into(), text);
-        let found = prepare("src/lib.rs", &files, &duties()).map(|_| ()).unwrap_err();
-        assert!(found.iter().all(|o| o.at == At { file: "src/decide.rs".into(), line: last }), "{line}: {found:?}");
+        let left = of(line);
+        assert!(!left.contains("cfg") && left.len() == line.len(), "{left}");
     }
-    let mut files = files();
-    files.get_mut("src/decide.rs").unwrap().push_str("#[cfg(test)] mod tests {}\n");
-    assert!(prepare("src/lib.rs", &files, &duties()).is_ok());
+    // The compiler reports each condition that is left.
+    for line in [
+        "#[cfg(verus_keep_ghost)] fn f() {}",
+        "#[cfg_attr(verus_keep_ghost, verifier::external)] fn f() {}",
+        "#[cfg_attr(verus_keep_ghost, verifier::exec_allows_no_decreases_clause)] fn f() {}",
+        "#[cfg_attr(verus_keep_ghost, verus_spec(ensures true), inline)] fn f() {}",
+        "#[cfg_attr(verus_keep_ghost, verifier::external_body)] mod m {}",
+        "#[cfg_attr(verus_keep_ghost, verifier::external_body)] impl S {}",
+        "#[cfg_attr(verus_keep_ghost, verifier::external_body)] trait T {}",
+        "#[cfg_attr(tauten_reader, tauten::law)] struct S;",
+        "fn f() -> bool { cfg!(verus_keep_ghost) }",
+        "macro_rules! m { () => { #[cfg_attr(verus_keep_ghost, verifier::external_body)] fn f() {} } }",
+    ] {
+        assert_eq!(of(line), line);
+    }
 }
 
 #[test]
-fn a_loop_without_a_specification_is_named() {
-    let mut files = files();
-    let text = files["src/decide.rs"].replace("pub fn charge(days: u32) -> Option<u32> {", "pub fn charge(days: u32) -> Option<u32> { if days == 7 { return None; }");
-    files.insert("src/decide.rs".into(), text);
-    let p = prepare("src/lib.rs", &files, &duties()).unwrap();
-    assert_eq!(p.silent.iter().collect::<Vec<_>>(), ["decide::charge"]);
-    let changes = BTreeMap::from([("src/decide.rs".to_owned(), files["src/decide.rs"].replace("if days == 7 { return None; }", "").replace("charge(days: u32)", "charge(days: &mut u32)"))]);
-    let with = files.clone().into_iter().chain(changes).collect();
-    assert_eq!(prepare("src/lib.rs", &with, &duties()).unwrap().silent, p.silent);
+fn an_argument_that_could_change_the_program_is_named() {
+    let of = |more: &str| asked(&format!("rustc --crate-name k --edition=2024 src/lib.rs -C debuginfo=2 -Cincremental=x --check-cfg cfg(feature,values()) {more}").split_whitespace().map(str::to_owned).collect::<Vec<_>>());
+    assert!(of("").is_ok() && of("--warn=unused").is_ok());
+    for (more, why) in [("--cfg test", "`test`"), ("--cfg=verus_only", "`verus_only`"), ("-C target-cpu=native", "`-C target-cpu=native`"), ("-Zmir-opt-level=4", "`-Z mir-opt-level=4`"), ("--new x", "`--new x`")] {
+        assert!(of(more).unwrap_err().contains(why), "{more}");
+    }
+    assert_eq!(of("--cfg feature=\"a\"").unwrap().features, ["a"]);
+}
+
+#[test]
+fn a_condition_on_the_target_is_found_in_every_macro() {
+    let of = |line: &str| on_the_target(&BTreeMap::from([("a.rs".to_owned(), format!("fn f() {{}}\n{line}"))]));
+    for line in ["#[cfg(target_os = \"linux\")] fn g() {}", "fn g() -> bool { ask!(cfg, not(r#target_pointer_width = \"64\")) }"] {
+        assert!(of(line).unwrap().starts_with("a.rs:2: "), "{line}");
+    }
+    assert_eq!(of("// target_os\nfn target_found() { let s = \"target_os\"; }"), None);
+}
+
+#[test]
+fn the_two_tools_write_arguments_in_different_ways() {
+    for (a, b) in [
+        ("R::<'a>::big", "R::big"),
+        ("m::G::<u32>::g", "m::G::g"),
+        ("<K as std::convert::From<u8>>::from", "<K as std::convert::From>::from"),
+        ("<S<fn(u8) -> u8> as T>::f", "<S as T>::f"),
+        ("<H<'_> as T>::f", "<H as T>::f"),
+    ] {
+        assert_eq!((joined(a), joined(b)), (b.to_owned(), b.to_owned()));
+    }
+    assert_ne!(joined("<A as T>::f"), joined("<B as T>::f"));
+}
+
+#[test]
+fn what_cannot_be_read_is_given_in_another_way_and_named() {
+    let (files, d, mut given) = (files(), duties(), Given::new());
+    let p = prepare("src/lib.rs", &files, &d, &given).unwrap();
+    // The verifier names a place in the copy. What failed in a proof costs nothing.
+    let at = p.files["src/decide.rs"].find("fn charge(").unwrap();
+    let says = |what: &str| read(&changed(|a| a["verification-results"]["encountered-vir-error"] = true.into())).map(|_| Wrote { err: messages(what, &[("src/decide.rs", 56, at)]), ..changed(|a| a["verification-results"]["encountered-vir-error"] = true.into()) }).unwrap();
+    assert!(blamed(&p, None, &read(&says("postcondition not satisfied")).unwrap()).is_empty());
+    let r = read(&says("no such thing")).unwrap();
+    assert!(!r.looked());
+    for (item, (_, why)) in blamed(&p, None, &r) {
+        given.insert(item, (1, why));
+    }
+    assert_eq!(given.len(), 1);
+    let p = prepare("src/lib.rs", &files, &d, &given).unwrap();
+    let silent: Vec<_> = p.silent.values().collect();
+    assert!(p.unread.is_empty() && silent.len() == 1 && silent[0].contains("no such thing"), "{silent:?}");
     let w = changed(|a| entries(a).flatten().filter(|f| f["def-path"] == "laws::a_day_more_costs_a_day").for_each(|f| f["success"] = false.into()));
-    let (d, r) = (duties(), read(&w).unwrap());
-    let c = concluded(&d, Ok(&p), Ok(&r));
+    let c = concluded(&d, Ok(&p), Ok(&read(&w).unwrap()));
     let said: Vec<_> = c.said.iter().filter_map(|s| s.why_not.as_ref()).collect();
-    assert!(said.len() == 1 && said[0].contains("nothing is said of the answer of decide::charge"), "{said:?}");
+    assert!(said.len() == 1 && said[0].contains("nothing is said of the answer of `decide::charge`"), "{said:?}");
+    // And the last time without its body. Then no report can show its law, and the others stand.
+    given.values_mut().for_each(|g| g.0 = 9);
+    let p = prepare("src/lib.rs", &files, &d, &given).unwrap();
+    let c = concluded(&d, Ok(&p), Ok(&read(&wrote()).unwrap()));
+    let said: Vec<_> = c.said.iter().filter_map(|s| s.why_not.as_ref()).collect();
+    assert!(said.len() == 1 && said[0].contains("the verifier cannot read `decide::charge`"), "{said:?}");
 }
 
 /// Of each law, what is said when `change` is done to the reports about hidden functions.
@@ -300,23 +391,19 @@ fn a_law_that_holds_of_every_answer_is_red() {
 }
 
 #[test]
-fn a_hidden_function_has_no_body_and_no_annotation() {
+fn nothing_is_known_of_a_hidden_function() {
     let p = copies();
     // The law of `first_free` leads to `fits` too, so the two are not hidden together.
-    let of = |f: &str| p.hidden.iter().filter(|h| h.subjects.contains(&format!("locker::decide::{f}"))).collect::<Vec<_>>();
-    assert!(p.hidden.len() == 2 && !of("fits")[0].subjects.contains("locker::decide::first_free"), "{:?}", p.hidden.iter().map(|h| &h.subjects).collect::<Vec<_>>());
-    for (f, body) in [
-        ("fits", "(Size::Small, _) => true"),
-        ("charge", "days > LAST_DAY"),
-        ("may_open", "given == code"),
-        ("next", "(Door::Shut, Event::Unlocked)"),
-        ("first_free", "wall[i].taken"),
-        ("first_free", "matches Some(i)"),
-    ] {
+    let of = |f: &str| p.hidden.iter().filter(|h| h.subjects.contains_key(&format!("locker::decide::{f}"))).collect::<Vec<_>>();
+    assert!(p.hidden.len() == 2 && !of("fits")[0].subjects.contains_key("locker::decide::first_free"), "{:?}", p.hidden.iter().map(|h| &h.subjects).collect::<Vec<_>>());
+    for f in ["fits", "charge", "may_open", "next", "first_free"] {
         let [h] = of(f)[..] else { panic!("{f} is hidden in {} copies", of(f).len()) };
         let text = &h.files["src/decide.rs"];
-        assert!(p.files["src/decide.rs"].contains(body) && !text.contains(body), "{f}: {text}");
-        assert!(text.contains(&format!("#[verifier::when_used_as_spec(tauten_any_{f})] pub fn {f}(")), "{f}: {text}");
+        let line = text.lines().find(|l| l.contains(&format!("pub fn {f}("))).unwrap();
+        // The verifier does not look into it, and the one thing that it hears is a name of which nothing is said.
+        let head = &line[..line.find(&format!("pub fn {f}(")).unwrap()];
+        assert!(head.contains("verifier::external_body") && head.matches("ensures").count() == 1 && head.contains(&format!("ensures tauten_answer == tauten_any_{f}(")), "{f}: {line}");
+        assert!(text.contains(&format!("uninterp spec fn tauten_any_{f}(")) && text.contains(&format!("{{ tauten_any_{f}(")), "{f}: {text}");
         // The laws are where they were.
         assert_eq!(h.files["src/laws.rs"].lines().count(), files()["src/laws.rs"].lines().count());
         assert_eq!(text.lines().count(), files()["src/decide.rs"].lines().count());

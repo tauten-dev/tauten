@@ -10,7 +10,7 @@
 use serde::{Deserialize, Serialize};
 
 mod bytes;
-pub use bytes::{FORMAT, FactError, MAGIC, read, write};
+pub use bytes::{FORMAT, FactError, MAGIC, read, read_made, write, write_made};
 
 /// As many bodies the reader opens from one function, and a rule goes through. A generic function that calls itself with a
 /// larger type has instances without end.
@@ -30,6 +30,24 @@ pub mod told {
     pub const READER: &str = "TAUTEN_READER";
     /// The directory of the toolchain.
     pub const SYSROOT: &str = "TAUTEN_SYSROOT";
+}
+
+/// What the compiler made of one crate, as text in which no place stands. Two sources with the same rows are one program.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Made {
+    pub rows: Vec<Row>,
+    /// The features of the language that the source turns on.
+    pub features: Vec<String>,
+}
+/// One definition, or one body.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Row {
+    /// Its path. An implementation has its head there, and not its number, which one more before it would change.
+    pub definition: String,
+    /// A type, a signature, or the compiled form with what each call resolves to and the constants.
+    pub text: String,
+    /// For the reader: the file and the line.
+    pub at: String,
 }
 
 macro_rules! index {
@@ -69,8 +87,13 @@ pub struct Facts {
     pub given: Vec<Vec<Given>>,
     /// Every body that a function of the unit leads to, each once.
     pub bodies: Vec<Body>,
-    /// Every function of the unit that has a body, closures aside: these belong to the function they are written in.
+    /// Every function of the unit that has a body, and every closure that stands in a constant or a static. A closure in a function
+    /// belongs to that function.
     pub functions: Vec<Function>,
+    /// Every constant and static of the unit: what it holds another crate can take, and call.
+    pub constants: Vec<Constant>,
+    /// Where the name of each definition of the unit is written. What a macro wrote is not here.
+    pub written: Vec<(DefId, Spot)>,
     /// What the unit has that stands in no body, by the names of the list of items.
     pub items: Vec<Item>,
 }
@@ -301,7 +324,8 @@ pub struct Function {
     pub body: BodyId,
     pub at: Place,
     pub derived: bool,
-    /// Can code of another crate come to it: by its name, or through a value that it is given?
+    /// Can code of another crate come to it: by its name, or through a value that it is given? A method of a trait, or of an
+    /// implementation of one, always can: the type may be handed out behind `impl Trait`.
     pub exported: bool,
     /// Does the attribute `tauten::law` stand on it? That it is a law takes more.
     pub marked: bool,
@@ -309,6 +333,21 @@ pub struct Function {
     pub open: bool,
     pub takes: Vec<TypeId>,
     pub returns: TypeId,
+}
+
+/// A constant or a static, as it is written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Constant {
+    pub body: BodyId,
+    pub at: Place,
+    pub holds: TypeId,
+}
+
+/// A place in a file of the product, by its bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct Spot {
+    pub file: FileId,
+    pub byte: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

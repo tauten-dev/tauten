@@ -3,7 +3,7 @@
 //! - **Rule B**: a function of a kernel has no effect, by itself or through anything that it leads to.
 //! - **Rule C**: it uses functions of the library, constructs and types that are on the lists, and its signature holds data only.
 //!
-//! - **What is owed** ([`duties`]): a function that another crate can call and whose answer holds a choice owes a law, or a waiver.
+//! - **What is owed** ([`duties`]): a function that another crate can come to and whose answer holds a choice owes a law, or a waiver.
 //!
 //! What is on no list is refused, and so is every place where the compiler had no answer. The lists are the files in `lists/`; each
 //! line of a function or a type names one definition (#554). The page is docs/architecture/3.0/02-effects.md.
@@ -16,7 +16,7 @@ mod owed;
 
 pub use judge::{At, Below, Cause, Effect, Flag, Judged, Loose, Outcome, Reason, Rule, Unit, judge};
 pub use lists::{BUILT_IN, ListError, Lists, Sources};
-pub use owed::{Duties, Fault, Law, Need, Owes, State, Waiver, duties, unused};
+pub use owed::{About, Duties, Fault, Law, Need, Owes, Spot, State, Waiver, duties, unused};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;

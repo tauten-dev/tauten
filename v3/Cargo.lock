@@ -441,6 +441,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "syn",
+ "tauten-facts",
  "tauten-rules",
  "tauten-verdict",
 ]
