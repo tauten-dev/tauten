@@ -77,6 +77,51 @@ theorem without_the_assumptions :
   subst this; cases he
   exact (ha 7 (by decide)).elim
 
+/-- **Control: that countermodel is empty.** Take any world in which the record of that run says the truth, every row is true,
+and claim 1 is false everywhere. Then the conditions of the record do not hold together. So "the records say the truth" was
+true of a record that says nothing there, and no record in it says something true. -/
+theorem no_record_spoke (w : World) (truth : ∀ r ∈ run.admit found, w.Truth r) (rows : ∀ b, w.rows b)
+    (wrong : ∀ p, ¬ w.holds 1 p) :
+    ∀ r ∈ run.admit found, ∀ k b a, r.ev = .held k b a → ¬ ∀ x, x ∈ a → w.assumption x := by
+  intro r hr k b a he ha
+  have t := truth r hr k b a he (rows b) ha
+  have : r = ⟨⟨1, task⟩, .held point Base.sampler (.of [7])⟩ := by
+    have h : run.admit found = [⟨⟨1, task⟩, .held point Base.sampler (.of [7])⟩] := by decide
+    rw [h] at hr; exact List.mem_singleton.1 hr
+  subst this; cases he
+  exact wrong 0 (t 0 (show 0 ∈ (FSet.of [0]).items by decide))
+
+/-- Two claims are owed at point 0. The first may assume 7, and the second 8. -/
+def owedBoth : List Ob := [(1, .need point Strength.sampled.admits (.of [7])), (2, .need point Strength.sampled.admits (.of [8]))]
+def runBoth : Run where
+  nonce := 1
+  cache := false
+  plan := plan (fun _ _ => [task]) owedBoth []
+  key _ := 0
+  grant j := ⟨point, Base.sampler, if j.claim = 1 then .of [7] else .of [8]⟩
+/-- Both were checked and held. Each record names its assumption. -/
+def onSeven : Record := ⟨⟨1, task⟩, .held point Base.sampler (.of [7])⟩
+def onEight : Record := ⟨⟨2, task⟩, .held point Base.sampler (.of [8])⟩
+def foundBoth : List Found := [⟨onSeven, 0, 1⟩, ⟨onEight, 0, 1⟩]
+
+theorem both_admitted : runBoth.admit foundBoth = [onSeven, onEight] := by decide
+
+/-- **Why the assumptions belong to the sentence.** A green run, and a world in which both records say the truth and every row
+behind an engine is true. Assumption 8 is true and 7 is false. Claim 2, whose record names 8, holds where it was checked. Claim 1,
+whose record names 7, was checked at the same point and holds nowhere. -/
+theorem an_assumption_decides :
+    runBoth.judge owedBoth foundBoth [] = .green ∧ ∃ w : World, (∀ r ∈ runBoth.admit foundBoth, w.Truth r) ∧ (∀ b, w.rows b) ∧
+      w.assumption 8 ∧ ¬ w.assumption 7 ∧ w.holds 2 0 ∧ ∀ p, ¬ w.holds 1 p := by
+  refine ⟨by decide, ⟨fun c p => c = 2 ∧ p = 0, fun _ => True, fun x => x = 8⟩, ?_, fun _ => trivial, rfl, by decide, ⟨rfl, rfl⟩, fun _ h => by cases h.1⟩
+  intro r hr k b a he _ ha p hp
+  rw [both_admitted] at hr
+  rcases List.mem_cons.1 hr with rfl | hr
+  · cases he; exact absurd (ha 7 (by decide)) (by decide)
+  · cases List.mem_singleton.1 hr; cases he
+    refine ⟨rfl, ?_⟩
+    have h : p ∈ (FSet.of [0]).items := hp
+    simpa [FSet.of, FSet.insert] using h
+
 /-- The same run, with everything that it rests on true. The claim holds where it was checked, and at no other point.
 What was waived, and what was owed as a statement only, holds nowhere. -/
 theorem no_more_than_was_asked :
@@ -144,6 +189,22 @@ theorem no_more_than_was_asked.case2 : case% no_more_than_was_asked at 2 coverin
 theorem no_more_than_was_asked.case3 : case% no_more_than_was_asked at 3 covering w.holds 1 (p - 1) := by
   obtain ⟨_, w, h⟩ := no_more_than_was_asked
   exact ⟨⟨w, h, 1, by decide, h.2.2.2.1⟩, ⟨⟨fun _ _ => True, fun _ => True, fun _ => True⟩, 1, fun h => h trivial⟩⟩
+
+/-- The record that names 8: all its conditions hold, and so does its claim. The other world has a record that is false. -/
+theorem an_assumption_decides.case : case% an_assumption_decides covering w.holds r.job.claim 0 := by
+  obtain ⟨_, w, h⟩ := an_assumption_decides
+  exact ⟨⟨w, h, onEight, by decide, h.2.2.2.2.1⟩,
+    ⟨⟨fun _ _ => False, fun _ => True, fun _ => True⟩, onEight,
+      fun h => h point _ _ rfl trivial (fun _ _ => trivial) 0 (show 0 ∈ (FSet.of [0]).items by decide)⟩⟩
+theorem an_assumption_decides.case2 : case% an_assumption_decides at 2 covering w.holds r.job.claim p ∧ ¬ w.holds 1 p := by
+  obtain ⟨_, w, h⟩ := an_assumption_decides
+  exact ⟨⟨w, h, onEight, by decide, point, _, _, rfl, h.2.1 _,
+      fun x hx => by
+        have hx : x ∈ (FSet.of [8]).items := hx
+        obtain rfl : x = 8 := by simpa [FSet.of, FSet.insert] using hx
+        exact h.2.2.1,
+      0, show 0 ∈ (FSet.of [0]).items by decide, ⟨8, by decide, trivial⟩, h.2.2.2.2.1, h.2.2.2.2.2 0⟩,
+    ⟨⟨fun _ _ => False, fun _ => True, fun _ => True⟩, onEight, point, 0, .of [], 0, id⟩⟩
 
 /-- **Wrong**: an engine that says "held, everywhere" of whatever it is asked. -/
 def saysHeld (j : Job) : Record := ⟨j, .held .all Base.sampler (.of [])⟩

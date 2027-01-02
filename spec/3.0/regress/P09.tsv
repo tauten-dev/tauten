@@ -1,2 +1,4 @@
 # id	kind	name	old	new	statement
 R09-01	lean	Judge.Means.without_the_assumptions	breaks	excluded by lean:Judge.Means.meaning	1db4056c218fae56
+R09-02	lean	Judge.Means.no_record_spoke	breaks	excluded by lean:Judge.Means.an_assumption_decides	236ff600916bb3d2
+R09-03	lean	Judge.Means.an_assumption_decides	breaks	excluded by lean:Judge.Means.meaning	da043dd17227960d

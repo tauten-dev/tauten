@@ -7,3 +7,5 @@ R08-05	lean	Derive.statement_from_the_function	rejected	rejected	26e584dfb86504f
 R08-06	run	trace/lean.txt#  the same with the colour of one run turned:	refused	kept	-
 R08-07	lean	Derive.label_ignores_the_text	breaks	excluded by lean:Derive.label_means_tied	572e5284d404b6da
 R08-08	lean	Derive.word_over_failed_tie	breaks	excluded by lean:Derive.label_means_tied	468a0e4008bc3270
+R08-09	lean	Derive.parting_from_the_caller	breaks	excluded by lean:Derive.seen_tie_compares	46012d3c886c3190
+R08-10	lean	Derive.answers_from_the_caller	breaks	excluded by lean:Derive.label_means_agreement	55805b00a022d2a7

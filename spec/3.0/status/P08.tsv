@@ -1,11 +1,13 @@
 # label	status	source	statement	note
-generated	proved	lean:Derive.generated_in_order	7d063739a5e379d5	8.2: if each generator reads only the Rust and the files generated before it, every generated file is a function of the Rust.
+generated.check	defined	lean:Derive.Generator; lean:Derive.regenerate; lean:Derive.current	941d022262a18397	8.2: the check of every run: the generators run again in their order, and every file is compared with what was written.
+generated	proved	lean:Derive.generated_from_the_rust	fb5d474a789b9e4c	8.2: where the check passes, every generated file is a function of the Rust.
 tie	defined	lean:Derive.Check; lean:Derive.tie	2aa3d5f0176367c5	8.3: the form of a tie: what the Rust says, what the file says, and whether they are equal.
 tie.observed	defined	lean:Derive.Observed	1784336818a7d2fd	8.3: what a tie is seen to do in every run.
+tie.seen	defined	lean:Derive.Operator; lean:Derive.partings; lean:Derive.seen	686176ddd3a1b919	8.3: what a run finds of a tie: it makes the partings from the list of operators, and for one of them the tie is seen to do all four.
 tie.exact	proved	lean:Derive.tie_exact	5172e3aaf74325cc	8.3: a tie of this form passes exactly when the two say the same.
-tie.both-sides	proved	lean:Derive.coordinated_tie	ae464b78b5c6418b	8.3: a check that is seen to do all four is none that looks at each side by itself.
-tie.readers	proved	lean:Derive.parting_shows_reader	579953a74943547b	8.3: a parting that is seen shows that the reader of that side is not deaf to it.
-tie.one-parting-each	proved	lean:Derive.two_sided_tie	45c4ab3251fd5b1d	8.3: with a parting of the Rust that is seen, the check depends on the Rust.
+tie.both-sides	proved	lean:Derive.seen_tie_compares	1c1238889c20709a	8.3: a check that a run has seen do all four is none that looks at each side by itself.
+tie.readers	proved	lean:Derive.seen_tie_hears	bf5bb94eac4ae67a	8.3: where a run has seen a tie do all four, neither reader is deaf: for one operator of the list, each gives another answer after the change.
+tie.one-parting-each	proved	lean:Derive.seen_tie_reads_the_rust	6048d7182c56e169	8.3: and the check depends on the Rust: one operator of the list changes the Rust alone, and the answer changes.
 tie.wrong-reader	proved	lean:Derive.wrong_reader_observed	5a1cb71033af287f	8.7: what no observation shows. A check with a wrong reader is seen to do all four.
 tie.saw-nothing	proved	lean:Derive.tie_over_nothing	bb43473893b20afe	8.7: what the word does not show. Both readers find nothing in the tree, the Rust and the file differ, the tie is seen to do all four, and the label stands.
 tie.strength	defined	lean:Derive.strength	d06eb414ee453d65	8.3: how many of the partings on the list a check sees.
@@ -13,13 +15,16 @@ statement-apart	proved	lean:Derive.statement_from_the_function	26e584dfb86504fe	
 tie.conversion	argued	run:trace/lean.txt#Lean computes the results	-	8.4: what turns the data of the program into the two arguments of a check, or into the input of a definition in Lean, is part of what is tied. The skeleton of the tool runs on files. What it owed, planned, found and stored is written as values of Lean, which computes the plan, the minimums, the colour, the end and the count from them. This sees a wrong function and a record that is lost on the way to it. It does not see a claim that was never derived.
 extraction-bound	open	-	-	8.4: the definition that Lean is given comes from the configuration that is shipped. Settled when the translation is run with the features, target and options of the shipped unit, and the record names them. #438.
 partings-on-a-list	open	-	-	8.3: the partings come from a fixed list of operators and not from the author of the tie. Settled by the list, and a planted check that sees only the parting of its author. #452.
-word	defined	lean:Derive.Source; lean:Derive.Source.tied; lean:Derive.printedBy; lean:Derive.printed	7c6d186615516ba5	8.5: the word that a result prints for a claim, from its evidence and from the files beside the Rust that it rests on.
-word.tied	proved	lean:Derive.label_means_tied	3198c97e90f3dfc5	8.5: a label other than "refuted" is printed only where every file under the claim is tied and no tie on it failed.
-word.named	proved	lean:Derive.untied_is_named	5085c8e6c57ee946	8.5: the files without a tie, or with one that failed, are printed, and no others.
+word	defined	lean:Derive.Source; lean:Derive.Source.tied; lean:Derive.printedBy; lean:Derive.printed; lean:Derive.FileTie; lean:Derive.sourceOf; lean:Derive.wordOf	4bcba93408226d98	8.5: the word that a result prints for a claim, from its evidence and from the files beside the Rust that it rests on.
+word.tied	proved	lean:Derive.label_means_agreement	6c805a9d4ce69b21	8.5: a label other than "refuted" is printed only where every file under the claim has a tie, and says what the Rust says under each tie on it.
+word.named	proved	lean:Derive.named_files_disagree	1c861053f5fe700e	8.5: the files under the claim that have no tie, or that say something else than the Rust under one, are printed, and no others.
+handed-in	assumed	trusted:T8	-	8.2, 8.3 and 8.5: four lists go into these statements, and they compute the rest. tauten supplies them, whole and as they are: the operators, the generators in their order, the ties, and the files that the input of an engine was made from. Until each is checked, this is trust in the code of tauten. #489.
 generated.old	refuted	lean:Derive.copies_generate_each_other	f559a50a1725a46b	As first written, 8.1: a generated file comes from the Rust. Finding F16.
 tied.old	refuted	lean:Derive.tie_to_itself	06fa8af1f88de003	As first written, 8.1: a tied file is tied to the Rust. Finding F16.
 D.old	proved	lean:Derive.d	b32924abadd8f403	As first written, 8.1: a tie detects its parting. It was the definition.
 tied.by-partings	refuted	lean:Derive.saved_copies	b39bc67e2ce6c89f	8.3, an earlier form: a check that sees a parting of each side compares the two.
 parting-by-the-author	refuted	lean:Derive.chosen_parting	85c6af7c893ea860	8.3, an earlier form: the author of a tie names its parting.
 word.evidence-alone	refuted	lean:Derive.label_ignores_the_text	fff03f16be84094c	As first written: the word of a result is the label of its evidence. Then "verified" stands over a text that nothing ties to the Rust.
+parting-handed-in	refuted	lean:Derive.parting_from_the_caller	bd6ab9b4811f4017	8.3, an earlier form: the statements about a tie take the parting from whoever uses them. A check passes with the parting that it was written for, and no run sees it.
+answer-handed-in	refuted	lean:Derive.answers_from_the_caller	a7c08c4c0add126b	8.5, an earlier form: the word takes the answer of each tie from whoever asks. Then "verified" stands over a file that says something else than the Rust.
 word.one-tie	refuted	lean:Derive.word_over_failed_tie	ea893b63131b8222	8.5, an earlier form: a file is tied if one tie of the run holds it to the Rust. Then "verified" stands while another tie on the file failed.

@@ -4,7 +4,7 @@ import Shape
 # Page 8: generated, tied, not tied
 
 The definitions of "generated" and "tied" as first written come first, each with its countermodel. What is in force is
-`generated_in_order`, and the ties at the end.
+`generated_from_the_rust`, and the ties as a run sees them.
 
 Readings chosen here: a tree is a Rust part and the other files, by name; a generator for file `d` is given
 the tree without `d`.
@@ -239,6 +239,161 @@ theorem tie_over_nothing : ∃ reads says : Nat → List Nat, Observed (tie read
     (printed (.held .all Judge.Base.verifier (.of [])) [⟨0, [tie reads says 1 2]⟩]).word = .label .verified :=
   ⟨findsAbove 10, findsAbove 10, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, by decide⟩
 
+/-! ## The same, with everything computed that a run computes
+
+The statements above take a parting, the answers of the ties, or the content of a generated file from whoever uses them. Here
+they are computed. What is still handed in is four lists that tauten has: the operators, the generators in their order, the
+ties, and the files that the input of an engine was made from. -/
+
+/-- A generator: the file that it writes, and what it writes, from the Rust and the files written before it. -/
+structure Generator where
+  file : Nat
+  write : Nat → List (Nat × Nat) → Nat
+
+/-- Runs the generators one after the other. Each is given what those before it wrote. -/
+def regenerate (rust : Nat) (gens : List Generator) : List (Nat × Nat) :=
+  gens.foldl (fun before g => before ++ [(g.file, g.write rust before)]) []
+
+/-- The check of every run: the generators run again, and each file of the tree is what was written. -/
+def current (gens : List Generator) (t : Tree) : Bool := (regenerate t.rust gens).all fun out => t.file out.1 == out.2
+
+theorem regenerate_writes (rust : Nat) (gens : List Generator) : ∀ g ∈ gens, ∃ text, (g.file, text) ∈ regenerate rust gens := by
+  have keeps : ∀ (gs : List Generator) (done : List (Nat × Nat)) (x : Nat × Nat), x ∈ done →
+      x ∈ gs.foldl (fun before g => before ++ [(g.file, g.write rust before)]) done := by
+    intro gs
+    induction gs with
+    | nil => exact fun _ _ h => h
+    | cons g gs ih => exact fun _ x h => ih _ x (List.mem_append_left _ h)
+  have main : ∀ (gs : List Generator) (done : List (Nat × Nat)), ∀ g ∈ gs,
+      ∃ text, (g.file, text) ∈ gs.foldl (fun before g => before ++ [(g.file, g.write rust before)]) done := by
+    intro gs
+    induction gs with
+    | nil => exact fun _ _ h => nomatch h
+    | cons g gs ih =>
+      intro done g' h
+      rcases List.mem_cons.1 h with rfl | h
+      · exact ⟨_, keeps gs _ _ (List.mem_append_right _ (List.mem_singleton.2 rfl))⟩
+      · exact ih _ g' h
+  exact main gens []
+
+/-- **Generated.** Where the check passes on two trees with the same Rust, every file that a generator writes is the same
+in both. -/
+theorem generated_from_the_rust {gens : List Generator} {t t' : Tree} (same : t.rust = t'.rust)
+    (h : current gens t = true) (h' : current gens t' = true) : ∀ g ∈ gens, t.file g.file = t'.file g.file := by
+  intro g hg
+  obtain ⟨text, ht⟩ := regenerate_writes t.rust gens g hg
+  have e := List.all_eq_true.1 h _ ht
+  have e' := List.all_eq_true.1 h' _ (same ▸ ht)
+  exact (eq_of_beq e).trans (eq_of_beq e').symm
+
+/-- An operator: the change that it makes in the Rust, and the one that it makes in the file. -/
+structure Operator (Rust File : Type) where
+  rust : Rust → Rust
+  file : File → File
+
+/-- The partings of a run: each operator of the list, applied to the two sides as they are. -/
+def partings {Rust File : Type} (ops : List (Operator Rust File)) (r : Rust) (f : File) : List (Rust × File) :=
+  ops.map fun o => (o.rust r, o.file f)
+
+/-- **What a run finds of a tie.** It passes on the tree, and for one of the partings it is seen to do the other three. -/
+def seen {Rust File : Type} (check : Check Rust File) (ops : List (Operator Rust File)) (r : Rust) (f : File) : Bool :=
+  (partings ops r f).any fun p => check r f && !check p.1 f && !check r p.2 && check p.1 p.2
+
+theorem seen_iff {Rust File : Type} {check : Check Rust File} {ops r f} :
+    seen check ops r f = true ↔ ∃ p ∈ partings ops r f, Observed check r p.1 f p.2 := by
+  simp only [seen, List.any_eq_true, Bool.and_eq_true, Bool.not_eq_true']
+  exact exists_congr fun p => and_congr_right fun _ => ⟨fun ⟨⟨⟨a, b⟩, c⟩, d⟩ => ⟨a, b, c, d⟩, fun ⟨a, b, c, d⟩ => ⟨⟨⟨a, b⟩, c⟩, d⟩⟩
+
+/-- **A tie that a run has seen compares the two sides**: it is no check that looks at each side by itself. -/
+theorem seen_tie_compares {Rust File : Type} {check : Check Rust File} {ops : List (Operator Rust File)} {r : Rust} {f : File}
+    (h : seen check ops r f = true) : ¬ ∃ (a : Rust → Bool) (b : File → Bool), ∀ r f, check r f = (a r && b f) :=
+  let ⟨_, _, o⟩ := seen_iff.1 h; coordinated_tie o
+
+/-- **And it depends on the Rust**: one of the operators changes the Rust alone, and the answer changes. -/
+theorem seen_tie_reads_the_rust {Rust File : Type} {check : Check Rust File} {ops : List (Operator Rust File)} {r : Rust} {f : File}
+    (h : seen check ops r f = true) : ∃ o ∈ ops, check (o.rust r) f ≠ check r f := by
+  obtain ⟨p, hp, o⟩ := seen_iff.1 h
+  obtain ⟨op, hop, rfl⟩ := List.mem_map.1 hp
+  exact ⟨op, hop, by rw [o.seesRust, o.passes]; decide⟩
+
+/-- **And neither reader is deaf**: for one of the operators, each side's reader gives another answer after the change. -/
+theorem seen_tie_hears {Rust File Fact : Type} [DecidableEq Fact] {reads : Rust → Fact} {says : File → Fact}
+    {ops : List (Operator Rust File)} {r : Rust} {f : File} (h : seen (tie reads says) ops r f = true) :
+    ∃ o ∈ ops, reads (o.rust r) ≠ reads r ∧ says (o.file f) ≠ says f := by
+  obtain ⟨p, hp, o⟩ := seen_iff.1 h
+  obtain ⟨op, hop, rfl⟩ := List.mem_map.1 hp
+  have := parting_shows_reader (r' := op.rust r) (f' := op.file f) o.passes
+  exact ⟨op, hop, this.1 o.seesRust, this.2 o.seesFile⟩
+
+/-- A tie of the repository: the file that it is on, and its two readers. -/
+structure FileTie (Rust File Fact : Type) where
+  file : Nat
+  reads : Rust → Fact
+  says : File → Fact
+
+/-- A file with the answers of its ties: every tie that is on it is run, on the Rust and on the file as they are. -/
+def sourceOf {Rust File Fact : Type} [DecidableEq Fact] (ties : List (FileTie Rust File Fact)) (rust : Rust) (files : Nat → File)
+    (f : Nat) : Source :=
+  ⟨f, (ties.filter (·.file == f)).map fun t => tie t.reads t.says rust (files f)⟩
+
+/-- What a run prints for a claim: the evidence, and the files that the input of the engine was made from. -/
+def wordOf {Rust File Fact : Type} [DecidableEq Fact] (ties : List (FileTie Rust File Fact)) (rust : Rust) (files : Nat → File)
+    (e : Judge.Ev) (inputs : List Nat) : Printed :=
+  printed e (inputs.map (sourceOf ties rust files))
+
+theorem mem_answers {Rust File Fact : Type} [DecidableEq Fact] {ties : List (FileTie Rust File Fact)} {rust files f b} :
+    b ∈ (sourceOf ties rust files f).ties ↔ ∃ t ∈ ties, t.file = f ∧ tie t.reads t.says rust (files f) = b := by
+  simp [sourceOf, and_assoc]
+
+/-- **A label says that the files agree with the Rust.** Where a run prints any label but "refuted", every file below the
+claim has a tie, and for each tie on it the file says what the Rust says. -/
+theorem label_means_agreement {Rust File Fact : Type} [DecidableEq Fact] {ties : List (FileTie Rust File Fact)} {rust : Rust}
+    {files : Nat → File} {e : Judge.Ev} {inputs : List Nat} {l : Judge.Label}
+    (h : (wordOf ties rust files e inputs).word = .label l) (held : l ≠ .refuted) :
+    ∀ f ∈ inputs, (∃ t ∈ ties, t.file = f) ∧ ∀ t ∈ ties, t.file = f → t.reads rust = t.says (files f) := by
+  intro f hf
+  have hs := label_means_tied h held _ (List.mem_map.2 ⟨f, hf, rfl⟩)
+  constructor
+  · obtain ⟨b, hb⟩ := List.exists_mem_of_ne_nil _ hs.1
+    obtain ⟨t, ht, e, _⟩ := mem_answers.1 hb
+    exact ⟨t, ht, e⟩
+  · intro t ht e
+    refine tie_exact.1 ?_
+    cases hb : tie t.reads t.says rust (files f) with
+    | true => rfl
+    | false => exact absurd (mem_answers.2 ⟨t, ht, e, hb⟩) hs.2
+
+/-- **And the files that are printed** are those below the claim that have no tie, or that say something else than the Rust
+under one of them. -/
+theorem named_files_disagree {Rust File Fact : Type} [DecidableEq Fact] {ties : List (FileTie Rust File Fact)} {rust : Rust}
+    {files : Nat → File} {e : Judge.Ev} {inputs : List Nat} {f : Nat} :
+    f ∈ (wordOf ties rust files e inputs).against ↔
+      f ∈ inputs ∧ ((¬ ∃ t ∈ ties, t.file = f) ∨ ∃ t ∈ ties, t.file = f ∧ t.reads rust ≠ t.says (files f)) := by
+  have none (f : Nat) : (sourceOf ties rust files f).ties = [] ↔ ¬ ∃ t ∈ ties, t.file = f := by
+    simp [sourceOf]
+  have some (f : Nat) : false ∈ (sourceOf ties rust files f).ties ↔ ∃ t ∈ ties, t.file = f ∧ t.reads rust ≠ t.says (files f) := by
+    rw [mem_answers]; simp [tie]
+  rw [wordOf, untied_is_named]
+  constructor
+  · rintro ⟨s, hs, h, rfl⟩
+    obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hs
+    exact ⟨hg, h.imp (none g).1 (some g).1⟩
+  · rintro ⟨hf, h⟩
+    exact ⟨_, List.mem_map.2 ⟨f, hf, rfl⟩, h.imp (none f).2 (some f).2, rfl⟩
+
+/-- **Control: what the earlier statement takes from its caller.** The Rust says 1 and the file says 2. Somebody hands in the
+answer "held", and the label is "verified". Where the answer is computed, it is not, and the file is named. -/
+theorem answers_from_the_caller : ∃ t : FileTie Nat Nat Nat, t.reads 1 ≠ t.says 2 ∧
+    (printed (.held .all Judge.Base.verifier (.of [])) [⟨t.file, [true]⟩]).word = .label .verified ∧
+    wordOf [t] 1 (fun _ => 2) (.held .all Judge.Base.verifier (.of [])) [t.file] = ⟨.notTied, [t.file]⟩ :=
+  ⟨⟨7, id, id⟩, by decide, by decide, by decide⟩
+
+/-- **Control: a parting from the caller.** The check looks for one text only. Its author hands in the parting that it was
+written for, and it is seen to do all four. With the operator "one more on both sides" a run does not see it. -/
+theorem parting_from_the_caller : ∃ check : Check Nat Nat, Observed check 1 1000 1 1000 ∧
+    seen check [⟨(· + 1), (· + 1)⟩] 1 1 = false ∧ check 5 6 = true :=
+  ⟨fun r f => (r == 1000) == (f == 1000), ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl⟩
+
 /-! ## Cases in which the hypotheses hold, and ties that are rejected -/
 
 /-- Two files: the first says what the Rust says, the second one more than the first. They differ in a file nobody generates. -/
@@ -283,6 +438,37 @@ theorem statement_from_the_function.case : case% statement_from_the_function cov
 theorem label_means_tied.case : case% label_means_tied with 1 < s.ties.length :=
   ⟨⟨.held .all Judge.Base.verifier (.of []), [⟨7, [true, true]⟩], .verified, by decide, by decide, _, List.mem_cons_self .., by decide⟩,
     ⟨.refuted 0, [⟨7, [true, false]⟩], .refuted, ⟨7, [true, false]⟩, by decide⟩⟩
+
+/-- Two generators: the first writes what the Rust says, and the second one more than the first wrote. -/
+def twoGenerators : List Generator := [⟨1, fun rust _ => rust⟩, ⟨2, fun _ before => (before.lookup 1).getD 0 + 1⟩]
+/-- What they write from 5, and another file that nobody generates. -/
+def generatedTree (other : Nat) : Tree := ⟨5, fun k => if k = 1 then 5 else if k = 2 then 6 else other⟩
+theorem generated_from_the_rust.case : case% generated_from_the_rust covering 1 < gens.length ∧ ∃ k, t.file k ≠ t'.file k :=
+  ⟨⟨twoGenerators, generatedTree 0, generatedTree 9, rfl, rfl, rfl, _, List.mem_cons_self .., by decide, 0, by decide⟩,
+    ⟨[], ⟨0, fun _ => 0⟩, ⟨0, fun _ => 1⟩, ⟨1, fun _ _ => 0⟩, by decide⟩⟩
+
+/-- One more, on both sides. -/
+def oneMore : Operator Nat Nat := ⟨(· + 1), (· + 1)⟩
+theorem seen_tie_compares.case : case% seen_tie_compares covering ∃ r' f', r' ≠ r ∧ f' ≠ f ∧ check r' f' = true :=
+  ⟨⟨Nat, Nat, tie id id, [oneMore], 1, 1, rfl, 2, 2, by decide, by decide, rfl⟩,
+    ⟨Nat, Nat, fun _ _ => true, [], 0, 0, fun h => h ⟨fun _ => true, fun _ => true, fun _ _ => rfl⟩⟩⟩
+theorem seen_tie_reads_the_rust.case : case% seen_tie_reads_the_rust covering ops ≠ [] ∧ ∃ f', check r f' = false :=
+  ⟨⟨Nat, Nat, tie id id, [oneMore], 1, 1, rfl, List.cons_ne_nil _ _, 2, rfl⟩,
+    ⟨Nat, Nat, fun _ _ => true, [oneMore], 0, 0, fun ⟨_, _, h⟩ => h rfl⟩⟩
+theorem seen_tie_hears.case : case% seen_tie_hears covering ops ≠ [] ∧ reads r = says f :=
+  ⟨⟨Nat, Nat, Nat, inferInstance, id, id, [oneMore], 1, 1, rfl, List.cons_ne_nil _ _, rfl⟩,
+    ⟨Nat, Nat, Nat, inferInstance, fun _ => 0, id, [oneMore], 0, 0, fun ⟨_, _, h, _⟩ => h rfl⟩⟩
+
+/-- Two ties on one file, and both hold. Where a file says something else, or nothing is tied, the conclusion fails. -/
+def ties2 : List (FileTie Nat Nat Nat) := [⟨7, id, id⟩, ⟨7, (· % 2), (· % 2)⟩]
+theorem label_means_agreement.case : case% label_means_agreement covering 1 < (ties.filter (·.file == f)).length ∧ l = .verified :=
+  ⟨⟨Nat, Nat, Nat, inferInstance, ties2, 3, fun _ => 3, .held .all Judge.Base.verifier (.of []), [7], .verified, by decide, by decide,
+      7, by decide, by decide, rfl⟩,
+    ⟨Nat, Nat, Nat, inferInstance, [], 3, fun _ => 3, .refuted 0, [7], .refuted, 7, fun h => by obtain ⟨⟨_, h, _⟩, _⟩ := h; cases h⟩⟩
+theorem label_means_agreement.case2 : case% label_means_agreement at 2 covering ∃ text, t.says text ≠ t.reads rust :=
+  ⟨⟨Nat, Nat, Nat, inferInstance, ties2, 3, fun _ => 3, .held .all Judge.Base.verifier (.of []), [7], .verified, by decide, by decide,
+      7, by decide, ⟨7, id, id⟩, List.mem_cons_self .., rfl, 4, by decide⟩,
+    ⟨Nat, Nat, Nat, inferInstance, [], 3, fun _ => 4, .refuted 0, [7], .refuted, 7, ⟨7, id, id⟩, by decide⟩⟩
 
 /-- **Wrong**: ties that pass everything, and nothing. -/
 def alwaysPasses {Rust File : Type} : Check Rust File := fun _ _ => true

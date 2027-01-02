@@ -24,12 +24,12 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 27 | 2 | 0 | 12 | 9 | 0 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 35 | 2 | 1 | 14 | 1 | 17 | yes |
 | [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 32 | 6 | 7 | 13 | 14 | 37 | yes |
-| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 11 | 1 | 0 | 4 | 2 | 6 | yes |
-| [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 7 | 0 | 26 | 1 | 5 | 3 | yes |
+| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 11 | 1 | 1 | 6 | 2 | 8 | yes |
+| [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 7 | 0 | 26 | 1 | 5 | 4 | yes |
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 2 | 0 | 3 | 1 | 5 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 17 | 2 | 1 | 7 | 4 | 12 | yes |
-| all | 200 | 38 | 45 | 80 | 55 | 83 |  |
+| all | 200 | 38 | 46 | 82 | 55 | 86 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -436,13 +436,15 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| generated | proved | 8.2: if each generator reads only the Rust and the files generated before it, every generated file is a function of the Rust. | `Derive.generated_in_order` |
+| generated.check | defined | 8.2: the check of every run: the generators run again in their order, and every file is compared with what was written. | `Derive.Generator`, `Derive.regenerate`, `Derive.current` |
+| generated | proved | 8.2: where the check passes, every generated file is a function of the Rust. | `Derive.generated_from_the_rust` |
 | tie | defined | 8.3: the form of a tie: what the Rust says, what the file says, and whether they are equal. | `Derive.Check`, `Derive.tie` |
 | tie.observed | defined | 8.3: what a tie is seen to do in every run. | `Derive.Observed` |
+| tie.seen | defined | 8.3: what a run finds of a tie: it makes the partings from the list of operators, and for one of them the tie is seen to do all four. | `Derive.Operator`, `Derive.partings`, `Derive.seen` |
 | tie.exact | proved | 8.3: a tie of this form passes exactly when the two say the same. | `Derive.tie_exact` |
-| tie.both-sides | proved | 8.3: a check that is seen to do all four is none that looks at each side by itself. | `Derive.coordinated_tie` |
-| tie.readers | proved | 8.3: a parting that is seen shows that the reader of that side is not deaf to it. | `Derive.parting_shows_reader` |
-| tie.one-parting-each | proved | 8.3: with a parting of the Rust that is seen, the check depends on the Rust. | `Derive.two_sided_tie` |
+| tie.both-sides | proved | 8.3: a check that a run has seen do all four is none that looks at each side by itself. | `Derive.seen_tie_compares` |
+| tie.readers | proved | 8.3: where a run has seen a tie do all four, neither reader is deaf: for one operator of the list, each gives another answer after the change. | `Derive.seen_tie_hears` |
+| tie.one-parting-each | proved | 8.3: and the check depends on the Rust: one operator of the list changes the Rust alone, and the answer changes. | `Derive.seen_tie_reads_the_rust` |
 | tie.wrong-reader | proved | 8.7: what no observation shows. A check with a wrong reader is seen to do all four. | `Derive.wrong_reader_observed` |
 | tie.saw-nothing | proved | 8.7: what the word does not show. Both readers find nothing in the tree, the Rust and the file differ, the tie is seen to do all four, and the label stands. | `Derive.tie_over_nothing` |
 | tie.strength | defined | 8.3: how many of the partings on the list a check sees. | `Derive.strength` |
@@ -450,15 +452,18 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | tie.conversion | argued | 8.4: what turns the data of the program into the two arguments of a check, or into the input of a definition in Lean, is part of what is tied. The skeleton of the tool runs on files. What it owed, planned, found and stored is written as values of Lean, which computes the plan, the minimums, the colour, the end and the count from them. This sees a wrong function and a record that is lost on the way to it. It does not see a claim that was never derived. | `trace/lean.txt#Lean computes the results` |
 | extraction-bound | open | 8.4: the definition that Lean is given comes from the configuration that is shipped. Settled when the translation is run with the features, target and options of the shipped unit, and the record names them. [#438](https://github.com/tauten-dev/tauten/issues/438). | nothing |
 | partings-on-a-list | open | 8.3: the partings come from a fixed list of operators and not from the author of the tie. Settled by the list, and a planted check that sees only the parting of its author. [#452](https://github.com/tauten-dev/tauten/issues/452). | nothing |
-| word | defined | 8.5: the word that a result prints for a claim, from its evidence and from the files beside the Rust that it rests on. | `Derive.Source`, `Derive.Source.tied`, `Derive.printedBy`, `Derive.printed` |
-| word.tied | proved | 8.5: a label other than "refuted" is printed only where every file under the claim is tied and no tie on it failed. | `Derive.label_means_tied` |
-| word.named | proved | 8.5: the files without a tie, or with one that failed, are printed, and no others. | `Derive.untied_is_named` |
+| word | defined | 8.5: the word that a result prints for a claim, from its evidence and from the files beside the Rust that it rests on. | `Derive.Source`, `Derive.Source.tied`, `Derive.printedBy`, `Derive.printed`, `Derive.FileTie`, `Derive.sourceOf`, `Derive.wordOf` |
+| word.tied | proved | 8.5: a label other than "refuted" is printed only where every file under the claim has a tie, and says what the Rust says under each tie on it. | `Derive.label_means_agreement` |
+| word.named | proved | 8.5: the files under the claim that have no tie, or that say something else than the Rust under one, are printed, and no others. | `Derive.named_files_disagree` |
+| handed-in | assumed | 8.2, 8.3 and 8.5: four lists go into these statements, and they compute the rest. tauten supplies them, whole and as they are: the operators, the generators in their order, the ties, and the files that the input of an engine was made from. Until each is checked, this is trust in the code of tauten. [#489](https://github.com/tauten-dev/tauten/issues/489). | trusted T8 |
 | generated.old | refuted | As first written, 8.1: a generated file comes from the Rust. Finding F16. | `Derive.copies_generate_each_other` |
 | tied.old | refuted | As first written, 8.1: a tied file is tied to the Rust. Finding F16. | `Derive.tie_to_itself` |
 | D.old | proved | As first written, 8.1: a tie detects its parting. It was the definition. | `Derive.d` |
 | tied.by-partings | refuted | 8.3, an earlier form: a check that sees a parting of each side compares the two. | `Derive.saved_copies` |
 | parting-by-the-author | refuted | 8.3, an earlier form: the author of a tie names its parting. | `Derive.chosen_parting` |
 | word.evidence-alone | refuted | As first written: the word of a result is the label of its evidence. Then "verified" stands over a text that nothing ties to the Rust. | `Derive.label_ignores_the_text` |
+| parting-handed-in | refuted | 8.3, an earlier form: the statements about a tie take the parting from whoever uses them. A check passes with the parting that it was written for, and no run sees it. | `Derive.parting_from_the_caller` |
+| answer-handed-in | refuted | 8.5, an earlier form: the word takes the answer of each tie from whoever asks. Then "verified" stands over a file that says something else than the Rust. | `Derive.answers_from_the_caller` |
 | word.one-tie | refuted | 8.5, an earlier form: a file is tied if one tie of the run holds it to the Rust. Then "verified" stands while another tie on the file failed. | `Derive.word_over_failed_tie` |
 
 ## 9 The trusted base, and what green means
@@ -494,7 +499,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | G.records | assumed | 9.2: every record that a run may believe says the truth. | trusted T6, trusted T8, trusted T9, trusted T16, trusted T18, trusted T19, trusted T20 |
 | G.accounting | proved | 9.2: what a green run asked for and what came back. | `Judge.Means.accounting` |
 | G.meaning | proved | 9.2: where the records say the truth, a claim that is owed with a minimum holds at every point that the minimum asks for, if the rows behind every engine that it admits and every assumption that it allows are true. | `Judge.Means.meaning` |
-| G.assumptions-needed | proved | 9.2: why the assumptions belong to the sentence. In a green run with true records, a claim can be false at the very point where it was checked, because an assumption that its record names is false. | `Judge.Means.without_the_assumptions` |
+| G.assumptions-needed | proved | 9.2: why the assumptions belong to the sentence. Two claims were checked at one point in a green run, and both records say the truth. The claim whose record names a true assumption holds there. The one whose record names a false assumption does not. | `Judge.Means.an_assumption_decides` |
 | G.no-more | proved | 9.2: green says nothing of a point that was not covered, of a claim that was waived, or of one owed as a statement only. | `Judge.Means.no_more_than_was_asked` |
 | G.nothing-checked | proved | 9.3: a run that owes one claim by its form only is green, with no job and no record. | `Judge.Means.green_without_a_check` |
 | G.checked-once | open | 9.3: whether a green run of the last tier needs at least one claim that something checked. Settled by the owner's answer, and then by the definition of the judge. [#461](https://github.com/tauten-dev/tauten/issues/461). | nothing |
@@ -504,7 +509,8 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | G.constructs | open | 9.3: in every run of the artifact, every value of a construct satisfies its invariant wherever code outside the construct can see it. Settled by the entry tests for the constructs, and by a law for each function of a construct. [#460](https://github.com/tauten-dev/tauten/issues/460). | nothing |
 | G.world | open | 9.3: each claim about the world holds of the built artifact, for the runs that it covers. Settled by replay on the artifact of a first product. [#460](https://github.com/tauten-dev/tauten/issues/460). | nothing |
 | G.artifact | open | 9.3: the loop and the interpreter of the artifact are those of tauten, and its main function only starts them. Settled by the rule for the main function over the facts of a whole build. [#460](https://github.com/tauten-dev/tauten/issues/460). | nothing |
-| G.old | refuted | As first written, 9.2: green means that each claim holds, given the trusted base alone. The assumptions of each record were left out. | `Judge.Means.without_the_assumptions` |
+| G.old | refuted | As first written, 9.2: green means that each claim holds, given the trusted base alone. The assumptions of each record were left out. | `Judge.Means.an_assumption_decides` |
+| G.assumptions-needed.old | refuted | 9.2, an earlier form: one run with one record shows why the assumptions are needed. In every such world the conditions of that record do not hold together, so that it says the truth was never tried. | `Judge.Means.no_record_spoke` |
 | G.determined.old | refuted | As first written, 9.2, item 4: no other function satisfies the laws of a `determined` one, whatever the determination was shown on. Finding F7. | `Laws.shape_does_not_determine`, `Laws.bounded_determination_is_not_unique` |
 | G.count.old | refuted | As first written, 9.2, item 7: with a count of 0, every promise of the base holds at least as strongly. | `Ratchet.shown_strength_falls_at_zero` |
 
@@ -612,11 +618,11 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | 6 The verdict algebra | 26 | 10 | 0 | 4 | 3 | 0 |
 | 7 The ratchet | 24 | 11 | 0 | 3 | 2 | 0 |
 | 8 Derive and compare | 7 | 7 | 0 | 1 | 1 | 0 |
-| 9 The trusted base, and what green means | 6 | 5 | 1 | 1 | 1 | 0 |
+| 9 The trusted base, and what green means | 6 | 6 | 1 | 1 | 1 | 0 |
 | 10 Nothing is opt-in | 8 | 4 | 0 | 1 | 1 | 0 |
 | 11 tauten under itself | 6 | 6 | 0 | 1 | 1 | 0 |
 | 12 Tiers and cost | 13 | 6 | 0 | 1 | 1 | 0 |
-| all | 152 | 78 | 10 | 36 | 24 | 9 |
+| all | 152 | 79 | 10 | 36 | 24 | 9 |
 
 ## Controls
 
@@ -632,8 +638,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 5 World as code | 22 | 4 | 11 | 36 |
 | 6 The verdict algebra | 78 | 0 | 4 | 5 |
 | 7 The ratchet | 44 | 0 | 0 | 14 |
-| 8 Derive and compare | 7 | 0 | 0 | 1 |
-| 9 The trusted base, and what green means | 1 | 0 | 0 | 0 |
+| 8 Derive and compare | 9 | 0 | 0 | 1 |
+| 9 The trusted base, and what green means | 3 | 0 | 0 | 0 |
 | 10 Nothing is opt-in | 5 | 3 | 2 | 2 |
 | 11 tauten under itself | 4 | 0 | 0 | 5 |
 | 12 Tiers and cost | 17 | 0 | 0 | 7 |
@@ -674,32 +680,49 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Cache.q2_type_predicate` | none | Q2.old |
 | `Cache.tiers_with_their_own_records` | Classical.choice, Quot.sound, propext | later-green-earlier-green.old |
 | `Cache.wrong_keys_rejected` | none | - |
+| `Derive.answers_from_the_caller` | Quot.sound, propext | answer-handed-in |
 | `Derive.chosen_parting` | none | parting-by-the-author |
 | `Derive.constant_ties_rejected` | none | - |
-| `Derive.coordinated_tie` | propext | tie.both-sides |
+| `Derive.coordinated_tie` | propext | - |
 | `Derive.coordinated_tie.case` | none | - |
 | `Derive.copies_generate_each_other` | none | generated.old |
 | `Derive.d` | none | D.old |
 | `Derive.d.case` | none | - |
-| `Derive.generated_in_order` | Quot.sound, propext | generated |
+| `Derive.generated_from_the_rust` | Quot.sound, propext | generated |
+| `Derive.generated_from_the_rust.case` | none | - |
+| `Derive.generated_in_order` | Quot.sound, propext | - |
 | `Derive.generated_in_order.case` | Quot.sound, propext | - |
 | `Derive.label_ignores_the_text` | Quot.sound, propext | word.evidence-alone |
-| `Derive.label_means_tied` | Quot.sound, propext | word.tied |
+| `Derive.label_means_agreement` | Quot.sound, propext | word.tied |
+| `Derive.label_means_agreement.case` | Quot.sound, propext | - |
+| `Derive.label_means_agreement.case2` | Quot.sound, propext | - |
+| `Derive.label_means_tied` | Quot.sound, propext | - |
 | `Derive.label_means_tied.case` | Quot.sound, propext | - |
-| `Derive.parting_shows_reader` | propext | tie.readers |
+| `Derive.mem_answers` | Quot.sound, propext | - |
+| `Derive.named_files_disagree` | Classical.choice, Quot.sound, propext | word.named |
+| `Derive.parting_from_the_caller` | none | parting-handed-in |
+| `Derive.parting_shows_reader` | propext | - |
 | `Derive.parting_shows_reader.case` | none | - |
 | `Derive.parting_shows_reader.case2` | none | - |
 | `Derive.parting_shows_reader.case3` | none | - |
+| `Derive.regenerate_writes` | propext | - |
 | `Derive.saved_copies` | Classical.choice, Quot.sound, propext | tied.by-partings |
+| `Derive.seen_iff` | Quot.sound, propext | - |
+| `Derive.seen_tie_compares` | Quot.sound, propext | tie.both-sides |
+| `Derive.seen_tie_compares.case` | none | - |
+| `Derive.seen_tie_hears` | Quot.sound, propext | tie.readers |
+| `Derive.seen_tie_hears.case` | none | - |
+| `Derive.seen_tie_reads_the_rust` | Quot.sound, propext | tie.one-parting-each |
+| `Derive.seen_tie_reads_the_rust.case` | none | - |
 | `Derive.statement_from_the_function` | Quot.sound | statement-apart |
 | `Derive.statement_from_the_function.case` | Quot.sound | - |
 | `Derive.tie_exact` | propext | tie.exact |
 | `Derive.tie_over_nothing` | Quot.sound, propext | tie.saw-nothing |
 | `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied.old |
 | `Derive.tied_iff` | Quot.sound, propext | - |
-| `Derive.two_sided_tie` | none | tie.one-parting-each |
+| `Derive.two_sided_tie` | none | - |
 | `Derive.two_sided_tie.case` | none | - |
-| `Derive.untied_is_named` | Classical.choice, Quot.sound, propext | word.named |
+| `Derive.untied_is_named` | Classical.choice, Quot.sound, propext | - |
 | `Derive.word_over_failed_tie` | Quot.sound, propext | word.one-tie |
 | `Derive.wrong_reader_observed` | none | tie.wrong-reader |
 | `Durability.Published.quiescent` | propext | - |
@@ -863,6 +886,10 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Means.accounting.case2` | Quot.sound, propext | - |
 | `Judge.Means.accounting.case3` | Quot.sound, propext | - |
 | `Judge.Means.accounting.case4` | Quot.sound, propext | - |
+| `Judge.Means.an_assumption_decides` | Quot.sound, propext | G.assumptions-needed, G.old |
+| `Judge.Means.an_assumption_decides.case` | Quot.sound, propext | - |
+| `Judge.Means.an_assumption_decides.case2` | Quot.sound, propext | - |
+| `Judge.Means.both_admitted` | Quot.sound, propext | - |
 | `Judge.Means.green_without_a_check` | Quot.sound, propext | G.nothing-checked |
 | `Judge.Means.meaning` | Classical.choice, Quot.sound, propext | G.meaning |
 | `Judge.Means.meaning.case` | Quot.sound, propext | - |
@@ -870,8 +897,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Means.no_more_than_was_asked.case` | Quot.sound, propext | - |
 | `Judge.Means.no_more_than_was_asked.case2` | Quot.sound, propext | - |
 | `Judge.Means.no_more_than_was_asked.case3` | Quot.sound, propext | - |
+| `Judge.Means.no_record_spoke` | Quot.sound, propext | G.assumptions-needed.old |
 | `Judge.Means.says_held_rejected` | Quot.sound, propext | - |
-| `Judge.Means.without_the_assumptions` | Quot.sound, propext | G.assumptions-needed, G.old |
+| `Judge.Means.without_the_assumptions` | Quot.sound, propext | - |
 | `Judge.Tiers.Case.empty_red` | Classical.choice, Quot.sound, propext | - |
 | `Judge.Tiers.Case.falls_rejected` | Quot.sound, propext | - |
 | `Judge.Tiers.Case.fine` | Quot.sound, propext | - |

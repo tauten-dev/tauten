@@ -4,12 +4,16 @@
 {"case":[{"of":"Judge.Means.accounting","place":2}],"name":"Judge.Means.accounting.case2"}
 {"case":[{"of":"Judge.Means.accounting","place":3}],"name":"Judge.Means.accounting.case3"}
 {"case":[{"of":"Judge.Means.accounting","place":4}],"name":"Judge.Means.accounting.case4"}
+{"name":"Judge.Means.an_assumption_decides","places":2}
+{"case":[{"of":"Judge.Means.an_assumption_decides","place":1}],"name":"Judge.Means.an_assumption_decides.case"}
+{"case":[{"of":"Judge.Means.an_assumption_decides","place":2}],"name":"Judge.Means.an_assumption_decides.case2"}
 {"name":"Judge.Means.meaning","places":1}
 {"case":[{"of":"Judge.Means.meaning","place":1}],"name":"Judge.Means.meaning.case"}
 {"name":"Judge.Means.no_more_than_was_asked","places":3}
 {"case":[{"of":"Judge.Means.no_more_than_was_asked","place":1}],"name":"Judge.Means.no_more_than_was_asked.case"}
 {"case":[{"of":"Judge.Means.no_more_than_was_asked","place":2}],"name":"Judge.Means.no_more_than_was_asked.case2"}
 {"case":[{"of":"Judge.Means.no_more_than_was_asked","place":3}],"name":"Judge.Means.no_more_than_was_asked.case3"}
+{"name":"Judge.Means.no_record_spoke","places":1}
 {"denies":[{"of":["Judge.Means.saysHeld"],"predicate":"Judge.Means.World.Truth"}],"name":"Judge.Means.says_held_rejected"}
 {"name":"Judge.Means.without_the_assumptions","places":2}
 {"case":[{"of":"Laws.g4_full","place":1}],"name":"Laws.g4_full.case"}
