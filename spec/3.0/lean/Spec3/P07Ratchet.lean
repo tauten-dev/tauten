@@ -992,13 +992,12 @@ def Written.manifest (hash : List (Nat × Nat) → Nat) (w : Written) : Man :=
 
 /-- **A change in anything that has no kind of its own is counted**, if the hash tells the two apart. So no list of what
 can make green easier has to be complete. -/
-theorem rest_counts {hash : List (Nat × Nat) → Nat} {b c : Written}
-    (noCollision : hash b.others = hash c.others → b.others = c.others) (changed : b.others ≠ c.others) :
+theorem rest_counts {hash : List (Nat × Nat) → Nat} {b c : Written} (apart : hash b.others ≠ hash c.others) :
     mark ((b.manifest hash).at ⟨.rest, 0⟩) ((c.manifest hash).at ⟨.rest, 0⟩) = .incomparable ∧
       0 < counted (b.manifest hash) (c.manifest hash) := by
   have hb : (b.manifest hash).at ⟨.rest, 0⟩ = some (.fixed (hash b.others)) := by simp [Written.manifest, Man.at]
   have hc : (c.manifest hash).at ⟨.rest, 0⟩ = some (.fixed (hash c.others)) := by simp [Written.manifest, Man.at]
-  have h : ¬ hash b.others = hash c.others := fun h => changed (noCollision h)
+  have h : ¬ hash b.others = hash c.others := apart
   have h' : ¬ hash c.others = hash b.others := fun e => h e.symm
   refine ⟨?_, counted_pos (k := ⟨.rest, 0⟩) ?_⟩
   · rw [hb, hc]; simp [mark, Tight, AtLeast, h, h']

@@ -21,7 +21,7 @@ R1a.policy	proved	lean:Ratchet.r1a_policy	d9ac18a26c4aa83c	7.4: and no part of t
 R1b	proved	lean:Ratchet.r1b_shown	32e147e639cb6f37	7.4: with a count of 0 over all entries, nothing that was shown got weaker.
 R1b.after	proved	lean:Ratchet.compared_after_the_engines	3119ac1ed9f64543	7.4: what the candidate showed is known when its engines have ended. Compared then, on the records that last, a count of 0 keeps what was shown.
 R2	proved	lean:Ratchet.r2	b1374274238a5f18	7.4: a count of 0 passes along a line of commits, where each key names the kind of its entry.
-rest	proved	lean:Ratchet.rest_counts	a3824869fd82f432	7.5: a change in anything that has no kind of its own is counted, if the hash tells the two texts apart (T11).
+rest	proved	lean:Ratchet.rest_counts	f8eb57952a343920	7.5: a change in anything that has no kind of its own is counted, if the hash tells the two texts apart (T11).
 pin-change	proved	lean:Ratchet.pin_change_alone	13127c76792041a8	7.6: across a change of a pin, a number is given only if both versions can read the candidate and agree on every entry, pins among them; if the pins are those that the server reads in the tree itself; and if nothing else in the tree changed. The moved pin is in the number.
 draws-kept	proved	lean:Ratchet.same_draws_kept	a5582fa412e5ed7c	7.7: with draws that do not depend on the body of the function, as many draws or more are at least as tight.
 shown.lasts	proved	lean:Ratchet.shown_lasts	5169119d97ced062	7.2: what was shown for a claim is the evidence of records that last. A fresh draw and a replay are never in it.

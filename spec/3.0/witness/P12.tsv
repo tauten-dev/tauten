@@ -5,11 +5,12 @@ every-answer	case:Judge.Tiers.every_answer_needs_all.case
 default-is-the-floor	case:Judge.Tiers.default_is_the_floor.case
 Q0	case:Judge.Tiers.q0.case
 Q1	case:Judge.Tiers.q1.case
-Q1.admitted	case:Judge.Tiers.q1_admitted.case
+Q1.admitted	case:Judge.Tiers.judgeAt_green.case; case:Judge.Tiers.q1_admitted.case
 clean-checkout	case:Judge.Tiers.clean_checkout.case
 cone-table	case:Judge.Key.outside_the_cone.case; case:Judge.Key.table_is_enough.case
 seed.body	case:Judge.Key.seed_forgets_the_body.case
-seed.claim	case:Judge.Key.seed_sees_the_claim.case
+seed.claim	case:Judge.Key.seed_sees_the_claim.case; case:Judge.Key.seed_sees_the_claim.case2
 Q2	case:Judge.Key.q2.case
 Q2.necessary	case:Cache.q2_necessary.case
-tier-verdict.and-ledger	case:Judge.Tiers.verdict_and_ledger.case
+tier-verdict.and-ledger	case:Judge.Tiers.verdict_and_ledger.case; case:Judge.Tiers.verdict_and_ledger.case2
+cone	case:Judge.Key.cone_least.case; case:Judge.Key.cone_least.case2; case:Judge.Key.cone_least.case3
