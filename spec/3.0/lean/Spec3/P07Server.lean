@@ -152,7 +152,7 @@ theorem binds_until_read {acks : List Ack} {t : Tree} {e : Entry} : settled acks
 /-- **The ledger asks for exactly these jobs.** -/
 theorem replays_exact {b : Book} {runner limits : Nat} {t : Tree} {j : Job} : j ∈ b.replays runner limits t ↔
     ∃ e ∈ b.binding t, ∃ w, e.what.failure = .refuted w ∧ (∃ p, t.promise e.what.claim = some p) ∧
-      t.accepts e.what.claim w = true ∧ j = again runner limits e.what.claim w := by
+      t.accepts e.what.claim w = true ∧ j = ⟨e.what.claim, ⟨runner, 0, limits, .replay w⟩⟩ := by
   simp only [Book.replays, List.mem_filterMap]
   refine exists_congr fun e => and_congr Iff.rfl ?_
   cases e.what.failure with
