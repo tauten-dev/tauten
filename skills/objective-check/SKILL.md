@@ -28,7 +28,7 @@ deferred row: no check.
    test on the binary. Outside actors moving in any order, or reachable states: a small Alloy model,
    then replay. Combinations too many to run: a model that lists the pairs, then replay. Arithmetic:
    property tests. Real threads: loom or an injected-fault fake. A protocol of many steps:
-   [an executable reference world](#an-executable-reference-world), on trial. One check per objective,
+   [an executable reference world](#an-executable-reference-world). One check per objective,
    with one tool per outcome as the packet assigns it. The report gives Tool and Bound per outcome.
 3. **Write it** from the packet alone. For a model, the report says which came first. *Model first*: you
    have seen neither the binaries nor a probe result when you commit the first meaningful model, with its
@@ -117,13 +117,12 @@ a photo. If the check stays green, the statement looks away at the moment of har
 
 ## An executable reference world
 
-**On trial in one project**, by the owner's decision of 3 January 2027. The other projects decide after the trial.
+**The way is kept for protocols in time** (steps, crashes, interleavings), after a trial in one project.
 
-A multi-step protocol (several actors, crashes, retries, more than about six steps) may be checked by an executable
-reference world in Rust with generated schedules, replayed on the built tool.
-
-- The relational model is kept small, for the questions that it answers well. [The model rules](references/model-rules.md)
-  still bind any model that is written.
+- The first world was **not evidence**, as an attack by a second party on 3 January 2027 showed.
+- A world is evidence only under [the eight rules for an executable world](references/world-rules.md).
+- Before it is merged, a world is attacked by a model of another maker
+  ([second-opinion](../second-opinion/SKILL.md#when)).
 - The choice is recorded in
   [the coverage table](../project-flow/references/step-3-objective-checks.md#every-clause-has-a-check-or-another-ground-that-runs)
   as the ground for those clauses.
