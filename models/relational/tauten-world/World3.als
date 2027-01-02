@@ -309,7 +309,6 @@ pred noise[q, r: Run, k: Claim] { q -> k in r.(Book.lists) and r in Good and r.t
   r.on.body = r.base.on.body and oldPasses[r, q, k] }
 Noise_third: run { wording[third] and some q, r: Run, k: Claim | noise[q, r, k] } for 4 but 4 Commit, 3 Run
 /* With the entry's own statement run on the candidate. */
-Old_no_noise: check { wording[third + OldStatement] implies no q, r: Run, k: Claim | noise[q, r, k] } for 4 but 4 Commit, 3 Run
 Old_quiet: check { wording[third + OldStatement] implies no q, r: Run, k: Claim | quiet2[q, r, k] } for 4 but 4 Commit, 4 Run
 Old_quiet_unshown: check { wording[third + OldStatement] implies no q, r: Run, k: Claim | quietUnshown[q, r, k] } for 4 but 4 Commit, 4 Run
 /* What is left of it: the other branch has no function of that name, so the statement cannot be run. */
@@ -321,7 +320,8 @@ Old_noise_left: run { wording[third + OldStatement] and some q, r: Run, k: Claim
  * Above, a list that the owner read at any earlier qualification excuses the silence. Here it does so only if the
  * refuted code stood in the commit that was read: a list of "parted" entries on a branch that never had the
  * function says nothing about the function. */
-fun fourth: set Rule3 { six + Unshown + Settled + AckOnly + AckCode }
+/* `SameCommit` and `FromBase` do nothing beside `AnyBranch` and `Settled`, so they are not in it. */
+fun fourth: set Rule3 { Ledger + WholePromise + AnyBranch + NoVerdictToo + Unshown + Settled + AckOnly + AckCode }
 pred readIt[q, r: Run, k: Claim] { some g: Ack & q.nexts & r.prevs | q -> k in g.(Book.lists) and k.about.(g.on.body) = k.about.(q.on.body) }
 pred quiet4[q, r: Run, k: Claim] { q in r.prevs - Good and released0[r]
   some k.about.(q.on.body) and k.about.(q.on.body) = k.about.(r.on.body) and not readIt[q, r, k]
@@ -330,10 +330,8 @@ Read_elsewhere: run { wording[third - SettledBehind] and some q, r: Run, k: Clai
 Read_before_it_came: run { wording[third] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth: check { wording[fourth] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth_old: check { wording[fourth + OldStatement] implies no q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
-Fourth_without_SameCommit: run { wording[fourth - SameCommit] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth_without_WholePromise: run { wording[fourth - WholePromise] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth_without_AnyBranch: run { wording[fourth - AnyBranch] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
-Fourth_without_FromBase: run { wording[fourth - FromBase] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth_without_NoVerdictToo: run { wording[fourth - NoVerdictToo] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth_without_Unshown: run { wording[fourth - Unshown] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
 Fourth_without_Settled: run { wording[fourth - Settled] and some q, r: Run, k: Claim | quiet4[q, r, k] } for 4 but 4 Commit, 4 Run
@@ -352,7 +350,6 @@ Fourth_settles: run { wording[fourth] and some q, g, r: Run, k: Claim | settles[
 Fourth_mended: run { wording[fourth] and some q, r: Run, k: Claim | q in kept & r.prevs and some k.(entries[q]) and released0[r]
   and q.on = r.on.parent and samePromise[k.(r.on.promise), k.(q.on.promise)] and some k.about.(r.on.body) } for 4 but 4 Commit, 3 Run
 Fourth_noise: run { wording[fourth] and some q, r: Run, k: Claim | noise[q, r, k] } for 4 but 4 Commit, 3 Run
-Fourth_old_noise: check { wording[fourth + OldStatement] implies no q, r: Run, k: Claim | noise[q, r, k] } for 4 but 4 Commit, 3 Run
 
 /* ---- From red to green on the same code with count 0: which ways are left. ---- */
 pred sameCode[q, r: Run] { q in kept & InTime & r.prevs and released0[r] and q.on.body = r.on.body }
@@ -429,3 +426,22 @@ Fifth_old_drops: check { wording[fifth + OldStatement] implies no q, r: Run, k: 
 Fifth_drops_five: check { wording[fifth] implies no q, r: Run, k: Claim | drops[q, r, k] } for 5 but 4 Commit, 4 Run
 /* The noise rule, where an entry may also have lost tasks. */
 Fifth_old_tasks: check { wording[fifth + OldStatement] implies no q, r: Run, k: Claim | drops[q, r, k] } for 4 but 5 Commit, 5 Run
+
+// ---------------------------------------------------------------- the rules of the design, exactly (page 7.8, `P07Ledger`)
+/* Not in it, and why: `SameCommit` and `FromBase` do nothing here; `SettledBehind` and `ReplayAlways` were not needed;
+ * `SkipAbsent` loses an entry; `NotBehind` was rejected, since it brings the silent drop back (Behind, Behind_no_merge). */
+fun design: set Rule3 { Ledger + WholePromise + AnyBranch + NoVerdictToo + Unshown + Settled + AckOnly + AckCode + AnyReason + WithTasks + OldStatement }
+Design: check { wording[design] implies no q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Design_wider: check { wording[design] implies no q, r: Run, k: Claim | drops[q, r, k] } for 4 but 5 Commit, 5 Run
+Design_without_Ledger: run { wording[design - Ledger] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Design_without_WholePromise: run { wording[design - WholePromise] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Design_without_AnyBranch: run { wording[design - AnyBranch] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Design_without_NoVerdictToo: run { wording[design - NoVerdictToo] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Design_without_Unshown: run { wording[design - Unshown] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Design_without_Settled: run { wording[design - Settled] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Design_without_AckOnly: run { wording[design - AckOnly] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Design_without_AckCode: run { wording[design - AckCode] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Design_without_AnyReason: run { wording[design - AnyReason] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+Design_without_WithTasks: run { wording[design - WithTasks] and some q, r: Run, k: Claim | drops[q, r, k] } for 4 but 4 Commit, 4 Run
+/* `OldStatement` takes noise away: without it a law whose code was mended is listed when it is removed. */
+Design_without_OldStatement: run { wording[design - OldStatement] and some q, r: Run, k: Claim | noise[q, r, k] } for 4 but 4 Commit, 3 Run
