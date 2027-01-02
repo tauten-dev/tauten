@@ -236,6 +236,34 @@ open Spec3.Judge
 def tasksAt (own : Tier → Claim → List Task) (t : Tier) (c : Claim) (_ : Min) : List Task :=
   t.upTo.flatMap fun s => own s c
 
+/-- What a task of the policy is for. To run an old input again is no such purpose: the ledger asks for that. -/
+inductive Aim where | evidence | fresh
+deriving DecidableEq
+
+/-- **The role of a job for its claim**: which engine is asked, at which tier it is added, and what for. The numbers that a run or a
+policy fills in are not in it: the draw, the seed, the limit. -/
+structure Role where
+  engine : Nat
+  tier : Tier
+  aim : Aim
+deriving DecidableEq
+
+/-- The role of a task that this tier adds. A job of the ledger has none. -/
+def roleOf (t : Tier) (k : Task) : Option Role := match k.purpose with
+  | .evidence => some ⟨k.issuer, t, .evidence⟩
+  | .fresh => some ⟨k.issuer, t, .fresh⟩
+  | .replay _ => none
+
+/-- The name that a role has in the manifest. -/
+def Role.name (r : Role) : Nat := 8 * r.engine + (match r.tier with | .a => 0 | .b => 2 | .c => 4 | .d => 6) +
+  match r.aim with | .evidence => 0 | .fresh => 1
+
+/-- **Two roles with one name are one role.** -/
+theorem role_by_name {r r' : Role} (h : r.name = r'.name) : r = r' := by
+  obtain ⟨e, t, p⟩ := r
+  obtain ⟨e', t', p'⟩ := r'
+  cases t <;> cases t' <;> cases p <;> cases p' <;> simp only [Role.name, Role.mk.injEq, reduceCtorEq, and_true, and_false] at h ⊢ <;> omega
+
 /-- Is a run at this tier one of the server, which keeps a ledger and reads it? -/
 def Tier.server : Tier → Bool
   | .c | .d => true
@@ -287,18 +315,64 @@ theorem q1 {own m claims again t t' R X} (hr : Rising m) (ht : t.le t')
 def runAt (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (claims : List Claim) (again : List Job) (run : Run)
     (t : Tier) : Run := { run with plan := planAt own m claims again t }
 
-/-- **The verdict of a tier**: green when the tier and each one before it is green on the records that its own jobs have. So no
-record of a later tier stands in for what an earlier one asks. -/
+/-- What a run did not see met: at which tier, the claim, the minimum that the tier asks for, and how it was not met. -/
+structure Missed where
+  tier : Tier
+  claim : Claim
+  asked : Min
+  failure : Failure
+deriving DecidableEq
+
+/-- **The verdict of a tier, and what it leaves for the ledger.** One function gives both, and for each tier up to this one both
+are of the same obligations, the same jobs and the same admitted records. Green is green at each of these tiers. So no
+record of a later tier stands in for what an earlier one asks, and what an earlier one did not see met is in the list. -/
+def outcomeAt (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (claims : List Claim) (again : List Job) (run : Run)
+    (found : List Found) (X : List Err) (t : Tier) : Color × List Missed :=
+  let parts := t.upTo.map fun s => (s, owedAt m claims s, planAt own m claims again s, (runAt own m claims again run s).admit found)
+  (if parts.all fun (_, obs, J, R) => judge obs J R X == .green then .green else .red,
+    parts.flatMap fun (s, obs, J, R) => (failures obs J R).map fun f => ⟨s, f.1, m s f.1, f.2⟩)
+
 def judgeAt (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (claims : List Claim) (again : List Job) (run : Run)
-    (found : List Found) (X : List Err) (t : Tier) : Color :=
-  if t.upTo.all fun s => (runAt own m claims again run s).judge (owedAt m claims s) found X == .green then .green else .red
+    (found : List Found) (X : List Err) (t : Tier) : Color := (outcomeAt own m claims again run found X t).1
 
 theorem judgeAt_green {own m claims again run found X t} : judgeAt own m claims again run found X t = .green ↔
     ∀ s, s.le t → (runAt own m claims again run s).judge (owedAt m claims s) found X = .green := by
-  unfold judgeAt
+  unfold judgeAt outcomeAt
+  simp only [List.all_map]
   split
-  · rename_i h; simpa [Tier.le] using h
-  · rename_i h; simpa [Tier.le] using h
+  · rename_i h; simpa [Tier.le, Run.judge, runAt] using h
+  · rename_i h; simpa [Tier.le, Run.judge, runAt] using h
+
+theorem mem_missed {own m claims again run found X t} {x : Missed} : x ∈ (outcomeAt own m claims again run found X t).2 ↔
+    x.tier.le t ∧ x.asked = m x.tier x.claim ∧ (x.claim, x.failure) ∈
+      failures (owedAt m claims x.tier) (planAt own m claims again x.tier) ((runAt own m claims again run x.tier).admit found) := by
+  simp only [outcomeAt, List.mem_flatMap, List.mem_map]
+  constructor
+  · rintro ⟨_, ⟨s, hs, rfl⟩, ⟨c, f⟩, hf, rfl⟩; exact ⟨hs, rfl, hf⟩
+  · rintro ⟨hs, ha, hf⟩; exact ⟨_, ⟨x.tier, hs, rfl⟩, _, hf, by obtain ⟨_, _, _, _⟩ := x; simp only at ha; subst ha; rfl⟩
+
+/-- **The verdict and the ledger are about one thing.** A run is green when there is no error, each tier asked for something and
+nothing is left for the ledger. So whatever makes a run red, an error apart, has an entry. The ledger asks again only about claims
+that there are. -/
+theorem verdict_and_ledger {own m claims again run found X t} (jobs : ∀ j ∈ again, j.claim ∈ claims) :
+    (outcomeAt own m claims again run found X t).1 = .green ↔
+      X = [] ∧ (∀ s, s.le t → asked (owedAt m claims s) = true) ∧ (outcomeAt own m claims again run found X t).2 = [] := by
+  have each : ∀ s, (runAt own m claims again run s).judge (owedAt m claims s) found X = .green ↔ X = [] ∧
+      asked (owedAt m claims s) = true ∧ failures (owedAt m claims s) (planAt own m claims again s)
+        ((runAt own m claims again run s).admit found) = [] := fun s => by
+    refine green_iff_nothing_left (fun j hj => ?_) fun r hr => ?_
+    · rcases mem_plan.1 hj with ⟨k, b, a, hm, _⟩ | hj
+      · exact ⟨_, hm⟩
+      · exact ⟨_, mem_owedAt.2 ⟨jobs j (by split at hj <;> simp_all), rfl⟩⟩
+    · obtain ⟨f, _, hv, rfl⟩ := mem_admit.1 hr; exact hv.required
+  have self : t.le t := by cases t <;> decide
+  refine judgeAt_green.trans ⟨fun h => ⟨((each t).1 (h t self)).1, fun s hs => ((each s).1 (h s hs)).2.1, ?_⟩, fun ⟨h1, h2, h3⟩ s hs => (each s).2 ⟨h1, h2 s hs, ?_⟩⟩
+  · refine List.eq_nil_iff_forall_not_mem.2 fun x hx => ?_
+    obtain ⟨hs, _, hf⟩ := mem_missed.1 hx
+    rw [((each _).1 (h _ hs)).2.2] at hf; cases hf
+  · refine List.eq_nil_iff_forall_not_mem.2 fun ⟨c, f⟩ hf => ?_
+    have : (⟨s, c, m s c, f⟩ : Missed) ∈ (outcomeAt own m claims again run found X t).2 := mem_missed.2 ⟨hs, rfl, hf⟩
+    rw [h3] at this; cases this
 
 /-- **Q1 after the records are admitted.** What was found, the errors and the run are the same at two tiers, and each tier
 admits for its own plan. Then green at the later one is green at the earlier one; and a green tier is green for what it owes
@@ -334,6 +408,14 @@ theorem q1_of_the_running_tier :
     alone .c = .red ∧ alone .d = .green ∧
       judgeAt own min [0] [] run (found (runs [1])) [] .c = .red ∧ judgeAt own min [0] [] run (found (runs [1])) [] .d = .red ∧
       judgeAt own min [0] [] run (found (runs [1, 2])) [] .d = .green := by decide
+
+open Smoke in
+/-- **Countermodel: the ledger of the running tier.** The same run. Its verdict is red for what the smoke tier did not see. What
+the full tier missed by itself is nothing, so that a ledger made from it has no entry, and the next commit may drop the claim.
+The list of the same function as the verdict has what was missed, with its tier and the minimum there. -/
+theorem ledger_of_the_running_tier : let out := outcomeAt own min [0] [] run (found (runs [1])) [] .d
+    failures (owedAt min [0] .d) (planAt own min [0] [] .d) ((runAt own min [0] [] run .d).admit (found (runs [1]))) = [] ∧
+      out = (.red, [⟨.c, 0, min .c 0, .unmet⟩]) := by decide
 
 /-- **Countermodel: Q1 where a later tier does not repeat the jobs of an earlier one.** The minimums rise: a smoke set
 of runs before the merge, a full set at qualification. The full replay alone is green at the later tier; at the earlier

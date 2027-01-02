@@ -553,6 +553,28 @@ theorem green_leaves_nothing {obs J R X} (h : judge obs J R X = .green) : failur
   · exact ha ⟨g.allConcluded _ hj, fun r hr r' hr' e e' => g.oneConclusion r hr r' hr' (e.trans e'.symm)⟩
   · exact hn hs
 
+/-- **A run is green when it has no error, asked for something and leaves nothing**, and in no other case. So the colour and the
+list come from one thing. It holds where each job is about a claim that is owed, and each record answers a job. -/
+theorem green_iff_nothing_left {obs J R X} (jobs : ∀ j ∈ J, ∃ m, (j.claim, m) ∈ obs) (records : ∀ r ∈ R, r.job ∈ J) :
+    judge obs J R X = .green ↔ X = [] ∧ asked obs = true ∧ failures obs J R = [] := by
+  refine ⟨fun h => ?_, fun ⟨hX, ha, hf⟩ => ?_⟩
+  · have g := (judge_spec _ _ _ _).1 h
+    obtain ⟨c, m, hm, hw⟩ := g.somethingAsked
+    exact ⟨g.noError, List.any_eq_true.2 ⟨(c, m), hm, by simpa using hw⟩, green_leaves_nothing h⟩
+  have no : ∀ {c f}, (c, f) ∉ failures obs J R := by rw [hf]; exact List.not_mem_nil
+  have answers : ∀ j ∈ J, Answered R j := fun j hj => Classical.byContradiction fun h =>
+    have ⟨m, hm⟩ := jobs j hj
+    no (failures_exact.2 ⟨m, hm, .inr (.inl ⟨j.task, rfl, hj, h⟩)⟩)
+  refine (judge_spec _ _ _ _).2 ⟨hX, fun j hj => (answers j hj).1,
+    fun r hr r' hr' e => (answers _ (records r hr)).2 r hr r' hr' rfl e.symm, ?_, fun c m hm => ?_⟩
+  · obtain ⟨⟨c, m⟩, hm, hw⟩ := List.any_eq_true.1 ha
+    exact ⟨c, m, hm, by simpa using hw⟩
+  · refine Classical.byContradiction fun hs => ?_
+    by_cases h : ∃ r ∈ R, r.Refutes c
+    · obtain ⟨r, hr, hc, x, hx⟩ := h
+      exact no (failures_exact.2 ⟨m, hm, .inl ⟨x, rfl, r, hr, hc, hx⟩⟩)
+    · exact no (failures_exact.2 ⟨m, hm, .inr (.inr ⟨rfl, fun r hr hw => h ⟨r, hr, hw⟩, fun j hj _ => answers j hj, hs⟩)⟩)
+
 /-! ## What a result says of what was not checked -/
 
 /-- **A function that owes nothing is named, and no other one is.** -/
