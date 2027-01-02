@@ -24,6 +24,37 @@ implementations of `Clone`, `Drop`, `Default`, `PartialEq`, `PartialOrd`, `Ord`,
   the program now:   held
   the program now:   held
   status 0
+an answer with an enum without variants in it
+  the program now:   held
+  the program now:   held
+  the program now:   held
+  the program now:   held
+  status 0
+a type whose name is a word of the language
+  the program now:   refuted by r#type { r#fn: true }
+  the program now:   refuted by r#type { r#fn: true }
+  the program now:   refuted by r#type { r#fn: true }
+  the program now:   refuted by r#type { r#fn: true }
+  the program now:   held
+  the program now:   refuted by r#type { r#fn: true }
+  the program now:   refuted by r#type { r#fn: true }
+  status 1
+a value of each kind of type, as the tool writes it and reads it back
+  no input: (), read back
+  an enum without variants beside it: true, read back
+  a variant that holds one without variants: Answer::Is(true), read back
+  a struct that holds one without variants, beside it: true, read back
+  an enum with one variant: One::Only, read back
+  a unit struct: Unit, read back
+  a struct with no fields in braces: Braces {  }, read back
+  a struct with no fields in parentheses: Parens(), read back
+  variants with no fields in braces and in parentheses: (Two::A {  }, Two::B()), read back
+  a field without a size: Tagged { mark: Mark, n: -128i8 }, read back
+  a name and a field that are words of the language: r#type { r#fn: true }, read back
+  a product with a type called `String`: String(true), read back
+  a reference: ?, not read back
+  a reference to a reference, in a field: Far(?), not read back
+  nothing, as a field: Empty(?), not read back
 an input with 32 parts of two values each
   the program now:   held
   the program now:   no answer: 4294967296 values, and this engine takes no more than 65536

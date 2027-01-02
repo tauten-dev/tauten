@@ -69,16 +69,6 @@ fn inputs_of(subject: &str, types: &[syn::Item]) -> Result<Vec<(syn::Type, bool)
         syn::FnArg::Receiver(_) => Err("a subject with a receiver".into()),
     }).collect()
 }
-/// Every input of a function, each as an expression. Nothing for one with more than `MOST` of them.
-fn every(inputs: &[(syn::Type, bool)], types: &[syn::Item]) -> Result<Vec<String>, String> {
-    Draw::of(types).inputs(inputs, MOST)?;
-    let mut all = vec![String::new()];
-    for (ty, _) in inputs {
-        let each = values(ty, types).ok_or("a type that this engine cannot make")?;
-        all = all.iter().flat_map(|b| each.iter().map(move |v| if b.is_empty() { v.clone() } else { format!("{b}, {v}") })).collect();
-    }
-    Ok(all.into_iter().map(|v| if inputs.len() == 1 { v } else { format!("({v})") }).collect())
-}
 /// The input that was written down, as an expression of the types that the function has now. Nothing where they do not have it.
 pub fn input(subject: &str, table: &Table, written: &[u8]) -> Option<String> {
     let types = types(table);
@@ -117,7 +107,7 @@ impl<'a> Draw<'a> {
             }
             _ => return None,
         };
-        self.makers.insert(name.clone(), format!("fn __nth_{name}(mut n: u128) -> {name} {{ {make} }}\n"));
+        self.makers.insert(name.clone(), format!("fn __nth_{}(mut n: u128) -> {name} {{ {make} }}\n", witness::plain(&name)));
         self.known.insert(name, Some(size));
         Some(size)
     }
@@ -134,7 +124,7 @@ impl<'a> Draw<'a> {
             let (count, size) = self.size(ty)?;
             (all, parts) = (all.checked_mul(count)?, parts.saturating_add(size));
             let name = ty.to_token_stream().to_string();
-            let value = if name == "bool" { format!("n % {count} == 1") } else { format!("__nth_{name}(n % {count})") };
+            let value = if name == "bool" { format!("n % {count} == 1") } else { format!("__nth_{}(n % {count})", witness::plain(&name)) };
             text += &format!("let v{at} = {value}; n /= {count}; ");
         }
         Some(((all, parts), text))
