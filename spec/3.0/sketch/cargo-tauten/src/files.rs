@@ -1,8 +1,8 @@
 //! The written forms: a record, a manifest, and the ledger. Each says its schema, and a file with another one, or with anything in it
 //! that is not known here, is not read. What is read back is what was written: the test below goes through both.
-use crate::ledger::{Ack, Book, Failed, Failure, What};
-use crate::policy::{Amount, Floor};
-use crate::manifest::{About, Entry, EntryKey, Manifest};
+use crate::ledger::{Ack, Book, Failed, Failure, Row, What};
+use crate::policy::{Amount, Floor, Tier};
+use crate::manifest::{About, Entry, EntryKey, Manifest, Pin};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use tauten::design::verdict::{Base, ClaimId, Coverage, Evidence, Found, Hash256, Issuer, Job, Minimum, Purpose, Record};
@@ -27,13 +27,16 @@ enum WireFloor { Waived, Structural, Need { amount: WireAmount, bases: BTreeSet<
 enum WireAmount { Draws(u64), Bound(u8), All }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct BookFile { schema: u32, entries: Vec<WireFailed>, acks: Vec<WireAck> }
+struct BookFile { schema: u32, entries: Vec<WireRow>, acks: Vec<WireAck> }
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum WireFailure { Refuted(Vec<u8>), Unresolved(Vec<u8>), Unanswered { issuer: Option<Hex>, draw: u32, configuration: Hex, purpose: WirePurpose }, Unmet }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireFailed { run: Hex, kind: String, subject: String, statement: String, promise: WireEntry, tasks: WireEntry, code: Hex, failure: WireFailure }
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireRow { tier: Tier, asked: WireMinimum, entry: WireFailed }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireAck { code: BTreeMap<String, Hex>, list: Vec<WireFailed> }
@@ -60,8 +63,8 @@ enum WireEntry {
 }
 
 const BASES: [Base; 6] = [Base::Rule, Base::Sampler, Base::Explorer, Base::Replayer, Base::Verifier, Base::Kernel];
-const ABOUT: [(About, &str); 9] = [(About::Promise, "promise"), (About::Floor, "floor"), (About::Admits, "admits"), (About::Tasks, "tasks"), (About::Shown, "shown"),
-    (About::Seconds, "seconds"), (About::Pin, "pin"), (About::Rest, "rest"), (About::Relaxation, "relaxation")];
+const ABOUT: [(About, &str); 8] = [(About::Promise, "promise"), (About::Floor, "floor"), (About::Admits, "admits"), (About::Tasks, "tasks"), (About::Shown, "shown"),
+    (About::Seconds, "seconds"), (About::Rest, "rest"), (About::Relaxation, "relaxation")];
 /// The number of a base in the written form, as in `Judge.Base`.
 pub fn base(b: Base) -> u8 { b as u8 }
 
@@ -187,15 +190,21 @@ pub fn read_record(bytes: &[u8]) -> Result<Found, String> {
     Ok(Found { record: Record { job, evidence: evidence_in(f.evidence)? }, key: hash(&f.key)?, run: unhex(&f.run)? })
 }
 pub fn write_manifest(m: &Manifest) -> Vec<u8> {
-    let name = |a: About| ABOUT.iter().find(|(b, _)| *b == a).expect("the list has every kind").1.to_owned();
+    let name = |a: About| match a { About::Pin(pin) => pin.name(), a => ABOUT.iter().find(|(b, _)| *b == a).expect("the list has every kind").1.to_owned() };
     serde_json::to_vec_pretty(&ManifestFile { schema: SCHEMA, entries: m.iter().map(|(k, e)| (name(k.about), k.subject.clone(), entry_out(e))).collect() }).expect("plain data")
 }
 pub fn read_manifest(bytes: &[u8]) -> Result<Manifest, String> {
     let f: ManifestFile = parse(bytes)?;
-    f.entries.into_iter().map(|(about, subject, entry)| {
-        let about = ABOUT.iter().find(|(_, n)| *n == about).ok_or_else(|| format!("no entry is about `{about}`"))?.0;
-        Ok((EntryKey { about, subject }, entry_in(entry)?))
-    }).collect()
+    let mut all = Manifest::new();
+    for (about, subject, entry) in f.entries {
+        let of = match Pin::ALL.into_iter().find(|p| p.name() == about) {
+            Some(pin) if subject.is_empty() => pin.key(),
+            Some(_) => return Err(format!("the pin of the {about} is about nothing else")),
+            None => EntryKey { about: ABOUT.iter().find(|(_, n)| *n == about).ok_or_else(|| format!("no entry is about `{about}`"))?.0, subject },
+        };
+        if all.insert(of, entry_in(entry)?).is_some() { return Err(format!("two entries for one key, about `{about}`")) }
+    }
+    Ok(all)
 }
 fn failed_out(Failed { run, what }: &Failed) -> WireFailed {
     let What { claim, promise, tasks, code, failure } = what;
@@ -218,13 +227,13 @@ fn failed_in(f: WireFailed) -> Result<Failed, String> {
 }
 pub fn write_book(b: &Book) -> Vec<u8> {
     let acks = b.acks.iter().map(|a| WireAck { code: a.code.iter().map(|(name, code)| (name.clone(), hex(&code.0))).collect(), list: a.list.iter().map(failed_out).collect() }).collect();
-    serde_json::to_vec_pretty(&BookFile { schema: SCHEMA, entries: b.entries.iter().map(failed_out).collect(), acks }).expect("plain data")
+    serde_json::to_vec_pretty(&BookFile { schema: SCHEMA, entries: b.entries.iter().map(|r| WireRow { tier: r.tier, asked: min_out(&r.asked), entry: failed_out(&r.entry) }).collect(), acks }).expect("plain data")
 }
 pub fn read_book(bytes: &[u8]) -> Result<Book, String> {
     let f: BookFile = parse(bytes)?;
     let all = |list: Vec<WireFailed>| list.into_iter().map(failed_in).collect::<Result<Vec<_>, _>>();
     let acks = f.acks.into_iter().map(|a| Ok(Ack { code: a.code.into_iter().map(|(name, code)| Ok((name, hash(&code)?))).collect::<Result<_, String>>()?, list: all(a.list)? })).collect::<Result<_, String>>()?;
-    Ok(Book { entries: all(f.entries)?, acks })
+    Ok(Book { entries: f.entries.into_iter().map(|r| Ok(Row { tier: r.tier, asked: min_in(r.asked)?, entry: failed_in(r.entry)? })).collect::<Result<_, String>>()?, acks })
 }
 /// The file of the cache that holds the record of a job for an input.
 pub fn cached_as(job: &Job, key: &Hash256) -> String {
@@ -258,10 +267,11 @@ mod tests {
         for (n, amount) in [Amount::Draws(3), Amount::Bound(2), Amount::All].into_iter().enumerate() {
             m.insert(EntryKey { about: About::Floor, subject: n.to_string() }, Entry::Floor(Floor::Need { amount, bases: BASES.into() }));
         }
+        for pin in Pin::ALL { m.insert(pin.key(), Entry::Fixed(h(pin.name().len() as u8))); }
         assert_eq!(read_manifest(&write_manifest(&m)).as_ref(), Ok(&m));
         let promise = m.values().find(|e| matches!(e, Entry::Promise { .. })).unwrap().clone();
         let failed = |failure| Failed { run: [3; 16], what: What { claim: ClaimId { kind: "law".into(), subject: "f".into(), statement: "l".into() }, promise: promise.clone(), tasks: Entry::Tasks(["t".into()].into()), code: h(4), failure } };
-        let book = Book { entries: vec![failed(Failure::Refuted(vec![0, 255])), failed(Failure::Unresolved(vec![1])), failed(Failure::Unanswered(job(Issuer::Engine(h(9)), Purpose::Replay(h(7))))), failed(Failure::Unmet)], acks: vec![Ack { code: [("law f l".into(), h(4))].into(), list: vec![failed(Failure::Unmet)] }] };
+        let book = Book { entries: [failed(Failure::Refuted(vec![0, 255])), failed(Failure::Unresolved(vec![1])), failed(Failure::Unanswered(job(Issuer::Engine(h(9)), Purpose::Replay(h(7))))), failed(Failure::Unmet)].into_iter().zip(Tier::ALL).map(|(entry, tier)| Row { tier, asked: Minimum::Need { cover: Coverage::All, bases: BASES.into(), assumes: ["b".into()].into() }, entry }).collect(), acks: vec![Ack { code: [("law f l".into(), h(4))].into(), list: vec![failed(Failure::Unmet)] }] };
         assert_eq!(read_book(&write_book(&book)), Ok(book));
     }
     #[test]
@@ -270,5 +280,9 @@ mod tests {
         assert!(read_manifest(manifest.replace("\"schema\": 1", "\"schema\": 2").as_bytes()).unwrap_err().contains("schema 2"));
         assert!(read_manifest(manifest.replace("\"schema\": 1", "\"schema\": 1, \"waived\": 3").as_bytes()).is_err());
         assert!(read_manifest(b"").is_err());
+        let with = |all: &str| read_manifest(format!("{{\"schema\": 1, \"entries\": [{all}]}}").as_bytes());
+        let of = |about: &str, subject: &str| format!("[\"{about}\", \"{subject}\", {{\"seconds\": 1}}]");
+        assert!(with(&of("tool", "")).is_ok());
+        for bad in [of("pin", "tauten"), of("engine tauten", ""), of("tool", "x"), [of("tool", ""), of("tool", "")].join(",")] { assert!(with(&bad).is_err(), "{bad}"); }
     }
 }

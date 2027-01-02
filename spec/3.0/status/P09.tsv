@@ -21,7 +21,7 @@ T19	assumed	trusted:T19	-	9.1, instruments of replay: the sandbox starts where t
 T20	assumed	trusted:T20	-	9.1, explorer: it visits every configuration within its bound, and takes no two for one.
 T21	assumed	trusted:T21	-	9.1, what is linked: the artifact holds nothing but the units that Cargo reports and the libraries that the count names.
 T22	assumed	trusted:T22	-	9.1, the tool that compares: the tool of the base, and the version before in a comparison of stages, are right on the inputs they compare.
-T23	assumed	trusted:T23	-	9.1, finishers: a function that is named as a finisher, and about whose answer no law is shown, finishes what it takes.
+T23	assumed	trusted:T23	-	9.1, finishers: a function that is named as a finisher finishes what it takes. A law about its answer does not remove the assumption.
 T24	assumed	trusted:T24	-	9.1, the owner reads: an acknowledgement is the act of the owner.
 T25	assumed	trusted:T25	-	9.1, released versions: the list on the server has the digests of the released versions of tauten, and no other.
 G.truth	defined	lean:Judge.Means.World; lean:Judge.Means.World.Truth	8b9e2211e9aa7010	9.2: what it is for a record to say the truth.

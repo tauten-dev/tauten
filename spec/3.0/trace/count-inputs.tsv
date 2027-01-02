@@ -3,8 +3,11 @@ the pins of the candidate	the server	says that no pin moved	count 0	no number: t
 the pins of the candidate	the server	says what is there	count 1	count 1	Ratchet.across
 the rest of the tree, beside a pin that moved	the server	says nothing of a function that came with the pin	count 1	no number: a pin is changed, and something else with it	Ratchet.Pinned
 the version of tauten that is run	the server, from its own list of released versions	is one that was never released	count 1	no number: a pinned tauten is no released version	Ratchet.unreleased_tool
+the version of tauten that is run	the server, from its own list of released versions	is one that was never released, beside an engine called `tauten`	status 2, and it starts nothing	no number: no engine is called `tauten`	Ratchet.unreleased_tool
 what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	says that the floors are those of the base	count 1	no number: the two tools differ at Floor decision b	Ratchet.across
 what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	says what is there	count 6	count 6	Ratchet.across
+what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	reads the policy as it was	count 0	no number: the two tools differ at Floor decision b	Ratchet.across
+what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	takes a law for the one that it was	count 0	no number: the two tools differ at Promise answers may_publish	Ratchet.across
 what was shown	the tool of the base, from the records that last, after the engines	leaves an assumption out	count 0	no number: the two tools differ at Shown	Ratchet.compared_after_the_engines
 what was shown	the tool of the base, from the records that last, after the engines	says what is there	count 1	count 1	Ratchet.compared_after_the_engines
 the stored manifest of the base	the server	takes one that it cannot read for an empty one	count 0	no number: schema 2	Ratchet.across

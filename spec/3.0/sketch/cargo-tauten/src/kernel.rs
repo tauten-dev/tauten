@@ -7,13 +7,13 @@ use crate::engines::Engines;
 use crate::key::{Input as EngineInput, Seed, seed};
 use crate::manifest::{Comparison, Manifest, Stored, compare, manifest};
 use crate::policy::{Policy, Tier};
-use crate::ledger::{self, Book, Failed, What};
+use crate::ledger::{self, Book, Part, Row, What};
 use crate::{engines, files, plan};
 use sketch_facts::{UnitFacts, hash_of};
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 use tauten::design::engine::Adapter;
-use tauten::design::verdict::{ClaimId, Evidence, Found, Green, Hash256, Header, Obligation, Purpose, Reason, RunError, ValidRecord, Verdict, validate, verdict};
+use tauten::design::verdict::{ClaimId, Evidence, Found, Green, Hash256, Header, Obligation, Purpose, Reason, RunError, ValidRecord, validate};
 use tauten::design::*;
 use tauten::text;
 
@@ -36,6 +36,9 @@ pub trait Rules: Data {
     fn cache(tier: Tier) -> bool { tier.reads_a_cache() }
     fn finish(in_time: bool, color: Color) -> Ending { finish(in_time, color) }
     fn base(read: Stored) -> Stored { read }
+    /// What the tool makes of the policy and of the facts, before it derives anything.
+    fn policy(read: Policy) -> Policy { read }
+    fn facts(read: UnitFacts) -> UnitFacts { read }
     /// What the tool says that the manifest is.
     fn says(manifest: Manifest) -> Manifest { manifest }
     /// Does an engine have the limit of its job, and not only that of the tier?
@@ -63,14 +66,15 @@ pub struct Work {
     pub inputs: Vec<EngineInput>,
     /// What was found for the jobs: from the cache, or from an engine that this run started.
     pub found: Vec<(Found, bool)>,
-    /// The counterexamples that could not be read back, or that did not fail again.
+    /// The counterexamples that did not fail again, or could not be read back. One that was just found is here until a run of it alone
+    /// has agreed with it, so it does not matter what ends that run.
     pub unresolved: Vec<(ClaimId, Vec<u8>)>,
     /// Records that a file held and that are not valid here. Printed.
     pub dropped: Vec<String>,
     pub errors: Vec<RunError>,
     /// What earlier runs of the server did not see met, and what this one did not.
     pub book: Book,
-    pub failed: Vec<Failed>,
+    pub failed: Vec<Row>,
     /// The entries of the ledger that this tree parted from. Each counts 1.
     pub listed: Vec<What>,
     pub base: Stored,
@@ -94,22 +98,34 @@ impl Work {
         let shown: Vec<_> = self.plan.iter().flat_map(|p| self.valid(p)).filter_map(|v| v.lasting()).collect();
         Some(manifest(&self.claims, self.policy.as_ref()?, &shown))
     }
-    /// What another tool makes of the same tree and the same records, with the ledger and the base that the server hands it. It
-    /// takes the facts and what was found, and nothing that this run derived.
-    pub fn by_another_tool(&self, book: &Book, base: &Stored) -> Option<Work> {
-        let mut work = Work { book: book.clone(), base: base.clone(), errors: vec![], reasons: vec![], ..self.clone() };
-        work.claims = derive(work.facts.as_ref()?, work.policy.as_ref()?, seed).0;
-        (work.plan, work.inputs) = { let (plan, inputs) = work.plan_at::<Right>(work.tier)?; (Some(plan), inputs) };
-        let now = work.derived()?;
-        work.listed = work.book.listed(ledger::Tree { facts: work.facts.as_ref()?, claims: &work.claims }, &now);
-        work.manifest = Some(now);
-        Some(work)
+    /// Each tier up to that of the run, with its own jobs and the records that they admit. `Judge.Tiers.runAt`.
+    fn parts<R: Rules>(&self) -> Vec<Part> {
+        self.tier.up_to().filter_map(|tier| { let plan = self.plan_at::<R>(tier)?.0; Some(Part { tier, owed: self.owed_at(tier), records: self.valid(&plan), plan }) }).collect()
     }
-    /// **What is not as an earlier tier wants it**, judged on the records of its own jobs. `Judge.Tiers.judgeAt`.
-    pub fn earlier<R: Rules>(&self) -> Vec<(Tier, Reason)> {
-        let before = Tier::ALL.into_iter().filter(|t| *t < self.tier);
-        before.filter_map(|t| Some((t, self.plan_at::<R>(t)?.0))).flat_map(|(t, plan)| match verdict(&plan, &self.owed_at(t), &self.valid(&plan), &[]) { Verdict::Green(_) => vec![], Verdict::Red(why) => why.into_iter().map(|r| (t, r)).collect() }).collect()
+    /// The verdict, and the entries for the ledger with it: both are of one call of [`ledger::outcome`].
+    fn settle<R: Rules>(&mut self) -> Result<Green, Vec<(Tier, Reason)>> {
+        let parts = self.parts::<R>();
+        if parts.is_empty() { return Err(self.errors.iter().cloned().map(|e| (self.tier, Reason::Error(e))).collect()) }
+        let (verdict, missed) = ledger::outcome(&parts, &self.errors);
+        if let (Some(header), Some(facts)) = (&self.header, &self.facts) { self.failed = ledger::kept(header.run.bytes(), &self.claims, facts, missed, &self.unresolved); }
+        verdict
     }
+    /// A run before its first step, or the reading of another tool.
+    pub fn new(tier: Tier) -> Work {
+        Work { tier, started: 0, late: false, tree: Hash256([0; 32]), policy: None, header: None, facts: None, claims: vec![], plan: None, inputs: vec![], found: vec![], unresolved: vec![], dropped: vec![], errors: vec![], book: Book::default(), failed: vec![], listed: vec![], base: None, manifest: None, compared: None, reasons: vec![] }
+    }
+    /// The claims and the plan, from the policy, the facts and the ledger.
+    pub fn plan<R: Rules>(&mut self, run: RunId) {
+        let (Some(facts), Some(policy)) = (&self.facts, &self.policy) else { return };
+        let (claims, wrong) = derive(facts, policy, R::SEED);
+        self.header = Some(Header { schema: files::SCHEMA, tree: self.tree, build: facts.build.clone(), run });
+        if facts.build.toolchain != policy.toolchain { self.errors.push(RunError(format!("the facts are of the toolchain {} and the policy pins {}", facts.build.toolchain, policy.toolchain))); }
+        self.claims = claims;
+        self.errors.extend(wrong);
+        if let Some((plan, inputs)) = self.plan_at::<R>(self.tier) { (self.plan, self.inputs) = (Some(plan), inputs); }
+    }
+    /// The entries of the ledger that the tree parted from.
+    pub fn list(&mut self, now: &Manifest) { if let Some(facts) = &self.facts { self.listed = self.book.listed(ledger::Tree { facts, claims: &self.claims }, now); } }
 }
 
 #[derive(Debug, PartialEq, Eq, Hash, Data)]
@@ -126,12 +142,12 @@ pub enum Phase {
     /// What is not met by now is written, for the server to keep.
     Kept { then: Then },
     Cached { job: usize },
-    /// `of`: a counterexample of this job that was written down. It is read back and run again before it is admitted.
-    Making { job: usize, of: Option<Box<Found>> },
-    Writing { job: usize, of: Option<Box<Found>>, left: Vec<(RelPath, Vec<u8>)> },
-    Engine { job: usize, of: Option<Box<Found>>, child: Option<Child> },
+    /// `again`: the counterexample of this job, which is the last record, is read back from what was written down and run alone.
+    Making { job: usize, again: bool },
+    Writing { job: usize, again: bool, left: Vec<(RelPath, Vec<u8>)> },
+    Engine { job: usize, again: bool, child: Option<Child> },
     /// The engine ran past the limit of its job: it is killed, and its end is waited for.
-    Killing { job: usize, of: Option<Box<Found>> },
+    Killing { job: usize },
     Storing { job: usize },
     Stopped,
     Base,
@@ -142,7 +158,7 @@ pub enum Phase {
 }
 /// Where the run goes on when that is written.
 #[derive(Debug, PartialEq, Eq, Hash, Data)]
-pub enum Then { Plan, After { job: usize }, End { end: Exit<Green> } }
+pub enum Then { Plan, Again { job: usize }, After { job: usize }, End { end: Exit<Green> } }
 #[derive(Debug, PartialEq, Eq, Hash, Data)]
 pub struct State { pub run: Option<RunId>, pub at: Phase, pub work: Box<Work> }
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
@@ -198,8 +214,7 @@ impl<R: Rules> Kernel for CargoTauten<R> {
         match raw { RawEvent::ChildEnded { ended, .. } => Some(Event::Ended(ended)), RawEvent::Deadline => Some(Event::Late), _ => None }
     }
     fn init(_: &mut Issuer) -> State {
-        let work = Work { tier: Tier::A, started: 0, late: false, tree: Hash256([0; 32]), policy: None, header: None, facts: None, claims: vec![], plan: None, inputs: vec![], found: vec![], unresolved: vec![], dropped: vec![], errors: vec![], book: Book::default(), failed: vec![], listed: vec![], base: None, manifest: None, compared: None, reasons: vec![] };
-        State { run: None, at: Phase::Ready, work: Box::new(work) }
+        State { run: None, at: Phase::Ready, work: Box::new(Work::new(Tier::A)) }
     }
     fn step(mut s: State, input: Input<Check, Event>) -> Next {
         let at = std::mem::replace(&mut s.at, Phase::Ready);
@@ -211,7 +226,7 @@ impl<R: Rules> Kernel for CargoTauten<R> {
             (Phase::Ready, Input::Unopened { slot, .. }) => s.complain(&format!("{}: not found", slot.0)),
             (Phase::Clock, Input::Answer(Answer::Time(now))) => { s.work.started = now; s.ask(Phase::Policy, Request::Read { dir: TREE, path: text!(RelPath, "tauten.toml") }) }
             (Phase::Policy, Input::Answer(Answer::Bytes(b))) => match Policy::read(&b) {
-                Ok(policy) => { s.work.policy = Some(policy); tree::<R>(s, true, vec![RelPath::root()], vec![], BTreeMap::new()) }
+                Ok(policy) => { s.work.policy = Some(R::policy(policy)); tree::<R>(s, true, vec![RelPath::root()], vec![], BTreeMap::new()) }
                 Err(why) => s.complain(&format!("tauten.toml: {why}")),
             },
             (Phase::Tree { before, mut dirs, mut files, got, reading: None }, Input::Answer(Answer::Entries(entries))) => {
@@ -238,7 +253,7 @@ impl<R: Rules> Kernel for CargoTauten<R> {
                 s.ask(Phase::Facts, Request::Read { dir: TREE, path })
             }
             (Phase::Facts, Input::Answer(answer)) => {
-                match answer { Answer::Bytes(b) => match UnitFacts::decode(&b) { Ok(facts) => s.work.facts = Some(facts), Err(why) => s.error(why) }, _ => s.error("no facts".into()) }
+                match answer { Answer::Bytes(b) => match UnitFacts::decode(&b) { Ok(facts) => s.work.facts = Some(R::facts(facts)), Err(why) => s.error(why) }, _ => s.error("no facts".into()) }
                 if s.work.tier.has_a_ledger() { s.ask(Phase::Ledger, Request::Read { dir: TREE, path: below("tauten/ledger.json") }) } else { planned::<R>(s) }
             }
             (Phase::Ledger, Input::Answer(answer)) => {
@@ -264,37 +279,33 @@ impl<R: Rules> Kernel for CargoTauten<R> {
                 }
                 cached::<R>(s, job + 1)
             }
-            (Phase::Making { job, of }, Input::Answer(Answer::Done)) => {
+            (Phase::Making { job, again }, Input::Answer(Answer::Done)) => {
                 let mut input = s.work.inputs[job].clone();
-                if let Some(found) = &of { input.only = read_back(&input, found); }
+                if again { input.only = read_back(&s, job); }
                 let left = Engines::ask(&jobs(&s)[job], &input).files;
-                write(s, job, of, left)
+                write(s, job, again, left)
             }
-            (Phase::Writing { job, of, left }, Input::Answer(Answer::Done)) => write(s, job, of, left),
-            (Phase::Engine { job, of, .. }, Input::Answer(Answer::Started(child))) => { let limit = s.limit::<R>(job); s.wait(Phase::Engine { job, of, child: Some(child) }, limit) }
-            (Phase::Engine { job, of, .. }, Input::Event(Event::Ended(ended))) => {
-                let answer = Engines::read(&jobs(&s)[job], s.run.expect("a run has started"), &ended);
-                match (of, answer) {
-                    (None, Ok(found)) if matches!(found.record.evidence, Evidence::Refuted { .. }) => {
-                        // The input of a replay was read back a moment ago, and there is nothing else that it can have tried.
-                        if s.work.inputs[job].only.is_some() { return admit::<R>(s, job, found, true) }
-                        if read_back(&s.work.inputs[job], &found).is_none() { return admit::<R>(s, job, found, false) }
-                        make(s, job, Some(Box::new(found)))
-                    }
-                    (None, Ok(found)) => { s.work.found.push((found, false)); go_on::<R>(s, Then::After { job }) }
-                    (None, Err(unread)) => { s.error(unread.0); engine::<R>(s, job + 1) }
-                    (Some(first), second) => { let same = second.is_ok_and(|f| f.record.evidence == first.record.evidence); admit::<R>(s, job, *first, same) }
-                }
+            (Phase::Writing { job, again, left }, Input::Answer(Answer::Done)) => write(s, job, again, left),
+            (Phase::Engine { job, again, .. }, Input::Answer(Answer::Started(child))) => { let limit = s.limit::<R>(job); s.wait(Phase::Engine { job, again, child: Some(child) }, limit) }
+            (Phase::Engine { job, again: false, .. }, Input::Event(Event::Ended(ended))) => match Engines::read(&jobs(&s)[job], s.run.expect("a run has started"), &ended) {
+                Ok(found) if matches!(found.record.evidence, Evidence::Refuted { .. }) => refuted::<R>(s, job, found),
+                Ok(found) => { s.work.found.push((found, false)); go_on::<R>(s, Then::After { job }) }
+                Err(unread) => { s.error(unread.0); engine::<R>(s, job + 1) }
+            },
+            // Only an end that says exactly the same settles it.
+            (Phase::Engine { job, again: true, .. }, Input::Event(Event::Ended(ended))) => {
+                let second = Engines::read(&jobs(&s)[job], s.run.expect("a run has started"), &ended);
+                if second.is_ok_and(|f| f.record.evidence == last(&s).record.evidence) { s.work.unresolved.pop(); }
+                keep::<R>(s, Then::After { job })
             }
             // The run is not over, for its tier has more time than this job had.
-            (Phase::Engine { job, of, child: Some(child) }, Input::Event(Event::Late)) if s.limit::<R>(job).0 < s.allowed() => {
+            (Phase::Engine { job, child: Some(child), .. }, Input::Event(Event::Late)) if s.limit::<R>(job).0 < s.allowed() => {
                 let limit = s.limit::<R>(job).0;
                 s.error(format!("an engine ran past the {limit} seconds of its job"));
-                s.ask(Phase::Killing { job, of }, Request::Send { child, order: Order::Kill })
+                s.ask(Phase::Killing { job }, Request::Send { child, order: Order::Kill })
             }
-            (Phase::Killing { job, of }, Input::Answer(_)) => { let all = Ticks(s.allowed()); s.wait(Phase::Killing { job, of }, all) }
-            (Phase::Killing { job, of: None }, Input::Event(Event::Ended(_))) => engine::<R>(s, job + 1),
-            (Phase::Killing { job, of: Some(first) }, Input::Event(Event::Ended(_))) => admit::<R>(s, job, *first, false),
+            (Phase::Killing { job }, Input::Answer(_)) => { let all = Ticks(s.allowed()); s.wait(Phase::Killing { job }, all) }
+            (Phase::Killing { job }, Input::Event(Event::Ended(_))) => engine::<R>(s, job + 1),
             // A record that could not be stored is made again by the next run.
             (Phase::Storing { job }, Input::Answer(_)) => engine::<R>(s, job + 1),
             (Phase::Reader | Phase::Engine { .. } | Phase::Killing { .. }, Input::Event(Event::Late)) => {
@@ -326,7 +337,7 @@ impl<R: Rules> Kernel for CargoTauten<R> {
 fn tree<R: Rules>(mut s: State, before: bool, mut dirs: Vec<RelPath>, mut files: Vec<RelPath>, got: BTreeMap<String, Hash256>) -> Next {
     if let Some(path) = files.pop() { return s.ask(Phase::Tree { before, dirs, files, reading: Some(path.clone()), got }, Request::Read { dir: TREE, path }) }
     if let Some(path) = dirs.pop() { return s.ask(Phase::Tree { before, dirs, files, reading: None, got }, Request::List { dir: TREE, path }) }
-    let tree = hash_of(&got.iter().map(|(path, hash)| (path, files::hex(&hash.0))).collect::<Vec<_>>());
+    let tree = tree_hash(&got);
     if before {
         s.work.tree = tree;
         let run = run_dir(s.run.expect("a run has started"));
@@ -335,6 +346,7 @@ fn tree<R: Rules>(mut s: State, before: bool, mut dirs: Vec<RelPath>, mut files:
     if s.work.tree != tree { s.error("the tree changed during the run".into()); }
     s.ask(Phase::Stopped, Request::Now)
 }
+pub fn tree_hash(files: &BTreeMap<String, Hash256>) -> Hash256 { hash_of(&files.iter().map(|(path, hash)| (path, files::hex(&hash.0))).collect::<Vec<_>>()) }
 fn directories(s: State, mut left: Vec<RelPath>) -> Next {
     let run = s.run.expect("a run has started");
     match left.pop() {
@@ -344,34 +356,29 @@ fn directories(s: State, mut left: Vec<RelPath>) -> Next {
 }
 /// From the facts to the plan, in one step: no result is there yet.
 fn planned<R: Rules>(mut s: State) -> Next {
-    let (run, tier) = (s.run.expect("a run has started"), s.work.tier);
-    if let (Some(facts), Some(policy)) = (&s.work.facts, &s.work.policy) {
-        let (claims, wrong) = derive(facts, policy, R::SEED);
-        s.work.header = Some(Header { schema: files::SCHEMA, tree: s.work.tree, build: facts.build.clone(), run });
-        if facts.build.toolchain != policy.toolchain { s.work.errors.push(RunError(format!("the facts are of the toolchain {} and the policy pins {}", facts.build.toolchain, policy.toolchain))); }
-        s.work.claims = claims;
-        s.work.errors.extend(wrong);
-        if let Some((plan, inputs)) = s.work.plan_at::<R>(tier) { (s.work.plan, s.work.inputs) = (Some(plan), inputs); }
-    }
+    let run = s.run.expect("a run has started");
+    s.work.plan::<R>(run);
     keep::<R>(s, Then::Plan)
 }
 /// Writes what is not met by the records that there are. The first time that is everything that needs one, so a run that is
 /// stopped later leaves no less than it should.
 fn keep<R: Rules>(mut s: State, then: Then) -> Next {
-    let (owed, work) = (s.work.owed(), &mut *s.work);
-    let (Some(plan), Some(facts), true) = (&work.plan, &work.facts, work.tier.has_a_ledger()) else { return go_on::<R>(s, then) };
-    let valid = work.valid(plan);
-    work.failed = ledger::kept(&work.claims, &owed, facts, plan, &valid.iter().map(|v| v.record()).collect::<Vec<_>>(), &work.unresolved);
-    let bytes = files::write_book(&Book { entries: work.failed.clone(), acks: vec![] });
+    let _ = s.work.settle::<R>();
+    store::<R>(s, then)
+}
+fn store<R: Rules>(s: State, then: Then) -> Next {
+    if s.work.plan.is_none() || !s.work.tier.has_a_ledger() { return go_on::<R>(s, then) }
+    let bytes = files::write_book(&Book { entries: s.work.failed.clone(), acks: vec![] });
     s.ask(Phase::Kept { then }, Request::Publish(Publish { dir: TREE, path: below("tauten/failed.json"), bytes }))
 }
 fn go_on<R: Rules>(s: State, then: Then) -> Next {
     match then {
         Then::Plan => cached::<R>(s, 0),
+        Then::Again { job } => if read_back(&s, job).is_some() { make(s, job, true) } else { go_on::<R>(s, Then::After { job }) },
         Then::After { job } => {
             let planned = &jobs(&s)[job];
             if !R::cache(s.work.tier) || planned.job.purpose != Purpose::Show { return engine::<R>(s, job + 1) }
-            let found = &s.work.found.last().expect("the engine of this job has answered").0;
+            let found = last(&s);
             let (path, bytes) = (below(&format!("tauten/cache/{}", files::cached_as(&planned.job, &planned.key))), files::write_record(found));
             s.ask(Phase::Storing { job }, Request::Publish(Publish { dir: TREE, path, bytes }))
         }
@@ -394,54 +401,63 @@ fn engine_dir(s: &State, job: usize, again: bool) -> String { format!("{}/{job}{
 fn engine<R: Rules>(s: State, job: usize) -> Next {
     let at = (job..jobs(&s).len()).find(|n| !s.work.found.iter().any(|(f, _)| f.record.job == jobs(&s)[*n].job));
     match at {
-        Some(job) => make(s, job, None),
+        Some(job) => make(s, job, false),
         None => tree::<R>(s, false, vec![RelPath::root()], vec![], BTreeMap::new()),
     }
 }
-fn make(s: State, job: usize, of: Option<Box<Found>>) -> Next {
-    let path = below(&engine_dir(&s, job, of.is_some()));
-    s.ask(Phase::Making { job, of }, Request::CreateDir { dir: TREE, path })
+fn make(s: State, job: usize, again: bool) -> Next {
+    let path = below(&engine_dir(&s, job, again));
+    s.ask(Phase::Making { job, again }, Request::CreateDir { dir: TREE, path })
 }
-/// The input of a counterexample, read back from what was written down, as an expression.
-fn read_back(input: &EngineInput, found: &Found) -> Option<String> {
-    let Evidence::Refuted { witness } = &found.record.evidence else { return None };
-    engines::input(&found.record.job.claim.subject, &input.table, witness)
+fn last(s: &State) -> &Found { &s.work.found.last().expect("the engine of this job has answered").0 }
+/// The input of the last counterexample, read back from what was written down, as an expression.
+fn read_back(s: &State, job: usize) -> Option<String> {
+    let Evidence::Refuted { witness } = &last(s).record.evidence else { return None };
+    engines::input(&last(s).record.job.claim.subject, &s.work.inputs[job].table, witness)
 }
-/// A counterexample becomes a record, and its entry says whether it failed again.
-fn admit<R: Rules>(mut s: State, job: usize, found: Found, again: bool) -> Next {
-    if let (Evidence::Refuted { witness }, false) = (&found.record.evidence, again) { s.work.unresolved.push((found.record.job.claim.clone(), witness.clone())); }
+/// **A counterexample is a record at once, and it is unresolved until a run agrees with it.** The one that the ledger asks for is the
+/// input of this very run, so the engine has to name that input. If it names another one, the record is still about the input that
+/// was asked for, and it is unresolved.
+fn refuted<R: Rules>(mut s: State, job: usize, mut found: Found) -> Next {
+    let Evidence::Refuted { witness } = &mut found.record.evidence else { unreachable!("it was asked") };
+    let asked = s.work.inputs[job].only.clone().map(String::into_bytes);
+    let agrees = asked.as_ref() == Some(witness);
+    let then = match asked { Some(asked) => { *witness = asked; Then::After { job } } None => Then::Again { job } };
+    if !agrees { s.work.unresolved.push((found.record.job.claim.clone(), witness.clone())); }
     s.work.found.push((found, false));
-    keep::<R>(s, Then::After { job })
+    keep::<R>(s, then)
 }
-fn write(s: State, job: usize, of: Option<Box<Found>>, mut left: Vec<(RelPath, Vec<u8>)>) -> Next {
-    let dir = engine_dir(&s, job, of.is_some());
+fn write(s: State, job: usize, again: bool, mut left: Vec<(RelPath, Vec<u8>)>) -> Next {
+    let dir = engine_dir(&s, job, again);
     match left.pop() {
-        Some((name, bytes)) => s.ask(Phase::Writing { job, of, left }, Request::Append { dir: TREE, path: below(&format!("{dir}/{}", name.get())), bytes }),
-        None => s.ask(Phase::Engine { job, of, child: None }, Request::Spawn { program: ENGINE, args: vec![format!("target/{dir}")] }),
+        Some((name, bytes)) => s.ask(Phase::Writing { job, again, left }, Request::Append { dir: TREE, path: below(&format!("{dir}/{}", name.get())), bytes }),
+        None => s.ask(Phase::Engine { job, again, child: None }, Request::Spawn { program: ENGINE, args: vec![format!("target/{dir}")] }),
     }
 }
 
 /// The verdict, the manifest and the comparison, from values that the state holds.
 fn judge<R: Rules>(mut s: State) -> Next {
     let work = &mut *s.work;
-    let verdict = match &work.plan { Some(plan) => verdict(plan, &work.owed(), &work.valid(plan), &work.errors), None => Verdict::Red(work.errors.iter().cloned().map(verdict::Reason::Error).collect()) };
-    // An earlier tier that is not green makes this one red, whatever its own records show.
-    let earlier = if matches!(verdict, Verdict::Green(_)) { work.earlier::<R>() } else { vec![] };
+    let verdict = work.settle::<R>();
     if let Some(now) = work.derived().map(R::says) {
-        if let Some(facts) = &work.facts { work.listed = work.book.listed(ledger::Tree { facts, claims: &work.claims }, &now); }
+        work.list(&now);
         // The number of this tool. The one that counts is made by the server, with the tool of the base: `server::across`.
         work.compared = Some(compare(&work.base, &now, work.tier == Tier::D));
         work.manifest = Some(now);
     }
-    let color = if matches!(verdict, Verdict::Green(_)) && earlier.is_empty() { Color::Green } else { Color::Red };
-    if let Verdict::Red(reasons) = &verdict { work.reasons = reasons.iter().map(reason).collect(); }
-    work.reasons.extend(earlier.iter().map(|(t, r)| format!("at tier {}: {}", t.letter(), reason(r))));
+    // What the run's own tier says, and then what only an earlier one does.
+    if let Err(red) = &verdict {
+        let (own, before): (Vec<_>, Vec<_>) = red.iter().partition(|(t, _)| *t == work.tier);
+        work.reasons = own.iter().map(|(_, r)| reason(r)).collect();
+        for (t, r) in before { if !own.iter().any(|(_, o)| o == r) { work.reasons.push(format!("at tier {}: {}", t.letter(), reason(r))); } }
+    }
+    let color = if verdict.is_ok() { Color::Green } else { Color::Red };
     let end = match (R::finish(!work.late, color), verdict) {
-        (Ending::Verdict(Color::Green), Verdict::Green(green)) => Exit::Passed(green),
+        (Ending::Verdict(Color::Green), Ok(green)) => Exit::Passed(green),
         (Ending::Verdict(_), _) => Exit::Failed(Failure::NO),
         (Ending::OverBudget, _) => Exit::Failed(Failure::ERROR),
     };
-    keep::<R>(s, Then::End { end })
+    store::<R>(s, Then::End { end })
 }
 fn reason(r: &Reason) -> String {
     use Reason::*;

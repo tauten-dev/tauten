@@ -9,8 +9,8 @@ used by a program         49
 
 sketch-batch 64 entries, 64 definitions, 48 constructs
   unknown: an overflow check that may be the one of the crate `tauten_iface`, whose options nobody compared, in <usize as std::iter::Sum>::sum::{closure#0}
-sketch-cargo-tauten 204 entries, 211 definitions, 59 constructs
-  unknown: a local with the type `*const tauten_iface::design::verdict::Found`, TyKind::RawPtr, in <kernel::CargoTauten<R> as tauten_iface::design::Kernel>::step
+sketch-cargo-tauten 203 entries, 210 definitions, 59 constructs
+  unknown: a local with the type `*const kernel::Work`, TyKind::RawPtr, in <kernel::CargoTauten<R> as tauten_iface::design::Kernel>::step
 sketch-interactive 47 entries, 47 definitions, 48 constructs
 
 listed, and no program tries it:

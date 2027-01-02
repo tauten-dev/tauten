@@ -24,6 +24,8 @@ pub struct Site {
 pub struct Faults {
     /// The engine with this number, from 0, ends without an answer.
     pub silent: Option<usize>,
+    /// The engine with this number, from 0, is not run and ends with this.
+    pub says: Option<(usize, Ended)>,
     /// The reader writes no file, or the facts of another schema.
     pub no_facts: bool,
     pub facts_schema: bool,
@@ -48,6 +50,9 @@ pub fn files_of(member: &str) -> Files {
 pub fn build(toolchain: &str) -> Build {
     Build { toolchain: toolchain.into(), target: "x86_64-unknown-linux-gnu".into(), features: vec![], cfg: vec![], overflow_checks: true, panic: Panic::Unwind, profile: "dev".into(), env: vec![] }
 }
+
+/// The files that the reader reads.
+pub fn sources(files: &Files) -> Files { files.iter().filter(|(path, _)| path.starts_with("src/")).map(|(p, t)| (p.clone(), t.clone())).collect() }
 
 impl Site {
     /// A checkout of these files. `kept` is what earlier runs left under `target/tauten`. Where it has no ledger, an empty one
@@ -74,8 +79,8 @@ impl Site {
 
     fn read(&mut self, to: &str) -> Ended {
         if self.faults.no_facts { return Ended { code: Some(0), out: vec![] } }
-        let sources: Files = self.memory.files.iter().filter_map(|(p, b)| Some((p.strip_prefix("./").filter(|p| p.starts_with("src/"))?.to_owned(), String::from_utf8(b.clone()).ok()?))).collect();
-        match sketch_facts::read(&sources, self.build.clone()) {
+        let files: Files = self.memory.files.iter().filter_map(|(p, b)| Some((p.strip_prefix("./")?.to_owned(), String::from_utf8(b.clone()).ok()?))).collect();
+        match sketch_facts::read(&sources(&files), self.build.clone()) {
             Ok(mut facts) => {
                 if self.faults.facts_schema { facts.schema += 1; }
                 self.memory.files.insert(format!("./{to}"), facts.encode());
@@ -87,8 +92,10 @@ impl Site {
     fn engine(&mut self, dir: &str) -> Ended {
         let program = String::from_utf8(self.memory.files[&format!("./{dir}/main.rs")].clone()).unwrap();
         let silent = self.faults.silent == Some(self.engines.len());
+        let says = self.faults.says.take_if(|(n, _)| *n == self.engines.len());
         self.engines.push(program.clone());
         self.left.push(self.written("failed.json").cloned().unwrap_or_default());
+        if let Some((_, ended)) = says { return ended }
         if silent { Ended { code: None, out: vec![] } } else { run(&program) }
     }
 }

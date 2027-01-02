@@ -2,7 +2,7 @@
 //! the tier of a merge. Beside what its engines say stands what their first program said: it gave the function a copy made by the
 //! product's `Clone`, asked a case about its outcome and about no law, and held every value of a type as text.
 use quote::ToTokens;
-use sketch_cargo_tauten::{engines::outcomes, kernel::*, site::{self, *}, witness};
+use sketch_cargo_tauten::{engines::listed, kernel::*, site::{self, *}, witness};
 use std::{collections::BTreeMap, sync::mpsc, thread, time::Duration};
 use tauten::design::{explore::follow, *};
 
@@ -129,6 +129,19 @@ pub fn no() -> r#type { r#type { r#fn: false } }
 #[tauten::case(of = f, gives = true)]
 pub fn yes() -> r#type { r#type { r#fn: true } }
 ";
+/// Types of the product with the names of integers. The first prints as another value, and the program of an engine counts with the second.
+const INTEGERS: &str = "
+pub struct u8(pub bool);
+impl std::fmt::Display for u8 { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(\"0\") } }
+pub struct u64;
+pub fn f(x: &u8, _: &u64) -> bool { x.0 }
+#[tauten::law(of = f)]
+pub fn never(_: &u8, _: &u64, out: &bool) -> bool { !*out }
+#[tauten::case(of = f, gives = false)]
+pub fn no() -> (u8, u64) { (u8(false), u64) }
+#[tauten::case(of = f, gives = true)]
+pub fn yes() -> (u8, u64) { (u8(true), u64) }
+";
 /// Kinds of types that are easy to forget, with a value of each and how it has to be written. The writer is compiled and run, and what
 /// it wrote is read back.
 fn written() {
@@ -146,6 +159,10 @@ fn written() {
         ("a field without a size", "Tagged", "struct Mark; struct Tagged { mark: Mark, n: i8 }", "Tagged { mark: Mark, n: -128 }", "Tagged { mark: Mark, n: -128i8 }"),
         ("a name and a field that are words of the language", "r#type", "struct r#type { r#fn: bool }", "r#type { r#fn: true }", "r#type { r#fn: true }"),
         ("a product with a type called `String`", "String", "struct String(bool);", "String(true)", "String(true)"),
+        ("a product with its own type called `u8`, which prints as `0`", "u8", "struct u8(bool); impl std::fmt::Display for u8 { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(\"0\") } }", "u8(true)", "u8(true)"),
+        ("a product with its own type called `bool`", "bool", "enum bool { Yes }", "bool::Yes", "bool::Yes"),
+        ("an enum of the product called `u8`", "u8", "enum u8 { Low, High(bool) }", "u8::High(true)", "u8::High(true)"),
+        ("a field whose type is one called `u8`", "Byte", "struct u8; struct Byte { of: u8 }", "Byte { of: u8 }", "Byte { of: u8 }"),
         ("a reference", "&'static bool", "", "&true", "?"),
         ("a reference to a reference, in a field", "Far", "struct Far(&'static &'static bool);", "Far(&&true)", "Far(?)"),
         ("nothing, as a field", "Empty", "struct Empty(());", "Empty(())", "Empty(?)"),
@@ -178,12 +195,13 @@ fn main() {
     case("implementations of `Clone`, `Drop`, `Default`, `PartialEq`, `PartialOrd`, `Ord`, `Hash` and `Deref` that end the process", ABORTS, Some(("[yes()]", "matches!(f(x.0.clone(), &x.1.clone()), true)")));
     case("an answer with an enum without variants in it", NEVER, None);
     case("a type whose name is a word of the language", WORD, None);
+    case("types with the names of integers", INTEGERS, None);
     written();
     case("an input with 32 parts of two values each", &wide(), None);
     let wide = BTreeMap::from([("Wide".into(), format!("struct Wide {{ {} }}", (0..32).map(|i| format!("b{i}: bool, ")).collect::<String>()))]);
-    println!("an answer with 32 parts of two values each: {} outcomes are listed", outcomes("Wide", &wide).len());
-    println!("an answer with 32 levels, each with two of the one below: {} outcomes are listed", outcomes("D32", &levels()).len());
-    println!("the same with 8 levels: {} outcome is listed", outcomes("D8", &levels()).len());
+    println!("an answer with 32 parts of two values each: {} outcomes are listed", listed("Wide", &wide).unwrap().len());
+    println!("an answer with 32 levels, each with two of the one below: {} outcomes are listed", listed("D32", &levels()).unwrap().len());
+    println!("the same with 8 levels: {} outcome is listed", listed("D8", &levels()).unwrap().len());
     sweep();
     drop(done);
 }

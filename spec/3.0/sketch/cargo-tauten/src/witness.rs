@@ -21,6 +21,16 @@ fn forms(of: &str, types: &[Item]) -> Option<Vec<(String, Fields)>> {
         _ => None,
     })
 }
+/// **What the name of a type means here**: the definition that the product has by that name, and only without one a type of the
+/// language. So a product's own `u8` is no integer.
+enum Meaning { Product(Vec<(String, Fields)>), Bool, Integer(&'static (&'static str, i128, u128)), Unknown }
+fn meaning(of: &Type, types: &[Item]) -> Meaning {
+    let of = name(of);
+    if types.iter().any(|i| matches!(i, Item::Struct(syn::ItemStruct { ident, .. }) | Item::Enum(syn::ItemEnum { ident, .. }) if *ident == of)) { return forms(&of, types).map_or(Meaning::Unknown, Meaning::Product) }
+    if of == "bool" { return Meaning::Bool }
+    INTEGERS.iter().find(|(i, ..)| *i == of).map_or(Meaning::Unknown, Meaning::Integer)
+}
+pub fn is_bool(of: &Type, types: &[Item]) -> bool { matches!(meaning(of, types), Meaning::Bool) }
 /// One form with these texts for its fields.
 pub fn form(path: &str, fields: &Fields, each: &[String]) -> String {
     match fields {
@@ -32,11 +42,11 @@ pub fn form(path: &str, fields: &Fields, each: &[String]) -> String {
 
 /// The functions that write the types, for the program of an engine, and the expression that writes its inputs, which it holds as `x0`, `x1` and so on.
 pub fn writers(inputs: &Inputs, types: &[Item]) -> (String, String) {
-    let call = |ty: &Type, of: &str| match name(ty) {
-        n if n == "bool" => format!("format!(\"{{}}\", {of})"),
-        n if INTEGERS.iter().any(|(i, ..)| *i == n) => format!("format!(\"{{}}{n}\", {of})"),
-        n if forms(&n, types).is_some() => format!("__written_{}({of})", plain(&n)),
-        _ => "::std::string::String::from(\"?\")".into(),
+    let call = |ty: &Type, of: &str| match meaning(ty, types) {
+        Meaning::Bool => format!("format!(\"{{}}\", {of})"),
+        Meaning::Integer((n, ..)) => format!("format!(\"{{}}{n}\", {of})"),
+        Meaning::Product(_) => format!("__written_{}({of})", plain(&name(ty))),
+        Meaning::Unknown => "::std::string::String::from(\"?\")".into(),
     };
     let mut functions = String::new();
     for (of, all) in types.iter().filter_map(|i| match i { Item::Struct(s) => Some(s.ident.to_string()), Item::Enum(e) => Some(e.ident.to_string()), _ => None }).filter_map(|n| Some((n.clone(), forms(&n, types)?))) {
@@ -76,17 +86,18 @@ pub fn read(written: &[u8], inputs: &Inputs, types: &[Item]) -> Option<String> {
     (again == text).then_some(again)
 }
 fn value(e: &Expr, of: &Type, types: &[Item]) -> Option<String> {
-    let of = name(of);
-    if of == "bool" { return match e { Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(b), .. }) => Some(b.value.to_string()), _ => None } }
-    if let Some((_, low, high)) = INTEGERS.iter().find(|(i, ..)| *i == of) {
+    let forms = match meaning(of, types) { Meaning::Product(forms) => forms, Meaning::Unknown => return None,
+        Meaning::Bool => return match e { Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(b), .. }) => Some(b.value.to_string()), _ => None },
+        Meaning::Integer((of, low, high)) => {
         let (negative, e) = match e { Expr::Unary(syn::ExprUnary { op: syn::UnOp::Neg(_), expr, .. }) => (true, &**expr), e => (false, e) };
         let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(n), .. }) = e else { return None };
         let size: u128 = n.base10_parse().ok()?;
         let fits = if negative { size != 0 && size <= low.unsigned_abs() } else { size <= *high };
-        return (fits && n.suffix() == of).then(|| format!("{}{size}{of}", if negative { "-" } else { "" }));
-    }
+        // A number of another type is written in another way, which `read` refuses.
+        return fits.then(|| format!("{}{size}{of}", if negative { "-" } else { "" }));
+    } };
     let squeeze = |p: &syn::ExprPath| p.to_token_stream().to_string().replace(' ', "");
-    forms(&of, types)?.iter().find_map(|(path, fields)| {
+    forms.iter().find_map(|(path, fields)| {
         let each: Vec<&Expr> = match (fields, e) {
             (Fields::Unit, Expr::Path(p)) if squeeze(p) == *path => vec![],
             (Fields::Unnamed(f), Expr::Call(c)) if matches!(&*c.func, Expr::Path(p) if squeeze(p) == *path) && c.args.len() == f.unnamed.len() => c.args.iter().collect(),
@@ -110,13 +121,16 @@ mod tests {
             assert_eq!(read(text.as_bytes(), &of(ty), &types).as_deref(), Some(text));
         }
         // Another form of the same value, a value of another type, one that does not fit, and the texts that `Debug` had.
-        for (ty, text) in [("D", "D { n: 1i8, a: true }"), ("D", "D { a: true, n: 1 }"), ("D", "D { a: true, n: 128i8 }"), ("D", "D { a: true, n: -0i8 }"), ("C", "Red"), ("C", "C::Blue"), ("C", "C::Mix(true)"), ("Other", "?"), ("bool", "1u8")] {
+        for (ty, text) in [("D", "D { n: 1i8, a: true }"), ("D", "D { a: true, n: 1 }"), ("D", "D { a: true, n: 128i8 }"), ("D", "D { a: true, n: -0i8 }"), ("C", "Red"), ("C", "C::Blue"), ("C", "C::Mix(true)"), ("Other", "?"), ("Other", "Other"), ("bool", "1u8"), ("u8", "1u16")] {
             assert_eq!(read(text.as_bytes(), &of(ty), &types), None, "{text}");
         }
         // The right value and the right parts, and still not the one text of it.
         for text in ["D { a: true, n: 0x1i8 }", "D { a: true, n: 01i8 }", "D{a:true,n:1i8}", "D { a: true, n: 1i8, }", " D { a: true, n: 1i8 }"] {
             assert_eq!(read(text.as_bytes(), &of("D"), &types), None, "{text}");
         }
+        // The name is that of a product's type that the tool cannot write, and not of the integer.
+        assert_eq!(read(b"1u8", &of("u8"), &self::types("struct u8<T = bool>(T);")), None);
+        assert_eq!(read(b"1u8", &of("u8"), &types).as_deref(), Some("1u8"));
         let two = [of("bool"), of("C")].concat();
         assert_eq!(read(b"(true, C::Red)", &two, &types).as_deref(), Some("(true, C::Red)"));
     }

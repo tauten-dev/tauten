@@ -22,14 +22,14 @@ impl Tier {
 #[serde(rename_all = "lowercase")]
 pub enum Class { Law, Decision, Own }
 
-/// A field that this tool does not know is an error: it may be one that asks for more.
+/// A field or an engine that this tool does not know is an error: it may be one that asks for more.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Policy { pub tauten: String, pub toolchain: String, pub class: Class, pub samples: u64, pub seconds: BTreeMap<Tier, u32>, pub engines: BTreeMap<String, String> }
+pub struct Policy { pub tauten: String, pub toolchain: String, pub class: Class, pub samples: u64, pub seconds: BTreeMap<Tier, u32>, pub engines: BTreeMap<Engine, String> }
 impl Policy {
     pub fn read(bytes: &[u8]) -> Result<Policy, String> {
         let policy: Policy = toml::from_str(std::str::from_utf8(bytes).map_err(|e| e.to_string())?).map_err(|e| e.message().to_owned())?;
-        for name in Engine::ALL.map(Engine::name) { if !policy.engines.contains_key(name) { return Err(format!("no pin for the engine `{name}`")) } }
+        for engine in Engine::ALL { if !policy.engines.contains_key(&engine) { return Err(format!("no pin for the engine `{}`", engine.name())) } }
         for tier in Tier::ALL { if !policy.seconds.contains_key(&tier) { return Err(format!("no budget for tier {}", tier.letter())) } }
         if policy.samples == 0 { return Err("`samples` is 0, and no draw shows nothing".into()) }
         Ok(policy)
@@ -37,6 +37,7 @@ impl Policy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Data, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Engine { Sampler, Explorer, Verifier, Kernel }
 impl Engine {
     pub const ALL: [Engine; 4] = [Engine::Sampler, Engine::Explorer, Engine::Verifier, Engine::Kernel];
@@ -107,3 +108,16 @@ pub fn own_tasks(kind: &Kind, tier: Tier) -> Vec<(Engine, bool)> {
 }
 /// The draws of a case: one, made by the function of the case.
 pub fn one_draw(case: Hash256) -> Coverage { Coverage::Sampled { n: 1, generator: case, seed: 0 } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn each_engine_has_a_pin_and_there_is_no_other() {
+        let text = crate::site::files_of("draft")["tauten.toml"].clone();
+        let why = |text: &str| Policy::read(text.as_bytes()).unwrap_err();
+        assert!(Policy::read(text.as_bytes()).is_ok());
+        for engine in Engine::ALL { let line = format!("{0} = \"{0}-1\"", engine.name()); assert!(text.contains(&line)); assert_eq!(why(&text.replace(&line, "")), format!("no pin for the engine `{}`", engine.name())); }
+        assert!(why(&text.replace("[engines]", "[engines]\ntauten = \"3.0.0-sketch\"")).contains("unknown variant `tauten`"));
+    }
+}

@@ -35,11 +35,9 @@ type Table = BTreeMap<String, String>;
 fn types(table: &Table) -> Vec<syn::Item> { table.values().filter_map(|t| syn::parse_file(t).ok()).flat_map(|f| f.items).collect() }
 
 /// The outcomes that a case has to give, each as an expression; none for a type that has too many, or that is not in the table.
-/// Where the list would be too long to write down, it is one entry that no case can give, so the claim is refused and not
-/// skipped.
-pub fn outcomes(of: &str, table: &Table) -> Vec<String> { listed(of, table).unwrap_or_else(|why| vec![format!("({why})")]) }
-/// The same, with the refusal by itself. How long the list is, is computed before any of it is written.
-fn listed(of: &str, table: &Table) -> Result<Vec<String>, String> {
+/// Where the list would be too long to write down, there is none and the claim is refused. How long it is, is computed before any
+/// of it is written.
+pub fn listed(of: &str, table: &Table) -> Result<Vec<String>, String> {
     let types = types(table);
     let few = |t: &syn::Type| Draw::of(&types).size(t).is_some_and(|(count, parts)| count <= LISTED && parts <= PARTS);
     let Some(of) = syn::parse_str(of).ok().filter(few) else { return Ok(vec![]) };
@@ -50,17 +48,12 @@ fn listed(of: &str, table: &Table) -> Result<Vec<String>, String> {
 const LISTED: u128 = 1 << 12;
 /// And a list of more bytes than this is not written: the outcomes of a type, or of a part of it.
 const WRITTEN: u128 = 1 << 20;
-/// Is this the `bool` of the language? A product may call a type of its own so.
-fn is_bool(name: &str, types: &[syn::Item]) -> bool {
-    name == "bool" && !types.iter().any(|i| matches!(i, syn::Item::Struct(syn::ItemStruct { ident, .. }) | syn::Item::Enum(syn::ItemEnum { ident, .. }) if ident == name))
-}
-
 /// How many expressions [`values`] makes of a type, and how many bytes they are together. Each type is counted once.
 struct Text<'a> { types: &'a [syn::Item], known: BTreeMap<String, (u128, u128)> }
 impl Text<'_> {
     fn of(&mut self, of: &syn::Type) -> Result<(u128, u128), String> {
         let (name, types) = (of.to_token_stream().to_string(), self.types);
-        if is_bool(&name, types) { return Ok((2, 9)) }
+        if witness::is_bool(of, types) { return Ok((2, 9)) }
         if let Some(known) = self.known.get(&name) { return Ok(*known) }
         let size = types.iter().find_map(|i| match i {
             syn::Item::Struct(s) if s.ident == name => Some(self.fields(&s.fields, name.len())),
@@ -90,7 +83,7 @@ fn within(size: (u128, u128)) -> Result<(u128, u128), String> {
 }
 fn values(of: &syn::Type, types: &[syn::Item]) -> Option<Vec<String>> {
     let name = of.to_token_stream().to_string();
-    if is_bool(&name, types) { return Some(vec!["false".into(), "true".into()]) }
+    if witness::is_bool(of, types) { return Some(vec!["false".into(), "true".into()]) }
     let fields = |fields: &syn::Fields, path: &str| -> Option<Vec<String>> {
         let mut all = vec![String::new()];
         for (at, field) in fields.iter().enumerate() {
@@ -135,8 +128,8 @@ impl<'a> Draw<'a> {
     fn of(types: &'a [syn::Item]) -> Self { Draw { types, known: BTreeMap::new(), makers: BTreeMap::new() } }
     /// How many values a type has, and the most parts of one. `None` for a type that it cannot make.
     fn size(&mut self, of: &syn::Type) -> Option<(u128, u64)> {
+        if witness::is_bool(of, self.types) { return Some((2, 1)) }
         let name = of.to_token_stream().to_string();
-        if is_bool(&name, self.types) { return Some((2, 1)) }
         if let Some(known) = self.known.get(&name) { return *known }
         // A type inside itself is met here again, while it is being looked at.
         self.known.insert(name.clone(), None);
@@ -153,7 +146,7 @@ impl<'a> Draw<'a> {
             }
             _ => return None,
         };
-        self.makers.insert(name.clone(), format!("fn __nth_{}(mut n: u128) -> {name} {{ {make} }}\n", witness::plain(&name)));
+        self.makers.insert(name.clone(), format!("fn __nth_{}(mut n: __u128) -> {name} {{ {make} }}\n", witness::plain(&name)));
         self.known.insert(name, Some(size));
         Some(size)
     }
@@ -170,7 +163,7 @@ impl<'a> Draw<'a> {
             let (count, size) = self.size(ty)?;
             (all, parts) = (all.checked_mul(count)?, parts.saturating_add(size));
             let name = ty.to_token_stream().to_string();
-            let value = if is_bool(&name, self.types) { format!("n % {count} == 1") } else { format!("__nth_{}(n % {count})", witness::plain(&name)) };
+            let value = if witness::is_bool(ty, self.types) { format!("n % {count} == 1") } else { format!("__nth_{}(n % {count})", witness::plain(&name)) };
             text += &format!("let v{at} = {value}; n /= {count}; ");
         }
         Some(((all, parts), text))
@@ -209,6 +202,9 @@ fn program(input: &Input) -> Result<String, String> {
     let call = format!("{subject}({})", list(&|i| if inputs[i].1 { format!("&*x{i}") } else { again(i) }));
     let law = |law: &str| format!("{law}({}, &*y)", list(&|i| format!("&*x{i}")));
     let given = input.gives.clone().unwrap_or_else(|| "_".into());
+    // The outcome is compiled as a value of the answer's type too. So a name in it that is no constant and no variant does not
+    // compile, and would be a new variable in the pattern, which every answer fits.
+    let matches = format!("{{ __same(&*y, || {{ {given} }}); matches!(*y, {given}) }}");
     let case = || Ok::<_, String>(format!("{}()", part(Part::Case).next().ok_or("no case")?));
     // How many inputs, the one with the number `i`, and what has to hold of it and the answer `y`.
     let (count, made, holds) = match (input.kind.as_str(), input.engine.0) {
@@ -219,20 +215,20 @@ fn program(input: &Input) -> Result<String, String> {
                 (Engine::Sampler, Some(g)) => (config.samples.into(), format!("{g}(__mix({}, i))", config.seed)),
                 (Engine::Sampler, None) => {
                     let (values, make) = draw.inputs(&inputs, DRAWN)?;
-                    (config.samples.into(), format!("let mut n = __mix({}, i) as u128 % {values}; {make}", config.seed))
+                    (config.samples.into(), format!("let mut n = __mix({}, i) as __u128 % {values}; {make}", config.seed))
                 }
-                _ => { let (values, make) = draw.inputs(&inputs, MOST)?; (values, format!("let mut n = i as u128; {make}")) }
+                _ => { let (values, make) = draw.inputs(&inputs, MOST)?; (values, format!("let mut n = i as __u128; {make}")) }
             };
             (count, made, law(part(Part::Law).next().ok_or("no law")?))
         }
         // An outcome that the laws reject is none that the function may give: each of them is asked about this very answer.
-        ("case", _) => (1, case()?, part(Part::Law).fold(format!("matches!(*y, {given})"), |all, l| format!("{all} && {}", law(l)))),
+        ("case", _) => (1, case()?, part(Part::Law).fold(matches, |all, l| format!("{all} && {}", law(l)))),
         ("answers", _) => {
             let syn::ReturnType::Type(_, of) = &signature.output else { return Err("no output".into()) };
             let ((values, parts), make) = draw.digits(&[of]).ok_or("a type that this engine cannot make")?;
             draw.few(values, parts, MOST)?;
             let allowed = part(Part::Law).map(law).collect::<Vec<_>>().join(" && ");
-            let holds = format!("(0..{values}u128).all(|mut n| {{ let y = ::std::mem::ManuallyDrop::new({{ {make} v0 }}); !({allowed}) || matches!(*y, {given}) }})");
+            let holds = format!("(0..{values}u128).all(|mut n| {{ let y = ::std::mem::ManuallyDrop::new({{ {make} v0 }}); !({allowed}) || {matches} }})");
             (1, case()?, holds)
         }
         (other, _) => return Err(format!("no engine for a claim of the kind {other}")),
@@ -245,12 +241,20 @@ fn program(input: &Input) -> Result<String, String> {
     let keep = all.iter().map(|i| format!("let x{i} = ::std::mem::ManuallyDrop::new(x{i}); ")).collect::<String>();
     let y = if input.kind == "answers" { String::new() } else { format!("let y = ::std::mem::ManuallyDrop::new({call}); ") };
     let (writers, written) = witness::writers(&inputs, &types);
-    Ok(format!("#![allow(warnings)]\n{table}\n{makers}{writers}fn __mix(seed: u64, i: u64) -> u64 {{ let h = (seed ^ i).wrapping_mul(0x9e37_79b9_7f4a_7c15); h ^ (h >> 29) }}\nfn __made(i: u64) -> {of} {{ {made} }}\nfn main() {{\n    for i in 0..{count}u64 {{\n        let ({names}) = __made(i); {keep}\n        {y}\n        if !({holds}) {{ print!(\"{{}}\", {written}); std::process::exit(1) }}\n    }}\n    print!(\"held\");\n}}\n"))
+    Ok(format!("#![allow(warnings)]\n{table}\n{makers}{writers}use ::core::primitive::{{u64 as __u64, u128 as __u128}};\nfn __same<T>(_: &T, _: fn() -> T) {{}}\nfn __mix(seed: __u64, i: __u64) -> __u64 {{ let h = (seed ^ i).wrapping_mul(0x9e37_79b9_7f4a_7c15); h ^ (h >> 29) }}\nfn __made(i: __u64) -> {of} {{ {made} }}\nfn main() {{\n    for i in 0..{count}u64 {{\n        let ({names}) = __made(i); {keep}\n        {y}\n        if !({holds}) {{ print!(\"{{}}\", {written}); std::process::exit(1) }}\n    }}\n    print!(\"held\");\n}}\n"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Not the two values of the language's type.
+    #[test]
+    fn a_product_with_its_own_bool_has_the_values_of_that() {
+        let (types, of): (Vec<syn::Item>, syn::Type) = (syn::parse_file("enum bool { Yes }").unwrap().items, syn::parse_str("bool").unwrap());
+        assert_eq!(Draw::of(&types).size(&of), Some((1, 1)));
+        assert!(Draw::of(&types).digits(&[&of]).unwrap().1.contains("__nth_bool"));
+        assert_eq!(Draw::of(&[]).size(&of), Some((2, 1)));
+    }
     #[test]
     fn a_written_input_is_read_back_or_not_accepted() {
         let table = |fields: &str| Table::from([("D".into(), format!("struct D {{ {fields} }}")), ("C".into(), "enum C { Red, Mix(bool) }".into()), ("f".into(), "fn f(d: &D, c: C) {}".into())]);
@@ -287,8 +291,7 @@ mod the_list_of_outcomes {
         let bools = ["bool"; 12].join(", ");
         text += &format!("struct Long(Z14, {bools}); enum Never {{}} struct None(Long, Never); struct Short({bools});");
         for of in ["Long", "None"] {
-            assert!(listed(of, &table(&text)).is_err(), "{of}");
-            assert!(outcomes(of, &table(&text))[0].contains("more than 1048576 bytes"), "{of}");
+            assert!(listed(of, &table(&text)).unwrap_err().contains("more than 1048576 bytes"), "{of}");
         }
         assert_eq!(listed("Short", &table(&text)).unwrap().len(), 4096);
     }

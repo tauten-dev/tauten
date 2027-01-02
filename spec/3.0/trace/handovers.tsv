@@ -2,9 +2,9 @@
 facts	claims	a law whose helper in another function changes	the same claim, another promise	Ratchet.Promise
 claim	key	a generator of its own, which changes	another key	Judge.Key.Input
 plan	engine	a limit that is not the one of the tier	limits 60, 7200; an engine that takes 100 seconds for 60 is killed 1 time	Judge.Tiers.limits_of_the_running_tier
-record	ledger	a counterexample that prints as another input	law gate only_b, refuted by Four::D	Ledger.resolved
+record	ledger	a counterexample that prints as another input	law gate only_b, refuted by Four::D at d	Ledger.resolved
 record	ledger	a counterexample that cannot be written down	refuted by Word { text: ? }, which cannot be run again	Ledger.resolved
-record	ledger	a counterexample beside a job without an answer	law gate only_b, refuted by Four::D; law gate only_b, no answer from the stated draw	Judge.failures
+record	ledger	a counterexample beside a job without an answer	law gate only_b, no answer from the stated draw at b c d; law gate only_b, refuted by Four::D at d	Judge.failures
 ledger	plan	that counterexample, at a run that draws another input	Four::D is run again and fails, status 1	Ledger.Book.replays
 run	manifest	a result under an assumption	shown by the verifier, if the verifier is sound	Ratchet.afterTheRun
 manifest	comparison	the same result, against a base that had it without the assumption	count 1; compared before the engines, count 0	Ratchet.compared_before_the_engines

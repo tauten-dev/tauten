@@ -58,7 +58,7 @@ fn input(facts: &UnitFacts, policy: &Policy, claim: &Claim, engine: Engine, conf
         env: facts.build.env.clone(),
         unit: Unit::of(&facts.build),
         toolchain: facts.build.toolchain.clone(),
-        engine: (engine, policy.engines[engine.name()].clone()),
+        engine: (engine, policy.engines[&engine].clone()),
         tool: policy.tauten.clone(),
         config,
         draw,

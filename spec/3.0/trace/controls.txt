@@ -85,7 +85,7 @@ two commits that add a function with no statement about it, `total` and `average
 
 the ledger: a commit adds a function with a law that it breaks for one input, and a run draws one input for each law:
   the run that draws it: status 1, count 0
-  what it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }
+  what it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true } at d
   the same commit, and the next run draws another; on a server without a ledger: status 0, count 0
   the same commit, and the next run draws another; with the ledger: status 1, count 0, the input is run again and fails
   the law is taken out and the code stays; on a server without a ledger: status 0, count 0
@@ -101,33 +101,69 @@ the ledger: a commit adds a function with a law that it breaks for one input, an
 a run that does not come to its end, on the commit that breaks its law:
   what is on the disk when its first engine starts: 14 jobs without an answer, of 14
   and when it is killed after the one that found the input and the one that ran it again: the counterexample is there
-  its time is over: status 2, and it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }
-  the engine of the fresh draw gives no answer, and the other draw meets the minimum: status 1, and it leaves: law may_remind reminds_of_what_goes_out, no answer from the fresh draw
+  its time is over: status 2, and it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true } at d
+  the engine of the fresh draw gives no answer, and the other draw meets the minimum: status 1, and it leaves: law may_remind reminds_of_what_goes_out, no answer from the fresh draw at d
 
 a run on the server that has no ledger, or one that cannot be read:
   none: c 0, d 1
   with a field that is not known: c 1, d 1
 
 a type whose four values print the same; a law that one of them breaks:
-  what the run that draws it leaves: law gate only_b, refuted by Four::D
+  what the run that draws it leaves: law gate only_b, refuted by Four::D at d
   the same commit, and the next run draws another: status 1, count 0, the input is run again and fails
   the same from a ledger that holds another value: status 0, count 0, the input is run again and holds
   the same from a ledger that holds what the value prints: status 0, count 1
 
 a counterexample of a type that nobody can write down:
-  what the run leaves: law short says_if_short, refuted by Word { text: ? }, which cannot be run again; law short says_if_short, refuted by Word { text: ? }, which cannot be run again
+  what the run leaves: law short says_if_short, refuted by Word { text: ? }, which cannot be run again at b c d
   the function is mended, and nothing can show that the old input passes: status 0, count 1
 
 a claim with two jobs, of which one refutes it and the other gives no answer:
-  what that run leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }; law may_remind reminds_of_what_goes_out, no answer from the stated draw
+  what that run leaves: law may_remind reminds_of_what_goes_out, no answer from the stated draw at b c d; law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true } at d
 
 an engine that takes 100 seconds, for a job whose limit is 60, in a run that may take 7200:
-  with the limit of the job: status 1, 1 engine killed, and it leaves: law may_publish goes_out_when_approved_and_not_blocked, no answer from the stated draw
+  with the limit of the job: status 1, 1 engine killed, and it leaves: law may_publish goes_out_when_approved_and_not_blocked, no answer from the stated draw at b c d
   with the limit of the tier: status 0, though the key of the job says 60 seconds
 
 the job of an earlier tier shows less than it should, and a job of a later tier shows all:
   the later tier on its own records: green
   the run at the later tier: status 1, at tier b: law may_publish: not shown at its minimum
+  what it leaves: law may_publish goes_out_when_approved_and_not_blocked, not met at b
+  the entry is on the list of the next commit, where that is the same, and where it asks for half the draws at that tier: 0 and 1
+
+runs that say why they are red, and the list that they leave for the ledger:
+  without facts there is no plan: status 1, no facts; no list
+  the facts are of another toolchain than the policy pins: status 1, the facts are of the toolchain 1.97.0 and the policy pins 1.98.0; a list
+  one job with two answers that differ: a conflict; 2 things not met
+  of three counterexamples one is not confirmed: 1 of 3 is unresolved
+  an entry of a case on the list, where it asked for what the case asks for, and where for what only another claim asks for: 0 and 1
+  a green run at each tier: a no list, b no list, c a list, d a list
+
+a run finds an input that breaks a law:
+  what the next engine is given: that input, and no other
+
+a run finds an input that breaks a law, and the run of that input alone ends in another way; what is left:
+  it holds: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
+  it fails for another input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
+  it fails, and says something that is no input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
+  it crashes: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
+  the time of the tier is over: status 2, law gate only_b, refuted by Four::D, which cannot be run again at d, and 12 jobs without an answer
+  it runs past the limit of its job: status 1, 1 engine killed, law gate only_b, refuted by Four::A, which cannot be run again at b
+  the run is killed meanwhile: law gate only_b, refuted by Four::D, which cannot be run again at d, and 12 jobs without an answer
+
+the same input from the ledger, and the run of it alone ends in another way; what is left:
+  it fails for another input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at c d
+  it fails, and says something that is no input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at c d
+  it crashes, and its entry is still in the ledger: status 1, law gate only_b, no answer from the replay at c d
+
+a case whose function gives `false`, and what it says that it gives:
+  a constant that is `true`: status 1, case may_publish: a counterexample; answers may_publish: a counterexample
+  a constant that is `false`: status 0
+  a name that nothing has: status 1, an engine ended with Some(101) and no answer: error[E0425]: cannot find value `anything` in this scope; an engine ended with Some(101) and no answer: error[E0425]: cannot find value `anything` in this scope; case may_publish: a job without a conclusion; answers may_publish: a job without a conclusion; case may_publish: not shown at its minimum; answers may_publish: not shown at its minimum
+  a name that a function has: status 1, an engine ended with Some(101) and no answer: error[E0308]: mismatched types; an engine ended with Some(101) and no answer: error[E0308]: mismatched types; case may_publish: a job without a conclusion; answers may_publish: a job without a conclusion; case may_publish: not shown at its minimum; answers may_publish: not shown at its minimum
+  everything: status 1, blocked_later: `gives = _` is not one value
+  one value or another: status 1, blocked_later: `gives = false | true` is not one value
+  the key of the case, when the text of the constant changes: another
 
 every run of the table:
   status 0 and a green verdict, 34 of 40: together in each

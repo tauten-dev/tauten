@@ -86,7 +86,7 @@ The library has one table for all constructs: the type, its introduction forms, 
 | can drop code look at it while it is open | the drops after the first change, and whether the type that ends there has drop code |
 | where does an obligation end | the drops in the compiled form after the compiler has worked out what was moved |
 | what does a generic function hold | the same form with the type arguments filled in, for every use; an associated type is then the type it stands for |
-| does a finisher finish | a law about its answer; without one, a named assumption that is counted (T23) |
+| does a finisher finish | nothing in the types. It is an assumption with the name of the finisher, and is counted (T23), until evidence shows what the finisher has to establish. A law about its answer does not remove it |
 | can a panic pass there | the edges for panics in the compiled form, each kept only if what stands before it can panic |
 | does a panic end the program | the options of the unit |
 | may one lifetime stand for another | the variance that the compiler computes for each parameter |
