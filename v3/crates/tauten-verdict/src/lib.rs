@@ -43,7 +43,7 @@
 //! # use tauten_verdict::verdict::{ClaimId, Evidence, Lasting};
 //! fn forge(claim: ClaimId, evidence: Evidence) -> Lasting { Lasting { claim, evidence } }
 //! ```
-//! ```compile_fail,E0308
+//! ```compile_fail,E0599
 //! # use tauten_verdict::verdict::{Green, Lasting};
 //! fn take(green: &Green) -> Lasting { green.lasting()[0].clone() }
 //! ```
