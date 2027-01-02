@@ -160,3 +160,34 @@ What stands in place of a third round is weaker, because all of it comes from in
 - **The world model** ([#404](https://github.com/tauten-dev/tauten/pull/404)) tried the bases and the states of a run before they were written here, and found nothing against them in small worlds. A copy of the machine is now in [`spec/3.0/model`](../../../spec/3.0/model/check.sh), with the same state, the same six events and one switch for each field of `Rules`. `check.sh` gives both machines the same states and the same next event, and compares the whole state after it, the ledger, the releases, and the list and the count of the run that the event is about: on 65 traces, 35 more runs of them on a server with one thing wrong, and a sample of the search of `Server.Small` with two runs beside the first release. All of that search was compared once by hand. The cases for the definitions of evidence, green, what was not met, the marks and the entry are compared too. Not compared: tiers a and b, the number against the main line, four kinds of the manifest (floor, admits, seconds, budget), and any world that neither the traces nor that search has. The copy was made by hand ([#464](https://github.com/tauten-dev/tauten/issues/464)).
 
 A sweep finds a condition that nobody tries. It does not find one that nobody thought of. That is what the outside rounds found.
+
+## Challenged by an outside review, 3 January 2027
+
+This section is later than the text above it. A third outside review has now read the design, after the repairs of the second. Its answer was again "not ready to build from". Its findings about the definitions are repaired by cause, in [#526](https://github.com/tauten-dev/tauten/issues/526), [#529](https://github.com/tauten-dev/tauten/issues/529), [#530](https://github.com/tauten-dev/tauten/issues/530) and [#531](https://github.com/tauten-dev/tauten/issues/531). Here is what it says against the decisions. Each answer is a recommendation, and none is the owner's.
+
+| Row | What the review asks | Recommended | Where |
+|---|---|---|---|
+| 9 | let the last tier use records of earlier runs for proofs, and draw and replay anew only | **keep the row** until tier d was measured from nothing. The key was wrong in four ways, and this tier is the one that does not rest on it | [#540](https://github.com/tauten-dev/tauten/issues/540), after [#458](https://github.com/tauten-dev/tauten/issues/458) |
+| 14 | do not ask for a wrapper around a bare character that says nothing | **keep the row**: refused like any other for now, and the count on real products decides | [#447](https://github.com/tauten-dev/tauten/issues/447) |
+| 15 | a green run of the last tier needs at least one claim that an engine checked | **yes**, as the row proposes | [#461](https://github.com/tauten-dev/tauten/issues/461) |
+| 17, 18 | the base beside the bases is weaker than they are, and the world model leaves it out | answered by the change of the bases, and not here | [#529](https://github.com/tauten-dev/tauten/issues/529) |
+| 20 | compute the dependence through a branch in place of refusing it | **keep the row**. To refuse what is not followed is the principle. The count of honest laws that are refused can change it | [#541](https://github.com/tauten-dev/tauten/issues/541) |
+
+The review also asks to take three things out, and to settle one limit of the ledger:
+
+| Proposal | Recommended | Where |
+|---|---|---|
+| a fresh draw is a setting of the last tier, and not a kind of job | **yes**, if what it shows still stays out of the manifest | [#537](https://github.com/tauten-dev/tauten/issues/537) |
+| a tie is checked for a domain that is not empty, and by a corpus, and not by four observations in every run | **yes**, for readers that tauten ships | [#538](https://github.com/tauten-dev/tauten/issues/538) |
+| a wider job covers a narrower one in the plan | **yes**, by containment only | [#539](https://github.com/tauten-dev/tauten/issues/539) |
+| a release waits for the runs that still go on | **yes** | [#464](https://github.com/tauten-dev/tauten/issues/464) |
+
+Three questions nobody had put to the owner:
+
+| Question | Recommended | Where |
+|---|---|---|
+| May a kernel have several requests open at the same time? | **no**, for 3.0. To run engines side by side is the business of an adapter behind one request | [#533](https://github.com/tauten-dev/tauten/issues/533) |
+| How do entries of a branch that was given up leave the ledger? | by the owner's reading, as now, and never by themselves. To delete a branch would else be a way to forget a counterexample | [#542](https://github.com/tauten-dev/tauten/issues/542) |
+| How does the owner let a new tool through whose comparison with the old one gives no number? | by one counted entry that the owner reads | [#530](https://github.com/tauten-dev/tauten/issues/530) |
+
+**The plan of the build was challenged as well.** It asked the first crate for things that later steps build. [The build order](13-frame.md) now begins with a step that measures, and says for each step which rules of tauten stand outside the circle ([#532](https://github.com/tauten-dev/tauten/issues/532)).

@@ -15,8 +15,9 @@ Map: [3.0](../3.0.md). Exact definitions and statements: [wiki page 11](../../wi
 |---|---|---|
 | judge | `tauten-verdict` | empty |
 | effect propagation, budget check | `tauten-effects` | empty |
-| manifest comparison | `tauten-ratchet` | empty |
+| manifest comparison, the server's step | `tauten-ratchet` | empty |
 | derivation of what is owed, the rules | `tauten-rules` | empty |
+| generators, ties, the word of a result | `tauten-derive` | empty |
 | construct kernels (pool, stamp) | `tauten-pool-kernel`, in `tauten` | empty |
 | record and fact decoding, the run plan | `tauten-facts`, `cargo-tauten` | empty |
 | the library | `tauten` | empty, except the doors and the interpreter, the code that may perform effects |
@@ -74,7 +75,7 @@ This part is the test. It has planted faults of its own:
 
 ## What is open
 
-- **Stage 0** (row stage-zero). It is the first work of milestone 1, with the judge first. If that proof is too large, [part 6](06-verdict.md) says what is done instead.
+- **Stage 0** (row stage-zero). Whether the judge can be translated, and how long the proof is, is measured in step 0 of [the build order](13-frame.md). The script is the work of step 1, with the judge; the other two functions join it in steps 2 and 6. If that proof is too large, [part 6](06-verdict.md) says what is done instead.
 - **The cost of B5**, below.
 
 ## Cost
