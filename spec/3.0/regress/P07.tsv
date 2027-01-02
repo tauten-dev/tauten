@@ -8,7 +8,7 @@ R07-06	lean	Ratchet.helper_drift	breaks	excluded by lean:Ratchet.changed_content
 R07-07	lean	Ratchet.generator_lobotomy	breaks	excluded by lean:Ratchet.changed_content_is_counted	f3281a4bb1101ae6
 R07-08	lean	Ratchet.assumptions_change_at_zero	breaks	excluded by lean:Ratchet.r1b_shown	0badfafafbc51311
 R07-09	lean	Ratchet.shown_strength_falls_at_zero	breaks	excluded by lean:Ratchet.r1b_shown	318be61ceb2b6919
-R07-10	lean	Ratchet.base_tool_may_not_read	breaks	excluded by lean:Ratchet.pin_change_alone	883c96143a8e0a2b
+R07-10	lean	Ratchet.base_tool_may_not_read	breaks	excluded by lean:Ratchet.pin_change_alone	fcfaf6ce9a4ecd22
 R07-11	lean	Ratchet.wrong_comparers_rejected	rejected	rejected	a1ea762261e70aeb
 R07-12	lean	Ratchet.assumption_hidden	breaks	excluded by lean:Ratchet.r1b_shown	8c867718fe9689a2
 R07-13	lean	Ratchet.new_claim_below_default	breaks	excluded by lean:Ratchet.below_default_counts	3d8d560ef77df260
@@ -16,22 +16,40 @@ R07-14	lean	Ratchet.seed_from_the_body	breaks	excluded by lean:Ratchet.same_draw
 R07-15	run	trace/controls.txt#  one that takes it for an empty base:	count 0	kept	-
 R07-16	run	trace/controls.txt#  the same with a seed that is made from the body:	status 0, count 1	kept	-
 R07-17	run	trace/controls.txt#  the same tree, with the fresh draws of each run in the manifest:	status 0, count 1	kept	-
-R07-18	lean	Ledger.Trace.red_again	breaks	excluded by lean:Ledger.refuted_code	2470ce21cfb0963f
-R07-19	lean	Ledger.Trace.refuted_law_removed	breaks	excluded by lean:Ledger.refuted_code	e3e996ae17b9bf70
-R07-20	lean	Ledger.Trace.sibling_settles	breaks	excluded by lean:Ledger.binds_until_read	ab4e7ac0b67e1663
-R07-21	lean	Ledger.Trace.read_on_other_code	breaks	excluded by lean:Ledger.binds_until_read	f5689c8fc532ec94
-R07-22	lean	Ledger.Trace.amended	breaks	excluded by lean:Ledger.binds_until_read	4d592072090f1c4a
-R07-23	lean	Ledger.Trace.behind_the_base	breaks	excluded by lean:Ledger.binds_until_read	ede242ec870eb34e
-R07-24	lean	Ledger.Trace.stopped	breaks	excluded by lean:Ledger.unmet_is_kept	355703e9939e7ebf
-R07-25	lean	Ledger.Trace.promise_changed	breaks	excluded by lean:Ledger.refuted_code	4140104643f76b72
-R07-26	lean	Ledger.Trace.unmet_removed	breaks	excluded by lean:Ledger.unmet_is_kept	25375155fcee8fea
-R07-27	lean	Ledger.Trace.task_removed	breaks	excluded by lean:Ledger.no_silent_drop	9c543bf13f943b51
-R07-28	lean	Ledger.Trace.identity_by_hash	breaks	excluded by lean:Judge.Key.changed_law_same_claim	b820259646b49ae2
+R07-18	lean	Ledger.Trace.red_again	breaks	excluded by lean:Ledger.refuted_code	6ddc5931d5d8c0d7
+R07-19	lean	Ledger.Trace.refuted_law_removed	breaks	excluded by lean:Ledger.refuted_code	acfba84e0fad2732
+R07-20	lean	Ledger.Trace.sibling_settles	breaks	excluded by lean:Ledger.binds_until_read	f9c198422a8bb38e
+R07-21	lean	Ledger.Trace.read_on_other_code	breaks	excluded by lean:Ledger.binds_until_read	24c1641aea0f3b67
+R07-22	lean	Ledger.Trace.amended	breaks	excluded by lean:Ledger.binds_until_read	4759bfe00ee10ba9
+R07-23	lean	Ledger.Trace.behind_the_base	breaks	excluded by lean:Ledger.binds_until_read	268de3e4502e85d2
+R07-24	lean	Ledger.Trace.stopped	breaks	excluded by lean:Ledger.unmet_is_kept	600b2a2f30e8d504
+R07-25	lean	Ledger.Trace.promise_changed	breaks	excluded by lean:Ledger.refuted_code	7a0a9a081cde31c2
+R07-26	lean	Ledger.Trace.unmet_removed	breaks	excluded by lean:Ledger.unmet_is_kept	d6e57312905d7879
+R07-27	lean	Ledger.Trace.task_removed	breaks	excluded by lean:Ledger.no_silent_drop	af231277a9737e61
+R07-28	lean	Ledger.Trace.identity_by_hash	breaks	excluded by lean:Judge.Key.changed_law_same_claim	2202daacc7dcfa28
 R07-29	lean	Ratchet.fresh_in_shown	breaks	excluded by lean:Ratchet.shown_lasts	aa714f0ae0e3e19c
-R07-30	lean	Ratchet.floor_with_points	breaks	excluded by lean:Judge.Tiers.default_is_the_floor	98ef3317c50821c6
+R07-30	lean	Ratchet.floor_with_points	breaks	excluded by lean:Judge.Tiers.default_is_the_floor	267cd11af085a058
 R07-31	run	trace/controls.txt#  the same commit, and the next run draws another; on a server without a ledger:	status 0, count 0	kept	-
 R07-32	run	trace/controls.txt#  the same commit, and the next run draws another; with the ledger:	status 1, count 0, the input is run again and fails	kept	-
 R07-33	run	trace/controls.txt#  the law is taken out and the code stays; on a server without a ledger:	status 0, count 0	kept	-
 R07-34	run	trace/controls.txt#  the law is taken out and the code stays; with the ledger:	status 0, count 1	kept	-
 R07-35	run	trace/controls.txt#  the law asks for less under its name; with the ledger:	status 0, count 1, the input is run again and holds	kept	-
 R07-36	run	trace/controls.txt#  the law is taken out; the owner acknowledged a list where the function was gone:	status 0, count 1	kept	-
+R07-37	lean	Ratchet.r1a_at_an_earlier_tier	breaks	excluded by lean:Ratchet.r1a	ccf16aca1568a3d5
+R07-38	lean	Ratchet.compared_before_the_engines	breaks	excluded by lean:Ratchet.compared_after_the_engines	f3c2f76a61a3c8e6
+R07-39	lean	Ratchet.pins_disagree	breaks	excluded by lean:Ratchet.pin_change_alone	aedecad8e5203ed0
+R07-40	lean	Ledger.Trace.witness_by_its_text	breaks	excluded by lean:Ledger.refuted_code	62959f189f35e33a
+R07-41	lean	Ledger.Trace.silent_beside_refuted	breaks	excluded by lean:Ledger.unmet_is_kept	57ab54f26d58a391
+R07-42	lean	Release.Trace.from_another_line	breaks	excluded by lean:Release.Trace.from_another_line	b5a36da8648cac0f
+R07-43	lean	Release.Trace.first_of_a_line	breaks	excluded by lean:Release.Trace.first_of_a_line	c2441a9dc26b541b
+R07-44	lean	Release.Trace.beside_a_release	breaks	excluded by lean:Release.Trace.beside_a_release	d71f8fce67a19421
+R07-45	lean	Release.Trace.bases_moved	breaks	excluded by lean:Release.nothing_new	38523ecde9dc3f77
+R07-46	lean	Release.Trace.entry_added	breaks	excluded by lean:Release.published	3eec4691f883fcbc
+R07-47	lean	Release.Trace.entry_about_something_else	breaks	excluded by lean:Release.Trace.entry_about_something_else	b9dc796760bbd0e1
+R07-48	lean	Release.Trace.entry_at_the_end	breaks	excluded by lean:Release.Trace.entry_at_the_end	8ad3fd8a4812d6fd
+R07-49	lean	Release.Trace.run_that_died	breaks	excluded by lean:Release.Trace.run_that_died	e3d492bc28978b1f
+R07-50	lean	Release.Trace.check_then_publish	breaks	excluded by lean:Release.Trace.check_then_publish	80bdae075abe4921
+R07-51	run	trace/controls.txt#  what the run that draws it leaves:	law gate only_b, refuted by Four::D	kept	-
+R07-52	run	trace/controls.txt#  the same commit, and the next run draws another:	status 1, count 0, the input is run again and fails	kept	-
+R07-53	run	trace/controls.txt#  the law is mended, and nothing can show that the old input passes:	status 0, count 1	kept	-
+R07-54	run	trace/controls.txt#  what that run leaves:	law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }; law may_remind reminds_of_what_goes_out, no answer from the stated draw	kept	-

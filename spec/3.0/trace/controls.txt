@@ -119,7 +119,7 @@ a counterexample of a type that nobody can write down:
   the law is mended, and nothing can show that the old input passes: status 0, count 1
 
 a claim with two jobs, of which one refutes it and the other gives no answer:
-  what it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }; law may_remind reminds_of_what_goes_out, no answer from the stated draw
+  what that run leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }; law may_remind reminds_of_what_goes_out, no answer from the stated draw
 
 an engine that takes 100 seconds, for a job whose limit is 60, in a run that may take 7200:
   with the limit of the job: status 1, 1 engine killed, and it leaves: law may_publish goes_out_when_approved_and_not_blocked, no answer from the stated draw

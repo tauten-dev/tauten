@@ -1,18 +1,18 @@
 # label	status	source	statement	note
 coverage	defined	lean:Judge.Cov; lean:Judge.Cov.Has	8298d225c44c8b5e	6.2: on which points a claim was shown.
 coverage-order	proved	lean:Judge.covLe_iff; lean:Judge.covLe_refl; lean:Judge.covLe_trans; lean:Judge.covLe_antisymm	a31b81d4b0170aea	6.2: coverage is ordered by inclusion of points, and the order is partial.
-coverage-sound	proved	lean:Judge.covLe_sound	6ec0779ab16eac1f	6.2: what holds on a coverage holds on every smaller one.
+coverage-sound	proved	lean:Judge.covLe_sound	6ec0779ab16eac1f	6.2: what holds on a coverage holds on every smaller one. Case: the inputs 1 and 2 within 1, 2 and 3, and the property of being below 4.
 coverage-not-empty	proved	lean:Judge.sampled_zero_excluded	ba12d29d8a18aed9	6.2: no coverage is empty, so nothing was shown by zero samples.
-more-draws	proved	lean:Judge.sampled_more	01e27462987fd140	6.2: more draws of one sequence cover more, when the generator and the seed are the same and the count is no part of the seed.
-larger-bound	proved	lean:Judge.explored_more	e9992ba390acadd3	6.2: a larger bound over more representatives covers more.
+more-draws	proved	lean:Judge.sampled_more	01e27462987fd140	6.2: more draws of one sequence cover more, when the generator and the seed are the same and the count is no part of the seed. Case: 16 draws and 1,000 of one sequence.
+larger-bound	proved	lean:Judge.explored_more	e9992ba390acadd3	6.2: a larger bound over more representatives covers more. Case: one representative, with the bounds 1 and 2.
 evidence	defined	lean:Judge.Ev	fcd97a80b1434696	6.2: what an engine found out.
-evidence-order	proved	lean:Judge.evLe_held_iff; lean:Judge.evLe_refl; lean:Judge.evLe_trans; lean:Judge.evLe_antisymm	b7dbac8fd2b72052	6.2: the order on evidence is partial, and no policy enters into it.
+evidence-order	proved	lean:Judge.evLe_held_iff; lean:Judge.evLe_refl; lean:Judge.evLe_trans; lean:Judge.evLe_antisymm	b7dbac8fd2b72052	6.2: the order on evidence is partial, and no policy enters into it. Case: three samples of 1, of 2 and of 3 inputs by one engine.
 minimum	defined	lean:Judge.Min	91530a50612e737f	6.3: what is owed for a claim.
 meets	defined	lean:Judge.Meets	9aeaf3059bb16b37	6.3: when evidence is enough for a minimum.
 meets-function	proved	lean:Judge.meets_iff	0322c735310bd40a	6.3: the function that compares is that definition.
-minimum-order	proved	lean:Judge.minLe_need_iff; lean:Judge.minLe_refl; lean:Judge.minLe_trans; lean:Judge.minLe_antisymm	753f3e2d4e4f3b41	6.3: the order on minimums is partial.
-meets-stronger	proved	lean:Judge.meets_mono	1a2f191aeca1d09c	6.3: stronger evidence meets whatever weaker evidence met.
-meets-lower	proved	lean:Judge.meets_anti	4b484fbd87154dd2	6.3: evidence that meets a minimum meets every lower need.
+minimum-order	proved	lean:Judge.minLe_need_iff; lean:Judge.minLe_refl; lean:Judge.minLe_trans; lean:Judge.minLe_antisymm	753f3e2d4e4f3b41	6.3: the order on minimums is partial. Case: the needs for 1, for 2 and for 3 inputs, with one list of engines.
+meets-stronger	proved	lean:Judge.meets_mono	1a2f191aeca1d09c	6.3: stronger evidence meets whatever weaker evidence met. Case: a sample of 1,000 inputs where 16 are owed and a sample of 16 is enough.
+meets-lower	proved	lean:Judge.meets_anti	4b484fbd87154dd2	6.3: evidence that meets a minimum meets every lower need. Case: the same sample, and a need for 8 of its inputs.
 admitted-bases	proved	lean:Judge.admitted_bases	3355ce4e518a6459	6.3: a proof and a verifier's result under a shared assumption meet a minimum that admits both; a minimum that admits the kernel alone rejects the verifier.
 strength	defined	lean:Judge.Strength; lean:Judge.Strength.admits	d0a3d583004f8819	6.3: the named strengths, each the set of bases that it admits.
 strengths-nested	proved	lean:Judge.strengths_nested	de9cd62bc0575a3d	6.3: what meets a minimum of `proved` meets the same one of `verified`, then of `explored`, then of `sampled`.
@@ -21,29 +21,29 @@ label-means-all	proved	lean:Judge.label_means_all	de348fa992bd2877	6.3: the prin
 bounded-misses-all	proved	lean:Judge.bounded_misses_all	4cbc9cfa1076c600	6.3: a result on stated points never meets a minimum for all points, whatever the engine.
 job	defined	lean:Judge.Task; lean:Judge.Job	b4da96c84ffec3f7	6.4: what one engine is asked to do for one claim.
 plan	defined	lean:Judge.plan	7b4ba1130b62bbf2	6.4: the required jobs, from what is owed, the policy and the jobs of the ledger, with no result of this run in sight.
-plan-exact	proved	lean:Judge.plan_exact; lean:Judge.plan_mono; lean:Judge.plan_nil	61addc8568ecd136	6.4: the plan has exactly the jobs that the table gives to what is needed, and those that the ledger asks for.
-failures	defined	lean:Judge.Failure; lean:Judge.failures	30da81e77736c80c	6.7: what a run did not see met, for the ledger of page 7.
-failures.exact	proved	lean:Judge.failures_exact; lean:Judge.green_leaves_nothing	33ee0b424548d45b	6.7: the list has every obligation that was not met and nothing else, and a green run leaves none.
+plan-exact	proved	lean:Judge.plan_exact; lean:Judge.plan_mono; lean:Judge.plan_nil	61addc8568ecd136	6.4: the plan has exactly the jobs that the table gives to what is needed, and those that the ledger asks for. Case: the plan of the worked example of 6.9, and the same with one job of the ledger more; for no need at all, a tree with one budget.
+failures	defined	lean:Judge.Failure; lean:Judge.failures	0f02795f398bed10	6.7: what a run did not see met, for the ledger of page 7: each counterexample, each required job without an answer, and a claim whose jobs all answered and did not show enough.
+failures.exact	proved	lean:Judge.failures_exact; lean:Judge.green_leaves_nothing	a63adbb1e971b03d	6.7: the list has each of these and nothing else, and a counterexample hides no job without an answer. A green run leaves none. Case: the worked example.
 record	defined	lean:Judge.Record; lean:Judge.Grant; lean:Judge.Found; lean:Judge.Run	5c8416334a803164	6.5: a conclusion, the most its job can show, a record as found, and a run.
 valid	defined	lean:Judge.Valid	cf4b8de9086a4439	6.5: which record may be believed.
 valid-function	proved	lean:Judge.valid_iff; lean:Judge.mem_admit	ea786836f11e9dae	6.5: the function that admits records is that definition.
 valid-wrong	proved	lean:Judge.Wrong.wrong_records_dropped	7f2becc2538bf421	6.5: seven records that are each wrong in one way are dropped, and three right ones are kept.
-admitted	proved	lean:Judge.admitted_is_owed; lean:Judge.admitted_meets	e54467e54bf64cf8	6.5: an admitted record is about a claim that is owed, and meets nothing that the best result of its job would not meet.
+admitted	proved	lean:Judge.admitted_is_owed; lean:Judge.admitted_meets	e54467e54bf64cf8	6.5: an admitted record is about a claim that is owed, and meets nothing that the best result of its job would not meet. Case: the records of the worked example.
 grant-true	assumed	trusted:T8	-	6.5: the table that says what each job can show is right, and each adapter writes what its engine found.
 green	defined	lean:Judge.Sat; lean:Judge.Green	83ac5da6540a9e61	6.6: what green means.
 judge	defined	lean:Judge.judge	5c864c400c2077d8	6.6: the function.
-verdict	proved	lean:Judge.judge_spec; lean:Judge.spec_unique	649a38ba4ca1e629	6.6: the function is green exactly when the five conditions hold, and it is the only such function.
+verdict	proved	lean:Judge.judge_spec; lean:Judge.spec_unique	649a38ba4ca1e629	6.6: the function is green exactly when the five conditions hold, and it is the only such function. Case: the function of this page meets the specification itself.
 run-verdict	proved	lean:Judge.run_spec	f9e5d40f725923b0	6.6: a run is judged on the valid records and on no others.
-V1	proved	lean:Judge.V1	2c4e2e2c1cf86e79	6.7: stronger evidence never turns green into red.
-V2	proved	lean:Judge.V2	c57f22de69c8b80a	6.7: owing more never turns red into green, if something not waived was owed and no required job went away.
-V3	proved	lean:Judge.V3	84dc694508a4fb41	6.7: a run that asked for nothing is red.
-V4	proved	lean:Judge.V4	69a107ae343b3a1e	6.7: silence is not success.
-V5	proved	lean:Judge.V5	df6321710bd671b4	6.7: one counterexample outweighs any number of passes.
-V6	proved	lean:Judge.V6	cb7d8d9091b296b2	6.7: an error never helps.
-V7	proved	lean:Judge.V7	53d44ef021875d7a	6.7: nothing else is asked.
-V8	proved	lean:Judge.V8	0b00f0ac4cd6310b	6.7: each minimum is met at its own strength.
-V9	proved	lean:Judge.V9	2b500b17ce922310	6.7: a required job without a conclusion is red.
-V10	proved	lean:Judge.V10	03aa7c1922e247e5	6.7: two different conclusions of one job are red.
+V1	proved	lean:Judge.V1	2c4e2e2c1cf86e79	6.7: stronger evidence never turns green into red. Case: the worked example, and the same with more draws.
+V2	proved	lean:Judge.V2	c57f22de69c8b80a	6.7: owing more never turns red into green, if something not waived was owed and no required job went away. Case: the worked example, and the same without the claim about one outcome.
+V3	proved	lean:Judge.V3	84dc694508a4fb41	6.7: a run that asked for nothing is red. Case: a tree with one claim, which is waived.
+V4	proved	lean:Judge.V4	69a107ae343b3a1e	6.7: silence is not success. Case: the worked example without the record of one outcome.
+V5	proved	lean:Judge.V5	df6321710bd671b4	6.7: one counterexample outweighs any number of passes. Case: the worked example with a counterexample beside its records.
+V6	proved	lean:Judge.V6	cb7d8d9091b296b2	6.7: an error never helps. Case: the worked example, with an error and without.
+V7	proved	lean:Judge.V7	53d44ef021875d7a	6.7: nothing else is asked. Case: the worked example.
+V8	proved	lean:Judge.V8	0b00f0ac4cd6310b	6.7: each minimum is met at its own strength. Case: a sample where all inputs are owed.
+V9	proved	lean:Judge.V9	2b500b17ce922310	6.7: a required job without a conclusion is red. Case: the worked example without the record of the verifier.
+V10	proved	lean:Judge.V10	03aa7c1922e247e5	6.7: two different conclusions of one job are red. Case: one job that held and was refuted.
 only-waivers	proved	lean:Judge.only_waivers_is_red	6be9c22ce2c68223	6.7: a run in which everything owed is waived is red.
 verdict-wrong	proved	lean:Judge.Wrong.build_right; lean:Judge.Wrong.alwaysRed_rejected; lean:Judge.Wrong.alwaysGreen_rejected; lean:Judge.Wrong.anyPositive_rejected; lean:Judge.Wrong.ignoresRefutations_rejected; lean:Judge.Wrong.ignoresErrors_rejected; lean:Judge.Wrong.greenOnNothing_rejected; lean:Judge.Wrong.waiverCountsAsAsked_rejected; lean:Judge.Wrong.reversedStrength_rejected; lean:Judge.Wrong.silencePasses_rejected; lean:Judge.Wrong.firstOnly_rejected; lean:Judge.Wrong.oneIsEnough_rejected; lean:Judge.Wrong.anyClaim_rejected; lean:Judge.Wrong.coverageOnly_rejected; lean:Judge.Wrong.ignoresAssumptions_rejected; lean:Judge.Wrong.ignoresBase_rejected; lean:Judge.Wrong.reversedAssumptions_rejected; lean:Judge.Wrong.ignoresCount_rejected; lean:Judge.Wrong.countsPoints_rejected; lean:Judge.Wrong.waiverForgives_rejected; lean:Judge.Wrong.rejectsWaiver_rejected; lean:Judge.Wrong.equalityOnly_rejected; lean:Judge.Wrong.lastRecordWins_rejected; lean:Judge.Wrong.missingJob_rejected; lean:Judge.Wrong.jobsByClaim_rejected; lean:Judge.Wrong.jobsByIssuer_rejected; lean:Judge.Wrong.conflictPasses_rejected; lean:Judge.Wrong.structuralNeedsRecord_rejected	af9c42f4475179af	6.8: the specification rejects 27 wrong judges: always red; always green; any result that held; a pass outweighs a counterexample; ignores errors; green on nothing; a waiver counts as something asked; compares the wrong way round; silence passes; first obligation only; one is enough; a record about any claim; coverage only; ignores assumptions; ignores the base; assumptions the wrong way round; any number of samples; counts points; a waiver forgives a refutation; no waivers; equality only; last record wins; a required job missing; one conclusion for all jobs of a claim; one for all jobs of an engine; two conclusions of one job; a record asked of a structural claim.
 worked-example	proved	lean:Judge.worked_example_green; lean:Judge.verified_meets_sampled	f33dce16f49c24d5	6.1: the worked example is green, and red in four ways.

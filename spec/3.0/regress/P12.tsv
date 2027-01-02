@@ -1,7 +1,7 @@
 # id	kind	name	old	new	statement
 R12-01	lean	Cache.q1_false_as_written	breaks	excluded by lean:Judge.Tiers.q1	bbd7e1e190c9f95e
-R12-02	lean	Cache.tiers_with_their_own_records	breaks	excluded by lean:Judge.Tiers.clean_checkout	8d5715a179f94355
-R12-03	lean	Cache.default_tiers_not_nested	breaks	excluded by lean:Judge.Tiers.default_tiers_nested	cf61b8d80e6a11e6
+R12-02	lean	Cache.tiers_with_their_own_records	breaks	excluded by lean:Judge.Tiers.clean_checkout	95115569ef7107fe
+R12-03	lean	Cache.default_tiers_not_nested	breaks	excluded by lean:Judge.Tiers.default_tiers_nested	852d6244d1c36b87
 R12-04	lean	Cache.q2_type_predicate	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	319dd0e14cdd83e9
 R12-05	lean	Cache.q2_generator_and_seed	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	87802bd91f46e5f5
 R12-06	lean	Cache.q2_closure_forgets_whose_body	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	7f4b758838566cb0
@@ -13,9 +13,13 @@ R12-11	lean	Judge.Tiers.q1_jobs_not_repeated	breaks	excluded by lean:Judge.Tiers
 R12-12	lean	Judge.Key.parts_forgotten	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	73f60287821db36f
 R12-13	lean	Judge.Key.artifact_forgotten	breaks	excluded by lean:Judge.Key.wrong_keys_rejected	3df30fa63b666669
 R12-14	lean	Judge.Key.wrong_keys_rejected	rejected	rejected	ab362deb9e29f292
-R12-15	lean	Judge.Tiers.every_answer_by_bound	breaks	excluded by lean:Judge.Tiers.every_answer_needs_all	90e8cd9576b52bb3
+R12-15	lean	Judge.Tiers.every_answer_by_bound	breaks	excluded by lean:Judge.Tiers.every_answer_needs_all	76aa4fa1e98f67af
 R12-16	lean	Judge.Key.seed_of_everything	breaks	excluded by lean:Judge.Key.seed_forgets_the_body	2aad2daed8f92825
 R12-17	run	trace/controls.txt#  the key without the generator:	the same key	kept	-
 R12-18	run	trace/controls.txt#  with a cache:	status 0, 1 engines started, 8 records from the cache	kept	-
 R12-19	run	trace/controls.txt#  the stale case, by tier, for the tool and for the draft:	a 0, b 1, c 1, d 1, a 0, b 1, c 1, d 1	kept	-
 R12-20	lean	Judge.Tiers.limits_of_the_running_tier	breaks	excluded by lean:Judge.Tiers.planAt_mono	5367e566c7b6cd19
+R12-21	lean	Judge.Tiers.q1_of_the_running_tier	breaks	excluded by lean:Judge.Tiers.q1_admitted	88ed306c4f832e08
+R12-22	run	trace/controls.txt#  with the limit of the job:	status 1, 1 engine killed, and it leaves: law may_publish goes_out_when_approved_and_not_blocked, no answer from the stated draw	kept	-
+R12-23	run	trace/controls.txt#  with the limit of the tier:	status 0, though the key of the job says 60 seconds	kept	-
+R12-24	run	trace/controls.txt#  and the earlier tier on its own:	red at tier b, law may_publish goes_out_when_approved_and_not_blocked is not shown at its minimum	kept	-

@@ -68,24 +68,27 @@ pub struct What { pub claim: ClaimId, pub promise: Entry, pub tasks: Entry, pub 
 
 <!-- end -->
 
-- A run writes the file as soon as it has a plan, with every `need` as not met. It writes it again after each counterexample and at the end. So a run that is stopped at any time leaves a file that says at least as much as is true.
+- A run writes the file as soon as it has a plan, with an entry for each required job. It writes it again after each counterexample and at the end. The server enters a counterexample when its record is admitted. So a run that is stopped at any time leaves a file that says at least as much as is true.
 - The server hands the whole ledger to a run before the plan is made, as it does the base manifest. At tier d a ledger that is missing or cannot be read is an error, and the run is red. An empty ledger is a file too.
 - The pinned tool of the candidate builds the jobs, because only it can build the candidate's law. The tool of the base makes the list and the count. That the candidate's tool asks for every job is trusted (T8).
-- A counterexample is stored as the text of the value. A law reads it back as an expression of its own argument type. If that fails, the candidate does not accept the input, and the entry is listed.
+- A counterexample is stored as an expression of Rust in one fixed form, with the type of each number. What `Debug` prints is not used. The run reads the expression back and runs it once more before the entry is made. If it cannot be read, or does not fail again, the entry says `unresolved`, and every candidate has it on its list.
+- A claim has one entry for each counterexample and one for each job without an answer.
 
 **The manifest** is written to `target/tauten/manifest.json` by every run. The job of the build server uploads it after a qualified run. The job is defined on the server:
 
 ```text
 1 check out the commit
-2 fetch the base manifests (fork point, last release) and the ledger from the server's store
-3 run the tauten pinned by the BASE: compare the base and the ledger with the candidate's tree
-4 if a pin changed: both versions derive the manifest of the candidate, and the two are compared
-5 run the candidate's pinned tauten at tier d
-6 store the result and the manifest under the commit, and what was not met in the ledger, however step 5 ended
-7 accept a release tag only for a commit with a stored green result of tier d
+2 fetch the base manifests (wiki 7.9) and the ledger from the server's store
+3 read the pins of the base and of the candidate from their files; if one differs, nothing else may
+4 run the candidate's pinned tauten at tier d; enter each counterexample as its record is admitted
+5 end the run, at its time budget or when it is dead, and enter what was not met
+6 run the tauten pinned by the BASE on the candidate's tree and on the records that last: its manifest, its list of the ledger
+7 the two manifests agree on every entry, and on the pins of step 3; then count against each base, and add the list
+8 store the result and the manifest under the commit
+9 to publish: compute the bases again and read the ledger again; if neither says anything new, publish in the same step
 ```
 
-Step 4 gives a number only when both could read the tree and agree on all but pins. Otherwise the answer is "not comparable", which is a value of its own and not a count.
+Step 7 gives a number only when both could read the tree and agree. Otherwise the answer is "not comparable", which is a value of its own and not a count.
 
 **Persisted shapes.** For each type that passes a serializer, the hash of its encoded form as the facts describe it, attributes included, is part of a promise ([#362](https://github.com/tauten-dev/tauten/issues/362)). Every artifact that a release publishes is a subject, and must have been built by the qualified run ([#398](https://github.com/tauten-dev/tauten/issues/398)).
 
@@ -101,7 +104,7 @@ What is checked now, in Lean:
 - the countermodels to the earlier forms still hold of those forms;
 - code that a run refuted does not qualify with a count of 0 unless the owner read it, and a server that leaves out one of the rules lets it (rows ledger.refuted-code and after).
 
-What is checked on the skeleton, by `spec/3.0/trace/check.sh`: one refuted law goes into the ledger and comes back as a job of the next run; the law is taken out, weakened, or mended; the run is stopped.
+What is checked on the skeleton, by `spec/3.0/trace/check.sh`: one refuted law goes into the ledger and comes back as a job of the next run; the law is taken out, weakened, or mended; the run is stopped. Two tables there have a run for each place where one part hands a value to the next, and for each input of the count (wiki 7.10 and 7.6).
 
 What will be checked on the crate and the built tool:
 
@@ -115,6 +118,7 @@ What will be checked on the crate and the built tool:
 
 - **The facts of the compiler.** Pairs of commits with a count of 0, and pairs without, are run on the skeleton of the tool (rows manifest-from-tree and points-keep-their-names). Its facts are read from text. The same pairs have to be run when the reader exists.
 - **The old statement** (wiki 7.8). To run a counterexample under the law of its entry, the server needs that law and its helpers, built with the candidate. The skeleton does not do it and lists the entry. That is the safe direction, and costs an acknowledgement.
+- **Publication** (wiki 7.9). The skeleton has no server that publishes. The rules are in Lean, with a trace for each.
 - **Where the ledger is stored**, and who may write to it, is a matter of the server and not of the tool.
 
 ## Cost
@@ -123,7 +127,7 @@ Tier a for writing the manifest. The comparison is two file reads and a merge of
 
 ## Limits
 
-There is no base at the first release. A rename is a claim lost and a claim gained. A fix without a test can be lost at a count of 0. The count does not weigh. The server has to be honest and keep its store. Refuted code that gets a new name is not followed. Wiki page, 7.8 and 7.9.
+There is no base at the first release. A rename is a claim lost and a claim gained. A fix without a test can be lost at a count of 0. The count does not weigh. The server has to be honest and keep its store. Refuted code that gets a new name is not followed. Wiki page, 7.8, 7.9 and 7.11.
 
 ## If the author does not use it
 

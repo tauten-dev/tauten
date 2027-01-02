@@ -465,7 +465,7 @@ fn at_the_seams(o: &mut Out, files: &Files, literals: &mut Literals) {
     let r = run(Tier::D, site);
     literals.run("the seams: a silent job beside a counterexample", &r);
     let left = &r.work.failed;
-    o.line("what it leaves", entries(left), left.len() == 2 && left.iter().any(|f| matches!(f.what.failure, Failure::Refuted(_))) && left.iter().any(|f| matches!(f.what.failure, Failure::Unanswered(_))));
+    o.line("what that run leaves", entries(left), left.len() == 2 && left.iter().any(|f| matches!(f.what.failure, Failure::Refuted(_))) && left.iter().any(|f| matches!(f.what.failure, Failure::Unanswered(_))));
 
     o.title("an engine that takes 100 seconds, for a job whose limit is 60, in a run that may take 7200:");
     let slow = || { let mut s = small.site(&small.base, &[], 3); s.faults.slow = Some((0, 100)); s };
