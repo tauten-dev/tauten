@@ -18,9 +18,9 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 |---|---|---|---|---|---|---|---|
 | [0 The model: a product as a transition system](../../docs/wiki/3.0/3.0-00-Model.md) | 10 | 0 | 0 | 8 | 1 | 0 | yes |
 | [1 Facts](../../docs/wiki/3.0/3.0-01-Facts.md) | 5 | 4 | 8 | 2 | 2 | 0 | yes |
-| [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 5 | 1 | 6 | 4 | 0 | yes |
+| [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 6 | 1 | 6 | 5 | 0 | yes |
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 1 | 0 | 10 | 0 | yes |
-| [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 35 | 7 | 0 | 9 | 1 | 1 | yes |
+| [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 35 | 7 | 0 | 10 | 3 | 3 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 27 | 2 | 0 | 12 | 9 | 0 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 35 | 2 | 1 | 14 | 1 | 17 | yes |
 | [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 32 | 6 | 7 | 13 | 14 | 37 | yes |
@@ -29,7 +29,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 2 | 0 | 3 | 1 | 5 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 17 | 2 | 1 | 7 | 4 | 12 | yes |
-| all | 200 | 38 | 46 | 82 | 55 | 86 |  |
+| all | 200 | 39 | 46 | 83 | 58 | 88 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -92,7 +92,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | traits | defined | 2.2: the traits of which an implementation by a product is relied on, and how each is treated. | `fragment/traits.tsv` |
 | traits.debug | argued | 2.2: a witness names the input it was written for. The tool writes and reads it from the definitions of the types, and runs no code of the product for it. Two products whose `Debug` misleads or ends the process. | `sketch/expected/engines.txt#a `Clone` that gives another value, and a `Debug` that ends the process`, `trace/controls.txt#a type whose four values print the same` |
 | traits.explorer | open | 2.2: that the explorer takes no two states for one. It looks a state up by `Eq` and `Hash`, and copies it by `Data`, and a product can write all three. Settled by comparing states as data, in the same encoding as a witness, with a planted `Eq` that takes two states for one. [#474](https://github.com/tauten-dev/tauten/issues/474). | nothing |
-| lists.tried | open | 2.2: that every line of the lists matters, as far as `attacks/lines.sh` can show. Turned round alone, a tried line changes the answer about a program; a shadowed line does so only when named others are loosened too. constructs: 58 tried, 28 shadowed, 36 untried. types: 77 tried, 4 shadowed, 23 untried. items: 7 tried, 0 shadowed, 5 untried. traits: 24 tried, 0 shadowed, 0 untried, 20 checked elsewhere. entries: 54 of 184 used by a program. Settled by a program for each untried line that Rust lets one write, and by a program and a tracer of system calls for each entry. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
+| lists.tried | open | 2.2: that every line of the lists matters, as far as `attacks/lines.sh` can show. Turned round alone, a tried line changes the answer about a program; a shadowed line does so only when named others are loosened too. constructs: 58 tried, 28 shadowed, 36 untried. types: 78 tried, 2 shadowed, 24 untried. items: 7 tried, 0 shadowed, 5 untried. traits: 24 tried, 0 shadowed, 0 untried, 21 checked elsewhere. entries: 54 of 187 used by a program. Settled by a program for each untried line that Rust lets one write, and by a program and a tracer of system calls for each entry. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
 | items.undecided | open | 2.2: five lines of list 4 that nothing decides yet: `panic_handler`, `no_main`, `static-initializer`, `panic-hook` and `native-library`. They need every unit of a build, or what Cargo reports of a build script. Settled by a rule for each over the facts of a whole build, with a program that it refuses and one that passes. [#444](https://github.com/tauten-dev/tauten/issues/444). | `fragment/items.tsv` |
 | skeletons | open | 2.2: that the kernels of the three products are in the fragment. The interactive one is. The batch one gives "unknown" for an overflow check that is shared between crates. The kernel of the tool keeps its state behind a `Box`, and calls functions, counted in `fragment/reached.txt`, that nobody has reviewed for the list. Settled by `unit-options`, by a rule for `Box`, and by reviewing or avoiding each function. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
 | E1 | proved | 2.4: the effect of a function is what the functions it can reach have as their own. Its hypotheses hold together of the computed set itself. | `Effects.e1`, `Effects.e1_unique` |
@@ -102,33 +102,35 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | returns | proved | 2.5: with no `loops` in the effect, no function that can be reached has a cycle in its body, and no chain of calls goes on for ever. Its hypotheses hold together of the worked input with no cycle in any body. | `Effects.returns_by_rule` |
 | returns.every-call | proved | 2.5: why the rule goes through every call. A function with no cycle of its own can call one that has. | `Effects.own_cycles_are_not_enough` |
 | returns.finite | proved | 2.5: why the graph has to be finite. Without that there is a chain of calls that never ends and never comes back. | `Effects.endless_without_a_cycle` |
-| returns.rust | argued | 2.5: the rule on compiled Rust, with a mark at each listed function that runs as long as an iterator it is given. They hold together of `e4-one-trait-each`, which calls and has no loop. | attack `e4-diverges`, attack `e4-endless-iterator` |
+| returns.rust | argued | 2.5: the rule on compiled Rust, with a mark at each listed function that runs as long as an iterator it is given. They hold together of `e4-one-trait-each`, which calls and has no loop. | attack `e4-diverges`, attack `e4-endless-iterator`, attack `e4-endless-by-reference`, attack `e4-endless-behind-a-trait-object` |
 | E3 | argued | 2.6: in the fragment, every effect that happens is in the computed set. The fragment is not empty: `e4-in-the-lists` has five functions in it. | attack `e4-const-fn-table`, attack `e4-fnptr-subtype`, attack `e4-code-under-a-clone`, attack `e4-code-under-a-format`, attack `e4-refused-by-type`, attack `e4-global-allocator`, attack `i-before-main`, attack `i-async-fn` |
-| E4 | argued | 2.7: a function of the fragment with kernel shape, and at most `panic` and `loops` in its effect, depends on the values of its arguments and on nothing else. Its hypotheses hold together of the five functions of `e4-in-the-lists`, run on 200 drawn inputs. | 37 attacks `e4-*` |
+| E4 | argued | 2.7: a function of the fragment with kernel shape, and at most `panic` and `loops` in its effect, depends on the values of its arguments and on nothing else. Its hypotheses hold together of the five functions of `e4-in-the-lists`, run on 200 drawn inputs. | 43 attacks `e4-*` |
 | unique-references | argued | 2.7: a function that returns or passes on a mutable reference is outside kernel shape. Such functions exist: both programs run. | attack `e4-mut-returned`, attack `e4-mut-stored` |
 | stack | assumed | 2.9: a deep recursion can fill the stack, as in `e4-stack-depth`, and then the process stops. That this does not happen is assumed. | trusted T15 |
+| step.rust | argued | 2.10: a rule takes each type and each call as the compiler resolves it, and refuses what does not resolve or is past a limit. A drop that the language leaves out is not refused, as in `c-drop-held-back`. | attack `n-eq-of-a-reference`, attack `c-oblig-by-reference`, attack `e4-endless-by-reference`, attack `e4-order-of-a-projection`, attack `e4-order-behind-many-types`, attack `e4-named-like-the-library`, attack `e4-borrow-of-a-parameter`, attack `c-clone-behind-many-types`, attack `c-loan-behind-endless-types`, attack `c-seen-behind-endless-types`, attack `c-oblig-behind-many-types`, attack `b-command-behind-many-types`, attack `c-drop-without-end`, attack `c-drop-held-back`, attack `i-growing-instances` |
+| steps.tried | open | 2.10: that every rule refuses what the step has no answer for, as far as `attacks/steps.sh` can show. Turned round alone, a tried line changes the answer about a program; a shadowed line does so only when named others are loosened too. steps: 11 tried, 5 shadowed, 0 untried. Settled by a program for each shadowed line that only this line refuses. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
 
 ## 3 Constructs: invariants by construction
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| C | argued | 3.1: in a program that the rule accepts, every value of a construct satisfies its invariant wherever code outside the construct can see it, if each function of the construct keeps it. The hypotheses hold together of `c-closed-operation`. | attack `c-field-method`, attack `c-field-getter-mut`, attack `c-pattern-ref-mut`, attack `c-take-field`, attack `c-nested-field`, attack `c-const-item`, attack `c-derive-clone`, attack `c-constructor-exposes`, attack `c-unwind-mid-change`, attack `c-generic-cell`, attack `c-kept-in-a-list`, attack `c-closed-operation`, attack `c-loan-returned`, attack `c-loan-through-argument`, attack `c-forged-constructor`, attack `c-constructor-as-function`, attack `c-promoted-value`, attack `c-made-in-a-closure`, attack `c-opened-by-a-closure`, attack `c-seen-while-open`, attack `c-public-field`, attack `c-unsafe-bytes`, attack `c-predicate-with-a-counter`, attack `c-clone-marked-derived`, attack `c-part-marked-derived`, attack `c-generic-cell-moved`, attack `s-derive-default`, attack `s-field-assignment`, attack `s-deserialize-by-field`, attack `s-macro-door`, attack `s-cell-inside`, attack `s-mem-swap`, attack `s-cell-declared`, attack `s-private-field`, attack `c-seen-by-a-drop`, attack `c-dropped-beside` |
-| C.while-open | argued | 3.2: between the first change of a value and the end of the function that changes it, no other function sees the value, drop code included, and nothing can stop the function. They hold together of `c-dropped-beside`. | attack `c-constructor-exposes`, attack `c-seen-while-open`, attack `c-unwind-mid-change`, attack `c-opened-by-a-closure`, attack `c-closed-operation`, attack `c-seen-by-a-drop`, attack `c-dropped-beside` |
-| C.loans | argued | 3.2: no `&mut` to a part of a value leaves a function of the construct, by return or through an argument. The hypotheses hold together of `c-brand-kept`, which fills its list through one. | attack `c-field-getter-mut`, attack `c-loan-returned`, attack `c-loan-through-argument` |
+| C | argued | 3.1: in a program that the rule accepts, every value of a construct satisfies its invariant wherever code outside the construct can see it, if each function of the construct keeps it. The hypotheses hold together of `c-closed-operation`. | attack `c-field-method`, attack `c-field-getter-mut`, attack `c-pattern-ref-mut`, attack `c-take-field`, attack `c-nested-field`, attack `c-const-item`, attack `c-derive-clone`, attack `c-constructor-exposes`, attack `c-unwind-mid-change`, attack `c-generic-cell`, attack `c-kept-in-a-list`, attack `c-closed-operation`, attack `c-loan-returned`, attack `c-loan-through-argument`, attack `c-forged-constructor`, attack `c-constructor-as-function`, attack `c-promoted-value`, attack `c-made-in-a-closure`, attack `c-opened-by-a-closure`, attack `c-seen-while-open`, attack `c-public-field`, attack `c-unsafe-bytes`, attack `c-predicate-with-a-counter`, attack `c-clone-marked-derived`, attack `c-part-marked-derived`, attack `c-generic-cell-moved`, attack `s-derive-default`, attack `s-field-assignment`, attack `s-deserialize-by-field`, attack `s-macro-door`, attack `s-cell-inside`, attack `s-mem-swap`, attack `s-cell-declared`, attack `s-private-field`, attack `c-seen-by-a-drop`, attack `c-dropped-beside`, attack `c-clone-behind-many-types` |
+| C.while-open | argued | 3.2: between the first change of a value and the end of the function that changes it, no other function sees the value, drop code included, and nothing can stop the function. They hold together of `c-dropped-beside`. | attack `c-constructor-exposes`, attack `c-seen-while-open`, attack `c-unwind-mid-change`, attack `c-opened-by-a-closure`, attack `c-closed-operation`, attack `c-seen-by-a-drop`, attack `c-dropped-beside`, attack `c-seen-behind-endless-types`, attack `c-drop-without-end`, attack `c-drop-held-back` |
+| C.loans | argued | 3.2: no `&mut` to a part of a value leaves a function of the construct, by return or through an argument. The hypotheses hold together of `c-brand-kept`, which fills its list through one. | attack `c-field-getter-mut`, attack `c-loan-returned`, attack `c-loan-through-argument`, attack `c-loan-behind-endless-types` |
 | C.operations | open | 3.1: that each function of a construct keeps the invariant. The rule asks who changes a value and not what they write. Settled by a law for each such function, shown by an engine. [#448](https://github.com/tauten-dev/tauten/issues/448). | nothing |
 | C.declared | open | 3.1: which functions are the construct's own. For a refined type it is the origin that the compiler records; for the other constructs the prototype takes their names from its question. Settled by the table in the library, and a rule that reads it. [#448](https://github.com/tauten-dev/tauten/issues/448). | nothing |
-| obligation | argued | 3.3: in a program that the rule accepts, no obligation is lost: each is moved on until it is moved into a finisher. That this ever happens is another claim. The hypotheses hold together of `c-oblig-each-in-turn`. That a finisher finishes what it takes is another claim as well. | attack `c-oblig-dyn`, attack `c-oblig-copy-fields`, attack `c-oblig-destructure`, attack `c-oblig-maybe-uninit`, attack `c-oblig-into-raw`, attack `c-oblig-panic-abort`, attack `c-oblig-kept`, attack `c-oblig-static`, attack `c-oblig-out-of-scope`, attack `c-oblig-on-panic`, attack `c-oblig-generic-sink`, attack `c-oblig-erased`, attack `c-oblig-hidden-target`, attack `c-oblig-async`, attack `c-oblig-two-in-a-finisher`, attack `c-oblig-exit`, attack `c-oblig-one-line-each`, attack `s-oblig-callback`, attack `s-oblig-arc-cycle`, attack `s-oblig-forget`, attack `s-oblig-in-vec`, attack `s-oblig-overwritten`, attack `s-destructure-with-drop`, attack `c-oblig-associated-type`, attack `c-oblig-counted-away`, attack `c-oblig-each-in-turn`, attack `c-oblig-hidden-type`, attack `c-oblig-finisher-with-a-law` |
-| obligation.finisher | assumed | 3.3: a finisher about whose answer no law is shown does finish what it takes. The rule names each of them and counts them, as in `c-oblig-empty-finisher`, whose finisher does nothing. | trusted T23 |
+| obligation | argued | 3.3: in a program that the rule accepts, no obligation is lost: each is moved on until it is moved into a finisher. That this ever happens is another claim. The hypotheses hold together of `c-oblig-each-in-turn`. That a finisher finishes what it takes is another claim as well. | attack `c-oblig-dyn`, attack `c-oblig-copy-fields`, attack `c-oblig-destructure`, attack `c-oblig-maybe-uninit`, attack `c-oblig-into-raw`, attack `c-oblig-panic-abort`, attack `c-oblig-kept`, attack `c-oblig-static`, attack `c-oblig-out-of-scope`, attack `c-oblig-on-panic`, attack `c-oblig-generic-sink`, attack `c-oblig-erased`, attack `c-oblig-hidden-target`, attack `c-oblig-async`, attack `c-oblig-two-in-a-finisher`, attack `c-oblig-exit`, attack `c-oblig-one-line-each`, attack `s-oblig-callback`, attack `s-oblig-arc-cycle`, attack `s-oblig-forget`, attack `s-oblig-in-vec`, attack `s-oblig-overwritten`, attack `s-destructure-with-drop`, attack `c-oblig-associated-type`, attack `c-oblig-counted-away`, attack `c-oblig-each-in-turn`, attack `c-oblig-hidden-type`, attack `c-oblig-finisher-with-a-law`, attack `c-oblig-by-reference`, attack `c-oblig-behind-many-types`, attack `c-oblig-entry-of-zero` |
+| obligation.finisher | assumed | 3.3: a finisher does finish what it takes. The rule names each of them and counts them, as in `c-oblig-empty-finisher`, whose finisher does nothing. A law about the answer of a finisher takes none off the list: in `c-oblig-entry-of-zero` it holds, and the value is lost. | trusted T23 |
 | obligation.finished | open | 3.3: that an obligation which is kept is finished at some time. A static can keep none, and a step can still hand the same one back for ever. Settled by the progress claim of page 5. [#449](https://github.com/tauten-dev/tauten/issues/449). | nothing |
 | obligation.in-a-list | open | 3.3: how a list of obligations ends. It can be filled and emptied, and its own end is refused, because its type does not say that it is empty. Settled by a collection of the library whose end is a finisher. [#449](https://github.com/tauten-dev/tauten/issues/449). | nothing |
 | obligation.rollback | open | 3.3: a type whose drop code is its finisher, as a rollback is. Refused today like any other drop. Settled by a declaration on the type, and a program with a rollback that does nothing. [#449](https://github.com/tauten-dev/tauten/issues/449). | nothing |
 | obligation.other-crates | open | 3.3: a crate that uses an obligation of another crate. The prototype asks in the crate that defines the type. Settled by asking the same question in every crate that is given one. [#449](https://github.com/tauten-dev/tauten/issues/449). | nothing |
 | brand | argued | 3.3: in a program that the rule accepts, an index with a brand was issued by the one vector with that brand. The hypotheses hold together of `c-brand-kept`. | attack `c-brand-covariant`, attack `c-brand-vec-clone`, attack `c-brand-kept`, attack `c-brand-contravariant`, attack `c-brand-one-lifetime`, attack `c-brand-token-clone`, attack `c-brand-token-made`, attack `c-brand-two-tokens`, attack `c-brand-token-not-held`, attack `s-brand-used-twice`, attack `s-brand-invariant` |
-| rule-B | argued | 3.4: where a value enters from outside, its type is a named one. It holds of `b-named-everywhere`, at ten positions. | 12 attacks `b-*` |
+| rule-B | argued | 3.4: where a value enters from outside, its type is a named one. It holds of `b-named-everywhere`, at ten positions. | 13 attacks `b-*` |
 | rule-B.published | open | 3.4: whether a crate that nobody checks can call this one. Cargo knows it and the compiler does not, so the prototype is told. Settled by a reader that takes it from `cargo metadata`, and a program for each class of crate. [#446](https://github.com/tauten-dev/tauten/issues/446). | nothing |
 | rule-B.taken-out | open | 3.4: a raw value that a kernel takes out of an answer or an event of the library and hands on bare. Settled by a rule on what a kernel may do with raw bytes, or by a count of the places. [#446](https://github.com/tauten-dev/tauten/issues/446). | nothing |
 | rule-B.nothing-to-say | open | 3.4: a value of which nothing is to be said, such as a character that the user typed. The rule refuses it bare. Settled by a type of the library for raw values of that kind, or by a decision that such a position is counted and not refused. [#447](https://github.com/tauten-dev/tauten/issues/447). | nothing |
-| conditions.tried | open | 3.5: that every condition of this page, and of the form of a law on page 4, matters, as far as `attacks/conditions.sh` can show. conditions: 49 tried, 4 shadowed, 0 untried. standard library: 16 tried, 0 shadowed, 0 untried. Settled by a program for each shadowed condition that only this condition refuses. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
+| conditions.tried | open | 3.5: that every condition of this page, and of the form of a law on page 4, matters, as far as `attacks/conditions.sh` can show. conditions: 50 tried, 4 shadowed, 0 untried. standard library: 16 tried, 0 shadowed, 0 untried. Settled by a program for each shadowed condition that only this condition refuses. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
 
 ## 4 Laws: one statement, several strengths, and adequacy
 
@@ -138,14 +140,15 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | fragment | argued | 4.1: the rules put every function outside this page that hands out a mutable reference, in what it returns or through an argument. Both programs are such functions. | attack `n-returned-loan`, attack `n-loan-through-parameter` |
 | loans | proved | 4.1: why they have to. Two functions are equal on every value and pass one law that determines each; a caller that writes through the answer tells them apart. | `Laws.loans_are_not_values` |
 | values-decide | proved | 4.1: for a function whose answer is a value, equal on every value means equal for every caller. Its hypothesis holds of the two functions of the row above, which differ for a caller that writes through the answer. | `Laws.values_decide_uses` |
-| NV | defined | 4.3: rule NV. At one committed input the function returns, the laws accept its answer, the answer has the choice at the position, and so has every answer the laws accept there. | `Laws.NV`, `Laws.OutAt` |
-| NV.run | proved | 4.3: why the function is run at the case. A law that accepts nothing forces every outcome; with the run, no such law shows one, and what is shown excludes every function that never gives the outcome. | `Laws.out_needs_sat` |
+| NV | defined | 4.3: rule NV, for the positions and choices that are computed from the type of the answer. At one committed input the function returns, the laws accept its answer, the answer has the choice at the position, and so has every answer the laws accept there. | `Laws.NV`, `Laws.OutAt` |
+| NV.run | proved | 4.3: why the function is run at the case. A law that accepts nothing at an input forces every outcome there. With the run, an outcome is shown only where the function returned and the law accepted its answer, and what is shown excludes every function that never gives the outcome. | `Laws.out_needs_sat` |
 | NV.every-answer | proved | 4.3: why "every answer" means every one. For each finite list of answers there is a law that forces the outcome on the list, and a function that passes it and never gives the outcome. | `Laws.out_on_some_answers_misses` |
-| NV.by-position | proved | 4.3: under rule NV, whatever passes the laws gives every choice of every position at some input. Its hypotheses hold together of `right`, which says whether a number is even, with the law that the answer is that. | `Laws.nv_by_position` |
-| NV.by-head | proved | 4.3: why positions and not the head of the type. A check that never says yes has a case for `Ok` and one for `Err`; by position it is rejected. | `Laws.head_classes_miss_the_answer` |
-| positions | defined | 4.3: the positions of a type, over the graph of the types inside it. | `Laws.positions` |
-| positions.exact | proved | 4.3: the positions are exactly the ways through the fields on which no type comes twice. | `Laws.positions_spec` |
-| positions.whole | proved | 4.3: no type is left out by the boundary. If a way leads to a type, some position does. Its hypotheses hold together of a type without fields, which is its own position. | `Laws.every_type_has_a_position` |
+| NV.by-position | proved | 4.3: under rule NV, whatever passes the laws gives every choice of every position of the type at some input. Its hypotheses hold together of a function that gives a `bool` back, with the law that the answer is that. | `Laws.nv_by_position` |
+| NV.by-head | proved | 4.3: why positions and not the head of the type. A check that never says yes has a case for each choice at the head, `Ok` and `Err`; with the positions of the whole type it is rejected. | `Laws.head_classes_miss_the_answer` |
+| NV.handed-in | refuted | 4.3, as first stated in Lean: the positions are an input of the rule. Then an empty list lets the check pass that never says yes. | `Laws.given_positions_can_be_empty` |
+| positions | defined | 4.3: the positions of a type and the choices at each, computed from its variants and the types of their fields; and the choice that an answer shows at a position. | `Laws.positionsOf`, `Laws.choices`, `Laws.choiceAt` |
+| positions.exact | proved | 4.3: the positions are exactly the ways through the fields on which no type comes twice. | `Laws.positions_exact` |
+| positions.whole | proved | 4.3: no type is left out by the boundary. If a way through the fields leads to a type, some position does. Its hypothesis holds of a tree with a `bool` in each node, and of a way that goes through the tree twice. | `Laws.positions_whole` |
 | positions.no-boundary | proved | 4.3: why there is a boundary. A type with a field of its own type has more ways than any list. | `Laws.all_positions_are_infinite` |
 | NV.rust | argued | 4.3: the rules find the positions of a compiled function, and say "unknown" where they cannot see into the type of an answer. A type that can be seen into is that of `n-law-owes-no-law`. | attack `n-result-bool`, attack `n-error-variants`, attack `n-tuple`, attack `n-struct-bool`, attack `n-out-parameter`, attack `n-recursive-type`, attack `n-async`, attack `n-growing-type`, attack `n-shared-type`, attack `n-shared-choices` |
 | NV.case-job | argued | 4.3: the job of a case asks every law of the function about the actual answer, and not about the outcome alone. | `sketch/expected/engines.txt#a case whose answer` |
@@ -155,27 +158,30 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | Determined | defined | 4.4: the laws determine a function: every answer they accept is the function's own, or looks the same through an observation. | `Laws.Determined`, `Laws.Det` |
 | sat-singleton | proved | 4.4: if a function passes its laws and they determine it, it is the only one that passes them. Its hypotheses hold together of every function with the law that restates it (`law-restates-code`). | `Laws.sat_singleton` |
 | A1 | proved | 4.4: nothing that differs from a determined function passes its laws. They hold together of every function with the law that restates it. | `Laws.a1` |
-| A2 | proved | 4.4: behaviour cannot drift under fixed laws. If no definition that the law depends on changed, and the law holds of the new function, the new function is the old one. They hold together of such a function when a definition that its law does not read was changed. | `Laws.a2_cone` |
+| source | defined | 4.4: a small language. A source is a list of definitions over numbers; the cone of the laws of a function, the laws, the mutants and the operations are computed from it. | `Source.eval`, `Source.lawsOf`, `Source.cone`, `Source.mutants`, `Source.operations`, `Source.Law` |
+| A2 | proved | 4.4: behaviour cannot drift under fixed laws. The cone is computed from the source, as on page 1. If a commit changes no definition in the cone of the laws that determined a function, and the new function passes its laws, the new function is the old one. They hold together of a function that a commit wrote another way. | `Source.no_drift` |
 | up-to-a-bound | proved | 4.4: determination tried on answers up to a bound is not determination: for every bound a second function passes the same law. | `Laws.bounded_determination_is_not_unique` |
 | Mut | defined | 4.4: each mutant fails a law at some input, or looks the same as the function at every input. | `Laws.Mut` |
-| det-implies-mut | proved | 4.4: determination implies that every mutant is killed or looks the same, for every observation. Its hypothesis holds of every function with the law that restates it. | `Laws.det_implies_mut` |
-| grade | defined | 4.4: a grade is its claim, and a mutant that a law kills by looking at the answer: at one input the laws accept the function's answer and reject the mutant's. | `Laws.Looked`, `Laws.Grade` |
-| grade.looks | proved | 4.4: no grade is given while every law is idle, whatever its claim is. | `Laws.grade_has_a_law_that_looks` |
-| grade.determined | proved | 4.4: if a function passes its laws and they determine it, a mutant with an answer that looks different is killed by a law that looks. | `Laws.determined_is_looked_at` |
-| grade.idle-beside | proved | 4.8: what a grade does not show. A function is determined by its laws, one of them looks, and another one is idle. | `Laws.idle_law_beside` |
+| det-implies-mut | proved | 4.4: determination implies that every mutant of the list is killed or looks the same, for every observation. Its hypothesis holds of a function with the law that restates it. | `Source.determined_mutants` |
+| mutants.rust | open | 4.4: for Rust the page names the kinds of small changes, and the list is not written. Settled when the list is a table, and a run on the pool kernel records the mutants that it gives. [#493](https://github.com/tauten-dev/tauten/issues/493). | nothing |
+| grade | defined | 4.4: a grade is what its name claims, and a mutant from the list that a law kills by looking at the answer: at one input the laws accept the function's answer and reject the mutant's. | `Laws.Looked`, `Source.Claims`, `Source.Given` |
+| grade.looks | proved | 4.4: no grade is given while every law of the function is idle. Its hypothesis holds of a function with one law that looks and one that is idle. | `Source.given_has_a_law_that_looks` |
+| grade.determined | proved | 4.4: if a function passes its laws and they determine it, a mutant of the list with an answer that looks different is killed by a law that looks. They hold together of a function with the law that restates it. | `Source.determined_is_looked_at` |
+| grade.idle-beside | proved | 4.8: what a grade does not show. A function is determined by its laws, one of them looks, and another one is idle. | `Source.idle_law_beside` |
 | grade.claim-alone | refuted | 4.4, as first written: a grade is its claim. Then `mutants` is given to a function whose only law accepts everything. | `Laws.idle_laws_get_a_grade` |
+| grade.claim-handed-in | refuted | 4.4, as first stated in Lean: a grade has a claim that somebody hands in. Then a claim that says nothing gives a grade named `determined` to a function that its law does not determine. | `Source.claim_from_outside` |
 | determined-implies-outcomes | proved | 4.4: where the laws determine a function, a run of a case is enough to show its outcome. They hold together of every such function at any input. | `Laws.determined_implies_out` |
-| mutants-outcomes-incomparable | proved | 4.4: neither of the grades `mutants` and `outcomes` implies the other, also where a law looks. | `Laws.mutants_outcomes_incomparable` |
+| mutants-outcomes-incomparable | proved | 4.4: neither of the grades `mutants` and `outcomes` implies the other: each is given to a function that does not get the other. | `Source.mutants_outcomes_incomparable` |
 | shape-functional | proved | 4.4: a law that says "the answer equals this expression of the input" accepts one answer for each input. | `Laws.shape_is_functional` |
-| shape-determines | proved | 4.4: such a law, held for all inputs, determines the function. They hold together of every function with the law that restates it. | `Laws.g4_repaired` |
-| shape.rust | argued | 4.4: the rules take the `==` that the law calls for equality only where it compares two values of one type, and is the language's own and not of a float, or derived for every part of the type. The `==` is accepted in `n-equation`. | attack `n-lying-eq`, attack `n-float-eq`, attack `n-eq-of-another-type`, attack `n-eq-written-for-a-part`, attack `n-equation` |
+| shape-determines | proved | 4.4: such a law, read off its body and held for all inputs, determines the function. They hold together of a function with the law that restates it and a second law. | `Source.form_determines` |
+| shape.rust | argued | 4.4: the rules take a law to have the form only where its `==` compares two values of one type, and is the language's own and not of a float, or derived for every part of the type; and where it has no branch on the answer and no effect. The law of `n-equation` is accepted. | attack `n-lying-eq`, attack `n-float-eq`, attack `n-eq-of-another-type`, attack `n-eq-written-for-a-part`, attack `n-equation`, attack `n-eq-of-a-reference`, attack `n-branch-on-the-answer`, attack `n-law-that-remembers` |
 | Cong | defined | 4.4: every operation keeps an observation: what looks the same answers the same and goes on looking the same. | `Laws.Cong` |
-| up-to-needs-cong | proved | 4.4: with that, two functions whose laws determine them up to the observation cannot be told apart by any later use. Without it, there are two that can. Both halves have a case: the identity as observation is kept by every operation, and the set of live handles is not (`pool.liveness-is-lost`). | `Laws.cong_required` |
+| up-to-needs-cong | proved | 4.4: with that, for every operation of the source, a function that its laws determine up to the observation cannot be told from another that passes them, by any later use. Without it, there are two that one operation tells apart. Each half has a case: an operation that keeps whether the state is 0, and one that does not. | `Source.up_to_needs_operations` |
 | step-effects | proved | 4.4: a run that makes a promise true has made a request that can make it true. Its hypotheses hold together of a file that is not there, and a run of one request that writes it. | `Laws.effect_forces_request` |
 | law-restates-code | proved | 4.4: what no grade shows. A law that restates a wrong function determines it. | `Laws.restated_code_is_determined` |
 | laws.wrong | proved | 4.3 and 4.4: rule NV and determination reject 9 wrong laws and functions. Laws: true; false; "what is accepted is valid"; one input only; two inputs only. Functions: always refuses; always accepts; never returns; wrong at one far input. | `Laws.weak_laws_rejected_by_outcomes`, `Laws.lawTwoPoints_needs_determination`, `Laws.wrong_functions_rejected` |
-| levels | defined | 4.6: a subject is what the artifact reaches from a root; everything else in a kernel crate is a statement. What each owes. | `Laws.Subject`, `Laws.owedBySubject`, `Laws.owedByStatement` |
-| levels.end | proved | 4.6: writing the laws and cases that are owed makes no new subject, and nothing owed for them asks for another function. So what is owed is derived in one pass. Its hypotheses hold together of a crate to which one law is added that nothing calls. | `Laws.derivation_terminates` |
+| levels | defined | 4.6: a subject is what a chain of calls in the source reaches from a root, whatever it says that it is there for; everything else in a kernel crate is a statement. What each owes. | `Source.Subject`, `Laws.owedBySubject`, `Laws.owedByStatement` |
+| levels.end | proved | 4.6: the laws and cases that are owed are written behind a source that compiles. Then none of them is a subject, the subjects are the same as before, and nothing owed for a statement asks for another function. So what is owed is derived in one pass. They hold together of a source to which one law is added that nothing calls. | `Source.one_pass` |
 | levels.roles | proved | 4.6: a case cannot owe an input at which it is false. By role, each statement can meet what it owes, and a predicate that is always true cannot pass for one with both outcomes. | `Laws.examples_by_role` |
 | levels.rust | argued | 4.6: the rules tell a subject from a statement by the calls that reach it, and a derived function by the compiler's record of the derive, never by a name or an attribute. Both kinds stand in `n-two-levels`. | attack `n-law-owes-no-law`, attack `n-two-levels`, attack `n-derived-eq`, attack `n-derived-by-hand` |
 | pool.first-law | proved | 4.7: the first law of `free_slot` determines which handles are live after the call. Its hypothesis holds of every call of the shipped `free_slot`. | `Pool.law_determines_liveness` |
@@ -183,7 +189,8 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | pool.liveness-is-lost | proved | 4.7: the reason. Allocation does not keep the set of live handles: two tables look the same, and after one allocation they do not. | `Pool.liveness_is_not_preserved` |
 | pool.spent | defined | 4.7: a handle is spent when its slot is past its generation or retired; the laws of one call to `free_slot` that use it. | `Pool.Spent`, `Pool.FreeLaws` |
 | pool.laws | proved | 4.7: the shipped `free_slot` meets these laws, and so does one that raises by two. The three versions that bring an old handle back do not. Allocation keeps spent handles spent. | `Pool.spent_kept`, `Pool.alloc_keeps_spent` |
-| pool.promise | proved | 4.7: the promise of page 0 from laws of one call: whatever version of `free_slot` meets them, a freed handle is never live again, after any sequence of operations. Its hypotheses hold together of the shipped `free_slot` and a handle that was just allocated. | `Pool.laws_keep_promise` |
+| pool.promise | proved | 4.7: the promise of page 0 from laws of one call: whatever version of `free_slot` meets them, a freed handle is never live again, after any sequence of calls of `free_slot` and `alloc_slot`. These two were chosen by the author of the model (`pool.operations`). Its hypotheses hold together of the shipped `free_slot` and a handle that was just allocated. | `Pool.laws_keep_promise` |
+| pool.operations | open | 4.7: the two operations of the model are all functions that may change a table of slots. The author of the model supplies them. Settled when the list that the rules of page 3 derive for the pool kernel is recorded and is these two. [#493](https://github.com/tauten-dev/tauten/issues/493). | nothing |
 | pool.shipped | proved | 4.7: the promise for a model of the shipped functions. Its hypothesis holds of a handle that was just allocated. | `Pool.freed_stays_dead` |
 | pool.coarsest | proved | 4.4: "equal now and after every sequence of operations" is kept by every operation, and is the coarsest observation that is. The first hypothesis holds of any state and itself, and those on the relation hold of this observation. | `Pool.same_is_congruence`, `Pool.same_is_coarsest` |
 | pool.rust | argued | 4.7: the same laws in Rust, tried on the shipped kernel and on seven wrong or different versions, over every table of at most 2 slots with generations 0, 1 and the two largest. The hypotheses hold together of the shipped kernel. | `sketch/expected/pool.txt#free,`, `sketch/expected/pool.txt#alloc,` |
@@ -610,10 +617,10 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | Page | proved, with hypotheses | with every case | more, deeper down | predicates defined | rejects something | no goal |
 |---|---|---|---|---|---|---|
 | 0 The model: a product as a transition system | 8 | 8 | 0 | 6 | 2 | 4 |
-| 1 Facts | 4 | 0 | 0 | 2 | 0 | 2 |
-| 2 Effects and the fragment | 3 | 0 | 0 | 1 | 0 | 1 |
+| 1 Facts | 4 | 4 | 0 | 2 | 0 | 2 |
+| 2 Effects and the fragment | 3 | 3 | 0 | 1 | 0 | 1 |
 | 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 | 0 |
-| 4 Laws: one statement, several strengths, and adequacy | 29 | 3 | 8 | 8 | 6 | 1 |
+| 4 Laws: one statement, several strengths, and adequacy | 27 | 27 | 9 | 9 | 7 | 2 |
 | 5 World as code | 18 | 18 | 1 | 7 | 6 | 1 |
 | 6 The verdict algebra | 26 | 10 | 0 | 4 | 3 | 0 |
 | 7 The ratchet | 24 | 11 | 0 | 3 | 2 | 0 |
@@ -622,7 +629,7 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | 10 Nothing is opt-in | 8 | 4 | 0 | 1 | 1 | 0 |
 | 11 tauten under itself | 6 | 6 | 0 | 1 | 1 | 0 |
 | 12 Tiers and cost | 13 | 6 | 0 | 1 | 1 | 0 |
-| all | 152 | 79 | 10 | 36 | 24 | 9 |
+| all | 150 | 110 | 11 | 37 | 25 | 10 |
 
 ## Controls
 
@@ -632,10 +639,10 @@ Everything that was ever shown against a statement or a program, from `regress/`
 |---|---|---|---|---|
 | 0 The model: a product as a transition system | 9 | 0 | 4 | 0 |
 | 1 Facts | 2 | 4 | 0 | 0 |
-| 2 Effects and the fragment | 4 | 59 | 0 | 0 |
-| 3 Constructs: invariants by construction | 0 | 88 | 16 | 2 |
-| 4 Laws: one statement, several strengths, and adequacy | 26 | 25 | 4 | 16 |
-| 5 World as code | 22 | 4 | 11 | 36 |
+| 2 Effects and the fragment | 4 | 65 | 0 | 0 |
+| 3 Constructs: invariants by construction | 0 | 97 | 16 | 2 |
+| 4 Laws: one statement, several strengths, and adequacy | 29 | 28 | 4 | 16 |
+| 5 World as code | 22 | 7 | 11 | 36 |
 | 6 The verdict algebra | 78 | 0 | 4 | 5 |
 | 7 The ratchet | 44 | 0 | 0 | 14 |
 | 8 Derive and compare | 9 | 0 | 0 | 1 |
@@ -822,6 +829,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Effects.cnt_pos` | Quot.sound, propext | - |
 | `Effects.cnt_succ` | propext | - |
 | `Effects.e1` | none | E1 |
+| `Effects.e1.case` | Quot.sound, propext | - |
 | `Effects.e1_unique` | none | E1 |
 | `Effects.e1_unique.case` | Quot.sound, propext | - |
 | `Effects.e2` | Classical.choice, Quot.sound, propext | E2 |
@@ -837,8 +845,13 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Effects.relax_grows` | propext | - |
 | `Effects.returns_by_rule` | Classical.choice, Quot.sound, propext | returns |
 | `Effects.returns_by_rule.case` | Classical.choice, Quot.sound, propext | - |
+| `Effects.returns_by_rule.case2` | Classical.choice, Quot.sound, propext | - |
+| `Effects.three_loops` | Classical.choice, Quot.sound, propext | - |
 | `Effects.twice` | Quot.sound, propext | - |
 | `Facts.cone_least` | none | cone.least |
+| `Facts.cone_least.case` | Quot.sound, propext | - |
+| `Facts.cone_least.case2` | Quot.sound, propext | - |
+| `Facts.cone_least.case3` | Quot.sound, propext | - |
 | `Facts.cone_of_unchanged` | none | cone.unchanged |
 | `Facts.cone_of_unchanged.case` | Quot.sound, propext | - |
 | `Facts.every_case_is_needed` | none | cone.cases |
@@ -851,6 +864,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Facts.reach_mono.case` | Quot.sound, propext | - |
 | `Facts.refers_least` | none | cone.least |
 | `Facts.refers_least.case` | Quot.sound, propext | - |
+| `Facts.small_cone` | Quot.sound, propext | - |
 | `Judge.Case.obs_green` | Quot.sound, propext | - |
 | `Judge.Cov.has_of` | Quot.sound, propext | - |
 | `Judge.FSet.insert_rising` | Quot.sound, propext | - |
@@ -1066,71 +1080,90 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.a1` | Classical.choice, Quot.sound, propext | A1 |
 | `Laws.a1.case` | none | - |
 | `Laws.a2` | Quot.sound | - |
-| `Laws.a2_cone` | Quot.sound | A2 |
-| `Laws.a2_cone.case` | Quot.sound | - |
+| `Laws.a2_cone` | Quot.sound | - |
 | `Laws.a2_fails_for_text` | propext | - |
 | `Laws.all_positions_are_infinite` | Quot.sound, propext | positions.no-boundary |
 | `Laws.always_refusing_rejected` | none | - |
+| `Laws.bool_positions` | Quot.sound, propext | - |
 | `Laws.bounded_determination_is_not_unique` | Quot.sound, propext | up-to-a-bound, G.determined.old |
-| `Laws.cong_required` | Classical.choice, Quot.sound, propext | up-to-needs-cong |
+| `Laws.bounded_determination_is_not_unique.case` | none | - |
+| `Laws.cong_required` | Classical.choice, Quot.sound, propext | - |
 | `Laws.cong_seen` | propext | - |
-| `Laws.derivation_terminates` | propext | levels.end |
-| `Laws.derivation_terminates.case` | propext | - |
-| `Laws.det_implies_mut` | Classical.choice, Quot.sound, propext | det-implies-mut |
-| `Laws.det_implies_mut.case` | none | - |
+| `Laws.derivation_terminates` | propext | - |
+| `Laws.det_implies_mut` | Classical.choice, Quot.sound, propext | - |
 | `Laws.determined_by_false` | none | - |
 | `Laws.determined_implies_out` | none | determined-implies-outcomes |
 | `Laws.determined_implies_out.case` | none | - |
-| `Laws.determined_is_looked_at` | none | grade.determined |
-| `Laws.determined_is_looked_at.case` | none | - |
+| `Laws.determined_implies_out.case2` | none | - |
+| `Laws.determined_is_looked_at` | none | - |
 | `Laws.effect_forces_request` | Classical.choice, Quot.sound, propext | step-effects |
 | `Laws.effect_forces_request.case` | propext | - |
 | `Laws.even_determines` | none | - |
 | `Laws.even_looked` | none | - |
 | `Laws.even_sat` | none | - |
-| `Laws.every_type_has_a_position` | Classical.choice, Quot.sound, propext | positions.whole |
-| `Laws.every_type_has_a_position.case` | Quot.sound, propext | - |
-| `Laws.examples_by_role` | Quot.sound, propext | levels.roles |
+| `Laws.every_type_has_a_position` | Classical.choice, Quot.sound, propext | - |
+| `Laws.examples_by_role` | none | levels.roles |
+| `Laws.forced_and_never_shown` | none | - |
 | `Laws.g4_full` | Quot.sound | G.determined |
 | `Laws.g4_full.case` | none | - |
-| `Laws.g4_repaired` | Classical.choice, Quot.sound, propext | shape-determines, G.determined |
+| `Laws.g4_repaired` | Classical.choice, Quot.sound, propext | G.determined |
 | `Laws.g4_repaired.case` | none | - |
-| `Laws.grade_has_a_law_that_looks` | Classical.choice, Quot.sound, propext | grade.looks |
-| `Laws.grade_has_a_law_that_looks.case` | Quot.sound, propext | - |
-| `Laws.head_classes_miss_the_answer` | propext | NV.by-head |
-| `Laws.idle_law_beside` | Quot.sound, propext | grade.idle-beside |
+| `Laws.given_positions_can_be_empty` | Classical.choice, Quot.sound, propext | NV.handed-in |
+| `Laws.grade_has_a_law_that_looks` | Classical.choice, Quot.sound, propext | - |
+| `Laws.head_classes_miss_the_answer` | Classical.choice, Quot.sound, propext | NV.by-head |
+| `Laws.head_classes_miss_the_answer.case` | Quot.sound, propext | - |
+| `Laws.head_classes_miss_the_answer.case2` | Quot.sound, propext | - |
 | `Laws.idle_laws_get_a_grade` | none | grade.claim-alone |
+| `Laws.itself_sat` | propext | - |
+| `Laws.itself_shown` | Quot.sound, propext | - |
 | `Laws.lawFalse_passes_written_nv` | none | - |
-| `Laws.lawTwoPoints_needs_determination` | Classical.choice, Quot.sound, propext | laws.wrong |
+| `Laws.lawTwoPoints_needs_determination` | none | laws.wrong |
+| `Laws.lawTwoPoints_needs_determination.case` | none | - |
 | `Laws.law_of_law_regress` | Quot.sound, propext | - |
 | `Laws.lazy_functions_rejected` | none | - |
 | `Laws.loans_are_not_values` | Quot.sound, propext | loans |
 | `Laws.mut_is_not_pointwise` | propext | - |
-| `Laws.mutants_outcomes_incomparable` | propext | mutants-outcomes-incomparable |
-| `Laws.nv_by_position` | none | NV.by-position |
-| `Laws.nv_by_position.case` | propext | - |
+| `Laws.mutants_outcomes_incomparable` | propext | - |
+| `Laws.nv_by_position` | Quot.sound, propext | NV.by-position |
+| `Laws.nv_by_position.case` | Quot.sound, propext | - |
 | `Laws.nv_is_determination` | none | NV-is-determination |
-| `Laws.nv_is_determination.case` | Classical.choice, Quot.sound, propext | - |
+| `Laws.nv_is_determination.case` | propext | - |
+| `Laws.nv_is_determination.case2` | propext | - |
+| `Laws.nv_is_determination.case3` | propext | - |
 | `Laws.nv_is_determination_needs_sat` | propext | - |
 | `Laws.out_excludes` | none | - |
 | `Laws.out_needs_sat` | none | NV.run |
+| `Laws.out_needs_sat.case` | none | - |
+| `Laws.out_needs_sat.case2` | none | - |
+| `Laws.out_needs_sat.case3` | none | - |
+| `Laws.out_needs_sat.case4` | none | - |
 | `Laws.out_on_some_answers_misses` | Quot.sound, propext | NV.every-answer |
+| `Laws.out_on_some_answers_misses.case` | Quot.sound, propext | - |
+| `Laws.out_on_some_answers_misses.case2` | Quot.sound, propext | - |
 | `Laws.out_vacuous` | none | - |
-| `Laws.positions_spec` | Quot.sound, propext | positions.exact |
+| `Laws.positions_exact` | Quot.sound, propext | positions.exact |
+| `Laws.positions_spec` | Quot.sound, propext | - |
+| `Laws.positions_whole` | Classical.choice, Quot.sound, propext | positions.whole |
+| `Laws.positions_whole.case` | Classical.choice, Quot.sound, propext | - |
 | `Laws.rest_of_way` | Classical.choice, Quot.sound, propext | - |
 | `Laws.restated_code_is_determined` | none | law-restates-code |
 | `Laws.sat_singleton` | Classical.choice, Quot.sound, propext | sat-singleton |
 | `Laws.sat_singleton.case` | none | - |
 | `Laws.shape_does_not_determine` | Quot.sound, propext | G.determined.old |
 | `Laws.shape_is_functional` | none | shape-functional |
+| `Laws.shape_is_functional.case` | none | - |
 | `Laws.silent_law_rejected` | none | - |
+| `Laws.two_sat` | propext | - |
+| `Laws.two_true` | none | - |
 | `Laws.unlooked_rejected` | none | - |
 | `Laws.values_decide_uses` | Quot.sound | values-decide |
 | `Laws.values_decide_uses.case` | Quot.sound, propext | - |
+| `Laws.variant_of_result` | propext | - |
 | `Laws.weak_laws_rejected_by_outcomes` | propext | laws.wrong |
 | `Laws.without_shorter` | Quot.sound, propext | - |
 | `Laws.wrong_functions_rejected` | propext | laws.wrong |
 | `Laws.wrong_functions_rejected.case` | none | - |
+| `Laws.zeroOrTwo_open` | none | - |
 | `Ledger.Case.isOwed` | Quot.sound, propext | - |
 | `Ledger.Case.onlyEntry` | Quot.sound, propext | - |
 | `Ledger.Case.right` | Quot.sound, propext | - |
@@ -1330,17 +1363,21 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Omission.without_a_refutation.case` | Quot.sound, propext | - |
 | `Pool.alloc_keeps_spent` | Quot.sound, propext | pool.laws |
 | `Pool.alloc_keeps_spent.case` | propext | - |
+| `Pool.empty_unspent` | propext | - |
 | `Pool.evenly_same` | Quot.sound, propext | - |
 | `Pool.freed_stays_dead` | Classical.choice, Quot.sound, propext | pool.shipped |
 | `Pool.freed_stays_dead.case` | propext | - |
 | `Pool.law_accepts_any_unoccupied` | Quot.sound, propext | - |
 | `Pool.law_accepts_never_raising` | Quot.sound, propext | pool.first-law-is-weak |
+| `Pool.law_accepts_never_raising.case` | propext | - |
 | `Pool.law_determines_liveness` | Quot.sound, propext | pool.first-law |
 | `Pool.law_determines_liveness.case` | Quot.sound, propext | - |
 | `Pool.laws_keep_promise` | Quot.sound, propext | pool.promise |
 | `Pool.laws_keep_promise.case` | Classical.choice, Quot.sound, propext | - |
+| `Pool.lazy_versions_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Pool.live_iff` | Quot.sound, propext | - |
 | `Pool.liveness_is_not_preserved` | Quot.sound, propext | pool.liveness-is-lost |
+| `Pool.one_spent` | propext | - |
 | `Pool.poor_observations_rejected` | Quot.sound, propext | - |
 | `Pool.raising_meets_laws` | Quot.sound, propext | - |
 | `Pool.right_and_wrap_both_pass` | Quot.sound, propext | - |
@@ -1349,6 +1386,10 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Pool.same_is_congruence` | none | pool.coarsest |
 | `Pool.same_is_congruence.case` | Quot.sound, propext | - |
 | `Pool.spent_kept` | Classical.choice, Quot.sound, propext | pool.laws |
+| `Pool.spent_kept.case` | propext | - |
+| `Pool.spent_kept.case2` | propext | - |
+| `Pool.spent_kept.case3` | propext | - |
+| `Pool.spent_kept.case4` | propext | - |
 | `Pool.spent_not_live` | Quot.sound, propext | - |
 | `Pool.wrap_breaks_promise` | propext | pool.first-law-is-weak |
 | `Pool.wrap_differs_after_alloc` | propext | - |
@@ -1473,6 +1514,62 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Release.published` | Classical.choice, Quot.sound, propext | publish |
 | `Release.published.case` | Quot.sound, propext | - |
 | `Release.settled_later` | Quot.sound, propext | - |
+| `Source.below_not_kept` | Quot.sound, propext | - |
+| `Source.blind_same` | Quot.sound, propext | - |
+| `Source.claim_from_outside` | Quot.sound, propext | grade.claim-handed-in |
+| `Source.determined_is_looked_at` | propext | grade.determined |
+| `Source.determined_is_looked_at.case` | Quot.sound, propext | - |
+| `Source.determined_mutants` | Classical.choice, Quot.sound, propext | det-implies-mut |
+| `Source.determined_mutants.case` | Quot.sound, propext | - |
+| `Source.determined_mutants.case2` | Quot.sound, propext | - |
+| `Source.eval_eq` | propext | - |
+| `Source.eval_same` | Quot.sound, propext | - |
+| `Source.fixed_cone` | propext | - |
+| `Source.fixed_law` | Quot.sound, propext | - |
+| `Source.flag_kept` | Quot.sound, propext | - |
+| `Source.flag_law` | Quot.sound, propext | - |
+| `Source.form_determines` | Classical.choice, Quot.sound, propext | shape-determines |
+| `Source.form_determines.case` | Quot.sound, propext | - |
+| `Source.given_has_a_law_that_looks` | Classical.choice, Quot.sound, propext | grade.looks |
+| `Source.given_has_a_law_that_looks.case` | Quot.sound, propext | - |
+| `Source.idle_law_beside` | Quot.sound, propext | grade.idle-beside |
+| `Source.law_kept` | Quot.sound, propext | - |
+| `Source.lawless_rejected` | Classical.choice, Quot.sound, propext | - |
+| `Source.mutants_outcomes_incomparable` | Quot.sound, propext | mutants-outcomes-incomparable |
+| `Source.neverLess_differs` | propext | - |
+| `Source.neverLess_mutant` | propext | - |
+| `Source.no_drift` | Quot.sound, propext | A2 |
+| `Source.no_drift.case` | Quot.sound, propext | - |
+| `Source.nothing_looked` | propext | - |
+| `Source.onePoint_law` | Quot.sound, propext | - |
+| `Source.onePoint_open` | Quot.sound, propext | - |
+| `Source.one_pass` | propext | levels.end |
+| `Source.one_pass.case` | propext | - |
+| `Source.one_pass.case2` | propext | - |
+| `Source.one_pass.case3` | propext | - |
+| `Source.one_pass.case4` | propext | - |
+| `Source.refers_trans` | none | - |
+| `Source.rewritten_answer` | Quot.sound, propext | - |
+| `Source.rewritten_law` | Quot.sound, propext | - |
+| `Source.small_added` | propext | - |
+| `Source.small_compiles` | propext | - |
+| `Source.small_law_calls` | propext | - |
+| `Source.small_member` | none | - |
+| `Source.small_names` | propext | - |
+| `Source.small_subject` | propext | - |
+| `Source.twoPoints_law` | Quot.sound, propext | - |
+| `Source.twoPoints_survivor` | Quot.sound, propext | - |
+| `Source.up_to_needs_operations` | Classical.choice, Quot.sound, propext | up-to-needs-cong |
+| `Source.up_to_needs_operations.case` | Quot.sound, propext | - |
+| `Source.up_to_needs_operations.case2` | Quot.sound, propext | - |
+| `Source.up_to_needs_operations.case3` | Quot.sound, propext | - |
+| `Source.value_same` | Quot.sound, propext | - |
+| `Source.withIdle_accepts` | Quot.sound, propext | - |
+| `Source.withIdle_answer` | propext | - |
+| `Source.withIdle_determined` | Quot.sound, propext | - |
+| `Source.withIdle_idle` | Quot.sound, propext | - |
+| `Source.withIdle_law` | Quot.sound, propext | - |
+| `Source.withIdle_laws` | propext | - |
 | `Verdict.Color.not_green` | propext | - |
 | `Verdict.Wrong.admitted_by_six` | Classical.choice, Quot.sound, propext | six-laws-determine.old |
 | `Verdict.Wrong.alwaysGreen_rejected` | Classical.choice, Quot.sound, propext | - |
