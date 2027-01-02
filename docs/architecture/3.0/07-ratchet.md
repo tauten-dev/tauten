@@ -98,7 +98,7 @@ Step 7 gives a number only when both could read the tree and agree. Otherwise th
 
 **Persisted shapes.** For each type that passes a serializer, the hash of its encoded form as the facts describe it, attributes included, is part of a promise ([#362](https://github.com/tauten-dev/tauten/issues/362)). Every artifact that a release publishes is a subject, and must have been built by the qualified run ([#398](https://github.com/tauten-dev/tauten/issues/398)).
 
-**A release with a count above 0** is not blocked. It waits for one acknowledgement by the owner, which is stored with the hash of the list that was read. If the list changes, the acknowledgement does not fit any more.
+**A release with a count above 0** is not blocked. It waits for one acknowledgement by the owner, which is stored with the hash of the list that was read. If the list changes, the acknowledgement does not fit any more. The machine in Lean does not do this yet: it keeps the keys and not what was read (row read.by-key, [#569](https://github.com/tauten-dev/tauten/issues/569)).
 
 ## Tested against itself
 

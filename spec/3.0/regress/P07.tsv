@@ -74,3 +74,6 @@ R07-72	lean	Server.Small.fifty_at_once	breaks	excluded by lean:Server.mem_lost	7
 R07-73	lean	Server.Small.not_compared	breaks	excluded by lean:Server.mem_lost	90ef37ac83bf1db4
 R07-74	lean	Server.Small.pushed_past_the_server	breaks	excluded by lean:Server.no_number_hides_a_loss	1214a18fbdfad6e9
 R07-75	lean	Server.Small.stopped_before_the_replay	breaks	excluded by lean:Server.not_run_again_is_read	d6843d21a9412c50
+R07-76	lean	Server.Small.read_fits_another_run	breaks	excluded	f4e39ea2426cae76
+R07-77	lean	Server.Small.first_merge_is_free	breaks	excluded	6eff69796bd6b82a
+R07-78	lean	Server.Small.lost_for_good	breaks	excluded	7e350a0bf7882dbf

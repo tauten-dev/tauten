@@ -48,7 +48,7 @@ Rows 1 to 5 were put to the owner in the first draft as recommendations. Rows 6 
 
 **The limit of row 19.** The run of the candidate's tool starts the engines and hands their records to the server, and that it alters none is not shown ([#496](https://github.com/tauten-dev/tauten/issues/496)). What to do about it is open, and is below.
 
-**The price of row 17.** There is one line for each repository. Only a commit that was merged can be released. So a fix that stands on an older commit has to become the baseline itself: the owner reads everything that was added since, and the next merge brings it back. And a commit that somebody pushes past the server never was the baseline. The next run counts all that it took out, together with its own. What goes away with the amendment: lines, tips, the releases behind a commit, and the second base beside them. So does the need to trust what Git says of the order of commits.
+**The price of row 17.** There is one line for each repository. Only a commit that was merged can be released. So a fix that stands on an older commit has to become the baseline itself: the owner reads everything that was added since. It comes back only with a later commit that has it, and one that has lost it too is merged at 0 (row baseline.fix-takes-out, [#569](https://github.com/tauten-dev/tauten/issues/569)). And a commit that somebody pushes past the server never was the baseline. The next run counts all that it took out, together with its own. What goes away with the amendment: lines, tips, the releases behind a commit, and the second base beside them. So does the need to trust what Git says of the order of commits.
 
 ## What waits for the owner
 

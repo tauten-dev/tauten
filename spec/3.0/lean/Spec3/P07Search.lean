@@ -448,6 +448,41 @@ theorem shown_at_two_tiers : let more : Point := { mend with late := [300] }
     count .c .c = some (.passed, 0) ∧ count .c .d = some (.passed, 0) ∧ count .d .d = some (.passed, 0) ∧ count .d .c = some (.passed, 1) := by
   decide +kernel
 
+/-! ### Three histories that the server accepts, and that it should not accept unread. They are open -/
+
+/-- **Open: an acknowledgement fits another run of the same commit.** The baseline shows the law without an assumption, and commit 3 shows it
+under the assumption 1. The owner reads that, and nothing is merged. Then another run of commit 3 shows less, and it is merged: one at tier d
+under the assumption 2, or one at tier c that shows nothing. For what is stored of a list is the key, and not the entry that was read. -/
+theorem read_fits_another_run :
+    let p : Point := { mend with engines := [], late := [100], early := some .structural }
+    let w0 := world [first, commit 2 [1] [p], commit 3 [2, 1] [p]]
+    let of (n : Nat) : Reading := if n == 1 then w0.of 1 else { w0.of n with
+      stated := [(1, { law 10 with min := .need (covers [1, 2]) Strength.sampled.admits (.of [1, 2]) }), (0, budget)] }
+    let w : World := { w0 with read := ⟨of⟩, says := ⟨fun n => (of n).man⟩ }
+    let shows (n c : Nat) (under : List Nat) : List Act := [.ev (.start c .d), .ev (.admit n ⟨⟨⟨1, sampling⟩, .held (covers [1, 2]) Base.sampler (.of under)⟩, 0, n⟩),
+      .rest n, .ev (.complete n [])]
+    let before := [.whole 1] ++ shows 1 2 [] ++ [.ev (.merge 1)] ++ shows 2 3 [1]
+    let after (run : List Act) := script {} w (before ++ [.ev (.acknowledge 2)] ++ run ++ [.ev (.merge 3)])
+    now {} w (script {} w before) 2 = some (.passed, 1) ∧
+      (after (shows 3 3 [2])).merged = [3, 1, 0] ∧ (after (shows 3 3 [2])).reads.length = 1 ∧
+      (after [.ev (.start 3 .c), .rest 3, .ev (.complete 3 [])]).merged = [3, 1, 0] := by decide +kernel
+
+/-- **Open: the first merge is free for the policy.** Nobody reads that its floor is waived, that a strength admits every engine, or that a tier
+may take a million seconds. None of these relaxes by being there, so against the empty manifest the count is 0. -/
+theorem first_merge_is_free : let loose : Work := { first with
+      rest := [(⟨.floor, 1⟩, .floor .waived), (⟨.admits, 1⟩, .admits (.of [0, 1, 2, 3, 4, 5])), (⟨.seconds, 1⟩, .seconds 1000000)] }
+    let st := script {} (world [loose]) [.whole 1]
+    now {} (world [loose]) st 0 = some (.passed, 0) ∧ st.merged = [0] ∧ st.reads = [] := by decide +kernel
+
+/-- **Open: what a fix of an older commit takes out stays out.** Commit 2 has fifty laws, and is merged. Commit 3 is a fix without them: 150 keys,
+which the owner reads. Commit 4 has grown from commit 2 and has lost the laws too. It is merged at a count of 0, and nobody reads more. That no
+loss is silent holds all the same, for the loss was read with commit 3. -/
+theorem lost_for_good : let laws := (List.range 50).map fun n => { mend with claim := n + 1 }
+    let works := [commit 2 [1] laws, commit 3 [1] [], commit 4 [2, 1] []]
+    let st := after1 {} works [.whole 2, .read 3, .whole 4]
+    last {} works [.whole 2, .whole 3] 3 = some (.passed, 150) ∧ st.merged = [3, 2, 1, 0] ∧ st.reads.length = 1 ∧
+      last {} works [.whole 2, .read 3, .whole 4] 4 = some (.passed, 0) := by decide +kernel
+
 /-- **A counterexample that was not run again is not known to be one.** A run finds the input 7 and is stopped before it was run again. The next
 commit has the mended code, and the input passes there. A server that writes it down as confirmed has nothing to show. Here the owner reads it. -/
 theorem stopped_before_the_replay : let server : Rules := { stores := fun _ rows => rows.map fun x => match x.entry.what.failure with

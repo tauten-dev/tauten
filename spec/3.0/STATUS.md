@@ -23,13 +23,13 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 35 | 7 | 0 | 10 | 3 | 3 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 27 | 2 | 0 | 12 | 9 | 0 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 35 | 2 | 1 | 14 | 1 | 17 | yes |
-| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 42 | 6 | 7 | 18 | 14 | 52 | yes |
+| [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 42 | 6 | 7 | 18 | 17 | 52 | yes |
 | [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 11 | 1 | 1 | 6 | 2 | 8 | yes |
 | [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 7 | 0 | 26 | 1 | 5 | 4 | yes |
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 10 | 2 | 0 | 4 | 1 | 6 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 18 | 2 | 1 | 7 | 4 | 13 | yes |
-| all | 212 | 39 | 46 | 89 | 59 | 105 |  |
+| all | 212 | 39 | 46 | 89 | 62 | 105 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -398,8 +398,11 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | publish.runs-end | assumed | 7.9: the server ends every run, and then enters what it did not see met. | trusted T12 |
 | publish.owner-reads | assumed | 7.9: an acknowledgement is the act of the owner. | trusted T24 |
 | publish.still-running | open | 7.9, limit: until a run has reported a record or ended, nothing says what it will find. A merge or a release may come before. The entry then binds the next candidate. Settled by a decision whether a release waits for the runs that go on. [#464](https://github.com/tauten-dev/tauten/issues/464). | `Server.Small.still_running` |
-| baseline.one-line | open | 7.9, limit: there is one line for each repository. A fix that stands on an older commit is counted against the baseline of now, and has to become the baseline before it is released. The owner reads all that was added since, and the next merge brings it back. Settled when a product has to keep two lines. [#529](https://github.com/tauten-dev/tauten/issues/529). | `Server.Small.fix_of_an_older_commit` |
+| baseline.one-line | open | 7.9, limit: there is one line for each repository. A fix that stands on an older commit is counted against the baseline of now, and has to become the baseline before it is released. The owner reads all that was added since. It comes back only with a later commit that has it. Settled when a product has to keep two lines. [#529](https://github.com/tauten-dev/tauten/issues/529). | `Server.Small.fix_of_an_older_commit` |
 | baseline.two-tiers | open | 7.9, limit: what was shown is compared as the two runs showed it, whatever their tiers are. A baseline that was merged at tier c loses nothing against a run at tier d. One that was merged at tier d counts, against a run at tier c, each claim that only tier d shows so much of. Settled by a decision at which tier a merge is made, or what of a run at tier d is stored. [#529](https://github.com/tauten-dev/tauten/issues/529). | `Server.Small.shown_at_two_tiers` |
+| read.by-key | open | 7.9: an acknowledgement is kept as a commit, a baseline and keys, without the entries that were read. So it fits another run of the same commit that shows less, at tier d or at tier c, and that run is merged with nothing more to read. Settled by a test of the crate that builds the ratchet. [#569](https://github.com/tauten-dev/tauten/issues/569). | `Server.Small.read_fits_another_run` |
+| first-merge.policy | open | 7.9: against the empty manifest a waived floor, a strength that admits every engine and a tier with a very long time count 0, and nobody reads them. Settled by a test of the crate that builds the ratchet. [#569](https://github.com/tauten-dev/tauten/issues/569). | `Server.Small.first_merge_is_free` |
+| baseline.fix-takes-out | open | 7.9: a fix that stands on an older commit takes the laws out that were added since, and the owner reads that. A later commit that has lost them too is then merged at a count of 0. No loss is silent there, for it was read with the fix. Settled by a decision whether such a fix may become the baseline. [#569](https://github.com/tauten-dev/tauten/issues/569). | `Server.Small.lost_for_good` |
 | events.replay | open | 7.8, limit: that a counterexample was run again and failed again is an event, and so is that a record was admitted. That an engine answered and that its record was delivered are none, and nothing says so when one is lost. A job that was stopped and a second one that succeeded are an allowed history, and the first leaves no trace once the run is green. Settled by a decision whether the result names such jobs. [#464](https://github.com/tauten-dev/tauten/issues/464). | nothing |
 | ledger.on-the-tool | argued | 7.8: the skeleton of the tool does it. One refuted law goes into the ledger and comes back as a job, and the same runs are made on a server that keeps nothing. Lean computes the ledger, the jobs and the list of each run again (row tie.conversion). | `trace/controls.txt#the ledger: a commit adds a function with a law that it breaks for one input, and a run draws one input for each law:`, `trace/controls.txt#a run that does not come to its end, on the commit that breaks its law:`, `trace/controls.txt#a run on the server that has no ledger, or one that cannot be read:` |
 | ledger.old-statement | open | 7.8: the skeleton does not run a counterexample under the law of its entry, and lists the entry. Settled when the built tool keeps that law with what it refers to, and builds it with a candidate. [#463](https://github.com/tauten-dev/tauten/issues/463). | nothing |
@@ -680,7 +683,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 4 Laws: one statement, several strengths, and adequacy | 31 | 36 | 4 | 16 |
 | 5 World as code | 22 | 11 | 11 | 36 |
 | 6 The verdict algebra | 78 | 0 | 4 | 5 |
-| 7 The ratchet | 61 | 0 | 0 | 14 |
+| 7 The ratchet | 64 | 0 | 0 | 14 |
 | 8 Derive and compare | 9 | 0 | 0 | 1 |
 | 9 The trusted base, and what green means | 3 | 0 | 0 | 0 |
 | 10 Nothing is opt-in | 6 | 3 | 2 | 2 |
@@ -1588,6 +1591,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Server.Small.entry_about_something_else` | Quot.sound, propext | publish.any-entry |
 | `Server.Small.entry_at_the_end` | Quot.sound, propext | ledger.at-the-end |
 | `Server.Small.fifty_at_once` | Quot.sound, propext | baseline.one-entry |
+| `Server.Small.first_merge_is_free` | Quot.sound, propext | first-merge.policy |
 | `Server.Small.first_of_a_line` | Quot.sound, propext | bases.first-of-a-line |
 | `Server.Small.first_of_all` | Quot.sound, propext | bases.no-release |
 | `Server.Small.fix_of_an_older_commit` | Quot.sound, propext | baseline.one-line |
@@ -1596,6 +1600,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Server.Small.identity_by_hash` | Quot.sound, propext | claim.by-hash |
 | `Server.Small.joins_again` | Quot.sound, propext | baseline.behind |
 | `Server.Small.joins_two_lines` | Quot.sound, propext | bases.joined |
+| `Server.Small.lost_for_good` | Quot.sound, propext | baseline.fix-takes-out |
 | `Server.Small.mended` | Quot.sound, propext | ledger.way-out |
 | `Server.Small.merged_since_the_release` | Quot.sound, propext | baseline.releases-only |
 | `Server.Small.met_and_dropped` | Quot.sound, propext | limit.met-and-dropped |
@@ -1607,6 +1612,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Server.Small.price` | Quot.sound, propext | price.mended-law, price.other-branch |
 | `Server.Small.promise_changed` | Quot.sound, propext | ledger.minimum-only |
 | `Server.Small.pushed_past_the_server` | Quot.sound, propext | baseline.past-the-server |
+| `Server.Small.read_fits_another_run` | Quot.sound, propext | read.by-key |
 | `Server.Small.read_on_other_code` | Quot.sound, propext | ledger.read-once |
 | `Server.Small.read_on_this_code` | Quot.sound, propext | ledger.way-out |
 | `Server.Small.rebuilt_release` | Quot.sound, propext | bases.by-time |
