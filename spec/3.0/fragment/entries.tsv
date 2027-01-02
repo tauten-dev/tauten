@@ -49,6 +49,7 @@ core::str::split_once	listed	-	never	0	value	batch	a part of its argument found 
 core::str::strip_prefix	listed	-	never	0	value	batch, cargo-tauten	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
 core::str::traits::eq	listed	-	never	0	value	batch, cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge
 core::str::trim	listed	-	never	0	value	cargo-tauten	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+<&u32 as std::ops::Div<u32>>::div	listed	panic	never	0	value	corpus	divides the number behind the reference; panics at zero
 <I as std::iter::IntoIterator>::into_iter	listed	-	never	0	value	batch	passes its argument on, or calls the conversion of the type, which is an edge
 std::any::type_name	listed	-	never	0	value	catalogue	ends its argument, or a constant of the instance
 std::array::clone	listed	-	never	0	value	cargo-tauten	copies; the `clone` of an element is an edge
@@ -142,6 +143,7 @@ std::option::Option::ok_or_else	listed	-	never	0	value	an earlier skeleton	a fun
 std::option::Option::unwrap	listed	panic	never	0	value	batch, interactive	the content; panics on the other variant
 std::option::Option::unwrap_or	listed	-	never	0	value	an earlier skeleton	a function of the variant and its content; the closure is an edge
 <std::option::Option<T> as std::clone::Clone>::clone	listed	-	never	0	value	an earlier skeleton	copies; the `clone` of an element is an edge
+<std::option::Option<T> as std::cmp::PartialEq>::eq	listed	-	never	0	value	corpus	compares what both hold, by a `==` that is an edge
 <std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual	listed	-	never	0	value	cargo-tauten	what `?` expands to; a conversion of the error is an edge
 <std::option::Option<T> as std::ops::Try>::branch	listed	-	never	0	value	cargo-tauten	what `?` expands to; a conversion of the error is an edge
 std::panic::set_hook	refused	state	never	0	none	corpus	changes what every later panic runs
@@ -164,6 +166,7 @@ std::slice::sort_by	listed	panic	never	0	value	batch	the sorted elements, equal 
 std::slice::to_owned	listed	-	never	0	value	corpus	copies; the `clone` of an element is an edge
 std::slice::to_vec	listed	-	never	0	value	corpus	copies; the `clone` of an element is an edge
 std::str::from_utf8	listed	-	never	0	value	batch, cargo-tauten	a function of the number, the text or the elements
+std::str::to_owned	listed	-	never	0	value	corpus	a new text that is equal to its argument
 <std::string::String as std::clone::Clone>::clone	listed	-	never	0	value	batch, cargo-tauten, interactive	copies; the `clone` of an element is an edge
 <std::string::String as std::cmp::Ord>::cmp	listed	-	never	0	value	batch	compares numbers, characters or parts in order; the comparison of an element is an edge
 <std::string::String as std::cmp::PartialEq<&str>>::eq	listed	-	never	0	value	cargo-tauten	compares numbers, characters or parts in order; the comparison of an element is an edge

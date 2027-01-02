@@ -41,12 +41,8 @@ pub fn report(mut answer: impl FnMut() -> String) -> String {
     for line in silent {
         let mut shadows: Lines = all.iter().filter(|l| **l != line).cloned().collect();
         let mut matters = |shadows: &Lines| ask(shadows).0 != ask(&with(shadows, &line)).0;
-        // What a rule refuses for want of an answer, it refuses by a condition. With that one loosened nothing matters, so here
-        // the single ones are tried first, and then all but one.
-        let by_step = line.starts_with("step:");
-        if !by_step && !matters(&shadows) {
-            continue;
-        }
+        // A missing answer of the step is refused by a condition. With one of the two loosened the other matters no more, so the
+        // single ones are tried first, and where all others together hide it, all but one.
         if let Some(l) = all.iter().find(|l| **l != line && matters(&one(l))) {
             shadows = one(l);
         } else {

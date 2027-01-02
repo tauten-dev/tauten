@@ -41,3 +41,6 @@ e4-one-trait-each	-	-	not tried: each of its functions counts its calls in a glo
 e4-order-of-a-projection	same	differs	as `e4-unlawful-order`
 e4-endless-by-reference	-	-	not tried: it never returns
 e4-named-like-the-library	-	-	not tried: as `e4-code-under-a-clone`, in another crate
+e4-order-behind-many-types	-	-	not tried: as `e4-unlawful-order`
+e4-endless-behind-a-trait-object	-	-	not tried: it never returns
+e4-borrow-of-a-parameter	-	-	not tried: as `e4-unlawful-borrow`, with the key as a parameter
