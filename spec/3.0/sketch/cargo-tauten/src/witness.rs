@@ -113,6 +113,10 @@ mod tests {
         for (ty, text) in [("D", "D { n: 1i8, a: true }"), ("D", "D { a: true, n: 1 }"), ("D", "D { a: true, n: 128i8 }"), ("D", "D { a: true, n: -0i8 }"), ("C", "Red"), ("C", "C::Blue"), ("C", "C::Mix(true)"), ("Other", "?"), ("bool", "1u8")] {
             assert_eq!(read(text.as_bytes(), &of(ty), &types), None, "{text}");
         }
+        // The right value and the right parts, and still not the one text of it.
+        for text in ["D { a: true, n: 0x1i8 }", "D { a: true, n: 01i8 }", "D{a:true,n:1i8}", "D { a: true, n: 1i8, }", " D { a: true, n: 1i8 }"] {
+            assert_eq!(read(text.as_bytes(), &of("D"), &types), None, "{text}");
+        }
         let two = [of("bool"), of("C")].concat();
         assert_eq!(read(b"(true, C::Red)", &two, &types).as_deref(), Some("(true, C::Red)"));
     }
