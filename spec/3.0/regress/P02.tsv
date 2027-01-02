@@ -71,3 +71,4 @@ R02-69	attack	e4-borrow-of-a-parameter	BREAKS	not-BREAKS	-
 R02-70	attack	e4-growing-instances	holds	holds	-
 R02-71	attack	e4-endless-past-the-limit	BREAKS	not-BREAKS	-
 R02-72	attack	e4-in-a-crate-named-core	caught	caught	-
+R02-73	attack	e4-object-of-a-parameter	BREAKS	not-BREAKS	-
