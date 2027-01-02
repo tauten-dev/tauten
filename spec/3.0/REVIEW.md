@@ -12,7 +12,7 @@ commit, take that one. The pages, the sources and the outputs belong together at
 
 1. [Wiki page 14](../../docs/wiki/3.0/3.0-14-One-change-from-start-to-release.md): one change, from start to release. It shows what 3.0 is for.
 2. [`STATUS.md`](STATUS.md): every statement with its status. It is computed, and no page may say more.
-3. [Engineering page 16](../../docs/architecture/3.0/16-decisions.md): what was decided for the owner, with the strongest point against each.
+3. [Engineering page 16](../../docs/architecture/3.0/16-decisions.md): what was decided for the owner, with the strongest points against, and what two outside rounds found.
 4. [Wiki page 13](../../docs/wiki/3.0/3.0-13-The-design-under-its-own-rules.md), 13.6: what the checks do not see.
 
 ## Run it
@@ -54,6 +54,21 @@ With `SPEC3_IMAGE=none`, `check.sh` uses the tools of the machine it runs on and
 | open | an issue, and a sentence on what would settle it | an answer |
 | refuted | a countermodel, run again each time so that the old wording stays wrong | a place for it on a page |
 
+## What to press on first now
+
+Two outside reviews have read this design. The second found that most repairs of the first had moved a fault to the place beside
+it. The repairs since then were made by cause, and **nobody outside has read them**. The counts are at the end of
+[engineering page 16](../../docs/architecture/3.0/16-decisions.md). So begin with these, and ask of each: where did the fault go?
+
+| | What is new | Where | Look here first |
+|---|---|---|---|
+| A | **The server is one machine.** What is released, listed and counted is computed from its runs | wiki 7.9; `step`, `bases` and `publishable` in `lean/Spec3/P07Server.lean`; `P07Invariant.lean` | what a statement still supposes: `Honest` and `Git.Ordered`. A history of events that the small world of `P07Search.lean` is too small for |
+| B | **The bases are tips** | wiki 7.9, rows bases.* of `status/P07.tsv` | lines that join more than once; a commit that names another line than the one it grew from; a law that is lost and that no list shows |
+| C | **Who computed a value is in its type** | wiki 7.6; `sketch/cargo-tauten/src/server.rs`; `trace/count-inputs.tsv` | the records of the engines, which the candidate's run hands over ([#496](https://github.com/tauten-dev/tauten/issues/496)). Another value that takes that way, and that no issue names |
+| D | **Every rule about Rust asks through one step**, and refuses what does not resolve | wiki 2.10; `attacks/probe/src/step.rs`; `attacks/steps.tsv`, `attacks/refusals.tsv` | code that the compiler calls and the step does not name. One such is known ([#495](https://github.com/tauten-dev/tauten/issues/495)). And the other side: correct code that is refused |
+| E | **A counterexample is unresolved until a run agrees with it exactly** | wiki 7.8; `trace/controls.txt` | a way for the second run to end that takes the mark away |
+| F | **A witness has to speak of something** | `pages/README.md`; `witness/` | a hypothesis two definitions deep; a case that holds and is beside the point |
+
 ## What to press on
 
 For each: a wrong implementation, a program or a run that passes, as a file that runs. The weakest place we know of is named.
@@ -68,7 +83,7 @@ For each: a wrong implementation, a program or a run that passes, as a file that
 | 6 | **Progress.** A kernel comes to rest, and has then done what it was for | wiki page 0 | a kernel that hangs or does nothing, and passes; one that waits for events |
 | 7 | **Publication.** A reader sees the old file or the new one, whatever happens | wiki 5.7 | a wrong publisher that meets all four parts, or a start inside the model that breaks them |
 | 8 | **The ratchet.** A count of 0 means that nothing was loosened | wiki 7.3, 7.4; `lean/Spec3/P07Ratchet.lean` | the entry for everything else, the hash of a cone, a commit that changes a pin |
-| | **The ledger.** What a run of the server did not see met binds until the owner has read it | wiki 7.8; `lean/Spec3/P07Server.lean`; rows R07-18 to R07-67 of `regress/P07.tsv`; the block "the ledger" in `trace/controls.txt` | a history in which refuted code is released with a count of 0 and nobody acknowledged it. Try merges, a job that ends without an answer, and a new name. Rows R07-18 to R07-30 are the ways that were found, each against the rule that closes it; R07-31 to R07-36 are runs of the skeleton with a ledger and without. R07-40 to R07-67 came later: most are histories of the whole server, and some are runs. The search over histories was made elsewhere and is not run here (#464) |
+| | **The ledger.** What a run of the server did not see met binds until the owner has read it | wiki 7.8; `lean/Spec3/P07Server.lean`; rows R07-18 to R07-67 of `regress/P07.tsv`; the block "the ledger" in `trace/controls.txt` | a history in which refuted code is released with a count of 0 and nobody acknowledged it. Try merges, a job that ends without an answer, and a new name. Rows R07-18 to R07-30 are the ways that were found, each against the rule that closes it; R07-31 to R07-36 are runs of the skeleton with a ledger and without. R07-40 to R07-67 came later: most are histories of the whole server, and some are runs. The build of the Lean files searches the server's step in a small world. The search over the world model was made elsewhere and is not run here (#464) |
 | 9 | **Keys and tiers.** One key, one input. Green later means green earlier | wiki 12.3, 12.5, 12.6 | two inputs of an engine with one key; a tree green at the last tier and red at the first |
 | 10 | **Laws that say enough.** An outcome for each position, determination, and what is kept | wiki 4.3, 4.4, 4.6 | a wrong function that passes all three; a set of statements for which what is owed never ends |
 

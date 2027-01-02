@@ -24,24 +24,39 @@ On the question which engine is open: the rule engine is decided (Datalog over f
 
 Until the crates below exist, the definitions live in `spec/3.0/`, each once: the finite mathematics in `lean/`, the statements about Rust as programs that test the rules in `attacks/`, the lists of what is allowed in `fragment/`, the interfaces and a skeleton of the tool in `sketch/`. A program fills the pages from them, and `spec/3.0/check.sh` runs everything. How to review it is in `spec/3.0/REVIEW.md`. What each status means, what is planted to try the checks, and what they do not see is on [wiki page 13](../../wiki/3.0/3.0-13-The-design-under-its-own-rules.md). When a crate below is built, its Rust function becomes the source, and the Lean definition stays as a copy that is shown equal to the translated function.
 
+Five things there are new since 2 January 2027, and each has one home:
+
+| What | Where, below `spec/3.0/` | What tries it |
+|---|---|---|
+| the server as one machine: a state, six events, one step. The ledger, the releases and the bases are computed from the runs | `lean/Spec3/P07Server.lean`; what holds in every state that it can reach in `P07Invariant.lean` | a search of the same step in a small world, `P07Search.lean`, and nine servers with one thing wrong |
+| inputs that say who computed them: the server, the tool of the base, or the tool of the candidate. The count takes the first two | `By` in `P07Server.lean`, and in `sketch/cargo-tauten/src/server.rs` | two examples that must not compile, and the runs in `trace/count-inputs.tsv` |
+| the one step by which every rule about Rust asks the compiler. What does not resolve is refused, and every walk has a limit | `attacks/probe/src/step.rs`; a line for each rule in `attacks/steps.tsv` | `attacks/steps.sh` turns each line round, and looks for a rule that asks by itself |
+| the table of refusals: each place where a missing answer is refused | `attacks/refusals.tsv` | the same script takes each refusal out, and notices one without a line |
+| the audit of witnesses: what shows that a statement speaks of something | `witness/`, by the rule in `pages/README.md` | faults planted in Lean, `pages/tests/lean.sh` |
+
+What the sweeps of these found, and that no outside reader has seen them since, is at the end of [the decisions](16-decisions.md).
+
 ## Crates, in dependency order
 
 ```text
 tauten-verdict        kernel, no dependencies: claims, evidence, obligations, records, verdict, the order on evidence
 tauten-facts          kernel: schema, identities, decoding            (depends on: verdict, for ids)
 tauten-effects        kernel: kinds, propagate, budgets               (facts)
-tauten-ratchet        kernel: manifest, compare, count                (verdict)
+tauten-ratchet        kernel: manifest, compare, count; its inputs say who computed them   (verdict)
 tauten-rules          kernel: rule definitions, derivation of what is owed, the diagnostics table   (facts, effects, verdict)
 tauten-macros         procedural macros                               (none of the above at run time)
 tauten                the library: constructs, capabilities (real, model, read, write), vocabulary, interpreter, run   (macros)
 tauten-testing        fakes; test units only                          (tauten)
-tauten-reader         the compiler driver; the only crate on compiler internals                      (facts)
+tauten-reader         the compiler driver, with the one step that asks the compiler;
+                      the only crate on compiler internals           (facts)
 tauten-engines        the Engine trait and the three adapters         (verdict, facts)
 tauten-world          explorer, replay                                (tauten, verdict, engines)
 cargo-tauten          `main`, and the run plan as a kernel            (all)
 ```
 
 The first seven lines contain every function whose error could make a result wrong without an engine noticing. All but the macro crate are kernel crates with the empty budget. The macro crate is not one: procedural macros run at build time and are not analysed; what they generate is.
+
+The server's step has a definition in Lean and no crate in this list. Which crate holds it is open. Step 6 needs the answer.
 
 ## Carried over from 2.x
 
@@ -95,5 +110,17 @@ No product moves to 3.0 before the entry tests exist and pass ([row 5](16-decisi
 | 5 World | capability models complete; explorer; replay | a, b, c | **kerf**: a crash leaves the old or the new file, and only what was asked changes, under a hostile directory. **tally**: a stored record is never rewritten, under crash and other writers |
 | 6 Ratchet | manifest; comparison; the server's job, its store and its ledger of obligations that were not met | a to d | a first release of each on 3.0, if the entry tests pass; all three have no base the first time |
 | 7 Kits and first products | what products share above tauten | | **collet** moves. Its promises about layout, colour and what the screen shows are outside parts 1 to 12: they are laws of a drawing kernel that a kit states, and this document does not design that kit |
+
+The skeleton and the prototype of the reader are evidence for the design and are not the tool. The faults that are known in them, and what they leave out, become the first tests of the step that builds the real part, beside the entry tests:
+
+| Step | Its first tests |
+|---|---|
+| 1 Verdict | That the three deciding functions in Rust equal their Lean definitions ([#438](https://github.com/tauten-dev/tauten/issues/438)), where the skeleton's judge is only compared run by run; and a green run in which no engine started ([#461](https://github.com/tauten-dev/tauten/issues/461)). |
+| 2 Reader | The map whose hasher derives its equality, which the prototype lets through ([#495](https://github.com/tauten-dev/tauten/issues/495)); the lines of the lists that no program tries ([#445](https://github.com/tauten-dev/tauten/issues/445)) and the five that nothing decides ([#444](https://github.com/tauten-dev/tauten/issues/444)); and what one crate alone cannot show ([#440](https://github.com/tauten-dev/tauten/issues/440), [#441](https://github.com/tauten-dev/tauten/issues/441), [#442](https://github.com/tauten-dev/tauten/issues/442), [#443](https://github.com/tauten-dev/tauten/issues/443)). |
+| 3 Constructs | What the prototype is told and has to find out: which crates nobody checks ([#446](https://github.com/tauten-dev/tauten/issues/446)) and which functions are a construct's own ([#448](https://github.com/tauten-dev/tauten/issues/448)); the raw value of which nothing is to be said ([#447](https://github.com/tauten-dev/tauten/issues/447)); and the four gaps of obligations ([#449](https://github.com/tauten-dev/tauten/issues/449)). |
+| 4 Laws | The three programs whose answer hides a decision, which pass today ([#451](https://github.com/tauten-dev/tauten/issues/451)); the two lists that a person still writes ([#493](https://github.com/tauten-dev/tauten/issues/493)); the claim of adequacy that the skeleton does not derive ([#465](https://github.com/tauten-dev/tauten/issues/465)); an engine that reads more than its input ([#439](https://github.com/tauten-dev/tauten/issues/439)); and the missing case that `find` has to propose ([#450](https://github.com/tauten-dev/tauten/issues/450)). |
+| 5 World | A product whose equality takes two states for one, which hides a fault from the explorer ([#474](https://github.com/tauten-dev/tauten/issues/474)); then replay, the missing models and the leftover file ([#453](https://github.com/tauten-dev/tauten/issues/453), [#454](https://github.com/tauten-dev/tauten/issues/454), [#455](https://github.com/tauten-dev/tauten/issues/455), [#456](https://github.com/tauten-dev/tauten/issues/456), [#457](https://github.com/tauten-dev/tauten/issues/457), [#459](https://github.com/tauten-dev/tauten/issues/459)), and how far the explorer reaches ([#458](https://github.com/tauten-dev/tauten/issues/458)). |
+| 6 Ratchet | A run of the candidate that changes an engine's record on its way to the server ([#496](https://github.com/tauten-dev/tauten/issues/496)); the counterexample that is run under its old law, which the skeleton only lists ([#463](https://github.com/tauten-dev/tauten/issues/463)); the limits of the ledger ([#464](https://github.com/tauten-dev/tauten/issues/464)); and the lists of page 8 that the tool hands in ([#452](https://github.com/tauten-dev/tauten/issues/452), [#489](https://github.com/tauten-dev/tauten/issues/489)). |
+| 7 Kits and first products | What a green result says of the built artifact, shown on one product ([#460](https://github.com/tauten-dev/tauten/issues/460)). |
 
 Two statements about order that a reviewer should press. First: the verdict kernel is built before the reader, so that from the first day there is exactly one place that says green. Second: the ratchet is last, which means that for steps 2 to 5 a loosening of tauten's own gate is visible only in review; the entry tests are the guard in that period.
