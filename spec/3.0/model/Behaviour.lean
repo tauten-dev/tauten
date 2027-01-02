@@ -218,6 +218,8 @@ def traces : List Trace := [
   ⟨"bases_moved_nothing_lost", [commit 2 [1] [mend], commit 3 [1] [mend]], [begins 3, .rest 1, finishes 1, .whole 2, .ev (.merge 1), .ev (.release 1)], [], id⟩,
   ⟨"read_for_another_commit", [commit 2 [1] [mend], commit 3 [2, 1] [], commit 4 [2, 1] []], [.whole 2, begins 3, .rest 2, finishes 2, .ev (.acknowledge 2), begins 4, .rest 3, finishes 3,
     .ev (.merge 3)], [], id⟩,
+  ⟨"merged_out_of_order", [commit 2 [1] [mend, { mend with claim := 2 }], commit 3 [1] [mend], commit 4 [2, 1] [mend]], [begins 2, .rest 1, finishes 1, begins 3, .rest 2, finishes 2,
+    .ev (.merge 2), .ev (.merge 1), begins 4, .rest 3, finishes 3, .ev (.merge 3)], [], id⟩,
   ⟨"witness_added", [commit 2 [1] [mend], commit 3 [1] [wrong]], [begins 2, .rest 1, finishes 1] ++ draws 2 3 ++ [.ev (.merge 1), .ev (.release 1)], ["replayed_="], id⟩,
   ⟨"shown_less", [commit 2 [1] [{ weak with early := some (need (covers [1])) }], commit 3 [2, 1] [weak]], [begins 2, shows 1 [1, 2], finishes 1, .ev (.merge 1), .ev (.release 1), begins 3, shows 2 [1, 2],
     .ev (.acknowledge 2), finishes 2, .ev (.merge 2), .ev (.release 2)], [], reread 2 fun r => { r with stated := [(1, { law 12 with min := need (covers [1]) }), (0, budget)] }⟩,
