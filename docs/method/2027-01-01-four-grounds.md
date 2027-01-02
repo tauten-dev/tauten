@@ -106,6 +106,33 @@ put together a design that nobody had checked:
   fixture did not load.
 - **There was no way back.** Nothing said what happens to merged work when the model fails late.
 
+## What two outside reviews of the repaired design taught
+
+The repaired design and its bounded model were each put to an outside review, on 1 and 2 January 2027.
+
+**The review of the repaired design made sixteen findings.** Most of them were run, not only argued. None had been
+caught by the design's own checks. They fall into five classes:
+
+| Class | What now asks for it |
+|---|---|
+| Hand-overs between parts that were each right | [one case through every hand-over](../../skills/project-flow/references/step-4-candidate.md#one-case-through-every-hand-over) |
+| The tool leaned on the product's own code | [who computes each input of a judgement](../../skills/project-flow/references/step-4-candidate.md#who-computes-each-input-of-a-judgement) |
+| A skeleton checked something other than its statement | the reviewer's [packet](../../skills/second-opinion/SKILL.md#the-packet), which says what each command checks and how to plant a fault |
+| Proved statements said less than their page | [a proved statement names its case](../../skills/project-flow/references/step-4-candidate.md#a-proved-statement-names-its-case) |
+| The candidate reported on itself | [who computes each input of a judgement](../../skills/project-flow/references/step-4-candidate.md#who-computes-each-input-of-a-judgement), and the thing being judged as [an actor of the charter](../../skills/project-flow/references/step-2-world-charter.md#2b-the-world-stop) |
+
+**The review of the bounded model found three things:**
+
+- A wrong judge passed every main assert. What now asks about that: "always fails" on [the list of cheats](../../skills/project-flow/references/flow.md#the-cheapest-cheat),
+  and the rule that a statement no cheat fails is not a goal by itself.
+- The copy made by hand differed from its original in dozens of places. Hence
+  [a test that compares them](../../skills/project-flow/references/repair.md#a-copy-written-by-hand).
+- A release could slip past a check by timing. Hence
+  [between the check and the act](../../skills/project-flow/references/step-4-candidate.md#between-the-check-and-the-act).
+
+**What is not known.** What these rules cost has not been measured, and it is not yet known whether they are worth it.
+They are one project's lessons.
+
 ## What was deliberately not done
 
 - No seventh step. The grounds run through the six that exist.

@@ -33,9 +33,28 @@ A model, a skeleton, a page, a probe, a generated file: anything that mirrors a 
   breaks every reference to the old name.
 - **Generated outputs are reproduced from a clean checkout** in the gate, and compared.
 - **A mirror written by hand is compared with the definition it cites**, explicitly: who compared, which
-  revisions, what differs. Running it again shows nothing about whether the two still say the same.
+  revisions, what differs. Running it again shows nothing about whether the two still say the same. Where both
+  can be executed, [a test does the comparing](#a-copy-written-by-hand).
 - **A stale thing says so in its status line until it is rebuilt**: `stale: <definition> moved, <old hash> to
   <new hash>`. A reader who opens it does not see the gate.
+
+### A copy written by hand
+
+A model that retells a definition in another language is such a copy. Reading the two side by side misses
+differences, because the reader knows what both are meant to say.
+
+1. **The same small cases are answered by the original and by the copy.** Take all cases up to a small size where
+   that is possible, the empty one included.
+2. **A script compares the answers and fails on any difference.** It runs with the gate. A case that one side cannot
+   answer is a failure, not a skip.
+3. **Change the copy on purpose, one word or condition at a time, and see the script fail.** A change that is not
+   caught shows a missing case: add it.
+4. A difference that is meant is listed with its reason, and the script expects exactly that one.
+
+Invented: the original says that a parcel of *at most* 10 kg goes by post, and the copy says *under* 10 kg. Cases of
+5 and 20 agree. The case of exactly 10 does not.
+
+Where one side cannot be executed, the comparison is by reading, and the claim that the two agree is `argued`.
 
 ## The procedure
 
@@ -93,6 +112,12 @@ The repair is cut into packages. Each one names:
 - **An interface between two packages is published by its owner, at a revision, before the other starts.** A
   rename or an incompatible change reopens every package that uses it, merged ones included.
 - **A change in another package's file goes through its owner**, as a dependency with an entry and a resolution.
+  This holds while both packages are running: the one who needs the change writes a request (the file, what is
+  needed, why) and does not make the edit, not even a small one. The owner of the file answers it: done, at a
+  revision, or refused, with the reason. A package with an unanswered request is not finished.
+- **The one who merges fixes the merge order before the packages start**, also for packages that do not depend on
+  each other. After each merge, every later branch is brought onto the moved target and
+  [checked again there](step-5-build.md#before-a-merge): its earlier green was about another tree.
 - **A package's report lists what it needs from others, and what it found wrong in the decisions.** The
   coordinator keeps one running list of these, each with an owner. An entry is closed by its resolution, not by
   being assigned.

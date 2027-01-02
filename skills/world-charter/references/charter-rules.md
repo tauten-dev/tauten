@@ -54,6 +54,10 @@ mention, and a count of the rest with the inventory section. Every row cites an 
 numbers (inventory A); the lists of unshipped or undocumented verbs (inventory C2); any fact not
 in the inventory. If the charter writer finds a new fact, it goes into the inventory first.
 
+**Outside actors.** When the tool judges something, the thing being judged is an actor, with what it can change
+([why](../../project-flow/references/step-4-candidate.md#who-computes-each-input-of-a-judgement)). So is anyone who
+holds the owner's credentials: either that is a stated trust, or the design closes it.
+
 **Assumptions.** Each row about a platform (a compiler, a filesystem, a kernel interface, a terminal, a
 protocol, a file format, a library, another tool's output) has a probe and the run in which it was seen
 to fail, or reads `unprobed` ([probes](../../project-flow/references/step-4-candidate.md#1-probes)).

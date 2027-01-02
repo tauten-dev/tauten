@@ -1,6 +1,8 @@
 # Check: O2 Safety (charter v1, signed 2027-01-09)
 
 Checked:   sketch: nothing checked | candidate: <run; refereed; replayed; reviewed by>; argued N, unprobed N, unchecked N, open N
+Evidence for:     <one line: this objective, asked of what, up to which bound>
+Not evidence for: <one line: for example the shipped binary, real timing, anything the model leaves out>
 Objective: <O-id>, charter <signed vN> at <commit>
 Model of:  the design's definitions, <path> at <commit> | no design yet: <each mechanism guessed> | a test
 Order:     model first (first meaningful model <commit, time>; binaries received <time>) | probes first
@@ -59,11 +61,18 @@ justifies the restriction itself; otherwise it is an unlisted premise.
 |------------------|----------------------------------------------------------|-------------------|
 | NoLostWrite | rename is atomic: environment, A1; `dest_decision`: design, 3.4; scope 5: bound | a path never changes its directory |
 
+Each assumption of a model has one fate: `granted` (cite the design), `control` (what runs), or `limit`.
+
+| Assumption | Fate, with its citation, run or limit | What failed when it alone was dropped |
+|------------|---------------------------------------|---------------------------------------|
+| A1 rename is atomic | control: `probes/A1-rename-atomic` | NoLostWrite |
+
 | Assert or family | Tested with | Cheat | Outcome, with its witness | Mechanism passes and cheat fails on |
 |------------------|-------------|-------|---------------------------|-------------------------------------|
 | NoLostWrite | O3 | does nothing | rejected by O3: ./O2-safety/nothing.xml | an ordinary file |
 | | | always refuses | rejected by O3: ... | |
 | | | always accepts | rejected: ... | |
+| | | always fails | rejected by O3: ... | |
 | | | returns its input | cannot be expressed: <why> | |
 | | | answers the published examples only | got through: `cheats/table.als`; statement rewritten | |
 | | | <the reviewer's> | ... | |

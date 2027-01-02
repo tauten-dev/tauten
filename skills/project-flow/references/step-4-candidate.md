@@ -22,8 +22,8 @@ costs or saves has not been measured.
 | 2a | [The design's own statements in a checker](#2-the-model-is-of-the-design) | model | adds or changes a definition, a law or a decision | a few small files |
 | 2b | [The charter's objectives asked of the design's definitions](#2b-the-objectives-asked-of-the-design) | model | the same, and [the selection](#which-objectives-to-ask) finds an objective; an architecture: always | the world model, run again |
 | 3 | [Walking skeleton](#3-the-walking-skeleton) | program | adds or changes what a user or a caller can invoke | at most a day |
-| 4 | [Seam trace](#4-the-seam-trace) | model, program | has more than one part, or touches a format two parts share | one table |
-| 5 | [Cheapest cheats](flow.md#the-cheapest-cheat) | all | always; never `not applicable` | one line and one run each |
+| 4 | [Seam trace](#4-the-seam-trace) | model, program | has more than one part, or touches a format two parts share | one table, and [one case run through each hand-over](#one-case-through-every-hand-over) |
+| 5 | [Cheapest cheats](flow.md#the-cheapest-cheat) | all | always; never `not applicable` | one line and one run each; and each proved statement [names its case](#a-proved-statement-names-its-case) |
 | 6 | [Marks; snippets and examples run](#5-marks-snippets-and-examples) | all | always; never `not applicable` | — |
 | 7 | [Attack](#6-attack) | all | always; never `not applicable` | by the size of the change |
 
@@ -93,7 +93,8 @@ assumed harmless: a list of known dangers is always missing the next one. Each o
 ## 2. The model is of the design
 
 - **Build it on the design's own definitions**, not on the charter's prose around a mechanism you
-  guessed. A pass about a guessed mechanism says nothing about the design.
+  guessed. A pass about a guessed mechanism says nothing about the design. Where the model is a copy written by
+  hand, [a test compares the two](repair.md#a-copy-written-by-hand).
 - **The checker first, the prose second.** Every logical or finite definition exists in the checker
   (Alloy through the referee; a proof checker where the word "proved" is used), and the prose quotes
   it with its file and name. There is no theorem that exists only as prose: until the checker has it,
@@ -126,6 +127,19 @@ assumed harmless: a list of known dangers is always missing the next one. Each o
 - **List what the model cannot say.** Each item goes to a probe, the skeleton or the replay, or is
   listed as `unchecked`. A model contains only what its author knew.
 
+### A proved statement names its case
+
+A statement of the form "if these conditions hold, then this" is true when nothing can meet the conditions. It can
+be proved, and it says nothing. So each statement with conditions **names one case** in which they all hold
+together and the conclusion is not trivially true. **A check confirms that the case fits the statement**: it
+applies the statement to the case, and does not only build something similar beside it.
+
+Invented: "if a list is sorted and shorter than itself, searching it finds the item" can be proved, and no list
+meets it. "If a list is sorted, searching it finds an item that is in it" names the list 2, 5, 9 and the item 5.
+The empty list would not do: no item is in it.
+
+A statement with no such case is marked `open`, whatever the checker accepted.
+
 ### 2b. The objectives asked of the design
 
 The rules above hold for both halves of gate 2. In 2a the question is whether the design's own statements are
@@ -135,6 +149,21 @@ model as the mechanism, let its adversary move, and ask the objectives selected 
 **Both are needed.** 2a finds a false statement. 2b finds two true statements that an adversary walks between,
 which no check of either statement can show. For an RFC, 2b is the "Run after" of its section on signed
 objectives; it is not run twice.
+
+#### Between the check and the act
+
+Some objectives are about a sequence (start, end, publish) or about who did something. For these:
+
+- **The model has separate events and separate actors.** A model in which checking and acting are one event
+  cannot show what happens between them.
+- **Ask what can happen between the check and the act**, and let every actor move there.
+- **The check and the act it guards are one step, or the check is repeated at the act.** Repeating it earlier only
+  makes the gap shorter. Where the platform offers no such step, the gap is a stated limit.
+- **An actor that holds the owner's credentials can do what the owner can.** Say so as a stated trust, or close it.
+  A record that "the owner approved" shows only that somebody with those credentials did.
+
+Invented: a tool sees that the tests of a branch passed, and then publishes the branch. A commit that arrives in
+between is published untested. Publishing the exact commit that was tested closes the gap.
 
 #### Which objectives to ask
 
@@ -215,13 +244,51 @@ means there and cites the definition it uses.
   meaning an item can have there** (a path that is a link, an id that was reused): items on the same route
   can mean different things. Trace a second item in full only if it takes a different route.
 
+### One case through every hand-over
+
+The table compares meanings on paper. Two parts can each be right, and the value still changes on the way from one
+to the other. So where one part hands a value to another (computed here, stored there, read back, compared later):
+
+- **One case is executed through both parts**, with a value that is not the trivial one. Zero, the empty text and
+  "no difference" often survive a broken hand-over.
+- **Whatever is written down and read back has its round trip checked**: what is read back is what was written.
+  Include the values that the written form finds hard: a separator inside the value, leading zeros, a line break,
+  nothing at all.
+- Keep the case. In step 5 it runs on the binary.
+
+Invented: a test runner finds that the text `007` breaks a program, and saves it as `007`. The replay reads a
+number, 7, which the program accepts. The failure is reported as gone. Saving is right, reading is right, and no
+test of either part alone shows it.
+
+### Who computes each input of a judgement
+
+For a design that judges something: a checker, a test runner, a comparison, a count. **The checker does not lean on
+the thing it checks.**
+
+- **It never uses the judged program's own code for its bookkeeping**: printing, copying, comparing, ordering,
+  hashing, cleaning up. Any of these can be wrong, or can stop, in the very program that is under suspicion.
+- **Nothing that a verdict or a count depends on is computed only by the thing being judged.** List each input of
+  the judgement with who computes it. Where the answer is "the judged program", compute it elsewhere, confirm it
+  independently, or state it as a limit of the verdict.
+
+Invented, a tool that grades sorting programs handed in by students:
+
+| Input of the verdict | Computed by | So |
+|---|---|---|
+| the sorted list | the student's program | this is what is judged |
+| "are two items equal?" | the student's own `equals` | wrong: an `equals` that always says yes passes. The tool compares the stored fields itself |
+| how many cases ran | a counter that the student's program prints | wrong: the tool counts the answers it received |
+
+The same is asked of the design's own checks, and first at
+[the world stop](step-2-world-charter.md#2b-the-world-stop).
+
 ## 5. Marks, snippets and examples
 
 In a candidate every statement that claims something carries what checked it:
 
 | Mark | Means |
 |---|---|
-| `[proved: <name>]` | the checker accepted the theorem of that name, about the definitions quoted |
+| `[proved: <name>]` | the checker accepted the theorem of that name, about the definitions quoted, and its [case](#a-proved-statement-names-its-case) fits it |
 | `[no counterexample: <scope>]` | a bounded model, run to that scope |
 | `[probed: <id>]` | the probe of that assumption passed, on the version it names |
 | `[run: <command>]` | executed: the skeleton, an example |
@@ -244,6 +311,10 @@ not the author's reasoning. The document says which of the two it was.
 
 **It scales with the change.** For an RFC whose world delta is "none", a second session that did not
 write it is enough, and the document says so. Otherwise, at most two rounds.
+
+**The reviewer works from a packet that belongs to the design**: the commit, the commands, what each status means,
+the statements to press, how to plant a fault, and what is already known
+([its contents](../../second-opinion/SKILL.md#the-packet)). A second round goes to the same reviewer, on the repairs.
 
 **The reviewer chooses the challenges**: the cheats, the planted faults, the cases. The reviewer also runs
 them when its runner gives it a sandbox; otherwise an implementing agent runs them as written and returns

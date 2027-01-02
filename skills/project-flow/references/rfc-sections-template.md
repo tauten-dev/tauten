@@ -42,7 +42,7 @@ projects); what replaces it; how a user finds out. The owner decides this sectio
 | 2a The design's statements in a checker | <file, at commit; result; scope> | |
 | 2b The objectives asked of its definitions | <world model, at commit; each objective with its result; scope> | |
 | Walking skeleton | <branch, command; verbs that could not be written; one behaviour directly and under the design: lines, time> | |
-| Seam trace | <link, or the table here; rows that differ> | |
+| Seam trace | <link, or the table here; rows that differ; the case run through each hand-over; for a tool that judges, who computes each input> | |
 | Cheapest cheats | <each of the list, with its witness> | never |
 | Marks; snippets compile, examples run | <the command that runs them> | never |
 | Attack | <another maker's model, or a fresh agent; rounds; taken, refused, open; the `Checked` line agrees with the rows> | never |
@@ -58,7 +58,7 @@ Evidence rows, one per claim the design relies on. Assumptions and laws have the
 | A1 | `probes/A1-rename-atomic`; process killed | <...> | <what shows it> | <the run where it was broken> |
 | A2 | `unprobed`: <why> | — | — | — |
 
-| Assert, law or theorem | At revision | Rests on: definitions, charter rows, bounds | Unlisted premises | Boundary cases witnessed | A second mechanism or input? | Cheapest cheats, with what rejects each, and the input where the mechanism passes |
+| Assert, law or theorem | At revision | Rests on: definitions, charter rows, bounds | Unlisted premises | Boundary cases witnessed; for a statement with conditions, the case that meets them | A second mechanism or input? | Cheapest cheats, with what rejects each, and the input where the mechanism passes |
 |------------------------|-------------|---------------------------------------------|-------------------|--------------------------|------------------------------|-----------------------------------------------------------------------------------|
 
 | What the model cannot say | Goes to: probe, skeleton, replay, or `unchecked` |
