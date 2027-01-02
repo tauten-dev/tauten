@@ -63,8 +63,10 @@ pub fn derive(facts: &UnitFacts, policy: &Policy, seed: crate::key::Seed) -> (Ve
         for case in of(Role::Case) {
             if case.gives.is_none() { wrong.push(RunError(format!("{}: a case says what it `gives`", case.name))); continue }
             let roots = [base(), part(Part::Case, vec![case.name.clone()])].concat();
+            // The laws are in both: a case shows that the function gives the outcome, and that no law rejects the answer.
+            let roots = [roots, part(Part::Law, laws())].concat();
             claims.push(claim("case", &case.name, case.gives.clone(), roots.clone(), &|_| Kind::Case(one_draw(hash_of(&facts.cone([case.name.as_str()])))), BTreeSet::new()));
-            claims.push(claim("answers", &case.name, case.gives.clone(), [roots, part(Part::Law, laws())].concat(), &|_| Kind::EveryAnswer, BTreeSet::new()));
+            claims.push(claim("answers", &case.name, case.gives.clone(), roots, &|_| Kind::EveryAnswer, BTreeSet::new()));
         }
         // Every outcome is given by some case. A type with many values has no list, and its law's partings are the rule.
         for outcome in crate::engines::outcomes(&item.output, &facts.cone([item.output.as_str()])) {

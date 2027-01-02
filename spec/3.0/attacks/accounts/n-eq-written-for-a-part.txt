@@ -1,0 +1,24 @@
+query   form:is_the_first
+answer  determined by its form
+
+fn is_the_first(_1: &bool, _2: &A) -> bool {
+    let mut _0: bool;
+    let mut _3: &A;
+    let mut _4: &A;
+    let _5: A;
+    let mut _6: bool;
+    let mut _7: Level;
+
+    bb0: {
+        _3 = &(*_2);
+        _6 = copy (*_1);
+        _7 = Level(const 0_u8);
+        _5 = A(move _6, move _7);
+        _4 = &_5;
+        _0 = <A as std::cmp::PartialEq>::eq(move _3, move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

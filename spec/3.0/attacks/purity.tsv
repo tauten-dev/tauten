@@ -35,3 +35,6 @@ e4-in-the-lists	same	same	five functions, 841 results over 200 drawn inputs
 e4-refused-by-type	same	differs	equal lists with other room, or equal queues that wrap elsewhere
 e4-growing-type	same	same	one variant or the other
 e4-one-line-each	-	-	not tried: its functions each stand for one line of the lists, and most are refused
+e4-unlawful-order	same	differs	maps of equal pairs, filled in the other order
+e4-unlawful-borrow	same	differs	as `e4-unlawful-order`
+e4-one-trait-each	-	-	not tried: each of its functions counts its calls in a global

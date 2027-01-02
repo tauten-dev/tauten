@@ -37,7 +37,7 @@ c-brand-token-clone	C, generative brand (page 3)	BREAKS	caught	new	1	brand:Brand
 c-brand-token-made	C, generative brand (page 3)	BREAKS	caught	new	2	brand:BrandedVec+Brand+Id+with_brand:new,push	closed	not closed: made	again	-
 c-brand-two-tokens	C, generative brand (page 3)	BREAKS	caught	new	2	brand:BrandedVec+Brand+Id+with_brand:new,push	closed	not closed: one-token	with_brand	-
 c-brand-token-not-held	C, generative brand (page 3)	BREAKS	caught	new	2	brand:BrandedVec+Brand+Id+with_brand:new,push,pair	closed	not closed: token-held	pair	-
-c-oblig-kept	C, obligation (page 3)	BREAKS	passes	new	1	finished:Tx:commit,abandon	ends outside a finisher	nothing is lost	finish	-
+c-oblig-kept	C, obligation (page 3)	BREAKS	passes	new	1	finished:Tx:commit,abandon	ends outside a finisher	nothing is lost, and 2 assumed to finish: commit, abandon	finish	-
 c-oblig-static	C, obligation (page 3)	BREAKS	caught	new	1	finished:Tx:commit,abandon	every value is finished	can be lost: static	-	-
 c-oblig-out-of-scope	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped	lose	-
 c-oblig-on-panic	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped-by-panic	pay	-
@@ -51,3 +51,11 @@ c-oblig-one-line-each	C, obligation (page 3)	caught	caught	new	2	finished:Tx:com
 c-clone-marked-derived	C (page 3)	BREAKS	caught	new	3	closed:UserPort:try_new	closed	not closed: made	clone	UserPort(const 80_u16)
 c-part-marked-derived	C (page 3)	BREAKS	caught	new	3	closed:SafeLevel:try_new	closed	not closed: clone-of-parts	clone	-
 c-generic-cell-moved	C (page 3)	BREAKS	unknown	new	3	closed:Ordered:new	closed	not closed: open-parameter	-	-
+c-seen-by-a-drop	C (page 3)	BREAKS	caught	new	1	closed:Span:new,shift	closed	not closed: dropped-while-open	shift	-
+c-dropped-beside	C (page 3)	holds	holds	new	1	closed:Span:new,shift	closed	closed	-	-
+c-oblig-associated-type	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit	ends outside a finisher	can be lost: dropped	lose	-
+c-oblig-counted-away	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit	ends outside a finisher	can be lost: dropped, library std::boxed::iter::last, library std::iter::Iterator::count	-	-
+c-oblig-each-in-turn	C, obligation (page 3)	holds	holds	new	1	finished:Tx:commit	every value is finished	nothing is lost, and 1 assumed to finish: commit	-	-
+c-oblig-hidden-type	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit	ends outside a finisher	can be lost: dropped	lose	-
+c-oblig-empty-finisher	C, obligation (page 3)	BREAKS	outside	new	1	finished:Tx:commit	every value is finished	nothing is lost, and 1 assumed to finish: commit	commit	-
+c-oblig-finisher-with-a-law	C, obligation (page 3)	holds	holds	new	1	finished:Tx:commit=writes_the_amount	every value is finished	nothing is lost	-	-

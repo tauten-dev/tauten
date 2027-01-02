@@ -21,6 +21,7 @@ T19	assumed	trusted:T19	-	9.1, instruments of replay: the sandbox starts where t
 T20	assumed	trusted:T20	-	9.1, explorer: it visits every configuration within its bound, and takes no two for one.
 T21	assumed	trusted:T21	-	9.1, what is linked: the artifact holds nothing but the units that Cargo reports and the libraries that the count names.
 T22	assumed	trusted:T22	-	9.1, the tool that compares: the tool of the base, and the version before in a comparison of stages, are right on the inputs they compare.
+T23	assumed	trusted:T23	-	9.1, finishers: a function that is named as a finisher, and about whose answer no law is shown, finishes what it takes.
 G.truth	defined	lean:Judge.Means.World; lean:Judge.Means.World.Truth	8b9e2211e9aa7010	9.2: what it is for a record to say the truth.
 G.records	assumed	trusted:T6; trusted:T8; trusted:T9; trusted:T16; trusted:T18; trusted:T19; trusted:T20	-	9.2: every record that a run may believe says the truth.
 G.accounting	proved	lean:Judge.Means.accounting	fdcdf8ff6a50ec57	9.2: what a green run asked for and what came back.

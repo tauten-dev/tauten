@@ -231,7 +231,7 @@ pub mod page08 {
 pub mod page09 {
     pub struct Assumption { pub id: &'static str, pub text: &'static str, pub if_false: &'static str,
                             pub guard: Option<&'static str> }
-    pub const TRUSTED_BASE: &[Assumption] = &[ /* T1 … T22 */ ];
+    pub const TRUSTED_BASE: &[Assumption] = &[ /* T1 … T23 */ ];
 }
 
 /// w00:149-151, and the types of `crates/tauten-pool-kernel` that it speaks about.

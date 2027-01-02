@@ -13,7 +13,7 @@ here=$PWD
 if [[ -n "${ATTACKS_IMAGE:-}" ]]; then
   exec docker run --init --network none --cpus 8 --memory 12g --user "$(id -u):$(id -g)" --rm \
     -e HOME=/tmp -e CARGO_HOME=/tmp/cargo -v "$here:/work/attacks" -v "$here/../fragment:/work/fragment:ro" \
-    -v "$here/../status:/work/status:ro" -w /work/attacks \
+    -v "$here/../status:/work/status:ro" -v "$here/../sketch/expected:/work/sketch/expected:ro" -w /work/attacks \
     "$ATTACKS_IMAGE" ./run.sh "$@"
 fi
 

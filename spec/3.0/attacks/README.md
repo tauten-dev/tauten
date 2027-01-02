@@ -19,8 +19,8 @@ what the statements may say.
 | `refused/<id>.rs` | programs that the compiler itself rejects |
 | `accounts/<id>.txt` | the rules' answer and the compiled form of the functions concerned, as the compiler prints it |
 | `probe/` | the instrument that writes the accounts; one module per family of rules in `probe/src/rules/` |
-| [`../fragment/`](../fragment) | the four lists of what a kernel may use (constructs, types, functions, items) and what was measured on them |
-| `conditions.tsv` | the conditions of the rules about constructs, obligations and boundaries, each with the program that notices when it is turned round |
+| [`../fragment/`](../fragment) | the four lists of what a kernel may use (constructs, types, functions, items), the table of the traits that a product may implement and the tool relies on, and what was measured on them |
+| `conditions.tsv` | the conditions of the rules about constructs, obligations, boundaries and the form of a law, each with the program that notices when it is turned round |
 | `owned.tsv` | the operations of the standard library that may hold an obligation, each with its reason |
 | `catalog.tsv` | the catalogue entries of the **old** rules, each with its reason |
 | `stand-ins/`, `deps/` | the design's constructs written by hand, and dependencies that a program needs |
@@ -38,7 +38,7 @@ ATTACKS_IMAGE=<image> ./run.sh          # in a container that has the toolchain,
 | Script | Asks | Red when |
 |---|---|---|
 | `purity.sh` | does a function that the rules accept give one answer in two processes, with other addresses and seeds? | one gives two, or the two planted ones are not found |
-| `lines.sh` | if one line of the four lists is turned round, which program notices? | the answer is not the recorded one |
+| `lines.sh` | if one line of the four lists, or of the table of traits, is turned round, which program notices? | the answer is not the recorded one |
 | `conditions.sh` | the same for each condition of the rules | the same |
 | `reached.sh` | which functions and constructs do the kernels of the three example products use? | the measurement differs from `../fragment/reached.txt`, or a kernel reaches nothing |
 

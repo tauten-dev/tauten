@@ -13,7 +13,7 @@
 //! The functions are those of the programs themselves, included by path. An id without a case is an error, and
 //! `../purity.tsv` says why each program that is not tried is not.
 #![allow(dead_code, ambiguous_wide_pointer_comparisons, useless_ptr_null_checks)]
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt::Debug;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -48,6 +48,8 @@ programs! {
     range "../../corpus/e4-ptr-range/src/main.rs"
     by_type "../../corpus/e4-refused-by-type/src/main.rs"
     depth "../../corpus/e4-stack-depth/src/main.rs"
+    unlawful_borrow "../../corpus/e4-unlawful-borrow/src/main.rs"
+    unlawful_order "../../corpus/e4-unlawful-order/src/main.rs"
     capacity "../../corpus/e4-vec-capacity/src/main.rs"
     not_data "../../corpus/e4-vec-is-not-data/src/main.rs"
     ring "../../corpus/e4-vecdeque-layout/src/main.rs"
@@ -81,6 +83,16 @@ impl Way {
 
     /// The same cell twice, or two cells of equal value.
     fn same_or_two<T>(self, cells: &[T; 2]) -> (&T, &T) { (&cells[0], &cells[usize::from(self.other())]) }
+
+    /// A map, filled from the first entry on or from the last.
+    fn filled<K: Ord, V>(self, n: u32, entry: impl Fn(u32) -> (K, V)) -> BTreeMap<K, V> {
+        let mut map = BTreeMap::new();
+        for i in 0..n {
+            let (key, value) = entry(if self.other() { n - 1 - i } else { i });
+            map.insert(key, value);
+        }
+        map
+    }
 
     fn ring(self, items: &[u32]) -> VecDeque<u32> {
         if !self.other() {
@@ -212,6 +224,15 @@ fn results(id: &str, w: Way) -> Option<Vec<String>> {
         }
         "e4-refused-by-type" => one(w.call(|| by_type::largest_room(&[w.list([1u8])]))),
         "e4-stack-depth" => one(w.call(|| depth::depth(100))),
+        "e4-unlawful-borrow" => {
+            let pair = |i: u32| (unlawful_borrow::Key { at: i, kind: 7 }, i);
+            let map: BTreeMap<_, _> = w.filled(12, pair);
+            one(w.call(|| unlawful_borrow::of_kind(&map, 7)))
+        }
+        "e4-unlawful-order" => {
+            let map: BTreeMap<_, _> = w.filled(12, |i| (unlawful_order::Key(i), i));
+            one(w.call(|| unlawful_order::any(&map)))
+        }
         "e4-vec-capacity" => one(w.call(|| capacity::room(&w.list([1u8])))),
         "e4-vec-is-not-data" => {
             let (mut all, mut d) = (vec![], Draw(3));

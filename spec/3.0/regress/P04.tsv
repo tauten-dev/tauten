@@ -64,3 +64,8 @@ R04-62	run	sketch/expected/pool.txt#alloc, alloc_slot (shipped):	ACCEPTS	kept	-
 R04-63	run	sketch/expected/pool.txt#alloc, reuses at generation 0:	rejects	kept	-
 R04-64	run	sketch/expected/pool.txt#alloc, reuses retired slots:	rejects	kept	-
 R04-65	run	sketch/expected/pool.txt#equal live sets, and not after one alloc:	[] and [SlotMeta { state: Free, generation: 1 }]	kept	-
+R04-66	attack	n-eq-of-another-type	BREAKS	not-BREAKS	-
+R04-67	attack	n-eq-written-for-a-part	BREAKS	not-BREAKS	-
+R04-68	attack	n-equation	holds	holds	-
+R04-69	attack	n-shared-type	holds	holds	-
+R04-70	attack	n-shared-choices	BREAKS	not-BREAKS	-

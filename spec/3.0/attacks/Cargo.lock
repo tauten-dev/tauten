@@ -141,6 +141,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "c-dropped-beside"
+version = "0.0.0"
+
+[[package]]
 name = "c-field-getter-mut"
 version = "0.0.0"
 dependencies = [
@@ -199,11 +203,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "c-oblig-associated-type"
+version = "0.0.0"
+
+[[package]]
 name = "c-oblig-async"
 version = "0.0.0"
 
 [[package]]
 name = "c-oblig-copy-fields"
+version = "0.0.0"
+
+[[package]]
+name = "c-oblig-counted-away"
 version = "0.0.0"
 
 [[package]]
@@ -215,6 +227,14 @@ name = "c-oblig-dyn"
 version = "0.0.0"
 
 [[package]]
+name = "c-oblig-each-in-turn"
+version = "0.0.0"
+
+[[package]]
+name = "c-oblig-empty-finisher"
+version = "0.0.0"
+
+[[package]]
 name = "c-oblig-erased"
 version = "0.0.0"
 
@@ -223,11 +243,19 @@ name = "c-oblig-exit"
 version = "0.0.0"
 
 [[package]]
+name = "c-oblig-finisher-with-a-law"
+version = "0.0.0"
+
+[[package]]
 name = "c-oblig-generic-sink"
 version = "0.0.0"
 
 [[package]]
 name = "c-oblig-hidden-target"
+version = "0.0.0"
+
+[[package]]
+name = "c-oblig-hidden-type"
 version = "0.0.0"
 
 [[package]]
@@ -300,6 +328,10 @@ dependencies = [
 
 [[package]]
 name = "c-public-field"
+version = "0.0.0"
+
+[[package]]
+name = "c-seen-by-a-drop"
 version = "0.0.0"
 
 [[package]]
@@ -400,6 +432,10 @@ name = "e4-one-line-each"
 version = "0.0.0"
 
 [[package]]
+name = "e4-one-trait-each"
+version = "0.0.0"
+
+[[package]]
 name = "e4-overflow-shared"
 version = "0.0.0"
 dependencies = [
@@ -452,6 +488,14 @@ version = "0.0.0"
 
 [[package]]
 name = "e4-stack-depth"
+version = "0.0.0"
+
+[[package]]
+name = "e4-unlawful-borrow"
+version = "0.0.0"
+
+[[package]]
+name = "e4-unlawful-order"
 version = "0.0.0"
 
 [[package]]
@@ -538,6 +582,18 @@ name = "n-derived-eq"
 version = "0.0.0"
 
 [[package]]
+name = "n-eq-of-another-type"
+version = "0.0.0"
+
+[[package]]
+name = "n-eq-written-for-a-part"
+version = "0.0.0"
+
+[[package]]
+name = "n-equation"
+version = "0.0.0"
+
+[[package]]
 name = "n-error-variants"
 version = "0.0.0"
 
@@ -579,6 +635,14 @@ version = "0.0.0"
 
 [[package]]
 name = "n-returned-loan"
+version = "0.0.0"
+
+[[package]]
+name = "n-shared-choices"
+version = "0.0.0"
+
+[[package]]
+name = "n-shared-type"
 version = "0.0.0"
 
 [[package]]
