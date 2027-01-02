@@ -22,13 +22,17 @@ fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
     Some(match q.rule {
         // Before `main` only what an item starts can run, and the items are a list.
         "reached" if q.listed.is_empty() => {
-            let whole = Graph::new(tcx).whole();
-            if let Err(why) = Step::within(tcx, named(tcx, q.subject)[0].to_def_id(), "reach").or(whole, ()) {
+            let g = Graph::new(tcx, Rules::New);
+            let d = named(tcx, q.subject)[0].to_def_id();
+            if let Err(why) = Step::within(tcx, d, "reach").or(g.whole(), ()) {
                 return Some(("unknown".into(), vec![why]));
             }
-            let (said, why) = reached(tcx, q.subject);
+            // Whatever has its address taken counts as called, whoever calls it and through a pointer of whichever type.
+            let seen = g.reached(&[named(tcx, "main")[0].to_def_id()]);
+            let said = if seen.iter().any(|i| i.def_id() == d) { "reached from main" } else { "not reached from main" };
+            let why = vec![format!("{} instances are reached from main", if seen.len() > 1 { "more than one" } else { "one" })];
             let items = fragment::items(tcx);
-            (if items.is_empty() { said } else { format!("{said}, items off the list {}", set(items.into_iter())) }, why)
+            (if items.is_empty() { said.to_owned() } else { format!("{said}, items off the list {}", set(items.into_iter())) }, why)
         }
         "instances" => by_all_arguments(tcx, q.subject),
         "one-effect" => one_operation(tcx, q.subject),
@@ -39,7 +43,7 @@ fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
 /// An instance is a definition with all its arguments, constants included. A public function that has parameters is
 /// read as written too, whether or not anybody filled them in.
 fn by_all_arguments(tcx: TyCtxt<'_>, name: &str) -> Answer {
-    let g = Graph::new(tcx);
+    let g = Graph::new(tcx, Rules::New);
     if let Err(why) = Step::within(tcx, named(tcx, name)[0].to_def_id(), "reach").or(g.whole(), ()) {
         return ("unknown".into(), vec![why]);
     }
@@ -122,7 +126,7 @@ fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
 
 /// Does any row lead from `main` to this function: a call, a target of an indirect call, an initializer?
 fn reached(tcx: TyCtxt<'_>, name: &str) -> Answer {
-    let g = Graph::new(tcx);
+    let g = Graph::new(tcx, Rules::Old);
     let goal = Instance::mono(tcx, named(tcx, name)[0].to_def_id());
     let (mut seen, mut todo) = (
         HashSet::new(),
@@ -149,7 +153,7 @@ fn reached(tcx: TyCtxt<'_>, name: &str) -> Answer {
 }
 
 fn instances(tcx: TyCtxt<'_>, name: &str) -> Answer {
-    let g = Graph::new(tcx);
+    let g = Graph::new(tcx, Rules::Old);
     let all: Vec<_> = g
         .order
         .iter()
@@ -177,7 +181,7 @@ fn instances(tcx: TyCtxt<'_>, name: &str) -> Answer {
 
 /// Rule I4: no effectful call site reachable from the return of an effectful call site.
 fn one_effect(tcx: TyCtxt<'_>, name: &str) -> Answer {
-    let g = Graph::new(tcx);
+    let g = Graph::new(tcx, Rules::Old);
     let i = Instance::mono(tcx, named(tcx, name)[0].to_def_id());
     let node = &g.nodes[&i];
     let body = node.body.as_ref().unwrap();

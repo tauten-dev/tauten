@@ -25,7 +25,7 @@ number() { sed -n "s/^ *$1 *\([0-9][0-9]*\)$/\1/p" "$work/sweep.txt"; }
 sed '/^$/,$d' "$work/sweep.txt"
 # A sweep that reads little says little.
 [[ $(number "types swept") -ge 500 && $(number "ends in a trait object") -ge 100 ]] || { echo "CHANGED sweep: it reads next to nothing"; red=1; }
-if [[ $(number differed) != 0 || $(number "not found") != 0 ]]; then
+if [[ $(number differed) != 0 || $(number "nor by a list") != 0 || $(number "not found") != 0 ]]; then
   sed -n '/^differed:/,$p' "$work/sweep.txt" | head -40
   echo "CHANGED sweep: the step does not see what the compiler sees"
   red=1

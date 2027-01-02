@@ -276,7 +276,14 @@ fn carries_a_loan<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>) -> bool {
 /// Can something of this type show a T, or hide one? A type with no end does, and one that does not resolve.
 fn shows<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>, t: DefId) -> Resolved<bool> {
     let found = step.walk(ty, |p| {
-        Ok(if is(t, p) || matches!(p.kind(), TyKind::Dynamic(..)) { Look::Found(()) } else { Look::Fields })
+        Ok(match p.kind() {
+            TyKind::Dynamic(..) => Look::Found(()),
+            _ if is(t, p) => Look::Found(()),
+            // The function cannot make a value of a type that it does not know without a call, and that call would be given the T. And
+            // what its caller gave it cannot borrow a T that the function has to itself.
+            TyKind::Param(_) | TyKind::Alias(..) if p.has_param() => Look::Leaf,
+            _ => Look::Inside,
+        })
     });
     Ok(step.or(found, None)?.is_some())
 }
@@ -357,7 +364,7 @@ fn clones_faithfully<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>) -> bool {
                 Written::Library if library(tcx, a.did()) => {
                     let mut flags = BTreeSet::new();
                     fragment::data(step, t, &mut flags);
-                    if flags.iter().any(|f| *f != "float") { Look::Found(()) } else { Look::Inside }
+                    if flags.iter().any(|f| *f != "float") { Look::Found(()) } else { Look::Listed }
                 }
                 Written::Derived => Look::Inside,
                 _ => Look::Found(()),

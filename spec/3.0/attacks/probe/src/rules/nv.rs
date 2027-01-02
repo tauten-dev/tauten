@@ -98,19 +98,10 @@ fn owed(tcx: TyCtxt<'_>, name: &str, roots: &[&str]) -> Answer {
 
 /// Is the function one that the roots reach? The same graph as for effects.
 fn reached(tcx: TyCtxt<'_>, d: DefId, roots: &[&str]) -> Resolved<bool> {
-    let g = Graph::new(tcx);
+    let g = Graph::new(tcx, Rules::New);
     Step::within(tcx, d, "reach").or(g.whole(), ())?;
     let roots: Vec<DefId> = roots.iter().flat_map(|r| named(tcx, r)).map(|r| r.to_def_id()).collect();
-    let mut todo: Vec<_> = g.order.iter().filter(|i| roots.contains(&i.def_id())).copied().collect();
-    assert!(!todo.is_empty(), "no root");
-    let mut seen = HashSet::new();
-    while let Some(i) = todo.pop() {
-        if seen.insert(i) {
-            let node = &g.nodes[&i];
-            todo.extend(node.calls.iter().map(|c| c.1).chain(node.reify.iter().map(|r| r.0)));
-        }
-    }
-    Ok(seen.iter().any(|i| i.def_id() == d))
+    Ok(g.reached(&roots).iter().any(|i| i.def_id() == d))
 }
 
 /// Can a mutable reference leave the function in a value of this type?
@@ -118,7 +109,7 @@ fn lends<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>) -> Resolved<bool> {
     let found = step.walk(ty, |t| match t.kind() {
         TyKind::Ref(_, _, Mutability::Mut) => Ok(Look::Found(())),
         TyKind::Dynamic(..) | TyKind::Alias(..) | TyKind::Param(..) => Err(format!("cannot see into {t}")),
-        _ => Ok(Look::Fields),
+        _ => Ok(Look::Inside),
     });
     Ok(step.or(found, None)?.is_some())
 }
@@ -163,7 +154,9 @@ impl<'tcx> Search<'tcx> {
         let mut all = HashSet::new();
         self.step.walk(ty, |t| {
             all.insert(t);
-            Ok(Look::<()>::Inside)
+            // `below` refuses what hides its type, where it comes to one.
+            let hides = matches!(t.kind(), TyKind::Dynamic(..) | TyKind::Alias(..) | TyKind::Param(..));
+            Ok(if hides { Look::<()>::Leaf } else { Look::Inside })
         })?;
         Ok(self.inside.entry(ty).or_insert(Rc::new(all)).clone())
     }
@@ -232,7 +225,7 @@ fn equality<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>) -> Resolved<()> {
             TyKind::Adt(adt, args) => match step.written(lang(tcx.lang_items().eq_trait()), &[t, t])? {
                 Written::Derived => Ok(Look::Inside),
                 Written::Library if is_collection(tcx, *adt) || [ONE_POINTER, EQUAL_BY_PARTS].iter().any(|l| one_of(tcx, *adt, l)) => {
-                    Ok(Look::Inside)
+                    Ok(Look::Listed)
                 }
                 Written::Library => Ok(Look::Into(step.derived_in_library(lang(tcx.lang_items().eq_trait()), *adt, args)?)),
                 Written::ByHand => Err(format!("{t}: its `==` is written by hand")),

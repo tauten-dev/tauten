@@ -8,7 +8,7 @@
 //!
 //! A type is `agreed`, `differed`, or `refused` with the reason of the step. Whatever the step refuses is compared as well, as
 //! far as it can be seen into.
-use crate::step::{Look, Step, library};
+use crate::step::{Look, Resolved, Step, library};
 use crate::types::path;
 use rustc_abi::VariantIdx;
 use rustc_hir::def::{DefKind, Res};
@@ -159,6 +159,16 @@ impl<'tcx> Sweep<'tcx> {
         Ok(all)
     }
 
+    /// What a walk reports that a list stops at each type of the library: what the parameters bring in, and no more.
+    fn listed(&self, root: Ty<'tcx>) -> Resolved<HashSet<Ty<'tcx>>> {
+        let mut all = HashSet::new();
+        self.step.walk(root, |t| {
+            all.insert(t);
+            Ok(if matches!(t.kind(), TyKind::Dynamic(..)) { Look::<()>::Leaf } else { Look::Listed })
+        })?;
+        Ok(all)
+    }
+
     /// The places where a value of this type, or a pointer to one, can become one with a trait object at its end, and of these the
     /// ones for which the step does not name the function in the table.
     fn tables(&self, adt: AdtDef<'tcx>, args: GenericArgsRef<'tcx>) -> (usize, Vec<String>) {
@@ -208,7 +218,7 @@ pub fn report(tcx: TyCtxt<'_>) -> String {
         object: tcx.erase_and_anonymize_regions(tcx.type_of(named("Object")).instantiate_identity().skip_norm_wip()),
         act: tcx.associated_item_def_ids(named("Act"))[0],
     };
-    let (mut agreed, mut marked, mut lost, mut tables) = (0, 0, 0, 0);
+    let (mut agreed, mut marked, mut lost, mut brought, mut tables) = (0, 0, 0, 0, 0);
     let of_sweep = |t: &Ty<'_>| t.ty_adt_def().is_some_and(|a| a.did().is_local());
     let (mut refused, mut differed, mut missed) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     let all = public(tcx);
@@ -234,13 +244,25 @@ pub fn report(tcx: TyCtxt<'_>) -> String {
         match (step, whole) {
             (Err(why), _) => drop(refused.insert(format!("{name}: {why}"))),
             (Ok(step), whole) => {
-                let mut not: Vec<String> = compiler.difference(&step).map(|t| format!("`{t}`")).collect();
+                // First what the parameters brought in.
+                let mut not: Vec<_> = compiler.difference(&step).map(|t| (!of_sweep(t), format!("`{t}`"))).collect();
                 not.sort();
                 lost += usize::from(compiler.difference(&step).any(of_sweep));
                 match (not.len(), whole) {
                     (0, Ok(_)) => agreed += 1,
                     (0, Err(why)) => drop(refused.insert(format!("{name}: {why}"))),
-                    (n, _) => drop(differed.insert(format!("{name}: {n} types not seen, as {}", not[0]))),
+                    (n, _) => drop(differed.insert(format!("{name}: {n} types not seen, as {}", not[0].1))),
+                }
+            }
+        }
+        match s.listed(t) {
+            Err(why) => drop(refused.insert(format!("{name}, by a list: {why}"))),
+            Ok(listed) => {
+                let mut not: Vec<_> = compiler.difference(&listed).filter(|t| of_sweep(t)).map(|t| t.to_string()).collect();
+                not.sort();
+                if let Some(t) = not.first() {
+                    brought += 1;
+                    differed.insert(format!("{name}, by a list: `{t}` not seen"));
                 }
             }
         }
@@ -253,8 +275,9 @@ pub fn report(tcx: TyCtxt<'_>) -> String {
     writeln!(text, "  with a mark inside      {marked}").unwrap();
     writeln!(text, "  agreed                  {agreed}").unwrap();
     writeln!(text, "  refused                 {}", refused.len()).unwrap();
-    writeln!(text, "  differed                {}", differed.len()).unwrap();
+    writeln!(text, "  differed                {}", differed.len() - brought).unwrap();
     writeln!(text, "    a mark not seen       {lost}").unwrap();
+    writeln!(text, "    nor by a list         {brought}").unwrap();
     writeln!(text, "ends in a trait object    {tables}").unwrap();
     writeln!(text, "  not found               {}", missed.len()).unwrap();
     for (title, lines) in [("refused", refused), ("differed", differed), ("not found", missed)] {

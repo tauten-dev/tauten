@@ -47,3 +47,4 @@ e4-borrow-of-a-parameter	-	-	not tried: as `e4-unlawful-borrow`, with the key as
 e4-growing-instances	-	-	not tried: the compiler builds no program that calls it
 e4-endless-past-the-limit	-	-	not tried: it never returns
 e4-in-a-crate-named-core	-	-	not tried: as `e4-code-under-a-clone`, in another crate
+e4-object-of-a-parameter	-	-	not tried: it has an effect, and the function is open

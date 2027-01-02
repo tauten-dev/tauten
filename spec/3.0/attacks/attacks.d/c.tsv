@@ -8,7 +8,7 @@ c-const-item	Theorem C (page 3)	BREAKS	caught	new	1	closed:UserPort:try_new	clos
 c-derive-clone	Theorem C (page 3)	BREAKS	caught	known	2	closed:SafeLevel:try_new	closed	not closed: clone-of-parts	clone	as std::clone::Clone>::clone(move
 c-constructor-exposes	Theorem C (page 3)	BREAKS	caught	known	2	closed:Ready:open	closed	not closed: seen-while-open, stops-while-open	open,announce	announce(
 c-unwind-mid-change	Theorem C (page 3)	BREAKS	caught	new	2	closed:Ascending:new,insert	closed	not closed: stops-while-open	insert	Vec
-c-generic-cell	Theorem C (page 3)	BREAKS	unknown	new	3	closed:Ordered:new	closed	not closed: open-parameter, stops-while-open	nudge	Cell
+c-generic-cell	Theorem C (page 3)	BREAKS	unknown	new	3	closed:Ordered:new	closed	not closed: dropped-while-open, open-parameter, stops-while-open	nudge	Cell
 c-oblig-dyn	Theorem C, obligation (page 3)	BREAKS	caught	known	2	finished:Tx:commit,abandon	every value is finished	can be lost: drop-code, erased	forget_it	(PointerCoercion(Unsize
 c-oblig-copy-fields	Theorem C, obligation (page 3)	BREAKS	caught	known	1	finished:Lease:release	every value is finished	can be lost: drop-code	forget_it	Lease
 c-oblig-destructure	Theorem C, obligation (page 3)	BREAKS	caught	new	1	finished:Tx:commit,abandon	every value is finished	can be lost: drop-code	into_name	move (_1.0
@@ -44,7 +44,7 @@ c-oblig-on-panic	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,a
 c-oblig-generic-sink	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped	sink	-
 c-oblig-erased	C, obligation (page 3)	BREAKS	caught	new	2	finished:Tx:commit,abandon	every value is finished	can be lost: erased	forget_it	-
 c-oblig-hidden-target	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped, no-target	give	-
-c-oblig-async	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: coroutine, dropped-by-panic	-	-
+c-oblig-async	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: coroutine, dropped, dropped-by-panic, library std::pin::Pin::as_mut, library std::pin::pin_new_unchecked_in_helper	-	-
 c-oblig-two-in-a-finisher	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: finisher	commit	-
 c-oblig-exit	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped-by-panic	pay	-
 c-oblig-one-line-each	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped, library std::boxed::Box::into_raw, library std::boxed::Box::leak, library std::mem::ManuallyDrop::new, library std::mem::MaybeUninit::new, library std::mem::drop, library std::mem::forget, library std::rc::Rc::new, library std::sync::Arc::new	-	-

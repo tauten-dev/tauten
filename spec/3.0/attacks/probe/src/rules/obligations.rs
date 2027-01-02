@@ -32,7 +32,7 @@ fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
 fn finished<'tcx>(tcx: TyCtxt<'tcx>, name: &str, finishers: &[&str]) -> Answer {
     const NAMED: &[&str] = &["forget", "leak"];
     let t = adt_named(tcx, name);
-    let g = Graph::new(tcx);
+    let g = Graph::new(tcx, Rules::Old);
     let holds = |ty: Ty<'tcx>| -> bool {
         // A reference is not the value: dropping it ends nothing.
         let ty = tcx.erase_and_anonymize_regions(ty);

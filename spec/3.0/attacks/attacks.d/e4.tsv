@@ -45,3 +45,4 @@ e4-borrow-of-a-parameter	E4 (page 2)	BREAKS	unknown	new	2	lib:instances:of_kind	
 e4-growing-instances	E3 and E4 (page 2)	holds	holds	new	2	fragment:all	{panic,unknown}	{panic,unknown}	-	-
 e4-endless-past-the-limit	"returns" (page 4, 4.6) and E4 (page 2)	BREAKS	caught	new	2	returns:total	discharged by the rule	an engine is owed	-	-
 e4-in-a-crate-named-core	E3 and E4 (page 2)	caught	caught	new	1	fragment:seen	{panic,state,unknown}	{panic,state,unknown}	-	-
+e4-object-of-a-parameter	E4 (page 2)	BREAKS	unknown	new	2	lib:instances:done	0 instances, 0 keys	0 instances, 0 keys, as written {unknown}	done	-
