@@ -1,7 +1,7 @@
-entries listed            184
+entries listed            187
 entries refused by name   12
-reached by a kernel       216
-  and not on the list     73
+reached by a kernel       218
+  and not on the list     72
 tried by a program        54
 constructs allowed        78
 used by a kernel          59
@@ -9,11 +9,12 @@ used by a program         49
 
 sketch-batch 64 entries, 64 definitions, 48 constructs
   unknown: an overflow check that may be the one of the crate `tauten_iface`, whose options nobody compared, in <usize as std::iter::Sum>::sum::{closure#0}
-sketch-cargo-tauten 202 entries, 208 definitions, 59 constructs
+sketch-cargo-tauten 204 entries, 211 definitions, 59 constructs
   unknown: a local with the type `*const tauten_iface::design::verdict::Found`, TyKind::RawPtr, in <kernel::CargoTauten<R> as tauten_iface::design::Kernel>::step
 sketch-interactive 47 entries, 47 definitions, 48 constructs
 
 listed, and no program tries it:
+  <&u32 as std::ops::Div<u32>>::div
   <T as std::convert::Into<U>>::into
   <T as std::convert::TryInto<U>>::try_into
   <std::borrow::Cow<'_, B> as std::ops::Deref>::deref
@@ -24,6 +25,7 @@ listed, and no program tries it:
   <std::iter::Map<I, F> as std::iter::Iterator>::fold
   <std::iter::Map<I, F> as std::iter::Iterator>::next
   <std::option::Option<T> as std::clone::Clone>::clone
+  <std::option::Option<T> as std::cmp::PartialEq>::eq
   <std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual
   <std::option::Option<T> as std::ops::Try>::branch
   <std::slice::Iter<'a, T> as std::iter::Iterator>::all
@@ -131,6 +133,7 @@ listed, and no program tries it:
   std::result::Result::unwrap
   std::slice::to_owned
   std::str::from_utf8
+  std::str::to_owned
   std::string::String::as_str
   std::string::String::clear
   std::string::String::from_utf8_lossy

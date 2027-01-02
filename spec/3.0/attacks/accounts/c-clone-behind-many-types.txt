@@ -1,0 +1,6 @@
+query   closed:SafeLevel:new
+answer  closed
+        make: <SafeLevel as std::clone::Clone>::clone: struct expression (standard derive)
+        make: SafeLevel::new: struct expression
+        impl: Clone (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}

@@ -47,9 +47,9 @@ The last columns of the first, second and fourth list, and of the table of trait
 
 ```text
 constructs: 58 tried, 28 shadowed, 36 untried
-types: 77 tried, 4 shadowed, 23 untried
+types: 78 tried, 2 shadowed, 24 untried
 items: 7 tried, 0 shadowed, 5 untried
-traits: 24 tried, 0 shadowed, 0 untried, 20 checked elsewhere
+traits: 24 tried, 0 shadowed, 0 untried, 21 checked elsewhere
 entries: 54 of 184 used by a program
 ```
 
@@ -62,7 +62,7 @@ An entry is keyed by the printed path of the function in this prototype. One pat
 <!-- out fragment/reached.txt#entries -->
 
 ```text
-entries listed            184
+entries listed            187
 entries refused by name   12
 ```
 
@@ -71,7 +71,7 @@ entries refused by name   12
 <!-- out fragment/reached.txt#reached -->
 
 ```text
-reached by a kernel       216
+reached by a kernel       218
 ```
 
 <!-- end -->
@@ -79,7 +79,7 @@ reached by a kernel       216
 <!-- out fragment/reached.txt#and not on the list -->
 
 ```text
-  and not on the list     73
+  and not on the list     72
 ```
 
 <!-- end -->

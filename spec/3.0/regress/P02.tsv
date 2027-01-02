@@ -62,3 +62,9 @@ R02-60	attack	i-open-parameter	holds	holds	-
 R02-61	attack	e4-unlawful-order	caught	stopped	-
 R02-62	attack	e4-unlawful-borrow	caught	stopped	-
 R02-63	attack	e4-one-trait-each	caught	stopped	-
+R02-64	attack	e4-order-of-a-projection	caught	stopped	-
+R02-65	attack	e4-order-behind-many-types	caught	stopped	-
+R02-66	attack	e4-endless-by-reference	BREAKS	not-BREAKS	-
+R02-67	attack	e4-endless-behind-a-trait-object	caught	stopped	-
+R02-68	attack	e4-named-like-the-library	caught	stopped	-
+R02-69	attack	e4-borrow-of-a-parameter	BREAKS	not-BREAKS	-

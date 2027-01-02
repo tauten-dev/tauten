@@ -105,3 +105,12 @@ R03-103	attack	c-oblig-each-in-turn	holds	holds	-
 R03-104	attack	c-oblig-hidden-type	caught	stopped	-
 R03-105	attack	c-oblig-empty-finisher	BREAKS	not-BREAKS	-
 R03-106	attack	c-oblig-finisher-with-a-law	holds	holds	-
+R03-107	attack	c-oblig-by-reference	caught	stopped	-
+R03-108	attack	c-oblig-entry-of-zero	BREAKS	not-BREAKS	-
+R03-109	attack	c-oblig-behind-many-types	caught	stopped	-
+R03-110	attack	c-clone-behind-many-types	BREAKS	not-BREAKS	-
+R03-111	attack	c-loan-behind-endless-types	BREAKS	not-BREAKS	-
+R03-112	attack	c-seen-behind-endless-types	BREAKS	not-BREAKS	-
+R03-113	attack	c-drop-without-end	holds	holds	-
+R03-114	attack	c-drop-held-back	holds	holds	-
+R03-115	attack	b-command-behind-many-types	caught	stopped	-

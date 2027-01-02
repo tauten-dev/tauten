@@ -1,0 +1,19 @@
+query   closed:Port:new,lend
+answer  closed
+        make: Port::new: struct expression
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at corpus/c-loan-behind-endless-types/src/main.rs:20:1: 20:10>::lend(_1: &mut Port) -> Lent<'_> {
+    let mut _0: Lent<'_>;
+    let mut _2: &mut u16;
+    let mut _3: &mut u16;
+    let mut _4: Nested<bool>;
+
+    bb0: {
+        _3 = &mut ((*_1).0: u16);
+        _2 = &mut (*_3);
+        _4 = Nested::<bool>::One(const true);
+        _0 = Lent::<'_> { number: move _2, beside: move _4 };
+        return;
+    }
+}

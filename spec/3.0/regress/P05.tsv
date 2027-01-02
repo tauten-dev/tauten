@@ -72,3 +72,6 @@ R05-70	lean	Model.no_delivery_no_progress	breaks	excluded by lean:Model.carried_
 R05-71	lean	Durability.wrong_kernels_miss_the_goal	rejected	rejected	204655f2be0a6721
 R05-72	lean	Durability.late_publishers_rejected	rejected	rejected	dd6a9f89a90f8058
 R05-73	run	sketch/expected/publish.txt#now: says it failed	P1 holds P2 holds P3 holds P4 RED configurations 25295, worlds 1321	kept	-
+R05-74	attack	i-effect-through-a-pointer	BREAKS	not-BREAKS	-
+R05-75	attack	i-effects-in-a-closure	BREAKS	not-BREAKS	-
+R05-76	attack	i-growing-instances	holds	holds	-

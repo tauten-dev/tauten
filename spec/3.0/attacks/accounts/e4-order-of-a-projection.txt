@@ -1,0 +1,55 @@
+query   fragment:any
+answer  {panic,unknown}
+        eff(any) = {panic,unknown}
+          panic: a call that does not return in <usize as std::slice::SliceIndex<[T]>>::get_unchecked::precondition_check
+          unknown: transmute in alloc::collections::btree::search::search_tree
+          rests on no catalogue entry
+
+fn any(_1: &std::collections::BTreeMap<Wrapped<Tag>, u32>) -> std::option::Option<u32> {
+    let mut _0: std::option::Option<u32>;
+    let mut _2: std::option::Option<&u32>;
+    let mut _3: &std::collections::BTreeMap<Wrapped<Tag>, u32>;
+    let mut _4: &Wrapped<Tag>;
+    let _5: &Wrapped<Tag>;
+    let _6: Wrapped<Tag>;
+    let mut _7: Key;
+    let mut _8: isize;
+    let _9: &u32;
+    let mut _10: u32;
+    let mut _11: &Wrapped<Tag>;
+    scope 1 {
+    }
+
+    bb0: {
+        _3 = &(*_1);
+        _11 = const any::promoted[0];
+        _5 = &(*_11);
+        _4 = &(*_5);
+        _2 = std::collections::BTreeMap::<Wrapped<Tag>, u32>::get::<Wrapped<Tag>>(move _3, move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _8 = discriminant(_2);
+        switchInt(move _8) -> [0: bb3, 1: bb4, otherwise: bb2];
+    }
+
+    bb2: {
+        unreachable;
+    }
+
+    bb3: {
+        _0 = std::option::Option::<u32>::None;
+        goto -> bb5;
+    }
+
+    bb4: {
+        _9 = copy ((_2 as Some).0: &u32);
+        _10 = copy (*_9);
+        _0 = std::option::Option::<u32>::Some(move _10);
+        goto -> bb5;
+    }
+
+    bb5: {
+        return;
+    }
+}

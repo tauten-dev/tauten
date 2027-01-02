@@ -25,7 +25,7 @@ loan-returned	C	refuses	a function that borrows a part with `&mut` returns somet
 loan-in-argument	C	refuses	such a function has a parameter that can carry the loan away	tried by c-loan-through-argument
 no-unsafe	C and obligations	refuses	the crate has `unsafe` of its own	tried by c-unsafe-bytes
 invariant-marker	brand	refuses	a lifetime can stand for a longer or a shorter one	tried by c-brand-contravariant
-vector-clone	brand	refuses	the vector can be cloned	shadowed by stops-while-open, token-held, step:copy in c-brand-vec-clone
+vector-clone	brand	refuses	the vector can be cloned	shadowed by stops-while-open, token-held, the step of the rule copy in c-brand-vec-clone
 token-clone	brand	refuses	the token can be cloned	tried by c-brand-token-clone
 token-held	brand	refuses	the vector does not hold the token it was made from	tried by c-brand-token-not-held
 one-token	brand	refuses	the scope can make more than one token	tried by c-brand-two-tokens
@@ -37,7 +37,7 @@ abort	obligations	refuses	a panic ends the program, and a function that has a va
 erased	obligations	refuses	a value becomes a trait object	tried by c-oblig-erased
 static	obligations	refuses	a static can hold a value	tried by c-oblig-static
 library	obligations	refuses	a value goes to a function of the standard library that `owned.tsv` does not allow	tried by c-oblig-behind-many-types
-no-target	obligations	refuses	a value goes to a function that is not known, or has no body	-
+no-target	obligations	refuses	a value goes to a function that is not known, or has no body	shadowed by dropped in c-oblig-hidden-target
 coroutine	obligations	refuses	an async body holds a value	shadowed by dropped-by-panic in c-oblig-async
 finisher	obligations	refuses	a finisher does not take one value, or has another one	tried by c-oblig-two-in-a-finisher
 in-finisher	obligations	allows	inside a finisher the value may end	tried by c-oblig-each-in-turn

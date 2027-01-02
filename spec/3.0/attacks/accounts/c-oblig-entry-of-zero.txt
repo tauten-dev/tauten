@@ -1,0 +1,20 @@
+query   finished:Tx:commit=writes_an_entry
+answer  every value is finished
+        drop: holds: Tx, unwind, excused: no panic in its effect
+
+fn <impl at corpus/c-oblig-entry-of-zero/src/main.rs:20:1: 20:8>::commit(_1: Tx) -> Entry {
+    let mut _0: Entry;
+
+    bb0: {
+        _0 = Entry { amount: const 0_u32 };
+        drop(_1) -> [return: bb1, unwind: bb2];
+    }
+
+    bb1: {
+        return;
+    }
+
+    bb2 (cleanup): {
+        resume;
+    }
+}
