@@ -47,6 +47,7 @@ part "build" cargo build --workspace --release --locked --quiet
 part "tests" cargo test --workspace --release --locked --quiet
 if [ $only = no ]; then
   part "control: one failing test turns this script red" tests/control.sh
+  part "the pure crates are accepted by the check of the fragment" tests/fragment.sh
   part "planted faults: a test goes red for each" tests/planted.sh
   # Started by the lines above, stage 0 follows in its own container.
   [ "${TAUTEN_STAGE0:-}" = outside ] || part "stage 0" stage0/check.sh
