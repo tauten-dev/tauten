@@ -43,6 +43,13 @@ Invented, for the queue, which promises that a confirmed letter is not lost:
 For a verb that has shipped, "no" takes nothing away by itself. To split it off is a removal, and
 [the owner decides it](flow.md#what-an-agent-never-does).
 
+**A verb that only reads** changes no durable state. By the test as it is worded it is a separate tool, as the `report`
+row shows. May a reader of the tool's own store stay in the tool, when it adds no durable thing and no format of its
+own? That is **a question for the owner** ([#564](https://github.com/tauten-dev/tauten/issues/564)). **Recommended:** it
+may stay. It is marked "reads only" beside the verb, is not counted as the tool's authority, and still answers the
+removal test. A reader that needs state or a format of its own is a separate tool. Until the owner answers, a charter
+marks such verbs "reads only" and puts each to the owner.
+
 ## The removal test
 
 Every addition names what it lets the tool remove: a verb, a file, a mode, a rule, a step done by hand. Or it says
