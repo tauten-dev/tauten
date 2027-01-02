@@ -1,11 +1,12 @@
 //! A page of the 3.0 design is words around blocks that this program fills from the sources: the statements of the
 //! Lean project, the items of the compiled sketch, the recorded outputs and the tables. It also checks the two
-//! tables that tie the pages to those sources, `status/` and `regress/`. README.md describes the formats.
+//! tables that tie the pages to those sources, `status/` and `regress/`, and `witness/`, which says why the rows are not empty. README.md describes the formats.
 pub mod formats;
 pub mod page;
 pub mod prose;
 pub mod render;
 pub mod sources;
+pub mod witness;
 
 use std::path::{Path, PathBuf};
 
@@ -19,6 +20,8 @@ pub struct Report {
     pub owed: Vec<String>,
     /// Open rows, and open stops, that name no issue.
     pub no_issue: Vec<String>,
+    /// Proved rows with hypotheses that name no case for them, and predicates that name nothing they reject.
+    pub no_case: Vec<String>,
     /// Every open row and open stop, with its issues.
     pub open: Vec<String>,
 }

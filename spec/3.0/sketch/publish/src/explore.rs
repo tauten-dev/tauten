@@ -12,7 +12,15 @@ use std::rc::Rc;
 pub type Value = Option<Vec<u8>>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum Pend { Off, Idle(Input), Busy(Request) }
+pub enum Pend {
+    /// No process, and what the last one said when it ended: success or not. `None` when it was killed, or none ran.
+    Off(Option<bool>),
+    Idle(Input),
+    Busy(Request),
+}
+impl Pend {
+    pub fn off(&self) -> bool { matches!(self, Pend::Off(_)) }
+}
 
 /// A value kept beside the configuration.
 pub trait Memory: Clone + Eq + Hash + Debug {
@@ -73,7 +81,7 @@ impl Memory for History {
 pub struct Config<H> { pub s: State, pub w: Dir, pub p: Pend, pub h: H, pub commands: u8, pub crashes: u8 }
 
 impl<H: Memory> Config<H> {
-    pub fn start(w: Dir) -> Self { Config { s: State::default(), h: H::first(&w), w, p: Pend::Off, commands: 0, crashes: 0 } }
+    pub fn start(w: Dir) -> Self { Config { s: State::default(), h: H::first(&w), w, p: Pend::Off(None), commands: 0, crashes: 0 } }
     pub fn seen(&self) -> Value { self.w.seen().content(DST) }
     pub fn durable(&self) -> Value { self.w.durable.content(DST) }
 }
@@ -142,14 +150,14 @@ fn kind(r: &Request) -> &'static str {
 /// What the kernel and the pending request can do next: the quiet moves.
 pub fn quiet<H: Memory>(v: &Version, c: &Config<H>, b: &Bound) -> Vec<(String, Config<H>)> {
     match &c.p {
-        Pend::Off => vec![],
+        Pend::Off(_) => vec![],
         Pend::Idle(input) => {
             let (s, action) = step(v, c.s.clone(), input.clone());
             let mut h = c.h.clone();
             h.told(input, &action);
             let (how, p) = match action {
                 Action::Do(r) => ("kernel", Pend::Busy(r)),
-                Action::Exit(ok) => (if ok { "exit 0" } else { "exit 1" }, Pend::Off),
+                Action::Exit(ok) => (if ok { "exit 0" } else { "exit 1" }, Pend::Off(Some(ok))),
             };
             vec![(how.into(), Config { s, h, p, ..c.clone() })]
         }
@@ -174,7 +182,7 @@ pub fn next<H: Memory>(v: &Version, c: &Config<H>, b: &Bound) -> Vec<(String, Co
 
 fn moves<H: Memory>(v: &Version, c: &Config<H>, b: &Bound, left: &[Dir]) -> Vec<(String, Config<H>)> {
     let mut all = quiet(v, c, b);
-    if c.p == Pend::Off && c.commands < b.commands {
+    if c.p.off() && c.commands < b.commands {
         for value in [b"bb", b"cc"] {
             let mut n = Config { s: State::default(), p: Pend::Idle(Input::Start(value.to_vec())), commands: c.commands + 1, ..c.clone() };
             n.h.started(&c.w, &Some(value.to_vec()));
@@ -185,8 +193,8 @@ fn moves<H: Memory>(v: &Version, c: &Config<H>, b: &Bound, left: &[Dir]) -> Vec<
         all.extend(model::others(&c.w).into_iter().map(|w| ("another program".into(), Config { w, ..c.clone() })));
     }
     if c.crashes < b.crashes {
-        let dead = |w: Dir| Config { s: State::default(), w, p: Pend::Off, crashes: c.crashes + 1, ..c.clone() };
-        if b.kill && c.p != Pend::Off { all.push(("KILL".into(), dead(c.w.clone()))); }
+        let dead = |w: Dir| Config { s: State::default(), w, p: Pend::Off(None), crashes: c.crashes + 1, ..c.clone() };
+        if b.kill && !c.p.off() { all.push(("KILL".into(), dead(c.w.clone()))); }
         if b.power { all.extend(left.iter().map(|w| ("POWER LOSS".into(), dead(w.clone())))); }
     }
     all
@@ -247,10 +255,10 @@ pub fn explore<H: Memory>(v: &Version, from: Vec<Dir>, claims: &[Claim<H>], b: &
 pub fn old_progress(v: &Version, b: &Bound) -> (usize, usize, bool) {
     let (mut worlds, mut longest, mut all_published) = (HashSet::new(), 0, true);
     for (c, ..) in explore::<Ghost>(v, settled_starts(), &[], b, false).nodes {
-        if c.p == Pend::Off && worlds.insert(c.w.clone()) {
+        if c.p.off() && worlds.insert(c.w.clone()) {
             for (_, start) in next(v, &Config { commands: 0, ..(*c).clone() }, &CALM) {
                 let (mut at, mut steps) = (start, 0);
-                while at.p != Pend::Off { at = quiet(v, &at, &CALM).remove(0).1; steps += 1; }
+                while !at.p.off() { at = quiet(v, &at, &CALM).remove(0).1; steps += 1; }
                 longest = longest.max(steps);
                 all_published &= at.seen() == at.h.new.clone().unwrap() && at.durable() == at.seen();
             }
@@ -260,16 +268,17 @@ pub fn old_progress(v: &Version, b: &Bound) -> (usize, usize, bool) {
 }
 
 /// P4: from every world that is left when no process runs, a command in a quiet world in which a request fails only
-/// when it must ends with success, and then a power loss leaves the new value and nothing else.
+/// when it must ends with the status of success, which is what the caller sees, and then a power loss leaves the new
+/// value and nothing else.
 pub fn p4(v: &Version, reached: &Explored<History>) -> (usize, usize, Option<Dir>) {
     let (mut worlds, mut longest, mut missed) = (HashSet::new(), 0, None);
     for (c, ..) in &reached.nodes {
-        if c.p != Pend::Off || !worlds.insert(c.w.clone()) { continue }
+        if !c.p.off() || !worlds.insert(c.w.clone()) { continue }
         for (_, start) in next(v, &Config { commands: 0, ..(**c).clone() }, &CALM) {
             let (mut at, mut steps) = (start, 0);
-            while at.p != Pend::Off { at = quiet(v, &at, &CALM).remove(0).1; steps += 1; }
+            while !at.p.off() { at = quiet(v, &at, &CALM).remove(0).1; steps += 1; }
             longest = longest.max(steps);
-            if missed.is_none() && !(at.s.ended == Some(true) && at.w.after(DST) == [at.h.now.clone()].into()) { missed = Some(c.w.clone()); }
+            if missed.is_none() && !(at.p == Pend::Off(Some(true)) && at.w.after(DST) == [at.h.now.clone()].into()) { missed = Some(c.w.clone()); }
         }
     }
     (worlds.len(), longest, missed)
@@ -297,14 +306,14 @@ pub fn rest(v: &Version, reached: &Explored<History>, b: &Bound) -> Option<usize
 pub struct Shape { pub points: usize, pub cut: [usize; 2], pub third_ended: bool, pub stuck: usize }
 pub fn shape(v: &Version, reached: &Explored<History>, b: &Bound) -> Shape {
     let point = |c: &Config<History>| match &c.p {
-        Pend::Off => None,
+        Pend::Off(_) => None,
         Pend::Idle(i) => Some((c.s.at, c.s.leftover == Default::default(), format!("{:?}", std::mem::discriminant(i)), "")),
         Pend::Busy(r) => Some((c.s.at, c.s.leftover == Default::default(), String::new(), kind(r))),
     };
     let (mut points, mut cut, mut third_ended, mut stuck) = (HashSet::new(), [HashSet::new(), HashSet::new()], false, 0);
     for (c, from, how) in &reached.nodes {
         if let Some(at) = point(c) { points.insert(at); }
-        if c.p != Pend::Off && quiet(v, c, b).is_empty() { stuck += 1; }
+        if !c.p.off() && quiet(v, c, b).is_empty() { stuck += 1; }
         third_ended |= c.commands == 3 && c.crashes == 2 && how.starts_with("exit");
         if *from == usize::MAX { continue }
         // Whatever first reached the configuration, a crash can cut every running one that has a crash left.

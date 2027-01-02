@@ -1,0 +1,12 @@
+{"name":"Facts.Base.le","predicate":true}
+{"name":"Facts.Cone","predicate":true}
+{"name":"Facts.Monotone","predicate":true}
+{"name":"Facts.Program.without","predicate":true}
+{"name":"Facts.Reach","predicate":true}
+{"name":"Facts.Refers","predicate":true}
+{"hypotheses":1,"name":"Facts.cone_of_unchanged"}
+{"name":"Facts.missingLaw","predicate":true}
+{"hypotheses":2,"name":"Facts.missingLaw_stratified"}
+{"hypotheses":3,"name":"Facts.reach_least"}
+{"hypotheses":2,"name":"Facts.reach_mono"}
+{"hypotheses":3,"name":"Facts.refers_least"}

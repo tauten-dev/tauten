@@ -1,20 +1,20 @@
 # label	status	source	statement	note
-model.kernel	defined	lean:Model.Kernel; lean:Model.Inp; lean:Model.Act	7fa62fa92e5074a8	the kernel: a starting state and a step, which is told one thing and does one thing.
+model.kernel	defined	lean:Model.Kernel; lean:Model.Inp; lean:Model.Act	f5b309e2c3e435fc	the kernel: a starting state and a step, which is told one thing and does one thing. A wait names the events that it asks for, and an exit carries a status.
 model.world	defined	lean:Model.World; lean:Model.World.Proper	ad32fe000a367e3a	the world: starting states, what a request may do, what others may do, what a power loss may leave.
-model.configuration	defined	lean:Model.Config; lean:Model.Pend	d41a6f39663c1ad1	the configuration: kernel state, world, what the process is doing, and the inputs that wait.
-model.rules	defined	lean:Model.Step; lean:Model.after; lean:Model.landed; lean:Model.enqueue; lean:Model.whenRunning	815f0c76b7bdf1ee	the composition: the six rules.
-model.reach	defined	lean:Model.Reach	e1fcd59d0ced278b	the composition: the configurations that a run can reach.
-others-anywhere	proved	lean:Model.others_anywhere	2cd17deaab18210e	the composition: a move of others can fire between any two requests.
-kill-then-power	proved	lean:Model.kill_then_power	4133e4648693a4c4	the composition: a kill can fall at every request boundary and be followed by a power loss.
-request-in-parts	proved	lean:Model.kill_inside_a_request	27316db883b27d1c	the composition: a kill can fall between two parts of one request.
-start-after-kill	proved	lean:Model.repaired_start_enabled	0aad57a2653f8afc	the composition: whenever no process runs, every command can start. An event that no process can read is lost.
-model.rest	defined	lean:Model.Rest; lean:Model.Quiescent; lean:Model.EndsIn; lean:Model.Quiet	34d6cd9eb24a6f6a	coming to rest: from every reachable configuration, left in peace, the process ends or waits within a number of steps that depends on the configuration.
-rest.runs	proved	lean:Model.rest_from_everywhere	7d5827bafda7186e	coming to rest: what the claim says of runs. None is longer than the bound, and none is stuck.
-rest.reader	proved	lean:Model.reader_has_no_rest	63590c4545eb0793	coming to rest: a kernel that one move of others sends round for ever has no such bound.
-rest.measure	proved	lean:Model.rest_by_measure	19a1837a165cca00	coming to rest: a number that falls at every quiet step is a bound.
-model.goals	defined	lean:Model.Goals; lean:Model.Takes; lean:Model.given	69fc53ea51277c2b	a goal for every input: from every configuration at rest, every command and every event, left in peace, leads to its goal.
-goal-not-free	proved	lean:Model.ignoring_kernel_rejected; lean:Model.ignoring_kernel_rests	025463817443bafa	a goal for every input: the kernel that ignores all it is told comes to rest, and is rejected by one input at which doing nothing misses the goal.
-batch.at-rest	proved	lean:Model.batch_never_waits	e9bcc793745b9d50	batch products: when the step never answers "wait", at rest means ended.
-model.history	defined	lean:Model.Fold; lean:Model.StepH; lean:Model.InvariantH	59344aa5f2450b9c	histories: a value folded over what the kernel was told and what it then did.
-history.not-read	proved	lean:Model.history_is_not_read	f50f17f3b77925c6	histories: no rule reads the history, so the same configurations are reachable with it.
+model.configuration	defined	lean:Model.Config; lean:Model.Pend	012e2e633d7ce8a4	the configuration: kernel state, world, what the process is doing, and the inputs that wait.
+model.rules	defined	lean:Model.Step; lean:Model.after; lean:Model.landed; lean:Model.enqueue; lean:Model.whenRunning	3b1719e72b453db2	the composition: the six rules.
+model.reach	defined	lean:Model.Reach	7f50eccd80285dd1	the composition: the configurations that a run can reach.
+others-anywhere	proved	lean:Model.others_anywhere	cd9bc8443f7591d2	the composition: a move of others can fire between any two requests.
+kill-then-power	proved	lean:Model.kill_then_power	bd0ab1296e1736a3	the composition: a kill can fall at every request boundary and be followed by a power loss.
+request-in-parts	proved	lean:Model.kill_inside_a_request	636736e06c72e005	the composition: a kill can fall between two parts of one request.
+start-after-kill	proved	lean:Model.repaired_start_enabled	b9ec65815eefb255	the composition: whenever no process runs, every command can start. An event that no process can read is lost.
+model.rest	defined	lean:Model.Rest; lean:Model.Quiescent; lean:Model.EndsIn; lean:Model.Quiet	bc43f400d4e8dd0b	coming to rest: from every reachable configuration, left in peace, the process ends or waits within a number of steps that depends on the configuration.
+rest.runs	proved	lean:Model.rest_from_everywhere	ac174a53434f0485	coming to rest: what the claim says of runs. None is longer than the bound, and none is stuck.
+rest.reader	proved	lean:Model.reader_has_no_rest	134e1455cd0b5380	coming to rest: a kernel that one move of others sends round for ever has no such bound.
+rest.measure	proved	lean:Model.rest_by_measure	c6dd1b3d9a45a155	coming to rest: a number that falls at every quiet step is a bound.
+model.goals	defined	lean:Model.Goals; lean:Model.Takes; lean:Model.given	ada439101a081ecc	a goal for every input: from every configuration at rest, every command and every event, left in peace, leads to its goal.
+goal-not-free	proved	lean:Model.ignoring_kernel_rejected; lean:Model.ignoring_kernel_rests	99311cff2bd8e880	a goal for every input: the kernel that ignores all it is told comes to rest, and is rejected by one input at which doing nothing misses the goal.
+batch.at-rest	proved	lean:Model.batch_never_waits	ff10e54880803972	batch products: when the step never answers "wait", at rest means ended.
+model.history	defined	lean:Model.Fold; lean:Model.StepH; lean:Model.InvariantH	a9e0ab2a2e46b9c7	histories: a value folded over what the kernel was told and what it then did.
+history.not-read	proved	lean:Model.history_is_not_read	1cb67d5f15e0c1ba	histories: no rule reads the history, so the same configurations are reachable with it.
 real-time	open	-	-	promises: "within a second" is not stated. Settled by a third form of claim, in which only the tick moves the clock, with a kernel that misses its deadline as the control. #459.

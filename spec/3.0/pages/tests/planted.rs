@@ -73,6 +73,7 @@ impl Tree {
 const PAGE: &str = "docs/wiki/3.0/3.0-01-Lamp.md";
 const STATUS: &str = "spec/3.0/status/P01.tsv";
 const REGRESS: &str = "spec/3.0/regress/P01.tsv";
+const WITNESS: &str = "spec/3.0/witness/P01.tsv";
 const LEAN: &str = "spec/3.0/lean/statements/P01Lamp.jsonl";
 const ATTACKS: &str = "spec/3.0/attacks/attacks.d/e4.tsv";
 
@@ -81,6 +82,7 @@ fn the_true_fixture_is_green_and_complete() {
     let t = Tree::fixture("green");
     let report = spec_pages::run(&t.0, false);
     assert!(report.owed.is_empty(), "{:?}", report.owed);
+    assert!(report.no_case.is_empty(), "{:?}", report.no_case);
     assert_eq!(report.not_converted, ["docs/wiki/3.0/3.0-09-Trust.md"], "listed, and not passed in silence");
 }
 
@@ -248,6 +250,42 @@ fn an_open_row_names_its_issue() {
     assert!(spec_pages::run(&t.0, true).no_issue.is_empty());
     assert_eq!(spec_pages::run(&t.0, false).open, ["status/P01.tsv: L4 #7", "sketch/stops/decisions.tsv: B-01 #8"]);
     assert!(fs::read_to_string(t.0.join("spec/3.0/STATUS.md")).unwrap().contains("[#7](https://"));
+}
+
+/// A witness that is named exists, and is one for the statement of its row.
+#[test]
+fn a_witness_is_one_for_its_row() {
+    for (n, (from, to, reason)) in [
+        ("case:Lamp.bright.case", "case:Lamp.nowhere", "L1: case:Lamp.nowhere: no Lean declaration `Lamp.nowhere`"),
+        ("case:Lamp.bright.case", "case:Lamp.other.case", "its hypotheses are those of `Lamp.other`, and the row states `Lamp.bright`"),
+        ("case:Lamp.bright.case", "case:Lamp.off_exists", "it is no case"),
+        ("case:Lamp.bright.case", "no-goal", "the row defines no predicate"),
+        ("Lamp.offLamp=", "Lamp.onLamp=", "`Lamp.off_lamp_rejected` does not deny it of `Lamp.onLamp`"),
+        ("=Lamp.off_lamp_rejected", "=Lamp.off_exists", "`Lamp.off_exists` denies none of `Lamp.On`"),
+        ("=Lamp.off_lamp_rejected", "=Lamp.nowhere", "no Lean declaration `Lamp.nowhere`"),
+        ("L1\t", "L2\t", "the row has no proved statement with hypotheses"),
+        ("L1\t", "L9\t", "L9: no such row in status/P01.tsv"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let t = Tree::fixture(&format!("witness-{n}"));
+        t.edit(WITNESS, from, to);
+        t.red_after_write(reason);
+    }
+}
+
+/// A row without one is no error, and strict mode lists it.
+#[test]
+fn a_row_without_a_witness_is_owed() {
+    let t = Tree::fixture("unwitnessed");
+    fs::remove_file(t.0.join(WITNESS)).unwrap();
+    let report = spec_pages::run(&t.0, true);
+    assert_eq!(report.errors, [""; 0]);
+    assert_eq!(report.no_case, [
+        "status/P01.tsv: On: `Lamp.On`: no wrong implementation that it rejects, and no word that it is no goal",
+        "status/P01.tsv: L1: no case in which the hypotheses of `Lamp.bright` hold together",
+    ]);
 }
 
 /// The faults again, on the pages of this repository: on whichever row is proved there, so that the test does not hold

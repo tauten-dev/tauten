@@ -30,7 +30,7 @@ fn table(title: &str, v: &Version) {
     let calm = Bound { commands: 1, ..CALM };
     let begin = Config::<Ghost>::start(settled_starts().remove(0));
     let mut c = next(v, &begin, &calm).remove(0).1;
-    while c.p != Pend::Off {
+    while !c.p.off() {
         let busy = matches!(c.p, Pend::Busy(_));
         let (how, n) = quiet(v, &c, &calm).remove(0);
         c = n;

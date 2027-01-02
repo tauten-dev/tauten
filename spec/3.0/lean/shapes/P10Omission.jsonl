@@ -1,0 +1,12 @@
+{"name":"Omission.Describes","predicate":true}
+{"name":"Omission.FourCases","predicate":true}
+{"name":"Omission.Snap.green","predicate":true}
+{"name":"Omission.Way.Taken","predicate":true}
+{"hypotheses":1,"name":"Omission.first_repair_incomplete"}
+{"hypotheses":1,"name":"Omission.moving_out_is_counted"}
+{"hypotheses":1,"name":"Omission.owed_depends_on_statements"}
+{"hypotheses":5,"name":"Omission.owing_less_is_counted"}
+{"hypotheses":2,"name":"Omission.red_to_green"}
+{"hypotheses":2,"name":"Omission.with_a_relaxation"}
+{"hypotheses":1,"name":"Omission.without_a_record"}
+{"hypotheses":2,"name":"Omission.without_a_refutation"}

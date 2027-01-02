@@ -14,6 +14,27 @@ pub struct Declaration {
     pub hash: String,
 }
 
+/// One line of `lean/shapes/<module>.jsonl`, written by Lean itself: what it has of these.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Shape {
+    pub name: String,
+    /// How many a theorem has before its conclusion.
+    pub hypotheses: usize,
+    /// The theorems for which it shows a case.
+    pub case: Vec<String>,
+    /// Each thing that a theorem without hypotheses denies: predicates of the project, and what they are denied of.
+    pub denies: Vec<Denied>,
+    /// A definition whose value is a proposition.
+    pub predicate: bool,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Denied {
+    pub predicates: Vec<String>,
+    pub of: Vec<String>,
+}
+
 /// A table: a line that starts with `# ` is a comment, and the last of them names the columns.
 #[derive(Clone, Debug, Default)]
 pub struct Table {
@@ -56,6 +77,14 @@ pub struct Status {
     pub note: String,
 }
 
+/// What shows that a row is not empty.
+#[derive(Clone, Debug)]
+pub struct Witness {
+    pub page: String,
+    pub label: String,
+    pub by: Vec<String>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Regress {
     pub page: String,
@@ -81,7 +110,9 @@ pub struct Sources {
     pub repo: PathBuf,
     pub spec: PathBuf,
     pub lean: BTreeMap<String, Declaration>,
+    pub shapes: BTreeMap<String, Shape>,
     pub status: Vec<Status>,
+    pub witness: Vec<Witness>,
     pub regress: Vec<Regress>,
     pub attacks: Vec<Attack>,
     pub stops: BTreeSet<String>,
@@ -94,6 +125,7 @@ pub struct Sources {
 }
 
 pub const STATUS: [&str; 5] = ["label", "status", "source", "statement", "note"];
+pub const WITNESS: [&str; 2] = ["label", "by"];
 pub const REGRESS: [&str; 6] = ["id", "kind", "name", "old", "new", "statement"];
 pub const ATTACKS: [&str; 11] = [
     "id",
@@ -153,7 +185,9 @@ impl Sources {
             repo: repo.to_path_buf(),
             spec: spec.clone(),
             lean: BTreeMap::new(),
+            shapes: BTreeMap::new(),
             status: vec![],
+            witness: vec![],
             regress: vec![],
             attacks: vec![],
             stops: BTreeSet::new(),
@@ -167,6 +201,19 @@ impl Sources {
                     Ok(d) => drop(s.lean.insert(d.name.clone(), d)),
                     Err(e) => errors.push(format!("{}: line {}: {e}", s.name(&file), n + 1)),
                 }
+            }
+        }
+        for file in files(&spec.join("lean/shapes"), "jsonl") {
+            for (n, line) in std::fs::read_to_string(&file).expect("shapes").lines().enumerate() {
+                match serde_json::from_str::<Shape>(line) {
+                    Ok(d) => drop(s.shapes.insert(d.name.clone(), d)),
+                    Err(e) => errors.push(format!("{}: line {}: {e}", s.name(&file), n + 1)),
+                }
+            }
+        }
+        for file in files(&spec.join("witness"), "tsv") {
+            for [label, by] in s.rows(&file, WITNESS, &mut errors) {
+                s.witness.push(Witness { page: stem(&file), label, by: listed(&by) });
             }
         }
         for file in files(&spec.join("status"), "tsv") {

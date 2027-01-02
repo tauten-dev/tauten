@@ -1,0 +1,5 @@
+{"name":"Lamp.On","predicate":true}
+{"hypotheses":1,"name":"Lamp.bright"}
+{"case":["Lamp.bright"],"name":"Lamp.bright.case"}
+{"denies":[{"of":["Lamp.offLamp"],"predicates":["Lamp.On"]}],"name":"Lamp.off_lamp_rejected"}
+{"case":["Lamp.other"],"name":"Lamp.other.case"}

@@ -21,7 +21,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 4 | 1 | 5 | 3 | 0 | yes |
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 0 | 0 | 10 | 0 | yes |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 5 | 0 | 8 | 1 | 0 | yes |
-| [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 24 | 2 | 0 | 9 | 9 | 0 | yes |
+| [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 27 | 2 | 0 | 12 | 9 | 0 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 35 | 2 | 1 | 14 | 1 | 17 | yes |
 | [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 28 | 3 | 2 | 11 | 11 | 20 | yes |
 | [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 10 | 1 | 0 | 4 | 2 | 5 | yes |
@@ -29,13 +29,13 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 2 | 0 | 3 | 1 | 4 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 16 | 0 | 1 | 6 | 4 | 11 | yes |
-| all | 188 | 30 | 36 | 72 | 51 | 62 |  |
+| all | 191 | 30 | 36 | 75 | 51 | 62 |  |
 
 ## 0 The model: a product as a transition system
 
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
-| model.kernel | defined | the kernel: a starting state and a step, which is told one thing and does one thing. | `Model.Kernel`, `Model.Inp`, `Model.Act` |
+| model.kernel | defined | the kernel: a starting state and a step, which is told one thing and does one thing. A wait names the events that it asks for, and an exit carries a status. | `Model.Kernel`, `Model.Inp`, `Model.Act` |
 | model.world | defined | the world: starting states, what a request may do, what others may do, what a power loss may leave. | `Model.World`, `Model.World.Proper` |
 | model.configuration | defined | the configuration: kernel state, world, what the process is doing, and the inputs that wait. | `Model.Config`, `Model.Pend` |
 | model.rules | defined | the composition: the six rules. | `Model.Step`, `Model.after`, `Model.landed`, `Model.enqueue`, `Model.whenRunning` |
@@ -198,10 +198,13 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | power-not-narrowed | proved | 5.3: why an assumption may not touch the power loss. If everything pending were kept, a publisher without the sync of the data would pass. | `Durability.narrowed_power_hides_the_fault` |
 | W2 | proved | 5.4: what holds at the start and is kept by every rule holds in every reachable configuration, with a history too. | `Model.w2`, `Model.w2_history` |
 | W3 | proved | 5.4: no running process is stuck. That is less than coming to rest. | `Model.w3`, `Model.w3_is_not_progress` |
-| world.waiting | defined | 5.4: what a kernel that waits owes, besides the next claim. | `Model.WaitingClaims` |
+| world.waiting | defined | 5.4: what a kernel that waits owes, besides the next claim. | `Model.WaitingClaims`, `Model.Awaits` |
 | waiting.not-enough | proved | 5.4: a kernel that leaves its command unfinished for ever, after one move of others, meets them all. | `Model.giving_up_meets_the_other_claims` |
-| world.carried | defined | 5.4: what is begun is carried to its end, or cancelled by the event that says so. | `Model.Carried`, `Model.Round` |
-| carried.finished | proved | 5.4: while something is owed, no more of its events have come than its rank said. | `Model.carried_is_finished` |
+| clock-not-asked-for | proved | 5.4: a kernel that needs the clock and never asks for it meets them all too, and the tick would carry it on. The next claim rejects it, because what it needs is not awaited. | `Model.clock_that_nobody_asked_for`, `Model.unasked_clock_rejected` |
+| world.carried | defined | 5.4: what is begun is carried to its end, or cancelled by the event that says so; and every event that it needs is one that the wait asks for. | `Model.Carried`, `Model.Advances`, `Model.Round` |
+| world.delivery | defined | 5.4: the delivery that progress needs: again and again, while something is owed, an event comes that the wait asks for and that it needs. | `Model.Delivers` |
+| carried.finished | proved | 5.4: while something is owed, no more of its events have come than its rank said. So it is finished, if the events asked for are delivered and nobody cancels. | `Model.carried_is_finished`, `Model.carried_finishes` |
+| carried.delivery | proved | 5.4: without the delivery there is no progress. The kernel that the claim accepts leaves its command unfinished while other events come. | `Model.no_delivery_no_progress` |
 | carried.giving-up | proved | 5.4: the claim rejects the kernel that gives up and accepts the one that tries again. | `Model.giving_up_rejected`, `Model.trying_again_is_carried` |
 | obligation-discharged | proved | 5.4: an obligation that is handed back for ever. Nothing is lost and the kernel comes to rest; only the claim that it is carried to its end rejects it. | `Model.handing_back_rejected` |
 | waiting.deadline | defined | 5.4: the type of a wait. One that does not listen to the user is made with a deadline, and there is no other way to make one. | `sketch/iface/src/design/request.rs#Wait` |
@@ -211,18 +214,21 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | tied-by-replay | open | 5.5: a claim is tied when the runs agree with a real host. Settled by a harness that runs the built program, and a model with one outcome removed that it must refuse. [#454](https://github.com/tauten-dev/tauten/issues/454). | nothing |
 | publication-table | proved | 5.7: what a power loss leaves after each request, from a start with nothing pending. | `Durability.publication_table` |
 | publication-no-data-sync | proved | 5.7: without the sync of the data, the destination can be empty or cut. | `Durability.publication_without_data_sync` |
+| publication.one-call-law | defined | 5.7: the law of one call: what each of the four requests may leave, and that the publisher says done within them. | `Durability.OneCall`, `Durability.OneCallIfDone` |
 | publication-one-call | proved | 5.7: the law of one call. Until the last answer a power loss leaves what it could leave at the start, or the new value; after it, only the new value. | `Durability.publish_meets_one_call`, `Durability.publish_keeps_history`, `Durability.publish_acknowledged` |
 | publication-new-file | proved | 5.7: why the temporary file has to be a new one. Opened by its name, it can be the very file of the destination. | `Durability.reused_name_breaks` |
-| publication.wrong | proved | 5.7: the law of one call rejects 5 wrong publishers: does nothing; no sync of the entries; no sync of the data; says done before the last answer; opens the temporary file by name. | `Durability.wrong_publishers_rejected` |
+| publication.wrong | proved | 5.7: the law of one call rejects 6 wrong publishers: does nothing and says done; does nothing and never says done; no sync of the entries; no sync of the data; says done before the last answer; opens the temporary file by name. | `Durability.wrong_publishers_rejected`, `Durability.late_publishers_rejected` |
 | publication.kernel | defined | 5.7: the publishing kernel in Rust. | `sketch/publish/src/kernel.rs#step` |
 | publication.promise | defined | 5.7: what publication promises, over the history. | `Durability.Promise`, `Durability.publications` |
+| publication.goal | defined | 5.7: the goal of a publication: the process ended with status 0, which is what its caller sees, and only the new value can be found. | `Durability.Published` |
+| publication.goal-wrong | proved | 5.7: a publisher that does the work and always says it failed misses the goal, and so does one that does nothing. One that says done at once breaks P3. | `Durability.wrong_kernels_miss_the_goal`, `Durability.done_at_once_rejected` |
 | P1 | proved | 5.7: what a reader sees was asked for, whole. From every starting directory, with failures, kills and power losses anywhere, if no other program writes the two names. | `Durability.history_invariant` |
 | P2 | proved | 5.7: what is durable was asked for, whole. Under the same conditions. | `Durability.history_invariant` |
 | P3 | proved | 5.7: what is durable, or can be after a power loss, is the last acknowledged value or one asked for since. Under the same conditions. | `Durability.history_invariant` |
 | P4 | proved | 5.7: left in peace, a publication ends with the new value durable. Assumes that a request fails only when it must, and that there is room for one more file. | `Durability.publication_goal`, `Durability.publication_goal_not_free`, `Durability.calm_is_an_assumption` |
 | publication-failed | proved | 5.7: a reported failure does not mean the old content. The new one can be visible, and a power loss can leave either. | `Durability.failure_may_have_published` |
 | publication.explored | argued | 5.7: P1 to P4 for the kernel in Rust, over 3 commands and 2 crashes from 7 starting directories: 554,518 configurations. | `sketch/expected/publish.txt#now: the kernel`, `sketch/expected/publish.txt#now: required shape:`, `sketch/expected/publish.txt#now: rest:`, `sketch/expected/publish.txt#now: goal:` |
-| publication.mutants | argued | 5.7: 9 wrong versions of the kernel in Rust, each rejected by the claims named for it and by no other. | `sketch/expected/publish.txt#now: opens tmp by name`, `sketch/expected/publish.txt#now: no creation`, `sketch/expected/publish.txt#now: no sync of the data`, `sketch/expected/publish.txt#now: no rename`, `sketch/expected/publish.txt#now: no sync of the entries`, `sketch/expected/publish.txt#now: done before the answer`, `sketch/expected/publish.txt#now: rename before the sync`, `sketch/expected/publish.txt#now: no removal of a leftover`, `sketch/expected/publish.txt#now: does nothing`, `sketch/expected/publish.txt#now: every version` |
+| publication.mutants | argued | 5.7: 10 wrong versions of the kernel in Rust, each rejected by the claims named for it and by no other. | `sketch/expected/publish.txt#now: opens tmp by name`, `sketch/expected/publish.txt#now: no creation`, `sketch/expected/publish.txt#now: no sync of the data`, `sketch/expected/publish.txt#now: no rename`, `sketch/expected/publish.txt#now: no sync of the entries`, `sketch/expected/publish.txt#now: done before the answer`, `sketch/expected/publish.txt#now: rename before the sync`, `sketch/expected/publish.txt#now: no removal of a leftover`, `sketch/expected/publish.txt#now: does nothing`, `sketch/expected/publish.txt#now: says it failed`, `sketch/expected/publish.txt#now: every version` |
 | publication.leftover | open | 5.7: a file left by a killed run. The kernel here removes it, which is right only when no other publisher is at work. The library's own sketch leaves it and takes the next name. Settled by a rule that tells a leftover from the file of a publisher at work. [#455](https://github.com/tauten-dev/tauten/issues/455). | nothing |
 | default-world | open | 5.8: how far the explorer reaches when other programs may change any entry. Settled by measuring it on that world. [#458](https://github.com/tauten-dev/tauten/issues/458). | nothing |
 
@@ -535,6 +541,27 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | default-tiers.old | refuted | As first written, 12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2. | `Cache.default_tiers_not_nested` |
 | Q2.old | refuted | As first written, 12.3: reuse by key is sound. Finding F4. | `Cache.q2_type_predicate`, `Cache.q2_generator_and_seed`, `Cache.q2_closure_forgets_whose_body` |
 
+## Rows that are not empty
+
+From `witness/`. A theorem with hypotheses says nothing where they cannot hold together, so a proved row that has any names a case: one in which they hold, and one in which the conclusion fails without them. A goal names a wrong implementation that it rejects.
+
+| Page | proved, with hypotheses | with a case | predicates defined | rejects something | no goal |
+|---|---|---|---|---|---|
+| 0 The model: a product as a transition system | 7 | 7 | 6 | 2 | 4 |
+| 1 Facts | 4 | 0 | 2 | 0 | 0 |
+| 2 Effects and the fragment | 3 | 0 | 1 | 0 | 0 |
+| 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 |
+| 4 Laws: one statement, several strengths, and adequacy | 18 | 0 | 7 | 0 | 0 |
+| 5 World as code | 9 | 9 | 7 | 6 | 1 |
+| 6 The verdict algebra | 22 | 0 | 4 | 0 | 0 |
+| 7 The ratchet | 17 | 0 | 3 | 0 | 0 |
+| 8 Derive and compare | 6 | 0 | 1 | 0 | 0 |
+| 9 The trusted base, and what green means | 4 | 0 | 1 | 0 | 0 |
+| 10 Nothing is opt-in | 6 | 0 | 1 | 0 | 0 |
+| 11 tauten under itself | 5 | 0 | 1 | 0 | 0 |
+| 12 Tiers and cost | 11 | 0 | 1 | 0 | 0 |
+| all | 112 | 16 | 35 | 8 | 5 |
+
 ## Controls
 
 Everything that was ever shown against a statement or a program, from `regress/`. Each stays.
@@ -546,7 +573,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 2 Effects and the fragment | 4 | 56 | 0 | 0 |
 | 3 Constructs: invariants by construction | 0 | 80 | 16 | 2 |
 | 4 Laws: one statement, several strengths, and adequacy | 25 | 20 | 4 | 16 |
-| 5 World as code | 14 | 4 | 11 | 35 |
+| 5 World as code | 22 | 4 | 11 | 36 |
 | 6 The verdict algebra | 78 | 0 | 4 | 5 |
 | 7 The ratchet | 27 | 0 | 0 | 9 |
 | 8 Derive and compare | 6 | 0 | 0 | 1 |
@@ -593,16 +620,22 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Derive.two_sided_tie` | none | tie.one-parting-each |
 | `Derive.untied_is_named` | Quot.sound, propext | word.named |
 | `Derive.wrong_reader_observed` | none | tie.wrong-reader |
+| `Durability.Published.quiescent` | propext | - |
+| `Durability.Settled.quiescent` | propext | - |
 | `Durability.after_power` | Quot.sound, propext | - |
 | `Durability.after_unlink` | Quot.sound, propext | - |
 | `Durability.all_kept` | Classical.choice, Quot.sound, propext | power-rule |
+| `Durability.always_failing_publisher_accepted` | Classical.choice, Quot.sound, propext | - |
 | `Durability.apps_append` | Quot.sound, propext | - |
 | `Durability.apps_bytes` | Quot.sound, propext | - |
 | `Durability.apps_names` | Quot.sound, propext | - |
 | `Durability.apps_setData` | Quot.sound, propext | - |
 | `Durability.calm_is_an_assumption` | Classical.choice, Quot.sound, propext | P4 |
+| `Durability.calm_is_an_assumption.case` | propext | - |
 | `Durability.calm_kernel` | propext | - |
 | `Durability.calm_step` | propext | - |
+| `Durability.done_at_once_accepted` | Classical.choice, Quot.sound, propext | - |
+| `Durability.done_at_once_rejected` | Quot.sound, propext | publication.goal-wrong |
 | `Durability.downClosed_iff_perObject` | propext | power-rule |
 | `Durability.durable_mem_after` | Classical.choice, Quot.sound, propext | - |
 | `Durability.failure_may_have_published` | Quot.sound, propext | publication-failed |
@@ -612,25 +645,34 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.going_kernel` | Classical.choice, Quot.sound, propext | - |
 | `Durability.going_step` | Classical.choice, Quot.sound, propext | - |
 | `Durability.history_invariant` | Classical.choice, Quot.sound, propext | P1, P2, P3 |
+| `Durability.history_invariant_ending` | Classical.choice, Quot.sound, propext | - |
+| `Durability.idle_publisher_meets_one_call` | propext | - |
 | `Durability.kept_old` | Quot.sound, propext | - |
+| `Durability.late_publishers_rejected` | propext | publication.wrong |
+| `Durability.late_publishers_rejected.case` | Classical.choice, Quot.sound, propext | - |
 | `Durability.losses_append` | Quot.sound, propext | - |
 | `Durability.losses_iff` | Classical.choice, Quot.sound, propext | - |
 | `Durability.losses_sub` | Quot.sound, propext | - |
 | `Durability.mem_after` | Quot.sound, propext | - |
-| `Durability.narrowed_power_hides_the_fault` | Quot.sound, propext | power-not-narrowed |
+| `Durability.narrowed_power_hides_the_fault` | propext | power-not-narrowed |
 | `Durability.none_kept` | Classical.choice, Quot.sound, propext | power-rule |
 | `Durability.opening_keeps_history` | Quot.sound, propext | - |
 | `Durability.path_needs_every_parent` | Classical.choice, Quot.sound, propext | directory-needs-its-parent |
 | `Durability.power_rule` | Classical.choice, Quot.sound, propext | power-rule |
 | `Durability.promise_is_not_a_state_predicate` | propext | - |
 | `Durability.publication_goal` | Classical.choice, Quot.sound, propext | P4 |
+| `Durability.publication_goal.case` | Quot.sound, propext | - |
+| `Durability.publication_goal_ending` | Classical.choice, Quot.sound, propext | - |
 | `Durability.publication_goal_not_free` | propext | P4 |
 | `Durability.publication_table` | propext | publication-table |
 | `Durability.publication_without_data_sync` | Quot.sound, propext | publication-no-data-sync |
 | `Durability.publish2` | Classical.choice, Quot.sound, propext | - |
 | `Durability.publish_acknowledged` | Classical.choice, Quot.sound, propext | publication-one-call |
+| `Durability.publish_acknowledged.case` | Quot.sound, propext | - |
 | `Durability.publish_keeps_history` | Classical.choice, Quot.sound, propext | publication-one-call |
+| `Durability.publish_keeps_history.case` | Quot.sound, propext | - |
 | `Durability.publish_meets_one_call` | Classical.choice, Quot.sound, propext | publication-one-call |
+| `Durability.publish_meets_one_call.case` | Quot.sound, propext | - |
 | `Durability.publish_old_or_new` | Classical.choice, Quot.sound, propext | - |
 | `Durability.published_from_create` | Classical.choice, Quot.sound, propext | - |
 | `Durability.published_from_fill` | Classical.choice, Quot.sound, propext | - |
@@ -638,9 +680,12 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.read_setData` | propext | - |
 | `Durability.reused_name_breaks` | Quot.sound, propext | publication-new-file |
 | `Durability.second_publish_recovers_A` | Quot.sound, propext | - |
+| `Durability.startA_fresh` | Quot.sound, propext | - |
+| `Durability.startA_has_room` | Quot.sound, propext | - |
 | `Durability.sync_view` | Quot.sound, propext | sync-view |
 | `Durability.tmp_opened` | Quot.sound, propext | - |
 | `Durability.view_mem_after` | Classical.choice, Quot.sound, propext | - |
+| `Durability.wrong_kernels_miss_the_goal` | Classical.choice, Quot.sound, propext | publication.goal-wrong |
 | `Durability.wrong_publishers_meet_page_claim` | Quot.sound, propext | - |
 | `Durability.wrong_publishers_rejected` | Quot.sound, propext | publication.wrong |
 | `Effects.Reach.trans` | none | - |
@@ -887,75 +932,111 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ledger.unmet_is_kept` | Classical.choice, Quot.sound, propext | ledger.keeps |
 | `Ledger.unmet_is_met` | Classical.choice, Quot.sound, propext | ledger.not-dropped |
 | `Model.Assumes.narrows` | none | - |
-| `Model.Narrows.endsIn` | none | - |
-| `Model.Narrows.step` | none | - |
-| `Model.Reach.quiet` | none | - |
+| `Model.Narrows.endsIn` | propext | - |
+| `Model.Narrows.step` | propext | - |
+| `Model.Reach.quiet` | propext | - |
 | `Model.Rounds.owes` | propext | - |
-| `Model.abstract_world` | none | abstract-world |
+| `Model.abstract_world` | propext | abstract-world |
+| `Model.abstract_world.case` | propext | - |
 | `Model.abstract_world_needs_reading` | propext | - |
-| `Model.after_kill_not_only_start` | none | - |
+| `Model.after_kill_not_only_start` | propext | - |
 | `Model.answersNext_append` | propext | - |
-| `Model.assumption_is_not_empty` | none | assumption-not-empty |
+| `Model.assumption_is_not_empty` | propext | assumption-not-empty |
+| `Model.assumption_is_not_empty.case` | Classical.choice, Quot.sound, propext | - |
+| `Model.atRest_reached` | propext | - |
+| `Model.atRest_round` | propext | - |
 | `Model.batch_never_waits` | propext | batch.at-rest |
+| `Model.batch_never_waits.case` | propext | - |
 | `Model.blocked_reachable` | propext | - |
 | `Model.blocked_until_power` | propext | - |
+| `Model.calm_is_narrower` | propext | - |
+| `Model.carried_finishes` | Classical.choice, Quot.sound, propext | carried.finished |
+| `Model.carried_finishes.case` | Quot.sound, propext | - |
 | `Model.carried_is_finished` | Quot.sound, propext | carried.finished |
-| `Model.empty_start_is_vacuous` | none | - |
+| `Model.carried_is_finished.case` | Quot.sound, propext | - |
+| `Model.clock_that_nobody_asked_for` | Classical.choice, Quot.sound, propext | clock-not-asked-for |
+| `Model.empty_start_is_vacuous` | propext | - |
 | `Model.empty_start_rejected` | none | assumption-not-empty |
-| `Model.endsIn_mono` | none | - |
+| `Model.endsIn_both` | propext | - |
+| `Model.endsIn_imp` | propext | - |
+| `Model.endsIn_mono` | propext | - |
 | `Model.endsIn_runs` | Classical.choice, Quot.sound, propext | - |
-| `Model.endsIn_stuck` | none | - |
-| `Model.event_while_off_blocks_start` | none | - |
+| `Model.endsIn_stuck` | propext | - |
+| `Model.ends_on_event_not_free` | propext | - |
+| `Model.event_while_off_blocks_start` | propext | - |
 | `Model.gives_up_reached` | propext | - |
 | `Model.giving_up_meets_the_other_claims` | Classical.choice, Quot.sound, propext | waiting.not-enough |
 | `Model.giving_up_rejected` | propext | carried.giving-up |
 | `Model.goal_not_free_excludes_empty_start` | none | - |
 | `Model.handed_back_rejected` | propext | - |
 | `Model.handing_back_rejected` | Classical.choice, Quot.sound, propext | obligation-discharged |
-| `Model.history_is_not_read` | none | history.not-read |
+| `Model.history_is_not_read` | propext | history.not-read |
+| `Model.ignoring_is_no_waiting_kernel` | propext | - |
 | `Model.ignoring_kernel_rejected` | propext | goal-not-free |
-| `Model.ignoring_kernel_rests` | Classical.choice, Quot.sound, propext | goal-not-free |
+| `Model.ignoring_kernel_rejected.case` | propext | - |
+| `Model.ignoring_kernel_rests` | propext | goal-not-free |
+| `Model.ignoring_misses_a_goal` | propext | - |
 | `Model.kill_inside_a_request` | propext | request-in-parts |
+| `Model.kill_inside_a_request.case` | propext | - |
 | `Model.kill_then_power` | propext | kill-then-power |
+| `Model.kill_then_power.case` | propext | - |
 | `Model.lost_never_ends` | propext | - |
-| `Model.others_anywhere` | none | others-anywhere |
+| `Model.no_delivery_no_progress` | propext | carried.delivery |
+| `Model.others_anywhere` | propext | others-anywhere |
+| `Model.others_anywhere.case` | propext | - |
+| `Model.patient_asks` | propext | - |
 | `Model.patient_finishes` | propext | - |
 | `Model.patient_goals` | Quot.sound, propext | - |
 | `Model.patient_rests` | Classical.choice, Quot.sound, propext | - |
+| `Model.patient_waiting_claims` | Classical.choice, Quot.sound, propext | - |
 | `Model.progress_definitions_differ` | propext | - |
-| `Model.quiescent_stops` | none | - |
-| `Model.quiet_busy` | none | - |
-| `Model.quiet_idle` | none | - |
-| `Model.quiet_idle_eq` | none | - |
-| `Model.quiet_kernel` | none | - |
-| `Model.quiet_off` | none | - |
-| `Model.quiet_or_quiescent` | none | - |
-| `Model.quiet_perform` | none | - |
-| `Model.quiet_waiting` | none | - |
+| `Model.quiescent_stops` | propext | - |
+| `Model.quiet_busy` | propext | - |
+| `Model.quiet_idle` | propext | - |
+| `Model.quiet_idle_eq` | propext | - |
+| `Model.quiet_kernel` | propext | - |
+| `Model.quiet_off` | propext | - |
+| `Model.quiet_or_quiescent` | propext | - |
+| `Model.quiet_perform` | propext | - |
+| `Model.quiet_waiting` | propext | - |
 | `Model.reader_has_no_rest` | propext | rest.reader |
 | `Model.reader_progress` | propext | - |
 | `Model.repaired_start_enabled` | propext | start-after-kill |
+| `Model.repaired_start_enabled.case` | propext | - |
 | `Model.request_not_forced` | propext | - |
 | `Model.rest_by_measure` | Classical.choice, Quot.sound, propext | rest.measure |
+| `Model.rest_by_measure.case` | propext | - |
 | `Model.rest_from_everywhere` | Classical.choice, Quot.sound, propext | rest.runs |
 | `Model.runH_busy` | propext | - |
 | `Model.runH_idle` | propext | - |
 | `Model.runH_rest` | propext | - |
 | `Model.shared_answers` | none | - |
 | `Model.startsNext_append` | propext | - |
+| `Model.steady_step` | propext | - |
+| `Model.trying_again_advances` | Quot.sound, propext | - |
 | `Model.trying_again_is_carried` | Quot.sound, propext | carried.giving-up |
+| `Model.twoTicks_asks` | propext | - |
+| `Model.twoTicks_is_carried` | Quot.sound, propext | - |
+| `Model.twoTicks_round` | Quot.sound, propext | - |
+| `Model.unasked_clock_rejected` | propext | clock-not-asked-for |
 | `Model.w1` | propext | W1 |
+| `Model.w1.case` | Classical.choice, Quot.sound, propext | - |
 | `Model.w1_converse_false` | propext | W1.converse |
-| `Model.w1_invariant` | none | - |
-| `Model.w1_progress` | none | - |
+| `Model.w1_invariant` | propext | - |
+| `Model.w1_progress` | propext | - |
 | `Model.w1_progress_needs_answers` | propext | - |
-| `Model.w1_reach` | none | - |
-| `Model.w2` | none | W2 |
+| `Model.w1_reach` | propext | - |
+| `Model.w2` | propext | W2 |
+| `Model.w2.case` | propext | - |
 | `Model.w2_history` | none | W2 |
-| `Model.w3` | none | W3 |
-| `Model.w3_is_not_progress` | none | W3 |
-| `Model.wait_has_no_progress` | none | - |
+| `Model.w2_history.case` | propext | - |
+| `Model.w3` | propext | W3 |
+| `Model.w3.case` | propext | - |
+| `Model.w3_is_not_progress` | propext | W3 |
+| `Model.wait_has_no_progress` | propext | - |
+| `Model.waiter_ends_on_event` | propext | - |
 | `Model.waiter_is_reactive` | propext | - |
+| `Model.waiting_idle` | none | - |
 | `Omission.each_way_alone` | Quot.sound, propext | N.each |
 | `Omission.first_demand_not_counted` | Quot.sound, propext | limit.first-demand, N.first-demand |
 | `Omission.first_repair_incomplete` | Quot.sound, propext | N.first-repair |

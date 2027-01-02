@@ -66,6 +66,31 @@ statement, correct the row, then accept it: `./build.sh --pin V3`. It takes labe
 **An open row has an issue.** The note of an `open` row says what would settle it and names the issue, as `#12`; so does a
 line of `../sketch/stops/decisions.tsv` that begins with `open:`. `--check --strict` lists those that do not, and is red.
 
+## `witness/PNN.tsv`
+
+A theorem says nothing where its hypotheses cannot hold together, and a goal that doing nothing meets is no goal. This
+table names, for the rows of `status/PNN.tsv`, what shows that they are not empty. Columns: `label`, and `by`, a list
+separated by `; `.
+
+| Row | Needs | `by` |
+|---|---|---|
+| `proved`, and one of its theorems has hypotheses | a case for each such theorem | `case:THEOREM` |
+| `defined`, and one of its definitions is a predicate | a wrong implementation that one of the predicates rejects, or the word that none is a goal | `rejects:IMPLEMENTATION=THEOREM`, or `no-goal` |
+
+Lean says which rows these are: `../lean/check.sh` writes the shape of each statement to `lean/shapes/`, and nobody types it.
+
+- **A case** is a theorem stated by `theorem t.case : case% t with E`, in a module `PNNCases.lean` that imports `Shape`.
+  Lean computes its statement from `t`: all hypotheses hold in one case, and there `E` holds too; and the conclusion of `t`
+  fails in some other. `E` may use the names of the variables of `t`. It says why the case is no empty one.
+- **A rejection** is a theorem without hypotheses that says `¬ X`, alone, beside other things, or for all values, where `X`
+  is about a predicate of the row and about the named implementation: one that does nothing, always refuses, always
+  accepts, or always fails.
+
+A name that does not exist, or that shows something else than the row needs, is an error. A row that is missing is
+counted in `STATUS.md`, listed by `--check --strict`, and red only there. What this does not see: a hypothesis that stands
+inside a definition or behind a "and" in the conclusion, whether `E` says enough, and whether a row that says `no-goal`
+is right.
+
 ## `regress/PNN.tsv`
 
 Everything that was ever shown against a statement, an interface or a program. No row is ever removed.

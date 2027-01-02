@@ -104,6 +104,7 @@ now: done before the answer      P1 holds       P2 holds       P3 RED at 1+0  P4
 now: rename before the sync      P1 RED at 1+1  P2 RED at 1+1  P3 RED at 1+0  P4 holds  configurations 28389, worlds 1441
 now: no removal of a leftover    P1 holds       P2 holds       P3 holds       P4 RED    configurations 6237, worlds 244
 now: does nothing                P1 holds       P2 holds       P3 holds       P4 RED    configurations 303, worlds 9
+now: says it failed              P1 holds       P2 holds       P3 holds       P4 RED    configurations 25295, worlds 1321
 now: every version is rejected by the claims named for it, and by no other: true
 now: required shape: a crash at 20 of 20 kinds of point in the first command, at 20 in the second; a third command ran to its end: true; runs cut short: 0
 now: rest: from each of 554518 configurations the longest quiet run has 16 transitions

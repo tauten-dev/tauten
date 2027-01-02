@@ -34,6 +34,7 @@ pub fn issues(text: &str) -> BTreeSet<u32> {
 }
 
 pub fn check(s: &Sources, report: &mut Report) {
+    crate::witness::check(s, report);
     let mut red = |place: String, e: String| report.errors.push(format!("{place}: {e}"));
     attacks(s, &mut red);
     let mut labels = BTreeSet::new();
@@ -103,7 +104,7 @@ fn pinned(s: &Sources, names: &[String], recorded: &str, row: &str) -> Option<St
     })
 }
 
-fn theorem<'a>(s: &'a Sources, name: &str) -> Result<&'a crate::sources::Declaration, String> {
+pub fn theorem<'a>(s: &'a Sources, name: &str) -> Result<&'a crate::sources::Declaration, String> {
     let d = s.lean.get(name).ok_or_else(|| format!("no Lean declaration `{name}`"))?;
     if d.kind != "theorem" {
         return Err(format!("`{name}` is a {} and not a theorem", d.kind));
