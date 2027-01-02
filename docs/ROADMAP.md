@@ -8,6 +8,25 @@ Order within a milestone is by return on investment: projects helped × strength
 
 **Released:** every release, through `2.11.1`, is recorded in [CHANGELOG.md](../CHANGELOG.md). The roadmap sections for 0.x are in the [archive](archive/ROADMAP-0.x.md).
 
+## 3.0: the rewrite
+
+2.x gets no work (owner, 1 January 2027); its known faults are the entry tests of 3.0 ([#403](https://github.com/tauten-dev/tauten/issues/403)), and no product moves before they pass. The design is a draft that the owner has not accepted: [the architecture](architecture/3.0.md), with [the decisions taken for the owner](architecture/3.0/16-decisions.md).
+
+| Milestone | Goal | What ends it |
+|---|---|---|
+| [3.0 · 0 Foundation](https://github.com/tauten-dev/tauten/milestone/46) | the brief, the charter, tauten's own world model, and the architecture | the owner has ruled on the design, and it is merged into `v3` ([#406](https://github.com/tauten-dev/tauten/pull/406)) |
+| [3.0 · 1 Verdict](https://github.com/tauten-dev/tauten/milestone/47) | one command and an honest result; a walking skeleton through every crate on the path of two claims; the harness of the entry tests | as below; and every line of #403 exists as a failing test |
+| [3.0 · 2 Reader](https://github.com/tauten-dev/tauten/milestone/48) | facts taken from the compiler, and the rules over them | as below |
+| [3.0 · 3 Constructs](https://github.com/tauten-dev/tauten/milestone/49) | the types a product writes with, each closed and paired with its check | as below |
+| [3.0 · 4 Laws](https://github.com/tauten-dev/tauten/milestone/50) | a property stated once in Rust and checked at several strengths | as below |
+| [3.0 · 5 World](https://github.com/tauten-dev/tauten/milestone/51) | a product's world written once, explored, and replayed on the built program | as below |
+| [3.0 · 6 Ratchet](https://github.com/tauten-dev/tauten/milestone/52) | every loosening of a check is counted and shown | as below |
+| [3.0 · 7 Kits and first products](https://github.com/tauten-dev/tauten/milestone/53) | shared kits, and the first products built on 3.0 | as below |
+
+**What ends each of 1 to 7:** its entry tests of #403 are green, and tauten passes its own rules as far as they exist. What each step builds, which entry tests it owns and which known faults are its first tests is in [the build order](architecture/3.0/13-frame.md).
+
+The verdict comes first, so that from the first day one place says green. The ratchet comes last of the checks, so until then a loosening of tauten's own gate is seen only in review and by the entry tests.
+
 ## Proposed (draft RFCs, not accepted): `v2.12`–`v3.0` First-Principles Model, Soundness Closures & Mechanical Alloy 6 Sync (2026-12-31)
 
 > **Status:** Draft RFCs pending owner acceptance — master tracking Epic [#290](https://github.com/tauten-dev/tauten/issues/290).
