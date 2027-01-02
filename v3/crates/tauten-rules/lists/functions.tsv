@@ -1,0 +1,590 @@
+definition	status	effects	endless	printed	why
+alloc::borrow::{impl#4}::deref	listed	-	no	<std::borrow::Cow<'_, B> as std::ops::Deref>::deref	a shared view of its argument
+alloc::boxed::box_assume_init_into_vec_unsafe	listed	-	no	std::boxed::box_assume_init_into_vec_unsafe	what `vec!` expands to: the box is filled before it is read; safe code cannot read it earlier
+alloc::boxed::{impl#0}::new	listed	-	no	std::boxed::Box::new	builds a fixed value, or puts its argument in a box
+alloc::boxed::{impl#0}::new_uninit	listed	-	no	std::boxed::Box::new_uninit	what `vec!` expands to: the box is filled before it is read; safe code cannot read it earlier
+alloc::collections::btree::map::entry::{impl#4}::or_insert	listed	-	no	std::collections::btree_map::Entry::or_insert	lends the value under the key, which it finds by comparing
+alloc::collections::btree::map::{impl#100}::iter	listed	-	no	std::collections::BTreeMap::iter	a shared view of its argument
+alloc::collections::btree::map::{impl#18}::new	listed	-	no	std::collections::BTreeMap::new	builds a fixed value, or puts its argument in a box
+alloc::collections::btree::map::{impl#20}::entry	listed	-	no	std::collections::BTreeMap::entry	lends the value under the key, which it finds by comparing
+alloc::collections::btree::map::{impl#20}::get	listed	-	no	std::collections::BTreeMap::get	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+alloc::collections::btree::map::{impl#35}::into_iter	listed	-	no	<std::collections::BTreeMap<K, V, A> as std::iter::IntoIterator>::into_iter	builds an iterator and runs nothing yet; its closure is an edge already
+alloc::collections::btree::set::{impl#14}::contains	listed	-	no	std::collections::BTreeSet::contains	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+alloc::collections::btree::set::{impl#14}::first	listed	-	no	std::collections::BTreeSet::first	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+alloc::collections::btree::set::{impl#17}::from	listed	-	no	<std::collections::BTreeSet<T> as std::convert::From<[T; N]>>::from	a function of the number, the text or the elements
+alloc::collections::btree::set::{impl#5}::clone	listed	-	no	<std::collections::BTreeSet<T, A> as std::clone::Clone>::clone	copies; the `clone` of an element is an edge
+alloc::collections::vec_deque::{impl#6}::as_slices	refused	-	no	std::collections::VecDeque::as_slices	equal queues, two answers: where the ring wraps is no part of the value
+alloc::collections::vec_deque::{impl#6}::iter	listed	-	no	std::collections::VecDeque::iter	a shared view of its argument
+alloc::collections::vec_deque::{impl#6}::len	listed	-	no	std::collections::VecDeque::len	a function of the number, the text or the elements
+alloc::collections::vec_deque::{impl#6}::pop_front	listed	-	no	std::collections::VecDeque::pop_front	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+alloc::fmt::format	listed	panic	no	std::fmt::format	calls the formatting code of each argument, which is an edge; panics when that code says it failed
+alloc::slice::{impl#0}::sort_by	listed	panic	no	std::slice::sort_by	the sorted elements, equal ones in their old order; the comparison is an edge; may panic when it is no order
+alloc::slice::{impl#0}::to_vec	listed	-	no	std::slice::to_vec	copies; the `clone` of an element is an edge
+alloc::slice::{impl#9}::to_owned	listed	-	no	std::slice::to_owned	copies; the `clone` of an element is an edge
+alloc::str::{impl#4}::to_owned	listed	-	no	std::str::to_owned	a new text that is equal to its argument
+alloc::string::{impl#0}::as_str	listed	-	no	std::string::String::as_str	a shared view of its argument
+alloc::string::{impl#0}::clear	listed	-	no	std::string::String::clear	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+alloc::string::{impl#0}::from_utf8_lossy	listed	-	no	std::string::String::from_utf8_lossy	a function of the number, the text or the elements
+alloc::string::{impl#0}::into_bytes	listed	-	no	std::string::String::into_bytes	a function of the number, the text or the elements
+alloc::string::{impl#0}::is_empty	listed	-	no	std::string::String::is_empty	a function of the number, the text or the elements
+alloc::string::{impl#0}::len	listed	-	no	std::string::String::len	a function of the number, the text or the elements
+alloc::string::{impl#0}::new	listed	-	no	std::string::String::new	builds a fixed value, or puts its argument in a box
+alloc::string::{impl#0}::push	listed	-	no	std::string::String::push	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+alloc::string::{impl#0}::push_str	listed	-	no	std::string::String::push_str	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+alloc::string::{impl#27}::default	listed	-	no	<std::string::String as std::default::Default>::default	builds a fixed value, or puts its argument in a box
+alloc::string::{impl#35}::deref	listed	-	no	<std::string::String as std::ops::Deref>::deref	a shared view of its argument
+alloc::string::{impl#39}::to_string	listed	panic	no	<T as std::string::ToString>::to_string	calls the formatting code of each argument, which is an edge; panics when that code says it failed
+alloc::string::{impl#6}::clone	listed	-	no	<std::string::String as std::clone::Clone>::clone	copies; the `clone` of an element is an edge
+alloc::string::{impl#81}::eq	listed	-	no	<std::string::String as std::cmp::PartialEq>::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::string::{impl#84}::cmp	listed	-	no	<std::string::String as std::cmp::Ord>::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::string::{impl#98}::eq	listed	-	no	<std::string::String as std::cmp::PartialEq<&str>>::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::into_iter::{impl#6}::next	listed	-	no	<std::vec::IntoIter<T, A> as std::iter::Iterator>::next	the next element of something that has an end
+alloc::vec::partial_eq::{impl#0}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#10}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#11}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#12}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#13}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#14}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#1}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#2}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#3}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#4}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#5}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#6}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#7}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#8}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::partial_eq::{impl#9}::eq	listed	-	no	std::vec::partial_eq::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+alloc::vec::{impl#0}::new	listed	-	no	std::vec::Vec::new	builds a fixed value, or puts its argument in a box
+alloc::vec::{impl#10}::deref	listed	-	no	<std::vec::Vec<T, A> as std::ops::Deref>::deref	a shared view of its argument
+alloc::vec::{impl#11}::deref_mut	listed	-	no	<std::vec::Vec<T, A> as std::ops::DerefMut>::deref_mut	lends the elements; which ones is a function of the values
+alloc::vec::{impl#13}::clone	listed	-	no	<std::vec::Vec<T, A> as std::clone::Clone>::clone	copies; the `clone` of an element is an edge
+alloc::vec::{impl#15}::index	listed	panic	no	<std::vec::Vec<T, A> as std::ops::Index<I>>::index	the element at the position; panics when there is none
+alloc::vec::{impl#16}::index_mut	listed	panic	no	<std::vec::Vec<T, A> as std::ops::IndexMut<I>>::index_mut	lends the element at the position; panics when there is none
+alloc::vec::{impl#18}::into_iter	listed	-	no	<std::vec::Vec<T, A> as std::iter::IntoIterator>::into_iter	builds an iterator and runs nothing yet; its closure is an edge already
+alloc::vec::{impl#1}::capacity	refused	-	no	std::vec::Vec::capacity	equal lists, two answers: how much room was asked for is no part of the value
+alloc::vec::{impl#1}::is_empty	listed	-	no	std::vec::Vec::is_empty	a function of the number, the text or the elements
+alloc::vec::{impl#1}::len	listed	-	no	std::vec::Vec::len	a function of the number, the text or the elements
+alloc::vec::{impl#1}::pop	listed	-	no	std::vec::Vec::pop	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+alloc::vec::{impl#21}::extend	listed	-	yes	<std::vec::Vec<T, A> as std::iter::Extend<T>>::extend	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+alloc::vec::{impl#28}::default	listed	-	no	<std::vec::Vec<T> as std::default::Default>::default	builds a fixed value, or puts its argument in a box
+alloc::vec::{impl#44}::push	listed	-	no	std::vec::Vec::push	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+core::any::type_name	listed	-	no	std::any::type_name	ends its argument, or a constant of the instance
+core::array::equality::{impl#0}::eq	listed	-	no	std::array::equality::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::array::equality::{impl#1}::eq	listed	-	no	std::array::equality::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::array::equality::{impl#2}::eq	listed	-	no	std::array::equality::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::array::equality::{impl#3}::eq	listed	-	no	std::array::equality::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::array::equality::{impl#4}::eq	listed	-	no	std::array::equality::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::array::equality::{impl#5}::eq	listed	-	no	std::array::equality::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::array::equality::{impl#6}::eq	listed	-	no	std::array::equality::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::array::{impl#16}::index_mut	listed	panic	no	std::array::index_mut	lends the element at the position; panics when there is none
+core::array::{impl#18}::cmp	listed	-	no	std::array::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::array::{impl#20}::clone	listed	-	no	std::array::clone	copies; the `clone` of an element is an edge
+core::bool::{impl#0}::then_some	listed	-	no	core::bool::then_some	a function of the number, the text or the elements
+core::char::methods::{impl#0}::is_ascii_alphanumeric	listed	-	no	std::char::methods::is_ascii_alphanumeric	a function of the number, the text or the elements
+core::clone::impls::{impl#0}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#10}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#12}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#14}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#16}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#18}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#20}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#22}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#24}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#26}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#28}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#2}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#30}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#32}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#34}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#36}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#38}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#40}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#42}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#44}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#4}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::clone::impls::{impl#6}::clone	listed	-	no	std::clone::impls::clone	copies; the `clone` of an element is an edge
+core::cmp::PartialEq::ne	listed	-	no	std::cmp::PartialEq::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::PartialOrd::ge	listed	-	no	std::cmp::PartialOrd::ge	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::PartialOrd::lt	listed	-	no	std::cmp::PartialOrd::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#0}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#0}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#10}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#10}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#10}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#11}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#13}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#13}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#14}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#14}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#14}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#15}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#17}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#17}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#18}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#18}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#19}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#19}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#1}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#20}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#20}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#21}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#21}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#22}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#22}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#23}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#23}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#24}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#24}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#25}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#25}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#26}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#26}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#27}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#27}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#28}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#28}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#29}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#29}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#2}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#2}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#2}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#30}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#30}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#31}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#31}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#32}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#32}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#33}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#33}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#34}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#34}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#35}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#35}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#36}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#36}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#3}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#4}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#4}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#4}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#52}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#52}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#52}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#53}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#53}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#53}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#54}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#54}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#54}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#55}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#55}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#55}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#56}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#56}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#56}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#57}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#57}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#57}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#58}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#58}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#58}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#59}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#59}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#59}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#5}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#60}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#60}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#60}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#61}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#61}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#61}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#62}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#62}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#62}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#63}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#63}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#63}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#64}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#64}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#64}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#65}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#65}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#65}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#66}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#66}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#66}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#67}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#67}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#67}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#68}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#68}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#68}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#69}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#69}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#69}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#70}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#70}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#70}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#71}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#71}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#71}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#72}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#72}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#72}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#73}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#73}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#73}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#74}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#74}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#74}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#75}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#75}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#75}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#76}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#76}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#76}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#77}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#77}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#77}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#78}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#78}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#78}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#79}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#79}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#79}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#7}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#80}::le	listed	-	no	std::cmp::impls::le	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#80}::lt	listed	-	no	std::cmp::impls::lt	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#80}::partial_cmp	listed	-	no	std::cmp::impls::partial_cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#81}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#81}::max	listed	-	no	std::cmp::impls::max	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#81}::min	listed	-	no	std::cmp::impls::min	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#8}::cmp	listed	-	no	std::cmp::impls::cmp	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#9}::eq	listed	-	no	std::cmp::impls::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::impls::{impl#9}::ne	listed	-	no	std::cmp::impls::ne	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::cmp::{impl#0}::then	listed	-	no	std::cmp::Ordering::then	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::convert::num::{impl#100}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#101}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#102}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#103}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#104}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#105}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#106}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#107}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#108}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#109}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#110}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#111}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#112}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#113}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#114}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#115}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#116}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#117}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#118}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#119}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#120}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#121}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#122}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#123}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#124}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#125}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#126}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#127}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#128}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#129}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#130}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#131}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#132}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#133}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#134}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#135}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#136}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#137}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#138}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#139}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#140}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#213}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#214}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#215}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#216}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#217}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#218}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#219}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#220}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#221}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#222}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#223}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#224}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#225}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#226}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#227}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#228}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#229}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#230}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#231}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#232}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#233}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#234}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#235}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#236}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#237}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#238}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#239}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#240}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#241}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#242}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#243}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#244}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#245}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#246}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#247}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#64}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#65}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#66}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#67}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#68}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#69}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#70}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#71}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#72}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#73}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#74}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#75}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#76}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#77}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#78}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#79}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#80}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#81}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#82}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#83}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#84}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#85}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#86}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#87}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#88}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#89}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#90}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#91}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#92}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#93}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#94}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#95}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#96}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#97}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#98}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::num::{impl#99}::from	listed	-	no	std::convert::num::from	a function of the number, the text or the elements
+core::convert::{impl#3}::into	listed	-	no	<T as std::convert::Into<U>>::into	passes its argument on, or calls the conversion of the type, which is an edge
+core::convert::{impl#5}::try_into	listed	-	no	<T as std::convert::TryInto<U>>::try_into	passes its argument on, or calls the conversion of the type, which is an edge
+core::default::{impl#4}::default	listed	-	no	<usize as std::default::Default>::default	builds a fixed value, or puts its argument in a box
+core::f32::{impl#0}::to_bits	refused	-	no	core::f32::to_bits	the bits of a NaN are not fixed by what was computed
+core::fmt::rt::{impl#0}::new_debug	listed	-	no	core::fmt::rt::Argument::new_debug	what `format!` expands to; the edge to the formatting code starts here
+core::fmt::rt::{impl#0}::new_display	listed	-	no	core::fmt::rt::Argument::new_display	what `format!` expands to; the edge to the formatting code starts here
+core::fmt::rt::{impl#0}::new_lower_hex	listed	-	no	core::fmt::rt::Argument::new_lower_hex	what `format!` expands to; the edge to the formatting code starts here
+core::fmt::rt::{impl#0}::new_pointer	refused	-	no	core::fmt::rt::Argument::new_pointer	equal values, two addresses
+core::fmt::{impl#12}::debug_struct_field1_finish	listed	-	no	std::fmt::Formatter::debug_struct_field1_finish	appends to the text that the formatter was given
+core::fmt::{impl#12}::debug_struct_field2_finish	listed	-	no	std::fmt::Formatter::debug_struct_field2_finish	appends to the text that the formatter was given
+core::fmt::{impl#12}::debug_struct_field3_finish	listed	-	no	std::fmt::Formatter::debug_struct_field3_finish	appends to the text that the formatter was given
+core::fmt::{impl#12}::debug_tuple_field1_finish	listed	-	no	std::fmt::Formatter::debug_tuple_field1_finish	appends to the text that the formatter was given
+core::fmt::{impl#12}::write_fmt	listed	-	no	std::fmt::Formatter::write_fmt	appends to the text that the formatter was given
+core::fmt::{impl#12}::write_str	listed	-	no	std::fmt::Formatter::write_str	appends to the text that the formatter was given
+core::fmt::{impl#4}::new	listed	-	no	std::fmt::Arguments::new	what `format!` expands to; the edge to the formatting code starts here
+core::fmt::{impl#6}::from_str	listed	-	no	std::fmt::Arguments::from_str	what `format!` expands to; the edge to the formatting code starts here
+core::hint::must_use	listed	-	no	std::hint::must_use	what `format!` expands to; the edge to the formatting code starts here
+core::iter::adapters::chain::{impl#1}::fold	listed	-	yes	<std::iter::Chain<A, B> as std::iter::Iterator>::fold	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+core::iter::adapters::enumerate::{impl#1}::next	listed	panic	yes	<std::iter::Enumerate<I> as std::iter::Iterator>::next	counts or adds with the overflow check; the inner iterator is an edge
+core::iter::adapters::filter::{impl#3}::count	listed	panic	yes	<std::iter::Filter<I, P> as std::iter::Iterator>::count	counts or adds with the overflow check; the inner iterator is an edge
+core::iter::adapters::filter::{impl#3}::next	listed	-	yes	<std::iter::Filter<I, P> as std::iter::Iterator>::next	the next element; the closure and the inner iterator are edges
+core::iter::adapters::map::{impl#2}::fold	listed	-	yes	<std::iter::Map<I, F> as std::iter::Iterator>::fold	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+core::iter::adapters::map::{impl#2}::next	listed	-	yes	<std::iter::Map<I, F> as std::iter::Iterator>::next	the next element; the closure and the inner iterator are edges
+core::iter::range::{impl#10}::next	listed	-	no	std::iter::range::next	the next element of something that has an end
+core::iter::range::{impl#15}::next	listed	-	no	std::iter::range::next	the next element of something that has an end
+core::iter::range::{impl#6}::next	listed	-	no	std::iter::range::next	the next element of something that has an end
+core::iter::traits::collect::{impl#0}::into_iter	listed	-	no	<I as std::iter::IntoIterator>::into_iter	passes its argument on, or calls the conversion of the type, which is an edge
+core::iter::traits::iterator::Iterator::all	listed	-	yes	std::iter::Iterator::all	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+core::iter::traits::iterator::Iterator::any	listed	-	yes	std::iter::Iterator::any	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+core::iter::traits::iterator::Iterator::chain	listed	-	no	std::iter::Iterator::chain	builds an iterator and runs nothing yet; its closure is an edge already
+core::iter::traits::iterator::Iterator::cloned	listed	-	no	std::iter::Iterator::cloned	builds an iterator and runs nothing yet; its closure is an edge already
+core::iter::traits::iterator::Iterator::collect	listed	-	yes	std::iter::Iterator::collect	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+core::iter::traits::iterator::Iterator::copied	listed	-	no	std::iter::Iterator::copied	builds an iterator and runs nothing yet; its closure is an edge already
+core::iter::traits::iterator::Iterator::enumerate	listed	-	no	std::iter::Iterator::enumerate	builds an iterator and runs nothing yet; its closure is an edge already
+core::iter::traits::iterator::Iterator::filter	listed	-	no	std::iter::Iterator::filter	builds an iterator and runs nothing yet; its closure is an edge already
+core::iter::traits::iterator::Iterator::filter_map	listed	-	no	std::iter::Iterator::filter_map	builds an iterator and runs nothing yet; its closure is an edge already
+core::iter::traits::iterator::Iterator::find_map	listed	-	yes	std::iter::Iterator::find_map	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+core::iter::traits::iterator::Iterator::for_each	listed	-	yes	std::iter::Iterator::for_each	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+core::iter::traits::iterator::Iterator::map	listed	-	no	std::iter::Iterator::map	builds an iterator and runs nothing yet; its closure is an edge already
+core::iter::traits::iterator::Iterator::max	listed	-	yes	std::iter::Iterator::max	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
+core::iter::traits::iterator::Iterator::rev	listed	-	no	std::iter::Iterator::rev	builds an iterator and runs nothing yet; its closure is an edge already
+core::iter::traits::iterator::Iterator::skip	listed	-	no	std::iter::Iterator::skip	builds an iterator and runs nothing yet; its closure is an edge already
+core::iter::traits::iterator::Iterator::sum	listed	panic	yes	std::iter::Iterator::sum	counts or adds with the overflow check; the inner iterator is an edge
+core::iter::traits::iterator::Iterator::take	listed	-	no	std::iter::Iterator::take	builds an iterator and runs nothing yet; its closure is an edge already
+core::mem::drop	listed	-	no	std::mem::drop	ends its argument, or a constant of the instance
+core::mem::replace	listed	-	no	std::mem::replace	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
+core::mem::size_of_val	listed	-	no	std::mem::size_of_val	ends its argument, or a constant of the instance
+core::num::nonzero::{impl#16}::new	listed	-	no	std::num::NonZero::new	a function of the number, the text or the elements
+core::num::{impl#0}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#0}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#0}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#0}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#10}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#10}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#10}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#10}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#11}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#11}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#11}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#11}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#1}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#1}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#1}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#1}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#21}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#23}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#25}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#27}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#29}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#2}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#2}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#2}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#2}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#31}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#33}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#35}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#37}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#39}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#3}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#3}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#3}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#3}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#41}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#43}::from_str_radix	listed	panic	no	core::num::from_str_radix	a function of the text; panics on a radix above 36
+core::num::{impl#4}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#4}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#4}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#4}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#5}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#5}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#5}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#5}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#6}::is_ascii_alphanumeric	listed	-	no	core::num::is_ascii_alphanumeric	a function of the number, the text or the elements
+core::num::{impl#6}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#6}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#6}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#6}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#7}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#7}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#7}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#7}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#8}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#8}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#8}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#8}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::num::{impl#9}::saturating_add	listed	-	no	core::num::saturating_add	a function of the number, the text or the elements
+core::num::{impl#9}::saturating_sub	listed	-	no	core::num::saturating_sub	a function of the number, the text or the elements
+core::num::{impl#9}::to_le_bytes	listed	-	no	core::num::to_le_bytes	a function of the number, the text or the elements
+core::num::{impl#9}::wrapping_mul	listed	-	no	core::num::wrapping_mul	a function of the number, the text or the elements
+core::ops::arith::{impl#213}::div	listed	panic	no	<&u32 as std::ops::Div<u32>>::div	divides the number behind the reference; panics at zero
+core::option::{impl#0}::and_then	listed	-	no	std::option::Option::and_then	a function of the variant and its content; the closure is an edge
+core::option::{impl#0}::expect	listed	panic	no	std::option::Option::expect	the content; panics on the other variant
+core::option::{impl#0}::is_none	listed	-	no	std::option::Option::is_none	a function of the variant and its content; the closure is an edge
+core::option::{impl#0}::is_some	listed	-	no	std::option::Option::is_some	a function of the variant and its content; the closure is an edge
+core::option::{impl#0}::map	listed	-	no	std::option::Option::map	a function of the variant and its content; the closure is an edge
+core::option::{impl#0}::map_or	listed	-	no	std::option::Option::map_or	a function of the variant and its content; the closure is an edge
+core::option::{impl#0}::ok_or	listed	-	no	std::option::Option::ok_or	a function of the variant and its content; the closure is an edge
+core::option::{impl#0}::ok_or_else	listed	-	no	std::option::Option::ok_or_else	a function of the variant and its content; the closure is an edge
+core::option::{impl#0}::unwrap	listed	panic	no	std::option::Option::unwrap	the content; panics on the other variant
+core::option::{impl#0}::unwrap_or	listed	-	no	std::option::Option::unwrap_or	a function of the variant and its content; the closure is an edge
+core::option::{impl#17}::eq	listed	-	no	<std::option::Option<T> as std::cmp::PartialEq>::eq	compares what both hold, by a `==` that is an edge
+core::option::{impl#3}::copied	listed	-	no	std::option::Option::copied	a function of the variant and its content; the closure is an edge
+core::option::{impl#47}::branch	listed	-	no	<std::option::Option<T> as std::ops::Try>::branch	what `?` expands to; a conversion of the error is an edge
+core::option::{impl#48}::from_residual	listed	-	no	<std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual	what `?` expands to; a conversion of the error is an edge
+core::option::{impl#4}::copied	listed	-	no	std::option::Option::copied	a function of the variant and its content; the closure is an edge
+core::option::{impl#6}::clone	listed	-	no	<std::option::Option<T> as std::clone::Clone>::clone	copies; the `clone` of an element is an edge
+core::panicking::assert_failed	listed	panic	no	core::panicking::assert_failed	panics
+core::panicking::panic	listed	panic	no	core::panicking::panic	panics
+core::panicking::panic_fmt	listed	panic	no	core::panicking::panic_fmt	panics
+core::ptr::addr_eq	refused	-	no	std::ptr::addr_eq	equal values, two addresses
+core::ptr::eq	refused	-	no	std::ptr::eq	equal values, two addresses
+core::ptr::{impl#3}::eq	refused	-	no	std::ptr::eq	equal values, two addresses
+core::result::{impl#0}::and_then	listed	-	no	std::result::Result::and_then	a function of the variant and its content; the closure is an edge
+core::result::{impl#0}::expect	listed	panic	no	std::result::Result::expect	the content; panics on the other variant
+core::result::{impl#0}::map_err	listed	-	no	std::result::Result::map_err	a function of the variant and its content; the closure is an edge
+core::result::{impl#0}::ok	listed	-	no	std::result::Result::ok	a function of the variant and its content; the closure is an edge
+core::result::{impl#0}::unwrap	listed	panic	no	std::result::Result::unwrap	the content; panics on the other variant
+core::result::{impl#27}::branch	listed	-	no	<std::result::Result<T, E> as std::ops::Try>::branch	what `?` expands to; a conversion of the error is an edge
+core::result::{impl#28}::from_residual	listed	-	no	<std::result::Result<T, F> as std::ops::FromResidual<std::result::Result<!, E>>>::from_residual	what `?` expands to; a conversion of the error is an edge
+core::slice::cmp::{impl#0}::eq	listed	-	no	core::slice::cmp::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::slice::iter::{impl#171}::all	listed	-	no	<std::slice::Iter<'a, T> as std::iter::Iterator>::all	goes through a list in order; the closure is an edge
+core::slice::iter::{impl#171}::any	listed	-	no	<std::slice::Iter<'a, T> as std::iter::Iterator>::any	goes through a list in order; the closure is an edge
+core::slice::iter::{impl#171}::find	listed	-	no	<std::slice::Iter<'a, T> as std::iter::Iterator>::find	goes through a list in order; the closure is an edge
+core::slice::iter::{impl#171}::fold	listed	-	no	<std::slice::Iter<'a, T> as std::iter::Iterator>::fold	goes through a list in order; the closure is an edge
+core::slice::iter::{impl#171}::next	listed	-	no	<std::slice::Iter<'a, T> as std::iter::Iterator>::next	the next element of something that has an end
+core::slice::iter::{impl#1}::into_iter	listed	-	no	core::slice::iter::into_iter	a shared view of its argument
+core::slice::iter::{impl#2}::into_iter	listed	-	no	core::slice::iter::into_iter	a shared view of its argument
+core::slice::{impl#0}::as_ptr	refused	-	no	core::slice::as_ptr	equal values, two addresses
+core::slice::{impl#0}::as_ptr_range	refused	-	no	core::slice::as_ptr_range	equal values, two addresses
+core::slice::{impl#0}::as_slice	listed	-	no	core::slice::as_slice	a shared view of its argument
+core::slice::{impl#0}::contains	listed	-	no	core::slice::contains	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::slice::{impl#0}::copy_from_slice	listed	panic	no	core::slice::copy_from_slice	writes the elements; panics when the lengths differ
+core::slice::{impl#0}::get	listed	-	no	core::slice::get	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::slice::{impl#0}::is_empty	listed	-	no	core::slice::is_empty	a function of the number, the text or the elements
+core::slice::{impl#0}::iter	listed	-	no	core::slice::iter	a shared view of its argument
+core::slice::{impl#0}::len	listed	-	no	core::slice::len	a function of the number, the text or the elements
+core::slice::{impl#0}::windows	listed	panic	no	core::slice::windows	a shared view; panics on a width of zero
+core::str::converts::from_utf8	listed	-	no	std::str::from_utf8	a function of the number, the text or the elements
+core::str::traits::{impl#1}::eq	listed	-	no	core::str::traits::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
+core::str::{impl#0}::as_bytes	listed	-	no	core::str::as_bytes	a shared view of its argument
+core::str::{impl#0}::bytes	listed	-	no	core::str::bytes	a shared view of its argument
+core::str::{impl#0}::chars	listed	-	no	core::str::chars	a shared view of its argument
+core::str::{impl#0}::contains	listed	-	no	core::str::contains	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::{impl#0}::ends_with	listed	-	no	core::str::ends_with	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::{impl#0}::get	listed	-	no	core::str::get	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::{impl#0}::is_empty	listed	-	no	core::str::is_empty	a function of the number, the text or the elements
+core::str::{impl#0}::len	listed	-	no	core::str::len	a function of the number, the text or the elements
+core::str::{impl#0}::lines	listed	-	no	core::str::lines	a shared view of its argument
+core::str::{impl#0}::parse	listed	-	no	core::str::parse	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::{impl#0}::rsplit_once	listed	-	no	core::str::rsplit_once	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::{impl#0}::split	listed	-	no	core::str::split	a shared view of its argument
+core::str::{impl#0}::split_once	listed	-	no	core::str::split_once	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::{impl#0}::strip_prefix	listed	-	no	core::str::strip_prefix	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::str::{impl#0}::trim	listed	-	no	core::str::trim	a part of its argument found by its value, or that there is none; a pattern or a comparison is an edge
+core::sync::atomic::{impl#34}::fetch_add	listed	-	no	std::sync::atomic::Atomic::fetch_add	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#34}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#34}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#38}::fetch_add	listed	-	no	std::sync::atomic::Atomic::fetch_add	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#38}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#38}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#42}::fetch_add	listed	-	no	std::sync::atomic::Atomic::fetch_add	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#42}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#42}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#46}::fetch_add	listed	-	no	std::sync::atomic::Atomic::fetch_add	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#46}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#46}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#4}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#4}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#50}::fetch_add	listed	-	no	std::sync::atomic::Atomic::fetch_add	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#50}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#50}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#54}::fetch_add	listed	-	no	std::sync::atomic::Atomic::fetch_add	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#54}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#54}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#58}::fetch_add	listed	-	no	std::sync::atomic::Atomic::fetch_add	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#58}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#58}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#5}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#5}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#62}::fetch_add	listed	-	no	std::sync::atomic::Atomic::fetch_add	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#62}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#62}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#66}::fetch_add	listed	-	no	std::sync::atomic::Atomic::fetch_add	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#66}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#66}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#70}::fetch_add	listed	-	no	std::sync::atomic::Atomic::fetch_add	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#70}::load	listed	-	no	std::sync::atomic::Atomic::load	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+core::sync::atomic::{impl#70}::new	listed	-	no	std::sync::atomic::Atomic::new	reads or changes its argument; that the memory is a global is the kind `state` of whoever names it
+std::collections::hash::map::{impl#3}::keys	refused	-	no	std::collections::HashMap::keys	equal maps, two orders
+std::collections::hash::map::{impl#47}::next	refused	-	no	<std::collections::hash_map::Keys<'a, K, V> as std::iter::Iterator>::next	equal maps, two orders
+std::fs::create_dir_all	listed	fs_write	no	std::fs::create_dir_all	more than one call of the system, with states between them that others see
+std::fs::write	listed	fs_write	no	std::fs::write	more than one call of the system, with states between them that others see
+std::panicking::set_hook	refused	state	no	std::panic::set_hook	changes what every later panic runs
+std::panicking::take_hook	refused	state	no	std::panic::take_hook	changes what every later panic runs

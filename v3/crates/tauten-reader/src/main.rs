@@ -1,0 +1,189 @@
+//! Runs as the Rust compiler and writes what it resolved about a crate of the workspace. It decides nothing: what is allowed is
+//! asked in `tauten-rules`, which reads the facts.
+//!
+//! Cargo calls it as its wrapper, `tauten-reader <rustc> <arguments>`, for every crate of a build. Every crate is compiled with its
+//! bodies kept and not optimised, so that a kernel's helpers can be read in another crate. What it is to do stands in the
+//! variables of [`tauten_facts::told`], since Cargo fixes the arguments.
+//!
+//! By hand: `tauten-reader --constructs` lists the variants of the compiler, `tauten-reader --definitions <sysroot>` the library.
+#![feature(rustc_private)]
+extern crate rustc_data_structures;
+extern crate rustc_driver;
+extern crate rustc_hir;
+extern crate rustc_interface;
+extern crate rustc_metadata;
+extern crate rustc_middle;
+extern crate rustc_span;
+
+mod body;
+mod definitions;
+mod step;
+mod unit;
+mod variants;
+
+use rustc_driver::{Callbacks, Compilation};
+use rustc_interface::interface::{Compiler, Config};
+use rustc_middle::ty::TyCtxt;
+use rustc_span::Symbol;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+use std::{env, fs};
+use tauten_facts::{Header, told};
+
+/// A unit takes no longer than this, or there is no answer: the limit of the first tier from nothing.
+const SECONDS: u64 = 90;
+
+/// What every crate is compiled with: the source as written, and not as a later pass leaves it.
+fn configure(config: &mut Config) { config.opts.unstable_opts.mir_opt_level = Some(0); }
+
+/// A crate that is not one of the workspace.
+struct Beside;
+impl Callbacks for Beside {
+    fn config(&mut self, config: &mut Config) { configure(config); }
+}
+
+struct Member {
+    header: Header,
+    out: PathBuf,
+}
+
+impl Callbacks for Member {
+    fn config(&mut self, config: &mut Config) { configure(config); }
+
+    fn after_expansion<'tcx>(&mut self, _: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
+        let mut read = tcx.sess.env_depinfo.lock();
+        self.header.environment = read.iter().map(|(name, value)| (name.to_string(), value.map(|v| v.to_string()))).collect();
+        self.header.environment.sort();
+        // What the facts depend on beside the source: Cargo compares these before it takes the unit for fresh.
+        for name in [told::KERNELS, told::READER, told::FACTS] {
+            read.insert((Symbol::intern(name), env::var(name).ok().map(|v| Symbol::intern(&v))));
+        }
+        Compilation::Continue
+    }
+
+    fn after_analysis<'tcx>(&mut self, _: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
+        if tcx.dcx().has_errors().is_some() {
+            return Compilation::Continue;
+        }
+        self.header.unit = format!("{}{}", tcx.crate_name(rustc_hir::def_id::LOCAL_CRATE), tcx.sess.opts.cg.extra_filename);
+        let done = unit::Unit::read(tcx, self.header.clone())
+            .and_then(|facts| tauten_facts::write(&facts).map_err(|e| e.to_string()))
+            .and_then(|bytes| keep(&self.out.join(format!("{}.facts", self.header.unit)), &bytes));
+        if let Err(why) = done {
+            tcx.dcx().fatal(format!("tauten: no facts about `{}`: {why}", self.header.unit));
+        }
+        Compilation::Continue
+    }
+}
+
+/// Written beside and then moved, so that nobody reads a half of it.
+fn keep(file: &Path, bytes: &[u8]) -> Result<(), String> {
+    let part = file.with_extension("part");
+    fs::write(&part, bytes).and_then(|()| fs::rename(&part, file)).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+struct Definitions(Result<String, String>);
+impl Callbacks for Definitions {
+    fn after_analysis<'tcx>(&mut self, _: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
+        self.0 = definitions::report(tcx);
+        Compilation::Stop
+    }
+}
+
+fn limit() {
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(SECONDS));
+        eprintln!("tauten: no answer about {} in {SECONDS} seconds", env::var("CARGO_PKG_NAME").unwrap_or_default());
+        std::process::exit(2);
+    });
+}
+
+fn told_or_exit(name: &str) -> String {
+    env::var(name).unwrap_or_else(|_| {
+        eprintln!("tauten-reader: {name} is not set; `cargo tauten check` runs this program");
+        std::process::exit(2);
+    })
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = env::args().collect();
+    match args.get(1).map(String::as_str) {
+        None => {
+            eprintln!("tauten-reader: `cargo tauten check` runs this program in the place of the compiler");
+            return ExitCode::from(2);
+        }
+        Some("--constructs") => {
+            for (kind, names) in variants::ALL {
+                names.iter().for_each(|name| println!("{kind}::{name}"));
+            }
+            return ExitCode::SUCCESS;
+        }
+        Some("--definitions") => return list(args.get(2).map_or("", String::as_str)),
+        Some(_) => {}
+    }
+    let args = &args[1..];
+    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).map(String::as_str);
+    // Cargo asks the compiler about itself.
+    if matches!(value("--crate-name"), None | Some("___")) {
+        return match Command::new(&args[0]).args(&args[1..]).status() {
+            Ok(status) => ExitCode::from(u8::try_from(status.code().unwrap_or(1)).unwrap_or(1)),
+            Err(e) => {
+                eprintln!("tauten-reader: {}: {e}", args[0]);
+                ExitCode::from(2)
+            }
+        };
+    }
+    let build_script = value("--crate-name").is_some_and(|n| n.starts_with("build_script_"));
+    let mut args = args.to_vec();
+    args.extend(["--sysroot".to_owned(), told_or_exit(told::SYSROOT), "-Zalways-encode-mir".to_owned()]);
+    args.extend(["--cfg", "tauten_reader", "--check-cfg", "cfg(tauten_reader)"].map(str::to_owned));
+    if env::var_os("CARGO_PRIMARY_PACKAGE").is_none() || build_script {
+        return rustc_driver::catch_with_exit_code(|| rustc_driver::run_compiler(&args, &mut Beside));
+    }
+    let manifest = env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
+    let mut member = Member {
+        header: Header {
+            kernel: told_or_exit(told::KERNELS).lines().any(|k| k == manifest),
+            package: env::var("CARGO_PKG_NAME").unwrap_or_default(),
+            unit: String::new(),
+            toolchain: rustc_interface::util::rustc_version_str().unwrap_or("unknown").to_owned(),
+            reader: told_or_exit(told::READER),
+            environment: vec![],
+            beside: vec![],
+        },
+        out: told_or_exit(told::FACTS).into(),
+    };
+    limit();
+    rustc_driver::catch_with_exit_code(|| rustc_driver::run_compiler(&args, &mut member))
+}
+
+/// An empty crate that has the whole library beside it.
+fn list(sysroot: &str) -> ExitCode {
+    let file = env::temp_dir().join(format!("tauten-definitions-{}.rs", std::process::id()));
+    if let Err(e) = fs::write(&file, "extern crate alloc; extern crate core; extern crate std;\n") {
+        eprintln!("tauten-reader: {}: {e}", file.display());
+        return ExitCode::from(2);
+    }
+    let args = ["rustc", "--crate-name", "definitions", "--crate-type", "lib", "--edition", "2024", "--emit", "metadata", "--sysroot", sysroot];
+    let mut args: Vec<String> = args.map(str::to_owned).to_vec();
+    args.extend(["-o".to_owned(), file.with_extension("rmeta").display().to_string(), file.display().to_string()]);
+    let mut all = Definitions(Err("the compiler stopped before it was asked".into()));
+    let code = rustc_driver::catch_with_exit_code(|| rustc_driver::run_compiler(&args, &mut all));
+    for made in [&file, &file.with_extension("rmeta")] {
+        if let Err(e) = fs::remove_file(made)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            eprintln!("tauten-reader: {}: {e}", made.display());
+        }
+    }
+    match all.0 {
+        Ok(text) => {
+            print!("{text}");
+            code
+        }
+        Err(why) => {
+            eprintln!("tauten-reader: {why}");
+            ExitCode::from(2)
+        }
+    }
+}

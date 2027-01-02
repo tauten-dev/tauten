@@ -1,0 +1,17 @@
+[package]
+name = "tauten-reader"
+description = "Runs as the Rust compiler and writes the facts of a crate. The only crate on the compiler's internals."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tauten-facts.workspace = true
+
+[package.metadata.rust-analyzer]
+rustc_private = true

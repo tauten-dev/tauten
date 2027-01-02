@@ -23,6 +23,8 @@ pub struct Shape {
     pub places: usize,
     /// How many more there would be with every definition opened, and not one.
     pub deeper: usize,
+    /// The propositions that could not be opened, so that nobody knows whether there is an "if" in them.
+    pub shut: Vec<String>,
     pub case: Vec<Case>,
     /// Each predicate that a theorem without hypotheses denies, and what it is denied of.
     pub denies: Vec<Denied>,

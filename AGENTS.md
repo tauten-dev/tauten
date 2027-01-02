@@ -13,6 +13,9 @@ kernel or the compiler, or labelled honestly as weaker. Read `README.md`,
   tokens and compute for 3.0"). `main` stays 2.x until 3.0 passes its entry tests and one product
   has moved onto it.
 - 3.0 is built on branch `v3`. Pull requests for it target `v3`, not `main`.
+- Its crates are in `v3/crates/<name>/`, a workspace of their own beside the one of 2.x. `v3/check.sh` is the one
+  command that checks them; with `--spec` it also runs `spec/3.0/check.sh`, which checks the design
+  ([#534](https://github.com/tauten-dev/tauten/issues/534)).
 - No project moves onto 3.0 until the entry tests pass
   ([#403](https://github.com/tauten-dev/tauten/issues/403)): every known fault of 2.x, labelled `2.x-fault`.
 - Milestones: `3.0 · 0 Foundation`, `1 Verdict`, `2 Reader`, `3 Constructs`, `4 Laws`, `5 World`,

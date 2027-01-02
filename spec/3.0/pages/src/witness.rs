@@ -4,6 +4,7 @@ use crate::Report;
 use crate::sources::{Case, Shape, Sources, Status, lean_names};
 use std::collections::BTreeSet;
 
+/// What Lean wrote of a name. A name without a line has no shape here, and `owed` says so.
 fn shape(s: &Sources, name: &str) -> Shape { s.shapes.get(name).cloned().unwrap_or_default() }
 
 /// The theorems of a proved row that have hypotheses, before their conclusion or inside it.
@@ -28,6 +29,16 @@ pub fn by<'a>(s: &'a Sources, row: &Status) -> &'a [String] {
 /// What a row still owes, in words.
 pub fn owed(s: &Sources, row: &Status) -> Option<String> {
     let by = by(s, row);
+    // What nobody looked at, and what could not be opened, is owed before anything else is asked.
+    let rests = if ["proved", "defined"].contains(&row.status.as_str()) { lean_names(&row.source) } else { vec![] };
+    let unread: Vec<String> = rests.iter().filter_map(|n| match s.shapes.get(*n) {
+        None if s.lean.get(*n).is_none_or(|d| ["theorem", "def", "structure", "inductive"].contains(&d.kind.as_str())) => Some(format!("`{n}`: its shape was not read")),
+        Some(x) if !x.shut.is_empty() => Some(format!("`{n}`: nobody can say whether there is an \"if\" in `{}`", x.shut.join("`, `"))),
+        _ => None,
+    }).collect();
+    if !unread.is_empty() {
+        return Some(unread.join("; "));
+    }
     let cases: Vec<(&str, Case)> = by.iter().filter_map(|w| w.strip_prefix("case:")).flat_map(|n| shape(s, n).case.into_iter().map(move |c| (n, c))).collect();
     let mut left = vec![];
     for name in conditional(s, row) {
