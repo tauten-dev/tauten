@@ -20,7 +20,9 @@ pub fn report(mut answer: impl FnMut() -> String) -> String {
 
     let (base, asked) = ask(&Lines::new());
     let (mut text, mut silent) = (String::new(), vec![]);
-    for (line, refuses) in &asked {
+    // ATTACKS_LINES=step: only the lines of steps.tsv, and only what shadows one of these.
+    let wanted = |l: &String| std::env::var("ATTACKS_LINES").is_ok_and(|only| only != "step" || l.starts_with("step:"));
+    for (line, refuses) in asked.iter().filter(|(l, _)| wanted(l)) {
         if ask(&one(line)).0 != base {
             text += &format!("tried\t{line}\n");
         } else if *refuses {
@@ -39,12 +41,20 @@ pub fn report(mut answer: impl FnMut() -> String) -> String {
     for line in silent {
         let mut shadows: Lines = all.iter().filter(|l| **l != line).cloned().collect();
         let mut matters = |shadows: &Lines| ask(shadows).0 != ask(&with(shadows, &line)).0;
-        if !matters(&shadows) {
+        // What a rule refuses for want of an answer, it refuses by a condition. With that one loosened nothing matters, so here
+        // the single ones are tried first, and then all but one.
+        let by_step = line.starts_with("step:");
+        if !by_step && !matters(&shadows) {
             continue;
         }
         if let Some(l) = all.iter().find(|l| **l != line && matters(&one(l))) {
             shadows = one(l);
         } else {
+            if !matters(&shadows) {
+                let without = |l: &String| shadows.iter().filter(|s| *s != l).cloned().collect::<Lines>();
+                let Some(fewer) = all.iter().map(without).find(|s| matters(s)) else { continue };
+                shadows = fewer;
+            }
             for l in all.iter().filter(|l| **l != line) {
                 let fewer: Lines = shadows.iter().filter(|s| *s != l).cloned().collect();
                 if matters(&fewer) {

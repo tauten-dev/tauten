@@ -8,6 +8,7 @@ pub mod fragment;
 
 use super::{Answer, Query, Rules, named, set, signature, successors};
 use crate::graph::Graph;
+use crate::step::as_written;
 use crate::types::flags;
 use rustc_hir::def_id::DefId;
 use rustc_middle::ty::{self, Instance, TyCtxt};
@@ -36,7 +37,7 @@ fn inside(tcx: TyCtxt<'_>, names: &str) -> Answer {
     let items = fragment::items(tcx);
     for name in names.split('+') {
         for d in named(tcx, name) {
-            let j = fragment::judge(tcx, fragment::as_written(tcx, d.to_def_id()));
+            let j = fragment::judge(tcx, as_written(tcx, d.to_def_id()));
             let shape = fragment::shape(tcx, d.to_def_id());
             let mut answer = set(j.kinds.keys().copied());
             if !shape.is_empty() {
@@ -65,7 +66,7 @@ fn inside(tcx: TyCtxt<'_>, names: &str) -> Answer {
 
 /// "Returns" needs no engine when neither `panic` nor `loops` is in the effect, which goes through every call.
 fn ends(tcx: TyCtxt<'_>, name: &str) -> Answer {
-    let j = fragment::judge(tcx, fragment::as_written(tcx, named(tcx, name)[0].to_def_id()));
+    let j = fragment::judge(tcx, as_written(tcx, named(tcx, name)[0].to_def_id()));
     let free = ["panic", "loops", "unknown"].iter().all(|k| !j.kinds.contains_key(k));
     (
         if free { "discharged by the rule" } else { "an engine is owed" }.into(),
@@ -102,7 +103,7 @@ fn reached(tcx: TyCtxt<'_>, names: &str, modules: &[&str]) -> Answer {
 /// each type of the crate that implements a trait of the crate which bounds it. More parameters: none, and the script
 /// that measures refuses a kernel of which nothing was read.
 fn filled<'tcx>(tcx: TyCtxt<'tcx>, d: DefId) -> Vec<Instance<'tcx>> {
-    let itself = fragment::as_written(tcx, d);
+    let itself = as_written(tcx, d);
     let types: Vec<_> = itself.args.types().collect();
     match types[..] {
         [] => vec![itself],

@@ -1,0 +1,21 @@
+# The rules about Rust that ask the compiler about a type or a call, and what each takes from the one step in probe/src/step.rs.
+# `resolves`: what the compiler is asked. `refuses`: what the rule says "no" or "unknown" to, because the step has no answer.
+# `bound`: where a walk ends, with a refusal. The last column is as in conditions.tsv: a program whose answer changes when the rule
+# takes the missing answer for a good one.
+# rule	page	resolves	refuses	bound	checked
+shape	2.7	the type of each position of a signature, each field of a type normalised	a type that does not resolve	1000 types, 1000 parts of an argument	tried by e4-growing-type
+order	2.2	the `Ord` of a key and of each part of it, by the implementation that runs	a key whose `Ord` does not resolve	1000 types	tried by e4-order-behind-many-types
+calls	2.4	the instance of each call, each drop and each function of a table	a call that no type argument settles, and drop code of an open type	20000 instances, 1000 parts of an argument	shadowed by condition:open-parameter in c-generic-cell
+iterator	2.5	the `Iterator` and the `IntoIterator` of each type that an entry is given, references too	a type of which it does not resolve whether it is one	1000 types	shadowed by body:TyKind::Dynamic in e4-endless-behind-a-trait-object
+lookup	2.2	the `Borrow` by which a key is looked up	one that does not resolve	-	shadowed by body:TyKind::Param, calls in e4-borrow-of-a-parameter
+part	3.1	the type of each field of a construct, and of what its functions take and return	a type that does not resolve	1000 types	tried by c-loan-behind-endless-types
+seen	3.2	what the types of a call's arguments hold	a type that does not resolve	1000 types	tried by c-seen-behind-endless-types
+ends	3.2	what ends with a value; not what stands behind a reference or in a `ManuallyDrop`	a type that does not resolve	1000 types	tried by c-drop-without-end
+copy	3.1	the `Clone` of each part of a construct, by the implementation that runs	one that does not resolve	1000 types	shadowed by condition:frozen in c-clone-behind-many-types
+owner	3.3	what a value owns, each field normalised	a type that does not resolve	1000 types	tried by c-oblig-behind-many-types
+given	3.3	the instance that a value is given to, and what the bounds of a function of the library promise it	one that does not resolve, or is behind a trait object	20000 instances, 1000 parts of an argument	shadowed by condition:dropped in c-oblig-hidden-target
+enters	3.4	the type of each position, each field normalised	a type that does not resolve	1000 types	tried by b-command-behind-many-types
+positions	4.3	the type of each position of an answer, each field normalised	a type that does not resolve, or is open	1000 types, 1000 positions	tried by n-growing-type
+equality	4.4	the `==` of a law and of each part of an answer, by the implementation that runs and with both its types	a `==` that is on no list	1000 types	tried by n-eq-written-for-a-part
+reach	1.3	the instances that a root reaches	-	20000 instances, 1000 parts of an argument	tried by i-growing-instances
+operations	5.3	the instance of each call of a request	a call through a pointer, and one that does not resolve	-	tried by i-effect-through-a-pointer

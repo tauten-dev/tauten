@@ -10,6 +10,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "b-command-behind-many-types"
+version = "0.0.0"
+dependencies = [
+ "stand-ins",
+ "wide",
+]
+
+[[package]]
 name = "b-command-payload"
 version = "0.0.0"
 dependencies = [
@@ -105,6 +113,13 @@ name = "c-brand-vec-clone"
 version = "0.0.0"
 
 [[package]]
+name = "c-clone-behind-many-types"
+version = "0.0.0"
+dependencies = [
+ "wide",
+]
+
+[[package]]
 name = "c-clone-marked-derived"
 version = "0.0.0"
 dependencies = [
@@ -139,6 +154,14 @@ version = "0.0.0"
 dependencies = [
  "stand-ins",
 ]
+
+[[package]]
+name = "c-drop-held-back"
+version = "0.0.0"
+
+[[package]]
+name = "c-drop-without-end"
+version = "0.0.0"
 
 [[package]]
 name = "c-dropped-beside"
@@ -181,6 +204,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "c-loan-behind-endless-types"
+version = "0.0.0"
+
+[[package]]
 name = "c-loan-returned"
 version = "0.0.0"
 
@@ -209,6 +236,13 @@ version = "0.0.0"
 [[package]]
 name = "c-oblig-async"
 version = "0.0.0"
+
+[[package]]
+name = "c-oblig-behind-many-types"
+version = "0.0.0"
+dependencies = [
+ "wide",
+]
 
 [[package]]
 name = "c-oblig-by-reference"
@@ -339,6 +373,10 @@ name = "c-public-field"
 version = "0.0.0"
 
 [[package]]
+name = "c-seen-behind-endless-types"
+version = "0.0.0"
+
+[[package]]
 name = "c-seen-by-a-drop"
 version = "0.0.0"
 
@@ -365,6 +403,10 @@ name = "c-unwind-mid-change"
 version = "0.0.0"
 
 [[package]]
+name = "e4-borrow-of-a-parameter"
+version = "0.0.0"
+
+[[package]]
 name = "e4-code-under-a-clone"
 version = "0.0.0"
 
@@ -382,6 +424,10 @@ version = "0.0.0"
 
 [[package]]
 name = "e4-diverges"
+version = "0.0.0"
+
+[[package]]
+name = "e4-endless-behind-a-trait-object"
 version = "0.0.0"
 
 [[package]]
@@ -453,6 +499,13 @@ version = "0.0.0"
 [[package]]
 name = "e4-one-trait-each"
 version = "0.0.0"
+
+[[package]]
+name = "e4-order-behind-many-types"
+version = "0.0.0"
+dependencies = [
+ "wide",
+]
 
 [[package]]
 name = "e4-order-of-a-projection"
@@ -558,11 +611,19 @@ name = "i-effect-through-a-pointer"
 version = "0.0.0"
 
 [[package]]
+name = "i-effects-in-a-closure"
+version = "0.0.0"
+
+[[package]]
 name = "i-generic-fn"
 version = "0.0.0"
 
 [[package]]
 name = "i-growing-calls"
+version = "0.0.0"
+
+[[package]]
+name = "i-growing-instances"
 version = "0.0.0"
 
 [[package]]
@@ -868,4 +929,8 @@ version = "0.0.0"
 
 [[package]]
 name = "unchecked-dep"
+version = "0.0.0"
+
+[[package]]
+name = "wide"
 version = "0.0.0"

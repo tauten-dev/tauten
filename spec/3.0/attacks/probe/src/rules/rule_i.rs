@@ -1,12 +1,14 @@
 //! Page 5, Rule I, and page 1, the identity of an instance. Family `i`.
 //!
 //! `old` is the rules of commit `7f12dd5`, frozen. `new` rests on the lists of the fragment.
+use super::constructs::closure::target;
 use super::effects::fragment;
 use super::{Answer, Query, Rules, named, set, successors};
 use crate::graph::Graph;
+use crate::step::{Runs, Step, as_written, entry};
 use crate::types::path;
 use rustc_middle::mir::{BasicBlock, TerminatorKind};
-use rustc_middle::ty::{Instance, TyCtxt, TyKind, TypingEnv};
+use rustc_middle::ty::{Instance, TyCtxt};
 use std::collections::{BTreeSet, HashSet};
 
 pub fn ask<'tcx>(tcx: TyCtxt<'tcx>, rules: Rules, q: &Query<'_>) -> Option<Answer> {
@@ -20,6 +22,10 @@ fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
     Some(match q.rule {
         // Before `main` only what an item starts can run, and the items are a list.
         "reached" if q.listed.is_empty() => {
+            let whole = Graph::new(tcx).whole();
+            if let Err(why) = Step::within(tcx, named(tcx, q.subject)[0].to_def_id(), "reach").or(whole, ()) {
+                return Some(("unknown".into(), vec![why]));
+            }
             let (said, why) = reached(tcx, q.subject);
             let items = fragment::items(tcx);
             (if items.is_empty() { said } else { format!("{said}, items off the list {}", set(items.into_iter())) }, why)
@@ -34,6 +40,9 @@ fn new(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
 /// read as written too, whether or not anybody filled them in.
 fn by_all_arguments(tcx: TyCtxt<'_>, name: &str) -> Answer {
     let g = Graph::new(tcx);
+    if let Err(why) = Step::within(tcx, named(tcx, name)[0].to_def_id(), "reach").or(g.whole(), ()) {
+        return ("unknown".into(), vec![why]);
+    }
     let named_so = |i: &&Instance<'_>| tcx.opt_item_name(i.def_id()).is_some_and(|n| n.as_str() == name);
     let all: Vec<_> = g.order.iter().filter(named_so).collect();
     let key = |i: &Instance<'_>| {
@@ -46,7 +55,7 @@ fn by_all_arguments(tcx: TyCtxt<'_>, name: &str) -> Answer {
     for d in named(tcx, name) {
         let d = d.to_def_id();
         if all.is_empty() && tcx.visibility(d).is_public() && tcx.generics_of(d).requires_monomorphization(tcx) {
-            let j = fragment::judge(tcx, fragment::as_written(tcx, d));
+            let j = fragment::judge(tcx, as_written(tcx, d));
             answer += &format!(", as written {}", set(j.kinds.keys().copied()));
             why.extend(j.kinds.iter().map(|(k, w)| format!("  {k}: {w}")));
         }
@@ -54,21 +63,40 @@ fn by_all_arguments(tcx: TyCtxt<'_>, name: &str) -> Answer {
     (answer, why)
 }
 
-/// Rule I4 over the entries: on no path two operations of the system, and no entry that is several by itself.
+/// Rule I4 over the entries: on no path two operations of the system, and none that may be several by itself. A call counts
+/// for what its function does, for what the code does that it is given, and for what the end of a value does. Where nothing
+/// says which code runs, the number is not known, and then the rule does not hold.
 fn one_operation(tcx: TyCtxt<'_>, name: &str) -> Answer {
     let i = Instance::mono(tcx, named(tcx, name)[0].to_def_id());
-    let body = tcx.instance_mir(i.def);
+    let step = Step::within(tcx, i.def_id(), "operations");
+    let body = step.body(i, tcx.instance_mir(i.def));
+    let pure = |c| fragment::judge(tcx, c).kinds.keys().all(|k| ["panic", "loops"].contains(k));
     let (mut sites, mut why, mut several) = (vec![], vec![], false);
     for (bb, data) in body.basic_blocks.iter_enumerated() {
-        let Some(TerminatorKind::Call { func, .. }) = data.terminator.as_ref().map(|t| &t.kind) else { continue };
-        let TyKind::FnDef(d, a) = func.ty(&body.local_decls, tcx).kind() else { continue };
-        let a = tcx.erase_and_anonymize_regions(tcx.instantiate_bound_regions_with_erased(*a));
-        let Ok(Some(c)) = Instance::try_resolve(tcx, TypingEnv::fully_monomorphized(), *d, a) else { continue };
-        let callee = path(tcx, c.def_id());
-        let operations = match fragment::ENTRIES.get(callee.as_str()) {
-            Some(e) => e.operations,
-            None if fragment::judge(tcx, c).kinds.keys().all(|k| ["panic", "loops"].contains(k)) => "0",
-            None => "unknown",
+        let (callee, operations) = match &data.terminator().kind {
+            TerminatorKind::Call { func, .. } | TerminatorKind::TailCall { func, .. } => match target(tcx, &body, func) {
+                None => match step.or(Err("a call through a pointer".to_owned()), ()) {
+                    Ok(()) => continue,
+                    Err(why) => (why, "unknown"),
+                },
+                Some((d, a)) => match step.or(step.runs(d, a).map(Some), None) {
+                    Ok(Some(Runs::Code(c))) => (path(tcx, c.def_id()), match entry(tcx, c.def_id()) {
+                        Some(e) if pure(c) => e.operations,
+                        None if pure(c) => "0",
+                        _ => "unknown",
+                    }),
+                    Ok(Some(Runs::Hidden(c))) => (path(tcx, c.def_id()), "unknown"),
+                    Ok(None) => continue,
+                    Err(why) => (why, "unknown"),
+                },
+            },
+            TerminatorKind::Drop { place, .. } => match step.or(step.of(&body, place).and_then(|t| step.drop_code(t)), None) {
+                Ok(None) => continue,
+                Ok(Some(c)) => ("the end of a value".to_owned(), if pure(c) { "0" } else { "unknown" }),
+                Err(why) => (why, "unknown"),
+            },
+            TerminatorKind::InlineAsm { .. } => ("assembly".to_owned(), "unknown"),
+            _ => continue,
         };
         if operations != "0" {
             sites.push(bb);
@@ -77,7 +105,7 @@ fn one_operation(tcx: TyCtxt<'_>, name: &str) -> Answer {
         }
     }
     let follows = sites.iter().any(|b| {
-        let after = successors(body, *b);
+        let after = successors(&body, *b);
         sites.iter().any(|c| after.contains(c))
     });
     (if several || follows { "rule I4 is broken" } else { "rule I4 holds" }.into(), why)

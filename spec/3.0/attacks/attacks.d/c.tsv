@@ -58,6 +58,12 @@ c-oblig-counted-away	C, obligation (page 3)	caught	caught	new	1	finished:Tx:comm
 c-oblig-each-in-turn	C, obligation (page 3)	holds	holds	new	1	finished:Tx:commit	every value is finished	nothing is lost, and 1 assumed to finish: commit	-	-
 c-oblig-hidden-type	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit	ends outside a finisher	can be lost: dropped	lose	-
 c-oblig-empty-finisher	C, obligation (page 3)	BREAKS	outside	new	1	finished:Tx:commit	every value is finished	nothing is lost, and 1 assumed to finish: commit	commit	-
-c-oblig-finisher-with-a-law	C, obligation (page 3)	holds	holds	new	1	finished:Tx:commit=writes_the_amount	every value is finished	nothing is lost	-	-
-c-oblig-by-reference	C, obligation (page 3)	caught	BREAKS	new	1	finished:Tx:commit	ends outside a finisher	nothing is lost, and 1 assumed to finish: commit	how_many	-
-c-oblig-entry-of-zero	C, obligation (page 3)	BREAKS	BREAKS	new	1	finished:Tx:commit=writes_an_entry	every value is finished	nothing is lost	commit	-
+c-oblig-finisher-with-a-law	C, obligation (page 3)	holds	holds	new	1	finished:Tx:commit=writes_the_amount	every value is finished	nothing is lost, and 1 assumed to finish: commit	-	-
+c-oblig-by-reference	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit	ends outside a finisher	can be lost: library std::iter::Iterator::count	how_many	-
+c-oblig-entry-of-zero	C, obligation (page 3)	BREAKS	outside	new	1	finished:Tx:commit=writes_an_entry	every value is finished	nothing is lost, and 1 assumed to finish: commit	commit	-
+c-drop-without-end	C (page 3)	holds	holds	new	2	closed:Span:new,shift	closed	not closed: dropped-while-open	-	-
+c-clone-behind-many-types	Theorem C (page 3)	BREAKS	caught	new	2	closed:SafeLevel:new	closed	not closed: clone-of-parts, frozen	-	-
+c-loan-behind-endless-types	C (page 3)	BREAKS	caught	new	2	closed:Port:new,lend	closed	not closed: loan-returned	lend	-
+c-seen-behind-endless-types	C (page 3)	BREAKS	caught	new	2	closed:Span:new,shift	closed	not closed: seen-while-open	shift	-
+c-oblig-behind-many-types	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit	ends outside a finisher	can be lost: library std::mem::forget	lose	-
+c-drop-held-back	C (page 3)	holds	holds	new	2	closed:Span:new,shift	closed	closed	-	-

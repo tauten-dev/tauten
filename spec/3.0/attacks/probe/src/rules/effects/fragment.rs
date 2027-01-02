@@ -6,7 +6,9 @@
 //! A body of the product (or of any crate that is not the standard library) is judged operation by operation. A call
 //! into the standard library is judged once, by the line of the function that is called; the bodies below it are then
 //! only walked, to find the code that the product supplied: a `clone`, a comparison, a closure, a drop.
-use crate::types::{is_std, path, too_large};
+use crate::graph::INSTANCES;
+use crate::step::{Look, Resolved, Runs, Step, Written, derived, diagnostic, entry, library, one_of};
+use crate::types::{path, too_large};
 use crate::variants;
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE};
@@ -17,7 +19,7 @@ use rustc_middle::mir::{
 };
 use rustc_middle::ty::adjustment::PointerCoercion;
 use rustc_middle::ty::{
-    self, EarlyBinder, GenericArgsRef, Instance, InstanceKind, Ty, TyCtxt, TyKind, TypeVisitableExt, TypingEnv,
+    self, GenericArgsRef, Instance, InstanceKind, Ty, TyCtxt, TyKind, TypeVisitableExt, TypingEnv,
 };
 use rustc_span::sym;
 use std::cell::RefCell;
@@ -88,12 +90,12 @@ static TRAITS: LazyLock<HashSet<&str>> = LazyLock::new(|| {
 /// Is this function of the product read because its line in `traits.tsv` says so? It always is, except while that line is
 /// turned round. A function in no implementation of a trait has no line.
 fn read_by_its_trait(tcx: TyCtxt<'_>, d: DefId) -> bool {
-    let Some(i) = tcx.trait_impl_of_assoc(d).filter(|_| !is_std(tcx, d)) else { return true };
+    let Some(i) = tcx.trait_impl_of_assoc(d).filter(|_| !library(tcx, d)) else { return true };
     let of = tcx.impl_trait_id(i);
     let name = path(tcx, of);
     let line = match TRAITS.contains(name.as_str()) {
         true => name.as_str(),
-        false if is_std(tcx, of) => "any other trait of the standard library",
+        false if library(tcx, of) => "any other trait of the standard library",
         false => "a trait of a crate",
     };
     assert!(TRAITS.contains(line), "fragment/traits.tsv has no line `{line}`");
@@ -115,37 +117,26 @@ fn type_line(column: &str, name: &str) -> Option<bool> {
 }
 
 /// The condition of a line of list 2: a tree is the list of its entries only if the order of its keys is one.
-fn keys_in_order<'tcx>(tcx: TyCtxt<'tcx>, name: &str, args: GenericArgsRef<'tcx>) -> bool {
-    TYPES.get(name).is_none_or(|l| l.0 != "when") || ordered(tcx, args.type_at(0)) || turned("data", name, true)
+fn keys_in_order<'tcx>(step: Step<'tcx>, name: &str, args: GenericArgsRef<'tcx>) -> bool {
+    TYPES.get(name).is_none_or(|l| l.0 != "when") || ordered(step.by("order"), args.type_at(0)) || turned("data", name, true)
 }
 
-/// Is the order of this type known: the language's own or the library's, or derived for every part? `Ord` is a promise that
-/// the compiler does not check. A type that is not data is refused for that, whatever its order is.
-fn ordered<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
-    let (mut seen, mut todo) = (HashSet::new(), vec![ty]);
-    while let Some(t) = todo.pop() {
-        if !seen.insert(t) {
-            continue;
-        }
-        match t.kind() {
-            TyKind::Adt(a, args) if is_std(tcx, a.did()) => todo.extend(args.types()),
-            TyKind::Adt(a, args) => {
-                let Some(ord) = tcx.get_diagnostic_item(sym::Ord) else { return false };
-                let of_a = |i: &DefId| {
-                    let of = tcx.type_of(*i).instantiate_identity().skip_norm_wip();
-                    of.ty_adt_def().is_some_and(|b| b.did() == a.did())
-                };
-                if !tcx.all_impls(ord).find(of_a).is_some_and(|i| super::super::constructs::closure::derived(tcx, i)) {
-                    return false;
-                }
-                todo.extend(a.all_fields().map(|f| f.ty(tcx, args).skip_norm_wip()));
-            }
-            TyKind::Ref(_, t, _) | TyKind::Array(t, _) | TyKind::Slice(t) => todo.push(*t),
-            TyKind::Tuple(ts) => todo.extend(ts.iter()),
-            _ => {}
-        }
-    }
-    true
+/// Is the order of this type known: the language's own or the library's, or derived for every part? Asked is the `cmp` that
+/// runs. `Ord` is a promise that the compiler does not check. A type that is not data is refused for that, whatever its order is.
+fn ordered<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>) -> bool {
+    let by_hand = step.walk(ty, |t| {
+        Ok(match t.kind() {
+            TyKind::Adt(..) => match step.written(diagnostic(step.tcx, sym::Ord), &[t])? {
+                Written::Library | Written::Derived => Look::Inside,
+                Written::ByHand | Written::Missing => Look::Found(()),
+            },
+            // What is open is refused as such.
+            TyKind::Param(_) => Look::Leaf,
+            TyKind::Alias(..) => return Err(format!("the order of `{t}` is open")),
+            _ => Look::Inside,
+        })
+    });
+    step.or(by_hand, None) == Ok(None)
 }
 
 /// Every item that the probe finds is refused, as long as its line stands as it is written.
@@ -212,7 +203,7 @@ pub struct Judged {
 
 pub struct Walk<'tcx> {
     tcx: TyCtxt<'tcx>,
-    env: TypingEnv<'tcx>,
+    step: Step<'tcx>,
     judged: Judged,
 }
 
@@ -223,14 +214,9 @@ pub fn judge<'tcx>(tcx: TyCtxt<'tcx>, f: Instance<'tcx>) -> Judged {
     } else {
         TypingEnv::fully_monomorphized()
     };
-    let mut walk = Walk { tcx, env, judged: Judged::default() };
+    let mut walk = Walk { tcx, step: Step::new(tcx, env, "calls"), judged: Judged::default() };
     walk.run(Node::Code(f));
     walk.judged
-}
-
-/// The function as written, its own parameters as its arguments.
-pub fn as_written<'tcx>(tcx: TyCtxt<'tcx>, d: DefId) -> Instance<'tcx> {
-    Instance::new_raw(d, ty::GenericArgs::identity_for_item(tcx, d))
 }
 
 impl<'tcx> Walk<'tcx> {
@@ -243,9 +229,13 @@ impl<'tcx> Walk<'tcx> {
                 continue;
             }
             // A generic function that calls itself with a larger type has instances without end.
-            if too_large(n.args()) {
-                let why = "an instance whose type arguments grow past the limit,".into();
-                rows.insert(n, Row { own: vec![("unknown", why)], ..Row::default() });
+            if too_large(n.args()) || rows.len() >= INSTANCES {
+                let why = match rows.len() >= INSTANCES {
+                    true => format!("more than {INSTANCES} instances,"),
+                    false => "an instance whose type arguments grow past the limit,".into(),
+                };
+                let own = self.step.or(Err(why), ()).err().map(|why| ("unknown", why));
+                rows.insert(n, Row { own: own.into_iter().collect(), ..Row::default() });
                 order.push(n);
                 continue;
             }
@@ -269,7 +259,7 @@ impl<'tcx> Walk<'tcx> {
         }
     }
 
-    fn is_product(&self, n: Node<'tcx>) -> bool { !is_std(self.tcx, n.def()) }
+    fn is_product(&self, n: Node<'tcx>) -> bool { !library(self.tcx, n.def()) }
 
     fn body(&self, n: Node<'tcx>) -> Option<Body<'tcx>> {
         let tcx = self.tcx;
@@ -280,18 +270,13 @@ impl<'tcx> Walk<'tcx> {
                 }
                 InstanceKind::Item(d) if tcx.is_foreign_item(d) || !tcx.is_mir_available(d) => return None,
                 InstanceKind::Intrinsic(_) | InstanceKind::LlvmIntrinsic(_) | InstanceKind::Virtual(..) => return None,
-                def => return Some(i.instantiate_mir_and_normalize_erasing_regions(
-                    tcx,
-                    self.env,
-                    EarlyBinder::bind(tcx, tcx.instance_mir(def).clone()),
-                )),
+                def => return Some(self.step.body(i, tcx.instance_mir(def))),
             },
             Node::Constant(d, args, Some(p)) => (tcx.promoted_mir(d).get(p)?, args),
-            Node::Constant(d, args, None) if !is_std(tcx, d) => (tcx.mir_for_ctfe(d), args),
+            Node::Constant(d, args, None) if !library(tcx, d) => (tcx.mir_for_ctfe(d), args),
             Node::Constant(..) => return None,
         };
-        let i = Instance::new_raw(n.def(), args);
-        Some(i.instantiate_mir_and_normalize_erasing_regions(tcx, self.env, EarlyBinder::bind(tcx, body.clone())))
+        Some(self.step.filled(n.def(), args, body))
     }
 
     fn read(&mut self, n: Node<'tcx>) -> Row<'tcx> {
@@ -307,7 +292,7 @@ impl<'tcx> Walk<'tcx> {
             }
             return row;
         };
-        let derived = self.tcx.is_automatically_derived(self.tcx.parent(n.def()));
+        let derived = derived(self.tcx, self.tcx.parent(n.def()));
         if judge {
             self.locals(&body, derived, &mut row);
             let cyclic = |b: BasicBlock| super::super::successors(&body, b).contains(&b);
@@ -334,7 +319,7 @@ impl<'tcx> Walk<'tcx> {
                 let kind = format!("TyKind::{}", variants::ty(t.kind()));
                 let debug = derived && matches!(t.kind(), TyKind::Dynamic(..));
                 let refused = t.ty_adt_def().is_some_and(|a| {
-                    is_std(self.tcx, a.did()) && type_line("body", &path(self.tcx, a.did())) == Some(false)
+                    library(self.tcx, a.did()) && type_line("body", &path(self.tcx, a.did())) == Some(false)
                 });
                 let listed = type_line("body", &kind) == Some(true) && !refused;
                 if !listed && !debug && !self.content_of_box(body, t) {
@@ -368,19 +353,40 @@ impl<'tcx> Walk<'tcx> {
         seen
     }
 
-    /// Can an iterator among these types run for ever: one that the product wrote, or a range without an end?
+    /// Can an iterator among these types run for ever: one that the product wrote, or a range without an end? A type brings one
+    /// with it if it is an iterator itself, or if it can be made into one; and `&T` is asked beside `T`.
     fn endless(&self, args: GenericArgsRef<'tcx>) -> bool {
-        let Some(iterator) = self.tcx.get_diagnostic_item(sym::Iterator) else { return true };
-        let by_product = |t| self.tcx.non_blanket_impls_for_ty(iterator, t).next().is_some();
-        args.types().flat_map(|t| self.inside(t)).any(|t| match t.kind() {
-            TyKind::Param(_) | TyKind::Alias(..) => true,
-            TyKind::Adt(a, _) if is_std(self.tcx, a.did()) => {
-                ["RangeFrom", "Repeat", "Cycle", "Successors", "FromFn", "RepeatWith"]
-                    .contains(&self.tcx.item_name(a.did()).as_str())
-            }
-            TyKind::Adt(..) => by_product(t) && !turned("trait", "an iterator of the product", true),
-            _ => false,
-        })
+        const WITHOUT_END: &[&str] = &[
+            "std::ops::RangeFrom",
+            "std::iter::Repeat",
+            "std::iter::Cycle",
+            "std::iter::Successors",
+            "std::iter::FromFn",
+            "std::iter::RepeatWith",
+        ];
+        let (step, tcx) = (self.step.by("iterator"), self.tcx);
+        let (iterator, into) = (diagnostic(tcx, sym::Iterator), diagnostic(tcx, sym::IntoIterator));
+        let found = args.types().any(|t| {
+            let found = step.walk(t, |t| {
+                if matches!(t.kind(), TyKind::Param(_) | TyKind::Alias(..)) {
+                    return Ok(Look::Found(()));
+                }
+                if t.ty_adt_def().is_some_and(|a| one_of(tcx, a, WITHOUT_END)) {
+                    return Ok(Look::Found(()));
+                }
+                if matches!(step.written(iterator, &[t])?, Written::ByHand | Written::Derived) && !turned("trait", "an iterator of the product", true) {
+                    return Ok(Look::Found(()));
+                }
+                // A type of the product that is made into an iterator: what it is made into, and no more of the type itself.
+                if step.written(into, &[t])? == Written::ByHand {
+                    let made = step.associated_by_name(into, "IntoIter", t).ok_or("an iterator that does not resolve")?;
+                    return Ok(Look::Into(vec![made]));
+                }
+                Ok(Look::Arguments)
+            });
+            !matches!(step.or(found, None), Ok(None))
+        });
+        found
     }
 }
 
@@ -505,8 +511,11 @@ impl<'tcx> Reader<'_, 'tcx> {
             Operand::Copy(p) | Operand::Move(p) => self.place(p),
             Operand::Constant(c) => {
                 if let Some(d) = c.check_static_ptr(tcx) {
-                    let ty = tcx.erase_and_anonymize_regions(tcx.type_of(d).instantiate_identity().skip_norm_wip());
-                    if self.judge && (tcx.is_mutable_static(d) || !ty.is_freeze(tcx, self.walk.env)) {
+                    let Ok(ty) = self.walk.step.item(d) else {
+                        self.row.own.push(("unknown", format!("static {}", path(tcx, d))));
+                        return;
+                    };
+                    if self.judge && (tcx.is_mutable_static(d) || !ty.is_freeze(tcx, self.walk.step.env)) {
                         self.row.own.push(("state", format!("static {}", path(tcx, d))));
                     }
                     self.row.next.push(Node::Code(Instance::new_raw(d, ty::List::empty())));
@@ -540,17 +549,18 @@ impl<'tcx> Reader<'_, 'tcx> {
 
     /// A function that is called here, or handed to somebody who may call it: judged by its line, and an edge.
     fn callee(&mut self, d: DefId, a: GenericArgsRef<'tcx>) {
-        let tcx = self.walk.tcx;
-        match Instance::try_resolve(tcx, self.walk.env, d, a) {
-            Ok(Some(i)) => {
-                if self.judge && is_std(tcx, i.def_id()) && !matches!(i.def, InstanceKind::Virtual(..)) {
+        let (tcx, step) = (self.walk.tcx, self.walk.step);
+        match step.runs(d, a) {
+            Ok(Runs::Code(i)) => {
+                if self.judge && library(tcx, i.def_id()) {
                     self.entry(i);
                 }
                 if read_by_its_trait(tcx, i.def_id()) {
                     self.row.next.push(Node::Code(i));
                 }
             }
-            _ => self.row.own.push(("unknown", format!("a call of {} that no type argument settles", path(tcx, d)))),
+            Ok(Runs::Hidden(i)) => self.row.next.push(Node::Code(i)),
+            Err(why) => self.refused(why),
         }
     }
 
@@ -587,8 +597,7 @@ impl<'tcx> Reader<'_, 'tcx> {
                 });
                 match **k {
                     AggregateKind::Closure(d, a) => {
-                        let i = Instance::resolve_closure(tcx, d, a, a.as_closure().kind());
-                        self.row.next.push(Node::Code(i));
+                        self.row.next.push(Node::Code(self.walk.step.closure(d, a, None)));
                     }
                     AggregateKind::Coroutine(d, a) | AggregateKind::CoroutineClosure(d, a) => {
                         self.row.next.push(Node::Code(Instance::new_raw(d, a)));
@@ -614,8 +623,7 @@ impl<'tcx> Reader<'_, 'tcx> {
                         self.callee(*d, a.no_bound_vars().unwrap_or_else(|| tcx.erase_regions_of(a)));
                     }
                     (CastKind::PointerCoercion(PointerCoercion::ClosureFnPointer(_), _), TyKind::Closure(d, a)) => {
-                        let i = Instance::resolve_closure(tcx, *d, a, ty::ClosureKind::FnOnce);
-                        self.row.next.push(Node::Code(i));
+                        self.row.next.push(Node::Code(self.walk.step.closure(*d, a, Some(ty::ClosureKind::FnOnce))));
                     }
                     (CastKind::PointerCoercion(PointerCoercion::Unsize, _), _) => self.table(from, *to),
                     _ => {}
@@ -627,37 +635,24 @@ impl<'tcx> Reader<'_, 'tcx> {
 
     /// Making a trait object is an edge to each function of its table, and to the drop code.
     fn table(&mut self, from: Ty<'tcx>, to: Ty<'tcx>) {
-        let (tcx, env) = (self.walk.tcx, self.walk.env);
-        let inner = |t: Ty<'tcx>| t.builtin_deref(true).or_else(|| t.ty_adt_def().and(t.walk().skip(1).find_map(|a| a.as_type())));
-        let (Some(f), Some(t)) = (inner(from), inner(to)) else { return };
-        let (TyKind::Dynamic(preds, _), false) = (t.kind(), matches!(f.kind(), TyKind::Dynamic(..))) else { return };
-        if f.has_param() {
-            return;
-        }
-        if f.needs_drop(tcx, env) {
-            self.row.next.push(Node::Code(Instance::resolve_drop_glue(tcx, f)));
-        }
-        if let Some(principal) = preds.principal() {
-            let tr = tcx.instantiate_bound_regions_with_erased(principal.with_self_ty(tcx, f));
-            for entry in tcx.vtable_entries(tr) {
-                if let ty::VtblEntry::Method(m) = entry {
-                    self.row.next.push(Node::Code(*m));
-                }
-            }
+        match self.walk.step.table(from, to) {
+            Ok(all) => self.row.next.extend(all.into_iter().map(Node::Code)),
+            Err(why) => self.refused(why),
         }
     }
 
+    /// What the step has no answer for is `unknown`, as long as the line of this rule stands as it is written.
+    fn refused(&mut self, why: String) { self.row.own.extend(self.walk.step.or(Err(why), ()).err().map(|why| ("unknown", why))) }
+
     fn terminator(&mut self, t: &TerminatorKind<'tcx>) {
-        let (tcx, env) = (self.walk.tcx, self.walk.env);
+        let (tcx, step) = (self.walk.tcx, self.walk.step);
         match t {
             TerminatorKind::Call { func, args, .. } | TerminatorKind::TailCall { func, args, .. } => {
                 let named = match self.ty(func).kind() {
                     TyKind::FnDef(d, a) => Some((*d, a.no_bound_vars().unwrap_or_else(|| tcx.erase_regions_of(a)))),
                     _ => None,
                 };
-                let hidden = named.is_none_or(|(d, a)| {
-                    matches!(Instance::try_resolve(tcx, env, d, a), Ok(Some(i)) if matches!(i.def, InstanceKind::Virtual(..)))
-                });
+                let hidden = named.is_none_or(|(d, a)| matches!(step.runs(d, a), Ok(Runs::Hidden(_))));
                 self.construct("TerminatorKind", variants::terminator(t), |_| !hidden);
                 if let Some((d, a)) = named {
                     self.callee(d, a);
@@ -670,12 +665,12 @@ impl<'tcx> Reader<'_, 'tcx> {
             TerminatorKind::Drop { place, .. } => {
                 self.construct("TerminatorKind", variants::terminator(t), |_| false);
                 let ty = place.ty(&self.body.local_decls, tcx).ty;
-                if ty.has_param() {
-                    if self.judge && ty.needs_drop(tcx, env) {
-                        self.row.own.push(("unknown", format!("the drop code of the open type `{ty}`")));
-                    }
-                } else if ty.needs_drop(tcx, env) && !matches!(ty.kind(), TyKind::Dynamic(..)) {
-                    self.row.next.push(Node::Code(Instance::resolve_drop_glue(tcx, ty)));
+                match step.drop_code(ty) {
+                    Ok(Some(i)) => self.row.next.push(Node::Code(i)),
+                    Ok(None) => {}
+                    // The library ends what it was given, and who gave it an open type is judged.
+                    Err(why) if self.judge => self.refused(why),
+                    Err(_) => {}
                 }
             }
             TerminatorKind::Assert { msg, cond, .. } => {
@@ -708,14 +703,14 @@ impl<'tcx> Reader<'_, 'tcx> {
         self.walk.judged.entries.entry(name.clone()).or_insert(caller);
         self.walk.judged.definitions.insert(i.def_id());
         // A function that the list refuses, by a line or by the lack of one, allowed for now.
-        let refuses = ENTRIES.get(name.as_str()).is_none_or(|e| e.kinds.contains(&"unknown"));
+        let refuses = entry(self.walk.tcx, i.def_id()).is_none_or(|e| e.kinds.contains(&"unknown"));
         if refuses && turned("entry", &name, true) {
             return;
         }
         if let Some(why) = self.other_key(i) && !turned("trait", "std::borrow::Borrow", true) {
             self.row.own.push(("unknown", why));
         }
-        let Some(e) = ENTRIES.get(name.as_str()) else {
+        let Some(e) = entry(self.walk.tcx, i.def_id()) else {
             self.row.own.push(("unknown", format!("no entry for {name}, called")));
             return;
         };
@@ -732,18 +727,17 @@ impl<'tcx> Reader<'_, 'tcx> {
     /// A lookup by something else than the key, for which the product says that a key can be borrowed as it. That both
     /// have one order is a promise that nobody checks; the implementations of the standard library keep it.
     fn other_key(&self, i: Instance<'tcx>) -> Option<String> {
-        let (tcx, env) = (self.walk.tcx, self.walk.env);
-        let borrow = tcx.get_diagnostic_item(sym::Borrow)?;
-        let method = tcx.associated_item_def_ids(borrow)[0];
-        let bounds = tcx.param_env(i.def_id()).caller_bounds();
-        let asked = bounds.filter_map(|c| c.as_trait_clause()).map(|c| c.skip_binder().trait_ref);
-        let mut clauses = asked.map(|t| EarlyBinder::bind(tcx, t).instantiate(tcx, i.args).skip_norm_wip());
-        let by_hand = |t: &ty::TraitRef<'tcx>| {
-            let args = tcx.erase_and_anonymize_regions(t.args);
-            !matches!(Instance::try_resolve(tcx, env, method, args), Ok(Some(i)) if is_std(tcx, i.def_id()))
-        };
-        let t = clauses.find(|t| t.def_id == borrow && by_hand(t))?;
-        Some(format!("a lookup of a `{}` by a `{}`, as the product borrows it,", t.args.type_at(0), t.args.type_at(1)))
+        let (tcx, step) = (self.walk.tcx, self.walk.step.by("lookup"));
+        let borrow = diagnostic(tcx, sym::Borrow);
+        for t in step.bounds(i, borrow) {
+            let who = step.arguments(t).and_then(|t| Ok((t, step.written(borrow, &[t.type_at(0), t.type_at(1)])?)));
+            match step.or(who.map(Some), None) {
+                Ok(None) | Ok(Some((_, Written::Library))) => {}
+                Ok(Some((t, _))) => return Some(format!("a lookup of a `{}` by a `{}`, as the product borrows it,", t.type_at(0), t.type_at(1))),
+                Err(why) => return Some(format!("a lookup: {why},")),
+            }
+        }
+        None
     }
 }
 
@@ -765,32 +759,27 @@ fn slice_of_array<'tcx>(from: Ty<'tcx>, to: Ty<'tcx>) -> bool {
 /// Kernel shape: every type of the signature is data, a unique reference stands only at the top of a parameter, and no
 /// parameter of the function is open. Empty when it holds.
 pub fn shape<'tcx>(tcx: TyCtxt<'tcx>, d: DefId) -> BTreeSet<&'static str> {
-    let all = super::super::signature(tcx, d);
-    let (out, inputs) = all.split_last().expect("a signature has a result");
+    let step = Step::within(tcx, d, "shape");
     let mut flags = BTreeSet::new();
     if tcx.generics_of(d).requires_monomorphization(tcx) {
         flags.insert("param");
     }
-    data(tcx, *out, &mut flags);
+    let all = super::super::signature(tcx, d);
+    let (out, inputs) = all.split_last().expect("a signature has a result");
+    data(step, *out, &mut flags);
     for t in inputs {
         match t.kind() {
-            TyKind::Ref(_, t, _) => data(tcx, *t, &mut flags),
-            _ => data(tcx, *t, &mut flags),
+            TyKind::Ref(_, t, _) => data(step, *t, &mut flags),
+            _ => data(step, *t, &mut flags),
         }
     }
     flags
 }
 
-pub fn data<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static str>) {
-    let (mut seen, mut todo) = (HashSet::new(), vec![ty]);
-    while let Some(t) = todo.pop() {
-        if !seen.insert(t) {
-            continue;
-        }
-        if matches!(t.kind(), TyKind::Adt(_, args) if too_large(args)) {
-            flags.insert("unknown");
-            continue;
-        }
+/// The flags of everything in a type that is not data. What the step has no answer for is `unknown`.
+pub fn data<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static str>) {
+    let tcx = step.tcx;
+    let whole: Resolved<Option<()>> = step.walk(ty, |t| {
         let kind = format!("TyKind::{}", variants::ty(t.kind()));
         if !type_line("data", &kind).unwrap_or_else(|| panic!("fragment/types.tsv has no line `{kind}`")) {
             flags.insert(match t.kind() {
@@ -802,38 +791,31 @@ pub fn data<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static
                 TyKind::Float(..) => "float",
                 _ => "other",
             });
-            continue;
+            return Ok(Look::Leaf);
         }
         match t.kind() {
-            TyKind::Ref(_, t, m) => {
-                if m.is_mut() {
-                    flags.insert("mutref");
-                }
-                todo.push(*t);
-            }
-            TyKind::Array(t, _) | TyKind::Slice(t) => todo.push(*t),
-            TyKind::Tuple(ts) => todo.extend(ts.iter()),
-            TyKind::Adt(a, args) if is_std(tcx, a.did()) => {
+            TyKind::Ref(_, _, m) if m.is_mut() => drop(flags.insert("mutref")),
+            TyKind::Adt(a, args) if library(tcx, a.did()) => {
                 let name = path(tcx, a.did());
                 if type_line("data", &name) != Some(true) {
                     flags.insert(if a.is_unsafe_cell() { "cell" } else { "unlisted" });
-                } else if !keys_in_order(tcx, &name, args) {
+                    return Ok(Look::Leaf);
+                }
+                if !too_large(args) && !keys_in_order(step, &name, args) {
                     flags.insert("unordered");
-                } else if !a.is_phantom_data() {
-                    todo.extend(args.types());
+                    return Ok(Look::Leaf);
                 }
             }
-            TyKind::Adt(a, _) if a.is_union() => drop(flags.insert("union")),
-            TyKind::Adt(a, args) => todo.extend(a.all_fields().map(|f| {
-                let t = f.ty(tcx, args).skip_norm_wip();
-                if t.has_param() || t.has_escaping_bound_vars() {
-                    t
-                } else {
-                    tcx.normalize_erasing_regions(TypingEnv::fully_monomorphized(), ty::Unnormalized::new_wip(t))
-                }
-            })),
+            TyKind::Adt(a, _) if a.is_union() => {
+                flags.insert("union");
+                return Ok(Look::Leaf);
+            }
             _ => {}
         }
+        Ok(Look::Inside)
+    });
+    if step.or(whole, None).is_err() {
+        flags.insert("unknown");
     }
 }
 

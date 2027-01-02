@@ -11,3 +11,4 @@ b-answer-payload	Rule B (page 3)	BREAKS	caught	new	1	lib:boundary:all	rule B hol
 b-read-from-bytes	Rule B (page 3)	caught	caught	new	1	lib:boundary:all	rule B is broken	bare at 1 of 1 positions: read	-	-
 b-public-decoder	Rule B (page 3)	caught	caught	new	1	lib:boundary:all:published	rule B is broken	bare at 2 of 2 positions: entry-point	-	-
 b-named-everywhere	Rule B (page 3)	BREAKS	passes	new	1	lib:boundary:all:published	rule B is broken	named at all 10 positions	-	-
+b-command-behind-many-types	Rule B (page 3)	caught	caught	new	1	lib:boundary:all	rule B is broken	bare at 1 of 2 positions: command	-	-
