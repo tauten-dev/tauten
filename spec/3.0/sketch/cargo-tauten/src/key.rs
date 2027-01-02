@@ -7,7 +7,10 @@ use std::collections::BTreeMap;
 use tauten::design::{Data, verdict::{Build, Hash256, Panic}};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Data, Serialize)]
-pub enum Part { Subject, Law, Invariant, Generator, Case }
+pub enum Part { Subject, Law, Invariant, Generator, Case,
+    /// A definition that the outcome of a case names.
+    Outcome,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data, Serialize)]
 pub struct Input {

@@ -129,6 +129,19 @@ pub fn no() -> r#type { r#type { r#fn: false } }
 #[tauten::case(of = f, gives = true)]
 pub fn yes() -> r#type { r#type { r#fn: true } }
 ";
+/// Types of the product with the names of integers. The first prints as another value, and the program of an engine counts with the second.
+const INTEGERS: &str = "
+pub struct u8(pub bool);
+impl std::fmt::Display for u8 { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(\"0\") } }
+pub struct u64;
+pub fn f(x: &u8, _: &u64) -> bool { x.0 }
+#[tauten::law(of = f)]
+pub fn never(_: &u8, _: &u64, out: &bool) -> bool { !*out }
+#[tauten::case(of = f, gives = false)]
+pub fn no() -> (u8, u64) { (u8(false), u64) }
+#[tauten::case(of = f, gives = true)]
+pub fn yes() -> (u8, u64) { (u8(true), u64) }
+";
 /// Kinds of types that are easy to forget, with a value of each and how it has to be written. The writer is compiled and run, and what
 /// it wrote is read back.
 fn written() {
@@ -181,6 +194,7 @@ fn main() {
     case("implementations of `Clone`, `Drop`, `Default`, `PartialEq`, `PartialOrd`, `Ord`, `Hash` and `Deref` that end the process", ABORTS, Some(("[yes()]", "matches!(f(x.0.clone(), &x.1.clone()), true)")));
     case("an answer with an enum without variants in it", NEVER, None);
     case("a type whose name is a word of the language", WORD, None);
+    case("types with the names of integers", INTEGERS, None);
     written();
     case("an input with 32 parts of two values each", &wide(), None);
     let wide = BTreeMap::from([("Wide".into(), format!("struct Wide {{ {} }}", (0..32).map(|i| format!("b{i}: bool, ")).collect::<String>()))]);

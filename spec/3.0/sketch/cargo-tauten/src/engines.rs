@@ -135,8 +135,8 @@ impl<'a> Draw<'a> {
     fn of(types: &'a [syn::Item]) -> Self { Draw { types, known: BTreeMap::new(), makers: BTreeMap::new() } }
     /// How many values a type has, and the most parts of one. `None` for a type that it cannot make.
     fn size(&mut self, of: &syn::Type) -> Option<(u128, u64)> {
+        if witness::is_bool(of, self.types) { return Some((2, 1)) }
         let name = of.to_token_stream().to_string();
-        if is_bool(&name, self.types) { return Some((2, 1)) }
         if let Some(known) = self.known.get(&name) { return *known }
         // A type inside itself is met here again, while it is being looked at.
         self.known.insert(name.clone(), None);
@@ -153,7 +153,7 @@ impl<'a> Draw<'a> {
             }
             _ => return None,
         };
-        self.makers.insert(name.clone(), format!("fn __nth_{}(mut n: u128) -> {name} {{ {make} }}\n", witness::plain(&name)));
+        self.makers.insert(name.clone(), format!("fn __nth_{}(mut n: __u128) -> {name} {{ {make} }}\n", witness::plain(&name)));
         self.known.insert(name, Some(size));
         Some(size)
     }
@@ -170,7 +170,7 @@ impl<'a> Draw<'a> {
             let (count, size) = self.size(ty)?;
             (all, parts) = (all.checked_mul(count)?, parts.saturating_add(size));
             let name = ty.to_token_stream().to_string();
-            let value = if is_bool(&name, self.types) { format!("n % {count} == 1") } else { format!("__nth_{}(n % {count})", witness::plain(&name)) };
+            let value = if witness::is_bool(ty, self.types) { format!("n % {count} == 1") } else { format!("__nth_{}(n % {count})", witness::plain(&name)) };
             text += &format!("let v{at} = {value}; n /= {count}; ");
         }
         Some(((all, parts), text))
@@ -209,6 +209,9 @@ fn program(input: &Input) -> Result<String, String> {
     let call = format!("{subject}({})", list(&|i| if inputs[i].1 { format!("&*x{i}") } else { again(i) }));
     let law = |law: &str| format!("{law}({}, &*y)", list(&|i| format!("&*x{i}")));
     let given = input.gives.clone().unwrap_or_else(|| "_".into());
+    // The outcome is compiled as a value of the answer's type too. So a name in it that is no constant and no variant does not
+    // compile, and would be a new variable in the pattern, which every answer fits.
+    let matches = format!("{{ __same(&*y, || {{ {given} }}); matches!(*y, {given}) }}");
     let case = || Ok::<_, String>(format!("{}()", part(Part::Case).next().ok_or("no case")?));
     // How many inputs, the one with the number `i`, and what has to hold of it and the answer `y`.
     let (count, made, holds) = match (input.kind.as_str(), input.engine.0) {
@@ -219,20 +222,20 @@ fn program(input: &Input) -> Result<String, String> {
                 (Engine::Sampler, Some(g)) => (config.samples.into(), format!("{g}(__mix({}, i))", config.seed)),
                 (Engine::Sampler, None) => {
                     let (values, make) = draw.inputs(&inputs, DRAWN)?;
-                    (config.samples.into(), format!("let mut n = __mix({}, i) as u128 % {values}; {make}", config.seed))
+                    (config.samples.into(), format!("let mut n = __mix({}, i) as __u128 % {values}; {make}", config.seed))
                 }
-                _ => { let (values, make) = draw.inputs(&inputs, MOST)?; (values, format!("let mut n = i as u128; {make}")) }
+                _ => { let (values, make) = draw.inputs(&inputs, MOST)?; (values, format!("let mut n = i as __u128; {make}")) }
             };
             (count, made, law(part(Part::Law).next().ok_or("no law")?))
         }
         // An outcome that the laws reject is none that the function may give: each of them is asked about this very answer.
-        ("case", _) => (1, case()?, part(Part::Law).fold(format!("matches!(*y, {given})"), |all, l| format!("{all} && {}", law(l)))),
+        ("case", _) => (1, case()?, part(Part::Law).fold(matches, |all, l| format!("{all} && {}", law(l)))),
         ("answers", _) => {
             let syn::ReturnType::Type(_, of) = &signature.output else { return Err("no output".into()) };
             let ((values, parts), make) = draw.digits(&[of]).ok_or("a type that this engine cannot make")?;
             draw.few(values, parts, MOST)?;
             let allowed = part(Part::Law).map(law).collect::<Vec<_>>().join(" && ");
-            let holds = format!("(0..{values}u128).all(|mut n| {{ let y = ::std::mem::ManuallyDrop::new({{ {make} v0 }}); !({allowed}) || matches!(*y, {given}) }})");
+            let holds = format!("(0..{values}u128).all(|mut n| {{ let y = ::std::mem::ManuallyDrop::new({{ {make} v0 }}); !({allowed}) || {matches} }})");
             (1, case()?, holds)
         }
         (other, _) => return Err(format!("no engine for a claim of the kind {other}")),
@@ -245,7 +248,7 @@ fn program(input: &Input) -> Result<String, String> {
     let keep = all.iter().map(|i| format!("let x{i} = ::std::mem::ManuallyDrop::new(x{i}); ")).collect::<String>();
     let y = if input.kind == "answers" { String::new() } else { format!("let y = ::std::mem::ManuallyDrop::new({call}); ") };
     let (writers, written) = witness::writers(&inputs, &types);
-    Ok(format!("#![allow(warnings)]\n{table}\n{makers}{writers}fn __mix(seed: u64, i: u64) -> u64 {{ let h = (seed ^ i).wrapping_mul(0x9e37_79b9_7f4a_7c15); h ^ (h >> 29) }}\nfn __made(i: u64) -> {of} {{ {made} }}\nfn main() {{\n    for i in 0..{count}u64 {{\n        let ({names}) = __made(i); {keep}\n        {y}\n        if !({holds}) {{ print!(\"{{}}\", {written}); std::process::exit(1) }}\n    }}\n    print!(\"held\");\n}}\n"))
+    Ok(format!("#![allow(warnings)]\n{table}\n{makers}{writers}use ::core::primitive::{{u64 as __u64, u128 as __u128}};\nfn __same<T>(_: &T, _: fn() -> T) {{}}\nfn __mix(seed: __u64, i: __u64) -> __u64 {{ let h = (seed ^ i).wrapping_mul(0x9e37_79b9_7f4a_7c15); h ^ (h >> 29) }}\nfn __made(i: __u64) -> {of} {{ {made} }}\nfn main() {{\n    for i in 0..{count}u64 {{\n        let ({names}) = __made(i); {keep}\n        {y}\n        if !({holds}) {{ print!(\"{{}}\", {written}); std::process::exit(1) }}\n    }}\n    print!(\"held\");\n}}\n"))
 }
 
 #[cfg(test)]

@@ -35,7 +35,14 @@ enum WirePanic { Unwind, Abort }
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Data, Serialize, Deserialize)]
 pub struct Item { pub text: String, pub refers: BTreeSet<String>, pub inputs: Vec<String>, pub output: String }
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data, Serialize, Deserialize)]
-pub struct Statement { pub role: Role, pub of: String, pub name: String, pub gives: Option<String> }
+pub struct Statement {
+    pub role: Role,
+    pub of: String,
+    pub name: String,
+    pub gives: Option<String>,
+    /// The definitions that `gives` refers to. It stands in an attribute, which is no part of the text of the item.
+    pub refers: BTreeSet<String>,
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Data, Serialize, Deserialize)]
 pub enum Role { Law, Case, Generator }
 
@@ -91,6 +98,8 @@ pub fn read(files: &BTreeMap<String, String>, build: Build) -> Result<UnitFacts,
             if !d.of_impl { (held.inputs, held.output) = (d.item.inputs.clone(), d.item.output.clone()); }
         }
     }
+    let at: BTreeMap<String, String> = found.iter().filter(|d| !d.of_impl).map(|d| (d.name.clone(), d.path.clone())).collect();
+    for s in &mut facts.statements { s.refers = s.refers.iter().flat_map(|r| meant(r, &at[&s.name])).collect(); }
     facts.statements.sort_by(|a, b| (&a.of, a.role, &a.name).cmp(&(&b.of, b.role, &b.name)));
     Ok(facts)
 }
@@ -100,7 +109,7 @@ fn one(path: &str, mut item: syn::Item, statements: &mut Vec<Statement>) -> Resu
     use syn::Item::*;
     let attrs = match &mut item {
         Fn(i) => &mut i.attrs, Struct(i) => &mut i.attrs, Enum(i) => &mut i.attrs, Const(i) => &mut i.attrs, Impl(i) => &mut i.attrs,
-        _ => return Ok(None),
+        other => return match hidden(other) { Some(name) => Err(format!("{path}: a definition called `{name}`, which this reader does not follow")), None => Ok(None) },
     };
     let mut written = vec![];
     for attr in std::mem::take(attrs) {
@@ -122,14 +131,27 @@ fn one(path: &str, mut item: syn::Item, statements: &mut Vec<Statement>) -> Resu
         Const(i) => i.ident.to_string(),
         _ => return Ok(None),
     };
+    if matches!(name.strip_prefix("r#"), Some(plain) if PRIMITIVES.contains(&plain)) { return Err(format!("{path}: a definition called `{name}`, which this reader does not follow")) }
     for (role, attr) in written {
         let pairs = attr.parse_args_with(syn::punctuated::Punctuated::<syn::MetaNameValue, syn::Token![,]>::parse_terminated).map_err(|e| format!("{name}: {e}"))?;
-        let value = |key: &str| pairs.iter().find(|p| p.path.is_ident(key)).map(|p| words(&p.value));
-        let of = value("of").ok_or_else(|| format!("{name}: a statement says what it is `of`"))?;
-        statements.push(Statement { role, of, name: name.clone(), gives: value("gives") });
+        let value = |key: &str| pairs.iter().find(|p| p.path.is_ident(key)).map(|p| &p.value);
+        let of = value("of").map(words).ok_or_else(|| format!("{name}: a statement says what it is `of`"))?;
+        statements.push(Statement { role, of, name: name.clone(), gives: value("gives").map(words), refers: value("gives").map(Names::of_an_expression).unwrap_or_default() });
     }
     let item_facts = Item { text: words(&item), refers: Names::of(&item), inputs, output };
     Ok(Some(Definition { name, path: path.into(), of_impl: matches!(item, Impl(_)), item: item_facts }))
+}
+/// The types that have a name without a definition. A product may define another thing by such a name, and then the name means that.
+pub const PRIMITIVES: [&str; 17] = ["bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "f32", "f64"];
+/// An item that is not in the facts, and that gives the name of a primitive type to something else. To leave it out would change
+/// what the name means, and everything would still compile.
+fn hidden(item: &syn::Item) -> Option<String> {
+    use syn::{Item::*, UseTree};
+    fn used(tree: &UseTree) -> Vec<String> {
+        match tree { UseTree::Path(p) => used(&p.tree), UseTree::Name(n) => vec![n.ident.to_string()], UseTree::Rename(r) => vec![r.rename.to_string()], UseTree::Group(g) => g.items.iter().flat_map(used).collect(), UseTree::Glob(_) => vec![] }
+    }
+    let names = match item { Type(i) => vec![i.ident.to_string()], Trait(i) => vec![i.ident.to_string()], Union(i) => vec![i.ident.to_string()], Use(i) => used(&i.tree), _ => vec![] };
+    names.into_iter().find(|n| PRIMITIVES.contains(&n.strip_prefix("r#").unwrap_or(n)))
 }
 fn words(of: &impl quote::ToTokens) -> String { of.to_token_stream().to_string() }
 fn role(attr: &syn::Attribute) -> Option<Role> {
@@ -162,6 +184,11 @@ impl Names {
     fn of(item: &syn::Item) -> BTreeSet<String> {
         let mut names = Names::default();
         syn::visit::visit_item(&mut names, item);
+        names.0
+    }
+    fn of_an_expression(of: &syn::Expr) -> BTreeSet<String> {
+        let mut names = Names::default();
+        syn::visit::visit_expr(&mut names, of);
         names.0
     }
 }
@@ -213,10 +240,21 @@ mod tests {
         assert_eq!(f.cone(["f"]).into_keys().collect::<Vec<_>>(), ["P", "f", "h"]);
     }
     #[test]
+    fn what_a_case_gives_refers_to_its_definitions() {
+        let f = facts("#[tauten::case(of = f, gives = Some(YES))] fn c() -> bool { true } const YES: bool = NO; const NO: bool = false; fn f(x: bool) -> Option<bool> { Some(x) }");
+        assert_eq!(f.statements[0].refers, ["YES".to_owned()].into());
+    }
+    #[test]
+    fn nothing_gives_the_name_of_a_primitive_type_to_another_thing_unseen() {
+        let read = |t: &str| read(&[("a.rs".to_owned(), t.to_owned())].into(), build());
+        for text in ["type u8 = bool;", "use other::Thing as bool;", "use other::{a, i8};", "trait u16 {}", "struct r#bool;", "type r#u8 = bool;"] { assert!(read(text).is_err(), "{text}"); }
+        assert!(read("struct u8(bool); use other::Thing; type Byte = u8;").unwrap().items.contains_key("u8"));
+    }
+    #[test]
     fn a_file_of_facts_reads_back_and_another_schema_is_refused() {
         let f = facts("/// Words.\n#[tauten::law(of = f)]\nfn l(x: &bool, out: &bool) -> bool { x == out } fn f(x: bool) -> bool { x }");
         assert_eq!(UnitFacts::decode(&f.encode()), Ok(f.clone()));
-        assert_eq!(f.statements, [Statement { role: Role::Law, of: "f".into(), name: "l".into(), gives: None }]);
+        assert_eq!(f.statements, [Statement { role: Role::Law, of: "f".into(), name: "l".into(), gives: None, refers: BTreeSet::new() }]);
         let commented = facts("#[derive(Debug)] enum E { /** One. */ A } fn derive() {}");
         assert!(!commented.items["E"].text.contains("One") && commented.items["E"].refers.is_empty());
         assert!(!f.items["l"].text.contains("Words") && !f.items["l"].text.contains("tauten"));

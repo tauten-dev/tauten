@@ -146,7 +146,7 @@ fn cells(product: &Product, before: &Before, ran: &Ran) -> Vec<String> {
         changed(w, &before.qualified.work, claim),
         list(records, if ran.site.cache_reads() == 0 { "none, and no file of records was read" } else { "none" }),
         match ran.status { 0 => "green, status 0".into(), s => format!("red, status {s}: {}", w.reasons.join("; ")) },
-        match w.failed.iter().filter(|f| f.what.claim == claim.id).map(|f| match f.what.failure { Failure::Refuted(_) => "a counterexample is kept", Failure::Unresolved(_) => "a counterexample is kept as unresolved", Failure::Unanswered(_) => "kept as a job without an answer", Failure::Unmet => "kept as not met" }).next() {
+        match w.failed.iter().map(|r| &r.entry).filter(|f| f.what.claim == claim.id).map(|f| match f.what.failure { Failure::Refuted(_) => "a counterexample is kept", Failure::Unresolved(_) => "a counterexample is kept as unresolved", Failure::Unanswered(_) => "kept as a job without an answer", Failure::Unmet => "kept as not met" }).next() {
             _ if !w.tier.has_a_ledger() => "no ledger".into(),
             kept => kept.unwrap_or("nothing is kept").to_owned(),
         },
@@ -156,7 +156,7 @@ fn cells(product: &Product, before: &Before, ran: &Ran) -> Vec<String> {
             Comparison::Counted(all) => {
                 let mut about: BTreeMap<String, usize> = BTreeMap::new();
                 if !w.listed.is_empty() { about.insert("from the ledger".into(), w.listed.len()); }
-                for (k, _) in all { *about.entry(match k.about { About::Pin => format!("pin {}", k.subject), a => format!("{a:?}").to_lowercase() }).or_default() += 1; }
+                for (k, _) in all { *about.entry(match k.about { About::Pin(pin) => format!("pin {}", pin.name()), a => format!("{a:?}").to_lowercase() }).or_default() += 1; }
                 format!("count {}{}", all.len() + w.listed.len(), if about.is_empty() { String::new() } else { format!(": {}", about.iter().map(|(a, n)| format!("{n} {a}")).collect::<Vec<_>>().join(", ")) })
             }
             Comparison::NotComparable(why) => format!("not comparable: {why}"),

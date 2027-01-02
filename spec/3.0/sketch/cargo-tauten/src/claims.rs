@@ -61,10 +61,12 @@ pub fn derive(facts: &UnitFacts, policy: &Policy, seed: crate::key::Seed) -> (Ve
             claims.push(claim("law", &law.name, None, roots.clone(), &draws, Engine::Verifier.assumes()));
         }
         for case in of(Role::Case) {
-            if case.gives.is_none() { wrong.push(RunError(format!("{}: a case says what it `gives`", case.name))); continue }
+            let Some(gives) = &case.gives else { wrong.push(RunError(format!("{}: a case says what it `gives`", case.name))); continue };
+            // That each name in it is a value, and not a new variable, is for the compiler to say: `engines::program`.
+            if !syn::parse_str(gives).is_ok_and(|e| is_a_value(&e)) { wrong.push(RunError(format!("{}: `gives = {gives}` is not one value", case.name))); continue }
             let roots = [base(), part(Part::Case, vec![case.name.clone()])].concat();
             // The laws are in both: a case shows that the function gives the outcome, and that no law rejects the answer.
-            let roots = [roots, part(Part::Law, laws())].concat();
+            let roots = [roots, part(Part::Law, laws()), part(Part::Outcome, case.refers.iter().cloned().collect())].concat();
             claims.push(claim("case", &case.name, case.gives.clone(), roots.clone(), &|_| Kind::Case(one_draw(hash_of(&facts.cone([case.name.as_str()])))), BTreeSet::new()));
             claims.push(claim("answers", &case.name, case.gives.clone(), roots, &|_| Kind::EveryAnswer, BTreeSet::new()));
         }
@@ -74,5 +76,20 @@ pub fn derive(facts: &UnitFacts, policy: &Policy, seed: crate::key::Seed) -> (Ve
         }
     }
     (claims, wrong)
+}
+/// Is it written as one value: names, literals and what is built of them? A pattern can be more, such as `_` or `A | B`.
+fn is_a_value(e: &syn::Expr) -> bool {
+    use syn::Expr::*;
+    match e {
+        Lit(_) | Path(_) => true,
+        Unary(u) => matches!((&u.op, &*u.expr), (syn::UnOp::Neg(_), Lit(_))),
+        Paren(p) => is_a_value(&p.expr),
+        Reference(r) => is_a_value(&r.expr),
+        Tuple(t) => t.elems.iter().all(is_a_value),
+        Array(a) => a.elems.iter().all(is_a_value),
+        Call(c) => matches!(&*c.func, Path(_)) && c.args.iter().all(is_a_value),
+        Struct(s) => s.rest.is_none() && s.fields.iter().all(|f| is_a_value(&f.expr)),
+        _ => false,
+    }
 }
 fn squeeze(text: &str) -> String { text.split_whitespace().collect() }

@@ -1,42 +1,123 @@
-//! What the job of the build server does itself, with no version of tauten: it reads the pins of both trees, and it decides
-//! whether the comparison of the two tools has a number. `Ratchet.across`.
-use crate::manifest::{About, Comparison, Entry, EntryKey, Manifest, Stored, compare, key};
-use sketch_facts::hash_of;
+//! What the job of the build server does itself, with no version of tauten: it reads the pins of both trees, it decides which tool is
+//! started, and it makes the number that counts. `Ratchet.across`.
+//!
+//! **Who computed a value is in its type**, [`By`]. Only this module makes one, each at the place where the value comes in. The count
+//! takes values of the server and of the tool of the base. What the tool of the candidate says is compared with them, and no function
+//! makes a number from it:
+//!
+//! ```
+//! use sketch_cargo_tauten::{manifest::Comparison, server::*};
+//! fn number(served: &Served, stored: &By<Server, sketch_cargo_tauten::manifest::Stored>, read: &By<ToolOfTheBase, Reading>) -> Comparison { count(served, stored, read) }
+//! ```
+//! The same with a reading by the tool of the candidate does not compile, and nor does it to call one the other:
+//! ```compile_fail,E0308
+//! use sketch_cargo_tauten::{manifest::Comparison, server::*};
+//! fn number(served: &Served, stored: &By<Server, sketch_cargo_tauten::manifest::Stored>, read: &By<ToolOfTheCandidate, Reading>) -> Comparison { count(served, stored, read) }
+//! ```
+//! ```compile_fail,E0624
+//! use sketch_cargo_tauten::server::*;
+//! fn launder(said: &By<ToolOfTheCandidate, u8>) -> By<ToolOfTheBase, u8> { By::made(*said.get()) }
+//! ```
+use crate::kernel::{Right, Work, tree_hash};
+use crate::ledger::{Book, What};
+use crate::manifest::{Comparison, Entry, EntryKey, Manifest, Pin, Stored, compare};
+use crate::policy::{Engine, Policy, Tier};
+use crate::{files, site::Files};
+use sketch_facts::{hash, hash_of};
 use std::collections::BTreeMap;
-use tauten::design::verdict::Hash256;
+use std::marker::PhantomData;
+use tauten::design::{RunId, verdict::{Build, Found, Hash256}};
+
+/// The server reads the repository and keeps its own store. The tool of the base is a released version. The tool of the candidate is
+/// the one that is under examination. `Ledger.Who`.
+pub enum Server {}
+pub enum ToolOfTheBase {}
+pub enum ToolOfTheCandidate {}
+/// A value, with who computed it. `Ledger.By`.
+pub struct By<Who, T> { value: T, who: PhantomData<fn() -> Who> }
+impl<Who, T> By<Who, T> {
+    fn made(value: T) -> Self { By { value, who: PhantomData } }
+    pub fn get(&self) -> &T { &self.value }
+}
+
+/// The files of a commit as the server checked them out, and what it builds them with.
+pub struct Checkout { pub files: Files, pub build: Build }
+pub fn checkout(files: Files, build: Build) -> By<Server, Checkout> { By::made(Checkout { files, build }) }
+/// The manifest of the base, from the store of the server.
+pub fn stored(bytes: Option<&[u8]>) -> By<Server, Stored> { By::made(bytes.map(files::read_manifest)) }
+pub fn ledger(bytes: &[u8]) -> Result<By<Server, Book>, String> { files::read_book(bytes).map(By::made) }
+/// What the engines answered, as the server took it in. The run of the candidate's tool starts the engines. That it changes no answer on the way is
+/// not shown here.
+pub fn records(found: Vec<Found>) -> By<Server, Vec<Found>> { By::made(found) }
+/// And what the tool of the candidate says that the manifest is.
+pub fn said(bytes: &[u8]) -> Result<By<ToolOfTheCandidate, Manifest>, String> { files::read_manifest(bytes).map(By::made) }
 
 /// `Ratchet.Pinned`: the pins of a tree, and one hash of all the rest.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Pinned { pub pins: BTreeMap<EntryKey, Entry>, pub others: Hash256 }
-/// The pins are the two versions and the table of engines in `tauten.toml`, which a parser of TOML reads.
-pub fn pinned(files: &BTreeMap<String, String>) -> Result<Pinned, String> {
+pub struct Pinned { pub pins: BTreeMap<Pin, Hash256>, pub others: Hash256 }
+/// The pins are the two versions and the table of engines in `tauten.toml`, which a parser of TOML reads. An engine that the server does
+/// not know is refused.
+fn pinned(files: &Files) -> Result<Pinned, String> {
     let mut policy: toml::Table = files.get("tauten.toml").ok_or("no tauten.toml")?.parse().map_err(|e: toml::de::Error| e.message().to_owned())?;
     let mut pins = BTreeMap::new();
-    let mut pin = |name: &str, value: Option<toml::Value>| match value {
-        Some(toml::Value::String(text)) => { pins.insert(key(About::Pin, name), Entry::Fixed(hash_of(&text))); Ok(()) }
-        _ => Err(format!("no pin for `{name}`")),
+    let mut pin = |pin: Pin, value: Option<toml::Value>| match value {
+        Some(toml::Value::String(text)) => { pins.insert(pin, hash_of(&text)); Ok(()) }
+        _ => Err(format!("no pin for the {}", pin.name())),
     };
-    for name in ["tauten", "toolchain"] { pin(name, policy.remove(name))?; }
-    let Some(toml::Value::Table(engines)) = policy.remove("engines") else { return Err("no table of engines".into()) };
-    for (name, value) in engines { pin(&name, Some(value))?; }
+    pin(Pin::Tool, policy.remove("tauten"))?;
+    pin(Pin::Toolchain, policy.remove("toolchain"))?;
+    let Some(toml::Value::Table(mut engines)) = policy.remove("engines") else { return Err("no table of engines".into()) };
+    for engine in Engine::ALL { pin(Pin::Engine(engine), engines.remove(engine.name()))?; }
+    if let Some(name) = engines.keys().next() { return Err(format!("no engine is called `{name}`")) }
     let others: BTreeMap<&String, &String> = files.iter().filter(|(path, _)| *path != "tauten.toml").collect();
     Ok(Pinned { pins, others: hash_of(&(policy.to_string(), others)) })
 }
 
 /// The versions of tauten that were released, as the server keeps them: one hash of what a tree writes for each.
 pub struct Released(pub Vec<Hash256>);
-/// **Only a released version is run.** Asked about both trees before either tool is started. `Ratchet.served`.
-pub fn released(list: &Released, base: &Pinned, now: &Pinned) -> Result<(), String> {
-    let known = |p: &Pinned| matches!(p.pins.get(&key(About::Pin, "tauten")), Some(Entry::Fixed(h)) if list.0.contains(h));
-    if known(base) && known(now) { Ok(()) } else { Err("a pinned tauten is no released version".into()) }
+/// The right to start the tools that both trees pin. Only [`served`] gives it.
+pub struct Served<'a> { base: By<Server, Pinned>, now: By<Server, Pinned>, tree: &'a By<Server, Checkout> }
+/// **Only a released version is started, and only known engines.** Asked about both trees before anything is. `Ratchet.served`.
+pub fn served<'a>(list: &Released, base: &By<Server, Checkout>, now: &'a By<Server, Checkout>) -> Result<Served<'a>, String> {
+    let of = |tree: &By<Server, Checkout>| pinned(&tree.get().files).map(By::<Server, _>::made);
+    let (old, new) = (of(base)?, of(now)?);
+    if ![&old, &new].iter().all(|p| list.0.contains(&p.get().pins[&Pin::Tool])) { return Err("a pinned tauten is no released version".into()) }
+    Ok(Served { base: old, now: new, tree: now })
 }
 
-/// **The comparison that counts.** It is made once the engines have ended, from what the tool of the base derives from the tree and the
-/// lasting records, and the tool of the candidate has to derive the same.
-pub fn across(base: &Pinned, now: &Pinned, old: Result<&Manifest, String>, new: Result<&Manifest, String>, stored: &Stored) -> Comparison {
-    let (old, new) = match (old, new) { (Ok(old), Ok(new)) => (old, new), (Err(why), _) | (_, Err(why)) => return Comparison::NotComparable(why) };
-    if let Some(k) = old.keys().chain(new.keys()).find(|k| old.get(k) != new.get(k)) { return Comparison::NotComparable(format!("the two tools differ at {:?} {}", k.about, k.subject)) }
-    if let Some(k) = now.pins.keys().chain(old.keys().filter(|k| k.about == About::Pin)).find(|k| now.pins.get(k) != old.get(k)) { return Comparison::NotComparable(format!("the server reads another pin of {}", k.subject)) }
+/// What a tool reads in the tree of the candidate, and what it makes of it. `Ledger.Reading`.
+pub struct Reading { pub manifest: Manifest, pub listed: Vec<What> }
+impl Served<'_> {
+    /// **The tool of the base reads the candidate itself**: the policy and the sources from the files, what was shown from the records, and
+    /// what was parted from in the ledger. Nothing that the tool of the candidate read or derived comes in.
+    pub fn read(&self, run: RunId, found: &By<Server, Vec<Found>>, book: &By<Server, Book>) -> Result<By<ToolOfTheBase, Reading>, String> {
+        let Checkout { files, build } = self.tree.get();
+        let mut work = Work::new(Tier::D);
+        work.policy = Some(Policy::read(files.get("tauten.toml").ok_or("no tauten.toml")?.as_bytes())?);
+        work.facts = Some(sketch_facts::read(&files.iter().filter(|(path, _)| path.starts_with("src/")).map(|(p, t)| (p.clone(), t.clone())).collect(), build.clone())?);
+        work.tree = tree_hash(&files.iter().map(|(path, text)| (path.clone(), hash(text.as_bytes()))).collect());
+        work.book = book.get().clone();
+        work.found = found.get().iter().map(|f| (f.clone(), false)).collect();
+        work.plan::<Right>(run);
+        let manifest = work.derived().ok_or("the tree has no manifest")?;
+        work.list(&manifest);
+        Ok(By::made(Reading { manifest, listed: work.listed }))
+    }
+}
+
+/// **The comparison that counts.** Its arguments are of the server and of the tool of the base.
+pub fn count(served: &Served, stored: &By<Server, Stored>, read: &By<ToolOfTheBase, Reading>) -> Comparison {
+    let (base, now, manifest) = (served.base.get(), served.now.get(), &read.get().manifest);
+    if let Some(pin) = Pin::ALL.into_iter().find(|pin| manifest.get(&pin.key()) != now.pins.get(pin).map(|h| Entry::Fixed(*h)).as_ref()) { return Comparison::NotComparable(format!("the server reads another pin of the {}", pin.name())) }
     if base.pins != now.pins && base.others != now.others { return Comparison::NotComparable("a pin is changed, and something else with it".into()) }
-    compare(stored, old, true)
+    compare(stored.get(), manifest, true)
+}
+/// The first entry of which the two tools do not say the same.
+fn apart(read: &By<ToolOfTheBase, Reading>, said: &By<ToolOfTheCandidate, Manifest>) -> Option<EntryKey> {
+    let (old, new) = (&read.get().manifest, said.get());
+    old.keys().chain(new.keys()).find(|k| old.get(k) != new.get(k)).cloned()
+}
+/// The number, if the tool of the candidate says the same of every entry. It is made once the engines have ended.
+pub fn across(served: &Served, stored: &By<Server, Stored>, read: &By<ToolOfTheBase, Reading>, said: &By<ToolOfTheCandidate, Manifest>) -> Comparison {
+    match apart(read, said) { Some(k) => Comparison::NotComparable(format!("the two tools differ at {}", k.name())), None => count(served, stored, read) }
 }

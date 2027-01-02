@@ -6,9 +6,21 @@ use std::collections::{BTreeMap, BTreeSet};
 use tauten::design::{Data, verdict::{Base, Coverage, Evidence, Hash256, Lasting, Minimum}};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Data)]
-pub enum About { Promise, Floor, Admits, Tasks, Shown, Seconds, Pin, Rest, Relaxation }
+pub enum About { Promise, Floor, Admits, Tasks, Shown, Seconds, Pin(Pin), Rest, Relaxation }
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Data)]
 pub struct EntryKey { pub about: About, pub subject: String }
+impl EntryKey {
+    pub fn name(&self) -> String { match self.about { About::Pin(pin) => format!("Pin {}", pin.name()), about => format!("{about:?} {}", self.subject) } }
+}
+/// **What a tree pins.** The three are apart by type: nothing that is written in the table of engines is the pin of the tool.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Data)]
+pub enum Pin { Tool, Toolchain, Engine(Engine) }
+impl Pin {
+    pub const ALL: [Pin; 6] = [Pin::Tool, Pin::Toolchain, Pin::Engine(Engine::Sampler), Pin::Engine(Engine::Explorer), Pin::Engine(Engine::Verifier), Pin::Engine(Engine::Kernel)];
+    pub fn name(self) -> String { match self { Pin::Tool => "tool".into(), Pin::Toolchain => "toolchain".into(), Pin::Engine(e) => format!("engine {}", e.name()) } }
+    pub fn key(self) -> EntryKey { key(About::Pin(self), "") }
+    fn of(self, policy: &Policy) -> &String { match self { Pin::Tool => &policy.tauten, Pin::Toolchain => &policy.toolchain, Pin::Engine(e) => &policy.engines[&e] } }
+}
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
 pub enum Entry {
     Promise { meaning: Hash256, domain: Hash256, generator: Hash256, min: Minimum },
@@ -48,9 +60,7 @@ pub fn manifest(claims: &[Claim], policy: &Policy, shown: &[Lasting]) -> Manifes
     }
     for (at, strength) in ["sampled", "explored", "verified", "proved"].into_iter().enumerate() { m.insert(key(About::Admits, strength), Entry::Admits(admits(at))); }
     for (tier, seconds) in &policy.seconds { m.insert(key(About::Seconds, tier.letter()), Entry::Seconds(*seconds)); }
-    for (name, pin) in Engine::ALL.iter().map(|e| (e.name(), &policy.engines[e.name()])).chain([("tauten", &policy.tauten), ("toolchain", &policy.toolchain)]) {
-        m.insert(key(About::Pin, name), Entry::Fixed(hash_of(pin)));
-    }
+    for pin in Pin::ALL { m.insert(pin.key(), Entry::Fixed(hash_of(pin.of(policy)))); }
     m.insert(key(About::Rest, ""), Entry::Fixed(hash_of(&policy.class)));
     m
 }
