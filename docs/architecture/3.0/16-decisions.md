@@ -163,14 +163,14 @@ A sweep finds a condition that nobody tries. It does not find one that nobody th
 
 ## Challenged by an outside review, 3 January 2027
 
-This section is later than the text above it. A third outside review has now read the design, after the repairs of the second. Its answer was again "not ready to build from". Its findings about the definitions are repaired by cause, in [#526](https://github.com/tauten-dev/tauten/issues/526), [#529](https://github.com/tauten-dev/tauten/issues/529), [#530](https://github.com/tauten-dev/tauten/issues/530) and [#531](https://github.com/tauten-dev/tauten/issues/531). Here is what it says against the decisions. Each answer is a recommendation, and none is the owner's.
+This section is later than the text above it. A third outside review has now read the design, after the repairs of the second. Its answer: it is not to be built from yet. Its findings about the definitions are repaired by cause, in [#526](https://github.com/tauten-dev/tauten/issues/526), [#529](https://github.com/tauten-dev/tauten/issues/529), [#530](https://github.com/tauten-dev/tauten/issues/530) and [#531](https://github.com/tauten-dev/tauten/issues/531). Here is what it says against the decisions. Each answer is a recommendation, and none is the owner's.
 
 | Row | What the review asks | Recommended | Where |
 |---|---|---|---|
-| 9 | let the last tier use records of earlier runs for proofs, and draw and replay anew only | **keep the row** until tier d was measured from nothing. The key was wrong in four ways, and this tier is the one that does not rest on it | [#540](https://github.com/tauten-dev/tauten/issues/540), after [#458](https://github.com/tauten-dev/tauten/issues/458) |
+| 9 | let the last tier use records of earlier runs for proofs, and draw and replay anew only | **keep the row** until tier d was measured from nothing. The key was wrong in four ways, and this tier is the one that does not rest on it. A critique of the whole direction, of the same day, asks for the same reversal | [#540](https://github.com/tauten-dev/tauten/issues/540), after [#458](https://github.com/tauten-dev/tauten/issues/458) |
 | 14 | do not ask for a wrapper around a bare character that says nothing | **keep the row**: refused like any other for now, and the count on real products decides | [#447](https://github.com/tauten-dev/tauten/issues/447) |
 | 15 | a green run of the last tier needs at least one claim that an engine checked | **yes**, as the row proposes | [#461](https://github.com/tauten-dev/tauten/issues/461) |
-| 17, 18 | the base beside the bases is weaker than they are, and the world model leaves it out | answered by the change of the bases, and not here | [#529](https://github.com/tauten-dev/tauten/issues/529) |
+| 17, 18 | what a commit is counted against can be narrowed by what the commit chooses, and the second base beside it has weaker conditions | decided anew, and not here: one baseline for each repository, a manifest that the server stores, moved only when it accepts a merge into the main line | [#529](https://github.com/tauten-dev/tauten/issues/529) |
 | 20 | compute the dependence through a branch in place of refusing it | **keep the row**. To refuse what is not followed is the principle. The count of honest laws that are refused can change it | [#541](https://github.com/tauten-dev/tauten/issues/541) |
 
 The review also asks to take three things out, and to settle one limit of the ledger:
@@ -182,12 +182,13 @@ The review also asks to take three things out, and to settle one limit of the le
 | a wider job covers a narrower one in the plan | **yes**, by containment only | [#539](https://github.com/tauten-dev/tauten/issues/539) |
 | a release waits for the runs that still go on | **yes** | [#464](https://github.com/tauten-dev/tauten/issues/464) |
 
-Three questions nobody had put to the owner:
+Four questions for the owner. The first three nobody had asked, and the fourth stands above without an issue:
 
 | Question | Recommended | Where |
 |---|---|---|
-| May a kernel have several requests open at the same time? | **no**, for 3.0. To run engines side by side is the business of an adapter behind one request | [#533](https://github.com/tauten-dev/tauten/issues/533) |
+| May a kernel have several requests open at the same time? | **decide after step 0**, which shows whether the tool's own kernel needs it. Until then one request, and to run engines side by side is the business of an adapter behind it | [#533](https://github.com/tauten-dev/tauten/issues/533) |
 | How do entries of a branch that was given up leave the ledger? | by the owner's reading, as now, and never by themselves. To delete a branch would else be a way to forget a counterexample | [#542](https://github.com/tauten-dev/tauten/issues/542) |
-| How does the owner let a new tool through whose comparison with the old one gives no number? | by one counted entry that the owner reads | [#530](https://github.com/tauten-dev/tauten/issues/530) |
+| How does the owner let a new tool through whose comparison with the old one gives no number? | each entry that cannot be compared counts, by name, and the owner reads them | [#530](https://github.com/tauten-dev/tauten/issues/530) |
+| Must an acknowledgement pass through something that no agent on the machine holds? | **yes**, and it has to work from more than one machine | [#543](https://github.com/tauten-dev/tauten/issues/543) |
 
-**The plan of the build was challenged as well.** It asked the first crate for things that later steps build. [The build order](13-frame.md) now begins with a step that measures, and says for each step which rules of tauten stand outside the circle ([#532](https://github.com/tauten-dev/tauten/issues/532)).
+**The plan of the build was challenged as well.** It asked the first crate for things that later steps build. A critique of the whole direction adds that the design has been repaired on paper three times without meeting real code. [The build order](13-frame.md) now begins with a step that measures, and no further round of repairs starts before it has reported. It also says for each step which rules of tauten stand outside the circle ([#532](https://github.com/tauten-dev/tauten/issues/532)).

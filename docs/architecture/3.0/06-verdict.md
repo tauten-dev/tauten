@@ -182,7 +182,7 @@ What is checked now, on a skeleton of the tool (`spec/3.0/sketch/cargo-tauten`),
 
 What will be checked on the crate and the built tool:
 
-- The Rust function equals the Lean one, through the translation. This is the first measurement of milestone 1. If the proof takes more than about 1,000 lines, or the translator cannot read the crate, the law in Rust becomes the source and the Lean definitions are generated from it.
+- The Rust function equals the Lean one, through the translation. Whether it can be done is measured first, in step 0 of [the build order](13-frame.md). If the proof takes more than about 1,000 lines, or the translator cannot read the crate, the law in Rust becomes the source and the Lean definitions are generated from it.
 - Entry tests for each row of the table of faults: an empty set of claims; a wrong directory; a fact file from another run; a log that contains a quoted summary line; output with an invalid byte; a missing shard; a script that prints success; an engine that ends with 0 and writes no record. Each is red.
 - On the built program: take any one record, fact file or law away from a green run. The run is not green any more, unless nothing owed it.
 - Tests that must not compile: status 0 without a green value; the verdict function on a record that was not admitted.

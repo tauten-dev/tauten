@@ -26,9 +26,22 @@ The design takes a position on each of these, and a measurement can overturn it.
 | replay on the built program ([#454](https://github.com/tauten-dev/tauten/issues/454)) | 0.2 to 0.6 s for a sequence, measured on one adopter's protocol | replay the failure points of the staged write of 2.x through a sandbox | fewer runs at tier c, all at d |
 | the definitions in Lean shown equal to the Rust ([#438](https://github.com/tauten-dev/tauten/issues/438)) | the three functions that decide can be translated, and the proof is small. A first try says: not as the sketch writes the judge. The translator stops at closures over borrowed records, and sets and the comparison of text come out as axioms | **step 0** of [the build order](13-frame.md), [#532](https://github.com/tauten-dev/tauten/issues/532): the judge in a form that the translator reads, with no axiom for a library function, and the lines written by hand for the equality | if that proof takes more than about 1,000 lines, or no such form is found, the law in Rust becomes the source ([part 6](06-verdict.md)), before step 1 starts |
 
-Two are measured before anything is built, in step 0: the translation of the judge, because its answer decides where the definitions live, and the functions that the kernels call, because its answer decides how a kernel is written. The others wait for the step that builds what they measure.
+## What step 0 covers
 
-Two of these are no formalities. Nothing measured says that searching the **full** hostile file system reaches the required shape. And nothing measured says that real kernels can be written with the listed functions. The design commits to both, and the table names the first measurement that could refute each.
+Step 0 of [the build order](13-frame.md) comes before everything else, and no further round of repairs to the design is started until it has reported ([#532](https://github.com/tauten-dev/tauten/issues/532)). Its results are kept under `spec/3.0/measure/`. It covers these rows of the table, some only in part:
+
+| Row | What step 0 measures | What is left |
+|---|---|---|
+| the definitions in Lean shown equal to the Rust | the judge: whole | the spread of effects in step 2, the comparison in step 6 |
+| the engines for all inputs | one of the four: the verdict kernel in both engines | two more kernels, twenty runs under load and on two versions, and the witnesses |
+| the kernels inside the fragment | the three example kernels, and the kernel of one adopter | the other adopters |
+| honest programs that a rule refuses | those of the same adopter's kernel | the first products |
+| the reader with instances | the prototype on one real crate | the three largest adopters, with the real reader |
+| what each tier takes | the first tier, on the same crate | the other three tiers |
+
+The rest waits for the step that builds what it measures.
+
+Two rows of the table are no formalities. Nothing measured says that searching the **full** hostile file system reaches the required shape. And nothing measured says that real kernels can be written with the listed functions. The design commits to both, and the table names the first measurement that could refute each.
 
 ## Where this differs from tauten's own world model
 
