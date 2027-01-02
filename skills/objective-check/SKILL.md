@@ -120,7 +120,7 @@ a photo. If the check stays green, the statement looks away at the moment of har
 **The way is kept for protocols in time** (steps, crashes, interleavings), after a trial in one project.
 
 - The first world was **not evidence**, as an attack by a second party on 3 January 2027 showed.
-- A world is evidence only under [the eight rules for an executable world](references/world-rules.md).
+- A world is evidence only under [the ten rules for an executable world](references/world-rules.md).
 - Before it is merged, a world is attacked by a model of another maker
   ([second-opinion](../second-opinion/SKILL.md#when)).
 - The choice is recorded in
