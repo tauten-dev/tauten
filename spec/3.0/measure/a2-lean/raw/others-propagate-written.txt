@@ -1,0 +1,24 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling propagate-form v0.0.0 (/work/spec/measure/a2-lean/target/others-propagate-written/crate)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.16s
+charon: status 0
+  0.446 s
+[Info ] Imported: /work/spec/measure/a2-lean/target/others-propagate-written/v.llbc
+[Warn ] When retrieving the builtin information for trait decl 'core::iter::range::Step', could not find the information for item 'forward_overflowing'. The model defined in the Lean library seems to be missing the corresponding field.
+Source: '/rustc/library/core/src/iter/range.rs', lines 35:0-35:64
+Compiler source: extract/Extract.ml, line 2867
+
+[Warn ] When retrieving the builtin information for trait decl 'core::iter::range::Step', could not find the information for item 'backward_overflowing'. The model defined in the Lean library seems to be missing the corresponding field.
+Source: '/rustc/library/core/src/iter/range.rs', lines 35:0-35:64
+Compiler source: extract/Extract.ml, line 2867
+
+[Info ] Generated: /work/spec/measure/a2-lean/target/others-propagate-written/V.lean
+[Info ] Total execution time: 1.882129 seconds
+aeneas -abort-on-error: status 0
+  2.070 s
+the same, in files for the proof: status 0
+without a meaning (axiom, opaque, sorry), 135 lines:
+  none
