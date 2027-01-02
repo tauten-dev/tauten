@@ -287,20 +287,22 @@ The same is asked of the design's own checks, and first at
 ### The model and the design, field by field
 
 A model can be right about itself and not be the thing that will be built. So every guard, and every field that the
-model's gate uses, has a row: against the parameters of the design's function, the stored or sent format, and what a
-signature covers.
+model's gate uses, has a row: against the parameters of the design's function, the code where a tool is shipped, the
+stored or sent format, and what a signature covers.
 
 Invented: a parcel office hands out a parcel if the code matches and the parcel was not handed out before.
 
-| Guard or field | Model | Function's parameters | Format | Signature covers it | Value supplied by | So |
-|---|---|---|---|---|---|---|
-| `code` | yes | yes | yes | yes | the sender's label | same |
-| `handedOut` | yes | yes | no | no | the caller | **finding**: a caller who says "no" gets the parcel twice |
-| `weight` | no | yes | yes | no | the tool, from its scale | **finding**: the model never asks about it |
+| Guard or field | Model | Function's parameters | Shipped code, 1.4.0 | Format | Signature covers it | Value supplied by | So |
+|---|---|---|---|---|---|---|---|
+| `code` | yes | yes | yes | yes | yes | the sender's label | same |
+| `handedOut` | yes | yes | yes | no | no | the caller | **finding**: a caller who says "no" gets the parcel twice |
+| `expired` | yes | yes | no | yes | yes | the sender's label | **finding**: designed, and never built |
+| `weight` | no | yes | yes | yes | no | the tool, `scale.rs:42` | **finding**: the model never asks about it |
 
 - **Who supplies the value** is asked of the design: computed by the tool or handed in by the caller, and covered by
-  a signature or not.
-- **Every difference is a finding**: in the model only, in the design only, or supplied by somebody else. A reason in
+  a signature or not. "Computed by the tool" cites the line that computes it; before there is code, it is a claim of
+  the design and is marked so.
+- **Every difference is a finding**: in the model, the design or the code only, or supplied by somebody else. A reason in
   prose does not settle it.
 - A sibling tool that reads or writes the format has a column of its own.
 

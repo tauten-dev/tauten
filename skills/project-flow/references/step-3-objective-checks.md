@@ -111,14 +111,16 @@ coordinator keeps the rest.
 
 Invented, for a mail queue. O2 reads: "a letter is delivered once, and its sender is told".
 
-| Charter row | Covered by | The model's coverage |
-|---|---|---|
-| O2, clause 1: delivered once | check `DeliveredOnce` | covered |
-| O2, clause 2: the sender is told | test on the binary `tests/sender_told.rs` | `open` |
-| Verb `recall` | `not covered`, #31 | `open` |
+| Charter row | Covered by | Ran on | The model's coverage |
+|---|---|---|---|
+| O2, clause 1: delivered once | check `DeliveredOnce` | model at `a1b2c3d` | covered |
+| O2, clause 2: the sender is told | test on the binary `tests/sender_told.rs` | version 1.4.0 | `open` |
+| Verb `recall` | `not covered`, #31 | — | `open` |
 
 - **A check** is named. A run is not enough, and a check on one clause does not cover the others.
 - **Another ground** is one that is executed: a probe, a path of the skeleton, a test on the binary.
+- **Each ground names the version or commit it ran on, and covers the clause at its full breadth.** A test that sends
+  one letter does not cover a clause about a batch: the rest of the clause is a row of its own, `not covered`.
 - **Anything else is `not covered`**, a finding with an issue. A sentence that says why not is not a ground.
 - **What the model has and the charter does not** is listed below the table for the owner, with proposed wording
   ([step 6](step-6-loop-back.md)).
@@ -161,9 +163,10 @@ ledger or the tables that the template marks as not counted.
   `unlisted premise`, and the pass is reported as resting on it.
 - For a model: each assumption with its [fate](../../objective-check/SKILL.md#the-work-in-order) (granted, a control
   that runs, or a limit) and what failed when it alone was dropped.
-- For a model, [what its rules ask](../../objective-check/references/model-rules.md): the witness run of each check
-  with a condition; the generated faults with the check each turned red, and those that turned only runs red; the
-  scope and its time per variant; the waivers left.
+- For a model, [what its rules ask](../../objective-check/references/model-rules.md): the breach run of each check,
+  and the witness run of each with a condition; the generated faults with the check each turned red, those that turned
+  only runs red, and any check that none turned red; what each reading function does not look at; the scope and its
+  time per variant; the waivers left.
 - For a model: that each boundary case and each move of an actor is reachable in the scope used; and for each set of laws the run that searched for a second mechanism or input with the same result.
 - For every assert, and for every family of a test: the outcome of each
   [cheat on the list](flow.md#the-cheapest-cheat), its witness, and an input on which the intended mechanism

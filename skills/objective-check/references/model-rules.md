@@ -22,19 +22,28 @@ Beside each such check stands a **witness run**, in which:
 - an outside actor has moved at least once;
 - the scope is the check's own, and there is one run per variant.
 
-Invented: "if the mail queue is open, no letter is lost". A run with an open, empty queue meets the condition and
-shows nothing. The witness has an open queue, a letter in it, and a second sender who has just written to it.
+Beside **every** check, with a condition or without, stands a **breach run**: the same scope, framing and
+assumptions, with the one mechanism that the check is about switched off. In it the conclusion fails (`expect 1`).
+If no breach is found, the framing forces the conclusion, and the check shows nothing about the mechanism.
+
+Invented: "if the mail queue is open, no letter is lost". The witness has an open queue, a letter in it, and a
+second sender who has just written to it; an empty queue would show nothing. The breach switches off "store the
+letter before confirming it", and a letter must get lost. If none can, some fact already keeps every letter.
 
 ## Nothing under suspicion switches a safety statement off
 
 The adversary, the caller and the tool itself are under suspicion.
 
 - **A statement holds up to and including the first moment its condition fails.** The step that breaks the
-  condition may be the step that does the harm.
+  condition may be the step that does the harm. After it, an excuse covers what the outside actor did, never what
+  the tool does next: the tool's own later steps are still bound.
+- **What the tool produces is never a fact.** A fact about its output or about the medium (a layout that is always
+  one-to-one, an offer that is always honest, a flag that nothing ties to the data) is either mechanism, and
+  [the faults](#every-fault-turns-a-check-red) reach it, or a named assumption with
+  [a fate](../SKILL.md#the-work-in-order).
 - **A restriction on what a caller or an outside actor may send is a condition**, wherever it is written: in the
   statement, a signature's multiplicity, a fact or a step's guard. It is allowed only with a refusal step that the
-  model shows. What a platform promises is another matter: it is an assumption, and has
-  [a fate](../SKILL.md#the-work-in-order).
+  model shows. What a platform promises is another matter: it is an assumption, with a fate.
 - **A mark that excuses a statement** ("somebody else touched this file") is set again from nothing each time the
   tool starts. It does not carry over.
 - **The premise of a progress statement is about the scheduler and the outside world**, never about the tool's own
@@ -42,21 +51,23 @@ The adversary, the caller and the tool itself are under suspicion.
   a copy of their guards, and its premise can still be met when a step is dead.
 - **Whoever is called honest has what honesty needs.** A signature has a signer.
 
-Invented: a parcel has `to: one Address`, so the model cannot hold a parcel with two addresses, and every check
-passes. Write `to: set Address`, and a step that refuses the parcel.
+Invented: a parcel office prints labels, and a fact says that no two parcels have the same label. Every check passes,
+and none asks the printer. Make the numbering a step, which a fault can break. If a customer then swaps two labels,
+that swap is excused; handing out a third parcel wrongly afterwards is not.
 
 ## Search further than the longest scenario
 
 - **The scope of every check** is at least the largest scope of any scenario, in any file about the same world,
-  plus one atom that carries state and one step, with stuttering allowed. A scenario is a run that tells a story:
-  the usual course, or a limit. Witness runs borrow the check's scope and are not counted.
-- **Per variant, the file records** that scope and the time it takes. Where it does not fit the budget, the report
-  says so as a limit, with the scope that did fit.
+  plus **one more whole action by each actor**: every atom and every step which that action needs, in every
+  signature, with stuttering allowed. A scenario is a run that tells a story: the usual course, or a limit. Witness
+  and breach runs borrow the check's scope and are not counted.
+- **Per variant, the file records** that scope and the time it takes. "It does not fit the budget" is a limit only
+  with the measured time beside it, and the scope that did fit.
 - **A scenario that ends in damage** (a revoked key back in force, a lock left behind) is followed by the question
   "what can be done from here?", as a check at that scope.
 
-Invented: a scenario of 6 steps ends with a photo filed under two albums. The checks stop at 6 steps too. Deleting
-one album, in step 7, deletes the photo from both.
+Invented: a scenario of 6 steps ends with a photo filed under two albums. Deleting an album takes two steps, mark and
+sweep, and the sweep deletes the photo from both. Checks of 7 steps stop at the mark; the whole action needs 8.
 
 ## Every fault turns a check red
 
@@ -66,15 +77,22 @@ Mutants are generated by rule, for everything on the list. The author chooses no
 |---|---|
 | step of the tool | the step cannot happen; its guard stays as written |
 | named predicate of the mechanism | always true; always false; narrowed, with one conjunct added |
+| function of the mechanism | returns nothing; leaves out one element |
+| field that a step writes | the step leaves it as it was |
 
-- **Freeze the statement.** Where a statement uses a predicate that is mutated, it keeps a copy of the original.
-  Otherwise both change together.
+- **Freeze the statement.** Where a statement uses a predicate or a function that is mutated, it keeps a copy of the
+  original. Otherwise both change together.
 - **Each mutant turns at least one check red.** A run that turns red does not count.
-- **A mutant that turns only runs red, or nothing**, is listed as "no statement depends on this". That is a
-  finding, unless the charter has no objective about it.
+- **Each check is turned red by at least one mutant.** One that none turns red rests on its framing, even if other
+  checks catch every mutant.
+- **A mutant that turns only runs red, or nothing**, is always a finding: "no statement depends on this". Either a
+  statement is missing, or the charter lacks an objective, and that is a question to the owner. Exempt are only the
+  steps of outside actors, stuttering, and a fallback that the design declares.
+- **Every model has a statement that the tool does not refuse everything.** "Always refuses" and "always fails" are on
+  the flow's [list of cheapest cheats](../../project-flow/references/flow.md#the-cheapest-cheat).
 
 Invented: the step "send" of the mail queue is made impossible. The run `OneLetterSent` turns red and every check
-stays green. So no statement says that a letter is ever sent.
+stays green. The charter does not say that a letter is ever sent either, so the owner is asked.
 
 The [referee](https://github.com/tauten-dev/tauten/blob/v3/tools/alloy-referee/README.md#what-is-measured) generates
 a part of these ([what is missing](https://github.com/tauten-dev/tauten/issues/524)). Until it generates the
@@ -83,12 +101,16 @@ rest, write down how the narrowing conjunct is picked before the first mutant ru
 ## No waiver for a restatement
 
 A referee warning that a statement restates the mechanism is **never** waived: every flag with `restates` or
-`implies-core` in its name, and the note `shared-vocabulary` where what is shared is a predicate. Give the statement
-an oracle of its own, which shares no predicate with the mechanism.
+`implies-core` in its name, and the note `shared-vocabulary` where what is shared is a predicate or a function. Give
+the statement an oracle of its own, which shares neither with the mechanism.
+
+A field that both sides read is shared vocabulary too, and often cannot be avoided. So for each such field, and for
+each function through which a statement reads the state, **write down what it does not look at**. No check sees that
+part.
 
 Any other waiver stands only with generated mutants of what it covers, loosened and narrowed, each of which turns
 a check red.
 
-Invented: a photo sorter moves a photo when `sameDay[p, album]`, and the assert says that every moved photo has
-`sameDay[p, album]`. If `sameDay` compares only the day of the month, both are wrong together. The assert compares
-year, month and day itself.
+Invented: a photo sorter files a photo by `dayOf[p]`, and the assert reads the date through `dayOf` as well. No
+predicate is shared. But `dayOf` does not look at the month, so both are wrong together. The assert reads year, month
+and day itself.
