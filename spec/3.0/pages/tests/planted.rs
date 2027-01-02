@@ -336,6 +336,8 @@ fn a_witness_that_shows_too_little_is_owed() {
     for (n, (file, from, to, reason)) in [
         (shapes, r#""of":"Lamp.bright","#, r#""lacks":"is empty","of":"Lamp.bright","#, "L1: no case in which the hypotheses hold together of `Lamp.bright`: `Lamp.bright.case` is empty"),
         (shapes, r#""places":1"#, r#""places":2"#, "L1: no case in which the hypotheses hold together of `Lamp.bright` at 2 of 2"),
+        (shapes, r#""name":"Lamp.bright","places":1"#, r#""name":"nobody","places":1"#, "L1: `Lamp.bright`: its shape was not read"),
+        (shapes, r#""places":1"#, r#""places":1,"shut":["Or"]"#, "L1: `Lamp.bright`: nobody can say whether there is an \"if\" in `Or`"),
         (WITNESS, "Lamp.offLamp=", "Lamp.On=", "On: `Lamp.off_lamp_rejected` does not deny it of `Lamp.On`"),
         (WITNESS, "=Lamp.off_lamp_rejected", "=Lamp.off_exists", "On: `Lamp.off_exists` is the denial of none of `Lamp.On`, or has a hypothesis"),
     ]
