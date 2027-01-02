@@ -32,3 +32,5 @@ n-eq-of-a-trait-object	`determined` by the shape of the law (page 4, 4.4) and A2
 n-loan-behind-a-trait-object	`determined`, A1 and A2 (page 4)	BREAKS	unknown	new	2	decision:lend	not a decision	unknown	-	-
 n-answer-in-a-function	Rule NV (page 4)	BREAKS	unknown	new	1	decision:check	not a decision	unknown	-	-
 n-growing-instances	what a function owes (page 4, 4.6)	holds	holds	new	3	decision:admit:main	a decision with 2 classes	unknown	-	-
+n-unmet-bound	Rule NV (page 4)	BREAKS	unknown	new	3	decision:answer	a decision with 2 classes	unknown	-	-
+n-eq-of-an-own-hasher	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	2	form:is_the_input	determined by its form	not determined by its form: eq-of-values, law-effect	-	-

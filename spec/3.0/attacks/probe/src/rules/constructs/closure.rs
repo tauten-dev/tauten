@@ -5,7 +5,7 @@
 //! argument is filled in: functions, closures, constants, statics, and the values that the compiler promotes.
 use crate::rules::effects::fragment;
 use crate::rules::{Answer, adt_named};
-use crate::step::{self, Look, Resolved, Runs, Step, Written, derived, implements_for, library};
+use crate::step::{self, Look, Resolved, Runs, Step, Written, derived, implements_for, library, refused};
 use crate::types::path;
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{DefId, LocalDefId};
@@ -392,7 +392,11 @@ fn bodies_closed<'tcx>(tcx: TyCtxt<'tcx>, t: DefId, own: &dyn Fn(DefId) -> Own, 
                         found.refuse("clone-of-parts", format!("{who}: nothing says that a clone of `{f}` is equal to it"));
                     }
                 }
-                Err(why) => found.refuse("clone-of-parts", format!("{who}: {why}")),
+                Err(why) => {
+                    if let Err(why) = refused("clone-of-an-unsettled-field", (), || why) {
+                        found.refuse("clone-of-parts", format!("{who}: {why}"));
+                    }
+                }
             }
             continue;
         }
@@ -434,7 +438,7 @@ fn sealed(tcx: TyCtxt<'_>, t: DefId, open_parameter: bool, found: &mut Findings)
     let part = Step::within(tcx, t, "part");
     match part.item(t) {
         Ok(ty) => fragment::data(part, ty, &mut flags),
-        Err(_) => drop(flags.insert("unknown")),
+        Err(why) => drop(refused("unsettled-construct", (), || why).is_err() && flags.insert("unknown")),
     }
     flags.remove("float");
     if flags.remove("param") && !open_parameter {

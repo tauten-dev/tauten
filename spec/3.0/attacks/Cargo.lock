@@ -127,6 +127,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "c-clone-of-many-parameters"
+version = "0.0.0"
+
+[[package]]
 name = "c-closed-operation"
 version = "0.0.0"
 
@@ -740,6 +744,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "n-eq-of-an-own-hasher"
+version = "0.0.0"
+
+[[package]]
 name = "n-eq-of-another-type"
 version = "0.0.0"
 
@@ -829,6 +837,10 @@ version = "0.0.0"
 
 [[package]]
 name = "n-two-levels"
+version = "0.0.0"
+
+[[package]]
+name = "n-unmet-bound"
 version = "0.0.0"
 
 [[package]]

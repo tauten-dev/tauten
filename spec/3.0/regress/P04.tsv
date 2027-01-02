@@ -82,3 +82,7 @@ R04-80	attack	n-eq-of-a-trait-object	BREAKS	not-BREAKS	-
 R04-81	attack	n-loan-behind-a-trait-object	BREAKS	not-BREAKS	-
 R04-82	attack	n-answer-in-a-function	BREAKS	not-BREAKS	-
 R04-83	attack	n-growing-instances	holds	holds	-
+R04-84	attack	n-unmet-bound	BREAKS	unknown	-
+R04-85	attack	n-eq-of-an-own-hasher	BREAKS	not-BREAKS	-
+R04-86	lean	Laws.two_halves_never_meet	breaks	excluded by lean:Laws.lawTwoPoints_needs_determination	02aa0ea9b33ea28d
+R04-87	lean	Laws.role_as_a_premise	breaks	excluded by lean:Laws.examples_by_role	4705f3e758c247e9

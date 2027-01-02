@@ -1,0 +1,5 @@
+[package]
+name = "c-clone-of-many-parameters"
+version = "0.0.0"
+edition = "2024"
+publish = false

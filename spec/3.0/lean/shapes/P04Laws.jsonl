@@ -65,6 +65,7 @@
 {"name":"Laws.positions_whole","places":1}
 {"name":"Laws.rest_of_way","places":2}
 {"deeper":1,"name":"Laws.restated_code_is_determined"}
+{"name":"Laws.role_as_a_premise","places":1}
 {"name":"Laws.sat_singleton","places":1}
 {"name":"Laws.shape_does_not_determine","places":2}
 {"name":"Laws.shape_is_functional","places":1}

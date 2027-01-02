@@ -710,6 +710,13 @@ theorem lawTwoPoints_needs_determination :
     obtain ⟨z, hz, e⟩ := h 2 trivial false (fun h => absurd h (by decide))
     cases hz; cases e
 
+/-- **The law on two inputs as first written was two laws, and their premises never meet**: at every input one of the two
+accepts every answer. So no case showed both at work. -/
+theorem two_halves_never_meet (x : Nat) : (∀ y : Bool, x = 0 → y = true) ∨ ∀ y : Bool, x = 1 → y = false := by
+  rcases Nat.eq_zero_or_pos x with rfl | h
+  · exact .inr fun _ h => nomatch h
+  · exact .inl fun _ h' => absurd h' (Nat.ne_of_gt h)
+
 /-- Wrong functions under a determining law: always refuses, always accepts, does not return, wrong at one
 far input. None of them passes. -/
 theorem wrong_functions_rejected : ∀ g ∈ [(const false : Nat → Option Bool), const true, fun _ => none,
@@ -831,6 +838,12 @@ theorem derivation_terminates (calls calls' : F → F → Prop) (root added : F 
 /-- What a predicate owes that is meant to hold everywhere, and what one owes that is meant to have both outcomes. -/
 def TrueSomewhere {I : Type} (f : I → Bool) : Prop := ∃ i, f i = true
 def BothSomewhere {I : Type} (f : I → Bool) : Prop := TrueSomewhere f ∧ ∃ i, f i = false
+
+/-- **What a predicate owes, as first written, had its role as a premise.** For one that is meant to hold everywhere nothing
+meets that premise, so this half held of every predicate and said nothing. -/
+theorem role_as_a_premise {I : Type} (f : I → Bool) :
+    ((∃ i, f i = true) ∧ (false = true → ∃ i, f i = false)) ↔ TrueSomewhere f :=
+  ⟨fun h => h.1, fun h => ⟨h, nofun⟩⟩
 
 /-- **Countermodel: one false and one true input for every statement.** A case has no arguments and holds, so it has no
 input at which it is false. By role: a predicate meant to hold everywhere can meet what it owes, one meant to have
