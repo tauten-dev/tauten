@@ -1,0 +1,30 @@
+kind	data	body	why
+TyKind::Bool	yes	yes	the truth value, the character or the number
+TyKind::Char	yes	yes	the truth value, the character or the number
+TyKind::Int	yes	yes	the truth value, the character or the number
+TyKind::Uint	yes	yes	the truth value, the character or the number
+TyKind::Float	no	no	none: two zeros are equal and differ, and the bits of a NaN are not fixed
+TyKind::Adt	yes	yes	of a struct or an enum: which variant, and the value of each field. A union has none. A type of the standard library has a line of its own below
+TyKind::Foreign	no	no	none: unstable
+TyKind::Str	yes	yes	its characters in order
+TyKind::Array	yes	yes	the values of its elements in order
+TyKind::Pat	no	no	none: inside the standard library only
+TyKind::Slice	yes	yes	the values of its elements in order
+TyKind::RawPtr	no	no	none: an address is no function of the values
+TyKind::Ref	yes	yes	the value it refers to, never where that lies. A unique reference may stand only at the top of a parameter, and is then an input and an output
+TyKind::FnDef	no	yes	the type is the function; it may be handed to a listed entry by type
+TyKind::FnPtr	no	no	none: which function it is, no type says
+TyKind::UnsafeBinder	no	no	none: unstable
+TyKind::Dynamic	no	no	none: the type behind it is hidden
+TyKind::Closure	no	yes	its type names its body, and what it captures is made in the function
+TyKind::CoroutineClosure	no	no	none: a body that runs later
+TyKind::Coroutine	no	no	none: a body that runs later
+TyKind::CoroutineWitness	no	no	none: a body that runs later
+TyKind::Never	yes	yes	there is none
+TyKind::Tuple	yes	yes	the values of its parts in order
+TyKind::Alias	no	no	none until the compiler has replaced it by the type it stands for
+TyKind::Param	no	no	none: open until somebody fills it in
+TyKind::Bound	no	no	none: not in a compiled body
+TyKind::Placeholder	no	no	none: not in a compiled body
+TyKind::Infer	no	no	none: not in a compiled body
+TyKind::Error	no	no	none: not in a compiled body

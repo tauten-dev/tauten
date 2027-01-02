@@ -5,7 +5,7 @@ description: >-
   charter, or a critique of the project itself, to a strong model of another maker, or to a fresh agent
   when none can be reached, in at most two rounds; settle every point by evidence and repair by class.
   Use after a design's drafts are written and before the owner accepts it, on the decisions of a repair
-  before anything is rewritten from them, on a charter before the owner signs it, or when the owner asks for a brainstorm between two models. Not for code review,
+  before anything is rewritten from them, on the oracle of a mechanism before other parts rest on it, on a charter before the owner signs it, or when the owner asks for a brainstorm between two models. Not for code review,
   for small changes (a second session attacks those) or for questions you can answer by a run.
 ---
 
@@ -19,6 +19,8 @@ A design or a charter that has not been attacked by a seat that did not write it
 
 - **A design, as a candidate:** the other gates of [step 4](../project-flow/references/step-4-candidate.md#the-gates) have run, so that the reviewer's effort goes to what they cannot find. The draft RFC states what is to be checked and how a failure would show, any draft model or proof has been run, and the design is hard to undo.
 - **The decisions of a repair, before anything is rewritten from them** ([step 5 of the procedure](../project-flow/references/repair.md#the-procedure)): an early challenge. It does not wait for the other gates, only for the cheap checks. Ask which decision is wrong, which is missing, and what each would break in another part. It does not stand for the attack on the finished candidate. Each of the two has a NAME and two rounds of its own, and so has a challenge repeated because a decision changed.
+- **The oracle of a mechanism**, before the mechanism or its repair is merged ([below](#the-oracle-of-a-mechanism)).
+- **An executable world, before it is merged or cited:** the attack writes its own tests ([W10](../objective-check/references/world-rules.md#w10-a-world-is-attacked-by-another-maker-before-it-is-evidence)).
 - **A charter:** the draft is written and the owner has not signed it. Ask whether each "Against" cell is the strongest evidence in the inventory, and whether each proposal would count its objective's named failure as a failure.
 - **A critique:** the owner asks what the project promises, what it delivers and what is missing.
 - Not for a change a test settles, and not as a habit: each round costs a long answer. The attack is still owed: for an RFC whose world delta is "none", [a second session](../project-flow/references/step-4-candidate.md#6-attack) makes it, without this exchange.
@@ -44,7 +46,7 @@ A design or a charter that has not been attacked by a seat that did not write it
 4. Test each point before you believe it. A claim about the program is run against the program; a claim about a law is a planted mistake or a counterexample from a model or a proof attempt. Every counterexample that stands becomes a [permanent control](../project-flow/references/repair.md#inside-a-package).
 5. Answer each point in one line: **taken** (what changed), **refused** (why, with evidence) or **open** (what would settle it). An idea is taken, refused or parked.
 6. Repair by class (below).
-7. Round 2 goes to the same reviewer, when a point that must be fixed was repaired or is still disputed. It gets the packet at the new commit, the repairs, each disputed point with your evidence, and the classes and grounds you sorted the others under. Ask it to break the repairs: it knows what it meant, and a repair can answer the example and miss the point.
+7. Round 2 goes to the same reviewer, when a point that must be fixed was repaired or is still disputed. For a design, [a measurement](../project-flow/references/repair.md#after-one-round-measure) comes first. The reviewer gets the packet at the new commit, the repairs, each disputed point with your evidence, and the classes and grounds you sorted the others under. Ask it to break the repairs: it knows what it meant, and a repair can answer the example and miss the point.
 
 ## The packet
 
@@ -66,6 +68,34 @@ What a reviewer needs in order to run the design and not only read it. It is an 
 
 For example, for a tool that sorts photographs: "Press here: no photograph is ever lost when two have the same name. Plant a fault: remove the line that adds a number to the second name; `check-names` must go red."
 
+## The oracle of a mechanism
+
+For a mechanism that other parts rest on. Its oracle says what "right" means, so a wrong one makes every check of the mechanism agree with the mistake.
+
+1. Write the oracle as **one paragraph that stands by itself**: what must hold, over what, and what would show it false.
+2. Send it to a model of another maker, and ask for a case that meets the paragraph and is wrong, or is right and does not meet it. It has a NAME and two rounds of its own.
+3. The answer is a claim to test, as in step 4 of [How](#how). Nothing is merged on an oracle with a point open against it.
+
+It happened: one mechanism's statement of "right" was rewritten three times in a day, each time after the other reviewer broke it in minutes.
+
+### It is stated over what a caller can build
+
+- **The paragraph begins "for every input that code outside the mechanism can construct"**, and names the one entry it is about. A theorem or a test over values that the mechanism itself made (a validated record, a checked plan) is a lemma, not the oracle.
+- **Every hypothesis of the theorem is one of three**: checked at the entry; true by a type that a caller cannot get around; or listed as an assumption about the world. None is left to the caller silently.
+- **A theorem that goes one way** ("if accepted, then ...") is reported as one-way, and each condition of the definition that it drops is named. The check of a dropped condition can be deleted with everything green.
+
+**The attack is a caller's program.** The second party writes programs against the public interface only, which try to get the good answer where the definition gives the bad one. For a library, that is safe code in another package; for a machine, a trace of its public steps. An implementing agent runs them if the reviewer cannot. They are kept as tests, those that failed to break it too.
+
+**Where a value stands for "this was checked"** (a token, a validated record, a receipt), the attack tries to:
+
+- use it in another context than the one it was made in: another plan, another run, another baseline;
+- make it from a made-up context;
+- copy it, and use it twice.
+
+**This comes before the mechanism's own tests and planted faults are trusted.** Those show that the code is what the proof is about. They do not show that the proof is about what a caller can do.
+
+It happened twice on 3 January 2027, each time after the author's whole check had passed and every fault planted by a second party had been caught. A decision was proved equal to its definition, but only for records already validated under *some* plan: four programs in safe code outside the package got a green where the definition gives red, one of them by using a record under another plan. And a machine with two theorems stored an acknowledgement without the value that was read, so it fitted another run.
+
 ## When the other maker's model cannot be reached
 
 Use a fresh agent: a new session with no memory of this one. "Cannot be reached" means no access or no quota left, not that it is slow.
@@ -74,6 +104,7 @@ Use a fresh agent: a new session with no memory of this one. "Cannot be reached"
 2. It may run things: compile the snippets, write attack programs, run the model. It changes nothing in the document.
 3. The same limits hold: two rounds, points with evidence, each answered in one line.
 4. The document says which it was: `attacked by: a model of another maker` or `attacked by: a fresh agent of the same maker`. The second is weaker, because it shares your blind spots. When the other model is back and the owner has not yet accepted, ask it too.
+5. For an executable world and for [the oracle of a mechanism](#the-oracle-of-a-mechanism), a fresh agent of the same maker may make the attack and plant the faults. The result says that the attacker was of the same maker.
 
 ## When the provider's filter stops a run
 

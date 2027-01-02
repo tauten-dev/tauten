@@ -22,6 +22,8 @@ pub struct Report {
     pub no_issue: Vec<String>,
     /// Proved rows with hypotheses that name no case for them, and predicates that name nothing they reject.
     pub no_case: Vec<String>,
+    /// Sentences that promise something, where no row carries it, with the issue of each.
+    pub unbacked: Vec<String>,
     /// Every open row and open stop, with its issues.
     pub open: Vec<String>,
 }
@@ -35,19 +37,22 @@ pub fn run(repo: &Path, write: bool) -> Report {
     };
     formats::check(&sources, &mut report);
     let mut made: Vec<(PathBuf, String, String)> = vec![];
+    let mut said = vec![];
     for file in &sources.pages {
         let text = std::fs::read_to_string(file).expect("a listed page");
         let name = sources.name(file);
         let page = page::fill(&sources, file, &text);
         report.errors.extend(page.errors.into_iter().map(|e| format!("{name}: {e}")));
         if !page.converted {
-            report.not_converted.push(name);
+            report.not_converted.push(name.clone());
         }
+        report.unbacked.extend(page.said.owed.iter().map(|o| format!("{name}: {o}")));
+        said.push((file.clone(), page.said));
         made.push((file.clone(), text, page.text));
     }
     let status = sources.spec.join("STATUS.md");
     let recorded = std::fs::read_to_string(&status).unwrap_or_default();
-    made.push((status, recorded, render::status_page(&sources)));
+    made.push((status, recorded, render::status_page(&sources, &said)));
     for (file, recorded, current) in made {
         if recorded == current {
             continue;

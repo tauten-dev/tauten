@@ -73,12 +73,18 @@ By the objective's stated form ([objectives.md](objectives.md), section 8), in t
 1. **The tool ships, and the cases can be generated**: a test on the binary. Closure between
    shipped verbs; idempotence; determinism; conformance. Run twice, run the pipeline, compare.
    A replay or test passes only when the promised effect is seen; no effect is a failure.
-2. **The question is about moves of outside actors in any order, or which states can be
-   reached**: a small Alloy model, then replay. Safety under interleaving; controllability.
+2. **The question is what actors may do in one state, or which states are allowed**: a small Alloy
+   model, then replay. Controllability. The orders of steps, crashes and kills go to the world of item 6.
 3. **A space of combinations too large to run**: a small model to list the pairs, each refused
    pair replayed.
 4. **Arithmetic, sizes, bit patterns**: property tests, or Kani for a bounded pure function.
 5. **Orderings of real threads**: loom or an injected-fault fake, not a model.
+6. **The orders of steps, crashes and kills**, safety under interleaving included:
+   [an executable reference world](../../objective-check/SKILL.md#an-executable-reference-world).
+
+**Model or world.** A question about sets and relations, with no time in it, goes to a relational model, under
+[the model rules](../../objective-check/references/model-rules.md). A question about steps, crashes and interleavings
+goes to an executable world, under [W1 to W10](../../objective-check/references/world-rules.md).
 
 One check per objective at first, with one tool per outcome as the packet assigns it, and in it a statement for
 [each clause](#every-clause-has-a-check-or-another-ground-that-runs). No second model "for completeness".

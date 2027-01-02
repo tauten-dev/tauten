@@ -28,7 +28,7 @@ One of:
 |---|---|
 | Writes | The owner. An agent may interview and type. Sections 1, 2, 3 and 5 are the owner's words: the agent writes them down as quotations and does not rephrase, extend or complete them. |
 | Agent's own text | Section 4 only (what exists already), with citations and marks. |
-| Checks | The agent checks form, not content: every task has a source; every cancel condition is something one could observe; no section names a verb, a command, a crate or an objective. |
+| Checks | The agent checks form, not content: every task has a source and says what it lets the tool remove, or "nothing"; one authority is named; every cancel condition is something one could observe; no section names a verb, a command, a crate or an objective. |
 | The owner signs | The whole brief: one dated line at the end. |
 
 ## Artifact: `docs/decision-brief.md`
@@ -41,6 +41,13 @@ would cancel this (at least 1); the effort before looking again (optional); open
 signing line; the log. Its `Checked` line reads `sketch: nothing checked` until the form is checked, then
 `candidate: form checked` ([the rule](flow.md#what-a-document-says-about-itself)). That says nothing
 about whether the thing is worth building.
+
+### Does it belong here
+
+Before anything is modelled, the brief answers two of the questions in [does it belong here](belongs-here.md):
+the [one thing the tool is the authority for](belongs-here.md#one-authority), in section 1, and
+[what each task lets the tool remove](belongs-here.md#the-removal-test), in section 2. If every task says "nothing", the
+agent puts the brief to the owner as growth. The crash-window test needs verbs, so it waits for the charter.
 
 ### What it must not contain
 
@@ -76,6 +83,8 @@ the owner's words.
 8. What would make you stop: what could you learn, or what could someone else ship?
 9. How will you know in a month that it was worth it?
 10. How much effort are you willing to spend before you look at it again?
+11. What is the one thing that everything else would ask this about, and not decide for itself?
+12. For each task: what could be removed once it is served? "Nothing" is an answer.
 
 The agent may add questions that come from section 4's research ("tool Z does T1 and T3; is the
 gap T2?"). It may not add tasks, non-goals or cancel conditions.
@@ -85,7 +94,8 @@ gap T2?"). It may not add tasks, non-goals or cancel conditions.
 - `docs/decision-brief.md` is committed.
 - Its status line reads `signed <date> by <owner>` and the signing line links to where the owner
   said it.
-- Tasks are numbered `T1..Tn`, each with a source.
+- Tasks are numbered `T1..Tn`, each with a source and with what it lets the tool remove, or "nothing".
+- Section 1 names one authority.
 - Section 5 has at least one condition.
 
 ## What good looks like
@@ -131,7 +141,8 @@ moves to meet the tool is not a requirement.
 ## When this step is skipped
 
 - A bug fix, a refactor, documentation, dependency upkeep.
-- A new verb that serves a task already in the brief: the RFC cites the task (`T3`).
+- A new verb that serves a task already in the brief: the RFC cites the task (`T3`). Before that, the verb gets its row
+  of [does it belong here](belongs-here.md) in the charter.
 
 It is **not** skipped for a new verb that serves no listed task. Then the brief is amended first:
 the owner adds the task, in their words, and the log records it. An agent that finds itself

@@ -1,5 +1,6 @@
 # label	by
-world.assumption	rejects:Model.withoutStart=Model.empty_start_rejected
+world.assumption	rejects:Model.withoutStart=Model.empty_start_rejected; rejects:Model.withoutAnswers=Model.no_answers_rejected
+world.telling	rejects:Model.withoutAnswers=Model.withoutAnswers_has_none
 W1	case:Model.w1.case; case:Model.w1.case2; case:Model.w1.case3; case:Model.w1.case4; case:Model.w1.case5; case:Model.w1.case6; case:Model.w1.case7; case:Model.w1.case8; case:Model.w1.case9
 assumption-not-empty	case:Model.assumption_is_not_empty.case; case:Model.assumption_is_not_empty.case2
 W2	case:Model.w2.case; case:Model.w2.case2; case:Model.w2_history.case; case:Model.w2_history.case2
@@ -15,7 +16,7 @@ publication.wrong	case:Durability.late_publishers_rejected.case
 publication.promise	rejects:Durability.saysDoneAtOnce=Durability.wrong_kernels_rejected
 publication.goal	rejects:Durability.alwaysFails=Durability.wrong_kernels_rejected; rejects:Model.ignoring=Durability.wrong_kernels_rejected
 P4	case:Durability.publication_goal.case; case:Durability.calm_is_an_assumption.case
-W1.converse	case:Model.w1_converse_false.case
+W1.converse	case:Model.w1_converse_false.case; case:Model.w1_converse_false.case2; case:Model.w1_converse_false.case3; case:Model.w1_converse_false.case4; case:Model.w1_converse_false.case5
 obligation-discharged	case:Model.handing_back_rejected.case; case:Model.handing_back_rejected.case2
 power-rule	case:Durability.downClosed_iff_perObject.case; case:Durability.downClosed_iff_perObject.case2; case:Durability.power_rule.case
 directory-needs-its-parent	case:Durability.path_needs_every_parent.case; case:Durability.path_needs_every_parent.case2
@@ -24,3 +25,6 @@ publication-new-file	case:Durability.reused_name_breaks.case
 P1	case:Durability.history_invariant.case
 P2	case:Durability.history_invariant.case
 P3	case:Durability.history_invariant.case
+assumption-keeps-answers	case:Model.assumption_keeps_answers.case; case:Model.assumption_keeps_answers.case2
+waiting.not-enough	case:Model.giving_up_meets_the_other_claims.case; case:Model.giving_up_meets_the_other_claims.case2; case:Model.giving_up_meets_the_other_claims.case3
+carried.giving-up	case:Model.trying_again_is_carried.case

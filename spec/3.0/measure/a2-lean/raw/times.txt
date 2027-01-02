@@ -1,0 +1,96 @@
+run 1, load 15.56 17.26 15.29
+  charon: status 0
+  0.513 s
+  13.755 s
+  aeneas -abort-on-error: status 0
+  the same, in files for the proof: status 0
+  Types.lean: as committed
+  Funs.lean: as committed
+    Translated/Types: 2.9 s
+    Translated/Funs: 3.4 s
+    2.6 s
+    2.4 s
+    Statement: 2.5 s
+    2.9 s
+    Verdict: 3.0 s
+    'translated.verdict_is_the_judge' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.5 s
+    Reasons: 'translated.verdict_says_why' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.6 s
+    Sorted: 'translated.checked_is_sorted' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.6 s
+    'translated.validate_lets_through' depends on axioms: [propext, Classical.choice, Quot.sound]
+    'translated.for_valid_records' depends on axioms: [propext, Classical.choice, Quot.sound]
+    3.8 s
+    Names: 'translated.there_are_names' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.0 s
+    Example: 2.2 s
+    Reach: 'translated.green_is_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+    'translated.red_is_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+    'translated.conditions_can_be_met' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.7 s
+    Unroll: 2.3 s
+run 2, load 14.25 16.78 15.30
+  0.546 s
+  charon: status 0
+  14.907 s
+  aeneas -abort-on-error: status 0
+  the same, in files for the proof: status 0
+  Types.lean: as committed
+  Funs.lean: as committed
+    Translated/Types: 2.2 s
+    Translated/Funs: 2.7 s
+    2.4 s
+    2.2 s
+    Statement: 2.3 s
+    2.7 s
+    Verdict: 2.9 s
+    'translated.verdict_is_the_judge' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.8 s
+    Reasons: 'translated.verdict_says_why' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.8 s
+    Sorted: 'translated.checked_is_sorted' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.5 s
+    'translated.validate_lets_through' depends on axioms: [propext, Classical.choice, Quot.sound]
+    'translated.for_valid_records' depends on axioms: [propext, Classical.choice, Quot.sound]
+    3.6 s
+    Names: 'translated.there_are_names' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.2 s
+    Example: 2.0 s
+    Reach: 'translated.green_is_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+    'translated.red_is_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+    'translated.conditions_can_be_met' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.8 s
+    Unroll: 2.5 s
+run 3, load 16.26 17.09 15.53
+  0.524 s
+  charon: status 0
+  aeneas -abort-on-error: status 0
+  13.274 s
+  the same, in files for the proof: status 0
+  Types.lean: as committed
+  Funs.lean: as committed
+    Translated/Types: 2.6 s
+    Translated/Funs: 3.7 s
+    2.9 s
+    2.7 s
+    Statement: 2.7 s
+    2.5 s
+    Verdict: 3.0 s
+    'translated.verdict_is_the_judge' depends on axioms: [propext, Classical.choice, Quot.sound]
+    3.0 s
+    Reasons: 'translated.verdict_says_why' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.9 s
+    Sorted: 'translated.checked_is_sorted' depends on axioms: [propext, Classical.choice, Quot.sound]
+    3.0 s
+    'translated.validate_lets_through' depends on axioms: [propext, Classical.choice, Quot.sound]
+    'translated.for_valid_records' depends on axioms: [propext, Classical.choice, Quot.sound]
+    4.2 s
+    Names: 'translated.there_are_names' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.3 s
+    Example: 2.4 s
+    Reach: 'translated.green_is_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+    'translated.red_is_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+    'translated.conditions_can_be_met' depends on axioms: [propext, Classical.choice, Quot.sound]
+    2.9 s
+    Unroll: 2.6 s

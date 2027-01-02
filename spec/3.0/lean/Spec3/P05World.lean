@@ -290,33 +290,57 @@ theorem request_not_forced :
 
 /-! ## What an assumption may narrow -/
 
-/-- **An assumption.** It may take away starting states, moves of others, and answers that report a failure.
-It leaves at least one starting state and an answer to every request, and it does not touch what a power loss
-can leave. -/
-structure Assumes (failed : Ans → Prop) (𝒲' 𝒲 : World W Req Ans Ext) : Prop where
-  init : ∀ w, 𝒲'.init w → 𝒲.init w
-  init_ne : ∃ w, 𝒲'.init w
-  others : ∀ w w' x, 𝒲'.others w w' x → 𝒲.others w w' x
-  sem : ∀ w e w' o, 𝒲'.sem w e w' o → 𝒲.sem w e w' o
-  sem_keeps : ∀ w e w' o, 𝒲.sem w e w' o → (∀ a, o = .inl a → ¬ failed a) → 𝒲'.sem w e w' o
-  sem_ne : ∀ w e, ∃ w' o, 𝒲'.sem w e w' o
-  power : ∀ w w', 𝒲'.power w w' ↔ 𝒲.power w w'
+/-- A request comes to an answer: at once, or after what was left of it. -/
+inductive Answers (𝒲 : World W Req Ans Ext) : W → Req → W → Ans → Prop where
+  | now {w e w' a} : 𝒲.sem w e w' (.inl a) → Answers 𝒲 w e w' a
+  | later {w e w1 e1 w' a} : 𝒲.sem w e w1 (.inr e1) → Answers 𝒲 w1 e1 w' a → Answers 𝒲 w e w' a
 
-theorem Assumes.narrows {failed} (h : Assumes failed 𝒲' 𝒲) : Narrows 𝒲' 𝒲 :=
+/-- **A world that says which of its answers report a failure.** The world says it, and not whoever assumes something about the
+world. Not every answer is one: each request can come to an answer that is no failure, in some state. -/
+structure Telling (W Req Ans Ext : Type) extends World W Req Ans Ext where
+  failed : Ans → Prop
+  succeeds : ∀ e, ∃ w w' a, Answers toWorld w e w' a ∧ ¬ failed a
+
+/-- There are such worlds, over every kind of state, answer and request. -/
+instance [Nonempty W] [Nonempty Ans] : Nonempty (Telling W Req Ans Ext) :=
+  ⟨⟨fun _ => True, fun _ _ _ _ => True, fun _ _ _ => True, fun _ _ => True⟩, fun _ => False,
+    fun _ => ⟨Classical.ofNonempty, Classical.ofNonempty, Classical.ofNonempty, .now trivial, id⟩⟩
+
+variable {𝒯 : Telling W Req Ans Ext}
+
+/-- **An assumption.** It may take away starting states, moves of others, and answers that report a failure.
+It leaves at least one starting state, every answer that is no failure, and where there is none of those an answer all the
+same. It does not touch what a power loss can leave. -/
+structure Assumes (𝒲' : World W Req Ans Ext) (𝒯 : Telling W Req Ans Ext) : Prop where
+  init : ∀ w, 𝒲'.init w → 𝒯.init w
+  init_ne : ∃ w, 𝒲'.init w
+  others : ∀ w w' x, 𝒲'.others w w' x → 𝒯.others w w' x
+  sem : ∀ w e w' o, 𝒲'.sem w e w' o → 𝒯.sem w e w' o
+  sem_keeps : ∀ w e w' o, 𝒯.sem w e w' o → (∀ a, o = .inl a → ¬ 𝒯.failed a) → 𝒲'.sem w e w' o
+  answers : ∀ w e, ∃ w' a, Answers 𝒲' w e w' a
+  power : ∀ w w', 𝒲'.power w w' ↔ 𝒯.power w w'
+
+theorem Assumes.narrows (h : Assumes 𝒲' 𝒯) : Narrows 𝒲' 𝒯.toWorld :=
   ⟨h.init, h.sem, h.others, fun w w' => (h.power w w').1⟩
+
+theorem Assumes.sem_ne (h : Assumes 𝒲' 𝒯) (w : W) (e : Req) : ∃ w' o, 𝒲'.sem w e w' o := by
+  obtain ⟨_, _, h⟩ := h.answers w e
+  cases h with
+  | now h => exact ⟨_, _, h⟩
+  | later h _ => exact ⟨_, _, h⟩
 
 /-- **W1**: what holds without an assumption holds with it: invariants, with or without a history, coming to
 rest, and the goals. -/
-theorem w1 {failed} (h : Assumes failed 𝒲' 𝒲) :
-    (∀ Inv, Invariant listen K 𝒲 Inv → Invariant listen K 𝒲' Inv) ∧
+theorem w1 (h : Assumes 𝒲' 𝒯) :
+    (∀ Inv, Invariant listen K 𝒯.toWorld Inv → Invariant listen K 𝒲' Inv) ∧
     (∀ (Hist : Type) (F : Fold W Hist Cmd Req Ans Ext) Inv,
-      InvariantH listen K 𝒲 F Inv → InvariantH listen K 𝒲' F Inv) ∧
-    (∀ N, Rest listen K 𝒲 N → Rest listen K 𝒲' N) ∧
-    (∀ Goal N, Goals listen K 𝒲 Goal N → Goals listen K 𝒲' Goal N) := by
+      InvariantH listen K 𝒯.toWorld F Inv → InvariantH listen K 𝒲' F Inv) ∧
+    (∀ N, Rest listen K 𝒯.toWorld N → Rest listen K 𝒲' N) ∧
+    (∀ Goal N, Goals listen K 𝒯.toWorld Goal N → Goals listen K 𝒲' Goal N) := by
   refine ⟨fun Inv hi => w1_invariant h.narrows hi, fun Hist F Inv hi c hist hr => hi c hist ?_,
     fun N hn c hc => h.narrows.endsIn h.sem_ne _ _ (hn c (w1_reach h.narrows hc)),
     fun G N hg c hc i hi => h.narrows.endsIn h.sem_ne _ _ (hg c (w1_reach h.narrows hc) i hi)⟩
-  have all : ∀ p, ReachH listen K 𝒲' F p → ReachH listen K 𝒲 F p := by
+  have all : ∀ p, ReachH listen K 𝒲' F p → ReachH listen K 𝒯.toWorld F p := by
     intro p hp
     induction hp with
     | init h0 => exact .init (h.init _ h0)
@@ -328,18 +352,76 @@ theorem w1 {failed} (h : Assumes failed 𝒲' 𝒲) :
 
 /-- An assumption cannot empty a claim: there is a reachable configuration, and every power loss of the wide
 world is still there. -/
-theorem assumption_is_not_empty {failed} (h : Assumes failed 𝒲' 𝒲) :
+theorem assumption_is_not_empty (h : Assumes 𝒲' 𝒯) :
     (∃ c, Reach listen K 𝒲' c) ∧
-    ∀ c c', Step listen K 𝒲 .power c c' → Step listen K 𝒲' .power c c' := by
+    ∀ c c', Step listen K 𝒯.toWorld .power c c' → Step listen K 𝒲' .power c c' := by
   obtain ⟨w, hw⟩ := h.init_ne
   refine ⟨⟨_, .init hw⟩, fun c c' hs => ?_⟩
   cases hs with | power s p q hp => exact .power s p q ((h.power _ _).2 hp)
+
+/-- **Every answer that is no failure is still there**, from every state, however many moves it takes; so each request still has
+one. -/
+theorem assumption_keeps_answers (h : Assumes 𝒲' 𝒯) :
+    (∀ w e w' a, Answers 𝒯.toWorld w e w' a → ¬ 𝒯.failed a → Answers 𝒲' w e w' a) ∧
+    ∀ e, ∃ w w' a, Answers 𝒲' w e w' a ∧ ¬ 𝒯.failed a := by
+  have keeps : ∀ w e w' a, Answers 𝒯.toWorld w e w' a → ¬ 𝒯.failed a → Answers 𝒲' w e w' a := by
+    intro w e w' a ha hf
+    induction ha with
+    | now hs => exact .now (h.sem_keeps _ _ _ _ hs fun _ he => by cases he; exact hf)
+    | later hs _ ih => exact .later (h.sem_keeps _ _ _ _ hs fun _ he => nomatch he) (ih hf)
+  refine ⟨keeps, fun e => ?_⟩
+  obtain ⟨w, w', a, ha, hf⟩ := 𝒯.succeeds e
+  exact ⟨w, w', a, keeps _ _ _ _ ha hf, hf⟩
 
 /-- **Wrong**: an assumption that leaves no starting state. -/
 def withoutStart (𝒲 : World W Req Ans Ext) : World W Req Ans Ext := { 𝒲 with init := fun _ => False }
 
 /-- The world without a starting state is no longer an assumption. -/
-theorem empty_start_rejected (failed) (𝒲 : World W Req Ans Ext) : ¬ Assumes failed (withoutStart 𝒲) 𝒲 := fun h => h.init_ne.elim fun _ h => h
+theorem empty_start_rejected (𝒯 : Telling W Req Ans Ext) : ¬ Assumes (withoutStart 𝒯.toWorld) 𝒯 := fun h => h.init_ne.elim fun _ h => h
+
+/-- **Wrong**: an assumption after which no request has an answer, only ever something that is left of it. -/
+def withoutAnswers (𝒲 : World W Req Ans Ext) : World W Req Ans Ext :=
+  { 𝒲 with sem := fun w e w' o => 𝒲.sem w e w' o ∧ ∀ a, o ≠ .inl a }
+
+theorem withoutAnswers_has_none {w e w' a} : ¬ Answers (withoutAnswers 𝒲) w e w' a := by
+  intro h
+  induction h with
+  | now h => exact h.2 _ rfl
+  | later _ _ ih => exact ih
+
+/-- **Rejected** for every world that has a state and a request, whatever that world calls a failure. -/
+theorem no_answers_rejected (𝒯 : Telling W Req Ans Ext) (w : W) (e : Req) : ¬ Assumes (withoutAnswers 𝒯.toWorld) 𝒯 := by
+  intro h
+  obtain ⟨_, _, h⟩ := h.answers w e
+  exact withoutAnswers_has_none h
+
+/-- The old form of an assumption: whoever states it says what a failure is, and something left of a request is enough of an
+answer. -/
+structure AssumesAsWritten (failed : Ans → Prop) (𝒲' 𝒲 : World W Req Ans Ext) : Prop where
+  init : ∀ w, 𝒲'.init w → 𝒲.init w
+  init_ne : ∃ w, 𝒲'.init w
+  others : ∀ w w' x, 𝒲'.others w w' x → 𝒲.others w w' x
+  sem : ∀ w e w' o, 𝒲'.sem w e w' o → 𝒲.sem w e w' o
+  sem_keeps : ∀ w e w' o, 𝒲.sem w e w' o → (∀ a, o = .inl a → ¬ failed a) → 𝒲'.sem w e w' o
+  sem_ne : ∀ w e, ∃ w' o, 𝒲'.sem w e w' o
+  power : ∀ w w', 𝒲'.power w w' ↔ 𝒲.power w w'
+
+/-- A world whose one request is answered at once or has something left, and no answer is a failure. -/
+def inMoves : Telling Unit Unit Bool Unit where
+  init := fun _ => True
+  sem := fun _ _ _ _ => True
+  others := fun _ _ _ => False
+  power := fun _ _ => True
+  failed := fun _ => False
+  succeeds := fun _ => ⟨(), (), true, .now trivial, id⟩
+
+/-- **Countermodel to the old form**: it accepts the world in which no request has an answer. -/
+theorem assumed_without_answers :
+    AssumesAsWritten (fun _ => True) (withoutAnswers inMoves.toWorld) inMoves.toWorld ∧
+    ¬ ∃ w e w' a, Answers (withoutAnswers inMoves.toWorld) w e w' a :=
+  ⟨⟨fun _ h => h, ⟨(), trivial⟩, fun _ _ _ h => h, fun _ _ _ _ h => h.1,
+    fun _ _ _ _ h hn => ⟨h, fun a ha => hn a ha trivial⟩, fun _ _ => ⟨(), .inr (), trivial, fun _ h => nomatch h⟩, fun _ _ => .rfl⟩,
+    fun ⟨_, _, _, _, h⟩ => withoutAnswers_has_none h⟩
 
 /-- **W2 with a history.** -/
 theorem w2_history {Hist : Type} {F : Fold W Hist Cmd Req Ans Ext} {Inv : Cfg S W Cmd Req Ans Ext → Hist → Prop}

@@ -1,0 +1,84 @@
+crate	what	number
+as-written adopter_kernel	functions	558
+as-written adopter_kernel	refused	112
+as-written adopter_kernel	written by hand	542
+as-written adopter_kernel	refused, written by hand	108
+as-written adopter_kernel	... for something in the function itself	61
+as-written adopter_kernel	... for something below it only	25
+as-written adopter_kernel	... for the signature only	22
+as-written adopter_kernel	by hand, itself: construct	40
+as-written adopter_kernel	by hand, itself: type	48
+as-written adopter_kernel	by hand, itself: unlisted-function	53
+as-written adopter_kernel	by hand, signature: param	4
+as-written adopter_kernel	by hand, signature: unlisted	54
+with-std adopter_kernel	functions	558
+with-std adopter_kernel	refused	115
+with-std adopter_kernel	written by hand	542
+with-std adopter_kernel	refused, written by hand	111
+with-std adopter_kernel	... for something in the function itself	63
+with-std adopter_kernel	... for something below it only	26
+with-std adopter_kernel	... for the signature only	22
+with-std adopter_kernel	by hand, itself: construct	42
+with-std adopter_kernel	by hand, itself: type	48
+with-std adopter_kernel	by hand, itself: unlisted-function	53
+with-std adopter_kernel	by hand, signature: param	4
+with-std adopter_kernel	by hand, signature: unlisted	54
+sketch sketch_cargo_tauten	functions	655
+sketch sketch_cargo_tauten	refused	517
+sketch sketch_cargo_tauten	written by hand	467
+sketch sketch_cargo_tauten	refused, written by hand	415
+sketch sketch_cargo_tauten	... for something in the function itself	290
+sketch sketch_cargo_tauten	... for something below it only	61
+sketch sketch_cargo_tauten	... for the signature only	64
+sketch sketch_cargo_tauten	by hand, itself: construct	61
+sketch sketch_cargo_tauten	by hand, itself: effect	1
+sketch sketch_cargo_tauten	by hand, itself: open-call	189
+sketch sketch_cargo_tauten	by hand, itself: open-end	46
+sketch sketch_cargo_tauten	by hand, itself: type	199
+sketch sketch_cargo_tauten	by hand, itself: unlisted-function	97
+sketch sketch_cargo_tauten	by hand, signature: fnptr	2
+sketch sketch_cargo_tauten	by hand, signature: other	108
+sketch sketch_cargo_tauten	by hand, signature: param	219
+sketch sketch_cargo_tauten	by hand, signature: unlisted	73
+sketch sketch_change	functions	9
+sketch sketch_change	refused	6
+sketch sketch_change	written by hand	5
+sketch sketch_change	refused, written by hand	4
+sketch sketch_change	... for something in the function itself	3
+sketch sketch_change	... for something below it only	0
+sketch sketch_change	... for the signature only	1
+sketch sketch_change	by hand, itself: limit	1
+sketch sketch_change	by hand, itself: type	1
+sketch sketch_change	by hand, itself: unlisted-function	2
+sketch sketch_change	by hand, signature: other	1
+sketch sketch_change	by hand, signature: param	2
+sketch sketch_engines	functions	14
+sketch sketch_engines	refused	9
+sketch sketch_engines	written by hand	10
+sketch sketch_engines	refused, written by hand	7
+sketch sketch_engines	... for something in the function itself	6
+sketch sketch_engines	... for something below it only	0
+sketch sketch_engines	... for the signature only	1
+sketch sketch_engines	by hand, itself: limit	2
+sketch sketch_engines	by hand, itself: type	1
+sketch sketch_engines	by hand, itself: unlisted-function	5
+sketch sketch_engines	by hand, signature: other	1
+sketch sketch_engines	by hand, signature: param	2
+sketch sketch_trace	functions	166
+sketch sketch_trace	refused	112
+sketch sketch_trace	written by hand	109
+sketch sketch_trace	refused, written by hand	83
+sketch sketch_trace	... for something in the function itself	64
+sketch sketch_trace	... for something below it only	18
+sketch sketch_trace	... for the signature only	1
+sketch sketch_trace	by hand, itself: construct	5
+sketch sketch_trace	by hand, itself: effect	1
+sketch sketch_trace	by hand, itself: limit	20
+sketch sketch_trace	by hand, itself: open-call	1
+sketch sketch_trace	by hand, itself: open-end	2
+sketch sketch_trace	by hand, itself: type	10
+sketch sketch_trace	by hand, itself: unlisted-function	61
+sketch sketch_trace	by hand, signature: fnptr	8
+sketch sketch_trace	by hand, signature: other	1
+sketch sketch_trace	by hand, signature: param	6
+sketch sketch_trace	by hand, signature: unlisted	1

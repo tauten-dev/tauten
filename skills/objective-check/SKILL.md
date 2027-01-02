@@ -25,9 +25,10 @@ deferred row: no check.
    It leaves out why the objective is here, known failures and earlier verdicts. These are the test
    of the check.
 2. **Choose the tool** by the objective's stated form. The tool ships and cases can be generated: a
-   test on the binary. Outside actors moving in any order, or reachable states: a small Alloy model,
-   then replay. Combinations too many to run: a model that lists the pairs, then replay. Arithmetic:
-   property tests. Real threads: loom or an injected-fault fake. One check per objective,
+   test on the binary. What actors may do in one state, or which states are allowed: a small Alloy
+   model, then replay. Combinations too many to run: a model that lists the pairs, then replay. Arithmetic:
+   property tests. Real threads: loom or an injected-fault fake. The orders of steps, crashes and kills:
+   [an executable reference world](#an-executable-reference-world). One check per objective,
    with one tool per outcome as the packet assigns it. The report gives Tool and Bound per outcome.
 3. **Write it** from the packet alone. For a model, the report says which came first. *Model first*: you
    have seen neither the binaries nor a probe result when you commit the first meaningful model, with its
@@ -113,6 +114,18 @@ choice is between fixing the tool and narrowing the charter; a change to the ref
 
 Invented: "while the lock is held, no photo is moved". The fault of item 1 is one step that drops the lock and moves
 a photo. If the check stays green, the statement looks away at the moment of harm.
+
+## An executable reference world
+
+**The way is kept for protocols in time** (steps, crashes, interleavings), after a trial in one project.
+
+- The first world was **not evidence**, as an attack by a second party on 3 January 2027 showed.
+- A world is evidence only under [the ten rules for an executable world](references/world-rules.md).
+- Before it is merged, a world is attacked by a model of another maker
+  ([second-opinion](../second-opinion/SKILL.md#when)).
+- The choice is recorded in
+  [the coverage table](../project-flow/references/step-3-objective-checks.md#every-clause-has-a-check-or-another-ground-that-runs)
+  as the ground for those clauses.
 
 ## Running Alloy
 

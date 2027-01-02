@@ -1011,18 +1011,53 @@ def Settled (z : Nat) (bs : List Nat) (c : Cfg PS St (List Nat) Rq An Empty) : P
 theorem Settled.quiescent {z bs c} (h : Settled z bs c) : Quiescent c := .inl (by rw [h.1]; trivial)
 theorem Published.quiescent {bs c} (h : Published bs c) : Quiescent c := .inl (by rw [h.1]; trivial)
 
+theorem filled {𝒲 : World St Rq An Empty} (h : ∀ st e st' o, effect st e st' o → 𝒲.sem st e st' o) (i : Nat) :
+    ∀ bs st, ∃ st', Answers 𝒲 st (.fill i bs) st' .done
+  | [], st => ⟨st, .now (h _ _ _ _ ⟨rfl, rfl⟩)⟩
+  | _ :: bs, _ => (filled h i bs _).imp fun _ ha => .later (h _ _ _ _ ⟨rfl, rfl⟩) ha
+
+/-- The disk, and what it calls a failure: its answer `failed`, and no other. -/
+def tellingDisk (start : St → Prop) : Telling St Rq An Empty where
+  toWorld := disk start
+  failed := (· = .failed)
+  succeeds := fun e => by
+    have tmp : (startA.add (.create 1)).tmp = some 1 := rfl
+    cases e with
+    | writeNew bs => exact ⟨_, _, .exists, .now (.inl (.inl ⟨by rw [tmp]; simp, rfl, rfl⟩)), fun h => nomatch h⟩
+    | fill i bs =>
+      obtain ⟨st', h⟩ := filled (𝒲 := disk start) (fun _ _ _ _ h => .inl h) i bs startA
+      exact ⟨_, _, _, h, fun h => nomatch h⟩
+    | remove => exact ⟨startA, _, .done, .now (.inl ⟨rfl, rfl⟩), fun h => nomatch h⟩
+    | syncTmp => exact ⟨_, _, .done, .now (.inl ⟨1, tmp, rfl, rfl⟩), fun h => nomatch h⟩
+    | rename => exact ⟨_, _, .done, .now (.inl ⟨by rw [tmp]; simp, rfl, rfl⟩), fun h => nomatch h⟩
+    | syncDir => exact ⟨startA, _, .done, .now (.inl ⟨rfl, rfl⟩), fun h => nomatch h⟩
+
 /-- "A request fails only when it can do nothing else" is an assumption in the sense of `Assumes`. -/
 theorem calm_is_an_assumption {start : St → Prop} (h : ∃ st, start st) :
-    Assumes (· = .failed) (calm start) (disk start) where
+    Assumes (calm start) (tellingDisk start) where
   init := fun _ h => h
   init_ne := h
   others := fun _ _ _ h => h
   sem := fun _ _ _ _ h => h.imp id fun ⟨h1, h2, _⟩ => ⟨h1, .inl h2⟩
   sem_keeps := fun _ _ _ _ h hn => h.elim .inl fun h => absurd rfl (hn _ h.1)
-  sem_ne := fun st e => by
+  answers := fun st e => by
     by_cases h : ∃ st' o, effect st e st' o
-    · obtain ⟨st', o, h⟩ := h; exact ⟨st', o, .inl h⟩
-    · exact ⟨st, _, .inr ⟨rfl, rfl, fun st' o h' => h ⟨st', o, h'⟩⟩⟩
+    · obtain ⟨st', o, h⟩ := h
+      cases o with
+      | inl a => exact ⟨st', a, .now (.inl h)⟩
+      | inr e' =>
+        have : ∃ i bs, e' = .fill i bs := by
+          cases e with
+          | writeNew bs => rcases h with ⟨_, _, h⟩ | ⟨_, i, _, _, h⟩ <;> cases h; exact ⟨_, _, rfl⟩
+          | fill i bs => cases bs with | nil => cases h.2 | cons b bs => cases h.2; exact ⟨_, _, rfl⟩
+          | remove => cases h.2
+          | syncTmp => obtain ⟨_, _, _, h⟩ := h; cases h
+          | rename => cases h.2.2
+          | syncDir => cases h.2
+        obtain ⟨i, bs, rfl⟩ := this
+        obtain ⟨_, ha⟩ := filled (𝒲 := calm start) (fun _ _ _ _ h => .inl h) i bs st'
+        exact ⟨_, _, .later (.inl h) ha⟩
+    · exact ⟨st, _, .now (.inr ⟨rfl, rfl, fun st' o h' => h ⟨st', o, h'⟩⟩)⟩
   power := fun _ _ => Iff.rfl
 
 theorem calm_step {z start s st e n st1 o1} {done : Cfg PS St (List Nat) Rq An Empty → Prop} (h1 : effect st e st1 o1)

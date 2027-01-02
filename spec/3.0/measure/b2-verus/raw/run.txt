@@ -1,0 +1,24 @@
+v.rs, run 1, load 13.85 16.33 15.39
+  verification results:: 155 verified, 0 errors
+  total-time:           15615 ms    (estimated total cpu time 15647 ms)
+  16.166 s with the start of the container
+v.rs, run 2, load 13.80 16.21 15.37
+  verification results:: 155 verified, 0 errors
+  total-time:           14431 ms    (estimated total cpu time 14421 ms)
+  15.067 s with the start of the container
+v.rs, run 3, load 13.04 15.94 15.29
+  verification results:: 155 verified, 0 errors
+  total-time:           14309 ms    (estimated total cpu time 14333 ms)
+  14.865 s with the start of the container
+w.rs, run 1, load 12.29 15.62 15.20
+  verification results:: 156 verified, 0 errors
+  total-time:            9405 ms    (estimated total cpu time 9417 ms)
+  10.061 s with the start of the container
+w.rs, run 2, load 11.40 15.32 15.10
+  verification results:: 156 verified, 0 errors
+  total-time:            9715 ms    (estimated total cpu time 9732 ms)
+  10.320 s with the start of the container
+w.rs, run 3, load 10.39 14.98 14.99
+  verification results:: 156 verified, 0 errors
+  total-time:            9617 ms    (estimated total cpu time 9634 ms)
+  10.206 s with the start of the container

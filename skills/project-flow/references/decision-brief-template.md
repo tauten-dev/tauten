@@ -6,14 +6,15 @@ Status: draft | signed <date> by <owner> | amended <date> (see log)
 ## 1. The problem                                   (owner's words)
 Who has it, how often, and what they do about it today.
 2 to 5 sentences.
+The authority for: <the one thing that everything else asks this about>   (belongs-here.md)
 
 ## 2. Tasks to be served                            (owner's words)
 At most 7. Each is one line: someone does X to get Y.
 Each has a source: "I do this weekly", issue #N, "asked by <who>", "lost an hour on <date>".
 
-| T  | Task | Source |
-|----|------|--------|
-| T1 | ...  | ...    |
+| T  | Task | Source | Lets the tool remove, or "nothing" |
+|----|------|--------|------------------------------------|
+| T1 | ...  | ...    | ...                                |
 
 ## 3. Non-goals                                     (owner's words)
 At least 2. What this will not do, even if asked later.
@@ -36,6 +37,7 @@ None, or one row each. Delete a row when the owner has answered; the answer goes
 | Question | Options | Proposed, and why | Against the proposal |
 |----------|---------|-------------------|----------------------|
 
+<Only if every task says "nothing": "This is growth: it removes nothing.">
 Signed: <owner>, <date>. Where said: <link to the message, issue or commit>.
 
 ## Log

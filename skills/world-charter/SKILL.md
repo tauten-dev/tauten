@@ -27,7 +27,8 @@ Step 2 of [the flow](../project-flow/references/flow.md). The full specification
 2. **Sample it.** As the charter's writer, follow the citations of ten rows and report
    corrections.
 3. **The world stop.** Copy [charter-template.md](references/charter-template.md). Draft the header
-   and section 1 only. Each assumption names its probe or reads `unprobed`. Ask a second session what is
+   and section 1 only, with what the tool owns and each verb's answers to
+   [does it belong here](../project-flow/references/belongs-here.md). Each assumption names its probe or reads `unprobed`. Ask a second session what is
    missing, then ask the owner D1: is this the world? **Stop** drafting until it is answered.
    Meanwhile correct the inventory, file issues, and fill the seam ledger if there are siblings.
 4. **Objectives.** For each menu entry: is the ingredient there, is there a named failure, which

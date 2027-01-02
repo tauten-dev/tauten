@@ -155,6 +155,8 @@ eight, they caught seven of fourteen, and were changed again; nobody has attacke
 replace [the stranger's attack](../../skills/objective-check/SKILL.md#ten-minutes-against-the-model) and an outside
 review.
 
+**Five more rules came from a day of repairs and measurements:** [after one round, measure](../../skills/project-flow/references/repair.md#after-one-round-measure), [limits that stay](../../skills/project-flow/references/measurements.md#the-limits-come-first-and-stay), [controls for trusted text](../../skills/project-flow/references/step-4-candidate.md#trusted-text-carries-its-controls), [the oracle attacked first](../../skills/second-opinion/SKILL.md#the-oracle-of-a-mechanism) and [numbers from the raw file](../../skills/project-flow/references/measurements.md#a-number-is-read-from-the-raw-file).
+
 ## What was deliberately not done
 
 - No seventh step. The grounds run through the six that exist.

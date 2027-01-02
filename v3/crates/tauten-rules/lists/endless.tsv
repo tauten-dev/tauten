@@ -1,0 +1,7 @@
+definition	printed
+core::iter::adapters::cycle::Cycle	std::iter::Cycle
+core::iter::sources::from_fn::FromFn	std::iter::FromFn
+core::iter::sources::repeat::Repeat	std::iter::Repeat
+core::iter::sources::repeat_with::RepeatWith	std::iter::RepeatWith
+core::iter::sources::successors::Successors	std::iter::Successors
+core::ops::range::RangeFrom	std::ops::RangeFrom

@@ -1,0 +1,48 @@
+== any-domain: A bound over one set of values is taken for the same bound over another.
+charon: status 0
+aeneas -abort-on-error: status 0
+the same, in files for the proof: status 0
+  none
+the proof of the right function:
+  Loops: ./Loops.lean:47:12: error: `grind` failed
+  case grind.1
+  ⊢ False
+  Loops: refused
+the statement is false of it:
+  Wrong/any-domain: 'translated.refuted_copy' depends on axioms: [propext, Classical.choice, Quot.sound]
+== conflict-passes: `conflictPasses` of the row verdict-wrong: does not notice that one job has two conclusions.
+charon: status 0
+aeneas -abort-on-error: status 0
+the same, in files for the proof: status 0
+  none
+the proof of the right function:
+  Verdict: ./Verdict.lean:51:11: error: unsolved goals
+  case pos
+  ⊢ ok (cont (it', red)) = do
+  Verdict: refused
+the statement is false of it:
+  Wrong/conflict-passes: 'translated.refuted_copy' depends on axioms: [propext, Classical.choice, Quot.sound]
+== counts-members: Is there room for the members of `a` in `b`? A subset by length.
+charon: status 0
+aeneas -abort-on-error: status 0
+the same, in files for the proof: status 0
+  none
+the proof of the right function:
+  Loops: ./Loops.lean:24:33: error(lean.unknownIdentifier): Unknown identifier `within_loop`
+  ./Loops.lean:24:51: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ⊢ ok (decide (a.len ≤ b.len)) = ok (decide (↑a ⊆ ↑b))
+  Loops: refused
+the statement is false of it:
+  Wrong/counts-members: 'translated.refuted_copy' depends on axioms: [propext, Classical.choice, Quot.sound]
+== wrong-reason: Right colour, wrong reason: what was refuted is said to be not shown.
+charon: status 0
+aeneas -abort-on-error: status 0
+the same, in files for the proof: status 0
+  none
+the proof of the right function:
+  Verdict: ./Verdict.lean:59:2: error: unsolved goals
+  case pos
+  ⊢ (do
+  Verdict: refused
+the statement is false of it:
+  Wrong/wrong-reason: 'translated.refuted_copy' depends on axioms: [propext, Classical.choice, Quot.sound]
