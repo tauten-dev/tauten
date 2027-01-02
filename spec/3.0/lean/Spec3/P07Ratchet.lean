@@ -1093,6 +1093,49 @@ theorem pins_disagree :
       across ⟨pin 1, 5⟩ ⟨pin 2, 6⟩ (says 2) (says 2) (pin 1) 0 = none ∧
       across ⟨pin 1, 5⟩ ⟨pin 2, 5⟩ (says 2) (says 2) (pin 1) 0 = some 1 := by decide
 
+/-- The entry for the pin of tauten itself. -/
+abbrev toolPin : Key := ⟨.pin, 1⟩
+/-- Is the tauten that a tree pins one of these digests, which are those of its released versions? -/
+def Pinned.released (digests : List Nat) (p : Pinned) : Bool := match p.pins.at toolPin with
+  | some (.fixed d) => digests.contains d
+  | _ => false
+
+/-- **The server runs only released versions of tauten.** It looks up the digests that both trees pin in its own list, before it runs
+either tool. If one is not there, nothing is run and there is no number. -/
+def served (digests : List Nat) (base now : Pinned) (old new : Reader) (B : Man) (tree : Nat) : Option Nat :=
+  if base.released digests && now.released digests then across base now old new B tree else none
+
+/-- **If there is a number, both tools were released.** And it is the number of the comparison. -/
+theorem released_only {digests : List Nat} {base now : Pinned} {old new : Reader} {B : Man} {tree n : Nat}
+    (h : served digests base now old new B tree = some n) : across base now old new B tree = some n ∧
+      (∃ d ∈ digests, base.pins.at toolPin = some (.fixed d)) ∧ ∃ d ∈ digests, now.pins.at toolPin = some (.fixed d) := by
+  have named : ∀ {p : Pinned}, p.released digests = true → ∃ d ∈ digests, p.pins.at toolPin = some (.fixed d) := fun {p} hp => by
+    unfold Pinned.released at hp
+    split at hp
+    · rename_i d hd; exact ⟨d, List.contains_iff_mem.1 hp, hd⟩
+    · cases hp
+  unfold served at h
+  split at h
+  · rename_i hr
+    rw [Bool.and_eq_true] at hr
+    exact ⟨h, named hr.1, named hr.2⟩
+  · cases h
+
+/-- **Countermodel: any tool that a tree pins is run.** Tool 2 was never released, and says of every tree that the law is there. The
+commit that pins it is counted once, for the pin. From then on it is the tool of the base as well. The next commit has lost the law,
+both tools agree, and the number is 0, where a released tool says 1. A server that has 1 and no other on its list runs tool 2 in
+neither commit. -/
+theorem unreleased_tool :
+    let pin (n : Nat) : Man := [(toolPin, .fixed n)]
+    let law : Key × Entry := (⟨.promise, 1⟩, .promise ⟨10, 1, 1, .structural, (0, 0, 0)⟩)
+    let honest : Reader := fun tree => some (if tree = 0 then law :: pin 2 else pin 2)
+    let lies : Reader := fun _ => some (law :: pin 2)
+    across ⟨pin 1, 5⟩ ⟨pin 2, 5⟩ honest lies (law :: pin 1) 0 = some 1 ∧ across ⟨pin 2, 5⟩ ⟨pin 2, 6⟩ lies lies (law :: pin 2) 1 = some 0 ∧
+      across ⟨pin 2, 5⟩ ⟨pin 2, 6⟩ honest honest (law :: pin 2) 1 = some 1 ∧
+      served [1] ⟨pin 1, 5⟩ ⟨pin 2, 5⟩ honest lies (law :: pin 1) 0 = none ∧
+      served [1] ⟨pin 2, 5⟩ ⟨pin 2, 6⟩ lies lies (law :: pin 2) 1 = none ∧
+      served [1, 2] ⟨pin 1, 5⟩ ⟨pin 2, 5⟩ honest honest (law :: pin 1) 0 = some 1 := by decide
+
 /-! ### Entries that are easy to get wrong -/
 
 /-- What a claim is derived into: its promise, and a relaxation when its minimum is below the default of its kind. -/

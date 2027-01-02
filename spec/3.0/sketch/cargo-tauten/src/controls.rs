@@ -280,6 +280,8 @@ fn not_checked(o: &mut Out, files: &Files) {
     o.line("the names in the second", named(&b), named(&b).contains("average") && !named(&b).contains("total"));
 }
 
+/// The one version of tauten on the list of the server.
+const RELEASED: &str = "3.0.0-sketch";
 /// A function that is wrong for a draft that is blocked and not approved, its law, and two cases that do not show it.
 const REMINDER: &str = "
 pub fn may_remind(draft: &Draft) -> bool { draft.approved != draft.blocked }
@@ -567,6 +569,8 @@ pub fn count_inputs(files: &Files) -> (String, bool, Vec<String>) {
     fn server(base: &Files, now: &Files, ran: &Ran, book: &Book, stored: &Stored) -> String {
         let old = ran.work.by_another_tool(book, stored).expect("the base's tool reads the tree");
         let (pins, pins_now) = (sketch_cargo_tauten::server::pinned(base).unwrap(), sketch_cargo_tauten::server::pinned(now).unwrap());
+        let list = sketch_cargo_tauten::server::Released(vec![sketch_facts::hash_of(&String::from(RELEASED))]);
+        if let Err(why) = sketch_cargo_tauten::server::released(&list, &pins, &pins_now) { return number(&Comparison::NotComparable(why)) }
         let says = ran.work.manifest.as_ref().unwrap();
         match sketch_cargo_tauten::server::across(&pins, &pins_now, Ok(old.manifest.as_ref().unwrap()), Ok(says), stored) {
             Comparison::Counted(all) => format!("count {}", all.len() + old.listed.len()),
@@ -588,6 +592,10 @@ pub fn count_inputs(files: &Files) -> (String, bool, Vec<String>) {
     let more = { let mut f = moved.clone(); f.get_mut("src/policy.rs").unwrap().push_str("\npub fn also(n: u8) -> u8 { n }\n"); f };
     let r = run(Tier::D, Site::of(&more, &on(&bytes), 3));
     t.line(&["the rest of the tree, beside a pin that moved", "the server", "says nothing of a function that came with the pin", &count(&r)], &server(files, &more, &r, &none, &stored), "no number: a pin is changed, and something else with it", "Ratchet.Pinned");
+
+    let own = replaced(files, "tauten.toml", &format!("tauten = \"{RELEASED}\""), "tauten = \"of-my-own\"");
+    let r = run(Tier::D, Site::of(&own, &on(&bytes), 3));
+    t.line(&["the version of tauten that is run", "the server, from its own list of released versions", "is one that was never released", &count(&r)], &server(files, &own, &r, &none, &stored), "no number: a pinned tauten is no released version", "Ratchet.unreleased_tool");
 
     let fewer = replaced(files, "tauten.toml", "samples = 16", "samples = 8");
     let r = run_by::<SaysOldFloors>(Tier::D, Site::of(&fewer, &on(&bytes), 3));
@@ -616,6 +624,7 @@ pub fn count_inputs(files: &Files) -> (String, bool, Vec<String>) {
     let r = run_by::<NoLedger>(Tier::D, small.site(&code_only, &book.entries, 3));
     t.line(&["the ledger, and what the candidate parted from", "the server keeps it, and the tool of the base makes the list", "says that the ledger is empty", &count(&r)], &server(&small.base, &code_only, &r, &book, &Some(base_manifest(&small.manifest))), "count 1", "Ledger.count");
     for (input, by, follows) in [
+        ("which commit of the main line is the base", "the server, which keeps the last one that it qualified", "Release.Trace.history_rewritten"),
         ("which releases are the bases", "the server, when the run begins and again at publication", "Release.Trace.from_another_line"),
         ("whether an entry came since the run began", "the server, in one step with the publication", "Release.Trace.entry_added"),
         ("which entries the owner acknowledged", "the server keeps them, and who may add one is an assumption", "Ledger.binds_until_read"),

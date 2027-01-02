@@ -541,6 +541,15 @@ theorem promise_changed : let server : Server := { parts := fun t e => match t.p
     server.qualify [red second [wrong]] third first [weak] [] = (.green, 0) ∧
     here.qualify [red second [wrong]] third first [weak] [] = (.green, 1) := by decide
 
+/-- **"Weakened or incomparable", and not "differs".** A law was not met at its minimum. The next commit asks for more inputs, and
+the one after that for fewer. If every other promise were listed, the first would be listed, though it drops nothing. -/
+theorem strengthened : let e : Entry := ⟨0, ⟨1, law 10, .of [100], some 100, .unmet⟩⟩
+    let asks (min : Min) : Tree := { tree [mend] with man := [(⟨.promise, 1⟩, .promise { law 10 with min := min }), (⟨.tasks, 1⟩, .tasks (.of [100]))] }
+    let more := asks (.need (.of [1, 2, 3] (by simp)) Strength.sampled.admits (.of []))
+    let fewer := asks (.need (.of [1] (by simp)) Strength.sampled.admits (.of []))
+    (more.promise 1 != some e.what.promise) = true ∧ (⟨[e], []⟩ : Book).listed (fun _ => none) more = [] ∧
+      (⟨[e], []⟩ : Book).listed (fun _ => none) fewer = [e] := by decide
+
 /-- **What was not met for another reason is kept as well.** The run ended without an answer for claim 1, and the next commit
 takes the claim out. If only counterexamples are kept, the count is 0. -/
 theorem unmet_removed : let ran : Ran := ⟨second, some .overBudget, [mend], [⟨⟨2, sampling⟩, held⟩], id⟩

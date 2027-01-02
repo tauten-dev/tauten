@@ -22,10 +22,12 @@
 {"case":["Ratchet.r1a"],"name":"Ratchet.r1a.case"}
 {"case":["Ratchet.r1a_policy"],"name":"Ratchet.r1a_policy.case"}
 {"case":["Ratchet.r2"],"name":"Ratchet.r2.case"}
+{"case":["Ratchet.released_only"],"name":"Ratchet.released_only.case"}
 {"case":["Ratchet.rest_counts"],"name":"Ratchet.rest_counts.case"}
 {"case":["Ratchet.same_draws_kept"],"name":"Ratchet.same_draws_kept.case"}
 {"case":["Ratchet.shown_lasts"],"name":"Ratchet.shown_lasts.case"}
 {"case":["Ratchet.tight_antisymm"],"name":"Ratchet.tight_antisymm.case"}
 {"case":["Ratchet.wrong_comparers_rejected"],"name":"Ratchet.wrong_comparers_rejected.case"}
+{"case":["Release.against_the_last"],"name":"Release.against_the_last.case"}
 {"case":["Release.nothing_new"],"name":"Release.nothing_new.case"}
 {"case":["Release.published"],"name":"Release.published.case"}

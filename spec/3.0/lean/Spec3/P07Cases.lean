@@ -111,6 +111,14 @@ def Case.slower : Entry := .seconds 120
 theorem looser_is_not_tight : ¬ Tight (Case.gone.at ⟨.promise, 1⟩) (less.at ⟨.promise, 1⟩) ∧ ¬ AtLeast Case.slower (.seconds 60) := by decide
 theorem no_count_rejected : ¬ CountSpec cNone := wrong_comparers_rejected _ (by simp)
 
+/-- A commit moves the pin from one released version to another. -/
+theorem released_only.case : case% released_only with n = 1 ∧ base.pins ≠ now.pins :=
+  let pin (n : Nat) : Man := [(toolPin, .fixed n)]
+  let says : Reader := fun _ => some (pin 2)
+  ⟨⟨[1, 2], ⟨pin 1, 5⟩, ⟨pin 2, 5⟩, says, says, pin 1, 0, 1, by decide, by decide, by decide⟩,
+    [1], ⟨pin 1, 5⟩, ⟨pin 2, 5⟩, says, says, pin 1, 0, 1, fun ⟨_, _, d, hd, h⟩ => by
+      cases List.mem_singleton.1 hd; exact absurd h (by decide)⟩
+
 end Spec3.Ratchet
 
 namespace Spec3.Ledger
@@ -219,5 +227,9 @@ theorem published.case : case% published with now.entries ≠ began.entries ∧ 
         · cases hw
         · exact List.mem_singleton.1 he), asks, owed [weak], 9, 0, [], by decide, isOwed, (tree []).man, by decide, by decide, by decide, by decide⟩,
     Breaking, ⟨[], []⟩, ⟨[entry], []⟩, old (tree []), tree [], [], [], [], asks, [], 9, 0, [], [], fun h => absurd h.1 (by decide)⟩
+/-- The candidate has two commits behind it, and takes out the law of the last one. -/
+theorem against_the_last.case : case% against_the_last with main ≠ [] ∧ n = 2 :=
+  ⟨⟨⟨2, 1, [1], (tree [mend]).man⟩, released, [2, 1], (tree []).man, 2, by decide, by decide, by decide⟩,
+    ⟨2, 1, [1], (tree [mend]).man⟩, released, [1], (tree []).man, 0, fun h => absurd h.1 (by decide)⟩
 
 end Spec3.Release

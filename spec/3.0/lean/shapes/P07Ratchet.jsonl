@@ -31,6 +31,7 @@
 {"hypotheses":4,"name":"Ratchet.r1b_shown"}
 {"hypotheses":4,"name":"Ratchet.r2"}
 {"hypotheses":4,"name":"Ratchet.r2_transitive"}
+{"hypotheses":1,"name":"Ratchet.released_only"}
 {"hypotheses":2,"name":"Ratchet.rest_counts"}
 {"hypotheses":1,"name":"Ratchet.same_draws_kept"}
 {"hypotheses":1,"name":"Ratchet.shown_lasts"}

@@ -21,3 +21,5 @@ ledger.refuted-code	case:Ledger.refuted_code.case; case:Ledger.no_silent_release
 ledger.not-dropped	case:Ledger.unmet_is_met.case; case:Ledger.no_silent_drop.case
 publish	case:Release.nothing_new.case; case:Release.published.case
 R1.part.old	case:Ratchet.r1_what_holds.case
+released	case:Ratchet.released_only.case
+main-base	case:Release.against_the_last.case

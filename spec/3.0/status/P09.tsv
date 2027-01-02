@@ -10,7 +10,7 @@ T8	assumed	trusted:T8	-	9.1, the other code of tauten: the driver, the adapters,
 T9	assumed	trusted:T9	-	9.1, world models: they allow everything that the real system can do.
 T10	assumed	trusted:T10	-	9.1, product assumptions: each is true where the product runs.
 T11	assumed	trusted:T11	-	9.1, hashes: no two different inputs in use have one hash.
-T12	assumed	trusted:T12	-	9.1, build server: it runs the commit it names with the job it defines, and keeps the manifests, every obligation that a run did not see met, of stopped runs too, and the acknowledgements. It ends every run. It checks and publishes a release in one step.
+T12	assumed	trusted:T12	-	9.1, build server: it runs the commit it names with the job it defines, and keeps the manifests, every obligation that a run did not see met, of stopped runs too, and the acknowledgements. It knows the last commit of the main line that it qualified, and what Git has behind a commit. It ends every run. It checks and publishes a release in one step.
 T13	assumed	trusted:T13	-	9.1, allocation: it succeeds.
 T14	assumed	trusted:T14	-	9.1, lifetimes: the type checker tells two brands apart.
 T15	assumed	trusted:T15	-	9.1, stack: it is large enough for every chain of calls of a run.
@@ -22,6 +22,7 @@ T20	assumed	trusted:T20	-	9.1, explorer: it visits every configuration within it
 T21	assumed	trusted:T21	-	9.1, what is linked: the artifact holds nothing but the units that Cargo reports and the libraries that the count names.
 T22	assumed	trusted:T22	-	9.1, the tool that compares: the tool of the base, and the version before in a comparison of stages, are right on the inputs they compare.
 T24	assumed	trusted:T24	-	9.1, the owner reads: an acknowledgement is the act of the owner.
+T25	assumed	trusted:T25	-	9.1, released versions: the list on the server has the digests of the released versions of tauten, and no other.
 G.truth	defined	lean:Judge.Means.World; lean:Judge.Means.World.Truth	8b9e2211e9aa7010	9.2: what it is for a record to say the truth.
 G.records	assumed	trusted:T6; trusted:T8; trusted:T9; trusted:T16; trusted:T18; trusted:T19; trusted:T20	-	9.2: every record that a run may believe says the truth.
 G.accounting	proved	lean:Judge.Means.accounting	fdcdf8ff6a50ec57	9.2: what a green run asked for and what came back.

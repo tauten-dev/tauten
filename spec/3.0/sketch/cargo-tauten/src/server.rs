@@ -23,6 +23,14 @@ pub fn pinned(files: &BTreeMap<String, String>) -> Result<Pinned, String> {
     Ok(Pinned { pins, others: hash_of(&(policy.to_string(), others)) })
 }
 
+/// The versions of tauten that were released, as the server keeps them: one hash of what a tree writes for each.
+pub struct Released(pub Vec<Hash256>);
+/// **Only a released version is run.** Asked about both trees before either tool is started. `Ratchet.served`.
+pub fn released(list: &Released, base: &Pinned, now: &Pinned) -> Result<(), String> {
+    let known = |p: &Pinned| matches!(p.pins.get(&key(About::Pin, "tauten")), Some(Entry::Fixed(h)) if list.0.contains(h));
+    if known(base) && known(now) { Ok(()) } else { Err("a pinned tauten is no released version".into()) }
+}
+
 /// **The comparison that counts.** It is made once the engines have ended, from what the tool of the base derives from the tree and the
 /// lasting records, and the tool of the candidate has to derive the same.
 pub fn across(base: &Pinned, now: &Pinned, old: Result<&Manifest, String>, new: Result<&Manifest, String>, stored: &Stored) -> Comparison {

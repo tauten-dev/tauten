@@ -33,6 +33,28 @@ def nearest (all : List Released) (behind : List Nat) : List Released := all.fil
 def bases (all : List Released) (line : Nat) (behind : List Nat) : List Released :=
   (latest all line).toList ++ nearest all behind
 
+/-! ## The count against the main line -/
+
+/-- **The count of a change against the main line.** `main` is what the server keeps of the commits of that line that it qualified, the
+newest first. The base is the last of them, and the candidate must have it behind: otherwise there is no number. For the first commit
+of a product there is no base. -/
+def againstMain (main : List Released) (behind : List Nat) (candidate : Man) : Option Nat := match main with
+  | [] => some (counted [] candidate)
+  | last :: _ => if behind.contains last.commit then some (counted last.man candidate) else none
+
+/-- **The history of the candidate does not choose the base.** A number is the count against the last commit of the main line that was
+qualified, whatever else the candidate has behind it. -/
+theorem against_the_last {last : Released} {main : List Released} {behind : List Nat} {candidate : Man} {n : Nat}
+    (h : againstMain (last :: main) behind candidate = some n) : last.commit ∈ behind ∧ n = counted last.man candidate := by
+  simp only [againstMain] at h
+  by_cases hc : behind.contains last.commit = true
+  · rw [ite_eq_left hc] at h; exact ⟨List.contains_iff_mem.1 hc, (Option.some.inj h).symm⟩
+  · rw [ite_eq_right hc] at h; cases h
+
+/-- The comparison as it was: against the commit that the change started from, as the repository shows it. -/
+def whereItStarted (main : List Released) (behind : List Nat) (candidate : Man) : Option Nat :=
+  (main.find? fun r => behind.contains r.commit).map fun r => counted r.man candidate
+
 /-! ## The condition -/
 
 /-- The run would put this entry on its list, or run its witness again. -/
@@ -264,6 +286,14 @@ theorem still_running :
     here.releases (whole 1 begin ++ [.start 3 breaksIt] ++ whole 2 asksLess ++ [.admit 3 refutation]) = [8, 1] ∧
       here.releases (whole 1 begin ++ [.start 3 breaksIt] ++ whole 2 asksLess ++ [.admit 3 refutation] ++
         whole 4 { asksLess with commit := ⟨10, [8, 1]⟩ }) = [8, 1] := by decide
+
+/-- **Countermodel: the repository says where a change started.** Commit 1 has no law and commit 2 adds one; both are qualified on the
+main line. The candidate has no law. Its author writes its history again, so that it seems to start from commit 1. Counted against that,
+it loses nothing. With the last commit as the only base there is no number, and with the true history the number is 2: the promise and its tasks. -/
+theorem history_rewritten : let none : Released := ⟨1, 1, [], (tree []).man⟩
+    let law : Released := ⟨2, 1, [1], (tree [mend]).man⟩
+    whereItStarted [law, none] [1] (tree []).man = some 0 ∧ againstMain [law, none] [1] (tree []).man = .none ∧
+      againstMain [law, none] [2, 1] (tree []).man = some 2 := by decide
 
 end Trace
 end Spec3.Release
