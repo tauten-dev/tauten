@@ -1,0 +1,14 @@
+# label	by
+rising	rejects:Judge.Tiers.Case.falls=Judge.Tiers.Case.falls_rejected
+default-tiers	case:Judge.Tiers.default_tiers_nested.case
+every-answer	case:Judge.Tiers.every_answer_needs_all.case
+default-is-the-floor	case:Judge.Tiers.default_is_the_floor.case
+Q0	case:Judge.Tiers.q0.case
+Q1	case:Judge.Tiers.q1.case
+Q1.admitted	case:Judge.Tiers.q1_admitted.case
+clean-checkout	case:Judge.Tiers.clean_checkout.case
+cone-table	case:Judge.Key.outside_the_cone.case; case:Judge.Key.table_is_enough.case
+seed.body	case:Judge.Key.seed_forgets_the_body.case
+seed.claim	case:Judge.Key.seed_sees_the_claim.case
+Q2	case:Judge.Key.q2.case
+Q2.necessary	case:Cache.q2_necessary.case

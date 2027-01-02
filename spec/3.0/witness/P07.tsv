@@ -1,0 +1,23 @@
+# label	by
+shown	rejects:Ratchet.Case.both=Ratchet.both_are_not_apart
+tight	rejects:Ratchet.Case.gone=Ratchet.looser_is_not_tight; rejects:Ratchet.Case.slower=Ratchet.looser_is_not_tight
+tight.partial	case:Ratchet.atLeast_trans.case; case:Ratchet.tight_antisymm.case
+mark.exact	case:Ratchet.markSpec_unique.case
+count	rejects:Ratchet.cNone=Ratchet.no_count_rejected
+count.exact	case:Ratchet.countSpec_unique.case
+count.wrong	case:Ratchet.wrong_comparers_rejected.case
+below-default	case:Ratchet.below_default_counts.case
+R1a	case:Ratchet.r1a.case
+R1a.policy	case:Ratchet.r1a_policy.case
+R1b	case:Ratchet.r1b_shown.case
+R1b.after	case:Ratchet.compared_after_the_engines.case
+R2	case:Ratchet.r2.case
+rest	case:Ratchet.rest_counts.case
+draws-kept	case:Ratchet.same_draws_kept.case
+shown.lasts	case:Ratchet.shown_lasts.case
+floor.order	case:Ratchet.floor_asks_no_less.case
+ledger.keeps	case:Ledger.unmet_is_kept.case
+ledger.refuted-code	case:Ledger.refuted_code.case; case:Ledger.no_silent_release.case
+ledger.not-dropped	case:Ledger.unmet_is_met.case; case:Ledger.no_silent_drop.case
+publish	case:Release.nothing_new.case; case:Release.published.case
+R1.part.old	case:Ratchet.r1_what_holds.case

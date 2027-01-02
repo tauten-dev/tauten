@@ -1,0 +1,7 @@
+{"case":["Omission.moving_out_is_counted"],"name":"Omission.moving_out_is_counted.case"}
+{"denies":[{"of":["Omission.Case.nothingChanged"],"predicates":["Omission.Way.Taken"]},{"of":["Omission.Case.nothingChanged"],"predicates":["Omission.Way.Taken"]}],"name":"Omission.nothing_changed_is_no_way"}
+{"case":["Omission.owing_less_is_counted"],"name":"Omission.owing_less_is_counted.case"}
+{"case":["Omission.red_to_green"],"name":"Omission.red_to_green.case"}
+{"case":["Omission.with_a_relaxation"],"name":"Omission.with_a_relaxation.case"}
+{"case":["Omission.without_a_record"],"name":"Omission.without_a_record.case"}
+{"case":["Omission.without_a_refutation"],"name":"Omission.without_a_refutation.case"}

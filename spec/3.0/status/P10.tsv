@@ -1,16 +1,16 @@
 # label	status	source	statement	note
 ways	defined	lean:Omission.Way; lean:Omission.Way.Taken	0f421578e3467649	10.3: the ways from a red run to a green one.
-N	proved	lean:Omission.red_to_green	3951cf795678435c	10.3: from red to green there is no way but these eight. Case: each of the eight pairs of row N.each.
+N	proved	lean:Omission.red_to_green	3951cf795678435c	10.3: from red to green there is no way but these eight.
 N.each	proved	lean:Omission.each_way_alone	87ba300bdb082d9a	10.3: none of the eight can be left out.
-N.counted	proved	lean:Omission.owing_less_is_counted	f6db4c5f839a5960	10.3: with a count of 0 no obligation was dropped or lowered. And each job of the red run that the ledger did not ask for has one in the green run that is about the same claim and plays the same part, and that has an answer. It may be another job: a new draw, or another limit. Case: the two runs of row N.counted.same-job.
+N.counted	proved	lean:Omission.owing_less_is_counted	f6db4c5f839a5960	10.3: with a count of 0 no obligation was dropped or lowered. And each job of the red run that the ledger did not ask for has one in the green run that is about the same claim and plays the same part, and that has an answer. It may be another job: a new draw, or another limit.
 N.first-demand	proved	lean:Omission.first_demand_not_counted	1fd72e78defc774c	10.3: a first demand in a tree that had none is an entry, and it is not counted.
 owed	defined	lean:Omission.Derivation; lean:Omission.Derivation.owed	6cea59a932f75e5a	10.2: what is owed has a part for the subjects and a part for the statements.
-N-principle	proved	lean:Omission.principle_n_subjects	57546301f88f8435	10.2: no statement changes what a subject owes, a statement only adds, and a promise that is gone is counted. Case: a claim of the base whose promise is gone in the candidate.
-direction.record	proved	lean:Omission.without_a_record	60e7e8f404a9f263	10.3: without the records of a required job the run is red. Case: the worked example of page 6.
-direction.refutation	proved	lean:Omission.without_a_refutation	da5ace4be8b5a927	10.3: without a counterexample its job has no answer, and the run stays red. Case: one claim with one job, which was refuted.
-direction.relaxation	proved	lean:Omission.with_a_relaxation	b4bbd7b96e615bca	10.3: one relaxation more, and the count against the commit before is 1. Case: a first waiver in a manifest with none.
+N-principle	proved	lean:Omission.principle_n_subjects	57546301f88f8435	10.2: no statement changes what a subject owes, a statement only adds, and a promise that is gone is counted.
+direction.record	proved	lean:Omission.without_a_record	60e7e8f404a9f263	10.3: without the records of a required job the run is red.
+direction.refutation	proved	lean:Omission.without_a_refutation	da5ace4be8b5a927	10.3: without a counterexample its job has no answer, and the run stays red.
+direction.relaxation	proved	lean:Omission.with_a_relaxation	b4bbd7b96e615bca	10.3: one relaxation more, and the count against the commit before is 1.
 crates	defined	lean:Omission.CrateClass; lean:Omission.CrateClass.entries	d97fe6154b64386a	10.5: the three classes of crate, and what each puts into the manifest.
-crates.counted	proved	lean:Omission.moving_out_is_counted	0feaf59bedd48f8f	10.5: a new dependency that is not qualified is counted. Case: a first dependency in a manifest with none.
+crates.counted	proved	lean:Omission.moving_out_is_counted	0feaf59bedd48f8f	10.5: a new dependency that is not qualified is counted.
 wrapper	argued	run:sketch/expected/wrapper.txt#the design's guard, with a documentation tool beside the wrapper:	-	10.5: the library compiles under the wrapper for all crates, and not without it or with the wrapper for the members of the workspace. The documentation tool has a setting of its own beside the wrapper, and the flag that it sets for the sources opens nothing when it is set by hand. Eight runs of Cargo on one small product.
 instance-local	open	-	-	10.5: each instance of a function is judged in the unit that creates it. Settled by the rules for instances over the programs l-generic-trait, l-generic-fn-pointer and l-panic-hook, which still break the rules that there are. #441.
 directions-on-the-tool	argued	run:trace/controls.txt#tool: from a green run, one thing at a time is taken away:; run:trace/controls.txt#draft: from a green run, one thing at a time is taken away:	-	10.3: the built program behaves as the three rows named direction say. From green runs of the skeleton of the tool over two products, the answer of each engine, the file of facts and each statement is taken away, one at a time.

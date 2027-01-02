@@ -80,18 +80,6 @@ theorem r1a_policy.case : case% r1a_policy with B ≠ C ∧ ∃ s, B.at k = some
   refine ⟨⟨[(⟨.tasks, 1⟩, .tasks (.of [1]))], [(⟨.tasks, 1⟩, .tasks (.of [1, 2]))], by decide, ⟨.tasks, 1⟩, by decide, by decide, _, rfl⟩,
     [(⟨.pin, 1⟩, .fixed 1)], [], ⟨.pin, 1⟩, fun h => ?_⟩
   have := h.2.2.2.2.1 1 rfl; cases this
-theorem r1b_shown.case : case% r1b_shown with B ≠ C ∧ e ∈ s.records := by
-  refine ⟨⟨less, more, by decide, [record k2], ?_, 1, .of [saw k1], by decide, saw k1, by decide, by decide⟩,
-    less, [], [], 1, .of [saw k1], saw k1, by decide⟩
-  intro c s h e he
-  simp only [more, promise, showed, at_cons, Key.mk.injEq] at h
-  by_cases hc : 1 = c
-  · subst hc
-    simp at h; subst h
-    have : e ∈ [saw k2] := he
-    cases List.mem_singleton.1 this
-    exact ⟨record k2, by decide, rfl, rfl⟩
-  · simp [hc, Man.at] at h
 /-- One claim of the base, and a run that showed more. -/
 theorem compared_after_the_engines.case : case% compared_after_the_engines with R ≠ [] ∧ e ∈ s.records :=
   ⟨⟨less, [promise k2], [1], [record k2], by decide, 1, .of [saw k1], by decide, saw k1, by decide, by decide⟩,

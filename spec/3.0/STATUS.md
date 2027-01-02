@@ -238,18 +238,18 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 |---|---|---|---|
 | coverage | defined | 6.2: on which points a claim was shown. | `Judge.Cov`, `Judge.Cov.Has` |
 | coverage-order | proved | 6.2: coverage is ordered by inclusion of points, and the order is partial. | `Judge.covLe_iff`, `Judge.covLe_refl`, `Judge.covLe_trans`, `Judge.covLe_antisymm` |
-| coverage-sound | proved | 6.2: what holds on a coverage holds on every smaller one. Case: the inputs 1 and 2 within 1, 2 and 3, and the property of being below 4. | `Judge.covLe_sound` |
+| coverage-sound | proved | 6.2: what holds on a coverage holds on every smaller one. | `Judge.covLe_sound` |
 | coverage-not-empty | proved | 6.2: no coverage is empty, so nothing was shown by zero samples. | `Judge.sampled_zero_excluded` |
-| more-draws | proved | 6.2: more draws of one sequence cover more, when the generator and the seed are the same and the count is no part of the seed. Case: 16 draws and 1,000 of one sequence. | `Judge.sampled_more` |
-| larger-bound | proved | 6.2: a larger bound over more representatives covers more. Case: one representative, with the bounds 1 and 2. | `Judge.explored_more` |
+| more-draws | proved | 6.2: more draws of one sequence cover more, when the generator and the seed are the same and the count is no part of the seed. | `Judge.sampled_more` |
+| larger-bound | proved | 6.2: a larger bound over more representatives covers more. | `Judge.explored_more` |
 | evidence | defined | 6.2: what an engine found out. | `Judge.Ev` |
-| evidence-order | proved | 6.2: the order on evidence is partial, and no policy enters into it. Case: three samples of 1, of 2 and of 3 inputs by one engine. | `Judge.evLe_held_iff`, `Judge.evLe_refl`, `Judge.evLe_trans`, `Judge.evLe_antisymm` |
+| evidence-order | proved | 6.2: the order on evidence is partial, and no policy enters into it. | `Judge.evLe_held_iff`, `Judge.evLe_refl`, `Judge.evLe_trans`, `Judge.evLe_antisymm` |
 | minimum | defined | 6.3: what is owed for a claim. | `Judge.Min` |
 | meets | defined | 6.3: when evidence is enough for a minimum. | `Judge.Meets` |
 | meets-function | proved | 6.3: the function that compares is that definition. | `Judge.meets_iff` |
-| minimum-order | proved | 6.3: the order on minimums is partial. Case: the needs for 1, for 2 and for 3 inputs, with one list of engines. | `Judge.minLe_need_iff`, `Judge.minLe_refl`, `Judge.minLe_trans`, `Judge.minLe_antisymm` |
-| meets-stronger | proved | 6.3: stronger evidence meets whatever weaker evidence met. Case: a sample of 1,000 inputs where 16 are owed and a sample of 16 is enough. | `Judge.meets_mono` |
-| meets-lower | proved | 6.3: evidence that meets a minimum meets every lower need. Case: the same sample, and a need for 8 of its inputs. | `Judge.meets_anti` |
+| minimum-order | proved | 6.3: the order on minimums is partial. | `Judge.minLe_need_iff`, `Judge.minLe_refl`, `Judge.minLe_trans`, `Judge.minLe_antisymm` |
+| meets-stronger | proved | 6.3: stronger evidence meets whatever weaker evidence met. | `Judge.meets_mono` |
+| meets-lower | proved | 6.3: evidence that meets a minimum meets every lower need. | `Judge.meets_anti` |
 | admitted-bases | proved | 6.3: a proof and a verifier's result under a shared assumption meet a minimum that admits both; a minimum that admits the kernel alone rejects the verifier. | `Judge.admitted_bases` |
 | strength | defined | 6.3: the named strengths, each the set of bases that it admits. | `Judge.Strength`, `Judge.Strength.admits` |
 | strengths-nested | proved | 6.3: what meets a minimum of `proved` meets the same one of `verified`, then of `explored`, then of `sampled`. | `Judge.strengths_nested` |
@@ -258,29 +258,29 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | bounded-misses-all | proved | 6.3: a result on stated points never meets a minimum for all points, whatever the engine. | `Judge.bounded_misses_all` |
 | job | defined | 6.4: what one engine is asked to do for one claim. | `Judge.Task`, `Judge.Job` |
 | plan | defined | 6.4: the required jobs, from what is owed, the policy and the jobs of the ledger, with no result of this run in sight. | `Judge.plan` |
-| plan-exact | proved | 6.4: the plan has exactly the jobs that the table gives to what is needed, and those that the ledger asks for. Case: the plan of the worked example of 6.9, and the same with one job of the ledger more; for no need at all, a tree with one budget. | `Judge.plan_exact`, `Judge.plan_mono`, `Judge.plan_nil` |
+| plan-exact | proved | 6.4: the plan has exactly the jobs that the table gives to what is needed, and those that the ledger asks for. | `Judge.plan_exact`, `Judge.plan_mono`, `Judge.plan_nil` |
 | failures | defined | 6.7: what a run did not see met, for the ledger of page 7: each counterexample, each required job without an answer, and a claim whose jobs all answered and did not show enough. | `Judge.Failure`, `Judge.failures` |
-| failures.exact | proved | 6.7: the list has each of these and nothing else, and a counterexample hides no job without an answer. A green run leaves none. Case: the worked example. | `Judge.failures_exact`, `Judge.green_leaves_nothing` |
+| failures.exact | proved | 6.7: the list has each of these and nothing else, and a counterexample hides no job without an answer. A green run leaves none. | `Judge.failures_exact`, `Judge.green_leaves_nothing` |
 | record | defined | 6.5: a conclusion, the most its job can show, a record as found, and a run. | `Judge.Record`, `Judge.Grant`, `Judge.Found`, `Judge.Run` |
 | valid | defined | 6.5: which record may be believed. | `Judge.Valid` |
 | valid-function | proved | 6.5: the function that admits records is that definition. | `Judge.valid_iff`, `Judge.mem_admit` |
 | valid-wrong | proved | 6.5: seven records that are each wrong in one way are dropped, and three right ones are kept. | `Judge.Wrong.wrong_records_dropped` |
-| admitted | proved | 6.5: an admitted record is about a claim that is owed, and meets nothing that the best result of its job would not meet. Case: the records of the worked example. | `Judge.admitted_is_owed`, `Judge.admitted_meets` |
+| admitted | proved | 6.5: an admitted record is about a claim that is owed, and meets nothing that the best result of its job would not meet. | `Judge.admitted_is_owed`, `Judge.admitted_meets` |
 | grant-true | assumed | 6.5: the table that says what each job can show is right, and each adapter writes what its engine found. | trusted T8 |
 | green | defined | 6.6: what green means. | `Judge.Sat`, `Judge.Green` |
 | judge | defined | 6.6: the function. | `Judge.judge` |
-| verdict | proved | 6.6: the function is green exactly when the five conditions hold, and it is the only such function. Case: the function of this page meets the specification itself. | `Judge.judge_spec`, `Judge.spec_unique` |
+| verdict | proved | 6.6: the function is green exactly when the five conditions hold, and it is the only such function. | `Judge.judge_spec`, `Judge.spec_unique` |
 | run-verdict | proved | 6.6: a run is judged on the valid records and on no others. | `Judge.run_spec` |
-| V1 | proved | 6.7: stronger evidence never turns green into red. Case: the worked example, and the same with more draws. | `Judge.V1` |
-| V2 | proved | 6.7: owing more never turns red into green, if something not waived was owed and no required job went away. Case: the worked example, and the same without the claim about one outcome. | `Judge.V2` |
-| V3 | proved | 6.7: a run that asked for nothing is red. Case: a tree with one claim, which is waived. | `Judge.V3` |
-| V4 | proved | 6.7: silence is not success. Case: the worked example without the record of one outcome. | `Judge.V4` |
-| V5 | proved | 6.7: one counterexample outweighs any number of passes. Case: the worked example with a counterexample beside its records. | `Judge.V5` |
-| V6 | proved | 6.7: an error never helps. Case: the worked example, with an error and without. | `Judge.V6` |
-| V7 | proved | 6.7: nothing else is asked. Case: the worked example. | `Judge.V7` |
-| V8 | proved | 6.7: each minimum is met at its own strength. Case: a sample where all inputs are owed. | `Judge.V8` |
-| V9 | proved | 6.7: a required job without a conclusion is red. Case: the worked example without the record of the verifier. | `Judge.V9` |
-| V10 | proved | 6.7: two different conclusions of one job are red. Case: one job that held and was refuted. | `Judge.V10` |
+| V1 | proved | 6.7: stronger evidence never turns green into red. | `Judge.V1` |
+| V2 | proved | 6.7: owing more never turns red into green, if something not waived was owed and no required job went away. | `Judge.V2` |
+| V3 | proved | 6.7: a run that asked for nothing is red. | `Judge.V3` |
+| V4 | proved | 6.7: silence is not success. | `Judge.V4` |
+| V5 | proved | 6.7: one counterexample outweighs any number of passes. | `Judge.V5` |
+| V6 | proved | 6.7: an error never helps. | `Judge.V6` |
+| V7 | proved | 6.7: nothing else is asked. | `Judge.V7` |
+| V8 | proved | 6.7: each minimum is met at its own strength. | `Judge.V8` |
+| V9 | proved | 6.7: a required job without a conclusion is red. | `Judge.V9` |
+| V10 | proved | 6.7: two different conclusions of one job are red. | `Judge.V10` |
 | only-waivers | proved | 6.7: a run in which everything owed is waived is red. | `Judge.only_waivers_is_red` |
 | verdict-wrong | proved | 6.8: the specification rejects 27 wrong judges: always red; always green; any result that held; a pass outweighs a counterexample; ignores errors; green on nothing; a waiver counts as something asked; compares the wrong way round; silence passes; first obligation only; one is enough; a record about any claim; coverage only; ignores assumptions; ignores the base; assumptions the wrong way round; any number of samples; counts points; a waiver forgives a refutation; no waivers; equality only; last record wins; a required job missing; one conclusion for all jobs of a claim; one for all jobs of an engine; two conclusions of one job; a record asked of a structural claim. | `Judge.Wrong.build_right`, `Judge.Wrong.alwaysRed_rejected`, `Judge.Wrong.alwaysGreen_rejected`, `Judge.Wrong.anyPositive_rejected`, `Judge.Wrong.ignoresRefutations_rejected`, `Judge.Wrong.ignoresErrors_rejected`, `Judge.Wrong.greenOnNothing_rejected`, `Judge.Wrong.waiverCountsAsAsked_rejected`, `Judge.Wrong.reversedStrength_rejected`, `Judge.Wrong.silencePasses_rejected`, `Judge.Wrong.firstOnly_rejected`, `Judge.Wrong.oneIsEnough_rejected`, `Judge.Wrong.anyClaim_rejected`, `Judge.Wrong.coverageOnly_rejected`, `Judge.Wrong.ignoresAssumptions_rejected`, `Judge.Wrong.ignoresBase_rejected`, `Judge.Wrong.reversedAssumptions_rejected`, `Judge.Wrong.ignoresCount_rejected`, `Judge.Wrong.countsPoints_rejected`, `Judge.Wrong.waiverForgives_rejected`, `Judge.Wrong.rejectsWaiver_rejected`, `Judge.Wrong.equalityOnly_rejected`, `Judge.Wrong.lastRecordWins_rejected`, `Judge.Wrong.missingJob_rejected`, `Judge.Wrong.jobsByClaim_rejected`, `Judge.Wrong.jobsByIssuer_rejected`, `Judge.Wrong.conflictPasses_rejected`, `Judge.Wrong.structuralNeedsRecord_rejected` |
 | worked-example | proved | 6.1: the worked example is green, and red in four ways. | `Judge.worked_example_green`, `Judge.verified_meets_sampled` |
@@ -315,47 +315,47 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | promise | defined | 7.2: what is owed for one claim. | `Ratchet.Promise` |
 | shown | defined | 7.2: what was shown for one claim when the commit was qualified. | `Ratchet.Apart`, `Ratchet.Shown` |
 | tight | defined | 7.3: when an entry of the candidate is at least as tight as the one of the base, absent entries included. | `Ratchet.Entry.relaxes`, `Ratchet.AtLeast`, `Ratchet.Tight` |
-| tight.partial | proved | 7.3: this order is partial. Two entries that are each at least as tight as the other say the same. Case: three sizes of one budget. | `Ratchet.tight_refl`, `Ratchet.atLeast_trans`, `Ratchet.tight_antisymm` |
+| tight.partial | proved | 7.3: this order is partial. Two entries that are each at least as tight as the other say the same. | `Ratchet.tight_refl`, `Ratchet.atLeast_trans`, `Ratchet.tight_antisymm` |
 | mark | defined | 7.3: the four marks. | `Ratchet.Mark`, `Ratchet.mark` |
-| mark.exact | proved | 7.3: the four cases exclude one another and leave nothing out, and one function gives them. Case: the function of this page meets the description itself. | `Ratchet.mark_spec`, `Ratchet.markSpec_unique` |
+| mark.exact | proved | 7.3: the four cases exclude one another and leave nothing out, and one function gives them. | `Ratchet.mark_spec`, `Ratchet.markSpec_unique` |
 | mark.absent | proved | 7.3: every absence has a mark, for an entry of any kind. | `Ratchet.delta_total` |
 | count | defined | 7.3: what the count has to be: the number of keys marked looser or incomparable. | `Ratchet.CountSpec` |
-| count.exact | proved | 7.3: the function that walks the keys of both manifests is the count, and no other function is. Case: the function of this page meets the description itself. | `Ratchet.count_spec`, `Ratchet.countSpec_unique` |
+| count.exact | proved | 7.3: the function that walks the keys of both manifests is the count, and no other function is. | `Ratchet.count_spec`, `Ratchet.countSpec_unique` |
 | count-zero | proved | 7.3: the count is 0 exactly when every entry is at least as tight. | `Ratchet.counted_zero_iff` |
 | no-base | proved | 7.3: without a base the count is the number of relaxations, budgets among them. | `Ratchet.empty_base` |
 | count.wrong | proved | 7.3: the count rejects 16 wrong comparers: none; every key; looser only; incomparable only; removed entries unseen; new entries unseen; reversed; absent is same; changed is tighter; capped at one; presence only; difference of sizes; every change is incomparable; what was shown is ignored; what was shown is compared by number; the rest is ignored. | `Ratchet.wrong_comparers_rejected` |
 | worked-example-count | proved | 7.1: the worked example has these marks, and count 2. | `Ratchet.worked_example_counts_two` |
 | content-counts | proved | 7.2: a change of a statement or what it refers to, of a type, of a generator or of the content of a relaxation is counted once. | `Ratchet.changed_content_is_counted` |
-| below-default | proved | 7.2: a minimum below the default of its kind is counted, for a new claim as for an old one. Case: a new claim with 16 draws where the default asks for 1,000, in an empty manifest. | `Ratchet.below_default_counts` |
+| below-default | proved | 7.2: a minimum below the default of its kind is counted, for a new claim as for an old one. | `Ratchet.below_default_counts` |
 | shown.whole | proved | 7.2: the entry for what was shown loses nothing: each record has one in the entry that is at least as strong, and of two that are not comparable both are kept. | `Ratchet.shown_of`, `Ratchet.both_records_kept` |
-| R1a | proved | 7.4: with a count of 0 and a candidate that is green at a tier, every promise of the base is kept, and is satisfied at what it owes at that tier. At the tier that owes the whole minimum it is satisfied at the minimum of the base. Case: the mended commit of row ledger.way-out, where each tier owes the whole. | `Ratchet.r1a` |
-| R1a.policy | proved | 7.4: and no part of the policy is looser. Case: the two policies of row ledger.way-out. | `Ratchet.r1a_policy` |
-| R1b | proved | 7.4: with a count of 0 over all entries, nothing that was shown got weaker. Case: the base and the candidate of one claim that the verifier showed in both. | `Ratchet.r1b_shown` |
-| R1b.after | proved | 7.4: what the candidate showed is known when its engines have ended. Compared then, on the records that last, a count of 0 keeps what was shown. Case: a base and a candidate that the verifier showed under one assumption. | `Ratchet.compared_after_the_engines` |
-| R2 | proved | 7.4: a count of 0 passes along a line of commits, where each key names the kind of its entry. Case: three commits that change no entry. | `Ratchet.r2` |
-| rest | proved | 7.5: a change in anything that has no kind of its own is counted, if the hash tells the two texts apart (T11). Case: two texts of one table, hashed by a function that tells them apart. | `Ratchet.rest_counts` |
-| pin-change | proved | 7.6: across a change of a pin, a number is given only if both versions can read the candidate and agree on every entry, pins among them; if the pins are those that the server reads in the tree itself; and if nothing else in the tree changed. The moved pin is in the number. Case: a commit that changes the pin of the toolchain, in both tools. | `Ratchet.pin_change_alone` |
-| draws-kept | proved | 7.7: with draws that do not depend on the body of the function, as many draws or more are at least as tight. Case: 16 draws and 1,000. | `Ratchet.same_draws_kept` |
-| shown.lasts | proved | 7.2: what was shown for a claim is the evidence of records that last. A fresh draw and a replay are never in it. Case: the record of a stated draw. | `Ratchet.shown_lasts` |
+| R1a | proved | 7.4: with a count of 0 and a candidate that is green at a tier, every promise of the base is kept, and is satisfied at what it owes at that tier. At the tier that owes the whole minimum it is satisfied at the minimum of the base. | `Ratchet.r1a` |
+| R1a.policy | proved | 7.4: and no part of the policy is looser. | `Ratchet.r1a_policy` |
+| R1b | proved | 7.4: with a count of 0 over all entries, nothing that was shown got weaker. | `Ratchet.r1b_shown` |
+| R1b.after | proved | 7.4: what the candidate showed is known when its engines have ended. Compared then, on the records that last, a count of 0 keeps what was shown. | `Ratchet.compared_after_the_engines` |
+| R2 | proved | 7.4: a count of 0 passes along a line of commits, where each key names the kind of its entry. | `Ratchet.r2` |
+| rest | proved | 7.5: a change in anything that has no kind of its own is counted, if the hash tells the two texts apart (T11). | `Ratchet.rest_counts` |
+| pin-change | proved | 7.6: across a change of a pin, a number is given only if both versions can read the candidate and agree on every entry, pins among them; if the pins are those that the server reads in the tree itself; and if nothing else in the tree changed. The moved pin is in the number. | `Ratchet.pin_change_alone` |
+| draws-kept | proved | 7.7: with draws that do not depend on the body of the function, as many draws or more are at least as tight. | `Ratchet.same_draws_kept` |
+| shown.lasts | proved | 7.2: what was shown for a claim is the evidence of records that last. A fresh draw and a replay are never in it. | `Ratchet.shown_lasts` |
 | floor | defined | 7.2: the default minimum of a kind at a tier, before a claim is known: a number of draws or a bound, and no points. | `Ratchet.Amount`, `Ratchet.Floor`, `Ratchet.Floor.at` |
-| floor.order | proved | 7.2: a floor that is no lower asks no less of any claim, whatever its stream and its bounds are. Case: a floor of 16 draws and one of 1,000. | `Ratchet.floor_asks_no_less` |
+| floor.order | proved | 7.2: a floor that is no lower asks no less of any claim, whatever its stream and its bounds are. | `Ratchet.floor_asks_no_less` |
 | ledger | defined | 7.8: what the server keeps of a run, and what it has stored. A counterexample that is read back and does not fail again is kept as unresolved. | `Ledger.What`, `Ledger.Entry`, `Ledger.Tree`, `Ledger.kept`, `Ledger.Ack`, `Ledger.Book` |
 | ledger.binding | defined | 7.8: which entries bind a candidate. | `Ledger.settled`, `Ledger.Book.binding` |
 | ledger.list | defined | 7.8: which of those are on its list, and the count with them. An unresolved entry is always on it. | `Ledger.parted`, `Ledger.excused`, `Ledger.Book.listed`, `Ledger.count` |
 | ledger.again | defined | 7.8: the jobs that the ledger asks for. | `Ledger.again`, `Ledger.Book.replays` |
-| ledger.keeps | proved | 7.8: each counterexample of a run, each job of it without an answer, and each claim that was answered and not shown has an entry of its own, whatever the reason and however the run ended. Case: the refuted commit of row ledger.way-out. | `Ledger.unmet_is_kept` |
+| ledger.keeps | proved | 7.8: each counterexample of a run, each job of it without an answer, and each claim that was answered and not shown has an entry of its own, whatever the reason and however the run ended. | `Ledger.unmet_is_kept` |
 | ledger.until-read | proved | 7.8: an entry binds until the owner acknowledged a list with it. For code that was refuted, the list has to be of a commit with that code. | `Ledger.binds_until_read` |
 | ledger.jobs | proved | 7.8: the ledger asks for one job for each counterexample that binds, where the candidate has the point and accepts the witness, and for no other. | `Ledger.replays_exact` |
 | ledger.count-zero | proved | 7.8: the count is 0 exactly when nothing got looser against the base and the list is empty. | `Ledger.count_zero` |
-| ledger.refuted-code | proved | 7.8: code that a run of the server refuted does not qualify with a count of 0 under the same name, unless the owner acknowledged the list of a commit with that code. For any number of commits and runs. It supposes that the answers of the engines about that one input are right, and that the server keeps its ledger (T6, T12). A counterexample that is unresolved counts as one here. Case: lean `Ledger.Trace.read_on_this_code`, where the candidate has the refuted code and the owner read the list. | `Ledger.refuted_code`, `Ledger.no_silent_release` |
-| ledger.not-dropped | proved | 7.8: a job without an answer, or a claim that was not shown, is owed as before in a green candidate with a count of 0, by a promise at least as tight and with the same engines. It is satisfied at what the tier owes, and at the tier that owes the whole minimum, at the minimum of the entry. Or the owner acknowledged a list with it. Case: the last part of lean `Ledger.Trace.task_removed`, where both engines are asked again. | `Ledger.unmet_is_met`, `Ledger.no_silent_drop` |
+| ledger.refuted-code | proved | 7.8: code that a run of the server refuted does not qualify with a count of 0 under the same name, unless the owner acknowledged the list of a commit with that code. For any number of commits and runs. It supposes that the answers of the engines about that one input are right, and that the server keeps its ledger (T6, T12). A counterexample that is unresolved counts as one here. | `Ledger.refuted_code`, `Ledger.no_silent_release` |
+| ledger.not-dropped | proved | 7.8: a job without an answer, or a claim that was not shown, is owed as before in a green candidate with a count of 0, by a promise at least as tight and with the same engines. It is satisfied at what the tier owes, and at the tier that owes the whole minimum, at the minimum of the entry. Or the owner acknowledged a list with it. | `Ledger.unmet_is_met`, `Ledger.no_silent_drop` |
 | ledger.way-out | proved | 7.8: in the small world, mended code has a count of 0, and so has a list that was acknowledged. | `Ledger.Trace.mended`, `Ledger.Trace.read_on_this_code` |
 | witness.written | argued | 7.8: the skeleton writes a counterexample in one form for each value of its type, reads it back and runs it again before its entry is made. Where that is not possible the entry is unresolved, listed and counted. Two types that are made to go wrong. For every type it is not shown. | `trace/controls.txt#a type whose four values print the same`, `trace/controls.txt#a counterexample of a type that nobody can write down:` |
 | handovers | argued | 7.10: each place of the skeleton where one part hands a value to the next, with one value that is not the trivial one. Nine runs. | `trace/handovers.tsv#facts claims a law whose helper in another function changes`, `trace/handovers.tsv#claim key a generator of its own, which changes`, `trace/handovers.tsv#plan engine a limit that is not the one of the tier`, `trace/handovers.tsv#record ledger a counterexample that prints as another input`, `trace/handovers.tsv#record ledger a counterexample that cannot be written down`, `trace/handovers.tsv#record ledger a counterexample beside a job without an answer`, `trace/handovers.tsv#ledger plan that counterexample, at a run that draws another input`, `trace/handovers.tsv#run manifest a result under an assumption`, `trace/handovers.tsv#manifest comparison the same result, against a base that had it without the assumption` |
 | count-inputs | argued | 7.6: for each thing that the count depends on, a tool of the candidate that says something wrong about it does not get the number it asks for. Runs of the skeleton, one for each. | `trace/count-inputs.tsv#the pins of the candidate`, `trace/count-inputs.tsv#the rest of the tree, beside a pin that moved`, `trace/count-inputs.tsv#what the tree promises, and its policy`, `trace/count-inputs.tsv#what was shown`, `trace/count-inputs.tsv#the stored manifest of the base`, `trace/count-inputs.tsv#the ledger, and what the candidate parted from` |
 | bases | defined | 7.9: what a qualification is counted against. | `Release.Released`, `Release.latest`, `Release.nearest`, `Release.bases` |
 | publish.condition | defined | 7.9: when a qualification may be published. | `Release.touches`, `Release.current` |
-| publish | proved | 7.9: a qualification that may be published has the count of a run that began at that moment; and code that a counterexample of the ledger refutes, one that came since the run began too, is not published under its name, unless the owner acknowledged the list of a commit with that code. Case: lean `Release.Trace.entry_about_something_else`, where an entry came that the candidate has nothing to do with. | `Release.nothing_new`, `Release.published` |
+| publish | proved | 7.9: a qualification that may be published has the count of a run that began at that moment; and code that a counterexample of the ledger refutes, one that came since the run began too, is not published under its name, unless the owner acknowledged the list of a commit with that code. | `Release.nothing_new`, `Release.published` |
 | publish.one-step | assumed | 7.9: no record is admitted between the check and the publication. | trusted T12 |
 | publish.runs-end | assumed | 7.9: the server ends every run, and then enters what it did not see met. | trusted T12 |
 | publish.owner-reads | assumed | 7.9: an acknowledgement is the act of the owner. | trusted T24 |
@@ -491,17 +491,17 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | Label | Status | Statement | Shown by |
 |---|---|---|---|
 | ways | defined | 10.3: the ways from a red run to a green one. | `Omission.Way`, `Omission.Way.Taken` |
-| N | proved | 10.3: from red to green there is no way but these eight. Case: each of the eight pairs of row N.each. | `Omission.red_to_green` |
+| N | proved | 10.3: from red to green there is no way but these eight. | `Omission.red_to_green` |
 | N.each | proved | 10.3: none of the eight can be left out. | `Omission.each_way_alone` |
-| N.counted | proved | 10.3: with a count of 0 no obligation was dropped or lowered. And each job of the red run that the ledger did not ask for has one in the green run that is about the same claim and plays the same part, and that has an answer. It may be another job: a new draw, or another limit. Case: the two runs of row N.counted.same-job. | `Omission.owing_less_is_counted` |
+| N.counted | proved | 10.3: with a count of 0 no obligation was dropped or lowered. And each job of the red run that the ledger did not ask for has one in the green run that is about the same claim and plays the same part, and that has an answer. It may be another job: a new draw, or another limit. | `Omission.owing_less_is_counted` |
 | N.first-demand | proved | 10.3: a first demand in a tree that had none is an entry, and it is not counted. | `Omission.first_demand_not_counted` |
 | owed | defined | 10.2: what is owed has a part for the subjects and a part for the statements. | `Omission.Derivation`, `Omission.Derivation.owed` |
-| N-principle | proved | 10.2: no statement changes what a subject owes, a statement only adds, and a promise that is gone is counted. Case: a claim of the base whose promise is gone in the candidate. | `Omission.principle_n_subjects` |
-| direction.record | proved | 10.3: without the records of a required job the run is red. Case: the worked example of page 6. | `Omission.without_a_record` |
-| direction.refutation | proved | 10.3: without a counterexample its job has no answer, and the run stays red. Case: one claim with one job, which was refuted. | `Omission.without_a_refutation` |
-| direction.relaxation | proved | 10.3: one relaxation more, and the count against the commit before is 1. Case: a first waiver in a manifest with none. | `Omission.with_a_relaxation` |
+| N-principle | proved | 10.2: no statement changes what a subject owes, a statement only adds, and a promise that is gone is counted. | `Omission.principle_n_subjects` |
+| direction.record | proved | 10.3: without the records of a required job the run is red. | `Omission.without_a_record` |
+| direction.refutation | proved | 10.3: without a counterexample its job has no answer, and the run stays red. | `Omission.without_a_refutation` |
+| direction.relaxation | proved | 10.3: one relaxation more, and the count against the commit before is 1. | `Omission.with_a_relaxation` |
 | crates | defined | 10.5: the three classes of crate, and what each puts into the manifest. | `Omission.CrateClass`, `Omission.CrateClass.entries` |
-| crates.counted | proved | 10.5: a new dependency that is not qualified is counted. Case: a first dependency in a manifest with none. | `Omission.moving_out_is_counted` |
+| crates.counted | proved | 10.5: a new dependency that is not qualified is counted. | `Omission.moving_out_is_counted` |
 | wrapper | argued | 10.5: the library compiles under the wrapper for all crates, and not without it or with the wrapper for the members of the workspace. The documentation tool has a setting of its own beside the wrapper, and the flag that it sets for the sources opens nothing when it is set by hand. Eight runs of Cargo on one small product. | `sketch/expected/wrapper.txt#the design's guard, with a documentation tool beside the wrapper:` |
 | instance-local | open | 10.5: each instance of a function is judged in the unit that creates it. Settled by the rules for instances over the programs l-generic-trait, l-generic-fn-pointer and l-panic-hook, which still break the rules that there are. [#441](https://github.com/tauten-dev/tauten/issues/441). | nothing |
 | directions-on-the-tool | argued | 10.3: the built program behaves as the three rows named direction say. From green runs of the skeleton of the tool over two products, the answer of each engine, the file of facts and each statement is taken away, one at a time. | `trace/controls.txt#tool: from a green run, one thing at a time is taken away:`, `trace/controls.txt#draft: from a green run, one thing at a time is taken away:` |
@@ -534,28 +534,28 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | tiers | defined | 12.1: the four tiers, what is owed and which jobs are required at each. | `Judge.Tiers.Tier`, `Judge.Tiers.Tier.upTo`, `Judge.Tiers.owedAt`, `Judge.Tiers.tasksAt`, `Judge.Tiers.planAt` |
 | default-table | defined | 12.2: the default minimum of each kind of claim at each tier. | `Judge.Tiers.Kind`, `Judge.Tiers.defaultMin` |
 | rising | defined | 12.2: what Q1 asks of a table of minimums. | `Judge.Tiers.Rising` |
-| default-tiers | proved | 12.2: the default table rises from tier to tier, for every kind of claim. Case: every claim is a law with one list of inputs. | `Judge.Tiers.default_tiers_nested` |
-| every-answer | proved | 12.2: at qualification a claim about every answer is met only by a result for all answers. Case: a result of the explorer for all answers. | `Judge.Tiers.every_answer_needs_all` |
+| default-tiers | proved | 12.2: the default table rises from tier to tier, for every kind of claim. | `Judge.Tiers.default_tiers_nested` |
+| every-answer | proved | 12.2: at qualification a claim about every answer is met only by a result for all answers. | `Judge.Tiers.every_answer_needs_all` |
 | first-tier | proved | 12.2: at the first tier no job is required. | `Judge.Tiers.first_tier` |
-| default-is-the-floor | proved | 12.2: the default minimum of a claim is the floor of its kind, at the claim's own points. Case: a law with 1,000 draws. | `Judge.Tiers.default_is_the_floor` |
+| default-is-the-floor | proved | 12.2: the default minimum of a claim is the floor of its kind, at the claim's own points. | `Judge.Tiers.default_is_the_floor` |
 | adequacy-claims | open | 12.2: the skeleton makes no claim that the laws are adequate; the table has the kind. Settled by the changed copies that the policy makes (page 4), derived by the built tool. [#465](https://github.com/tauten-dev/tauten/issues/465). | nothing |
-| Q0 | proved | 12.3: at the first tier the verdict is a function of the tree and the inputs of the build. Case: two runs, with other record files, of a tree with one budget. | `Judge.Tiers.q0` |
-| Q1 | proved | 12.3: with one list of admitted records for both tiers, green at the later one is green at the earlier one. A record that was admitted for the later tier can be one that the earlier one does not admit, so this is about the function and not yet about a run. Case: the worked example of page 6, with the same minimum at tiers c and d. | `Judge.Tiers.q1` |
+| Q0 | proved | 12.3: at the first tier the verdict is a function of the tree and the inputs of the build. | `Judge.Tiers.q0` |
+| Q1 | proved | 12.3: with one list of admitted records for both tiers, green at the later one is green at the earlier one. A record that was admitted for the later tier can be one that the earlier one does not admit, so this is about the function and not yet about a run. | `Judge.Tiers.q1` |
 | tier-verdict | defined | 12.3: the verdict of a tier. Each tier up to it is judged on the records that are admitted for its own jobs. | `Judge.Tiers.runAt`, `Judge.Tiers.judgeAt` |
-| Q1.admitted | proved | 12.3: for one run, after its records are admitted, green at a later tier is green at each earlier one. Case: the last part of lean `Judge.Tiers.q1_of_the_running_tier`, where each job reports all that it should. | `Judge.Tiers.judgeAt_green`, `Judge.Tiers.q1_admitted` |
+| Q1.admitted | proved | 12.3: for one run, after its records are admitted, green at a later tier is green at each earlier one. | `Judge.Tiers.judgeAt_green`, `Judge.Tiers.q1_admitted` |
 | tier-verdict.on-the-tool | argued | 12.3: the skeleton judges each earlier tier on its own records. One run. | `trace/controls.txt#the job of an earlier tier shows less than it should, and a job of a later tier shows all:` |
-| clean-checkout | proved | 12.3: where some tier was green without an error, the first tier is green with no record. Case: a tree with one budget, green at tier d. | `Judge.Tiers.clean_checkout` |
+| clean-checkout | proved | 12.3: where some tier was green without an error, the first tier is green with no record. | `Judge.Tiers.clean_checkout` |
 | over-budget | proved | 12.4: a run over its budget has no verdict, so it is not green. | `Judge.Tiers.over_budget_is_no_verdict` |
 | job-limit | argued | 12.4: the kernel of the skeleton ends an engine at the limit of its job, which is the limit in the key. One run with the limit of the job, and one with that of the tier. | `trace/controls.txt#an engine that takes 100 seconds, for a job whose limit is 60, in a run that may take 7200:` |
 | run-end | defined | 12.4: how a run ends. | `Judge.End`, `Judge.finish` |
 | key-input | defined | 12.5: everything that a key is the hash of. | `Judge.Key.Input` |
-| cone | proved | 12.5: the cone is the least set that has the roots and everything its members refer to. Case: one function that calls another. | `Judge.Key.cone_least` |
-| cone-table | proved | 12.5: a change outside the cone changes nothing in the table, and programs with one table compute the same. Case: two programs that differ in a function that no root reaches. | `Judge.Key.outside_the_cone`, `Judge.Key.table_is_enough` |
+| cone | proved | 12.5: the cone is the least set that has the roots and everything its members refer to. | `Judge.Key.cone_least` |
+| cone-table | proved | 12.5: a change outside the cone changes nothing in the table, and programs with one table compute the same. | `Judge.Key.outside_the_cone`, `Judge.Key.table_is_enough` |
 | seed | defined | 12.5: what the seed of a sampler is the hash of. | `Judge.Key.Seed`, `Judge.Key.Input.seed` |
-| seed.body | proved | 12.5: a change of the function, the engine, the toolchain or the number of draws leaves the seed as it was. Case: two versions of the body of one function. | `Judge.Key.seed_forgets_the_body` |
+| seed.body | proved | 12.5: a change of the function, the engine, the toolchain or the number of draws leaves the seed as it was. | `Judge.Key.seed_forgets_the_body` |
 | name-and-key | proved | 12.5: a claim whose law changes is the same claim, and the record of the old law is not valid for it. | `Judge.Key.changed_law_same_claim` |
-| seed.claim | proved | 12.5: two claims with one seed have one kind, one statement with everything that it refers to, and one number of the draw. Case: the same two versions. | `Judge.Key.seed_sees_the_claim` |
-| Q2 | proved | 12.6: reuse is sound, if the hash does not confuse two inputs in use (T11) and the engine's answer is a function of the input. Case: one input twice, and a hash that is the input itself. | `Judge.Key.q2` |
+| seed.claim | proved | 12.5: two claims with one seed have one kind, one statement with everything that it refers to, and one number of the draw. | `Judge.Key.seed_sees_the_claim` |
+| Q2 | proved | 12.6: reuse is sound, if the hash does not confuse two inputs in use (T11) and the engine's answer is a function of the input. | `Judge.Key.q2` |
 | Q2.necessary | proved | 12.6: no less will do: if two inputs that an engine can tell apart have one key, some engine gives them two answers. | `Cache.q2_necessary` |
 | key-wrong | proved | 12.6: 16 keys that each leave something out are unsound. | `Judge.Key.wrong_keys_rejected` |
 | no-collision | assumed | 12.6: no two inputs in use have one hash. | trusted T11 |
@@ -587,14 +587,14 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 |
 | 4 Laws: one statement, several strengths, and adequacy | 18 | 0 | 7 | 0 | 0 |
 | 5 World as code | 9 | 9 | 7 | 6 | 1 |
-| 6 The verdict algebra | 22 | 0 | 4 | 0 | 0 |
-| 7 The ratchet | 17 | 0 | 3 | 0 | 0 |
-| 8 Derive and compare | 6 | 0 | 1 | 0 | 0 |
-| 9 The trusted base, and what green means | 4 | 0 | 1 | 0 | 0 |
-| 10 Nothing is opt-in | 6 | 0 | 1 | 0 | 0 |
-| 11 tauten under itself | 5 | 0 | 1 | 0 | 0 |
-| 12 Tiers and cost | 11 | 0 | 1 | 0 | 0 |
-| all | 112 | 16 | 35 | 8 | 5 |
+| 6 The verdict algebra | 22 | 22 | 4 | 4 | 0 |
+| 7 The ratchet | 19 | 19 | 3 | 3 | 0 |
+| 8 Derive and compare | 6 | 6 | 1 | 1 | 0 |
+| 9 The trusted base, and what green means | 4 | 4 | 1 | 1 | 0 |
+| 10 Nothing is opt-in | 6 | 6 | 1 | 1 | 0 |
+| 11 tauten under itself | 5 | 5 | 1 | 1 | 0 |
+| 12 Tiers and cost | 12 | 12 | 1 | 1 | 0 |
+| all | 115 | 90 | 35 | 20 | 5 |
 
 ## Controls
 
@@ -622,36 +622,51 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | Theorem | Axioms | In a row of the tables above |
 |---|---|---|
 | `Bootstrap.agreement_keeps_errors` | none | agreement-keeps-errors |
+| `Bootstrap.agreement_keeps_errors.case` | none | - |
 | `Bootstrap.blind_tool_agrees` | none | B3-not-blind.old |
+| `Bootstrap.blind_tool_is_right` | none | - |
 | `Bootstrap.listed_gives_nothing` | none | S.listed |
 | `Bootstrap.one_sided_is_listed` | Classical.choice, Quot.sound, propext | S.one-sided |
+| `Bootstrap.one_sided_is_listed.case` | Classical.choice, Quot.sound, propext | - |
 | `Bootstrap.s_false_on_adopters` | none | S.old |
 | `Bootstrap.s_one_source` | none | S.one-source.old |
+| `Bootstrap.s_one_source.case` | none | - |
 | `Bootstrap.s_over_union` | none | S.union |
+| `Bootstrap.s_over_union.case` | none | - |
 | `Bootstrap.s_repaired` | none | S |
+| `Bootstrap.s_repaired.case` | Classical.choice, Quot.sound, propext | - |
+| `Bootstrap.wrong_tools_rejected` | none | - |
 | `Cache.closure_table_sound` | propext | - |
 | `Cache.default_tiers_not_nested` | Classical.choice, Quot.sound, propext | default-tiers.old |
 | `Cache.q1_false_as_written` | Quot.sound, propext | Q1.old |
 | `Cache.q2_closure_forgets_whose_body` | Quot.sound, propext | Q2.old |
 | `Cache.q2_generator_and_seed` | none | Q2.old |
 | `Cache.q2_necessary` | Classical.choice, Quot.sound, propext | Q2.necessary |
+| `Cache.q2_necessary.case` | none | - |
 | `Cache.q2_repaired` | none | - |
 | `Cache.q2_type_predicate` | none | Q2.old |
 | `Cache.tiers_with_their_own_records` | Classical.choice, Quot.sound, propext | later-green-earlier-green.old |
 | `Cache.wrong_keys_rejected` | none | - |
 | `Derive.chosen_parting` | none | parting-by-the-author |
+| `Derive.constant_ties_rejected` | none | - |
 | `Derive.coordinated_tie` | propext | tie.both-sides |
+| `Derive.coordinated_tie.case` | none | - |
 | `Derive.copies_generate_each_other` | none | generated.old |
 | `Derive.d` | none | D.old |
+| `Derive.d.case` | none | - |
 | `Derive.generated_in_order` | Quot.sound, propext | generated |
+| `Derive.generated_in_order.case` | Quot.sound, propext | - |
 | `Derive.label_ignores_the_text` | Classical.choice, Quot.sound, propext | word.evidence-alone |
 | `Derive.label_means_tied` | Quot.sound, propext | word.tied |
+| `Derive.label_means_tied.case` | Quot.sound, propext | - |
 | `Derive.parting_shows_reader` | propext | tie.readers |
+| `Derive.parting_shows_reader.case` | none | - |
 | `Derive.saved_copies` | Classical.choice, Quot.sound, propext | tied.by-partings |
 | `Derive.statement_from_the_function` | Quot.sound | statement-apart |
 | `Derive.tie_exact` | propext | tie.exact |
 | `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied.old |
 | `Derive.two_sided_tie` | none | tie.one-parting-each |
+| `Derive.two_sided_tie.case` | none | - |
 | `Derive.untied_is_named` | Quot.sound, propext | word.named |
 | `Derive.wrong_reader_observed` | none | tie.wrong-reader |
 | `Durability.Published.quiescent` | propext | - |
@@ -753,6 +768,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Facts.reach_least` | none | reach-least |
 | `Facts.reach_mono` | none | reach-least |
 | `Facts.refers_least` | none | cone.least |
+| `Judge.Case.obs_green` | Quot.sound, propext | - |
 | `Judge.Cov.has_of` | Quot.sound, propext | - |
 | `Judge.FSet.insert_rising` | Quot.sound, propext | - |
 | `Judge.FSet.mem_insert` | propext | - |
@@ -762,29 +778,48 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.FSet.sub_iff` | Quot.sound, propext | - |
 | `Judge.FSet.sub_refl` | Quot.sound, propext | - |
 | `Judge.FSet.sub_trans` | Quot.sound, propext | - |
+| `Judge.Key.Case.claim_is_the_same` | Classical.choice, Quot.sound, propext | - |
+| `Judge.Key.Case.reached` | Quot.sound, propext | - |
+| `Judge.Key.Case.same` | Quot.sound, propext | - |
 | `Judge.Key.artifact_forgotten` | none | key-without-parts |
 | `Judge.Key.changed_law_same_claim` | Quot.sound, propext | name-and-key |
 | `Judge.Key.cone_least` | none | cone |
 | `Judge.Key.outside_the_cone` | none | cone-table |
+| `Judge.Key.outside_the_cone.case` | Quot.sound, propext | - |
 | `Judge.Key.parts_forgotten` | Quot.sound, propext | key-without-parts |
 | `Judge.Key.q2` | none | Q2 |
+| `Judge.Key.q2.case` | none | - |
 | `Judge.Key.seed_forgets_the_body` | Classical.choice, Quot.sound, propext | seed.body |
+| `Judge.Key.seed_forgets_the_body.case` | Classical.choice, Quot.sound, propext | - |
 | `Judge.Key.seed_of_everything` | Classical.choice, Quot.sound, propext | seed-of-the-input |
 | `Judge.Key.seed_sees_the_claim` | Classical.choice, Quot.sound, propext | seed.claim |
+| `Judge.Key.seed_sees_the_claim.case` | Classical.choice, Quot.sound, propext | - |
 | `Judge.Key.table_is_enough` | propext | cone-table |
+| `Judge.Key.table_is_enough.case` | Quot.sound, propext | - |
 | `Judge.Key.unsound` | none | - |
 | `Judge.Key.wrong_keys_rejected` | Quot.sound, propext | key-wrong |
 | `Judge.Means.accounting` | Classical.choice, Quot.sound, propext | G.accounting |
+| `Judge.Means.accounting.case` | Quot.sound, propext | - |
 | `Judge.Means.green_without_a_check` | Quot.sound, propext | G.nothing-checked |
 | `Judge.Means.meaning` | Classical.choice, Quot.sound, propext | G.meaning |
+| `Judge.Means.meaning.case` | Quot.sound, propext | - |
 | `Judge.Means.no_more_than_was_asked` | Quot.sound, propext | G.no-more |
+| `Judge.Means.says_held_rejected` | Quot.sound, propext | - |
 | `Judge.Means.without_the_assumptions` | Quot.sound, propext | G.assumptions-needed, G.old |
+| `Judge.Tiers.Case.empty_red` | Classical.choice, Quot.sound, propext | - |
+| `Judge.Tiers.Case.falls_rejected` | Quot.sound, propext | - |
+| `Judge.Tiers.Case.fine` | Quot.sound, propext | - |
+| `Judge.Tiers.Case.green` | Quot.sound, propext | - |
 | `Judge.Tiers.clean_checkout` | Classical.choice, Quot.sound, propext | clean-checkout |
+| `Judge.Tiers.clean_checkout.case` | Quot.sound, propext | - |
 | `Judge.Tiers.defaultMin_rises` | Quot.sound, propext | - |
 | `Judge.Tiers.default_is_the_floor` | Quot.sound, propext | default-is-the-floor |
+| `Judge.Tiers.default_is_the_floor.case` | Quot.sound, propext | - |
 | `Judge.Tiers.default_tiers_nested` | Quot.sound, propext | default-tiers |
+| `Judge.Tiers.default_tiers_nested.case` | Quot.sound, propext | - |
 | `Judge.Tiers.every_answer_by_bound` | Quot.sound, propext | every-answer.by-bound |
 | `Judge.Tiers.every_answer_needs_all` | Quot.sound, propext | every-answer |
+| `Judge.Tiers.every_answer_needs_all.case` | Quot.sound, propext | - |
 | `Judge.Tiers.first_tier` | Classical.choice, Quot.sound, propext | first-tier |
 | `Judge.Tiers.judgeAt_green` | Classical.choice, Quot.sound, propext | Q1.admitted |
 | `Judge.Tiers.limits_of_the_running_tier` | Quot.sound, propext | limits.running-tier |
@@ -792,23 +827,35 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Tiers.over_budget_is_no_verdict` | propext | over-budget |
 | `Judge.Tiers.planAt_mono` | Quot.sound, propext | - |
 | `Judge.Tiers.q0` | Classical.choice, Quot.sound, propext | Q0 |
+| `Judge.Tiers.q0.case` | Quot.sound, propext | - |
 | `Judge.Tiers.q0_budget_as_error` | Quot.sound, propext | Q0.budget-as-error |
 | `Judge.Tiers.q0_tree_alone` | Quot.sound, propext | Q0.tree-alone |
 | `Judge.Tiers.q1` | Classical.choice, Quot.sound, propext | Q1 |
+| `Judge.Tiers.q1.case` | Quot.sound, propext | - |
 | `Judge.Tiers.q1_admitted` | Classical.choice, Quot.sound, propext | Q1.admitted |
+| `Judge.Tiers.q1_admitted.case` | Quot.sound, propext | - |
 | `Judge.Tiers.q1_jobs_not_repeated` | Quot.sound, propext | Q1.jobs |
 | `Judge.Tiers.q1_of_the_running_tier` | Quot.sound, propext | Q1.running-tier |
 | `Judge.Tiers.upTo_mono` | propext | - |
 | `Judge.V1` | Classical.choice, Quot.sound, propext | V1 |
+| `Judge.V1.case` | Quot.sound, propext | - |
 | `Judge.V10` | Classical.choice, Quot.sound, propext | V10 |
+| `Judge.V10.case` | Quot.sound, propext | - |
 | `Judge.V2` | Classical.choice, Quot.sound, propext | V2 |
+| `Judge.V2.case` | Quot.sound, propext | - |
 | `Judge.V3` | Classical.choice, Quot.sound, propext | V3 |
+| `Judge.V3.case` | Quot.sound, propext | - |
 | `Judge.V4` | Classical.choice, Quot.sound, propext | V4 |
+| `Judge.V4.case` | Quot.sound, propext | - |
 | `Judge.V5` | Classical.choice, Quot.sound, propext | V5 |
+| `Judge.V5.case` | Quot.sound, propext | - |
 | `Judge.V6` | Classical.choice, Quot.sound, propext | V6 |
 | `Judge.V7` | Classical.choice, Quot.sound, propext | V7 |
+| `Judge.V7.case` | Classical.choice, Quot.sound, propext | - |
 | `Judge.V8` | Classical.choice, Quot.sound, propext | V8 |
+| `Judge.V8.case` | Quot.sound, propext | - |
 | `Judge.V9` | Classical.choice, Quot.sound, propext | V9 |
+| `Judge.V9.case` | Quot.sound, propext | - |
 | `Judge.Wrong.ByPair.base_is_believed` | Quot.sound, propext | plan-by-pair |
 | `Judge.Wrong.ByPair.conflict_is_green` | Quot.sound, propext | plan-by-pair |
 | `Judge.Wrong.ByPair.two_draws_collapse` | Quot.sound, propext | plan-by-pair |
@@ -847,54 +894,76 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Wrong.wrong_records_dropped` | Quot.sound, propext | valid-wrong |
 | `Judge.admitted_bases` | Quot.sound, propext | admitted-bases |
 | `Judge.admitted_is_owed` | Quot.sound, propext | admitted |
+| `Judge.admitted_is_owed.case` | Quot.sound, propext | - |
 | `Judge.admitted_meets` | Quot.sound, propext | admitted |
+| `Judge.admitted_meets.case` | Quot.sound, propext | - |
 | `Judge.answered_iff` | Quot.sound, propext | - |
 | `Judge.bounded_misses_all` | Quot.sound, propext | bounded-misses-all |
+| `Judge.bounded_misses_all.case` | Quot.sound, propext | - |
 | `Judge.count_misses_selection` | Quot.sound, propext | coverage-by-count |
 | `Judge.covLe_antisymm` | Quot.sound, propext | coverage-order |
+| `Judge.covLe_antisymm.case` | Quot.sound, propext | - |
 | `Judge.covLe_iff` | Quot.sound, propext | coverage-order |
 | `Judge.covLe_refl` | Quot.sound, propext | coverage-order |
 | `Judge.covLe_sound` | Quot.sound, propext | coverage-sound |
+| `Judge.covLe_sound.case` | Quot.sound, propext | - |
 | `Judge.covLe_trans` | Quot.sound, propext | coverage-order |
+| `Judge.covLe_trans.case` | Quot.sound, propext | - |
 | `Judge.decided_iff` | Quot.sound, propext | - |
 | `Judge.evLe_antisymm` | Quot.sound, propext | evidence-order |
+| `Judge.evLe_antisymm.case` | Quot.sound, propext | - |
 | `Judge.evLe_held_iff` | Quot.sound, propext | evidence-order |
 | `Judge.evLe_refl` | Classical.choice, Quot.sound, propext | evidence-order |
 | `Judge.evLe_trans` | Quot.sound, propext | evidence-order |
+| `Judge.evLe_trans.case` | Quot.sound, propext | - |
+| `Judge.everything_is_not_covered` | Quot.sound, propext | - |
 | `Judge.explored_more` | Quot.sound, propext | larger-bound |
+| `Judge.explored_more.case` | Quot.sound, propext | - |
+| `Judge.failed_meets_nothing` | Quot.sound, propext | - |
 | `Judge.failures_exact` | Quot.sound, propext | failures.exact |
 | `Judge.green_leaves_nothing` | Classical.choice, Quot.sound, propext | failures.exact |
+| `Judge.green_leaves_nothing.case` | Quot.sound, propext | - |
 | `Judge.green_or_red` | propext | - |
 | `Judge.judge_spec` | Classical.choice, Quot.sound, propext | verdict |
 | `Judge.label_means_all` | propext | label-means-all |
 | `Judge.meets_anti` | Quot.sound, propext | meets-lower |
+| `Judge.meets_anti.case` | Quot.sound, propext | - |
 | `Judge.meets_anti_fails_below_need` | Quot.sound, propext | meets-lower.early |
 | `Judge.meets_iff` | Quot.sound, propext | meets-function |
 | `Judge.meets_mono` | Quot.sound, propext | meets-stronger |
+| `Judge.meets_mono.case` | Quot.sound, propext | - |
 | `Judge.mem_admit` | Quot.sound, propext | valid-function |
 | `Judge.mem_plan` | Quot.sound, propext | - |
 | `Judge.minLe_antisymm` | Quot.sound, propext | minimum-order |
+| `Judge.minLe_antisymm.case` | Quot.sound, propext | - |
 | `Judge.minLe_need_iff` | Quot.sound, propext | minimum-order |
 | `Judge.minLe_refl` | Quot.sound, propext | minimum-order |
 | `Judge.minLe_trans` | Quot.sound, propext | minimum-order |
+| `Judge.minLe_trans.case` | Quot.sound, propext | - |
 | `Judge.not_spec` | Classical.choice, Quot.sound, propext | - |
+| `Judge.nothing_is_not_green` | Classical.choice, Quot.sound, propext | - |
 | `Judge.numbers_do_not_name` | Quot.sound, propext | unchecked.count |
 | `Judge.only_waivers_is_red` | Classical.choice, Quot.sound, propext | only-waivers |
 | `Judge.plan_exact` | Quot.sound, propext | plan-exact |
 | `Judge.plan_mono` | Quot.sound, propext | plan-exact |
+| `Judge.plan_mono.case` | Quot.sound, propext | - |
 | `Judge.plan_nil` | Classical.choice, Quot.sound, propext | plan-exact |
+| `Judge.plan_nil.case` | Quot.sound, propext | - |
 | `Judge.red_iff` | Classical.choice, Quot.sound, propext | - |
 | `Judge.refutes_iff` | Quot.sound, propext | - |
 | `Judge.rising_ext` | Quot.sound, propext | - |
 | `Judge.run_spec` | Classical.choice, Quot.sound, propext | run-verdict |
 | `Judge.sampled_has` | Quot.sound, propext | - |
 | `Judge.sampled_more` | Quot.sound, propext | more-draws |
+| `Judge.sampled_more.case` | Quot.sound, propext | - |
 | `Judge.sampled_zero_excluded` | none | coverage-not-empty |
 | `Judge.sat_iff` | Quot.sound, propext | - |
 | `Judge.sat_lower` | Quot.sound, propext | - |
 | `Judge.size_certifies_unexplored` | Quot.sound, propext | coverage-by-size |
 | `Judge.size_certifies_unexplored_excluded` | Quot.sound, propext | - |
 | `Judge.spec_unique` | Quot.sound, propext | verdict |
+| `Judge.spec_unique.case` | Classical.choice, Quot.sound, propext | - |
+| `Judge.stale_and_boastful` | Quot.sound, propext | - |
 | `Judge.strengths_nested` | Quot.sound, propext | strengths-nested |
 | `Judge.unchecked_exact` | Quot.sound, propext | unchecked.exact |
 | `Judge.valid_iff` | Quot.sound, propext | valid-function |
@@ -916,7 +985,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.every_type_has_a_position` | Classical.choice, Quot.sound, propext | positions.whole |
 | `Laws.examples_by_role` | Quot.sound, propext | levels.roles |
 | `Laws.g4_full` | Quot.sound | G.determined |
+| `Laws.g4_full.case` | none | - |
 | `Laws.g4_repaired` | Classical.choice, Quot.sound, propext | shape-determines, G.determined |
+| `Laws.g4_repaired.case` | none | - |
 | `Laws.head_classes_miss_the_answer` | propext | NV.by-head |
 | `Laws.lawFalse_passes_written_nv` | none | - |
 | `Laws.lawTwoPoints_needs_determination` | Classical.choice, Quot.sound, propext | laws.wrong |
@@ -941,6 +1012,10 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.weak_laws_rejected_by_outcomes` | propext | laws.wrong |
 | `Laws.without_shorter` | Quot.sound, propext | - |
 | `Laws.wrong_functions_rejected` | propext | laws.wrong |
+| `Ledger.Case.isOwed` | Quot.sound, propext | - |
+| `Ledger.Case.onlyEntry` | Quot.sound, propext | - |
+| `Ledger.Case.right` | Quot.sound, propext | - |
+| `Ledger.Case.stated` | Quot.sound, propext | - |
 | `Ledger.Trace.amended` | Quot.sound, propext | ledger.ancestors |
 | `Ledger.Trace.behind_the_base` | Quot.sound, propext | ledger.not-behind-base |
 | `Ledger.Trace.identity_by_hash` | Quot.sound, propext | claim.by-hash |
@@ -966,12 +1041,17 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ledger.count_zero` | Classical.choice, Quot.sound, propext | ledger.count-zero |
 | `Ledger.kept_exact` | Quot.sound, propext | - |
 | `Ledger.no_silent_drop` | Classical.choice, Quot.sound, propext | ledger.not-dropped |
+| `Ledger.no_silent_drop.case` | Quot.sound, propext | - |
 | `Ledger.no_silent_release` | Classical.choice, Quot.sound, propext | ledger.refuted-code |
+| `Ledger.no_silent_release.case` | Quot.sound, propext | - |
 | `Ledger.refuted_code` | Classical.choice, Quot.sound, propext | ledger.refuted-code |
+| `Ledger.refuted_code.case` | Quot.sound, propext | - |
 | `Ledger.replays_exact` | Quot.sound, propext | ledger.jobs |
 | `Ledger.settled_iff` | Quot.sound, propext | - |
 | `Ledger.unmet_is_kept` | Classical.choice, Quot.sound, propext | ledger.keeps |
+| `Ledger.unmet_is_kept.case` | Quot.sound, propext | - |
 | `Ledger.unmet_is_met` | Classical.choice, Quot.sound, propext | ledger.not-dropped |
+| `Ledger.unmet_is_met.case` | Quot.sound, propext | - |
 | `Model.Assumes.narrows` | none | - |
 | `Model.Narrows.endsIn` | propext | - |
 | `Model.Narrows.step` | propext | - |
@@ -1083,15 +1163,22 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Omission.first_demand_not_counted` | Quot.sound, propext | limit.first-demand, N.first-demand |
 | `Omission.first_repair_incomplete` | Quot.sound, propext | N.first-repair |
 | `Omission.moving_out_is_counted` | Classical.choice, Quot.sound, propext | crates.counted |
+| `Omission.moving_out_is_counted.case` | propext | - |
 | `Omission.n_false_error_gone` | Quot.sound, propext | N.old |
 | `Omission.n_false_evidence_removed` | Quot.sound, propext | N.old |
+| `Omission.nothing_changed_is_no_way` | Quot.sound, propext | - |
 | `Omission.owed_depends_on_statements` | Quot.sound, propext | N-principle.old |
 | `Omission.owing_less_is_counted` | Classical.choice, Quot.sound, propext | N.counted |
+| `Omission.owing_less_is_counted.case` | Quot.sound, propext | - |
 | `Omission.principle_n_subjects` | Classical.choice, Quot.sound, propext | N-principle |
 | `Omission.red_to_green` | Classical.choice, Quot.sound, propext | N |
+| `Omission.red_to_green.case` | Quot.sound, propext | - |
 | `Omission.with_a_relaxation` | Classical.choice, Quot.sound, propext | direction.relaxation |
+| `Omission.with_a_relaxation.case` | propext | - |
 | `Omission.without_a_record` | Classical.choice, Quot.sound, propext | direction.record |
+| `Omission.without_a_record.case` | Quot.sound, propext | - |
 | `Omission.without_a_refutation` | Classical.choice, Quot.sound, propext | direction.refutation |
+| `Omission.without_a_refutation.case` | Quot.sound, propext | - |
 | `Pool.alloc_keeps_spent` | Quot.sound, propext | pool.laws |
 | `Pool.freed_stays_dead` | Classical.choice, Quot.sound, propext | pool.shipped |
 | `Pool.law_accepts_any_unoccupied` | Quot.sound, propext | - |
@@ -1108,6 +1195,11 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Pool.spent_not_live` | Quot.sound, propext | - |
 | `Pool.wrap_breaks_promise` | propext | pool.first-law-is-weak |
 | `Pool.wrap_differs_after_alloc` | propext | - |
+| `Ratchet.Case.at_cons` | propext | - |
+| `Ratchet.Case.green` | Quot.sound, propext | - |
+| `Ratchet.Case.keyed` | Quot.sound, propext | - |
+| `Ratchet.Case.rises` | Quot.sound, propext | - |
+| `Ratchet.Case.stated` | Quot.sound, propext | - |
 | `Ratchet.amount_antisymm` | Quot.sound, propext | - |
 | `Ratchet.amount_refl` | Quot.sound, propext | - |
 | `Ratchet.amount_trans` | Quot.sound, propext | - |
@@ -1118,16 +1210,21 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.atLeast_refl` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.atLeast_relaxes` | propext | - |
 | `Ratchet.atLeast_trans` | Quot.sound, propext | tight.partial |
+| `Ratchet.atLeast_trans.case` | propext | - |
 | `Ratchet.at_none` | Quot.sound, propext | - |
 | `Ratchet.base_tool_may_not_read` | propext | base-tool-compares.old |
 | `Ratchet.below_default_counts` | Classical.choice, Quot.sound, propext | below-default |
+| `Ratchet.below_default_counts.case` | Quot.sound, propext | - |
+| `Ratchet.both_are_not_apart` | Quot.sound, propext | - |
 | `Ratchet.both_records_kept` | Quot.sound, propext | shown.whole |
 | `Ratchet.catalog_entry_emptied` | propext | R1.old |
 | `Ratchet.changed_content_is_counted` | Quot.sound, propext | content-counts |
 | `Ratchet.changed_reason_is_tighter` | propext | marks-order.old |
 | `Ratchet.compared_after_the_engines` | Classical.choice, Quot.sound, propext | R1b.after |
+| `Ratchet.compared_after_the_engines.case` | Quot.sound, propext | - |
 | `Ratchet.compared_before_the_engines` | Quot.sound, propext | R1b.before |
 | `Ratchet.countSpec_unique` | Quot.sound, propext | count.exact |
+| `Ratchet.countSpec_unique.case` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.count_spec` | Classical.choice, Quot.sound, propext | count.exact |
 | `Ratchet.count_zero_iff` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.counted_nodup` | Quot.sound, propext | - |
@@ -1141,17 +1238,21 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.floorLe_refl` | Quot.sound, propext | - |
 | `Ratchet.floorLe_trans` | Quot.sound, propext | - |
 | `Ratchet.floor_asks_no_less` | Quot.sound, propext | floor.order |
+| `Ratchet.floor_asks_no_less.case` | Quot.sound, propext | - |
 | `Ratchet.floor_with_points` | Quot.sound, propext | floor.points |
 | `Ratchet.fresh_in_shown` | Quot.sound, propext | shown.fresh |
 | `Ratchet.generator_lobotomy` | propext | R1.old |
 | `Ratchet.helper_drift` | propext | R1.old |
+| `Ratchet.looser_is_not_tight` | Quot.sound, propext | - |
 | `Ratchet.lowering_reads_as_tighter` | propext | marks-order.old |
 | `Ratchet.man_cons` | propext | - |
 | `Ratchet.man_none` | Quot.sound, propext | - |
 | `Ratchet.markSpec_unique` | Quot.sound, propext | mark.exact |
+| `Ratchet.markSpec_unique.case` | propext | - |
 | `Ratchet.mark_spec` | propext | mark.exact |
 | `Ratchet.mem_countedWith` | Quot.sound, propext | - |
 | `Ratchet.new_claim_below_default` | Quot.sound, propext | new-is-tighter |
+| `Ratchet.no_count_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.nodup_eraseDups` | Quot.sound, propext | - |
 | `Ratchet.not_counts` | propext | - |
 | `Ratchet.not_counts_iff` | propext | - |
@@ -1160,24 +1261,34 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.policy_at` | Quot.sound, propext | - |
 | `Ratchet.policy_zero` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r1_what_holds` | Classical.choice, Quot.sound, propext | R1.part.old |
+| `Ratchet.r1_what_holds.case` | propext | - |
 | `Ratchet.r1a` | Classical.choice, Quot.sound, propext | R1a, G.count |
+| `Ratchet.r1a.case` | Quot.sound, propext | - |
 | `Ratchet.r1a_at_an_earlier_tier` | Quot.sound, propext | R1a.any-tier |
 | `Ratchet.r1a_policy` | Classical.choice, Quot.sound, propext | R1a.policy |
+| `Ratchet.r1a_policy.case` | Quot.sound, propext | - |
 | `Ratchet.r1b_shown` | Classical.choice, Quot.sound, propext | R1b, G.count |
+| `Ratchet.r1b_shown.case` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r2` | Classical.choice, Quot.sound, propext | R2 |
+| `Ratchet.r2.case` | Quot.sound, propext | - |
 | `Ratchet.r2_transitive` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.rest_counts` | Classical.choice, Quot.sound, propext | rest |
+| `Ratchet.rest_counts.case` | Quot.sound, propext | - |
 | `Ratchet.same_draws_kept` | Classical.choice, Quot.sound, propext | draws-kept |
+| `Ratchet.same_draws_kept.case` | Quot.sound, propext | - |
 | `Ratchet.seed_from_the_body` | Classical.choice, Quot.sound, propext | draws-from-the-input |
 | `Ratchet.shown_lasts` | Classical.choice, Quot.sound, propext | shown.lasts |
+| `Ratchet.shown_lasts.case` | Quot.sound, propext | - |
 | `Ratchet.shown_of` | Classical.choice, Quot.sound, propext | shown.whole |
 | `Ratchet.shown_strength_falls_at_zero` | propext | R1.old, R2.old, G.count.old |
 | `Ratchet.strongest_apart` | Quot.sound, propext | - |
 | `Ratchet.tight_antisymm` | Quot.sound, propext | tight.partial |
+| `Ratchet.tight_antisymm.case` | Quot.sound, propext | - |
 | `Ratchet.tight_refl` | Classical.choice, Quot.sound, propext | tight.partial |
 | `Ratchet.worked_example_counts_three` | propext | worked-example-count.old |
 | `Ratchet.worked_example_counts_two` | Quot.sound, propext | worked-example-count |
 | `Ratchet.wrong_comparers_rejected` | Classical.choice, Quot.sound, propext | count.wrong |
+| `Ratchet.wrong_comparers_rejected.case` | Classical.choice, Quot.sound, propext | - |
 | `Release.Trace.bases_moved` | Quot.sound, propext | bases.at-the-start |
 | `Release.Trace.beside_a_release` | Quot.sound, propext | bases.behind-only |
 | `Release.Trace.check_then_publish` | Quot.sound, propext | publish.two-steps |
@@ -1190,7 +1301,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Release.Trace.still_running` | Quot.sound, propext | publish.still-running |
 | `Release.mem_binding` | propext | - |
 | `Release.nothing_new` | Quot.sound, propext | publish |
+| `Release.nothing_new.case` | Quot.sound, propext | - |
 | `Release.published` | Classical.choice, Quot.sound, propext | publish |
+| `Release.published.case` | Quot.sound, propext | - |
 | `Release.settled_later` | Quot.sound, propext | - |
 | `Verdict.Color.not_green` | propext | - |
 | `Verdict.Wrong.admitted_by_six` | Classical.choice, Quot.sound, propext | six-laws-determine.old |

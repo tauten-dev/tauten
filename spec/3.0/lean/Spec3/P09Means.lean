@@ -138,25 +138,6 @@ theorem g4_full.case : case% g4_full with ∃ x x' y, L x y ∧ ¬ L x' y :=
 end Spec3.Laws
 
 namespace Spec3.Ratchet
-open Judge.Means (run owed found point)
-
-/-- The claim that the run above checked, promised with a smaller bound and with a larger one. -/
-def promised (bound : Nat) : Promise :=
-  ⟨10, 1, 1, .need point Judge.Strength.sampled.admits (.of [7]), (bound, 0, 0)⟩
-def promises (bound : Nat) : Man := [(⟨.promise, 1⟩, .promise (promised bound))]
-
-/-- The candidate promises more than the base, and the run is green. -/
-theorem r1a.case : case% r1a with B ≠ C ∧ ∃ k b a, p.min = .need k b a := by
-  refine ⟨⟨promises 1, promises 2, by decide, owed, run.plan, run.admit found, [], ?_, by decide, 1, promised 1, rfl, by decide,
-    _, _, _, rfl⟩, ⟨[], [], owed, run.plan, [], [], 1, promised 1, fun ⟨_, h, _⟩ => nomatch h⟩⟩
-  intro c p h
-  by_cases hc : c = 1
-  · subst hc
-    obtain rfl : promised 2 = p := by injection h with h; injection h
-    exact List.mem_cons_self ..
-  · have : (promises 2).at ⟨.promise, c⟩ = none := by simp [promises, Man.at, Ne.symm hc]
-    rw [this] at h; cases h
-
 def shown (points : List Nat) (some : (Judge.FSet.of points).items ≠ []) : Judge.Ev :=
   .held (.only (.of points) some) Judge.Base.sampler (.of [])
 def shows (e : Judge.Ev) : Man := [(⟨.shown, 1⟩, .shown (.of [e]))]
