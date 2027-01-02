@@ -19,14 +19,29 @@ The design takes a position on each of these, and a measurement can overturn it.
 | the reader with instances | within the budget of the first tier | time the reader on the three largest adopters, from nothing and after an edit to one crate | a summary of effects for each crate, computed once for each dependency |
 | **answers that hide a decision** ([#451](https://github.com/tauten-dev/tauten/issues/451)) | none is taken | count, in the kernels of the adopters, answers that are a number, a collection or a type inside itself | see [the decisions](16-decisions.md): refuse them if they are few |
 | **values with nothing to state** ([#447](https://github.com/tauten-dev/tauten/issues/447)) | a type of the library for raw values, and their number printed. In the three example products 1 of 8 positions where values come in | the same count on the three largest adopters | a bare value is allowed at such a position, and counted |
-| the kernels inside the fragment ([#445](https://github.com/tauten-dev/tauten/issues/445)) | a kernel can be written with listed functions only. Measured, in `spec/3.0/fragment/reached.txt`: about a third of the functions that the three example kernels call are not listed, and all of those are in the kernel of the tool | `attacks/reached.sh` on a kernel of each adopter | the list grows by review, one line at a time, each with a program that tries it |
+| the kernels inside the fragment ([#445](https://github.com/tauten-dev/tauten/issues/445)) | a kernel can be written with listed functions only. Measured, in `spec/3.0/fragment/reached.txt`: about a third of the functions that the three example kernels call are not listed, and all of those are in the kernel of the tool | `attacks/reached.sh` on a kernel of each adopter | the list grows by review, one line at a time, each with a program that tries it. **Step 0** ([#532](https://github.com/tauten-dev/tauten/issues/532)) decides for each function that is not listed today whether it can be, or whether the kernel does without it. One that can be neither opens the fragment again, before step 2 |
 | **honest programs that a rule refuses** ([row 20](16-decisions.md)) | few. What does not resolve, what is past a limit, and a law that branches on the answer are refused | over the kernels of the first products: each refusal with its reason, and how many of them are of code that is right | the dependence through a branch is computed, and that refusal goes |
 | calls through values | few end as `unknown` outside kernels | count them and their possible targets on the three largest adopters | more lines for functions that take a callback |
 | the entry tests' running time | under 2 min | run them once they exist | the slow ones move from tier c to d. The run before every merge into tauten stays |
 | replay on the built program ([#454](https://github.com/tauten-dev/tauten/issues/454)) | 0.2 to 0.6 s for a sequence, measured on one adopter's protocol | replay the failure points of the staged write of 2.x through a sandbox | fewer runs at tier c, all at d |
-| the definitions in Lean shown equal to the Rust ([#438](https://github.com/tauten-dev/tauten/issues/438)) | the three functions that decide can be translated, and the proof is small | the translation of the first one, in milestone 1 | if the proof takes more than about 1,000 lines, or the translator cannot read the crate, the law in Rust becomes the source ([part 6](06-verdict.md)) |
+| the definitions in Lean shown equal to the Rust ([#438](https://github.com/tauten-dev/tauten/issues/438)) | the three functions that decide can be translated, and the proof is small. A first try says: not as the sketch writes the judge. The translator stops at closures over borrowed records, and sets and the comparison of text come out as axioms | **step 0** of [the build order](13-frame.md), [#532](https://github.com/tauten-dev/tauten/issues/532): the judge in a form that the translator reads, with no axiom for a library function, and the lines written by hand for the equality | if that proof takes more than about 1,000 lines, or no such form is found, the law in Rust becomes the source ([part 6](06-verdict.md)), before step 1 starts |
 
-Two of these are no formalities. Nothing measured says that searching the **full** hostile file system reaches the required shape. And nothing measured says that real kernels can be written with the listed functions. The design commits to both, and the table names the first measurement that could refute each.
+## What step 0 covers
+
+Step 0 of [the build order](13-frame.md) comes before everything else, and no further round of repairs to the design is started until it has reported ([#532](https://github.com/tauten-dev/tauten/issues/532)). Its results are kept under `spec/3.0/measure/`. It covers these rows of the table, some only in part:
+
+| Row | What step 0 measures | What is left |
+|---|---|---|
+| the definitions in Lean shown equal to the Rust | the judge: whole | the spread of effects in step 2, the comparison in step 6 |
+| the engines for all inputs | one of the four: the verdict kernel in both engines | two more kernels, twenty runs under load and on two versions, and the witnesses |
+| the kernels inside the fragment | the three example kernels, and the kernel of one adopter | the other adopters |
+| honest programs that a rule refuses | those of the same adopter's kernel | the first products |
+| the reader with instances | the prototype on one real crate | the three largest adopters, with the real reader |
+| what each tier takes | the first tier, on the same crate | the other three tiers |
+
+The rest waits for the step that builds what it measures.
+
+Two rows of the table are no formalities. Nothing measured says that searching the **full** hostile file system reaches the required shape. And nothing measured says that real kernels can be written with the listed functions. The design commits to both, and the table names the first measurement that could refute each.
 
 ## Where this differs from tauten's own world model
 
