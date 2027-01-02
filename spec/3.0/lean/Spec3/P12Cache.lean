@@ -55,7 +55,7 @@ theorem q2_repaired {Part} {key : Input → Key} {reads : Input → Part} {run :
 
 /-- And no less: if two inputs have one key and the engine reads different things, some deterministic
 engine gives different results. -/
-theorem q2_necessary {Part} {key : Input → Key} {reads : Input → Part} {i j} (hk : key i = key j)
+theorem q2_necessary {Part : Type} {key : Input → Key} {reads : Input → Part} {i j} (hk : key i = key j)
     (hr : reads i ≠ reads j) : ∃ run : Part → Bool, ¬ Sound key (fun i => run (reads i)) := by
   classical
   refine ⟨fun p => decide (p = reads i), fun h => ?_⟩

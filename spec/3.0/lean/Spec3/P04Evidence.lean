@@ -566,7 +566,10 @@ theorem label_means_all {e : Ev} : (e.label = .verified ↔ ∃ a, e = .held .al
 
 /-- **A claim about every point is met by nothing less**: whatever the engine, a result on stated points does not meet
 it, however many they are. -/
-theorem bounded_misses_all {s : FSet} {h} {b : Base} {a bm am : FSet} :
-    meets (.held (.only s h) b a) (.need .all bm am) = false := rfl
+theorem bounded_misses_all {k : Cov} (stated : k ≠ .all) {b : Base} {a bm am : FSet} :
+    meets (.held k b a) (.need .all bm am) = false := by
+  cases k with
+  | all => exact absurd rfl stated
+  | only _ _ => rfl
 
 end Spec3.Judge

@@ -20,7 +20,6 @@
 {"name":"Judge.Tiers.Kind.Fine","predicate":true}
 {"name":"Judge.Tiers.Kind.Of","predicate":true}
 {"name":"Judge.Tiers.Rising","predicate":true}
-{"name":"Judge.Tiers.Tier.le","predicate":true}
 {"hypotheses":1,"name":"Judge.Tiers.clean_checkout"}
 {"hypotheses":2,"name":"Judge.Tiers.defaultMin_rises"}
 {"hypotheses":1,"name":"Judge.Tiers.default_is_the_floor"}
@@ -29,4 +28,5 @@
 {"hypotheses":2,"name":"Judge.Tiers.planAt_mono"}
 {"hypotheses":5,"name":"Judge.Tiers.q0"}
 {"hypotheses":3,"name":"Judge.Tiers.q1"}
+{"hypotheses":2,"name":"Judge.Tiers.q1_admitted"}
 {"hypotheses":1,"name":"Judge.Tiers.upTo_mono"}

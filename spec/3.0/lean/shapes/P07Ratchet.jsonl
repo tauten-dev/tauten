@@ -13,6 +13,7 @@
 {"hypotheses":2,"name":"Ratchet.atLeast_trans"}
 {"hypotheses":1,"name":"Ratchet.at_none"}
 {"hypotheses":2,"name":"Ratchet.below_default_counts"}
+{"hypotheses":3,"name":"Ratchet.compared_after_the_engines"}
 {"hypotheses":2,"name":"Ratchet.countSpec_unique"}
 {"hypotheses":1,"name":"Ratchet.counted_pos"}
 {"hypotheses":2,"name":"Ratchet.fits_relaxes"}
