@@ -1,6 +1,6 @@
 /*
  * The definitions of 3.0 that the other files of round 4 use: a relational copy, by hand, of `spec/3.0/lean/Spec3`
- * on `docs/v3-architecture` at `30a9845`. Definitions only. `correspondence/` computes the same small cases with the
+ * on `docs/v3-architecture` at `30a9845` (the same text at `5dfec48`). Definitions only. `correspondence/` computes the same small cases with the
  * Lean text and with this file and compares the answers.
  *
  * A coverage is a set of points; `Cov.all` is the set of all points, and `Beyond` is a point that no stated list has.

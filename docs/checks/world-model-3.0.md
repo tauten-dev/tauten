@@ -6,11 +6,11 @@ Rests on:  the copies below, made by hand. `Defs4` is compared with the Lean tex
 
 | File | What it is | Copies the design at |
 |---|---|---|
-| `Defs4` | evidence, minimum, green, what was not met, promise, the counted kinds, settled, listed | Lean `30a9845`; the same text at `ead1a11` |
+| `Defs4` | evidence, minimum, green, what was not met, promise, the counted kinds, settled, listed | Lean `30a9845`; the same text at `5dfec48` |
 | `Objectives4` | the tool's outputs, and what each ought to be | `Defs4`; pages 4, 6 to 9 at `ead1a11` |
 | `Protocol4` | runs, entries, releases and acknowledgements as events | `Defs4`; page 7 at `ead1a11`; the rule of publication, which is no page's yet |
 | `World3`, `Judge3` | the ledger, rule by rule | `aa6f635`, **without the three bounds of a promise**; not in the comparison |
-| `Stages3`, `Steps3` | pages 11 and 0 | `aa6f635`; not in the comparison |
+| `Stages3`, `Steps3` | pages 11 and 0 | `aa6f635`; not in the comparison. Page 0 was rewritten since (`5dfec48`), and `Steps3` does not follow it |
 
 Tool:      Alloy 6.2.0 through `alloy-capped`, its default solver. The referee was not run in this round. Every command, bound and answer: [results.tsv](world-model-3.0/results.tsv).
 Bound:     `Objectives4` 3 of each (4 minimums), and 4 of each; `Protocol4` 3 commits, 3 runs, 9 moments, some with 4, 4 and 10 or 11; `World3` up to 5 commits and 5 runs.
