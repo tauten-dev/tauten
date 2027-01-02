@@ -3,6 +3,7 @@
 {"name":"Laws.Determined","predicate":true}
 {"name":"Laws.Examples","predicate":true}
 {"name":"Laws.Functional","predicate":true}
+{"name":"Laws.Idle","predicate":true}
 {"name":"Laws.Mut","predicate":true}
 {"name":"Laws.NV","predicate":true}
 {"name":"Laws.Out","predicate":true}

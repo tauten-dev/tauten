@@ -204,6 +204,12 @@ theorem label_ignores_the_text : ∃ e : Judge.Ev, ∀ under : List Source, e.la
       split at hw <;> simp_all [Judge.Ev.label]
     · have := label_means_tied hw hr s hs; rw [ht] at this; cases this
 
+/-- **Countermodel: one tie that holds is not enough.** A file has two ties. One passes and one fails. So a tie of this run
+holds the file to the Rust, and "verified" stands. -/
+theorem word_over_failed_tie : ∃ (e : Judge.Ev) (ties : List Bool), false ∈ ties ∧
+    printed e [⟨0, ties.any id⟩] = ⟨.label .verified, []⟩ :=
+  ⟨.held .all Judge.Base.verifier (.of []), [true, false], by decide, by decide⟩
+
 /-! ## Cases in which the hypotheses hold, and ties that are rejected -/
 
 /-- Two files: the first says what the Rust says, the second one more than the first. They differ in a file nobody generates. -/

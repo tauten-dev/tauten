@@ -683,6 +683,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Derive.two_sided_tie` | none | tie.one-parting-each |
 | `Derive.two_sided_tie.case` | none | - |
 | `Derive.untied_is_named` | Quot.sound, propext | word.named |
+| `Derive.word_over_failed_tie` | Quot.sound, propext | - |
 | `Derive.wrong_reader_observed` | none | tie.wrong-reader |
 | `Durability.Published.quiescent` | propext | - |
 | `Durability.Settled.quiescent` | propext | - |
@@ -1024,6 +1025,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.g4_repaired` | Classical.choice, Quot.sound, propext | shape-determines, G.determined |
 | `Laws.g4_repaired.case` | none | - |
 | `Laws.head_classes_miss_the_answer` | propext | NV.by-head |
+| `Laws.idle_laws_get_a_grade` | none | - |
 | `Laws.lawFalse_passes_written_nv` | none | - |
 | `Laws.lawTwoPoints_needs_determination` | Classical.choice, Quot.sound, propext | laws.wrong |
 | `Laws.law_of_law_regress` | Quot.sound, propext | - |

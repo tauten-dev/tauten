@@ -421,6 +421,16 @@ theorem det_implies_mut {L : X → Y → Prop} {α : Y → Z} {f} (hd : Det L α
     rw [hy, hz]; exact congrArg some e
   · exact .inl (Classical.not_forall.1 h)
 
+/-- A law is **idle** when its verdict does not depend on the answer: at each input it accepts every answer or none. -/
+def Idle (L : X → Y → Prop) : Prop := ∀ x y y', L x y ↔ L x y'
+
+/-- **Countermodel: the grade `mutants` while every law is idle.** The law accepts everything. The one mutant never
+returns, and that kills it. With no mutant at all the grade holds as well. -/
+theorem idle_laws_get_a_grade : ∃ (L : Nat → Bool → Prop) (f m : Nat → Option Bool), Sat L f ∧ Idle L ∧ m ≠ f ∧
+    Mut L id (· = m) f ∧ Mut L id (fun _ => False) f :=
+  ⟨fun _ _ => True, const true, fun _ => none, fun _ => ⟨true, rfl, trivial⟩, fun _ _ _ => Iff.rfl,
+    fun h => (nomatch congrFun h 0), fun m h => .inl ⟨0, by subst h; rintro ⟨_, h, _⟩; cases h⟩, fun _ h => h.elim⟩
+
 /-- "`determined` implies `outcomes` when each class has a case (then the case needs only a run)". -/
 theorem determined_implies_out {L : X → Y → Prop} {cls : Y → C} {f x y c} (hd : Determined L f)
     (hx : f x = some y) (hc : cls y = c) : Out L cls c := by
