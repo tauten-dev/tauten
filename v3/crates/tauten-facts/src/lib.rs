@@ -24,6 +24,9 @@ pub const PARTS: usize = 1000;
 pub mod told {
     /// The directories of the manifests of the packages that are kernels, one on each line.
     pub const KERNELS: &str = "TAUTEN_KERNELS";
+    /// The root file of each crate that is compiled, one on each line: the kernels, and what they depend on. Of the rest of the
+    /// program nobody asks anything, and the reader answers with an error at once.
+    pub const COMPILED: &str = "TAUTEN_COMPILED";
     /// The directory for the files of facts.
     pub const FACTS: &str = "TAUTEN_FACTS";
     /// Which reader this is. It goes into the header, and into what Cargo compares before it takes a unit for fresh.
@@ -92,9 +95,15 @@ pub struct Facts {
     pub functions: Vec<Function>,
     /// Every constant and static of the unit: what it holds another crate can take, and call.
     pub constants: Vec<Constant>,
+    /// What a function with the mark of a law leads to itself, with the library passed through: the first body of the product on each
+    /// way, and each function of the library that the law calls.
+    pub direct: Vec<Direct>,
+    /// Every implementation that the product wrote, and no macro.
+    pub implementations: Vec<Implementation>,
     /// Where the name of each definition of the unit is written. What a macro wrote is not here.
     pub written: Vec<(DefId, Spot)>,
-    /// What the unit has that stands in no body, by the names of the list of items.
+    /// What the unit has that stands in no body, by the names of the list of items: also each macro that reads the place or the
+    /// environment of the build, by the compiler's table of what it expanded.
     pub items: Vec<Item>,
 }
 
@@ -110,10 +119,23 @@ pub struct Header {
     pub toolchain: String,
     /// Which reader wrote this: the value that the command gave it.
     pub reader: String,
+    /// What the compiler was told, as its own session has it.
+    pub build: Build,
     /// The variables that the product's code read while it was compiled, with their values.
     pub environment: Vec<(String, Option<String>)>,
     /// The crates in the program that did not come with the compiler. Each may carry its own copy of a library function.
     pub beside: Vec<CrateId>,
+}
+
+/// How the compiler builds the unit, after every flag is read: the last one counts, wherever it came from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Build {
+    pub target: String,
+    /// Every condition of compilation that holds, as `name` or `name="value"`, sorted, without the one of the reader.
+    pub cfg: Vec<String>,
+    pub overflow_checks: bool,
+    /// As the compiler names it: `unwind`, `abort`.
+    pub panic: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -147,6 +169,8 @@ pub struct Type {
     /// The variant of the compiler's `TyKind`.
     pub kind: String,
     pub printed: String,
+    /// The same as a source of this crate can write it.
+    pub source: String,
     pub adt: Option<Adt>,
     /// Of a reference: is it a unique one?
     pub unique: bool,
@@ -171,6 +195,9 @@ pub struct Adt {
     pub variants: u32,
     /// The type arguments, for a type that came with the compiler.
     pub arguments: Vec<TypeId>,
+    /// Every field that the compiler has of it, private ones too, for a type that came with the compiler. `None` where nobody asked,
+    /// as for a type that no function answers with.
+    pub fields: Option<Vec<TypeId>>,
     /// Who wrote the `Ord` that runs for it. `None` where nobody asked, as for a type in a body only.
     pub order: Option<Written>,
 }
@@ -341,6 +368,28 @@ pub struct Constant {
     pub body: BodyId,
     pub at: Place,
     pub holds: TypeId,
+    /// Does its value depend on a parameter that is open?
+    pub open: bool,
+}
+
+/// What a law leads to itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Direct {
+    /// The function of the law.
+    pub law: BodyId,
+    pub to: BodyId,
+    /// The function as a source of this crate can write it, with its arguments. None where it has no such name.
+    pub source: Option<String>,
+    /// Of each parameter: is it a unique reference?
+    pub unique: Vec<bool>,
+}
+
+/// An implementation, by where its first word stands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Implementation {
+    pub at: Spot,
+    /// The trait, whatever name the source has for it.
+    pub of: Option<DefId>,
 }
 
 /// A place in a file of the product, by its bytes.

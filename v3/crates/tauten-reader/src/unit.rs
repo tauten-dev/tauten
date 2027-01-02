@@ -10,8 +10,9 @@ use rustc_hir::def_id::{CrateNum, DefId, LOCAL_CRATE};
 use rustc_middle::middle::codegen_fn_attrs::CodegenFnAttrFlags;
 use rustc_middle::middle::privacy::Level;
 use rustc_middle::mir::Promoted;
-use rustc_middle::ty::{self, GenericArgsRef, Instance, Ty, TyCtxt, TyKind, TypeVisitableExt};
-use rustc_span::{Span, Symbol, sym};
+use rustc_middle::mir::interpret::ErrorHandled;
+use rustc_middle::ty::{self, EarlyBinder, GenericArgsRef, Instance, InstanceKind, ShimKind, Ty, TyCtxt, TyKind, TypeVisitableExt};
+use rustc_span::{LocalExpnId, Span, Symbol, sym};
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use tauten_facts as facts;
@@ -106,11 +107,18 @@ impl<'tcx> Unit<'tcx> {
                 written.push((u.def(d.to_def_id()), spot));
             }
         }
+        let mut direct = vec![];
+        for f in functions.iter().filter(|f| f.marked) {
+            u.direct(f.body, &mut direct);
+        }
+        let implementations = u.implementations();
         let items = u.items();
         Ok(facts::Facts {
             header,
             functions,
             constants,
+            direct,
+            implementations,
             written,
             items,
             files: u.files.rows,
@@ -133,6 +141,7 @@ impl<'tcx> Unit<'tcx> {
         let owner = Some(d);
         let all: Vec<_> = sig.inputs_and_output.iter().map(|t| self.signed(step, owner, t)).collect::<Resolved<_>>()?;
         let (returns, takes) = all.split_last().ok_or("a signature without a result")?;
+        self.answer(step, *returns, takes)?;
         Ok(facts::Function {
             body,
             at: self.place(tcx.def_span(d)),
@@ -156,6 +165,7 @@ impl<'tcx> Unit<'tcx> {
         let sig = tcx.instantiate_bound_regions_with_erased(args.as_closure().sig());
         let all: Vec<_> = sig.inputs_and_output.iter().map(|t| self.signed(step, Some(d), t)).collect::<Resolved<_>>()?;
         let (returns, takes) = all.split_last().ok_or("a signature without a result")?;
+        self.answer(step, *returns, takes)?;
         Ok(facts::Function {
             body,
             at: self.place(tcx.def_span(d)),
@@ -178,16 +188,66 @@ impl<'tcx> Unit<'tcx> {
         let body = self.node(Some(d), node);
         self.walk(body)?;
         let holds = self.signed(Step::within(tcx, d), Some(d), tcx.type_of(d).instantiate_identity().skip_norm_wip())?;
-        Ok(facts::Constant { body, at: self.place(tcx.def_span(d)), holds })
+        // The compiler can compute a constant that stands in something with a parameter, if it does not ask for the parameter.
+        let open = !matches!(tcx.def_kind(d), DefKind::Static { .. }) && tcx.generics_of(d).requires_monomorphization(tcx) && matches!(tcx.const_eval_poly(d), Err(ErrorHandled::TooGeneric(_)));
+        Ok(facts::Constant { body, at: self.place(tcx.def_span(d)), holds, open })
+    }
+
+    /// What the function of a law leads to itself. The library is passed through, since it calls what it is given; the end of a value is
+    /// left out, since nothing that a law can ask for changes with it.
+    fn direct(&self, law: facts::BodyId, all: &mut Vec<facts::Direct>) {
+        let own = self.bodies.rows[law.index()].within;
+        let (mut seen, mut todo) = (HashSet::from([law]), vec![law]);
+        while let Some(n) = todo.pop() {
+            let from = &self.bodies.rows[n.index()];
+            for to in from.next.iter().map(|e| e.to).filter(|to| seen.insert(*to)).collect::<Vec<_>>() {
+                let (row, (owner, node)) = (&self.bodies.rows[to.index()], self.nodes[to.index()]);
+                let Node::Code(i) = node else { continue };
+                if matches!(i.def, InstanceKind::Shim(ShimKind::DropGlue(..))) {
+                    continue;
+                }
+                let library = library(self.tcx, i.def_id());
+                if row.within == own || library {
+                    todo.push(to);
+                }
+                // Of the library only what the law itself calls: how that does it, its specification says.
+                if row.within != own && (!library || from.within == own) {
+                    let step = owner.map_or_else(|| Step { tcx: self.tcx, env: ty::TypingEnv::fully_monomorphized() }, |d| Step::within(self.tcx, d));
+                    let unique = self.tcx.fn_sig(i.def_id());
+                    let unique = if matches!(i.def, InstanceKind::Item(_)) && self.tcx.def_kind(i.def_id()).is_fn_like() && !self.tcx.is_closure_like(i.def_id()) {
+                        EarlyBinder::bind(self.tcx, unique.skip_binder()).instantiate(self.tcx, i.args).skip_norm_wip().skip_binder().inputs().iter().map(|t| matches!(step.normal(*t).unwrap_or(*t).kind(), TyKind::Ref(_, _, m) if m.is_mut())).collect()
+                    } else {
+                        vec![]
+                    };
+                    all.push(facts::Direct { law, to, source: in_source(step, i), unique });
+                }
+            }
+        }
+    }
+
+    fn implementations(&mut self) -> Vec<facts::Implementation> {
+        let tcx = self.tcx;
+        let all = tcx.hir_crate_items(()).definitions().filter(|d| matches!(tcx.def_kind(*d), DefKind::Impl { .. }));
+        let mut found = vec![];
+        for d in all {
+            let span = tcx.def_span(d);
+            if !span.from_expansion() {
+                found.push(facts::Implementation { at: self.byte(span), of: tcx.impl_opt_trait_id(d).map(|t| self.def(t)) });
+            }
+        }
+        found
+    }
+
+    fn byte(&mut self, span: Span) -> facts::Spot {
+        let at = self.tcx.sess.source_map().lookup_byte_offset(span.lo());
+        let name = at.sf.name.prefer_local_unconditionally().to_string();
+        facts::Spot { file: facts::FileId(self.files.add(name.clone(), || name)), byte: at.sf.original_relative_byte_pos(span.lo()).0 }
     }
 
     /// Where the name of a definition stands, if the product wrote it there and no macro did.
     fn spot(&mut self, d: DefId) -> Option<facts::Spot> {
         let span = self.tcx.def_ident_span(d).filter(|s| !s.from_expansion())?;
-        let at = self.tcx.sess.source_map().lookup_byte_offset(span.lo());
-        let name = at.sf.name.prefer_local_unconditionally().to_string();
-        let byte = at.sf.original_relative_byte_pos(span.lo()).0;
-        Some(facts::Spot { file: facts::FileId(self.files.add(name.clone(), || name)), byte })
+        Some(self.byte(span))
     }
 
     // Bodies.
@@ -247,11 +307,13 @@ impl<'tcx> Unit<'tcx> {
             cell: a.is_unsafe_cell(),
             variants: if a.is_enum() { u32::try_from(a.variants().len()).unwrap_or(u32::MAX) } else { 1 },
             arguments: vec![],
+            fields: None,
             order: None,
         });
         let row = facts::Type {
             kind: format!("TyKind::{}", variants::ty(t.kind())),
             printed: ty::print::with_no_trimmed_paths!(t.to_string()),
+            source: in_this_crate(t),
             adt,
             unique: matches!(t.kind(), TyKind::Ref(_, _, m) if m.is_mut()),
             parts: None,
@@ -288,6 +350,50 @@ impl<'tcx> Unit<'tcx> {
             }
         }
         Ok(root)
+    }
+
+    /// What a function answers, and leaves behind a parameter: there the fields of the library's types are looked into as well, since a
+    /// choice can stand in a private one.
+    fn answer(&mut self, step: Step<'tcx>, returns: facts::TypeId, takes: &[facts::TypeId]) -> Resolved<()> {
+        let after = takes.iter().filter(|t| self.types.rows[t.index()].unique);
+        for root in std::iter::once(&returns).chain(after).copied().collect::<Vec<_>>() {
+            let (mut seen, mut todo) = (HashSet::from([root]), vec![root]);
+            while let Some(id) = todo.pop() {
+                if self.types.rows[id.index()].parts.is_none() {
+                    self.open(step, id)?;
+                }
+                let (owner, t) = self.typed[id.index()];
+                if let TyKind::Adt(a, args) = t.kind()
+                    && self.types.rows[id.index()].adt.as_ref().is_some_and(|a| a.fields.is_none())
+                {
+                    let (tcx, mut fields) = (self.tcx, vec![]);
+                    for f in a.all_fields().filter(|_| library(tcx, a.did()) && !too_large(args)) {
+                        let of = f.ty(tcx, args).skip_norm_wip();
+                        fields.push(match step.normal(of) {
+                            Ok(t) => self.ty(owner, t),
+                            Err(why) => {
+                                let id = self.ty(owner, self.tcx.erase_and_anonymize_regions(of));
+                                self.types.rows[id.index()].parts = Some(facts::Parts::Unsettled(why));
+                                id
+                            }
+                        });
+                    }
+                    self.types.rows[id.index()].adt.as_mut().ok_or("a struct without its row")?.fields = Some(fields);
+                }
+                let row = &self.types.rows[id.index()];
+                let parts = match &row.parts {
+                    Some(facts::Parts::Are(all)) => all.as_slice(),
+                    _ => &[],
+                };
+                let inside = row.adt.iter().flat_map(|a| a.arguments.iter().chain(a.fields.iter().flatten()));
+                for p in parts.iter().chain(inside) {
+                    if seen.len() < facts::TYPES && seen.insert(*p) {
+                        todo.push(*p);
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn open(&mut self, step: Step<'tcx>, id: facts::TypeId) -> Resolved<()> {
@@ -428,8 +534,73 @@ impl<'tcx> Unit<'tcx> {
         if std::iter::once(LOCAL_CRATE).chain(tcx.crates(()).iter().copied()).any(|c| tcx.has_global_allocator(c)) {
             found.push(("global_allocator", None));
         }
+        found.extend(read_the_build(tcx));
         found.into_iter().map(|(name, at)| facts::Item { name: name.to_owned(), at: at.map(|s| self.place(s)) }).collect()
     }
+}
+
+/// The macros of the compiler that read the place or the environment of the build.
+const OF_THE_BUILD: [&str; 9] = ["file!", "line!", "column!", "module_path!", "env!", "option_env!", "include!", "include_str!", "include_bytes!"];
+
+/// Each call of one of them that the compiler expanded, whatever macro wrote it and whatever name it had there.
+///
+/// The compiler keeps a table with a row for each macro that it expanded, and the row names the definition of the macro. The chain of
+/// expansions behind a span would not do: the value of `file!()`, `line!()` and `column!()` has the span of the outermost call, as if
+/// it were written there (`rustc_builtin_macros::source_util`).
+fn read_the_build(tcx: TyCtxt<'_>) -> Vec<(&'static str, Option<Span>)> {
+    // A new row has the number of the rows before it.
+    let count = LocalExpnId::fresh_empty().as_u32();
+    (0..count).filter_map(|n| {
+        let row = LocalExpnId::from_u32(n).expn_data();
+        let name = row.macro_def_id.filter(|m| library(tcx, *m)).map(|m| tcx.item_name(m))?;
+        let name = OF_THE_BUILD.iter().find(|b| b.strip_suffix('!') == Some(name.as_str()))?;
+        Some((*name, Some(row.call_site)))
+    }).collect()
+}
+
+/// A type with the whole path of each name, as a source of this crate can write it.
+fn in_this_crate(t: impl std::fmt::Display) -> String { ty::print::with_crate_prefix!(ty::print::with_no_trimmed_paths!(t.to_string())) }
+
+/// The function with its arguments, as a source of this crate can write it; none for one that has no such name.
+fn in_source<'tcx>(step: Step<'tcx>, i: Instance<'tcx>) -> Option<String> {
+    let (tcx, d) = (step.tcx, i.def_id());
+    let InstanceKind::Item(_) = i.def else { return None };
+    if !matches!(tcx.def_kind(d), DefKind::Fn | DefKind::AssocFn) || too_large(i.args) {
+        return None;
+    }
+    let named = |t: Ty<'tcx>| !t.walk().filter_map(|a| a.as_type()).any(|t| matches!(t.kind(), TyKind::Closure(..) | TyKind::FnDef(..) | TyKind::Alias(..) | TyKind::Param(_)));
+    let filled = |t: Ty<'tcx>| step.normal(EarlyBinder::bind(tcx, t).instantiate(tcx, i.args).skip_norm_wip()).ok().filter(|t| named(*t)).map(in_this_crate);
+    let listed = |args: &[ty::GenericArg<'tcx>]| -> Option<Vec<String>> {
+        let args = args.iter().filter(|a| a.as_region().is_none());
+        args.map(|a| match a.as_type() {
+            Some(t) => filled(t),
+            None => Some(in_this_crate(a.as_const()?)),
+        }).collect()
+    };
+    let generics = tcx.generics_of(d);
+    // What stands for `impl Trait` in a parameter nobody can name.
+    if generics.own_params.iter().any(|p| matches!(p.kind, ty::GenericParamDefKind::Type { synthetic: true, .. })) {
+        return None;
+    }
+    let own = listed(&i.args[generics.parent_count..])?;
+    let own = if own.is_empty() { String::new() } else { format!("::<{}>", own.join(", ")) };
+    let of_trait = |t: DefId, args: &[ty::GenericArg<'tcx>]| -> Option<String> {
+        let all = listed(args)?;
+        let (this, with) = all.split_first()?;
+        let with = if with.is_empty() { String::new() } else { format!("<{}>", with.join(", ")) };
+        Some(format!("<{this} as {}{with}>", ty::print::with_crate_prefix!(ty::print::with_no_trimmed_paths!(tcx.def_path_str(t)))))
+    };
+    let name = tcx.item_name(d);
+    Some(if let Some(t) = tcx.trait_impl_of_assoc(d) {
+        let of = tcx.impl_trait_ref(t).instantiate(tcx, i.args).skip_norm_wip();
+        format!("{}::{name}{own}", of_trait(of.def_id, of.args)?)
+    } else if let Some(t) = tcx.trait_of_assoc(d) {
+        format!("{}::{name}{own}", of_trait(t, &i.args[..generics.parent_count])?)
+    } else if let Some(of) = tcx.inherent_impl_of_assoc(d) {
+        format!("<{}>::{name}{own}", filled(tcx.type_of(of).instantiate_identity().skip_norm_wip())?)
+    } else {
+        format!("{}{own}", ty::print::with_crate_prefix!(ty::print::with_no_trimmed_paths!(tcx.def_path_str(d))))
+    })
 }
 
 /// Is it a function of a trait, or of an implementation of one?

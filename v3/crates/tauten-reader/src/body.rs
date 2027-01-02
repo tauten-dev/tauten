@@ -7,7 +7,7 @@ use rustc_data_structures::graph::is_cyclic;
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::DefId;
 use rustc_middle::mir::{
-    AggregateKind, Body, CastKind, Const, Local, Operand, Place, RawPtrKind, RuntimeChecks, Rvalue, StatementKind, TerminatorKind,
+    AggregateKind, Body, CastKind, Const, Local, Operand, Place, Promoted, RawPtrKind, RuntimeChecks, Rvalue, StatementKind, TerminatorKind,
     UnOp,
 };
 use rustc_middle::ty::adjustment::PointerCoercion;
@@ -79,6 +79,18 @@ pub fn read<'tcx>(unit: &mut Unit<'tcx>, owner: Option<DefId>, n: Node<'tcx>, mu
         }
     }
     Ok(r.row)
+}
+
+/// A constant that a body names. One that a trait declares is the one of the implementation, as soon as the compiler can settle which.
+fn constant<'tcx>(step: Step<'tcx>, d: DefId, args: GenericArgsRef<'tcx>, promoted: Option<Promoted>) -> Node<'tcx> {
+    if promoted.is_none()
+        && step.tcx.trait_of_assoc(d).is_some()
+        && let Ok(args) = step.arguments(args)
+        && let Ok(Some(i)) = Instance::try_resolve(step.tcx, step.env, d, args)
+    {
+        return Node::Constant(i.def_id(), i.args, None);
+    }
+    Node::Constant(d, args, promoted)
 }
 
 struct Reader<'a, 'tcx> {
@@ -255,7 +267,7 @@ impl<'tcx> Reader<'_, 'tcx> {
                         }
                     }
                 } else if let Const::Unevaluated(u, _) = c.const_ {
-                    self.lead(Node::Constant(u.def, u.args, u.promoted));
+                    self.lead(constant(self.step, u.def, u.args, u.promoted));
                 }
                 // A function handed on by its type: whoever gets it may call it, from a body that is only walked.
                 if let TyKind::FnDef(d, a) = c.const_.ty().kind()

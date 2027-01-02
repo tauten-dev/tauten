@@ -8,6 +8,7 @@
 //! This program decides nothing: what is refused says `tauten-rules`, what a report shows `tauten-engines`, the colour `tauten-verdict`.
 #![forbid(unsafe_code)]
 
+mod build;
 mod run;
 mod test;
 

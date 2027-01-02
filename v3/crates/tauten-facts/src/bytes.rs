@@ -4,7 +4,7 @@ use std::fmt;
 
 pub const MAGIC: [u8; 8] = *b"tautenfx";
 /// Goes up with every change of a type in this crate. There is no reading of an older one: the reader is run again.
-pub const FORMAT: u32 = 3;
+pub const FORMAT: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FactError {
@@ -79,7 +79,7 @@ fn whole(f: &Facts) -> Result<(), FactError> {
     for t in &f.types {
         if let Some(a) = &t.adt {
             def(a.def)?;
-            a.arguments.iter().try_for_each(|t| ty(*t))?;
+            a.arguments.iter().chain(a.fields.iter().flatten()).try_for_each(|t| ty(*t))?;
         }
         if let Some(Parts::Are(all)) = &t.parts {
             all.iter().try_for_each(|t| ty(*t))?;
@@ -123,6 +123,14 @@ fn whole(f: &Facts) -> Result<(), FactError> {
         body(x.body)?;
         place(x.at)?;
         x.takes.iter().chain([&x.returns]).try_for_each(|t| ty(*t))?;
+    }
+    for d in &f.direct {
+        body(d.law)?;
+        body(d.to)?;
+    }
+    for i in &f.implementations {
+        within("files", i.at.file.index(), f.files.len())?;
+        i.of.iter().try_for_each(|d| def(*d))?;
     }
     for c in &f.constants {
         body(c.body)?;

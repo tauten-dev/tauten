@@ -17,15 +17,15 @@ pub enum Ask {
 }
 
 /// The arguments for a library, started in the folder of its copy.
-pub fn arguments(ask: Ask, root: &str, name: &str, edition: &str, features: &[String]) -> Vec<String> {
+pub fn arguments(ask: Ask, root: &str, name: &str, edition: &str, build: &[String]) -> Vec<String> {
     let fixed = [
         "--crate-type=lib", "-Zcrate-attr=feature(proc_macro_hygiene)", "--cap-lints=allow", "--error-format=json", "--no-external-by-default", "--output-json",
         "--time-expanded", "--triggers-mode=silent", "--no-report-long-running", "--num-threads=4", "--rlimit", WORK,
     ];
     let mut all: Vec<String> = fixed.map(str::to_owned).to_vec();
     all.extend([format!("--crate-name={name}"), format!("--edition={edition}"), root.to_owned()]);
-    // The features that Cargo builds with. No other condition is set beside the verifier's own.
-    all.extend(features.iter().flat_map(|f| ["--cfg".to_owned(), format!("feature=\"{f}\"")]));
+    // What Cargo gives the compiler, as far as it can change what the source means.
+    all.extend(build.iter().cloned());
     if ask == Ask::Trusted {
         all.push("--no-cheating".into());
     }

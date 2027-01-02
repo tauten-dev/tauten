@@ -21,13 +21,13 @@ pub struct Written {
     pub implementations: Vec<Implementation>,
     pub constants: Vec<Constant>,
     pub types: Vec<Typed>,
-    /// Where each module begins.
-    pub starts: Vec<usize>,
     /// What makes each field public that is not.
     pub fields: Vec<(Bytes, String)>,
+    /// The same for the modules.
+    pub modules: Vec<(Bytes, String)>,
     pub annotations: Vec<Bytes>,
-    /// The modules that are there for tests only.
-    pub tests: Vec<Bytes>,
+    /// What gives the names of the verifier to each expression of a specification, and to nothing else: text, and where it goes.
+    pub named: Vec<(usize, String)>,
 }
 
 #[derive(Clone)]
@@ -53,7 +53,9 @@ pub struct Function {
     pub rest: Bytes,
     /// The block, with its braces.
     pub body: Bytes,
-    /// Why its body is no specification, if it is none.
+    /// Has it a `for`? The verifier writes an attribute of its own on each, without the path.
+    pub counts: bool,
+    /// Why its body is no specification, if the text shows that it is none.
     pub winding: Option<&'static str>,
 }
 
@@ -64,14 +66,10 @@ pub struct Parameter {
     /// For `self` the word of its type, with `Self`.
     pub of: String,
     pub receiver: bool,
-    /// Of a `&mut`, what it points to.
-    pub behind: Option<Behind>,
-}
-#[derive(Clone)]
-pub enum Behind {
-    One(String),
-    /// See [`many`].
-    Many(String),
+    /// What is behind it, if it is written as a `&mut`. Whether it is one, the compiler says.
+    pub behind: Option<String>,
+    /// Of an array, a slice or a text, or what is behind a reference to one, what it holds. Only the compiler says that.
+    pub many: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -90,8 +88,8 @@ pub struct Implementation {
     pub generics: String,
     pub bounds: String,
     pub of: String,
-    /// The trait, its last name, and what that one is written with.
-    pub by: Option<(String, String, Option<String>)>,
+    /// The trait, and what it is written with. Which one it is, the compiler says.
+    pub by: Option<(String, Option<String>)>,
 }
 
 pub struct Constant {
@@ -115,7 +113,6 @@ pub fn read(text: &str) -> Result<Written, (u32, String)> {
     let refused = |span: Span, why: String| (line(span.start().line), why);
     let file: File = syn::parse_file(text).map_err(|e| refused(e.span(), e.to_string()))?;
     let mut w = Walk { text, found: Written::default(), around: Place::Module };
-    w.found.starts.extend(file.items.first().map(|i| i.span().byte_range().start));
     w.visit_file(&file);
     Ok(w.found)
 }
@@ -167,6 +164,9 @@ impl Walk<'_> {
     fn annotated(&mut self, attrs: &[Attribute], which: Annotation) -> Option<Bytes> {
         let found: Vec<Bytes> = attrs.iter().filter(|a| annotation(a) == Some(which)).map(|a| a.span().byte_range()).collect();
         self.found.annotations.extend(found.iter().cloned());
+        if which == Annotation::Specification {
+            self.found.named.extend(attrs.iter().filter(|a| annotation(a) == Some(which)).flat_map(named));
+        }
         found.into_iter().next()
     }
 
@@ -176,9 +176,7 @@ impl Walk<'_> {
         let mut body = Winding(None);
         body.visit_block(block);
         let takes: Vec<Parameter> = sig.inputs.iter().map(|i| self.parameter(i)).collect();
-        if takes.iter().any(|p| p.behind.is_some()) {
-            body.0 = Some("a `&mut` parameter");
-        } else if takes.iter().any(|p| p.name.is_none()) {
+        if takes.iter().any(|p| p.name.is_none()) {
             body.0 = Some("a pattern as a parameter");
         }
         let f = Function {
@@ -199,6 +197,7 @@ impl Walk<'_> {
             },
             rest: sig.ident.span().byte_range().end..whole.end,
             body: block.brace_token.span.open().byte_range().start..block.brace_token.span.close().byte_range().end,
+            counts: counts(block),
             winding: body.0,
             whole,
         };
@@ -207,10 +206,7 @@ impl Walk<'_> {
 
     fn parameter(&self, i: &FnArg) -> Parameter {
         let behind = |t: &Type| match t {
-            Type::Reference(r) if r.mutability.is_some() => {
-                let of = self.text(&*r.elem);
-                Some(many(&of).map_or(Behind::One(of), Behind::Many))
-            }
+            Type::Reference(r) if r.mutability.is_some() => Some(self.text(&*r.elem)),
             _ => None,
         };
         match i {
@@ -220,19 +216,19 @@ impl Walk<'_> {
                     ReceiverKind::Reference(and, lifetime, m) => {
                         let lifetime = lifetime.as_ref().map_or_else(String::new, |l| format!("{} ", self.text(l)));
                         let _ = and;
-                        (format!("&{lifetime}Self"), m.is_some().then(|| Behind::One("Self".into())))
+                        (format!("&{lifetime}Self"), m.is_some().then(|| "Self".into()))
                     }
                     ReceiverKind::Typed(_, t) => (self.text(&**t), behind(t)),
                     _ => ("Self".to_owned(), None),
                 };
-                Parameter { name: Some("self".into()), of, receiver: true, behind }
+                Parameter { name: Some("self".into()), of, receiver: true, behind, many: None }
             }
             FnArg::Typed(t) => {
                 let name = match &*t.pat {
                     Pat::Ident(p) if p.by_ref.is_none() && p.subpat.is_none() => Some(p.ident.to_string()),
                     _ => None,
                 };
-                Parameter { name, of: self.text(&*t.ty), receiver: false, behind: behind(&t.ty) }
+                Parameter { name, of: self.text(&*t.ty), receiver: false, behind: behind(&t.ty), many: None }
             }
         }
     }
@@ -285,7 +281,12 @@ impl<'ast> Visit<'ast> for Walk<'_> {
             Expr::ForLoop(f) => &f.attrs,
             _ => return syn::visit::visit_expr(self, e),
         };
+        let before = self.found.named.len();
         self.annotated(attrs, Annotation::Specification);
+        if matches!(e, Expr::ForLoop(_)) && self.found.named.len() > before {
+            // See [`Function::counts`]: the verifier looks for the name without the path.
+            self.found.named.remove(before);
+        }
         syn::visit::visit_expr(self, e);
     }
     fn visit_item_const(&mut self, c: &'ast ItemConst) {
@@ -329,7 +330,7 @@ impl<'ast> Visit<'ast> for Walk<'_> {
                 syn::PathArguments::AngleBracketed(a) => a.args.first().map(|a| self.text(a)),
                 _ => None,
             });
-            (self.text(t), last.map(|s| s.ident.to_string()).unwrap_or_default(), with)
+            (self.text(t), with)
         });
         let first = i.unsafety.as_ref().map_or_else(|| i.impl_token.span(), Spanned::span);
         self.found.implementations.push(Implementation {
@@ -344,14 +345,20 @@ impl<'ast> Visit<'ast> for Walk<'_> {
         self.inside(Place::Implementation(n), |w| syn::visit::visit_item_impl(w, i));
     }
     fn visit_item_mod(&mut self, m: &'ast ItemMod) {
-        let for_tests = |a: &Attribute| a.path().is_ident("cfg") && matches!(&a.meta, syn::Meta::List(l) if l.tokens.to_string() == "test");
-        if m.attrs.iter().any(for_tests) {
-            self.found.tests.push(m.span().byte_range());
-        }
-        let first: Option<&Item> = m.content.as_ref().and_then(|(_, items)| items.first());
-        self.found.starts.extend(first.map(|i| i.span().byte_range().start));
+        self.found.modules.extend(opened(&m.vis, m.mod_token.span().byte_range().start));
         self.inside(Place::Module, |w| syn::visit::visit_item_mod(w, m));
     }
+}
+
+fn counts(block: &Block) -> bool {
+    struct Counts(bool);
+    impl<'ast> Visit<'ast> for Counts {
+        fn visit_expr_for_loop(&mut self, _: &'ast syn::ExprForLoop) { self.0 = true; }
+        fn visit_item(&mut self, _: &'ast Item) {}
+    }
+    let mut c = Counts(false);
+    c.visit_block(block);
+    c.0
 }
 
 /// What a body has that keeps it from being a specification. A function inside it is one of its own.
@@ -374,14 +381,85 @@ impl<'ast> Visit<'ast> for Winding {
     fn visit_item(&mut self, _: &'ast Item) {}
 }
 
-/// Of a slice, an array or a reference to one, the type of what it holds. Two of them are the same to the verifier only if it is asked
-/// about what they hold.
+/// The words of the verifier that begin a part of a specification, each followed by expressions with commas between them.
+const PARTS: [&str; 9] = ["requires", "ensures", "recommends", "decreases", "returns", "default_ensures", "invariant", "invariant_except_break", "invariant_ensures"];
+/// Those that are followed by something else.
+const OTHER: [&str; 5] = ["opens_invariants", "no_unwind", "via", "when", "with"];
+const NAMED: [&str; 2] = ["({ #[allow(unused_imports)] use ::vstd::prelude::*; (", ") })"];
+
+/// What goes into the annotation with a specification. The author writes `verus_spec(x => ensures s@.len() > 0)`, and the names and the
+/// methods of the verifier's library have to be known in there. They are brought into each expression by itself, so that no line of the
+/// program can mean one of them.
+fn named(a: &Attribute) -> Vec<(usize, String)> {
+    let syn::Meta::List(list) = &a.meta else { return vec![] };
+    let mut all = list.tokens.clone().into_iter().skip(2);
+    let (Some(name), Some(TokenTree::Group(g))) = (all.next(), all.next()) else { return vec![] };
+    let mut found = vec![(name.span().byte_range().start, "::vstd::prelude::".to_owned())];
+    for e in expressions(g.stream()) {
+        found.extend([(e.start, NAMED[0].to_owned()), (e.end, NAMED[1].to_owned())]);
+    }
+    found
+}
+
+/// The bytes of each expression in a specification.
+fn expressions(text: TokenStream) -> Vec<Bytes> {
+    let all: Vec<TokenTree> = text.into_iter().collect();
+    let (mut found, mut n, mut inside) = (vec![], 0, false);
+    let word = |t: &TokenTree, of: &[&str]| matches!(t, TokenTree::Ident(i) if of.contains(&i.to_string().as_str()));
+    while n < all.len() {
+        if word(&all[n], &PARTS) || word(&all[n], &OTHER) {
+            inside = word(&all[n], &PARTS);
+            n += 1;
+        } else if !inside || is(&all[n], ',') {
+            n += 1;
+        } else {
+            let end = end_of(&all, n, |t| word(t, &PARTS) || word(t, &OTHER));
+            found.push(all[n].span().byte_range().start..all[end - 1].span().byte_range().end);
+            n = end;
+        }
+    }
+    found
+}
+
+fn is(t: &TokenTree, c: char) -> bool { matches!(t, TokenTree::Punct(p) if p.as_char() == c) }
+
+/// Where the expression ends that begins at `start`: at a comma or a word of the verifier that stands neither between the bars of a
+/// quantifier or a closure nor between the angles of a type.
+fn end_of(all: &[TokenTree], start: usize, word: impl Fn(&TokenTree) -> bool) -> usize {
+    let (mut angles, mut bars, mut n) = (0_usize, false, start);
+    while n < all.len() {
+        let (t, before) = (&all[n], (n > start).then(|| &all[n - 1]));
+        let word_before = |words: &[&str]| matches!(before, Some(TokenTree::Ident(i)) if words.contains(&i.to_string().as_str()));
+        // Nothing is there yet that `<` could compare or `|` could join.
+        let begins = match before {
+            None => true,
+            Some(TokenTree::Punct(p)) => !['@', '?'].contains(&p.as_char()),
+            _ => word_before(&["forall", "exists", "choose", "move", "return", "else", "in"]),
+        };
+        let of_a_type = matches!(before, Some(TokenTree::Ident(_))) && (bars || angles > 0 || n >= start + 2 && matches!(&all[n - 2], TokenTree::Ident(i) if i == "as"));
+        let many = all[n..].iter().take_while(|t| is(t, '|')).count();
+        match t {
+            _ if is(t, '|') && bars => bars = false,
+            // `a || b`, and the verifier's `|||` before each part.
+            _ if many == 3 || many == 2 && !begins => n += many - 1,
+            _ if is(t, '|') && begins && angles == 0 => bars = true,
+            _ if is(t, '<') && (begins || of_a_type) => angles += 1,
+            _ if is(t, '>') && angles > 0 && !is(&all[n - 1], '-') && !is(&all[n - 1], '=') => angles -= 1,
+            _ if !bars && angles == 0 && (is(t, ',') || word(t)) => return n.max(start + 1),
+            _ => {}
+        }
+        n += 1;
+    }
+    all.len()
+}
+
+/// Of a slice, an array or a reference to one, the type of what it holds, as it is written. Whether it is one, the compiler says.
 pub fn many(of: &str) -> Option<String> {
     let text = |t: &Type| t.span().source_text();
     match syn::parse_str(of).ok()? {
         Type::Slice(s) => text(&s.elem),
         Type::Array(a) => text(&a.elem),
-        Type::Reference(r) if r.mutability.is_none() => match &*r.elem {
+        Type::Reference(r) => match &*r.elem {
             Type::Slice(s) => text(&s.elem),
             Type::Array(a) => text(&a.elem),
             Type::Path(p) if p.path.is_ident("str") => Some("char".into()),

@@ -1,9 +1,9 @@
 //! From what the verifier wrote to what the judge is given: the plan, what is owed, the records as found, and what went wrong.
 use crate::names::{Names, hash_of_all};
 use crate::report::{COMMIT, Report, VERSION, WORK, joined};
-use crate::source::{Claim, Prepared, Trusted};
-use std::collections::BTreeMap;
-use tauten_rules::{At, Duties, Fault, Spot, State};
+use crate::source::{Claim, Prepared, Trusted, known_as};
+use std::collections::{BTreeMap, BTreeSet};
+use tauten_rules::{At, Duties, Fault, Law, Spot, State};
 use tauten_verdict::coverage::{Coverage, Points};
 use tauten_verdict::hashes::{Hash256, Hashes, Name};
 use tauten_verdict::verdict::{Base, ClaimId, Evidence, Found, Grant, Issuer, Job, Minimum, Obligation, Planned, Purpose, Record, RunError};
@@ -17,6 +17,8 @@ pub struct Examined<'a> {
     pub report: Result<&'a Report, String>,
     /// One for each of [`Prepared::hidden`], in its order.
     pub hidden: &'a [Result<Report, String>],
+    /// Of what the laws lead to themselves, by [`tauten_rules::Led::source`]: does the verifier know one answer for one input?
+    pub known: &'a BTreeMap<String, Result<(), String>>,
 }
 
 /// What is said of one claim, for the reader.
@@ -39,6 +41,9 @@ pub struct Concluded {
     pub functions: Vec<Name>,
     /// Each waiver that is used and each item that the verifier takes on trust: what makes less owed. Each counts as one.
     pub relaxations: Vec<String>,
+    /// The functions of the standard library that a verified law rests on. Of each the library of the verifier says what it does, and
+    /// nobody has shown that.
+    pub library: BTreeSet<String>,
     pub names: Names,
 }
 
@@ -54,7 +59,7 @@ pub fn conclude(run: [u8; 16], units: &[Examined<'_>], more: &[Fault]) -> Conclu
     let engine = Issuer::Engine(names.name(&format!("verus {VERSION} {COMMIT}")));
     let configuration = names.name(&format!("at most {WORK} of the solver's count for a function"));
     let (mut jobs, mut owed, mut found, mut errors) = (vec![], vec![], vec![], vec![]);
-    let (mut said, mut functions, mut relaxations) = (vec![], vec![], vec![]);
+    let (mut said, mut functions, mut relaxations, mut library) = (vec![], vec![], vec![], BTreeSet::new());
     for u in units {
         let d = u.duties;
         errors.extend(d.faults.iter().map(|f| RunError(names.name(&fault(f)))));
@@ -85,8 +90,10 @@ pub fn conclude(run: [u8; 16], units: &[Examined<'_>], more: &[Fault]) -> Conclu
             relaxations.extend(assumed.iter().cloned());
             errors.extend(assumed.into_iter().chain(p.disagree(&r.trusted)).map(|why| RunError(names.name(&why))));
         }
-        let admitted = set(&mut names, &trusted);
         for law in &d.laws {
+            let rests = rests(law, u.prepared.as_ref().ok().copied());
+            let specified = rests.iter().map(|f| format!("specified by the verifier's library: `{f}`"));
+            let admitted = set(&mut names, &trusted.iter().cloned().chain(specified).collect::<Vec<_>>());
             for about in &law.about {
                 let (subject, statement) = (format!("{}::{}", d.package, about.name), format!("{}::{}", d.package, law.name));
                 let id = claim(&mut names, &subject, &statement);
@@ -100,13 +107,14 @@ pub fn conclude(run: [u8; 16], units: &[Examined<'_>], more: &[Fault]) -> Conclu
                 let shown = match (&u.prepared, &u.report) {
                     (Err(why), _) | (_, Err(why)) => Err(why.clone()),
                     (Ok(p), Ok(r)) => match p.claims.iter().find(|c| (&c.subject, &c.law) == (&subject, &statement)) {
-                        Some(c) => shown(c, p, r).and_then(|()| depends(c, p, u.hidden)),
+                        Some(c) => shown(c, p, r).and_then(|()| depends(c, p, u.hidden, u.known)),
                         None => Err("the verifier was not asked about it".into()),
                     },
                 };
                 if shown.is_ok() {
                     let evidence = Evidence::Held { cover: every_input(), base: Base::Verifier, assumes: admitted.clone() };
                     found.push(Found { record: Record { job, evidence }, key, run });
+                    library.extend(rests.iter().cloned());
                 }
                 said.push(Said { subject, law: statement, why_not: shown.err() });
             }
@@ -119,7 +127,14 @@ pub fn conclude(run: [u8; 16], units: &[Examined<'_>], more: &[Fault]) -> Conclu
         }
     }
     errors.extend(more.iter().map(|f| RunError(names.name(&fault(f)))));
-    Concluded { jobs, owed, found, errors, said, functions, relaxations, names }
+    Concluded { jobs, owed, found, errors, said, functions, relaxations, library, names }
+}
+
+/// The functions of the standard library that the law and what it leads to call. What is trusted as a whole is not looked into.
+fn rests(law: &Law, p: Option<&Prepared>) -> BTreeSet<String> {
+    let trusted = |s: &Option<Spot>| s.as_ref().is_some_and(|s| p.is_some_and(|p| p.trusted.contains_key(s)));
+    let needs = law.needs.iter().filter(|n| !trusted(&n.spot)).flat_map(|n| &n.rests);
+    law.rests.iter().chain(needs).cloned().collect()
 }
 
 fn fault(f: &Fault) -> String { f.at.as_ref().map_or_else(|| f.text.clone(), |at| format!("{at}: {}", f.text)) }
@@ -189,8 +204,10 @@ fn shown(c: &Claim, p: &Prepared, r: &Report) -> Result<(), String> {
 }
 const TRUST: &str = "#[cfg_attr(verus_keep_ghost, verifier::external_body)]";
 
-/// Does the law fail when nothing is known of the answer of its function? If it holds then too, it says nothing about it.
-fn depends(c: &Claim, p: &Prepared, hidden: &[Result<Report, String>]) -> Result<(), String> {
+/// Does the law fail when nothing is known of the answer of its function? If it holds then too, it says nothing about it. And if it fails,
+/// that shows something only when the verifier knows the answer of everything else that the law leads to: `f(id(x)) == f(x)` fails as long
+/// as nobody has said what `id` answers.
+fn depends(c: &Claim, p: &Prepared, hidden: &[Result<Report, String>], known: &BTreeMap<String, Result<(), String>>) -> Result<(), String> {
     let what = format!("whether the law depends on the answer of `{}` is not known", c.subject);
     let mut tried = p.hidden.iter().zip(hidden).filter_map(|(h, r)| Some((h.subjects.get(&c.subject)?, r)));
     let (unknown, r) = tried.next().ok_or_else(|| format!("{what}: a macro writes the function, so there is no copy without its body"))?;
@@ -201,7 +218,10 @@ fn depends(c: &Claim, p: &Prepared, hidden: &[Result<Report, String>]) -> Result
     match (r.shown.get(&joined(&c.printed)), unknown) {
         (Some(true), _) => Err(format!("the law does not depend on the answer of `{}`", c.subject)),
         (Some(false), Some(why)) => Err(format!("{what}: {why}")),
-        (Some(false), None) => Ok(()),
+        (Some(false), None) => c.led.iter().filter(|l| l.spot.is_none() || l.spot != c.about).try_for_each(|l| {
+            let asked = || l.source.as_ref().and_then(|s| known.get(s)).cloned().unwrap_or_else(|| Err("nobody asked".into()));
+            known_as(l, p).unwrap_or_else(|| asked().map_err(|why| format!("the law also leads to `{}`, and it is not shown that its specification leaves one answer: {why}", l.printed))).map_err(|why| format!("{what}: {why}"))
+        }),
         (None, _) => Err(format!("{what}: {}", r.why())),
     }
 }

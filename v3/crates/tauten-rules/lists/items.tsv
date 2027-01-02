@@ -11,3 +11,12 @@ no_main	no	not allowed: the entry of the program is then a symbol
 static-initializer	no	allowed: it is a body and a root of its crate; the same rules read it
 panic-hook	no	only a call in `main`, through the library of tauten: it runs in every panic
 native-library	no	one relaxation for each, counted: code that no fact describes
+file!	yes	not allowed: it reads the path of the source while the kernel is built, so the program depends on where that happens
+line!	yes	not allowed: it reads the line of the source while the kernel is built, so the program depends on where that happens
+column!	yes	not allowed: it reads the column of the source while the kernel is built, so the program depends on where that happens
+module_path!	yes	not allowed: it reads the names of the modules around it while the kernel is built, so the program depends on where that happens
+env!	yes	not allowed: it reads a variable of the build while the kernel is built, so the program depends on where that happens
+option_env!	yes	not allowed: it reads a variable of the build while the kernel is built, so the program depends on where that happens
+include!	yes	not allowed: it reads another file, at a path that it computes while the kernel is built, so the program depends on where that happens
+include_str!	yes	not allowed: it reads a file while the kernel is built, so the program depends on where that happens
+include_bytes!	yes	not allowed: it reads a file while the kernel is built, so the program depends on where that happens

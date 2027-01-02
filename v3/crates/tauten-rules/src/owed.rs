@@ -8,8 +8,8 @@
 //!
 //! *A choice* is the definition of page 4 of the design: a place of the answer where a `bool` stands, or an enum with more than one
 //! variant. The answer is what is returned, and what each `&mut` parameter points to after the call. The search goes through fields,
-//! tuples, references, arrays, slices and every argument of a type of the library; there is no list of types that are passed over.
-//! What it cannot see into counts as a choice. What a derive of the library wrote owes nothing. Whoever owes nothing is named, and why.
+//! tuples, references, pointers, arrays, slices, every argument of a type of the library and every field that the compiler has of it, private
+//! ones too; there is no list of types that are passed over. What it cannot see into counts as a choice. What a derive of the library wrote owes nothing. Whoever owes nothing is named, and why.
 //!
 //! **What meets it.** A law: a function that is marked, that answers with a `bool`, that no other function of the unit leads to, and
 //! that **calls the function it is about**, by what the compiler resolved. The mark alone does nothing for anybody: a marked
@@ -20,7 +20,7 @@
 use crate::judge::At;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use tauten_facts::{BodyId, DefId, Facts, Function, Parts, Place, TYPES, TypeId};
+use tauten_facts::{BodyId, DefId, Facts, Function, Parts, Place, TYPES, TypeId, What};
 
 /// An entry of the manifest: this function owes nothing, and why.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,6 +66,36 @@ pub struct Need {
     pub spot: Option<Spot>,
     /// Does the manifest say that it owes no law?
     pub waived: bool,
+    /// The functions of the library that it calls itself, as the compiler prints them.
+    pub rests: Vec<String>,
+}
+
+/// What a law leads to itself: what its engine has to know the answer of, or a law that fails may fail for that.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Led {
+    pub printed: String,
+    /// None for what is not written in this unit.
+    pub spot: Option<Spot>,
+    /// As a source of the crate can write it, with its arguments. None where it has no such name.
+    pub source: Option<String>,
+    /// Of each parameter: is it a unique reference?
+    pub unique: Vec<bool>,
+}
+
+/// The parameters of a function as the compiler has them, whatever name the source has for a type.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shape {
+    pub spot: Spot,
+    pub takes: Vec<Taken>,
+}
+/// Each type is as a source of the crate can write it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Taken {
+    pub of: String,
+    /// Of a unique reference, what it points to.
+    pub behind: Option<String>,
+    /// Of an array, a slice, a text, or a shared reference to one, what it holds; of a unique reference to one of them too.
+    pub many: Option<String>,
 }
 
 /// A place in a file, by its bytes.
@@ -85,6 +115,10 @@ pub struct Law {
     pub about: Vec<About>,
     /// Every function and constant of the product that it leads to, without itself.
     pub needs: Vec<Need>,
+    /// What it leads to itself.
+    pub led: Vec<Led>,
+    /// The functions of the library that it calls itself, as the compiler prints them.
+    pub rests: Vec<String>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct About {
@@ -113,6 +147,10 @@ pub struct Duties {
     pub nothing: Vec<(String, String)>,
     /// The name of each definition of the unit, as the compiler prints it, by where it is written.
     pub names: Vec<(Spot, String)>,
+    /// The parameters of each function that the product wrote.
+    pub shapes: Vec<Shape>,
+    /// The trait of the library that an implementation is of, by where that one begins. Whatever name the source has for the trait.
+    pub implementations: Vec<(Spot, Option<String>)>,
 }
 
 impl Duties {
@@ -121,7 +159,7 @@ impl Duties {
 }
 
 /// The waivers that name no function that owes a law: they say nothing, or the function has another name by now.
-pub fn unused(waivers: &[Waiver], all: &[Duties]) -> Vec<Fault> {
+pub fn unused(waivers: &[Waiver], all: &[&Duties]) -> Vec<Fault> {
     let owes: BTreeSet<&str> = all.iter().flat_map(|d| &d.owes).map(|o| o.function.as_str()).collect();
     let mut seen = BTreeSet::new();
     let mut found = vec![];
@@ -192,7 +230,7 @@ pub fn duties(facts: &Facts, waivers: &[Waiver]) -> Duties {
             about.entry(*c).or_default().push(r.name(*d));
         }
         let these = these.iter().map(|c| About { name: r.name(*c), printed: r.printed(*c).to_owned(), spot: r.spot(*c) });
-        found.push(Law { name: r.name(*d), printed: r.printed(*d).to_owned(), at: r.at(f.at), spot: r.spot(*d), about: these.collect(), needs: r.needs(f.body, waivers) });
+        found.push(Law { name: r.name(*d), printed: r.printed(*d).to_owned(), at: r.at(f.at), spot: r.spot(*d), about: these.collect(), needs: r.needs(f.body, waivers), led: r.led(f.body), rests: r.rests(*d) });
     }
 
     let (mut owes, mut nothing) = (vec![], vec![]);
@@ -217,7 +255,7 @@ pub fn duties(facts: &Facts, waivers: &[Waiver]) -> Duties {
     let parts: BTreeSet<(DefId, DefId)> = facts.bodies.iter().filter(|b| b.def != b.within && choices.contains_key(&b.within) && !choices.contains_key(&b.def)).map(|b| (b.def, b.within)).collect();
     nothing.extend(parts.iter().map(|(d, within)| (format!("{}::{}", facts.header.package, r.printed(*d)), format!("it is a part of `{}`", r.printed(*within)))));
     owes.sort_by(|a, b| (&a.at.file, a.at.line, &a.name).cmp(&(&b.at.file, b.at.line, &b.name)));
-    Duties { package: facts.header.package.clone(), unit: facts.header.unit.clone(), owes, laws: found, faults, nothing, names: facts.written.iter().map(|(d, s)| (r.written(*s), r.printed(*d).to_owned())).collect() }
+    Duties { package: facts.header.package.clone(), unit: facts.header.unit.clone(), owes, laws: found, faults, nothing, shapes: r.shapes(), implementations: r.implementations(), names: facts.written.iter().map(|(d, s)| (r.written(*s), r.printed(*d).to_owned())).collect() }
 }
 
 struct Reading<'a> {
@@ -278,8 +316,51 @@ impl<'a> Reading<'a> {
             constant: self.facts.bodies.iter().any(|b| b.def == d && b.constant) && at(d).is_none(),
             spot: self.spot(d),
             waived: waivers.iter().any(|w| w.function == self.whole_name(d)),
+            rests: self.rests(d),
         };
         found.into_iter().map(need).collect()
+    }
+
+    /// The functions of the library that it calls itself or hands on, in a closure of its own too.
+    fn rests(&self, d: DefId) -> Vec<String> {
+        let own = self.facts.bodies.iter().filter(|b| b.within == d);
+        let called = own.flat_map(|b| &b.uses).filter_map(|u| match &u.what {
+            What::Calls { def, .. } => Some(self.printed(*def).to_owned()),
+            _ => None,
+        });
+        called.collect::<BTreeSet<_>>().into_iter().collect()
+    }
+
+    fn led(&self, law: BodyId) -> Vec<Led> {
+        let all = self.facts.direct.iter().filter(|d| d.law == law);
+        all.map(|d| {
+            let def = self.facts.bodies[d.to.index()].def;
+            Led { printed: self.printed(def).to_owned(), spot: self.spot(def), source: d.source.clone(), unique: d.unique.clone() }
+        }).collect()
+    }
+
+    fn shapes(&self) -> Vec<Shape> {
+        let taken = |t: &TypeId| {
+            let inside = |t: TypeId| match &self.facts.types[t.index()].parts {
+                Some(Parts::Are(all)) => all.first().copied(),
+                _ => None,
+            };
+            let row = &self.facts.types[t.index()];
+            let to = if row.kind == "TyKind::Ref" { inside(*t) } else { None };
+            let of = to.unwrap_or(*t);
+            let many = match self.facts.types[of.index()].kind.as_str() {
+                "TyKind::Slice" | "TyKind::Array" => inside(of).map(|t| self.facts.types[t.index()].source.clone()),
+                "TyKind::Str" => Some("char".to_owned()),
+                _ => None,
+            };
+            Taken { of: row.source.clone(), behind: to.filter(|_| row.unique).map(|t| self.facts.types[t.index()].source.clone()), many }
+        };
+        self.facts.functions.iter().filter_map(|f| Some(Shape { spot: self.spot(self.facts.bodies[f.body.index()].def)?, takes: f.takes.iter().map(taken).collect() })).collect()
+    }
+
+    fn implementations(&self) -> Vec<(Spot, Option<String>)> {
+        let of = |d: DefId| self.facts.defs[d.index()].path.rsplit("::").next().unwrap_or_default().to_owned();
+        self.facts.implementations.iter().map(|i| (self.written(i.at), i.of.filter(|d| self.library(*d)).map(of))).collect()
     }
 
     /// Where the answer holds a choice, or why it holds none.
@@ -295,16 +376,20 @@ impl<'a> Reading<'a> {
                 match t.kind.as_str() {
                     "TyKind::Bool" => return Ok(choice),
                     "TyKind::Int" | "TyKind::Uint" | "TyKind::Float" | "TyKind::Char" | "TyKind::Str" | "TyKind::Never" => continue,
-                    "TyKind::Ref" | "TyKind::Tuple" | "TyKind::Array" | "TyKind::Slice" => {}
+                    "TyKind::Ref" | "TyKind::RawPtr" | "TyKind::Pat" | "TyKind::Tuple" | "TyKind::Array" | "TyKind::Slice" => {}
                     "TyKind::Adt" if t.adt.as_ref().is_some_and(|a| a.variants > 1) => return Ok(choice),
                     "TyKind::Adt" => {}
                     kind => return unseen(kind),
                 }
                 match &t.parts {
                     Some(Parts::Are(all)) => {
-                        // Of a type of the library the arguments too: its fields are its own, and what it does with them nobody asks.
-                        let arguments = t.adt.iter().flat_map(|a| &a.arguments);
-                        todo.extend(all.iter().chain(arguments).copied().filter(|p| seen.insert(*p)));
+                        let adt = t.adt.as_ref().filter(|a| self.library(a.def));
+                        if adt.is_some_and(|a| a.fields.is_none()) {
+                            return unseen("nobody looked into its fields");
+                        }
+                        // Of a type of the library every argument, and every field that the compiler has of it.
+                        let inside = adt.iter().flat_map(|a| a.arguments.iter().chain(a.fields.iter().flatten()));
+                        todo.extend(all.iter().chain(inside).copied().filter(|p| seen.insert(*p)));
                     }
                     Some(Parts::Unsettled(why)) => return unseen(why),
                     None => return unseen("nobody looked into it"),

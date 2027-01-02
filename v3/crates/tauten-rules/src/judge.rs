@@ -490,14 +490,16 @@ impl<'a> Rules<'a> {
     }
 
     /// What a constant or a static holds is data, as what a function gives: a function that it held could be called by whoever can see
-    /// it, and nobody judges a call through a pointer. What the constant computes is over before the program runs, and only what the
+    /// it, and nobody judges a call through a pointer. And it is one value: one that depends on an open parameter is refused, as a function
+    /// with one. What the constant computes is over before the program runs, and only what the
     /// compiler had no answer for is said of it.
     fn constant(&self, c: &Constant, found: &[Vec<Found>]) -> Vec<Loose> {
         let root = &self.facts.bodies[c.body.index()];
         let mut flags = BTreeMap::new();
         self.data(c.holds, "holds", &mut flags);
         let own = found[c.body.index()].iter().map(|f| (f.text.clone(), f.at.unwrap_or(c.at)));
-        let all = flags.into_values().map(|text| (text, c.at)).chain(own);
+        let open = c.open.then(|| ("its value depends on a parameter that is open, so it is a decision for each argument, and no law can be about one".to_owned(), c.at));
+        let all = flags.into_values().map(|text| (text, c.at)).chain(own).chain(open);
         all.map(|(text, at)| Loose { name: self.printed(root.def).to_owned(), text, at: Some(self.at(at)) }).collect()
     }
 
