@@ -2,8 +2,8 @@
 //! `tauten-verdict`, which has the types and no written form, because the translator to Lean does not read this code.
 //!
 //! A value has one written form, and nothing else is read: another schema, a field that is not known here or is there twice, a space or a
-//! byte too many, a hash in capitals, a set that does not rise. What is read is no more than a [`Found`], which
-//! [`validate`](tauten_verdict::verdict::validate) has to admit, or an [`Outcome`], which is a report: no
+//! byte too many, a hash in capitals, a set that does not rise, a coverage of nothing. What is read is no more than a [`Found`], which
+//! [`verdict`](tauten_verdict::verdict::verdict()) holds against its plan, or an [`Outcome`], which is a report: no
 //! [`Green`](tauten_verdict::verdict::Green) can be read from a file.
 //!
 //! Names are hashes here as they are in the judge. Whoever makes a name keeps its text.
@@ -21,7 +21,7 @@ pub enum Unreadable {
     Form(String),
     /// Written by a tool with another schema.
     Schema(u32),
-    /// No hash, or no set.
+    /// No hash, no set, or no coverage.
     Value(&'static str),
     /// It can be read, and is not what this crate writes for what it says.
     NotAsWritten,

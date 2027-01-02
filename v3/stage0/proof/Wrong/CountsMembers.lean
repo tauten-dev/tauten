@@ -1,14 +1,7 @@
 import Unroll
-/-! The record rests on one assumption, and the obligation allows one other. The copy is green, and the judge is red. -/
-open Aeneas Aeneas.Std Result
-namespace translated
-open scoped Classical
-open verdict hashes coverage Example
-
-theorem refuted_copy : ¬ (IsTheJudge ∧ TheReasons) := by
-  refine mt And.left (refutes_it (c := .All) (allowed := vec [zero]) (es := [.Held .All .Kernel (vec [one])]) (h := by simp)
-    (by simp [Covers, Empty]) (by simp [Sorted, Rising]) (by simp [Empty]) (by run_it [within]) fun n g => ?_)
-  have := (g.allSatisfied _ _ (.head _)).2
-  simp [owed, minimum, recordOf, evidence, record, Spec3.Judge.Meets] at this
-  exact zero_one (n.hash_inj (Finset.mem_singleton.1 (mem_fset.1 (this.2.2 (n.hash one) (mem_fset.2 (by simp))))).symm)
-end translated
+/-! A subset by length: is there room for the members of one list in the other? -/
+open Aeneas Aeneas.Std Result translated verdict hashes coverage Example
+theorem translated.refuted_copy : ¬ Everything := fun h => by
+  obtain ⟨n⟩ := there_are_names
+  obtain ⟨r, e, is⟩ := (h.compares n).2 (byKernel (vec [zero])) (.Need .All (vec [.Kernel]) (vec [one])) (made_kernel (made_one zero)) (made_need (made_one one))
+  rw [show meets _ _ = ok true by run_it [vec_val], ok.injEq] at e; subst e; revert is; judge_it [vec_val]

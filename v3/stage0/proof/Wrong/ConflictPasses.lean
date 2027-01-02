@@ -1,14 +1,10 @@
 import Unroll
-/-! One job has two records that differ. The copy is green, and the judge is red. -/
-open Aeneas Aeneas.Std Result
-namespace translated
-open scoped Classical
-open verdict hashes coverage Example
-
-theorem refuted_copy : ¬ (IsTheJudge ∧ TheReasons) := by
-  refine mt And.left (refutes_it (c := .All) (allowed := vec []) (es := [.Held .All .Kernel (vec []), .Held .All .Kernel (vec [zero])]) (h := by simp)
-    (by simp [Covers, Empty]) (by simp [Sorted, Rising]) (by simp [Empty]) (by run_it [within_loop, within_loop.body]) fun n g => ?_)
-  have := g.oneConclusion _ (.head _) _ (.tail _ (.head _)) rfl
-  have := congrArg (fun | .held _ _ a => a.items.length | _ => 0) this
-  simp [recordOf, evidence, ev, record, fset] at this
-end translated
+/-! Does not notice that one job has two conclusions: `conflictPasses` of the row verdict-wrong (spec/3.0/lean/Spec3/P06Wrong.lean). -/
+open Aeneas Aeneas.Std Result translated verdict hashes coverage Example
+theorem translated.refuted_copy : ¬ Everything := fun h => by
+  obtain ⟨n⟩ := there_are_names
+  obtain ⟨v, e, c, -⟩ := h.judge n (fun _ => 0) (plan wide) (slice [⟨claim zero, .Need .All (vec [.Kernel]) (vec [])⟩]) (slice [file (byKernel (vec [])), file (byKernel (vec [zero]))]) (slice [])
+    (by simpa using built (made_need made_nil) (by simpa [file] using ⟨made_kernel made_nil, made_kernel (made_one zero)⟩))
+  have green : verdict.verdict (plan wide) (slice [⟨claim zero, .Need .All (vec [.Kernel]) (vec [])⟩]) (slice [file (byKernel (vec [])), file (byKernel (vec [zero]))]) (slice []) =
+    ok (.Green ⟨theRun, zero, vec [⟨claim zero, byKernel (vec [])⟩, ⟨claim zero, byKernel (vec [zero])⟩]⟩) := by run_it [within_loop, within_loop.body]
+  rw [green, ok.injEq] at e; subst e; revert c; judge_it [vec_val]

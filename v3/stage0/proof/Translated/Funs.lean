@@ -43,39 +43,39 @@ def hashes.Hashes.Insts.CoreCloneClone.clone
   let v ← alloc.vec.CloneVec.clone hashes.Hash256.Insts.CoreCloneClone self
   ok v
 
-/-- [tauten_verdict::coverage::{impl core::clone::Clone for tauten_verdict::coverage::Coverage}::clone]:
+/-- [tauten_verdict::coverage::{impl core::clone::Clone for tauten_verdict::coverage::Points}::clone]:
     Source: 'crates/tauten-verdict/src/coverage.rs'
     Visibility: public -/
-def coverage.Coverage.Insts.CoreCloneClone.clone
-  (self : coverage.Coverage) : Result coverage.Coverage := do
+def coverage.Points.Insts.CoreCloneClone.clone
+  (self : coverage.Points) : Result coverage.Points := do
   match self with
-  | coverage.Coverage.Sampled __self_0 __self_1 __self_2 =>
+  | coverage.Points.Sampled __self_0 __self_1 __self_2 =>
     let i ← lift (core.clone.impls.CloneU64.clone __self_0)
     let h ← hashes.Hash256.Insts.CoreCloneClone.clone __self_1
     let i1 ← lift (core.clone.impls.CloneU64.clone __self_2)
-    ok (coverage.Coverage.Sampled i h i1)
-  | coverage.Coverage.Bounded __self_0 __self_1 =>
+    ok (coverage.Points.Sampled i h i1)
+  | coverage.Points.Bounded __self_0 __self_1 =>
     let i ← lift (core.clone.impls.CloneU64.clone __self_0)
     let h ← hashes.Hash256.Insts.CoreCloneClone.clone __self_1
-    ok (coverage.Coverage.Bounded i h)
-  | coverage.Coverage.Replayed __self_0 =>
+    ok (coverage.Points.Bounded i h)
+  | coverage.Points.Replayed __self_0 =>
     let h ← hashes.Hashes.Insts.CoreCloneClone.clone __self_0
-    ok (coverage.Coverage.Replayed h)
-  | coverage.Coverage.All => ok coverage.Coverage.All
+    ok (coverage.Points.Replayed h)
+  | coverage.Points.All => ok coverage.Points.All
 
-/-- Trait implementation: [tauten_verdict::coverage::{impl core::clone::Clone for tauten_verdict::coverage::Coverage}]
+/-- Trait implementation: [tauten_verdict::coverage::{impl core::clone::Clone for tauten_verdict::coverage::Points}]
     Source: 'crates/tauten-verdict/src/coverage.rs' -/
 @[reducible]
-def coverage.Coverage.Insts.CoreCloneClone : core.clone.Clone coverage.Coverage
+def coverage.Points.Insts.CoreCloneClone : core.clone.Clone coverage.Points
   := {
-  clone := coverage.Coverage.Insts.CoreCloneClone.clone
+  clone := coverage.Points.Insts.CoreCloneClone.clone
 }
 
-/-- Trait implementation: [tauten_verdict::coverage::{impl core::marker::StructuralPartialEq for tauten_verdict::coverage::Coverage}]
+/-- Trait implementation: [tauten_verdict::coverage::{impl core::marker::StructuralPartialEq for tauten_verdict::coverage::Points}]
     Source: 'crates/tauten-verdict/src/coverage.rs' -/
 @[reducible]
-def coverage.Coverage.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq coverage.Coverage := {
+def coverage.Points.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq coverage.Points := {
 }
 
 /-- [tauten_verdict::hashes::{impl core::cmp::PartialEq<tauten_verdict::hashes::Hash256> for tauten_verdict::hashes::Hash256}::eq]:
@@ -113,19 +113,19 @@ impl_def hashes.Hashes.Insts.CoreCmpPartialEqHashes : core.cmp.PartialEq
     hashes.Hashes.Insts.CoreCmpPartialEqHashes
 }
 
-/-- [tauten_verdict::coverage::{impl core::cmp::PartialEq<tauten_verdict::coverage::Coverage> for tauten_verdict::coverage::Coverage}::eq]:
+/-- [tauten_verdict::coverage::{impl core::cmp::PartialEq<tauten_verdict::coverage::Points> for tauten_verdict::coverage::Points}::eq]:
     Source: 'crates/tauten-verdict/src/coverage.rs'
     Visibility: public -/
-def coverage.Coverage.Insts.CoreCmpPartialEqCoverage.eq
-  (self : coverage.Coverage) (other : coverage.Coverage) : Result Bool := do
+def coverage.Points.Insts.CoreCmpPartialEqPoints.eq
+  (self : coverage.Points) (other : coverage.Points) : Result Bool := do
   let self1 := read_discriminant self
   let other1 := read_discriminant other
   if self1 = other1
   then
     match self with
-    | coverage.Coverage.Sampled __self_0 __self_1 __self_2 =>
+    | coverage.Points.Sampled __self_0 __self_1 __self_2 =>
       match other with
-      | coverage.Coverage.Sampled __arg1_0 __arg1_1 __arg1_2 =>
+      | coverage.Points.Sampled __arg1_0 __arg1_1 __arg1_2 =>
         let b ← lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
         if b
         then
@@ -135,28 +135,83 @@ def coverage.Coverage.Insts.CoreCmpPartialEqCoverage.eq
             hashes.Hash256.Insts.CoreCmpPartialEqHash256.eq __self_1 __arg1_1
           else ok false
         else ok false
-      | coverage.Coverage.Bounded _ _ => ok true
-      | coverage.Coverage.Replayed _ => ok true
-      | coverage.Coverage.All => ok true
-    | coverage.Coverage.Bounded __self_0 __self_1 =>
+      | coverage.Points.Bounded _ _ => ok true
+      | coverage.Points.Replayed _ => ok true
+      | coverage.Points.All => ok true
+    | coverage.Points.Bounded __self_0 __self_1 =>
       match other with
-      | coverage.Coverage.Sampled _ _ _ => ok true
-      | coverage.Coverage.Bounded __arg1_0 __arg1_1 =>
+      | coverage.Points.Sampled _ _ _ => ok true
+      | coverage.Points.Bounded __arg1_0 __arg1_1 =>
         let b ← lift (core.cmp.impls.PartialEqU64.eq __self_0 __arg1_0)
         if b
         then hashes.Hash256.Insts.CoreCmpPartialEqHash256.eq __self_1 __arg1_1
         else ok false
-      | coverage.Coverage.Replayed _ => ok true
-      | coverage.Coverage.All => ok true
-    | coverage.Coverage.Replayed __self_0 =>
+      | coverage.Points.Replayed _ => ok true
+      | coverage.Points.All => ok true
+    | coverage.Points.Replayed __self_0 =>
       match other with
-      | coverage.Coverage.Sampled _ _ _ => ok true
-      | coverage.Coverage.Bounded _ _ => ok true
-      | coverage.Coverage.Replayed __arg1_0 =>
+      | coverage.Points.Sampled _ _ _ => ok true
+      | coverage.Points.Bounded _ _ => ok true
+      | coverage.Points.Replayed __arg1_0 =>
         hashes.Hashes.Insts.CoreCmpPartialEqHashes.eq __self_0 __arg1_0
-      | coverage.Coverage.All => ok true
-    | coverage.Coverage.All => ok true
+      | coverage.Points.All => ok true
+    | coverage.Points.All => ok true
   else ok false
+
+/-- Trait implementation: [tauten_verdict::coverage::{impl core::cmp::PartialEq<tauten_verdict::coverage::Points> for tauten_verdict::coverage::Points}]
+    Source: 'crates/tauten-verdict/src/coverage.rs' -/
+@[reducible]
+impl_def coverage.Points.Insts.CoreCmpPartialEqPoints : core.cmp.PartialEq
+  coverage.Points coverage.Points := {
+  eq := coverage.Points.Insts.CoreCmpPartialEqPoints.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    coverage.Points.Insts.CoreCmpPartialEqPoints
+}
+
+/-- [tauten_verdict::coverage::{impl core::cmp::Eq for tauten_verdict::coverage::Points}::assert_fields_are_eq]:
+    Source: 'crates/tauten-verdict/src/coverage.rs'
+    Visibility: public -/
+def coverage.Points.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : coverage.Points) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [tauten_verdict::coverage::{impl core::cmp::Eq for tauten_verdict::coverage::Points}]
+    Source: 'crates/tauten-verdict/src/coverage.rs' -/
+@[reducible]
+def coverage.Points.Insts.CoreCmpEq : core.cmp.Eq coverage.Points := {
+  partialEqInst := coverage.Points.Insts.CoreCmpPartialEqPoints
+  assert_fields_are_eq := coverage.Points.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [tauten_verdict::coverage::{impl core::clone::Clone for tauten_verdict::coverage::Coverage}::clone]:
+    Source: 'crates/tauten-verdict/src/coverage.rs'
+    Visibility: public -/
+def coverage.Coverage.Insts.CoreCloneClone.clone
+  (self : coverage.Coverage) : Result coverage.Coverage := do
+  let p ← coverage.Points.Insts.CoreCloneClone.clone self
+  ok p
+
+/-- Trait implementation: [tauten_verdict::coverage::{impl core::clone::Clone for tauten_verdict::coverage::Coverage}]
+    Source: 'crates/tauten-verdict/src/coverage.rs' -/
+@[reducible]
+def coverage.Coverage.Insts.CoreCloneClone : core.clone.Clone coverage.Coverage
+  := {
+  clone := coverage.Coverage.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tauten_verdict::coverage::{impl core::marker::StructuralPartialEq for tauten_verdict::coverage::Coverage}]
+    Source: 'crates/tauten-verdict/src/coverage.rs' -/
+@[reducible]
+def coverage.Coverage.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq coverage.Coverage := {
+}
+
+/-- [tauten_verdict::coverage::{impl core::cmp::PartialEq<tauten_verdict::coverage::Coverage> for tauten_verdict::coverage::Coverage}::eq]:
+    Source: 'crates/tauten-verdict/src/coverage.rs'
+    Visibility: public -/
+def coverage.Coverage.Insts.CoreCmpPartialEqCoverage.eq
+  (self : coverage.Coverage) (other : coverage.Coverage) : Result Bool := do
+  coverage.Points.Insts.CoreCmpPartialEqPoints.eq self other
 
 /-- Trait implementation: [tauten_verdict::coverage::{impl core::cmp::PartialEq<tauten_verdict::coverage::Coverage> for tauten_verdict::coverage::Coverage}]
     Source: 'crates/tauten-verdict/src/coverage.rs' -/
@@ -191,16 +246,33 @@ def hashes.Hashes.list
   (self : hashes.Hashes) : Result (Slice hashes.Hash256) := do
   ok (alloc.vec.Vec.deref self)
 
-/-- [tauten_verdict::coverage::{tauten_verdict::coverage::Coverage}::is_empty]:
+/-- [tauten_verdict::coverage::is_empty]:
     Source: 'crates/tauten-verdict/src/coverage.rs' -/
-def coverage.Coverage.is_empty (self : coverage.Coverage) : Result Bool := do
-  match self with
-  | coverage.Coverage.Sampled n _ _ => ok (n = 0#u64)
-  | coverage.Coverage.Bounded _ _ => ok false
-  | coverage.Coverage.Replayed runs =>
+def coverage.is_empty (points : coverage.Points) : Result Bool := do
+  match points with
+  | coverage.Points.Sampled n _ _ => ok (n = 0#u64)
+  | coverage.Points.Bounded _ _ => ok false
+  | coverage.Points.Replayed runs =>
     let s ← hashes.Hashes.list runs
     core.slice.Slice.is_empty s
-  | coverage.Coverage.All => ok false
+  | coverage.Points.All => ok false
+
+/-- [tauten_verdict::coverage::{tauten_verdict::coverage::Coverage}::checked]:
+    Source: 'crates/tauten-verdict/src/coverage.rs'
+    Visibility: public -/
+def coverage.Coverage.checked
+  (points : coverage.Points) : Result (Option coverage.Coverage) := do
+  let b ← coverage.is_empty points
+  if b
+  then ok none
+  else ok (some points)
+
+/-- [tauten_verdict::coverage::{tauten_verdict::coverage::Coverage}::points]:
+    Source: 'crates/tauten-verdict/src/coverage.rs'
+    Visibility: public -/
+def coverage.Coverage.points
+  (self : coverage.Coverage) : Result coverage.Points := do
+  ok self
 
 /-- [tauten_verdict::hashes::holds]: loop body 0:
     Source: 'crates/tauten-verdict/src/hashes.rs' -/
@@ -278,119 +350,39 @@ def hashes.within
     Visibility: public -/
 def coverage.Coverage.includes
   (self : coverage.Coverage) (asked : coverage.Coverage) : Result Bool := do
-  let b ← coverage.Coverage.is_empty self
-  if b
-  then ok false
-  else
-    let b1 ← coverage.Coverage.is_empty asked
-    if b1
-    then ok false
-    else
-      match self with
-      | coverage.Coverage.Sampled n generator seed =>
-        match asked with
-        | coverage.Coverage.Sampled m g s =>
-          let b2 ←
-            hashes.Hash256.Insts.CoreCmpPartialEqHash256.eq generator g
-          if b2
-          then if seed = s
-               then ok (n >= m)
-               else ok false
-          else ok false
-        | coverage.Coverage.Bounded _ _ => ok false
-        | coverage.Coverage.Replayed _ => ok false
-        | coverage.Coverage.All => ok false
-      | coverage.Coverage.Bounded size domain =>
-        match asked with
-        | coverage.Coverage.Sampled _ _ _ => ok false
-        | coverage.Coverage.Bounded s d =>
-          let b2 ← hashes.Hash256.Insts.CoreCmpPartialEqHash256.eq domain d
-          if b2
-          then ok (size >= s)
-          else ok false
-        | coverage.Coverage.Replayed _ => ok false
-        | coverage.Coverage.All => ok false
-      | coverage.Coverage.Replayed runs =>
-        match asked with
-        | coverage.Coverage.Sampled _ _ _ => ok false
-        | coverage.Coverage.Bounded _ _ => ok false
-        | coverage.Coverage.Replayed wanted =>
-          let s ← hashes.Hashes.list wanted
-          let s1 ← hashes.Hashes.list runs
-          hashes.within s s1
-        | coverage.Coverage.All => ok false
-      | coverage.Coverage.All => ok true
-
-/-- [tauten_verdict::coverage::{impl core::clone::Clone for tauten_verdict::coverage::Asked}::clone]:
-    Source: 'crates/tauten-verdict/src/coverage.rs'
-    Visibility: public -/
-def coverage.Asked.Insts.CoreCloneClone.clone
-  (self : coverage.Asked) : Result coverage.Asked := do
-  let c ← coverage.Coverage.Insts.CoreCloneClone.clone self
-  ok c
-
-/-- Trait implementation: [tauten_verdict::coverage::{impl core::clone::Clone for tauten_verdict::coverage::Asked}]
-    Source: 'crates/tauten-verdict/src/coverage.rs' -/
-@[reducible]
-def coverage.Asked.Insts.CoreCloneClone : core.clone.Clone coverage.Asked := {
-  clone := coverage.Asked.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tauten_verdict::coverage::{impl core::marker::StructuralPartialEq for tauten_verdict::coverage::Asked}]
-    Source: 'crates/tauten-verdict/src/coverage.rs' -/
-@[reducible]
-def coverage.Asked.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq coverage.Asked := {
-}
-
-/-- [tauten_verdict::coverage::{impl core::cmp::PartialEq<tauten_verdict::coverage::Asked> for tauten_verdict::coverage::Asked}::eq]:
-    Source: 'crates/tauten-verdict/src/coverage.rs'
-    Visibility: public -/
-def coverage.Asked.Insts.CoreCmpPartialEqAsked.eq
-  (self : coverage.Asked) (other : coverage.Asked) : Result Bool := do
-  coverage.Coverage.Insts.CoreCmpPartialEqCoverage.eq self other
-
-/-- Trait implementation: [tauten_verdict::coverage::{impl core::cmp::PartialEq<tauten_verdict::coverage::Asked> for tauten_verdict::coverage::Asked}]
-    Source: 'crates/tauten-verdict/src/coverage.rs' -/
-@[reducible]
-impl_def coverage.Asked.Insts.CoreCmpPartialEqAsked : core.cmp.PartialEq
-  coverage.Asked coverage.Asked := {
-  eq := coverage.Asked.Insts.CoreCmpPartialEqAsked.eq
-  ne := core.cmp.PartialEq.ne.trait_default
-    coverage.Asked.Insts.CoreCmpPartialEqAsked
-}
-
-/-- [tauten_verdict::coverage::{impl core::cmp::Eq for tauten_verdict::coverage::Asked}::assert_fields_are_eq]:
-    Source: 'crates/tauten-verdict/src/coverage.rs'
-    Visibility: public -/
-def coverage.Asked.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : coverage.Asked) : Result Unit := do
-  ok ()
-
-/-- Trait implementation: [tauten_verdict::coverage::{impl core::cmp::Eq for tauten_verdict::coverage::Asked}]
-    Source: 'crates/tauten-verdict/src/coverage.rs' -/
-@[reducible]
-def coverage.Asked.Insts.CoreCmpEq : core.cmp.Eq coverage.Asked := {
-  partialEqInst := coverage.Asked.Insts.CoreCmpPartialEqAsked
-  assert_fields_are_eq := coverage.Asked.Insts.CoreCmpEq.assert_fields_are_eq
-}
-
-/-- [tauten_verdict::coverage::{tauten_verdict::coverage::Asked}::checked]:
-    Source: 'crates/tauten-verdict/src/coverage.rs'
-    Visibility: public -/
-def coverage.Asked.checked
-  (cover : coverage.Coverage) : Result (Option coverage.Asked) := do
-  let b ← coverage.Coverage.is_empty cover
-  if b
-  then ok none
-  else ok (some cover)
-
-/-- [tauten_verdict::coverage::{tauten_verdict::coverage::Asked}::cover]:
-    Source: 'crates/tauten-verdict/src/coverage.rs'
-    Visibility: public -/
-def coverage.Asked.cover
-  (self : coverage.Asked) : Result coverage.Coverage := do
-  ok self
+  match self with
+  | coverage.Points.Sampled n generator seed =>
+    match asked with
+    | coverage.Points.Sampled m g s =>
+      let b ← hashes.Hash256.Insts.CoreCmpPartialEqHash256.eq generator g
+      if b
+      then if seed = s
+           then ok (n >= m)
+           else ok false
+      else ok false
+    | coverage.Points.Bounded _ _ => ok false
+    | coverage.Points.Replayed _ => ok false
+    | coverage.Points.All => ok false
+  | coverage.Points.Bounded size domain =>
+    match asked with
+    | coverage.Points.Sampled _ _ _ => ok false
+    | coverage.Points.Bounded s d =>
+      let b ← hashes.Hash256.Insts.CoreCmpPartialEqHash256.eq domain d
+      if b
+      then ok (size >= s)
+      else ok false
+    | coverage.Points.Replayed _ => ok false
+    | coverage.Points.All => ok false
+  | coverage.Points.Replayed runs =>
+    match asked with
+    | coverage.Points.Sampled _ _ _ => ok false
+    | coverage.Points.Bounded _ _ => ok false
+    | coverage.Points.Replayed wanted =>
+      let s ← hashes.Hashes.list wanted
+      let s1 ← hashes.Hashes.list runs
+      hashes.within s s1
+    | coverage.Points.All => ok false
+  | coverage.Points.All => ok true
 
 /-- Trait implementation: [tauten_verdict::hashes::{impl core::marker::Copy for tauten_verdict::hashes::Hash256}]
     Source: 'crates/tauten-verdict/src/hashes.rs' -/
@@ -1269,11 +1261,11 @@ def verdict.Minimum.Insts.CoreCloneClone.clone
   | verdict.Minimum.Waived => ok verdict.Minimum.Waived
   | verdict.Minimum.Structural => ok verdict.Minimum.Structural
   | verdict.Minimum.Need __self_0 __self_1 __self_2 =>
-    let a ← coverage.Asked.Insts.CoreCloneClone.clone __self_0
+    let c ← coverage.Coverage.Insts.CoreCloneClone.clone __self_0
     let v ←
       alloc.vec.CloneVec.clone verdict.Base.Insts.CoreCloneClone __self_1
     let h ← hashes.Hashes.Insts.CoreCloneClone.clone __self_2
-    ok (verdict.Minimum.Need a v h)
+    ok (verdict.Minimum.Need c v h)
 
 /-- Trait implementation: [tauten_verdict::verdict::{impl core::clone::Clone for tauten_verdict::verdict::Minimum}]
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
@@ -1308,7 +1300,7 @@ def verdict.Minimum.Insts.CoreCmpPartialEqMinimum.eq
       | verdict.Minimum.Structural => ok true
       | verdict.Minimum.Need __arg1_0 __arg1_1 __arg1_2 =>
         let b ←
-          coverage.Asked.Insts.CoreCmpPartialEqAsked.eq __self_0 __arg1_0
+          coverage.Coverage.Insts.CoreCmpPartialEqCoverage.eq __self_0 __arg1_0
         if b
         then
           let b1 ←
@@ -1846,6 +1838,117 @@ def verdict.Plan.Insts.CoreCmpEq : core.cmp.Eq verdict.Plan := {
   assert_fields_are_eq := verdict.Plan.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
+/-- [tauten_verdict::verdict::twice]: loop body 0:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[rust_loop_body]
+def verdict.twice_loop.body
+  (job : verdict.Job) (iter : core.slice.iter.Iter verdict.Planned)
+  (once : Bool) :
+  Result (ControlFlow ((core.slice.iter.Iter verdict.Planned) × Bool) Bool)
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done false)
+  | some p =>
+    let b ← verdict.Job.Insts.CoreCmpPartialEqJob.eq p.job job
+    if b
+    then if once
+         then ok (done true)
+         else ok (cont (iter1, true))
+    else ok (cont (iter1, once))
+
+/-- [tauten_verdict::verdict::twice]: loop 0:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[rust_loop]
+def verdict.twice_loop
+  (iter : core.slice.iter.Iter verdict.Planned) (job : verdict.Job)
+  (once : Bool) :
+  Result Bool
+  := do
+  loop
+    (fun (iter1, once1) => verdict.twice_loop.body job iter1 once1)
+    (iter, once)
+
+/-- [tauten_verdict::verdict::twice]:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+def verdict.twice
+  (jobs : Slice verdict.Planned) (job : verdict.Job) : Result Bool := do
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
+      jobs
+  verdict.twice_loop iter job false
+
+/-- [tauten_verdict::verdict::distinct]: loop body 0:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[rust_loop_body]
+def verdict.distinct_loop.body
+  (jobs : Slice verdict.Planned) (iter : core.slice.iter.Iter verdict.Planned)
+  :
+  Result (ControlFlow (core.slice.iter.Iter verdict.Planned) Bool)
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done true)
+  | some p =>
+    let b ← verdict.twice jobs p.job
+    if b
+    then ok (done false)
+    else ok (cont iter1)
+
+/-- [tauten_verdict::verdict::distinct]: loop 0:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[rust_loop]
+def verdict.distinct_loop
+  (iter : core.slice.iter.Iter verdict.Planned) (jobs : Slice verdict.Planned)
+  :
+  Result Bool
+  := do
+  loop
+    (fun iter1 => verdict.distinct_loop.body jobs iter1)
+    iter
+
+/-- [tauten_verdict::verdict::distinct]:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+def verdict.distinct (jobs : Slice verdict.Planned) : Result Bool := do
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
+      jobs
+  verdict.distinct_loop iter jobs
+
+/-- [tauten_verdict::verdict::{tauten_verdict::verdict::Plan}::checked]:
+    Source: 'crates/tauten-verdict/src/verdict.rs'
+    Visibility: public -/
+def verdict.Plan.checked
+  (header : verdict.Header) (cache : Bool)
+  (jobs : alloc.vec.Vec verdict.Planned) :
+  Result (Option verdict.Plan)
+  := do
+  let s := alloc.vec.Vec.deref jobs
+  let b ← verdict.distinct s
+  if b
+  then ok (some { header, cache, jobs })
+  else ok none
+
+/-- [tauten_verdict::verdict::{tauten_verdict::verdict::Plan}::header]:
+    Source: 'crates/tauten-verdict/src/verdict.rs'
+    Visibility: public -/
+def verdict.Plan.impl.header
+  (self : verdict.Plan) : Result verdict.Header := do
+  ok self.header
+
+/-- [tauten_verdict::verdict::{tauten_verdict::verdict::Plan}::cache]:
+    Source: 'crates/tauten-verdict/src/verdict.rs'
+    Visibility: public -/
+def verdict.Plan.impl.cache (self : verdict.Plan) : Result Bool := do
+  ok self.cache
+
+/-- [tauten_verdict::verdict::{tauten_verdict::verdict::Plan}::jobs]:
+    Source: 'crates/tauten-verdict/src/verdict.rs'
+    Visibility: public -/
+def verdict.Plan.impl.jobs
+  (self : verdict.Plan) : Result (Slice verdict.Planned) := do
+  ok (alloc.vec.Vec.deref self.jobs)
+
 /-- [tauten_verdict::verdict::{impl core::clone::Clone for tauten_verdict::verdict::Record}::clone]:
     Source: 'crates/tauten-verdict/src/verdict.rs'
     Visibility: public -/
@@ -1973,151 +2076,6 @@ def verdict.Found.Insts.CoreCmpEq : core.cmp.Eq verdict.Found := {
   assert_fields_are_eq := verdict.Found.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
-/-- Trait implementation: [tauten_verdict::verdict::{impl core::marker::StructuralPartialEq for tauten_verdict::verdict::ValidRecord}]
-    Source: 'crates/tauten-verdict/src/verdict.rs' -/
-@[reducible]
-def verdict.ValidRecord.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq verdict.ValidRecord := {
-}
-
-/-- [tauten_verdict::verdict::{impl core::cmp::PartialEq<tauten_verdict::verdict::ValidRecord> for tauten_verdict::verdict::ValidRecord}::eq]:
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-def verdict.ValidRecord.Insts.CoreCmpPartialEqValidRecord.eq
-  (self : verdict.ValidRecord) (other : verdict.ValidRecord) :
-  Result Bool
-  := do
-  let b ← verdict.Found.Insts.CoreCmpPartialEqFound.eq self.found other.found
-  if b
-  then run.RunId.Insts.CoreCmpPartialEqRunId.eq self.by other.by
-  else ok false
-
-/-- Trait implementation: [tauten_verdict::verdict::{impl core::cmp::PartialEq<tauten_verdict::verdict::ValidRecord> for tauten_verdict::verdict::ValidRecord}]
-    Source: 'crates/tauten-verdict/src/verdict.rs' -/
-@[reducible]
-impl_def verdict.ValidRecord.Insts.CoreCmpPartialEqValidRecord :
-  core.cmp.PartialEq verdict.ValidRecord verdict.ValidRecord := {
-  eq := verdict.ValidRecord.Insts.CoreCmpPartialEqValidRecord.eq
-  ne := core.cmp.PartialEq.ne.trait_default
-    verdict.ValidRecord.Insts.CoreCmpPartialEqValidRecord
-}
-
-/-- [tauten_verdict::verdict::{impl core::cmp::Eq for tauten_verdict::verdict::ValidRecord}::assert_fields_are_eq]:
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-def verdict.ValidRecord.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : verdict.ValidRecord) : Result Unit := do
-  ok ()
-
-/-- Trait implementation: [tauten_verdict::verdict::{impl core::cmp::Eq for tauten_verdict::verdict::ValidRecord}]
-    Source: 'crates/tauten-verdict/src/verdict.rs' -/
-@[reducible]
-def verdict.ValidRecord.Insts.CoreCmpEq : core.cmp.Eq verdict.ValidRecord := {
-  partialEqInst := verdict.ValidRecord.Insts.CoreCmpPartialEqValidRecord
-  assert_fields_are_eq :=
-    verdict.ValidRecord.Insts.CoreCmpEq.assert_fields_are_eq
-}
-
-/-- [tauten_verdict::verdict::{tauten_verdict::verdict::ValidRecord}::record]:
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-def verdict.ValidRecord.record
-  (self : verdict.ValidRecord) : Result verdict.Record := do
-  ok self.found.record
-
-/-- [tauten_verdict::verdict::{tauten_verdict::verdict::ValidRecord}::lasting]:
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-def verdict.ValidRecord.lasting
-  (self : verdict.ValidRecord) : Result (Option verdict.Lasting) := do
-  let b ←
-    verdict.Purpose.Insts.CoreCmpPartialEqPurpose.eq
-      self.found.record.job.purpose verdict.Purpose.Show
-  if b
-  then
-    let ci ←
-      verdict.ClaimId.Insts.CoreCloneClone.clone self.found.record.job.claim
-    let e ←
-      verdict.Evidence.Insts.CoreCloneClone.clone self.found.record.evidence
-    ok (some { claim := ci, evidence := e })
-  else ok none
-
-/-- [tauten_verdict::verdict::{impl core::clone::Clone for tauten_verdict::verdict::Lasting}::clone]:
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-def verdict.Lasting.Insts.CoreCloneClone.clone
-  (self : verdict.Lasting) : Result verdict.Lasting := do
-  let ci ← verdict.ClaimId.Insts.CoreCloneClone.clone self.claim
-  let e ← verdict.Evidence.Insts.CoreCloneClone.clone self.evidence
-  ok { claim := ci, evidence := e }
-
-/-- Trait implementation: [tauten_verdict::verdict::{impl core::clone::Clone for tauten_verdict::verdict::Lasting}]
-    Source: 'crates/tauten-verdict/src/verdict.rs' -/
-@[reducible]
-def verdict.Lasting.Insts.CoreCloneClone : core.clone.Clone verdict.Lasting
-  := {
-  clone := verdict.Lasting.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tauten_verdict::verdict::{impl core::marker::StructuralPartialEq for tauten_verdict::verdict::Lasting}]
-    Source: 'crates/tauten-verdict/src/verdict.rs' -/
-@[reducible]
-def verdict.Lasting.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq verdict.Lasting := {
-}
-
-/-- [tauten_verdict::verdict::{impl core::cmp::PartialEq<tauten_verdict::verdict::Lasting> for tauten_verdict::verdict::Lasting}::eq]:
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-def verdict.Lasting.Insts.CoreCmpPartialEqLasting.eq
-  (self : verdict.Lasting) (other : verdict.Lasting) : Result Bool := do
-  let b ←
-    verdict.ClaimId.Insts.CoreCmpPartialEqClaimId.eq self.claim other.claim
-  if b
-  then
-    verdict.Evidence.Insts.CoreCmpPartialEqEvidence.eq self.evidence
-      other.evidence
-  else ok false
-
-/-- Trait implementation: [tauten_verdict::verdict::{impl core::cmp::PartialEq<tauten_verdict::verdict::Lasting> for tauten_verdict::verdict::Lasting}]
-    Source: 'crates/tauten-verdict/src/verdict.rs' -/
-@[reducible]
-impl_def verdict.Lasting.Insts.CoreCmpPartialEqLasting : core.cmp.PartialEq
-  verdict.Lasting verdict.Lasting := {
-  eq := verdict.Lasting.Insts.CoreCmpPartialEqLasting.eq
-  ne := core.cmp.PartialEq.ne.trait_default
-    verdict.Lasting.Insts.CoreCmpPartialEqLasting
-}
-
-/-- [tauten_verdict::verdict::{impl core::cmp::Eq for tauten_verdict::verdict::Lasting}::assert_fields_are_eq]:
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-def verdict.Lasting.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : verdict.Lasting) : Result Unit := do
-  ok ()
-
-/-- Trait implementation: [tauten_verdict::verdict::{impl core::cmp::Eq for tauten_verdict::verdict::Lasting}]
-    Source: 'crates/tauten-verdict/src/verdict.rs' -/
-@[reducible]
-def verdict.Lasting.Insts.CoreCmpEq : core.cmp.Eq verdict.Lasting := {
-  partialEqInst := verdict.Lasting.Insts.CoreCmpPartialEqLasting
-  assert_fields_are_eq := verdict.Lasting.Insts.CoreCmpEq.assert_fields_are_eq
-}
-
-/-- [tauten_verdict::verdict::{tauten_verdict::verdict::Lasting}::claim]:
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-def verdict.Lasting.impl.claim
-  (self : verdict.Lasting) : Result verdict.ClaimId := do
-  ok self.claim
-
-/-- [tauten_verdict::verdict::{tauten_verdict::verdict::Lasting}::evidence]:
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-def verdict.Lasting.impl.evidence
-  (self : verdict.Lasting) : Result verdict.Evidence := do
-  ok self.evidence
-
 /-- [tauten_verdict::verdict::{impl core::clone::Clone for tauten_verdict::verdict::Invalid}::clone]:
     Source: 'crates/tauten-verdict/src/verdict.rs'
     Visibility: public -/
@@ -2220,7 +2178,7 @@ def verdict.planned_job
     Visibility: public -/
 def verdict.validate
   (plan : verdict.Plan) (found : verdict.Found) :
-  Result (core.result.Result verdict.ValidRecord verdict.Invalid)
+  Result (core.result.Result Unit verdict.Invalid)
   := do
   let s := alloc.vec.Vec.deref plan.jobs
   let o ← verdict.planned_job s found.record.job
@@ -2248,8 +2206,7 @@ def verdict.validate
         if cached
         then
           match found.record.evidence with
-          | verdict.Evidence.Refuted _ =>
-            ok (core.result.Result.Ok { found, «by» := plan.header.run })
+          | verdict.Evidence.Refuted _ => ok (core.result.Result.Ok ())
           | verdict.Evidence.Held cover base assumes =>
             let b2 ←
               core.cmp.PartialEq.ne.trait_default
@@ -2264,17 +2221,14 @@ def verdict.validate
                 let s2 ← hashes.Hashes.list assumes
                 let b4 ← hashes.within s1 s2
                 if b4
-                then
-                  ok (core.result.Result.Ok
-                    { found, «by» := plan.header.run })
+                then ok (core.result.Result.Ok ())
                 else
                   ok (core.result.Result.Err verdict.Invalid.HidesAnAssumption)
               else ok (core.result.Result.Err verdict.Invalid.TooMuch)
         else ok (core.result.Result.Err verdict.Invalid.AnotherRun)
       else
         match found.record.evidence with
-        | verdict.Evidence.Refuted _ =>
-          ok (core.result.Result.Ok { found, «by» := plan.header.run })
+        | verdict.Evidence.Refuted _ => ok (core.result.Result.Ok ())
         | verdict.Evidence.Held cover base assumes =>
           let b2 ←
             core.cmp.PartialEq.ne.trait_default
@@ -2289,11 +2243,69 @@ def verdict.validate
               let s2 ← hashes.Hashes.list assumes
               let b4 ← hashes.within s1 s2
               if b4
-              then
-                ok (core.result.Result.Ok { found, «by» := plan.header.run })
+              then ok (core.result.Result.Ok ())
               else
                 ok (core.result.Result.Err verdict.Invalid.HidesAnAssumption)
             else ok (core.result.Result.Err verdict.Invalid.TooMuch)
+
+/-- Trait implementation: [tauten_verdict::verdict::{impl core::marker::StructuralPartialEq for tauten_verdict::verdict::Lasting}]
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[reducible]
+def verdict.Lasting.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq verdict.Lasting := {
+}
+
+/-- [tauten_verdict::verdict::{impl core::cmp::PartialEq<tauten_verdict::verdict::Lasting> for tauten_verdict::verdict::Lasting}::eq]:
+    Source: 'crates/tauten-verdict/src/verdict.rs'
+    Visibility: public -/
+def verdict.Lasting.Insts.CoreCmpPartialEqLasting.eq
+  (self : verdict.Lasting) (other : verdict.Lasting) : Result Bool := do
+  let b ←
+    verdict.ClaimId.Insts.CoreCmpPartialEqClaimId.eq self.claim other.claim
+  if b
+  then
+    verdict.Evidence.Insts.CoreCmpPartialEqEvidence.eq self.evidence
+      other.evidence
+  else ok false
+
+/-- Trait implementation: [tauten_verdict::verdict::{impl core::cmp::PartialEq<tauten_verdict::verdict::Lasting> for tauten_verdict::verdict::Lasting}]
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[reducible]
+impl_def verdict.Lasting.Insts.CoreCmpPartialEqLasting : core.cmp.PartialEq
+  verdict.Lasting verdict.Lasting := {
+  eq := verdict.Lasting.Insts.CoreCmpPartialEqLasting.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    verdict.Lasting.Insts.CoreCmpPartialEqLasting
+}
+
+/-- [tauten_verdict::verdict::{impl core::cmp::Eq for tauten_verdict::verdict::Lasting}::assert_fields_are_eq]:
+    Source: 'crates/tauten-verdict/src/verdict.rs'
+    Visibility: public -/
+def verdict.Lasting.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : verdict.Lasting) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [tauten_verdict::verdict::{impl core::cmp::Eq for tauten_verdict::verdict::Lasting}]
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[reducible]
+def verdict.Lasting.Insts.CoreCmpEq : core.cmp.Eq verdict.Lasting := {
+  partialEqInst := verdict.Lasting.Insts.CoreCmpPartialEqLasting
+  assert_fields_are_eq := verdict.Lasting.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [tauten_verdict::verdict::{tauten_verdict::verdict::Lasting}::claim]:
+    Source: 'crates/tauten-verdict/src/verdict.rs'
+    Visibility: public -/
+def verdict.Lasting.impl.claim
+  (self : verdict.Lasting) : Result verdict.ClaimId := do
+  ok self.claim
+
+/-- [tauten_verdict::verdict::{tauten_verdict::verdict::Lasting}::evidence]:
+    Source: 'crates/tauten-verdict/src/verdict.rs'
+    Visibility: public -/
+def verdict.Lasting.impl.evidence
+  (self : verdict.Lasting) : Result verdict.Evidence := do
+  ok self.evidence
 
 /-- Trait implementation: [tauten_verdict::verdict::{impl core::marker::StructuralPartialEq for tauten_verdict::verdict::Green}]
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
@@ -2309,7 +2321,15 @@ def verdict.Green.Insts.CoreCmpPartialEqGreen.eq
   (self : verdict.Green) (other : verdict.Green) : Result Bool := do
   let b ← run.RunId.Insts.CoreCmpPartialEqRunId.eq self.run other.run
   if b
-  then hashes.Hash256.Insts.CoreCmpPartialEqHash256.eq self.tree other.tree
+  then
+    let b1 ←
+      hashes.Hash256.Insts.CoreCmpPartialEqHash256.eq self.tree other.tree
+    if b1
+    then
+      alloc.vec.partial_eq.PartialEqVec.eq
+        verdict.Lasting.Insts.CoreCmpPartialEqLasting self.lasting
+        other.lasting
+    else ok false
   else ok false
 
 /-- Trait implementation: [tauten_verdict::verdict::{impl core::cmp::PartialEq<tauten_verdict::verdict::Green> for tauten_verdict::verdict::Green}]
@@ -2350,6 +2370,13 @@ def verdict.Green.impl.tree
   (self : verdict.Green) : Result hashes.Hash256 := do
   ok self.tree
 
+/-- [tauten_verdict::verdict::{tauten_verdict::verdict::Green}::lasting]:
+    Source: 'crates/tauten-verdict/src/verdict.rs'
+    Visibility: public -/
+def verdict.Green.impl.lasting
+  (self : verdict.Green) : Result (Slice verdict.Lasting) := do
+  ok (alloc.vec.Vec.deref self.lasting)
+
 /-- Trait implementation: [tauten_verdict::verdict::{impl core::marker::StructuralPartialEq for tauten_verdict::verdict::Verdict}]
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 @[reducible]
@@ -2389,17 +2416,17 @@ def verdict.Reason.Insts.CoreCmpPartialEqReason.eq
       | verdict.Reason.Error __arg1_0 =>
         verdict.RunError.Insts.CoreCmpPartialEqRunError.eq __self_0 __arg1_0
       | verdict.Reason.NothingAskedFor => ok true
-      | verdict.Reason.NotOfThisRun _ => ok true
+      | verdict.Reason.NotOwed _ => ok true
       | verdict.Reason.NotConcluded _ => ok true
       | verdict.Reason.Conflict _ => ok true
       | verdict.Reason.Refuted _ => ok true
       | verdict.Reason.NotShown _ => ok true
     | verdict.Reason.NothingAskedFor => ok true
-    | verdict.Reason.NotOfThisRun __self_0 =>
+    | verdict.Reason.NotOwed __self_0 =>
       match other with
       | verdict.Reason.Error _ => ok true
       | verdict.Reason.NothingAskedFor => ok true
-      | verdict.Reason.NotOfThisRun __arg1_0 =>
+      | verdict.Reason.NotOwed __arg1_0 =>
         verdict.Job.Insts.CoreCmpPartialEqJob.eq __self_0 __arg1_0
       | verdict.Reason.NotConcluded _ => ok true
       | verdict.Reason.Conflict _ => ok true
@@ -2409,7 +2436,7 @@ def verdict.Reason.Insts.CoreCmpPartialEqReason.eq
       match other with
       | verdict.Reason.Error _ => ok true
       | verdict.Reason.NothingAskedFor => ok true
-      | verdict.Reason.NotOfThisRun _ => ok true
+      | verdict.Reason.NotOwed _ => ok true
       | verdict.Reason.NotConcluded __arg1_0 =>
         verdict.Job.Insts.CoreCmpPartialEqJob.eq __self_0 __arg1_0
       | verdict.Reason.Conflict _ => ok true
@@ -2419,7 +2446,7 @@ def verdict.Reason.Insts.CoreCmpPartialEqReason.eq
       match other with
       | verdict.Reason.Error _ => ok true
       | verdict.Reason.NothingAskedFor => ok true
-      | verdict.Reason.NotOfThisRun _ => ok true
+      | verdict.Reason.NotOwed _ => ok true
       | verdict.Reason.NotConcluded _ => ok true
       | verdict.Reason.Conflict __arg1_0 =>
         verdict.Job.Insts.CoreCmpPartialEqJob.eq __self_0 __arg1_0
@@ -2429,7 +2456,7 @@ def verdict.Reason.Insts.CoreCmpPartialEqReason.eq
       match other with
       | verdict.Reason.Error _ => ok true
       | verdict.Reason.NothingAskedFor => ok true
-      | verdict.Reason.NotOfThisRun _ => ok true
+      | verdict.Reason.NotOwed _ => ok true
       | verdict.Reason.NotConcluded _ => ok true
       | verdict.Reason.Conflict _ => ok true
       | verdict.Reason.Refuted __arg1_0 =>
@@ -2439,7 +2466,7 @@ def verdict.Reason.Insts.CoreCmpPartialEqReason.eq
       match other with
       | verdict.Reason.Error _ => ok true
       | verdict.Reason.NothingAskedFor => ok true
-      | verdict.Reason.NotOfThisRun _ => ok true
+      | verdict.Reason.NotOwed _ => ok true
       | verdict.Reason.NotConcluded _ => ok true
       | verdict.Reason.Conflict _ => ok true
       | verdict.Reason.Refuted _ => ok true
@@ -2553,9 +2580,9 @@ def verdict.Reason.Insts.CoreCloneClone.clone
     let re ← verdict.RunError.Insts.CoreCloneClone.clone __self_0
     ok (verdict.Reason.Error re)
   | verdict.Reason.NothingAskedFor => ok verdict.Reason.NothingAskedFor
-  | verdict.Reason.NotOfThisRun __self_0 =>
+  | verdict.Reason.NotOwed __self_0 =>
     let j ← verdict.Job.Insts.CoreCloneClone.clone __self_0
-    ok (verdict.Reason.NotOfThisRun j)
+    ok (verdict.Reason.NotOwed j)
   | verdict.Reason.NotConcluded __self_0 =>
     let j ← verdict.Job.Insts.CoreCloneClone.clone __self_0
     ok (verdict.Reason.NotConcluded j)
@@ -2646,8 +2673,7 @@ def verdict.meets
     | verdict.Minimum.Waived => ok false
     | verdict.Minimum.Structural => ok false
     | verdict.Minimum.Need wanted bases allowed =>
-      let c ← coverage.Asked.cover wanted
-      let b ← coverage.Coverage.includes cover c
+      let b ← coverage.Coverage.includes cover wanted
       if b
       then
         let s := alloc.vec.Vec.deref bases
@@ -2664,19 +2690,18 @@ def verdict.meets
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 @[rust_loop_body]
 def verdict.shown_loop.body
-  (o : verdict.Obligation) (iter : core.slice.iter.Iter verdict.ValidRecord) :
-  Result (ControlFlow (core.slice.iter.Iter verdict.ValidRecord) Bool)
+  (o : verdict.Obligation) (iter : core.slice.iter.Iter verdict.Record) :
+  Result (ControlFlow (core.slice.iter.Iter verdict.Record) Bool)
   := do
   let (o1, iter1) ← core.slice.iter.IteratorSliceIter.next iter
   match o1 with
   | none => ok (done false)
   | some r =>
     let b ←
-      verdict.ClaimId.Insts.CoreCmpPartialEqClaimId.eq r.found.record.job.claim
-        o.claim
+      verdict.ClaimId.Insts.CoreCmpPartialEqClaimId.eq r.job.claim o.claim
     if b
     then
-      let b1 ← verdict.meets r.found.record.evidence o.minimum
+      let b1 ← verdict.meets r.evidence o.minimum
       if b1
       then ok (done true)
       else ok (cont iter1)
@@ -2686,7 +2711,7 @@ def verdict.shown_loop.body
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 @[rust_loop]
 def verdict.shown_loop
-  (iter : core.slice.iter.Iter verdict.ValidRecord) (o : verdict.Obligation) :
+  (iter : core.slice.iter.Iter verdict.Record) (o : verdict.Obligation) :
   Result Bool
   := do
   loop
@@ -2696,9 +2721,7 @@ def verdict.shown_loop
 /-- [tauten_verdict::verdict::shown]:
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 def verdict.shown
-  (records : Slice verdict.ValidRecord) (o : verdict.Obligation) :
-  Result Bool
-  := do
+  (records : Slice verdict.Record) (o : verdict.Obligation) : Result Bool := do
   let iter ←
     SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
       records
@@ -2708,20 +2731,19 @@ def verdict.shown
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 @[rust_loop_body]
 def verdict.refuted_loop.body
-  (claim : verdict.ClaimId) (iter : core.slice.iter.Iter verdict.ValidRecord) :
-  Result (ControlFlow (core.slice.iter.Iter verdict.ValidRecord) Bool)
+  (claim : verdict.ClaimId) (iter : core.slice.iter.Iter verdict.Record) :
+  Result (ControlFlow (core.slice.iter.Iter verdict.Record) Bool)
   := do
   let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
   match o with
   | none => ok (done false)
   | some r =>
     let b ←
-      verdict.ClaimId.Insts.CoreCmpPartialEqClaimId.eq r.found.record.job.claim
-        claim
+      verdict.ClaimId.Insts.CoreCmpPartialEqClaimId.eq r.job.claim claim
     if b
     then
       let b1 ←
-        match r.found.record.evidence with
+        match r.evidence with
         | verdict.Evidence.Refuted _ => ok true
         | verdict.Evidence.Held _ _ _ => ok false
       if b1
@@ -2733,7 +2755,7 @@ def verdict.refuted_loop.body
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 @[rust_loop]
 def verdict.refuted_loop
-  (iter : core.slice.iter.Iter verdict.ValidRecord) (claim : verdict.ClaimId) :
+  (iter : core.slice.iter.Iter verdict.Record) (claim : verdict.ClaimId) :
   Result Bool
   := do
   loop
@@ -2743,7 +2765,7 @@ def verdict.refuted_loop
 /-- [tauten_verdict::verdict::refuted]:
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 def verdict.refuted
-  (records : Slice verdict.ValidRecord) (claim : verdict.ClaimId) :
+  (records : Slice verdict.Record) (claim : verdict.ClaimId) :
   Result Bool
   := do
   let iter ←
@@ -2792,19 +2814,19 @@ def verdict.nothing_asked (owed : Slice verdict.Obligation) : Result Bool := do
 @[rust_loop_body]
 def verdict.differs_loop.body
   (job : verdict.Job) (first : verdict.Record)
-  (iter : core.slice.iter.Iter verdict.ValidRecord) :
-  Result (ControlFlow (core.slice.iter.Iter verdict.ValidRecord) Bool)
+  (iter : core.slice.iter.Iter verdict.Record) :
+  Result (ControlFlow (core.slice.iter.Iter verdict.Record) Bool)
   := do
   let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
   match o with
   | none => ok (done false)
   | some r =>
-    let b ← verdict.Job.Insts.CoreCmpPartialEqJob.eq r.found.record.job job
+    let b ← verdict.Job.Insts.CoreCmpPartialEqJob.eq r.job job
     if b
     then
       let b1 ←
         core.cmp.PartialEq.ne.trait_default
-          verdict.Record.Insts.CoreCmpPartialEqRecord r.found.record first
+          verdict.Record.Insts.CoreCmpPartialEqRecord r first
       if b1
       then ok (done true)
       else ok (cont iter1)
@@ -2814,7 +2836,7 @@ def verdict.differs_loop.body
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 @[rust_loop]
 def verdict.differs_loop
-  (iter : core.slice.iter.Iter verdict.ValidRecord) (job : verdict.Job)
+  (iter : core.slice.iter.Iter verdict.Record) (job : verdict.Job)
   (first : verdict.Record) :
   Result Bool
   := do
@@ -2825,8 +2847,8 @@ def verdict.differs_loop
 /-- [tauten_verdict::verdict::differs]:
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 def verdict.differs
-  (records : Slice verdict.ValidRecord) (job : verdict.Job)
-  (first : verdict.Record) :
+  (records : Slice verdict.Record) (job : verdict.Job) (first : verdict.Record)
+  :
   Result Bool
   := do
   let iter ←
@@ -2838,24 +2860,24 @@ def verdict.differs
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 @[rust_loop_body]
 def verdict.first_of_loop.body
-  (job : verdict.Job) (iter : core.slice.iter.Iter verdict.ValidRecord) :
-  Result (ControlFlow (core.slice.iter.Iter verdict.ValidRecord) (Option
+  (job : verdict.Job) (iter : core.slice.iter.Iter verdict.Record) :
+  Result (ControlFlow (core.slice.iter.Iter verdict.Record) (Option
     verdict.Record))
   := do
   let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
   match o with
   | none => ok (done none)
   | some r =>
-    let b ← verdict.Job.Insts.CoreCmpPartialEqJob.eq r.found.record.job job
+    let b ← verdict.Job.Insts.CoreCmpPartialEqJob.eq r.job job
     if b
-    then ok (done (some r.found.record))
+    then ok (done o)
     else ok (cont iter1)
 
 /-- [tauten_verdict::verdict::first_of]: loop 0:
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 @[rust_loop]
 def verdict.first_of_loop
-  (iter : core.slice.iter.Iter verdict.ValidRecord) (job : verdict.Job) :
+  (iter : core.slice.iter.Iter verdict.Record) (job : verdict.Job) :
   Result (Option verdict.Record)
   := do
   loop
@@ -2865,7 +2887,7 @@ def verdict.first_of_loop
 /-- [tauten_verdict::verdict::first_of]:
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 def verdict.first_of
-  (records : Slice verdict.ValidRecord) (job : verdict.Job) :
+  (records : Slice verdict.Record) (job : verdict.Job) :
   Result (Option verdict.Record)
   := do
   let iter ←
@@ -2873,46 +2895,137 @@ def verdict.first_of
       records
   verdict.first_of_loop iter job
 
-/-- [tauten_verdict::verdict::planned]: loop body 0:
+/-- [tauten_verdict::verdict::owes]: loop body 0:
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 @[rust_loop_body]
-def verdict.planned_loop.body
-  (r : verdict.ValidRecord) (iter : core.slice.iter.Iter verdict.Planned) :
-  Result (ControlFlow (core.slice.iter.Iter verdict.Planned) Bool)
+def verdict.owes_loop.body
+  (claim : verdict.ClaimId) (iter : core.slice.iter.Iter verdict.Obligation) :
+  Result (ControlFlow (core.slice.iter.Iter verdict.Obligation) Bool)
   := do
   let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
   match o with
   | none => ok (done false)
-  | some p =>
-    let b ← verdict.Job.Insts.CoreCmpPartialEqJob.eq p.job r.found.record.job
+  | some o1 =>
+    let b ← verdict.ClaimId.Insts.CoreCmpPartialEqClaimId.eq o1.claim claim
     if b
-    then
-      let b1 ←
-        hashes.Hash256.Insts.CoreCmpPartialEqHash256.eq p.key r.found.key
-      if b1
-      then ok (done true)
-      else ok (cont iter1)
+    then ok (done true)
     else ok (cont iter1)
 
-/-- [tauten_verdict::verdict::planned]: loop 0:
+/-- [tauten_verdict::verdict::owes]: loop 0:
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
 @[rust_loop]
-def verdict.planned_loop
-  (iter : core.slice.iter.Iter verdict.Planned) (r : verdict.ValidRecord) :
+def verdict.owes_loop
+  (iter : core.slice.iter.Iter verdict.Obligation) (claim : verdict.ClaimId) :
   Result Bool
   := do
   loop
-    (fun iter1 => verdict.planned_loop.body r iter1)
+    (fun iter1 => verdict.owes_loop.body claim iter1)
     iter
 
-/-- [tauten_verdict::verdict::planned]:
+/-- [tauten_verdict::verdict::owes]:
     Source: 'crates/tauten-verdict/src/verdict.rs' -/
-def verdict.planned
-  (jobs : Slice verdict.Planned) (r : verdict.ValidRecord) : Result Bool := do
+def verdict.owes
+  (owed : Slice verdict.Obligation) (claim : verdict.ClaimId) :
+  Result Bool
+  := do
   let iter ←
     SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
-      jobs
-  verdict.planned_loop iter r
+      owed
+  verdict.owes_loop iter claim
+
+/-- [tauten_verdict::verdict::lasting]: loop body 0:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[rust_loop_body]
+def verdict.lasting_loop.body
+  (iter : core.slice.iter.Iter verdict.Record)
+  (out : alloc.vec.Vec verdict.Lasting) :
+  Result (ControlFlow ((core.slice.iter.Iter verdict.Record) × (alloc.vec.Vec
+    verdict.Lasting)) (alloc.vec.Vec verdict.Lasting))
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done out)
+  | some r =>
+    let b ←
+      verdict.Purpose.Insts.CoreCmpPartialEqPurpose.eq r.job.purpose
+        verdict.Purpose.Show
+    if b
+    then
+      let ci ← verdict.ClaimId.Insts.CoreCloneClone.clone r.job.claim
+      let e ← verdict.Evidence.Insts.CoreCloneClone.clone r.evidence
+      let out1 ←
+        alloc.vec.Vec.push out ({ claim := ci, evidence := e } :
+          verdict.Lasting)
+      ok (cont (iter1, out1))
+    else ok (cont (iter1, out))
+
+/-- [tauten_verdict::verdict::lasting]: loop 0:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[rust_loop]
+def verdict.lasting_loop
+  (iter : core.slice.iter.Iter verdict.Record)
+  (out : alloc.vec.Vec verdict.Lasting) :
+  Result (alloc.vec.Vec verdict.Lasting)
+  := do
+  loop
+    (fun (iter1, out1) => verdict.lasting_loop.body iter1 out1)
+    (iter, out)
+
+/-- [tauten_verdict::verdict::lasting]:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+def verdict.lasting
+  (records : Slice verdict.Record) :
+  Result (alloc.vec.Vec verdict.Lasting)
+  := do
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
+      records
+  verdict.lasting_loop iter (alloc.vec.Vec.new verdict.Lasting)
+
+/-- [tauten_verdict::verdict::admit]: loop body 0:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[rust_loop_body]
+def verdict.admit_loop.body
+  (plan : verdict.Plan) (iter : core.slice.iter.Iter verdict.Found)
+  (out : alloc.vec.Vec verdict.Record) :
+  Result (ControlFlow ((core.slice.iter.Iter verdict.Found) × (alloc.vec.Vec
+    verdict.Record)) (alloc.vec.Vec verdict.Record))
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done out)
+  | some f =>
+    let r ← verdict.validate plan f
+    let b ← core.result.Result.is_ok r
+    if b
+    then
+      let r1 ← verdict.Record.Insts.CoreCloneClone.clone f.record
+      let out1 ← alloc.vec.Vec.push out r1
+      ok (cont (iter1, out1))
+    else ok (cont (iter1, out))
+
+/-- [tauten_verdict::verdict::admit]: loop 0:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+@[rust_loop]
+def verdict.admit_loop
+  (iter : core.slice.iter.Iter verdict.Found) (plan : verdict.Plan)
+  (out : alloc.vec.Vec verdict.Record) :
+  Result (alloc.vec.Vec verdict.Record)
+  := do
+  loop
+    (fun (iter1, out1) => verdict.admit_loop.body plan iter1 out1)
+    (iter, out)
+
+/-- [tauten_verdict::verdict::admit]:
+    Source: 'crates/tauten-verdict/src/verdict.rs' -/
+def verdict.admit
+  (plan : verdict.Plan) (found : Slice verdict.Found) :
+  Result (alloc.vec.Vec verdict.Record)
+  := do
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
+      found
+  verdict.admit_loop iter plan (alloc.vec.Vec.new verdict.Record)
 
 /-- [tauten_verdict::verdict::verdict]: loop body 0:
     Source: 'crates/tauten-verdict/src/verdict.rs'
@@ -2950,45 +3063,35 @@ def verdict.verdict_loop0
     Visibility: public -/
 @[rust_loop_body]
 def verdict.verdict_loop1.body
-  (plan : verdict.Plan) (iter : core.slice.iter.Iter verdict.ValidRecord)
+  (owed : Slice verdict.Obligation)
+  (iter : core.slice.iter.Iter verdict.Planned)
   (red : alloc.vec.Vec verdict.Reason) :
-  Result (ControlFlow ((core.slice.iter.Iter verdict.ValidRecord) ×
-    (alloc.vec.Vec verdict.Reason)) (verdict.Plan × (alloc.vec.Vec
-    verdict.Reason)))
+  Result (ControlFlow ((core.slice.iter.Iter verdict.Planned) × (alloc.vec.Vec
+    verdict.Reason)) (alloc.vec.Vec verdict.Reason))
   := do
   let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
   match o with
-  | none => ok (done (plan, red))
-  | some r =>
-    let b ←
-      core.cmp.PartialEq.ne.trait_default run.RunId.Insts.CoreCmpPartialEqRunId
-        r.by plan.header.run
+  | none => ok (done red)
+  | some p =>
+    let b ← verdict.owes owed p.job.claim
     if b
-    then
-      let j ← verdict.Job.Insts.CoreCloneClone.clone r.found.record.job
-      let red1 ← alloc.vec.Vec.push red (verdict.Reason.NotOfThisRun j)
-      ok (cont (iter1, red1))
+    then ok (cont (iter1, red))
     else
-      let s := alloc.vec.Vec.deref plan.jobs
-      let b1 ← verdict.planned s r
-      if b1
-      then ok (cont (iter1, red))
-      else
-        let j ← verdict.Job.Insts.CoreCloneClone.clone r.found.record.job
-        let red1 ← alloc.vec.Vec.push red (verdict.Reason.NotOfThisRun j)
-        ok (cont (iter1, red1))
+      let j ← verdict.Job.Insts.CoreCloneClone.clone p.job
+      let red1 ← alloc.vec.Vec.push red (verdict.Reason.NotOwed j)
+      ok (cont (iter1, red1))
 
 /-- [tauten_verdict::verdict::verdict]: loop 1:
     Source: 'crates/tauten-verdict/src/verdict.rs'
     Visibility: public -/
 @[rust_loop]
 def verdict.verdict_loop1
-  (iter : core.slice.iter.Iter verdict.ValidRecord) (plan : verdict.Plan)
-  (red : alloc.vec.Vec verdict.Reason) :
-  Result (verdict.Plan × (alloc.vec.Vec verdict.Reason))
+  (iter : core.slice.iter.Iter verdict.Planned)
+  (owed : Slice verdict.Obligation) (red : alloc.vec.Vec verdict.Reason) :
+  Result (alloc.vec.Vec verdict.Reason)
   := do
   loop
-    (fun (iter1, red1) => verdict.verdict_loop1.body plan iter1 red1)
+    (fun (iter1, red1) => verdict.verdict_loop1.body owed iter1 red1)
     (iter, red)
 
 /-- [tauten_verdict::verdict::verdict]: loop body 2:
@@ -2996,7 +3099,7 @@ def verdict.verdict_loop1
     Visibility: public -/
 @[rust_loop_body]
 def verdict.verdict_loop2.body
-  (records : Slice verdict.ValidRecord)
+  (records : Slice verdict.Record)
   (iter : core.slice.iter.Iter verdict.Planned)
   (red : alloc.vec.Vec verdict.Reason) :
   Result (ControlFlow ((core.slice.iter.Iter verdict.Planned) × (alloc.vec.Vec
@@ -3027,7 +3130,7 @@ def verdict.verdict_loop2.body
 @[rust_loop]
 def verdict.verdict_loop2
   (iter : core.slice.iter.Iter verdict.Planned)
-  (records : Slice verdict.ValidRecord) (red : alloc.vec.Vec verdict.Reason) :
+  (records : Slice verdict.Record) (red : alloc.vec.Vec verdict.Reason) :
   Result (alloc.vec.Vec verdict.Reason)
   := do
   loop
@@ -3039,7 +3142,7 @@ def verdict.verdict_loop2
     Visibility: public -/
 @[rust_loop_body]
 def verdict.verdict_loop3.body
-  (records : Slice verdict.ValidRecord)
+  (records : Slice verdict.Record)
   (iter : core.slice.iter.Iter verdict.Obligation)
   (red : alloc.vec.Vec verdict.Reason) :
   Result (ControlFlow ((core.slice.iter.Iter verdict.Obligation) ×
@@ -3078,7 +3181,7 @@ def verdict.verdict_loop3.body
 @[rust_loop]
 def verdict.verdict_loop3
   (iter : core.slice.iter.Iter verdict.Obligation)
-  (records : Slice verdict.ValidRecord) (red : alloc.vec.Vec verdict.Reason) :
+  (records : Slice verdict.Record) (red : alloc.vec.Vec verdict.Reason) :
   Result (alloc.vec.Vec verdict.Reason)
   := do
   loop
@@ -3090,18 +3193,21 @@ def verdict.verdict_loop3
     Visibility: public -/
 def verdict.verdict
   (plan : verdict.Plan) (owed : Slice verdict.Obligation)
-  (records : Slice verdict.ValidRecord) (errors : Slice verdict.RunError) :
+  (found : Slice verdict.Found) (errors : Slice verdict.RunError) :
   Result verdict.Verdict
   := do
+  let admitted ← verdict.admit plan found
+  let records := alloc.vec.Vec.deref admitted
   let iter ←
     SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
       errors
   let red ← verdict.verdict_loop0 iter (alloc.vec.Vec.new verdict.Reason)
+  let planned := alloc.vec.Vec.deref plan.jobs
   let iter1 ←
     SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
-      records
-  let (plan1, red1) ← verdict.verdict_loop1 iter1 plan red
-  let jobs := alloc.vec.Vec.deref plan1.jobs
+      planned
+  let red1 ← verdict.verdict_loop1 iter1 owed red
+  let jobs := alloc.vec.Vec.deref plan.jobs
   let iter2 ←
     SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
       jobs
@@ -3118,8 +3224,9 @@ def verdict.verdict
   let b1 ← alloc.vec.Vec.is_empty red4
   if b1
   then
+    let v ← verdict.lasting records
     ok (verdict.Verdict.Green
-      { run := plan1.header.run, tree := plan1.header.tree })
+      { run := plan.header.run, tree := plan.header.tree, lasting := v })
   else ok (verdict.Verdict.Red red4)
 
 end translated

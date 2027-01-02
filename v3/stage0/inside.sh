@@ -10,29 +10,50 @@ green=no; trap '[ $green = yes ] || echo "stage 0: RED"' EXIT
 red() { echo "stage 0: $*" >&2; exit 1; }
 say() { echo "stage 0: $* (${SECONDS} s)"; }
 
-# The equality, in the order of its imports, and what is on top of it.
-equality=(Statement Abstract Search Loops Verdict Equal)
-more=(Reasons Sorted Validate Built Names Example Reach)
-# What has to be shown, with these three axioms and no other.
-theorems=(verdict_is_the_judge verdict_says_why checked_is_sorted asked_is_not_empty validate_lets_through for_valid_records
-  verdict_of_built_values there_are_names green_is_reached red_is_reached conditions_can_be_met built_conditions_can_be_met)
+# In the order of their imports. Everything is the theorem; Unroll runs the translated functions on closed inputs.
+common=(Statement Abstract Search Example Names Unroll)
+the_proof=(Loops Validate Verdict Reasons Sorted Made Equal Everything Reach)
+# What has to be shown, in the words of Statement.lean, with these three axioms and no other. That a statement is not too weak, the
+# wrong copies show: each of them is refuted from the same Everything.
+declare -A says=([everything]=Everything [reached]=Reached)
 axioms='[propext, Classical.choice, Quot.sound]'
-most=1000 # lines by hand for the equality, without empty lines and comments: the limit of #532
+most=1500 # lines by hand, all of proof/ but Translated/, without empty lines and comments
 
 libraries=${LEAN_LIBRARIES:-/opt/aeneas/backends/lean/.lake/build/lib/lean$(printf ':%s/.lake/build/lib/lean' /work/proofs/.lake/packages/*)}
 
-# The crate as it ships, in DIR: the workspace with this crate alone, so its edition, lints and profiles are those of v3/Cargo.toml.
+# The crate as it ships, in DIR: the workspace with this crate alone, so its edition, lints and profiles are those of v3/Cargo.toml,
+# and its entry of v3/Cargo.lock.
 copy() { # DIR
   mkdir -p "$1/crates"
   cp -r ../crates/tauten-verdict "$1/crates/"
   perl -0pe 's/^members = \[.*?\]/members = ["crates\/tauten-verdict"]/ms or die "no members"' ../Cargo.toml >"$1/Cargo.toml"
+  perl -0ne '/\A(.*?)(?=\[\[package\]\])/s or die; print $1; /(\[\[package\]\]\nname = "tauten-verdict"\n(?:[^\n]+\n)*)/ or die "not in Cargo.lock"; print $1' ../Cargo.lock >"$1/Cargo.lock"
+}
+# One text, and one meaning of it: nothing outside src/ decides what is compiled, so what is translated is what every build gets.
+closed() { # DIR
+  (cd "$1" && CARGO_NET_OFFLINE=true cargo metadata --locked --format-version 1) >"$1/metadata.json" || return 1
+  python3 - "$1" <<'E' || return 1
+import json, pathlib, re, sys
+crate = pathlib.Path(sys.argv[1]) / "crates/tauten-verdict"
+[package] = json.load(open(f"{sys.argv[1]}/metadata.json"))["packages"]
+bad = [f"{what}: {package[what]}" for what in ("dependencies", "features", "links") if package[what]]
+bad += [f"a target {t['kind']}" for t in package["targets"] if t["kind"] not in (["lib"], ["test"]) or t["kind"] == ["lib"] and t["src_path"] != str(crate / "src/lib.rs")]
+bad += [str(f) for f in crate.rglob("*") if f.is_file() and not re.fullmatch(r"Cargo\.toml|(src|tests)/\w+\.rs", str(f.relative_to(crate)))]
+# Comments are searched too: a word in one of them is written in another way.
+word = r"\bcfg(_attr)?\s*[(!]|\b(include\w*|env|option_env|macro_rules)\s*!|\[\s*path\b|\bextern\b|\bunsafe\b(?!_code)"
+bad += [f"{f.name}: {m.group()}" for f in (crate / "src").iterdir() for m in re.finditer(word, f.read_text())]
+sys.exit("\n".join(bad) or None)
+E
 }
 # DIR/Translated/{Types,Funs}.lean, or a failure: a refusal, or a function or type of the library that comes out without a meaning.
 translate() { # DIR
   local d=$1
-  (cd "$d/crates/tauten-verdict" && CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$d/target" charon cargo --preset=aeneas --dest-file "$d/v.llbc" -- --lib) >"$d/charon.txt" 2>&1 ||
+  (cd "$d/crates/tauten-verdict" && CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$d/target" charon cargo --preset=aeneas --dest-file "$d/v.llbc" -- --locked --lib) >"$d/charon.txt" 2>&1 ||
     { tail -30 "$d/charon.txt"; echo "$d: charon ends with a failure"; return 1; }
-  aeneas -backend lean -no-progress-bar -abort-on-error -split-files -namespace translated -subdir Translated -dest "$d" "$d/v.llbc" >"$d/aeneas.txt" 2>&1 ||
+  # It starts a thread for each core that it sees, and they wait for one another where a container has fewer: 120 s in place of 3.
+  local core=$((RANDOM % $(nproc))) few=()
+  ! taskset -c "$core" true 2>/dev/null || few=(taskset -c "$core,$(((core + 1) % $(nproc)))")
+  "${few[@]}" aeneas -backend lean -no-progress-bar -abort-on-error -split-files -namespace translated -subdir Translated -dest "$d" "$d/v.llbc" >"$d/aeneas.txt" 2>&1 ||
     { tail -30 "$d/aeneas.txt"; echo "$d: aeneas -abort-on-error ends with a failure"; return 1; }
   if [ "$(cd "$d/Translated" && echo *)" != "Funs.lean Types.lean" ] ||
     grep -nE '^ *(@\[[^]]*\] *)*((noncomputable|private|protected|public) +)*(axiom|opaque)\b|\bsorry\b' "$d"/Translated/*.lean; then
@@ -54,57 +75,60 @@ lean_in() { # DIR MODULE...
 }
 
 say "rustc $(rustc -vV | sed -n 's/^release: //p; s/^host: /for /p' | paste -sd' '), $(lean --version | sed -E 's/.*version ([^,]*).*/Lean \1/')"
-! perl -0pe 's{/-.*?-/}{}gs; s/--.*//g' "$proof"/*.lean "$proof"/Wrong/*.lean |
-  grep -nwE 'sorry|axiom|native_decide|unsafe|opaque|admit|ofReduceBool|implemented_by|extern|bv_decide' || red "not allowed in a proof by hand"
+# In the text as it is, comments too. What a proof leaves open would come out as an axiom below.
+! grep -nE '\b(sorry|axiom|native_decide|unsafe|opaque|ofReduceBool|implemented_by|extern|bv_decide|elab|run_cmd|run_tac|run_meta|initialize|skipKernelTC)\b|debug\.' \
+  "$proof"/*.lean "$proof"/Wrong/*.lean || red "not allowed in a proof by hand"
+[ -z "$(comm -3 <(cd "$proof" && ls -- *.lean) <(printf '%s.lean\n' "${common[@]}" "${the_proof[@]}" | sort))" ] || red "a file of proof/ is not checked, or is missing"
+lines=$(cat "$proof"/*.lean "$proof"/Wrong/*.lean | perl -0pe 's{/-.*?-/}{}gs' | grep -cvE '^\s*(--|$)')
+[ "$lines" -le $most ] || red "$lines lines by hand, and the limit is $most"
 
 # 1. The crate.
-copy "$out/right"; translate "$out/right" || red "the crate is not translated"
+copy "$out/right"; closed "$out/right" || red "something outside src/ decides what is compiled"
+translate "$out/right" || red "the crate is not translated"
 say "translated: status 0 under -abort-on-error, 0 functions or types without a meaning"
 if [ $write = yes ]; then mkdir -p "$proof/Translated"; cp "$out"/right/Translated/*.lean "$proof/Translated/"; fi
 followed=yes
 diff -r "$proof/Translated" "$out/right/Translated" >"$out/diff.txt" || followed=no
 
 # 2. The proof, always from nothing and always of the translation that was just made.
-for f in P06Interface P04Evidence P06Verdict; do
+for f in P06Interface P04Evidence P06Verdict P07Ratchet; do
   LEAN_PATH=$out/lib:$libraries lean -o "$out/lib/Spec3/$f.olean" -i "$out/lib/Spec3/$f.ilean" --root="$spec" "$spec/Spec3/$f.lean" >"$out/$f.txt" 2>&1 || { cat "$out/$f.txt"; red "Spec3/$f"; }
 done
-lean_in "$out/right" Translated/Types Translated/Funs "${equality[@]}" "${more[@]}" || red "the proof does not hold of this crate"
+lean_in "$out/right" Translated/Types Translated/Funs "${common[@]}" "${the_proof[@]}" || red "the proof does not hold of this crate"
 {
-  printf 'import %s\n' "${equality[@]}" "${more[@]}"
-  echo "example : translated.IsTheJudge ∧ translated.TheReasons := ⟨translated.verdict_is_the_judge, translated.verdict_says_why⟩"
-  printf '#print axioms translated.%s\n' "${theorems[@]}"
+  printf 'import %s\n' "${common[@]}" "${the_proof[@]}"
+  for t in "${!says[@]}"; do printf 'theorem pinned_%s : translated.%s := translated.%s\n#print axioms pinned_%s\n' "$t" "${says[$t]}" "$t" "$t"; done
 } >"$out/right/Audit.lean"
 lean_in "$out/right" Audit || red "a theorem is missing, or does not say what it has to"
 sed 's/^/  /' "$out/right/Audit.txt"
-diff <(printf "'translated.%s' depends on axioms: $axioms\n" "${theorems[@]}") "$out/right/Audit.txt" >/dev/null || red "other axioms than $axioms"
-lines=$(for f in "${equality[@]}"; do perl -0pe 's{/-.*?-/}{}gs' "$proof/$f.lean"; done | grep -cvE '^\s*(--|$)')
-[ "$lines" -le $most ] || red "$lines lines by hand for the equality, and the limit is $most"
-say "the proof holds: ${#theorems[@]} theorems, each with the three standard axioms; $lines lines by hand for the equality"
+diff <(printf "'pinned_%s' depends on axioms: $axioms\n" "${!says[@]}") "$out/right/Audit.txt" >/dev/null || red "other axioms than $axioms"
+say "the proof holds, with the three standard axioms; $lines lines by hand, the wrong copies included"
 if [ $followed = no ]; then
   head -20 "$out/diff.txt"
   red "the crate changed and proof/Translated did not. Run stage0/check.sh --write, read the difference, and commit it with the change"
 fi
 
-# 3. The wrong copies: each is translated by the same commands, the proof does not hold of it, and the statement is shown false of it.
+# 3. The wrong copies: each is translated by the same commands, and Everything is shown false of it.
 wrong() { # NAME
   local d=$out/$1
   copy "$d" || return 1; python3 wrong.py "$1" "$d/crates/tauten-verdict" || return 1
   translate "$d" || return 1
-  lean_in "$d" Translated/Types Translated/Funs Statement Abstract Search || return 1
-  if lean_in "$d" Loops Verdict Equal Reasons >"$d/stops.txt"; then echo "the proof of the right crate holds of it"; return 1; fi
-  lean_in "$d" Example Names Unroll "Wrong/$1" || return 1
-  { echo "import Wrong.$1"; echo "theorem refuted : ¬ (translated.IsTheJudge ∧ translated.TheReasons) := translated.refuted_copy"; echo "#print axioms refuted"; } >"$d/Audit.lean"
+  lean_in "$d" Translated/Types Translated/Funs "${common[@]}" "Wrong/$1" || return 1
+  { echo "import Wrong.$1"; echo "theorem refuted : ¬ translated.Everything := translated.refuted_copy"; echo "#print axioms refuted"; } >"$d/Audit.lean"
   lean_in "$d" Audit || return 1
   [ "$(cat "$d/Audit.txt")" = "'refuted' depends on axioms: $axioms" ] || { cat "$d/Audit.txt"; return 1; }
-  echo "$(tail -1 "$d/stops.txt" | cut -d: -f1).lean"
+  rm -rf "$d/target" "$d/lib"; touch "$d/refuted"
 }
-mapfile -t names < <(python3 wrong.py)
-[ ${#names[@]} -ge 4 ] || red "the wrong copies are missing"
-pids=(); for n in "${names[@]}"; do wrong "$n" >"$out/$n.txt" 2>&1 & pids+=($!); done
+mapfile -t names < <(python3 wrong.py | sort)
+[ "${#names[@]}" -ge 17 ] && [ "$(cd "$proof/Wrong" && ls)" = "$(printf '%s.lean\n' "${names[@]}")" ] || red "the wrong copies and proof/Wrong differ"
+for n in "${names[@]}"; do
+  while [ "$(jobs -rp | wc -l)" -ge 5 ]; do sleep 0.2; done
+  wrong "$n" >"$out/$n.txt" 2>&1 &
+done
+wait
 bad=0
-for i in "${!names[@]}"; do
-  if wait "${pids[$i]}"; then echo "  ${names[$i]}: translated; the proof stops in $(tail -1 "$out/${names[$i]}.txt"); refuted, with $axioms"
-  else bad=1; echo "  ${names[$i]}: NOT refuted"; sed 's/^/    /' "$out/${names[$i]}.txt"; fi
+for n in "${names[@]}"; do
+  if [ -f "$out/$n/refuted" ]; then echo "  $n: translated, and refuted"; else bad=1; echo "  $n: NOT refuted"; sed 's/^/    /' "$out/$n.txt"; fi
 done
 [ $bad = 0 ] || red "a wrong copy was not refuted"
 say "${#names[@]} wrong copies refuted"

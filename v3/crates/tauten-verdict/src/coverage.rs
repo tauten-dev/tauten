@@ -1,9 +1,9 @@
-//! On which inputs or runs a claim was shown, and on which it is owed.
+//! On which inputs or runs a claim was shown, or is owed.
 use crate::hashes::{Hash256, Hashes, within};
 
-/// `Judge.Cov`.
+/// The points of a coverage, before anybody asked whether there are any.
 #[derive(Clone, PartialEq, Eq)]
-pub enum Coverage {
+pub enum Points {
     /// Drawn inputs. Two draws compare only with one generator and one seed.
     Sampled { n: u64, generator: Hash256, seed: u64 },
     /// Every input up to a size, with the finite set of values used for each scalar type named, and printed.
@@ -12,22 +12,22 @@ pub enum Coverage {
     Replayed(Hashes),
     All,
 }
+
+/// Some points, or all: never none. Only [`Coverage::checked`] makes one. `Judge.Cov`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Coverage(Points);
 impl Coverage {
-    /// No draw, or no run that was replayed: this is no coverage, so it includes nothing and nothing includes it.
-    fn is_empty(&self) -> bool {
-        match self {
-            Coverage::Sampled { n, .. } => *n == 0,
-            Coverage::Replayed(runs) => runs.list().is_empty(),
-            _ => false,
-        }
+    /// Nothing for no draw, and for no run that was replayed.
+    pub fn checked(points: Points) -> Option<Coverage> {
+        if is_empty(&points) { None } else { Some(Coverage(points)) }
     }
-    /// By inclusion of what was covered, never by a count over different things. `Judge.covLe`.
+    pub fn points(&self) -> &Points {
+        &self.0
+    }
+    /// By inclusion of what was covered, never by a count over different things. `Judge.covLe`, with its arguments the other way.
     pub fn includes(&self, asked: &Coverage) -> bool {
-        use Coverage::*;
-        if self.is_empty() || asked.is_empty() {
-            return false;
-        }
-        match (self, asked) {
+        use Points::*;
+        match (&self.0, &asked.0) {
             (All, _) => true,
             (Sampled { n, generator, seed }, Sampled { n: m, generator: g, seed: s }) => {
                 *generator == *g && *seed == *s && *n >= *m
@@ -38,16 +38,10 @@ impl Coverage {
         }
     }
 }
-
-/// A coverage that an obligation may ask for: one that is not empty. Only [`Asked::checked`] makes one.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Asked(Coverage);
-impl Asked {
-    /// Nothing for no draw, and for no run.
-    pub fn checked(cover: Coverage) -> Option<Asked> {
-        if cover.is_empty() { None } else { Some(Asked(cover)) }
-    }
-    pub fn cover(&self) -> &Coverage {
-        &self.0
+fn is_empty(points: &Points) -> bool {
+    match points {
+        Points::Sampled { n, .. } => *n == 0,
+        Points::Replayed(runs) => runs.list().is_empty(),
+        _ => false,
     }
 }

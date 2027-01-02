@@ -32,21 +32,21 @@ def hashes.Hash256 := Array Std.U8 32#usize
 @[reducible]
 def hashes.Hashes := alloc.vec.Vec hashes.Hash256
 
-/-- [tauten_verdict::coverage::Coverage]
+/-- [tauten_verdict::coverage::Points]
     Source: 'crates/tauten-verdict/src/coverage.rs'
     Visibility: public -/
 @[discriminant isize]
-inductive coverage.Coverage where
-| Sampled : Std.U64 → hashes.Hash256 → Std.U64 → coverage.Coverage
-| Bounded : Std.U64 → hashes.Hash256 → coverage.Coverage
-| Replayed : hashes.Hashes → coverage.Coverage
-| All : coverage.Coverage
+inductive coverage.Points where
+| Sampled : Std.U64 → hashes.Hash256 → Std.U64 → coverage.Points
+| Bounded : Std.U64 → hashes.Hash256 → coverage.Points
+| Replayed : hashes.Hashes → coverage.Points
+| All : coverage.Points
 
-/-- [tauten_verdict::coverage::Asked]
+/-- [tauten_verdict::coverage::Coverage]
     Source: 'crates/tauten-verdict/src/coverage.rs'
     Visibility: public -/
 @[reducible]
-def coverage.Asked := coverage.Coverage
+def coverage.Coverage := coverage.Points
 
 /-- [tauten_verdict::run::RunId]
     Source: 'crates/tauten-verdict/src/run.rs'
@@ -147,7 +147,7 @@ inductive verdict.Minimum where
 | Waived : verdict.Minimum
 | Structural : verdict.Minimum
 | Need :
-  coverage.Asked →
+  coverage.Coverage →
   alloc.vec.Vec verdict.Base →
   hashes.Hashes →
   verdict.Minimum
@@ -217,20 +217,6 @@ structure verdict.Found where
   key : hashes.Hash256
   run : Array Std.U8 16#usize
 
-/-- [tauten_verdict::verdict::ValidRecord]
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-structure verdict.ValidRecord where
-  found : verdict.Found
-  «by» : run.RunId
-
-/-- [tauten_verdict::verdict::Lasting]
-    Source: 'crates/tauten-verdict/src/verdict.rs'
-    Visibility: public -/
-structure verdict.Lasting where
-  claim : verdict.ClaimId
-  evidence : verdict.Evidence
-
 /-- [tauten_verdict::verdict::Invalid]
     Source: 'crates/tauten-verdict/src/verdict.rs'
     Visibility: public -/
@@ -243,12 +229,20 @@ inductive verdict.Invalid where
 | TooMuch : verdict.Invalid
 | HidesAnAssumption : verdict.Invalid
 
+/-- [tauten_verdict::verdict::Lasting]
+    Source: 'crates/tauten-verdict/src/verdict.rs'
+    Visibility: public -/
+structure verdict.Lasting where
+  claim : verdict.ClaimId
+  evidence : verdict.Evidence
+
 /-- [tauten_verdict::verdict::Green]
     Source: 'crates/tauten-verdict/src/verdict.rs'
     Visibility: public -/
 structure verdict.Green where
   run : run.RunId
   tree : hashes.Hash256
+  lasting : alloc.vec.Vec verdict.Lasting
 
 /-- [tauten_verdict::verdict::RunError]
     Source: 'crates/tauten-verdict/src/verdict.rs'
@@ -263,7 +257,7 @@ def verdict.RunError := hashes.Hash256
 inductive verdict.Reason where
 | Error : verdict.RunError → verdict.Reason
 | NothingAskedFor : verdict.Reason
-| NotOfThisRun : verdict.Job → verdict.Reason
+| NotOwed : verdict.Job → verdict.Reason
 | NotConcluded : verdict.Job → verdict.Reason
 | Conflict : verdict.Job → verdict.Reason
 | Refuted : verdict.ClaimId → verdict.Reason

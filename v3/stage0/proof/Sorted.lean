@@ -5,11 +5,6 @@ namespace translated
 open scoped Classical
 open verdict hashes coverage
 
-theorem ok_of {T : Type} {m : Result T} {p : T → Prop} (h : WP.spec m p) : ∃ x, m = ok x ∧ p x := by
-  cases m with
-  | ret x => exact ⟨x, rfl, (WP.spec_ok x).1 h⟩
-  | vis e k => exact ((WP.spec_vis e k).1 h).elim
-  | div => exact (WP.spec_div.1 h).elim
 theorem add_one {i : Usize} {m : ℕ} (h : i.val < m) (hm : m ≤ Usize.max) : ∃ k, i + 1#usize = ok k ∧ k.val = i.val + 1 := by
   have := ok_of (Usize.add_spec (x := i) (y := 1#usize) (by simp; omega))
   simpa using this

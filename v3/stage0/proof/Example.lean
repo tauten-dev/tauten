@@ -1,5 +1,5 @@
 import Statement
-/-! One small run, for the theorems that a colour is reached and that a wrong judge is refused. -/
+/-! Small runs, for the theorems that a colour is reached and that a wrong copy is refused. -/
 open Aeneas Aeneas.Std Result
 namespace translated.Example
 open verdict hashes coverage
@@ -15,11 +15,17 @@ theorem zero_one : zero ≠ one := fun h => by
   have := congrArg (·.val[0]?) h
   simp [zero, one, hash, List.replicate] at this
 def theRun : run.RunId := Array.make 16#usize (List.replicate 16 0#u8)
-def theJob : Job := ⟨⟨zero, zero, zero⟩, .Tool, 0#u32, zero, .Show⟩
-/-- One job, which may show all. -/
-def plan : Plan :=
-  { header := ⟨1#u32, zero, ⟨zero, zero, vec [], vec [], true, .Abort, zero, vec []⟩, theRun⟩, cache := false
-    jobs := vec [⟨theJob, zero, ⟨.All, .Kernel, vec []⟩⟩] }
-def record (e : Evidence) : ValidRecord := ⟨⟨⟨theJob, e⟩, zero, theRun⟩, theRun⟩
-def owed (c : Coverage) (allowed : Hashes) : Obligation := ⟨theJob.claim, .Need c (vec [.Kernel]) allowed⟩
+def another : run.RunId := Array.make 16#usize (List.replicate 16 1#u8)
+theorem two_runs : another ≠ theRun := fun h => by
+  have := congrArg (·.val[0]?) h
+  simp [theRun, another, List.replicate] at this
+def claim (c : Hash256) : ClaimId := ⟨zero, c, zero⟩
+def theJob (p : Purpose) : Job := ⟨claim zero, .Tool, 0#u32, zero, p⟩
+def header : Header := ⟨1#u32, zero, ⟨zero, zero, vec [], vec [], true, .Abort, zero, vec []⟩, theRun⟩
+def wide : Grant := ⟨.All, .Kernel, vec []⟩
+def narrow : Grant := ⟨.Sampled 1#u64 zero 0#u64, .Sampler, vec [zero]⟩
+/-- One job, and no cache. -/
+def plan (g : Grant) (p : Purpose := .Show) : Plan := ⟨header, false, vec [⟨theJob p, zero, g⟩]⟩
+def file (e : Evidence) (p : Purpose := .Show) : Found := ⟨⟨theJob p, e⟩, zero, theRun⟩
+def byKernel (assumed : Hashes) : Evidence := .Held .All .Kernel assumed
 end translated.Example

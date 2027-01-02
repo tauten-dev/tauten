@@ -1,6 +1,6 @@
 //! Claims, jobs, records and the verdict. What the functions have to satisfy is on wiki page 6, and the definitions are
 //! `Spec3.Judge` in `spec/3.0/lean/Spec3/P06Interface.lean`; each item here names the one that it follows.
-use crate::coverage::{Asked, Coverage};
+use crate::coverage::Coverage;
 use crate::hashes::{Hash256, Hashes, Name, within};
 use crate::run::RunId;
 
@@ -81,7 +81,7 @@ pub enum Evidence {
 pub enum Minimum {
     Waived,
     Structural,
-    Need { cover: Asked, bases: Vec<Base>, assumes: Hashes },
+    Need { cover: Coverage, bases: Vec<Base>, assumes: Hashes },
 }
 #[derive(Clone, PartialEq, Eq)]
 pub struct Obligation {
@@ -141,12 +141,48 @@ pub struct Planned {
     pub key: Hash256,
     pub grant: Grant,
 }
-/// Fixed before any engine starts. `cache`: does this tier read a cache? `Judge.Run`.
+/// Fixed before any engine starts, and not changed after that. It has one entry for each job, so the key and the grant are functions of
+/// the job, as they are in `Judge.Run`. Only [`Plan::checked`] makes one.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Plan {
-    pub header: Header,
-    pub cache: bool,
-    pub jobs: Vec<Planned>,
+    header: Header,
+    cache: bool,
+    jobs: Vec<Planned>,
+}
+impl Plan {
+    /// Nothing if two entries are for one job. `cache`: does this tier read a cache?
+    pub fn checked(header: Header, cache: bool, jobs: Vec<Planned>) -> Option<Plan> {
+        if distinct(&jobs) { Some(Plan { header, cache, jobs }) } else { None }
+    }
+    pub fn header(&self) -> &Header {
+        &self.header
+    }
+    pub fn cache(&self) -> bool {
+        self.cache
+    }
+    pub fn jobs(&self) -> &[Planned] {
+        &self.jobs
+    }
+}
+fn distinct(jobs: &[Planned]) -> bool {
+    for p in jobs {
+        if twice(jobs, &p.job) {
+            return false;
+        }
+    }
+    true
+}
+fn twice(jobs: &[Planned], job: &Job) -> bool {
+    let mut once = false;
+    for p in jobs {
+        if p.job == *job {
+            if once {
+                return true;
+            }
+            once = true;
+        }
+    }
+    false
 }
 
 /// The conclusion of a job. `Judge.Record`.
@@ -162,41 +198,6 @@ pub struct Found {
     pub key: Hash256,
     pub run: [u8; 16],
 }
-/// A record that fits a job of a run, and the run that admitted it. Only [`validate`] makes one.
-#[derive(PartialEq, Eq)]
-pub struct ValidRecord {
-    found: Found,
-    by: RunId,
-}
-impl ValidRecord {
-    pub fn record(&self) -> &Record {
-        &self.found.record
-    }
-    /// Nothing for a fresh draw or a replay.
-    pub fn lasting(&self) -> Option<Lasting> {
-        let record = &self.found.record;
-        if record.job.purpose == Purpose::Show {
-            Some(Lasting { claim: record.job.claim.clone(), evidence: record.evidence.clone() })
-        } else {
-            None
-        }
-    }
-}
-/// What a valid record showed, if it lasts: what a fresh draw showed is another thing in each run. The manifest takes these and
-/// nothing else, and only [`ValidRecord::lasting`] makes one. `Ratchet.Lasting`.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Lasting {
-    claim: ClaimId,
-    evidence: Evidence,
-}
-impl Lasting {
-    pub fn claim(&self) -> &ClaimId {
-        &self.claim
-    }
-    pub fn evidence(&self) -> &Evidence {
-        &self.evidence
-    }
-}
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Invalid {
     NoSuchJob,
@@ -207,9 +208,10 @@ pub enum Invalid {
     HidesAnAssumption,
 }
 
-/// The only way from a file to the judge. The header is not compared as a whole: what an engine's answer depends on is in the
-/// key. `Judge.Run.valid`.
-pub fn validate(plan: &Plan, found: Found) -> Result<ValidRecord, Invalid> {
+/// May the record be believed in a run of this plan? [`verdict`] asks it of each record and leaves the others out; this is for the
+/// reader, who wants to know which, and why. What an engine's answer depends on is in the key, so the header is not compared as a
+/// whole. `Judge.Run.valid`.
+pub fn validate(plan: &Plan, found: &Found) -> Result<(), Invalid> {
     let Some(job) = planned_job(&plan.jobs, &found.record.job) else { return Err(Invalid::NoSuchJob) };
     if job.key != found.key {
         return Err(Invalid::AnotherKey);
@@ -229,7 +231,7 @@ pub fn validate(plan: &Plan, found: Found) -> Result<ValidRecord, Invalid> {
             return Err(Invalid::HidesAnAssumption);
         }
     }
-    Ok(ValidRecord { found, by: plan.header.run })
+    Ok(())
 }
 fn planned_job<'a>(jobs: &'a [Planned], job: &Job) -> Option<&'a Planned> {
     for p in jobs {
@@ -240,11 +242,28 @@ fn planned_job<'a>(jobs: &'a [Planned], job: &Job) -> Option<&'a Planned> {
     None
 }
 
-/// The right to end a check with status 0, for one run over one tree. Only [`verdict`] makes one.
+/// What a green run showed for a claim, by a job whose purpose is to show: what a fresh draw or a replay showed is another thing in
+/// each run. It is lent by the [`Green`] that has it, and cannot be copied out of it. `Ratchet.Lasting`.
+#[derive(PartialEq, Eq)]
+pub struct Lasting {
+    claim: ClaimId,
+    evidence: Evidence,
+}
+impl Lasting {
+    pub fn claim(&self) -> &ClaimId {
+        &self.claim
+    }
+    /// It held: a run with a counterexample is red.
+    pub fn evidence(&self) -> &Evidence {
+        &self.evidence
+    }
+}
+/// The right to end a check with status 0, for one run over one tree, and all that lasts of the run. Only [`verdict`] makes one.
 #[derive(PartialEq, Eq)]
 pub struct Green {
     run: RunId,
     tree: Hash256,
+    lasting: Vec<Lasting>,
 }
 impl Green {
     pub fn run(&self) -> RunId {
@@ -252,6 +271,9 @@ impl Green {
     }
     pub fn tree(&self) -> Hash256 {
         self.tree
+    }
+    pub fn lasting(&self) -> &[Lasting] {
+        &self.lasting
     }
 }
 #[derive(PartialEq, Eq)]
@@ -266,25 +288,30 @@ pub struct RunError(pub Name);
 pub enum Reason {
     Error(RunError),
     NothingAskedFor,
-    NotOfThisRun(Job),
+    /// A job of the plan is about a claim that nobody owes, so nothing would ask for its answer.
+    NotOwed(Job),
     NotConcluded(Job),
     Conflict(Job),
     Refuted(ClaimId),
     NotShown(ClaimId),
 }
 
-/// `Judge.judge`, with the reasons for red: all of them, and none that is not so.
+/// The judge of a run: `Judge.Run.judge`, with the reasons for red, all of them, and none that is not so. A record that is not valid
+/// for this plan is left out, and [`validate`] says why. One condition more than there: each job is about a claim that is owed.
 ///
-/// Each member of the four lists holds a hash, so it has at least 16 bytes, and the number of reasons fits `usize`: the test
+/// Each member of the lists holds a hash, so it has at least 16 bytes, and the number of reasons fits `usize`: the test
 /// `no_list_is_too_long` holds the sizes, and `lengths_fit` in Lean takes it from there.
-pub fn verdict(plan: &Plan, owed: &[Obligation], records: &[ValidRecord], errors: &[RunError]) -> Verdict {
+pub fn verdict(plan: &Plan, owed: &[Obligation], found: &[Found], errors: &[RunError]) -> Verdict {
+    let admitted = admit(plan, found);
+    let records: &[Record] = &admitted;
     let mut red: Vec<Reason> = Vec::new();
     for e in errors {
         red.push(Reason::Error(e.clone()));
     }
-    for r in records {
-        if r.by != plan.header.run || !planned(&plan.jobs, r) {
-            red.push(Reason::NotOfThisRun(r.found.record.job.clone()));
+    let planned: &[Planned] = &plan.jobs;
+    for p in planned {
+        if !owes(owed, &p.job.claim) {
+            red.push(Reason::NotOwed(p.job.clone()));
         }
     }
     let jobs: &[Planned] = &plan.jobs;
@@ -308,27 +335,47 @@ pub fn verdict(plan: &Plan, owed: &[Obligation], records: &[ValidRecord], errors
             red.push(Reason::NotShown(o.claim.clone()));
         }
     }
-    if red.is_empty() { Verdict::Green(Green { run: plan.header.run, tree: plan.header.tree }) } else { Verdict::Red(red) }
+    if red.is_empty() { Verdict::Green(Green { run: plan.header.run, tree: plan.header.tree, lasting: lasting(records) }) } else { Verdict::Red(red) }
 }
-fn planned(jobs: &[Planned], r: &ValidRecord) -> bool {
-    for p in jobs {
-        if p.job == r.found.record.job && p.key == r.found.key {
+/// `Judge.Run.admit`.
+fn admit(plan: &Plan, found: &[Found]) -> Vec<Record> {
+    let mut out = Vec::new();
+    for f in found {
+        if validate(plan, f).is_ok() {
+            out.push(f.record.clone());
+        }
+    }
+    out
+}
+/// `Ratchet.lasting`.
+fn lasting(records: &[Record]) -> Vec<Lasting> {
+    let mut out = Vec::new();
+    for r in records {
+        if r.job.purpose == Purpose::Show {
+            out.push(Lasting { claim: r.job.claim.clone(), evidence: r.evidence.clone() });
+        }
+    }
+    out
+}
+fn owes(owed: &[Obligation], claim: &ClaimId) -> bool {
+    for o in owed {
+        if o.claim == *claim {
             return true;
         }
     }
     false
 }
-fn first_of<'a>(records: &'a [ValidRecord], job: &Job) -> Option<&'a Record> {
+fn first_of<'a>(records: &'a [Record], job: &Job) -> Option<&'a Record> {
     for r in records {
-        if r.found.record.job == *job {
-            return Some(&r.found.record);
+        if r.job == *job {
+            return Some(r);
         }
     }
     None
 }
-fn differs(records: &[ValidRecord], job: &Job, first: &Record) -> bool {
+fn differs(records: &[Record], job: &Job, first: &Record) -> bool {
     for r in records {
-        if r.found.record.job == *job && r.found.record != *first {
+        if r.job == *job && *r != *first {
             return true;
         }
     }
@@ -342,17 +389,17 @@ fn nothing_asked(owed: &[Obligation]) -> bool {
     }
     true
 }
-fn refuted(records: &[ValidRecord], claim: &ClaimId) -> bool {
+fn refuted(records: &[Record], claim: &ClaimId) -> bool {
     for r in records {
-        if r.found.record.job.claim == *claim && matches!(r.found.record.evidence, Evidence::Refuted { .. }) {
+        if r.job.claim == *claim && matches!(r.evidence, Evidence::Refuted { .. }) {
             return true;
         }
     }
     false
 }
-fn shown(records: &[ValidRecord], o: &Obligation) -> bool {
+fn shown(records: &[Record], o: &Obligation) -> bool {
     for r in records {
-        if r.found.record.job.claim == o.claim && meets(&r.found.record.evidence, &o.minimum) {
+        if r.job.claim == o.claim && meets(&r.evidence, &o.minimum) {
             return true;
         }
     }
@@ -370,7 +417,7 @@ fn admits(bases: &[Base], base: &Base) -> bool {
 pub fn meets(shown: &Evidence, asked: &Minimum) -> bool {
     match (shown, asked) {
         (Evidence::Held { cover, base, assumes }, Minimum::Need { cover: wanted, bases, assumes: allowed }) => {
-            cover.includes(wanted.cover()) && admits(bases, base) && within(assumes.list(), allowed.list())
+            cover.includes(wanted) && admits(bases, base) && within(assumes.list(), allowed.list())
         }
         _ => false,
     }

@@ -1,7 +1,7 @@
 //! The shapes of the files, and the ways between them and the types of the judge.
 use crate::{Outcome, SCHEMA, Unreadable};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use tauten_verdict::coverage::Coverage;
+use tauten_verdict::coverage::{Coverage, Points};
 use tauten_verdict::hashes::{Hash256, Hashes};
 use tauten_verdict::verdict::{Base, ClaimId, Evidence, Found, Issuer, Job, Purpose, Reason, Record, RunError};
 
@@ -21,7 +21,7 @@ pub struct ResultFile { schema: u32, run: Hex, tree: Hex, verdict: WireVerdict, 
 enum WireVerdict { Green, Red(Vec<WireReason>) }
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
-enum WireReason { Error(Hex), NothingAskedFor, NotOfThisRun(WireJob), NotConcluded(WireJob), Conflict(WireJob), Refuted(WireClaim), NotShown(WireClaim) }
+enum WireReason { Error(Hex), NothingAskedFor, NotOwed(WireJob), NotConcluded(WireJob), Conflict(WireJob), Refuted(WireClaim), NotShown(WireClaim) }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireClaim { kind: Hex, subject: Hex, statement: Hex }
@@ -80,20 +80,21 @@ fn job_in(j: &WireJob) -> Read<Job> {
     Ok(Job { claim: claim_in(&j.claim)?, issuer, draw: j.draw, configuration: hash(&j.configuration)?, purpose })
 }
 fn cover_out(c: &Coverage) -> WireCoverage {
-    match c {
-        Coverage::Sampled { n, generator, seed } => WireCoverage::Sampled { n: *n, generator: hex(&generator.0), seed: *seed },
-        Coverage::Bounded { size, domain } => WireCoverage::Bounded { size: *size, domain: hex(&domain.0) },
-        Coverage::Replayed(runs) => WireCoverage::Replayed(all_out(runs.list())),
-        Coverage::All => WireCoverage::All,
+    match c.points() {
+        Points::Sampled { n, generator, seed } => WireCoverage::Sampled { n: *n, generator: hex(&generator.0), seed: *seed },
+        Points::Bounded { size, domain } => WireCoverage::Bounded { size: *size, domain: hex(&domain.0) },
+        Points::Replayed(runs) => WireCoverage::Replayed(all_out(runs.list())),
+        Points::All => WireCoverage::All,
     }
 }
 fn cover_in(c: &WireCoverage) -> Read<Coverage> {
-    Ok(match c {
-        WireCoverage::Sampled { n, generator, seed } => Coverage::Sampled { n: *n, generator: hash(generator)?, seed: *seed },
-        WireCoverage::Bounded { size, domain } => Coverage::Bounded { size: *size, domain: hash(domain)? },
-        WireCoverage::Replayed(runs) => Coverage::Replayed(set_in(runs)?),
-        WireCoverage::All => Coverage::All,
-    })
+    let points = match c {
+        WireCoverage::Sampled { n, generator, seed } => Points::Sampled { n: *n, generator: hash(generator)?, seed: *seed },
+        WireCoverage::Bounded { size, domain } => Points::Bounded { size: *size, domain: hash(domain)? },
+        WireCoverage::Replayed(runs) => Points::Replayed(set_in(runs)?),
+        WireCoverage::All => Points::All,
+    };
+    Coverage::checked(points).ok_or(Unreadable::Value("a coverage of nothing"))
 }
 fn base_out(b: Base) -> WireBase {
     match b { Base::Rule => WireBase::Rule, Base::Sampler => WireBase::Sampler, Base::Explorer => WireBase::Explorer, Base::Replayer => WireBase::Replayer, Base::Verifier => WireBase::Verifier, Base::Kernel => WireBase::Kernel }
@@ -105,7 +106,7 @@ fn reason_out(r: &Reason) -> WireReason {
     match r {
         Reason::Error(e) => WireReason::Error(hex(&e.0.0)),
         Reason::NothingAskedFor => WireReason::NothingAskedFor,
-        Reason::NotOfThisRun(j) => WireReason::NotOfThisRun(job_out(j)),
+        Reason::NotOwed(j) => WireReason::NotOwed(job_out(j)),
         Reason::NotConcluded(j) => WireReason::NotConcluded(job_out(j)),
         Reason::Conflict(j) => WireReason::Conflict(job_out(j)),
         Reason::Refuted(c) => WireReason::Refuted(claim_out(c)),
@@ -116,7 +117,7 @@ fn reason_in(r: &WireReason) -> Read<Reason> {
     Ok(match r {
         WireReason::Error(e) => Reason::Error(RunError(hash(e)?)),
         WireReason::NothingAskedFor => Reason::NothingAskedFor,
-        WireReason::NotOfThisRun(j) => Reason::NotOfThisRun(job_in(j)?),
+        WireReason::NotOwed(j) => Reason::NotOwed(job_in(j)?),
         WireReason::NotConcluded(j) => Reason::NotConcluded(job_in(j)?),
         WireReason::Conflict(j) => Reason::Conflict(job_in(j)?),
         WireReason::Refuted(c) => Reason::Refuted(claim_in(c)?),

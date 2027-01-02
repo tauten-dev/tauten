@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage 0 for the judge (docs/architecture/3.0/13-frame.md): crates/tauten-verdict, translated to Lean, is the judge of
+# Stage 0 for the judge (docs/architecture/3.0/13-frame.md): crates/tauten-verdict, translated to Lean, is the judge of a run of
 # spec/3.0/lean/Spec3/P06Interface.lean. It runs without tauten, in the image of the toolchain, without a network.
 #   stage0/check.sh           red when anything below does not hold, and when the image is not there: nothing is skipped
 #   stage0/check.sh --write   also writes the translation to proof/Translated, after a change to the crate

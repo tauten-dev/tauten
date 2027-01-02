@@ -40,13 +40,13 @@ theorem vec_eq {T : Type} (inst : core.cmp.PartialEq T T) (hi : ∀ a b, inst.eq
   cases a <;> cases b <;> simp [verdict.Base.Insts.CoreCmpPartialEqBase.eq, verdict.Base.read_discriminant]
 @[simp] theorem purpose_eq (a b) : verdict.Purpose.Insts.CoreCmpPartialEqPurpose.eq a b = ok (decide (a = b)) := by
   cases a <;> cases b <;> simp [verdict.Purpose.Insts.CoreCmpPartialEqPurpose.eq, verdict.Purpose.read_discriminant]
-@[simp] theorem coverage_eq (a b) : coverage.Coverage.Insts.CoreCmpPartialEqCoverage.eq a b = ok (decide (a = b)) := by
+@[simp] theorem points_eq (a b) : coverage.Points.Insts.CoreCmpPartialEqPoints.eq a b = ok (decide (a = b)) := by
   cases a <;> cases b <;>
-    simp [coverage.Coverage.Insts.CoreCmpPartialEqCoverage.eq, coverage.Coverage.read_discriminant, lift, core.cmp.impls.PartialEqU64.eq, UScalar.eq_equiv] <;> grind
+    simp [coverage.Points.Insts.CoreCmpPartialEqPoints.eq, coverage.Points.read_discriminant, lift, core.cmp.impls.PartialEqU64.eq, UScalar.eq_equiv] <;> grind
+@[simp] theorem coverage_eq (a b) : coverage.Coverage.Insts.CoreCmpPartialEqCoverage.eq a b = ok (decide (a = b)) := points_eq a b
 @[simp] theorem evidence_eq (a b) : verdict.Evidence.Insts.CoreCmpPartialEqEvidence.eq a b = ok (decide (a = b)) := by
   cases a <;> cases b <;> simp [verdict.Evidence.Insts.CoreCmpPartialEqEvidence.eq, verdict.Evidence.read_discriminant,
     vec_eq core.cmp.PartialEqU8 (fun x y => by simp [core.cmp.impls.PartialEqU8.eq, UScalar.eq_equiv])] <;> grind
-@[simp] theorem asked_eq (a b) : coverage.Asked.Insts.CoreCmpPartialEqAsked.eq a b = ok (decide (a = b)) := coverage_eq a b
 @[simp] theorem minimum_eq (a b) : verdict.Minimum.Insts.CoreCmpPartialEqMinimum.eq a b = ok (decide (a = b)) := by
   cases a <;> cases b <;> simp [verdict.Minimum.Insts.CoreCmpPartialEqMinimum.eq, verdict.Minimum.read_discriminant,
     vec_eq verdict.Base.Insts.CoreCmpPartialEqBase (fun x y => by simp)] <;> grind
@@ -56,7 +56,6 @@ theorem vec_eq {T : Type} (inst : core.cmp.PartialEq T T) (hi : ∀ a b, inst.eq
   cases a; cases b; simp [verdict.Record.Insts.CoreCmpPartialEqRecord.eq]; grind
 
 @[simp] theorem list_val (s : hashes.Hashes) : hashes.Hashes.list s = ok (alloc.vec.Vec.deref s) := rfl
-@[simp] theorem cover_val (c : coverage.Asked) : coverage.Asked.cover c = ok c := rfl
 
 @[simp] theorem hash_clone (a) : hashes.Hash256.Insts.CoreCloneClone.clone a = ok a := by
   simp [hashes.Hash256.Insts.CoreCloneClone.clone]
@@ -70,4 +69,25 @@ theorem vec_eq {T : Type} (inst : core.cmp.PartialEq T T) (hi : ∀ a b, inst.eq
   simp [verdict.Job.Insts.CoreCloneClone.clone, lift]
 @[simp] theorem error_clone (a) : verdict.RunError.Insts.CoreCloneClone.clone a = ok a := by
   simp [verdict.RunError.Insts.CoreCloneClone.clone]
+theorem ok_of {T : Type} {m : Result T} {p : T → Prop} (h : WP.spec m p) : ∃ x, m = ok x ∧ p x := by
+  cases m with
+  | ret x => exact ⟨x, rfl, (WP.spec_ok x).1 h⟩
+  | vis e k => exact ((WP.spec_vis e k).1 h).elim
+  | div => exact (WP.spec_div.1 h).elim
+theorem vec_clone {T : Type} (inst : core.clone.Clone T) (hi : ∀ a, inst.clone a = ok a) (v : alloc.vec.Vec T) :
+    alloc.vec.CloneVec.clone inst v = ok v := by
+  obtain ⟨_, h, rfl⟩ := ok_of (Slice.clone_spec (clone := inst.clone) (s := v.slice) fun x _ => hi x)
+  simp [alloc.vec.CloneVec.clone, h]
+@[simp] theorem hashes_clone (a) : hashes.Hashes.Insts.CoreCloneClone.clone a = ok a := by
+  simp [hashes.Hashes.Insts.CoreCloneClone.clone, vec_clone hashes.Hash256.Insts.CoreCloneClone hash_clone]
+@[simp] theorem points_clone (a) : coverage.Points.Insts.CoreCloneClone.clone a = ok a := by
+  cases a <;> simp [coverage.Points.Insts.CoreCloneClone.clone, lift]
+@[simp] theorem coverage_clone (a) : coverage.Coverage.Insts.CoreCloneClone.clone a = ok a := by
+  simp [coverage.Coverage.Insts.CoreCloneClone.clone]
+@[simp] theorem base_clone (a) : verdict.Base.Insts.CoreCloneClone.clone a = ok a := by
+  cases a <;> simp [verdict.Base.Insts.CoreCloneClone.clone]
+@[simp] theorem evidence_clone (a) : verdict.Evidence.Insts.CoreCloneClone.clone a = ok a := by
+  cases a <;> simp [verdict.Evidence.Insts.CoreCloneClone.clone, vec_clone core.clone.CloneU8 (fun x => by simp [core.clone.impls.CloneU8.clone])]
+@[simp] theorem record_clone (a) : verdict.Record.Insts.CoreCloneClone.clone a = ok a := by
+  simp [verdict.Record.Insts.CoreCloneClone.clone]
 end translated
