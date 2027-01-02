@@ -18,7 +18,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 |---|---|---|---|---|---|---|---|
 | [0 The model: a product as a transition system](../../docs/wiki/3.0/3.0-00-Model.md) | 10 | 0 | 0 | 8 | 1 | 0 | yes |
 | [1 Facts](../../docs/wiki/3.0/3.0-01-Facts.md) | 5 | 4 | 8 | 2 | 2 | 0 | yes |
-| [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 4 | 1 | 6 | 4 | 0 | yes |
+| [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 4 | 1 | 6 | 5 | 0 | yes |
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 1 | 0 | 10 | 0 | yes |
 | [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 7 | 0 | 8 | 1 | 0 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 27 | 2 | 0 | 12 | 9 | 0 | yes |
@@ -29,7 +29,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 2 | 0 | 3 | 1 | 4 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 16 | 0 | 1 | 6 | 4 | 11 | yes |
-| all | 191 | 32 | 38 | 76 | 52 | 62 |  |
+| all | 191 | 32 | 38 | 76 | 53 | 62 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -91,6 +91,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | items | defined | 2.2: list 4, items and attributes. | `fragment/items.tsv` |
 | traits | defined | 2.2: the traits of which an implementation by a product is relied on, and how each is treated. | `fragment/traits.tsv` |
 | traits.debug | open | 2.2: that a printed witness names the input it was printed for. An engine prints it with `Debug`, which the product can write. Settled by a witness that is the input as data, written and read by the tool. [#468](https://github.com/tauten-dev/tauten/issues/468). | nothing |
+| traits.explorer | open | 2.2: that the explorer takes no two states for one. It looks a state up by `Eq` and `Hash`, and copies it by `Data`, and a product can write all three. Settled by comparing states as data, in the same encoding as a witness, with a planted `Eq` that takes two states for one. [#468](https://github.com/tauten-dev/tauten/issues/468). | nothing |
 | lists.tried | open | 2.2: that every line of the lists matters, as far as `attacks/lines.sh` can show. Turned round alone, a tried line changes the answer about a program; a shadowed line does so only when named others are loosened too. constructs: 58 tried, 28 shadowed, 36 untried. types: 77 tried, 4 shadowed, 23 untried. items: 7 tried, 0 shadowed, 5 untried. traits: 24 tried, 0 shadowed, 0 untried, 20 checked elsewhere. entries: 54 of 184 used by a program. Settled by a program for each untried line that Rust lets one write, and by a program and a tracer of system calls for each entry. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
 | items.undecided | open | 2.2: five lines of list 4 that nothing decides yet: `panic_handler`, `no_main`, `static-initializer`, `panic-hook` and `native-library`. They need every unit of a build, or what Cargo reports of a build script. Settled by a rule for each over the facts of a whole build, with a program that it refuses and one that passes. [#444](https://github.com/tauten-dev/tauten/issues/444). | `fragment/items.tsv` |
 | skeletons | open | 2.2: that the kernels of the three products are in the fragment. The interactive one is. The batch one gives "unknown" for an overflow check that is shared between crates. The kernel of the tool keeps its state behind a `Box`, and calls functions, counted in `fragment/reached.txt`, that nobody has reviewed for the list. Settled by `unit-options`, by a rule for `Box`, and by reviewing or avoiding each function. [#445](https://github.com/tauten-dev/tauten/issues/445). | nothing |
@@ -554,10 +555,10 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | Page | proved, with hypotheses | with a case | predicates defined | rejects something | no goal |
 |---|---|---|---|---|---|
 | 0 The model: a product as a transition system | 7 | 7 | 6 | 2 | 4 |
-| 1 Facts | 4 | 0 | 2 | 0 | 0 |
-| 2 Effects and the fragment | 3 | 0 | 1 | 0 | 0 |
+| 1 Facts | 4 | 4 | 2 | 0 | 2 |
+| 2 Effects and the fragment | 3 | 3 | 1 | 0 | 1 |
 | 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 |
-| 4 Laws: one statement, several strengths, and adequacy | 18 | 0 | 7 | 0 | 0 |
+| 4 Laws: one statement, several strengths, and adequacy | 18 | 18 | 7 | 6 | 1 |
 | 5 World as code | 9 | 9 | 7 | 6 | 1 |
 | 6 The verdict algebra | 22 | 0 | 4 | 0 | 0 |
 | 7 The ratchet | 17 | 0 | 3 | 0 | 0 |
@@ -566,7 +567,7 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | 10 Nothing is opt-in | 6 | 0 | 1 | 0 | 0 |
 | 11 tauten under itself | 5 | 5 | 1 | 1 | 0 |
 | 12 Tiers and cost | 11 | 0 | 1 | 0 | 0 |
-| all | 112 | 31 | 35 | 11 | 5 |
+| all | 112 | 56 | 35 | 17 | 9 |
 
 ## Controls
 
@@ -709,6 +710,8 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.wrong_publishers_meet_page_claim` | Quot.sound, propext | - |
 | `Durability.wrong_publishers_rejected` | Quot.sound, propext | publication.wrong |
 | `Effects.Reach.trans` | none | - |
+| `Effects.chain_climbs` | Quot.sound, propext | - |
+| `Effects.chain_ends` | Classical.choice, Quot.sound, propext | - |
 | `Effects.chain_reaches` | none | - |
 | `Effects.closed_is_not_fixed` | none | - |
 | `Effects.closed_stays` | Quot.sound, propext | - |
@@ -719,7 +722,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Effects.cnt_succ` | propext | - |
 | `Effects.e1` | none | E1 |
 | `Effects.e1_unique` | none | E1 |
+| `Effects.e1_unique.case` | Quot.sound, propext | - |
 | `Effects.e2` | Classical.choice, Quot.sound, propext | E2 |
+| `Effects.e2.case` | Classical.choice, Quot.sound, propext | - |
 | `Effects.endless_without_a_cycle` | Quot.sound, propext | returns.finite |
 | `Effects.own_cycles_are_not_enough` | propext | returns.every-call |
 | `Effects.pass_grows` | propext | - |
@@ -730,15 +735,21 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Effects.propagate_rejects_wrong` | none | propagate.wrong |
 | `Effects.relax_grows` | propext | - |
 | `Effects.returns_by_rule` | Classical.choice, Quot.sound, propext | returns |
+| `Effects.returns_by_rule.case` | Classical.choice, Quot.sound, propext | - |
 | `Effects.twice` | Quot.sound, propext | - |
 | `Facts.cone_least` | none | cone.least |
 | `Facts.cone_of_unchanged` | none | cone.unchanged |
+| `Facts.cone_of_unchanged.case` | Quot.sound, propext | - |
 | `Facts.every_case_is_needed` | none | cone.cases |
 | `Facts.missingLaw_not_monotone` | propext | - |
 | `Facts.missingLaw_stratified` | none | rules-stratified |
+| `Facts.missingLaw_stratified.case` | Quot.sound, propext | - |
 | `Facts.reach_least` | none | reach-least |
+| `Facts.reach_least.case` | Quot.sound, propext | - |
 | `Facts.reach_mono` | none | reach-least |
+| `Facts.reach_mono.case` | Quot.sound, propext | - |
 | `Facts.refers_least` | none | cone.least |
+| `Facts.refers_least.case` | Quot.sound, propext | - |
 | `Judge.Cov.has_of` | Quot.sound, propext | - |
 | `Judge.FSet.insert_rising` | Quot.sound, propext | - |
 | `Judge.FSet.mem_insert` | propext | - |
@@ -885,19 +896,29 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.verified_meets_sampled` | Quot.sound, propext | worked-example |
 | `Judge.worked_example_green` | Quot.sound, propext | worked-example |
 | `Laws.a1` | Classical.choice, Quot.sound, propext | A1 |
+| `Laws.a1.case` | none | - |
 | `Laws.a2` | Quot.sound | - |
 | `Laws.a2_cone` | Quot.sound | A2 |
+| `Laws.a2_cone.case` | Quot.sound | - |
 | `Laws.a2_fails_for_text` | propext | - |
 | `Laws.all_positions_are_infinite` | Quot.sound, propext | positions.no-boundary |
+| `Laws.always_refusing_rejected` | none | - |
 | `Laws.bounded_determination_is_not_unique` | Quot.sound, propext | up-to-a-bound, G.determined.old |
 | `Laws.cong_required` | Classical.choice, Quot.sound, propext | up-to-needs-cong |
 | `Laws.cong_seen` | propext | - |
 | `Laws.derivation_terminates` | propext | levels.end |
+| `Laws.derivation_terminates.case` | propext | - |
 | `Laws.det_implies_mut` | Classical.choice, Quot.sound, propext | det-implies-mut |
+| `Laws.det_implies_mut.case` | none | - |
 | `Laws.determined_by_false` | none | - |
 | `Laws.determined_implies_out` | none | determined-implies-outcomes |
+| `Laws.determined_implies_out.case` | none | - |
 | `Laws.effect_forces_request` | Classical.choice, Quot.sound, propext | step-effects |
+| `Laws.effect_forces_request.case` | propext | - |
+| `Laws.even_determines` | none | - |
+| `Laws.even_sat` | none | - |
 | `Laws.every_type_has_a_position` | Classical.choice, Quot.sound, propext | positions.whole |
+| `Laws.every_type_has_a_position.case` | Quot.sound, propext | - |
 | `Laws.examples_by_role` | Quot.sound, propext | levels.roles |
 | `Laws.g4_full` | Quot.sound | G.determined |
 | `Laws.g4_full.case` | none | - |
@@ -907,11 +928,14 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.lawFalse_passes_written_nv` | none | - |
 | `Laws.lawTwoPoints_needs_determination` | Classical.choice, Quot.sound, propext | laws.wrong |
 | `Laws.law_of_law_regress` | Quot.sound, propext | - |
+| `Laws.lazy_functions_rejected` | none | - |
 | `Laws.loans_are_not_values` | Quot.sound, propext | loans |
 | `Laws.mut_is_not_pointwise` | propext | - |
 | `Laws.mutants_outcomes_incomparable` | propext | mutants-outcomes-incomparable |
 | `Laws.nv_by_position` | none | NV.by-position |
+| `Laws.nv_by_position.case` | propext | - |
 | `Laws.nv_is_determination` | none | NV-is-determination |
+| `Laws.nv_is_determination.case` | Classical.choice, Quot.sound, propext | - |
 | `Laws.nv_is_determination_needs_sat` | propext | - |
 | `Laws.out_excludes` | none | - |
 | `Laws.out_needs_sat` | none | NV.run |
@@ -921,12 +945,16 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.rest_of_way` | Classical.choice, Quot.sound, propext | - |
 | `Laws.restated_code_is_determined` | none | law-restates-code |
 | `Laws.sat_singleton` | Classical.choice, Quot.sound, propext | sat-singleton |
+| `Laws.sat_singleton.case` | none | - |
 | `Laws.shape_does_not_determine` | Quot.sound, propext | G.determined.old |
 | `Laws.shape_is_functional` | none | shape-functional |
+| `Laws.silent_law_rejected` | none | - |
 | `Laws.values_decide_uses` | Quot.sound | values-decide |
+| `Laws.values_decide_uses.case` | Quot.sound, propext | - |
 | `Laws.weak_laws_rejected_by_outcomes` | propext | laws.wrong |
 | `Laws.without_shorter` | Quot.sound, propext | - |
 | `Laws.wrong_functions_rejected` | propext | laws.wrong |
+| `Laws.wrong_functions_rejected.case` | none | - |
 | `Ledger.Trace.amended` | Quot.sound, propext | ledger.ancestors |
 | `Ledger.Trace.behind_the_base` | Quot.sound, propext | ledger.not-behind-base |
 | `Ledger.Trace.identity_by_hash` | Quot.sound, propext | claim.by-hash |
@@ -1076,17 +1104,25 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Omission.without_a_record` | Classical.choice, Quot.sound, propext | direction.record |
 | `Omission.without_a_refutation` | Classical.choice, Quot.sound, propext | direction.refutation |
 | `Pool.alloc_keeps_spent` | Quot.sound, propext | pool.laws |
+| `Pool.alloc_keeps_spent.case` | propext | - |
+| `Pool.evenly_same` | Quot.sound, propext | - |
 | `Pool.freed_stays_dead` | Classical.choice, Quot.sound, propext | pool.shipped |
+| `Pool.freed_stays_dead.case` | propext | - |
 | `Pool.law_accepts_any_unoccupied` | Quot.sound, propext | - |
 | `Pool.law_accepts_never_raising` | Quot.sound, propext | pool.first-law-is-weak |
 | `Pool.law_determines_liveness` | Quot.sound, propext | pool.first-law |
+| `Pool.law_determines_liveness.case` | Quot.sound, propext | - |
 | `Pool.laws_keep_promise` | Quot.sound, propext | pool.promise |
+| `Pool.laws_keep_promise.case` | Classical.choice, Quot.sound, propext | - |
 | `Pool.live_iff` | Quot.sound, propext | - |
 | `Pool.liveness_is_not_preserved` | Quot.sound, propext | pool.liveness-is-lost |
+| `Pool.poor_observations_rejected` | Quot.sound, propext | - |
 | `Pool.raising_meets_laws` | Quot.sound, propext | - |
 | `Pool.right_and_wrap_both_pass` | Quot.sound, propext | - |
 | `Pool.same_is_coarsest` | none | pool.coarsest |
+| `Pool.same_is_coarsest.case` | Quot.sound, propext | - |
 | `Pool.same_is_congruence` | none | pool.coarsest |
+| `Pool.same_is_congruence.case` | Quot.sound, propext | - |
 | `Pool.spent_kept` | Classical.choice, Quot.sound, propext | pool.laws |
 | `Pool.spent_not_live` | Quot.sound, propext | - |
 | `Pool.wrap_breaks_promise` | propext | pool.first-law-is-weak |

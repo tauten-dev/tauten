@@ -1,0 +1,26 @@
+# label	by
+Sat	rejects:Laws.alwaysRefuses=Laws.lazy_functions_rejected; rejects:Laws.alwaysAccepts=Laws.lazy_functions_rejected; rejects:Laws.neverReturns=Laws.lazy_functions_rejected
+values-decide	case:Laws.values_decide_uses.case
+NV	rejects:Laws.neverYes=Laws.head_classes_miss_the_answer
+NV.by-position	case:Laws.nv_by_position.case
+positions.whole	case:Laws.every_type_has_a_position.case
+NV-is-determination	case:Laws.nv_is_determination.case
+Determined	rejects:Laws.alwaysRefuses=Laws.always_refusing_rejected
+sat-singleton	case:Laws.sat_singleton.case
+A1	case:Laws.a1.case
+A2	case:Laws.a2_cone.case
+Mut	rejects:Laws.alwaysRefuses=Laws.always_refusing_rejected
+det-implies-mut	case:Laws.det_implies_mut.case
+determined-implies-outcomes	case:Laws.determined_implies_out.case
+shape-determines	case:Laws.g4_repaired.case
+Cong	rejects:Pool.seesNothing=Pool.poor_observations_rejected; rejects:Pool.live=Pool.poor_observations_rejected
+step-effects	case:Laws.effect_forces_request.case
+laws.wrong	case:Laws.wrong_functions_rejected.case
+levels	no-goal
+levels.end	case:Laws.derivation_terminates.case
+pool.first-law	case:Pool.law_determines_liveness.case
+pool.spent	rejects:Pool.nextSame=Pool.spent_kept; rejects:Pool.nextWrap=Pool.spent_kept
+pool.laws	case:Pool.alloc_keeps_spent.case
+pool.promise	case:Pool.laws_keep_promise.case
+pool.shipped	case:Pool.freed_stays_dead.case
+pool.coarsest	case:Pool.same_is_congruence.case; case:Pool.same_is_coarsest.case

@@ -68,7 +68,6 @@ missing() { # the file: every line whose reference does not hold
       "see condition "*) awk -F'\t' -v n="${how#see condition }" '$1 == n && $5 != "-" { f = 1 } END { exit !f }' conditions.tsv ;;
       "see line "*) awk -F'\t' -v n="${how#see line }" '{ split(n, p, " of ") } $1 == p[1] && $0 ~ /\t(tried by|probe\t)/ { f = 1 } END { exit !f }' "$work/fragment/${how##* }" ;;
       "see run "*) grep -qF -- "${how#see run }" ../sketch/expected/engines.txt ;;
-      "see row "*) grep -qP "^${how#see row }\t" ../status/P09.tsv ;;
       "see issue #"[0-9]*) ;;
       "see "*) false ;;
     esac || echo "$trait"
