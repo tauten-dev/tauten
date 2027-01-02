@@ -1,0 +1,24 @@
+query   closed:UserPort:try_new
+answer  closed
+        make: UserPort::try_new: struct expression
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn exchange(_1: &mut UserPort, _2: &mut UserPort) -> () {
+    let mut _0: ();
+    let _3: ();
+    let mut _4: &mut UserPort;
+    let mut _5: &mut UserPort;
+
+    bb0: {
+        _4 = &mut (*_1);
+        _5 = &mut (*_2);
+        _3 = std::mem::swap::<UserPort>(move _4, move _5) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = const ();
+        return;
+    }
+}

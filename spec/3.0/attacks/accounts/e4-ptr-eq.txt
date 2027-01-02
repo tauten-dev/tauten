@@ -1,0 +1,29 @@
+query   fragment:same
+answer  {}
+        eff(same) = {}
+          rests on no catalogue entry
+
+fn same(_1: &u32, _2: &u32) -> bool {
+    let mut _0: bool;
+    let mut _3: *const u32;
+    let mut _4: *const u32;
+
+    bb0: {
+        _3 = &raw const (*_1);
+        _4 = &raw const (*_2);
+        _0 = std::ptr::eq::<u32>(move _3, move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}
+
+fn std::ptr::eq(_1: *const T, _2: *const T) -> bool {
+    let mut _0: bool;
+
+    bb0: {
+        _0 = Eq(copy _1, copy _2);
+        return;
+    }
+}

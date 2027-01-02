@@ -1,0 +1,20 @@
+# The places where a missing answer of the compiler is refused: first those of the one step, in probe/src/step.rs, then those
+# where a rule refuses by itself. `checked` is as in steps.tsv: a program whose answer changes when the refusal is taken out, or what
+# has to go with it. `-` is a refusal that no program tries, and then `why` says: `never`, what makes it impossible
+# to reach; `again`, a program reaches it, and what refuses the same after it; `open`, the issue.
+# place	rule	refuses	checked	why
+unsettled-type	the step	a type without open parts that stands for nothing	shadowed by the step of the rule positions in n-unmet-bound	-
+fields-past-the-limit	the step	the fields of a type whose arguments have more than 1000 parts	shadowed by clone-of-an-unsettled-field, the step of the rule part in c-clone-of-many-parameters	-
+unsettled-call	the step	a call that no type argument settles	shadowed by body:TyKind::Param in i-generic-fn	-
+hidden-call	the step	a call through a trait object, for a rule that needs the code	-	again: `c-oblig-hidden-target` reaches it; the rule goes on to the function of the trait, which has no body, and refuses that as `no-target`
+open-drop-code	the step	the drop code of an open type, or of what is behind a trait object	shadowed by condition:open-parameter in c-generic-cell	-
+unsettled-implementation	the step	an implementation for an open type	shadowed by condition:stops-while-open, condition:token-held, condition:vector-clone, the step of the rule copy in c-brand-vec-clone	-
+hidden-implementation	the step	an implementation that a trait object hides	shadowed by body:TyKind::Dynamic in e4-endless-behind-a-trait-object	-
+by-hand-in-the-library	the step	an implementation that the library wrote by hand and that is on no list	shadowed by condition:law-effect in n-eq-of-a-path	-
+walk-types	the step	what lies past 1000 types	tried by b-command-behind-many-types	-
+walk-past-the-limit	the step	what is inside a type whose arguments have more than 1000 parts	tried by e4-growing-type	-
+no-equality	equality	a part of an answer that has no `==` with itself	shadowed by condition:law-effect in n-eq-of-an-own-hasher	-
+clone-of-an-unsettled-field	copy	the fields of a construct when one is not settled	shadowed by condition:frozen in c-clone-of-many-parameters	-
+unsettled-construct	part	a construct whose own type is not settled	-	never: the type of a definition is the definition with its own parameters, and nothing in it is left to settle
+unsettled-call-of-a-request	operations	a call that no type argument settles	-	never: the function is read without open parameters; either the compiler proved its bounds, and an implementation for each call, or nothing meets the bounds, and then the compiler puts a body without calls in its place, or stops without an answer
+unsettled-drop-of-a-request	operations	the drop code of an open type	-	never: as for a call; what ends in a body without open parameters has a type of known size, and the end of a `Box<dyn T>` is code of its own

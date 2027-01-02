@@ -1,0 +1,48 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: std::ptr::drop_glue for std::option::Option<Tx>: Tx, normal  <- outside the finishers
+        drop: pay: Tx, unwind  <- outside the finishers
+
+fn <impl at corpus/c-oblig-two-in-a-finisher/src/main.rs:20:1: 20:8>::commit(_1: Tx, _2: std::option::Option<Tx>) -> () {
+    let mut _0: ();
+    let _3: u32;
+    let mut _4: &std::sync::atomic::Atomic<u32>;
+    let _5: &std::sync::atomic::Atomic<u32>;
+    let mut _6: std::sync::atomic::Ordering;
+
+    bb0: {
+        _5 = const {alloc4: &std::sync::atomic::Atomic<u32>};
+        _4 = &(*_5);
+        _6 = std::sync::atomic::Ordering::Relaxed;
+        _3 = std::sync::atomic::Atomic::<u32>::fetch_add(move _4, const 1_u32, move _6) -> [return: bb1, unwind: bb4];
+    }
+
+    bb1: {
+        _0 = const ();
+        drop(_2) -> [return: bb2, unwind: bb5];
+    }
+
+    bb2: {
+        drop(_1) -> [return: bb3, unwind: bb6];
+    }
+
+    bb3: {
+        return;
+    }
+
+    bb4 (cleanup): {
+        drop(_2) -> [return: bb5, unwind terminate(cleanup)];
+    }
+
+    bb5 (cleanup): {
+        drop(_1) -> [return: bb6, unwind terminate(cleanup)];
+    }
+
+    bb6 (cleanup): {
+        resume;
+    }
+}
+
+alloc4 (static: FINISHED, size: 4, align: 4) {
+    00 00 00 00                                     │ ....
+}

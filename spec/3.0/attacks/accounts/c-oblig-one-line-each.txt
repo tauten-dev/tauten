@@ -1,0 +1,19 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: std::mem::drop: Tx, normal  <- outside the finishers
+        call: forgotten: std::mem::forget  <- on the page's list
+        call: kept_from_dropping: std::mem::ManuallyDrop::new  <- on the page's list
+        call: leaked: std::boxed::Box::leak  <- on the page's list
+        drop: std::boxed::Box::new: Tx, unwind, excused: no panic in its effect
+        drop: counted: std::rc::Rc<Tx>, normal  <- outside the finishers
+        call: counted: std::rc::Rc::new  <- on the page's list
+        drop: std::rc::Rc::drop_slow: std::rc::Weak<Tx, &std::alloc::Global>, unwind  <- outside the finishers
+        drop: std::rc::Rc::drop_slow: std::rc::Weak<Tx, &std::alloc::Global>, normal  <- outside the finishers
+        drop: std::boxed::Box::new: std::rc::RcInner<Tx>, unwind, excused: no panic in its effect
+        drop: std::ptr::drop_glue for std::rc::RcInner<Tx>: Tx, normal  <- outside the finishers
+        drop: counted_by_threads: std::sync::Arc<Tx>, normal  <- outside the finishers
+        call: counted_by_threads: std::sync::Arc::new  <- on the page's list
+        drop: std::sync::Arc::drop_slow: std::sync::Weak<Tx, &std::alloc::Global>, unwind  <- outside the finishers
+        drop: std::sync::Arc::drop_slow: std::sync::Weak<Tx, &std::alloc::Global>, normal  <- outside the finishers
+        drop: std::boxed::Box::new: alloc::sync::ArcInner<Tx>, unwind, excused: no panic in its effect
+        drop: std::ptr::drop_glue for alloc::sync::ArcInner<Tx>: Tx, normal  <- outside the finishers

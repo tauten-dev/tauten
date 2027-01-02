@@ -1,0 +1,11 @@
+{"case":[{"of":"Omission.each_way_alone","place":1}],"name":"Omission.each_way_alone.case"}
+{"case":[{"of":"Omission.moving_out_is_counted","place":1}],"name":"Omission.moving_out_is_counted.case"}
+{"denies":[{"of":["Omission.Case.nothingChanged","Omission.Case.nothingChanged"],"predicate":"Omission.Way.Taken"},{"of":["Omission.Case.nothingChanged","Omission.Case.nothingChanged"],"predicate":"Omission.Way.Taken"}],"name":"Omission.nothing_changed_is_no_way"}
+{"case":[{"of":"Omission.owing_less_is_counted","place":1}],"name":"Omission.owing_less_is_counted.case"}
+{"case":[{"of":"Omission.owing_less_is_counted","place":2}],"name":"Omission.owing_less_is_counted.case2"}
+{"case":[{"of":"Omission.principle_n_subjects","place":1}],"name":"Omission.principle_n_subjects.case"}
+{"case":[{"of":"Omission.principle_n_subjects","place":2}],"name":"Omission.principle_n_subjects.case2"}
+{"case":[{"of":"Omission.red_to_green","place":1}],"name":"Omission.red_to_green.case"}
+{"case":[{"of":"Omission.with_a_relaxation","place":1}],"name":"Omission.with_a_relaxation.case"}
+{"case":[{"of":"Omission.without_a_record","place":1}],"name":"Omission.without_a_record.case"}
+{"case":[{"of":"Omission.without_a_refutation","place":1}],"name":"Omission.without_a_refutation.case"}

@@ -1,0 +1,27 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: lose: Tx, normal  <- outside the finishers
+
+fn lose() -> () {
+    let mut _0: ();
+    let _1: Tx;
+    scope 1 {
+    }
+
+    bb0: {
+        _1 = Tx::begin() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = const ();
+        drop(_1) -> [return: bb2, unwind: bb3];
+    }
+
+    bb2: {
+        return;
+    }
+
+    bb3 (cleanup): {
+        resume;
+    }
+}

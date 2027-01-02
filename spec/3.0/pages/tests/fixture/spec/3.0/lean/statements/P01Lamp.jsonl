@@ -1,0 +1,7 @@
+{"axioms": [], "doc": null, "hash": "00000000000000a1", "kind": "def", "name": "Lamp.On", "text": "def On (l : Lamp) : Prop := l.level > 0"}
+{"axioms": [], "doc": null, "hash": "00000000000000b2", "kind": "theorem", "name": "Lamp.bright", "text": "theorem Lamp.bright (l : Lamp) (h : 5 < l.level) : On l"}
+{"axioms": [], "doc": null, "hash": "00000000000000c3", "kind": "theorem", "name": "Lamp.off_exists", "text": "theorem Lamp.off_exists : \u2203 l, \u00acOn l"}
+{"axioms": [], "doc": null, "hash": "00000000000000d4", "kind": "theorem", "name": "Lamp.bright.case", "text": "theorem Lamp.bright.case : (∃ l, ∃ h : 5 < l.level, True) ∧ ∃ l, ¬On l"}
+{"axioms": [], "doc": null, "hash": "00000000000000e5", "kind": "theorem", "name": "Lamp.off_lamp_rejected", "text": "theorem Lamp.off_lamp_rejected : ¬On offLamp"}
+{"axioms": [], "doc": null, "hash": "00000000000000f6", "kind": "theorem", "name": "Lamp.other.case", "text": "theorem Lamp.other.case : (∃ l, ∃ h : On l, True) ∧ ∃ l, ¬5 < l.level"}
+{"axioms": [], "doc": null, "hash": "00000000000000a7", "kind": "def", "name": "Lamp.offLamp", "text": "def offLamp : Lamp := ⟨0⟩"}

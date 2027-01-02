@@ -1,0 +1,5 @@
+query   closed:Span:new,shift
+answer  closed
+        make: Span::new: struct expression
+        make: Span::shift: assignment to a field
+        flags reachable by part: {}; with the standard collections read by their fields: {}

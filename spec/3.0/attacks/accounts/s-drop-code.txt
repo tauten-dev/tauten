@@ -1,0 +1,44 @@
+query   fragment:f
+answer  {panic,state}
+        eff(f) = {panic,state}
+          panic: assert(Overflow) in f
+          state: static N in <Guard as std::ops::Drop>::drop
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add, std::sync::atomic::Atomic::new
+
+fn f(_1: u32) -> u32 {
+    let mut _0: u32;
+    let _2: Guard;
+    let mut _3: u32;
+    let mut _4: u32;
+    let mut _5: (u32, bool);
+    scope 1 {
+    }
+
+    bb0: {
+        _2 = Guard;
+        _3 = copy _1;
+        _4 = f2() -> [return: bb1, unwind: bb4];
+    }
+
+    bb1: {
+        _5 = AddWithOverflow(copy _3, copy _4);
+        assert(!move (_5.1: bool), "attempt to compute `{} + {}`, which would overflow", move _3, move _4) -> [success: bb2, unwind: bb4];
+    }
+
+    bb2: {
+        _0 = move (_5.0: u32);
+        drop(_2) -> [return: bb3, unwind: bb5];
+    }
+
+    bb3: {
+        return;
+    }
+
+    bb4 (cleanup): {
+        drop(_2) -> [return: bb5, unwind terminate(cleanup)];
+    }
+
+    bb5 (cleanup): {
+        resume;
+    }
+}

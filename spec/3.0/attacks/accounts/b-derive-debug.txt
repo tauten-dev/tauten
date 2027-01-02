@@ -1,0 +1,5 @@
+query   boundary:all:published
+answer  rule B is broken
+        <State as std::fmt::Debug>::fmt: `&mut std::fmt::Formatter<'_>` is not a domain type
+        <State as std::fmt::Debug>::fmt: `std::result::Result<(), std::fmt::Error>` is not a domain type
+        <State as std::hash::Hash>::hash: `&mut __H` is not a domain type

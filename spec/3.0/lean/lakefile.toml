@@ -1,0 +1,9 @@
+# The finite mathematics of the 3.0 design pages (docs/wiki/3.0), checked by Lean's kernel.
+# Core and Std only: no dependency, so anyone can build it in seconds.
+name = "Spec3"
+defaultTargets = ["Spec3"]
+
+[[lean_lib]]
+name = "Spec3"
+roots = ["Spec3", "Shape"]
+leanOptions = { linter.unusedSectionVars = false }

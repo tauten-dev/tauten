@@ -1,0 +1,8 @@
+[package]
+name = "e4-named-like-the-library"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+hashbrown = { path = "../../deps/hashbrown" }

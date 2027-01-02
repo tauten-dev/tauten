@@ -1,0 +1,78 @@
+query   closed:Ascending:new,insert
+answer  closed
+        make: <Ascending as std::clone::Clone>::clone: struct expression (standard derive)
+        make: Ascending::insert: assignment to a field
+        make: Ascending::new: struct expression
+        impl: Clone (derive or macro)
+        impl: Debug (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {rawptr}
+
+fn <impl at corpus/c-closed-operation/src/main.rs:10:1: 10:15>::insert(_1: &mut Ascending, _2: u32) -> () {
+    let mut _0: ();
+    let mut _3: std::vec::Vec<u32>;
+    let mut _4: &std::vec::Vec<u32>;
+    let _5: ();
+    let mut _6: &mut std::vec::Vec<u32>;
+    let mut _7: u32;
+    let _8: ();
+    let mut _9: &mut [u32];
+    let mut _10: &mut [u32];
+    let mut _11: &mut std::vec::Vec<u32>;
+    let mut _12: std::vec::Vec<u32>;
+    let mut _13: bool;
+    scope 1 {
+    }
+
+    bb0: {
+        _13 = const false;
+        _4 = &((*_1).0: std::vec::Vec<u32>);
+        _13 = const true;
+        _3 = <std::vec::Vec<u32> as std::clone::Clone>::clone(move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _6 = &mut _3;
+        _7 = copy _2;
+        _5 = std::vec::Vec::<u32>::push(move _6, move _7) -> [return: bb2, unwind: bb9];
+    }
+
+    bb2: {
+        _11 = &mut _3;
+        _10 = <std::vec::Vec<u32> as std::ops::DerefMut>::deref_mut(move _11) -> [return: bb3, unwind: bb9];
+    }
+
+    bb3: {
+        _9 = &mut (*_10);
+        _8 = std::slice::<impl [u32]>::sort(move _9) -> [return: bb4, unwind: bb9];
+    }
+
+    bb4: {
+        _13 = const false;
+        _12 = move _3;
+        drop(((*_1).0: std::vec::Vec<u32>)) -> [return: bb5, unwind: bb6];
+    }
+
+    bb5: {
+        ((*_1).0: std::vec::Vec<u32>) = move _12;
+        _0 = const ();
+        _13 = const false;
+        return;
+    }
+
+    bb6 (cleanup): {
+        ((*_1).0: std::vec::Vec<u32>) = move _12;
+        goto -> bb9;
+    }
+
+    bb7 (cleanup): {
+        resume;
+    }
+
+    bb8 (cleanup): {
+        drop(_3) -> [return: bb7, unwind terminate(cleanup)];
+    }
+
+    bb9 (cleanup): {
+        switchInt(copy _13) -> [0: bb7, otherwise: bb8];
+    }
+}

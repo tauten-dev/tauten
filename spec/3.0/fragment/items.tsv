@@ -1,0 +1,15 @@
+# List 4: items and attributes, which are in no body. `probe` in the third column: the probe decides the line and finds the item
+# wherever it stands in a crate. The other lines need the whole program or Cargo, and nothing decides them yet. The last column is as in constructs.tsv.
+# item	rule	decided by	read from	why	checked
+edition-2024	every crate of the workspace is compiled with edition 2024 or later	probe	the options of the unit	earlier editions accept the attributes below without `unsafe`	tried by i-before-main
+link_section	not allowed	probe	the attributes of every function and static	the linker may run or overwrite what stands there	tried by i-before-main
+export_name	not allowed	probe	the attributes of every function and static	another library can call it or be replaced by it	tried by i-symbols
+no_mangle	not allowed	probe	the attributes of every function and static	as `export_name`	tried by i-symbols
+used	not allowed	probe	the attributes of every static	it keeps alive what nothing in the program mentions	tried by i-before-main
+global_asm	not allowed	probe	the items of the crate	assembly in no body	tried by i-symbols
+global_allocator	only an allocator that entries.tsv lists; today none	probe	the whole program	it runs in every allocation	tried by e4-global-allocator
+panic_handler	only that of the standard library	nothing yet	the whole program	it runs in every panic	-
+no_main	not allowed	nothing yet	the attributes of the crate	the entry of the program is then a symbol	-
+static-initializer	allowed	nothing yet	every static	it is a body and a root of its crate; the same rules read it	-
+panic-hook	only a call in `main`, through the library of tauten	nothing yet	calls of `std::panic::set_hook` and `take_hook` in the whole program	it runs in every panic	-
+native-library	one relaxation for each, counted	nothing yet	what Cargo reports of each build script	code that no fact describes	-

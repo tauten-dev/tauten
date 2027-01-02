@@ -1,0 +1,4 @@
+query   decision:pick
+answer  not a decision
+        return type: &mut u32
+        outcome classes: none

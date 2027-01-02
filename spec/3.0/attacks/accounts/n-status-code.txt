@@ -1,0 +1,4 @@
+query   decision:probe
+answer  not a decision
+        return type: Status
+        outcome classes: none

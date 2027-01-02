@@ -1,0 +1,36 @@
+query   decision:eq
+answer  a decision with 2 classes
+        return type: bool
+        outcome classes: false, true
+
+fn <impl at corpus/n-derived-eq/src/main.rs:6:10: 6:19>::eq(_1: &Point, _2: &Point) -> bool {
+    let mut _0: bool;
+    let mut _3: bool;
+    let mut _4: bool;
+    let mut _5: bool;
+    let mut _6: bool;
+    let mut _7: bool;
+
+    bb0: {
+        _4 = copy ((*_1).0: bool);
+        _5 = copy ((*_2).0: bool);
+        _3 = Eq(move _4, move _5);
+        switchInt(move _3) -> [0: bb2, otherwise: bb1];
+    }
+
+    bb1: {
+        _6 = copy ((*_1).1: bool);
+        _7 = copy ((*_2).1: bool);
+        _0 = Eq(move _6, move _7);
+        goto -> bb3;
+    }
+
+    bb2: {
+        _0 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        return;
+    }
+}

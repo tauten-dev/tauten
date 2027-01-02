@@ -1,0 +1,100 @@
+query   fragment:index_of
+answer  {panic}
+        eff(index_of) = {panic}
+          panic: assert(BoundsCheck) in index_of
+          rests on no catalogue entry
+
+fn index_of(_1: &[Item; 2], _2: &Item) -> u32 {
+    let mut _0: u32;
+    let mut _3: usize;
+    let _4: ();
+    let mut _5: ();
+    let mut _6: bool;
+    let mut _7: usize;
+    let _8: ();
+    let mut _9: bool;
+    let mut _10: *const Item;
+    let _11: &Item;
+    let _12: usize;
+    let mut _13: bool;
+    let mut _14: *const Item;
+    let mut _15: !;
+    let mut _16: bool;
+    let mut _17: usize;
+    let mut _18: (usize, bool);
+    let mut _19: !;
+    let _20: ();
+    let mut _21: !;
+    scope 1 {
+    }
+
+    bb0: {
+        _3 = const 0_usize;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _7 = copy _3;
+        _6 = Lt(move _7, const 2_usize);
+        switchInt(move _6) -> [0: bb11, otherwise: bb2];
+    }
+
+    bb2: {
+        _12 = copy _3;
+        _13 = Lt(copy _12, const 2_usize);
+        assert(move _13, "index out of bounds: the length is {} but the index is {}", const 2_usize, copy _12) -> [success: bb3, unwind continue];
+    }
+
+    bb3: {
+        _11 = &(*_1)[_12];
+        _10 = &raw const (*_11);
+        _14 = &raw const (*_2);
+        _9 = std::ptr::eq::<Item>(move _10, move _14) -> [return: bb4, unwind continue];
+    }
+
+    bb4: {
+        switchInt(move _9) -> [0: bb9, otherwise: bb5];
+    }
+
+    bb5: {
+        _17 = copy _3;
+        _16 = Eq(move _17, const 0_usize);
+        switchInt(move _16) -> [0: bb7, otherwise: bb6];
+    }
+
+    bb6: {
+        _0 = const 0_u32;
+        goto -> bb8;
+    }
+
+    bb7: {
+        _0 = const 1_u32;
+        goto -> bb8;
+    }
+
+    bb8: {
+        goto -> bb12;
+    }
+
+    bb9: {
+        _8 = const ();
+        _18 = AddWithOverflow(copy _3, const 1_usize);
+        assert(!move (_18.1: bool), "attempt to compute `{} + {}`, which would overflow", copy _3, const 1_usize) -> [success: bb10, unwind continue];
+    }
+
+    bb10: {
+        _3 = move (_18.0: usize);
+        _5 = const ();
+        goto -> bb1;
+    }
+
+    bb11: {
+        _4 = const ();
+        _0 = const 2_u32;
+        goto -> bb12;
+    }
+
+    bb12: {
+        return;
+    }
+}

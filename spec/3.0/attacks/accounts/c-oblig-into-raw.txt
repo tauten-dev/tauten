@@ -1,0 +1,38 @@
+query   finished:Tx:commit,abandon
+answer  every value is finished
+        drop: std::boxed::Box::new: Tx, unwind, excused: no panic in its effect
+
+fn hand_over() -> bool {
+    let mut _0: bool;
+    let _1: *mut Tx;
+    let mut _2: std::boxed::Box<Tx>;
+    let mut _3: Tx;
+    let mut _4: *mut Tx;
+    scope 1 {
+    }
+
+    bb0: {
+        _3 = Tx::begin() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _2 = std::boxed::Box::<Tx>::new(move _3) -> [return: bb2, unwind: bb5];
+    }
+
+    bb2: {
+        _1 = std::boxed::Box::<Tx>::into_raw(move _2) -> [return: bb3, unwind: bb5];
+    }
+
+    bb3: {
+        _4 = copy _1;
+        _0 = std::ptr::mut_ptr::<impl *mut Tx>::is_null(move _4) -> [return: bb4, unwind continue];
+    }
+
+    bb4: {
+        return;
+    }
+
+    bb5 (cleanup): {
+        resume;
+    }
+}

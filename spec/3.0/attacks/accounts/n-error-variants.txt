@@ -1,0 +1,4 @@
+query   decision:open
+answer  a decision with 2 classes
+        return type: std::result::Result<(), OpenError>
+        outcome classes: Ok, Err

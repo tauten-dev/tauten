@@ -1,0 +1,24 @@
+query   fragment:checksum
+answer  {panic}
+        eff(checksum) = {panic}
+          panic: catalogue: <std::slice::Iter<'a, T> as std::iter::Iterator>::fold
+          rests on catalogue entries: <std::slice::Iter<'a, T> as std::iter::Iterator>::fold, core::slice::iter
+
+fn checksum(_1: &[u8]) -> u8 {
+    let mut _0: u8;
+    let mut _2: std::slice::Iter<'_, u8>;
+    let mut _3: &[u8];
+
+    bb0: {
+        _3 = &(*_1);
+        _2 = core::slice::<impl [u8]>::iter(move _3) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = <std::slice::Iter<'_, u8> as std::iter::Iterator>::sum::<u8>(move _2) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        return;
+    }
+}

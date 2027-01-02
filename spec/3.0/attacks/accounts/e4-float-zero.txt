@@ -1,0 +1,15 @@
+query   fragment:rate
+answer  {}
+        eff(rate) = {}
+          rests on no catalogue entry
+
+fn rate(_1: f64) -> f64 {
+    let mut _0: f64;
+    let mut _2: f64;
+
+    bb0: {
+        _2 = copy _1;
+        _0 = Div(const 1f64, move _2);
+        return;
+    }
+}

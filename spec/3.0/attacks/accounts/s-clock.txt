@@ -1,0 +1,17 @@
+query   fragment:f
+answer  {unknown}
+        eff(f) = {unknown}
+          unknown: no body: std::time::Instant::now
+          rests on no catalogue entry
+
+fn f(_1: u32) -> std::time::Instant {
+    let mut _0: std::time::Instant;
+
+    bb0: {
+        _0 = std::time::Instant::now() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

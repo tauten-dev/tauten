@@ -1,0 +1,14 @@
+# id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
+i-generic-fn	Rule I2 (page 5), Principle N (page 10)	BREAKS	unknown	new	1	lib:instances:save	0 instances, 0 keys	0 instances, 0 keys, as written {fs_write,unknown}	save	std::fs::write
+i-async-fn	Rule I2 (page 5)	BREAKS	unknown	new	1	lib:fragment:save	{}	{fs_write,loops,panic,unknown}, not of kernel shape {other}	save	coroutine
+i-before-main	Rule I2 and I3 (page 5), E3 (page 2)	BREAKS	caught	new	4	reached:early	not reached from main	not reached from main, items off the list {edition-2024,link_section,used}	EARLY	ReifyFnPointer
+i-two-effects-one-call	Rule I4 (page 5)	BREAKS	caught	new	1	one-effect:perform	rule I4 holds	rule I4 is broken	perform	create_dir_all
+i-build-environment	Determinism of the facts (page 1, 1.5)	BREAKS	caught	new	1	fragment:channel	{}	{}, the build reads {ATTACK_CHANNEL}	channel	const
+i-const-generic-identity	Identity of instances (page 1, 1.1)	BREAKS	caught	known	2	instances:read	2 instances, 1 keys	2 instances, 2 keys	read	-
+i-growing-calls	Rule I2 (page 5)	holds	holds	new	3	lib:instances:depth	0 instances, 0 keys	0 instances, 0 keys, as written {panic,unknown}	depth	depth
+i-symbols	List 4 of the fragment (page 2)	holds	holds	new	3	fragment:renamed	{}	{}, items off the list {export_name,global_asm,no_mangle}	-	-
+i-open-parameter	List 2 of the fragment (page 2)	holds	holds	new	3	lib:instances:size	0 instances, 0 keys	0 instances, 0 keys, as written {unknown}	-	-
+i-effect-through-a-pointer	Rule I4 (page 5)	BREAKS	caught	new	1	one-effect:perform	rule I4 holds	rule I4 is broken	perform	-
+i-growing-instances	Rule I2 (page 5)	holds	holds	new	3	instances:depth	9 instances, 9 keys	unknown	-	-
+i-effects-in-a-closure	Rule I4 (page 5)	BREAKS	caught	new	1	one-effect:perform	rule I4 holds	rule I4 is broken	perform	-
+i-growing-reach	Rule I3 (page 5)	holds	holds	new	3	reached:apart	not reached from main	unknown	-	-

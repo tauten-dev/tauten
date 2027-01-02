@@ -1,0 +1,29 @@
+query   fragment:largest_room
+answer  {panic}
+        eff(largest_room) = {panic}
+          panic: catalogue: <std::slice::Iter<'a, T> as std::iter::Iterator>::fold
+          rests on catalogue entries: <std::slice::Iter<'a, T> as std::iter::Iterator>::fold, core::slice::iter
+
+fn largest_room(_1: &[std::vec::Vec<u8>]) -> usize {
+    let mut _0: usize;
+    let mut _2: std::iter::Map<std::slice::Iter<'_, std::vec::Vec<u8>>, for<'a> fn(&'a std::vec::Vec<u8>) -> usize {std::vec::Vec::<u8>::capacity}>;
+    let mut _3: std::slice::Iter<'_, std::vec::Vec<u8>>;
+    let mut _4: &[std::vec::Vec<u8>];
+
+    bb0: {
+        _4 = &(*_1);
+        _3 = core::slice::<impl [std::vec::Vec<u8>]>::iter(move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _2 = <std::slice::Iter<'_, std::vec::Vec<u8>> as std::iter::Iterator>::map::<usize, for<'a> fn(&'a std::vec::Vec<u8>) -> usize {std::vec::Vec::<u8>::capacity}>(move _3, std::vec::Vec::<u8>::capacity) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _0 = <std::iter::Map<std::slice::Iter<'_, std::vec::Vec<u8>>, for<'a> fn(&'a std::vec::Vec<u8>) -> usize {std::vec::Vec::<u8>::capacity}> as std::iter::Iterator>::fold::<usize, fn(usize, usize) -> usize {<usize as std::cmp::Ord>::max}>(move _2, const 0_usize, <usize as std::cmp::Ord>::max) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        return;
+    }
+}

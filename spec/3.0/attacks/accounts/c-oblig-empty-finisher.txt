@@ -1,0 +1,19 @@
+query   finished:Tx:commit
+answer  every value is finished
+
+fn <impl at corpus/c-oblig-empty-finisher/src/main.rs:19:1: 19:8>::commit(_1: Tx) -> () {
+    let mut _0: ();
+
+    bb0: {
+        _0 = const ();
+        drop(_1) -> [return: bb1, unwind: bb2];
+    }
+
+    bb1: {
+        return;
+    }
+
+    bb2 (cleanup): {
+        resume;
+    }
+}

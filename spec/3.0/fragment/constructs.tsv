@@ -1,0 +1,127 @@
+# List 1: what the compiled form of a kernel function may hold. Every variant of the pinned compiler has a line here or, for a
+# kind of type, in types.tsv. `unknown` gives the function the kind `unknown`; `when` allows it under the condition, and is
+# `unknown` otherwise. The last column is written by ../attacks/lines.sh: a program whose answer changes when this
+# line alone is turned round; or the other lines that refuse the same program, with which it changes; or `-` for neither.
+# construct	allowed	only when	why	checked
+StatementKind::Assign	yes	-	the value and the place have rows of their own	tried by e4-code-under-a-clone
+StatementKind::FakeRead	yes	-	erased before the program runs	-
+StatementKind::SetDiscriminant	unknown	-	the compiler writes it only inside coroutines	shadowed by TyKind::Coroutine, AggregateKind::Coroutine, AssertKind::ResumedAfterPanic, AssertKind::ResumedAfterReturn, CastKind::Transmute in i-async-fn
+StatementKind::StorageLive	yes	-	storage only; no value	tried by e4-code-under-a-clone
+StatementKind::StorageDead	yes	-	storage only; no value	tried by e4-code-under-a-clone
+StatementKind::PlaceMention	yes	-	erased before the program runs	-
+StatementKind::AscribeUserType	yes	-	erased before the program runs	-
+StatementKind::Coverage	yes	-	erased before the program runs	-
+StatementKind::Intrinsic	unknown	-	unsafe code only	-
+StatementKind::ConstEvalCounter	yes	-	erased before the program runs	tried by e4-code-under-a-clone
+StatementKind::Nop	yes	-	erased before the program runs	-
+StatementKind::BackwardIncompatibleDropHint	yes	-	erased before the program runs	-
+NonDivergingIntrinsic::Assume	unknown	-	unsafe code only	-
+NonDivergingIntrinsic::CopyNonOverlapping	unknown	-	unsafe code only	-
+Rvalue::Use	yes	-	copies or moves a value	tried by e4-code-under-a-clone
+Rvalue::Repeat	yes	-	copies or moves a value	tried by e4-one-line-each
+Rvalue::Ref	yes	-	a shared or a unique borrow; what the reference is worth is the value behind it	tried by e4-code-under-a-clone
+Rvalue::ThreadLocalRef	unknown	-	memory that outlives the call	shadowed by TyKind::FnPtr, TyKind::RawPtr, CastKind::ClosureFnPointer, Rvalue::RawPtr, no entry for std::mem::needs_drop, no entry for std::thread::LocalKey::new, no entry for std::thread::LocalKey::with, no entry for std::thread::local_impl::EagerStorage::get in e4-one-line-each
+Rvalue::RawPtr	when	length-only	the address of a value becomes a value; the compiler also writes it to read the length of a slice	shadowed by TyKind::RawPtr in e4-one-line-each
+Rvalue::Cast	yes	-	see the row of its kind	tried by e4-in-the-lists
+Rvalue::BinaryOp	yes	-	see the row of its kind	tried by e4-code-under-a-format
+Rvalue::UnaryOp	yes	-	see the row of its kind	tried by e4-in-the-lists
+Rvalue::Discriminant	yes	-	which variant a value is	tried by e4-growing-type
+Rvalue::Aggregate	yes	-	see the row of its kind	tried by e4-code-under-a-clone
+Rvalue::CopyForDeref	yes	-	copies or moves a value	-
+Rvalue::WrapUnsafeBinder	unknown	-	unstable	-
+Rvalue::Reborrow	unknown	-	unstable	-
+TerminatorKind::Goto	yes	-	control flow; a cycle gives the kind `loops`	tried by e4-code-under-a-format
+TerminatorKind::SwitchInt	yes	-	control flow; a cycle gives the kind `loops`	tried by e4-code-under-a-format
+TerminatorKind::UnwindResume	yes	-	the end of a path that a panic began	tried by e4-code-under-a-format
+TerminatorKind::UnwindTerminate	yes	-	the end of a path that a panic began	-
+TerminatorKind::Return	yes	-	the end of a path	tried by e4-code-under-a-clone
+TerminatorKind::Unreachable	yes	-	the end of a path	tried by e4-in-the-lists
+TerminatorKind::Drop	yes	-	runs the drop code of the type, which is an edge	tried by e4-in-the-lists
+TerminatorKind::Call	when	known-target	an edge; a call through a pointer or a trait object has no target	shadowed by TyKind::FnPtr in e4-one-line-each
+TerminatorKind::TailCall	unknown	-	unstable, or gone before the compiled form	-
+TerminatorKind::Assert	yes	-	gives the kind `panic`	tried by e4-default-panic-hook
+TerminatorKind::Yield	unknown	-	coroutines only	-
+TerminatorKind::CoroutineDrop	unknown	-	coroutines only	-
+TerminatorKind::FalseEdge	unknown	-	unstable, or gone before the compiled form	-
+TerminatorKind::FalseUnwind	unknown	-	unstable, or gone before the compiled form	-
+TerminatorKind::InlineAsm	unknown	-	unsafe code only	tried by e4-one-line-each
+CastKind::PointerExposeProvenance	unknown	-	turns an address into a number	shadowed by TyKind::FnPtr in e4-one-line-each
+CastKind::PointerWithExposedProvenance	unknown	-	turns a number into an address	shadowed by TyKind::RawPtr in e4-one-line-each
+CastKind::ReifyFnPointer	unknown	-	makes a function pointer	shadowed by TyKind::FnPtr in e4-one-line-each
+CastKind::UnsafeFnPointer	unknown	-	makes or changes a function pointer	shadowed by TyKind::FnPtr in e4-one-line-each
+CastKind::ClosureFnPointer	unknown	-	makes or changes a function pointer	shadowed by TyKind::FnPtr in e4-one-line-each
+CastKind::MutToConstPointer	unknown	-	changes the type of an address	-
+CastKind::ArrayToPointer	unknown	-	changes the type of an address	-
+CastKind::Unsize	when	array-to-slice	an array seen as a slice; a trait object hides the type, and only a standard derive of `Debug` may make one	shadowed by TyKind::Dynamic in e4-one-line-each
+CastKind::IntToInt	yes	-	a function of the number	tried by e4-in-the-lists
+CastKind::FloatToInt	unknown	-	floats are not data	tried by e4-one-line-each
+CastKind::FloatToFloat	unknown	-	floats are not data	shadowed by TyKind::Float in e4-one-line-each
+CastKind::IntToFloat	unknown	-	floats are not data	shadowed by TyKind::Float, CastKind::FloatToInt in e4-one-line-each
+CastKind::PtrToPtr	when	check-of-a-box	changes the type of an address; the compiler also writes it in the check before it reads a `Box`	shadowed by TyKind::RawPtr in e4-one-line-each
+CastKind::FnPtrToPtr	unknown	-	makes or changes a function pointer	shadowed by TyKind::FnPtr, TyKind::RawPtr in e4-one-line-each
+CastKind::Transmute	when	check-of-a-box	unsafe code only, but for the same check	tried by e4-one-line-each
+CastKind::BoxDerefTransmute	yes	-	how the compiler writes the content of a `Box`	tried by e4-one-line-each
+CastKind::Subtype	when	no-function-pointer	changes lifetimes only; on a function pointer it changes the shape	shadowed by TyKind::FnPtr, CastKind::ReifyFnPointer, TerminatorKind::Call, no entry for <&u32 as std::ops::Add<u32>>::add in e4-fnptr-subtype
+AggregateKind::Array	yes	-	builds a value from its parts	tried by e4-code-under-a-format
+AggregateKind::Tuple	yes	-	builds a value from its parts	tried by e4-code-under-a-format
+AggregateKind::Adt	when	not-a-union	builds a value from its parts	tried by e4-one-line-each
+AggregateKind::Closure	yes	-	builds a value from its parts	tried by e4-in-the-lists
+AggregateKind::Coroutine	unknown	-	builds a body that runs later	shadowed by TyKind::Coroutine, AssertKind::ResumedAfterPanic, AssertKind::ResumedAfterReturn, CastKind::Transmute, StatementKind::SetDiscriminant in i-async-fn
+AggregateKind::CoroutineClosure	unknown	-	builds a body that runs later	shadowed by TyKind::Coroutine, TyKind::CoroutineClosure, AggregateKind::Coroutine, AssertKind::ResumedAfterReturn, CastKind::Transmute, StatementKind::SetDiscriminant in e4-one-line-each
+AggregateKind::RawPtr	unknown	-	unsafe code only	-
+BinOp::Add	when	constants	on integers it stands only in a body that was compiled without the overflow check, or between two constants of the compiler; floats are not data	shadowed by TyKind::Float in e4-one-line-each
+BinOp::AddUnchecked	unknown	-	unsafe code only	-
+BinOp::AddWithOverflow	yes	-	on integers; the assertion after it gives `panic`	tried by e4-in-the-lists
+BinOp::Sub	when	constants	on integers it stands only in a body that was compiled without the overflow check, or between two constants of the compiler; floats are not data	shadowed by TyKind::Float in e4-one-line-each
+BinOp::SubUnchecked	unknown	-	unsafe code only	-
+BinOp::SubWithOverflow	yes	-	on integers; the assertion after it gives `panic`	tried by e4-stack-depth
+BinOp::Mul	when	constants	on integers it stands only in a body that was compiled without the overflow check, or between two constants of the compiler; floats are not data	shadowed by TyKind::Float in e4-one-line-each
+BinOp::MulUnchecked	unknown	-	unsafe code only	-
+BinOp::MulWithOverflow	yes	-	on integers; the assertion after it gives `panic`	tried by e4-in-the-lists
+BinOp::Div	when	scalars	on integers a function of the numbers; floats are not data	shadowed by TyKind::Float in e4-float-zero
+BinOp::Rem	when	scalars	on integers a function of the numbers; floats are not data	shadowed by TyKind::Float in e4-one-line-each
+BinOp::BitXor	yes	-	a function of the numbers; the language has it for nothing else	tried by e4-in-the-lists
+BinOp::BitAnd	yes	-	a function of the numbers; the language has it for nothing else	tried by e4-one-line-each
+BinOp::BitOr	yes	-	a function of the numbers; the language has it for nothing else	tried by e4-one-line-each
+BinOp::Shl	yes	-	a function of the numbers; the language has it for nothing else	tried by e4-one-line-each
+BinOp::ShlUnchecked	unknown	-	unsafe code only	-
+BinOp::Shr	yes	-	a function of the numbers; the language has it for nothing else	tried by e4-in-the-lists
+BinOp::ShrUnchecked	unknown	-	unsafe code only	-
+BinOp::Eq	when	scalars	on raw pointers it reads addresses	tried by e4-one-line-each
+BinOp::Lt	when	scalars	on raw pointers it reads addresses	tried by e4-one-line-each
+BinOp::Le	when	scalars	on raw pointers it reads addresses	tried by e4-one-line-each
+BinOp::Ne	when	scalars	on raw pointers it reads addresses	tried by e4-one-line-each
+BinOp::Ge	when	scalars	on raw pointers it reads addresses	tried by e4-one-line-each
+BinOp::Gt	when	scalars	on raw pointers it reads addresses	tried by e4-one-line-each
+BinOp::Cmp	when	scalars	on raw pointers it reads addresses	-
+BinOp::Offset	unknown	-	unsafe code only	-
+UnOp::Not	yes	-	a function of the numbers; the language has it for nothing else	tried by e4-in-the-lists
+UnOp::Neg	when	scalars	a function of the number	shadowed by TyKind::Float in e4-one-line-each
+UnOp::PtrMetadata	when	slice	the length of a slice	-
+Operand::Copy	yes	-	the value of a place	tried by e4-code-under-a-format
+Operand::Move	yes	-	the value of a place	tried by e4-code-under-a-clone
+Operand::Constant	yes	-	an edge to the body of the constant, and to the initializer of a static	tried by e4-code-under-a-clone
+Operand::RuntimeChecks(UbChecks)	unknown	-	stands in bodies of the standard library only; there, an overflow check is the one of the crate that compiled the copy	-
+Operand::RuntimeChecks(ContractChecks)	unknown	-	stands in bodies of the standard library only; there, an overflow check is the one of the crate that compiled the copy	-
+Operand::RuntimeChecks(OverflowChecks)	unknown	-	stands in bodies of the standard library only; there, an overflow check is the one of the crate that compiled the copy	-
+ProjectionElem::Deref	when	not-a-raw-pointer	the value behind a reference or in a `Box`	shadowed by TyKind::RawPtr, CastKind::PtrToPtr, CastKind::Transmute in e4-one-line-each
+ProjectionElem::Field	when	not-a-union	a part of a value; `vec!` fills a `Box` through the private fields of the union `MaybeUninit`	tried by e4-one-line-each
+ProjectionElem::Index	yes	-	a part of a value	tried by e4-eq-that-ignores
+ProjectionElem::ConstantIndex	yes	-	a part of a value	tried by e4-one-line-each
+ProjectionElem::Subslice	yes	-	a part of a value	tried by e4-one-line-each
+ProjectionElem::Downcast	yes	-	a part of a value	tried by e4-in-the-lists
+ProjectionElem::OpaqueCast	unknown	-	unstable, or gone before the compiled form	-
+ProjectionElem::UnwrapUnsafeBinder	unknown	-	unstable, or gone before the compiled form	-
+ProjectionElem::PhantomDeref	unknown	-	unstable, or gone before the compiled form	-
+AssertKind::BoundsCheck	yes	-	a function of the numbers it compares; gives `panic`	tried by e4-eq-that-ignores
+AssertKind::Overflow	yes	-	a function of the numbers it compares; gives `panic`	tried by e4-in-the-lists
+AssertKind::OverflowNeg	yes	-	a function of the numbers it compares; gives `panic`	tried by e4-one-line-each
+AssertKind::DivisionByZero	yes	-	a function of the numbers it compares; gives `panic`	tried by e4-default-panic-hook
+AssertKind::RemainderByZero	yes	-	a function of the numbers it compares; gives `panic`	tried by e4-in-the-lists
+AssertKind::ResumedAfterReturn	unknown	-	coroutines only	shadowed by TyKind::Coroutine, AggregateKind::Coroutine, AssertKind::ResumedAfterPanic, CastKind::Transmute, StatementKind::SetDiscriminant in i-async-fn
+AssertKind::ResumedAfterPanic	unknown	-	coroutines only	shadowed by TyKind::Coroutine, AggregateKind::Coroutine, AssertKind::ResumedAfterReturn, CastKind::Transmute, StatementKind::SetDiscriminant in i-async-fn
+AssertKind::ResumedAfterDrop	unknown	-	coroutines only	-
+AssertKind::MisalignedPointerDereference	yes	-	the check before a pointer is read. It never fails for a `Box`, and every other raw pointer is refused by its type and where it is read	tried by e4-one-line-each
+AssertKind::NullPointerDereference	yes	-	the check before a pointer is read. It never fails for a `Box`, and every other raw pointer is refused by its type and where it is read	tried by e4-one-line-each
+AssertKind::NullReferenceConstructed	unknown	-	unsafe code only	shadowed by TyKind::RawPtr, CastKind::PtrToPtr, CastKind::Transmute, ProjectionElem::Deref in e4-one-line-each
+AssertKind::InvalidEnumConstruction	unknown	-	unsafe code only	shadowed by CastKind::Transmute in e4-one-line-each

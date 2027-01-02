@@ -1,0 +1,26 @@
+query   one-effect:perform
+answer  rule I4 holds
+        bb1: std::iter::Iterator::try_for_each {panic,unknown}
+
+fn perform(_1: &[std::path::PathBuf]) -> std::result::Result<(), std::io::Error> {
+    let mut _0: std::result::Result<(), std::io::Error>;
+    let mut _2: &mut std::slice::Iter<'_, std::path::PathBuf>;
+    let mut _3: std::slice::Iter<'_, std::path::PathBuf>;
+    let mut _4: &[std::path::PathBuf];
+    let mut _5: {closure@corpus/i-effects-in-a-closure/src/main.rs:15:29: 15:32};
+
+    bb0: {
+        _4 = &(*_1);
+        _3 = core::slice::<impl [std::path::PathBuf]>::iter(move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _2 = &mut _3;
+        _5 = {closure@corpus/i-effects-in-a-closure/src/main.rs:15:29: 15:32};
+        _0 = <std::slice::Iter<'_, std::path::PathBuf> as std::iter::Iterator>::try_for_each::<{closure@corpus/i-effects-in-a-closure/src/main.rs:15:29: 15:32}, std::result::Result<(), std::io::Error>>(move _2, move _5) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        return;
+    }
+}

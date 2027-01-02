@@ -1,0 +1,21 @@
+query   returns:total
+answer  an engine is owed
+        panic in its effect: true; a loop in its body: false; reaches itself: false
+
+fn total(_1: std::boxed::Box<dyn std::iter::Iterator<Item = u32>>) -> () {
+    let mut _0: ();
+    let mut _2: std::boxed::Box<dyn std::iter::Iterator<Item = u32>>;
+
+    bb0: {
+        _2 = move _1;
+        _0 = <std::boxed::Box<dyn std::iter::Iterator<Item = u32>> as std::iter::Iterator>::for_each::<fn(u32) {std::mem::drop::<u32>}>(move _2, std::mem::drop::<u32>) -> [return: bb1, unwind: bb2];
+    }
+
+    bb1: {
+        return;
+    }
+
+    bb2 (cleanup): {
+        resume;
+    }
+}

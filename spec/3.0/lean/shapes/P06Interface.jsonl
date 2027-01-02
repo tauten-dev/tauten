@@ -1,0 +1,3 @@
+{"name":"Judge.Cov.Has","predicate":true}
+{"name":"Judge.FSet.insert_rising","places":1}
+{"name":"Judge.Tiers.Tier.le","predicate":true}

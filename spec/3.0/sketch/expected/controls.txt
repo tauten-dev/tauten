@@ -1,0 +1,18 @@
+a program that is asked for a check, looks at nothing and says that all is well:
+  first probe, at its start: status 0
+  design, at its start:      status 70
+  design, in its run:        status 70
+  design, asked for help:    status 0
+the name to write first is already a name of the page; who had the page open reads:
+  a request that makes or cuts the file: written in place
+  a request that only makes a new file:  old, whole
+the constructor that `refined` generates, in compiled form, calls its predicate:
+  as it was generated before: through a pointer
+  as it is generated now:     by its name
+what each command owes, by the type that `start` returns:
+  sketch-batch         Check        Owes::APass
+  sketch-interactive   Show         Owes::Nothing { because : "it shows a list and starts what its user picks" }
+  sketch-draft         Publication  Owes::APass
+  sketch-cargo-tauten  Check        Owes::APass
+  planted              Check        Owes::APass
+  planted              Repair       REFUSED: no arm of `owes` names it

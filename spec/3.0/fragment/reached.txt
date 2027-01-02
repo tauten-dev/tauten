@@ -1,0 +1,149 @@
+entries listed            187
+entries refused by name   12
+reached by a kernel       218
+  and not on the list     72
+tried by a program        54
+constructs allowed        78
+used by a kernel          59
+used by a program         49
+
+sketch-batch 64 entries, 64 definitions, 48 constructs
+  unknown: an overflow check that may be the one of the crate `tauten_iface`, whose options nobody compared, in <usize as std::iter::Sum>::sum::{closure#0}
+sketch-cargo-tauten 203 entries, 210 definitions, 59 constructs
+  unknown: a local with the type `*const kernel::Work`, TyKind::RawPtr, in <kernel::CargoTauten<R> as tauten_iface::design::Kernel>::step
+sketch-interactive 47 entries, 47 definitions, 48 constructs
+
+listed, and no program tries it:
+  <&u32 as std::ops::Div<u32>>::div
+  <T as std::convert::Into<U>>::into
+  <T as std::convert::TryInto<U>>::try_into
+  <std::borrow::Cow<'_, B> as std::ops::Deref>::deref
+  <std::collections::BTreeSet<T, A> as std::clone::Clone>::clone
+  <std::collections::BTreeSet<T> as std::convert::From<[T; N]>>::from
+  <std::iter::Chain<A, B> as std::iter::Iterator>::fold
+  <std::iter::Filter<I, P> as std::iter::Iterator>::count
+  <std::iter::Map<I, F> as std::iter::Iterator>::fold
+  <std::iter::Map<I, F> as std::iter::Iterator>::next
+  <std::option::Option<T> as std::clone::Clone>::clone
+  <std::option::Option<T> as std::cmp::PartialEq>::eq
+  <std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual
+  <std::option::Option<T> as std::ops::Try>::branch
+  <std::slice::Iter<'a, T> as std::iter::Iterator>::all
+  <std::slice::Iter<'a, T> as std::iter::Iterator>::any
+  <std::slice::Iter<'a, T> as std::iter::Iterator>::find
+  <std::slice::Iter<'a, T> as std::iter::Iterator>::fold
+  <std::string::String as std::clone::Clone>::clone
+  <std::string::String as std::cmp::Ord>::cmp
+  <std::string::String as std::cmp::PartialEq<&str>>::eq
+  <std::string::String as std::cmp::PartialEq>::eq
+  <std::string::String as std::default::Default>::default
+  <std::vec::IntoIter<T, A> as std::iter::Iterator>::next
+  <std::vec::Vec<T, A> as std::clone::Clone>::clone
+  <std::vec::Vec<T, A> as std::iter::Extend<T>>::extend
+  <std::vec::Vec<T, A> as std::iter::IntoIterator>::into_iter
+  <std::vec::Vec<T, A> as std::ops::Deref>::deref
+  <std::vec::Vec<T> as std::default::Default>::default
+  <usize as std::default::Default>::default
+  core::bool::then_some
+  core::fmt::rt::Argument::new_lower_hex
+  core::num::from_str_radix
+  core::num::is_ascii_alphanumeric
+  core::num::saturating_add
+  core::num::saturating_sub
+  core::num::to_le_bytes
+  core::num::wrapping_mul
+  core::panicking::assert_failed
+  core::panicking::panic
+  core::panicking::panic_fmt
+  core::slice::as_slice
+  core::slice::cmp::eq
+  core::slice::contains
+  core::slice::copy_from_slice
+  core::slice::get
+  core::slice::is_empty
+  core::slice::windows
+  core::str::as_bytes
+  core::str::bytes
+  core::str::chars
+  core::str::contains
+  core::str::ends_with
+  core::str::get
+  core::str::len
+  core::str::rsplit_once
+  core::str::split
+  core::str::strip_prefix
+  core::str::traits::eq
+  std::any::type_name
+  std::array::clone
+  std::array::cmp
+  std::array::equality::eq
+  std::array::index_mut
+  std::boxed::Box::new
+  std::boxed::Box::new_uninit
+  std::boxed::box_assume_init_into_vec_unsafe
+  std::char::methods::is_ascii_alphanumeric
+  std::clone::impls::clone
+  std::cmp::PartialEq::ne
+  std::cmp::PartialOrd::lt
+  std::cmp::impls::eq
+  std::cmp::impls::le
+  std::cmp::impls::lt
+  std::cmp::impls::max
+  std::cmp::impls::min
+  std::cmp::impls::ne
+  std::cmp::impls::partial_cmp
+  std::collections::BTreeMap::get
+  std::collections::BTreeMap::iter
+  std::collections::BTreeSet::first
+  std::fmt::Arguments::from_str
+  std::fmt::Formatter::debug_struct_field1_finish
+  std::fmt::Formatter::debug_struct_field2_finish
+  std::fmt::Formatter::debug_struct_field3_finish
+  std::fmt::Formatter::write_fmt
+  std::fs::create_dir_all
+  std::fs::write
+  std::iter::Iterator::all
+  std::iter::Iterator::any
+  std::iter::Iterator::chain
+  std::iter::Iterator::cloned
+  std::iter::Iterator::filter_map
+  std::iter::Iterator::find_map
+  std::iter::Iterator::for_each
+  std::iter::Iterator::rev
+  std::iter::Iterator::skip
+  std::iter::Iterator::sum
+  std::iter::Iterator::take
+  std::mem::drop
+  std::mem::replace
+  std::mem::size_of_val
+  std::num::NonZero::new
+  std::option::Option::and_then
+  std::option::Option::copied
+  std::option::Option::expect
+  std::option::Option::is_none
+  std::option::Option::is_some
+  std::option::Option::map
+  std::option::Option::map_or
+  std::option::Option::ok_or_else
+  std::option::Option::unwrap
+  std::option::Option::unwrap_or
+  std::result::Result::and_then
+  std::result::Result::expect
+  std::result::Result::ok
+  std::result::Result::unwrap
+  std::slice::to_owned
+  std::str::from_utf8
+  std::str::to_owned
+  std::string::String::as_str
+  std::string::String::clear
+  std::string::String::from_utf8_lossy
+  std::string::String::into_bytes
+  std::string::String::is_empty
+  std::string::String::push
+  std::sync::atomic::Atomic::fetch_add
+  std::sync::atomic::Atomic::load
+  std::sync::atomic::Atomic::new
+  std::vec::Vec::is_empty
+  std::vec::Vec::len
+  std::vec::Vec::pop
+  std::vec::partial_eq::eq

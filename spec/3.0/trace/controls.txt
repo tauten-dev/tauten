@@ -1,0 +1,177 @@
+a key that leaves out what makes the inputs; the generator of the draft is edited:
+  the key of the input: another key
+  the key without the generator: the same key
+  and the old record, offered to the new job: Some(TooMuch)
+
+a tier d that reads a cache; the stale commit, with a planted record for each of its jobs:
+  the tier as it is: status 1, 9 engines started, 0 files of the cache read
+  with a cache: status 0, 1 engines started, 8 records from the cache
+
+a base that this tool cannot read, because its schema is another one:
+  the comparison as it is: not comparable, schema 2, and this tool reads 1
+  one that takes it for an empty base: count 0
+
+a run that takes longer than its tier allows, with everything shown:
+  the end as it is: status 2
+  an end that gives the colour all the same: status 0
+  the tool with such an end, judged by itself: status 1, law finish: a counterexample; case finish: a counterexample
+
+a record of one run in another:
+  its valid records, in the verdict of its own run: green
+  the same valid records, in the verdict of the next run on the same tree: red, 4 records of another run
+  its file, offered to a run at tier d: Some(AnotherRun)
+
+the functions of the verdict, before they followed the definition and now:
+  a record from the cache that the run reads: refused, AnotherRun; now admitted
+  a record that leaves out what its job assumes: admitted; now refused, HidesAnAssumption
+  a replay of no run, asked for and shown: a coverage; now no coverage
+
+tool: commits that change nothing that is promised, qualified against the manifest before:
+  another version of the package: status 0, count 0, the same key, another tree
+  the items in the opposite order: status 0, count 0, the same key, another tree
+  comments: status 0, count 0, the same key, another tree
+  a new function that nothing refers to: status 0, count 0, the same key, another tree
+  another body of the function, and still right: status 0, count 0, another key, another tree
+  the same with a seed that is made from the body: status 0, count 1
+  the same tree, with the fresh draws of each run in the manifest: status 0, count 1
+
+tool: commits that change what is promised:
+  the law, the function and not the case: status 1, count 10: case finish: a counterexample; answers finish: a counterexample
+  the type of the input: status 1, count 11: finish: no case gives `Ending::Verdict(Color::Blue)`
+  a case less: status 1, count 6: finish: no case gives `Ending::OverBudget`
+  the pin of the toolchain: status 0, count 1
+  fewer draws: status 0, count 6
+  more draws: status 0, count 0
+
+draft: commits that change nothing that is promised, qualified against the manifest before:
+  another version of the package: status 0, count 0, the same key, another tree
+  the items in the opposite order: status 0, count 0, the same key, another tree
+  comments: status 0, count 0, the same key, another tree
+  a new function that nothing refers to: status 0, count 0, the same key, another tree
+  another body of the function, and still right: status 0, count 0, another key, another tree
+  the same with a seed that is made from the body: status 0, count 1
+  the same tree, with the fresh draws of each run in the manifest: status 0, count 1
+
+draft: commits that change what is promised:
+  the law, the function and not the case: status 1, count 10: case may_publish: a counterexample; answers may_publish: a counterexample
+  the type of the input: status 0, count 11
+  a case less: status 0, count 6
+  the pin of the toolchain: status 0, count 1
+  fewer draws: status 0, count 6
+  more draws: status 0, count 0
+
+tool: from a green run, one thing at a time is taken away:
+  test, the answer of one engine, each of 4: 4 red
+  merge, the answer of one engine, each of 5: 5 red
+  qualify, the answer of one engine, each of 9: 9 red
+  the file of facts, at the four tiers: status 1 1 1 1
+  facts of another schema, at the four tiers: status 1 1 1 1
+  the tree is edited during the run, at the four tiers: status 1 1 1 1
+  one statement, each of 4: 4 red, 0 green and counted, 0 green and not counted
+
+draft: from a green run, one thing at a time is taken away:
+  test, the answer of one engine, each of 4: 4 red
+  merge, the answer of one engine, each of 5: 5 red
+  qualify, the answer of one engine, each of 9: 9 red
+  the file of facts, at the four tiers: status 1 1 1 1
+  facts of another schema, at the four tiers: status 1 1 1 1
+  the tree is edited during the run, at the four tiers: status 1 1 1 1
+  one statement, each of 4: 2 red, 2 green and counted, 0 green and not counted
+
+two commits that add a function with no statement about it, `total` and `average`:
+  the results, without the names: the same
+  the names in the first: functions that owe nothing, 16: crashes, decision, files, first_attempt, main, name, nothing_goes_out_unapproved, only_what_may_go_out, page, parse, program, published, site, start, total, yes
+  the names in the second: functions that owe nothing, 16: average, crashes, decision, files, first_attempt, main, name, nothing_goes_out_unapproved, only_what_may_go_out, page, parse, program, published, site, start, yes
+
+the ledger: a commit adds a function with a law that it breaks for one input, and a run draws one input for each law:
+  the run that draws it: status 1, count 0
+  what it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true } at d
+  the same commit, and the next run draws another; on a server without a ledger: status 0, count 0
+  the same commit, and the next run draws another; with the ledger: status 1, count 0, the input is run again and fails
+  the law is taken out and the code stays; on a server without a ledger: status 0, count 0
+  the law is taken out and the code stays; with the ledger: status 0, count 1
+  the law asks for less under its name; on a server without a ledger: status 0, count 0
+  the law asks for less under its name; with the ledger: status 0, count 1, the input is run again and holds
+  the code is mended; on a server without a ledger: status 0, count 0
+  the code is mended; with the ledger: status 0, count 0, the input is run again and holds
+  the type of the input has another field, so the input cannot be run: 1 from the ledger
+  the law is taken out; the owner acknowledged that list: status 0, count 0
+  the law is taken out; the owner acknowledged a list where the function was gone: status 0, count 1
+
+a run that does not come to its end, on the commit that breaks its law:
+  what is on the disk when its first engine starts: 14 jobs without an answer, of 14
+  and when it is killed after the one that found the input and the one that ran it again: the counterexample is there
+  its time is over: status 2, and it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true } at d
+  the engine of the fresh draw gives no answer, and the other draw meets the minimum: status 1, and it leaves: law may_remind reminds_of_what_goes_out, no answer from the fresh draw at d
+
+a run on the server that has no ledger, or one that cannot be read:
+  none: c 0, d 1
+  with a field that is not known: c 1, d 1
+
+a type whose four values print the same; a law that one of them breaks:
+  what the run that draws it leaves: law gate only_b, refuted by Four::D at d
+  the same commit, and the next run draws another: status 1, count 0, the input is run again and fails
+  the same from a ledger that holds another value: status 0, count 0, the input is run again and holds
+  the same from a ledger that holds what the value prints: status 0, count 1
+
+a counterexample of a type that nobody can write down:
+  what the run leaves: law short says_if_short, refuted by Word { text: ? }, which cannot be run again at b c d
+  the function is mended, and nothing can show that the old input passes: status 0, count 1
+
+a claim with two jobs, of which one refutes it and the other gives no answer:
+  what that run leaves: law may_remind reminds_of_what_goes_out, no answer from the stated draw at b c d; law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true } at d
+
+an engine that takes 100 seconds, for a job whose limit is 60, in a run that may take 7200:
+  with the limit of the job: status 1, 1 engine killed, and it leaves: law may_publish goes_out_when_approved_and_not_blocked, no answer from the stated draw at b c d
+  with the limit of the tier: status 0, though the key of the job says 60 seconds
+
+the job of an earlier tier shows less than it should, and a job of a later tier shows all:
+  the later tier on its own records: green
+  the run at the later tier: status 1, at tier b: law may_publish: not shown at its minimum
+  what it leaves: law may_publish goes_out_when_approved_and_not_blocked, not met at b
+  the entry is on the list of the next commit, where that is the same, and where it asks for half the draws at that tier: 0 and 1
+
+runs that say why they are red, and the list that they leave for the ledger:
+  without facts there is no plan: status 1, no facts; no list
+  the facts are of another toolchain than the policy pins: status 1, the facts are of the toolchain 1.97.0 and the policy pins 1.98.0; a list
+  one job with two answers that differ: a conflict; 2 things not met
+  of three counterexamples one is not confirmed: 1 of 3 is unresolved
+  an entry of a case on the list, where it asked for what the case asks for, and where for what only another claim asks for: 0 and 1
+  a green run at each tier: a no list, b no list, c a list, d a list
+
+a run finds an input that breaks a law:
+  what the next engine is given: that input, and no other
+
+a run finds an input that breaks a law, and the run of that input alone ends in another way; what is left:
+  it holds: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
+  it fails for another input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
+  it fails, and says something that is no input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
+  it crashes: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
+  the time of the tier is over: status 2, law gate only_b, refuted by Four::D, which cannot be run again at d, and 12 jobs without an answer
+  it runs past the limit of its job: status 1, 1 engine killed, law gate only_b, refuted by Four::A, which cannot be run again at b
+  the run is killed meanwhile: law gate only_b, refuted by Four::D, which cannot be run again at d, and 12 jobs without an answer
+
+the same input from the ledger, and the run of it alone ends in another way; what is left:
+  it fails for another input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at c d
+  it fails, and says something that is no input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at c d
+  it crashes, and its entry is still in the ledger: status 1, law gate only_b, no answer from the replay at c d
+
+a case whose function gives `false`, and what it says that it gives:
+  a constant that is `true`: status 1, case may_publish: a counterexample; answers may_publish: a counterexample
+  a constant that is `false`: status 0
+  a name that nothing has: status 1, an engine ended with Some(101) and no answer: error[E0425]: cannot find value `anything` in this scope; an engine ended with Some(101) and no answer: error[E0425]: cannot find value `anything` in this scope; case may_publish: a job without a conclusion; answers may_publish: a job without a conclusion; case may_publish: not shown at its minimum; answers may_publish: not shown at its minimum
+  a name that a function has: status 1, an engine ended with Some(101) and no answer: error[E0308]: mismatched types; an engine ended with Some(101) and no answer: error[E0308]: mismatched types; case may_publish: a job without a conclusion; answers may_publish: a job without a conclusion; case may_publish: not shown at its minimum; answers may_publish: not shown at its minimum
+  everything: status 1, blocked_later: `gives = _` is not one value
+  one value or another: status 1, blocked_later: `gives = false | true` is not one value
+  the key of the case, when the text of the constant changes: another
+
+every run of the table:
+  status 0 and a green verdict, 34 of 40: together in each
+  asked for help; to qualify on no build server; for nothing; for no command; to test: told, status 0; usage; usage; usage; a check
+  at tier a, files of records read and engines started: 0
+  the stale case, by tier, for the tool and for the draft: a 0, b 1, c 1, d 1, a 0, b 1, c 1, d 1
+
+what the table cites, and the crates:
+  cited and not there: nothing
+  the crate of the facts uses the crate of the verdict: true; the other way: false
+  crates of the sketch that use themselves through others: 0

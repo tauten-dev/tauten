@@ -1,0 +1,67 @@
+query   closed:Ready:open
+answer  closed
+        make: Ready::open: assignment to a field
+        make: Ready::open: struct expression
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at corpus/c-constructor-exposes/src/main.rs:23:1: 23:11>::open() -> Ready {
+    let mut _0: Ready;
+    let mut _1: Ready;
+    let _2: ();
+    let mut _3: &Ready;
+    let _4: &Ready;
+    scope 1 {
+    }
+
+    bb0: {
+        _1 = Ready { up: const false };
+        _4 = &_1;
+        _3 = &(*_4);
+        _2 = announce(move _3) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        (_1.0: bool) = const true;
+        _0 = move _1;
+        return;
+    }
+}
+
+fn announce(_1: &Ready) -> () {
+    let mut _0: ();
+    let mut _2: bool;
+    let _3: ();
+    let mut _4: &std::sync::atomic::Atomic<bool>;
+    let _5: &std::sync::atomic::Atomic<bool>;
+    let mut _6: std::sync::atomic::Ordering;
+
+    bb0: {
+        _2 = copy ((*_1).0: bool);
+        switchInt(move _2) -> [0: bb1, otherwise: bb3];
+    }
+
+    bb1: {
+        _5 = const {alloc1: &std::sync::atomic::Atomic<bool>};
+        _4 = &(*_5);
+        _6 = std::sync::atomic::Ordering::Relaxed;
+        _3 = std::sync::atomic::Atomic::<bool>::store(move _4, const true, move _6) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _0 = const ();
+        goto -> bb4;
+    }
+
+    bb3: {
+        _0 = const ();
+        goto -> bb4;
+    }
+
+    bb4: {
+        return;
+    }
+}
+
+alloc1 (static: SAW_INVALID, size: 1, align: 1) {
+    00                                              │ .
+}

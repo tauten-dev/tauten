@@ -1,0 +1,26 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        call: lose: std::mem::forget  <- on the page's list
+
+fn lose() -> () {
+    let mut _0: ();
+    let _1: ();
+    let mut _2: Tx;
+
+    bb0: {
+        _2 = Tx::begin() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _1 = std::mem::forget::<Tx>(move _2) -> [return: bb2, unwind: bb3];
+    }
+
+    bb2: {
+        _0 = const ();
+        return;
+    }
+
+    bb3 (cleanup): {
+        resume;
+    }
+}

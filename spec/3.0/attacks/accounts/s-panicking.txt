@@ -1,0 +1,19 @@
+query   fragment:f
+answer  {panic,state,unknown}
+        eff(f) = {panic,state,unknown}
+          panic: a call that does not return in std::sync::atomic::atomic_load
+          state: static std::rt::panic_count::GLOBAL_PANIC_COUNT in std::rt::panic_count::count_is_zero
+          unknown: no body: std::rt::panic_count::is_zero_slow_path
+          rests on no catalogue entry
+
+fn f(_1: u32) -> bool {
+    let mut _0: bool;
+
+    bb0: {
+        _0 = std::thread::panicking() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

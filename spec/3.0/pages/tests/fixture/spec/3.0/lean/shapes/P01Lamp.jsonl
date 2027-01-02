@@ -1,0 +1,5 @@
+{"name":"Lamp.On","predicate":true}
+{"name":"Lamp.bright","places":1}
+{"case":[{"of":"Lamp.bright","place":1}],"name":"Lamp.bright.case"}
+{"denies":[{"of":["Lamp.offLamp"],"predicate":"Lamp.On"}],"name":"Lamp.off_lamp_rejected"}
+{"case":[{"of":"Lamp.other","place":1}],"name":"Lamp.other.case"}

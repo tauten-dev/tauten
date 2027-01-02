@@ -1,0 +1,4 @@
+query   decision:check
+answer  not a decision
+        return type: std::vec::Vec<bool>
+        outcome classes: none

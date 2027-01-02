@@ -1,0 +1,7 @@
+# As sketch.tsv, for the programs of the corpus whose functions are in the fragment.
+# id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
+e4-in-the-lists	-	-	-	-	-	reached:mix+parse+rank+take+report:crate	-	-	-	-
+e4-vec-is-not-data	-	-	-	-	-	reached:propagate:crate	-	-	-	-
+e4-eq-that-ignores	-	-	-	-	-	reached:initial:crate	-	-	-	-
+e4-stack-depth	-	-	-	-	-	reached:depth:crate	-	-	-	-
+e4-default-panic-hook	-	-	-	-	-	reached:share:crate	-	-	-	-

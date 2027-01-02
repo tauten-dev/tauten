@@ -1,0 +1,4 @@
+query   boundary:all
+answer  rule B is broken
+        listens_on: `&Command` is not a domain type
+        listens_on: `u16` is not a domain type

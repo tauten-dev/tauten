@@ -1,0 +1,38 @@
+query   closed:Port:new,renew
+answer  not closed: made outside
+        make: Port::renew::{closure#0}: assignment to a field  <- outside Intro and Ops
+        make: Port::new: struct expression
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at corpus/c-opened-by-a-closure/src/main.rs:16:1: 16:10>::renew(_1: &mut Port) -> bool {
+    let mut _0: bool;
+    let _2: ();
+    let mut _3: &mut Port;
+    let mut _4: {closure@corpus/c-opened-by-a-closure/src/main.rs:22:19: 22:22};
+    let _5: bool;
+    let mut _6: &Port;
+    let mut _7: Port;
+    scope 1 {
+    }
+
+    bb0: {
+        _3 = &mut (*_1);
+        _4 = {closure@corpus/c-opened-by-a-closure/src/main.rs:22:19: 22:22};
+        _2 = set::<{closure@corpus/c-opened-by-a-closure/src/main.rs:22:19: 22:22}>(move _3, move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _6 = &(*_1);
+        _5 = is_low(move _6) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _7 = Port::new() -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        (*_1) = move _7;
+        _0 = copy _5;
+        return;
+    }
+}

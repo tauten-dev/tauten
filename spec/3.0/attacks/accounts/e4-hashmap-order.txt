@@ -1,0 +1,30 @@
+query   fragment:pick
+answer  {}
+        eff(pick) = {}
+          rests on catalogue entries: <std::collections::hash_map::Keys<'a, K, V> as std::iter::Iterator>::next, std::collections::HashMap::keys
+
+fn pick(_1: &std::collections::HashMap<u32, u32>) -> std::option::Option<u32> {
+    let mut _0: std::option::Option<u32>;
+    let mut _2: std::option::Option<&u32>;
+    let mut _3: &mut std::collections::hash_map::Keys<'_, u32, u32>;
+    let mut _4: std::collections::hash_map::Keys<'_, u32, u32>;
+    let mut _5: &std::collections::HashMap<u32, u32>;
+
+    bb0: {
+        _5 = &(*_1);
+        _4 = std::collections::HashMap::<u32, u32>::keys(move _5) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _3 = &mut _4;
+        _2 = <std::collections::hash_map::Keys<'_, u32, u32> as std::iter::Iterator>::next(move _3) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _0 = std::option::Option::<&u32>::copied(move _2) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        return;
+    }
+}

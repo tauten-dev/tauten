@@ -1,0 +1,4 @@
+query   decision:allowed
+answer  not a decision
+        return type: impl std::future::Future<Output = bool>
+        outcome classes: none

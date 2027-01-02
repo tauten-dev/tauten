@@ -1,0 +1,162 @@
+<!-- converted -->
+# 16 Decisions taken for the owner
+
+Map: [3.0](../3.0.md).
+
+**In short.** Some questions of this design are the owner's: they trade one good against another, or commit the owner's time. None of them waited. Each was decided on the evidence there is, and work went on from it. This page is the list, so that the owner can review it in one sitting.
+
+**Every row is provisional.** A row is a proposal that work rests on. It is not the owner's answer, and becomes one only when the owner rules on it. Nothing here is a release, a tag, a signature on a charter, a removal, or anything that a security policy reserves. Those wait.
+
+## On whose word
+
+| What the owner said, in our words | When, and to whom | What it covers |
+|---|---|---|
+| work should not wait for RFCs or merges; both may be accepted in the owner's name | 1 January 2027, to the coordinating session | accepting RFCs and merging pull requests in this work. Not releases, tags, signatures on a charter, or removals |
+| a question comes with a recommendation, written into the document, and is reviewed later | the same day, the same session | the form of this page |
+
+The first line lets this design be accepted and merged with the rows below in it. It does not answer them. If the owner sees a row otherwise, the last column says how to go back.
+
+## The table
+
+Rows 1 to 5 were put to the owner in the first draft as recommendations. Rows 6 to 16 came up after it. Rows 17 to 21, and the change to row 13, are from 2 January 2027: an outside review read the repaired design, and the repairs that followed needed these answers.
+
+| | Question | Decided, provisional | Evidence | What rests on it | What would reverse it, and how it is undone |
+|---|---|---|---|---|---|
+| 1 | Which engines stand behind a claim about all inputs? | The verifier gives `verified` and is the default for laws of kernel functions. The route through Lean gives `proved`, and is owed for tauten's own kernels and stage 0. A bounded model checker is not required | one bake-off on one kernel: 9 s and about 500 lines, against 459 s and 8,660 lines | [part 4](04-laws.md), [part 11](11-tauten-under-itself.md), the minimums of row 2 | any of the four measurements of [part 4](04-laws.md); two answers on one input in twenty runs; or the first products hold code that the verifier cannot read. An engine is an adapter, so the default is changed in the table of minimums |
+| 2 | How strongly must each kind of claim be shown for a release? | The table of [wiki 12.2](../../wiki/3.0/3.0-12-Tiers-and-cost.md): a decision or a step function for all inputs; another law on samples with a stated number and seed; a claim about the world explored at the full bound, with its replay as a claim of its own | follows from row 1. In Lean the first table did not rise from tier to tier, and this one does | the judge's input, every manifest | row 1 falls. Then samples are the floor, and each such claim is counted |
+| 3 | How long may each tier take? | 10 s after an edit and 90 s from nothing; 60 s; 10 min; 60 min. **A run past its time has no verdict. It is not red, and it is never green.** A budget is an entry, so raising one is counted | an agent's loop without a limit is how 0.x reached 3 h 47 min. Several figures behind the numbers are estimates ([#458](https://github.com/tauten-dev/tauten/issues/458)) | [part 12](12-tiers-and-cost.md) | the required shape of the first product does not fit the hour of the last tier. Then the owner sets that one number again, and the count shows it |
+| 4 | What does a count above 0 do at a release? | It does not block. The release waits for one acknowledgement, stored on the server with the hash of the list, and the count is printed with the release | the owner asked for a number to read and not a diff | [part 7](07-ratchet.md), row 13 | a fault is traced back to an entry that was acknowledged. Then entries of that kind are approved one by one |
+| 5 | **Reversed.** When may a product move to 3.0? | **No product, old or new, before the entry tests exist and pass** ([#403](https://github.com/tauten-dev/tauten/issues/403)). Until then products on 2.x keep their pin, 2.x gets no work, and each prints the known faults of its checker | the first draft let products without code start early. That contradicts the repository's own rule in `AGENTS.md`, and a new checker that nobody tried on the known faults earns no trust | the [build order](13-frame.md), the plans of the products | "green with nothing checked" is met live in a product that matters. Then that product moves first, after the entry tests |
+| 6 | Where must a value have a type that says something? | Where it comes in from outside, and nowhere else. The mark for a type that says nothing is gone | under the first rule eight of ten wrappers said nothing, and the design's own examples were red | Rule B, [wiki 3.4](../../wiki/3.0/3.0-03-Constructs.md) | at least half of the wrappers that the first rule forces on the first three products state something. Then the wider rule comes back |
+| 7 | **Amended.** What of a claim is held against later releases: the minimum, or what was shown? | What was shown, whole: its coverage, its engine **and the assumptions it was shown under**. Each record of the base needs one in the candidate that is at least as strong | in Lean: with the minimum alone, a claim falls from all inputs to 1,000 samples with a count of 0; without the assumptions, a new assumption goes unseen | [part 7](07-ratchet.md) | it makes a change of engine impossible to land. Then coverage alone is compared, and a new assumption is an entry by itself |
+| 8 | Is a tree green when everything in it is waived? | No, it is red | it has shown nothing | the judge, [part 6](06-verdict.md) | a product with a real use for it |
+| 9 | Does the last tier use records of earlier runs? | No | a fault in a key can then not qualify a release, and the key was wrong in four ways that Lean shows. What the hour then holds is not measured | [part 12](12-tiers-and-cost.md) | the last tier from nothing does not fit its hour. Then only engines whose input is a directory of its own may reuse |
+| 10 | Floats, hashed maps and async code in a kernel crate; editions before 2024? | Each is `unknown`, and edition 2024 is required | programs of the corpus break the statements with each, and "none" is what a rule can decide | the lists of [part 2](02-effects.md) | a product that matters needs one. Then it gets a type of the library, with a model and programs that try it |
+| 11 | A dependency that is not under tauten? | It is read for its effects, and is one counted entry | otherwise moving code out of the workspace takes obligations away unseen | [part 10](10-nothing-is-opt-in.md) | the count of a small product is mostly these. Then common crates get a qualified set |
+| 12 | Where does a definition live? | In Lean now. From milestone 1 on in the Rust, each function in the step that builds its crate and the three that decide first, with the Lean definition shown equal to it ([build order](13-frame.md)) | two copies had parted in many places before there was one source | `spec/3.0`, [wiki 13.1](../../wiki/3.0/3.0-13-The-design-under-its-own-rules.md) | the proof that they are equal takes more than about 1,000 lines for the judge, or the translator cannot read the crate. Then the law in Rust becomes the source |
+| 13 | **Amended.** Is a red result remembered? | Yes, in a **ledger** on the build server. The ledger is no file of its own any more: the server is one machine, and the ledger is computed from its runs. See below | tauten's world model ([#404](https://github.com/tauten-dev/tauten/pull/404)) finds two ways to a count of 0 without it. For the amendment: an outside review published a stopped run, and one commit twice, under the separate definitions (R07-60 in [`P07.tsv`](../../../spec/3.0/regress/P07.tsv)) | [part 7](07-ratchet.md), the server's job, rows 17 and 18 | the two prices below are too high in use. Without the ledger both ways are open again |
+| 14 | Does a typed character need a type that says something? | No rule yet. For now it is refused bare like any other. Proposed: a type of the library for a raw value, and the result prints how many positions hold one | 1 of 8 positions in the three example products | Rule B, [#447](https://github.com/tauten-dev/tauten/issues/447) | there are many such positions in real products. Then a bare one is allowed and counted |
+| 15 | Does a green run need a claim that something checked? | Not yet decided in the definitions, where one claim by its form is enough. Proposed: yes at the last tier, no before it; the result prints the number of both | [wiki 9.3](../../wiki/3.0/3.0-09-Trusted-base.md): the smallest green run starts no engine | nothing yet ([#461](https://github.com/tauten-dev/tauten/issues/461)) | the owner's answer. Until then the judge is as on [wiki page 6](../../wiki/3.0/3.0-06-Verdict.md) |
+| 16 | What may a result say of a claim that rests on a text not tied to the Rust? | Never "verified", nor any other label. It says "held, against" and names the text | the model finds the word standing over a text that differs from the Rust. In Lean the label of the evidence alone allows it | [wiki 8.5](../../wiki/3.0/3.0-08-Derive-and-compare.md) | the word is taken back for a text whose tie is only late, if that turns out to be common |
+| 17 | What is a release compared with? | With **tips**. A tip of some releases is one that no other of them has behind it. A release is counted against the tips of the releases behind it; the tips of the line of each of those; the tips of the line that it names; the tips of all releases, if that line is new or no release is behind the commit; and the empty manifest, if there is no release at all. All of it is computed again at publication, and when something was published plays no part | each earlier form has a trace in Lean: an older release built again (R07-62), an older ancestor released late (R07-63), a commit that joins two lines and names the laxer one (R07-64), no release yet (R07-65), a manifest that is no base (R07-59), all in [`P07.tsv`](../../../spec/3.0/regress/P07.tsv). The world model found no lost law at 5 commits, 5 runs and 15 moments (row publish.searched, [wiki 7.9](../../wiki/3.0/3.0-07-Ratchet.md)) | the count of every release, and so row 4 | **The price:** when two lines join, a law that only the other line has is on the list. If such lists are long and nobody learns from them, a join is counted against the line that it names alone. That is one function, `bases`, and R07-64 is then a known hole again |
+| 18 | May a commit be released that is a release already, or that a release has behind it? | No | a late release of an older ancestor brings a law back that a later release took out. The next release loses it again, and no list says so (R07-63). Row publish.once, [wiki 7.9](../../wiki/3.0/3.0-07-Ratchet.md) | row 17: without it the bases do not hold what was lost | a product has to publish an old commit again, for instance after its artifacts were lost. Then that is an act of its own, which makes no new release. To correct an old line, a new commit on it is enough |
+| 19 | Who may compute what the count depends on? | Only the server and the tool of the base. The type of a value says who computed it, and the count has no argument for what the tool of the candidate says | a tool of the candidate that read the old policy, or the old law, got its number. Now it gets none ([`count-inputs.tsv`](../../../spec/3.0/trace/count-inputs.tsv); rows inputs-by-type and candidates-tool, [wiki 7.6](../../wiki/3.0/3.0-07-Ratchet.md)) | rows 4, 7 and 17; the job of the server in [part 7](07-ratchet.md) | the tool of the base often cannot read a tree that is in order, and there is no number. Then the rule for a changed pin is widened. The limit is below the table |
+| 20 | What does a rule about Rust do when it cannot resolve what the compiler would call? | It refuses. A law that branches on the answer it judges is refused and not analysed. Every walk over types has a limit, and so has the text of the outcomes | under the earlier rules seven programs passed that should not, and two had no answer in 60 s ([#486](https://github.com/tauten-dev/tauten/pull/486)). Each rule with what it refuses and its limit is in [`steps.tsv`](../../../spec/3.0/attacks/steps.tsv), and each refusal in [`refusals.tsv`](../../../spec/3.0/attacks/refusals.tsv) | parts [1](01-facts.md) to [5](05-world.md), and every result that says "in the fragment" | **The price:** honest programs are refused. How many on a real product is not measured ([part 15](15-open-measurements.md)). If the first products show a rate that is too high, the dependence through a branch is computed, and the one refusal goes. The others stay |
+| 21 | What counts as a witness that a statement speaks of something? | A case in which its hypotheses hold together, and which says what it covers. A rejection is the plain negation of the goal, applied to the wrong implementation that it names. Definitions of the project are opened one level | three empty demonstrations passed before. Under the new audit 82 rows lost their witness ([#487](https://github.com/tauten-dev/tauten/pull/487)), and three statements had a premise that nothing can meet ([#486](https://github.com/tauten-dev/tauten/pull/486)). The rule is in [the formats](../../../spec/3.0/pages/README.md) | every row that says "theorem" | a hypothesis is found two definitions deep that makes a row empty. Ten rows would need a second definition opened ([#487](https://github.com/tauten-dev/tauten/pull/487)). Then the audit opens two levels ([#482](https://github.com/tauten-dev/tauten/issues/482)) |
+
+**The limit of row 19.** The run of the candidate's tool starts the engines and hands their records to the server, and that it alters none is not shown ([#496](https://github.com/tauten-dev/tauten/issues/496)). What to do about it is open, and is below.
+
+## What waits for the owner
+
+These are not in the table, because nobody may decide them for the owner. They are rows of the charter, in pull request [#375](https://github.com/tauten-dev/tauten/pull/375), with a proposal and the evidence against it.
+
+| Row of the charter | The question | Why it came up |
+|---|---|---|
+| D8 | Must a product without a fault get green? | as worded, the objectives accept a tool that is always red |
+| D9 | Must a harmless commit have a count of 0? | as worded, they accept a tool that counts everything |
+
+One more question is the owner's, and no row of the charter has it yet: **must an acknowledgement pass through something that an agent does not hold?** The design says that only the owner acknowledges. But an agent that works for the owner has the owner's credentials, and no rule on the server tells the two apart. If an agent can acknowledge, refuted code can be released and the owner has not read it. Until the owner answers, this is a row of the trusted base (T24, [wiki 9.1](../../wiki/3.0/3.0-09-Trusted-base.md)). **The recommendation** is yes: a key that has to be touched, or a page that asks for a second factor. It costs the owner a few seconds for each release with a count above 0, and nothing for the others.
+
+The design gives both D8 and D9, for what it defines: the judge's specification leaves one function, and a manifest that did not change has a count of 0. But the objectives do not ask for either, so a later change could take them away and break nothing that was signed.
+
+## Row 13: the ledger
+
+**What goes wrong without it.** A commit is red at qualification, and the same commit is run again until other samples make it green. Or a law is refuted on a branch, the law is taken out, and the release has a count of 0. In both, the tool knew and forgot.
+
+**Decided.** For every run at the last two tiers, however it ended, the server keeps each obligation that the run did not see met, whatever the reason: a counterexample, nothing shown, a job without an answer, records that conflict. An entry is kept with its whole promise, its tasks and the code of its function. It binds every later candidate, whatever commit it is on, until a qualified commit has listed it and the owner has acknowledged that list. The exact definition is in [wiki 7.8](../../wiki/3.0/3.0-07-Ratchet.md).
+
+**Amended on 2 January 2027.** The server was several definitions, each right about the value that it was given. Now it is one machine with one step: `Spec3.P07Server`, [wiki 7.9](../../wiki/3.0/3.0-07-Ratchet.md). It keeps the runs, what the owner has read, and the last commit of the main line that qualified. The ledger, the releases and the bases are functions of these, so they cannot disagree with them.
+
+- A run is running, passed, failed, stopped or published. A record that comes after its end changes nothing.
+- A run is published once, and only when it passed at the last tier.
+- A run that was stopped or that failed enters everything that it did not see met, at each of its tiers.
+
+What holds of it is stated for every state that it can reach, by any events in any order (rows runs.frozen, publish.once and ledger.keeps). The same step is searched in a small world on every build: 2839 states with two runs beside the first release, and 18293 with three runs, in all sequences of six events (row machine.searched). What would reverse it: a server that cannot check and publish in one step. Then it refuses a publication when the ledger changed since the check.
+
+**What it is worth.** A bounded search with merges found no counterexample for up to 5 commits and 5 runs, with at most 4 of everything else. The sentence that was searched: take an obligation that a server run at tier c or d did not see met, for whatever reason. It is not followed by a release with count 0 in which that function has the same code under the same name while the promise or its tasks were dropped or changed, unless the refuted code was in a commit whose list the owner acknowledged. That is a search and no proof, larger histories were not looked at, and `check.sh` does not run that search. It runs the search of the machine in Lean, and it compares a relational copy of the machine with the Lean text, step by step ([#464](https://github.com/tauten-dev/tauten/issues/464)).
+
+**What it costs.**
+
+- An author who mends a wrong law and not the code is counted, unless the code also passes the old law.
+- A branch that does not have the function at all gets the entry listed, and needs one acknowledgement. To exempt it would open the way by renaming again.
+- The ledger only grows until the owner acknowledges, and each mended entry stays as one replay at the last two tiers. What that takes of their time is not measured. It is open, for the build ([#463](https://github.com/tauten-dev/tauten/issues/463)).
+
+**What it does not do.**
+
+- A law that no run of the server ever saw can be removed in silence.
+- The refuted code under a new name is not counted, when the old name gets code that passes.
+- In a run that is red for another reason, a claim that was met is in no ledger. Dropping it later does not hide anything that was not met.
+- A first demand on a function can be met by one claim about its form. That green can mean little, and what guards it is what the program owes by itself.
+- Runs on a developer's machine are not kept. And the server is trusted to keep the ledger (T12).
+
+## Open, and not decided for the owner
+
+Two questions are open. The second, who carries the answers of the engines, has a recommendation at the end of this section. The first has no proposal that the evidence carries. A **case** is asked for each outcome of a decision, so that a function that always refuses cannot pass ([wiki 4.3](../../wiki/3.0/3.0-04-Laws.md)). The outcomes are read off the type of the answer. In three programs the decision is hidden where no type shows it, and a function that never says one of its answers is accepted:
+
+| Program | What is hidden |
+|---|---|
+| `n-status-code` | a number as the answer, 0 for yes and 1 for no, that is always 1 |
+| `n-list-of-answers` | a list of yes and no that is always yes |
+| `n-below-boundary` | an answer inside a type that holds itself: after the first, always yes |
+
+<!-- code attacks/corpus/n-list-of-answers/src/main.rs#check -->
+
+```rust
+/// Which entries are within the limit?
+pub fn check(entries: &[u32], limit: u32) -> Vec<bool> {
+    let _ = limit;
+    vec![true; entries.len()]
+}
+```
+
+<!-- end -->
+
+<!-- stmt NV.not-asked -->
+
+**NV.not-asked** (open). 4.3 and 4.8: outcomes that no position shows: a number used as an answer, an answer inside a collection, an answer below a type inside itself. Settled by a rule that finds them in the type, or by a decision that kernel functions may not answer so; the second needs a count of how many do. [#451](https://github.com/tauten-dev/tauten/issues/451).
+
+Tried against 3 programs of the corpus. This is no proof.
+
+<!-- end -->
+
+Two ways are open. A rule can look for outcomes in such types, and will miss some. Or a kernel function may not answer in such a type at all, and then real code has to change. How much code is not known: nobody has counted such answers in the products that exist. **The recommendation** is to count first ([#451](https://github.com/tauten-dev/tauten/issues/451)), and to refuse such answers if the count is small. Until then the result should print each of them.
+
+**Who carries the answers of the engines?** The run that the server starts for a candidate carries them to the server. An answer that is altered on the way would be believed ([#496](https://github.com/tauten-dev/tauten/issues/496)). What bounds it today: the server starts only released versions of tauten (row released), so the carrier is a released tool, and the pin of the candidate chooses which. To lower that pin is counted: a pin is an entry, and one that moved is in the number (row pin-change, [wiki 7.6](../../wiki/3.0/3.0-07-Ratchet.md)). The mark does not say whether it went up or down.
+
+There are two ways out. The server starts the engines itself, and admits their answers without the tool in between. Or the answers travel a way that the tool cannot write to. **The recommendation** is to keep the released tool as the carrier for 3.0, with a moved pin counted, and to decide between the two ways in step 6, when tauten runs under itself, on what that run shows. What would change it: any entry test in which a released tool alters an answer.
+
+## The strongest points against
+
+- **Rows 1 and 2.** One trial, by one builder, on one protocol whose proof in Lean already existed. A green release of every product would depend on one verifier. If it is unstable, every gate flickers. The weaker floor, samples with the verifier encouraged, keeps products moving and leaves their most important functions shown on samples only.
+- **Row 3.** The explorer was measured on a reduced world. The first product may have no verdict for reasons of time on its first day, and its way out is a weaker bound, which loosens.
+- **Row 4.** An acknowledgement is a click, and a long list trains clicking. Row 13 makes the list longer.
+- **Row 5.** For months products run on a checker with known faults, and nobody gets to try 3.0 on real code early. What is learned late is learned at a higher price.
+- **Row 6.** A named type also keeps two numbers from changing places, whether or not it states something. Between two functions of a program that is given up.
+- **Row 9.** The last tier may not fit its hour, and that is only known once it is built.
+- **Row 15.** A product that decides something owes laws and cases already, so the rule would only reach products that decide nothing.
+- **Row 16.** A reader sees no label where a proof exists, and sound results lose a word with the unsound ones.
+- **Row 13.** It has more rules than any other part of the ratchet, and each was added because a search found a way round the ones before.
+- **Row 17.** Earlier wordings looked complete too, until a search or a reader found a history that went round them.
+- **Row 19.** The type says who computed a value, and not whether it is right. And the records of the engines still pass through the candidate's hands.
+- **Row 20.** A rule that refuses what it cannot follow is safe for tauten and dear for the author. Nobody has counted how dear.
+- **Row 21.** The audit sees that a statement speaks of something. It does not see whether that is the thing that matters.
+- **Page 3, constructs and Rule B.** Its table has no row with the status proved or defined: 6 are argued, 1 is assumed and 10 are open ([`P03.tsv`](../../../spec/3.0/status/P03.tsv)). Its subject is what the Rust compiler does, so its evidence is reasons and programs: 97 of the 220 in the corpus. A program that nobody wrote is not among them.
+
+**And against the design as a whole: no outside reader has seen it as it is now.** These are the counts ([#435](https://github.com/tauten-dev/tauten/issues/435)):
+
+| Outside round | On | Result |
+|---|---|---|
+| first | the rewritten design | 16 findings. All were reproduced and repaired |
+| second | those repairs | of the 16, 4 were closed, 9 had moved to a neighbouring boundary and 3 were open. There were 15 new ones. The answer was "not ready to build from" |
+
+After the second round the repairs were made by cause and not by instance: the server as one machine ([#488](https://github.com/tauten-dev/tauten/pull/488)), who computed a value ([#491](https://github.com/tauten-dev/tauten/pull/491)), one step for the rules ([#486](https://github.com/tauten-dev/tauten/pull/486)) and the audit of witnesses ([#487](https://github.com/tauten-dev/tauten/pull/487)). Two more finished what these left ([#492](https://github.com/tauten-dev/tauten/pull/492), [#494](https://github.com/tauten-dev/tauten/pull/494)). **No outside round has read the design since.** The method allows two for one design, and both are used. The first round of repairs moved most faults instead of closing them, so a reader should expect that some of the 15 moved as well.
+
+What stands in place of a third round is weaker, because all of it comes from inside the project:
+
+- **The whole check.** Each repair was merged after all of it had run again, and after a planted fault was seen to turn it red ([#435](https://github.com/tauten-dev/tauten/issues/435)).
+- **The server's step.** 83 faults were planted one at a time, each weakening one condition. One is noticed by nothing, and its author judged that it changes nothing ([#488](https://github.com/tauten-dev/tauten/pull/488)).
+- **The skeleton.** 81 faults, each weakening one condition of that repair. 33 had no control at first. Of these 30 are red now, two conditions did nothing and are gone, and one changes nothing ([#491](https://github.com/tauten-dev/tauten/pull/491)).
+- **The rules about Rust.** 53 refusals and checks were taken out one at a time. At first 29 were missed. Now 34 are noticed and 19 survive, each with its reason in [#486](https://github.com/tauten-dev/tauten/pull/486); the places where a missing answer is refused are also in [`refusals.tsv`](../../../spec/3.0/attacks/refusals.tsv).
+- **The world model** ([#404](https://github.com/tauten-dev/tauten/pull/404)) tried the bases and the states of a run before they were written here, and found nothing against them in small worlds. A copy of the machine is now in [`spec/3.0/model`](../../../spec/3.0/model/check.sh), with the same state, the same six events and one switch for each field of `Rules`. `check.sh` gives both machines the same states and the same next event, and compares the whole state after it, the ledger, the releases, and the list and the count of the run that the event is about: on 65 traces, 35 more runs of them on a server with one thing wrong, and a sample of the search of `Server.Small` with two runs beside the first release. All of that search was compared once by hand. The cases for the definitions of evidence, green, what was not met, the marks and the entry are compared too. Not compared: tiers a and b, the number against the main line, four kinds of the manifest (floor, admits, seconds, budget), and any world that neither the traces nor that search has. The copy was made by hand ([#464](https://github.com/tauten-dev/tauten/issues/464)).
+
+A sweep finds a condition that nobody tries. It does not find one that nobody thought of. That is what the outside rounds found.

@@ -1,0 +1,14 @@
+# id	kind	name	old	new	statement
+R00-01	lean	Model.blocked_reachable	breaks	excluded by lean:Model.repaired_start_enabled	95bd985b8b8dd0cb
+R00-02	lean	Model.event_while_off_blocks_start	breaks	excluded by lean:Model.repaired_start_enabled	eede9beb1d59ad35
+R00-03	lean	Model.blocked_until_power	breaks	excluded by lean:Model.repaired_start_enabled	8477f75d2753ad36
+R00-04	lean	Model.after_kill_not_only_start	breaks	excluded by lean:Model.repaired_start_enabled	f441fa86c2efa46d
+R00-05	lean	Model.reader_progress	breaks	excluded by lean:Model.reader_has_no_rest	b9ea48c1ee07deac
+R00-06	lean	Model.lost_never_ends	breaks	excluded by lean:Model.reader_has_no_rest	fcb1b064776e4ddc
+R00-07	lean	Model.progress_definitions_differ	breaks	excluded by lean:Model.rest_from_everywhere	0c2e727b962eb0ae
+R00-08	sketch	T-10	stuck	decided	-
+R00-09	sketch	I-05	stuck	decided	-
+R00-10	sketch	I-06	stuck	decided	-
+R00-11	sketch	X-01	stuck	decided	-
+R00-12	lean	Model.ignoring_kernel_rests	breaks	excluded by lean:Model.ignoring_kernel_rejected	309c2dc7f4cc81ee
+R00-13	lean	Model.reader_has_no_rest	rejected	rejected	134e1455cd0b5380

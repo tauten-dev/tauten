@@ -1,0 +1,2 @@
+07-ratchet:1                     taken from sketch/iface/src/design/verdict.rs#Lasting
+07-ratchet:2                     taken from sketch/cargo-tauten/src/ledger.rs#What

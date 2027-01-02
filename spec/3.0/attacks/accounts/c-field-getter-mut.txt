@@ -1,0 +1,20 @@
+query   closed:UserPort:try_new
+answer  closed
+        make: UserPort::try_new: struct expression
+        no row: UserPort::raw_mut: `&mut` borrow of a field
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn <impl at corpus/c-field-getter-mut/src/main.rs:14:1: 14:14>::raw_mut(_1: &mut UserPort) -> &mut u16 {
+    let mut _0: &mut u16;
+    let mut _2: &mut u16;
+    let mut _3: &mut u16;
+
+    bb0: {
+        _3 = &mut ((*_1).0: u16);
+        _2 = &mut (*_3);
+        _0 = &mut (*_2);
+        return;
+    }
+}

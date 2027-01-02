@@ -1,0 +1,41 @@
+query   fragment:f
+answer  {panic,state,unknown}
+        eff(f) = {panic,state,unknown}
+          panic: assert(Overflow) in f
+          state: static HOME in f
+          unknown: deref_raw in <std::sync::LazyLock<T, F> as std::ops::Deref>::deref
+          rests on no catalogue entry
+
+fn f(_1: usize) -> usize {
+    let mut _0: usize;
+    let mut _2: usize;
+    let mut _3: usize;
+    let mut _4: &usize;
+    let mut _5: &std::sync::LazyLock<usize>;
+    let _6: &std::sync::LazyLock<usize>;
+    let mut _7: (usize, bool);
+
+    bb0: {
+        _2 = copy _1;
+        _6 = const {alloc1: &std::sync::LazyLock<usize>};
+        _5 = &(*_6);
+        _4 = <std::sync::LazyLock<usize> as std::ops::Deref>::deref(move _5) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _3 = copy (*_4);
+        _7 = AddWithOverflow(copy _2, copy _3);
+        assert(!move (_7.1: bool), "attempt to compute `{} + {}`, which would overflow", move _2, move _3) -> [success: bb2, unwind continue];
+    }
+
+    bb2: {
+        _0 = move (_7.0: usize);
+        return;
+    }
+}
+
+alloc1 (static: HOME, size: 16, align: 8) {
+    ╾───────alloc2────────╼ 03 00 00 00 __ __ __ __ │ ╾──────╼....░░░░
+}
+
+alloc2 (fn: <{closure@corpus/s-lazy-lock/src/main.rs:7:46: 7:48} as std::ops::FnOnce<()>>::call_once - shim)

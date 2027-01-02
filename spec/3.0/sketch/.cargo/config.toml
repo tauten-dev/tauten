@@ -1,0 +1,5 @@
+[build]
+target-dir = "../../../target/sketch"
+jobs = 8
+rustflags = ["--cfg", "tauten_reader"]
+rustdocflags = ["--cfg", "tauten_reader"]

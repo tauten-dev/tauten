@@ -1,0 +1,46 @@
+# label	status	source	statement	note
+tiers	defined	lean:Judge.Tiers.Tier; lean:Judge.Tiers.Tier.upTo; lean:Judge.Tiers.owedAt; lean:Judge.Tiers.tasksAt; lean:Judge.Tiers.planAt	33eb5258936359bc	12.1: the four tiers, what is owed and which jobs are required at each.
+default-table	defined	lean:Judge.Tiers.Kind; lean:Judge.Tiers.defaultMin	457786fd9ad951cd	12.2: the default minimum of each kind of claim at each tier.
+rising	defined	lean:Judge.Tiers.Rising	61687187b936b635	12.2: what Q1 asks of a table of minimums.
+default-tiers	proved	lean:Judge.Tiers.default_tiers_nested	fa7c8d31e01a2ad3	12.2: the default table rises from tier to tier, for every kind of claim.
+every-answer	proved	lean:Judge.Tiers.every_answer_needs_all	c8e47e1a33a98591	12.2: at qualification a claim about every answer is met only by a result for all answers.
+first-tier	proved	lean:Judge.Tiers.first_tier	7032b530aee14056	12.2: at the first tier no job is required.
+default-is-the-floor	proved	lean:Judge.Tiers.default_is_the_floor	2a8d8d2379fbab1f	12.2: the default minimum of a claim is the floor of its kind, at the claim's own points.
+adequacy-claims	open	-	-	12.2: the skeleton makes no claim that the laws are adequate; the table has the kind. Settled by the changed copies that the policy makes (page 4), derived by the built tool. #465.
+Q0	proved	lean:Judge.Tiers.q0	b77f9c046fa71c7b	12.3: at the first tier the verdict is a function of the tree and the inputs of the build.
+Q1	proved	lean:Judge.Tiers.q1	131f26f0f9bbc01d	12.3: with one list of admitted records for both tiers, green at the later one is green at the earlier one. A record that was admitted for the later tier can be one that the earlier one does not admit, so this is about the function and not yet about a run.
+tier-verdict	defined	lean:Judge.Tiers.runAt; lean:Judge.Tiers.Missed; lean:Judge.Tiers.outcomeAt; lean:Judge.Tiers.judgeAt	eec45b134082ce1f	12.3: the verdict of a tier, and what it leaves for the ledger, from one function. Each tier up to it is judged on the records that are admitted for its own jobs.
+tier-verdict.and-ledger	proved	lean:Judge.Tiers.verdict_and_ledger	199c6cae118fbe88	12.3: a run is green exactly when it has no error, each tier asked for something and nothing is left for the ledger.
+Q1.admitted	proved	lean:Judge.Tiers.judgeAt_green; lean:Judge.Tiers.q1_admitted	a0e9eefecd08e050	12.3: for one run, after its records are admitted, green at a later tier is green at each earlier one.
+tier-verdict.on-the-tool	argued	run:trace/controls.txt#the job of an earlier tier shows less than it should, and a job of a later tier shows all:	-	12.3: the skeleton judges each earlier tier on its own records. One run.
+clean-checkout	proved	lean:Judge.Tiers.clean_checkout	62bf1da0d68c2276	12.3: where some tier was green without an error, the first tier is green with no record.
+over-budget	proved	lean:Judge.Tiers.over_budget_is_no_verdict	6c81bd607c20ad96	12.4: a run over its budget has no verdict, so it is not green.
+job-limit	argued	run:trace/controls.txt#an engine that takes 100 seconds, for a job whose limit is 60, in a run that may take 7200:	-	12.4: the kernel of the skeleton ends an engine at the limit of its job, which is the limit in the key. One run with the limit of the job, and one with that of the tier.
+run-end	defined	lean:Judge.End; lean:Judge.finish	840ef2c33a560d05	12.4: how a run ends.
+key-input	defined	lean:Judge.Key.Input	ba3c0bf9f6b34370	12.5: everything that a key is the hash of.
+cone	proved	lean:Judge.Key.cone_least	9cf7b20f084a8440	12.5: the cone is the least set that has the roots and everything its members refer to.
+cone-table	proved	lean:Judge.Key.outside_the_cone; lean:Judge.Key.table_is_enough	e5eaf8b54cde1278	12.5: a change outside the cone changes nothing in the table, and programs with one table compute the same.
+seed	defined	lean:Judge.Key.Seed; lean:Judge.Key.Input.seed	25c2da46a075aeb1	12.5: what the seed of a sampler is the hash of.
+seed.body	proved	lean:Judge.Key.seed_forgets_the_body	1dabd0d3bc1bc2be	12.5: a change of the function, the engine, the toolchain or the number of draws leaves the seed as it was.
+name-and-key	proved	lean:Judge.Key.changed_law_same_claim	b602f48ec9c345cd	12.5: a claim whose law changes is the same claim, and the record of the old law is not valid for it.
+seed.claim	proved	lean:Judge.Key.seed_sees_the_claim	5459e44111726fcc	12.5: two claims with one seed have one kind, one statement with everything that it refers to, and one number of the draw.
+Q2	proved	lean:Judge.Key.q2	cee2db9bcc48d058	12.6: reuse is sound, if the hash does not confuse two inputs in use (T11) and the engine's answer is a function of the input.
+Q2.necessary	proved	lean:Cache.q2_necessary	943319e47c0e2818	12.6: no less will do: if two inputs that an engine can tell apart have one key, some engine gives them two answers.
+key-wrong	proved	lean:Judge.Key.wrong_keys_rejected	ab362deb9e29f292	12.6: 16 keys that each leave something out are unsound.
+no-collision	assumed	trusted:T11	-	12.6: no two inputs in use have one hash.
+engine-reads-its-input	open	-	-	12.6: the answer of an engine is a function of the input that the key stands for. Settled by an adapter that runs the engine on a directory made from the input and nothing else, and a row of the trusted base for what is left. #439.
+references-change-the-key	open	-	-	12.5: a change of each kind of reference in Rust changes the key. Settled by one program for each kind of reference, two versions of each, and the cone of page 1. #442.
+budgets-hold	open	-	-	12.4: each tier fits its budget. Settled by the measurements that 12.8 names. #458.
+every-answer.by-bound	refuted	lean:Judge.Tiers.every_answer_by_bound	ecb903928a2dad88	12.2, an earlier form: a search of the answers up to a bound shows what every accepted answer is.
+Q0.tree-alone	refuted	lean:Judge.Tiers.q0_tree_alone	2244b524473e64f7	12.3, an earlier form: the verdict of the first tier is a function of the tree alone.
+Q0.budget-as-error	refuted	lean:Judge.Tiers.q0_budget_as_error	c4c04d9392e61dd5	12.4, an earlier form: a run over its budget is red.
+limits.running-tier	refuted	lean:Judge.Tiers.limits_of_the_running_tier	1e805be9efd6be2b	12.1, an earlier form: a job has the limits of the tier that runs.
+Q1.jobs	refuted	lean:Judge.Tiers.q1_jobs_not_repeated	61caed1383b2e520	12.3, an earlier form: Q1 where a later tier need not repeat the jobs of an earlier one.
+key-without-parts	refuted	lean:Judge.Key.parts_forgotten; lean:Judge.Key.artifact_forgotten	c0df1b8a1dd45c47	12.5, an earlier form: the key holds the table and the settings, and not which definition plays which part, nor the artifact and the runs.
+seed-of-the-input	refuted	lean:Judge.Key.seed_of_everything	554713df20585c9c	12.5, an earlier form: the seed of a sampler is the hash of the whole input without the number of samples, and stays the same when only the function changes.
+Q1.old	refuted	lean:Cache.q1_false_as_written	ef9e0e156744bb86	As first written, 12.1: tiers are nested. Finding F15.
+later-green-earlier-green.old	refuted	lean:Cache.tiers_with_their_own_records	9e2a4bf459e08141	As first written, 12.1: green at a later tier means green at an earlier one. Weaker than the sentence near it: each tier has its own valid records and errors.
+default-tiers.old	refuted	lean:Cache.default_tiers_not_nested	f371536e83052827	As first written, 12.1 and 4.6: the default table of tiers asks for more at each tier. Finding F2.
+Q2.old	refuted	lean:Cache.q2_type_predicate; lean:Cache.q2_generator_and_seed; lean:Cache.q2_closure_forgets_whose_body	13e48eea5db1d839	As first written, 12.3: reuse by key is sound. Finding F4.
+Q1.running-tier	refuted	lean:Judge.Tiers.q1_of_the_running_tier	5ef4e93b492efe56	12.3, an earlier form: a run is judged at the tier that runs, and the earlier ones are green with it.
+ledger.running-tier	refuted	lean:Judge.Tiers.ledger_of_the_running_tier	d8facfbc186066e8	12.3, an earlier form: the ledger is made from the tier that runs, and the verdict from each tier. A run is red and leaves nothing.

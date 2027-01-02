@@ -1,0 +1,38 @@
+# label	by
+shown	rejects:Ratchet.Case.both=Ratchet.both_are_not_apart
+tight	rejects:Ratchet.Case.gone=Ratchet.looser_is_not_tight; rejects:Ratchet.Case.slower=Ratchet.looser_is_not_tight
+tight.partial	case:Ratchet.atLeast_trans.case; case:Ratchet.tight_antisymm.case
+mark.exact	case:Ratchet.markSpec_unique.case
+count	rejects:Ratchet.cNone=Ratchet.no_count_rejected
+count.exact	case:Ratchet.count_spec.case; case:Ratchet.countSpec_unique.case
+count.wrong	case:Ratchet.wrong_comparers_rejected.case
+below-default	case:Ratchet.below_default_counts.case
+R1a	case:Ratchet.r1a.case; case:Ratchet.r1a.case2; case:Ratchet.r1a.case3; case:Ratchet.r1a.case4
+R1a.policy	case:Ratchet.r1a_policy.case; case:Ratchet.r1a_policy.case2; case:Ratchet.r1a_policy.case3; case:Ratchet.r1a_policy.case4; case:Ratchet.r1a_policy.case5; case:Ratchet.r1a_policy.case6; case:Ratchet.r1a_policy.case7; case:Ratchet.r1a_policy.case8
+R1b	case:Ratchet.r1b_shown.case
+R1b.after	case:Ratchet.compared_after_the_engines.case
+R2	case:Ratchet.r2.case
+rest	case:Ratchet.rest_counts.case
+draws-kept	case:Ratchet.same_draws_kept.case
+shown.lasts	case:Ratchet.shown_lasts.case
+floor.order	case:Ratchet.floor_asks_no_less.case
+R1.part.old	case:Ratchet.r1_what_holds.case; case:Ratchet.r1_what_holds.case2; case:Ratchet.r1_what_holds.case3; case:Ratchet.r1_what_holds.case4; case:Ratchet.r1_what_holds.case5; case:Ratchet.r1_what_holds.case6; case:Ratchet.r1_what_holds.case7
+released	case:Ratchet.released_only.case
+ledger.keeps	case:Server.missed_is_kept.case; case:Server.ledger_only_grows.case
+ledger.refuted-code	case:Server.no_silent_release.case
+ledger.not-dropped	case:Server.no_silent_drop.case; case:Server.release_keeps.case
+publish	case:Server.release_from_passed.case; case:Server.release_is_counted.case
+main-base	case:Server.against_the_last.case; case:Server.main_moves_on.case
+candidates-tool	case:Server.candidates_tool_only_stops.case
+ledger.one-thing	case:Server.green_leaves_no_entry.case; case:Server.green_leaves_no_entry.case2
+bases.computed	case:Server.bases_are_releases.case; case:Server.bases_by_set.case
+bases.new-line	case:Server.first_of_a_line_bases.case
+bases.none-passed-over	case:Server.each_release_has_a_base.case
+publish.once	case:Server.released_once.case; case:Server.republishing_changes_nothing.case
+runs.frozen	case:Server.frozen.case; case:Server.nothing_is_heard_after_the_end.case
+machine.reachable	rejects:Server.Case.releasedTwice=Server.released_twice_is_not_reachable
+pin-change	case:Ratchet.pin_change_alone.case; case:Ratchet.pin_change_alone.case2; case:Ratchet.pin_change_alone.case3; case:Ratchet.pin_change_alone.case4; case:Ratchet.pin_change_alone.case5; case:Ratchet.pin_change_alone.case6
+shown.whole	case:Ratchet.shown_of.case; case:Ratchet.shown_of.case2
+ledger.until-read	case:Ledger.binds_until_read.case
+ledger.what-is-read	case:Server.what_is_read.case
+runs.error	case:Server.an_error_is_red.case

@@ -1,0 +1,4 @@
+query   decision:parse
+answer  a decision with 2 classes
+        return type: Tree
+        outcome classes: Leaf, Node

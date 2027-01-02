@@ -1,0 +1,2 @@
+query   form:halves
+answer  determined by its form

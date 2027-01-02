@@ -1,0 +1,4 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: std::ptr::drop_glue for {async fn body of pay()}: Tx, normal  <- outside the finishers
+        drop: pay::{closure#0}: Tx, unwind  <- outside the finishers

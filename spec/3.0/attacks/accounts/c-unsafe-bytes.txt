@@ -1,0 +1,102 @@
+query   closed:UserPort:try_new
+answer  closed
+        make: UserPort::try_new: struct expression
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}
+
+fn clear(_1: &mut UserPort) -> () {
+    let mut _0: ();
+    let _2: *mut u8;
+    let mut _3: *mut UserPort;
+    let mut _4: std::ops::Range<usize>;
+    let mut _5: std::ops::Range<usize>;
+    let mut _6: usize;
+    let mut _8: ();
+    let _9: ();
+    let mut _10: std::option::Option<usize>;
+    let mut _11: &mut std::ops::Range<usize>;
+    let mut _12: &mut std::ops::Range<usize>;
+    let mut _13: isize;
+    let mut _14: !;
+    let mut _16: *mut u8;
+    let mut _17: *mut u8;
+    let mut _18: usize;
+    scope 1 {
+        let mut _7: std::ops::Range<usize>;
+        scope 2 {
+            let _15: usize;
+            scope 3 {
+                let mut _19: *const ();
+                let mut _20: usize;
+                let mut _21: bool;
+                let mut _22: bool;
+                let mut _23: bool;
+                let mut _24: bool;
+            }
+        }
+    }
+
+    bb0: {
+        _3 = &raw mut (*_1);
+        _2 = std::ptr::mut_ptr::<impl *mut UserPort>::cast::<u8>(move _3) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _6 = std::mem::size_of::<UserPort>() -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _5 = std::ops::Range::<usize> { start: const 0_usize, end: move _6 };
+        _4 = <std::ops::Range<usize> as std::iter::IntoIterator>::into_iter(move _5) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        _7 = move _4;
+        goto -> bb4;
+    }
+
+    bb4: {
+        _12 = &mut _7;
+        _11 = &mut (*_12);
+        _10 = <std::ops::Range<usize> as std::iter::Iterator>::next(move _11) -> [return: bb5, unwind continue];
+    }
+
+    bb5: {
+        _13 = discriminant(_10);
+        switchInt(move _13) -> [0: bb8, 1: bb7, otherwise: bb6];
+    }
+
+    bb6: {
+        unreachable;
+    }
+
+    bb7: {
+        _15 = copy ((_10 as Some).0: usize);
+        _17 = copy _2;
+        _18 = copy _15;
+        _16 = std::ptr::mut_ptr::<impl *mut u8>::add(move _17, move _18) -> [return: bb9, unwind continue];
+    }
+
+    bb8: {
+        _0 = const ();
+        return;
+    }
+
+    bb9: {
+        _19 = copy _16 as *const () (PtrToPtr);
+        _20 = copy _19 as usize (Transmute);
+        _21 = Ne(const <u8 as std::mem::SizedTypeProperties>::SIZE, const 0_usize);
+        _22 = Eq(copy _20, const 0_usize);
+        _23 = BitAnd(copy _22, copy _21);
+        _24 = Not(copy _23);
+        assert(copy _24, "null pointer dereference occurred") -> [success: bb10, unwind unreachable];
+    }
+
+    bb10: {
+        (*_16) = const 0_u8;
+        _9 = const ();
+        _8 = const ();
+        goto -> bb4;
+    }
+}

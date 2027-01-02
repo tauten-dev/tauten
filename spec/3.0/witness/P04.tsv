@@ -1,0 +1,37 @@
+# label	by
+Sat	rejects:Laws.alwaysRefuses=Laws.lazy_functions_rejected; rejects:Laws.alwaysAccepts=Laws.lazy_functions_rejected; rejects:Laws.neverReturns=Laws.lazy_functions_rejected
+values-decide	case:Laws.values_decide_uses.case
+NV	rejects:Laws.neverYes=Laws.head_classes_miss_the_answer
+NV.run	case:Laws.out_needs_sat.case; case:Laws.out_needs_sat.case2; case:Laws.out_needs_sat.case3; case:Laws.out_needs_sat.case4
+NV.every-answer	case:Laws.out_on_some_answers_misses.case; case:Laws.out_on_some_answers_misses.case2
+NV.by-position	case:Laws.nv_by_position.case
+NV.by-head	case:Laws.head_classes_miss_the_answer.case; case:Laws.head_classes_miss_the_answer.case2
+positions.whole	case:Laws.positions_whole.case
+NV-is-determination	case:Laws.nv_is_determination.case; case:Laws.nv_is_determination.case2; case:Laws.nv_is_determination.case3
+Determined	rejects:Laws.alwaysRefuses=Laws.always_refusing_rejected
+sat-singleton	case:Laws.sat_singleton.case
+A1	case:Laws.a1.case
+source	no-goal
+A2	case:Source.no_drift.case
+up-to-a-bound	case:Laws.bounded_determination_is_not_unique.case
+Mut	rejects:Laws.alwaysRefuses=Laws.always_refusing_rejected
+det-implies-mut	case:Source.determined_mutants.case; case:Source.determined_mutants.case2
+grade	rejects:Laws.neverReturns=Laws.unlooked_rejected; rejects:Laws.alwaysRefuses=Laws.unlooked_rejected; rejects:Source.lawless=Source.lawless_rejected
+grade.looks	case:Source.given_has_a_law_that_looks.case
+grade.determined	case:Source.determined_is_looked_at.case
+determined-implies-outcomes	case:Laws.determined_implies_out.case; case:Laws.determined_implies_out.case2
+shape-functional	case:Laws.shape_is_functional.case
+shape-determines	case:Source.form_determines.case
+Cong	rejects:Pool.seesNothing=Pool.poor_observations_rejected; rejects:Pool.live=Pool.poor_observations_rejected
+up-to-needs-cong	case:Source.up_to_needs_operations.case; case:Source.up_to_needs_operations.case2; case:Source.up_to_needs_operations.case3
+step-effects	case:Laws.effect_forces_request.case
+laws.wrong	case:Laws.wrong_functions_rejected.case; case:Laws.lawTwoPoints_needs_determination.case
+levels	no-goal
+levels.end	case:Source.one_pass.case; case:Source.one_pass.case2; case:Source.one_pass.case3; case:Source.one_pass.case4
+pool.first-law	case:Pool.law_determines_liveness.case
+pool.first-law-is-weak	case:Pool.law_accepts_never_raising.case
+pool.spent	rejects:Pool.keepsGeneration=Pool.lazy_versions_rejected; rejects:Pool.wrapsAtThree=Pool.lazy_versions_rejected
+pool.laws	case:Pool.spent_kept.case; case:Pool.spent_kept.case2; case:Pool.spent_kept.case3; case:Pool.spent_kept.case4; case:Pool.alloc_keeps_spent.case
+pool.promise	case:Pool.laws_keep_promise.case
+pool.shipped	case:Pool.freed_stays_dead.case
+pool.coarsest	case:Pool.same_is_congruence.case; case:Pool.same_is_coarsest.case

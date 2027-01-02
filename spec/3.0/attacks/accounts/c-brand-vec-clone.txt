@@ -1,0 +1,6 @@
+query   brand:BrandedVec+Brand+Id+with_brand:new,push
+answer  closed
+        make: <BrandedVec<'b, X> as std::clone::Clone>::clone: struct expression (standard derive)
+        make: BrandedVec::new: struct expression
+        impl: Clone (derive or macro)
+        flags reachable by part: {fnptr,param}; with the standard collections read by their fields: {fnptr,param,rawptr}

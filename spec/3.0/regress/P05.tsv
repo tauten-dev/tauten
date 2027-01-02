@@ -1,0 +1,78 @@
+# id	kind	name	old	new	statement
+R05-01	lean	Model.w1_progress_needs_answers	breaks	excluded by lean:Model.w1	1dede15bc1047868
+R05-02	lean	Model.empty_start_is_vacuous	breaks	excluded by lean:Model.empty_start_rejected	4d509b85cbed6771
+R05-03	lean	Model.wait_has_no_progress	breaks	excluded by lean:Model.waiter_is_reactive	7692a6092beb9e2a
+R05-04	lean	Model.abstract_world_needs_reading	breaks	excluded by lean:Model.abstract_world	8189067d4d8c53cd
+R05-05	lean	Durability.second_publish_recovers_A	breaks	excluded by lean:Durability.publish_keeps_history	f77df8520420b309
+R05-06	lean	Durability.promise_is_not_a_state_predicate	breaks	excluded by lean:Durability.history_invariant	0fd73cb3e0257a7d
+R05-07	lean	Durability.wrong_publishers_meet_page_claim	breaks	excluded by lean:Durability.wrong_publishers_rejected	73c78493858e60d5
+R05-08	lean	Durability.wrong_publishers_rejected	rejected	rejected	4814679465718255
+R05-09	attack	i-generic-fn	BREAKS	not-BREAKS	-
+R05-10	attack	i-async-fn	BREAKS	not-BREAKS	-
+R05-11	attack	i-before-main	BREAKS	not-BREAKS	-
+R05-12	attack	i-two-effects-one-call	BREAKS	not-BREAKS	-
+R05-13	run	sketch/expected/publish.txt#the page's 1 command, 1 crash	holds (412) holds (412) holds (412) holds (412)	kept	-
+R05-14	run	sketch/expected/publish.txt#the page's 3 commands, 2 crashes	BROKEN at depth 9 BROKEN at depth 9 holds (52440) holds (52440)	kept	-
+R05-15	run	sketch/expected/publish.txt#the page's 3 commands, 2 kills	BROKEN at depth 9 BROKEN at depth 9 holds (39622) holds (39622)	kept	-
+R05-16	run	sketch/expected/publish.txt#the page's 3 commands, no crash	BROKEN at depth 11 BROKEN at depth 11 holds (10992) holds (10992)	kept	-
+R05-17	run	sketch/expected/publish.txt#no sync of the data 1 command, 1 crash	BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6	kept	-
+R05-18	run	sketch/expected/publish.txt#no sync of the data 3 commands, 2 crashes	BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6	kept	-
+R05-19	run	sketch/expected/publish.txt#no sync of the data 3 commands, 2 kills	BROKEN at depth 7 BROKEN at depth 7 BROKEN at depth 7 BROKEN at depth 7	kept	-
+R05-20	run	sketch/expected/publish.txt#no sync of the data 3 commands, no crash	BROKEN at depth 7 BROKEN at depth 7 BROKEN at depth 7 BROKEN at depth 7	kept	-
+R05-21	run	sketch/expected/publish.txt#no sync of entries 1 command, 1 crash	holds (372) holds (372) holds (372) BROKEN at depth 8	kept	-
+R05-22	run	sketch/expected/publish.txt#no sync of entries 3 commands, 2 crashes	BROKEN at depth 9 BROKEN at depth 9 holds (57778) BROKEN at depth 8	kept	-
+R05-23	run	sketch/expected/publish.txt#no sync of entries 3 commands, 2 kills	BROKEN at depth 9 BROKEN at depth 9 holds (32748) BROKEN at depth 8	kept	-
+R05-24	run	sketch/expected/publish.txt#no sync of entries 3 commands, no crash	BROKEN at depth 9 BROKEN at depth 9 holds (8860) BROKEN at depth 8	kept	-
+R05-25	run	sketch/expected/publish.txt#rename before sync 1 command, 1 crash	BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6	kept	-
+R05-26	run	sketch/expected/publish.txt#rename before sync 3 commands, 2 crashes	BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6 BROKEN at depth 6	kept	-
+R05-27	run	sketch/expected/publish.txt#rename before sync 3 commands, 2 kills	BROKEN at depth 7 BROKEN at depth 7 holds (66262) holds (66262)	kept	-
+R05-28	run	sketch/expected/publish.txt#rename before sync 3 commands, no crash	BROKEN at depth 9 BROKEN at depth 9 holds (18144) holds (18144)	kept	-
+R05-29	run	sketch/expected/publish.txt#sync entries first 1 command, 1 crash	holds (476) holds (476) holds (476) holds (476)	kept	-
+R05-30	run	sketch/expected/publish.txt#sync entries first 3 commands, 2 crashes	BROKEN at depth 11 BROKEN at depth 11 holds (49628) holds (49628)	kept	-
+R05-31	run	sketch/expected/publish.txt#sync entries first 3 commands, 2 kills	BROKEN at depth 11 BROKEN at depth 11 holds (38504) holds (38504)	kept	-
+R05-32	run	sketch/expected/publish.txt#sync entries first 3 commands, no crash	BROKEN at depth 13 BROKEN at depth 13 holds (12132) holds (12132)	kept	-
+R05-33	run	sketch/expected/publish.txt#from a directory with another program's rename pending, page's claim:	BROKEN at depth 1	kept	-
+R05-34	run	sketch/expected/publish.txt#with another writer and no assumption, `whole`:	BROKEN at depth 1	kept	-
+R05-35	sketch	B-01	stuck	decided	-
+R05-36	sketch	B-03	stuck	decided	-
+R05-37	sketch	B-05	stuck	decided	-
+R05-38	sketch	B-08	stuck	decided	-
+R05-39	sketch	B-09	stuck	decided	-
+R05-40	sketch	T-03	stuck	decided	-
+R05-41	sketch	I-02	stuck	decided	-
+R05-42	sketch	I-03	stuck	decided	-
+R05-43	sketch	I-04	stuck	decided	-
+R05-44	sketch	I-08	stuck	decided	-
+R05-45	sketch	X-04	stuck	decided	-
+R05-46	lean	Durability.narrowed_power_hides_the_fault	breaks	excluded by lean:Model.assumption_is_not_empty	f50619ba52fa0dcd
+R05-47	lean	Model.giving_up_meets_the_other_claims	breaks	excluded by lean:Model.giving_up_rejected	25887dff62965ace
+R05-48	lean	Durability.reused_name_breaks	breaks	excluded by lean:Durability.history_invariant; run:sketch/expected/publish.txt#now: start, a rename of dst to tmp is pending:	669f49d598d5525b
+R05-49	lean	Model.handing_back_rejected	rejected	rejected	0fa9c8cf27d56f5b
+R05-50	lean	Model.giving_up_rejected	rejected	rejected	f718a405ca4f65ed
+R05-51	run	sketch/expected/publish.txt#now: opens tmp by name	P1 RED at 1+0 P2 RED at 1+1 P3 RED at 1+0 P4 holds configurations 14047, worlds 776	kept	-
+R05-52	run	sketch/expected/publish.txt#now: no creation	P1 RED at 1+0 P2 RED at 1+1 P3 RED at 1+0 P4 RED configurations 1763, worlds 14	kept	-
+R05-53	run	sketch/expected/publish.txt#now: no sync of the data	P1 RED at 1+1 P2 RED at 1+1 P3 RED at 1+0 P4 RED configurations 24785, worlds 1143	kept	-
+R05-54	run	sketch/expected/publish.txt#now: no rename	P1 holds P2 holds P3 RED at 1+0 P4 RED configurations 21775, worlds 890	kept	-
+R05-55	run	sketch/expected/publish.txt#now: no sync of the entries	P1 holds P2 holds P3 RED at 1+0 P4 RED configurations 26675, worlds 1269	kept	-
+R05-56	run	sketch/expected/publish.txt#now: done before the answer	P1 holds P2 holds P3 RED at 1+0 P4 holds configurations 30777, worlds 1321	kept	-
+R05-57	run	sketch/expected/publish.txt#now: rename before the sync	P1 RED at 1+1 P2 RED at 1+1 P3 RED at 1+0 P4 holds configurations 28389, worlds 1441	kept	-
+R05-58	run	sketch/expected/publish.txt#now: no removal of a leftover	P1 holds P2 holds P3 holds P4 RED configurations 6237, worlds 244	kept	-
+R05-59	run	sketch/expected/publish.txt#now: does nothing	P1 holds P2 holds P3 holds P4 RED configurations 303, worlds 9	kept	-
+R05-60	run	sketch/expected/publish.txt#now: start, another rename onto dst is pending:	opened by name P1 holds, P2 holds, P3 holds; created exclusively P1 holds, P2 holds, P3 holds	kept	-
+R05-61	run	sketch/expected/publish.txt#now: start, a rename of dst to tmp is pending:	opened by name P1 RED, P2 RED, P3 RED; created exclusively P1 holds, P2 holds, P3 holds	kept	-
+R05-62	run	sketch/expected/publish.txt#now: start, tmp and dst are one file:	opened by name P1 RED, P2 RED, P3 RED; created exclusively P1 holds, P2 holds, P3 holds	kept	-
+R05-63	run	sketch/expected/publish.txt#now: without the assumption "no other writer":	P1 RED	kept	-
+R05-64	lean	Durability.failure_may_have_published	breaks	excluded by lean:Durability.history_invariant	c9544f7cd69ae3e9
+R05-65	lean	Model.clock_that_nobody_asked_for	breaks	excluded by lean:Model.unasked_clock_rejected	da0cde3867f36442
+R05-66	lean	Durability.always_failing_publisher_accepted	breaks	excluded by lean:Durability.wrong_kernels_miss_the_goal; run:sketch/expected/publish.txt#now: says it failed	a283cf6e18a33eff
+R05-67	lean	Durability.idle_publisher_meets_one_call	breaks	excluded by lean:Durability.wrong_publishers_rejected	89544c9f362739b4
+R05-68	lean	Durability.done_at_once_accepted	breaks	excluded by lean:Durability.done_at_once_rejected	8afd466b6d9c2229
+R05-69	lean	Model.unasked_clock_rejected	rejected	rejected	f180a25008577d27
+R05-70	lean	Model.no_delivery_no_progress	breaks	excluded by lean:Model.carried_finishes	cdedf60c23c2d1ac
+R05-71	lean	Durability.wrong_kernels_miss_the_goal	rejected	rejected	204655f2be0a6721
+R05-72	lean	Durability.late_publishers_rejected	rejected	rejected	dd6a9f89a90f8058
+R05-73	run	sketch/expected/publish.txt#now: says it failed	P1 holds P2 holds P3 holds P4 RED configurations 25295, worlds 1321	kept	-
+R05-74	attack	i-effect-through-a-pointer	BREAKS	not-BREAKS	-
+R05-75	attack	i-effects-in-a-closure	BREAKS	not-BREAKS	-
+R05-76	attack	i-growing-instances	holds	holds	-
+R05-77	attack	i-growing-reach	holds	holds	-

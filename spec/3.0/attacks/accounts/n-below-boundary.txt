@@ -1,0 +1,4 @@
+query   decision:check
+answer  a decision with 2 classes
+        return type: Answers
+        outcome classes: End, More

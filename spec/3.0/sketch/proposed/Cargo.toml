@@ -1,0 +1,12 @@
+[package]
+name = "sketch-proposed"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tauten = { package = "tauten-iface", path = "../iface" }
+
+[lints]
+workspace = true

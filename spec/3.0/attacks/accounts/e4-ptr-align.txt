@@ -1,0 +1,30 @@
+query   fragment:is_aligned
+answer  {panic,unknown}
+        eff(is_aligned) = {panic,unknown}
+          panic: a call that does not return in std::ptr::const_ptr::is_aligned_to
+          unknown: transmute in std::ptr::const_ptr::is_aligned_to
+          rests on no catalogue entry
+
+fn is_aligned(_1: &[u8]) -> bool {
+    let mut _0: bool;
+    let mut _2: *const u64;
+    let mut _3: *const u8;
+    let mut _4: &[u8];
+
+    bb0: {
+        _4 = &(*_1);
+        _3 = core::slice::<impl [u8]>::as_ptr(move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _2 = std::ptr::const_ptr::<impl *const u8>::cast::<u64>(move _3) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _0 = std::ptr::const_ptr::<impl *const u64>::is_aligned(move _2) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        return;
+    }
+}

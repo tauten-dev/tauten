@@ -1,0 +1,19 @@
+[package]
+name = "spec-pages"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Fills the 3.0 pages from their sources, and checks the status and regression tables."
+
+# Its own workspace, like the sketch and the attacks.
+[workspace]
+
+[dependencies]
+proc-macro2 = { version = "1", features = ["span-locations"] }
+pulldown-cmark = { version = "0.13", default-features = false }
+quote = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+syn = { version = "2", features = ["full"] }
+toml = "1"

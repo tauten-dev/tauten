@@ -1,0 +1,6 @@
+query   boundary:all
+answer  rule B is broken
+        <Limits as stand_ins::outside::Read>::read: `&stand_ins::outside::Raw` is not a domain type
+        <Limits as stand_ins::outside::Read>::read: `std::option::Option<Limits>` is not a domain type
+        load: `&stand_ins::outside::Raw` is not a domain type
+        load: `std::option::Option<Limits>` is not a domain type

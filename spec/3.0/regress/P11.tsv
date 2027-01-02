@@ -1,0 +1,10 @@
+# id	kind	name	old	new	statement
+R11-01	lean	Bootstrap.s_false_on_adopters	breaks	excluded by lean:Bootstrap.s_repaired	fa77d558cf63bc51
+R11-02	lean	Bootstrap.blind_tool_agrees	breaks	excluded by lean:Bootstrap.s_over_union	aaf59fb78c25d279
+R11-03	lean	Bootstrap.s_over_union	rejected	rejected	93e8e0dba0d90ce8
+R11-04	run	sketch/expected/wrapper.txt#rustc-workspace-wrapper cargo check	error: tauten must be built through its reader	kept	-
+R11-05	run	sketch/expected/wrapper.txt#rustc-wrapper cargo check	builds	kept	-
+R11-06	run	sketch/expected/wrapper.txt#rustc-wrapper cargo doc	error: tauten must be built through its reader	kept	-
+R11-07	run	sketch/expected/wrapper.txt#rustc-wrapper cargo test --doc	builds	kept	-
+R11-08	lean	Bootstrap.listed_gives_nothing	breaks	excluded by lean:Bootstrap.one_sided_is_listed	7c437fd07b624f99
+R11-09	run	sketch/expected/wrapper.txt#  no wrapper               cargo check       --cfg doc	builds	kept	-

@@ -1,0 +1,7 @@
+query   closed:UserPort:try_new
+answer  not closed: made outside
+        make: std::vec::Vec::push_mut: write through a raw pointer  <- outside Intro and Ops
+        make: UserPort::try_new: struct expression
+        impl: Debug (derive or macro)
+        impl: Refined (derive or macro)
+        flags reachable by part: {}; with the standard collections read by their fields: {}

@@ -1,0 +1,36 @@
+query   form:is_the_input
+answer  determined by its form
+
+fn is_the_input(_1: &u32, _2: &u32) -> bool {
+    let mut _0: bool;
+    let _3: u32;
+    let mut _4: bool;
+    let mut _5: u32;
+    let mut _6: u32;
+    let mut _7: u32;
+    scope 1 {
+    }
+
+    bb0: {
+        _5 = copy (*_2);
+        _4 = Eq(move _5, const 0_u32);
+        switchInt(move _4) -> [0: bb2, otherwise: bb1];
+    }
+
+    bb1: {
+        _3 = const 0_u32;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = copy (*_1);
+        goto -> bb3;
+    }
+
+    bb3: {
+        _6 = copy (*_2);
+        _7 = copy _3;
+        _0 = Eq(move _6, move _7);
+        return;
+    }
+}

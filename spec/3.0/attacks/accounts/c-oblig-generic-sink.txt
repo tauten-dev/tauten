@@ -1,0 +1,20 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: sink: Tx, normal  <- outside the finishers
+
+fn sink(_1: X) -> () {
+    let mut _0: ();
+
+    bb0: {
+        _0 = const ();
+        drop(_1) -> [return: bb1, unwind: bb2];
+    }
+
+    bb1: {
+        return;
+    }
+
+    bb2 (cleanup): {
+        resume;
+    }
+}

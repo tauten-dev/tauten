@@ -1,0 +1,18 @@
+sketch-batch: one behaviour, written twice; `cargo test -p sketch-batch` compares the two
+lines of code                                         direct  kernel
+types                                                      2      24
+decisions (parse, verify, render)                         27      52
+arguments, --help, --version                              23      32
+order of effects                                          26      82
+together                                                  78     190
+wrapper types that only Rule B asks for: 2 (2 refined, 0 plain, so 0 relaxations)
+unwrapping (`.get()`, `.into_inner()`, `.0`) in decisions and machine: 7
+effects in the direct program: 5 calls in sequence; positions in the kernel's state: 6
+
+sketch-batch, steps against the size of the state:
+ claims   steps  bytes allocated a claim list entries a copy at each step would move
+   1000    1004                      283                                    1000000
+   2000    2004                      283                                    4000000
+   4000    4004                      283                                   16000000
+   8000    8004                      283                                   64000000
+the cost of a claim grows with their number: no

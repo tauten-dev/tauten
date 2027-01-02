@@ -1,0 +1,59 @@
+# The conditions of page 3, and of the form of a law on page 4, as the new rules in probe/src/rules ask them. `refuses`: the program
+# is refused when it holds. `allows`: without it, more would be refused. The last column is written by conditions.sh: a program
+# whose answer changes when this condition alone is turned round; or the other conditions that refuse the same program, with
+# which it changes; or `-` for neither.
+# condition	rule	refuses or allows	what it says	checked
+made	C	refuses	an expression that builds a value stands outside the functions of the construct	tried by c-brand-token-made
+constructor	C	refuses	the function that builds a tuple struct is handed on outside them, as in `.map(UserPort)`	tried by c-constructor-as-function
+written	C	refuses	an assignment, or the result of a call, goes through a field outside them, however deep below the field	tried by c-nested-field
+lent	C	refuses	a part is borrowed with `&mut` outside them	tried by c-field-getter-mut
+in-constants	C	refuses	the body outside them is that of a constant or a static	tried by c-const-item
+in-promoted	C	refuses	the body outside them is a value that the compiler computes ahead, as for `&UserPort(80)`	tried by c-promoted-value
+in-closures	C	refuses	the body outside them is that of a closure	tried by c-made-in-a-closure
+origin	C	refuses	a function has a listed name, and the macro of the library did not write it	tried by c-forged-constructor
+derived-clone	C	allows	the `Clone` that the standard derive wrote may build a value	tried by c-closed-operation
+clone-of-parts	C	refuses	a part of the value has a `Clone` that is neither derived nor listed	tried by c-derive-clone
+private-fields	C	refuses	the type is no struct with fields, or a field of it is public	tried by c-public-field
+frozen	C	refuses	a part can change behind a shared reference, or no list says what its value is	tried by s-cell-declared
+open-parameter	C	refuses	the type has a parameter, and what fills it can be anything	tried by c-generic-cell-moved
+predicate	C	refuses	the predicate does more than compute	tried by c-predicate-with-a-counter
+stops-while-open	C	refuses	after the first change, something can panic, or has another effect	tried by c-unwind-mid-change
+seen-while-open	C	refuses	after the first change, a call is given the value	tried by c-seen-behind-endless-types
+dropped-while-open	C	refuses	after the first change, drop code runs that can see the value	tried by c-drop-of-a-trait-object
+own-closure	C	refuses	a closure inside one of the functions makes the change	tried by c-opened-by-a-closure
+loan-returned	C	refuses	a function that borrows a part with `&mut` returns something that can carry the loan	tried by c-loan-behind-endless-types
+loan-in-argument	C	refuses	such a function has a parameter that can carry the loan away	tried by c-loan-through-argument
+no-unsafe	C and obligations	refuses	the crate has `unsafe` of its own	tried by c-unsafe-bytes
+invariant-marker	brand	refuses	a lifetime can stand for a longer or a shorter one	tried by c-brand-contravariant
+vector-clone	brand	refuses	the vector can be cloned	shadowed by stops-while-open, token-held, the step of the rule copy in c-brand-vec-clone
+token-clone	brand	refuses	the token can be cloned	tried by c-brand-token-clone
+token-held	brand	refuses	the vector does not hold the token it was made from	tried by c-brand-token-not-held
+one-token	brand	refuses	the scope can make more than one token	tried by c-brand-two-tokens
+every-lifetime	brand	refuses	the caller of the scope can choose the lifetime	tried by c-brand-one-lifetime
+drop-code	obligations	refuses	the type has no `Drop`	tried by c-oblig-copy-fields
+dropped	obligations	refuses	a place can still hold a value when it ends	tried by c-oblig-associated-type
+dropped-by-panic	obligations	refuses	a place can still hold a value when a panic passes	tried by c-oblig-exit
+abort	obligations	refuses	a panic ends the program, and a function that has a value can panic	shadowed by drop-code in c-oblig-panic-abort
+erased	obligations	refuses	a value becomes a trait object	tried by c-oblig-erased
+static	obligations	refuses	a static can hold a value	tried by c-oblig-static
+library	obligations	refuses	a value goes to a function of the standard library that `owned.tsv` does not allow	tried by c-oblig-behind-many-types
+no-target	obligations	refuses	a value goes to a function that is not known, or has no body	shadowed by dropped in c-oblig-hidden-target
+coroutine	obligations	refuses	an async body holds a value	shadowed by dropped-by-panic in c-oblig-async
+finisher	obligations	refuses	a finisher does not take one value, or has another one	tried by c-oblig-two-in-a-finisher
+in-finisher	obligations	allows	inside a finisher the value may end	tried by c-oblig-each-in-turn
+finisher-assumed	obligations	refuses	that a finisher finishes what it takes is an assumption with its name, and is counted; a law about its answer takes none off	tried by c-oblig-each-in-turn
+in-instances	obligations	refuses	with its type arguments filled in, a generic function holds a value	tried by c-oblig-associated-type
+handed-out	obligations	refuses	a function of the standard library is given an iterator of values, or something else that hands them out, and `owned.tsv` does not allow it	tried by c-oblig-by-reference
+command	B	refuses	the payload of a command is bare	tried by b-command-behind-many-types
+event	B	refuses	the payload of an event is bare	tried by b-event-payload
+answer	B	refuses	the answer of a capability that the product wrote is bare	tried by b-answer-payload
+read	B	refuses	a type that is read from bytes is bare	tried by b-read-from-bytes
+entry-point	B	refuses	a public function of a published crate takes or returns a bare value	tried by b-generic-into
+standard-trait	B	allows	the functions of `Debug`, `Hash` and the like are no entry points	tried by b-derive-debug
+generated	B	allows	the functions that the macro of the library writes are no entry points	tried by b-generated-methods
+library-type	B	allows	the types of the library count as named	tried by b-named-everywhere
+refined-type	B	allows	a refined type is named	tried by b-named-everywhere
+eq-of-another-type	form of a law	refuses	the `==` of a law compares the answer with a value of another type	tried by n-eq-of-a-reference
+eq-of-values	form of a law	refuses	that `==` is of a float, or is written by hand for the answer or a part of it	tried by n-eq-of-an-own-derive
+dependence	form of a law	refuses	what the answer is compared with comes after a branch on the answer, or after something that is not followed	tried by n-branch-on-the-answer
+law-effect	form of a law	refuses	the law does more than compute: what it puts away it can take out again	tried by n-law-that-remembers

@@ -1,0 +1,22 @@
+query   fragment:parity
+answer  {panic,random}
+        eff(parity) = {panic,random}
+          panic: assert(RemainderByZero) in core::num::is_multiple_of
+          random: ptr_to_int in parity
+          rests on no catalogue entry
+
+fn parity(_1: &u8) -> bool {
+    let mut _0: bool;
+    let mut _2: usize;
+    let mut _3: *const u8;
+
+    bb0: {
+        _3 = &raw const (*_1);
+        _2 = move _3 as usize (PointerExposeProvenance);
+        _0 = core::num::<impl usize>::is_multiple_of(move _2, const 2_usize) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

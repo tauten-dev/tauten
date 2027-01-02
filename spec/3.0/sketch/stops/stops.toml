@@ -1,0 +1,391 @@
+# Every point at which a skeleton could not go on, the most ordinary first within each. `sketch-tool stops` checks the
+# evidence. `add` is a proposal. `variant` names the variant that removes the stop, by trial in the skeletons.
+
+[[stop]]
+id = "A-01"
+must = "depend on the library and be built by `cargo check`"
+forbids = "10:37 wraps the compiler for members of the workspace only; the library is a dependency, so the flag is not set and its `compile_error!` (10:42) fires in every product"
+add = "`rustc-wrapper`, which also covers dependencies; the reader then decides by package whether to write facts"
+known = false
+run = "wrapper"
+
+[[stop]]
+id = "A-02"
+must = "run `cargo doc`"
+forbids = "the documentation tool is not the compiler and no wrapper of 10:37 covers it, so the same `compile_error!` fires"
+add = "the error only outside documentation builds, or a flag for the documentation tool in the same file"
+known = false
+run = "wrapper"
+
+[[stop]]
+id = "B-01"
+must = "answer `--help` and `--version`; take flags, subcommands, a file named by a flag"
+forbids = "Rule I3 (w05:19): `main` may not look at arguments; `Ambient::Arg(1)` opens a directory called `--help` (05:50)"
+add = "a pure phase before `step`, from arguments to a command and capabilities, or to an output and a status"
+variant = "configure"
+known = true
+
+[[stop]]
+id = "B-02"
+must = "print a line to standard output or standard error"
+forbids = "no request in the vocabulary (03:38-41); page 06 prints a summary and w05:164 compares \"the output\""
+add = "`Print { to, text }`, which can fail (a closed pipe)"
+known = true
+probe = "no-print.rs"
+code = "E0599"
+
+[[stop]]
+id = "B-03"
+must = "turn `check --policy p` into the kernel's `Command`"
+forbids = "05:51 \"reads the command\" and 05:40 make the type the product's; no function on any page makes one from the arguments"
+add = "the same phase; or a function of the `Kernel` trait from arguments to `Result<Command, Usage>`"
+variant = "configure"
+known = false
+probe = "no-command-from-arguments.rs"
+code = "E0271"
+
+[[stop]]
+id = "B-04"
+must = "name two places: the repository and the policy's directory"
+forbids = "`Slot` is in tauten's own request type (03:38) and has a product's name as its member (05:50); it cannot be both"
+add = "a slot type of the product: `Request<S>`, or a name made from a literal"
+variant = "configure"
+known = false
+probe = "second-slot.rs"
+code = "E0599"
+
+[[stop]]
+id = "B-05"
+must = "hold a directory to read and one to write, or a directory and a program"
+forbids = "05:50: the table is an array, and the elements of an array have one type"
+add = "one sum type of capabilities, or a builder; or no table in `main`"
+variant = "configure"
+known = false
+probe = "two-capabilities.rs"
+code = "E0308"
+
+[[stop]]
+id = "B-06"
+must = "read a file in a sub-directory; walk a tree"
+forbids = "every request names one entry of one slot (03:38-41); `List` takes no path"
+add = "a path of several entries in every request"
+known = true
+
+[[stop]]
+id = "B-07"
+must = "tell a file from a directory in a listing"
+forbids = "`Names(Names)` (03:42) carries names only"
+add = "a kind beside each name"
+known = false
+
+[[stop]]
+id = "B-08"
+must = "compare the exit status of a replayed run with the model's (w05:164), or print it"
+forbids = "`Action::Exit(ExitCode)` (05:45): an `ExitCode` has equality, and neither a hash nor a number that can be read"
+add = "tauten's own status type, turned into an `ExitCode` by the loop"
+known = false
+probe = "compare-exit.rs"
+code = "E0277"
+
+[[stop]]
+id = "B-09"
+must = "end within N steps when the number of files is not known"
+forbids = "`within = 12` (05:58) is a constant; the steps of a batch tool grow with its input (24 + 2 a file here)"
+add = "a bound that is a function of the starting configuration"
+known = false
+test = "the_number_of_steps_grows_with_the_tree"
+
+[[stop]]
+id = "B-10"
+must = "name a fixed file, `policy.txt`"
+forbids = "`lit::<const V>()` (03:29) needs a constant parameter, which cannot be text on stable Rust; `try_new` can refuse, so the kernel has a branch that never runs"
+add = "a macro that checks the literal while it expands"
+known = false
+probe = "text-literal.rs"
+code = "is forbidden as the type of a const generic parameter"
+
+[[stop]]
+id = "B-11"
+must = "make or read a `plain` value in another module"
+forbids = "`pub struct Raw(u64)` (03:30) has a private field, and the page says what `refined` generates and nothing for `plain`; a public constructor taking a `u64` is red by Rule B"
+add = "generate `new` and `get` for `plain`, and exempt what a tauten macro generates"
+known = false
+probe = "plain-elsewhere.rs"
+code = "E0603"
+
+[[stop]]
+id = "B-12"
+must = "give a case for a decision that takes a name, a list, or anything else that owns memory"
+forbids = "\"a case is a committed input, written as a Rust constant\" (w04:140); such a value cannot be built in a constant"
+add = "let a case be a function without arguments"
+known = false
+probe = "case-of-owned-text.rs"
+code = "E0015"
+
+[[stop]]
+id = "B-13"
+must = "react to a missing file otherwise than to a forbidden one"
+forbids = "`FsError` (03:42) is defined on no page"
+add = "a closed list: not found, exists, denied, other"
+known = false
+
+[[stop]]
+id = "B-14"
+must = "learn that publishing failed"
+forbids = "`publish` has a request and no answer (03:44)"
+add = "`Answer::Failed` for every composite request"
+known = false
+
+[[stop]]
+id = "B-15"
+must = "have any refined type in a public place"
+forbids = "Rule B (w03:155): the generated `try_new(u64)` and `get() -> &u64` are public functions over bare types"
+add = "exempt the functions whose origin is a tauten macro"
+known = true
+run = "rule-b"
+
+[[stop]]
+id = "B-16"
+must = "name `Action`, `Request`, a path or a text of tauten in a public signature"
+forbids = "a domain type is \"defined in the workspace\" (w03:149)"
+add = "count the library's own data types as domain types"
+known = true
+run = "rule-b"
+
+[[stop]]
+id = "T-01"
+must = "make the directory of a run"
+forbids = "no request makes a directory (03:38-41); 13:69 writes `target/tauten/run/<nonce>/records/`"
+add = "`CreateDir`, which fails when it exists"
+known = true
+probe = "create-dir.rs"
+code = "E0599"
+
+[[stop]]
+id = "T-02"
+must = "start the compiler and the engines"
+forbids = "`Subprocess` is a type (03:34) with no request and no answer on any page; the same holds for `Clock`, `Entropy` and `Environment`"
+add = "`Run { program, args }`, answered with the status and the output"
+known = false
+probe = "start-a-program.rs"
+code = "E0599"
+
+[[stop]]
+id = "T-03"
+must = "make the run's nonce"
+forbids = "`Entropy` has no request, as above"
+add = "`Random`, answered with 16 bytes"
+known = false
+
+[[stop]]
+id = "T-04"
+must = "find the workspace above the working directory, and the target directory that Cargo chose"
+forbids = "a capability is opened in `main` from an argument, a variable or a fixed path (03:35); neither is known before an effect"
+add = "a root \"nearest directory above that holds `Cargo.toml`\", and a request that opens a directory below a slot"
+known = false
+
+[[stop]]
+id = "T-05"
+must = "end with 0 only through a `Green`"
+forbids = "06:40 has a function that consumes `Green`; the program ends by `Action::Exit(ExitCode)`, which any arm of `step` can build, and `--help` needs 0 as well"
+add = "two ways to end with 0: one that carries a `Green`, one that is only reachable before a check is asked for"
+known = false
+
+[[stop]]
+id = "T-06"
+must = "record that a law is stated"
+forbids = "w06:39 accepts a record only from a pinned engine; w04:75 says no engine writes this one"
+add = "a second constructor of records, for the derivation"
+known = true
+test = "a_stated_record_is_valid_only_if_it_names_an_engine_that_did_not_write_it"
+
+[[stop]]
+id = "T-07"
+must = "drop a record whose key is not this run's"
+forbids = "w06:39 compares keys; `Record` (06:34) has no key, and `verdict` (06:36) is given neither the run's header nor its keys"
+add = "a type `ValidRecord` that only the check of validity makes, and `verdict` over that"
+known = false
+probe = "record-key.rs"
+code = "E0609"
+
+[[stop]]
+id = "T-08"
+must = "compile `tauten-verdict` first, with no dependencies"
+forbids = "its `Record` holds a `Header` (06:34), which is a type of `tauten-facts` (01:29), which depends on `tauten-verdict` (13:26)"
+add = "move the header, the hash and the subject's key into `tauten-verdict`"
+known = false
+
+[[stop]]
+id = "T-09"
+must = "keep the engine adapters under the empty budget"
+forbids = "`Engine::check` (04:49) runs the engine and writes into a `RecordDir`; 11:24 gives its crate no effects and Rule I4 one per path"
+add = "an adapter is two pure functions: claim to program and arguments, output to record"
+known = false
+
+[[stop]]
+id = "T-10"
+must = "survive an engine that never ends"
+forbids = "a request has no time limit, and a model whose every request is answered cannot show the hang (w00:66)"
+add = "a limit in the request, and the answer `TimedOut`"
+known = true
+
+[[stop]]
+id = "I-01"
+must = "put the terminal in raw mode, learn its size, draw"
+forbids = "no capability for a terminal (03:34) and no request"
+add = "`EnterRaw` (answered with the size), `Draw`, `LeaveRaw`"
+known = true
+probe = "raw-mode.rs"
+code = "E0599"
+
+[[stop]]
+id = "I-02"
+must = "receive a key press"
+forbids = "`Event` is the product's type (05:40) and the loop is tauten's: nothing makes one. And `others` (05:75) lost the event that w00:62 gives it, so no explorer can deliver one either"
+add = "tauten's own event type, and `others` returning a world with an optional event"
+known = false
+probe = "make-an-event.rs"
+code = "E0271"
+
+[[stop]]
+id = "I-03"
+must = "wait for the next key"
+forbids = "the progress claim (w05:129) wants every quiet run to end with no process"
+add = "a second mode of the claim, and a stated quit event"
+variant = "modes"
+known = true
+test = "a_kernel_that_waits_for_a_key_never_has_the_pages_progress"
+
+[[stop]]
+id = "I-04"
+must = "redraw a clock once a second"
+forbids = "`Clock` has no request, and no event is a tick"
+add = "`TickEvery`, answered at once; ticks are events"
+known = false
+
+[[stop]]
+id = "I-05"
+must = "read keys while a child runs, and stop the child"
+forbids = "one request at a time, answered before the next input (w00:39); w05:232 states the limit"
+add = "`Spawn`, answered at once with a name for the child; its end is an event; `SendSignal`"
+known = false
+
+[[stop]]
+id = "I-06"
+must = "give the terminal back when killed"
+forbids = "the rule (kill) (w00:89) gives the kernel no input, and has one kind of kill; a signal that can be caught is not an event"
+add = "catchable signals as events. For the other kind no kernel can do it: a second process must, and the claim has to say so"
+known = false
+test = "after_a_kill_the_terminal_stays_raw"
+
+[[stop]]
+id = "I-07"
+must = "add a line to a history file"
+forbids = "no request adds to a file (03:38-41); writing it whole again loses what a second instance added"
+add = "`Append`"
+known = false
+probe = "append.rs"
+code = "E0599"
+
+[[stop]]
+id = "I-08"
+must = "keep a pool, or an open obligation, in the state"
+forbids = "`step(&State) -> State` (05:42) has to copy what it keeps; `Pool` has no clone (w03:116) and an obligation must not have one"
+add = "`step(State, Input) -> (State, Action)`"
+known = false
+probe = "pool-in-state.rs"
+code = "E0507"
+
+[[stop]]
+id = "I-09"
+must = "make the first pool"
+forbids = "`Pool::new` needs an `Issuer` made in `main` (w03:114); `init()` takes nothing (05:41), and Rule I3 does not list the issuer among the calls of `main`"
+add = "`init(issuer)`, or an issuer that the loop hands in with `Start`"
+known = false
+probe = "issuer-into-kernel.rs"
+code = "E0050"
+
+[[stop]]
+id = "X-01"
+must = "write \"the destination is old or new\" over a configuration"
+forbids = "`Config` is `(s, w, p, q)` (w00:75): `old` is in none of them, and `World` (05:62) has neither a parameter nor an operation"
+add = "a history of publications beside the configuration, and a world type made from the kernel's capabilities"
+known = true
+probe = "ask-the-world.rs"
+code = "E0609"
+
+[[stop]]
+id = "X-02"
+must = "state \"a freed handle is never live again\""
+forbids = "a law sees one call (w04:280), and the one on the page does not imply it"
+add = "see the pool section"
+known = true
+run = "pool"
+
+[[stop]]
+id = "X-03"
+must = "enumerate \"every table of at most 4 slots\" (w04:256)"
+forbids = "size counts lengths and nesting (w04:50), so one slot already has 3 * 2^64 values"
+add = "the generation's type as a parameter of the kernel, or a stated finite set of representatives, printed"
+known = false
+
+[[stop]]
+id = "X-04"
+must = "explore any product's kernel with tauten's one explorer"
+forbids = "`Data` (05:40) is named and not defined; an explorer needs equality, hashing and a copy of every state"
+add = "give `Data` those supertraits"
+known = false
+probe = "explore-any-kernel.rs"
+code = "E0599"
+
+# The walkthrough of `sketch-draft`, a small product from its first decision to its release. Found after the design was
+# written, and about the design, so the tables of FINDINGS.md do not have them.
+
+[[stop]]
+id = "D-01"
+must = "be told at `cargo check` that a decision has no law"
+forbids = "no reader exists; `law` and `case` give their item back unchanged, so a wrong name in them is not seen either"
+add = "the reader, which derives what is owed from the compiled crate"
+known = false
+
+[[stop]]
+id = "D-02"
+must = "have missing cases proposed"
+forbids = "no search exists"
+add = "`find`, outside the gate"
+known = false
+
+[[stop]]
+id = "D-03"
+must = "have the law tried on the function"
+forbids = "no engine and no generator of inputs exist; the tests of the skeleton try all four drafts by hand"
+add = "the sampler and its generators, one for each type of data"
+known = false
+
+[[stop]]
+id = "D-04"
+must = "know what a power loss between two requests leaves of the page"
+forbids = "the model with pending changes is over the draft's requests, and the explorer of the design has neither crashes nor another program"
+add = "one model over the design's requests, and an explorer that crashes"
+known = false
+
+[[stop]]
+id = "D-05"
+must = "see the explored runs on the built program"
+forbids = "no replay exists"
+add = "the replay harness"
+known = false
+
+[[stop]]
+id = "D-06"
+must = "merge and qualify the change"
+forbids = "no run plan, no result and no manifest exist for a product"
+add = "the tool itself"
+known = false
+
+[[stop]]
+id = "D-07"
+must = "remove the file that a killed publication leaves"
+forbids = "the next publication must not reuse or remove a name that is taken, since another publisher may be at work"
+add = "a request that removes a leftover, with a rule that says when it is one"
+known = false

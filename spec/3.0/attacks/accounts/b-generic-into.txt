@@ -1,0 +1,3 @@
+query   boundary:all:published
+answer  rule B is broken
+        wait: `impl Into<u64>` is not a domain type

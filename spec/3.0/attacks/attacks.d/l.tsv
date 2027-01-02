@@ -1,0 +1,4 @@
+# id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
+l-generic-trait	Lemma 10.4 (page 10) and E4 (page 2)	BREAKS	caught	known	1	lib:shape:decide	kernel shape	not kernel shape {param}	decide	Policy>::run
+l-generic-fn-pointer	Lemma 10.4 (page 10) and E4 (page 2)	BREAKS	caught	known	3	lib:shape:decide	kernel shape	not kernel shape {param}	decide	Provider>::operation
+l-panic-hook	Lemma 10.4 (page 10) and E4 (page 2)	BREAKS	outside	new	1	lib:fragment:share	{panic}	{panic}	share	assert(

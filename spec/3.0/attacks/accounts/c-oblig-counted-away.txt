@@ -1,0 +1,11 @@
+query   finished:Tx:commit
+answer  ends outside a finisher
+        drop: std::iter::Iterator::count::{closure#0}: Tx, normal  <- outside the finishers
+        drop: std::iter::Iterator::count::{closure#0}: Tx, unwind  <- outside the finishers
+        drop: how_many_hidden: std::option::Option<Tx>, normal  <- outside the finishers
+        drop: how_many_hidden: std::option::Option<Tx>, unwind  <- outside the finishers
+        drop: std::ptr::drop_glue for std::option::Option<Tx>: Tx, normal  <- outside the finishers
+        drop: std::iter::Iterator::fold: std::boxed::Box<dyn std::iter::Iterator<Item = Tx>>: `part` ends at the trait object
+        drop: std::iter::Iterator::fold: std::option::Option<Tx>, unwind  <- outside the finishers
+        drop: std::ptr::drop_glue for std::boxed::Box<dyn std::iter::Iterator<Item = Tx>>: dyn std::iter::Iterator<Item = Tx>: `part` ends at the trait object
+        drop: <std::boxed::Box<I, A> as std::boxed::iter::BoxIter>::last::some: std::option::Option<Tx>, normal  <- outside the finishers

@@ -1,0 +1,5 @@
+02-effects:1                     taken from sketch/iface/src/lib.rs#page02::Kinds
+02-effects:2                     taken from sketch/iface/src/lib.rs#page02::Edge
+02-effects:3                     taken from sketch/iface/src/lib.rs#page02::propagate
+02-effects:4                     taken from sketch/iface/src/lib.rs#page02::over_budget
+02-effects:5                     toml: parses

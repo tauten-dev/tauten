@@ -1,0 +1,21 @@
+query   fragment:copy
+answer  {panic,state,unknown}
+        eff(copy) = {panic,state,unknown}
+          panic: assert(BoundsCheck) in <T as std::slice::<impl [T]>::to_vec_in::ConvertVec>::to_vec
+          state: static hashbrown::MADE in <hashbrown::Ticket as std::clone::Clone>::clone
+          unknown: deref_raw in <T as std::slice::<impl [T]>::to_vec_in::ConvertVec>::to_vec
+          rests on catalogue entries: std::sync::atomic::Atomic::fetch_add
+
+fn copy(_1: &[hashbrown::Ticket]) -> std::vec::Vec<hashbrown::Ticket> {
+    let mut _0: std::vec::Vec<hashbrown::Ticket>;
+    let mut _2: &[hashbrown::Ticket];
+
+    bb0: {
+        _2 = &(*_1);
+        _0 = std::slice::<impl [hashbrown::Ticket]>::to_vec(move _2) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        return;
+    }
+}

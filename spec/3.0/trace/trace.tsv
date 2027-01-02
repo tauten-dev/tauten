@@ -1,0 +1,408 @@
+# One claim of the tool and one of a product, from the facts to the comparison. Written by `sketch-trace`; `check.sh` compares it.
+# The sampler draws and runs the law. The engines called verifier and kernel stand in: they try every value of a small type, and prove nothing.
+# clean: a clean checkout of the qualified commit, and its manifest as the base
+# again: the same tree after a run at tier c, whose records are in the cache
+# stale: a commit that changes the law with the function and leaves a case as it was
+# no-base: a clean checkout, and no base
+# pin: a commit that changes the pin of the toolchain and nothing else, with the records of the commit before
+# claim	mode	tier	step	observed	item	definition
+tool	clean	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	clean	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	clean	a	plan	no job	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	clean	a	key	no key	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	clean	a	record	none, and no file of records was read	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	clean	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	clean	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	clean	a	manifest	the promise is the same; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	clean	a	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	clean	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	clean	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	clean	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	clean	b	plan	sampler	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	clean	b	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	clean	b	record	sampler: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	clean	b	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	clean	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	clean	b	manifest	the promise is the same; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	clean	b	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	clean	b	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	clean	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	clean	c	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	clean	c	plan	sampler; kernel	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	clean	c	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	clean	c	record	sampler: held on 16 draws, made in this run; kernel: held on all inputs, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	clean	c	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	clean	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	clean	c	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	clean	c	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	clean	c	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	clean	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	clean	d	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	clean	d	plan	sampler; kernel; sampler with a fresh draw	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	clean	d	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	clean	d	record	sampler: held on 16 draws, made in this run; kernel: held on all inputs, made in this run; sampler with a fresh draw: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	clean	d	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	clean	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	clean	d	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	clean	d	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	clean	d	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	again	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	again	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	again	a	plan	no job	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	again	a	key	no key	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	again	a	record	none, and no file of records was read	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	again	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	again	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	again	a	manifest	the promise is the same; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	again	a	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	again	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	again	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	again	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	again	b	plan	sampler	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	again	b	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	again	b	record	sampler: held on 16 draws, from the cache	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	again	b	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	again	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	again	b	manifest	the promise is the same; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	again	b	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	again	b	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	again	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	again	c	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	again	c	plan	sampler; kernel	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	again	c	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	again	c	record	sampler: held on 16 draws, from the cache; kernel: held on all inputs, from the cache	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	again	c	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	again	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	again	c	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	again	c	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	again	c	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	again	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	again	d	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	again	d	plan	sampler; kernel; sampler with a fresh draw	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	again	d	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	again	d	record	sampler: held on 16 draws, made in this run; kernel: held on all inputs, made in this run; sampler with a fresh draw: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	again	d	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	again	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	again	d	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	again	d	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	again	d	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	stale	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	stale	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	stale	a	plan	no job	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	stale	a	key	no key	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	stale	a	record	none, and no file of records was read	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	stale	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	stale	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	stale	a	manifest	the promise is another one; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	stale	a	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	stale	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	stale	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	stale	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	stale	b	plan	sampler	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	stale	b	key	not as at the base: config, table	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	stale	b	record	sampler: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	stale	b	verdict	red, status 1: case finish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	stale	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	stale	b	manifest	the promise is another one; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	stale	b	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	stale	b	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	stale	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	stale	c	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	stale	c	plan	sampler; kernel	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	stale	c	key	not as at the base: config, table	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	stale	c	record	sampler: held on 16 draws, made in this run; kernel: held on all inputs, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	stale	c	verdict	red, status 1: case finish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	stale	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	stale	c	manifest	the promise is another one; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	stale	c	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	stale	c	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	stale	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	stale	d	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	stale	d	plan	sampler; kernel; sampler with a fresh draw	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	stale	d	key	not as at the base: config, table	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	stale	d	record	sampler: held on 16 draws, made in this run; kernel: held on all inputs, made in this run; sampler with a fresh draw: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	stale	d	verdict	red, status 1: case finish: a counterexample; answers finish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	stale	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	stale	d	manifest	the promise is another one; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	stale	d	comparison	count 10: 7 promise, 3 shown	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	stale	d	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	no-base	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	no-base	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	no-base	a	plan	no job	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	no-base	a	key	no key	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	no-base	a	record	none, and no file of records was read	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	no-base	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	no-base	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	no-base	a	manifest	a promise; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	no-base	a	comparison	no base; relaxations: 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	no-base	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	no-base	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	no-base	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	no-base	b	plan	sampler	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	no-base	b	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	no-base	b	record	sampler: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	no-base	b	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	no-base	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	no-base	b	manifest	a promise; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	no-base	b	comparison	no base; relaxations: 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	no-base	b	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	no-base	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	no-base	c	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	no-base	c	plan	sampler; kernel	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	no-base	c	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	no-base	c	record	sampler: held on 16 draws, made in this run; kernel: held on all inputs, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	no-base	c	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	no-base	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	no-base	c	manifest	a promise; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	no-base	c	comparison	no base; relaxations: 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	no-base	c	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	no-base	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	no-base	d	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	no-base	d	plan	sampler; kernel; sampler with a fresh draw	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	no-base	d	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	no-base	d	record	sampler: held on 16 draws, made in this run; kernel: held on all inputs, made in this run; sampler with a fresh draw: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	no-base	d	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	no-base	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	no-base	d	manifest	a promise; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	no-base	d	comparison	no base; relaxations: 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	no-base	d	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	pin	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	pin	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	pin	a	plan	no job	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	pin	a	key	no key	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	pin	a	record	none, and no file of records was read	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	pin	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	pin	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	pin	a	manifest	the promise is the same; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	pin	a	comparison	count 1: 1 pin toolchain	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	pin	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	pin	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	pin	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	pin	b	plan	sampler	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	pin	b	key	not as at the base: toolchain	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	pin	b	record	sampler: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	pin	b	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	pin	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	pin	b	manifest	the promise is the same; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	pin	b	comparison	count 1: 1 pin toolchain	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	pin	b	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	pin	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	pin	c	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	pin	c	plan	sampler; kernel	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	pin	c	key	not as at the base: toolchain	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	pin	c	record	sampler: held on 16 draws, made in this run; kernel: held on all inputs, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	pin	c	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	pin	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	pin	c	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	pin	c	comparison	count 1: 1 pin toolchain	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	pin	c	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+tool	pin	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+tool	pin	d	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+tool	pin	d	plan	sampler; kernel; sampler with a fresh draw	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+tool	pin	d	key	not as at the base: toolchain	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+tool	pin	d	record	sampler: held on 16 draws, made in this run; kernel: held on all inputs, made in this run; sampler with a fresh draw: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+tool	pin	d	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+tool	pin	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+tool	pin	d	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+tool	pin	d	comparison	count 1: 1 pin toolchain	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	pin	d	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	clean	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	clean	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	clean	a	plan	no job	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	clean	a	key	no key	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	clean	a	record	none, and no file of records was read	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	clean	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	clean	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	clean	a	manifest	the promise is the same; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	clean	a	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	clean	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	clean	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	clean	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	clean	b	plan	sampler	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	clean	b	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	clean	b	record	sampler: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	clean	b	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	clean	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	clean	b	manifest	the promise is the same; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	clean	b	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	clean	b	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	clean	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	clean	c	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	clean	c	plan	sampler; verifier	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	clean	c	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	clean	c	record	sampler: held on 16 draws, made in this run; verifier: held on all inputs, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	clean	c	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	clean	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	clean	c	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	clean	c	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	clean	c	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	clean	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	clean	d	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	clean	d	plan	sampler; verifier; sampler with a fresh draw	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	clean	d	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	clean	d	record	sampler: held on 16 draws, made in this run; verifier: held on all inputs, made in this run; sampler with a fresh draw: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	clean	d	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	clean	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	clean	d	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	clean	d	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	clean	d	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	again	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	again	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	again	a	plan	no job	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	again	a	key	no key	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	again	a	record	none, and no file of records was read	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	again	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	again	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	again	a	manifest	the promise is the same; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	again	a	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	again	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	again	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	again	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	again	b	plan	sampler	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	again	b	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	again	b	record	sampler: held on 16 draws, from the cache	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	again	b	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	again	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	again	b	manifest	the promise is the same; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	again	b	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	again	b	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	again	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	again	c	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	again	c	plan	sampler; verifier	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	again	c	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	again	c	record	sampler: held on 16 draws, from the cache; verifier: held on all inputs, from the cache	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	again	c	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	again	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	again	c	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	again	c	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	again	c	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	again	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	again	d	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	again	d	plan	sampler; verifier; sampler with a fresh draw	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	again	d	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	again	d	record	sampler: held on 16 draws, made in this run; verifier: held on all inputs, made in this run; sampler with a fresh draw: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	again	d	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	again	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	again	d	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	again	d	comparison	count 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	again	d	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	stale	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	stale	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	stale	a	plan	no job	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	stale	a	key	no key	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	stale	a	record	none, and no file of records was read	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	stale	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	stale	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	stale	a	manifest	the promise is another one; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	stale	a	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	stale	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	stale	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	stale	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	stale	b	plan	sampler	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	stale	b	key	not as at the base: config, table	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	stale	b	record	sampler: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	stale	b	verdict	red, status 1: case may_publish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	stale	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	stale	b	manifest	the promise is another one; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	stale	b	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	stale	b	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	stale	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	stale	c	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	stale	c	plan	sampler; verifier	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	stale	c	key	not as at the base: config, table	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	stale	c	record	sampler: held on 16 draws, made in this run; verifier: held on all inputs, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	stale	c	verdict	red, status 1: case may_publish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	stale	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	stale	c	manifest	the promise is another one; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	stale	c	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	stale	c	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	stale	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	stale	d	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	stale	d	plan	sampler; verifier; sampler with a fresh draw	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	stale	d	key	not as at the base: config, table	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	stale	d	record	sampler: held on 16 draws, made in this run; verifier: held on all inputs, made in this run; sampler with a fresh draw: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	stale	d	verdict	red, status 1: case may_publish: a counterexample; answers may_publish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	stale	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	stale	d	manifest	the promise is another one; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	stale	d	comparison	count 10: 7 promise, 3 shown	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	stale	d	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	no-base	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	no-base	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	no-base	a	plan	no job	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	no-base	a	key	no key	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	no-base	a	record	none, and no file of records was read	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	no-base	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	no-base	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	no-base	a	manifest	a promise; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	no-base	a	comparison	no base; relaxations: 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	no-base	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	no-base	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	no-base	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	no-base	b	plan	sampler	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	no-base	b	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	no-base	b	record	sampler: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	no-base	b	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	no-base	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	no-base	b	manifest	a promise; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	no-base	b	comparison	no base; relaxations: 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	no-base	b	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	no-base	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	no-base	c	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	no-base	c	plan	sampler; verifier	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	no-base	c	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	no-base	c	record	sampler: held on 16 draws, made in this run; verifier: held on all inputs, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	no-base	c	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	no-base	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	no-base	c	manifest	a promise; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	no-base	c	comparison	no base; relaxations: 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	no-base	c	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	no-base	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	no-base	d	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	no-base	d	plan	sampler; verifier; sampler with a fresh draw	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	no-base	d	key	as at the base	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	no-base	d	record	sampler: held on 16 draws, made in this run; verifier: held on all inputs, made in this run; sampler with a fresh draw: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	no-base	d	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	no-base	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	no-base	d	manifest	a promise; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	no-base	d	comparison	no base; relaxations: 0	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	no-base	d	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	pin	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	pin	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	pin	a	plan	no job	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	pin	a	key	no key	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	pin	a	record	none, and no file of records was read	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	pin	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	pin	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	pin	a	manifest	the promise is the same; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	pin	a	comparison	count 1: 1 pin toolchain	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	pin	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	pin	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	pin	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	pin	b	plan	sampler	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	pin	b	key	not as at the base: toolchain	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	pin	b	record	sampler: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	pin	b	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	pin	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	pin	b	manifest	the promise is the same; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	pin	b	comparison	count 1: 1 pin toolchain	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	pin	b	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	pin	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	pin	c	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	pin	c	plan	sampler; verifier	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	pin	c	key	not as at the base: toolchain	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	pin	c	record	sampler: held on 16 draws, made in this run; verifier: held on all inputs, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	pin	c	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	pin	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	pin	c	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	pin	c	comparison	count 1: 1 pin toolchain	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	pin	c	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
+draft	pin	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
+draft	pin	d	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
+draft	pin	d	plan	sampler; verifier; sampler with a fresh draw	sketch/cargo-tauten/src/plan.rs#plan	Judge.Tiers.planAt
+draft	pin	d	key	not as at the base: toolchain	sketch/cargo-tauten/src/key.rs#Input	Judge.Key.Input
+draft	pin	d	record	sampler: held on 16 draws, made in this run; verifier: held on all inputs, made in this run; sampler with a fresh draw: held on 16 draws, made in this run	sketch/iface/src/design/verdict.rs#validate	Judge.Run.valid
+draft	pin	d	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
+draft	pin	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Server.Going.rows
+draft	pin	d	manifest	the promise is the same; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
+draft	pin	d	comparison	count 1: 1 pin toolchain	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	pin	d	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish

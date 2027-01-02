@@ -1,0 +1,5 @@
+# What `reached.sh` asks of the kernels of the three skeletons. It is no attack table: it measures, and nothing is compared with it.
+# id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
+sketch-batch	-	-	-	-	-	lib:reached:configure+init+step:kernel	-	-	-	-
+sketch-interactive	-	-	-	-	-	lib:reached:configure+init+step:kernel	-	-	-	-
+sketch-cargo-tauten	-	-	-	-	-	lib:reached:configure+init+step:kernel	-	-	-	-

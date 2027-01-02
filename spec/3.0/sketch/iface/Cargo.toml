@@ -1,0 +1,15 @@
+[package]
+name = "tauten-iface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tauten-iface-macros = { path = "../iface-macros" }
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false

@@ -1,0 +1,124 @@
+A-01  ok    output `expected/wrapper.txt`
+A-02  ok    output `expected/wrapper.txt`
+B-01  ok    by reading
+B-02  ok    no-print.rs fails with E0599
+B-03  ok    no-command-from-arguments.rs fails with E0271
+B-04  ok    second-slot.rs fails with E0599
+B-05  ok    two-capabilities.rs fails with E0308
+B-06  ok    by reading
+B-07  ok    by reading
+B-08  ok    compare-exit.rs fails with E0277
+B-09  ok    test `the_number_of_steps_grows_with_the_tree`
+B-10  ok    text-literal.rs fails with is forbidden as the type of a const generic parameter
+B-11  ok    plain-elsewhere.rs fails with E0603
+B-12  ok    case-of-owned-text.rs fails with E0015
+B-13  ok    by reading
+B-14  ok    by reading
+B-15  ok    output `expected/rule-b.txt`
+B-16  ok    output `expected/rule-b.txt`
+T-01  ok    create-dir.rs fails with E0599
+T-02  ok    start-a-program.rs fails with E0599
+T-03  ok    by reading
+T-04  ok    by reading
+T-05  ok    by reading
+T-06  ok    test `a_stated_record_is_valid_only_if_it_names_an_engine_that_did_not_write_it`
+T-07  ok    record-key.rs fails with E0609
+T-08  ok    by reading
+T-09  ok    by reading
+T-10  ok    by reading
+I-01  ok    raw-mode.rs fails with E0599
+I-02  ok    make-an-event.rs fails with E0271
+I-03  ok    test `a_kernel_that_waits_for_a_key_never_has_the_pages_progress`
+I-04  ok    by reading
+I-05  ok    by reading
+I-06  ok    test `after_a_kill_the_terminal_stays_raw`
+I-07  ok    append.rs fails with E0599
+I-08  ok    pool-in-state.rs fails with E0507
+I-09  ok    issuer-into-kernel.rs fails with E0050
+X-01  ok    ask-the-world.rs fails with E0609
+X-02  ok    output `expected/pool.txt`
+X-03  ok    by reading
+X-04  ok    explore-any-kernel.rs fails with E0599
+D-01  ok    by reading
+D-02  ok    by reading
+D-03  ok    by reading
+D-04  ok    by reading
+D-05  ok    by reading
+D-06  ok    by reading
+D-07  ok    by reading
+any product: 2 stops, 2 not in the reviews
+sketch-batch: 16 stops, 11 not in the reviews
+sketch-first-tool: 10 stops, 7 not in the reviews
+sketch-interactive: 9 stops, 7 not in the reviews
+the two examples: 4 stops, 2 not in the reviews
+
+what became of each stop:
+A-01  runs      expected/wrapper.txt
+A-02  runs      expected/wrapper.txt
+B-01  compiles  now/b-01.rs compiles
+B-02  compiles  now/b-02.rs compiles
+B-03  compiles  now/b-03.rs compiles
+B-04  compiles  now/b-04.rs compiles
+B-05  compiles  now/b-05.rs compiles
+B-06  compiles  now/b-06.rs compiles
+B-07  compiles  now/b-07.rs compiles
+B-08  compiles  now/b-08.rs compiles
+B-09  compiles  now/b-09.rs compiles
+B-10  compiles  now/b-10.rs compiles
+B-11  compiles  now/b-11.rs compiles
+B-12  compiles  now/b-12.rs compiles
+B-13  compiles  now/b-13.rs compiles
+B-14  compiles  now/b-14.rs compiles
+B-15  runs      expected/rule-b.txt
+B-16  runs      expected/rule-b.txt
+T-01  compiles  now/t-01.rs compiles
+T-02  compiles  now/t-02.rs compiles
+T-03  compiles  now/t-03.rs compiles
+T-04  compiles  now/t-04.rs compiles
+T-05  compiles  now/t-05.rs compiles
+T-06  compiles  now/t-06.rs compiles
+T-07  compiles  now/t-07.rs compiles
+T-08  compiles  now/t-08.rs compiles
+T-09  compiles  now/t-09.rs compiles
+T-10  compiles  now/t-10.rs compiles
+I-01  compiles  now/i-01.rs compiles
+I-02  compiles  now/i-02.rs compiles
+I-03  runs      test `the_program_has_progress_and_its_goals_are_not_free`
+I-04  compiles  now/i-04.rs compiles
+I-05  compiles  now/i-05.rs compiles
+I-06  runs      test `told_to_end_it_gives_the_terminal_back`
+I-07  compiles  now/i-07.rs compiles
+I-08  compiles  now/i-08.rs compiles
+I-09  compiles  now/i-09.rs compiles
+X-01  compiles  now/x-01.rs compiles
+X-02  runs      expected/pool.txt
+X-03  compiles  now/x-03.rs compiles
+X-04  compiles  now/x-04.rs compiles
+D-01  open      #440: the reader reports it; it is settled when the reader compiles this product without its law and names the function
+D-02  open      #450: settled when the search finds the draft that the first attempt lets out, from the law alone
+D-03  runs      trace/trace.tsv
+D-04  open      #453: the explorer moves the kernel and no one else, and the model in memory has nothing pending; settled when the model of publication on page 5 is over these requests and this product's claim holds in it with a power loss at every request
+D-05  open      #454: settled when the runs of D-04 are replayed on the built program
+D-06  runs      trace/trace.tsv
+D-07  open      #455: a publication never touches a name that is taken, so a file left by a killed run stays until somebody removes it, and after 1,000 of them for one page publishing fails; settled by a rule that tells a leftover from the file of a publisher at work
+in all: 34 compiles, 5 open, 9 runs
+what must not compile:
+bad-literal             E0080  A literal that is not in its type.
+command-without-a-check E0004  A second command was added, and nobody said what a run of it owes.
+copy-a-pool             E0277  Two pools that accept one handle.
+copy-a-state            E0423  A state copied outside the explorer.
+done-is-no-pass         E0308  What a tool was asked to check is judged, and the judgement is thrown away.
+float-in-a-state        E0277  A number without an identity of values in a state.
+fresh-is-shown          E0451  What a fresh draw showed, called lasting by whoever fills the manifest.
+green-by-hand           E0451  A check that ends with 0 through a `Green` of its own making.
+impossible-as-attribute not an attribute `impossible` put on an item, which is about something else.
+impossible-of-nothing   E0432  An outcome of a function that does not exist.
+mint-a-host             E0603  A product that takes the real side for itself.
+mint-an-issuer          E0423  A product that makes an issuer, and so two pools with one number.
+nothing-said-of-commands E0046  A program that does not say what its commands owe.
+record-not-validated    E0308  The verdict on records as they were read.
+rename                  E0599  The primitives of publication, asked for by a product.
+run-by-hand             E0423  A pass for a run that never was.
+status-zero             E0423  A status made by hand.
+validated-by-hand       E0451  A record called valid by whoever read it.
+wait-for-ever           E0451  A wait that leaves out the user and has no deadline.

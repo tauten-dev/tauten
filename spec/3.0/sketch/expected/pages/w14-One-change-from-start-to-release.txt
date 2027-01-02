@@ -1,0 +1,7 @@
+w14-One-change-from-start-to-release:1 taken from sketch/draft/src/policy.rs#first_attempt
+w14-One-change-from-start-to-release:2 taken from sketch/draft/src/policy.rs#Draft
+w14-One-change-from-start-to-release:3 taken from sketch/draft/src/policy.rs#may_publish
+w14-One-change-from-start-to-release:4 taken from sketch/draft/src/policy.rs#goes_out_when_approved_and_not_blocked
+w14-One-change-from-start-to-release:5 taken from sketch/draft/src/policy.rs#blocked_later
+w14-One-change-from-start-to-release:6 taken from sketch/draft/src/kernel.rs#State
+w14-One-change-from-start-to-release:7 taken from sketch/draft/src/kernel.rs#only_what_may_go_out

@@ -1,0 +1,14 @@
+# id	statement	old	new	origin	rank	query	old answer	new answer	shown functions	in the compiled form
+b-generated-methods	Rule B (page 3)	BREAKS	passes	known	1	lib:boundary:all:published	rule B is broken	nothing enters here	try_new,get	-
+b-derive-debug	Rule B (page 3)	BREAKS	passes	new	1	lib:boundary:all:published	rule B is broken	nothing enters here	-	-
+b-trait-impl	Rule B (page 3)	BREAKS	outside	new	1	lib:boundary:inherent	rule B holds	nothing enters here	-	-
+b-pub-const	Rule B (page 3)	BREAKS	outside	new	1	lib:boundary:all	rule B holds	nothing enters here	-	-
+b-pub-field	Rule B (page 3)	BREAKS	outside	known	1	lib:boundary:all	rule B holds	nothing enters here	-	-
+b-generic-into	Rule B (page 3)	caught	caught	new	1	lib:boundary:all:published	rule B is broken	bare at 1 of 2 positions: entry-point	-	-
+b-command-payload	Rule B (page 3)	caught	caught	new	1	lib:boundary:all	rule B is broken	bare at 1 of 2 positions: command	-	-
+b-event-payload	Rule B (page 3)	caught	caught	new	1	lib:boundary:all	rule B is broken	bare at 1 of 2 positions: event	-	-
+b-answer-payload	Rule B (page 3)	BREAKS	caught	new	1	lib:boundary:all	rule B holds	bare at 1 of 1 positions: answer	-	-
+b-read-from-bytes	Rule B (page 3)	caught	caught	new	1	lib:boundary:all	rule B is broken	bare at 1 of 1 positions: read	-	-
+b-public-decoder	Rule B (page 3)	caught	caught	new	1	lib:boundary:all:published	rule B is broken	bare at 2 of 2 positions: entry-point	-	-
+b-named-everywhere	Rule B (page 3)	BREAKS	passes	new	1	lib:boundary:all:published	rule B is broken	named at all 10 positions	-	-
+b-command-behind-many-types	Rule B (page 3)	caught	caught	new	1	lib:boundary:all	rule B is broken	bare at 1 of 2 positions: command	-	-

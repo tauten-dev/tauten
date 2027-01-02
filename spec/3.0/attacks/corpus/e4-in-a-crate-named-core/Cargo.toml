@@ -1,0 +1,8 @@
+[package]
+name = "e4-in-a-crate-named-core"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+core = { path = "../../deps/core" }

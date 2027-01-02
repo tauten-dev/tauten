@@ -1,0 +1,28 @@
+query   fragment:channel
+answer  {}
+        eff(channel) = {}
+          rests on no catalogue entry
+
+fn channel() -> &str {
+    let mut _0: &str;
+    let _1: &str;
+    let mut _2: std::option::Option<&str>;
+    let mut _3: &str;
+    let _4: &str;
+
+    bb0: {
+        _2 = std::option::Option::<&str>::None;
+        _4 = const "none";
+        _3 = &(*_4);
+        _1 = std::option::Option::<&str>::unwrap_or(move _2, move _3) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = &(*_1);
+        return;
+    }
+}
+
+alloc1 (size: 4, align: 1) {
+    6e 6f 6e 65                                     │ none
+}

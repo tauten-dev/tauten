@@ -1,0 +1,27 @@
+query   fragment:f
+answer  {panic,unknown}
+        eff(f) = {panic,unknown}
+          panic: a call that does not return in std::result::Result::unwrap
+          unknown: no body: <core::io::error::CustomOwner as std::ops::Drop>::drop
+          rests on no catalogue entry
+
+fn f(_1: u32) -> std::path::PathBuf {
+    let mut _0: std::path::PathBuf;
+    let mut _2: std::result::Result<std::path::PathBuf, std::io::Error>;
+
+    bb0: {
+        _2 = std::env::current_dir() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _0 = std::result::Result::<std::path::PathBuf, std::io::Error>::unwrap(move _2) -> [return: bb2, unwind: bb3];
+    }
+
+    bb2: {
+        return;
+    }
+
+    bb3 (cleanup): {
+        resume;
+    }
+}

@@ -1,0 +1,12 @@
+w02-Effects:1                    taken from attacks/corpus/e4-const-fn-table/src/main.rs#ticket
+w02-Effects:2                    taken from attacks/corpus/e4-ptr-order/src/main.rs#before
+w02-Effects:3                    taken from attacks/corpus/e4-unlawful-order/src/main.rs#impl Ord for Key
+w02-Effects:4                    taken from attacks/corpus/e4-eq-that-ignores/src/main.rs#impl PartialEq for HeaderName
+w02-Effects:5                    taken from attacks/corpus/e4-code-under-a-format/src/main.rs#label
+w02-Effects:6                    taken from attacks/corpus/e4-code-under-a-format/src/main.rs#impl fmt::Display for Name
+w02-Effects:7                    taken from attacks/corpus/e4-diverges/src/main.rs#wait_for
+w02-Effects:8                    taken from attacks/corpus/e4-diverges/src/main.rs#settle
+w02-Effects:9                    taken from attacks/corpus/e4-mut-returned/src/main.rs#first
+w02-Effects:10                   taken from attacks/corpus/e4-mut-returned/src/main.rs#second
+w02-Effects:11                   taken from attacks/corpus/e4-vec-is-not-data/src/main.rs#propagate
+w02-Effects:12                   taken from attacks/corpus/e4-endless-by-reference/src/main.rs#total

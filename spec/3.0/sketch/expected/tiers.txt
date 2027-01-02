@@ -1,0 +1,12 @@
+situation                   function    tier a, page  tier a, variant  tier b   `find` can compile the product (page, variant)
+clean checkout, qualified   determined  RED           green            green    false, true
+clean checkout, qualified   witnesses   green         green            green    true, true
+body edited, still right    determined  RED           green            green    false, true
+body edited, still right    witnesses   RED           green            RED      false, true
+after tier b                determined  green         green            green    true, true
+after tier b                witnesses   green         green            green    true, true
+no law                      determined  RED           RED              RED      false, false
+no law                      witnesses   RED           RED              RED      false, false
+a law that says nothing     determined  RED           green            RED      false, true
+a law that says nothing     witnesses   RED           green            RED      false, true
+theorem Q1, green at b gives green at a on the same tree and no cache: page false, variant true

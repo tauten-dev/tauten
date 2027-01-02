@@ -1,0 +1,4 @@
+query   decision:check
+answer  not a decision
+        return type: Checked
+        outcome classes: none

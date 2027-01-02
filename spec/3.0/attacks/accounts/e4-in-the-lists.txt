@@ -1,0 +1,245 @@
+query   fragment:mix+parse+rank+take+report
+answer  {panic,unknown}
+        eff(mix) = {panic,unknown}
+          panic: assert(Overflow) in mix
+          unknown: transmute in core::num::unchecked_add::precondition_check
+          rests on no catalogue entry
+        eff(parse) = {panic,unknown}
+          panic: assert(RemainderByZero) in parse
+          unknown: no body: alloc::alloc::__rust_dealloc
+          rests on no catalogue entry
+        eff(rank) = {panic,unknown}
+          panic: assert(Overflow) in rank
+          unknown: transmute in alloc::collections::btree::node::Handle::drop_key_val
+          rests on catalogue entries: <std::slice::Iter<'a, T> as std::iter::Iterator>::fold, core::slice::iter
+        eff(take) = {panic,unknown}
+          panic: catalogue: <std::slice::Iter<'a, T> as std::iter::Iterator>::fold
+          unknown: transmute in <std::collections::vec_deque::Iter<'a, T> as std::iter::Iterator>::next
+          rests on catalogue entries: <std::slice::Iter<'a, T> as std::iter::Iterator>::fold
+        eff(report) = {panic,unknown}
+          panic: a call that does not return in std::alloc::Layout::from_size_align_unchecked::precondition_check
+          unknown: no body: alloc::alloc::__rust_dealloc
+          rests on catalogue entries: core::slice::iter
+
+fn mix(_1: u32, _2: i8, _3: bool, _4: char) -> (u64, bool) {
+    let mut _0: (u64, bool);
+    let _5: [u32; 4];
+    let mut _7: u64;
+    let mut _8: u32;
+    let mut _9: u64;
+    let mut _10: u8;
+    let mut _11: i8;
+    let mut _12: (u64, bool);
+    let _13: ();
+    let mut _14: std::ops::Range<usize>;
+    let mut _15: std::ops::Range<usize>;
+    let mut _17: ();
+    let _18: ();
+    let mut _19: std::option::Option<usize>;
+    let mut _20: &mut std::ops::Range<usize>;
+    let mut _21: &mut std::ops::Range<usize>;
+    let mut _22: isize;
+    let mut _23: !;
+    let mut _25: u64;
+    let mut _26: u64;
+    let mut _27: u64;
+    let mut _28: (u64, bool);
+    let mut _29: bool;
+    let mut _30: u64;
+    let mut _31: u32;
+    let mut _32: u32;
+    let _33: usize;
+    let mut _34: bool;
+    let mut _35: u32;
+    let mut _36: u32;
+    let mut _37: usize;
+    let mut _38: bool;
+    let mut _39: (u64, bool);
+    let mut _41: &char;
+    let mut _42: bool;
+    let mut _43: bool;
+    let mut _44: bool;
+    let mut _45: bool;
+    let mut _46: u32;
+    let mut _47: u64;
+    let mut _48: u64;
+    let mut _49: u64;
+    let mut _50: (u64, bool);
+    let mut _51: bool;
+    let mut _52: bool;
+    let mut _53: i8;
+    scope 1 {
+        let mut _6: u64;
+        scope 2 {
+            let mut _16: std::ops::Range<usize>;
+            let _40: u64;
+            scope 3 {
+                let _24: usize;
+                scope 4 {
+                }
+            }
+            scope 5 {
+            }
+        }
+    }
+
+    bb0: {
+        _5 = [const 1_u32, const 10_u32, const 100_u32, const 1000_u32];
+        _8 = copy _1;
+        _7 = <u64 as std::convert::From<u32>>::from(move _8) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _11 = copy _2;
+        _10 = move _11 as u8 (IntToInt);
+        _9 = move _10 as u64 (IntToInt);
+        _12 = AddWithOverflow(copy _7, copy _9);
+        assert(!move (_12.1: bool), "attempt to compute `{} + {}`, which would overflow", move _7, move _9) -> [success: bb2, unwind continue];
+    }
+
+    bb2: {
+        _6 = move (_12.0: u64);
+        _15 = std::ops::Range::<usize> { start: const 0_usize, end: const 4_usize };
+        _14 = <std::ops::Range<usize> as std::iter::IntoIterator>::into_iter(move _15) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        _16 = move _14;
+        goto -> bb4;
+    }
+
+    bb4: {
+        _21 = &mut _16;
+        _20 = &mut (*_21);
+        _19 = <std::ops::Range<usize> as std::iter::Iterator>::next(move _20) -> [return: bb5, unwind continue];
+    }
+
+    bb5: {
+        _22 = discriminant(_19);
+        switchInt(move _22) -> [0: bb8, 1: bb7, otherwise: bb6];
+    }
+
+    bb6: {
+        unreachable;
+    }
+
+    bb7: {
+        _24 = copy ((_19 as Some).0: usize);
+        _27 = copy _6;
+        _28 = MulWithOverflow(copy _27, const 3_u64);
+        assert(!move (_28.1: bool), "attempt to compute `{} * {}`, which would overflow", move _27, const 3_u64) -> [success: bb9, unwind continue];
+    }
+
+    bb8: {
+        _13 = const ();
+        _42 = Le(const 'a', copy _4);
+        switchInt(move _42) -> [0: bb18, otherwise: bb16];
+    }
+
+    bb9: {
+        _26 = move (_28.0: u64);
+        _29 = Eq(const 1000003_u64, const 0_u64);
+        assert(!move _29, "attempt to calculate the remainder of `{}` with a divisor of zero", copy _26) -> [success: bb10, unwind continue];
+    }
+
+    bb10: {
+        _25 = Rem(move _26, const 1000003_u64);
+        _33 = copy _24;
+        _34 = Lt(copy _33, const 4_usize);
+        assert(move _34, "index out of bounds: the length is {} but the index is {}", const 4_usize, copy _33) -> [success: bb11, unwind continue];
+    }
+
+    bb11: {
+        _32 = copy _5[_33];
+        _36 = copy _1;
+        _37 = copy _24;
+        _38 = Lt(copy _37, const 32_usize);
+        assert(move _38, "attempt to shift right by `{}`, which would overflow", copy _37) -> [success: bb12, unwind continue];
+    }
+
+    bb12: {
+        _35 = Shr(move _36, move _37);
+        _31 = BitXor(move _32, move _35);
+        _30 = <u64 as std::convert::From<u32>>::from(move _31) -> [return: bb13, unwind continue];
+    }
+
+    bb13: {
+        _39 = AddWithOverflow(copy _25, copy _30);
+        assert(!move (_39.1: bool), "attempt to compute `{} + {}`, which would overflow", move _25, move _30) -> [success: bb14, unwind continue];
+    }
+
+    bb14: {
+        _6 = move (_39.0: u64);
+        _18 = const ();
+        _17 = const ();
+        goto -> bb4;
+    }
+
+    bb15: {
+        _40 = const 1_u64;
+        goto -> bb23;
+    }
+
+    bb16: {
+        _43 = Le(copy _4, const 'z');
+        switchInt(move _43) -> [0: bb18, otherwise: bb15];
+    }
+
+    bb17: {
+        _40 = const 3_u64;
+        goto -> bb23;
+    }
+
+    bb18: {
+        _44 = copy _3;
+        switchInt(move _44) -> [0: bb22, otherwise: bb19];
+    }
+
+    bb19: {
+        _46 = copy _1;
+        _45 = Ne(move _46, const 0_u32);
+        switchInt(move _45) -> [0: bb21, otherwise: bb20];
+    }
+
+    bb20: {
+        _40 = const 2_u64;
+        goto -> bb23;
+    }
+
+    bb21: {
+        goto -> bb17;
+    }
+
+    bb22: {
+        goto -> bb17;
+    }
+
+    bb23: {
+        _48 = copy _6;
+        _49 = copy _40;
+        _50 = AddWithOverflow(copy _48, copy _49);
+        assert(!move (_50.1: bool), "attempt to compute `{} + {}`, which would overflow", move _48, move _49) -> [success: bb24, unwind continue];
+    }
+
+    bb24: {
+        _47 = move (_50.0: u64);
+        _52 = copy _3;
+        switchInt(move _52) -> [0: bb25, otherwise: bb26];
+    }
+
+    bb25: {
+        _51 = const true;
+        goto -> bb27;
+    }
+
+    bb26: {
+        _53 = copy _2;
+        _51 = Lt(move _53, const 0_i8);
+        goto -> bb27;
+    }
+
+    bb27: {
+        _0 = (move _47, move _51);
+        return;
+    }
+}

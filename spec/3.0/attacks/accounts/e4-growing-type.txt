@@ -1,0 +1,30 @@
+query   fragment:is_one
+answer  {}, not of kernel shape {endless}
+        eff(is_one) = {}, not of kernel shape {endless}
+          rests on no catalogue entry
+
+fn is_one(_1: &Nested<'_, bool>) -> bool {
+    let mut _0: bool;
+    let mut _2: isize;
+    scope 1 {
+    }
+
+    bb0: {
+        _2 = discriminant((*_1));
+        switchInt(move _2) -> [0: bb2, otherwise: bb1];
+    }
+
+    bb1: {
+        _0 = const false;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _0 = const true;
+        goto -> bb3;
+    }
+
+    bb3: {
+        return;
+    }
+}

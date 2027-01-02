@@ -1,0 +1,35 @@
+query   finished:Tx:commit
+answer  ends outside a finisher
+        drop: lose: Tx, unwind  <- outside the finishers
+        call: lose: std::mem::forget  <- on the page's list
+
+fn lose() -> () {
+    let mut _0: ();
+    let _1: ();
+    let mut _2: Pack;
+    let mut _3: Tx;
+    let mut _4: wide::Node<wide::At<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::End>>>>>>>>>>, ()>>;
+
+    bb0: {
+        _3 = Tx;
+        _4 = <wide::Node<wide::At<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::Next<wide::End>>>>>>>>>>, ()>> as wide::Only>::only() -> [return: bb1, unwind: bb3];
+    }
+
+    bb1: {
+        _2 = Pack { tx: move _3, beside: move _4 };
+        _1 = std::mem::forget::<Pack>(move _2) -> [return: bb2, unwind: bb4];
+    }
+
+    bb2: {
+        _0 = const ();
+        return;
+    }
+
+    bb3 (cleanup): {
+        drop(_3) -> [return: bb4, unwind terminate(cleanup)];
+    }
+
+    bb4 (cleanup): {
+        resume;
+    }
+}

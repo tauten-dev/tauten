@@ -1,0 +1,28 @@
+query   finished:Tx:commit,abandon
+answer  ends outside a finisher
+        drop: <Nowhere as Sink>::take: Tx, normal  <- outside the finishers
+
+fn give(_1: &dyn Sink) -> () {
+    let mut _0: ();
+    let _2: ();
+    let mut _3: &dyn Sink;
+    let mut _4: Tx;
+
+    bb0: {
+        _3 = &(*_1);
+        _4 = Tx::begin() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _2 = <dyn Sink as Sink>::take(move _3, move _4) -> [return: bb2, unwind: bb3];
+    }
+
+    bb2: {
+        _0 = const ();
+        return;
+    }
+
+    bb3 (cleanup): {
+        resume;
+    }
+}

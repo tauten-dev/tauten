@@ -1,0 +1,39 @@
+query   finished:Tx:commit,abandon
+answer  every value is finished
+        drop: std::mem::drop: std::boxed::Box<dyn std::marker::Send>: `part` ends at the trait object
+        drop: std::ptr::drop_glue for std::boxed::Box<dyn std::marker::Send>: dyn std::marker::Send: `part` ends at the trait object
+        drop: std::boxed::Box::new: Tx, unwind, excused: no panic in its effect
+
+fn forget_it() -> () {
+    let mut _0: ();
+    let _1: std::boxed::Box<dyn std::marker::Send>;
+    let mut _2: std::boxed::Box<Tx>;
+    let mut _3: Tx;
+    let _4: ();
+    let mut _5: std::boxed::Box<dyn std::marker::Send>;
+    scope 1 {
+    }
+
+    bb0: {
+        _3 = Tx::begin() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _2 = std::boxed::Box::<Tx>::new(move _3) -> [return: bb2, unwind: bb4];
+    }
+
+    bb2: {
+        _1 = move _2 as std::boxed::Box<dyn std::marker::Send> (PointerCoercion(Unsize, Implicit));
+        _5 = move _1;
+        _4 = std::mem::drop::<std::boxed::Box<dyn std::marker::Send>>(move _5) -> [return: bb3, unwind: bb4];
+    }
+
+    bb3: {
+        _0 = const ();
+        return;
+    }
+
+    bb4 (cleanup): {
+        resume;
+    }
+}

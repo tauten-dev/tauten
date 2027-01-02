@@ -1,0 +1,8 @@
+# label	by
+tool	rejects:Bootstrap.always=Bootstrap.wrong_tools_rejected; rejects:Bootstrap.blind=Bootstrap.wrong_tools_rejected
+S	case:Bootstrap.s_repaired.case
+S.union	case:Bootstrap.s_over_union.case; case:Bootstrap.s_over_union.case2; case:Bootstrap.s_over_union.case3
+S.one-sided	case:Bootstrap.one_sided_is_listed.case
+agreement-keeps-errors	case:Bootstrap.agreement_keeps_errors.case
+S.one-source.old	case:Bootstrap.s_one_source.case; case:Bootstrap.s_one_source.case2
+S.listed	case:Bootstrap.listed_gives_nothing.case; case:Bootstrap.listed_gives_nothing.case2
