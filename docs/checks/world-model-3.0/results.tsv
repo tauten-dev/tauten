@@ -220,6 +220,28 @@ Protocol4.als	Stronger_is_met	check	3 but 4 Min, 9 Time, 2 Level	none found
 Protocol4.als	No_noise	check	3 but 4 Min, 9 Time, 2 Level	none found
 Protocol4.als	No_noise_wide	check	3 but 4 Min, 4 Run, 4 Commit, 11 Time, 2 Level	none found
 Protocol4.als	Noise_if_new	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	State_before_end	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	State_stopped	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	State_twice	run	3 but 4 Min, 9 Time, 2 Level	instance
+Protocol4.als	State_all	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Rebuilt	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Late	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Late_line	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_all	check	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	none found
+Protocol4.als	Tips_rich	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Tips_five	check	2 but 3 Min, 5 Run, 5 Commit, 3 Line, 15 Time, 2 Level	none found
+Protocol4.als	Tips_ledger	check	3 but 4 Min, 9 Time, 2 Level	none found
+Protocol4.als	Tips_useful	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_new_line_quiet	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_one_line	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_only_once	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_no_heads	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_no_root	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_no_recheck	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Tips_not_onward	run	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	instance
+Protocol4.als	Order_free	check	2 but 3 Min, 4 Run, 4 Commit, 3 Line, 12 Time, 2 Level	none found
+Protocol4.als	Order_matters	run	2 but 3 Min, 5 Run, 5 Commit, 3 Line, 15 Time, 2 Level	instance
+Protocol4.als	First_relaxed	check	3 but 4 Min, 9 Time, 2 Level	none found
 World3.als	A_off	run	4 but 3 Commit, 3 Run	instance
 World3.als	A_same_draw	run	4 but 3 Commit, 3 Run	none found
 World3.als	A_ways	check	4 but 3 Commit, 3 Run	none found

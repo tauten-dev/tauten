@@ -6,7 +6,7 @@ Rests on:  the copies below, made by hand. `Defs4` is compared with the Lean tex
 
 | File | What it is | Copies the design at |
 |---|---|---|
-| `Defs4` | evidence, minimum, green, what was not met, promise, the counted kinds, settled, listed | Lean `30a9845`; the same text at `5dfec48` |
+| `Defs4` | evidence, minimum, green, what was not met, promise, the counted kinds, settled, listed | Lean `30a9845`; the same text at `5dfec48`. **At `e1c54f1` a failure has two more forms, and the comparison stops there**; the copy waits for the server as one machine |
 | `Objectives4` | the tool's outputs, and what each ought to be | `Defs4`; pages 4, 6 to 9 at `ead1a11` |
 | `Protocol4` | runs, entries, releases and acknowledgements as events | `Defs4`; page 7 at `ead1a11`; the rule of publication, which is no page's yet |
 | `World3`, `Judge3` | the ledger, rule by rule | `aa6f635`, **without the three bounds of a promise**; not in the comparison |
@@ -32,7 +32,7 @@ Each of 25 clauses was taken out alone, and each gives a counterexample. The che
 | ignores errors, conflicts and refutations, says nothing, prints everything | green, words, left out. The third round accepted it |
 | green on any record; calls everything verified; does nothing; always green; releases without a list | at least one each |
 ## What the design has to change
-1. **Publication (A15).** Taken by the design's author in this wording: counted against the latest release of its line (for a first release, the latest of all) and every release behind the commit with none between; published only if these are the same at publication and no entry was added that it would list or replay. Each part taken out gives a trace.
+1. **Publication, and what it is counted against.** The first wording (the latest release of its line; for a new line, the latest of all) depends on the order of publication, and a second outside review got round it by building an old release again (`Rebuilt`). It fails without a rebuild too (`Late`, `Late_line`). The wording with none found, up to 5 commits and 5 runs (`Tips_*`): a *tip* of a set of releases is one that no other in the set has behind it. A release is counted against the tips of what it has behind it; the tips of the line of each of those; the tips of the line it names; and, if that line is new or nothing is behind it, the tips of all. With no release at all, against the empty manifest. A commit that a release has behind it, or that is one, is not released. All is computed again at publication. Each part taken out gives a trace. A run is published once, from a green end (`State_*`).
 2. **An entry is written when its record is admitted** (`In_flight`), **the check and the publication are one step** (`Two_steps`), **and the server ends every run** (`No_record`). The last two are proposed.
 3. **A word over a failed tie.** Page 8.5 prints a strength where every file is tied. If the tie fails, the run is red and the word still stands. Proposed: every file under it is tied, and no tie among them failed (`Without_SaysPassed`).
 ## The assumptions that were not granted

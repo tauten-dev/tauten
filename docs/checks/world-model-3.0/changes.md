@@ -20,3 +20,10 @@
 - `Protocol4`: a run always ended, and an entry was written at its end. Runs without an end, and entries at admission, came after the first answers; the asserts then ask of the time at which a record was admitted.
 - `Objectives3` was removed, with its results; `round3-controls` still reads it from git. `Fourth_without_SameCommit`, `Fourth_without_FromBase`, `Old_no_noise`, `Fourth_old_noise` (`World3`) and `No_kind_dropped_unlisted` (`Stages3`) were removed, since they could find nothing.
 - `World3` was run by name and not as a whole. Commands that use none of the changed definitions have their answer from the third round.
+
+# After the fourth round: bases without an order
+
+- **The asserts on lost laws (`lostSinceLast`, `lostInNewLine`, `lostFromBehind`) were too weak.** A time that is absent is in every set of times in Alloy, so a run that was never published counted as a release between, and hid a loss. They now speak of published runs only. Every command of `Protocol4` was run again, and no answer changed.
+- `Tips_all` failed four times on the way to the last wording: on that same fault in its own assert; on a commit released after one that has it behind (now refused, `Onward`); on a commit that joins two lines (now counted against both, `HeadLines`); and when a commit without a release behind it was compared with the tips of all in place of those of its line (now both).
+- `LineFits`, a rule about which line a run may name, was tried and is not needed beside `HeadLines`.
+- "Ended", "not stopped" and "once" were facts of `Protocol4`, or missing; they are switches now.
