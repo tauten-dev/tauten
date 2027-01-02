@@ -1,0 +1,34 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-4-all v0.0.0 (/work/spec/measure/a-lean/target/crate-4-all)
+warning: method `of` is never used
+   --> src/verdict.rs:158:19
+    |
+157 | impl Green {
+    | ---------- method in this implementation
+158 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `verdict-4-all` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.27s
+
+real	0m0.496s
+[Info ] Imported: /work/spec/measure/a-lean/target/4-all/verdict_4_all.llbc
+[Error] Internal error, please file an issue
+Source: 'src/verdict.rs', lines 200:37-200:52
+[Warn ] Could not translate the body of function 'verdict_4_all::verdict::nothing_asked::{impl core::ops::function::FnMut<(&'_0 verdict_4_all::verdict::Obligation,), bool> for verdict_4_all::verdict::nothing_asked::{closure}<'_0>}::call_mut because of previous error
+Name pattern: 'verdict_4_all::verdict::nothing_asked::{core::ops::function::FnMut<verdict_4_all::verdict::nothing_asked::closure<'0>, (&'0 verdict_4_all::verdict::Obligation), bool>}::call_mut'
+Definition span: 'src/verdict.rs', lines 200:20-200:52
+Source: 'src/verdict.rs', lines 200:37-200:52
+Compiler source: interp/Interp.ml, line 686
+
+[Info ] Generated the partial file (because of 1 errors, including 1 unique errors): /work/spec/measure/a-lean/target/4-all/Verdict4All.lean
+[Warn ] The crate contains extracted external, unknown definitions: we advise using the option -split-files to allow manually providing these definitions in separate files.
+[Info ] Total execution time: 9.233470 seconds
+aeneas: status 1
+
+real	0m9.445s
