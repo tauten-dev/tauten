@@ -88,7 +88,7 @@ impl Work {
         Some(plan::plan(facts, policy, &self.claims, &again, header, tier, plan::Made { key: R::KEY, seed: R::SEED, cache: R::cache(self.tier), fresh: R::FRESH }))
     }
     /// The records that this plan admits.
-    fn valid(&self, plan: &verdict::Plan) -> Vec<ValidRecord> { self.found.iter().filter_map(|(f, _)| validate(plan, f.clone()).ok()).collect() }
+    pub fn valid(&self, plan: &verdict::Plan) -> Vec<ValidRecord> { self.found.iter().filter_map(|(f, _)| validate(plan, f.clone()).ok()).collect() }
     /// What the tree says, and what the lasting records of the run show.
     pub fn derived(&self) -> Option<Manifest> {
         let shown: Vec<_> = self.plan.iter().flat_map(|p| self.valid(p)).filter_map(|v| v.lasting()).collect();

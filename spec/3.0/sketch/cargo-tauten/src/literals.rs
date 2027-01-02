@@ -132,12 +132,15 @@ impl Literals {
         self.guard(&format!("planAt (ownOf own{at}) (fun t c => minOf claims{at} c t) (claims{at}.map (·.1)) again{at} .{t} = run{at}.plan"));
         self.guard(&format!("found{at}.all run{at}.valid"));
         let color = if w.reasons.is_empty() { ".green" } else { ".red" };
-        self.guard(&format!("run{at}.judge owed{at} found{at} {errors} = {color}"));
-        self.guard(&format!("judgeAt (ownOf own{at}) (fun t c => minOf claims{at} c t) (claims{at}.map (·.1)) again{at} run{at} found{at} {errors} .{t} = {color}"));
+        // The verdict of the run's own tier, and with the earlier ones. They differ where a record of a later tier hides a gap.
+        let own = if w.reasons.iter().all(|r| r.starts_with("at tier ")) { ".green" } else { ".red" };
+        self.guard(&format!("run{at}.judge owed{at} found{at} {errors} = {own}"));
+        let whole = format!("judgeAt (ownOf own{at}) (fun t c => minOf claims{at} c t) (claims{at}.map (·.1)) again{at} run{at} found{at} {errors} .{t}");
+        self.guard(&format!("{whole} = {color}"));
         // What a caller loses on the way: of a green run each record is needed.
         if color == ".green" { self.guard(&format!("(List.range found{at}.length).all fun n => run{at}.judge owed{at} (found{at}.eraseIdx n) {errors} = .red")); }
         let status = ran.status;
-        self.guard(&format!("status (finish {} (run{at}.judge owed{at} found{at} {errors})) = {status}", !w.late));
+        self.guard(&format!("status (finish {} ({whole})) = {status}", !w.late));
         let (Some(now), Some(compared)) = (&w.manifest, &w.compared) else { return };
         let (now, whole) = (self.manifest(now), w.tier == Tier::D);
         if w.tier.has_a_ledger() { self.ledger(at, ran, &now, &again); }

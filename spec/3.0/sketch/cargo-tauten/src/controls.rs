@@ -384,15 +384,15 @@ pub fn a_stays() -> Four { Four::A }
 #[tauten::case(of = gate, gives = true)]
 pub fn b_goes() -> Four { Four::B }
 ";
-/// Inputs of a type that nobody can write down yet, and a law that each of them breaks.
+/// Inputs of a type that nobody can write down yet. The function is wrong for the long ones, and all that are drawn are long.
 const WORDS: &str = "
 #[derive(Clone)]
 pub struct Word { pub text: String }
 #[tauten::generator(of = short)]
 pub fn words(n: u64) -> Word { Word { text: n.to_string() } }
-pub fn short(x: &Word) -> bool { x.text.len() < 2 }
+pub fn short(x: &Word) -> bool { x.text.len() < 2 || x.text.len() > 9 }
 #[tauten::law(of = short)]
-pub fn says_if_one_letter(x: &Word, out: &bool) -> bool { *out == (x.text.len() == 1) && x.text.len() < 2 }
+pub fn says_if_short(x: &Word, out: &bool) -> bool { *out == (x.text.len() < 2) }
 #[tauten::case(of = short, gives = true)]
 pub fn one() -> Word { Word { text: String::from(\"a\") } }
 #[tauten::case(of = short, gives = false)]
@@ -451,10 +451,10 @@ fn at_the_seams(o: &mut Out, files: &Files, literals: &mut Literals) {
     let first = run(Tier::D, small.site(&words, &[], 2));
     literals.run("the seams: an input that cannot be written down", &first);
     o.line("what the run leaves", entries(&first.work.failed), !first.work.failed.is_empty() && first.work.failed.iter().all(|f| matches!(f.what.failure, Failure::Unresolved(_))));
-    let mended = replaced(&words, "src/policy.rs", "{ *out == (x.text.len() == 1) && x.text.len() < 2 }", "{ *out == (x.text.len() < 2) }");
+    let mended = replaced(&words, "src/policy.rs", "{ x.text.len() < 2 || x.text.len() > 9 }", "{ x.text.len() < 2 }");
     let r = run(Tier::D, small.site(&mended, &first.work.failed, 3));
     literals.run("the seams: an entry that cannot be run again", &r);
-    o.line("the law is mended, and nothing can show that the old input passes", got(&r), got(&r) == "status 0, count 1");
+    o.line("the function is mended, and nothing can show that the old input passes", got(&r), got(&r) == "status 0, count 1");
 
     o.title("a claim with two jobs, of which one refutes it and the other gives no answer:");
     let added = small.with(REMINDER);
@@ -477,16 +477,20 @@ fn at_the_seams(o: &mut Out, files: &Files, literals: &mut Literals) {
     o.line("with the limit of the tier", format!("status {}, though the key of the job says {} seconds", wrong.status, wrong.work.inputs[0].config.seconds), (wrong.status, wrong.work.inputs[0].config.seconds) == (0, 60));
 
     o.title("the job of an earlier tier shows less than it should, and a job of a later tier shows all:");
-    let whole = run(Tier::C, Site::of(files, &Kept::new(), 3));
-    let mut work = whole.work.clone();
-    let at = work.found.iter().position(|(f, _)| f.record.job.claim.kind == "law" && matches!(&f.record.evidence, Evidence::Held { cover: Coverage::Sampled { .. }, .. })).unwrap();
-    if let Evidence::Held { cover: Coverage::Sampled { n, .. }, .. } = &mut work.found[at].0.record.evidence { *n -= 1; }
-    let plan = work.plan.as_ref().unwrap();
-    let valid: Vec<_> = work.found.iter().map(|(f, _)| validate(plan, f.clone()).expect("less than it may show is valid")).collect();
-    let alone = matches!(verdict(plan, &work.owed(), &valid, &[]), Verdict::Green(_));
-    o.line("the later tier on its own records", if alone { "green" } else { "red" }, alone);
-    let earlier = work.earlier::<Right>();
-    o.line("and the earlier tier on its own", earlier.iter().map(|(t, r)| format!("red at tier {}, {}", t.letter(), match r { Reason::NotShown(c) => format!("{} is not shown at its minimum", c.name()), other => format!("{other:?}") })).collect::<Vec<_>>().join("; "), earlier.len() == 1 && matches!(earlier[0], (Tier::B, Reason::NotShown(_))) && whole.work.earlier::<Right>().is_empty());
+    // Tier b leaves its records in the cache. The one of the sampler is changed to say that it drew one input less.
+    let before = run(Tier::B, Site::of(files, &Kept::new(), 3));
+    let (mut cache, mut changed) = (before.site.kept(), 0);
+    for bytes in cache.values_mut() {
+        let mut found = files::read_record(bytes).unwrap();
+        if let ("law", Evidence::Held { cover: Coverage::Sampled { n, .. }, .. }) = (found.record.job.claim.kind.clone().as_str(), &mut found.record.evidence) { *n -= 1; changed += 1; }
+        *bytes = files::write_record(&found);
+    }
+    let r = run(Tier::C, Site::of(files, &cache, 4));
+    literals.run("the seams: an earlier tier whose record shows less", &r);
+    let plan = r.work.plan.as_ref().unwrap();
+    let alone = matches!(verdict(plan, &r.work.owed(), &r.work.valid(plan), &[]), Verdict::Green(_));
+    o.line("the later tier on its own records", if alone { "green" } else { "red" }, alone && changed == 1);
+    o.line("the run at the later tier", format!("status {}, {}", r.status, r.work.reasons.join("; ")), r.status == 1 && r.work.reasons.len() == 1);
 }
 
 /// A table of which each line is a run, or a definition that Lean states.
@@ -616,7 +620,7 @@ pub fn count_inputs(files: &Files) -> (String, bool, Vec<String>) {
         ("whether an entry came since the run began", "the server, in one step with the publication", "Release.Trace.entry_added"),
         ("which entries the owner acknowledged", "the server keeps them, and who may add one is an assumption", "Ledger.binds_until_read"),
         ("whether an old input passes the statement of its entry", "the server with the tool of the base; the skeleton does not, and lists the entry", "Ledger.excused"),
-    ] { t.line(&[input, by, "has no part in it", "-"], "a trace in Lean", "a trace in Lean", follows); }
+    ] { t.line(&[input, by, "has no part in it", "-"], "stated in Lean", "stated in Lean", follows); }
     (t.text, t.fine, t.cited)
 }
 

@@ -115,8 +115,8 @@ a type whose four values print the same; a law that one of them breaks:
   the same from a ledger that holds what the value prints: status 0, count 1
 
 a counterexample of a type that nobody can write down:
-  what the run leaves: law short says_if_one_letter, refuted by Word { text: ? }, which cannot be run again; law short says_if_one_letter, refuted by Word { text: ? }, which cannot be run again
-  the law is mended, and nothing can show that the old input passes: status 0, count 1
+  what the run leaves: law short says_if_short, refuted by Word { text: ? }, which cannot be run again; law short says_if_short, refuted by Word { text: ? }, which cannot be run again
+  the function is mended, and nothing can show that the old input passes: status 0, count 1
 
 a claim with two jobs, of which one refutes it and the other gives no answer:
   what that run leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }; law may_remind reminds_of_what_goes_out, no answer from the stated draw
@@ -127,7 +127,7 @@ an engine that takes 100 seconds, for a job whose limit is 60, in a run that may
 
 the job of an earlier tier shows less than it should, and a job of a later tier shows all:
   the later tier on its own records: green
-  and the earlier tier on its own: red at tier b, law may_publish goes_out_when_approved_and_not_blocked is not shown at its minimum
+  the run at the later tier: status 1, at tier b: law may_publish: not shown at its minimum
 
 every run of the table:
   status 0 and a green verdict, 34 of 40: together in each

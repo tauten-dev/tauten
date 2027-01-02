@@ -51,5 +51,5 @@ R07-49	lean	Release.Trace.run_that_died	breaks	excluded by lean:Release.Trace.ru
 R07-50	lean	Release.Trace.check_then_publish	breaks	excluded by lean:Release.Trace.check_then_publish	80bdae075abe4921
 R07-51	run	trace/controls.txt#  what the run that draws it leaves:	law gate only_b, refuted by Four::D	kept	-
 R07-52	run	trace/controls.txt#  the same commit, and the next run draws another:	status 1, count 0, the input is run again and fails	kept	-
-R07-53	run	trace/controls.txt#  the law is mended, and nothing can show that the old input passes:	status 0, count 1	kept	-
+R07-53	run	trace/controls.txt#  the function is mended, and nothing can show that the old input passes:	status 0, count 1	kept	-
 R07-54	run	trace/controls.txt#  what that run leaves:	law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }; law may_remind reminds_of_what_goes_out, no answer from the stated draw	kept	-

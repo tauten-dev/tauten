@@ -8,7 +8,7 @@ what was shown	the tool of the base, from the records that last, after the engin
 what was shown	the tool of the base, from the records that last, after the engines	says what is there	count 1	count 1	Ratchet.compared_after_the_engines
 the stored manifest of the base	the server	takes one that it cannot read for an empty one	count 0	no number: schema 2	Ratchet.across
 the ledger, and what the candidate parted from	the server keeps it, and the tool of the base makes the list	says that the ledger is empty	count 0	count 1	Ledger.count
-which releases are the bases	the server, when the run begins and again at publication	has no part in it	-	a trace in Lean	Release.Trace.from_another_line
-whether an entry came since the run began	the server, in one step with the publication	has no part in it	-	a trace in Lean	Release.Trace.entry_added
-which entries the owner acknowledged	the server keeps them, and who may add one is an assumption	has no part in it	-	a trace in Lean	Ledger.binds_until_read
-whether an old input passes the statement of its entry	the server with the tool of the base; the skeleton does not, and lists the entry	has no part in it	-	a trace in Lean	Ledger.excused
+which releases are the bases	the server, when the run begins and again at publication	has no part in it	-	stated in Lean	Release.Trace.from_another_line
+whether an entry came since the run began	the server, in one step with the publication	has no part in it	-	stated in Lean	Release.Trace.entry_added
+which entries the owner acknowledged	the server keeps them, and who may add one is an assumption	has no part in it	-	stated in Lean	Ledger.binds_until_read
+whether an old input passes the statement of its entry	the server with the tool of the base; the skeleton does not, and lists the entry	has no part in it	-	stated in Lean	Ledger.excused
