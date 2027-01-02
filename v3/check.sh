@@ -3,6 +3,7 @@
 #   ./check.sh           builds and tests the workspace, in the image of the toolchain and without a network (in-image.sh)
 #   ./check.sh --tests   that alone, without the control of this script
 #   ./check.sh --spec    also runs spec/3.0/check.sh, which checks the design and takes much longer
+# ADOPTER=<checkout> CRATE=<its kernel> also runs measure/run.sh, which reads the kernel of an adopter and holds the times against their limits.
 # TAUTEN_IMAGE=none uses the tools of this machine.
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -16,6 +17,13 @@ if [ "${TAUTEN_IMAGE:-}" != none ]; then
   cargo fetch --locked --quiet || exit 2
   red=0
   ./in-image.sh ./check.sh $([ $only = no ] || echo --tests) || red=1
+  if [ $only = no ]; then
+    if [ -n "${ADOPTER:-}" ]; then
+      measure/run.sh && echo "green  the kernel of an adopter, and the time" || { echo "RED    the kernel of an adopter, and the time"; red=1; }
+    else
+      echo "NOT RUN  the kernel of an adopter, and the time: ADOPTER and CRATE name none"
+    fi
+  fi
   if [ $spec = yes ]; then ../spec/3.0/check.sh || red=1; fi
   exit $red
 fi
@@ -32,6 +40,7 @@ part "build" cargo build --workspace --release --locked --quiet
 part "tests" cargo test --workspace --release --locked --quiet
 if [ $only = no ]; then
   part "control: one failing test turns this script red" tests/control.sh
+  part "planted faults: a test goes red for each" tests/planted.sh
 fi
 
 echo

@@ -69,6 +69,13 @@ pub fn check_with(dir: &Path, variables: &[(&str, &str)]) -> Ran {
     Ran { code: out.status.code().unwrap(), out: text(&out.stdout), err: text(&out.stderr), result }
 }
 
+/// What the reader prints when it is called by hand.
+pub fn reader(arguments: &[&str]) -> String {
+    let out = Command::new(Path::new(env!("CARGO_BIN_EXE_cargo-tauten")).with_file_name("tauten-reader")).args(arguments).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).unwrap()
+}
+
 /// The top of the repository.
 pub fn repository() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().unwrap() }
 

@@ -1,0 +1,8 @@
+crate	run	from nothing, s	after an edit, s	load before
+as-written	1	0.493	0.408	13.31
+as-written	2	0.498	0.381	13.31
+as-written	3	0.504	0.425	13.31
+sketch	1	9.578	4.904	13.31
+sketch	2	9.235	5.471	14.32
+sketch	3	9.566	5.023	14.94
+# limits: 90 s from nothing, 10 s after an edit: met
