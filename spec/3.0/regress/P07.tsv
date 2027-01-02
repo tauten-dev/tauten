@@ -40,11 +40,11 @@ R07-38	lean	Ratchet.compared_before_the_engines	breaks	excluded by lean:Ratchet.
 R07-39	lean	Ratchet.pins_disagree	breaks	excluded by lean:Ratchet.pin_change_alone	aedecad8e5203ed0
 R07-40	lean	Server.Small.witness_by_its_text	breaks	excluded by lean:Server.no_silent_release	ca6886e80382d55a
 R07-41	lean	Server.Small.silent_beside_refuted	breaks	excluded by lean:Server.missed_is_kept	301f36fc7220bf08
-R07-42	lean	Server.Small.from_another_line	breaks	excluded by lean:Server.Small.from_another_line	f35f19662da459c5
+R07-42	lean	Release.Trace.from_another_line	breaks	excluded by lean:Release.Trace.from_another_line	1a0a00e562cceec3
 R07-43	lean	Server.Small.first_of_a_line	breaks	excluded by lean:Server.Small.first_of_a_line	cbee9cd8f648fa51
 R07-44	lean	Server.Small.beside_a_release	breaks	excluded by lean:Server.Small.beside_a_release	6412a07d9b011195
 R07-45	lean	Server.Small.bases_moved	breaks	excluded by lean:Server.release_from_passed	fb667753b0f48a84
-R07-46	lean	Server.Small.entry_added	breaks	excluded by lean:Server.release_from_passed	0c91b70aca37834c
+R07-46	lean	Release.Trace.entry_added	breaks	excluded by lean:Server.release_from_passed	5f90342c1ca4f7bf
 R07-47	lean	Server.Small.entry_about_something_else	breaks	excluded by lean:Server.Small.entry_about_something_else	0da239d93a9372a3
 R07-48	lean	Server.Small.entry_at_the_end	breaks	excluded by lean:Server.Small.entry_at_the_end	79119fed3c218887
 R07-49	lean	Server.Small.run_that_died	breaks	excluded by lean:Server.Small.run_that_died	d14e5bf83a06a7f9
@@ -54,7 +54,7 @@ R07-52	run	trace/controls.txt#  the same commit, and the next run draws another:
 R07-53	run	trace/controls.txt#  the function is mended, and nothing can show that the old input passes:	status 0, count 1	kept	-
 R07-54	run	trace/controls.txt#  what that run leaves:	law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }; law may_remind reminds_of_what_goes_out, no answer from the stated draw	kept	-
 R07-55	lean	Ratchet.unreleased_tool	breaks	excluded by lean:Ratchet.released_only	20259fa39be1cfcd
-R07-56	lean	Server.Small.history_rewritten	breaks	excluded by lean:Server.against_the_last	8144bab42b52ce9f
+R07-56	lean	Release.Trace.history_rewritten	breaks	excluded by lean:Server.against_the_last	79def9201c210c16
 R07-57	lean	Server.Small.strengthened	breaks	excluded by lean:Server.Small.strengthened	7acbfff1160a2f93
 R07-58	run	trace/count-inputs.tsv#the version of tauten that is run	the server, from its own list of released versions is one that was never released count 1 no number: a pinned tauten is no released version Ratchet.unreleased_tool	kept	-
 R07-59	lean	Server.Small.base_apart	breaks	excluded by lean:Server.release_is_counted	02a4b215c1e39496

@@ -5,6 +5,8 @@ import Std.Data.HashMap
 
 The same step, tried. First the world: a few commits, and engines that answer as the code is. Then the traces: on the machine as it is, and
 on machines that have one rule wrong. Last a search over all sequences of events, up to a length.
+
+Three traces are named `Release.Trace`, because the table of `../trace` cites them so.
 -/
 namespace Spec3.Server.Small
 open Spec3.Judge hiding Cov
@@ -310,7 +312,8 @@ theorem met_and_dropped : let more : Point := { claim := 2, law := 20, code := 3
 
 /-- **The releases behind a commit are bases too.** Line 2 has a release that never had the law. A commit that was grown from line 1,
 where the law is, takes it out and is released on line 2. Counted against the releases of its line alone it loses nothing. -/
-theorem from_another_line : let server : Rules := { bases := fun git all c =>
+theorem _root_.Spec3.Release.Trace.from_another_line :
+    let server : Rules := { bases := fun git all c =>
       (all.filter fun r => (git r).line == (git c).line).filter fun r => !(all.any fun r' => (git r').behind.contains r) }
     let works := [commit 2 [1] [mend], commit 3 [1] [] 2, commit 4 [2, 1] [] 2]
     let acts := [.whole 2, .whole 3, .read 3, .whole 4]
@@ -388,7 +391,8 @@ theorem bases_moved : let server : Rules := { basesAgain := false }
 
 /-- **An entry that was added since the run began is looked at.** While the run of a commit goes on, another run refutes the code that
 both have. The commit has a law that asks for less. -/
-theorem entry_added : let server : Rules := { binds := fun _ st c e => e.run < st.runs.findIdx (·.commit == c) }
+theorem _root_.Spec3.Release.Trace.entry_added :
+    let server : Rules := { binds := fun _ st c e => e.run < st.runs.findIdx (·.commit == c) }
     let works := [commit 2 [1] [weak], commit 3 [1] [wrong]]
     let acts := [.ev (.start 2 .d), .rest 1, .ev (.complete 1 [])] ++ draws 2 3 ++ [.ev (.publish 1)]
     releases server works acts = [1, 2] ∧ releases {} works acts = [1] := by decide +kernel
@@ -457,7 +461,7 @@ def whereItStarted (w : World) (commit : Nat) : Option Nat :=
 main line. The candidate has no law. Its author writes its history again, so that it seems to start from commit 1. Counted against that,
 it loses nothing. Against the last commit that qualified there is no number. With the true history the number is 3: the promise, its
 tasks, and what was shown. -/
-theorem history_rewritten : let works := [first, commit 2 [1] [mend], commit 3 [1] [], commit 4 [2, 1] []]
+theorem _root_.Spec3.Release.Trace.history_rewritten : let works := [first, commit 2 [1] [mend], commit 3 [1] [], commit 4 [2, 1] []]
     let st (c : Nat) := script {} (world works) [.whole 1, .whole 2, .ev (.start c .c), .ev (.complete 2 [])]
     let number (c : Nat) := ((st c).runs[2]?).bind (againstMain (world works).toSources { st c with main := some 1 } 2)
     whereItStarted (world works) 3 = some 0 ∧ number 3 = none ∧ (st 3).main = some 1 ∧ number 4 = some 3 ∧ (st 4).main = some 2 := by decide +kernel

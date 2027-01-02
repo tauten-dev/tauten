@@ -428,12 +428,12 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | R1a.any-tier | refuted | 7.4, an earlier form: with a count of 0 and a candidate that is green at any tier, every promise is satisfied at the minimum of the base. | `Ratchet.r1a_at_an_earlier_tier` |
 | R1b.before | refuted | 7.4, an earlier form: the two manifests are compared before the engines of the candidate have run. | `Ratchet.compared_before_the_engines` |
 | pin-change.any-tool | refuted | 7.6, an earlier form: the server runs whatever tauten a tree pins. Only the first commit with it lists the pin. | `Ratchet.unreleased_tool` |
-| main-base.repository | refuted | 7.6, an earlier form: a change is counted against the commit that it started from, as the repository shows it. | `Server.Small.history_rewritten` |
+| main-base.repository | refuted | 7.6, an earlier form: a change is counted against the commit that it started from, as the repository shows it. | `Release.Trace.history_rewritten` |
 | ledger.any-other-promise | refuted | 7.8, an earlier form: an entry is listed whenever the promise differs. A promise with a stronger minimum drops nothing. | `Server.Small.strengthened` |
 | pin-change.all-but-pins | refuted | 7.6, an earlier form: the two versions have to agree on everything but the pins. | `Ratchet.pins_disagree` |
 | ledger.witness-text | refuted | 7.8, an earlier form: a counterexample is kept as the text that its value prints. | `Server.Small.witness_by_its_text` |
 | ledger.refutation-hides | refuted | 7.8, an earlier form: a claim with a counterexample has one entry, the counterexample. | `Server.Small.silent_beside_refuted` |
-| bases.line-only | refuted | 7.9, an earlier form: the base is the latest release of the line. | `Server.Small.from_another_line` |
+| bases.line-only | refuted | 7.9, an earlier form: the base is the latest release of the line. | `Release.Trace.from_another_line` |
 | bases.first-of-a-line | refuted | 7.9, an earlier form: the first release of a line has no other base than the releases behind it. | `Server.Small.first_of_a_line` |
 | bases.behind-only | refuted | 7.9, an earlier form: the bases are the releases behind the commit. | `Server.Small.beside_a_release` |
 | bases.at-the-start | refuted | 7.9, an earlier form: the bases are looked up when the run begins, and not again. | `Server.Small.bases_moved` |
@@ -442,7 +442,7 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | bases.late-ancestor | refuted | 7.9, an earlier form: a commit may be released when a release has it behind. | `Server.Small.older_released_late` |
 | bases.any-manifest | refuted | 7.9, an earlier form: a count of 0 against some manifest is enough, and nothing says that it is the one of a base. | `Server.Small.base_apart` |
 | bases.no-release | refuted | 7.9, an earlier form: the count is 0 against each release that there is. Where there is none, that says nothing, and the relaxations of the first release are not counted. | `Server.Small.first_of_all` |
-| publish.at-the-start | refuted | 7.9, an earlier form: the ledger is read when the run begins, and not again. | `Server.Small.entry_added` |
+| publish.at-the-start | refuted | 7.9, an earlier form: the ledger is read when the run begins, and not again. | `Release.Trace.entry_added` |
 | publish.any-entry | refuted | 7.9, an earlier form: every entry that binds and came since the run began stops the publication. It stops a release for a failure that says nothing about it. | `Server.Small.entry_about_something_else` |
 | ledger.at-the-end | refuted | 7.9, an earlier form: the entry of a counterexample is made when its run ends. | `Server.Small.entry_at_the_end` |
 | publish.dead-runs | refuted | 7.9, an earlier form: a run that dies leaves what it had reported, and nothing else. | `Server.Small.run_that_died` |
@@ -1473,6 +1473,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.worked_example_counts_two` | Quot.sound, propext | worked-example-count |
 | `Ratchet.wrong_comparers_rejected` | Classical.choice, Quot.sound, propext | count.wrong |
 | `Ratchet.wrong_comparers_rejected.case` | Classical.choice, Quot.sound, propext | - |
+| `Release.Trace.entry_added` | Quot.sound, propext | publish.at-the-start |
+| `Release.Trace.from_another_line` | Quot.sound, propext | bases.line-only |
+| `Release.Trace.history_rewritten` | Quot.sound, propext | main-base.repository |
 | `Server.Case.honest` | Classical.choice, Quot.sound, propext | - |
 | `Server.Case.may_again` | Classical.choice, Quot.sound, propext | - |
 | `Server.Case.may_lost` | Classical.choice, Quot.sound, propext | - |
@@ -1490,12 +1493,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Server.Small.beside_a_release` | Quot.sound, propext | bases.behind-only |
 | `Server.Small.check_then_publish` | Quot.sound, propext | publish.two-steps |
 | `Server.Small.entry_about_something_else` | Quot.sound, propext | publish.any-entry |
-| `Server.Small.entry_added` | Quot.sound, propext | publish.at-the-start |
 | `Server.Small.entry_at_the_end` | Quot.sound, propext | ledger.at-the-end |
 | `Server.Small.first_of_a_line` | Quot.sound, propext | bases.first-of-a-line |
 | `Server.Small.first_of_all` | Quot.sound, propext | bases.no-release |
-| `Server.Small.from_another_line` | Quot.sound, propext | bases.line-only |
-| `Server.Small.history_rewritten` | Quot.sound, propext | main-base.repository |
 | `Server.Small.identity_by_hash` | Quot.sound, propext | claim.by-hash |
 | `Server.Small.joins_two_lines` | Quot.sound, propext | bases.joined |
 | `Server.Small.mended` | Quot.sound, propext | ledger.way-out |

@@ -105,12 +105,12 @@ draws-from-the-input	refuted	lean:Ratchet.seed_from_the_body	477085f0d78f8472	7.
 R1a.any-tier	refuted	lean:Ratchet.r1a_at_an_earlier_tier	c99ea94a6e653cde	7.4, an earlier form: with a count of 0 and a candidate that is green at any tier, every promise is satisfied at the minimum of the base.
 R1b.before	refuted	lean:Ratchet.compared_before_the_engines	311c6b8aeb587380	7.4, an earlier form: the two manifests are compared before the engines of the candidate have run.
 pin-change.any-tool	refuted	lean:Ratchet.unreleased_tool	c72612011caa9c9d	7.6, an earlier form: the server runs whatever tauten a tree pins. Only the first commit with it lists the pin.
-main-base.repository	refuted	lean:Server.Small.history_rewritten	5c4f8720ca03bff8	7.6, an earlier form: a change is counted against the commit that it started from, as the repository shows it.
+main-base.repository	refuted	lean:Release.Trace.history_rewritten	f58349252c10b137	7.6, an earlier form: a change is counted against the commit that it started from, as the repository shows it.
 ledger.any-other-promise	refuted	lean:Server.Small.strengthened	e49747be00662836	7.8, an earlier form: an entry is listed whenever the promise differs. A promise with a stronger minimum drops nothing.
 pin-change.all-but-pins	refuted	lean:Ratchet.pins_disagree	7ebcf6d0596fcbdd	7.6, an earlier form: the two versions have to agree on everything but the pins.
 ledger.witness-text	refuted	lean:Server.Small.witness_by_its_text	c6fef8c0565104e4	7.8, an earlier form: a counterexample is kept as the text that its value prints.
 ledger.refutation-hides	refuted	lean:Server.Small.silent_beside_refuted	3e20cdf37860a547	7.8, an earlier form: a claim with a counterexample has one entry, the counterexample.
-bases.line-only	refuted	lean:Server.Small.from_another_line	525252908c0f0176	7.9, an earlier form: the base is the latest release of the line.
+bases.line-only	refuted	lean:Release.Trace.from_another_line	844c74cd964099ba	7.9, an earlier form: the base is the latest release of the line.
 bases.first-of-a-line	refuted	lean:Server.Small.first_of_a_line	86c1edf9b6777782	7.9, an earlier form: the first release of a line has no other base than the releases behind it.
 bases.behind-only	refuted	lean:Server.Small.beside_a_release	1f3024feff6c4899	7.9, an earlier form: the bases are the releases behind the commit.
 bases.at-the-start	refuted	lean:Server.Small.bases_moved	3fef47579450a286	7.9, an earlier form: the bases are looked up when the run begins, and not again.
@@ -119,7 +119,7 @@ bases.joined	refuted	lean:Server.Small.joins_two_lines	89c947659a8d627c	7.9, an 
 bases.late-ancestor	refuted	lean:Server.Small.older_released_late	c970497c6c4e1532	7.9, an earlier form: a commit may be released when a release has it behind.
 bases.any-manifest	refuted	lean:Server.Small.base_apart	9aa9d70bb177171c	7.9, an earlier form: a count of 0 against some manifest is enough, and nothing says that it is the one of a base.
 bases.no-release	refuted	lean:Server.Small.first_of_all	3fa4121805f14bd5	7.9, an earlier form: the count is 0 against each release that there is. Where there is none, that says nothing, and the relaxations of the first release are not counted.
-publish.at-the-start	refuted	lean:Server.Small.entry_added	3c72afbf8858933e	7.9, an earlier form: the ledger is read when the run begins, and not again.
+publish.at-the-start	refuted	lean:Release.Trace.entry_added	503cd31493b2b5a9	7.9, an earlier form: the ledger is read when the run begins, and not again.
 publish.any-entry	refuted	lean:Server.Small.entry_about_something_else	b6ef3144198b7202	7.9, an earlier form: every entry that binds and came since the run began stops the publication. It stops a release for a failure that says nothing about it.
 ledger.at-the-end	refuted	lean:Server.Small.entry_at_the_end	aacb0e420cd22d28	7.9, an earlier form: the entry of a counterexample is made when its run ends.
 publish.dead-runs	refuted	lean:Server.Small.run_that_died	fc1bee4f69c71c06	7.9, an earlier form: a run that dies leaves what it had reported, and nothing else.
