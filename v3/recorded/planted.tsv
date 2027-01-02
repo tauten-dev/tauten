@@ -7,3 +7,17 @@ a crate without the mark is judged	each_way_to_an_effect_is_refused_where_it_sta
 a body that the compiler does not have is passed over	a_body_that_was_not_read_is_refused, each_way_to_an_effect_is_refused_where_it_stands, every_program_gets_the_recorded_answer
 a kernel without a function is accepted	the_answer_needs_a_function_in_every_marked_package
 a construct whose condition does not hold is allowed	each_way_to_an_effect_is_refused_where_it_stands, every_program_gets_the_recorded_answer
+the key of a record is not compared	a_record_has_to_fit_its_job, the_crate_is_its_definition
+the run of a record is not compared	a_cached_record_counts_where_the_tier_reads_a_cache, a_record_has_to_fit_its_job, the_crate_is_its_definition
+the base of a record is not compared	a_record_has_to_fit_its_job, the_crate_is_its_definition
+a record may say more than its job can show	a_record_has_to_fit_its_job, the_crate_is_its_definition
+a record may hide an assumption	a_record_says_what_its_job_assumes, the_crate_is_its_definition
+the verdict takes a record that is not valid	a_record_has_to_fit_its_job, a_record_is_judged_by_the_plan_at_hand, the_crate_is_its_definition
+a job may be about what nobody owes	a_job_about_what_nobody_owes_is_red, the_crate_is_its_definition
+two conclusions of one job pass	green_when_every_job_ended_and_everything_owed_is_shown, the_crate_is_its_definition
+what a fresh draw showed lasts	a_cached_record_counts_where_the_tier_reads_a_cache, the_crate_is_its_definition
+every function owes nothing	the_crate_is_its_definition, what_owes_nothing_is_named
+a minimum is met with any base	the_crate_is_its_definition
+a plan may have a job twice	a_job_has_one_entry, the_crate_is_its_definition
+a coverage may have no point	no_run_replayed_is_no_coverage, nothing_else_is_read, the_crate_is_its_definition
+a set may have a member twice	a_set_rises, nothing_else_is_read, the_crate_is_its_definition

@@ -370,6 +370,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauten-records"
+version = "3.0.0-dev"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauten-verdict",
+]
+
+[[package]]
 name = "tauten-rules"
 version = "3.0.0-dev"
 dependencies = [
@@ -377,6 +386,10 @@ dependencies = [
  "serde",
  "tauten-facts",
 ]
+
+[[package]]
+name = "tauten-verdict"
+version = "3.0.0-dev"
 
 [[package]]
 name = "thiserror"

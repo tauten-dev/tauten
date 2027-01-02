@@ -1,0 +1,16 @@
+[package]
+name = "tauten-records"
+description = "The written form of records and results: JSON with a schema number. What is read is the judge's own types, made by their constructors."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tauten-verdict.workspace = true
