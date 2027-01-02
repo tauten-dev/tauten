@@ -681,10 +681,10 @@ Outside the sections of limits. On a wiki page each one names the rows it rests 
 | architecture/3.0/10-nothing-is-opt-in.md | 0 | 0 | 0 | 22 |
 | architecture/3.0/11-tauten-under-itself.md | 0 | 0 | 0 | 13 |
 | architecture/3.0/12-tiers-and-cost.md | 0 | 0 | 0 | 21 |
-| architecture/3.0/13-frame.md | 0 | 0 | 0 | 44 |
+| architecture/3.0/13-frame.md | 0 | 0 | 0 | 47 |
 | architecture/3.0/14-fault-map.md | 0 | 0 | 0 | 40 |
-| architecture/3.0/15-open-measurements.md | 0 | 0 | 0 | 17 |
-| architecture/3.0/16-decisions.md | 0 | 0 | 0 | 76 |
+| architecture/3.0/15-open-measurements.md | 0 | 0 | 0 | 23 |
+| architecture/3.0/16-decisions.md | 0 | 0 | 0 | 108 |
 | wiki/3.0/3.0-00-Model.md | 28 | 5 | 1 | 0 |
 | wiki/3.0/3.0-01-Facts.md | 10 | 6 | 4 | 0 |
 | wiki/3.0/3.0-02-Effects.md | 39 | 19 | 2 | 0 |
@@ -701,7 +701,7 @@ Outside the sections of limits. On a wiki page each one names the rows it rests 
 | wiki/3.0/3.0-13-The-design-under-its-own-rules.md | 1 | 13 | 0 | 0 |
 | wiki/3.0/3.0-14-One-change-from-start-to-release.md | 7 | 11 | 0 | 0 |
 | wiki/3.0/3.0.md | 0 | 10 | 0 | 0 |
-| all | 419 | 218 | 72 | 455 |
+| all | 419 | 218 | 72 | 496 |
 
 ## Controls
 
