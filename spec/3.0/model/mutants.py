@@ -1,4 +1,5 @@
-"""One wrong word at a time in Server.als (`behaviour.py --mutants`). Each has to make a step differ, or the events do not reach that word."""
+"""One wrong word at a time in Server.als (`behaviour.py --mutants`). Each has to make a step differ, or the events do not reach that word.
+Not here: a release of a run that is released already. Releases are a set in Server.als, so that changes nothing."""
 SERVER = [
  ("t = TierD and m = k.(c.promise).min", "t = TierD and m = k.(c.early)"), ("t = TierC and m = k.(c.early)", "t = TierC and m = k.(c.promise).min"),
  ("x.engine = e and x.purpose = p", "x.engine in Engine and e = Engine and x.purpose = p"),
@@ -28,7 +29,7 @@ SERVER = [
  ("    some s.rules.replayed_ implies oldInputs[s, c] in { k: Claim, w: Point | w in k.(r.(s.again)).purpose.input }\n", ""), ("no unreadLooser[s, r] and no listed[s, c]", "no listed[s, c]"),
  ("no unreadLooser[s, r] and no listed[s, c]", "no unreadLooser[s, r]"), ("r.(s.phase) in s.rules.accepts_ and", "some r.(s.phase) and"), ("(some s.rules.onlyOnce implies r not in s.merged) and acceptable", "acceptable"),
  ("  some s.rules.lastTier implies r.(s.tier) = TierD\n", ""), ("  some s.rules.wasBaseline implies r.(s.on) in s.merged.(s.on)\n", ""), ("r.(s.on) in s.merged.(s.on)", "r in s.merged"),
- ("r.(s.on) in s.merged.(s.on)", "r.(s.on) in s.baseline.(s.on)"), ("r not in s.tagged and acceptable", "acceptable"), ("r not in s.tagged and acceptable[s, r]", "r not in s.tagged"),
+ ("r.(s.on) in s.merged.(s.on)", "r.(s.on) in s.baseline.(s.on)"), ("r not in s.tagged and acceptable[s, r]", "r not in s.tagged"),
  ("s.op = Confirm and some r.(p.on) and r.(p.phase) in p.rules.hears", "s.op = Confirm and some r.(p.on)"), ("  some q: r.(p.records) & claim.k | q.ev in Refuted and q.ev.witness = x\n", ""),
  ("  x in k.(r.(p.on).fails) } }", "  } }"), ("merges[s] and q = s.ofRun or not merges[s] and q = s.from.baseline", "(merges[s] or tags[s]) and q = s.ofRun or not (merges[s] or tags[s]) and q = s.from.baseline"),
  ("merges[s] and q = s.ofRun or not merges[s] and q = s.from.baseline", "no s.from.baseline and merges[s] and q = s.ofRun or q = s.from.baseline"),
