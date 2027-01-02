@@ -236,37 +236,6 @@ open Spec3.Judge
 def tasksAt (own : Tier → Claim → List Task) (t : Tier) (c : Claim) (_ : Min) : List Task :=
   t.upTo.flatMap fun s => own s c
 
-/-- What a task of the policy is for. To run an old input again is no such purpose: the ledger asks for that. -/
-inductive Aim where | evidence | fresh
-deriving DecidableEq
-
-/-- **The role of a job for its claim**: which engine is asked, at which tier it is added, and what for. The numbers that a run or a
-policy fills in are not in it: the draw, the seed, the limit. -/
-structure Role where
-  engine : Nat
-  tier : Tier
-  aim : Aim
-deriving DecidableEq
-
-/-- The role of a task that this tier adds. A job of the ledger has none. -/
-def roleOf (t : Tier) (k : Task) : Option Role := match k.purpose with
-  | .evidence => some ⟨k.issuer, t, .evidence⟩
-  | .fresh => some ⟨k.issuer, t, .fresh⟩
-  | .replay _ => none
-
-theorem role_tier {t : Tier} {k : Task} {r : Role} (h : roleOf t k = some r) : r.tier = t := by
-  unfold roleOf at h; split at h <;> cases h <;> rfl
-
-/-- The name that a role has in the manifest. -/
-def Role.name (r : Role) : Nat := 8 * r.engine + (match r.tier with | .a => 0 | .b => 2 | .c => 4 | .d => 6) +
-  match r.aim with | .evidence => 0 | .fresh => 1
-
-/-- **Two roles with one name are one role.** -/
-theorem role_by_name {r r' : Role} (h : r.name = r'.name) : r = r' := by
-  obtain ⟨e, t, p⟩ := r
-  obtain ⟨e', t', p'⟩ := r'
-  cases t <;> cases t' <;> cases p <;> cases p' <;> simp only [Role.name, Role.mk.injEq, reduceCtorEq, and_true, and_false] at h ⊢ <;> omega
-
 /-- Is a run at this tier one of the server, which keeps a ledger and reads it? -/
 def Tier.server : Tier → Bool
   | .c | .d => true
@@ -419,6 +388,39 @@ The list of the same function as the verdict has what was missed, with its tier 
 theorem ledger_of_the_running_tier : let out := outcomeAt own min [0] [] run (found (runs [1])) [] .d
     failures (owedAt min [0] .d) (planAt own min [0] [] .d) ((runAt own min [0] [] run .d).admit (found (runs [1]))) = [] ∧
       out = (.red, [⟨.c, 0, min .c 0, .unmet⟩]) := by decide
+
+/-! ## The roles of jobs -/
+
+/-- What a task of the policy is for. To run an old input again is no such purpose: the ledger asks for that. -/
+inductive Aim where | evidence | fresh
+deriving DecidableEq
+
+/-- **The role of a job for its claim**: which engine is asked, at which tier it is added, and what for. The numbers that a run or a
+policy fills in are not in it: the draw, the seed, the limit. -/
+structure Role where
+  engine : Nat
+  tier : Tier
+  aim : Aim
+deriving DecidableEq
+
+/-- The role of a task that this tier adds. A job of the ledger has none. -/
+def roleOf (t : Tier) (k : Task) : Option Role := match k.purpose with
+  | .evidence => some ⟨k.issuer, t, .evidence⟩
+  | .fresh => some ⟨k.issuer, t, .fresh⟩
+  | .replay _ => none
+
+theorem role_tier {t : Tier} {k : Task} {r : Role} (h : roleOf t k = some r) : r.tier = t := by
+  unfold roleOf at h; split at h <;> cases h <;> rfl
+
+/-- The name that a role has in the manifest. -/
+def Role.name (r : Role) : Nat := 8 * r.engine + (match r.tier with | .a => 0 | .b => 2 | .c => 4 | .d => 6) +
+  match r.aim with | .evidence => 0 | .fresh => 1
+
+/-- **Two roles with one name are one role.** -/
+theorem role_by_name {r r' : Role} (h : r.name = r'.name) : r = r' := by
+  obtain ⟨e, t, p⟩ := r
+  obtain ⟨e', t', p'⟩ := r'
+  cases t <;> cases t' <;> cases p <;> cases p' <;> simp only [Role.name, Role.mk.injEq, reduceCtorEq, and_true, and_false] at h ⊢ <;> omega
 
 /-- **Countermodel: Q1 where a later tier does not repeat the jobs of an earlier one.** The minimums rise: a smoke set
 of runs before the merge, a full set at qualification. The full replay alone is green at the later tier; at the earlier

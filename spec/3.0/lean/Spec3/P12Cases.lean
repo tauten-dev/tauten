@@ -58,6 +58,8 @@ theorem q1_admitted.case : case% q1_admitted with t ≠ t' ∧ planAt own m clai
     Smoke.own, Smoke.min, [0], [], Smoke.run, [], [], .c, .d, by decide⟩
 theorem clean_checkout.case : case% clean_checkout with t = .d ∧ R ≠ [] :=
   ⟨⟨kind, allows, own, [0, 1], [], .d, [shown k2], green, rfl, by decide⟩, kind, allows, own, [], [], .d, [], by decide⟩
+theorem role_by_name.case : case% role_by_name with r.tier = .d ∧ r.aim = .fresh :=
+  ⟨⟨⟨100, .d, .fresh⟩, ⟨100, .d, .fresh⟩, rfl, by decide⟩, ⟨100, .d, .fresh⟩, ⟨100, .d, .evidence⟩, by decide⟩
 /-- The smoke tier of the example showed too little. And where the ledger asks about a claim that is not there, a job has no answer, and no
 entry can say so. -/
 theorem verdict_and_ledger.case : case% verdict_and_ledger with (outcomeAt own m claims again run found X t).1 = .red ∧ X = [] ∧ found ≠ [] :=

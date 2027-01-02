@@ -234,6 +234,13 @@ theorem missed_is_kept.case : case% missed_is_kept with g.phase = .running ∧ m
 theorem ledger_only_grows.case : case% ledger_only_grows with x.entry.run = 1 ∧ e = .stop 1 :=
   ⟨⟨refuted, going, (ledger {} refuted.toSources going).headD ⟨.a, .waived, ⟨0, ⟨0, budget, .of [], none, .unmet⟩⟩⟩, by decide +kernel, .stop 1, by decide +kernel⟩,
     refuted, {}, ⟨.a, .waived, ⟨0, ⟨0, budget, .of [], none, .unmet⟩⟩⟩, .stop 1, by decide +kernel⟩
+theorem release_keeps.case : case% release_keeps with x.entry.run = 1 ∧ st.reads = [] :=
+  ⟨⟨silence, again, 2, again.run 2, may_again, (ledger {} silence.toSources again).headD ⟨.a, .waived, ⟨0, ⟨0, budget, .of [], none, .unmet⟩⟩⟩,
+      by decide +kernel, by decide +kernel⟩,
+    silence, {}, 0, nobody, ⟨.c, .waived, ⟨0, ⟨5, budget, .of [], none, .unmet⟩⟩⟩, by
+      rintro (⟨_, h, _⟩ | ⟨h, _⟩)
+      · cases h
+      · exact absurd h (by decide +kernel)⟩
 theorem release_from_passed.case : case% release_from_passed with g.again = [] ∧ st.released = [1] :=
   ⟨⟨silence, again, .publish 2, 2, again.run 2, { again.run 2 with phase := .published }, by decide +kernel, by decide +kernel,
       by decide +kernel, rfl, by decide +kernel⟩,
@@ -251,7 +258,7 @@ theorem bases_by_set.case : case% bases_by_set with released ≠ released' ∧ b
 theorem first_of_a_line_bases.case : case% first_of_a_line_bases with tips git released = [3] ∧ released.length = 2 :=
   ⟨⟨line, [1, 3], 4, .inl (by decide), 3, by decide, by decide⟩, line, [1, 4], 3, 4, by decide⟩
 theorem each_release_has_a_base.case : case% each_release_has_a_base with r ∉ bases git released c :=
-  ⟨⟨line, ordered, [1, 3], 4, 1, by decide, .inr (.inr (.inl (by decide))), by decide⟩, line, [], 4, 1, by
+  ⟨⟨line, ordered, [1, 3], 4, 1, by decide, .inr (.inr (.inr (.inl (by decide)))), by decide⟩, line, [], 4, 1, by
     rintro ⟨_, h, _⟩; exact absurd h List.not_mem_nil⟩
 theorem no_silent_drop.case : case% no_silent_drop with st.reads = [] ∧ g'.phase = .stopped :=
   ⟨⟨silence, again, reachable _, 2, again.run 2, by decide +kernel, may_again, 1, again.run 1, by decide +kernel, by decide +kernel,
@@ -278,7 +285,9 @@ theorem candidates_tool_only_stops.case : case% candidates_tool_only_stops with 
       · revert h; decide +kernel
       · cases h⟩
 
-/-- The condition for a run that was stopped. -/
-theorem a_stopped_run_is_not_published : ¬ MayPublish silence again 1 (again.run 1) := fun h => absurd h.passed (by decide +kernel)
+/-- One commit is released by two runs. No events give this state. -/
+def Case.releasedTwice : State := { runs := [{ nobody with commit := 1, phase := .published }, { nobody with commit := 1, phase := .published }] }
+theorem released_twice_is_not_reachable (w : World) : ¬ Reachable w releasedTwice := fun h =>
+  absurd (released_once h (n := 0) (n' := 1) rfl rfl rfl rfl rfl) (by decide)
 
 end Spec3.Server

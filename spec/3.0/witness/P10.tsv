@@ -6,3 +6,4 @@ direction.record	case:Omission.without_a_record.case
 direction.refutation	case:Omission.without_a_refutation.case
 direction.relaxation	case:Omission.with_a_relaxation.case
 crates.counted	case:Omission.moving_out_is_counted.case
+role.name	case:Judge.Tiers.role_by_name.case

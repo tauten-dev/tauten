@@ -497,16 +497,17 @@ theorem top {git : Nat → Git} (ord : Git.Ordered git) (l : List Nat) (k : Nat)
       · exact hb
       · exact ord.trans _ _ _ hb h1
 
-/-- **No release is passed over.** Each release behind the commit is a base, or a base has it behind. So is each release of its line, and for
-the first release of a line, and for a commit with no release behind it, each release of all. -/
+/-- **No release is passed over.** Each release behind the commit is a base, or a base has it behind. So is each release of its line, and of
+the line of each last release behind it; and for the first release of a line, and for a commit with no release behind it, each release of all. -/
 theorem each_release_has_a_base {git : Nat → Git} (ord : Git.Ordered git) {released : List Nat} {c r : Nat} (hr : r ∈ released)
-    (here : r ∈ (git c).behind ∨ (git r).line = (git c).line ∨ (∀ x ∈ released, (git x).line ≠ (git c).line) ∨ ∀ x ∈ released, x ∉ (git c).behind) :
+    (here : r ∈ (git c).behind ∨ (git r).line = (git c).line ∨ (∃ x ∈ tips git (released.filter (git c).behind.contains), (git r).line = (git x).line) ∨ (∀ x ∈ released, (git x).line ≠ (git c).line) ∨ ∀ x ∈ released, x ∉ (git c).behind) :
     ∃ b ∈ bases git released c, b = r ∨ r ∈ (git b).behind := by
   have go : ∀ l : List Nat, r ∈ l → (∀ b ∈ tips git l, b ∈ bases git released c) → ∃ b ∈ bases git released c, b = r ∨ r ∈ (git b).behind :=
     fun l hl h => have ⟨b, hb, h'⟩ := top ord l _ r hl (Nat.le_refl _); ⟨b, h b hb, h'⟩
-  rcases here with h | h | h
+  rcases here with h | h | ⟨x, hx, h⟩ | h
   · exact go (released.filter (git c).behind.contains) (by simpa [hr] using h) fun b hb => mem_bases.2 (.inl hb)
   · exact go (released.filter fun r => (git r).line == (git c).line) (by simpa [hr] using h) fun b hb => mem_bases.2 (.inr (.inr (.inl hb)))
+  · exact go (released.filter fun r => (git r).line == (git x).line) (by simpa [hr] using h) fun b hb => mem_bases.2 (.inr (.inl ⟨x, hx, hb⟩))
   · exact go released hr (first_of_a_line_bases h)
 
 /-! ## What a release keeps -/
@@ -637,6 +638,10 @@ theorem no_silent_release {breaks : Breaks} {w : World} {st : State} (at_ : Reac
           | held k b a => exact ⟨k, b, a, rfl⟩
         refine honest.replays n g here f hf y p' (by rw [e]; rfl) (by rw [hc]; exact hp') held ?_
         rw [hc, h1, h2, same]; exact breaks_
+
+/-- **The count is 0 exactly when no key got looser against any base and nothing is listed.** -/
+theorem count_zero {r : Report} : r.count = 0 ↔ r.looser = [] ∧ r.listed = [] := by
+  rw [Report.count, Nat.add_eq_zero_iff, List.length_eq_zero_iff, distinct_zero, List.map_eq_nil_iff]
 
 /-- **The count of a release is 0, or the owner read what is in it.** For each of its bases, as they are when it is published: no key got
 looser against the manifest that the base was released with, or the owner acknowledged for this commit that the key did. Where there is no release

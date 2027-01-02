@@ -16,19 +16,19 @@ R07-14	lean	Ratchet.seed_from_the_body	breaks	excluded by lean:Ratchet.same_draw
 R07-15	run	trace/controls.txt#  one that takes it for an empty base:	count 0	kept	-
 R07-16	run	trace/controls.txt#  the same with a seed that is made from the body:	status 0, count 1	kept	-
 R07-17	run	trace/controls.txt#  the same tree, with the fresh draws of each run in the manifest:	status 0, count 1	kept	-
-R07-18	lean	Ledger.Trace.red_again	breaks	excluded by lean:Ledger.refuted_code	6ddc5931d5d8c0d7
-R07-19	lean	Ledger.Trace.refuted_law_removed	breaks	excluded by lean:Ledger.refuted_code	acfba84e0fad2732
-R07-20	lean	Ledger.Trace.sibling_settles	breaks	excluded by lean:Ledger.binds_until_read	f9c198422a8bb38e
-R07-21	lean	Ledger.Trace.read_on_other_code	breaks	excluded by lean:Ledger.binds_until_read	24c1641aea0f3b67
-R07-22	lean	Ledger.Trace.amended	breaks	excluded by lean:Ledger.binds_until_read	4759bfe00ee10ba9
-R07-23	lean	Ledger.Trace.behind_the_base	breaks	excluded by lean:Ledger.binds_until_read	268de3e4502e85d2
-R07-24	lean	Ledger.Trace.stopped	breaks	excluded by lean:Ledger.unmet_is_kept	600b2a2f30e8d504
-R07-25	lean	Ledger.Trace.promise_changed	breaks	excluded by lean:Ledger.refuted_code	7a0a9a081cde31c2
-R07-26	lean	Ledger.Trace.unmet_removed	breaks	excluded by lean:Ledger.unmet_is_kept	d6e57312905d7879
-R07-27	lean	Ledger.Trace.task_removed	breaks	excluded by lean:Ledger.no_silent_drop	af231277a9737e61
-R07-28	lean	Ledger.Trace.identity_by_hash	breaks	excluded by lean:Judge.Key.changed_law_same_claim	2202daacc7dcfa28
+R07-18	lean	Server.Small.red_again	breaks	excluded by lean:Server.no_silent_release	e8aaad3edadaa0cb
+R07-19	lean	Server.Small.refuted_law_removed	breaks	excluded by lean:Server.no_silent_release	dc675432ef6e2aa6
+R07-20	lean	Server.Small.sibling_settles	breaks	excluded by lean:Ledger.binds_until_read	2dcd4bca989b86e7
+R07-21	lean	Server.Small.read_on_other_code	breaks	excluded by lean:Ledger.binds_until_read	163916106a7e9e7c
+R07-22	lean	Server.Small.amended	breaks	excluded by lean:Ledger.binds_until_read	ee94ff7e04a48b0c
+R07-23	lean	Server.Small.behind_the_base	breaks	excluded by lean:Ledger.binds_until_read	813181db9113f4d9
+R07-24	lean	Server.Small.stopped	breaks	excluded by lean:Server.missed_is_kept	16ed2d37fcb9d4d6
+R07-25	lean	Server.Small.promise_changed	breaks	excluded by lean:Server.no_silent_release	866a55836c1092c2
+R07-26	lean	Server.Small.unmet_removed	breaks	excluded by lean:Server.missed_is_kept	db759faf6dcda731
+R07-27	lean	Server.Small.task_removed	breaks	excluded by lean:Server.no_silent_drop	9b87bc95115ed679
+R07-28	lean	Server.Small.identity_by_hash	breaks	excluded by lean:Judge.Key.changed_law_same_claim	a30eb42ba2de6d11
 R07-29	lean	Ratchet.fresh_in_shown	breaks	excluded by lean:Ratchet.shown_lasts	aa714f0ae0e3e19c
-R07-30	lean	Ratchet.floor_with_points	breaks	excluded by lean:Judge.Tiers.default_is_the_floor	267cd11af085a058
+R07-30	lean	Ratchet.floor_with_points	breaks	excluded by lean:Judge.Tiers.default_is_the_floor	396817cc37ed740f
 R07-31	run	trace/controls.txt#  the same commit, and the next run draws another; on a server without a ledger:	status 0, count 0	kept	-
 R07-32	run	trace/controls.txt#  the same commit, and the next run draws another; with the ledger:	status 1, count 0, the input is run again and fails	kept	-
 R07-33	run	trace/controls.txt#  the law is taken out and the code stays; on a server without a ledger:	status 0, count 0	kept	-
@@ -38,22 +38,31 @@ R07-36	run	trace/controls.txt#  the law is taken out; the owner acknowledged a l
 R07-37	lean	Ratchet.r1a_at_an_earlier_tier	breaks	excluded by lean:Ratchet.r1a	ccf16aca1568a3d5
 R07-38	lean	Ratchet.compared_before_the_engines	breaks	excluded by lean:Ratchet.compared_after_the_engines	f3c2f76a61a3c8e6
 R07-39	lean	Ratchet.pins_disagree	breaks	excluded by lean:Ratchet.pin_change_alone	aedecad8e5203ed0
-R07-40	lean	Ledger.Trace.witness_by_its_text	breaks	excluded by lean:Ledger.refuted_code	62959f189f35e33a
-R07-41	lean	Ledger.Trace.silent_beside_refuted	breaks	excluded by lean:Ledger.unmet_is_kept	57ab54f26d58a391
-R07-42	lean	Release.Trace.from_another_line	breaks	excluded by lean:Release.Trace.from_another_line	b5a36da8648cac0f
-R07-43	lean	Release.Trace.first_of_a_line	breaks	excluded by lean:Release.Trace.first_of_a_line	c2441a9dc26b541b
-R07-44	lean	Release.Trace.beside_a_release	breaks	excluded by lean:Release.Trace.beside_a_release	d71f8fce67a19421
-R07-45	lean	Release.Trace.bases_moved	breaks	excluded by lean:Release.nothing_new	38523ecde9dc3f77
-R07-46	lean	Release.Trace.entry_added	breaks	excluded by lean:Release.published	3eec4691f883fcbc
-R07-47	lean	Release.Trace.entry_about_something_else	breaks	excluded by lean:Release.Trace.entry_about_something_else	b9dc796760bbd0e1
-R07-48	lean	Release.Trace.entry_at_the_end	breaks	excluded by lean:Release.Trace.entry_at_the_end	8ad3fd8a4812d6fd
-R07-49	lean	Release.Trace.run_that_died	breaks	excluded by lean:Release.Trace.run_that_died	e3d492bc28978b1f
-R07-50	lean	Release.Trace.check_then_publish	breaks	excluded by lean:Release.Trace.check_then_publish	80bdae075abe4921
+R07-40	lean	Server.Small.witness_by_its_text	breaks	excluded by lean:Server.no_silent_release	ca6886e80382d55a
+R07-41	lean	Server.Small.silent_beside_refuted	breaks	excluded by lean:Server.missed_is_kept	301f36fc7220bf08
+R07-42	lean	Server.Small.from_another_line	breaks	excluded by lean:Server.Small.from_another_line	f35f19662da459c5
+R07-43	lean	Server.Small.first_of_a_line	breaks	excluded by lean:Server.Small.first_of_a_line	cbee9cd8f648fa51
+R07-44	lean	Server.Small.beside_a_release	breaks	excluded by lean:Server.Small.beside_a_release	6412a07d9b011195
+R07-45	lean	Server.Small.bases_moved	breaks	excluded by lean:Server.release_from_passed	fb667753b0f48a84
+R07-46	lean	Server.Small.entry_added	breaks	excluded by lean:Server.release_from_passed	0c91b70aca37834c
+R07-47	lean	Server.Small.entry_about_something_else	breaks	excluded by lean:Server.Small.entry_about_something_else	0da239d93a9372a3
+R07-48	lean	Server.Small.entry_at_the_end	breaks	excluded by lean:Server.Small.entry_at_the_end	79119fed3c218887
+R07-49	lean	Server.Small.run_that_died	breaks	excluded by lean:Server.Small.run_that_died	d14e5bf83a06a7f9
+R07-50	lean	Server.Small.check_then_publish	breaks	excluded by lean:Server.Small.check_then_publish	87df4549be1842c5
 R07-51	run	trace/controls.txt#  what the run that draws it leaves:	law gate only_b, refuted by Four::D	kept	-
 R07-52	run	trace/controls.txt#  the same commit, and the next run draws another:	status 1, count 0, the input is run again and fails	kept	-
 R07-53	run	trace/controls.txt#  the function is mended, and nothing can show that the old input passes:	status 0, count 1	kept	-
 R07-54	run	trace/controls.txt#  what that run leaves:	law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }; law may_remind reminds_of_what_goes_out, no answer from the stated draw	kept	-
 R07-55	lean	Ratchet.unreleased_tool	breaks	excluded by lean:Ratchet.released_only	20259fa39be1cfcd
-R07-56	lean	Release.Trace.history_rewritten	breaks	excluded by lean:Release.against_the_last	e399beb1bb0f0938
-R07-57	lean	Ledger.Trace.strengthened	breaks	excluded by lean:Ledger.Trace.strengthened	ba8f8aae0518ce8d
+R07-56	lean	Server.Small.history_rewritten	breaks	excluded by lean:Server.against_the_last	8144bab42b52ce9f
+R07-57	lean	Server.Small.strengthened	breaks	excluded by lean:Server.Small.strengthened	7acbfff1160a2f93
 R07-58	run	trace/count-inputs.tsv#the version of tauten that is run	the server, from its own list of released versions is one that was never released count 1 no number: a pinned tauten is no released version Ratchet.unreleased_tool	kept	-
+R07-59	lean	Server.Small.base_apart	breaks	excluded by lean:Server.release_is_counted	02a4b215c1e39496
+R07-60	lean	Server.Small.phases_matter	breaks	excluded by lean:Server.release_from_passed	985f3834f4ae0de4
+R07-61	lean	Server.Small.admitted_after_the_end	breaks	excluded by lean:Server.nothing_is_heard_after_the_end	78dcf9259fe9218b
+R07-62	lean	Server.Small.rebuilt_release	breaks	excluded by lean:Server.bases_by_set	40bb5d8b5a160b39
+R07-63	lean	Server.Small.older_released_late	breaks	excluded by lean:Server.republishing_changes_nothing	2b8e57299de1e55e
+R07-64	lean	Server.Small.joins_two_lines	breaks	excluded by lean:Server.each_release_has_a_base	687458aa5f89b09d
+R07-65	lean	Server.Small.first_of_all	breaks	excluded by lean:Server.release_is_counted	8da298da70e8b9bd
+R07-66	lean	Server.Small.missed_at_an_earlier_tier	breaks	excluded by lean:Server.missed_is_kept	8646cb9a40e24f4f
+R07-67	lean	Server.Small.asked_for_less	breaks	excluded by lean:Server.release_keeps	a1975708059a2b6e

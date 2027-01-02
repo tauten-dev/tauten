@@ -12,3 +12,4 @@ seed.body	case:Judge.Key.seed_forgets_the_body.case
 seed.claim	case:Judge.Key.seed_sees_the_claim.case
 Q2	case:Judge.Key.q2.case
 Q2.necessary	case:Cache.q2_necessary.case
+tier-verdict.and-ledger	case:Judge.Tiers.verdict_and_ledger.case
