@@ -1,5 +1,5 @@
 {"name":"Lamp.On","predicate":true}
-{"hypotheses":1,"name":"Lamp.bright"}
-{"case":["Lamp.bright"],"name":"Lamp.bright.case"}
-{"denies":[{"of":["Lamp.offLamp"],"predicates":["Lamp.On"]}],"name":"Lamp.off_lamp_rejected"}
-{"case":["Lamp.other"],"name":"Lamp.other.case"}
+{"name":"Lamp.bright","places":1}
+{"case":[{"of":"Lamp.bright","place":1}],"name":"Lamp.bright.case"}
+{"denies":[{"of":["Lamp.offLamp"],"predicate":"Lamp.On"}],"name":"Lamp.off_lamp_rejected"}
+{"case":[{"of":"Lamp.other","place":1}],"name":"Lamp.other.case"}

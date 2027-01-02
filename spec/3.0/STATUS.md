@@ -230,8 +230,8 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | publication-new-file | proved | 5.7: why the temporary file has to be a new one. Opened by its name, it can be the very file of the destination. | `Durability.reused_name_breaks` |
 | publication.wrong | proved | 5.7: the law of one call rejects 6 wrong publishers: does nothing and says done; does nothing and never says done; no sync of the entries; no sync of the data; says done before the last answer; opens the temporary file by name. | `Durability.wrong_publishers_rejected`, `Durability.late_publishers_rejected` |
 | publication.kernel | defined | 5.7: the publishing kernel in Rust. | `sketch/publish/src/kernel.rs#step` |
-| publication.promise | defined | 5.7: what publication promises, over the history. | `Durability.Promise`, `Durability.publications` |
-| publication.goal | defined | 5.7: the goal of a publication: the process ended with status 0, which is what its caller sees, and only the new value can be found. | `Durability.Published` |
+| publication.promise | defined | 5.7: what publication promises, over the history. | `Durability.Promise`, `Durability.publications`, `Durability.KeepsPromise` |
+| publication.goal | defined | 5.7: the goal of a publication: the process ended with status 0, which is what its caller sees, and only the new value can be found. | `Durability.Published`, `Durability.Publishes` |
 | publication.goal-wrong | proved | 5.7: a publisher that does the work and always says it failed misses the goal, and so does one that does nothing. One that says done at once breaks P3. | `Durability.wrong_kernels_miss_the_goal`, `Durability.done_at_once_rejected` |
 | P1 | proved | 5.7: what a reader sees was asked for, whole. From every starting directory, with failures, kills and power losses anywhere, if no other program writes the two names. | `Durability.history_invariant` |
 | P2 | proved | 5.7: what is durable was asked for, whole. Under the same conditions. | `Durability.history_invariant` |
@@ -599,24 +599,24 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 
 ## Rows that are not empty
 
-From `witness/`. A theorem with hypotheses says nothing where they cannot hold together, so a proved row that has any names a case: one in which they hold, and one in which the conclusion fails without them. A goal names a wrong implementation that it rejects.
+From `witness/`. A theorem with hypotheses says nothing where they cannot hold together, so a proved row that has any names a case for each place where it says "if": one in which they hold, and one in which the conclusion fails without them. The places are looked for before the conclusion, inside it, and in one definition that it uses; the fourth column counts the rows that have more of them deeper down, which nobody asks for. A goal names a wrong implementation that it rejects.
 
-| Page | proved, with hypotheses | with a case | predicates defined | rejects something | no goal |
-|---|---|---|---|---|---|
-| 0 The model: a product as a transition system | 7 | 7 | 6 | 2 | 4 |
-| 1 Facts | 4 | 4 | 2 | 0 | 2 |
-| 2 Effects and the fragment | 3 | 3 | 1 | 0 | 1 |
-| 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 |
-| 4 Laws: one statement, several strengths, and adequacy | 20 | 20 | 8 | 7 | 1 |
-| 5 World as code | 9 | 9 | 7 | 6 | 1 |
-| 6 The verdict algebra | 22 | 22 | 4 | 4 | 0 |
-| 7 The ratchet | 21 | 21 | 3 | 3 | 0 |
-| 8 Derive and compare | 6 | 6 | 1 | 1 | 0 |
-| 9 The trusted base, and what green means | 4 | 4 | 1 | 1 | 0 |
-| 10 Nothing is opt-in | 6 | 6 | 1 | 1 | 0 |
-| 11 tauten under itself | 5 | 5 | 1 | 1 | 0 |
-| 12 Tiers and cost | 12 | 12 | 1 | 1 | 0 |
-| all | 119 | 119 | 36 | 27 | 9 |
+| Page | proved, with hypotheses | with every case | more, deeper down | predicates defined | rejects something | no goal |
+|---|---|---|---|---|---|---|
+| 0 The model: a product as a transition system | 8 | 8 | 0 | 6 | 2 | 4 |
+| 1 Facts | 4 | 0 | 0 | 2 | 0 | 2 |
+| 2 Effects and the fragment | 3 | 0 | 0 | 1 | 0 | 1 |
+| 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 | 0 |
+| 4 Laws: one statement, several strengths, and adequacy | 29 | 3 | 8 | 8 | 6 | 1 |
+| 5 World as code | 18 | 18 | 1 | 7 | 6 | 1 |
+| 6 The verdict algebra | 26 | 10 | 0 | 4 | 3 | 0 |
+| 7 The ratchet | 24 | 11 | 0 | 3 | 2 | 0 |
+| 8 Derive and compare | 7 | 7 | 0 | 1 | 1 | 0 |
+| 9 The trusted base, and what green means | 6 | 5 | 1 | 1 | 1 | 0 |
+| 10 Nothing is opt-in | 8 | 4 | 0 | 1 | 1 | 0 |
+| 11 tauten under itself | 6 | 6 | 0 | 1 | 1 | 0 |
+| 12 Tiers and cost | 13 | 6 | 0 | 1 | 1 | 0 |
+| all | 152 | 78 | 10 | 36 | 24 | 9 |
 
 ## Controls
 
@@ -648,13 +648,18 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Bootstrap.blind_tool_agrees` | none | B3-not-blind.old |
 | `Bootstrap.blind_tool_is_right` | none | - |
 | `Bootstrap.listed_gives_nothing` | none | S.listed |
+| `Bootstrap.listed_gives_nothing.case` | none | - |
+| `Bootstrap.listed_gives_nothing.case2` | none | - |
 | `Bootstrap.one_sided_is_listed` | Classical.choice, Quot.sound, propext | S.one-sided |
 | `Bootstrap.one_sided_is_listed.case` | Classical.choice, Quot.sound, propext | - |
 | `Bootstrap.s_false_on_adopters` | none | S.old |
 | `Bootstrap.s_one_source` | none | S.one-source.old |
 | `Bootstrap.s_one_source.case` | none | - |
+| `Bootstrap.s_one_source.case2` | none | - |
 | `Bootstrap.s_over_union` | none | S.union |
 | `Bootstrap.s_over_union.case` | none | - |
+| `Bootstrap.s_over_union.case2` | none | - |
+| `Bootstrap.s_over_union.case3` | none | - |
 | `Bootstrap.s_repaired` | none | S |
 | `Bootstrap.s_repaired.case` | Classical.choice, Quot.sound, propext | - |
 | `Bootstrap.wrong_tools_rejected` | none | - |
@@ -683,8 +688,11 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Derive.label_means_tied.case` | Quot.sound, propext | - |
 | `Derive.parting_shows_reader` | propext | tie.readers |
 | `Derive.parting_shows_reader.case` | none | - |
+| `Derive.parting_shows_reader.case2` | none | - |
+| `Derive.parting_shows_reader.case3` | none | - |
 | `Derive.saved_copies` | Classical.choice, Quot.sound, propext | tied.by-partings |
 | `Derive.statement_from_the_function` | Quot.sound | statement-apart |
+| `Derive.statement_from_the_function.case` | Quot.sound | - |
 | `Derive.tie_exact` | propext | tie.exact |
 | `Derive.tie_over_nothing` | Quot.sound, propext | tie.saw-nothing |
 | `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied.old |
@@ -708,9 +716,12 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.calm_is_an_assumption.case` | propext | - |
 | `Durability.calm_kernel` | propext | - |
 | `Durability.calm_step` | propext | - |
+| `Durability.depends_lt` | propext | - |
 | `Durability.done_at_once_accepted` | Classical.choice, Quot.sound, propext | - |
 | `Durability.done_at_once_rejected` | Quot.sound, propext | publication.goal-wrong |
 | `Durability.downClosed_iff_perObject` | propext | power-rule |
+| `Durability.downClosed_iff_perObject.case` | Quot.sound, propext | - |
+| `Durability.downClosed_iff_perObject.case2` | Quot.sound, propext | - |
 | `Durability.durable_mem_after` | Classical.choice, Quot.sound, propext | - |
 | `Durability.failure_may_have_published` | Quot.sound, propext | publication-failed |
 | `Durability.filter_bytes` | Classical.choice, Quot.sound, propext | - |
@@ -719,7 +730,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.going_kernel` | Classical.choice, Quot.sound, propext | - |
 | `Durability.going_step` | Classical.choice, Quot.sound, propext | - |
 | `Durability.history_invariant` | Classical.choice, Quot.sound, propext | P1, P2, P3 |
+| `Durability.history_invariant.case` | propext | - |
 | `Durability.history_invariant_ending` | Classical.choice, Quot.sound, propext | - |
+| `Durability.idle_and_unsynced_rejected` | Quot.sound, propext | - |
 | `Durability.idle_publisher_meets_one_call` | propext | - |
 | `Durability.kept_old` | Quot.sound, propext | - |
 | `Durability.late_publishers_rejected` | propext | publication.wrong |
@@ -732,13 +745,20 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.none_kept` | Classical.choice, Quot.sound, propext | power-rule |
 | `Durability.opening_keeps_history` | Quot.sound, propext | - |
 | `Durability.path_needs_every_parent` | Classical.choice, Quot.sound, propext | directory-needs-its-parent |
+| `Durability.path_needs_every_parent.case` | Quot.sound, propext | - |
+| `Durability.path_needs_every_parent.case2` | none | - |
 | `Durability.power_rule` | Classical.choice, Quot.sound, propext | power-rule |
+| `Durability.power_rule.case` | Quot.sound, propext | - |
 | `Durability.promise_is_not_a_state_predicate` | propext | - |
 | `Durability.publication_goal` | Classical.choice, Quot.sound, propext | P4 |
 | `Durability.publication_goal.case` | Quot.sound, propext | - |
 | `Durability.publication_goal_ending` | Classical.choice, Quot.sound, propext | - |
 | `Durability.publication_goal_not_free` | propext | P4 |
 | `Durability.publication_table` | propext | publication-table |
+| `Durability.publication_table.case` | Quot.sound, propext | - |
+| `Durability.publication_table.case2` | Quot.sound, propext | - |
+| `Durability.publication_table.case3` | Quot.sound, propext | - |
+| `Durability.publication_table.case4` | Quot.sound, propext | - |
 | `Durability.publication_without_data_sync` | Quot.sound, propext | publication-no-data-sync |
 | `Durability.publish2` | Classical.choice, Quot.sound, propext | - |
 | `Durability.publish_acknowledged` | Classical.choice, Quot.sound, propext | publication-one-call |
@@ -751,15 +771,20 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Durability.published_from_create` | Classical.choice, Quot.sound, propext | - |
 | `Durability.published_from_fill` | Classical.choice, Quot.sound, propext | - |
 | `Durability.published_from_open` | Classical.choice, Quot.sound, propext | - |
+| `Durability.publisher_meets_its_goals` | Classical.choice, Quot.sound, propext | - |
 | `Durability.read_setData` | propext | - |
 | `Durability.reused_name_breaks` | Quot.sound, propext | publication-new-file |
+| `Durability.reused_name_breaks.case` | Quot.sound, propext | - |
 | `Durability.second_publish_recovers_A` | Quot.sound, propext | - |
+| `Durability.shared` | Quot.sound, propext | - |
 | `Durability.startA_fresh` | Quot.sound, propext | - |
 | `Durability.startA_has_room` | Quot.sound, propext | - |
 | `Durability.sync_view` | Quot.sound, propext | sync-view |
 | `Durability.tmp_opened` | Quot.sound, propext | - |
+| `Durability.two_closed` | Quot.sound, propext | - |
 | `Durability.view_mem_after` | Classical.choice, Quot.sound, propext | - |
 | `Durability.wrong_kernels_miss_the_goal` | Classical.choice, Quot.sound, propext | publication.goal-wrong |
+| `Durability.wrong_kernels_rejected` | Classical.choice, Quot.sound, propext | - |
 | `Durability.wrong_publishers_meet_page_claim` | Quot.sound, propext | - |
 | `Durability.wrong_publishers_rejected` | Quot.sound, propext | publication.wrong |
 | `Effects.Reach.trans` | none | - |
@@ -835,10 +860,16 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Key.wrong_keys_rejected` | Quot.sound, propext | key-wrong |
 | `Judge.Means.accounting` | Classical.choice, Quot.sound, propext | G.accounting |
 | `Judge.Means.accounting.case` | Quot.sound, propext | - |
+| `Judge.Means.accounting.case2` | Quot.sound, propext | - |
+| `Judge.Means.accounting.case3` | Quot.sound, propext | - |
+| `Judge.Means.accounting.case4` | Quot.sound, propext | - |
 | `Judge.Means.green_without_a_check` | Quot.sound, propext | G.nothing-checked |
 | `Judge.Means.meaning` | Classical.choice, Quot.sound, propext | G.meaning |
 | `Judge.Means.meaning.case` | Quot.sound, propext | - |
 | `Judge.Means.no_more_than_was_asked` | Quot.sound, propext | G.no-more |
+| `Judge.Means.no_more_than_was_asked.case` | Quot.sound, propext | - |
+| `Judge.Means.no_more_than_was_asked.case2` | Quot.sound, propext | - |
+| `Judge.Means.no_more_than_was_asked.case3` | Quot.sound, propext | - |
 | `Judge.Means.says_held_rejected` | Quot.sound, propext | - |
 | `Judge.Means.without_the_assumptions` | Quot.sound, propext | G.assumptions-needed, G.old |
 | `Judge.Tiers.Case.empty_red` | Classical.choice, Quot.sound, propext | - |
@@ -1120,15 +1151,20 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.Rounds.owes` | propext | - |
 | `Model.abstract_world` | propext | abstract-world |
 | `Model.abstract_world.case` | propext | - |
+| `Model.abstract_world.case2` | propext | - |
 | `Model.abstract_world_needs_reading` | propext | - |
 | `Model.after_kill_not_only_start` | propext | - |
 | `Model.answersNext_append` | propext | - |
+| `Model.asking_is_not_quiescent` | propext | - |
 | `Model.assumption_is_not_empty` | propext | assumption-not-empty |
 | `Model.assumption_is_not_empty.case` | Classical.choice, Quot.sound, propext | - |
+| `Model.assumption_is_not_empty.case2` | propext | - |
 | `Model.atRest_reached` | propext | - |
 | `Model.atRest_round` | propext | - |
 | `Model.batch_never_waits` | propext | batch.at-rest |
 | `Model.batch_never_waits.case` | propext | - |
+| `Model.begun_reached` | propext | - |
+| `Model.begun_steps` | propext | - |
 | `Model.blocked_reachable` | propext | - |
 | `Model.blocked_until_power` | propext | - |
 | `Model.calm_is_narrower` | propext | - |
@@ -1136,6 +1172,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.carried_finishes.case` | Quot.sound, propext | - |
 | `Model.carried_is_finished` | Quot.sound, propext | carried.finished |
 | `Model.carried_is_finished.case` | Quot.sound, propext | - |
+| `Model.cheerful_is_an_assumption` | none | - |
 | `Model.clock_that_nobody_asked_for` | Classical.choice, Quot.sound, propext | clock-not-asked-for |
 | `Model.empty_start_is_vacuous` | propext | - |
 | `Model.empty_start_rejected` | none | assumption-not-empty |
@@ -1152,16 +1189,22 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.goal_not_free_excludes_empty_start` | none | - |
 | `Model.handed_back_rejected` | propext | - |
 | `Model.handing_back_rejected` | Classical.choice, Quot.sound, propext | obligation-discharged |
+| `Model.handing_back_rejected.case` | propext | - |
+| `Model.handing_back_rejected.case2` | Classical.choice, Quot.sound, propext | - |
 | `Model.history_is_not_read` | propext | history.not-read |
+| `Model.ignoring_is_never_busy` | propext | - |
 | `Model.ignoring_is_no_waiting_kernel` | propext | - |
 | `Model.ignoring_kernel_rejected` | propext | goal-not-free |
 | `Model.ignoring_kernel_rejected.case` | propext | - |
 | `Model.ignoring_kernel_rests` | propext | goal-not-free |
+| `Model.ignoring_kernel_rests.case` | propext | - |
+| `Model.ignoring_kernel_rests.case2` | propext | - |
 | `Model.ignoring_misses_a_goal` | propext | - |
 | `Model.kill_inside_a_request` | propext | request-in-parts |
 | `Model.kill_inside_a_request.case` | propext | - |
 | `Model.kill_then_power` | propext | kill-then-power |
 | `Model.kill_then_power.case` | propext | - |
+| `Model.left_falls` | propext | - |
 | `Model.lost_never_ends` | propext | - |
 | `Model.no_delivery_no_progress` | propext | carried.delivery |
 | `Model.others_anywhere` | propext | others-anywhere |
@@ -1188,12 +1231,18 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.request_not_forced` | propext | - |
 | `Model.rest_by_measure` | Classical.choice, Quot.sound, propext | rest.measure |
 | `Model.rest_by_measure.case` | propext | - |
+| `Model.rest_by_measure.case2` | propext | - |
 | `Model.rest_from_everywhere` | Classical.choice, Quot.sound, propext | rest.runs |
+| `Model.rest_from_everywhere.case` | propext | - |
+| `Model.rest_from_everywhere.case2` | propext | - |
+| `Model.rest_from_everywhere.case3` | propext | - |
 | `Model.runH_busy` | propext | - |
 | `Model.runH_idle` | propext | - |
 | `Model.runH_rest` | propext | - |
 | `Model.shared_answers` | none | - |
 | `Model.startsNext_append` | propext | - |
+| `Model.steady_power` | propext | - |
+| `Model.steady_remembers` | propext | - |
 | `Model.steady_step` | propext | - |
 | `Model.trying_again_advances` | Quot.sound, propext | - |
 | `Model.trying_again_is_carried` | Quot.sound, propext | carried.giving-up |
@@ -1203,15 +1252,26 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Model.unasked_clock_rejected` | propext | clock-not-asked-for |
 | `Model.w1` | propext | W1 |
 | `Model.w1.case` | Classical.choice, Quot.sound, propext | - |
+| `Model.w1.case2` | Classical.choice, Quot.sound, propext | - |
+| `Model.w1.case3` | Classical.choice, Quot.sound, propext | - |
+| `Model.w1.case4` | Classical.choice, Quot.sound, propext | - |
+| `Model.w1.case5` | Classical.choice, Quot.sound, propext | - |
+| `Model.w1.case6` | Classical.choice, Quot.sound, propext | - |
+| `Model.w1.case7` | Classical.choice, Quot.sound, propext | - |
+| `Model.w1.case8` | Classical.choice, Quot.sound, propext | - |
+| `Model.w1.case9` | Classical.choice, Quot.sound, propext | - |
 | `Model.w1_converse_false` | propext | W1.converse |
+| `Model.w1_converse_false.case` | propext | - |
 | `Model.w1_invariant` | propext | - |
 | `Model.w1_progress` | propext | - |
 | `Model.w1_progress_needs_answers` | propext | - |
 | `Model.w1_reach` | propext | - |
 | `Model.w2` | propext | W2 |
 | `Model.w2.case` | propext | - |
+| `Model.w2.case2` | propext | - |
 | `Model.w2_history` | none | W2 |
 | `Model.w2_history.case` | propext | - |
+| `Model.w2_history.case2` | propext | - |
 | `Model.w3` | propext | W3 |
 | `Model.w3.case` | propext | - |
 | `Model.w3_is_not_progress` | propext | W3 |
@@ -1273,6 +1333,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.amount_refl` | Quot.sound, propext | - |
 | `Ratchet.amount_trans` | Quot.sound, propext | - |
 | `Ratchet.apart_eq` | propext | - |
+| `Ratchet.asksMore_kept` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.assumption_body_weakened` | propext | R1.old |
 | `Ratchet.assumption_hidden` | Quot.sound, propext | shown-projected |
 | `Ratchet.assumptions_change_at_zero` | propext | R1.old |
@@ -1333,6 +1394,10 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.r1_what_holds.case` | propext | - |
 | `Ratchet.r1a` | Classical.choice, Quot.sound, propext | R1a, G.count |
 | `Ratchet.r1a.case` | Quot.sound, propext | - |
+| `Ratchet.r1a.covers1` | Quot.sound, propext | - |
+| `Ratchet.r1a.covers2` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.r1a.covers3` | Classical.choice, Quot.sound, propext | - |
+| `Ratchet.r1a.covers4` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r1a_at_an_earlier_tier` | Quot.sound, propext | R1a.any-tier |
 | `Ratchet.r1a_policy` | Classical.choice, Quot.sound, propext | R1a.policy |
 | `Ratchet.r1a_policy.case` | Quot.sound, propext | - |

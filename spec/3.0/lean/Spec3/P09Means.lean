@@ -104,12 +104,46 @@ theorem accounting.case : case% accounting with run.plan ≠ [] ∧ ∃ c k b a,
   ⟨⟨run, owed, found, [], by decide, by decide, 1, point, _, _, List.mem_cons_self ..⟩,
     ⟨run, owed, [], [], fun h => absurd h.2.1 (by decide)⟩⟩
 
+/-- The same run, for each thing that green says of it: a job that was planned, a claim that is owed, a record that came. -/
+theorem accounting.case2 : case% accounting at 2 covering j ∈ run.plan ∧ found ≠ [] :=
+  ⟨⟨run, owed, found, [], by decide, ⟨1, task⟩, by decide, by decide, by decide⟩,
+    ⟨run, owed, [], [], ⟨1, task⟩, fun ⟨_, h, _⟩ => nomatch h⟩⟩
+theorem accounting.case3 : case% accounting at 3 covering ∃ k b a, m = .need k b a :=
+  ⟨⟨run, owed, found, [], by decide, 1, _, List.mem_cons_self .., _, _, _, rfl⟩,
+    ⟨run, owed, [], [], 1, .need point Strength.sampled.admits (.of [7]), by
+      rintro ⟨_, h | h | ⟨_, h, _⟩⟩
+      · cases h
+      · cases h
+      · cases h⟩⟩
+theorem accounting.case4 : case% accounting at 4 covering r.job.claim = c ∧ ∃ k b a, m = .need k b a :=
+  ⟨⟨run, owed, found, [], by decide, 1, _, List.mem_cons_self .., ⟨⟨1, task⟩, .held point Base.sampler (.of [7])⟩, by decide,
+      rfl, _, _, _, rfl⟩,
+    ⟨run, owed, [], [], 1, .waived, ⟨⟨1, task⟩, .refuted 0⟩, fun h => h ⟨rfl, 0, rfl⟩⟩⟩
+
 /-- The claim is owed at a point, and it is false at others. -/
-theorem meaning.case : case% meaning with ∃ p, ¬ w.holds c p := by
+theorem meaning.case : case% meaning covering ∃ p, ¬ w.holds c p := by
   obtain ⟨green, w, truth, rows, assumed, _, other, _⟩ := no_more_than_was_asked
   exact ⟨⟨w, run, owed, found, [], green, truth, 1, point, _, _, List.mem_cons_self .., fun b _ => rows b, fun x _ => assumed x,
-      0, show 0 ∈ (FSet.of [0]).items by decide, 1, other 1 (by decide)⟩,
+      0, show 0 ∈ (FSet.of [0]).items by decide,
+      ⟨⟨⟨1, task⟩, .held point Base.sampler (.of [7])⟩, by decide, point, _, _, rfl, rows _, fun x _ => assumed x, 0,
+        show 0 ∈ (FSet.of [0]).items by decide, trivial⟩,
+      ⟨Base.sampler, by decide, trivial⟩, ⟨7, by decide, trivial⟩, 1, other 1 (by decide)⟩,
     ⟨⟨fun _ _ => False, fun _ => True, fun _ => True⟩, run, owed, found, [], 1, point, .of [], .of [], 0, id⟩⟩
+
+/-- The record of that run, and another point than its own. -/
+theorem no_more_than_was_asked.case : case% no_more_than_was_asked covering r.job.claim = 1 := by
+  obtain ⟨_, w, h⟩ := no_more_than_was_asked
+  exact ⟨⟨w, h, ⟨⟨1, task⟩, .held point Base.sampler (.of [7])⟩, by decide, rfl⟩,
+    ⟨⟨fun _ _ => False, fun _ => True, fun _ => True⟩, ⟨⟨1, task⟩, .held point Base.sampler (.of [])⟩,
+      fun h => h point _ _ rfl trivial (fun _ _ => trivial) 0 (show 0 ∈ (FSet.of [0]).items by decide)⟩⟩
+theorem no_more_than_was_asked.case2 : case% no_more_than_was_asked at 2 covering w.holds 1 p ∧ ¬ w.holds 1 (p + 1) := by
+  obtain ⟨_, w, h⟩ := no_more_than_was_asked
+  exact ⟨⟨w, h, ⟨⟨1, task⟩, .held point Base.sampler (.of [7])⟩, by decide, point, _, _, rfl, h.2.1 _, fun x _ => h.2.2.1 x, 0,
+      show 0 ∈ (FSet.of [0]).items by decide, ⟨7, by decide, trivial⟩, h.2.2.2.1, h.2.2.2.2.1 1 (by decide)⟩,
+    ⟨⟨fun _ _ => False, fun _ => True, fun _ => True⟩, ⟨⟨1, task⟩, .refuted 0⟩, point, 0, .of [], 0, id⟩⟩
+theorem no_more_than_was_asked.case3 : case% no_more_than_was_asked at 3 covering w.holds 1 (p - 1) := by
+  obtain ⟨_, w, h⟩ := no_more_than_was_asked
+  exact ⟨⟨w, h, 1, by decide, h.2.2.2.1⟩, ⟨⟨fun _ _ => True, fun _ => True, fun _ => True⟩, 1, fun h => h trivial⟩⟩
 
 /-- **Wrong**: an engine that says "held, everywhere" of whatever it is asked. -/
 def saysHeld (j : Job) : Record := ⟨j, .held .all Base.sampler (.of [])⟩
@@ -125,14 +159,16 @@ end Spec3.Judge.Means
 namespace Spec3.Laws
 
 /-- The law allows one answer, and not the same one for every input. -/
-theorem g4_repaired.case : case% g4_repaired with ∃ x x' y, L x y ∧ ¬ L x' y :=
-  ⟨⟨Nat, Nat, fun x y => y = x + 1, fun x => some (x + 1), shape_is_functional _, fun x => ⟨_, rfl, rfl⟩, 0, 1, 1, rfl, by decide⟩,
+theorem g4_repaired.case : case% g4_repaired covering ∃ x x' y, L x y ∧ ¬ L x' y :=
+  ⟨⟨Nat, Nat, fun x y => y = x + 1, fun x => some (x + 1), shape_is_functional _, fun x => ⟨_, rfl, rfl⟩,
+      ⟨0, 1, 1, rfl, rfl, trivial⟩, ⟨0, trivial⟩, 0, 1, 1, rfl, by decide⟩,
     ⟨Nat, Nat, fun _ _ => True, some, fun h =>
       have e := (h.2 (fun _ => some 0)).1 fun _ => ⟨_, rfl, trivial⟩
       nomatch congrFun e 1⟩⟩
 
-theorem g4_full.case : case% g4_full with ∃ x x' y, L x y ∧ ¬ L x' y :=
-  ⟨⟨Nat, Nat, fun x y => y = x + 1, fun x => some (x + 1), fun _ _ _ h => ⟨_, rfl, h⟩, _, fun _ => ⟨_, rfl, rfl⟩, 0, 1, 1, rfl, by decide⟩,
+theorem g4_full.case : case% g4_full covering ∃ x x' y, L x y ∧ ¬ L x' y :=
+  ⟨⟨Nat, Nat, fun x y => y = x + 1, fun x => some (x + 1), fun _ _ _ h => ⟨_, rfl, h⟩, _, fun _ => ⟨_, rfl, rfl⟩,
+      ⟨0, trivial⟩, 0, 1, 1, rfl, by decide⟩,
     ⟨Nat, Nat, fun _ _ => True, some, fun _ => none, fun h => nomatch congrFun h 0⟩⟩
 
 end Spec3.Laws
@@ -143,10 +179,10 @@ def shown (points : List Nat) (some : (Judge.FSet.of points).items ≠ []) : Jud
 def shows (e : Judge.Ev) : Man := [(⟨.shown, 1⟩, .shown (.of [e]))]
 
 /-- The base showed a claim at one point. The candidate shows it at two, and so did its run. -/
-theorem r1b_shown.case : case% r1b_shown with B ≠ C ∧ s.records ≠ [] := by
+theorem r1b_shown.case : case% r1b_shown covering B ≠ C ∧ s.records ≠ [] := by
   refine ⟨⟨shows (shown [0] (by decide)), shows (shown [0, 1] (by decide)), by decide,
     [⟨⟨1, Judge.Means.task⟩, shown [0, 1] (by decide)⟩], ?_, 1, .of [shown [0] (by decide)], rfl,
-      shown [0] (by decide), by decide, by decide, by decide⟩,
+      shown [0] (by decide), by decide, ⟨1, .of [shown [0, 1] (by decide)], rfl, shown [0, 1] (by decide), by decide, trivial⟩, by decide, by decide⟩,
     ⟨[], [], [], 1, .of [shown [0] (by decide)], shown [0] (by decide), fun h => ?_⟩⟩
   · intro c s h e he
     by_cases hc : c = 1

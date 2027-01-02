@@ -1,6 +1,7 @@
 # label	by
 G.truth	rejects:Judge.Means.saysHeld=Judge.Means.says_held_rejected
-G.accounting	case:Judge.Means.accounting.case
+G.accounting	case:Judge.Means.accounting.case; case:Judge.Means.accounting.case2; case:Judge.Means.accounting.case3; case:Judge.Means.accounting.case4
 G.meaning	case:Judge.Means.meaning.case
 G.determined	case:Laws.g4_repaired.case; case:Laws.g4_full.case
-G.count	case:Ratchet.r1a.case; case:Ratchet.r1b_shown.case
+G.count	case:Ratchet.r1a.covers1; case:Ratchet.r1a.covers2; case:Ratchet.r1a.covers3; case:Ratchet.r1a.covers4; case:Ratchet.r1b_shown.case
+G.no-more	case:Judge.Means.no_more_than_was_asked.case; case:Judge.Means.no_more_than_was_asked.case2; case:Judge.Means.no_more_than_was_asked.case3

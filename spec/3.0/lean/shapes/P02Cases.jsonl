@@ -1,5 +1,5 @@
-{"hypotheses":1,"name":"Effects.chain_climbs"}
-{"hypotheses":1,"name":"Effects.chain_ends"}
-{"case":["Effects.e1_unique"],"name":"Effects.e1_unique.case"}
-{"case":["Effects.e2"],"name":"Effects.e2.case"}
-{"case":["Effects.returns_by_rule"],"name":"Effects.returns_by_rule.case"}
+{"name":"Effects.chain_climbs","places":1}
+{"name":"Effects.chain_ends","places":1}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ f x, True","of":"Effects.e1_unique","place":1}],"name":"Effects.e1_unique.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ f g a, True","of":"Effects.e2","place":1}],"name":"Effects.e2.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ f g a, True","of":"Effects.returns_by_rule","place":1}],"name":"Effects.returns_by_rule.case"}

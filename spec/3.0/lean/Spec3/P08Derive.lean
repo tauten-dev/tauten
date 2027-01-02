@@ -242,9 +242,10 @@ theorem tie_over_nothing : ∃ reads says : Nat → List Nat, Observed (tie read
 /-! ## Cases in which the hypotheses hold, and ties that are rejected -/
 
 /-- Two files: the first says what the Rust says, the second one more than the first. They differ in a file nobody generates. -/
-theorem generated_in_order.case : case% generated_in_order with 1 < files.length ∧ ∃ k, t.file k ≠ t'.file k :=
+theorem generated_in_order.case : case% generated_in_order covering 1 < files.length ∧ ∃ k, t.file k ≠ t'.file k :=
   ⟨⟨[1, 2], id, fun d r before => if d = 1 then r else (before 1).getD 0 + 1, ⟨5, fun k => if k = 1 then 5 else if k = 2 then 6 else 0⟩,
-      ⟨5, fun k => if k = 1 then 5 else if k = 2 then 6 else 9⟩, rfl, by decide, by decide, 1, by decide, by decide, 0, by decide⟩,
+      ⟨5, fun k => if k = 1 then 5 else if k = 2 then 6 else 9⟩, rfl, by decide, by decide, 1, by decide,
+      ⟨1, by decide, trivial⟩, ⟨1, by decide, trivial⟩, by decide, 0, by decide⟩,
     ⟨[1], id, fun _ _ _ => 0, ⟨0, fun _ => 0⟩, ⟨0, fun _ => 1⟩, 1, by decide⟩⟩
 
 /-- The tie that says whether the file has what the Rust says. -/
@@ -264,6 +265,20 @@ theorem coordinated_tie.case : case% coordinated_tie with r ≠ r' ∧ f ≠ f' 
 theorem parting_shows_reader.case : case% parting_shows_reader with tie reads says r' f = false ∧ tie reads says r f' = false :=
   ⟨⟨Nat, Nat, Nat, inferInstance, id, id, 1, 2, 1, 2, rfl, rfl, rfl⟩,
     ⟨Nat, Nat, Nat, inferInstance, fun _ => 0, fun _ => 1, 0, 0, 0, 0, fun h => h.1 rfl rfl⟩⟩
+
+/-- The Rust moved, and the tie saw it; and the file moved. -/
+theorem parting_shows_reader.case2 : case% parting_shows_reader at 2 covering r ≠ r' ∧ says f = reads r :=
+  ⟨⟨Nat, Nat, Nat, inferInstance, id, id, 1, 2, 1, 1, rfl, rfl, by decide, rfl⟩,
+    ⟨Nat, Nat, Nat, inferInstance, id, id, 0, 0, 0, 0, fun h => h rfl⟩⟩
+theorem parting_shows_reader.case3 : case% parting_shows_reader at 3 covering f ≠ f' ∧ says f = reads r :=
+  ⟨⟨Nat, Nat, Nat, inferInstance, id, id, 1, 1, 1, 2, rfl, rfl, by decide, rfl⟩,
+    ⟨Nat, Nat, Nat, inferInstance, id, id, 0, 0, 0, 0, fun h => h rfl⟩⟩
+
+/-- A statement that only the shipped function meets, and one that is met by another too. -/
+theorem statement_from_the_function.case : case% statement_from_the_function covering ∃ g, ¬ statement shipped g :=
+  ⟨⟨Nat, Nat, fun shipped f => ∀ x, f x = shipped x, ⟨fun _ _ => rfl, fun _ _ h => funext h⟩, id, id, fun _ => rfl,
+      fun _ => 0, fun h => nomatch h 1⟩,
+    ⟨Nat, Nat, fun _ _ => True, id, fun _ => 0, fun h => nomatch congrFun h 1⟩⟩
 
 theorem label_means_tied.case : case% label_means_tied with 1 < s.ties.length :=
   ⟨⟨.held .all Judge.Base.verifier (.of []), [⟨7, [true, true]⟩], .verified, by decide, by decide, _, List.mem_cons_self .., by decide⟩,

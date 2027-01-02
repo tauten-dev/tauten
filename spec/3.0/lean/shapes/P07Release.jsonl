@@ -1,4 +1,4 @@
-{"hypotheses":1,"name":"Release.against_the_last"}
-{"hypotheses":2,"name":"Release.nothing_new"}
-{"hypotheses":6,"name":"Release.published"}
-{"hypotheses":2,"name":"Release.settled_later"}
+{"name":"Release.against_the_last","places":1}
+{"name":"Release.nothing_new","places":1}
+{"name":"Release.published","places":2}
+{"name":"Release.settled_later","places":1}

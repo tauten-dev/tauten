@@ -54,6 +54,9 @@ fn statement(s: &Sources, label: &str, converted: bool) -> Result<String, String
     }
     for w in witness::by(s, row) {
         if let Some(name) = w.strip_prefix("case:") {
+            if s.shapes.get(name).is_none_or(|x| x.case.iter().all(|c| c.lacks.is_some())) {
+                continue;
+            }
             let _ = write!(out, "\nA case in which its hypotheses hold together: `{name}`.\n");
         } else if let Some((wrong, name)) = w.strip_prefix("rejects:").and_then(|p| p.split_once('=')) {
             let _ = write!(out, "\nIt rejects `{wrong}`: `{name}`.\n");
@@ -261,17 +264,20 @@ fn witnesses(s: &Sources) -> String {
     let mut out = String::from(
         "\n## Rows that are not empty\n\n\
          From `witness/`. A theorem with hypotheses says nothing where they cannot hold together, so a proved row that has any \
-         names a case: one in which they hold, and one in which the conclusion fails without them. A goal names a wrong \
-         implementation that it rejects.\n\n",
+         names a case for each place where it says \"if\": one in which they hold, and one in which the conclusion fails without them. \
+         The places are looked for before the conclusion, inside it, and in one definition that it uses; the fourth column counts the rows \
+         that have more of them deeper down, which nobody asks for. A goal names a wrong implementation that it rejects.\n\n",
     );
-    out += &head(&["Page", "proved, with hypotheses", "with a case", "predicates defined", "rejects something", "no goal"]);
+    out += &head(&["Page", "proved, with hypotheses", "with every case", "more, deeper down", "predicates defined", "rejects something", "no goal"]);
     let counts = |page: Option<&str>| {
         let rows = || s.status.iter().filter(|r| page.is_none_or(|p| r.page == p));
         let conditional = rows().filter(|r| !witness::conditional(s, r).is_empty());
         let predicates = || rows().filter(|r| !witness::predicates(s, r).is_empty());
-        let says = |what: &str| predicates().filter(|r| witness::by(s, r).iter().any(|w| w.starts_with(what))).count();
+        let says = |what: &str| {
+            predicates().filter(|r| witness::owed(s, r).is_none() && witness::by(s, r).iter().any(|w| w.starts_with(what))).count()
+        };
         let with = conditional.clone().filter(|r| witness::owed(s, r).is_none()).count();
-        [conditional.count(), with, predicates().count(), says("rejects:"), says("no-goal")].map(|n| n.to_string())
+        [conditional.count(), with, rows().filter(|r| witness::deeper(s, r)).count(), predicates().count(), says("rejects:"), says("no-goal")].map(|n| n.to_string())
     };
     for file in files(&s.spec.join("status"), "tsv") {
         let page = stem(&file);

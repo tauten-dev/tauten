@@ -50,8 +50,33 @@ expect 'planted: case:Planted.small.case: it is no case' "a case with another hy
 with_case 2 'theorem small.case : (∃ n, ∃ _ : n < 2, 0 < n) ∧ ∃ n, ¬ Small (n + 1) := ⟨⟨1, by decide, by decide⟩, ⟨3, by unfold Small; decide⟩⟩'
 expect 'planted: case:Planted.small.case: it is no case' "  and so is one in which something else than its conclusion fails"
 with_case 2 'theorem other (n : Nat) (h : n < 1) : Small n := by unfold Small; omega
-theorem small.case : case% other with True := ⟨⟨0, by decide, trivial⟩, ⟨3, by unfold Small; decide⟩⟩'
+theorem small.case : case% other covering n = n := ⟨⟨0, by decide, rfl⟩, ⟨3, by unfold Small; decide⟩⟩'
 expect 'its hypotheses are those of `Planted.other`' "  and so is the case of another theorem"
+# Three demonstrations that show nothing. The audit accepted each of them once.
+printf 'planted.goal\tdefined\tlean:Planted.Goal\t-\t0: planted.\n' >> "$spec/status/P00.tsv"
+printf 'planted.goal\trejects:Planted.idle=Planted.not_both\n' >> "$spec/witness/P00.tsv"
+empty() { state 'n < 3' "$1"$'\n''def Goal (_ : Nat) : Prop := True
+def idle : Nat := 0
+theorem not_both : ¬ (Goal idle ∧ False) := fun h => h.2
+theorem idle_is_fine : Goal idle := trivial'; pages --pin planted planted.goal > /dev/null; pages > /dev/null || true; }
+owes() { local said; said=$(pages --check --strict || true); if grep -q "^unwitnessed: status/P00.tsv: $1: " <<<"$said"; then echo "ok   $2"; else echo "ACCEPTED $2" >&2; exit 1; fi; }
+sed -i '/^planted\t/d' "$spec/witness/P00.tsv"
+empty 'def Hidden (n : Nat) : Prop := n < n → 0 = 1
+theorem small : Hidden 3 := fun h => absurd h (Nat.lt_irrefl 3)'
+owes planted "a hypothesis inside a definition is owed a case"
+owes planted.goal "a rejection of the goal and something false is none"
+empty 'theorem small : Small 2 ∧ (2 < 2 → 0 = 1) := ⟨by unfold Small; omega, fun h => absurd h (Nat.lt_irrefl 2)⟩'
+owes planted "  and so is one after an \"and\""
+printf 'planted\tcase:Planted.small.case\n' >> "$spec/witness/P00.tsv"
+empty 'theorem small (l : List Nat) (h : ∀ x ∈ l, x < x) : l.length = 0 := by
+  cases l with
+  | nil => rfl
+  | cons a l => exact absurd (h a (List.mem_cons_self ..)) (Nat.lt_irrefl a)
+theorem small.case : case% small with True := ⟨⟨[], fun _ h => (nomatch h), trivial⟩, ⟨[1], by decide⟩⟩'
+owes planted "a case over an empty list is none"
+empty 'theorem small (n : Nat) (h : n < 2) : Small n := by unfold Small; omega
+theorem small.case : case% small covering True := ⟨⟨0, by decide, trivial⟩, ⟨3, by unfold Small; decide⟩⟩'
+owes planted "  and so is one that does not say what it covers"
 # Without --write, Lean's own check sees that the recorded statements are old.
 sed -i 's/h : n < 2/h : n < 1/' "$module"
 if ../in-image.sh "$spec" ./check.sh > "$work/log" 2>&1; then echo "WRONG lean/check.sh accepts old statements" >&2; exit 1; fi

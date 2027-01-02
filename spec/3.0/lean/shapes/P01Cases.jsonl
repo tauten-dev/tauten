@@ -1,8 +1,8 @@
-{"case":["Facts.cone_of_unchanged"],"name":"Facts.cone_of_unchanged.case"}
-{"case":["Facts.missingLaw_stratified"],"name":"Facts.missingLaw_stratified.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ d a v e, True","of":"Facts.cone_of_unchanged","place":1}],"name":"Facts.cone_of_unchanged.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ f a, True","of":"Facts.missingLaw_stratified","place":1}],"name":"Facts.missingLaw_stratified.case"}
 {"name":"Facts.nextOne","predicate":true}
-{"case":["Facts.reach_least"],"name":"Facts.reach_least.case"}
-{"case":["Facts.reach_mono"],"name":"Facts.reach_mono.case"}
-{"case":["Facts.refers_least"],"name":"Facts.refers_least.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ f, True","of":"Facts.reach_least","place":1}],"name":"Facts.reach_least.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ f g a, True","of":"Facts.reach_mono","place":1}],"name":"Facts.reach_mono.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ d, True","of":"Facts.refers_least","place":1}],"name":"Facts.refers_least.case"}
 {"name":"Facts.small","predicate":true}
 {"name":"Facts.smallChanged","predicate":true}

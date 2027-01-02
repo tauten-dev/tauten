@@ -16,8 +16,9 @@ words of the statement stay and a definition below them changes. Names of bound 
 not count.
 
 A second directory, `SPEC3_SHAPES`, gets what `../witness` is checked against, one line for each declaration that has any of
-it: how many hypotheses a theorem has, for which theorems it is a case, and which predicates it denies of what; and
-whether a definition is a predicate. `Shape.lean` says what each means.
+it: at how many places a theorem has hypotheses, and how many more there would be with every definition opened; for which
+place of which theorem it is a case, and what that case lacks; which predicate it denies of what; and whether a definition is a
+predicate. `Shape.lean` says what each means.
 -/
 open Lean Elab Command
 
@@ -106,11 +107,15 @@ def shapes (out : String) : CommandElabM Unit := do
     let some kind := kindOf env name info | continue
     if (← findDeclarationRanges? name).isNone then continue
     ours := ours.push (module, name, info, kind)
-  let mut owing : Array (Name × Expr) := #[]
+  let mut owing : Array (Name × Nat × Expr) := #[]
+  let mut count : NameMap (Nat × Nat) := {}
   let mut predicates : NameSet := {}
   for (_, name, info, kind) in ours do
     if kind == "theorem" then
-      if (← liftTermElabM (Shape.hypotheses info.type)) > 0 then owing := owing.push (name, Shape.statement info)
+      let all ← liftTermElabM (Shape.places (Shape.statement info))
+      let more ← liftTermElabM (Shape.places (Shape.statement info) (depth := 9))
+      count := count.insert name (all.size, more.size - all.size)
+      for h : k in [0:all.size] do owing := owing.push (name, k + 1, all[k])
     else if ← liftTermElabM (Shape.isPredicate info.type) then predicates := predicates.insert name
   let things : NameSet := ours.foldl (fun s (_, name, _, kind) =>
     if kind == "def" && !predicates.contains name then s.insert name else s) {}
@@ -119,15 +124,21 @@ def shapes (out : String) : CommandElabM Unit := do
   for (module, name, info, kind) in ours do
     let mut line := []
     if kind == "theorem" then
-      let n ← liftTermElabM (Shape.hypotheses info.type)
-      if n > 0 then line := [("hypotheses", toJson n)]
-      else
-        let of ← owing.filterM fun (_, t) => liftTermElabM (Shape.isCase (Shape.statement info) t)
-        unless of.isEmpty do line := line ++ [("case", names (of.map (·.1)))]
-        let denied := (← liftTermElabM (Shape.denied info.type)).filterMap fun cs =>
-          let (ps, ts) := (cs.filter predicates.contains, cs.filter things.contains)
-          if ps.isEmpty || ts.isEmpty then none else some (Json.mkObj [("predicates", names ps), ("of", names ts)])
-        unless denied.isEmpty do line := line ++ [("denies", toJson denied)]
+      let (n, more) := count.getD name (0, 0)
+      if n > 0 then line := line ++ [("places", toJson n)]
+      if more > 0 then line := line ++ [("deeper", toJson more)]
+      let mut cases := #[]
+      for (of, k, place) in owing do
+        if let some lacks ← liftTermElabM (Shape.isCase (Shape.statement info) place) then
+          cases := cases.push (Json.mkObj ([("of", toJson (short of.toString)), ("place", toJson k)] ++
+            (lacks.map fun l => ("lacks", toJson l)).toList))
+      unless cases.isEmpty do line := line ++ [("case", toJson cases)]
+      let denied := (← liftTermElabM (Shape.denied info.type)).filterMap fun x =>
+        let x := x.consumeMData
+        let of := x.getAppArgs.filterMap fun a => a.headBeta.getAppFn.constName?.filter things.contains
+        x.getAppFn.constName?.bind fun p => if predicates.contains p then
+          some (Json.mkObj [("predicate", toJson (short p.toString)), ("of", names of)]) else none
+      unless denied.isEmpty do line := line ++ [("denies", toJson denied)]
     else if predicates.contains name then line := [("predicate", toJson true)]
     unless line.isEmpty do
       files := files.insert module ((files.getD module #[]).push (short name.toString, Json.mkObj (("name", toJson (short name.toString)) :: line)))

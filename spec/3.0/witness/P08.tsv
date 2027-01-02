@@ -2,7 +2,8 @@
 generated	case:Derive.generated_in_order.case
 tie.observed	rejects:Derive.alwaysPasses=Derive.constant_ties_rejected; rejects:Derive.neverPasses=Derive.constant_ties_rejected
 tie.both-sides	case:Derive.coordinated_tie.case
-tie.readers	case:Derive.parting_shows_reader.case
+tie.readers	case:Derive.parting_shows_reader.case; case:Derive.parting_shows_reader.case2; case:Derive.parting_shows_reader.case3
 tie.one-parting-each	case:Derive.two_sided_tie.case
 word.tied	case:Derive.label_means_tied.case
 D.old	case:Derive.d.case
+statement-apart	case:Derive.statement_from_the_function.case
