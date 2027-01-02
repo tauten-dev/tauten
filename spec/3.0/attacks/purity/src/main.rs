@@ -49,6 +49,7 @@ programs! {
     by_type "../../corpus/e4-refused-by-type/src/main.rs"
     depth "../../corpus/e4-stack-depth/src/main.rs"
     unlawful_borrow "../../corpus/e4-unlawful-borrow/src/main.rs"
+    projected_order "../../corpus/e4-order-of-a-projection/src/main.rs"
     unlawful_order "../../corpus/e4-unlawful-order/src/main.rs"
     capacity "../../corpus/e4-vec-capacity/src/main.rs"
     not_data "../../corpus/e4-vec-is-not-data/src/main.rs"
@@ -232,6 +233,11 @@ fn results(id: &str, w: Way) -> Option<Vec<String>> {
         "e4-unlawful-order" => {
             let map: BTreeMap<_, _> = w.filled(12, |i| (unlawful_order::Key(i), i));
             one(w.call(|| unlawful_order::any(&map)))
+        }
+        "e4-order-of-a-projection" => {
+            use projected_order::{Key, Wrapped};
+            let map: BTreeMap<Wrapped<projected_order::Tag>, _> = w.filled(12, |i| (Wrapped(Key(i)), i));
+            one(w.call(|| projected_order::any(&map)))
         }
         "e4-vec-capacity" => one(w.call(|| capacity::room(&w.list([1u8])))),
         "e4-vec-is-not-data" => {

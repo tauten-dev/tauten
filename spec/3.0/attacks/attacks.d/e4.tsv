@@ -36,3 +36,6 @@ e4-one-line-each	Lists 1 and 2 of the fragment (page 2)	holds	holds	new	3	fragme
 e4-unlawful-order	E4 (page 2)	caught	unknown	new	1	fragment:any+any_of	{panic,unknown}	{}, not of kernel shape {unordered}	any	-
 e4-unlawful-borrow	E4 (page 2)	caught	unknown	new	2	fragment:of_kind	{panic,unknown}	{unknown}	of_kind	-
 e4-one-trait-each	E3 and E4 (page 2)	caught	caught	new	1	fragment:by_clone+by_debug+by_display+by_eq+by_partial_cmp+by_cmp+by_hash+by_hasher+by_default+by_deref+by_deref_mut+by_index+by_index_mut+by_next+by_into_iter+by_from+by_try_from+by_from_str+by_as_ref+by_borrow+by_add+by_ends+by_own	{panic,unknown} | {state}	{state} | {panic,state} | {panic,state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state} | {state}	-	-
+e4-order-of-a-projection	E4 (page 2)	caught	BREAKS	new	2	fragment:any	{panic,unknown}	{}	any	-
+e4-endless-by-reference	"returns" (page 4, 4.6) and E4 (page 2)	BREAKS	BREAKS	new	1	returns:total	discharged by the rule	discharged by the rule	total	-
+e4-named-like-the-library	E3 and E4 (page 2)	caught	unknown	new	2	fragment:copy	{panic,state,unknown}	{unknown}, not of kernel shape {unlisted}	copy	-

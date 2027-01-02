@@ -23,3 +23,6 @@ n-equation	`determined` by the shape of the law (page 4, 4.4) and A2	holds	holds
 n-shared-type	Rule NV (page 4)	holds	holds	new	1	decision:answer	not a decision	owes no outcome	-	-
 n-shared-choices	Rule NV (page 4)	BREAKS	unknown	new	1	decision:answer	not a decision	unknown	-	-
 n-eq-written-for-a-part	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	caught	new	1	form:is_the_first	determined by its form	its `==` is not equality of values: eq-of-values	is_the_first	-
+n-eq-of-a-reference	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	BREAKS	new	1	form:is_the_input	determined by its form	of the form	is_the_input	-
+n-branch-on-the-answer	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	BREAKS	new	1	form:is_the_input	determined by its form	of the form	is_the_input	-
+n-law-that-remembers	`determined` by the shape of the law (page 4, 4.4) and A2	BREAKS	BREAKS	new	2	form:is_the_input	determined by its form	of the form	is_the_input	-

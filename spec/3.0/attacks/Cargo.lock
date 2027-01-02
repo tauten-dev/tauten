@@ -211,6 +211,10 @@ name = "c-oblig-async"
 version = "0.0.0"
 
 [[package]]
+name = "c-oblig-by-reference"
+version = "0.0.0"
+
+[[package]]
 name = "c-oblig-copy-fields"
 version = "0.0.0"
 
@@ -232,6 +236,10 @@ version = "0.0.0"
 
 [[package]]
 name = "c-oblig-empty-finisher"
+version = "0.0.0"
+
+[[package]]
+name = "c-oblig-entry-of-zero"
 version = "0.0.0"
 
 [[package]]
@@ -377,6 +385,10 @@ name = "e4-diverges"
 version = "0.0.0"
 
 [[package]]
+name = "e4-endless-by-reference"
+version = "0.0.0"
+
+[[package]]
 name = "e4-endless-iterator"
 version = "0.0.0"
 
@@ -428,11 +440,22 @@ name = "e4-mut-stored"
 version = "0.0.0"
 
 [[package]]
+name = "e4-named-like-the-library"
+version = "0.0.0"
+dependencies = [
+ "hashbrown",
+]
+
+[[package]]
 name = "e4-one-line-each"
 version = "0.0.0"
 
 [[package]]
 name = "e4-one-trait-each"
+version = "0.0.0"
+
+[[package]]
+name = "e4-order-of-a-projection"
 version = "0.0.0"
 
 [[package]]
@@ -511,6 +534,10 @@ name = "e4-vecdeque-layout"
 version = "0.0.0"
 
 [[package]]
+name = "hashbrown"
+version = "0.0.0"
+
+[[package]]
 name = "i-async-fn"
 version = "0.0.0"
 
@@ -524,6 +551,10 @@ version = "0.0.0"
 
 [[package]]
 name = "i-const-generic-identity"
+version = "0.0.0"
+
+[[package]]
+name = "i-effect-through-a-pointer"
 version = "0.0.0"
 
 [[package]]
@@ -574,11 +605,19 @@ name = "n-below-boundary"
 version = "0.0.0"
 
 [[package]]
+name = "n-branch-on-the-answer"
+version = "0.0.0"
+
+[[package]]
 name = "n-derived-by-hand"
 version = "0.0.0"
 
 [[package]]
 name = "n-derived-eq"
+version = "0.0.0"
+
+[[package]]
+name = "n-eq-of-a-reference"
 version = "0.0.0"
 
 [[package]]
@@ -607,6 +646,10 @@ version = "0.0.0"
 
 [[package]]
 name = "n-law-owes-no-law"
+version = "0.0.0"
+
+[[package]]
+name = "n-law-that-remembers"
 version = "0.0.0"
 
 [[package]]

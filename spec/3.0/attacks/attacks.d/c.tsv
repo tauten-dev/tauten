@@ -59,3 +59,5 @@ c-oblig-each-in-turn	C, obligation (page 3)	holds	holds	new	1	finished:Tx:commit
 c-oblig-hidden-type	C, obligation (page 3)	caught	caught	new	1	finished:Tx:commit	ends outside a finisher	can be lost: dropped	lose	-
 c-oblig-empty-finisher	C, obligation (page 3)	BREAKS	outside	new	1	finished:Tx:commit	every value is finished	nothing is lost, and 1 assumed to finish: commit	commit	-
 c-oblig-finisher-with-a-law	C, obligation (page 3)	holds	holds	new	1	finished:Tx:commit=writes_the_amount	every value is finished	nothing is lost	-	-
+c-oblig-by-reference	C, obligation (page 3)	caught	BREAKS	new	1	finished:Tx:commit	ends outside a finisher	nothing is lost, and 1 assumed to finish: commit	how_many	-
+c-oblig-entry-of-zero	C, obligation (page 3)	BREAKS	BREAKS	new	1	finished:Tx:commit=writes_an_entry	every value is finished	nothing is lost	commit	-
