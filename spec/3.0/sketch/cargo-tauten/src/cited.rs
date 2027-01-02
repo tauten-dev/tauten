@@ -26,9 +26,10 @@ fn reaches(uses: &BTreeMap<String, BTreeSet<String>>, from: &str) -> BTreeSet<St
     seen
 }
 
-pub fn check(cited: &[(&str, &str)]) -> (String, bool) {
+/// `follows`: definitions and statements that other tables name.
+pub fn check(follows: &[&str], cited: &[(&str, &str)]) -> (String, bool) {
     let stated = stated();
-    let missing: Vec<&str> = cited.iter().flat_map(|(i, d)| [(*i, item(i)), (*d, stated.contains(*d))]).filter(|(_, there)| !there).map(|(name, _)| name).collect();
+    let missing: Vec<&str> = cited.iter().flat_map(|(i, d)| [(*i, item(i)), (*d, stated.contains(*d))]).chain(follows.iter().map(|d| (*d, stated.contains(*d)))).filter(|(_, there)| !there).map(|(name, _)| name).collect();
     // The same question about names that are not there, so that a check that says yes to all is seen.
     let bites = !item("sketch/facts/src/lib.rs#nowhere") && !stated.contains("Judge.nowhere");
     let uses = uses();

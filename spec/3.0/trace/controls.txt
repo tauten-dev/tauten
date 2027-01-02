@@ -10,7 +10,6 @@ a tier d that reads a cache; the stale commit, with a planted record for each of
 a base that this tool cannot read, because its schema is another one:
   the comparison as it is: not comparable, schema 2, and this tool reads 1
   one that takes it for an empty base: count 0
-  two tools that derive different manifests of one tree: not comparable
 
 a run that takes longer than its tier allows, with everything shown:
   the end as it is: status 2
@@ -100,14 +99,35 @@ the ledger: a commit adds a function with a law that it breaks for one input, an
   the law is taken out; the owner acknowledged a list where the function was gone: status 0, count 1
 
 a run that does not come to its end, on the commit that breaks its law:
-  what is on the disk when its first engine starts: 12 claims not met, of 12 that need an engine
-  and when it is killed after the one that found the input: the counterexample is there
+  what is on the disk when its first engine starts: 14 jobs without an answer, of 14
+  and when it is killed after the one that found the input and the one that ran it again: the counterexample is there
   its time is over: status 2, and it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }
-  the engine of the fresh draw gives no answer, and the other draw meets the minimum: status 1, and it leaves: law may_remind reminds_of_what_goes_out, not met
+  the engine of the fresh draw gives no answer, and the other draw meets the minimum: status 1, and it leaves: law may_remind reminds_of_what_goes_out, no answer from the fresh draw
 
 a run on the server that has no ledger, or one that cannot be read:
   none: c 0, d 1
   with a field that is not known: c 1, d 1
+
+a type whose four values print the same; a law that one of them breaks:
+  what the run that draws it leaves: law gate only_b, refuted by Four::D
+  the same commit, and the next run draws another: status 1, count 0, the input is run again and fails
+  the same from a ledger that holds another value: status 0, count 0, the input is run again and holds
+  the same from a ledger that holds what the value prints: status 0, count 1
+
+a counterexample of a type that nobody can write down:
+  what the run leaves: law short says_if_short, refuted by Word { text: ? }, which cannot be run again; law short says_if_short, refuted by Word { text: ? }, which cannot be run again
+  the function is mended, and nothing can show that the old input passes: status 0, count 1
+
+a claim with two jobs, of which one refutes it and the other gives no answer:
+  what that run leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true }; law may_remind reminds_of_what_goes_out, no answer from the stated draw
+
+an engine that takes 100 seconds, for a job whose limit is 60, in a run that may take 7200:
+  with the limit of the job: status 1, 1 engine killed, and it leaves: law may_publish goes_out_when_approved_and_not_blocked, no answer from the stated draw
+  with the limit of the tier: status 0, though the key of the job says 60 seconds
+
+the job of an earlier tier shows less than it should, and a job of a later tier shows all:
+  the later tier on its own records: green
+  the run at the later tier: status 1, at tier b: law may_publish: not shown at its minimum
 
 every run of the table:
   status 0 and a green verdict, 34 of 40: together in each

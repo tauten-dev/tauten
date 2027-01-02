@@ -1,7 +1,7 @@
 {"name":"Ledger.Right","predicate":true}
 {"hypotheses":1,"name":"Ledger.book_acks"}
 {"hypotheses":1,"name":"Ledger.book_keeps"}
-{"hypotheses":8,"name":"Ledger.no_silent_drop"}
+{"hypotheses":7,"name":"Ledger.no_silent_drop"}
 {"hypotheses":11,"name":"Ledger.no_silent_release"}
 {"hypotheses":7,"name":"Ledger.refuted_code"}
 {"hypotheses":2,"name":"Ledger.unmet_is_kept"}

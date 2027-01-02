@@ -1,3 +1,4 @@
+{"name":"Judge.Answered","predicate":true}
 {"name":"Judge.Decided","predicate":true}
 {"name":"Judge.Green","predicate":true}
 {"name":"Judge.Record.Refutes","predicate":true}
@@ -19,6 +20,7 @@
 {"hypotheses":1,"name":"Judge.not_spec"}
 {"hypotheses":2,"name":"Judge.plan_mono"}
 {"hypotheses":1,"name":"Judge.plan_nil"}
+{"hypotheses":2,"name":"Judge.sat_lower"}
 {"hypotheses":2,"name":"Judge.spec_unique"}
 {"name":"Verdict.Color.le","predicate":true}
 {"name":"Verdict.Harder","predicate":true}

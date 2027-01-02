@@ -3,7 +3,7 @@
 # every mode. Runs the skeleton, compares what it did with the recorded files, and has Lean compute each result again.
 #   check.sh            compare
 #   check.sh --update   record what is there now
-# The table and the controls are recorded; the values for Lean are not, because they are long and made anew each time.
+# The tables and the controls are recorded; the values for Lean are not, because they are long and made anew each time.
 set -euo pipefail
 cd "$(dirname "$0")"
 mode=${1:-}
@@ -25,7 +25,7 @@ if planted=$(../in-image.sh .. lake env lean .lake/trace/Planted.lean 2>&1); the
 elif [ "$(grep -c ': error: ' <<<"$planted")" != 1 ]; then echo "trace: the planted file fails in another way: ${planted:0:600}" >&2; failed=1
 else echo "  the same with the colour of one run turned: refused" >>"$got/lean.txt"; fi
 
-for file in trace.tsv controls.txt lean.txt; do
+for file in trace.tsv controls.txt handovers.tsv count-inputs.tsv lean.txt; do
   if [ "$mode" = --update ]; then cp "$got/$file" "$file"
   elif ! diff -u "$file" "$got/$file"; then echo "CHANGED: $file" >&2; failed=1; fi
 done

@@ -5,14 +5,18 @@ use crate::engines;
 use crate::manifest::{About, Entry, EntryKey, Manifest, at_least, promised};
 use sketch_facts::{UnitFacts, hash_of};
 use std::collections::BTreeMap;
-use tauten::design::{Data, verdict::{ClaimId, Evidence, Hash256, Plan, Record}};
+use tauten::design::{Data, verdict::{ClaimId, Evidence, Hash256, Job, Plan, Record}};
 
 /// `Judge.Failure`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data)]
 pub enum Failure {
-    /// The text of the input, as the engine printed it.
+    /// The input, as `witness` writes it. It was read back and failed again.
     Refuted(Vec<u8>),
-    /// Too little was shown, or a job about the claim has no conclusion, or two that differ.
+    /// The input could not be read back, or did not fail again.
+    Unresolved(Vec<u8>),
+    /// This job about the claim has no conclusion, or two that differ.
+    Unanswered(Job),
+    /// Every job has a conclusion, and too little was shown.
     Unmet,
 }
 /// What was not met: the claim by its name, all that was promised for it, its tasks, and the code that it is about.
@@ -33,18 +37,20 @@ pub fn code(facts: &UnitFacts, claim: &ClaimId) -> Option<Hash256> { facts.items
 fn refuted_by(e: &Evidence) -> Option<&Vec<u8>> { match e { Evidence::Refuted { witness } => Some(witness), Evidence::Held { .. } => None } }
 
 /// **What a run did not see met**: `Ledger.kept`. It is asked for when the run has a plan, after each counterexample and at
-/// the end, with the records that there are; nothing says how the run ended.
-pub fn kept(claims: &[Claim], owed: &[tauten::design::verdict::Obligation], facts: &UnitFacts, plan: &Plan, records: &[&Record]) -> Vec<Failed> {
+/// the end, with the records that there are; nothing says how the run ended. `unresolved`: the inputs that did not fail again.
+pub fn kept(claims: &[Claim], owed: &[tauten::design::verdict::Obligation], facts: &UnitFacts, plan: &Plan, records: &[&Record], unresolved: &[(ClaimId, Vec<u8>)]) -> Vec<Failed> {
     let mut all = vec![];
     for (claim, owed) in claims.iter().zip(owed) {
         let of = || records.iter().filter(|r| r.job.claim == claim.id);
-        let found: Vec<Failure> = of().filter_map(|r| refuted_by(&r.evidence)).map(|w| Failure::Refuted(w.clone())).collect();
-        let decided = plan.jobs.iter().filter(|p| p.job.claim == claim.id).all(|p| {
-            let mut of = of().filter(|r| r.job == p.job);
+        let found: Vec<Failure> = of().filter_map(|r| refuted_by(&r.evidence)).map(|w| if unresolved.contains(&(claim.id.clone(), w.clone())) { Failure::Unresolved(w.clone()) } else { Failure::Refuted(w.clone()) }).collect();
+        let answered = |job: &Job| {
+            let mut of = of().filter(|r| r.job == *job);
             of.next().is_some_and(|first| of.all(|other| other == first))
-        });
+        };
+        let silent = plan.jobs.iter().filter(|p| p.job.claim == claim.id && !answered(&p.job)).map(|p| Failure::Unanswered(p.job.clone()));
         let met = !matches!(owed.minimum, tauten::design::verdict::Minimum::Need { .. }) || of().any(|r| tauten::design::verdict::meets(&r.evidence, &owed.minimum));
-        let failures = if !found.is_empty() { found } else if met && decided { vec![] } else { vec![Failure::Unmet] };
+        let mut failures: Vec<Failure> = found.into_iter().chain(silent).collect();
+        if failures.is_empty() && !met { failures.push(Failure::Unmet); }
         let Some(code) = code(facts, &claim.id) else { continue };
         let (promise, tasks) = promised(claim);
         all.extend(failures.into_iter().map(|failure| Failed { run: plan.header.run.bytes(), what: What { claim: claim.id.clone(), promise: promise.clone(), tasks: tasks.clone(), code, failure } }));
@@ -90,7 +96,8 @@ impl Book {
         for e in self.binding(tree) {
             let at = |about| now.get(&EntryKey { about, subject: e.what.claim.name() });
             let keeps = |about, old: &Entry| at(about).is_some_and(|c| at_least(c, old));
-            let accepted = e.what.failure == Failure::Unmet || accepts(tree.facts, tree.claims, &e.what).is_some();
+            // An input that nobody can run again excuses nobody.
+            let accepted = match &e.what.failure { Failure::Refuted(_) => accepts(tree.facts, tree.claims, &e.what).is_some(), Failure::Unresolved(_) => false, Failure::Unanswered(_) | Failure::Unmet => true };
             let parted = !keeps(About::Promise, &e.what.promise) || !keeps(About::Tasks, &e.what.tasks) || !accepted;
             if parted && !all.contains(&e.what) { all.push(e.what.clone()); }
         }

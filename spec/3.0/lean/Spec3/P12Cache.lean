@@ -55,7 +55,7 @@ theorem q2_repaired {Part} {key : Input → Key} {reads : Input → Part} {run :
 
 /-- And no less: if two inputs have one key and the engine reads different things, some deterministic
 engine gives different results. -/
-theorem q2_necessary {Part} {key : Input → Key} {reads : Input → Part} {i j} (hk : key i = key j)
+theorem q2_necessary {Part : Type} {key : Input → Key} {reads : Input → Part} {i j} (hk : key i = key j)
     (hr : reads i ≠ reads j) : ∃ run : Part → Bool, ¬ Sound key (fun i => run (reads i)) := by
   classical
   refine ⟨fun p => decide (p = reads i), fun h => ?_⟩
@@ -232,24 +232,6 @@ end Spec3.Cache
 namespace Spec3.Judge.Tiers
 open Spec3.Judge
 
-/-- `a` every build, `b` every test run, `c` before a merge, `d` qualification. -/
-inductive Tier where | a | b | c | d
-deriving DecidableEq, Repr
-
-/-- A tier and the tiers before it. -/
-def Tier.upTo : Tier → List Tier
-  | .a => [.a]
-  | .b => [.a, .b]
-  | .c => [.a, .b, .c]
-  | .d => [.a, .b, .c, .d]
-
-/-- No later than. -/
-def Tier.le (t t' : Tier) : Prop := t ∈ t'.upTo
-instance (t t' : Tier) : Decidable (t.le t') := inferInstanceAs (Decidable (t ∈ t'.upTo))
-
-/-- The claims of the tree, each at the minimum of the tier. The claims do not depend on the tier. -/
-def owedAt (m : Tier → Claim → Min) (claims : List Claim) (t : Tier) : List Ob := claims.map fun c => (c, m t c)
-
 /-- The tasks of a tier are its own and those of every tier before it. -/
 def tasksAt (own : Tier → Claim → List Task) (t : Tier) (c : Claim) (_ : Min) : List Task :=
   t.upTo.flatMap fun s => own s c
@@ -267,10 +249,6 @@ def planAt (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (cl
 structure Rising (m : Tier → Claim → Min) : Prop where
   rises : ∀ t t' c, t.le t' → (m t c).le (m t' c) = true
   waived : ∀ t t' c, m t c = .waived → m t' c = .waived
-
-theorem mem_owedAt {m claims t c k} : (c, k) ∈ owedAt m claims t ↔ c ∈ claims ∧ k = m t c := by
-  simp only [owedAt, List.mem_map, Prod.mk.injEq]
-  exact ⟨fun ⟨_, h, e, e'⟩ => by subst e; exact ⟨h, e'.symm⟩, fun ⟨h, e⟩ => ⟨c, h, rfl, e.symm⟩⟩
 
 theorem upTo_mono : ∀ t t' : Tier, t.le t' → t.upTo ⊆ t'.upTo := by
   intro t t' h; cases t <;> cases t' <;> revert h <;> decide
@@ -304,6 +282,58 @@ theorem q1 {own m claims again t t' R X} (hr : Rising m) (ht : t.le t')
     exact ⟨c, m t c, mem_owedAt.2 ⟨hc, rfl⟩, fun e => hw (hr.waived t t' c e)⟩
   · obtain ⟨hc, rfl⟩ := mem_owedAt.1 hk
     exact ⟨m t' c, mem_owedAt.2 ⟨hc, rfl⟩, hr.rises t t' c ht⟩
+
+/-- The run of a tier: the plan is the tier's, and the rest is the same at every tier. -/
+def runAt (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (claims : List Claim) (again : List Job) (run : Run)
+    (t : Tier) : Run := { run with plan := planAt own m claims again t }
+
+/-- **The verdict of a tier**: green when the tier and each one before it is green on the records that its own jobs have. So no
+record of a later tier stands in for what an earlier one asks. -/
+def judgeAt (own : Tier → Claim → List Task) (m : Tier → Claim → Min) (claims : List Claim) (again : List Job) (run : Run)
+    (found : List Found) (X : List Err) (t : Tier) : Color :=
+  if t.upTo.all fun s => (runAt own m claims again run s).judge (owedAt m claims s) found X == .green then .green else .red
+
+theorem judgeAt_green {own m claims again run found X t} : judgeAt own m claims again run found X t = .green ↔
+    ∀ s, s.le t → (runAt own m claims again run s).judge (owedAt m claims s) found X = .green := by
+  unfold judgeAt
+  split
+  · rename_i h; simpa [Tier.le] using h
+  · rename_i h; simpa [Tier.le] using h
+
+/-- **Q1 after the records are admitted.** What was found, the errors and the run are the same at two tiers, and each tier
+admits for its own plan. Then green at the later one is green at the earlier one; and a green tier is green for what it owes
+itself. No record is supposed to be enough. -/
+theorem q1_admitted {own m claims again run found X t t'} (ht : t.le t')
+    (h : judgeAt own m claims again run found X t' = .green) : judgeAt own m claims again run found X t = .green ∧
+      (runAt own m claims again run t').judge (owedAt m claims t') found X = .green :=
+  ⟨judgeAt_green.2 fun s hs => judgeAt_green.1 h s (upTo_mono t t' ht hs), judgeAt_green.1 h t' (by cases t' <;> decide)⟩
+
+namespace Smoke
+/-- One claim about runs: the runs 1 and 2 before a merge, and 1, 2 and 3 at qualification. -/
+def runs (l : List Nat) (h : (FSet.of l).items ≠ [] := by decide) : Cov := .only (.of l) h
+def job (config : Nat) : Job := ⟨0, ⟨300, 0, config, .evidence⟩⟩
+def own : Tier → Claim → List Task
+  | .c, _ => [(job 1).task]
+  | .d, _ => [(job 2).task]
+  | _, _ => []
+def min : Tier → Claim → Min
+  | .c, _ => .need (runs [1, 2]) (.of [Base.replayer]) (.of [])
+  | .d, _ => .need (runs [1, 2, 3]) (.of [Base.replayer]) (.of [])
+  | _, _ => .structural
+def run : Run := ⟨9, false, [], fun _ => 0, fun j => ⟨if j.task.config = 1 then runs [1, 2] else runs [1, 2, 3], Base.replayer, .of []⟩⟩
+def found (smoke : Cov) : List Found := [⟨⟨job 1, .held smoke Base.replayer (.of [])⟩, 0, 9⟩,
+  ⟨⟨job 2, .held (runs [1, 2, 3]) Base.replayer (.of [])⟩, 0, 9⟩]
+end Smoke
+
+open Smoke in
+/-- **Countermodel: one judge for the tier that runs.** The smoke job reports one of its two runs, and the full job reports
+all. The smoke tier is red, and the full tier is green if it is judged by itself: the record of its own job covers what the
+smoke job left out. Judged tier by tier both are red; and both are green when the smoke job reports what it should. -/
+theorem q1_of_the_running_tier :
+    let alone (t : Tier) := (runAt own min [0] [] run t).judge (owedAt min [0] t) (found (runs [1])) []
+    alone .c = .red ∧ alone .d = .green ∧
+      judgeAt own min [0] [] run (found (runs [1])) [] .c = .red ∧ judgeAt own min [0] [] run (found (runs [1])) [] .d = .red ∧
+      judgeAt own min [0] [] run (found (runs [1, 2])) [] .d = .green := by decide
 
 /-- **Countermodel: Q1 where a later tier does not repeat the jobs of an earlier one.** The minimums rise: a smoke set
 of runs before the merge, a full set at qualification. The full replay alone is green at the later tier; at the earlier

@@ -23,7 +23,7 @@ pub enum Entry {
 }
 pub type Manifest = BTreeMap<EntryKey, Entry>;
 
-fn key(about: About, subject: impl Into<String>) -> EntryKey { EntryKey { about, subject: subject.into() } }
+pub fn key(about: About, subject: impl Into<String>) -> EntryKey { EntryKey { about, subject: subject.into() } }
 
 /// What is owed for a claim at qualification, and the names of its tasks: its two entries.
 pub fn promised(c: &Claim) -> (Entry, Entry) {
@@ -139,15 +139,5 @@ pub fn compare(base: &Stored, candidate: &Manifest, qualifies: bool) -> Comparis
         None => Comparison::NoBase(counted(&Manifest::new(), &part(candidate))),
         Some(Ok(base)) => Comparison::Counted(counted(&part(base), &part(candidate))),
         Some(Err(why)) => Comparison::NotComparable(why.clone()),
-    }
-}
-/// The comparison across a change of a pin: both tools derive the manifest of the candidate. `Ratchet.across`.
-pub fn across(old: Result<&Manifest, String>, new: &Manifest, base: &Stored, qualifies: bool) -> Comparison {
-    match old {
-        Err(why) => Comparison::NotComparable(why),
-        Ok(old) => match old.keys().chain(new.keys()).find(|k| k.about != About::Pin && old.get(k) != new.get(k)) {
-            Some(k) => Comparison::NotComparable(format!("the two tools differ at {:?} {}", k.about, k.subject)),
-            None => compare(base, new, qualifies),
-        },
     }
 }

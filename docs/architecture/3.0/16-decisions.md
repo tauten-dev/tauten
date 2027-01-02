@@ -48,7 +48,9 @@ These are not in the table, because nobody may decide them for the owner. They a
 | D8 | Must a product without a fault get green? | as worded, the objectives accept a tool that is always red |
 | D9 | Must a harmless commit have a count of 0? | as worded, they accept a tool that counts everything |
 
-The design gives both, for what it defines: the judge's specification leaves one function, and a manifest that did not change has a count of 0. But the objectives do not ask for either, so a later change could take them away and break nothing that was signed.
+One more question is the owner's, and no row of the charter has it yet: **must an acknowledgement pass through something that an agent does not hold?** The design says that only the owner acknowledges. But an agent that works for the owner has the owner's credentials, and no rule on the server tells the two apart. If an agent can acknowledge, refuted code can be released and the owner has not read it. Until the owner answers, this is a row of the trusted base (T24, [wiki 9.1](../../wiki/3.0/3.0-09-Trusted-base.md)). **The recommendation** is yes: a key that has to be touched, or a page that asks for a second factor. It costs the owner a few seconds for each release with a count above 0, and nothing for the others.
+
+The design gives both D8 and D9, for what it defines: the judge's specification leaves one function, and a manifest that did not change has a count of 0. But the objectives do not ask for either, so a later change could take them away and break nothing that was signed.
 
 ## Row 13: the ledger
 

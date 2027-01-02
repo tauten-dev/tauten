@@ -1,15 +1,20 @@
-a `Clone` that gives another value
+a `Clone` that gives another value, and a `Debug` that ends the process
   the first program: held
-  the program now:   refuted by Pair(true, true)
+  the program now:   refuted by Pair(false, true)
+  the program now:   refuted by Pair(false, true)
+  the program now:   refuted by Pair(false, true)
   the program now:   refuted by Pair(false, true)
   the program now:   held
+  the program now:   refuted by Pair(false, true)
   the program now:   refuted by Pair(false, true)
   status 1
 a case whose answer the law rejects
   the first program: held
   the program now:   held
   the program now:   refuted by true
+  the program now:   refuted by true
   the program now:   held
+  the program now:   refuted by true
   the program now:   refuted by true
   status 1
 implementations of `Clone`, `Drop`, `Default`, `PartialEq`, `PartialOrd`, `Ord`, `Hash` and `Deref` that end the process

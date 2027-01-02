@@ -14,10 +14,15 @@ import Spec3.P05World
 import Spec3.P06Interface
 import Spec3.P06Verdict
 import Spec3.P06Wrong
+import Spec3.P06Cases
 import Spec3.P07Ratchet
 import Spec3.P07Ledger
+import Spec3.P07Release
+import Spec3.P07Cases
 import Spec3.P08Derive
 import Spec3.P09Means
 import Spec3.P10Omission
+import Spec3.P10Cases
 import Spec3.P11Bootstrap
 import Spec3.P12Cache
+import Spec3.P12Cases

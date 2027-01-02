@@ -82,7 +82,7 @@ An adapter gives a record only when every case and witness evaluated inside the 
 <!-- out sketch/expected/engines.txt#a `Clone` that gives another value -->
 
 ```text
-a `Clone` that gives another value
+a `Clone` that gives another value, and a `Debug` that ends the process
 ```
 
 <!-- end -->

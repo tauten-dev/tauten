@@ -38,9 +38,9 @@ fn case(what: &str, source: &str, before: Option<(&str, &str)>) {
 
 /// Two parts, and a `Clone` that loses the second.
 const PAIR: &str = "
-#[derive(Debug)]
 pub struct Pair(pub bool, pub bool);
 impl Clone for Pair { fn clone(&self) -> Pair { Pair(self.0, false) } }
+impl std::fmt::Debug for Pair { fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { std::process::abort() } }
 pub fn f(pair: Pair) -> bool { pair.1 }
 #[tauten::law(of = f)]
 pub fn never(_: &Pair, out: &bool) -> bool { !*out }
@@ -111,7 +111,7 @@ fn main() {
         println!("no end within 120 seconds");
         std::process::exit(1)
     });
-    case("a `Clone` that gives another value", PAIR, Some(("[Pair(false, false), Pair(false, true), Pair(true, false), Pair(true, true)]", "never(&x, &f(x.clone()))")));
+    case("a `Clone` that gives another value, and a `Debug` that ends the process", PAIR, Some(("[Pair(false, false), Pair(false, true), Pair(true, false), Pair(true, true)]", "never(&x, &f(x.clone()))")));
     case("a case whose answer the law rejects", REJECTED, Some(("[yes()]", "matches!(f(x.clone()), true)")));
     case("implementations of `Clone`, `Drop`, `Default`, `PartialEq`, `PartialOrd`, `Ord`, `Hash` and `Deref` that end the process", ABORTS, Some(("[yes()]", "matches!(f(x.0.clone(), &x.1.clone()), true)")));
     case("an input with 32 parts of two values each", &wide(), None);

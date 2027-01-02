@@ -1,0 +1,27 @@
+# label	by
+coverage	rejects:Judge.Case.k2=Judge.everything_is_not_covered
+coverage-order	case:Judge.covLe_trans.case; case:Judge.covLe_antisymm.case
+coverage-sound	case:Judge.covLe_sound.case
+more-draws	case:Judge.sampled_more.case
+larger-bound	case:Judge.explored_more.case
+evidence-order	case:Judge.evLe_trans.case; case:Judge.evLe_antisymm.case
+meets	rejects:Judge.Case.failed=Judge.failed_meets_nothing
+minimum-order	case:Judge.minLe_trans.case; case:Judge.minLe_antisymm.case
+meets-stronger	case:Judge.meets_mono.case
+meets-lower	case:Judge.meets_anti.case
+bounded-misses-all	case:Judge.bounded_misses_all.case
+plan-exact	case:Judge.plan_mono.case; case:Judge.plan_nil.case
+failures.exact	case:Judge.green_leaves_nothing.case
+valid	rejects:Judge.stale=Judge.stale_and_boastful; rejects:Judge.boastful=Judge.stale_and_boastful
+admitted	case:Judge.admitted_is_owed.case; case:Judge.admitted_meets.case
+green	rejects:Judge.nothingDone=Judge.nothing_is_not_green
+verdict	case:Judge.spec_unique.case
+V1	case:Judge.V1.case
+V2	case:Judge.V2.case
+V3	case:Judge.V3.case
+V4	case:Judge.V4.case
+V5	case:Judge.V5.case
+V7	case:Judge.V7.case
+V8	case:Judge.V8.case
+V9	case:Judge.V9.case
+V10	case:Judge.V10.case

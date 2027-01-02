@@ -18,12 +18,12 @@ strength	defined	lean:Judge.Strength; lean:Judge.Strength.admits	d0a3d583004f881
 strengths-nested	proved	lean:Judge.strengths_nested	de9cd62bc0575a3d	6.3: what meets a minimum of `proved` meets the same one of `verified`, then of `explored`, then of `sampled`.
 label	defined	lean:Judge.Label; lean:Judge.Ev.label	d4428341486bbff2	6.3: the word that a result prints for an evidence.
 label-means-all	proved	lean:Judge.label_means_all	de348fa992bd2877	6.3: the printed words `verified` and `proved` mean every point.
-bounded-misses-all	proved	lean:Judge.bounded_misses_all	4cbc9cfa1076c600	6.3: a result on stated points never meets a minimum for all points, whatever the engine.
+bounded-misses-all	proved	lean:Judge.bounded_misses_all	3276b7fe40f4d395	6.3: a result on stated points never meets a minimum for all points, whatever the engine.
 job	defined	lean:Judge.Task; lean:Judge.Job	b4da96c84ffec3f7	6.4: what one engine is asked to do for one claim.
 plan	defined	lean:Judge.plan	7b4ba1130b62bbf2	6.4: the required jobs, from what is owed, the policy and the jobs of the ledger, with no result of this run in sight.
 plan-exact	proved	lean:Judge.plan_exact; lean:Judge.plan_mono; lean:Judge.plan_nil	61addc8568ecd136	6.4: the plan has exactly the jobs that the table gives to what is needed, and those that the ledger asks for.
-failures	defined	lean:Judge.Failure; lean:Judge.failures	30da81e77736c80c	6.7: what a run did not see met, for the ledger of page 7.
-failures.exact	proved	lean:Judge.failures_exact; lean:Judge.green_leaves_nothing	33ee0b424548d45b	6.7: the list has every obligation that was not met and nothing else, and a green run leaves none.
+failures	defined	lean:Judge.Failure; lean:Judge.failures	0f02795f398bed10	6.7: what a run did not see met, for the ledger of page 7: each counterexample, each required job without an answer, and a claim whose jobs all answered and did not show enough.
+failures.exact	proved	lean:Judge.failures_exact; lean:Judge.green_leaves_nothing	a63adbb1e971b03d	6.7: the list has each of these and nothing else, and a counterexample hides no job without an answer. A green run leaves none.
 record	defined	lean:Judge.Record; lean:Judge.Grant; lean:Judge.Found; lean:Judge.Run	5c8416334a803164	6.5: a conclusion, the most its job can show, a record as found, and a run.
 valid	defined	lean:Judge.Valid	cf4b8de9086a4439	6.5: which record may be believed.
 valid-function	proved	lean:Judge.valid_iff; lean:Judge.mem_admit	ea786836f11e9dae	6.5: the function that admits records is that definition.

@@ -799,14 +799,16 @@ theorem policy_zero {B C : Man} (h : counted B C = 0) : counted (policy B) (poli
     rw [none, none]; trivial
   · rw [policy_at hk, policy_at hk]; exact h k
 
-/-- **R1a. Promises are kept.** Let the policies be compared with a count of 0, and let the candidate be green. Then each
-promise of the base is a promise of the candidate: the same statement over the same types with the same generator, at a
-minimum and bounds at least as high. And it is satisfied at the minimum of the base. `owed` is what ties a manifest to
-a run: each promise in it is owed there. -/
-theorem r1a {B C : Man} (zero : counted (policy B) (policy C) = 0) {obs J R X}
-    (owed : ∀ c p, C.at ⟨.promise, c⟩ = some (.promise p) → (c, p.min) ∈ obs)
-    (green : Judge.judge obs J R X = .green) {c : Nat} {p : Promise} (was : B.at ⟨.promise, c⟩ = some (.promise p)) :
-    ∃ p', C.at ⟨.promise, c⟩ = some (.promise p') ∧ AtLeast (.promise p') (.promise p) ∧ Judge.Sat R c p.min := by
+/-- **R1a. Every promise of the base is kept, and satisfied as the tier asks.** The count of the policies is 0 and the candidate is
+green at a tier. Then each promise of the base is there, at least as tight, and it is satisfied at the minimum that this tier owes
+for it. At a tier that owes the whole minimum of the candidate's promise, such as qualification, it is satisfied at the minimum of
+the base. -/
+theorem r1a {B C : Man} (zero : counted (policy B) (policy C) = 0) {m : Judge.Tiers.Tier → Nat → Min} {claims : List Nat}
+    {t : Judge.Tiers.Tier} {J R X} (stated : ∀ c p, C.at ⟨.promise, c⟩ = some (.promise p) → c ∈ claims)
+    (green : Judge.judge (Judge.Tiers.owedAt m claims t) J R X = .green) {c : Nat} {p : Promise}
+    (was : B.at ⟨.promise, c⟩ = some (.promise p)) :
+    ∃ p', C.at ⟨.promise, c⟩ = some (.promise p') ∧ AtLeast (.promise p') (.promise p) ∧ Judge.Sat R c (m t c) ∧
+      (m t c = p'.min → Judge.Sat R c p.min) := by
   have ht := counted_zero_iff.1 zero ⟨.promise, c⟩
   rw [policy_at (by simp), policy_at (by simp), was] at ht
   cases hc : C.at ⟨.promise, c⟩ with
@@ -815,19 +817,17 @@ theorem r1a {B C : Man} (zero : counted (policy B) (policy C) = 0) {obs J R X}
     rw [hc] at ht
     cases e <;> simp only [Tight] at ht <;> try exact ht.elim
     rename_i p'
-    refine ⟨p', rfl, ht, ?_⟩
-    obtain ⟨h1, h2⟩ := ((Judge.judge_spec _ _ _ _).1 green).allSatisfied c p'.min (owed c p' hc)
-    refine ⟨h1, ?_⟩
-    have hl : p.min.le p'.min = true := ht.2.2.2.1
-    cases hm : p.min with
-    | waived => exact .inl rfl
-    | structural => exact .inr (.inl rfl)
-    | need k b a =>
-      rw [hm] at hl
-      rcases h2 with h2 | h2 | ⟨r, hr, e, h2⟩
-      · rw [h2] at hl; cases hl
-      · rw [h2] at hl; cases hl
-      · exact .inr (.inr ⟨r, hr, e, Judge.meets_iff.1 (Judge.meets_anti hl (Judge.meets_iff.2 h2))⟩)
+    have hs := ((Judge.judge_spec _ _ _ _).1 green).allSatisfied c (m t c) (Judge.Tiers.mem_owedAt.2 ⟨stated c p' hc, rfl⟩)
+    exact ⟨p', rfl, ht, hs, fun full => Judge.sat_lower ht.2.2.2.1 (full ▸ hs)⟩
+
+/-- **Countermodel: R1a without the tier.** A claim about every accepted answer needs a result for all answers at qualification,
+and only its law before. The candidate is the base. It is green before a merge, and not satisfied at the stored minimum. -/
+theorem r1a_at_an_earlier_tier :
+    let full : Min := .need .all Judge.Strength.explored.admits (.of [])
+    let M : Man := [(⟨.promise, 1⟩, .promise ⟨1, 1, 1, full, (0, 0, 0)⟩)]
+    let m (t : Judge.Tiers.Tier) (_ : Nat) : Min := if t = .d then full else .structural
+    counted M M = 0 ∧ Judge.judge (Judge.Tiers.owedAt m [1] .c) [] [] [] = .green ∧ Judge.sat [] (1, full) = false ∧
+      Judge.judge (Judge.Tiers.owedAt m [1] .d) [] [] [] = .red := by decide
 
 /-- **R1a, the policy.** With a count of 0 no strength admits a further base, no default minimum is lower, no task is
 gone, no tier may take longer, no relaxation is new or has other content, no crate may have a further effect, and
@@ -880,6 +880,52 @@ theorem r1b_shown {B C : Man} (zero : counted B C = 0) {R : List Judge.Record}
     obtain ⟨e', he', l⟩ := ht e he
     obtain ⟨r, hr, h1, h2⟩ := run c t hc e' he'
     exact ⟨r, hr, h1, h2 ▸ l⟩
+
+/-- **The manifest of a candidate once its engines have ended**: what its tree says, and for each claim what the lasting records of
+this run show. -/
+def afterTheRun (M : Man) (claims : List Nat) (R : List Judge.Record) : Man :=
+  policy M ++ claims.map fun c => (⟨.shown, c⟩, .shown (.ofRun c (lasting R)))
+
+/-- **The count after the engines sees what they showed.** With a count of 0 each record shown for the base has one of this run that
+is at least as strong, made to show it and not by a fresh draw or a replay. Nothing is supposed about where the entries come from. -/
+theorem compared_after_the_engines {B M : Man} {claims : List Nat} {R : List Judge.Record}
+    (zero : counted B (afterTheRun M claims R) = 0) {c : Nat} {s : Shown} (was : B.at ⟨.shown, c⟩ = some (.shown s)) :
+    ∀ e ∈ s.records, ∃ r ∈ R, r.job.claim = c ∧ r.job.task.purpose = .evidence ∧ Judge.evLe e r.ev = true := by
+  intro e he
+  have ht := counted_zero_iff.1 zero ⟨.shown, c⟩
+  rw [was] at ht
+  cases hc : (afterTheRun M claims R).at ⟨.shown, c⟩ with
+  | none => rw [hc] at ht; cases ht
+  | some x =>
+    rw [hc] at ht
+    have hx : x = .shown (.ofRun c (lasting R)) := by
+      unfold Man.at at hc
+      obtain ⟨⟨k, y⟩, hf, rfl⟩ := Option.map_eq_some_iff.1 hc
+      have hk := List.find?_some hf
+      have hm := List.mem_of_find?_eq_some hf
+      simp only [beq_iff_eq] at hk
+      subst hk
+      rcases List.mem_append.1 hm with hm | hm
+      · have := (List.mem_filter.1 hm).2; simp at this
+      · obtain ⟨c', _, h⟩ := List.mem_map.1 hm
+        cases h; rfl
+    subst hx
+    obtain ⟨e', he', l⟩ := ht e he
+    obtain ⟨r, hr, h1, h2, rfl⟩ := shown_lasts he'
+    exact ⟨r, hr, h1, h2, l⟩
+
+/-- **Countermodel: the comparison before the engines.** The base was verified under no assumption. The candidate has the same
+policy, and its run verifies the claim under the assumption 1, which the policy allows. Compared before its engines its count is
+0, and after them it is 1. -/
+theorem compared_before_the_engines :
+    let job : Judge.Job := ⟨1, ⟨100, 0, 0, .evidence⟩⟩
+    let shows (assumes : FSet) : List Judge.Record := [⟨job, .held .all Base.verifier assumes⟩]
+    let min : Min := .need .all Judge.Strength.verified.admits (.of [1])
+    let M : Man := [(⟨.promise, 1⟩, .promise ⟨1, 1, 1, min, (0, 0, 0)⟩)]
+    let base := afterTheRun M [1] (shows (.of []))
+    let now := afterTheRun M [1] (shows (.of [1]))
+    Judge.judge [(1, min)] [job] (shows (.of [1])) [] = .green ∧ counted (policy base) (policy now) = 0 ∧ counted base now = 1 := by
+  decide
 
 /-- The kind that the key of an entry has to name. -/
 def Entry.Fits : Entry → Kind → Prop
@@ -963,44 +1009,132 @@ theorem rest_counts {hash : List (Nat × Nat) → Nat} {b c : Written}
 /-- A tool reads a tree and derives its manifest, or cannot read it. -/
 abbrev Reader := Nat → Option Man
 
-/-- The comparison across two versions. Both tools derive the manifest of the candidate. If one cannot, or if they
-differ in more than pins, there is no number, and the result says "incomparable". -/
-def across (old new : Reader) (B : Man) (tree : Nat) : Option Nat :=
+/-- What the server reads from a tree by itself, with no version of tauten: the pins, and one hash of all the rest. -/
+structure Pinned where
+  pins : Man
+  others : Nat
+
+/-- Does the tree of the candidate name other pins than the base? -/
+def Pinned.moved (base now : Pinned) : Bool := (keysOf base.pins now.pins).any fun k => !(base.pins.at k == now.pins.at k)
+
+/-- **The comparison across two versions.** Both tools derive the manifest of the candidate, and the server reads the pins of both
+trees itself. There is no number, and the result says "incomparable", if one tool cannot read the candidate; if the two differ
+in any entry; if a pin is not the one that the server read; or if the candidate changes a pin and anything else. -/
+def across (base now : Pinned) (old new : Reader) (B : Man) (tree : Nat) : Option Nat :=
   match old tree, new tree with
   | some o, some n =>
-    if (keysOf o n).all fun k => k.kind == .pin || o.at k == n.at k then some (counted B n) else none
+    if (keysOf o n).all (fun k => o.at k == n.at k) &&
+      ((keysOf now.pins n).all fun k => k.kind != .pin || now.pins.at k == n.at k) &&
+      (!base.moved now || base.others == now.others) then some (counted B n) else none
   | _, _ => none
 
-/-- **A change of a pin is counted, and hides nothing.** If there is a number, the old tool could read the candidate, and
-every mark that is not about a pin is the mark that the old tool gives. If a pin of the base is another one now, the
-number is not 0. If a tool cannot read the candidate, there is no number. -/
-theorem pin_change_alone {old new : Reader} {B : Man} {tree : Nat} :
-    (∀ n, across old new B tree = some n → ∃ o c, old tree = some o ∧ new tree = some c ∧ n = counted B c ∧
-      (∀ k, k.kind ≠ .pin → mark (B.at k) (c.at k) = mark (B.at k) (o.at k)) ∧
-      ∀ k p p', B.at k = some (.fixed p) → c.at k = some (.fixed p') → p ≠ p' → 0 < n) ∧
-    (old tree = none ∨ new tree = none → across old new B tree = none) := by
-  constructor
-  · intro n h
-    unfold across at h
+/-- **A change of a pin is counted, stands alone, and hides nothing.** If there is a number, both tools could read the candidate
+and say the same of every entry, and each pin is the one that the server read. If a pin moved, nothing else did. If a pin of
+the base is another one now, the number is not 0. If a tool cannot read the candidate, or the two differ anywhere, there is no
+number. -/
+theorem pin_change_alone {base now : Pinned} {old new : Reader} {B : Man} {tree : Nat} :
+    (∀ n, across base now old new B tree = some n → ∃ o c, old tree = some o ∧ new tree = some c ∧ n = counted B c ∧
+      (∀ k, o.at k = c.at k) ∧ (∀ k, k.kind = .pin → c.at k = now.pins.at k) ∧
+      (base.moved now = true → base.others = now.others) ∧
+      ∀ k p p', B.at k = some (.fixed p) → now.pins.at k = some (.fixed p') → k.kind = .pin → p ≠ p' → 0 < n) ∧
+    (old tree = none ∨ new tree = none → across base now old new B tree = none) ∧
+    (∀ o c k, old tree = some o → new tree = some c → o.at k ≠ c.at k → across base now old new B tree = none) := by
+  have agree : ∀ {M N : Man} {f : Key → Bool}, ((keysOf M N).all fun k => f k || M.at k == N.at k) = true →
+      ∀ k, f k = false → M.at k = N.at k := by
+    intro M N f h k hf
+    by_cases hm : k ∈ keysOf M N
+    · simpa [hf] using List.all_eq_true.1 h k hm
+    · have : k ∉ M.map (·.1) ∧ k ∉ N.map (·.1) := by simpa [keysOf, List.mem_eraseDups, not_or] using hm
+      rw [man_none this.1, man_none this.2]
+  have same : ∀ {o c : Man}, ((keysOf o c).all fun k => o.at k == c.at k) = true → ∀ k, o.at k = c.at k := fun h k =>
+    agree (f := fun _ => false) (by simpa using h) k rfl
+  refine ⟨fun n h => ?_, ?_, fun o c k ho hc hne => ?_⟩
+  · unfold across at h
     split at h
     · rename_i o c ho hc
       split at h
       · rename_i hall
         cases h
-        refine ⟨o, c, by assumption, by assumption, rfl, fun k hk => ?_, fun k p p' hp hp' hne => ?_⟩
-        · by_cases hm : k ∈ keysOf o c
-          · have := List.all_eq_true.1 hall k hm
-            simp only [Bool.or_eq_true, beq_iff_eq, hk, false_or] at this
-            rw [this]
-          · have : k ∉ o.map (·.1) ∧ k ∉ c.map (·.1) := by
-              simpa [keysOf, List.mem_eraseDups, not_or] using hm
-            rw [man_none this.1, man_none this.2]
+        simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq] at hall
+        obtain ⟨⟨h1, h2⟩, h3⟩ := hall
+        have pins : ∀ k, k.kind = .pin → c.at k = now.pins.at k := fun k hk =>
+          (agree (f := fun k => k.kind != .pin) h2 k (by simp [hk])).symm
+        refine ⟨o, c, ho, hc, rfl, same h1, pins, fun hm => ?_, fun k p p' hp hp' hk hne => ?_⟩
+        · rcases h3 with h3 | h3
+          · rw [hm] at h3; cases h3
+          · exact h3
         · refine counted_pos (k := k) ?_
-          rw [hp, hp']; exact fun h => hne h.symm
+          rw [hp, pins k hk, hp']; exact fun h => hne h.symm
       · cases h
     · cases h
   · rintro (h | h) <;> unfold across <;> rw [h]
     split <;> simp_all
+  · unfold across
+    rw [ho, hc]
+    refine ite_eq_right fun h => hne ?_
+    simp only [Bool.and_eq_true] at h
+    exact same h.1.1 k
+
+/-- The comparison as it was: only what is no pin had to agree, and the number was the one of the new tool. -/
+def acrossButPins (old new : Reader) (B : Man) (tree : Nat) : Option Nat :=
+  match old tree, new tree with
+  | some o, some n =>
+    if (keysOf o n).all fun k => k.kind == .pin || o.at k == n.at k then some (counted B n) else none
+  | _, _ => none
+
+/-- **Countermodel: the tools differ about a pin.** The candidate pins 2 where the base pins 1. The tool of the base says so, and the
+tool that the candidate brings says 1. The number was 0. Now there is none; and there is none either where both tools say
+what the server did not read, or where the commit changes something else with the pin. -/
+theorem pins_disagree :
+    let pin (n : Nat) : Man := [(⟨.pin, 1⟩, .fixed n)]
+    let says (n : Nat) : Reader := fun _ => some (pin n)
+    acrossButPins (says 2) (says 1) (pin 1) 0 = some 0 ∧ across ⟨pin 1, 5⟩ ⟨pin 2, 5⟩ (says 2) (says 1) (pin 1) 0 = none ∧
+      across ⟨pin 1, 5⟩ ⟨pin 2, 5⟩ (says 1) (says 1) (pin 1) 0 = none ∧
+      across ⟨pin 1, 5⟩ ⟨pin 2, 6⟩ (says 2) (says 2) (pin 1) 0 = none ∧
+      across ⟨pin 1, 5⟩ ⟨pin 2, 5⟩ (says 2) (says 2) (pin 1) 0 = some 1 := by decide
+
+/-- The entry for the pin of tauten itself. -/
+abbrev toolPin : Key := ⟨.pin, 1⟩
+/-- Is the tauten that a tree pins one of these digests, which are those of its released versions? -/
+def Pinned.released (digests : List Nat) (p : Pinned) : Bool := match p.pins.at toolPin with
+  | some (.fixed d) => digests.contains d
+  | _ => false
+
+/-- **The server runs only released versions of tauten.** It looks up the digests that both trees pin in its own list, before it runs
+either tool. If one is not there, nothing is run and there is no number. -/
+def served (digests : List Nat) (base now : Pinned) (old new : Reader) (B : Man) (tree : Nat) : Option Nat :=
+  if base.released digests && now.released digests then across base now old new B tree else none
+
+/-- **If there is a number, both tools were released.** And it is the number of the comparison. -/
+theorem released_only {digests : List Nat} {base now : Pinned} {old new : Reader} {B : Man} {tree n : Nat}
+    (h : served digests base now old new B tree = some n) : across base now old new B tree = some n ∧
+      (∃ d ∈ digests, base.pins.at toolPin = some (.fixed d)) ∧ ∃ d ∈ digests, now.pins.at toolPin = some (.fixed d) := by
+  have named : ∀ {p : Pinned}, p.released digests = true → ∃ d ∈ digests, p.pins.at toolPin = some (.fixed d) := fun {p} hp => by
+    unfold Pinned.released at hp
+    split at hp
+    · rename_i d hd; exact ⟨d, List.contains_iff_mem.1 hp, hd⟩
+    · cases hp
+  unfold served at h
+  split at h
+  · rename_i hr
+    rw [Bool.and_eq_true] at hr
+    exact ⟨h, named hr.1, named hr.2⟩
+  · cases h
+
+/-- **Countermodel: any tool that a tree pins is run.** Tool 2 was never released, and says of every tree that the law is there. The
+commit that pins it is counted once, for the pin. From then on it is the tool of the base as well. The next commit has lost the law,
+both tools agree, and the number is 0, where a released tool says 1. A server that has 1 and no other on its list runs tool 2 in
+neither commit. -/
+theorem unreleased_tool :
+    let pin (n : Nat) : Man := [(toolPin, .fixed n)]
+    let law : Key × Entry := (⟨.promise, 1⟩, .promise ⟨10, 1, 1, .structural, (0, 0, 0)⟩)
+    let honest : Reader := fun tree => some (if tree = 0 then law :: pin 2 else pin 2)
+    let lies : Reader := fun _ => some (law :: pin 2)
+    across ⟨pin 1, 5⟩ ⟨pin 2, 5⟩ honest lies (law :: pin 1) 0 = some 1 ∧ across ⟨pin 2, 5⟩ ⟨pin 2, 6⟩ lies lies (law :: pin 2) 1 = some 0 ∧
+      across ⟨pin 2, 5⟩ ⟨pin 2, 6⟩ honest honest (law :: pin 2) 1 = some 1 ∧
+      served [1] ⟨pin 1, 5⟩ ⟨pin 2, 5⟩ honest lies (law :: pin 1) 0 = none ∧
+      served [1] ⟨pin 2, 5⟩ ⟨pin 2, 6⟩ lies lies (law :: pin 2) 1 = none ∧
+      served [1, 2] ⟨pin 1, 5⟩ ⟨pin 2, 5⟩ honest honest (law :: pin 1) 0 = some 1 := by decide
 
 /-! ### Entries that are easy to get wrong -/
 

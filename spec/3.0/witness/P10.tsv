@@ -1,0 +1,8 @@
+# label	by
+ways	rejects:Omission.Case.nothingChanged=Omission.nothing_changed_is_no_way
+N	case:Omission.red_to_green.case
+N.counted	case:Omission.owing_less_is_counted.case
+direction.record	case:Omission.without_a_record.case
+direction.refutation	case:Omission.without_a_refutation.case
+direction.relaxation	case:Omission.with_a_relaxation.case
+crates.counted	case:Omission.moving_out_is_counted.case

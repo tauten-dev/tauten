@@ -7,6 +7,7 @@
 //! nothing here is a proof.
 use crate::key::{Input, Part};
 use crate::policy::Engine;
+use crate::witness;
 use quote::ToTokens;
 use std::collections::BTreeMap;
 use tauten::design::engine::{Adapter, Ask, Unread};
@@ -78,12 +79,10 @@ fn every(inputs: &[(syn::Type, bool)], types: &[syn::Item]) -> Result<Vec<String
     }
     Ok(all.into_iter().map(|v| if inputs.len() == 1 { v } else { format!("({v})") }).collect())
 }
-/// The input that an engine printed, as an expression of the types that the function has now. Nothing where they do not have
-/// it, or have too many values to look. The text is the one of `Debug`, which leaves out the paths of variants.
-pub fn input(subject: &str, table: &Table, printed: &[u8]) -> Option<String> {
+/// The input that was written down, as an expression of the types that the function has now. Nothing where they do not have it.
+pub fn input(subject: &str, table: &Table, written: &[u8]) -> Option<String> {
     let types = types(table);
-    let bare = |e: &str| e.split_inclusive(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':')).map(|w| w.rsplit_once("::").map_or(w, |(_, last)| last)).collect::<String>();
-    every(&inputs_of(subject, &types).ok()?, &types).ok()?.into_iter().find(|e| bare(e).as_bytes() == printed)
+    witness::read(written, &inputs_of(subject, &types).ok()?, &types)
 }
 
 /// As many values an engine tries, when it tries them all.
@@ -209,21 +208,21 @@ fn program(input: &Input) -> Result<String, String> {
     let (table, makers) = (input.table.values().cloned().collect::<Vec<_>>().join("\n"), draw.makers.values().cloned().collect::<String>());
     let keep = all.iter().map(|i| format!("let x{i} = ::std::mem::ManuallyDrop::new(x{i}); ")).collect::<String>();
     let y = if input.kind == "answers" { String::new() } else { format!("let y = ::std::mem::ManuallyDrop::new({call}); ") };
-    let shown = format!("({})", list(&|i| format!("&*x{i}")));
-    Ok(format!("#![allow(warnings)]\n{table}\n{makers}fn __mix(seed: u64, i: u64) -> u64 {{ let h = (seed ^ i).wrapping_mul(0x9e37_79b9_7f4a_7c15); h ^ (h >> 29) }}\nfn __made(i: u64) -> {of} {{ {made} }}\nfn main() {{\n    for i in 0..{count}u64 {{\n        let ({names}) = __made(i); {keep}\n        {y}\n        if !({holds}) {{ print!(\"{{:?}}\", {shown}); std::process::exit(1) }}\n    }}\n    print!(\"held\");\n}}\n"))
+    let (writers, written) = witness::writers(&inputs, &types);
+    Ok(format!("#![allow(warnings)]\n{table}\n{makers}{writers}fn __mix(seed: u64, i: u64) -> u64 {{ let h = (seed ^ i).wrapping_mul(0x9e37_79b9_7f4a_7c15); h ^ (h >> 29) }}\nfn __made(i: u64) -> {of} {{ {made} }}\nfn main() {{\n    for i in 0..{count}u64 {{\n        let ({names}) = __made(i); {keep}\n        {y}\n        if !({holds}) {{ print!(\"{{}}\", {written}); std::process::exit(1) }}\n    }}\n    print!(\"held\");\n}}\n"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn a_printed_input_is_found_again_or_not_accepted() {
+    fn a_written_input_is_read_back_or_not_accepted() {
         let table = |fields: &str| Table::from([("D".into(), format!("struct D {{ {fields} }}")), ("C".into(), "enum C { Red, Mix(bool) }".into()), ("f".into(), "fn f(d: &D, c: C) {}".into())]);
         let now = table("a: bool");
-        assert_eq!(input("f", &now, b"(D { a: true }, Mix(false))").as_deref(), Some("(D { a: true }, C::Mix(false))"));
-        assert_eq!(input("f", &now, b"(D { a: true }, Green)"), None);
-        assert_eq!(input("f", &table("a: bool, b: bool"), b"(D { a: true }, Red)"), None);
-        assert_eq!(input("f", &table("a: u64"), b"(D { a: 1 }, Red)"), None);
+        assert_eq!(input("f", &now, b"(D { a: true }, C::Mix(false))").as_deref(), Some("(D { a: true }, C::Mix(false))"));
+        assert_eq!(input("f", &now, b"(D { a: true }, C::Green)"), None);
+        assert_eq!(input("f", &table("a: bool, b: bool"), b"(D { a: true }, C::Red)"), None);
+        assert_eq!(input("f", &table("a: u64"), b"(D { a: 1u64 }, C::Red)").as_deref(), Some("(D { a: 1u64 }, C::Red)"));
         assert_eq!(input("g", &now, b"true"), None);
     }
 }

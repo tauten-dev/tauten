@@ -6,5 +6,4 @@
 {"denies":[{"of":["Judge.Base","Judge.Claim","Judge.Means.saysHeld"],"predicates":["Judge.Means.World.Truth"]}],"name":"Judge.Means.says_held_rejected"}
 {"case":["Laws.g4_full"],"name":"Laws.g4_full.case"}
 {"case":["Laws.g4_repaired"],"name":"Laws.g4_repaired.case"}
-{"case":["Ratchet.r1a"],"name":"Ratchet.r1a.case"}
 {"case":["Ratchet.r1b_shown"],"name":"Ratchet.r1b_shown.case"}

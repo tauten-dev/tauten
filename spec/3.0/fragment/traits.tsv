@@ -49,6 +49,6 @@ std::ops::Drop by an engine	that only the function runs	not used	what the engine
 std::default::Default by an engine	the same	not used	an input comes from a generator or from the form of the type	see run implementations of `Clone`, `Drop`
 std::cmp::PartialEq by an engine	that an outcome is the one that the case names	not used	the outcome is matched as a pattern	see run implementations of `Clone`, `Drop`
 std::cmp::Ord, std::cmp::PartialOrd, std::hash::Hash and std::ops::Deref by an engine	the same	not used	no engine sorts, hashes or dereferences	see run implementations of `Clone`, `Drop`
-std::cmp::Eq and std::hash::Hash of a state	that the explorer takes no two states for one	open	it looks a state up among those it has seen	see issue #468
-tauten::design::Data of a state	the same	open	it goes on from a copy of the state	see issue #468
-std::fmt::Debug of an input	that a printed witness names the input	open	an engine prints the witness with it, and the ledger finds the input by that text	see issue #468
+std::cmp::Eq and std::hash::Hash of a state	that the explorer takes no two states for one	open	it looks a state up among those it has seen	see issue #474
+tauten::design::Data of a state	the same	open	it goes on from a copy of the state	see issue #474
+std::fmt::Debug of an input	that a written witness names the input	not used	the tool writes an input from the definitions of its types	see run a `Debug` that ends the process

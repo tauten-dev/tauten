@@ -70,7 +70,12 @@ impl Literals {
     }
     fn failed(&mut self, f: &Failed) -> String {
         let (w, Entry::Tasks(tasks)) = (&f.what, &f.what.tasks) else { panic!("no tasks") };
-        let failure = match &w.failure { Failure::Refuted(x) => format!(".refuted {}", self.witness(x)), Failure::Unmet => ".unmet".into() };
+        let failure = match &w.failure {
+            Failure::Refuted(x) => format!(".refuted {}", self.witness(x)),
+            Failure::Unresolved(x) => format!(".unresolved {}", self.witness(x)),
+            Failure::Unanswered(job) => format!(".unanswered {}", self.task(job)),
+            Failure::Unmet => ".unmet".into(),
+        };
         format!("⟨{}, ⟨{}, {}, {}, some {}, {failure}⟩⟩", f.run[0], self.claim(&w.claim), self.promise(&w.promise), self.names(tasks), self.n(("code", w.code)))
     }
     fn manifest(&mut self, m: &Manifest) -> String {
@@ -127,11 +132,15 @@ impl Literals {
         self.guard(&format!("planAt (ownOf own{at}) (fun t c => minOf claims{at} c t) (claims{at}.map (·.1)) again{at} .{t} = run{at}.plan"));
         self.guard(&format!("found{at}.all run{at}.valid"));
         let color = if w.reasons.is_empty() { ".green" } else { ".red" };
-        self.guard(&format!("run{at}.judge owed{at} found{at} {errors} = {color}"));
+        // The verdict of the run's own tier, and with the earlier ones. They differ where a record of a later tier hides a gap.
+        let own = if w.reasons.iter().all(|r| r.starts_with("at tier ")) { ".green" } else { ".red" };
+        self.guard(&format!("run{at}.judge owed{at} found{at} {errors} = {own}"));
+        let whole = format!("judgeAt (ownOf own{at}) (fun t c => minOf claims{at} c t) (claims{at}.map (·.1)) again{at} run{at} found{at} {errors} .{t}");
+        self.guard(&format!("{whole} = {color}"));
         // What a caller loses on the way: of a green run each record is needed.
         if color == ".green" { self.guard(&format!("(List.range found{at}.length).all fun n => run{at}.judge owed{at} (found{at}.eraseIdx n) {errors} = .red")); }
         let status = ran.status;
-        self.guard(&format!("status (finish {} (run{at}.judge owed{at} found{at} {errors})) = {status}", !w.late));
+        self.guard(&format!("status (finish {} ({whole})) = {status}", !w.late));
         let (Some(now), Some(compared)) = (&w.manifest, &w.compared) else { return };
         let (now, whole) = (self.manifest(now), w.tier == Tier::D);
         if w.tier.has_a_ledger() { self.ledger(at, ran, &now, &again); }
@@ -141,7 +150,8 @@ impl Literals {
             (Some(Ok(base)), Comparison::Counted(all)) => {
                 let base = self.manifest(base);
                 if whole { self.guard(&format!("Ledger.count book{at} (fun _ => none) {base} tree{at} = {}", all.len() + w.listed.len())); }
-                self.guard(&format!("across (fun _ => some {now}) (fun _ => some {now}) {base} 0 = some (counted {base} {now})")); self.guard(&format!("counted {} {} = {}", part(base), part(now), all.len()));
+                let pins = |m: &str| format!("⟨{m}.filter (·.1.kind == .pin), 0⟩");
+                self.guard(&format!("across {} {} (fun _ => some {now}) (fun _ => some {now}) {base} 0 = some (counted {base} {now})", pins(&base), pins(&now))); self.guard(&format!("counted {} {} = {}", part(base), part(now), all.len()));
             }
             _ => {}
         }
@@ -151,7 +161,7 @@ impl Literals {
         let w = &ran.work;
         let facts = w.facts.as_ref().expect("a run with a plan has facts");
         let code: Vec<String> = w.claims.iter().map(|c| &c.id).chain(w.book.entries.iter().map(|e| &e.what.claim)).filter_map(|id| Some((id, ledger::code(facts, id)?))).map(|(id, h)| format!("({}, {})", self.claim(id), self.n(("code", h)))).collect();
-        let accepted: Vec<String> = w.book.entries.iter().filter(|e| ledger::accepts(facts, &w.claims, &e.what).is_some()).filter_map(|e| match &e.what.failure { Failure::Refuted(x) => Some(format!("({}, {})", self.claim(&e.what.claim), self.witness(x))), Failure::Unmet => None }).collect();
+        let accepted: Vec<String> = w.book.entries.iter().filter(|e| ledger::accepts(facts, &w.claims, &e.what).is_some()).filter_map(|e| match &e.what.failure { Failure::Refuted(x) => Some(format!("({}, {})", self.claim(&e.what.claim), self.witness(x))), _ => None }).collect();
         writeln!(self.text, "def tree{at} : Ledger.Tree := ⟨{now}, fun c => ({}.find? (·.1 == c)).map (·.2), fun c x => {}.contains (c, x)⟩", list(code).replace("[]", "([] : List (Nat × Nat))"), list(accepted).replace("[]", "([] : List (Nat × Nat))")).unwrap();
         let entries: Vec<String> = w.book.entries.iter().map(|e| self.failed(e)).collect();
         let mut acks = vec![];
@@ -165,7 +175,8 @@ impl Literals {
         self.guard(&format!("(book{at}.replays {runner} {limits} tree{at}).eraseDups = again{at}"));
         self.guard(&format!("((book{at}.listed (fun _ => none) tree{at}).map (·.what)).eraseDups.length = {}", w.listed.len()));
         let left: Vec<String> = w.failed.iter().map(|e| self.failed(e)).collect();
-        self.guard(&format!("Ledger.kept run{at}.nonce tree{at} owed{at} run{at}.plan (found{at}.map (·.record)) = {}", list(left)));
+        let lost = list(w.unresolved.iter().map(|(c, x)| format!("({}, {})", self.claim(c), self.witness(x)))).replace("[]", "([] : List (Nat × Nat))");
+        self.guard(&format!("Ledger.kept run{at}.nonce tree{at} (fun c x => !{lost}.contains (c, x)) owed{at} run{at}.plan (found{at}.map (·.record)) = {}", list(left)));
     }
     /// The whole table of tiers, for draws that are numbers of a stream.
     fn table(&mut self) -> String {

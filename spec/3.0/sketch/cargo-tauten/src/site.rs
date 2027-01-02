@@ -27,6 +27,8 @@ pub struct Faults {
     /// The reader writes no file, or the facts of another schema.
     pub no_facts: bool,
     pub facts_schema: bool,
+    /// The engine with this number, from 0, takes this many seconds.
+    pub slow: Option<(usize, u32)>,
     /// This file is written while the first engine runs, or the reader where there is none.
     pub edited: Option<(String, String)>,
 }
@@ -138,5 +140,10 @@ impl World for Site {
     }
     fn publish(&mut self, step: &publication::Step) -> Result<(), Error> { self.memory.publish(step) }
     fn open(&mut self, step: &opening::Step) -> Got { self.memory.open(step) }
-    fn next(&mut self, wait: &Wait) -> Option<RawEvent> { self.memory.next(wait) }
+    fn next(&mut self, wait: &Wait) -> Option<RawEvent> {
+        // A slow engine is still running when a wait ends that is shorter than it; its end stays in the queue.
+        let late = self.faults.slow.is_some_and(|(n, takes)| self.engines.len() == n + 1 && wait.deadline().is_some_and(|d| d.0 < takes));
+        if late { self.faults.slow = None; return Some(RawEvent::Deadline) }
+        self.memory.next(wait)
+    }
 }

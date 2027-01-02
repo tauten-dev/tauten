@@ -146,7 +146,7 @@ fn cells(product: &Product, before: &Before, ran: &Ran) -> Vec<String> {
         changed(w, &before.qualified.work, claim),
         list(records, if ran.site.cache_reads() == 0 { "none, and no file of records was read" } else { "none" }),
         match ran.status { 0 => "green, status 0".into(), s => format!("red, status {s}: {}", w.reasons.join("; ")) },
-        match w.failed.iter().filter(|f| f.what.claim == claim.id).map(|f| match f.what.failure { Failure::Refuted(_) => "a counterexample is kept", Failure::Unmet => "kept as not met" }).next() {
+        match w.failed.iter().filter(|f| f.what.claim == claim.id).map(|f| match f.what.failure { Failure::Refuted(_) => "a counterexample is kept", Failure::Unresolved(_) => "a counterexample is kept as unresolved", Failure::Unanswered(_) => "kept as a job without an answer", Failure::Unmet => "kept as not met" }).next() {
             _ if !w.tier.has_a_ledger() => "no ledger".into(),
             kept => kept.unwrap_or("nothing is kept").to_owned(),
         },
@@ -189,7 +189,13 @@ fn main() {
     std::fs::create_dir_all(&out).unwrap();
     std::fs::write(out.join("trace.tsv"), table).unwrap();
     let (mut text, mut fine) = controls::all(&all, &mut literals);
-    let (names, there) = cited::check(&STEPS.iter().map(|(_, i, d)| (*i, *d)).chain([FINISH]).collect::<Vec<_>>());
+    let files = files_of("draft");
+    let (handovers, inputs) = (controls::handovers(&files), controls::count_inputs(&files));
+    fine &= handovers.1 && inputs.1;
+    std::fs::write(out.join("handovers.tsv"), &handovers.0).unwrap();
+    std::fs::write(out.join("count-inputs.tsv"), &inputs.0).unwrap();
+    let follows: Vec<&str> = handovers.2.iter().chain(&inputs.2).map(String::as_str).collect();
+    let (names, there) = cited::check(&follows, &STEPS.iter().map(|(_, i, d)| (*i, *d)).chain([FINISH]).collect::<Vec<_>>());
     (text, fine) = (text + &names, fine && there);
     std::fs::write(out.join("controls.txt"), text).unwrap();
     std::fs::write(out.join("Trace.lean"), literals.file()).unwrap();
