@@ -400,7 +400,8 @@ impl<'tcx> Reader<'_, 'tcx> {
                     self.callee(d, a)?;
                 }
                 args.iter().try_for_each(|a| self.operand(&a.node))?;
-                if !matches!(func, Operand::Constant(_)) {
+                // A function that its type names is led to above. A constant that holds a pointer to one is read like any other.
+                if named.is_none() || !matches!(func, Operand::Constant(_)) {
                     self.operand(func)?;
                 }
             }
