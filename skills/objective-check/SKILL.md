@@ -43,16 +43,16 @@ deferred row: no check.
    When the objective is about a sequence (start, end, publish) or about who did something, give the model
    separate events and separate actors, and ask what happens
    [between the check and the act](../project-flow/references/step-4-candidate.md#between-the-check-and-the-act).
-   Give each check with a condition [its witness run](references/model-rules.md#a-conditional-check-names-its-case),
+   Give each check [its breach run, and its witness run if it has a condition](references/model-rules.md#a-conditional-check-names-its-case),
    at the check's own scope. Let
    [nothing under suspicion switch a safety statement off](references/model-rules.md#nothing-under-suspicion-switches-a-safety-statement-off).
    Set the scope of the checks [beyond the longest scenario](references/model-rules.md#search-further-than-the-longest-scenario).
 4. **Measure a model** with the referee (below). Report its numbers and flags as printed, and
    [never waive a restatement](references/model-rules.md#no-waiver-for-a-restatement). Run
    [the generated faults](references/model-rules.md#every-fault-turns-a-check-red): each turns a check red, or is a
-   finding. For each assert that passed, list all it rests on, from the referee's core and your own reading, and
-   class each restriction: a definition of the design, a signed assumption about the environment, or a search bound.
-   One that no citation justifies is an `unlisted premise`: report the pass as resting on it. Add the runs for
+   finding, and each check is turned red by one. For each assert that passed, list all it rests on, from the
+   referee's core and your own reading, and class each restriction: a definition of the design, a signed
+   assumption about the environment, or a search bound. One that no citation justifies is an `unlisted premise`: report the pass as resting on it. Add the runs for
    [each boundary case and each actor's move](../project-flow/references/step-4-candidate.md#2-the-model-is-of-the-design).
    Search once per set of laws for a second mechanism or input with the same result.
    **Give every assumption a fate**, one of three: *granted* by the design (cite where); turned into a *control*
@@ -74,8 +74,8 @@ deferred row: no check.
 7. **Route the rest.** List what the check cannot say. Send each item to a probe, the skeleton or the
    replay, or mark it `unchecked`. Fill the objective's rows in
    [the coverage table](../project-flow/references/step-3-objective-checks.md#every-clause-has-a-check-or-another-ground-that-runs),
-   one per clause. A reason in prose is not a ground: without a check or another ground that runs, the clause is
-   `not covered`, with an issue.
+   one per clause, with the version or commit that each ground ran on. A reason in prose is not a ground: without a
+   check or another ground that runs, the clause is `not covered`, with an issue.
 8. **Report.** Fill [check-report-template.md](references/check-report-template.md), at most 60
    lines without its last tables, with the raw outputs beside it. It begins with what the check is evidence for,
    and what it is not.
@@ -93,8 +93,8 @@ choice is between fixing the tool and narrowing the charter; a change to the ref
 
 ## Ten minutes against the model
 
-- **Who:** a fresh agent who did not write the model. It gets the model, the charter and the design's definitions,
-  and neither the report nor the author's reasons.
+- **Who:** a fresh agent who did not write the model. It gets the model **without its comments**, the charter and
+  the design's definitions, and neither the report nor the author's reasons.
 - **When:** before the model is called done, and again after a repair.
 - **Kept:** its output, beside the report.
 
@@ -102,13 +102,13 @@ choice is between fixing the tool and narrowing the charter; a change to the ref
    one-line fault that breaks the objective in the same step that makes the condition false, and run the check.
    Green condemns the statement.
 2. **Faults.** Against checks only, with the statements frozen: narrow each standing predicate (one that is to hold
-   in every state), and make the main step impossible while its guard stays. If all stay green, a predicate is tested
-   on one side only, or progress reports on itself.
+   in every state), and make the main step impossible while its guard stays (in a model without steps: the gate's
+   acceptance). If all stay green, a predicate is tested on one side only, or progress reports on itself.
 3. **Scope.** Run the longest scenarios, the usual ones and the limits, at the check's exact scope under each
-   variant. Then ask the safety statements with one atom and one step more.
+   variant. Then ask the safety statements with one more whole action by each actor.
 4. **Three readings.** The charter against the model
    ([the coverage table](../project-flow/references/step-3-objective-checks.md#every-clause-has-a-check-or-another-ground-that-runs)),
-   and the model against the design's function and against its stored or sent format
+   and the model against the design's function, the shipped code, and the stored or sent format
    ([field by field](../project-flow/references/step-4-candidate.md#the-model-and-the-design-field-by-field)).
 
 Invented: "while the lock is held, no photo is moved". The fault of item 1 is one step that drops the lock and moves

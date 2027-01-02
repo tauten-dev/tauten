@@ -150,8 +150,10 @@ found the same causes. So the skill was at fault, and it is repaired before the 
 | All of these could be found in a short attack, and no step asked for one before the model was called done | [ten minutes against the model](../../skills/objective-check/SKILL.md#ten-minutes-against-the-model) |
 
 **What is not known.** What the generated faults and the larger scopes cost in solver time has not been measured.
-The first wording of six of these rules was attacked, and caught two of nine findings cleanly. They were reworded
-after that, and nobody has yet attacked this wording.
+The rules were attacked twice. Six of them, as first worded, caught two of nine findings cleanly. Reworded, and now
+eight, they caught seven of fourteen, and were changed again; nobody has attacked the present wording. Rules do not
+replace [the stranger's attack](../../skills/objective-check/SKILL.md#ten-minutes-against-the-model) and an outside
+review.
 
 ## What was deliberately not done
 
