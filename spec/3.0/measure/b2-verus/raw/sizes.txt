@@ -1,0 +1,8 @@
+lines of the crate: 265
+lines added or changed for the first statement: 345; without empty lines and comments: 330
+  of these in spec.rs: 214, 199
+  the others, by function of the crate:
+    checked 3, rising 9, before 8, within 6, holds 6, is_empty 3, includes 4, owes_nothing 6, validate 3, planned_job 3, verdict 28, planned 6, first_of 9, differs 6, nothing_asked 6, refuted 6, shown 8, admits 6, meets 4
+lines added or changed for the reasons, on top: 45; without empty lines and comments: 42
+lines taken on trust in w.rs:
+  none

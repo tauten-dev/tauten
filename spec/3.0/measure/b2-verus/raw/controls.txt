@@ -1,0 +1,39 @@
+eight false statements, four of them false itself: eight assertions have to fail
+    8 error: assertion failed
+    1 verification results:: 156 verified, 8 errors
+a conflict is not seen
+    2 error: invariant not satisfied at end of loop body
+    1 verification results:: 155 verified, 1 errors
+a job without a record is not seen
+    2 error: invariant not satisfied at end of loop body
+    1 verification results:: 155 verified, 1 errors
+a refutation is not seen
+    2 error: invariant not satisfied at end of loop body
+    1 verification results:: 155 verified, 1 errors
+nothing asked for is green
+    2 error: invariant not satisfied before loop
+    1 verification results:: 155 verified, 1 errors
+a record of another run counts
+    2 error: invariant not satisfied at end of loop body
+    1 verification results:: 155 verified, 1 errors
+fewer draws are enough
+    1 error: postcondition not satisfied
+    1 verification results:: 155 verified, 1 errors
+a bound over other values is enough
+    1 error: postcondition not satisfied
+    1 verification results:: 155 verified, 1 errors
+an assumption is hidden
+    1 error: postcondition not satisfied
+    1 verification results:: 155 verified, 1 errors
+a subset the wrong way round
+    1 error: postcondition not satisfied
+    1 verification results:: 155 verified, 1 errors
+a list with a member twice is a set
+    1 error: postcondition not satisfied
+    1 verification results:: 155 verified, 1 errors
+the green names no tree of the plan
+    1 error: postcondition not satisfied
+    1 verification results:: 155 verified, 1 errors
+right colour, wrong reason
+    1 error: invariant not satisfied at end of loop body
+    1 verification results:: 155 verified, 1 errors
