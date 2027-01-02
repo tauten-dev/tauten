@@ -1,9 +1,12 @@
+{"name":"Laws.All","predicate":true}
 {"name":"Laws.Cong","predicate":true}
 {"name":"Laws.Det","predicate":true}
 {"name":"Laws.Determined","predicate":true}
 {"name":"Laws.Examples","predicate":true}
 {"name":"Laws.Functional","predicate":true}
+{"name":"Laws.Grade","predicate":true}
 {"name":"Laws.Idle","predicate":true}
+{"name":"Laws.Looked","predicate":true}
 {"name":"Laws.Mut","predicate":true}
 {"name":"Laws.NV","predicate":true}
 {"name":"Laws.Out","predicate":true}
@@ -21,10 +24,12 @@
 {"hypotheses":3,"name":"Laws.derivation_terminates"}
 {"hypotheses":1,"name":"Laws.det_implies_mut"}
 {"hypotheses":3,"name":"Laws.determined_implies_out"}
+{"hypotheses":5,"name":"Laws.determined_is_looked_at"}
 {"hypotheses":3,"name":"Laws.effect_forces_request"}
 {"hypotheses":2,"name":"Laws.every_type_has_a_position"}
 {"hypotheses":2,"name":"Laws.g4_full"}
 {"hypotheses":2,"name":"Laws.g4_repaired"}
+{"hypotheses":1,"name":"Laws.grade_has_a_law_that_looks"}
 {"denies":[{"of":["Laws.Position","Laws.headOf","Laws.insideOk","Laws.neverYes"],"predicates":["Laws.NV","Laws.neverYesLaw"]}],"name":"Laws.head_classes_miss_the_answer"}
 {"name":"Laws.lawFalse","predicate":true}
 {"name":"Laws.lawOnePoint","predicate":true}

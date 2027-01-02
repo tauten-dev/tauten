@@ -11,6 +11,9 @@ A1	case:Laws.a1.case
 A2	case:Laws.a2_cone.case
 Mut	rejects:Laws.alwaysRefuses=Laws.always_refusing_rejected
 det-implies-mut	case:Laws.det_implies_mut.case
+grade	rejects:Laws.neverReturns=Laws.unlooked_rejected; rejects:Laws.alwaysRefuses=Laws.unlooked_rejected
+grade.looks	case:Laws.grade_has_a_law_that_looks.case
+grade.determined	case:Laws.determined_is_looked_at.case
 determined-implies-outcomes	case:Laws.determined_implies_out.case
 shape-determines	case:Laws.g4_repaired.case
 Cong	rejects:Pool.seesNothing=Pool.poor_observations_rejected; rejects:Pool.live=Pool.poor_observations_rejected

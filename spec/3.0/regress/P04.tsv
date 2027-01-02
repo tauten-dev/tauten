@@ -69,3 +69,4 @@ R04-67	attack	n-eq-written-for-a-part	BREAKS	not-BREAKS	-
 R04-68	attack	n-equation	holds	holds	-
 R04-69	attack	n-shared-type	holds	holds	-
 R04-70	attack	n-shared-choices	BREAKS	not-BREAKS	-
+R04-71	lean	Laws.idle_laws_get_a_grade	breaks	excluded by lean:Laws.grade_has_a_law_that_looks	cd52e8fa0e28f45f

@@ -20,16 +20,16 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | [1 Facts](../../docs/wiki/3.0/3.0-01-Facts.md) | 5 | 4 | 8 | 2 | 2 | 0 | yes |
 | [2 Effects and the fragment](../../docs/wiki/3.0/3.0-02-Effects.md) | 6 | 5 | 1 | 6 | 4 | 0 | yes |
 | [3 Constructs: invariants by construction](../../docs/wiki/3.0/3.0-03-Constructs.md) | 0 | 6 | 1 | 0 | 10 | 0 | yes |
-| [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 32 | 7 | 0 | 8 | 1 | 0 | yes |
+| [4 Laws: one statement, several strengths, and adequacy](../../docs/wiki/3.0/3.0-04-Laws.md) | 35 | 7 | 0 | 9 | 1 | 1 | yes |
 | [5 World as code](../../docs/wiki/3.0/3.0-05-World.md) | 27 | 2 | 0 | 12 | 9 | 0 | yes |
 | [6 The verdict algebra](../../docs/wiki/3.0/3.0-06-Verdict.md) | 35 | 2 | 1 | 14 | 1 | 17 | yes |
 | [7 The ratchet](../../docs/wiki/3.0/3.0-07-Ratchet.md) | 32 | 6 | 7 | 13 | 14 | 37 | yes |
-| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 10 | 1 | 0 | 4 | 2 | 5 | yes |
+| [8 Derive and compare](../../docs/wiki/3.0/3.0-08-Derive-and-compare.md) | 11 | 1 | 0 | 4 | 2 | 6 | yes |
 | [9 The trusted base, and what green means](../../docs/wiki/3.0/3.0-09-Trusted-base.md) | 7 | 0 | 26 | 1 | 5 | 3 | yes |
 | [10 Nothing is opt-in](../../docs/wiki/3.0/3.0-10-Nothing-is-opt-in.md) | 9 | 2 | 0 | 3 | 1 | 5 | yes |
 | [11 tauten under itself](../../docs/wiki/3.0/3.0-11-Tauten-under-itself.md) | 6 | 1 | 0 | 1 | 1 | 2 | yes |
 | [12 Tiers and cost](../../docs/wiki/3.0/3.0-12-Tiers-and-cost.md) | 17 | 2 | 1 | 7 | 4 | 12 | yes |
-| all | 196 | 38 | 45 | 79 | 55 | 81 |  |
+| all | 200 | 38 | 45 | 80 | 55 | 83 |  |
 
 ## 0 The model: a product as a transition system
 
@@ -159,8 +159,13 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | up-to-a-bound | proved | 4.4: determination tried on answers up to a bound is not determination: for every bound a second function passes the same law. | `Laws.bounded_determination_is_not_unique` |
 | Mut | defined | 4.4: each mutant fails a law at some input, or looks the same as the function at every input. | `Laws.Mut` |
 | det-implies-mut | proved | 4.4: determination implies that every mutant is killed or looks the same, for every observation. Its hypothesis holds of every function with the law that restates it. | `Laws.det_implies_mut` |
+| grade | defined | 4.4: a grade is its claim, and a mutant that a law kills by looking at the answer: at one input the laws accept the function's answer and reject the mutant's. | `Laws.Looked`, `Laws.Grade` |
+| grade.looks | proved | 4.4: no grade is given while every law is idle, whatever its claim is. | `Laws.grade_has_a_law_that_looks` |
+| grade.determined | proved | 4.4: if a function passes its laws and they determine it, a mutant with an answer that looks different is killed by a law that looks. | `Laws.determined_is_looked_at` |
+| grade.idle-beside | proved | 4.8: what a grade does not show. A function is determined by its laws, one of them looks, and another one is idle. | `Laws.idle_law_beside` |
+| grade.claim-alone | refuted | 4.4, as first written: a grade is its claim. Then `mutants` is given to a function whose only law accepts everything. | `Laws.idle_laws_get_a_grade` |
 | determined-implies-outcomes | proved | 4.4: where the laws determine a function, a run of a case is enough to show its outcome. They hold together of every such function at any input. | `Laws.determined_implies_out` |
-| mutants-outcomes-incomparable | proved | 4.4: neither of the grades `mutants` and `outcomes` implies the other. | `Laws.mutants_outcomes_incomparable` |
+| mutants-outcomes-incomparable | proved | 4.4: neither of the grades `mutants` and `outcomes` implies the other, also where a law looks. | `Laws.mutants_outcomes_incomparable` |
 | shape-functional | proved | 4.4: a law that says "the answer equals this expression of the input" accepts one answer for each input. | `Laws.shape_is_functional` |
 | shape-determines | proved | 4.4: such a law, held for all inputs, determines the function. They hold together of every function with the law that restates it. | `Laws.g4_repaired` |
 | shape.rust | argued | 4.4: the rules take the `==` that the law calls for equality only where it compares two values of one type, and is the language's own and not of a float, or derived for every part of the type. The `==` is accepted in `n-equation`. | attack `n-lying-eq`, attack `n-float-eq`, attack `n-eq-of-another-type`, attack `n-eq-written-for-a-part`, attack `n-equation` |
@@ -439,20 +444,22 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 | tie.readers | proved | 8.3: a parting that is seen shows that the reader of that side is not deaf to it. | `Derive.parting_shows_reader` |
 | tie.one-parting-each | proved | 8.3: with a parting of the Rust that is seen, the check depends on the Rust. | `Derive.two_sided_tie` |
 | tie.wrong-reader | proved | 8.7: what no observation shows. A check with a wrong reader is seen to do all four. | `Derive.wrong_reader_observed` |
+| tie.saw-nothing | proved | 8.7: what the word does not show. Both readers find nothing in the tree, the Rust and the file differ, the tie is seen to do all four, and the label stands. | `Derive.tie_over_nothing` |
 | tie.strength | defined | 8.3: how many of the partings on the list a check sees. | `Derive.strength` |
 | statement-apart | proved | 8.4: why a statement is kept that was not made from the function. One that was made from it is met by every function. | `Derive.statement_from_the_function` |
 | tie.conversion | argued | 8.4: what turns the data of the program into the two arguments of a check, or into the input of a definition in Lean, is part of what is tied. The skeleton of the tool runs on files. What it owed, planned, found and stored is written as values of Lean, which computes the plan, the minimums, the colour, the end and the count from them. This sees a wrong function and a record that is lost on the way to it. It does not see a claim that was never derived. | `trace/lean.txt#Lean computes the results` |
 | extraction-bound | open | 8.4: the definition that Lean is given comes from the configuration that is shipped. Settled when the translation is run with the features, target and options of the shipped unit, and the record names them. [#438](https://github.com/tauten-dev/tauten/issues/438). | nothing |
 | partings-on-a-list | open | 8.3: the partings come from a fixed list of operators and not from the author of the tie. Settled by the list, and a planted check that sees only the parting of its author. [#452](https://github.com/tauten-dev/tauten/issues/452). | nothing |
-| word | defined | 8.5: the word that a result prints for a claim, from its evidence and from the files beside the Rust that it rests on. | `Derive.Source`, `Derive.printed` |
-| word.tied | proved | 8.5: a label other than "refuted" is printed only where every file under the claim is tied. | `Derive.label_means_tied` |
-| word.named | proved | 8.5: the files without a tie are printed, and no others. | `Derive.untied_is_named` |
+| word | defined | 8.5: the word that a result prints for a claim, from its evidence and from the files beside the Rust that it rests on. | `Derive.Source`, `Derive.Source.tied`, `Derive.printedBy`, `Derive.printed` |
+| word.tied | proved | 8.5: a label other than "refuted" is printed only where every file under the claim is tied and no tie on it failed. | `Derive.label_means_tied` |
+| word.named | proved | 8.5: the files without a tie, or with one that failed, are printed, and no others. | `Derive.untied_is_named` |
 | generated.old | refuted | As first written, 8.1: a generated file comes from the Rust. Finding F16. | `Derive.copies_generate_each_other` |
 | tied.old | refuted | As first written, 8.1: a tied file is tied to the Rust. Finding F16. | `Derive.tie_to_itself` |
 | D.old | proved | As first written, 8.1: a tie detects its parting. It was the definition. | `Derive.d` |
 | tied.by-partings | refuted | 8.3, an earlier form: a check that sees a parting of each side compares the two. | `Derive.saved_copies` |
 | parting-by-the-author | refuted | 8.3, an earlier form: the author of a tie names its parting. | `Derive.chosen_parting` |
 | word.evidence-alone | refuted | As first written: the word of a result is the label of its evidence. Then "verified" stands over a text that nothing ties to the Rust. | `Derive.label_ignores_the_text` |
+| word.one-tie | refuted | 8.5, an earlier form: a file is tied if one tie of the run holds it to the Rust. Then "verified" stands while another tie on the file failed. | `Derive.word_over_failed_tie` |
 
 ## 9 The trusted base, and what green means
 
@@ -600,7 +607,7 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | 1 Facts | 4 | 4 | 2 | 0 | 2 |
 | 2 Effects and the fragment | 3 | 3 | 1 | 0 | 1 |
 | 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 |
-| 4 Laws: one statement, several strengths, and adequacy | 18 | 18 | 7 | 6 | 1 |
+| 4 Laws: one statement, several strengths, and adequacy | 20 | 20 | 8 | 7 | 1 |
 | 5 World as code | 9 | 9 | 7 | 6 | 1 |
 | 6 The verdict algebra | 22 | 22 | 4 | 4 | 0 |
 | 7 The ratchet | 21 | 21 | 3 | 3 | 0 |
@@ -609,7 +616,7 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | 10 Nothing is opt-in | 6 | 6 | 1 | 1 | 0 |
 | 11 tauten under itself | 5 | 5 | 1 | 1 | 0 |
 | 12 Tiers and cost | 12 | 12 | 1 | 1 | 0 |
-| all | 117 | 117 | 35 | 26 | 9 |
+| all | 119 | 119 | 36 | 27 | 9 |
 
 ## Controls
 
@@ -621,11 +628,11 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | 1 Facts | 2 | 4 | 0 | 0 |
 | 2 Effects and the fragment | 4 | 59 | 0 | 0 |
 | 3 Constructs: invariants by construction | 0 | 88 | 16 | 2 |
-| 4 Laws: one statement, several strengths, and adequacy | 25 | 25 | 4 | 16 |
+| 4 Laws: one statement, several strengths, and adequacy | 26 | 25 | 4 | 16 |
 | 5 World as code | 22 | 4 | 11 | 36 |
 | 6 The verdict algebra | 78 | 0 | 4 | 5 |
 | 7 The ratchet | 44 | 0 | 0 | 14 |
-| 8 Derive and compare | 6 | 0 | 0 | 1 |
+| 8 Derive and compare | 7 | 0 | 0 | 1 |
 | 9 The trusted base, and what green means | 1 | 0 | 0 | 0 |
 | 10 Nothing is opt-in | 5 | 3 | 2 | 2 |
 | 11 tauten under itself | 4 | 0 | 0 | 5 |
@@ -671,7 +678,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Derive.d.case` | none | - |
 | `Derive.generated_in_order` | Quot.sound, propext | generated |
 | `Derive.generated_in_order.case` | Quot.sound, propext | - |
-| `Derive.label_ignores_the_text` | Classical.choice, Quot.sound, propext | word.evidence-alone |
+| `Derive.label_ignores_the_text` | Quot.sound, propext | word.evidence-alone |
 | `Derive.label_means_tied` | Quot.sound, propext | word.tied |
 | `Derive.label_means_tied.case` | Quot.sound, propext | - |
 | `Derive.parting_shows_reader` | propext | tie.readers |
@@ -679,11 +686,13 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Derive.saved_copies` | Classical.choice, Quot.sound, propext | tied.by-partings |
 | `Derive.statement_from_the_function` | Quot.sound | statement-apart |
 | `Derive.tie_exact` | propext | tie.exact |
+| `Derive.tie_over_nothing` | Quot.sound, propext | tie.saw-nothing |
 | `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied.old |
+| `Derive.tied_iff` | Quot.sound, propext | - |
 | `Derive.two_sided_tie` | none | tie.one-parting-each |
 | `Derive.two_sided_tie.case` | none | - |
-| `Derive.untied_is_named` | Quot.sound, propext | word.named |
-| `Derive.word_over_failed_tie` | Quot.sound, propext | - |
+| `Derive.untied_is_named` | Classical.choice, Quot.sound, propext | word.named |
+| `Derive.word_over_failed_tie` | Quot.sound, propext | word.one-tie |
 | `Derive.wrong_reader_observed` | none | tie.wrong-reader |
 | `Durability.Published.quiescent` | propext | - |
 | `Durability.Settled.quiescent` | propext | - |
@@ -1013,9 +1022,12 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.determined_by_false` | none | - |
 | `Laws.determined_implies_out` | none | determined-implies-outcomes |
 | `Laws.determined_implies_out.case` | none | - |
+| `Laws.determined_is_looked_at` | none | grade.determined |
+| `Laws.determined_is_looked_at.case` | none | - |
 | `Laws.effect_forces_request` | Classical.choice, Quot.sound, propext | step-effects |
 | `Laws.effect_forces_request.case` | propext | - |
 | `Laws.even_determines` | none | - |
+| `Laws.even_looked` | none | - |
 | `Laws.even_sat` | none | - |
 | `Laws.every_type_has_a_position` | Classical.choice, Quot.sound, propext | positions.whole |
 | `Laws.every_type_has_a_position.case` | Quot.sound, propext | - |
@@ -1024,8 +1036,11 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.g4_full.case` | none | - |
 | `Laws.g4_repaired` | Classical.choice, Quot.sound, propext | shape-determines, G.determined |
 | `Laws.g4_repaired.case` | none | - |
+| `Laws.grade_has_a_law_that_looks` | Classical.choice, Quot.sound, propext | grade.looks |
+| `Laws.grade_has_a_law_that_looks.case` | Quot.sound, propext | - |
 | `Laws.head_classes_miss_the_answer` | propext | NV.by-head |
-| `Laws.idle_laws_get_a_grade` | none | - |
+| `Laws.idle_law_beside` | Quot.sound, propext | grade.idle-beside |
+| `Laws.idle_laws_get_a_grade` | none | grade.claim-alone |
 | `Laws.lawFalse_passes_written_nv` | none | - |
 | `Laws.lawTwoPoints_needs_determination` | Classical.choice, Quot.sound, propext | laws.wrong |
 | `Laws.law_of_law_regress` | Quot.sound, propext | - |
@@ -1050,6 +1065,7 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.shape_does_not_determine` | Quot.sound, propext | G.determined.old |
 | `Laws.shape_is_functional` | none | shape-functional |
 | `Laws.silent_law_rejected` | none | - |
+| `Laws.unlooked_rejected` | none | - |
 | `Laws.values_decide_uses` | Quot.sound | values-decide |
 | `Laws.values_decide_uses.case` | Quot.sound, propext | - |
 | `Laws.weak_laws_rejected_by_outcomes` | propext | laws.wrong |

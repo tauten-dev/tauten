@@ -143,11 +143,15 @@ theorem statement_from_the_function {In Out : Type} : ∃ statement : (In → Ou
 The label of page 6 is computed from the evidence alone. The evidence does not know that the statement, or the world that
 was explored, was written by hand in another file. -/
 
-/-- A file beside the Rust that the input of an engine was made from, and whether a tie of this run holds it to the Rust. -/
+/-- A file beside the Rust that the input of an engine was made from, with the answer of each tie on it in this run:
+`true` where the tie held. -/
 structure Source where
   file : Nat
-  tied : Bool
+  ties : List Bool
 deriving DecidableEq, Repr
+
+/-- A file is tied if there is a tie on it, and no tie on it failed. -/
+def Source.tied (s : Source) : Bool := !s.ties.isEmpty && s.ties.all id
 
 /-- The word of a result: a label of page 6, or that something held against a text which nothing ties to the Rust. -/
 inductive Word where | label (l : Judge.Label) | notTied
@@ -159,20 +163,32 @@ structure Printed where
   against : List Nat
 deriving DecidableEq, Repr
 
-/-- What was found to hold has its label only if every file under it is tied. A counterexample keeps its word, and is red
-as before. In each case the files that are not tied are named. -/
-def printed (e : Judge.Ev) (under : List Source) : Printed :=
-  let against := (under.filter fun s => !s.tied).map (·.file)
+/-- What is printed under a reading of when a file is tied. A counterexample keeps its word, and is red as before. In each
+case the files that are not tied are named. -/
+def printedBy (tied : Source → Bool) (e : Judge.Ev) (under : List Source) : Printed :=
+  let against := (under.filter fun s => !tied s).map (·.file)
   ⟨match e, against with
     | .refuted _, _ => .label .refuted
     | e, [] => .label e.label
     | _, _ :: _ => .notTied, against⟩
 
-/-- **A label says that everything was tied.** Where a result prints any label but "refuted", no file under the claim is
-left without a tie. So neither "verified" nor "proved" stands over a text that only resembles the Rust. -/
+/-- What was found to hold has its label only if every file under it is tied and no tie on it failed. -/
+def printed (e : Judge.Ev) (under : List Source) : Printed := printedBy Source.tied e under
+
+theorem tied_iff {s : Source} : s.tied = true ↔ s.ties ≠ [] ∧ false ∉ s.ties := by
+  simp only [Source.tied, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff, List.all_eq_true, id]
+  exact and_congr_right fun _ => ⟨fun h m => (nomatch h _ m), fun h b m => by
+    cases b with
+    | true => rfl
+    | false => exact absurd m h⟩
+
+/-- **A label says that everything was tied, and that no tie failed.** Where a result prints any label but "refuted", every
+file under the claim has a tie, and each of its ties held. So neither "verified" nor "proved" stands over a text that only
+resembles the Rust. -/
 theorem label_means_tied {e : Judge.Ev} {under : List Source} {l : Judge.Label} (h : (printed e under).word = .label l)
-    (held : l ≠ .refuted) : ∀ s ∈ under, s.tied = true := by
+    (held : l ≠ .refuted) : ∀ s ∈ under, s.ties ≠ [] ∧ false ∉ s.ties := by
   intro s hs
+  refine tied_iff.1 ?_
   cases ht : s.tied with
   | true => rfl
   | false =>
@@ -182,33 +198,46 @@ theorem label_means_tied {e : Judge.Ev} {under : List Source} {l : Judge.Label} 
     | nil => rw [hl] at hm; cases hm
     | cons a as =>
       cases e with
-      | refuted w => simp only [printed, Word.label.injEq] at h; exact absurd h.symm held
-      | held k b a => simp only [printed, hl] at h; cases h
+      | refuted w => simp only [printed, printedBy, Word.label.injEq] at h; exact absurd h.symm held
+      | held k b a => simp only [printed, printedBy, hl] at h; cases h
 
-/-- **And what is not tied is named**: the printed files are those without a tie, and no others. -/
+/-- **And what is not tied is named**: the printed files are those without a tie or with one that failed, and no others. -/
 theorem untied_is_named {e : Judge.Ev} {under : List Source} {f : Nat} :
-    f ∈ (printed e under).against ↔ ∃ s ∈ under, s.tied = false ∧ s.file = f := by
-  simp [printed, and_assoc]
+    f ∈ (printed e under).against ↔ ∃ s ∈ under, (s.ties = [] ∨ false ∈ s.ties) ∧ s.file = f := by
+  have h : ∀ s : Source, s.tied = false ↔ (s.ties = [] ∨ false ∈ s.ties) := fun s => by
+    rw [← Bool.not_eq_true, tied_iff, Classical.not_and_iff_not_or_not, Classical.not_not, Classical.not_not]
+  simp only [← h]
+  simp [printed, printedBy, and_assoc]
 
 /-- **Countermodel: the label of the evidence alone.** A verifier shows a claim for all inputs, and the statement is a
 text that nothing ties to the Rust. The label is "verified", with the tie and without it. -/
 theorem label_ignores_the_text : ∃ e : Judge.Ev, ∀ under : List Source, e.label = .verified ∧
-    ((∃ s ∈ under, s.tied = false) → (printed e under).word = .notTied) := by
+    ((∃ s ∈ under, s.ties = []) → (printed e under).word = .notTied) := by
   refine ⟨.held .all Judge.Base.verifier (.of []), fun under => ⟨by decide, fun ⟨s, hs, ht⟩ => ?_⟩⟩
   cases hw : (printed (.held .all Judge.Base.verifier (.of [])) under).word with
   | notTied => rfl
   | label l =>
     by_cases hr : l = .refuted
     · subst hr
-      simp only [printed] at hw
-      split at hw <;> simp_all [Judge.Ev.label]
-    · have := label_means_tied hw hr s hs; rw [ht] at this; cases this
+      simp only [printed, printedBy] at hw
+      split at hw <;> first | (exact absurd (Word.label.inj hw) (by decide)) | simp_all
+    · have := label_means_tied hw hr s hs; exact absurd ht this.1
 
-/-- **Countermodel: one tie that holds is not enough.** A file has two ties. One passes and one fails. So a tie of this run
-holds the file to the Rust, and "verified" stands. -/
-theorem word_over_failed_tie : ∃ (e : Judge.Ev) (ties : List Bool), false ∈ ties ∧
-    printed e [⟨0, ties.any id⟩] = ⟨.label .verified, []⟩ :=
-  ⟨.held .all Judge.Base.verifier (.of []), [true, false], by decide, by decide⟩
+/-- **Countermodel: one tie that holds is not enough.** Read "tied" as "a tie of this run holds the file to the Rust". A file
+has two ties. One passes and one fails. "Verified" stands, and no file is named. -/
+theorem word_over_failed_tie : ∃ (e : Judge.Ev) (s : Source), false ∈ s.ties ∧
+    printedBy (fun s => s.ties.any id) e [s] = ⟨.label .verified, []⟩ ∧ printed e [s] = ⟨.notTied, [s.file]⟩ :=
+  ⟨.held .all Judge.Base.verifier (.of []), ⟨0, [true, false]⟩, by decide, by decide, by decide⟩
+
+/-- A reader that finds nothing in small inputs. -/
+def findsAbove (least n : Nat) : List Nat := if n < least then [] else [n]
+
+/-- **What the word does not show**: that a tie saw anything. On this tree both readers find nothing. The Rust says 1, the
+file says 2, and the two lists are equal. The tie is observed to do all four, since its partings are inputs in which the
+readers do find something. The label stands. -/
+theorem tie_over_nothing : ∃ reads says : Nat → List Nat, Observed (tie reads says) 1 10 2 10 ∧ reads 1 = [] ∧ says 2 = [] ∧
+    (printed (.held .all Judge.Base.verifier (.of [])) [⟨0, [tie reads says 1 2]⟩]).word = .label .verified :=
+  ⟨findsAbove 10, findsAbove 10, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, by decide⟩
 
 /-! ## Cases in which the hypotheses hold, and ties that are rejected -/
 
@@ -236,9 +265,9 @@ theorem parting_shows_reader.case : case% parting_shows_reader with tie reads sa
   ⟨⟨Nat, Nat, Nat, inferInstance, id, id, 1, 2, 1, 2, rfl, rfl, rfl⟩,
     ⟨Nat, Nat, Nat, inferInstance, fun _ => 0, fun _ => 1, 0, 0, 0, 0, fun h => h.1 rfl rfl⟩⟩
 
-theorem label_means_tied.case : case% label_means_tied with under ≠ [] :=
-  ⟨⟨.held .all Judge.Base.verifier (.of []), [⟨7, true⟩], .verified, by decide, by decide, _, List.mem_cons_self .., by decide⟩,
-    ⟨.refuted 0, [⟨7, false⟩], .refuted, ⟨7, false⟩, by decide⟩⟩
+theorem label_means_tied.case : case% label_means_tied with 1 < s.ties.length :=
+  ⟨⟨.held .all Judge.Base.verifier (.of []), [⟨7, [true, true]⟩], .verified, by decide, by decide, _, List.mem_cons_self .., by decide⟩,
+    ⟨.refuted 0, [⟨7, [true, false]⟩], .refuted, ⟨7, [true, false]⟩, by decide⟩⟩
 
 /-- **Wrong**: ties that pass everything, and nothing. -/
 def alwaysPasses {Rust File : Type} : Check Rust File := fun _ _ => true
