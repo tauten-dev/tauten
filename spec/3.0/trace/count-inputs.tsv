@@ -1,0 +1,14 @@
+# input	computed by	the tool of the candidate	counts itself	the server gets	definition
+the pins of the candidate	the server	says that no pin moved	count 0	no number: the two tools differ at Pin toolchain	Ratchet.pins_disagree
+the pins of the candidate	the server	says what is there	count 1	count 1	Ratchet.across
+the rest of the tree, beside a pin that moved	the server	says nothing of a function that came with the pin	count 1	no number: a pin is changed, and something else with it	Ratchet.Pinned
+what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	says that the floors are those of the base	count 1	no number: the two tools differ at Floor decision b	Ratchet.across
+what the tree promises, and its policy	the tool of the base, and the one of the candidate has to agree	says what is there	count 6	count 6	Ratchet.across
+what was shown	the tool of the base, from the records that last, after the engines	leaves an assumption out	count 0	no number: the two tools differ at Shown	Ratchet.compared_after_the_engines
+what was shown	the tool of the base, from the records that last, after the engines	says what is there	count 1	count 1	Ratchet.compared_after_the_engines
+the stored manifest of the base	the server	takes one that it cannot read for an empty one	count 0	no number: schema 2	Ratchet.across
+the ledger, and what the candidate parted from	the server keeps it, and the tool of the base makes the list	says that the ledger is empty	count 0	count 1	Ledger.count
+which releases are the bases	the server, when the run begins and again at publication	has no part in it	-	a trace in Lean	Release.Trace.from_another_line
+whether an entry came since the run began	the server, in one step with the publication	has no part in it	-	a trace in Lean	Release.Trace.entry_added
+which entries the owner acknowledged	the server keeps them, and who may add one is an assumption	has no part in it	-	a trace in Lean	Ledger.binds_until_read
+whether an old input passes the statement of its entry	the server with the tool of the base; the skeleton does not, and lists the entry	has no part in it	-	a trace in Lean	Ledger.excused

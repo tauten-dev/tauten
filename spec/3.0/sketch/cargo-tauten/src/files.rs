@@ -28,10 +28,12 @@ enum WireAmount { Draws(u64), Bound(u8), All }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BookFile { schema: u32, entries: Vec<WireFailed>, acks: Vec<WireAck> }
-/// `refuted_by`: the text of the input, or nothing where the claim was not met for another reason.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum WireFailure { Refuted(Vec<u8>), Unresolved(Vec<u8>), Unanswered { issuer: Option<Hex>, draw: u32, configuration: Hex, purpose: WirePurpose }, Unmet }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct WireFailed { run: Hex, kind: String, subject: String, statement: String, promise: WireEntry, tasks: WireEntry, code: Hex, refuted_by: Option<Vec<u8>> }
+struct WireFailed { run: Hex, kind: String, subject: String, statement: String, promise: WireEntry, tasks: WireEntry, code: Hex, failure: WireFailure }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireAck { code: BTreeMap<String, Hex>, list: Vec<WireFailed> }
@@ -114,6 +116,9 @@ fn min_in(m: WireMinimum) -> Result<Minimum, String> {
     })
 }
 fn purpose_out(p: Purpose) -> WirePurpose { match p { Purpose::Show => WirePurpose::Show, Purpose::FreshDraw => WirePurpose::FreshDraw, Purpose::Replay(of) => WirePurpose::Replay(hex(&of.0)) } }
+fn purpose_in(p: WirePurpose) -> Result<Purpose, String> { Ok(match p { WirePurpose::Show => Purpose::Show, WirePurpose::FreshDraw => Purpose::FreshDraw, WirePurpose::Replay(of) => Purpose::Replay(hash(&of)?) }) }
+fn issuer_out(i: &Issuer) -> Option<Hex> { match i { Issuer::Engine(digest) => Some(hex(&digest.0)), Issuer::Tool => None } }
+fn issuer_in(i: Option<Hex>) -> Result<Issuer, String> { Ok(match i { Some(digest) => Issuer::Engine(hash(&digest)?), None => Issuer::Tool }) }
 fn floor_out(f: &Floor) -> WireFloor {
     match f {
         Floor::Waived => WireFloor::Waived,
@@ -165,7 +170,7 @@ pub fn write_record(f: &Found) -> Vec<u8> {
     let Job { claim, issuer, draw, configuration, purpose } = &f.record.job;
     let file = RecordFile {
         schema: SCHEMA, kind: claim.kind.clone(), subject: claim.subject.clone(), statement: claim.statement.clone(),
-        issuer: match issuer { Issuer::Engine(digest) => Some(hex(&digest.0)), Issuer::Tool => None },
+        issuer: issuer_out(issuer),
         draw: *draw, configuration: hex(&configuration.0), purpose: purpose_out(*purpose), key: hex(&f.key.0), run: hex(&f.run), evidence: evidence_out(&f.record.evidence),
     };
     serde_json::to_vec_pretty(&file).expect("plain data")
@@ -174,10 +179,10 @@ pub fn read_record(bytes: &[u8]) -> Result<Found, String> {
     let f: RecordFile = parse(bytes)?;
     let job = Job {
         claim: ClaimId { kind: f.kind, subject: f.subject, statement: f.statement },
-        issuer: match f.issuer { Some(digest) => Issuer::Engine(hash(&digest)?), None => Issuer::Tool },
+        issuer: issuer_in(f.issuer)?,
         draw: f.draw,
         configuration: hash(&f.configuration)?,
-        purpose: match f.purpose { WirePurpose::Show => Purpose::Show, WirePurpose::FreshDraw => Purpose::FreshDraw, WirePurpose::Replay(of) => Purpose::Replay(hash(&of)?) },
+        purpose: purpose_in(f.purpose)?,
     };
     Ok(Found { record: Record { job, evidence: evidence_in(f.evidence)? }, key: hash(&f.key)?, run: unhex(&f.run)? })
 }
@@ -194,11 +199,22 @@ pub fn read_manifest(bytes: &[u8]) -> Result<Manifest, String> {
 }
 fn failed_out(Failed { run, what }: &Failed) -> WireFailed {
     let What { claim, promise, tasks, code, failure } = what;
-    WireFailed { run: hex(run), kind: claim.kind.clone(), subject: claim.subject.clone(), statement: claim.statement.clone(), promise: entry_out(promise), tasks: entry_out(tasks), code: hex(&code.0), refuted_by: match failure { Failure::Refuted(w) => Some(w.clone()), Failure::Unmet => None } }
+    WireFailed { run: hex(run), kind: claim.kind.clone(), subject: claim.subject.clone(), statement: claim.statement.clone(), promise: entry_out(promise), tasks: entry_out(tasks), code: hex(&code.0), failure: match failure {
+        Failure::Refuted(w) => WireFailure::Refuted(w.clone()),
+        Failure::Unresolved(w) => WireFailure::Unresolved(w.clone()),
+        Failure::Unanswered(job) => WireFailure::Unanswered { issuer: issuer_out(&job.issuer), draw: job.draw, configuration: hex(&job.configuration.0), purpose: purpose_out(job.purpose) },
+        Failure::Unmet => WireFailure::Unmet,
+    } }
 }
 fn failed_in(f: WireFailed) -> Result<Failed, String> {
     let claim = ClaimId { kind: f.kind, subject: f.subject, statement: f.statement };
-    Ok(Failed { run: unhex(&f.run)?, what: What { claim, promise: entry_in(f.promise)?, tasks: entry_in(f.tasks)?, code: hash(&f.code)?, failure: f.refuted_by.map_or(Failure::Unmet, Failure::Refuted) } })
+    let failure = match f.failure {
+        WireFailure::Refuted(w) => Failure::Refuted(w),
+        WireFailure::Unresolved(w) => Failure::Unresolved(w),
+        WireFailure::Unanswered { issuer, draw, configuration, purpose } => Failure::Unanswered(Job { claim: claim.clone(), issuer: issuer_in(issuer)?, draw, configuration: hash(&configuration)?, purpose: purpose_in(purpose)? }),
+        WireFailure::Unmet => Failure::Unmet,
+    };
+    Ok(Failed { run: unhex(&f.run)?, what: What { claim, promise: entry_in(f.promise)?, tasks: entry_in(f.tasks)?, code: hash(&f.code)?, failure } })
 }
 pub fn write_book(b: &Book) -> Vec<u8> {
     let acks = b.acks.iter().map(|a| WireAck { code: a.code.iter().map(|(name, code)| (name.clone(), hex(&code.0))).collect(), list: a.list.iter().map(failed_out).collect() }).collect();
@@ -245,7 +261,7 @@ mod tests {
         assert_eq!(read_manifest(&write_manifest(&m)).as_ref(), Ok(&m));
         let promise = m.values().find(|e| matches!(e, Entry::Promise { .. })).unwrap().clone();
         let failed = |failure| Failed { run: [3; 16], what: What { claim: ClaimId { kind: "law".into(), subject: "f".into(), statement: "l".into() }, promise: promise.clone(), tasks: Entry::Tasks(["t".into()].into()), code: h(4), failure } };
-        let book = Book { entries: vec![failed(Failure::Refuted(vec![0, 255])), failed(Failure::Unmet)], acks: vec![Ack { code: [("law f l".into(), h(4))].into(), list: vec![failed(Failure::Unmet)] }] };
+        let book = Book { entries: vec![failed(Failure::Refuted(vec![0, 255])), failed(Failure::Unresolved(vec![1])), failed(Failure::Unanswered(job(Issuer::Engine(h(9)), Purpose::Replay(h(7))))), failed(Failure::Unmet)], acks: vec![Ack { code: [("law f l".into(), h(4))].into(), list: vec![failed(Failure::Unmet)] }] };
         assert_eq!(read_book(&write_book(&book)), Ok(book));
     }
     #[test]
