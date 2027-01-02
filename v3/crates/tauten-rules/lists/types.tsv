@@ -1,0 +1,24 @@
+definition	data	body	printed	why
+alloc::alloc::Global	yes	yes	std::alloc::Global	there is one
+alloc::borrow::Cow	no	yes	std::borrow::Cow	none yet: two that its own `==` calls equal differ in their variant
+alloc::boxed::Box	yes	yes	std::boxed::Box	the value of its content
+alloc::collections::binary_heap::BinaryHeap	no	no	std::collections::BinaryHeap	none yet: the order inside depends on how it was filled
+alloc::collections::btree::map::BTreeMap	when	yes	std::collections::BTreeMap	its pairs in key order, where the order of the keys is known; not the shape of the tree
+alloc::collections::btree::set::BTreeSet	when	yes	std::collections::BTreeSet	its elements in order, where that order is known; not the shape of the tree
+alloc::collections::vec_deque::VecDeque	yes	yes	std::collections::VecDeque	the values of its elements in order; not where the ring wraps
+alloc::rc::Rc	no	no	std::rc::Rc	none: its count and its identity can be read
+alloc::string::String	yes	yes	std::string::String	its characters in order; not its capacity
+alloc::sync::Arc	no	no	std::sync::Arc	none: its count and its identity can be read
+alloc::vec::Vec	yes	yes	std::vec::Vec	the values of its elements in order; not its capacity
+core::cell::UnsafeCell	no	no	std::cell::UnsafeCell	none: it changes behind a shared reference
+core::cmp::Ordering	yes	yes	std::cmp::Ordering	which of the three
+core::cmp::Reverse	yes	yes	std::cmp::Reverse	the value of its content
+core::marker::PhantomData	yes	yes	std::marker::PhantomData	there is one; its argument is not looked at
+core::num::nonzero::NonZero	yes	yes	std::num::NonZero	the number
+core::ops::range::Range	yes	yes	std::ops::Range	its two ends
+core::ops::range::RangeFrom	no	no	std::ops::RangeFrom	none yet: it has no end, and past the largest number it does what the crate that compiled it chose
+core::ops::range::RangeInclusive	yes	yes	std::ops::RangeInclusive	its two ends, and whether it is used up
+core::option::Option	yes	yes	std::option::Option	which variant, and the value of its content
+core::result::Result	yes	yes	std::result::Result	which variant, and the value of its content
+std::collections::hash::map::HashMap	no	no	std::collections::HashMap	none: the order of its entries comes from a random seed
+std::collections::hash::set::HashSet	no	no	std::collections::HashSet	none: as the hashed map

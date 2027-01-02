@@ -1,0 +1,13 @@
+item	decided	why
+edition-2024	yes	every crate of the workspace is compiled with edition 2024 or later: earlier editions accept the attributes below without `unsafe`
+link_section	yes	not allowed: the linker may run or overwrite what stands there
+export_name	yes	not allowed: another library can call it or be replaced by it
+no_mangle	yes	not allowed: as `export_name`
+used	yes	not allowed: it keeps alive what nothing in the program mentions
+global_asm	yes	not allowed: assembly in no body
+global_allocator	yes	none is listed: it runs in every allocation
+panic_handler	no	only that of the standard library: it runs in every panic
+no_main	no	not allowed: the entry of the program is then a symbol
+static-initializer	no	allowed: it is a body and a root of its crate; the same rules read it
+panic-hook	no	only a call in `main`, through the library of tauten: it runs in every panic
+native-library	no	one relaxation for each, counted: code that no fact describes
