@@ -421,6 +421,46 @@ theorem det_implies_mut {L : X → Y → Prop} {α : Y → Z} {f} (hd : Det L α
     rw [hy, hz]; exact congrArg some e
   · exact .inl (Classical.not_forall.1 h)
 
+/-- A law is **idle** when its verdict does not depend on the answer: at each input it accepts every answer or none. -/
+def Idle (L : X → Y → Prop) : Prop := ∀ x y y', L x y ↔ L x y'
+
+/-- **Countermodel: the grade `mutants` while every law is idle.** The law accepts everything. The one mutant never
+returns, and that kills it. With no mutant at all the grade holds as well. -/
+theorem idle_laws_get_a_grade : ∃ (L : Nat → Bool → Prop) (f m : Nat → Option Bool), Sat L f ∧ Idle L ∧ m ≠ f ∧
+    Mut L id (· = m) f ∧ Mut L id (fun _ => False) f :=
+  ⟨fun _ _ => True, const true, fun _ => none, fun _ => ⟨true, rfl, trivial⟩, fun _ _ _ => Iff.rfl,
+    fun h => (nomatch congrFun h 0), fun m h => .inl ⟨0, by subst h; rintro ⟨_, h, _⟩; cases h⟩, fun _ h => h.elim⟩
+
+/-- **What every grade needs beside its claim**: a mutant that a law kills by looking at the answer. At one input the laws
+accept the function's answer and reject the mutant's. A mutant that gives no answer does not count. -/
+def Looked (L : X → Y → Prop) (M : (X → Option Y) → Prop) (f : X → Option Y) : Prop :=
+  ∃ m, M m ∧ ∃ x y y', f x = some y ∧ L x y ∧ m x = some y' ∧ ¬ L x y'
+
+/-- A grade: its claim was shown, and a law looked. -/
+def Grade (shown : Prop) (L : X → Y → Prop) (M : (X → Option Y) → Prop) (f : X → Option Y) : Prop :=
+  shown ∧ Looked L M f
+
+/-- All laws of a function, as one. -/
+def All (laws : List (X → Y → Prop)) (x : X) (y : Y) : Prop := ∀ l ∈ laws, l x y
+
+/-- **Repair: no grade is given while every law is idle**, whatever its claim is. -/
+theorem grade_has_a_law_that_looks {shown : Prop} {laws : List (X → Y → Prop)} {M} {f : X → Option Y}
+    (h : Grade shown (All laws) M f) : ∃ l ∈ laws, ¬ Idle l := by
+  obtain ⟨_, m, _, x, y, y', _, hy, _, hy'⟩ := h
+  apply Classical.byContradiction
+  intro none
+  exact hy' fun l hl => Classical.byContradiction fun hn =>
+    none ⟨l, hl, fun idle => hn ((idle x y y').1 (hy l hl))⟩
+
+/-- **It costs a determined function nothing**, as soon as one mutant gives an answer that looks different. -/
+theorem determined_is_looked_at {L : X → Y → Prop} {α : Y → Z} {f m : X → Option Y} {M : (X → Option Y) → Prop} {x y'}
+    (hf : Sat L f) (hd : Det L α (fun _ => True) f) (hm : M m) (hy' : m x = some y')
+    (differs : (f x).map α ≠ some (α y')) : Looked L M f := by
+  obtain ⟨y, hy, hl⟩ := hf x
+  refine ⟨m, hm, x, y, y', hy, hl, hy', fun h => differs ?_⟩
+  obtain ⟨z, hz, e⟩ := hd x trivial y' h
+  rw [hz]; exact congrArg some e.symm
+
 /-- "`determined` implies `outcomes` when each class has a case (then the case needs only a run)". -/
 theorem determined_implies_out {L : X → Y → Prop} {cls : Y → C} {f x y c} (hd : Determined L f)
     (hx : f x = some y) (hc : cls y = c) : Out L cls c := by
@@ -428,20 +468,23 @@ theorem determined_implies_out {L : X → Y → Prop} {cls : Y → C} {f x y c} 
   obtain ⟨z, hz, e⟩ := hd x trivial y' hy'
   rw [hx] at hz; cases hz; rw [show y' = y from e, hc]
 
-/-- "`mutants` and `outcomes` are incomparable": both directions. -/
+/-- "`mutants` and `outcomes` are incomparable": both directions, each with a law that looks. -/
 theorem mutants_outcomes_incomparable :
     (∃ (L : Bool → Bool → Prop) (f : Bool → Option Bool) (M : (Bool → Option Bool) → Prop),
-      Sat L f ∧ (∃ m, M m) ∧ Mut L id M f ∧ ¬ ∀ c, Out L id c) ∧
+      Sat L f ∧ Grade (Mut L id M f) L M f ∧ ¬ ∀ c, Out L id c) ∧
     (∃ (L : Bool × Bool → Bool → Prop) (f : Bool × Bool → Option Bool) (M : (Bool × Bool → Option Bool) → Prop),
-      Sat L f ∧ (∀ c, Out L id c) ∧ ¬ Mut L id M f) := by
+      Sat L f ∧ Grade (∀ c, Out L id c) L M f ∧ ¬ Mut L id M f) := by
   constructor
-  · refine ⟨fun x y => y = true → x = true, some, fun m => m = const true, fun x => ⟨x, rfl, id⟩, ⟨_, rfl⟩, ?_, ?_⟩
+  · refine ⟨fun x y => y = true → x = true, some, fun m => m = const true, fun x => ⟨x, rfl, id⟩,
+      ⟨?_, _, rfl, false, false, true, rfl, id, rfl, fun h => absurd (h rfl) (by decide)⟩, ?_⟩
     · rintro m rfl; left; exact ⟨false, by rintro ⟨y, h, h'⟩; cases h; exact absurd (h' rfl) (by decide)⟩
     · intro h; obtain ⟨x, hx⟩ := h true; exact absurd (hx false (by simp)) (by decide)
-  · refine ⟨fun x y => x.2 = true → y = x.1, fun x => some x.1, fun m => m = fun x => some (x.1 && x.2),
-      fun x => ⟨_, rfl, fun _ => rfl⟩, fun c => ⟨(c, true), fun y h => h rfl⟩, ?_⟩
+  · refine ⟨fun x y => x.2 = true → y = x.1, fun x => some x.1,
+      fun m => m = (fun x => some (x.1 && x.2)) ∨ m = fun x => some !x.1,
+      fun x => ⟨_, rfl, fun _ => rfl⟩, ⟨fun c => ⟨(c, true), fun y h => h rfl⟩,
+        _, .inr rfl, (true, true), true, false, rfl, fun _ => rfl, rfl, fun h => absurd (h rfl) (by decide)⟩, ?_⟩
     intro h
-    rcases h _ rfl with ⟨x, hx⟩ | h
+    rcases h _ (.inl rfl) with ⟨x, hx⟩ | h
     · exact hx ⟨_, rfl, fun h => by simp [h]⟩
     · exact absurd (h (true, false)) (by decide)
 

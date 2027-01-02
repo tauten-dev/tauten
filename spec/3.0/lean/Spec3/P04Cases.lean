@@ -103,6 +103,32 @@ theorem det_implies_mut.case : case% det_implies_mut with ∃ m, M m ∧ m ≠ f
   ⟨⟨Nat, Bool, Bool, lawEven, id, right, even_determines, (· = alwaysRefuses), _, rfl, fun h => absurd (congrFun h 0) (by decide)⟩,
     ⟨Nat, Bool, Bool, lawTrue, id, right, (· = alwaysRefuses), silent_law_rejected.2⟩⟩
 
+/-- No grade for a function that nobody saw return, nor under a law that accepts everything. -/
+theorem unlooked_rejected : ¬ Looked lawEven (· = right) neverReturns ∧ ¬ Looked lawTrue (· = right) alwaysRefuses :=
+  ⟨fun ⟨_, _, _, _, _, h, _⟩ => (nomatch h), fun ⟨_, _, _, _, _, _, _, _, h⟩ => h trivial⟩
+
+/-- The function is `right`, the mutant always refuses, and the law fixes the answer. -/
+theorem even_looked : Looked lawEven (· = alwaysRefuses) right :=
+  ⟨_, rfl, 0, true, false, rfl, rfl, rfl, fun h => (nomatch h)⟩
+
+/-- **What a grade does not show**: that no law is idle. One that accepts everything stands beside one that looks, and the
+function has the highest grade. -/
+theorem idle_law_beside : ∃ (laws : List (Nat → Bool → Prop)) (M : (Nat → Option Bool) → Prop), Sat (All laws) right ∧
+    Grade (Determined (All laws) right) (All laws) M right ∧ ∃ l ∈ laws, Idle l := by
+  have all : ∀ x y, All [lawEven, lawTrue] x y ↔ lawEven x y := fun x y => by simp [All, lawTrue]
+  refine ⟨[lawEven, lawTrue], (· = alwaysRefuses), fun x => ⟨_, rfl, (all ..).2 rfl⟩,
+    ⟨fun x h y hy => even_determines x h y ((all ..).1 hy), ?_⟩, lawTrue, by simp, fun _ _ _ => Iff.rfl⟩
+  exact ⟨_, rfl, 0, true, false, rfl, (all ..).2 rfl, rfl, fun h => (nomatch (all ..).1 h)⟩
+
+theorem grade_has_a_law_that_looks.case : case% grade_has_a_law_that_looks with shown ∧ ∃ l ∈ laws, Idle l := by
+  obtain ⟨laws, M, _, h, i⟩ := idle_law_beside
+  exact ⟨⟨Nat, Bool, _, laws, M, right, h, h.1, i⟩, ⟨Nat, Bool, True, [], (· = right), right, fun ⟨_, h, _⟩ => (nomatch h)⟩⟩
+
+theorem determined_is_looked_at.case : case% determined_is_looked_at with ∃ x', m x' = f x' :=
+  ⟨⟨Nat, Bool, Bool, lawEven, id, right, alwaysRefuses, (· = alwaysRefuses), 0, false, even_sat, even_determines, rfl, rfl,
+      by decide, 1, rfl⟩,
+    ⟨Nat, Bool, Bool, lawTrue, id, alwaysRefuses, right, (· = right), 0, true, unlooked_rejected.2⟩⟩
+
 theorem determined_implies_out.case : case% determined_implies_out with ∃ x' y', f x' = some y' ∧ cls y' ≠ c :=
   ⟨⟨Nat, Bool, Bool, lawEven, id, right, 0, true, true, even_determines, rfl, rfl, 1, false, rfl, by decide⟩,
     ⟨Nat, Bool, Bool, lawTrue, id, right, 0, true, true, fun ⟨_, h⟩ => absurd (h false trivial) (by decide)⟩⟩

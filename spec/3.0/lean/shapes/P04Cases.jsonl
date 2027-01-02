@@ -4,14 +4,17 @@
 {"case":["Laws.derivation_terminates"],"name":"Laws.derivation_terminates.case"}
 {"case":["Laws.det_implies_mut"],"name":"Laws.det_implies_mut.case"}
 {"case":["Laws.determined_implies_out"],"name":"Laws.determined_implies_out.case"}
+{"case":["Laws.determined_is_looked_at"],"name":"Laws.determined_is_looked_at.case"}
 {"case":["Laws.effect_forces_request"],"name":"Laws.effect_forces_request.case"}
 {"case":["Laws.every_type_has_a_position"],"name":"Laws.every_type_has_a_position.case"}
+{"case":["Laws.grade_has_a_law_that_looks"],"name":"Laws.grade_has_a_law_that_looks.case"}
 {"name":"Laws.lawEven","predicate":true}
 {"denies":[{"of":["Laws.alwaysRefuses"],"predicates":["Laws.Sat","Laws.lawEven"]},{"of":["Laws.alwaysAccepts"],"predicates":["Laws.Sat","Laws.lawEven"]},{"of":["Laws.neverReturns"],"predicates":["Laws.Sat","Laws.lawEven"]}],"name":"Laws.lazy_functions_rejected"}
 {"case":["Laws.nv_by_position"],"name":"Laws.nv_by_position.case"}
 {"case":["Laws.nv_is_determination"],"name":"Laws.nv_is_determination.case"}
 {"case":["Laws.sat_singleton"],"name":"Laws.sat_singleton.case"}
 {"denies":[{"of":["Laws.right"],"predicates":["Laws.Determined","Laws.lawTrue"]},{"of":["Laws.alwaysRefuses","Laws.right"],"predicates":["Laws.Mut","Laws.lawTrue"]}],"name":"Laws.silent_law_rejected"}
+{"denies":[{"of":["Laws.neverReturns","Laws.right"],"predicates":["Laws.Looked","Laws.lawEven"]},{"of":["Laws.alwaysRefuses","Laws.right"],"predicates":["Laws.Looked","Laws.lawTrue"]}],"name":"Laws.unlooked_rejected"}
 {"case":["Laws.values_decide_uses"],"name":"Laws.values_decide_uses.case"}
 {"case":["Laws.wrong_functions_rejected"],"name":"Laws.wrong_functions_rejected.case"}
 {"case":["Pool.alloc_keeps_spent"],"name":"Pool.alloc_keeps_spent.case"}
