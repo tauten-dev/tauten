@@ -140,6 +140,8 @@ Invented: "if a list is sorted and shorter than itself, searching it finds the i
 meets it. "If a list is sorted, searching it finds an item that is in it" names the list 2, 5, 9 and the item 5.
 The empty list would not do: no item is in it.
 
+Where the statement is about a mechanism's entry, the case is one that a caller can build through the public entry.
+
 A statement with no such case is marked `open`, whatever the checker accepted.
 
 ### Trusted text carries its controls

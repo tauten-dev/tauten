@@ -139,7 +139,8 @@ not the author, and:
    a theorem weakened under its old name, an example's code changed. The author does not choose them, and an easy
    one does not stand for a hard one;
 4. sees the gate go red for that reason each time, restores the tree, and sees it green again;
-5. keeps in the pull request each patch, and the run that went red.
+5. keeps in the pull request each patch, and the run that went red;
+6. for a mechanism with an oracle, sees that the second party's caller programs have run and are kept as tests.
 
 Faults planted in the code show that the code matches its proof or its tests; they say nothing about whether the
 statement covers what a caller can do ([that attack](../../second-opinion/SKILL.md#it-is-stated-over-what-a-caller-can-build)
@@ -172,6 +173,8 @@ and 2, and its pull request says in one line why no fault was planted.
    `failing (#issues)`.
 5. The probes and the skeleton's paths pass in the same CI run.
 6. The README and release notes make no claim stronger than the ledger's last column.
+7. For each mechanism with an oracle, the second party's [caller programs](../../second-opinion/SKILL.md#it-is-stated-over-what-a-caller-can-build)
+   have run, and are kept as tests that pass in the same CI run.
 
 ## What good looks like
 
