@@ -1,0 +1,4 @@
+lines of the crate: 223; with the statement and the proof: 433
+lines added or changed: 230; without empty lines and comments: 217
+  of these in spec.rs: 151, 138
+  of these taken on trust: 24, 21

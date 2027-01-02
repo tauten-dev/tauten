@@ -60,12 +60,50 @@ So for the kernel's author: no `map`, `filter`, `collect`, `extend`, `all` or `n
 function of its own. The types and `meets` did not change. The sketch's own derive, `Data`, was taken off the types; whether it
 translates was not tried.
 
+## B. The other engine on the same function
+
+What was run: `b-verus/`, with Verus 0.2026.12.27.fb52791 (Rust 1.100.1), which was on the machine. Input: the crate of A that translates
+(step `2-loops`), inside the macro of the verifier.
+
+| What | Number |
+|---|---|
+| is the function accepted as written | **no**, exact words below |
+| is the rewritten function of A accepted | yes, when `BTreeSet::is_subset` and `is_superset` are given a meaning |
+| is the same property shown | **yes**: 140 verified, 0 errors |
+| lines added or changed for statement and proof, in all | **230** (217 without empty lines and comments); none of them changes what runs |
+| of these, taken on trust | 24 lines: 5 axioms and the meaning of 2 functions of the library |
+| time of a run | 2.9 to 3.1 s by the verifier's count, 3.5 to 5.0 s with the start of the container (load 8 to 9) |
+| time spent, by the clock | 12 min |
+| wrong copies of the function that are refused (`controls.sh`) | 8 of 8 |
+
+**Row "the engines for all inputs" (#378), its fourth measurement "the laws of the verdict kernel in both engines".** Done for one
+function: 230 lines here, 633 and 146 trusted in A. The row states no number. Its other three measurements were not run.
+
+The statement is that of A with these differences: it is written over the types of the Rust and not over numbers, so no numbering is
+needed; that it says the same as `Spec3.Judge.judge` was seen by reading and is not checked by a machine; there is no hypothesis about lengths, for the library
+of the verifier lets a `Vec` grow without end; that each record is of the run is in the answer and not a hypothesis. `unchecked`, a function beside the one asked about, was left out of the check.
+
+| Form | Verifier's answer |
+|---|---|
+| `is_subset`, `is_superset` of a `BTreeSet` | `is not supported (note: you may be able to add a Verus specification to this function with assume_specification)` |
+| `.map(Reason::Error)` | `Verus does not currently support using a datatype constructor as a function value` |
+| `.cloned()` | `core::iter::adapters::cloned::Cloned is not supported` |
+| `Vec::extend` | `alloc::vec::impl&%21::extend is not supported` |
+
+The list ends where the verifier stopped: what it says of the other adapters once these are gone was not tried.
+
 ## What did not work
 
 - A: the function as written does not translate, nor do five of the six forms between it and the one that does.
 - A: the library of Lean in the image can be read by its root user only. The proof is checked as root of the container.
+- B: the function as written is not accepted.
+- B: a first set of trusted lines proved `false`: it claimed an order for a derived `Ord` that the verifier takes to have none. The run was
+  green with it, "0 errors". Only a control that asks for `false` showed it. The order is now proved and the control is in `controls.sh`.
+- B: the verifier itself ended twice with `panicked at vir/src/recursion.rs:707:66: no entry found for key`, at a `reveal` of a
+  definition that is not hidden.
 
 ## What was not measured, and why
 
 - A: the other functions that decide (`validate`, `Run::admit`, the comparison with the base). Only the one was asked for.
+- B: the verifier on the function as written, past the four forms above.
 - A: whether the 146 lines of models agree with the standard library. Nothing in the image compares them.
