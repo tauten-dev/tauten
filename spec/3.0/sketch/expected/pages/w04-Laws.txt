@@ -5,7 +5,8 @@ w04-Laws:4                       taken from attacks/corpus/n-result-bool/src/mai
 w04-Laws:5                       taken from sketch/pool/src/lib.rs#stale
 w04-Laws:6                       taken from attacks/corpus/n-shared-type/src/main.rs#answer
 w04-Laws:7                       taken from attacks/corpus/n-eq-of-another-type/src/main.rs#keeps_the_choice
-w04-Laws:8                       taken from sketch/pool/src/lib.rs#frees_exactly_this
-w04-Laws:9                       taken from sketch/pool/src/lib.rs#spent
-w04-Laws:10                      taken from sketch/pool/src/lib.rs#spent_only_grows
-w04-Laws:11                      taken from sketch/pool/src/lib.rs#issues_a_fresh_handle
+w04-Laws:8                       taken from attacks/corpus/n-branch-on-the-answer/src/main.rs#is_the_input
+w04-Laws:9                       taken from sketch/pool/src/lib.rs#frees_exactly_this
+w04-Laws:10                      taken from sketch/pool/src/lib.rs#spent
+w04-Laws:11                      taken from sketch/pool/src/lib.rs#spent_only_grows
+w04-Laws:12                      taken from sketch/pool/src/lib.rs#issues_a_fresh_handle

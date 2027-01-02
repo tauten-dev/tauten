@@ -9,3 +9,4 @@ w02-Effects:8                    taken from attacks/corpus/e4-diverges/src/main.
 w02-Effects:9                    taken from attacks/corpus/e4-mut-returned/src/main.rs#first
 w02-Effects:10                   taken from attacks/corpus/e4-mut-returned/src/main.rs#second
 w02-Effects:11                   taken from attacks/corpus/e4-vec-is-not-data/src/main.rs#propagate
+w02-Effects:12                   taken from attacks/corpus/e4-endless-by-reference/src/main.rs#total
