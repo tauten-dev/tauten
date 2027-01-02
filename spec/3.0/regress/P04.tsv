@@ -76,3 +76,9 @@ R04-74	attack	n-law-that-remembers	BREAKS	not-BREAKS	-
 R04-75	lean	Laws.given_positions_can_be_empty	breaks	excluded by lean:Laws.nv_by_position	bcd789b29b2e31da
 R04-76	lean	Source.claim_from_outside	breaks	excluded by lean:Source.given_has_a_law_that_looks	834125bf2585f73a
 R04-77	lean	Laws.forced_and_never_shown	breaks	excluded by lean:Laws.out_needs_sat	1076a369f7af142c
+R04-78	attack	n-eq-of-a-path	BREAKS	not-BREAKS	-
+R04-79	attack	n-eq-of-an-own-derive	BREAKS	not-BREAKS	-
+R04-80	attack	n-eq-of-a-trait-object	BREAKS	not-BREAKS	-
+R04-81	attack	n-loan-behind-a-trait-object	BREAKS	not-BREAKS	-
+R04-82	attack	n-answer-in-a-function	BREAKS	not-BREAKS	-
+R04-83	attack	n-growing-instances	holds	holds	-

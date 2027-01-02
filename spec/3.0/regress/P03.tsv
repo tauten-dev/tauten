@@ -114,3 +114,6 @@ R03-112	attack	c-seen-behind-endless-types	BREAKS	not-BREAKS	-
 R03-113	attack	c-drop-without-end	holds	holds	-
 R03-114	attack	c-drop-held-back	holds	holds	-
 R03-115	attack	b-command-behind-many-types	caught	stopped	-
+R03-116	attack	c-oblig-growing	holds	holds	-
+R03-117	attack	c-drop-of-a-trait-object	holds	holds	-
+R03-118	attack	c-drop-past-the-limit	holds	holds	-

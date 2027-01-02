@@ -42,3 +42,6 @@ e4-named-like-the-library	E3 and E4 (page 2)	caught	caught	new	2	fragment:copy	{
 e4-order-behind-many-types	E4 (page 2)	caught	caught	new	2	fragment:any	{panic,unknown}	{unknown}, not of kernel shape {unknown,unordered}	any	-
 e4-endless-behind-a-trait-object	"returns" (page 4, 4.6) and E4 (page 2)	caught	caught	new	1	returns:total	an engine is owed	an engine is owed	total	-
 e4-borrow-of-a-parameter	E4 (page 2)	BREAKS	unknown	new	2	lib:instances:of_kind	0 instances, 0 keys	0 instances, 0 keys, as written {unknown}	of_kind	-
+e4-growing-instances	E3 and E4 (page 2)	holds	holds	new	2	fragment:all	{panic,unknown}	{panic,unknown}	-	-
+e4-endless-past-the-limit	"returns" (page 4, 4.6) and E4 (page 2)	BREAKS	caught	new	2	returns:total	discharged by the rule	an engine is owed	-	-
+e4-in-a-crate-named-core	E3 and E4 (page 2)	caught	caught	new	1	fragment:seen	{panic,state,unknown}	{panic,state,unknown}	-	-

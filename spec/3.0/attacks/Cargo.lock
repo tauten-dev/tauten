@@ -160,6 +160,14 @@ name = "c-drop-held-back"
 version = "0.0.0"
 
 [[package]]
+name = "c-drop-of-a-trait-object"
+version = "0.0.0"
+
+[[package]]
+name = "c-drop-past-the-limit"
+version = "0.0.0"
+
+[[package]]
 name = "c-drop-without-end"
 version = "0.0.0"
 
@@ -293,6 +301,10 @@ name = "c-oblig-generic-sink"
 version = "0.0.0"
 
 [[package]]
+name = "c-oblig-growing"
+version = "0.0.0"
+
+[[package]]
 name = "c-oblig-hidden-target"
 version = "0.0.0"
 
@@ -403,6 +415,10 @@ name = "c-unwind-mid-change"
 version = "0.0.0"
 
 [[package]]
+name = "core"
+version = "0.0.0"
+
+[[package]]
 name = "e4-borrow-of-a-parameter"
 version = "0.0.0"
 
@@ -439,6 +455,10 @@ name = "e4-endless-iterator"
 version = "0.0.0"
 
 [[package]]
+name = "e4-endless-past-the-limit"
+version = "0.0.0"
+
+[[package]]
 name = "e4-eq-that-ignores"
 version = "0.0.0"
 
@@ -462,12 +482,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "e4-growing-instances"
+version = "0.0.0"
+
+[[package]]
 name = "e4-growing-type"
 version = "0.0.0"
 
 [[package]]
 name = "e4-hashmap-order"
 version = "0.0.0"
+
+[[package]]
+name = "e4-in-a-crate-named-core"
+version = "0.0.0"
+dependencies = [
+ "core",
+]
 
 [[package]]
 name = "e4-in-the-lists"
@@ -627,6 +658,10 @@ name = "i-growing-instances"
 version = "0.0.0"
 
 [[package]]
+name = "i-growing-reach"
+version = "0.0.0"
+
+[[package]]
 name = "i-open-parameter"
 version = "0.0.0"
 
@@ -654,7 +689,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "loose"
+version = "0.0.0"
+
+[[package]]
 name = "loud-alloc"
+version = "0.0.0"
+
+[[package]]
+name = "n-answer-in-a-function"
 version = "0.0.0"
 
 [[package]]
@@ -678,8 +721,23 @@ name = "n-derived-eq"
 version = "0.0.0"
 
 [[package]]
+name = "n-eq-of-a-path"
+version = "0.0.0"
+
+[[package]]
 name = "n-eq-of-a-reference"
 version = "0.0.0"
+
+[[package]]
+name = "n-eq-of-a-trait-object"
+version = "0.0.0"
+
+[[package]]
+name = "n-eq-of-an-own-derive"
+version = "0.0.0"
+dependencies = [
+ "loose",
+]
 
 [[package]]
 name = "n-eq-of-another-type"
@@ -702,6 +760,10 @@ name = "n-float-eq"
 version = "0.0.0"
 
 [[package]]
+name = "n-growing-instances"
+version = "0.0.0"
+
+[[package]]
 name = "n-growing-type"
 version = "0.0.0"
 
@@ -715,6 +777,10 @@ version = "0.0.0"
 
 [[package]]
 name = "n-list-of-answers"
+version = "0.0.0"
+
+[[package]]
+name = "n-loan-behind-a-trait-object"
 version = "0.0.0"
 
 [[package]]

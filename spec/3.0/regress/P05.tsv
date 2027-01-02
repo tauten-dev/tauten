@@ -75,3 +75,4 @@ R05-73	run	sketch/expected/publish.txt#now: says it failed	P1 holds P2 holds P3 
 R05-74	attack	i-effect-through-a-pointer	BREAKS	not-BREAKS	-
 R05-75	attack	i-effects-in-a-closure	BREAKS	not-BREAKS	-
 R05-76	attack	i-growing-instances	holds	holds	-
+R05-77	attack	i-growing-reach	holds	holds	-

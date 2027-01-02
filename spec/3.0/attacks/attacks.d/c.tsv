@@ -67,3 +67,6 @@ c-loan-behind-endless-types	C (page 3)	BREAKS	caught	new	2	closed:Port:new,lend	
 c-seen-behind-endless-types	C (page 3)	BREAKS	caught	new	2	closed:Span:new,shift	closed	not closed: seen-while-open	shift	-
 c-oblig-behind-many-types	C, obligation (page 3)	caught	caught	new	2	finished:Tx:commit	ends outside a finisher	can be lost: library std::mem::forget	lose	-
 c-drop-held-back	C (page 3)	holds	holds	new	2	closed:Span:new,shift	closed	closed	-	-
+c-oblig-growing	C, obligation (page 3)	holds	holds	new	2	finished:Tx:commit,abandon	ends outside a finisher	can be lost: dropped-by-panic, library std::mem::forget, no-target	-	-
+c-drop-of-a-trait-object	C (page 3)	holds	holds	new	2	closed:Span:new,shift	closed	not closed: dropped-while-open	-	-
+c-drop-past-the-limit	C (page 3)	holds	holds	new	2	closed:Span:new,shift	closed	not closed: dropped-while-open, stops-while-open	-	-

@@ -19,7 +19,7 @@ open-parameter	C	refuses	the type has a parameter, and what fills it can be anyt
 predicate	C	refuses	the predicate does more than compute	tried by c-predicate-with-a-counter
 stops-while-open	C	refuses	after the first change, something can panic, or has another effect	tried by c-unwind-mid-change
 seen-while-open	C	refuses	after the first change, a call is given the value	tried by c-seen-behind-endless-types
-dropped-while-open	C	refuses	after the first change, drop code runs that can see the value	tried by c-drop-without-end
+dropped-while-open	C	refuses	after the first change, drop code runs that can see the value	tried by c-drop-of-a-trait-object
 own-closure	C	refuses	a closure inside one of the functions makes the change	tried by c-opened-by-a-closure
 loan-returned	C	refuses	a function that borrows a part with `&mut` returns something that can carry the loan	tried by c-loan-behind-endless-types
 loan-in-argument	C	refuses	such a function has a parameter that can carry the loan away	tried by c-loan-through-argument
@@ -54,6 +54,6 @@ generated	B	allows	the functions that the macro of the library writes are no ent
 library-type	B	allows	the types of the library count as named	tried by b-named-everywhere
 refined-type	B	allows	a refined type is named	tried by b-named-everywhere
 eq-of-another-type	form of a law	refuses	the `==` of a law compares the answer with a value of another type	tried by n-eq-of-a-reference
-eq-of-values	form of a law	refuses	that `==` is of a float, or is written by hand for the answer or a part of it	tried by n-eq-written-for-a-part
+eq-of-values	form of a law	refuses	that `==` is of a float, or is written by hand for the answer or a part of it	tried by n-eq-of-an-own-derive
 dependence	form of a law	refuses	what the answer is compared with comes after a branch on the answer, or after something that is not followed	tried by n-branch-on-the-answer
 law-effect	form of a law	refuses	the law does more than compute: what it puts away it can take out again	tried by n-law-that-remembers
