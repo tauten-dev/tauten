@@ -1,8 +1,9 @@
+{"name":"Effects.chain","predicate":false}
 {"name":"Effects.chain_climbs","places":1}
 {"name":"Effects.chain_ends","places":1}
-{"case":[{"of":"Effects.e1","place":1}],"name":"Effects.e1.case"}
-{"case":[{"of":"Effects.e1_unique","place":1}],"name":"Effects.e1_unique.case"}
-{"case":[{"of":"Effects.e2","place":1}],"name":"Effects.e2.case"}
-{"case":[{"of":"Effects.returns_by_rule","place":1}],"name":"Effects.returns_by_rule.case"}
-{"case":[{"of":"Effects.returns_by_rule","place":2}],"name":"Effects.returns_by_rule.case2"}
+{"case":[{"of":"Effects.e1","place":1}],"name":"Effects.e1.case","places":0}
+{"case":[{"of":"Effects.e1_unique","place":1}],"name":"Effects.e1_unique.case","places":0}
+{"case":[{"of":"Effects.e2","place":1}],"name":"Effects.e2.case","places":0}
+{"case":[{"of":"Effects.returns_by_rule","place":1}],"name":"Effects.returns_by_rule.case","places":0}
+{"case":[{"of":"Effects.returns_by_rule","place":2}],"name":"Effects.returns_by_rule.case2","places":0}
 {"name":"Effects.three_loops","places":1}

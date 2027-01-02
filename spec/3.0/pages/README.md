@@ -31,6 +31,18 @@ blocks are filled and compared all the same.
   every label it names is `proved`. With "proved", "proven" or "proves", every label it names is `proved`; with
   "argued", `proved` or `argued`. `V1 to V6` names all six. A word in quotes or in code is no claim.
 - A block of a `refuted` statement is an error.
+- A sentence that says every, all, no, never, always or only carries one tag, inside the sentence:
+
+  | Tag | Means |
+  |---|---|
+  | `<!-- on V3, V4 -->` | it rests on these rows. None may be `refuted`. If one is `open`, the sentence says "open"; if one is `assumed`, it says assume, assumed, assumes, assumption or trusted |
+  | `<!-- aside -->` | it promises nothing of the design: an example, a measurement, a reason, what a word means, or how the pages are made |
+  | `<!-- owed #12 -->` | it promises something that no row carries. `--check` lists it, and it is no error |
+
+  A row of a table is read as its sentences, and the head of the table speaks for each of them. Words in quotes or code do
+  not count, nor do "not every" and "at all", nor a section whose title has the word "limits". On a page below
+  `docs/architecture/` a sentence without a tag is counted in `STATUS.md` and is no error. **This compares words with a
+  status, and not meanings**: a tag that names the wrong row, or `aside` on a promise, passes.
 
 A Rust snippet typed by hand on a page that is not converted is checked by `../sketch/check.sh`. Under `--strict` it
 compiles as printed, or its fence says `rust,elided` and every place where something is left out shows `..` or `...`;
@@ -79,14 +91,18 @@ separated by `; `.
 
 Lean says which rows these are: `../lean/check.sh` writes the shape of each statement to `lean/shapes/`, and nobody types it.
 
-- **A place** is a "for all" with a premise: before the conclusion, or inside it under `∧`, `↔`, `∀` and `∃`, and in one
-  definition of the project that the conclusion uses. A place in a definition inside that definition is not asked for;
-  `STATUS.md` counts the rows that have one.
+- **A place** is a "for all" with a premise, or over a type of which no value was found: before the conclusion, or inside
+  it under `∧`, `↔`, `∀`, `∃`, `let`, the fields of a structure, and in one definition, of the project or of a library,
+  that the conclusion uses. A place in a definition inside that definition is not asked for; `STATUS.md` counts the rows
+  that have one.
+- **What the reader cannot open is owed**, and never fine: a proposition with several constructors, or a definition by cases
+  that says more in one case than in another. So is a theorem whose shape was not written down.
 - **A case** is a theorem stated by `theorem t.case : case% t covering E`, or `case% t at 2 covering E` for the second
   place, in a module `PNNCases.lean` that imports `Shape`. Lean computes its statement from `t`: all hypotheses hold in one
   case, and there `E` holds too; and the conclusion of `t` fails in some other. Where a hypothesis is itself a "for all" or
   an "if", the case has to have something that it speaks of, so a list without members is none. `E` may use the names of the
-  variables of `t`, and has to use one: it says what the case covers.
+  variables of `t`, and has to use one: it says what the case covers. An `E` that holds of every value covers nothing. `case% t fully covering E` is the same, and
+  its statement also has what `covering E` leaves out: each hypothesis that stands inside a structure or a library's definition.
 - **A rejection** is a theorem without hypotheses that says `¬ G ..`, alone, beside other things, or for all values, where
   `G` itself is a predicate of the row, and the named implementation is an argument of it: one that does nothing, always
   refuses, always accepts, or always fails. `¬ (G .. ∧ X)` is none. An implementation inside a pair or under another

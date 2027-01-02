@@ -15,8 +15,9 @@ reaches, bodies included. So it changes when a theorem keeps its name and says s
 words of the statement stay and a definition below them changes. Names of bound variables, comments and proofs do
 not count.
 
-A second directory, `SPEC3_SHAPES`, gets what `../witness` is checked against, one line for each declaration that has any of
-it: at how many places a theorem has hypotheses, and how many more there would be with every definition opened; for which
+A second directory, `SPEC3_SHAPES`, gets what `../witness` is checked against, one line for each declaration, so that one without
+a line was not looked at: at how many places a theorem has hypotheses, how many more there would be with every definition opened,
+in its hypotheses too, and which propositions could not be opened; for which
 place of which theorem it is a case, and what that case lacks; which predicate it denies of what; and whether a definition is a
 predicate. `Shape.lean` says what each means.
 -/
@@ -108,13 +109,15 @@ def shapes (out : String) : CommandElabM Unit := do
     if (← findDeclarationRanges? name).isNone then continue
     ours := ours.push (module, name, info, kind)
   let mut owing : Array (Name × Nat × Expr) := #[]
-  let mut count : NameMap (Nat × Nat) := {}
+  let mut count : NameMap (Nat × Nat × Array Name) := {}
   let mut predicates : NameSet := {}
   for (_, name, info, kind) in ours do
     if kind == "theorem" then
-      let all ← liftTermElabM (Shape.places (Shape.statement info))
-      let more ← liftTermElabM (Shape.places (Shape.statement info) (depth := 9))
-      count := count.insert name (all.size, more.size - all.size)
+      let (all, shut) ← liftTermElabM (Shape.places (Shape.statement info))
+      -- Every definition opened, before the conclusion too. What is shut there is counted, and here it is owed.
+      let (more, _) ← liftTermElabM (Shape.places (Shape.statement info) (depth := 9))
+      let inner (depth : Nat) := liftTermElabM <| Meta.forallTelescope (Shape.statement info) fun xs _ => Shape.deeper xs depth
+      count := count.insert name (all.size, (more.size - all.size) + ((← inner 9) - (← inner 1)), shut)
       for h : k in [0:all.size] do owing := owing.push (name, k + 1, all[k])
     else if ← liftTermElabM (Shape.isPredicate info.type) then predicates := predicates.insert name
   let things : NameSet := ours.foldl (fun s (_, name, _, kind) =>
@@ -124,22 +127,24 @@ def shapes (out : String) : CommandElabM Unit := do
   for (module, name, info, kind) in ours do
     let mut line := []
     if kind == "theorem" then
-      let (n, more) := count.getD name (0, 0)
-      if n > 0 then line := line ++ [("places", toJson n)]
+      -- Also where there is nothing: a theorem without a line was not looked at.
+      let some (n, more, shut) := count.find? name | throwError "{name} was not looked at"
+      line := line ++ [("places", toJson n)]
       if more > 0 then line := line ++ [("deeper", toJson more)]
+      unless shut.isEmpty do line := line ++ [("shut", names shut)]
       let mut cases := #[]
       for (of, k, place) in owing do
         if let some lacks ← liftTermElabM (Shape.isCase (Shape.statement info) place) then
           cases := cases.push (Json.mkObj ([("of", toJson (short of.toString)), ("place", toJson k)] ++
             (lacks.map fun l => ("lacks", toJson l)).toList))
       unless cases.isEmpty do line := line ++ [("case", toJson cases)]
-      let denied := (← liftTermElabM (Shape.denied info.type)).filterMap fun x =>
+      let denied := (← liftTermElabM (Shape.denied (Shape.statement info))).filterMap fun x =>
         let x := x.consumeMData
         let of := x.getAppArgs.filterMap fun a => a.headBeta.getAppFn.constName?.filter things.contains
         x.getAppFn.constName?.bind fun p => if predicates.contains p then
           some (Json.mkObj [("predicate", toJson (short p.toString)), ("of", names of)]) else none
       unless denied.isEmpty do line := line ++ [("denies", toJson denied)]
-    else if predicates.contains name then line := [("predicate", toJson true)]
+    else line := [("predicate", toJson (predicates.contains name))]
     unless line.isEmpty do
       files := files.insert module ((files.getD module #[]).push (short name.toString, Json.mkObj (("name", toJson (short name.toString)) :: line)))
   for (module, entries) in files do
