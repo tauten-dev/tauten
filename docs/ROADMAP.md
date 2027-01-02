@@ -15,7 +15,7 @@ Order within a milestone is by return on investment: projects helped × strength
 | Milestone | Goal | What ends it |
 |---|---|---|
 | [3.0 · 0 Foundation](https://github.com/tauten-dev/tauten/milestone/46) | the brief, the charter, tauten's own world model, and the architecture | the owner has ruled on the design, and it is merged into `v3` ([#406](https://github.com/tauten-dev/tauten/pull/406)) |
-| [3.0 · 1 Verdict](https://github.com/tauten-dev/tauten/milestone/47) | one command and an honest result; the harness of the entry tests | as below; and every line of #403 exists as a failing test |
+| [3.0 · 1 Verdict](https://github.com/tauten-dev/tauten/milestone/47) | one command and an honest result; a walking skeleton through every crate on the path of two claims; the harness of the entry tests | as below; and every line of #403 exists as a failing test |
 | [3.0 · 2 Reader](https://github.com/tauten-dev/tauten/milestone/48) | facts taken from the compiler, and the rules over them | as below |
 | [3.0 · 3 Constructs](https://github.com/tauten-dev/tauten/milestone/49) | the types a product writes with, each closed and paired with its check | as below |
 | [3.0 · 4 Laws](https://github.com/tauten-dev/tauten/milestone/50) | a property stated once in Rust and checked at several strengths | as below |
@@ -23,7 +23,7 @@ Order within a milestone is by return on investment: projects helped × strength
 | [3.0 · 6 Ratchet](https://github.com/tauten-dev/tauten/milestone/52) | every loosening of a check is counted and shown | as below |
 | [3.0 · 7 Kits and first products](https://github.com/tauten-dev/tauten/milestone/53) | shared kits, and the first products built on 3.0 | as below |
 
-**What ends each of 1 to 7:** its entry tests of #403 are green, and tauten passes its own rules as far as they exist. What each step builds, and which known faults are its first tests, is in [the build order](architecture/3.0/13-frame.md).
+**What ends each of 1 to 7:** its entry tests of #403 are green, and tauten passes its own rules as far as they exist. What each step builds, which entry tests it owns and which known faults are its first tests is in [the build order](architecture/3.0/13-frame.md).
 
 The verdict comes first, so that from the first day one place says green. The ratchet comes last of the checks, so until then a loosening of tauten's own gate is seen only in review and by the entry tests.
 
