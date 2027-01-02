@@ -1,0 +1,302 @@
+
+## adopter, as written (`no_std`)
+558 functions, 398 refused, 248 ms
+written by hand                           542 functions,  394 refused: 44 by their own body, 251 only by what they call, 99 only by their signature
+  of these, `fmt` of Debug or Display      51 functions,   51 refused: 20 by their own body, 31 only by what they call, 0 only by their signature
+derived by the compiler                    16 functions,    4 refused: 0 by their own body, 4 only by what they call, 0 only by their signature
+rule, for functions written by hand: functions it refuses, times
+   363   363  signature: unlisted
+    44   102  types of locals (types.tsv)
+    40    94  constructs (constructs.tsv)
+     4     4  signature: param
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  1    0    0
+  collections                 3   13    0
+  iterators                   1    3    0
+  other                       0   14    0
+  strings and formatting      4   13    0
+  all                         9   43    0
+the most frequent reasons, in functions written by hand: times, functions
+    54   20  a local with the type `dyn std::fmt::Debug`, TyKind::Dynamic,
+    54   20  CastKind::Unsize
+    20   20  CastKind::ClosureFnPointer
+    20   20  TerminatorKind::Call
+     8    4  a local with the type `H`, TyKind::Param,
+     2    1  a local with the type `for<'a, 'b> fn(&'a generation::GenerationId, &'b generation::GenerationId) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a ids::DestId, &'b ids::DestId) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a ids::Digest, &'b ids::Digest) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a ids::CmdId, &'b ids::CmdId) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a publication::FloorAction, &'b publication::FloorAction) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a mirror::Rule, &'b mirror::Rule) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a mirror::Fetch, &'b mirror::Fetch) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a deploy::Mode, &'b deploy::Mode) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a deploy::Area, &'b deploy::Area) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a deploy::Kept, &'b deploy::Kept) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a deploy::Entry, &'b deploy::Entry) -> bool`, TyKind::FnPtr,
+
+## adopter, built with `std`
+558 functions, 231 refused, 242 ms
+written by hand                           542 functions,  227 refused: 50 by their own body, 162 only by what they call, 15 only by their signature
+  of these, `fmt` of Debug or Display      51 functions,   51 refused: 20 by their own body, 17 only by what they call, 14 only by their signature
+derived by the compiler                    16 functions,    4 refused: 0 by their own body, 1 only by what they call, 3 only by their signature
+rule, for functions written by hand: functions it refuses, times
+    54    54  signature: unlisted
+    48   106  types of locals (types.tsv)
+    42   100  constructs (constructs.tsv)
+     4     4  signature: param
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  1    0    0
+  collections                13    3    0
+  iterators                   3    1    0
+  other                       9    5    0
+  strings and formatting      8    9    0
+  all                        34   18    0
+the most frequent reasons, in functions written by hand: times, functions
+    54   20  a local with the type `dyn std::fmt::Debug`, TyKind::Dynamic,
+    54   20  CastKind::Unsize
+    20   20  CastKind::ClosureFnPointer
+    20   20  TerminatorKind::Call
+     8    4  a local with the type `H`, TyKind::Param,
+     6    2  AssertKind::NullReferenceConstructed
+     4    4  a local with the type `std::ops::RangeFrom<usize>`, TyKind::Adt,
+     2    1  a local with the type `for<'a, 'b> fn(&'a generation::GenerationId, &'b generation::GenerationId) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a ids::DestId, &'b ids::DestId) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a ids::Digest, &'b ids::Digest) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a ids::CmdId, &'b ids::CmdId) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a publication::FloorAction, &'b publication::FloorAction) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a mirror::Rule, &'b mirror::Rule) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a mirror::Fetch, &'b mirror::Fetch) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a deploy::Mode, &'b deploy::Mode) -> bool`, TyKind::FnPtr,
+     2    1  a local with the type `for<'a, 'b> fn(&'a deploy::Area, &'b deploy::Area) -> bool`, TyKind::FnPtr,
+
+## adopter, as written, without the implementations that it writes instead of deriving them
+
+written by hand                           388 functions,  280 refused: 0 by their own body, 193 only by what they call, 87 only by their signature
+derived by the compiler                    16 functions,    4 refused: 0 by their own body, 4 only by what they call, 0 only by their signature
+rule, for functions written by hand: functions it refuses, times
+   270   270  signature: unlisted
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  1    0    0
+  collections                 3    8    0
+  other                       0    5    0
+  strings and formatting      0    2    0
+  all                         4   15    0
+the most frequent reasons, in functions written by hand: times, functions
+
+## adopter, built with `std`, without those
+
+written by hand                           388 functions,  140 refused: 6 by their own body, 134 only by what they call, 0 only by their signature
+derived by the compiler                    16 functions,    4 refused: 0 by their own body, 1 only by what they call, 3 only by their signature
+rule, for functions written by hand: functions it refuses, times
+     4     4  types of locals (types.tsv)
+     2     6  constructs (constructs.tsv)
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  1    0    0
+  collections                 9    2    0
+  other                       5    0    0
+  strings and formatting      1    1    0
+  all                        16    3    0
+the most frequent reasons, in functions written by hand: times, functions
+     6    2  AssertKind::NullReferenceConstructed
+     4    4  a local with the type `std::ops::RangeFrom<usize>`, TyKind::Adt,
+
+## sketch batch, its kernel
+
+written by hand                            39 functions,   26 refused: 3 by their own body, 23 only by what they call, 0 only by their signature
+derived by the compiler                    53 functions,   29 refused: 12 by their own body, 15 only by what they call, 2 only by their signature
+rule, for functions written by hand: functions it refuses, times
+     3     8  types of locals (types.tsv)
+     3     4  a call that stays open
+     3     3  signature: param
+     2     5  constructs (constructs.tsv)
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  5    3    0
+  collections                12    3    0
+  iterators                  16    0    0
+  other                      17    4    0
+  strings and formatting     27    2    0
+  all                        77   12    0
+the most frequent reasons, in functions written by hand: times, functions
+     6    2  a local with the type `impl Fn(Phase, Request) -> Next`, TyKind::Param,
+     5    2  the drop code of the open type `impl Fn(Phase, Request) -> Next`
+     3    2  a call of std::ops::Fn::call that no type argument settles
+     2    1  a local with the type `impl ::std::convert::Into<String>`, TyKind::Param,
+     1    1  a call of std::convert::Into::into that no type argument settles
+
+## sketch batch, whole crate
+104 functions, 64 refused, 142 ms
+written by hand                            48 functions,   34 refused: 3 by their own body, 31 only by what they call, 0 only by their signature
+derived by the compiler                    56 functions,   30 refused: 12 by their own body, 15 only by what they call, 3 only by their signature
+rule, for functions written by hand: functions it refuses, times
+     4     4  signature: unlisted
+     3     8  types of locals (types.tsv)
+     3     4  a call that stays open
+     3     3  signature: param
+     2     5  constructs (constructs.tsv)
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  5    3    0
+  collections                15    5    0
+  iterators                  17    2    0
+  other                      24   29    0
+  strings and formatting     33    5    0
+  all                        94   44    0
+the most frequent reasons, in functions written by hand: times, functions
+     6    2  a local with the type `impl Fn(Phase, Request) -> Next`, TyKind::Param,
+     5    2  the drop code of the open type `impl Fn(Phase, Request) -> Next`
+     3    2  a call of std::ops::Fn::call that no type argument settles
+     2    1  a local with the type `impl ::std::convert::Into<String>`, TyKind::Param,
+     1    1  a call of std::convert::Into::into that no type argument settles
+
+## sketch interactive, its kernel
+
+written by hand                            18 functions,   13 refused: 0 by their own body, 13 only by what they call, 0 only by their signature
+derived by the compiler                    21 functions,   12 refused: 5 by their own body, 6 only by what they call, 1 only by their signature
+rule, for functions written by hand: functions it refuses, times
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  4    3    0
+  collections                 8    2    0
+  iterators                  10    0    0
+  other                      14    3    0
+  strings and formatting     21    2    0
+  all                        57   10    0
+the most frequent reasons, in functions written by hand: times, functions
+
+## sketch interactive, whole crate
+53 functions, 31 refused, 157 ms
+written by hand                            32 functions,   19 refused: 2 by their own body, 17 only by what they call, 0 only by their signature
+derived by the compiler                    21 functions,   12 refused: 5 by their own body, 6 only by what they call, 1 only by their signature
+rule, for functions written by hand: functions it refuses, times
+     2    24  types of locals (types.tsv)
+     2     2  constructs (constructs.tsv)
+     2     2  signature: fnptr
+     2     2  signature: param
+     1     1  signature: unlisted
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  4    4    0
+  collections                21   16    0
+  iterators                  19    3    0
+  other                      27   10    0
+  strings and formatting     27    5    0
+  all                        98   38    0
+the most frequent reasons, in functions written by hand: times, functions
+     9    1  a local with the type `S`, TyKind::Param,
+     6    1  a local with the type `for<'a, 'b, 'c> fn(&'a S, &'b tauten_iface::design::RawEvent, &'c S) -> bool`, TyKind::FnPtr,
+     4    1  a local with the type `for<'a, 'b, 'c> fn(&'a <K as tauten_iface::design::Kernel>::State, &'b tauten_iface::design::RawEvent, &'c <K as tauten_iface::design::Kernel>::State) -> bool`, TyKind::FnPtr,
+     4    1  a local with the type `<K as tauten_iface::design::Kernel>::State`, TyKind::Alias,
+     2    2  TerminatorKind::Call
+     1    1  a local with the type `K`, TyKind::Param,
+
+## sketch publish, its kernel
+
+written by hand                             2 functions,    1 refused: 0 by their own body, 1 only by what they call, 0 only by their signature
+derived by the compiler                    26 functions,   12 refused: 4 by their own body, 6 only by what they call, 2 only by their signature
+rule, for functions written by hand: functions it refuses, times
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  0    1    0
+  collections                 3    1    0
+  other                       4    4    0
+  strings and formatting      4    2    0
+  all                        11    8    0
+the most frequent reasons, in functions written by hand: times, functions
+
+## sketch publish, whole crate
+140 functions, 97 refused, 1002 ms
+written by hand                            49 functions,   44 refused: 16 by their own body, 28 only by what they call, 0 only by their signature
+derived by the compiler                    91 functions,   53 refused: 19 by their own body, 31 only by what they call, 3 only by their signature
+rule, for functions written by hand: functions it refuses, times
+    16   287  types of locals (types.tsv)
+    10    10  signature: param
+     6     6  signature: unlisted
+     4     6  a call that stays open
+     4    27  constructs (constructs.tsv)
+     1     1  signature: fnptr
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  1    1    0
+  collections                20   34    0
+  iterators                  19   13    0
+  other                      16   12    0
+  strings and formatting     13    5    0
+  all                        69   65    0
+the most frequent reasons, in functions written by hand: times, functions
+   120    8  a local with the type `H`, TyKind::Param,
+    38    3  a local with the type `std::rc::Rc<explore::Config<explore::History>>`, TyKind::Adt,
+    37    2  a local with the type `std::rc::Rc<explore::Config<H>>`, TyKind::Adt,
+    23    1  a local with the type `std::collections::HashSet<(u8, bool, std::string::String, &str)>`, TyKind::Adt,
+    13    1  a local with the type `for<'a, 'b> fn(&'a explore::Config<H>, &'b std::collections::BTreeSet<std::option::Option<std::vec::Vec<u8>>>) -> bool`, TyKind::FnPtr,
+    10    2  a local with the type `std::collections::HashSet<model::Dir>`, TyKind::Adt,
+    10    1  a local with the type `std::rc::Rc<explore::Config<explore::Ghost>>`, TyKind::Adt,
+     9    1  a local with the type `std::rc::Rc<(std::vec::Vec<model::Dir>, std::collections::BTreeSet<std::option::Option<std::vec::Vec<u8>>>)>`, TyKind::Adt,
+     9    2  a local with the type `std::collections::HashMap<(kernel::State, model::Dir, explore::Pend), usize>`, TyKind::Adt,
+     7    1  the drop code of the open type `std::rc::Rc<explore::Config<H>>`
+     7    1  a local with the type `for<'a, 'b> fn(&'a explore::Config<explore::Ghost>, &'b std::collections::BTreeSet<std::option::Option<std::vec::Vec<u8>>>) -> bool`, TyKind::FnPtr,
+     5    1  the drop code of the open type `H`
+     3    1  a local with the type `impl Fn(&Value) -> bool`, TyKind::Param,
+     3    1  a local with the type `std::collections::HashSet<std::rc::Rc<explore::Config<H>>>`, TyKind::Adt,
+     2    1  a call of std::ops::Fn::call that no type argument settles
+     2    1  the drop code of the open type `impl Fn(&Value) -> bool`
+
+## sketch cargo-tauten, its kernel
+
+written by hand                            59 functions,   57 refused: 19 by their own body, 29 only by what they call, 9 only by their signature
+derived by the compiler                    39 functions,   27 refused: 15 by their own body, 10 only by what they call, 2 only by their signature
+rule, for functions written by hand: functions it refuses, times
+    28    28  signature: param
+    15    32  constructs (constructs.tsv)
+     5     9  a call that stays open
+     4    42  types of locals (types.tsv)
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  7    9    0
+  collections                24   27    0
+  iterators                  29   19    0
+  other                      40   24    0
+  strings and formatting     32   13    0
+  all                       132   92    0
+the most frequent reasons, in functions written by hand: times, functions
+    35    2  a local with the type `*const kernel::Work`, TyKind::RawPtr,
+    30   15  AssertKind::NullReferenceConstructed
+     7    2  a local with the type `R`, TyKind::Param,
+     3    3  a call of kernel::Rules::cache that no type argument settles
+     2    2  CastKind::Transmute
+     1    1  a call of kernel::Rules::policy that no type argument settles
+     1    1  a call of kernel::Rules::facts that no type argument settles
+     1    1  a call of kernel::Rules::book that no type argument settles
+     1    1  a call of kernel::Rules::base that no type argument settles
+     1    1  a call of kernel::Rules::says that no type argument settles
+     1    1  a call of kernel::Rules::finish that no type argument settles
+
+## sketch cargo-tauten, whole crate
+655 functions, 551 refused, 4871 ms
+written by hand                           229 functions,  196 refused: 31 by their own body, 156 only by what they call, 9 only by their signature
+derived by the compiler                   188 functions,  117 refused: 42 by their own body, 63 only by what they call, 12 only by their signature
+made by another macro                     238 functions,  238 refused: 186 by their own body, 0 only by what they call, 52 only by their signature
+rule, for functions written by hand: functions it refuses, times
+    33    33  signature: param
+    21    53  constructs (constructs.tsv)
+    21    21  signature: unlisted
+    13    90  types of locals (types.tsv)
+     6    10  a call that stays open
+     2     2  signature: fnptr
+functions of the library that are called: listed, no line, refused by name
+  arithmetic                  7   10    0
+  collections                27   43    0
+  iterators                  31   28    0
+  other                      43   58    0
+  strings and formatting     35   20    0
+  all                       143  159    0
+the most frequent reasons, in functions written by hand: times, functions
+    39   19  AssertKind::NullReferenceConstructed
+    35    2  a local with the type `*const kernel::Work`, TyKind::RawPtr,
+    10    1  a local with the type `dyn std::ops::Fn(usize) -> std::string::String`, TyKind::Dynamic,
+    10    1  a local with the type `std::collections::HashMap<std::string::String, std::path::PathBuf>`, TyKind::Adt,
+     8    1  a local with the type `dyn std::ops::Fn(tauten_iface::design::verdict::Hash256) -> policy::Kind`, TyKind::Dynamic,
+     8    3  a local with the type `T`, TyKind::Param,
+     7    2  a local with the type `R`, TyKind::Param,
+     6    2  CastKind::Unsize
+     6    3  TerminatorKind::Call
+     5    2  a local with the type `for<'a, 'b, 'c, 'd> fn(&'a sketch_facts::UnitFacts, &'b str, &'c [sketch_facts::Arg], &'d [(key::Part, std::string::String)], u32) -> u64`, TyKind::FnPtr,
+     3    3  a call of kernel::Rules::cache that no type argument settles
+     2    2  CastKind::Transmute
+     2    1  a local with the type `impl Into<String>`, TyKind::Param,
+     2    1  a local with the type `for<'a> fn(&'a key::Input) -> tauten_iface::design::verdict::Hash256`, TyKind::FnPtr,
+     2    2  a local with the type `Who`, TyKind::Param,
+     1    1  a call of kernel::Rules::policy that no type argument settles

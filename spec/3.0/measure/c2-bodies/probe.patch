@@ -1,0 +1,589 @@
+diff -ru a/rules/effects/fragment.rs b/rules/effects/fragment.rs
+--- a/rules/effects/fragment.rs	2027-01-02 09:56:11.960218483 +0000
++++ b/rules/effects/fragment.rs	2027-01-02 09:56:11.964876831 +0000
+@@ -23,7 +23,7 @@
+ };
+ use rustc_span::sym;
+ use std::cell::RefCell;
+-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
++use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+ use std::sync::LazyLock;
+ 
+ /// The lines of a list, each cut at its tabs. `ATTACKS_FRAGMENT` names a folder with other lists, for a control.
+@@ -182,11 +182,51 @@
+     }
+ }
+ 
++/// Measurement only. How a body of the library is read: `Walked` like one of the product, or `Silent` as before, only to find the
++/// code of the product below it. A body of the product is always `Walked`.
++#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
++pub enum Mode {
++    Walked,
++    Silent,
++}
++const NO_ENTRY: &str = "no entry for the primitive";
++const BY_NAME: &str = "refused by name, the primitive";
++type At<'tcx> = (Node<'tcx>, Mode);
++
++/// Measurement only. What a refusal is about.
++#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
++pub enum Class {
++    /// A body of the product.
++    Product,
++    /// A construct, a local or an open call in a body of the library that was walked.
++    Library,
++    /// A primitive: not on the list, or refused there by name.
++    Missing,
++    ByName,
++    /// What a silent body of the library was refused for before too.
++    Silent,
++    Limit,
++}
++
++/// Measurement only. One function of the library that was reached.
++pub struct Reached {
++    pub def: DefId,
++    pub mode: Mode,
++    /// Why the walk ends here; `None` where it goes on.
++    pub primitive: Option<(&'static str, String)>,
++    /// Bodies of the library between the product's code and this one, this one included.
++    pub depth: usize,
++    pub body: &'static str,
++    pub shim: bool,
++}
++
+ /// What one body does by itself, and where it leads.
+ #[derive(Default)]
+ struct Row<'tcx> {
+     own: Vec<(&'static str, String)>,
+-    next: Vec<Node<'tcx>>,
++    limit: bool,
++    primitive: Option<(&'static str, String)>,
++    next: Vec<At<'tcx>>,
+ }
+ 
+ /// The answer of the rules about one function.
+@@ -202,6 +242,10 @@
+     /// Measurement only: every reason of every body below, and not the first of each kind; `true` where the body is the
+     /// function asked about or a closure in it.
+     pub all: Vec<(&'static str, String, DefId, bool)>,
++    /// Measurement only: the refusals with their class, the body and the way from the product's code to it.
++    pub refusals: Vec<(Class, String, DefId, Vec<String>)>,
++    pub library: Vec<Reached>,
++    pub nodes: usize,
+ }
+ 
+ pub struct Walk<'tcx> {
+@@ -224,21 +268,24 @@
+ 
+ impl<'tcx> Walk<'tcx> {
+     fn run(&mut self, root: Node<'tcx>) {
+-        let mut rows: HashMap<Node<'tcx>, Row<'tcx>> = HashMap::new();
++        let tcx = self.tcx;
++        let mut rows: HashMap<At<'tcx>, Row<'tcx>> = HashMap::new();
+         let mut order = vec![];
+-        let mut todo = vec![root];
+-        while let Some(n) = todo.pop() {
++        let mut todo = VecDeque::from([(root, Mode::Walked)]);
++        while let Some(n) = todo.pop_front() {
++            // The code of the product is judged wherever it is found.
++            let n = if self.is_product(n.0) { (n.0, Mode::Walked) } else { n };
+             if rows.contains_key(&n) {
+                 continue;
+             }
+             // A generic function that calls itself with a larger type has instances without end.
+-            if too_large(n.args()) || rows.len() >= INSTANCES {
++            if too_large(n.0.args()) || rows.len() >= INSTANCES {
+                 let why = match rows.len() >= INSTANCES {
+                     true => format!("more than {INSTANCES} instances,"),
+                     false => "an instance whose type arguments grow past the limit,".into(),
+                 };
+                 let own = self.step.or(Err(why), ()).err().map(|why| ("unknown", why));
+-                rows.insert(n, Row { own: own.into_iter().collect(), ..Row::default() });
++                rows.insert(n, Row { own: own.into_iter().collect(), limit: true, ..Row::default() });
+                 order.push(n);
+                 continue;
+             }
+@@ -247,23 +294,141 @@
+             order.push(n);
+             rows.insert(n, row);
+         }
++        // How far each body of the library is from the product's code.
++        let fixed = |n: At<'tcx>| if library(tcx, n.0.def()) { n } else { (n.0, Mode::Walked) };
++        let mut depth: HashMap<At<'tcx>, (usize, Option<At<'tcx>>)> = HashMap::new();
++        let mut far: VecDeque<_> = order.iter().copied().filter(|n| !library(tcx, n.0.def())).collect();
++        depth.extend(far.iter().map(|n| (*n, (0, None))));
++        while let Some(n) = far.pop_front() {
++            let d = depth[&n].0;
++            for m in rows[&n].next.iter().map(|m| fixed(*m)) {
++                if !depth.contains_key(&m) {
++                    depth.insert(m, (d + 1, Some(n)));
++                    far.push_back(m);
++                }
++            }
++        }
++        self.judged.nodes = order.len();
+         for n in &order {
+-            let name = path(self.tcx, n.def());
++            let name = path(tcx, n.0.def());
++            let product = self.is_product(n.0);
+             for (kind, why) in &rows[n].own {
+-                let of = self.tcx.typeck_root_def_id(n.def());
++                let of = tcx.typeck_root_def_id(n.0.def());
+                 self.judged.all.push((kind, why.clone(), of, of == root.def()));
++                if *kind == "unknown" {
++                    let class = match (product, n.1) {
++                        _ if rows[n].limit => Class::Limit,
++                        (true, _) => Class::Product,
++                        _ if why.starts_with(NO_ENTRY) => Class::Missing,
++                        _ if why.starts_with(BY_NAME) => Class::ByName,
++                        (_, Mode::Walked) if rows[n].primitive.is_none() => Class::Library,
++                        _ => Class::Silent,
++                    };
++                    let mut way = vec![];
++                    let mut at = Some(*n);
++                    while let Some(m) = at {
++                        way.push(path(tcx, m.0.def()));
++                        at = depth.get(&m).and_then(|d| d.1);
++                    }
++                    way.reverse();
++                    self.judged.refusals.push((class, why.clone(), of, way));
++                }
+                 // What a constant computes is over before the program runs.
+-                if matches!(n, Node::Constant(..)) && *kind != "unknown" {
++                if matches!(n.0, Node::Constant(..)) && *kind != "unknown" {
+                     continue;
+                 }
+                 self.judged.kinds.entry(kind).or_insert_with(|| format!("{why} in {name}"));
+             }
+-            if matches!(n, Node::Code(_)) && self.is_product(*n) && reaches_itself(&rows, *n) {
++            if let (false, Node::Code(i)) = (product, n.0) {
++                self.judged.library.push(Reached {
++                    def: i.def_id(),
++                    mode: n.1,
++                    primitive: rows[n].primitive.clone(),
++                    depth: depth.get(n).map_or(0, |d| d.0),
++                    body: self.has(i),
++                    shim: shim(i),
++                });
++            }
++            if matches!(n.0, Node::Code(_)) && product && reaches_itself(&rows, *n) {
+                 self.judged.kinds.entry("loops").or_insert_with(|| format!("a cycle of calls through {name}"));
+             }
+         }
+     }
+ 
++    /// Measurement 1: has the compiler a body of this function of the library, and if not, why not?
++    fn has(&self, i: Instance<'tcx>) -> &'static str {
++        let (tcx, d) = (self.tcx, i.def_id());
++        match i.def {
++            InstanceKind::Virtual(..) => "a method of a trait object",
++            InstanceKind::Intrinsic(_) | InstanceKind::LlvmIntrinsic(_) => "an intrinsic",
++            InstanceKind::Item(_) if matches!(tcx.def_kind(d), DefKind::Static { .. }) => "a static",
++            InstanceKind::Item(_) if tcx.is_foreign_item(d) => "foreign",
++            InstanceKind::Item(_) if tcx.is_mir_available(d) => "available",
++            InstanceKind::Item(_) if tcx.trait_of_assoc(d).is_some() => "a method that a trait only declares",
++            InstanceKind::Item(_) => "not generic and not inline",
++            _ => "made by the compiler",
++        }
++    }
++
++    /// Measurement 2: is this the end of the walk, and why? By the body as the library was shipped: what the compiler inlined
++    /// into it counts, and is told apart.
++    fn primitive(&self, n: Node<'tcx>, body: Option<&Body<'tcx>>) -> Option<(&'static str, String)> {
++        let tcx = self.tcx;
++        if let Node::Code(i) = n {
++            let has = self.has(i);
++            if has == "a method of a trait object" || has == "a method that a trait only declares" {
++                return None;
++            }
++            if has != "available" && !shim(i) {
++                return Some(("no body", has.into()));
++            }
++            if is_unsafe(tcx, i.def_id()) {
++                return Some(("unsafe", "it is an `unsafe fn` itself".into()));
++            }
++        }
++        let body = body?;
++        let (mut own, mut inlined) = (BTreeSet::new(), BTreeSet::new());
++        for data in body.basic_blocks.iter() {
++            let all = data.statements.iter().map(|s| (s.source_info.scope, unsafe_statement(tcx, body, &s.kind)));
++            let last = data.terminator.iter().map(|t| (t.source_info.scope, unsafe_terminator(tcx, body, &t.kind)));
++            for (scope, what) in all.chain(last) {
++                // The functions that were inlined around this place, from the inside; an `unsafe fn` is the doing of who calls it.
++                let (mut at, mut what, mut by) = (Some(scope), what, None);
++                while let Some(s) = at {
++                    let data = &body.source_scopes[s];
++                    let (callee, parent) = match (&data.inlined, data.inlined_parent_scope) {
++                        (Some((i, _)), _) => (Some(i.def_id()), data.parent_scope),
++                        (None, Some(p)) => (None, Some(p)),
++                        (None, None) => (None, None),
++                    };
++                    if let Some(d) = callee {
++                        if is_unsafe(tcx, d) {
++                            what = what.or(Some("a call of an `unsafe fn`"));
++                        } else if what.is_some() {
++                            by = Some(d);
++                            break;
++                        }
++                    }
++                    at = parent;
++                }
++                match (what, by) {
++                    (Some(w), None) => drop(own.insert(w.to_owned())),
++                    (Some(w), Some(d)) => drop(inlined.insert(format!("{w}, inlined from {}", path(tcx, d)))),
++                    _ => {}
++                }
++            }
++        }
++        let all = |s: BTreeSet<String>| s.into_iter().collect::<Vec<_>>().join("; ");
++        if own.iter().any(|w| w != ASSUMED) {
++            own.remove(ASSUMED);
++            return Some(("unsafe", all(own)));
++        }
++        if !inlined.is_empty() {
++            return Some(("unsafe, inlined", all(inlined)));
++        }
++        (!own.is_empty()).then(|| ("unsafe, by the compiler", ASSUMED.into()))
++    }
++
+     fn is_product(&self, n: Node<'tcx>) -> bool { !library(self.tcx, n.def()) }
+ 
+     fn body(&self, n: Node<'tcx>) -> Option<Body<'tcx>> {
+@@ -281,21 +446,45 @@
+             // Measurement only: the constant of a type parameter, which a trait only declares. The compiler has no body for it
+             // and ends; here it is "no body", as for a function.
+             Node::Constant(d, ..) if tcx.trait_of_assoc(d).is_some() && !tcx.defaultness(d).has_value() => return None,
+-            Node::Constant(d, args, None) if !library(tcx, d) => (tcx.mir_for_ctfe(d), args),
++            // `C2_CONSTS=walked`: what computes a constant of the library is walked as for the product's.
++            Node::Constant(d, args, None) if !library(tcx, d) || *WALK_CONSTS => (tcx.mir_for_ctfe(d), args),
+             Node::Constant(..) => return None,
+         };
+         Some(self.step.filled(n.def(), args, body))
+     }
+ 
+-    fn read(&mut self, n: Node<'tcx>) -> Row<'tcx> {
++    fn read(&mut self, (n, mode): At<'tcx>) -> Row<'tcx> {
+         let mut row = Row::default();
+         // A constant of another crate that is one written value: the compiler keeps the value and no body.
+         if matches!(n, Node::Constant(d, _, None) if !d.is_local() && self.tcx.is_trivial_const(d)) {
+             return row;
+         }
+-        let judge = self.is_product(n);
+-        let Some(body) = self.body(n) else {
+-            if judge {
++        let product = self.is_product(n);
++        let made = matches!(n, Node::Code(i) if shim(i));
++        let body = self.body(n);
++        if !product && mode == Mode::Walked && !made && (!matches!(n, Node::Constant(_, _, None)) || body.is_some()) {
++            row.primitive = self.primitive(n, body.as_ref());
++        }
++        // The end of the walk: the list is asked about the function, and the rest below it is read as before.
++        if let Some((what, why)) = &row.primitive {
++            let of = self.tcx.typeck_root_def_id(n.def());
++            let text = match entry(self.tcx, of) {
++                None => Some(NO_ENTRY),
++                Some(e) if e.kinds.contains(&"unknown") => Some(BY_NAME),
++                Some(e) => {
++                    row.own.extend(e.kinds.iter().map(|k| (*k, format!("entry {}, reached", path(self.tcx, of)))));
++                    None
++                }
++            };
++            if let Some(text) = text {
++                row.own.push(("unknown", format!("{text} {} ({what}: {why})", path(self.tcx, of))));
++            }
++        }
++        let judge = product || (mode == Mode::Walked && row.primitive.is_none() && !made);
++        // What the compiler makes, the end of a value above all, is an edge and no more; what it runs of the library is walked.
++        let onward = if judge || (made && mode == Mode::Walked && (drops_walked() || !is_drop(n))) { Mode::Walked } else { Mode::Silent };
++        let Some(body) = body else {
++            if judge && !matches!(n, Node::Constant(_, _, None) if !product) {
+                 row.own.push(("unknown", "no body".into()));
+             }
+             return row;
+@@ -308,7 +497,7 @@
+                 row.own.push(("loops", "a loop".into()));
+             }
+         }
+-        let mut b = Reader { walk: self, body: &body, row: &mut row, judge, derived };
++        let mut b = Reader { walk: self, body: &body, row: &mut row, judge, product, onward, derived };
+         for data in body.basic_blocks.iter() {
+             for s in &data.statements {
+                 b.statement(&s.kind);
+@@ -408,19 +597,112 @@
+     }
+ }
+ 
+-fn reaches_itself<'tcx>(rows: &HashMap<Node<'tcx>, Row<'tcx>>, n: Node<'tcx>) -> bool {
++fn reaches_itself<'tcx>(rows: &HashMap<At<'tcx>, Row<'tcx>>, n: At<'tcx>) -> bool {
+     let (mut seen, mut todo) = (HashSet::new(), rows[&n].next.clone());
+     while let Some(m) = todo.pop() {
+-        if m == n {
++        if m.0 == n.0 {
+             return true;
+         }
+         if seen.insert(m) {
+-            todo.extend(rows[&m].next.iter().copied());
++            // A body of the product has one row, whoever calls it.
++            todo.extend(rows.get(&m).or_else(|| rows.get(&(m.0, Mode::Walked))).into_iter().flat_map(|r| r.next.iter().copied()));
+         }
+     }
+     false
+ }
+ 
++/// A body that the compiler makes, and nobody wrote.
++fn shim(i: Instance<'_>) -> bool {
++    !matches!(i.def, InstanceKind::Item(_) | InstanceKind::Intrinsic(_) | InstanceKind::LlvmIntrinsic(_) | InstanceKind::Virtual(..))
++}
++fn is_drop(n: Node<'_>) -> bool { matches!(n, Node::Code(i) if matches!(i.def, InstanceKind::Shim(ty::ShimKind::DropGlue(..)))) }
++/// `C2_DROPS=silent`: what runs of the library at the end of a value is not walked, as the rules have it today.
++fn drops_walked() -> bool {
++    static WALK: LazyLock<bool> = LazyLock::new(|| std::env::var_os("C2_DROPS").is_none_or(|v| v != "silent"));
++    *WALK
++}
++
++static WALK_CONSTS: LazyLock<bool> = LazyLock::new(|| std::env::var_os("C2_CONSTS").is_some_and(|v| v == "walked"));
++
++fn is_unsafe(tcx: TyCtxt<'_>, d: DefId) -> bool {
++    matches!(tcx.def_kind(d), DefKind::Fn | DefKind::AssocFn) && tcx.fn_sig(d).skip_binder().safety().is_unsafe()
++}
++
++/// An optimization writes this where a variant cannot be there, as in the `from_residual` of `?`. Nobody wrote `unsafe`.
++const ASSUMED: &str = "an assumption about a variant, as the compiler adds one";
++fn assumed<'tcx>(body: &Body<'tcx>, i: &rustc_middle::mir::NonDivergingIntrinsic<'tcx>) -> bool {
++    let rustc_middle::mir::NonDivergingIntrinsic::Assume(o) = i else { return false };
++    let made = |o: &Operand<'tcx>| {
++        let l = o.place().and_then(|p| p.as_local())?;
++        body.basic_blocks.iter().flat_map(|b| &b.statements).find_map(|s| match &s.kind {
++            StatementKind::Assign(a) if a.0.as_local() == Some(l) => Some(&a.1),
++            _ => None,
++        })
++    };
++    matches!(made(o), Some(Rvalue::BinaryOp(_, two)) if matches!(made(&two.0), Some(Rvalue::Discriminant(_))))
++}
++
++/// What only `unsafe` code can hold, in a statement. The intrinsics that are `unsafe fn` are constructs by now.
++fn unsafe_statement<'tcx>(tcx: TyCtxt<'tcx>, body: &Body<'tcx>, s: &StatementKind<'tcx>) -> Option<&'static str> {
++    use rustc_middle::mir::BinOp;
++    match s {
++        StatementKind::Intrinsic(i) => Some(if assumed(body, i) { ASSUMED } else { "an `unsafe` intrinsic" }),
++        StatementKind::Assign(a) => {
++            let inside = match &a.1 {
++                Rvalue::Cast(CastKind::Transmute, o, _) if !check_of_a_box(body, o) => Some("a `transmute`"),
++                Rvalue::Aggregate(k, _) if matches!(**k, AggregateKind::Adt(d, ..) if tcx.def_kind(d) == DefKind::Union) => Some("a union"),
++                Rvalue::BinaryOp(
++                    BinOp::AddUnchecked | BinOp::SubUnchecked | BinOp::MulUnchecked | BinOp::ShlUnchecked | BinOp::ShrUnchecked | BinOp::Offset,
++                    _,
++                ) => Some("an `unsafe` intrinsic"),
++                // The address of what a raw pointer points to is taken without reading it.
++                Rvalue::RawPtr(_, p) if p.projection.len() == 1 => return unsafe_place(tcx, body, &a.0),
++                r => unsafe_in(tcx, body, r),
++            };
++            inside.or_else(|| unsafe_place(tcx, body, &a.0))
++        }
++        _ => None,
++    }
++}
++
++fn unsafe_in<'tcx>(tcx: TyCtxt<'tcx>, body: &Body<'tcx>, r: &Rvalue<'tcx>) -> Option<&'static str> {
++    let of = |o: &Operand<'tcx>| o.place().and_then(|p| unsafe_place(tcx, body, &p));
++    match r {
++        Rvalue::Use(o, _) | Rvalue::Repeat(o, _) | Rvalue::UnaryOp(_, o) | Rvalue::Cast(_, o, _) => of(o),
++        Rvalue::BinaryOp(_, o) => of(&o.0).or_else(|| of(&o.1)),
++        Rvalue::Aggregate(_, os) => os.iter().find_map(of),
++        Rvalue::Ref(_, _, p) | Rvalue::CopyForDeref(p) | Rvalue::Discriminant(p) | Rvalue::RawPtr(_, p) => unsafe_place(tcx, body, p),
++        _ => None,
++    }
++}
++
++fn unsafe_place<'tcx>(tcx: TyCtxt<'tcx>, body: &Body<'tcx>, p: &Place<'tcx>) -> Option<&'static str> {
++    p.iter_projections().find_map(|(base, e)| {
++        let t = base.ty(&body.local_decls, tcx).ty;
++        let own = base.projection.is_empty() && compiler_pointer(body, base.local);
++        match e {
++            rustc_middle::mir::ProjectionElem::Deref if t.is_raw_ptr() && !own => Some("a raw pointer is read"),
++            rustc_middle::mir::ProjectionElem::Field(..) if t.is_union() => Some("a union"),
++            _ => None,
++        }
++    })
++}
++
++fn unsafe_terminator<'tcx>(tcx: TyCtxt<'tcx>, body: &Body<'tcx>, t: &TerminatorKind<'tcx>) -> Option<&'static str> {
++    let of = |o: &Operand<'tcx>| o.place().and_then(|p| unsafe_place(tcx, body, &p));
++    match t {
++        TerminatorKind::InlineAsm { .. } => Some("assembly"),
++        TerminatorKind::Call { func, args, destination, .. } => match func.ty(&body.local_decls, tcx).kind() {
++            TyKind::FnDef(d, _) if is_unsafe(tcx, *d) => Some("a call of an `unsafe fn`"),
++            TyKind::FnPtr(_, h) if h.safety().is_unsafe() => Some("a call of an `unsafe fn`"),
++            _ => args.iter().find_map(|a| of(&a.node)).or_else(|| unsafe_place(tcx, body, destination)),
++        },
++        TerminatorKind::Drop { place, .. } => unsafe_place(tcx, body, place),
++        TerminatorKind::SwitchInt { discr, .. } => of(discr),
++        _ => None,
++    }
++}
++
+ /// Is every value of this raw pointer one that the compiler wrote, for the content of a `Box` or the length of a slice?
+ fn compiler_pointer(body: &Body<'_>, l: rustc_middle::mir::Local) -> bool {
+     let mut made = false;
+@@ -468,10 +750,14 @@
+     body: &'a Body<'tcx>,
+     row: &'a mut Row<'tcx>,
+     judge: bool,
++    product: bool,
++    onward: Mode,
+     derived: bool,
+ }
+ 
+ impl<'tcx> Reader<'_, 'tcx> {
++    fn go(&mut self, n: Node<'tcx>) { self.row.next.push((n, self.onward)); }
++
+     /// Looks the construct up; `holds` decides the condition of a line that has one.
+     fn construct(&mut self, kind: &str, name: &str, holds: impl FnOnce(&str) -> bool) {
+         if !self.judge {
+@@ -536,9 +822,9 @@
+                     if self.judge && (tcx.is_mutable_static(d) || !ty.is_freeze(tcx, self.walk.step.env)) {
+                         self.row.own.push(("state", format!("static {}", path(tcx, d))));
+                     }
+-                    self.row.next.push(Node::Code(Instance::new_raw(d, ty::List::empty())));
++                    self.go(Node::Code(Instance::new_raw(d, ty::List::empty())));
+                 } else if let Const::Unevaluated(u, _) = c.const_ {
+-                    self.row.next.push(Node::Constant(u.def, u.args, u.promoted));
++                    self.go(Node::Constant(u.def, u.args, u.promoted));
+                 }
+                 // A function handed on by its type: whoever gets it may call it, from a body that is not judged.
+                 if let TyKind::FnDef(d, a) = c.const_.ty().kind() {
+@@ -558,7 +844,7 @@
+         // The crates that came with the compiler lie below its own directory.
+         let sysroot = tcx.sess.opts.sysroot.path();
+         let other = |c: &CrateNum| !tcx.used_crate_source(*c).paths().any(|p| p.starts_with(sysroot));
+-        if let Some(c) = tcx.crates(()).iter().find(|c| !self.judge && other(c)) {
++        if let Some(c) = tcx.crates(()).iter().find(|c| !self.product && other(c)) {
+             let name = tcx.crate_name(*c);
+             let why = format!("an overflow check that may be the one of the crate `{name}`, whose options nobody compared,");
+             self.row.own.push(("unknown", why));
+@@ -570,14 +856,14 @@
+         let (tcx, step) = (self.walk.tcx, self.walk.step);
+         match step.runs(d, a) {
+             Ok(Runs::Code(i)) => {
+-                if self.judge && library(tcx, i.def_id()) {
++                if self.product && library(tcx, i.def_id()) {
+                     self.entry(i);
+                 }
+                 if read_by_its_trait(tcx, i.def_id()) {
+-                    self.row.next.push(Node::Code(i));
++                    self.go(Node::Code(i));
+                 }
+             }
+-            Ok(Runs::Hidden(i)) => self.row.next.push(Node::Code(i)),
++            Ok(Runs::Hidden(i)) => self.go(Node::Code(i)),
+             Err(why) => self.refused(why),
+         }
+     }
+@@ -615,10 +901,10 @@
+                 });
+                 match **k {
+                     AggregateKind::Closure(d, a) => {
+-                        self.row.next.push(Node::Code(self.walk.step.closure(d, a, None)));
++                        self.go(Node::Code(self.walk.step.closure(d, a, None)));
+                     }
+                     AggregateKind::Coroutine(d, a) | AggregateKind::CoroutineClosure(d, a) => {
+-                        self.row.next.push(Node::Code(Instance::new_raw(d, a)));
++                        self.go(Node::Code(Instance::new_raw(d, a)));
+                     }
+                     _ => {}
+                 }
+@@ -641,7 +927,7 @@
+                         self.callee(*d, a.no_bound_vars().unwrap_or_else(|| tcx.erase_regions_of(a)));
+                     }
+                     (CastKind::PointerCoercion(PointerCoercion::ClosureFnPointer(_), _), TyKind::Closure(d, a)) => {
+-                        self.row.next.push(Node::Code(self.walk.step.closure(*d, a, Some(ty::ClosureKind::FnOnce))));
++                        self.go(Node::Code(self.walk.step.closure(*d, a, Some(ty::ClosureKind::FnOnce))));
+                     }
+                     (CastKind::PointerCoercion(PointerCoercion::Unsize, _), _) => self.table(from, *to),
+                     _ => {}
+@@ -654,7 +940,7 @@
+     /// Making a trait object is an edge to each function of its table, and to the drop code.
+     fn table(&mut self, from: Ty<'tcx>, to: Ty<'tcx>) {
+         match self.walk.step.table(from, to) {
+-            Ok(all) => self.row.next.extend(all.into_iter().map(Node::Code)),
++            Ok(all) => all.into_iter().for_each(|i| self.go(Node::Code(i))),
+             // The library makes objects of what it was given, and who gave it an open type is judged.
+             Err(why) if self.judge => self.refused(why),
+             Err(_) => {}
+@@ -686,7 +972,7 @@
+                 self.construct("TerminatorKind", variants::terminator(t), |_| false);
+                 let ty = place.ty(&self.body.local_decls, tcx).ty;
+                 match step.drop_code(ty) {
+-                    Ok(Some(i)) => self.row.next.push(Node::Code(i)),
++                    Ok(Some(i)) => self.go(Node::Code(i)),
+                     Ok(None) => {}
+                     // The library ends what it was given, and who gave it an open type is judged.
+                     Err(why) if self.judge => self.refused(why),
+@@ -723,20 +1009,11 @@
+         self.walk.judged.entries.entry(name.clone()).or_insert(caller);
+         self.walk.judged.definitions.insert(i.def_id());
+         // A function that the list refuses, by a line or by the lack of one, allowed for now.
+-        let refuses = entry(self.walk.tcx, i.def_id()).is_none_or(|e| e.kinds.contains(&"unknown"));
+-        if refuses && turned("entry", &name, true) {
+-            return;
+-        }
+         if let Some(why) = self.other_key(i) && !turned("trait", "std::borrow::Borrow", true) {
+             self.row.own.push(("unknown", why));
+         }
+-        let Some(e) = entry(self.walk.tcx, i.def_id()) else {
+-            self.row.own.push(("unknown", format!("no entry for {name}, called")));
+-            return;
+-        };
+-        for k in &e.kinds {
+-            self.row.own.push((k, format!("entry {name}, called")));
+-        }
++        // Measurement only: no line is asked about a function that is called; its body is walked.
++        let Some(e) = entry(self.walk.tcx, i.def_id()) else { return };
+         if e.loops == "iterator" && self.walk.endless(i.args) {
+             self.row.own.push(("loops", format!("an iterator without a known end, given to {name},")));
+         }
+diff -ru a/rules/effects.rs b/rules/effects.rs
+--- a/rules/effects.rs	2027-01-02 09:56:11.960261754 +0000
++++ b/rules/effects.rs	2027-01-02 09:56:11.963007340 +0000
+@@ -220,6 +220,33 @@
+         for (kind, reason, of, here) in &j.all {
+             why.push(format!("why\t{name}\t{kind}\t{reason}\t{}\t{}", crate::types::path(tcx, *of), if *here { "here" } else { "below" }));
+         }
++        let mut told = std::collections::HashSet::new();
++        for (class, reason, of, way) in &j.refusals {
++            if told.insert((class, reason, of)) {
++                why.push(format!("end\t{name}\t{class:?}\t{reason}\t{}\t{}", crate::types::path(tcx, *of), way.join(" > ")));
++            }
++        }
++        for d in &j.definitions {
++            why.push(format!("def\t{}", key(tcx, *d)));
++        }
++        why.push(format!("nodes\t{name}\t{}", j.nodes));
++        let mut mine: std::collections::HashMap<DefId, Vec<&fragment::Reached>> = std::collections::HashMap::new();
++        for r in j.library.iter().filter(|r| !r.shim) {
++            mine.entry(r.def).or_default().push(r);
++        }
++        for (d, rs) in mine {
++            let walked = rs.iter().filter(|r| r.mode == fragment::Mode::Walked).min_by_key(|r| (r.primitive.is_none(), r.depth));
++            let deep = rs.iter().filter(|r| r.mode == fragment::Mode::Walked).map(|r| r.depth).max().unwrap_or(0);
++            let root = tcx.typeck_root_def_id(d);
++            let line = fragment::ENTRIES.get(crate::types::path(tcx, root).as_str()).map_or("no line", |e| if e.kinds.contains(&"unknown") { "refused" } else { "listed" });
++            let (what, reason) = walked.and_then(|r| r.primitive.clone()).unwrap_or(("-", "-".into()));
++            let how = match walked {
++                None => "silent",
++                Some(r) if r.primitive.is_some() => "primitive",
++                Some(_) => "walked",
++            };
++            why.push(format!("lib\t{}\t{}\t{}\t{how}\t{what}\t{reason}\t{deep}\t{line}\t{}\t{}", crate::types::path(tcx, d), key(tcx, d), rs[0].body, crate::types::path(tcx, root), key(tcx, root)));
++        }
+         for (e, by) in &j.entries {
+             let line = fragment::ENTRIES.get(e.as_str()).map_or("no line", |e| if e.kinds.contains(&"unknown") { "refused" } else { "listed" });
+             why.push(format!("entry\t{e}\t{line}\t{by}"));
+@@ -227,3 +254,6 @@
+     }
+     (format!("{all} functions, {refused} refused, {} ms", start.elapsed().as_millis()), why)
+ }
++
++/// Measurement only. A definition by where it stands, which is one name for one definition.
++fn key(tcx: TyCtxt<'_>, d: DefId) -> String { format!("{}{}", tcx.crate_name(d.krate), tcx.def_path(d).to_string_no_crate_verbose()) }

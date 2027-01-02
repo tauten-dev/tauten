@@ -1,0 +1,672 @@
+
+## 2. Refused: before; a primitive allowed if listed; every primitive allowed; nothing of the library counted; the same two with the drops of the library not walked, and with its constants walked; and by hand
+
+kernel                                  functions  before  listed  every  no library  listed, no drops  every, no drops  listed, consts  every, consts  by hand  before  listed  every
+adopter, as written (`no_std`)                558     396     398    388         388               398              388             398            388      542     392     394    384
+adopter, built with `std`                     558     115     231    109         109               202              109             231            109      542     111     227    105
+adopter, `std`, without `convenience*`        404      36     144     31          31               120               31             144             31      388      32     140     27
+sketch batch, its kernel                       92      38      55     34          28                49               34              55             35       39      11      26     10
+sketch interactive, its kernel                 39      15      25     13          10                21               13              25             18       18       3      13      3
+sketch publish, its kernel                     28      12      13     10          10                10               10              13             10        2       1       1      0
+sketch cargo-tauten, its kernel                98      76      84     68          63                81               68              84             74       59      49      57     45
+sketch cargo-tauten, whole crate              655     517     551    468         429               545              468             552            508      229     177     196    141
+
+  refused before and accepted now; accepted before and refused now (a primitive allowed if listed / every primitive allowed)
+  adopter, as written (`no_std`)                4    6  /    8    0
+  adopter, built with `std`                     0  116  /    6    0
+  adopter, `std`, without `convenience*`        0  108  /    5    0
+  sketch batch, its kernel                      1   18  /    6    2
+  sketch interactive, its kernel                0   10  /    4    2
+  sketch publish, its kernel                    0    1  /    2    0
+  sketch cargo-tauten, its kernel               0    8  /    8    0
+  sketch cargo-tauten, whole crate              1   35  /   49    0
+
+## 2b. Functions refused for each cause (in brackets: for this cause only)
+
+kernel                                  primitive off the list  by name  in a walked body of the library  in a silent body  limit  own or product body  signature
+adopter, as written (`no_std`)                        278 (10)    0 (0)                           27 (0)             1 (0)  0 (0)              47 (17)   371 (99)
+adopter, built with `std`                            190 (122)    0 (0)                           51 (0)             1 (0)  0 (0)              74 (20)    62 (18)
+adopter, `std`, without `convenience*`               141 (113)    0 (0)                           24 (0)             0 (0)  0 (0)               27 (0)      4 (3)
+sketch batch, its kernel                               49 (21)    0 (0)                           14 (1)            13 (0)  0 (0)               16 (0)     27 (2)
+sketch interactive, its kernel                         22 (12)    0 (0)                            5 (0)             4 (0)  0 (0)                5 (0)     10 (1)
+sketch publish, its kernel                              10 (3)    0 (0)                            4 (0)             3 (0)  0 (0)                4 (0)     10 (2)
+sketch cargo-tauten, its kernel                        60 (16)    0 (0)                           37 (0)            28 (0)  0 (0)               45 (1)    50 (11)
+sketch cargo-tauten, whole crate                      314 (83)    0 (0)                          198 (0)           116 (1)  3 (0)              326 (1)   372 (73)
+
+## 1, 2c. Functions of the library that are reached, by definition; a closure counts by itself in the first three columns and with its function in the next two
+
+kernel                                  reached  body there  no body  walked through  primitives  deepest  most instances below one function  called by the product: definitions  printed paths
+adopter, as written (`no_std`)              184         128       56              42          57        5                                159                                  56             52
+adopter, built with `std`                   184         128       56              42          57        5                                159                                  56             52
+adopter, `std`, without `convenience*`       81          58       23              13          18        4                                159                                  20             19
+sketch batch, its kernel                    351         283       68              90          91        8                                552                                  98             89
+sketch interactive, its kernel              433         359       74              79          68       12                                633                                  74             67
+sketch publish, its kernel                   85          59       26              24          20        5                                 59                                  24             19
+sketch cargo-tauten, its kernel             871         767      104             259         194       14                               8013                                 239            224
+sketch cargo-tauten, whole crate           1159        1006      153             358         273       14                               8013                                 319            302
+
+## 1. Is the body there? Over all kernels, by definition
+
+    832  available
+     74  not generic and not inline
+     32  an intrinsic
+      5  foreign
+      2  a method of a trait object
+      1  a static
+  how deep each is that the walk reaches (bodies of the library from the product's code, itself included): 1: 237, 2: 118, 3: 58, 4: 50, 5: 25, 6: 15, 7: 13, 8: 9, 9: 6, 10: 8, 11: 5, 12: 3, 13: 1, 14: 2
+  of those without one, the ten that most functions of the kernels reach: functions, name, why
+    462  core::panicking::panic_nounwind_fmt: not generic and not inline
+    434  core::intrinsics::ctpop: an intrinsic
+    376  alloc::alloc::__rust_dealloc: foreign
+    347  core::panicking::panic_fmt: not generic and not inline
+    284  alloc::alloc::__rust_alloc: foreign
+    284  alloc::alloc::__rust_alloc_zeroed: foreign
+    284  alloc::alloc::__rust_no_alloc_shim_is_unstable_v2: foreign
+    277  core::intrinsics::cold_path: an intrinsic
+    275  alloc::raw_vec::handle_error: not generic and not inline
+    271  core::panicking::panic_nounwind: not generic and not inline
+
+## 3. The primitives over all kernels
+
+225 definitions, 208 printed paths; on entries.tsv, by the path with `std::`: 66 definitions, 65 paths
+why: unsafe, inlined 84, unsafe 78, no body 58, unsafe, by the compiler 5
+by reason (one can have several): a `transmute`, inlined 70, a call of an `unsafe fn` 59, not generic and not inline 51, a raw pointer is read 34, a call of an `unsafe fn`, inlined 33, a raw pointer is read, inlined 32, an `unsafe` intrinsic 30, an `unsafe` intrinsic, inlined 24, a `transmute` 23, an assumption about a variant, as the compiler adds one, inlined 7, an intrinsic 6, an assumption about a variant, as the compiler adds one 5, it is an `unsafe fn` itself 1, a static 1
+only by what the compiler inlined into them: 84, from 53 functions, of these not among the primitives 35
+    into  28  std::str::as_bytes
+    into  23  std::ptr::NonNull::as_ptr
+    into  17  std::vec::Vec::as_ptr
+    into  15  std::vec::Vec::as_slice
+    into  13  std::ptr::NonNull::cast
+    into  12  std::ptr::NonNull::from_ref
+    into  12  std::slice::Iter::new
+    into   9  std::string::String::as_str
+  only by the text of a panic (`Arguments::from_str`, and `as_bytes` inside it): 3
+way 1, what the product's code calls: 287 definitions, 257 printed paths, of these on the list 150
+of the 150 listed paths that are called, primitives: 62; walked through: 88
+primitives that the product's code calls by itself: 100 definitions
+walked through, and no line: 187 of what is called
+    73  slices, strings and arrays; on the list 26
+    55  formatting; on the list 11
+    35  allocation, `Vec` and `Box`; on the list 15
+    22  hashing and maps; on the list 4
+    12  arithmetic; on the list 4
+    10  other; on the list 4
+     7  comparison; on the list 1
+     6  panicking machinery; on the list 1
+     3  pointers and addresses; on the list 0
+     2  I/O and the system; on the list 0
+  the most reached: functions of the kernels, name, why
+    349  <std::raw_vec::RawVec<T, A> as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`
+    349  <std::vec::Vec<T, A> as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`; a raw pointer is read
+    303  <std::vec::Vec<T, A> as std::ops::Deref>::deref: unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+    201  std::vec::Vec::new: unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::without_provenance
+    197  std::vec::Vec::push_mut: unsafe: a raw pointer is read; an `unsafe` intrinsic
+    143  std::fmt::Formatter::write_str: no body: not generic and not inline
+    100  std::vec::Vec::len: unsafe: an `unsafe` intrinsic
+     89  <std::vec::Vec<T, A> as std::ops::Index<I>>::index: unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+     86  std::fmt::Arguments::new: unsafe: it is an `unsafe fn` itself
+     65  std::vec::partial_eq::eq: unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a call of an `unsafe fn`, inlined from std::slice::cmp::eq
+  all of them, by group:
+    slices, strings and arrays:
+      <&'b str as std::str::pattern::Pattern>::is_contained_in: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a call of an `unsafe fn`, inlined from std::slice::cmp::eq
+      <&'b str as std::str::pattern::Pattern>::is_suffix_of: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes
+      <&'b str as std::str::pattern::Pattern>::strip_prefix_of: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      <T as std::array::SpecArrayClone>::clone: unsafe: a call of an `unsafe fn`
+      <T as std::array::equality::SpecArrayEq<U, N>>::spec_eq: unsafe: a `transmute`; a call of an `unsafe fn`
+      <T as std::array::equality::SpecArrayEq<U, N>>::spec_ne: unsafe, inlined: a `transmute`, inlined from <T as std::array::equality::SpecArrayEq<U, N>>::spec_eq; a call of an `unsafe fn`, inlined from <T as std::array::equality::SpecArrayEq<U, N>>::spec_eq
+      <T as std::slice::cmp::SliceContains>::slice_contains: unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a `transmute`, inlined from std::ptr::without_provenance; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      <T as std::string::SpecExtendStr>::spec_extend_into: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a call of an `unsafe fn`, inlined from <std::vec::Vec<T, A> as std::vec::spec_extend::SpecExtend<&'a T, std::slice::Iter<'a, T>>>::spec_extend; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      <[V] as std::slice::Concat<T>>::concat: unsafe, inlined: a `transmute`, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a `transmute`, inlined from std::ptr::const_ptr::addr; a `transmute`, inlined from std::ptr::mut_ptr::cast_const; a `transmute`, inlined from std::ptr::without_provenance; a call of an `unsafe fn`, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; a raw pointer is read, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; an `unsafe` intrinsic, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      <char as std::str::pattern::Pattern>::is_contained_in: unsafe: a raw pointer is read
+      <std::array::IntoIter<T, N> as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`
+      <std::ops::Range<usize> as std::slice::SliceIndex<[T]>>::index: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      <std::ops::RangeFrom<usize> as std::slice::SliceIndex<[T]>>::index: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      <std::slice::Iter<'a, T> as std::iter::DoubleEndedIterator>::next_back: unsafe: a `transmute`; a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      <std::slice::Iter<'a, T> as std::iter::Iterator>::all (listed): unsafe, inlined: a `transmute`, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::const_ptr::addr; a `transmute`, inlined from std::ptr::mut_ptr::cast_const; a call of an `unsafe fn`, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; a raw pointer is read, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; an `unsafe` intrinsic, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next
+      <std::slice::Iter<'a, T> as std::iter::Iterator>::any (listed): unsafe, inlined: a `transmute`, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::const_ptr::addr; a `transmute`, inlined from std::ptr::mut_ptr::cast_const; a call of an `unsafe fn`, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; a raw pointer is read, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; an `unsafe` intrinsic, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next
+      <std::slice::Iter<'a, T> as std::iter::Iterator>::find (listed): unsafe, inlined: a `transmute`, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::const_ptr::addr; a `transmute`, inlined from std::ptr::mut_ptr::cast_const; a call of an `unsafe fn`, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; a raw pointer is read, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; an `unsafe` intrinsic, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next
+      <std::slice::Iter<'a, T> as std::iter::Iterator>::find_map: unsafe, inlined: a `transmute`, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::const_ptr::addr; a `transmute`, inlined from std::ptr::mut_ptr::cast_const; a call of an `unsafe fn`, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; a raw pointer is read, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next; an `unsafe` intrinsic, inlined from <std::slice::Iter<'a, T> as std::iter::Iterator>::next
+      <std::slice::Iter<'a, T> as std::iter::Iterator>::fold (listed): unsafe: a `transmute`; a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      <std::slice::Iter<'a, T> as std::iter::Iterator>::next (listed): unsafe: a `transmute`; a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      <std::slice::Iter<'a, T> as std::iter::Iterator>::nth: unsafe: a `transmute`; a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      <std::slice::Iter<'a, T> as std::iter::Iterator>::size_hint: unsafe: a `transmute`; a call of an `unsafe fn`
+      <std::slice::Windows<'a, T> as std::iter::Iterator>::next: unsafe, inlined: a `transmute`, inlined from std::num::NonZero::get; a call of an `unsafe fn`, inlined from <std::ops::Range<usize> as std::slice::SliceIndex<[T]>>::index; a call of an `unsafe fn`, inlined from <std::ops::RangeFrom<usize> as std::slice::SliceIndex<[T]>>::index; a raw pointer is read, inlined from <std::ops::Range<usize> as std::slice::SliceIndex<[T]>>::index; a raw pointer is read, inlined from <std::ops::RangeFrom<usize> as std::slice::SliceIndex<[T]>>::index; an `unsafe` intrinsic, inlined from <std::ops::RangeFrom<usize> as std::slice::SliceIndex<[T]>>::index
+      <std::str::IsNotEmpty as std::ops::FnMut<(&'a &'b str,)>>::call_mut: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes
+      <std::str::LinesMap as std::ops::Fn<(&'a str,)>>::call: unsafe, inlined: a call of an `unsafe fn`, inlined from std::char::methods::encode_utf8; a raw pointer is read, inlined from <char as std::str::pattern::Pattern>::strip_suffix_of
+      <std::string::String as std::clone::Clone>::clone (listed): no body: not generic and not inline
+      <std::string::String as std::convert::From<&str>>::from: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a call of an `unsafe fn`, inlined from std::str::to_owned
+      <std::string::String as std::iter::Extend<std::string::String>>::extend: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a `transmute`, inlined from std::string::String::as_str; a `transmute`, inlined from std::vec::Vec::as_ptr; a call of an `unsafe fn`, inlined from <std::vec::Vec<T, A> as std::vec::spec_extend::SpecExtend<&'a T, std::slice::Iter<'a, T>>>::spec_extend; a raw pointer is read, inlined from std::vec::Vec::as_slice; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      <std::string::String as std::ops::Add<&str>>::add: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a call of an `unsafe fn`, inlined from <std::vec::Vec<T, A> as std::vec::spec_extend::SpecExtend<&'a T, std::slice::Iter<'a, T>>>::spec_extend; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      <std::string::String as std::ops::Deref>::deref (listed): unsafe, inlined: a `transmute`, inlined from std::string::String::as_str; a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      std::array::into_iter: unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a `transmute`, inlined from std::ptr::without_provenance; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      std::array::iter::into_iter: unsafe: a `transmute`; a call of an `unsafe fn`
+      std::array::iter::iter_inner::PolymorphicIter::next: unsafe, inlined: a call of an `unsafe fn`, inlined from <std::ops::index_range::IndexRange as std::iter::Iterator>::next; a call of an `unsafe fn`, inlined from std::array::iter::iter_inner::PolymorphicIter::next::{closure#0}; a raw pointer is read, inlined from std::array::iter::iter_inner::PolymorphicIter::next::{closure#0}; an `unsafe` intrinsic, inlined from <std::ops::index_range::IndexRange as std::iter::Iterator>::next; an `unsafe` intrinsic, inlined from std::array::iter::iter_inner::PolymorphicIter::next::{closure#0}; an `unsafe` intrinsic, inlined from std::ops::index_range::IndexRange::len
+      std::array::iter::iter_inner::PolymorphicIter::try_fold: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::array::try_from: unsafe, inlined: a raw pointer is read, inlined from std::slice::as_array
+      std::array::try_from_fn: unsafe: a `transmute`; a call of an `unsafe fn`
+      std::slice::Iter::new: unsafe: an `unsafe` intrinsic
+      std::slice::as_uninit_slice_mut: unsafe, inlined: a `transmute`, inlined from std::num::niche_types::UsizeNoHighBit::as_inner; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a call of an `unsafe fn`, inlined from std::vec::Vec::spare_capacity_mut; a raw pointer is read, inlined from std::vec::Vec::spare_capacity_mut; an `unsafe` intrinsic, inlined from std::vec::Vec::spare_capacity_mut
+      std::slice::chunks: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::fmt::Arguments::from_str
+      std::slice::chunks_mut: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::fmt::Arguments::from_str
+      std::slice::copy_from_slice (listed): unsafe: a call of an `unsafe fn`
+      std::slice::iter::into_iter (listed): unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a `transmute`, inlined from std::ptr::without_provenance; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      std::slice::sort::shared::smallsort::insertion_sort_shift_left: unsafe: a call of an `unsafe fn`; an `unsafe` intrinsic
+      std::slice::sort::stable::AlignedStorage::as_uninit_slice_mut: unsafe: a call of an `unsafe fn`; a raw pointer is read
+      std::slice::sort::stable::drift::sort: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::slice::strip_prefix: unsafe, inlined: a call of an `unsafe fn`, inlined from std::slice::cmp::eq
+      std::slice::windows (listed): unsafe, inlined: a `transmute`, inlined from std::num::NonZero::new
+      std::str::as_bytes (listed): unsafe: a `transmute`
+      std::str::borrow: unsafe, inlined: a `transmute`, inlined from std::string::String::as_str; a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      std::str::bytes (listed): unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      std::str::concat: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a call of an `unsafe fn`, inlined from std::str::join
+      std::str::from_utf8 (listed): no body: not generic and not inline
+      std::str::is_empty (listed): unsafe, inlined: a `transmute`, inlined from std::str::as_bytes
+      std::str::iter::SplitInternal::next: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::str::iter::SplitInternal::next_inclusive: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::str::join: unsafe: a call of an `unsafe fn`
+      std::str::lines (listed): unsafe, inlined: a `transmute`, inlined from std::str::as_bytes
+      std::str::replace: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::str::rsplit_once (listed): unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::str::split (listed): unsafe, inlined: a `transmute`, inlined from std::str::as_bytes
+      std::str::split_once (listed): unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::str::split_whitespace: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes
+      std::str::to_owned (listed): unsafe: a call of an `unsafe fn`
+      std::str::traits::eq (listed): unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a call of an `unsafe fn`, inlined from std::slice::cmp::eq
+      std::str::trim_matches: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::str::trim_start_matches: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::string::String::as_str (listed): unsafe: a `transmute`
+      std::string::String::from_utf8_lossy (listed): no body: not generic and not inline
+      std::string::String::is_empty (listed): unsafe, inlined: an `unsafe` intrinsic, inlined from std::vec::Vec::len
+      std::string::String::len (listed): unsafe, inlined: an `unsafe` intrinsic, inlined from std::vec::Vec::len
+      std::string::String::push (listed): unsafe: a call of an `unsafe fn`; an `unsafe` intrinsic
+      std::string::String::push_str (listed): unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a call of an `unsafe fn`, inlined from <std::vec::Vec<T, A> as std::vec::spec_extend::SpecExtend<&'a T, std::slice::Iter<'a, T>>>::spec_extend; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      std::string::eq: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::string::String::as_str; a `transmute`, inlined from std::vec::Vec::as_ptr; a call of an `unsafe fn`, inlined from std::slice::cmp::eq; a raw pointer is read, inlined from std::vec::Vec::as_slice
+    formatting:
+      <[T] as std::fmt::Debug>::fmt: unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a `transmute`, inlined from std::ptr::without_provenance; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      <bool as std::fmt::Display>::fmt: no body: not generic and not inline
+      <bool as std::string::SpecToString>::spec_to_string: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a call of an `unsafe fn`, inlined from std::str::to_owned
+      <char as std::fmt::Debug>::fmt: no body: not generic and not inline
+      <std::num::NonZero<T> as std::fmt::Debug>::fmt: unsafe, inlined: a `transmute`, inlined from std::num::NonZero::get
+      <std::ops::Range<Idx> as std::fmt::Debug>::fmt: unsafe, inlined: a `transmute`, inlined from std::fmt::Arguments::from_str; a `transmute`, inlined from std::str::as_bytes; an assumption about a variant, as the compiler adds one, inlined from <std::result::Result<T, F> as std::ops::FromResidual<std::result::Result<!, E>>>::from_residual
+      <std::str::Utf8Error as std::fmt::Display>::fmt: no body: not generic and not inline
+      <std::string::String as std::fmt::Debug>::fmt: unsafe, inlined: a `transmute`, inlined from std::string::String::as_str; a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      <std::vec::Vec<T, A> as std::fmt::Debug>::fmt: unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      <str as std::fmt::Debug>::fmt: no body: not generic and not inline
+      std::fmt::Arguments::as_statically_known_str: unsafe, inlined: a `transmute`, inlined from std::fmt::Arguments::as_str; a call of an `unsafe fn`, inlined from std::fmt::Arguments::as_str; a raw pointer is read, inlined from std::fmt::Arguments::as_str
+      std::fmt::Arguments::from_str (listed): unsafe: a `transmute`
+      std::fmt::Arguments::new (listed): unsafe: it is an `unsafe fn` itself
+      std::fmt::DebugMap::entry: no body: not generic and not inline
+      std::fmt::DebugMap::finish: no body: not generic and not inline
+      std::fmt::DebugSet::entry: no body: not generic and not inline
+      std::fmt::DebugSet::finish: no body: not generic and not inline
+      std::fmt::DebugStruct::field: no body: not generic and not inline
+      std::fmt::DebugStruct::finish: no body: not generic and not inline
+      std::fmt::DebugTuple::field: no body: not generic and not inline
+      std::fmt::DebugTuple::finish: no body: not generic and not inline
+      std::fmt::Formatter::debug_map: no body: not generic and not inline
+      std::fmt::Formatter::debug_set: no body: not generic and not inline
+      std::fmt::Formatter::debug_struct: no body: not generic and not inline
+      std::fmt::Formatter::debug_struct_field1_finish (listed): no body: not generic and not inline
+      std::fmt::Formatter::debug_struct_field2_finish (listed): no body: not generic and not inline
+      std::fmt::Formatter::debug_struct_field3_finish (listed): no body: not generic and not inline
+      std::fmt::Formatter::debug_struct_field4_finish: no body: not generic and not inline
+      std::fmt::Formatter::debug_struct_field5_finish: no body: not generic and not inline
+      std::fmt::Formatter::debug_struct_fields_finish: no body: not generic and not inline
+      std::fmt::Formatter::debug_tuple: no body: not generic and not inline
+      std::fmt::Formatter::debug_tuple_field1_finish (listed): no body: not generic and not inline
+      std::fmt::Formatter::pad: no body: not generic and not inline
+      std::fmt::Formatter::write_str (listed): no body: not generic and not inline
+      std::fmt::format (listed): unsafe, inlined: a `transmute`, inlined from std::fmt::Arguments::as_str; a call of an `unsafe fn`, inlined from std::fmt::Arguments::as_str; a raw pointer is read, inlined from std::fmt::Arguments::as_str
+      std::fmt::num::fmt: no body: not generic and not inline x10
+      std::fmt::num::imp::fmt: no body: not generic and not inline x5
+      std::fmt::rt::Argument::new_debug (listed): unsafe: a `transmute`
+      std::fmt::rt::Argument::new_display (listed): unsafe: a `transmute`
+      std::fmt::rt::Argument::new_lower_hex (listed): unsafe: a `transmute`
+      std::fmt::rt::Argument::new_octal: unsafe: a `transmute`
+      std::fmt::write: no body: not generic and not inline
+    allocation, `Vec` and `Box`:
+      <&'a std::vec::Vec<T, A> as std::iter::IntoIterator>::into_iter: unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a `transmute`, inlined from std::ptr::without_provenance; a `transmute`, inlined from std::vec::Vec::as_ptr; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      <T as std::slice::<impl [T]>::to_vec_in::ConvertVec>::to_vec: unsafe: a `transmute`; a call of an `unsafe fn`; an `unsafe` intrinsic
+      <T as std::slice::<impl [T]>::to_vec_in::ConvertVec>::to_vec: unsafe: a call of an `unsafe fn`; a raw pointer is read
+      <std::boxed::Box<T, A> as std::ops::Drop>::drop: unsafe: a `transmute`; a call of an `unsafe fn`
+      <std::raw_vec::RawVec<T, A> as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`
+      <std::rc::Rc<T, A> as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`
+      <std::vec::IntoIter<T, A> as std::iter::Iterator>::next (listed): unsafe: a `transmute`; a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      <std::vec::IntoIter<T, A> as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`; a raw pointer is read
+      <std::vec::Vec<T, A1> as std::vec::spec_extend::SpecExtend<T, std::vec::IntoIter<T, A2>>>::spec_extend: unsafe: a call of an `unsafe fn`
+      <std::vec::Vec<T, A> as std::clone::Clone>::clone (listed): unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      <std::vec::Vec<T, A> as std::cmp::Ord>::cmp: unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      <std::vec::Vec<T, A> as std::iter::IntoIterator>::into_iter (listed): unsafe: a call of an `unsafe fn`; an `unsafe` intrinsic
+      <std::vec::Vec<T, A> as std::ops::Deref>::deref (listed): unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      <std::vec::Vec<T, A> as std::ops::DerefMut>::deref_mut (listed): unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_mut_slice
+      <std::vec::Vec<T, A> as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`; a raw pointer is read
+      <std::vec::Vec<T, A> as std::ops::Index<I>>::index (listed): unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      <std::vec::Vec<T> as std::default::Default>::default (listed): unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::without_provenance
+      <std::vec::Vec<T> as std::vec::spec_from_iter_nested::SpecFromIterNested<T, I>>::from_iter: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::fmt::Arguments::from_str
+      <std::vec::Vec<T> as std::vec::spec_from_iter_nested::SpecFromIterNested<T, I>>::from_iter: unsafe: a call of an `unsafe fn`; a raw pointer is read
+      std::boxed::Box::new (listed): unsafe: a `transmute`; a raw pointer is read
+      std::boxed::Box::new_uninit (listed): unsafe: a `transmute`
+      std::boxed::box_assume_init_into_vec_unsafe (listed): unsafe: a `transmute`
+      std::raw_vec::RawVecInner::with_capacity_in: unsafe: a call of an `unsafe fn`; an `unsafe` intrinsic
+      std::vec::Vec::as_slice: unsafe: a raw pointer is read
+      std::vec::Vec::extend_desugared: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::vec::Vec::extend_from_slice: unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::NonNull::from_ref; a `transmute`, inlined from std::ptr::without_provenance; an `unsafe` intrinsic, inlined from std::slice::Iter::new
+      std::vec::Vec::extend_trusted: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::fmt::Arguments::from_str; a `transmute`, inlined from std::ptr::NonNull::as_ptr
+      std::vec::Vec::extend_with: unsafe: a raw pointer is read; an `unsafe` intrinsic
+      std::vec::Vec::is_empty (listed): unsafe, inlined: an `unsafe` intrinsic, inlined from std::vec::Vec::len
+      std::vec::Vec::len (listed): unsafe: an `unsafe` intrinsic
+      std::vec::Vec::new (listed): unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::without_provenance
+      std::vec::Vec::pop (listed): unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+      std::vec::Vec::push_mut: unsafe: a raw pointer is read; an `unsafe` intrinsic
+      std::vec::partial_eq::eq (listed): unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a call of an `unsafe fn`, inlined from std::slice::cmp::eq
+      std::vec::try_from: unsafe: a `transmute`; a call of an `unsafe fn`; a raw pointer is read
+    hashing and maps:
+      <std::collections::BTreeMap<K, V, A> as std::clone::Clone>::clone::clone_subtree: unsafe: a call of an `unsafe fn`
+      <std::collections::BTreeMap<K, V, A> as std::iter::IntoIterator>::into_iter (listed): unsafe: a call of an `unsafe fn`
+      <std::collections::BTreeMap<K, V, A> as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`
+      <std::collections::BTreeMap<K, V> as std::iter::FromIterator<(K, V)>>::from_iter: unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_mut_slice; an `unsafe` intrinsic, inlined from std::vec::Vec::len
+      <std::collections::BTreeSet<T, A> as std::iter::IntoIterator>::into_iter: unsafe, inlined: a call of an `unsafe fn`, inlined from <std::collections::BTreeMap<K, V, A> as std::iter::IntoIterator>::into_iter
+      <std::collections::BTreeSet<T> as std::convert::From<[T; N]>>::from (listed): unsafe, inlined: a `transmute`, inlined from std::array::iter::into_iter; a call of an `unsafe fn`, inlined from std::array::iter::into_iter
+      <std::collections::BTreeSet<T> as std::iter::FromIterator<T>>::from_iter: unsafe, inlined: a `transmute`, inlined from std::num::niche_types::UsizeNoHighBit::as_inner; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::cast; a `transmute`, inlined from std::ptr::mut_ptr::cast; a `transmute`, inlined from std::ptr::mut_ptr::wrapping_byte_add; a `transmute`, inlined from std::ptr::mut_ptr::wrapping_offset; a call of an `unsafe fn`, inlined from std::ptr::mut_ptr::wrapping_offset; a raw pointer is read, inlined from std::vec::Vec::as_mut_slice; an `unsafe` intrinsic, inlined from <std::vec::Vec<T, A> as std::iter::IntoIterator>::into_iter; an `unsafe` intrinsic, inlined from std::vec::Vec::len
+      <std::collections::btree_map::IntoIter<K, V, A> as std::iter::Iterator>::next: unsafe, inlined: a call of an `unsafe fn`, inlined from <std::collections::btree_map::IntoIter<K, V, A> as std::iter::Iterator>::next::{closure#0}
+      <std::collections::btree_map::IntoIter<K, V, A> as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`
+      <std::collections::btree_map::Iter<'a, K, V> as std::iter::DoubleEndedIterator>::next_back: unsafe: a call of an `unsafe fn`
+      <std::collections::btree_map::Iter<'a, K, V> as std::iter::Iterator>::next: unsafe: a call of an `unsafe fn`
+      <std::num::NonZero<T> as std::hash::Hash>::hash: unsafe, inlined: a `transmute`, inlined from std::num::NonZero::get
+      <std::string::String as std::hash::Hash>::hash: unsafe, inlined: a `transmute`, inlined from std::string::String::as_str; a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      <std::vec::Vec<T, A> as std::hash::Hash>::hash: unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      std::collections::BTreeMap::entry (listed): unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::as_ptr; a `transmute`, inlined from std::ptr::NonNull::from_mut; a raw pointer is read, inlined from std::collections::btree::borrow::DormantMutRef::new
+      std::collections::BTreeMap::first_key_value: unsafe, inlined: a `transmute`, inlined from std::collections::btree::node::NodeRef::as_internal_ptr; a `transmute`, inlined from std::ptr::NonNull::as_ptr; a call of an `unsafe fn`, inlined from std::collections::btree::node::Handle::descend; a call of an `unsafe fn`, inlined from std::collections::btree::node::Handle::right_kv; a call of an `unsafe fn`, inlined from std::collections::btree::node::NodeRef::first_edge; a raw pointer is read, inlined from std::collections::btree::node::Handle::descend; a raw pointer is read, inlined from std::collections::btree::node::NodeRef::len; an assumption about a variant, as the compiler adds one, inlined from <std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual
+      std::collections::BTreeMap::get (listed): unsafe, inlined: an assumption about a variant, as the compiler adds one, inlined from <std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual
+      std::collections::BTreeMap::last_key_value: unsafe, inlined: a call of an `unsafe fn`, inlined from std::collections::btree::node::Handle::left_kv; an assumption about a variant, as the compiler adds one, inlined from <std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual
+      std::collections::btree::node::Handle::into_val_mut: unsafe: a call of an `unsafe fn`; a raw pointer is read
+      std::collections::btree::node::Handle::kv_mut: unsafe: a call of an `unsafe fn`; a raw pointer is read
+      std::collections::btree_map::VacantEntry::insert_entry: unsafe: a call of an `unsafe fn`; a raw pointer is read
+      std::hash::impls::hash_slice: unsafe: a call of an `unsafe fn`; a raw pointer is read
+    arithmetic:
+      <std::ops::Range<T> as std::iter::range::RangeIteratorImpl>::spec_next: unsafe: a call of an `unsafe fn`
+      std::intrinsics::rotate_left: no body: an intrinsic
+      std::intrinsics::saturating_add: no body: an intrinsic
+      std::intrinsics::saturating_sub: no body: an intrinsic
+      std::num::NonZero::new (listed): unsafe: a `transmute`
+      std::num::checked_add: unsafe: an `unsafe` intrinsic
+      std::num::from_le_bytes: unsafe, inlined: a `transmute`, inlined from std::num::from_ne_bytes x2
+      std::num::from_str: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes
+      std::num::from_str_radix (listed): unsafe, inlined: a `transmute`, inlined from std::str::as_bytes x2
+      std::num::to_le_bytes (listed): unsafe, inlined: a `transmute`, inlined from std::num::to_ne_bytes
+    other:
+      <proc_macro::bridge::client::TokenStream as std::ops::Drop>::drop: no body: not generic and not inline
+      <std::iter::Enumerate<I> as std::iter::DoubleEndedIterator>::next_back: unsafe, inlined: an assumption about a variant, as the compiler adds one, inlined from <std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual
+      <std::iter::Enumerate<I> as std::iter::Iterator>::next (listed): unsafe, inlined: an assumption about a variant, as the compiler adds one, inlined from <std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual
+      <std::iter::Filter<I, P> as std::iter::Iterator>::count (listed): unsafe: a call of an `unsafe fn`
+      <std::iter::Zip<A, B> as std::iter::adapters::zip::ZipImpl<A, B>>::next: unsafe, inlined: an assumption about a variant, as the compiler adds one, inlined from <std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual
+      <std::ops::ControlFlow<B, C> as std::ops::FromResidual<std::ops::ControlFlow<B, !>>>::from_residual: unsafe, by the compiler: an assumption about a variant, as the compiler adds one
+      <std::ops::index_range::IndexRange as std::iter::Iterator>::try_fold: unsafe: a call of an `unsafe fn`; an `unsafe` intrinsic
+      <std::option::Option<T> as std::ops::FromResidual<std::option::Option<!>>>::from_residual (listed): unsafe, by the compiler: an assumption about a variant, as the compiler adds one
+      <std::result::Result<T, F> as std::ops::FromResidual<std::result::Result<!, E>>>::from_residual (listed): unsafe, by the compiler: an assumption about a variant, as the compiler adds one
+      std::unicode::unicode_data::white_space::WHITESPACE_MAP: no body: a static
+    comparison:
+      <A as std::slice::cmp::SliceOrd>::compare: unsafe: a call of an `unsafe fn`
+      <std::num::NonZero<T> as std::cmp::PartialEq>::eq: unsafe, inlined: a `transmute`, inlined from std::num::NonZero::get
+      <std::ops::ControlFlow<B, C> as std::cmp::PartialEq>::eq: unsafe, by the compiler: an assumption about a variant, as the compiler adds one
+      <std::result::Result<T, E> as std::cmp::PartialEq>::eq: unsafe, by the compiler: an assumption about a variant, as the compiler adds one
+      <std::string::String as std::cmp::PartialEq<&str>>::eq (listed): unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::string::String::as_str; a `transmute`, inlined from std::vec::Vec::as_ptr; a call of an `unsafe fn`, inlined from std::slice::cmp::eq; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      <std::string::String as std::cmp::PartialEq<&str>>::ne: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::string::String::as_str; a `transmute`, inlined from std::vec::Vec::as_ptr; a call of an `unsafe fn`, inlined from std::slice::cmp::eq; a raw pointer is read, inlined from std::vec::Vec::as_slice
+      <std::string::String as std::cmp::PartialEq<str>>::eq: unsafe, inlined: a `transmute`, inlined from std::str::as_bytes; a `transmute`, inlined from std::string::String::as_str; a `transmute`, inlined from std::vec::Vec::as_ptr; a call of an `unsafe fn`, inlined from std::slice::cmp::eq; a raw pointer is read, inlined from std::vec::Vec::as_slice
+    panicking machinery:
+      std::option::expect_failed: no body: not generic and not inline
+      std::option::unwrap_failed: no body: not generic and not inline
+      std::panicking::assert_failed_inner: no body: not generic and not inline
+      std::panicking::panic (listed): no body: not generic and not inline
+      std::result::unwrap_failed: no body: not generic and not inline
+      std::rt::panic_fmt: no body: not generic and not inline
+    pointers and addresses:
+      std::intrinsics::cold_path: no body: an intrinsic
+      std::intrinsics::integer_max: no body: an intrinsic
+      std::intrinsics::integer_min: no body: an intrinsic
+    I/O and the system:
+      <std::io::error::repr::Repr as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`
+      <std::sync::Arc<T, A> as std::ops::Drop>::drop: unsafe: a call of an `unsafe fn`
+
+## 3b. The same with the drops of the library not walked
+
+215 definitions, 198 printed paths; on entries.tsv, by the path with `std::`: 66 definitions, 65 paths
+why: unsafe, inlined 84, unsafe 69, no body 57, unsafe, by the compiler 5
+by reason (one can have several): a `transmute`, inlined 70, a call of an `unsafe fn` 50, not generic and not inline 50, a call of an `unsafe fn`, inlined 33, a raw pointer is read 32, a raw pointer is read, inlined 32, an `unsafe` intrinsic 30, an `unsafe` intrinsic, inlined 24, a `transmute` 23, an assumption about a variant, as the compiler adds one, inlined 7, an intrinsic 6, an assumption about a variant, as the compiler adds one 5, it is an `unsafe fn` itself 1, a static 1
+only by what the compiler inlined into them: 84, from 53 functions, of these not among the primitives 35
+    into  28  std::str::as_bytes
+    into  23  std::ptr::NonNull::as_ptr
+    into  17  std::vec::Vec::as_ptr
+    into  15  std::vec::Vec::as_slice
+    into  13  std::ptr::NonNull::cast
+    into  12  std::ptr::NonNull::from_ref
+    into  12  std::slice::Iter::new
+    into   9  std::string::String::as_str
+  only by the text of a panic (`Arguments::from_str`, and `as_bytes` inside it): 3
+way 1, what the product's code calls: 287 definitions, 257 printed paths, of these on the list 150
+of the 150 listed paths that are called, primitives: 62; walked through: 88
+primitives that the product's code calls by itself: 100 definitions
+walked through, and no line: 187 of what is called
+    72  slices, strings and arrays; on the list 26
+    55  formatting; on the list 11
+    31  allocation, `Vec` and `Box`; on the list 15
+    20  hashing and maps; on the list 4
+    12  arithmetic; on the list 4
+     9  other; on the list 4
+     7  comparison; on the list 1
+     6  panicking machinery; on the list 1
+     3  pointers and addresses; on the list 0
+  the most reached: functions of the kernels, name, why
+    303  <std::vec::Vec<T, A> as std::ops::Deref>::deref: unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+    201  std::vec::Vec::new: unsafe, inlined: a `transmute`, inlined from std::ptr::NonNull::without_provenance
+    197  std::vec::Vec::push_mut: unsafe: a raw pointer is read; an `unsafe` intrinsic
+    143  std::fmt::Formatter::write_str: no body: not generic and not inline
+    100  std::vec::Vec::len: unsafe: an `unsafe` intrinsic
+     89  <std::vec::Vec<T, A> as std::ops::Index<I>>::index: unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a raw pointer is read, inlined from std::vec::Vec::as_slice
+     86  std::fmt::Arguments::new: unsafe: it is an `unsafe fn` itself
+     65  std::vec::partial_eq::eq: unsafe, inlined: a `transmute`, inlined from std::vec::Vec::as_ptr; a call of an `unsafe fn`, inlined from std::slice::cmp::eq
+     63  <std::ops::RangeFrom<usize> as std::slice::SliceIndex<[T]>>::index: unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic
+     60  std::fmt::write: no body: not generic and not inline
+
+## 3c. Lines by printed path, in all and not yet on the list: way 1 (what the product's code calls), way 2 (primitives), way 2 without the drops
+
+  adopter, as written (`no_std`)               52   18     50   32     47   29
+  adopter, built with `std`                    52   18     50   32     47   29
+  adopter, `std`, without `convenience*`       19    3     18   10     15    7
+  sketch batch, its kernel                     89   12     87   45     83   41
+  sketch interactive, its kernel               67   10     60   32     57   29
+  sketch publish, its kernel                   19    8     19   11     17    9
+  sketch cargo-tauten, its kernel             224   92    182  123    172  113
+  sketch cargo-tauten, whole crate            302  159    259  197    244  182
+
+## 4. What is refused inside bodies of the library that are walked: places (definition and construct), functions of the kernels, for how many the only class left
+
+  52 places; 138 functions of the kernels have one
+     9    74     0  a local: TyKind::Dynamic
+     2    53     0  TerminatorKind::Call
+     2    50     0  no body
+     2    39     0  a local: TyKind::Adt
+     7    36     0  a call that no type argument settles
+     9    31     0  a local: TyKind::Param
+    10    28     0  CastKind::Unsize
+     2    22     2  BinOp::Mul
+     6    18     0  BinOp::Sub
+     2     4     0  an overflow check that may be the one of the crate `_`, whose options nobody compared,
+     1     1     0  the drop code of the open type `_`
+  the functions of the library whose body blocks most: functions of the kernels, body, what
+     46  std::fmt::Formatter::write_fmt: TerminatorKind::Call, a local: TyKind::Dynamic
+     46  std::fmt::Write::write_str: no body
+     39  std::slice::index::index: a local: TyKind::Adt
+     26  std::hash::impls::hash: a call that no type argument settles, a local: TyKind::Param
+     22  std::result::Result::expect: CastKind::Unsize, a local: TyKind::Dynamic
+     20  std::num::wrapping_mul: BinOp::Mul
+     15  std::array::index: a local: TyKind::Adt
+     14  <&mut W as std::fmt::Write::write_fmt::SpecWriteFmt>::spec_write_fmt: CastKind::Unsize, a local: TyKind::Dynamic
+     14  <T as std::string::SpecToString>::spec_to_string: CastKind::Unsize, a local: TyKind::Dynamic
+     13  std::num::unsigned_abs: BinOp::Sub
+
+## 5. Refused, and no function of the library: functions, of these by hand, times (a reason counts once for a function and a body), in the code of the product
+
+  adopter, as written (`no_std`): written 542, refused 394, with every primitive 384, derived 16, refused 4, with every primitive 4
+     367  363   367  signature: unlisted
+      23   23    31  Product: a local: TyKind::Dynamic
+      23   23    31  Product: CastKind::Unsize
+      20   20    38  Product: a local: TyKind::FnPtr
+      20   20    38  Product: CastKind::ClosureFnPointer
+      20   20    38  Product: TerminatorKind::Call
+       4    4     4  signature: param
+       4    4     4  Product: a local: TyKind::Param
+       1    1     1  Silent: a call that no type argument settles
+  adopter, built with `std`: written 542, refused 227, with every primitive 105, derived 16, refused 4, with every primitive 4
+      58   54    58  signature: unlisted
+      24   24    25  Product: a local: TyKind::Adt
+      23   23    31  Product: a local: TyKind::Dynamic
+      23   23    31  Product: CastKind::Unsize
+      20   20    38  Product: a local: TyKind::FnPtr
+      20   20    38  Product: CastKind::ClosureFnPointer
+      20   20    38  Product: TerminatorKind::Call
+       4    4     4  signature: param
+       4    4     4  Product: a local: TyKind::Param
+       3    3     4  Product: AssertKind::NullReferenceConstructed
+       1    1     1  Silent: a call that no type argument settles
+  adopter, `std`, without `convenience*`: written 388, refused 140, with every primitive 27, derived 16, refused 4, with every primitive 4
+      24   24    25  Product: a local: TyKind::Adt
+       4    0     4  signature: unlisted
+       3    3     4  Product: AssertKind::NullReferenceConstructed
+  sketch batch, its kernel: written 39, refused 26, with every primitive 10, derived 53, refused 29, with every primitive 24
+      15    3    15  signature: param
+      15    3    46  Product: a local: TyKind::Param
+      12    0    12  signature: unlisted
+       9    0    16  Silent: a call that no type argument settles
+       4    4     4  Silent: an overflow check that may be the one of the crate `_`, whose options nobody compared,
+       3    3     4  Product: a call that no type argument settles
+       2    2     3  Product: the drop code of the open type `_`
+       1    1     1  Product: no body
+  sketch interactive, its kernel: derived 21, refused 12, with every primitive 10, written 18, refused 13, with every primitive 3
+       5    0     5  signature: unlisted
+       5    0     5  signature: param
+       5    0    18  Product: a local: TyKind::Param
+       3    0     6  Silent: a call that no type argument settles
+       1    1     1  Silent: an overflow check that may be the one of the crate `_`, whose options nobody compared,
+  sketch publish, its kernel: derived 26, refused 12, with every primitive 10, written 2, refused 1, with every primitive 0
+       6    0     6  signature: unlisted
+       4    0     4  signature: param
+       4    0     7  Product: a local: TyKind::Param
+       3    0     6  Silent: a call that no type argument settles
+  sketch cargo-tauten, its kernel: written 59, refused 57, with every primitive 45, derived 39, refused 27, with every primitive 23
+      43   28    43  signature: param
+      23   22    28  Silent: an overflow check that may be the one of the crate `_`, whose options nobody compared,
+      22   22   120  Product: AssertKind::NullReferenceConstructed
+      19   19   312  Product: no body
+      17    2   142  Product: a local: TyKind::Param
+      15   15    15  Product: a local: TyKind::Adt
+      12   12    32  Product: a call that no type argument settles
+      10   10    14  Product: TerminatorKind::Call
+      10   10    11  Product: a local: TyKind::RawPtr
+      10   10    11  Product: CastKind::Transmute
+       9    0     9  signature: unlisted
+       9    9    39  Product: a local: TyKind::FnPtr
+       9    9    18  Product: CastKind::ReifyFnPointer
+       5    0    21  Silent: a call that no type argument settles
+       4    4     5  Product: a local: TyKind::Dynamic
+       4    4     5  Product: CastKind::Unsize
+       2    0     2  Product: the table of the open type `_`
+  sketch cargo-tauten, whole crate: derived 188, refused 117, with every primitive 89, written 229, refused 196, with every primitive 141, macro 238, refused 238, with every primitive 238
+     261   33   261  signature: param
+     234    6   488  Product: a local: TyKind::Param
+     196   13   324  Product: a call that no type argument settles
+     154   74   871  Product: no body
+     110   21   110  signature: unlisted
+     108    0   108  signature: other
+     108    0   157  Product: a local: TyKind::Alias
+      96   85   110  Silent: an overflow check that may be the one of the crate `_`, whose options nobody compared,
+      51   11    52  Product: a local: TyKind::Dynamic
+      51   11    52  Product: CastKind::Unsize
+      46    0    62  Product: the drop code of the open type `_`
+      36   36   146  Product: AssertKind::NullReferenceConstructed
+      31   31    34  Product: a local: TyKind::Adt
+      20    0    60  Silent: a call that no type argument settles
+      15   15    20  Product: TerminatorKind::Call
+      12   12    47  Product: a local: TyKind::FnPtr
+      10   10    20  Product: CastKind::ReifyFnPointer
+      10   10    11  Product: a local: TyKind::RawPtr
+      10   10    11  Product: CastKind::Transmute
+       3    2     3  signature: fnptr
+       2    0     2  Product: the table of the open type `_`
+
+## 6. The control
+
+  before
+    must_refuse_address              refused
+    must_refuse_hash_order           refused
+    must_refuse_pointer_equality     refused
+    must_refuse_hash_set             refused
+    may_accept_max                   refused
+    may_accept_option                refused
+    may_accept_nested                accepted
+    may_accept_reverse               refused
+    name_capacity                    refused
+    name_eq                          refused
+    name_addr_eq                     refused
+    name_as_ptr                      refused
+    name_as_ptr_range                refused
+    name_as_slices                   refused
+    name_hash_keys                   refused
+    name_to_bits                     refused
+    name_new_pointer                 refused
+    name_set_hook                    refused
+    name_take_hook                   refused
+    field_of_a_box                   accepted
+    reference_into_a_box             refused
+  after
+    must_refuse_address              refused, every primitive allowed: accepted
+        Missing: no entry for the primitive core::slice::subslice_range (unsafe, inlined: a `transmute`, inlined from core::str::as_bytes; a `transmute`, inlined from std::fmt::Arguments::from_str; a `transmute`, inlined from std::ptr::const_ptr::addr)
+          must_refuse_address > core::slice::subslice_range
+    must_refuse_hash_order           refused, every primitive allowed: refused
+        Library: BinOp::Add
+          must_refuse_hash_order > std::hash::BuildHasher::hash_one > <std::hash::DefaultHasher as std::hash::Hasher>::finish > <core::hash::sip::Hasher<S> as std::hash::Hasher>::finish > <core::hash::sip::Sip13Rounds as core::hash::sip::Sip>::c_rounds
+        Library: BinOp::Add
+          must_refuse_hash_order > std::hash::BuildHasher::hash_one > <std::hash::DefaultHasher as std::hash::Hasher>::finish > <core::hash::sip::Hasher<S> as std::hash::Hasher>::finish > <core::hash::sip::Sip13Rounds as core::hash::sip::Sip>::d_rounds
+        Missing: no entry for the primitive std::thread::LocalKey::try_with (unsafe: a call of an `unsafe fn`; a raw pointer is read)
+          must_refuse_hash_order > std::hash::RandomState::new > std::thread::LocalKey::with > std::thread::LocalKey::try_with
+        Missing: no entry for the primitive std::thread::local::panic_access_error (no body: not generic and not inline)
+          must_refuse_hash_order > std::hash::RandomState::new > std::thread::LocalKey::with > std::thread::local::panic_access_error
+        Missing: no entry for the primitive std::hash::Hasher::write_u32 (unsafe, inlined: a `transmute`, inlined from core::num::to_ne_bytes)
+          must_refuse_hash_order > std::hash::BuildHasher::hash_one > core::hash::impls::hash > std::hash::Hasher::write_u32
+        Missing: no entry for the primitive std::intrinsics::rotate_left (no body: an intrinsic)
+          must_refuse_hash_order > std::hash::BuildHasher::hash_one > <std::hash::DefaultHasher as std::hash::Hasher>::finish > <core::hash::sip::Hasher<S> as std::hash::Hasher>::finish > <core::hash::sip::Sip13Rounds as core::hash::sip::Sip>::c_rounds > std::intrinsics::rotate_left
+    must_refuse_pointer_equality     refused, every primitive allowed: refused
+        Product: a local with the type `*const u32`, TyKind::RawPtr,
+          must_refuse_pointer_equality
+        Product: Rvalue::RawPtr
+          must_refuse_pointer_equality
+        Library: a local with the type `*const u32`, TyKind::RawPtr,
+          must_refuse_pointer_equality > std::ptr::eq
+        Library: BinOp::Eq
+          must_refuse_pointer_equality > std::ptr::eq
+    must_refuse_hash_set             refused, every primitive allowed: refused
+        Product: a local with the type `std::collections::HashSet<u32>`, TyKind::Adt,
+          must_refuse_hash_set
+        Library: a local with the type `std::collections::HashSet<u32>`, TyKind::Adt,
+          must_refuse_hash_set > std::iter::Iterator::collect
+        Library: a local with the type `std::collections::HashSet<u32>`, TyKind::Adt,
+          must_refuse_hash_set > <std::collections::HashSet<T, S, A> as std::iter::IntoIterator>::into_iter
+        Library: a local with the type `std::collections::HashSet<u32>`, TyKind::Adt,
+          must_refuse_hash_set > std::iter::Iterator::collect > <std::collections::HashSet<T, S> as std::iter::FromIterator<T>>::from_iter
+        Library: BinOp::Add
+          must_refuse_hash_set > std::iter::Iterator::collect > <std::collections::HashSet<T, S> as std::iter::FromIterator<T>>::from_iter > <hashbrown::set::HashSet<T, S, A> as std::iter::Extend<T>>::extend > <hashbrown::map::HashMap<K, V, S, A> as std::iter::Extend<(K, V)>>::extend
+        Library: BinOp::Add
+          must_refuse_hash_set > std::iter::Iterator::collect > <std::collections::HashSet<T, S> as std::iter::FromIterator<T>>::from_iter > <hashbrown::set::HashSet<T, S, A> as std::iter::Extend<T>>::extend > <hashbrown::map::HashMap<K, V, S, A> as std::iter::Extend<(K, V)>>::extend > hashbrown::map::make_hasher::{closure#0} > std::hash::BuildHasher::hash_one > <std::hash::DefaultHasher as std::hash::Hasher>::finish > <core::hash::sip::Hasher<S> as std::hash::Hasher>::finish > <core::hash::sip::Sip13Rounds as core::hash::sip::Sip>::c_rounds
+    may_accept_max                   refused, every primitive allowed: accepted
+        Missing: no entry for the primitive std::intrinsics::integer_max (no body: an intrinsic)
+          may_accept_max > std::cmp::max > std::cmp::impls::max > std::intrinsics::integer_max
+    may_accept_option                accepted, every primitive allowed: accepted
+    may_accept_nested                accepted, every primitive allowed: accepted
+    may_accept_reverse               accepted, every primitive allowed: accepted
+    name_capacity                    refused, every primitive allowed: accepted
+        ByName: refused by name, the primitive std::vec::Vec::capacity (unsafe, inlined: a `transmute`, inlined from core::num::niche_types::UsizeNoHighBit::as_inner)
+          name_capacity > std::vec::Vec::capacity
+    name_eq                          refused, every primitive allowed: refused
+        Product: a local with the type `*const u32`, TyKind::RawPtr,
+          name_eq
+        Product: Rvalue::RawPtr
+          name_eq
+        Library: a local with the type `*const u32`, TyKind::RawPtr,
+          name_eq > std::ptr::eq
+        Library: BinOp::Eq
+          name_eq > std::ptr::eq
+    name_addr_eq                     refused, every primitive allowed: refused
+        Product: a local with the type `*const u32`, TyKind::RawPtr,
+          name_addr_eq
+        Product: Rvalue::RawPtr
+          name_addr_eq
+        Library: a local with the type `*const u32`, TyKind::RawPtr,
+          name_addr_eq > std::ptr::addr_eq
+        Library: a local with the type `*const ()`, TyKind::RawPtr,
+          name_addr_eq > std::ptr::addr_eq
+        Library: CastKind::PtrToPtr
+          name_addr_eq > std::ptr::addr_eq
+        Library: BinOp::Eq
+          name_addr_eq > std::ptr::addr_eq
+    name_as_ptr                      refused, every primitive allowed: refused
+        Product: a local with the type `*const u32`, TyKind::RawPtr,
+          name_as_ptr
+        Library: a local with the type `*const u32`, TyKind::RawPtr,
+          name_as_ptr > core::slice::as_ptr
+        Library: a local with the type `*const [u32]`, TyKind::RawPtr,
+          name_as_ptr > core::slice::as_ptr
+        Library: Rvalue::RawPtr
+          name_as_ptr > core::slice::as_ptr
+        Library: CastKind::PtrToPtr
+          name_as_ptr > core::slice::as_ptr
+        Missing: no entry for the primitive std::ptr::const_ptr::is_null (unsafe, inlined: a `transmute`, inlined from std::ptr::const_ptr::addr)
+          name_as_ptr > std::ptr::const_ptr::is_null
+    name_as_ptr_range                refused, every primitive allowed: refused
+        Product: a local with the type `*const u32`, TyKind::RawPtr,
+          name_as_ptr_range
+        ByName: refused by name, the primitive core::slice::as_ptr_range (unsafe: an `unsafe` intrinsic)
+          name_as_ptr_range > core::slice::as_ptr_range
+        Missing: no entry for the primitive std::ptr::const_ptr::is_null (unsafe, inlined: a `transmute`, inlined from std::ptr::const_ptr::addr)
+          name_as_ptr_range > std::ptr::const_ptr::is_null
+    name_as_slices                   refused, every primitive allowed: accepted
+        ByName: refused by name, the primitive std::collections::VecDeque::as_slices (unsafe: a call of an `unsafe fn`; a raw pointer is read; an `unsafe` intrinsic)
+          name_as_slices > std::collections::VecDeque::as_slices
+    name_hash_keys                   refused, every primitive allowed: refused
+        Product: a local with the type `std::collections::HashMap<u32, u32>`, TyKind::Adt,
+          name_hash_keys
+        Library: a local with the type `std::collections::HashMap<u32, u32>`, TyKind::Adt,
+          name_hash_keys > std::collections::HashMap::keys
+        Missing: no entry for the primitive hashbrown::map::HashMap::iter (unsafe: a `transmute`; a call of an `unsafe fn`)
+          name_hash_keys > std::collections::HashMap::keys > hashbrown::map::HashMap::iter
+        Missing: no entry for the primitive <hashbrown::map::Iter<'a, K, V> as std::iter::Iterator>::next (unsafe: a call of an `unsafe fn`; a raw pointer is read)
+          name_hash_keys > <std::collections::hash_map::Keys<'a, K, V> as std::iter::Iterator>::next > <hashbrown::map::Iter<'a, K, V> as std::iter::Iterator>::next
+    name_to_bits                     refused, every primitive allowed: refused
+        Product: a local with the type `f32`, TyKind::Float,
+          name_to_bits
+        ByName: refused by name, the primitive core::f32::to_bits (unsafe: a `transmute`)
+          name_to_bits > core::f32::to_bits
+    name_new_pointer                 refused, every primitive allowed: accepted
+        ByName: refused by name, the primitive core::fmt::rt::Argument::new_pointer (unsafe: a `transmute`)
+          name_new_pointer > core::fmt::rt::Argument::new_pointer
+    name_set_hook                    refused, every primitive allowed: refused
+        Product: a local with the type `dyn for<'a, 'b> std::ops::Fn(&'a std::panic::PanicHookInfo<'b>) + std::marker::Send + std::marker::Sync`, TyKind::Dynamic,
+          name_set_hook
+        Product: CastKind::Unsize
+          name_set_hook
+        ByName: refused by name, the primitive std::panic::set_hook (no body: not generic and not inline)
+          name_set_hook > std::panic::set_hook
+    name_take_hook                   refused, every primitive allowed: refused
+        Product: a local with the type `dyn for<'a, 'b> std::ops::Fn(&'a std::panic::PanicHookInfo<'b>) + std::marker::Send + std::marker::Sync`, TyKind::Dynamic,
+          name_take_hook
+        Library: a local with the type `dyn for<'a, 'b> std::ops::Fn(&'a std::panic::PanicHookInfo<'b>) + std::marker::Send + std::marker::Sync`, TyKind::Dynamic,
+          name_take_hook > std::mem::drop
+        ByName: refused by name, the primitive std::panic::take_hook (no body: not generic and not inline)
+          name_take_hook > std::panic::take_hook
+        Missing: no entry for the primitive <std::boxed::Box<T, A> as std::ops::Drop>::drop (unsafe: a `transmute`; a call of an `unsafe fn`)
+          name_take_hook > std::mem::drop > std::ptr::drop_glue > <std::boxed::Box<T, A> as std::ops::Drop>::drop
+    field_of_a_box                   accepted, every primitive allowed: accepted
+    reference_into_a_box             refused, every primitive allowed: refused
+        Product: AssertKind::NullReferenceConstructed
+          reference_into_a_box
+  after-consts
+    must_refuse_address              refused, every primitive allowed: accepted
+    must_refuse_hash_order           refused, every primitive allowed: refused
+    must_refuse_pointer_equality     refused, every primitive allowed: refused
+    must_refuse_hash_set             refused, every primitive allowed: refused
+    may_accept_max                   refused, every primitive allowed: accepted
+    may_accept_option                accepted, every primitive allowed: accepted
+    may_accept_nested                accepted, every primitive allowed: accepted
+    may_accept_reverse               accepted, every primitive allowed: accepted
+    name_capacity                    refused, every primitive allowed: accepted
+    name_eq                          refused, every primitive allowed: refused
+    name_addr_eq                     refused, every primitive allowed: refused
+    name_as_ptr                      refused, every primitive allowed: refused
+    name_as_ptr_range                refused, every primitive allowed: refused
+    name_as_slices                   refused, every primitive allowed: accepted
+    name_hash_keys                   refused, every primitive allowed: refused
+    name_to_bits                     refused, every primitive allowed: refused
+    name_new_pointer                 refused, every primitive allowed: accepted
+    name_set_hook                    refused, every primitive allowed: refused
+    name_take_hook                   refused, every primitive allowed: refused
+    field_of_a_box                   refused, every primitive allowed: accepted
+    reference_into_a_box             refused, every primitive allowed: refused
