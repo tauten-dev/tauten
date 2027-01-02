@@ -78,6 +78,24 @@ For a mechanism that other parts rest on. Its oracle says what "right" means, so
 
 It happened: one mechanism's statement of "right" was rewritten three times in a day, each time after the other reviewer broke it in minutes.
 
+### It is stated over what a caller can build
+
+- **The paragraph begins "for every input that code outside the mechanism can construct"**, and names the one entry it is about. A theorem or a test over values that the mechanism itself made (a validated record, a checked plan) is a lemma, not the oracle.
+- **Every hypothesis of the theorem is one of three**: checked at the entry; true by a type that a caller cannot get around; or listed as an assumption about the world. None is left to the caller silently.
+- **A theorem that goes one way** ("if accepted, then ...") is reported as one-way, and each condition of the definition that it drops is named. The check of a dropped condition can be deleted with everything green.
+
+**The attack is a caller's program.** The second party writes programs against the public interface only, which try to get the good answer where the definition gives the bad one. For a library, that is safe code in another package; for a machine, a trace of its public steps. An implementing agent runs them if the reviewer cannot. They are kept as tests, those that failed to break it too.
+
+**Where a value stands for "this was checked"** (a token, a validated record, a receipt), the attack tries to:
+
+- use it in another context than the one it was made in: another plan, another run, another baseline;
+- make it from a made-up context;
+- copy it, and use it twice.
+
+**This comes before the mechanism's own tests and planted faults are trusted.** Those show that the code is what the proof is about. They do not show that the proof is about what a caller can do.
+
+It happened twice on 3 January 2027, each time after the author's whole check had passed and every fault planted by a second party had been caught. A decision was proved equal to its definition, but only for records already validated under *some* plan: four programs in safe code outside the package got a green where the definition gives red, one of them by using a record under another plan. And a machine with two theorems stored an acknowledgement without the value that was read, so it fitted another run.
+
 ## When the other maker's model cannot be reached
 
 Use a fresh agent: a new session with no memory of this one. "Cannot be reached" means no access or no quota left, not that it is slow.

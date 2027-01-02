@@ -161,6 +161,10 @@ It happened: a first set of trusted lines proved `false` while the run was green
 `false` showed it. An outside review of 3 January 2027 then found a hole in the controls. A trusted specification that
 promised `false` for a library function passed them, because no control called that function. Hence "per item".
 
+These controls test what the engine believes, not what the statement covers: **a mechanism's oracle is over
+caller-built values and is attacked by a caller's program**
+([how](../../second-opinion/SKILL.md#it-is-stated-over-what-a-caller-can-build)).
+
 ### 2b. The objectives asked of the design
 
 The rules above hold for both halves of gate 2. In 2a the question is whether the design's own statements are

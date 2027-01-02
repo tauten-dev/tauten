@@ -141,6 +141,10 @@ not the author, and:
 4. sees the gate go red for that reason each time, restores the tree, and sees it green again;
 5. keeps in the pull request each patch, and the run that went red.
 
+Faults planted in the code show that the code matches its proof or its tests; they say nothing about whether the
+statement covers what a caller can do ([that attack](../../second-opinion/SKILL.md#it-is-stated-over-what-a-caller-can-build)
+comes first).
+
 Trusted text that the change adds or edits has [its controls](step-4-candidate.md#trusted-text-carries-its-controls).
 
 **If the target moves, the result is void** and is made again. What is accepted is the combined tree, because that
