@@ -37,8 +37,8 @@ publication-one-call	proved	lean:Durability.publish_meets_one_call; lean:Durabil
 publication-new-file	proved	lean:Durability.reused_name_breaks	e94baf7a58a10e8f	5.7: why the temporary file has to be a new one. Opened by its name, it can be the very file of the destination.
 publication.wrong	proved	lean:Durability.wrong_publishers_rejected; lean:Durability.late_publishers_rejected	d6394930f11fbd48	5.7: the law of one call rejects 6 wrong publishers: does nothing and says done; does nothing and never says done; no sync of the entries; no sync of the data; says done before the last answer; opens the temporary file by name.
 publication.kernel	defined	code:sketch/publish/src/kernel.rs#step	-	5.7: the publishing kernel in Rust.
-publication.promise	defined	lean:Durability.Promise; lean:Durability.publications	4e95aaecce22eb41	5.7: what publication promises, over the history.
-publication.goal	defined	lean:Durability.Published	5ad6d5488f217857	5.7: the goal of a publication: the process ended with status 0, which is what its caller sees, and only the new value can be found.
+publication.promise	defined	lean:Durability.Promise; lean:Durability.publications; lean:Durability.KeepsPromise	00fa1bee92957e55	5.7: what publication promises, over the history.
+publication.goal	defined	lean:Durability.Published; lean:Durability.Publishes	9088a19345223999	5.7: the goal of a publication: the process ended with status 0, which is what its caller sees, and only the new value can be found.
 publication.goal-wrong	proved	lean:Durability.wrong_kernels_miss_the_goal; lean:Durability.done_at_once_rejected	5cf1c52404bd99ca	5.7: a publisher that does the work and always says it failed misses the goal, and so does one that does nothing. One that says done at once breaks P3.
 P1	proved	lean:Durability.history_invariant	c40cbd46e4cc26f1	5.7: what a reader sees was asked for, whole. From every starting directory, with failures, kills and power losses anywhere, if no other program writes the two names.
 P2	proved	lean:Durability.history_invariant	c40cbd46e4cc26f1	5.7: what is durable was asked for, whole. Under the same conditions.

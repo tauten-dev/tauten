@@ -1,20 +1,55 @@
+{"name":"Durability.KeepsPromise","predicate":true}
+{"name":"Durability.Publishes","predicate":true}
 {"case":[{"of":"Durability.calm_is_an_assumption","place":1}],"name":"Durability.calm_is_an_assumption.case"}
+{"name":"Durability.depends_lt","places":1}
+{"case":[{"of":"Durability.downClosed_iff_perObject","place":1}],"name":"Durability.downClosed_iff_perObject.case"}
+{"case":[{"of":"Durability.downClosed_iff_perObject","place":2}],"name":"Durability.downClosed_iff_perObject.case2"}
+{"case":[{"of":"Durability.history_invariant","place":1}],"name":"Durability.history_invariant.case"}
+{"denies":[{"of":["Durability.idleAndDone","Durability.startA"],"predicate":"Durability.OneCall"},{"of":["Durability.doneWithoutSync","Durability.startA"],"predicate":"Durability.OneCall"}],"name":"Durability.idle_and_unsynced_rejected"}
 {"case":[{"of":"Durability.late_publishers_rejected","place":1}],"name":"Durability.late_publishers_rejected.case","places":2}
+{"case":[{"of":"Durability.path_needs_every_parent","place":1}],"name":"Durability.path_needs_every_parent.case"}
+{"case":[{"of":"Durability.path_needs_every_parent","place":2}],"name":"Durability.path_needs_every_parent.case2"}
+{"case":[{"of":"Durability.power_rule","place":1}],"name":"Durability.power_rule.case"}
 {"case":[{"of":"Durability.publication_goal","place":1}],"name":"Durability.publication_goal.case"}
+{"case":[{"of":"Durability.publication_table","place":1}],"name":"Durability.publication_table.case"}
+{"case":[{"of":"Durability.publication_table","place":2}],"name":"Durability.publication_table.case2"}
+{"case":[{"of":"Durability.publication_table","place":3}],"name":"Durability.publication_table.case3"}
+{"case":[{"of":"Durability.publication_table","place":4}],"name":"Durability.publication_table.case4"}
 {"case":[{"of":"Durability.publish_acknowledged","place":1}],"name":"Durability.publish_acknowledged.case"}
 {"case":[{"of":"Durability.publish_keeps_history","place":1}],"name":"Durability.publish_keeps_history.case"}
 {"case":[{"of":"Durability.publish_meets_one_call","place":1}],"name":"Durability.publish_meets_one_call.case"}
+{"deeper":1,"name":"Durability.publisher_meets_its_goals"}
+{"case":[{"of":"Durability.reused_name_breaks","place":1}],"name":"Durability.reused_name_breaks.case"}
+{"name":"Durability.two_closed","places":1}
+{"denies":[{"of":["Durability.saysDoneAtOnce"],"predicate":"Durability.KeepsPromise"},{"of":["Durability.alwaysFails"],"predicate":"Durability.Publishes"},{"of":["Model.ignoring"],"predicate":"Durability.Publishes"}],"name":"Durability.wrong_kernels_rejected"}
 {"name":"Model.Still","predicate":true}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ c a, True","of":"Model.abstract_world","place":1}],"name":"Model.abstract_world.case"}
+{"case":[{"of":"Model.abstract_world","place":1}],"name":"Model.abstract_world.case"}
+{"case":[{"of":"Model.abstract_world","place":2}],"name":"Model.abstract_world.case2"}
 {"case":[{"of":"Model.assumption_is_not_empty","place":1}],"name":"Model.assumption_is_not_empty.case"}
+{"case":[{"of":"Model.assumption_is_not_empty","place":2}],"name":"Model.assumption_is_not_empty.case2"}
 {"name":"Model.atRest_round","places":1}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ n a, True","of":"Model.carried_finishes","place":1}],"name":"Model.carried_finishes.case"}
+{"case":[{"of":"Model.carried_finishes","place":1}],"name":"Model.carried_finishes.case"}
 {"case":[{"of":"Model.carried_is_finished","place":1}],"name":"Model.carried_is_finished.case"}
+{"case":[{"of":"Model.handing_back_rejected","place":1}],"name":"Model.handing_back_rejected.case"}
+{"case":[{"of":"Model.handing_back_rejected","place":2}],"name":"Model.handing_back_rejected.case2"}
+{"name":"Model.ignoring_is_never_busy","places":1}
 {"denies":[{"of":["Model.ignoring"],"predicate":"Model.WaitingClaims"}],"name":"Model.ignoring_is_no_waiting_kernel"}
+{"name":"Model.steady_remembers","places":1}
 {"name":"Model.steady_step","places":1}
 {"name":"Model.twoTicks_asks","places":1}
 {"name":"Model.twoTicks_round","places":1}
 {"case":[{"of":"Model.w1","place":1}],"name":"Model.w1.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ w a, True","of":"Model.w2","place":1}],"name":"Model.w2.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ w a, True","of":"Model.w2_history","place":1}],"name":"Model.w2_history.case"}
-{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ s i, True","of":"Model.w3","place":1}],"name":"Model.w3.case"}
+{"case":[{"of":"Model.w1","place":2}],"name":"Model.w1.case2"}
+{"case":[{"of":"Model.w1","place":3}],"name":"Model.w1.case3"}
+{"case":[{"of":"Model.w1","place":4}],"name":"Model.w1.case4"}
+{"case":[{"of":"Model.w1","place":5}],"name":"Model.w1.case5"}
+{"case":[{"of":"Model.w1","place":6}],"name":"Model.w1.case6"}
+{"case":[{"of":"Model.w1","place":7}],"name":"Model.w1.case7"}
+{"case":[{"of":"Model.w1","place":8}],"name":"Model.w1.case8"}
+{"case":[{"of":"Model.w1","place":9}],"name":"Model.w1.case9"}
+{"case":[{"of":"Model.w1_converse_false","place":1}],"name":"Model.w1_converse_false.case"}
+{"case":[{"of":"Model.w2","place":1}],"name":"Model.w2.case"}
+{"case":[{"of":"Model.w2","place":2}],"name":"Model.w2.case2"}
+{"case":[{"of":"Model.w2_history","place":1}],"name":"Model.w2_history.case"}
+{"case":[{"of":"Model.w2_history","place":2}],"name":"Model.w2_history.case2"}
+{"case":[{"of":"Model.w3","place":1}],"name":"Model.w3.case"}
