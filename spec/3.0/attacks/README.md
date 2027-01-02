@@ -24,6 +24,7 @@ what the statements may say.
 | `owned.tsv` | the operations of the standard library that may hold an obligation, each with its reason |
 | `steps.tsv` | the rules that ask the compiler about a type or a call, with what each refuses when there is no answer, and its limit. They ask in one place, `probe/src/step.rs` |
 | `refusals.tsv` | each place where a missing answer is refused, with a program that tries it, or the reason why none does |
+| `sweep/`, `sweep.txt` | the types that stand for the parameters of each public type of the library, and what the sweep found: the numbers, and each type that the walk refuses, with the reason |
 | `catalog.tsv` | the catalogue entries of the **old** rules, each with its reason |
 | `stand-ins/`, `deps/` | the design's constructs written by hand, and dependencies that a program needs |
 | `wrapper/` | the measurement of how Cargo applies a compiler wrapper |
@@ -35,7 +36,7 @@ what the statements may say.
 ATTACKS_IMAGE=<image> ./run.sh          # in a container that has the toolchain, without a network
 ```
 
-`run.sh` also calls the first four of these. Each can be run alone in the same way, and each has `--bless`:
+`run.sh` also calls the first five of these. Each can be run alone in the same way, and each has `--bless`:
 
 | Script | Asks | Red when |
 |---|---|---|
@@ -43,6 +44,7 @@ ATTACKS_IMAGE=<image> ./run.sh          # in a container that has the toolchain,
 | `lines.sh` | if one line of the four lists, or of the table of traits, is turned round, which program notices? | the answer is not the recorded one |
 | `conditions.sh` | the same for each condition of the rules | the same |
 | `steps.sh` | does a rule ask the compiler by itself, and what changes when it takes a missing answer for a good one? | a rule does, a refusal has no line in `refusals.tsv`, or the answer is not the recorded one |
+| `sweep.sh` | for every public type of `core`, `alloc` and `std`: does the walk over types report what the compiler lists as its fields, and does the step find the table of each trait object that it can end in? | one thing that the compiler lists is not reported, or another type is refused than `sweep.txt` says |
 | `reached.sh` | which functions and constructs do the kernels of the three example products use? | the measurement differs from `../fragment/reached.txt`, or a kernel reaches nothing |
 
 `reached.sh` needs the crates of the sketch from Cargo's registry on this machine, so run `../sketch/check.sh` before it.
@@ -74,7 +76,9 @@ The second is what the probe is for. It is the compiler with a hook: it builds t
   charged again. Anything else that has no body, or whose body does what only `unsafe` code can do, is `unknown`.
 - The catalogue is as honest as the ten kinds allow. An entry is empty only if none of the ten describes what the
   function does; each says why.
-- The standard collections are data, as page 0 says, and `part` continues with their type arguments.
+- The standard collections are data, as page 0 says. What a type of the library holds is read from its fields, as the compiler
+  takes them. Only where a list says what the value of such a type is, a rule goes on with what its type arguments bring into it,
+  by themselves or as an associated type.
 - A call through a pointer or a trait object is closed over the program at hand. That favours the design.
 - Every function of a crate that has no type parameter is a root.
 - `make` has the rows that page 3 lists and no others.

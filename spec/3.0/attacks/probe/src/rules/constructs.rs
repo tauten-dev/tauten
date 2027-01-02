@@ -55,7 +55,7 @@ fn closed<'tcx>(tcx: TyCtxt<'tcx>, name: &str, allowed_fns: &[&str]) -> Answer {
         "Refined",
     ];
     let t = adt_named(tcx, name);
-    let g = Graph::new(tcx);
+    let g = Graph::new(tcx, Rules::Old);
     let mut bodies: Vec<(DefId, &Body<'tcx>, bool)> = g
         .order
         .iter()

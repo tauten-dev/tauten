@@ -7,16 +7,20 @@
 //!
 //! Cargo fixes its arguments, so `run.sh --rules old|new` reaches it as `ATTACKS_RULES`.
 #![feature(rustc_private)]
+extern crate rustc_abi;
 extern crate rustc_driver;
 extern crate rustc_hir;
+extern crate rustc_infer;
 extern crate rustc_interface;
 extern crate rustc_middle;
 extern crate rustc_span;
+extern crate rustc_trait_selection;
 
 mod graph;
 mod lines;
 mod rules;
 mod step;
+mod sweep;
 mod types;
 mod variants;
 
@@ -105,6 +109,20 @@ fn limit() {
     });
 }
 
+/// `ATTACKS_SWEEP`: what sweep.sh asks. The crate is the one that the types of the library are filled from.
+struct Sweep {
+    out: PathBuf,
+}
+
+impl rustc_driver::Callbacks for Sweep {
+    fn after_analysis<'tcx>(&mut self, _: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
+        if tcx.dcx().has_errors().is_none() {
+            fs::write(&self.out, sweep::report(tcx)).expect("write the sweep");
+        }
+        Compilation::Continue
+    }
+}
+
 struct Plain;
 impl rustc_driver::Callbacks for Plain {}
 
@@ -160,6 +178,11 @@ fn main() -> ExitCode {
     args.push("--sysroot".to_owned());
     args.push(String::from_utf8(sysroot.stdout).unwrap().trim().to_owned());
     args.push("-Zalways-encode-mir".to_owned());
+    if let Some(out) = env::var_os("ATTACKS_SWEEP") {
+        limit();
+        let out = PathBuf::from(out);
+        return rustc_driver::catch_with_exit_code(|| rustc_driver::run_compiler(&args, &mut Sweep { out }));
+    }
     rustc_driver::catch_with_exit_code(|| match probe {
         Some(mut probe) => {
             limit();

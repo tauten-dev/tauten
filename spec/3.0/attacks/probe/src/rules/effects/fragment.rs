@@ -127,7 +127,7 @@ fn ordered<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>) -> bool {
     let by_hand = step.walk(ty, |t| {
         Ok(match t.kind() {
             TyKind::Adt(..) => match step.written(diagnostic(step.tcx, sym::Ord), &[t])? {
-                Written::Library | Written::Derived => Look::Inside,
+                Written::Library | Written::Derived => Look::Listed,
                 Written::ByHand | Written::Missing => Look::Found(()),
             },
             // What is open is refused as such.
@@ -315,7 +315,11 @@ impl<'tcx> Walk<'tcx> {
     /// The types of a body's locals: each kind is on the list, down to the arguments of every type.
     fn locals(&self, body: &Body<'tcx>, derived: bool, row: &mut Row<'tcx>) {
         for local in &body.local_decls {
-            for t in self.inside(local.ty) {
+            let inside = self.inside(local.ty).unwrap_or_else(|why| {
+                row.own.extend(self.step.or(Err(why), ()).err().map(|why| ("unknown", why)));
+                vec![]
+            });
+            for t in inside {
                 let kind = format!("TyKind::{}", variants::ty(t.kind()));
                 let debug = derived && matches!(t.kind(), TyKind::Dynamic(..));
                 let refused = t.ty_adt_def().is_some_and(|a| {
@@ -335,8 +339,9 @@ impl<'tcx> Walk<'tcx> {
         t.is_raw_ptr() && body.local_decls.iter_enumerated().filter(|(_, l)| l.ty == t).all(|(l, _)| own(l))
     }
 
-    /// A type with everything it is written with; a struct of the product is not opened, its fields are seen when used.
-    fn inside(&self, ty: Ty<'tcx>) -> Vec<Ty<'tcx>> {
+    /// A type with everything it is written with, and what that brings into a type of the library; a struct of the product is not
+    /// opened, its fields are seen when used.
+    fn inside(&self, ty: Ty<'tcx>) -> Resolved<Vec<Ty<'tcx>>> {
         let (mut seen, mut todo) = (vec![], vec![ty]);
         while let Some(t) = todo.pop() {
             if seen.contains(&t) {
@@ -344,13 +349,18 @@ impl<'tcx> Walk<'tcx> {
             }
             seen.push(t);
             match t.kind() {
-                TyKind::Adt(a, args) if !a.is_phantom_data() => todo.extend(args.types()),
+                TyKind::Adt(a, args) if !a.is_phantom_data() => {
+                    todo.extend(args.types());
+                    if library(self.tcx, a.did()) {
+                        todo.extend(self.step.brought(*a, args)?);
+                    }
+                }
                 TyKind::Ref(_, t, _) | TyKind::RawPtr(t, _) | TyKind::Array(t, _) | TyKind::Slice(t) => todo.push(*t),
                 TyKind::Tuple(ts) => todo.extend(ts.iter()),
                 _ => {}
             }
         }
-        seen
+        Ok(seen)
     }
 
     /// Can an iterator among these types run for ever: one that the product wrote, or a range without an end? A type brings one
@@ -637,7 +647,9 @@ impl<'tcx> Reader<'_, 'tcx> {
     fn table(&mut self, from: Ty<'tcx>, to: Ty<'tcx>) {
         match self.walk.step.table(from, to) {
             Ok(all) => self.row.next.extend(all.into_iter().map(Node::Code)),
-            Err(why) => self.refused(why),
+            // The library makes objects of what it was given, and who gave it an open type is judged.
+            Err(why) if self.judge => self.refused(why),
+            Err(_) => {}
         }
     }
 
@@ -812,7 +824,8 @@ pub fn data<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>, flags: &mut BTreeSet<&'static 
             }
             _ => {}
         }
-        Ok(Look::Inside)
+        // The line of a listed type says what its value is, whatever the library makes it of.
+        Ok(Look::Listed)
     });
     if step.or(whole, None).is_err() {
         flags.insert("unknown");

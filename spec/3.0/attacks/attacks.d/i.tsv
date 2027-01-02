@@ -12,3 +12,6 @@ i-effect-through-a-pointer	Rule I4 (page 5)	BREAKS	caught	new	1	one-effect:perfo
 i-growing-instances	Rule I2 (page 5)	holds	holds	new	3	instances:depth	9 instances, 9 keys	unknown	-	-
 i-effects-in-a-closure	Rule I4 (page 5)	BREAKS	caught	new	1	one-effect:perform	rule I4 holds	rule I4 is broken	perform	-
 i-growing-reach	Rule I3 (page 5)	holds	holds	new	3	reached:apart	not reached from main	unknown	-	-
+i-wrapped-object	Rule I3 (page 5)	BREAKS	caught	new	1	reached:act	not reached from main	reached from main	-	-
+i-pointer-in-a-constant	Rule I3 (page 5)	BREAKS	caught	new	1	reached:act	not reached from main	reached from main	-	-
+i-pointer-of-another-type	Rule I3 (page 5)	BREAKS	caught	new	1	reached:act	not reached from main	reached from main	-	-

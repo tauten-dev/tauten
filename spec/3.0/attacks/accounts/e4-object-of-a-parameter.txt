@@ -1,0 +1,36 @@
+query   instances:done
+answer  0 instances, 0 keys
+
+fn done(_1: T) -> () {
+    let mut _0: ();
+    let _2: &dyn Act;
+    let mut _3: &T;
+    let _4: &T;
+    let mut _5: &dyn Act;
+    scope 1 {
+    }
+
+    bb0: {
+        _4 = &_1;
+        _3 = &(*_4);
+        _2 = move _3 as &dyn Act (PointerCoercion(Unsize, Implicit));
+        _5 = &(*_2);
+        _0 = <dyn Act as Act>::act(move _5) -> [return: bb1, unwind: bb3];
+    }
+
+    bb1: {
+        drop(_1) -> [return: bb2, unwind: bb4];
+    }
+
+    bb2: {
+        return;
+    }
+
+    bb3 (cleanup): {
+        drop(_1) -> [return: bb4, unwind terminate(cleanup)];
+    }
+
+    bb4 (cleanup): {
+        resume;
+    }
+}

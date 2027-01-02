@@ -13,7 +13,17 @@ use rustc_middle::mir::{Operand, TerminatorKind};
 use rustc_middle::ty::{Ty, TyCtxt, TyKind};
 
 /// Traits of the standard library whose functions bring no value of the product's in: they print, hash or compare one.
-const STANDARD: &[&str] = &["Clone", "Debug", "Display", "Drop", "Eq", "Hash", "Ord", "PartialEq", "PartialOrd"];
+const STANDARD: &[&str] = &[
+    "std::clone::Clone",
+    "std::fmt::Debug",
+    "std::fmt::Display",
+    "std::ops::Drop",
+    "std::cmp::Eq",
+    "std::hash::Hash",
+    "std::cmp::Ord",
+    "std::cmp::PartialEq",
+    "std::cmp::PartialOrd",
+];
 
 pub fn named(tcx: TyCtxt<'_>, published: bool) -> Answer {
     let mut positions: Vec<(&'static str, String, DefId, Ty<'_>)> = vec![];
@@ -73,7 +83,7 @@ fn callable_from_outside(tcx: TyCtxt<'_>, d: LocalDefId) -> bool {
     }
     let d = d.to_def_id();
     let standard = tcx.trait_impl_of_assoc(d).map(|i| tcx.impl_trait_id(i));
-    if standard.is_some_and(|t| library(tcx, t) && STANDARD.contains(&tcx.item_name(t).as_str())) && stands("standard-trait") {
+    if standard.is_some_and(|t| library(tcx, t) && STANDARD.contains(&path(tcx, t).as_str())) && stands("standard-trait") {
         return false;
     }
     !(written_by_library(tcx, d) && stands("generated"))
@@ -89,7 +99,7 @@ fn bare_part<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>) -> Option<String> {
             TyKind::Bool | TyKind::Never => Look::Leaf,
             TyKind::Tuple(_) | TyKind::Ref(..) => Look::Inside,
             TyKind::Adt(a, _) if named(a.did()) => Look::Leaf,
-            TyKind::Adt(a, _) if !library(tcx, a.did()) || one_of(tcx, *a, HOLDS_ONE) => Look::Inside,
+            TyKind::Adt(a, _) if !library(tcx, a.did()) || one_of(tcx, *a, HOLDS_ONE) => Look::Listed,
             _ => Look::Found(format!("has a bare `{t}`")),
         })
     });

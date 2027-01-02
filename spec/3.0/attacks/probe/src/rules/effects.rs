@@ -134,7 +134,7 @@ fn old(tcx: TyCtxt<'_>, q: &Query<'_>) -> Option<Answer> {
 }
 
 fn effect(tcx: TyCtxt<'_>, names: &str) -> Answer {
-    let g = Graph::new(tcx);
+    let g = Graph::new(tcx, Rules::Old);
     let (mut answers, mut why) = (BTreeSet::new(), vec![]);
     for name in names.split('+') {
         for d in named(tcx, name) {
@@ -161,7 +161,7 @@ fn effect(tcx: TyCtxt<'_>, names: &str) -> Answer {
 
 /// Page 4, 4.6: "returns" is discharged by the effect rule when there is no panic, loop or recursion.
 fn returns(tcx: TyCtxt<'_>, name: &str) -> Answer {
-    let g = Graph::new(tcx);
+    let g = Graph::new(tcx, Rules::Old);
     let i = Instance::mono(tcx, named(tcx, name)[0].to_def_id());
     let body = g.nodes[&i].body.as_ref().unwrap();
     let has_loop = body
