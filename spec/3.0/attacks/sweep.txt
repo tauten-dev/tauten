@@ -1,0 +1,37 @@
+types swept               624
+  with a mark inside      284
+  agreed                  602
+  refused                 22
+  differed                0
+    a mark not seen       0
+    nor by a list         0
+ends in a trait object    152
+  not found               0
+
+refused:
+  core::error::Source: `dyn std::error::Error` inside `core::error::Source<'_>` hides what is in it
+  core::io::Custom: `dyn std::error::Error + std::marker::Send + std::marker::Sync` inside `core::io::Custom` hides what is in it
+  core::io::CustomOwner: `dyn std::error::Error + std::marker::Send + std::marker::Sync` inside `core::io::CustomOwner` hides what is in it
+  std::error::Request: `dyn core::error::Erased<'_>` inside `std::error::Request<'_>` hides what is in it
+  std::fmt::DebugList: `dyn std::fmt::Write` inside `std::fmt::DebugList<'_, '_>` hides what is in it
+  std::fmt::DebugMap: `dyn std::fmt::Write` inside `std::fmt::DebugMap<'_, '_>` hides what is in it
+  std::fmt::DebugSet: `dyn std::fmt::Write` inside `std::fmt::DebugSet<'_, '_>` hides what is in it
+  std::fmt::DebugStruct: `dyn std::fmt::Write` inside `std::fmt::DebugStruct<'_, '_>` hides what is in it
+  std::fmt::DebugTuple: `dyn std::fmt::Write` inside `std::fmt::DebugTuple<'_, '_>` hides what is in it
+  std::fmt::Formatter: `dyn std::fmt::Write` inside `std::fmt::Formatter<'_>` hides what is in it
+  std::fs::TryLockError: `dyn std::error::Error + std::marker::Send + std::marker::Sync` inside `std::fs::TryLockError` hides what is in it
+  std::future::ResumeTy: `dyn std::any::Any` inside `std::future::ResumeTy` hides what is in it
+  std::io::Error: `dyn std::error::Error + std::marker::Send + std::marker::Sync` inside `std::io::Error` hides what is in it
+  std::io::IntoInnerError: `dyn std::error::Error + std::marker::Send + std::marker::Sync` inside `std::io::IntoInnerError<Mark<0>>` hides what is in it
+  std::mem::type_info::TraitImpl: `std::ptr::metadata::VTable` inside `std::mem::type_info::TraitImpl<Mark<0>>` hides what is in it
+  std::panic::PanicHookInfo: `dyn std::any::Any + std::marker::Send` inside `std::panic::PanicHookInfo<'_>` hides what is in it
+  std::process::Command: `dyn std::ops::FnMut() -> std::result::Result<(), std::io::Error> + std::marker::Send + std::marker::Sync` inside `std::process::Command` hides what is in it
+  std::ptr::DynMetadata: `std::ptr::metadata::VTable` inside `std::ptr::DynMetadata<Mark<0>>` hides what is in it
+  std::task::Context: `dyn std::any::Any` inside `std::task::Context<'_>` hides what is in it
+  std::task::ContextBuilder: `dyn std::any::Any` inside `std::task::ContextBuilder<'_>` hides what is in it
+  std::thread::JoinHandle: `dyn std::any::Any + std::marker::Send` inside `std::thread::JoinHandle<Mark<0>>` hides what is in it
+  std::thread::ScopedJoinHandle: `dyn std::any::Any + std::marker::Send` inside `std::thread::ScopedJoinHandle<'_, Mark<1>>` hides what is in it
+
+differed:
+
+not found:

@@ -147,6 +147,7 @@ fi
 ./lines.sh || red=1
 ./conditions.sh || red=1
 ./steps.sh || red=1
+./sweep.sh || red=1
 
 if [[ $bless == yes ]]; then
   [[ ! -d $work/accounts/old ]] || cp "$work"/accounts/old/* accounts/

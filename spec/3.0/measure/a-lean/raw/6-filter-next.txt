@@ -1,0 +1,38 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-6-filter-next v0.0.0 (/work/spec/measure/a-lean/target/crate-6-filter-next)
+warning: method `of` is never used
+   --> src/verdict.rs:158:19
+    |
+157 | impl Green {
+    | ---------- method in this implementation
+158 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `verdict-6-filter-next` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.28s
+
+real	0m0.509s
+[Info ] Imported: /work/spec/measure/a-lean/target/6-filter-next/verdict_6_filter_next.llbc
+[Error] Can't end abstraction 3 as it is set as non-endable
+Source: 'src/verdict.rs', lines 192:69-192:88
+[Warn ] Could not translate the body of function 'verdict_6_filter_next::verdict::first_of::{impl core::ops::function::FnOnce<(&'_0 verdict_6_filter_next::verdict::ValidRecord,), &'_1 verdict_6_filter_next::verdict::Record> for verdict_6_filter_next::verdict::first_of::{closure#1}<'_0, '_1>}::call_once because of previous error
+Name pattern: 'verdict_6_filter_next::verdict::first_of::{core::ops::function::FnOnce<verdict_6_filter_next::verdict::first_of::closure#1<'0, '1>, (&'0 verdict_6_filter_next::verdict::ValidRecord), &'1 verdict_6_filter_next::verdict::Record>}::call_once'
+Definition span: 'src/verdict.rs', lines 192:69-192:88
+Source: 'src/verdict.rs', lines 192:69-192:88
+Compiler source: interp/Interp.ml, line 686
+
+[Warn ] When retrieving the builtin information for trait decl 'core::iter::traits::iterator::Iterator', could not find the information for item 'filter'. The model defined in the Lean library seems to be missing the corresponding field.
+Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 42:0-42:24
+Compiler source: extract/Extract.ml, line 2867
+
+[Info ] Generated the partial file (because of 1 errors, including 1 unique errors): /work/spec/measure/a-lean/target/6-filter-next/Verdict6FilterNext.lean
+[Warn ] The crate contains extracted external, unknown definitions: we advise using the option -split-files to allow manually providing these definitions in separate files.
+[Info ] Total execution time: 10.590288 seconds
+
+real	0m10.772s
+aeneas: status 1

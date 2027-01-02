@@ -1,0 +1,29 @@
+query   finished:Tx:commit
+answer  ends outside a finisher
+        drop: lose: std::borrow::Cow<'_, Name>, normal  <- outside the finishers
+        drop: std::ptr::drop_glue for std::borrow::Cow<'_, Name>: Tx, normal  <- outside the finishers
+
+fn lose() -> () {
+    let mut _0: ();
+    let _1: std::borrow::Cow<'_, Name>;
+    let mut _2: Tx;
+    let mut _3: Name;
+    scope 1 {
+    }
+
+    bb0: {
+        _3 = Name;
+        _2 = Tx(move _3);
+        _1 = std::borrow::Cow::<'_, Name>::Owned(move _2);
+        _0 = const ();
+        drop(_1) -> [return: bb1, unwind: bb2];
+    }
+
+    bb1: {
+        return;
+    }
+
+    bb2 (cleanup): {
+        resume;
+    }
+}

@@ -1,10 +1,18 @@
 //! The instance graph of page 1 and the effect sets of page 2.
+//!
+//! The old rules and the new ones read the same graph, and the old ones never change. So what the new ones see beside it is read
+//! only for them (`seen`): the table of an object at the end of a struct, the value of a constant, and the value of a static of
+//! another crate. Each of these is taken as the compiler itself takes it when it collects the code of a program.
+use crate::rules::Rules;
+use crate::step::Step;
 use crate::types::{flags, is_std, path, too_large};
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::DefId;
 use rustc_middle::mir::{
-    self, Body, CastKind, Operand, ProjectionElem, Rvalue, StatementKind, TerminatorKind,
+    self, Body, CastKind, ConstValue, Operand, ProjectionElem, Rvalue, StatementKind, TerminatorKind,
 };
+use rustc_middle::mir::interpret::{AllocId, Allocation, GlobalAlloc, Scalar};
+use rustc_middle::mir::visit::Visitor;
 use rustc_middle::ty::adjustment::PointerCoercion;
 use rustc_middle::ty::{self, EarlyBinder, Instance, InstanceKind, Ty, TyCtxt, TyKind, TypingEnv};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -30,6 +38,8 @@ pub struct Graph<'tcx> {
     pub catalog: HashMap<String, Vec<&'static str>>,
     /// Why the graph was not read to its end.
     cut: Option<String>,
+    /// For the new rules: the step that they take.
+    seen: Option<Step<'tcx>>,
 }
 
 /// As many instances a graph may have.
@@ -64,15 +74,24 @@ fn catalog() -> HashMap<String, Vec<&'static str>> {
         .collect()
 }
 
+/// What a piece of memory points to.
+fn pointed(memory: &Allocation) -> Vec<AllocId> { memory.provenance().ptrs().values().map(|p| p.alloc_id()).collect() }
+
+struct Constants<'tcx>(Vec<mir::ConstOperand<'tcx>>);
+impl<'tcx> Visitor<'tcx> for Constants<'tcx> {
+    fn visit_const_operand(&mut self, c: &mir::ConstOperand<'tcx>, _: mir::Location) { self.0.push(*c); }
+}
+
 impl<'tcx> Graph<'tcx> {
     /// V: what the unit's roots can reach. Every function of the crate without type arguments is taken as a root.
-    pub fn new(tcx: TyCtxt<'tcx>) -> Self {
+    pub fn new(tcx: TyCtxt<'tcx>, rules: Rules) -> Self {
         let mut g = Graph {
             tcx,
             nodes: HashMap::new(),
             order: vec![],
             catalog: catalog(),
             cut: None,
+            seen: (rules == Rules::New).then(|| Step::new(tcx, env(), "reach")),
         };
         let roots = tcx.hir_body_owners().filter(|d| {
             matches!(tcx.def_kind(*d), DefKind::Fn | DefKind::AssocFn)
@@ -90,7 +109,12 @@ impl<'tcx> Graph<'tcx> {
                 g.nodes.insert(i, Node { own: vec![], calls: vec![], indirect: vec![], reify: vec![], body: None });
                 continue;
             }
-            let node = g.read(i);
+            let mut node = g.read(i);
+            if let Some(step) = g.seen
+                && let Err(why) = g.more(step, i, &mut node)
+            {
+                g.cut.get_or_insert(why);
+            }
             todo.extend(node.calls.iter().map(|c| c.1));
             todo.extend(node.reify.iter().map(|r| r.0));
             g.order.push(i);
@@ -102,12 +126,27 @@ impl<'tcx> Graph<'tcx> {
     /// Was it read to its end?
     pub fn whole(&self) -> Result<(), String> { self.cut.clone().map_or(Ok(()), Err) }
 
+    /// Everything that can run once one of these does: what it calls, and what it takes the address of.
+    pub fn reached(&self, roots: &[DefId]) -> HashSet<Instance<'tcx>> {
+        let mut todo: Vec<_> = self.order.iter().filter(|i| roots.contains(&i.def_id())).copied().collect();
+        assert!(!todo.is_empty(), "no root");
+        let mut seen = HashSet::new();
+        while let Some(i) = todo.pop() {
+            if seen.insert(i) {
+                let node = &self.nodes[&i];
+                todo.extend(node.calls.iter().map(|c| c.1).chain(node.reify.iter().map(|r| r.0)));
+            }
+        }
+        seen
+    }
+
     fn body(&self, i: Instance<'tcx>) -> Option<Body<'tcx>> {
         let tcx = self.tcx;
         let body = match i.def {
             InstanceKind::Item(d) => {
                 if matches!(tcx.def_kind(d), DefKind::Static { .. }) {
-                    tcx.mir_for_ctfe(d)
+                    // One of another crate has a value, which `more` reads, and no body.
+                    d.as_local().map(|d| tcx.mir_for_ctfe(d))?
                 } else if tcx.is_foreign_item(d) || !tcx.is_mir_available(d) {
                     return None;
                 } else {
@@ -127,7 +166,6 @@ impl<'tcx> Graph<'tcx> {
     }
 
     fn read(&self, i: Instance<'tcx>) -> Node<'tcx> {
-        let tcx = self.tcx;
         let mut n = Node {
             own: vec![],
             calls: vec![],
@@ -136,11 +174,18 @@ impl<'tcx> Graph<'tcx> {
             body: self.body(i),
         };
         let Some(body) = n.body.take() else { return n };
+        self.edges(&body, &mut n);
+        n.body = Some(body);
+        n
+    }
+
+    fn edges(&self, body: &Body<'tcx>, n: &mut Node<'tcx>) {
+        let tcx = self.tcx;
         for (bb, data) in body.basic_blocks.iter_enumerated() {
             for s in &data.statements {
                 if let StatementKind::Assign(a) = &s.kind {
-                    self.place(&body, a.0, &mut n);
-                    self.rvalue(&body, &a.1, &mut n);
+                    self.place(body, a.0, n);
+                    self.rvalue(body, &a.1, n);
                 }
             }
             let Some(t) = &data.terminator else { continue };
@@ -161,9 +206,9 @@ impl<'tcx> Graph<'tcx> {
                     func, args, target, ..
                 } => {
                     for a in args {
-                        self.operand(&a.node, &mut n);
+                        self.operand(&a.node, n);
                     }
-                    self.operand(func, &mut n);
+                    self.operand(func, n);
                     match func.ty(&body.local_decls, tcx).kind() {
                         TyKind::FnDef(d, a) => {
                             let a = a.no_bound_vars().expect("erased");
@@ -183,8 +228,82 @@ impl<'tcx> Graph<'tcx> {
                 _ => {}
             }
         }
+    }
+
+    /// What the new rules see of a body beside that: code that a constant, a static, a tail call or assembly brings in, and
+    /// the table of an object behind any number of structs.
+    fn more(&self, step: Step<'tcx>, i: Instance<'tcx>, n: &mut Node<'tcx>) -> Result<(), String> {
+        let tcx = self.tcx;
+        if let InstanceKind::Item(d) = i.def
+            && matches!(tcx.def_kind(d), DefKind::Static { .. })
+            && !tcx.is_foreign_item(d)
+            && let Ok(value) = tcx.eval_static_initializer(d)
+        {
+            self.values(step, pointed(value.inner()), n)?;
+        }
+        let Some(body) = n.body.take() else { return Ok(()) };
+        let found = self.constants(step, &body, n);
+        for data in body.basic_blocks.iter() {
+            for s in &data.statements {
+                if let StatementKind::Assign(a) = &s.kind
+                    && let Rvalue::Cast(CastKind::PointerCoercion(PointerCoercion::Unsize, _), o, to) = &a.1
+                {
+                    let table = step.table(o.ty(&body.local_decls, tcx), *to)?;
+                    n.reify.extend(table.into_iter().map(|f| (f, Shape::Method(f.def_id()))));
+                }
+            }
+            match data.terminator.as_ref().map(|t| &t.kind) {
+                Some(TerminatorKind::TailCall { func, .. }) => {
+                    if let TyKind::FnDef(d, a) = func.ty(&body.local_decls, tcx).kind() {
+                        n.calls.push((0, step.code(*d, a.no_bound_vars().expect("erased"))?));
+                    }
+                }
+                Some(TerminatorKind::InlineAsm { operands, .. }) => {
+                    for o in operands {
+                        if let mir::InlineAsmOperand::SymFn { value } = o
+                            && let TyKind::FnDef(d, a) = value.const_.ty().kind()
+                        {
+                            n.calls.push((0, step.code(*d, a.no_bound_vars().expect("erased"))?));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
         n.body = Some(body);
-        n
+        found
+    }
+
+    /// What the constants that a body names point to, the promoted ones too. Each is evaluated, as it is when its code is made.
+    fn constants(&self, step: Step<'tcx>, body: &Body<'tcx>, n: &mut Node<'tcx>) -> Result<(), String> {
+        let (mut named, mut values) = (Constants(vec![]), vec![]);
+        named.visit_body(body);
+        for c in named.0 {
+            match step.value(&c)? {
+                ConstValue::Scalar(Scalar::Ptr(p, _)) => values.push(p.provenance.alloc_id()),
+                ConstValue::Indirect { alloc_id, .. } | ConstValue::Slice { alloc_id, .. } => values.push(alloc_id),
+                _ => {}
+            }
+        }
+        self.values(step, values, n)
+    }
+
+    /// Everything that a value in memory points to: functions, statics, and the tables of trait objects.
+    fn values(&self, step: Step<'tcx>, mut todo: Vec<AllocId>, n: &mut Node<'tcx>) -> Result<(), String> {
+        let mut seen = HashSet::new();
+        while let Some(a) = todo.pop() {
+            if !seen.insert(a) {
+                continue;
+            }
+            match self.tcx.global_alloc(a) {
+                GlobalAlloc::Function { instance } => n.calls.push((0, instance)),
+                GlobalAlloc::Static(d) => n.calls.push((0, Instance::new_raw(d, ty::List::empty()))),
+                GlobalAlloc::Memory(m) => todo.extend(pointed(m.inner())),
+                GlobalAlloc::VTable(of, preds) => n.calls.extend(step.entries(of, preds)?.into_iter().map(|f| (0, f))),
+                _ => {}
+            }
+        }
+        Ok(())
     }
 
     fn place(&self, body: &Body<'tcx>, p: mir::Place<'tcx>, n: &mut Node<'tcx>) {

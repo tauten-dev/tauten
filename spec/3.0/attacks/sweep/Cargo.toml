@@ -1,0 +1,8 @@
+[package]
+name = "sweep"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Its own workspace: it is no program of the corpus, and only sweep.sh compiles it.
+[workspace]

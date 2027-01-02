@@ -19,7 +19,7 @@ open-parameter	C	refuses	the type has a parameter, and what fills it can be anyt
 predicate	C	refuses	the predicate does more than compute	tried by c-predicate-with-a-counter
 stops-while-open	C	refuses	after the first change, something can panic, or has another effect	tried by c-unwind-mid-change
 seen-while-open	C	refuses	after the first change, a call is given the value	tried by c-seen-behind-endless-types
-dropped-while-open	C	refuses	after the first change, drop code runs that can see the value	tried by c-drop-of-a-trait-object
+dropped-while-open	C	refuses	after the first change, drop code runs that can see the value	tried by c-drop-in-a-cow
 own-closure	C	refuses	a closure inside one of the functions makes the change	tried by c-opened-by-a-closure
 loan-returned	C	refuses	a function that borrows a part with `&mut` returns something that can carry the loan	tried by c-loan-behind-endless-types
 loan-in-argument	C	refuses	such a function has a parameter that can carry the loan away	tried by c-loan-through-argument
@@ -36,14 +36,14 @@ dropped-by-panic	obligations	refuses	a place can still hold a value when a panic
 abort	obligations	refuses	a panic ends the program, and a function that has a value can panic	shadowed by drop-code in c-oblig-panic-abort
 erased	obligations	refuses	a value becomes a trait object	tried by c-oblig-erased
 static	obligations	refuses	a static can hold a value	tried by c-oblig-static
-library	obligations	refuses	a value goes to a function of the standard library that `owned.tsv` does not allow	tried by c-oblig-behind-many-types
+library	obligations	refuses	a value goes to a function of the standard library that `owned.tsv` does not allow	tried by c-oblig-async
 no-target	obligations	refuses	a value goes to a function that is not known, or has no body	shadowed by dropped in c-oblig-hidden-target
-coroutine	obligations	refuses	an async body holds a value	shadowed by dropped-by-panic in c-oblig-async
+coroutine	obligations	refuses	an async body holds a value	shadowed by dropped, dropped-by-panic, no line for std::pin::Pin::as_mut, no line for std::pin::pin_new_unchecked_in_helper in c-oblig-async
 finisher	obligations	refuses	a finisher does not take one value, or has another one	tried by c-oblig-two-in-a-finisher
 in-finisher	obligations	allows	inside a finisher the value may end	tried by c-oblig-each-in-turn
 finisher-assumed	obligations	refuses	that a finisher finishes what it takes is an assumption with its name, and is counted; a law about its answer takes none off	tried by c-oblig-each-in-turn
 in-instances	obligations	refuses	with its type arguments filled in, a generic function holds a value	tried by c-oblig-associated-type
-handed-out	obligations	refuses	a function of the standard library is given an iterator of values, or something else that hands them out, and `owned.tsv` does not allow it	tried by c-oblig-by-reference
+handed-out	obligations	refuses	a function of the standard library is given an iterator of values, or something else that hands them out, and `owned.tsv` does not allow it	tried by c-oblig-async
 command	B	refuses	the payload of a command is bare	tried by b-command-behind-many-types
 event	B	refuses	the payload of an event is bare	tried by b-event-payload
 answer	B	refuses	the answer of a capability that the product wrote is bare	tried by b-answer-payload

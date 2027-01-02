@@ -47,7 +47,7 @@ The last columns of the first, second and fourth list, and of the table of trait
 
 ```text
 constructs: 58 tried, 28 shadowed, 36 untried
-types: 78 tried, 2 shadowed, 24 untried
+types: 79 tried, 2 shadowed, 23 untried
 items: 7 tried, 0 shadowed, 5 untried
 traits: 24 tried, 0 shadowed, 0 untried, 21 checked elsewhere
 entries: 54 of 187 used by a program

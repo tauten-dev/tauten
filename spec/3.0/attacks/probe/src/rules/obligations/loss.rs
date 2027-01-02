@@ -35,6 +35,10 @@ fn owns<'tcx>(step: Step<'tcx>, ty: Ty<'tcx>, t: DefId) -> bool {
         Ok(match p.kind() {
             TyKind::Adt(a, _) if a.did() == t => Look::Found(()),
             TyKind::Ref(..) | TyKind::RawPtr(..) => Look::Leaf,
+            TyKind::Adt(a, _) if a.is_phantom_data() => Look::Leaf,
+            // No T becomes a trait object: that is refused where it would (`erased`). And what fills a parameter is asked where
+            // it is filled in (`in-instances`).
+            TyKind::Dynamic(..) | TyKind::Param(_) | TyKind::Alias(..) => Look::Leaf,
             _ => Look::Inside,
         })
     });

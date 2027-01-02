@@ -118,3 +118,5 @@ R03-116	attack	c-oblig-growing	holds	holds	-
 R03-117	attack	c-drop-of-a-trait-object	holds	holds	-
 R03-118	attack	c-drop-past-the-limit	holds	holds	-
 R03-119	attack	c-clone-of-many-parameters	BREAKS	not-BREAKS	-
+R03-120	attack	c-oblig-in-a-cow	caught	caught	-
+R03-121	attack	c-drop-in-a-cow	BREAKS	not-BREAKS	-

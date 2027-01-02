@@ -5,7 +5,11 @@
 //!   - for the receiver as it is, so that `&mut T` is not `T`;
 //!   - by the definition, and never by how a name is spelled;
 //!   - or not at all: what does not resolve is an error that the rule has to refuse.
-//! A walk over types has an end: past `TYPES` of them, or at one with more than `PARTS` parts, it is an error too.
+//! A walk over types goes through the fields of every type, those of the library's own types too, each as the compiler takes it.
+//! What a type is written with does not say what is in it: a `Cow<'_, B>` holds a `<B as ToOwned>::Owned`. sweep.sh compares the
+//! walk with the compiler for every public type of the library.
+//! It has an end: past `TYPES` of them, or at one with more than `PARTS` parts, it is an error too. So is a type that hides what is
+//! in it, unless the rule has said what it makes of one.
 //!
 //! What is still open, a parameter or an associated type of one, is given to the rule as what it is.
 //!
@@ -15,9 +19,11 @@ use crate::rules::effects::fragment::{ENTRIES, Entry, turned};
 use crate::types::{path, too_large};
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{CrateNum, DefId};
-use rustc_middle::mir::Body;
+use rustc_middle::mir::{Body, ConstOperand, ConstValue};
+use rustc_middle::traits::ImplSource;
+use rustc_middle::ty::adjustment::CustomCoerceUnsized;
 use rustc_middle::ty::{
-    self, AdtDef, AssocTag, EarlyBinder, FieldDef, GenericArg, GenericArgsRef, Instance, InstanceKind, Ty, TyCtxt, TyKind,
+    self, AdtDef, AliasTy, AssocTag, EarlyBinder, FieldDef, GenericArg, GenericArgsRef, Instance, InstanceKind, Ty, TyCtxt, TyKind,
     TypeVisitableExt, TypingEnv, Unnormalized, VariantDef,
 };
 use rustc_span::{ExpnKind, MacroKind, Symbol};
@@ -62,11 +68,13 @@ pub enum Look<'tcx, R> {
     Found(R),
     /// Not into it.
     Leaf,
-    /// Into what it is made of: the fields of a type of the product, the arguments of one of the library.
+    /// Into everything that it is made of: each field, in a type of the library too. Of such a type also into the arguments that it is
+    /// written with, since it can keep a value behind an address, where no field has its type.
     Inside,
-    /// The same, and into the fields of a type of the library that is no collection.
-    Fields,
-    /// Into the arguments that it is written with, and not into the fields of any type.
+    /// The same for a type of the product. Of a type of the library only what its arguments bring into it, by themselves or as an
+    /// associated type: for a rule with a list that says what the value of such a type is, whatever it is made of.
+    Listed,
+    /// What is brought into a type of the library, as above, and the arguments of a type of the product: no field of any type.
     Arguments,
     Into(Vec<Ty<'tcx>>),
 }
@@ -248,15 +256,32 @@ impl<'tcx> Step<'tcx> {
         Instance::resolve_closure(self.tcx, d, a, kind.unwrap_or_else(|| a.as_closure().kind()))
     }
 
-    /// The functions of the table that is made where a value of one type becomes a trait object, and its drop code.
+    /// The functions of the table that is made where a pointer to one type becomes one to a trait object, and its drop code. The two
+    /// types can have the object at their end, behind any number of structs.
     pub fn table(&self, from: Ty<'tcx>, to: Ty<'tcx>) -> Resolved<Vec<Instance<'tcx>>> {
-        let tcx = self.tcx;
-        let inner = |t: Ty<'tcx>| t.builtin_deref(true).or_else(|| t.ty_adt_def().and(t.walk().skip(1).find_map(|a| a.as_type())));
-        let (Some(f), Some(t)) = (inner(self.normal(from)?), inner(self.normal(to)?)) else { return Ok(vec![]) };
-        let (TyKind::Dynamic(preds, _), false) = (t.kind(), matches!(f.kind(), TyKind::Dynamic(..))) else { return Ok(vec![]) };
-        if f.has_param() {
-            return Ok(vec![]);
+        let (from, to) = (self.normal(from)?, self.normal(to)?);
+        let Some((f, t)) = self.ends_of(from, to) else {
+            return refused("unsettled-table", vec![], || format!("nothing settles which table `{from}` gets as `{to}`"));
+        };
+        match t.kind() {
+            // An object that becomes another one has its table already.
+            TyKind::Dynamic(..) if matches!(f.kind(), TyKind::Dynamic(..)) => Ok(vec![]),
+            TyKind::Dynamic(..) if f.has_param() => refused("open-table", vec![], || format!("the table of the open type `{f}`")),
+            TyKind::Dynamic(preds, _) => self.entries(f, preds),
+            _ => Ok(vec![]),
         }
+    }
+
+    /// The value of a constant, as it is in the program.
+    pub fn value(&self, c: &ConstOperand<'tcx>) -> Resolved<ConstValue> {
+        c.const_.eval(self.tcx, self.env, c.span).or_else(|_| {
+            refused("unsettled-constant", ConstValue::ZeroSized, || format!("the constant `{}` has no value", c.const_))
+        })
+    }
+
+    /// The functions in the table of this type for this object, and its drop code.
+    pub fn entries(&self, f: Ty<'tcx>, preds: &'tcx ty::List<ty::PolyExistentialPredicate<'tcx>>) -> Resolved<Vec<Instance<'tcx>>> {
+        let tcx = self.tcx;
         let mut all: Vec<_> = self.drop_code(f)?.into_iter().collect();
         if let Some(principal) = preds.principal() {
             let tr = tcx.instantiate_bound_regions_with_erased(principal.with_self_ty(tcx, f));
@@ -268,6 +293,27 @@ impl<'tcx> Step<'tcx> {
         Ok(all)
     }
 
+    /// Where two types begin to differ when a pointer to the one becomes a pointer to the other, as the compiler finds it: for a
+    /// smart pointer through the field that its implementation of `CoerceUnsized` converts, and then along the last fields.
+    fn ends_of(&self, from: Ty<'tcx>, to: Ty<'tcx>) -> Option<(Ty<'tcx>, Ty<'tcx>)> {
+        let tcx = self.tcx;
+        match (from.kind(), to.kind()) {
+            (TyKind::Pat(f, _), TyKind::Pat(t, _)) => self.ends_of(*f, *t),
+            (TyKind::Ref(_, f, _) | TyKind::RawPtr(f, _), TyKind::Ref(_, t, _) | TyKind::RawPtr(t, _)) => {
+                Some(tcx.struct_lockstep_tails_raw(*f, *t, |t| self.normal(t.skip_norm_wip()).unwrap_or(t.skip_norm_wip())))
+            }
+            (TyKind::Adt(a, f), TyKind::Adt(b, t)) if a == b => {
+                let of = ty::TraitRef::new(tcx, tcx.lang_items().coerce_unsized_trait()?, [from, to]);
+                let Ok(ImplSource::UserDefined(i)) = tcx.codegen_select_candidate(self.env.as_query_input(of)) else { return None };
+                let CustomCoerceUnsized::Struct(n) = tcx.coerce_unsized_info(i.impl_def_id).ok()?.custom_kind?;
+                let field = &a.non_enum_variant().fields[n];
+                let of = |args| self.normal(field.ty(tcx, args).skip_norm_wip()).ok();
+                self.ends_of(of(f)?, of(t)?)
+            }
+            _ => None,
+        }
+    }
+
     /// The body of an instance or a constant with its arguments filled in.
     pub fn filled(&self, d: DefId, a: GenericArgsRef<'tcx>, body: &Body<'tcx>) -> Body<'tcx> {
         self.body(Instance::new_raw(d, a), body)
@@ -277,7 +323,10 @@ impl<'tcx> Step<'tcx> {
     }
 
     /// Who wrote what `<args[0] as of<args[1..]>>` runs: the implementation that the compiler finds for exactly these.
-    pub fn written(&self, of: DefId, args: &[Ty<'tcx>]) -> Resolved<Written> {
+    pub fn written(&self, of: DefId, args: &[Ty<'tcx>]) -> Resolved<Written> { Ok(self.implementation(of, args)?.0) }
+
+    /// The same, with the implementation if somebody wrote one.
+    fn implementation(&self, of: DefId, args: &[Ty<'tcx>]) -> Resolved<(Written, Option<DefId>)> {
         let tcx = self.tcx;
         let method = tcx.associated_items(of).in_definition_order().find(|i| i.tag() == AssocTag::Fn && !i.defaultness(tcx).has_value());
         let method = method.unwrap_or_else(|| panic!("{} has no required function", path(tcx, of))).def_id;
@@ -292,24 +341,30 @@ impl<'tcx> Step<'tcx> {
         let Ok(Some(i)) = Instance::try_resolve(tcx, self.env, method, all) else {
             let what = || args.iter().map(|t| format!("`{t}`")).collect::<Vec<_>>().join(" with ");
             return match open {
-                true => refused("unsettled-implementation", Written::Library, || format!("nothing settles the `{}` of {}", tcx.item_name(of), what())),
-                false => Ok(Written::Missing),
+                true => refused("unsettled-implementation", (Written::Library, None), || format!("nothing settles the `{}` of {}", tcx.item_name(of), what())),
+                false => Ok((Written::Missing, None)),
             };
         };
-        Ok(match i.def {
+        let wrote = match i.def {
+            InstanceKind::Item(d) => tcx.trait_impl_of_assoc(d),
+            _ => None,
+        };
+        let by = match i.def {
             InstanceKind::Item(d) if library(tcx, d) => Written::Library,
-            InstanceKind::Item(d) if tcx.trait_impl_of_assoc(d).is_some_and(|i| derived(tcx, i)) => Written::Derived,
+            InstanceKind::Item(_) if wrote.is_some_and(|i| derived(tcx, i)) => Written::Derived,
             InstanceKind::Item(_) => Written::ByHand,
             InstanceKind::Virtual(..) => refused("hidden-implementation", Written::Library, || format!("the `{}` of a trait object", tcx.item_name(of)))?,
             _ => Written::Library,
-        })
+        };
+        Ok((by, wrote))
     }
 
-    /// The fields of a type of the library for which the library derived this trait; an error for one that it wrote by hand, since
-    /// no list says what that does.
+    /// The fields of a type of the library whose implementation of this trait the library derived; an error for one that it wrote by
+    /// hand, since no list says what that does. Asked is the implementation that runs, and not whether the type has a derived one.
     pub fn derived_in_library(&self, of: DefId, adt: AdtDef<'tcx>, args: GenericArgsRef<'tcx>) -> Resolved<Vec<Ty<'tcx>>> {
         let tcx = self.tcx;
-        if !tcx.all_impls(of).any(|i| implements_for(tcx, i) == Some(adt.did()) && derived(tcx, i)) {
+        let t = Ty::new_adt(tcx, adt, args);
+        if !self.implementation(of, &[t, t])?.1.is_some_and(|i| derived(tcx, i)) {
             return refused("by-hand-in-the-library", vec![], || format!("no list says what the `{}` of {} does", tcx.item_name(of), path(tcx, adt.did())));
         }
         Ok(self.fields(adt, args)?.into_iter().map(|(_, _, t)| t).collect())
@@ -341,8 +396,14 @@ impl<'tcx> Step<'tcx> {
             let bound = tcx.instantiate_bound_regions_with_erased(c).trait_ref;
             let args = EarlyBinder::bind(tcx, bound.args).instantiate(tcx, i.args).skip_norm_wip();
             let types = tcx.associated_items(bound.def_id).in_definition_order().filter(|x| x.is_type());
-            let types = types.filter(|x| tcx.generics_of(x.def_id).own_params.is_empty());
-            all.extend(types.filter_map(|x| self.associated(x.def_id, args)));
+            // One with lifetimes of its own hands out as much as one without.
+            all.extend(types.filter_map(|x| {
+                let all = args.extend_to(tcx, x.def_id, |p, _| match p.kind {
+                    ty::GenericParamDefKind::Lifetime => tcx.lifetimes.re_erased.into(),
+                    _ => tcx.mk_param_from_def(p),
+                });
+                self.associated(x.def_id, all)
+            }));
         }
         all
     }
@@ -357,22 +418,24 @@ impl<'tcx> Step<'tcx> {
                 continue;
             }
             if seen.len() > TYPES {
-                return refused("walk-types", None, || format!("more than {TYPES} types inside `{root}`"));
+                return self.limit(seen.len(), root).map(|()| None);
             }
             let into = look(t)?;
-            let (fields, library_too) = match into {
+            let (fields, listed) = match into {
                 Look::Found(r) => return Ok(Some(r)),
                 Look::Leaf => continue,
                 Look::Into(ts) => {
                     todo.extend(ts);
                     continue;
                 }
-                Look::Arguments => (false, false),
                 Look::Inside => (true, false),
-                Look::Fields => (true, true),
+                Look::Listed => (true, true),
+                Look::Arguments => (false, true),
             };
+            let hides = || refused("walk-unseen", (), || format!("`{t}` inside `{root}` hides what is in it"));
             match t.kind() {
-                TyKind::Adt(a, _) if a.is_phantom_data() && !library_too => {}
+                // There is nothing in it. A rule that goes inside asks what it speaks of.
+                TyKind::Adt(a, args) if a.is_phantom_data() => todo.extend(args.types().filter(|_| !listed)),
                 TyKind::Adt(a, args) => {
                     if too_large(args) {
                         refused("walk-past-the-limit", (), || {
@@ -380,21 +443,115 @@ impl<'tcx> Step<'tcx> {
                         })?;
                         continue;
                     }
-                    let closed = a.is_phantom_data() || library(tcx, a.did()) && !(library_too && !is_collection(tcx, *a));
-                    if fields && !closed {
-                        todo.extend(a.all_fields().map(|f| f.ty(tcx, args).skip_norm_wip()));
-                    } else {
-                        todo.extend(args.types().filter(|t| !is_state(tcx, *t)));
+                    match library(tcx, a.did()) {
+                        true if listed => todo.extend(self.brought(*a, args)?),
+                        true => {
+                            todo.extend(args.types());
+                            let fields = self.fields(*a, args)?.into_iter().map(|(_, _, t)| t);
+                            todo.extend(fields.flat_map(|t| [t, self.held_back(t)]));
+                        }
+                        false if fields => todo.extend(a.all_fields().map(|f| f.ty(tcx, args).skip_norm_wip())),
+                        false => todo.extend(args.types()),
                     }
                 }
                 TyKind::Ref(_, t, _) | TyKind::RawPtr(t, _) | TyKind::Array(t, _) | TyKind::Slice(t) | TyKind::Pat(t, _) => todo.push(*t),
                 TyKind::Tuple(ts) => todo.extend(ts.iter()),
                 TyKind::Closure(_, args) if fields => todo.extend(args.as_closure().upvar_tys()),
-                TyKind::Coroutine(_, args) if fields => todo.extend(args.as_coroutine().upvar_tys()),
-                _ => {}
+                TyKind::CoroutineClosure(_, args) if fields => todo.extend(args.as_coroutine_closure().upvar_tys()),
+                TyKind::Coroutine(d, args) if fields => {
+                    todo.extend(args.as_coroutine().upvar_tys());
+                    // And what it keeps while it waits.
+                    match tcx.mir_coroutine_witnesses(*d) {
+                        Some(l) => todo.extend(l.field_tys.iter().map(|k| EarlyBinder::bind(tcx, k.ty).instantiate(tcx, args).skip_norm_wip())),
+                        None => hides()?,
+                    }
+                }
+                TyKind::Closure(..) | TyKind::CoroutineClosure(..) | TyKind::Coroutine(..) => {}
+                TyKind::Bool | TyKind::Char | TyKind::Int(_) | TyKind::Uint(_) | TyKind::Float(_) | TyKind::Str | TyKind::Never => {}
+                // The type is the function, or the value is its address.
+                TyKind::FnDef(..) | TyKind::FnPtr(..) => {}
+                _ => hides()?,
             }
         }
         Ok(None)
+    }
+
+    /// A type of the library that has a `PhantomData<T>`, a `ManuallyDrop<T>` or a `MaybeUninit<T>` for a field answers for a T
+    /// itself: it says that it has one, or ends it by hand. So there the T counts beside the wrapper.
+    fn held_back(&self, ty: Ty<'tcx>) -> Ty<'tcx> {
+        let maybe = self.tcx.lang_items().maybe_uninit();
+        match ty.kind() {
+            TyKind::Array(t, _) | TyKind::Slice(t) => self.held_back(*t),
+            TyKind::Adt(a, args) if a.is_phantom_data() || a.is_manually_drop() || Some(a.did()) == maybe => self.held_back(args.type_at(0)),
+            _ => ty,
+        }
+    }
+
+    /// What the arguments of a type of the library bring into it: themselves, and whatever an associated type of one stands for in a
+    /// field, however deep in the library's own types. The rest of its fields is the same for all arguments.
+    pub fn brought(&self, adt: AdtDef<'tcx>, args: GenericArgsRef<'tcx>) -> Resolved<Vec<Ty<'tcx>>> {
+        let tcx = self.tcx;
+        let mut all: Vec<_> = args.types().filter(|t| !is_state(tcx, *t)).collect();
+        let fields = |a: AdtDef<'tcx>| a.all_fields().map(|f| tcx.type_of(f.did).instantiate_identity().skip_norm_wip()).collect::<Vec<_>>();
+        // Types as the library wrote them, each with what its parameters stand for.
+        let mut todo: Vec<(Ty<'tcx>, GenericArgsRef<'tcx>)> = fields(adt).into_iter().map(|t| (t, args)).collect();
+        let mut seen = HashSet::from([Ty::new_adt(tcx, adt, args)]);
+        while let Some((written, args)) = todo.pop() {
+            let filled = |t: Ty<'tcx>| EarlyBinder::bind(tcx, t).instantiate(tcx, args).skip_norm_wip();
+            let mut parts = written.walk();
+            while let Some(part) = parts.next() {
+                let Some(part) = part.as_type() else { continue };
+                match part.kind() {
+                    TyKind::Alias(_, alias) => {
+                        parts.skip_current_subtree();
+                        match self.by_the_library(*alias, args)? {
+                            // The library says what it stands for, in the same way for all arguments.
+                            Some((value, args)) => {
+                                all.extend(args.types().filter(|t| !is_state(tcx, *t)));
+                                todo.push((value, args));
+                            }
+                            None => all.push(self.normal(filled(part))?),
+                        }
+                    }
+                    TyKind::Adt(a, _) if library(tcx, a.did()) => {
+                        let now = self.normal(filled(part))?;
+                        let TyKind::Adt(_, args) = now.kind() else { continue };
+                        if seen.insert(now) {
+                            todo.extend(fields(*a).into_iter().map(|t| (t, *args)));
+                        }
+                        self.limit(seen.len(), now)?;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(all)
+    }
+
+    /// The associated type as an implementation of the library has it, with the arguments of that; `None` if the library wrote none for
+    /// these, or nothing settles which one it is.
+    fn by_the_library(&self, alias: AliasTy<'tcx>, args: GenericArgsRef<'tcx>) -> Resolved<Option<(Ty<'tcx>, GenericArgsRef<'tcx>)>> {
+        let tcx = self.tcx;
+        let ty::AliasTyKind::Projection { def_id: item } = alias.kind else { return Ok(None) };
+        let item: DefId = item.into();
+        let args = self.arguments(EarlyBinder::bind(tcx, alias.args).instantiate(tcx, args).skip_norm_wip())?;
+        let of = tcx.parent(item);
+        let own = tcx.mk_args(&args[..tcx.generics_of(of).count()]);
+        if own.has_param() {
+            return Ok(None);
+        }
+        let of_trait = tcx.erase_and_anonymize_regions(ty::TraitRef::new_from_args(tcx, of, own));
+        let Ok(ImplSource::UserDefined(i)) = tcx.codegen_select_candidate(self.env.as_query_input(of_trait)) else { return Ok(None) };
+        let value = tcx.associated_items(i.impl_def_id).in_definition_order().find(|x| x.trait_item_def_id() == Some(item));
+        let value = value.filter(|_| library(tcx, i.impl_def_id));
+        Ok(value.map(|v| (tcx.type_of(v.def_id).instantiate_identity().skip_norm_wip(), args.rebase_onto(tcx, of, i.args))))
+    }
+
+    fn limit(&self, types: usize, root: Ty<'tcx>) -> Resolved<()> {
+        if types <= TYPES {
+            return Ok(());
+        }
+        refused("walk-types", (), || format!("more than {TYPES} types inside `{root}`"))
     }
 
     /// The types whose own drop code runs when a value of this type ends: itself and what ends with it, however deep. Nothing

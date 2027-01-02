@@ -1,0 +1,93 @@
+diff -ru a/main.rs b/main.rs
+--- a/main.rs
++++ b/main.rs
+@@ -97,7 +97,7 @@
+ 
+ /// An answer is there within this time, or the build is red: a rule that does not come to an end is a wrong rule.
+ fn limit() {
+-    let seconds = if env::var_os("ATTACKS_LINES").is_some() { 600 } else { 60 };
++    let seconds = if env::var_os("ATTACKS_LINES").is_some() { 600 } else { 1800 };
+     std::thread::spawn(move || {
+         std::thread::sleep(std::time::Duration::from_secs(seconds));
+         eprintln!("the rules gave no answer about {} in {seconds} seconds", env::var("CARGO_PKG_NAME").unwrap_or_default());
+diff -ru a/rules/effects/fragment.rs b/rules/effects/fragment.rs
+--- a/rules/effects/fragment.rs
++++ b/rules/effects/fragment.rs
+@@ -199,6 +199,9 @@
+     pub definitions: HashSet<DefId>,
+     /// The constructs that bodies of the product hold.
+     pub constructs: BTreeSet<String>,
++    /// Measurement only: every reason of every body below, and not the first of each kind; `true` where the body is the
++    /// function asked about or a closure in it.
++    pub all: Vec<(&'static str, String, DefId, bool)>,
+ }
+ 
+ pub struct Walk<'tcx> {
+@@ -247,6 +250,8 @@
+         for n in &order {
+             let name = path(self.tcx, n.def());
+             for (kind, why) in &rows[n].own {
++                let of = self.tcx.typeck_root_def_id(n.def());
++                self.judged.all.push((kind, why.clone(), of, of == root.def()));
+                 // What a constant computes is over before the program runs.
+                 if matches!(n, Node::Constant(..)) && *kind != "unknown" {
+                     continue;
+@@ -273,6 +278,9 @@
+                 def => return Some(self.step.body(i, tcx.instance_mir(def))),
+             },
+             Node::Constant(d, args, Some(p)) => (tcx.promoted_mir(d).get(p)?, args),
++            // Measurement only: the constant of a type parameter, which a trait only declares. The compiler has no body for it
++            // and ends; here it is "no body", as for a function.
++            Node::Constant(d, ..) if tcx.trait_of_assoc(d).is_some() && !tcx.defaultness(d).has_value() => return None,
+             Node::Constant(d, args, None) if !library(tcx, d) => (tcx.mir_for_ctfe(d), args),
+             Node::Constant(..) => return None,
+         };
+diff -ru a/rules/effects.rs b/rules/effects.rs
+--- a/rules/effects.rs
++++ b/rules/effects.rs
+@@ -26,6 +26,7 @@
+         "effect" => effect(tcx, q.subject),
+         "fragment" => inside(tcx, q.subject),
+         "returns" => ends(tcx, q.subject),
++        "every" => every(tcx),
+         "reached" if !q.listed.is_empty() => reached(tcx, q.subject, &q.listed),
+         _ => return None,
+     })
+@@ -192,3 +193,37 @@
+         )],
+     )
+ }
++
++/// Measurement only. Every function of the crate, asked as `inside` asks one; the lines are tab-separated.
++///   fn  path  file:line  written|derived  kinds  shape  refused by itself (0/1)  refused below (0/1)  microseconds
++///   why  path  kind  reason  body it is in  here|below
++///   entry  path of the function of the library  listed|refused|no line  path of the function that calls
++fn every(tcx: TyCtxt<'_>) -> Answer {
++    use rustc_hir::def::DefKind;
++    let mut why = vec![format!("items {}", fragment::items(tcx).join(","))];
++    let (mut all, mut refused) = (0, 0);
++    let start = std::time::Instant::now();
++    for d in tcx.hir_body_owners().filter(|d| matches!(tcx.def_kind(*d), DefKind::Fn | DefKind::AssocFn)) {
++        let d = d.to_def_id();
++        let one = std::time::Instant::now();
++        let j = fragment::judge(tcx, as_written(tcx, d));
++        let shape: Vec<_> = fragment::shape(tcx, d).into_iter().collect();
++        let time = one.elapsed().as_micros();
++        let name = crate::types::path(tcx, d);
++        let at = tcx.sess.source_map().span_to_diagnostic_string(tcx.def_span(d));
++        let written = if crate::step::derived(tcx, d) { "derived" } else { "written" };
++        let unknown = |here| j.all.iter().any(|(k, _, _, h)| *k == "unknown" && *h == here) as u8;
++        all += 1;
++        refused += (j.kinds.contains_key("unknown") || !shape.is_empty()) as usize;
++        let kinds: Vec<_> = j.kinds.keys().copied().collect();
++        why.push(format!("fn\t{name}\t{at}\t{written}\t{}\t{}\t{}\t{}\t{time}", kinds.join(","), shape.join(","), unknown(true), unknown(false)));
++        for (kind, reason, of, here) in &j.all {
++            why.push(format!("why\t{name}\t{kind}\t{reason}\t{}\t{}", crate::types::path(tcx, *of), if *here { "here" } else { "below" }));
++        }
++        for (e, by) in &j.entries {
++            let line = fragment::ENTRIES.get(e.as_str()).map_or("no line", |e| if e.kinds.contains(&"unknown") { "refused" } else { "listed" });
++            why.push(format!("entry\t{e}\t{line}\t{by}"));
++        }
++    }
++    (format!("{all} functions, {refused} refused, {} ms", start.elapsed().as_millis()), why)
++}

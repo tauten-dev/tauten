@@ -1,0 +1,26 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-3-any v0.0.0 (/work/spec/measure/a-lean/target/crate-3-any)
+warning: method `of` is never used
+   --> src/verdict.rs:158:19
+    |
+157 | impl Green {
+    | ---------- method in this implementation
+158 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `verdict-3-any` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s
+
+real	0m0.462s
+[Info ] Imported: /work/spec/measure/a-lean/target/3-any/verdict_3_any.llbc
+[Info ] Generated: /work/spec/measure/a-lean/target/3-any/Verdict3Any.lean
+[Warn ] The crate contains extracted external, unknown definitions: we advise using the option -split-files to allow manually providing these definitions in separate files.
+[Info ] Total execution time: 9.345170 seconds
+
+real	0m9.506s
+1503 /work/spec/measure/a-lean/target/3-any/Verdict3Any.lean

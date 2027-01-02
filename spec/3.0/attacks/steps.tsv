@@ -17,5 +17,5 @@ given	3.3	the instance that a value is given to, and what the bounds of a functi
 enters	3.4	the type of each position, each field normalised	a type that does not resolve	1000 types	tried by b-command-behind-many-types
 positions	4.3	the type of each position of an answer, each field normalised	a type that does not resolve, or is open	1000 types, 1000 positions	tried by n-growing-type
 equality	4.4	the `==` of a law and of each part of an answer, by the implementation that runs and with both its types	a `==` that is on no list	1000 types	tried by n-eq-of-an-own-derive
-reach	1.3	the instances that a root reaches	-	20000 instances, 1000 parts of an argument	tried by i-growing-instances
+reach	1.3	the instances that a root reaches, those in the value of a constant or a static and in the table of a trait object too	a table of an open type, and a constant without a value	20000 instances, 1000 parts of an argument	tried by i-growing-instances
 operations	5.3	the instance of each call of a request	a call through a pointer, and one that does not resolve	-	tried by i-effect-through-a-pointer

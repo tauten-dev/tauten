@@ -103,8 +103,16 @@ pub fn too_large(args: GenericArgsRef<'_>) -> bool {
         match t.kind() {
             TyKind::Adt(_, a) | TyKind::Closure(_, a) => todo.extend(a.types()),
             TyKind::FnDef(_, a) => todo.extend(a.skip_binder().types()),
-            TyKind::Ref(_, t, _) | TyKind::RawPtr(t, _) | TyKind::Array(t, _) | TyKind::Slice(t) => todo.push(*t),
+            TyKind::Ref(_, t, _) | TyKind::RawPtr(t, _) | TyKind::Array(t, _) | TyKind::Slice(t) | TyKind::Pat(t, _) => todo.push(*t),
             TyKind::Tuple(ts) => todo.extend(ts.iter()),
+            TyKind::Coroutine(_, a) | TyKind::CoroutineClosure(_, a) | TyKind::CoroutineWitness(_, a) => todo.extend(a.types()),
+            TyKind::FnPtr(s, _) => todo.extend(s.skip_binder().inputs_and_output.iter()),
+            TyKind::Alias(_, a) => todo.extend(a.args.types()),
+            TyKind::Dynamic(all, _) => todo.extend(all.iter().flat_map(|p| match p.skip_binder() {
+                ty::ExistentialPredicate::Trait(t) => t.args.types().collect::<Vec<_>>(),
+                ty::ExistentialPredicate::Projection(p) => p.args.types().chain(p.term.as_type()).collect(),
+                ty::ExistentialPredicate::AutoTrait(_) => vec![],
+            })),
             _ => {}
         }
     }

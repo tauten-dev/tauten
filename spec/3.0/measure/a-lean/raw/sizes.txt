@@ -1,0 +1,13 @@
+                                                               lines  code
+Rust, verdict.rs and program.rs of the sketch as they are        200   151
+  of these, the function verdict (and meets)                      26    24
+Rust, the crate that translates                                  222   174
+  of these, the function verdict, its helpers, and meets          48    47
+Lean, generated                                                 1359   991
+Lean by hand: models of the standard library (trusted)           146   118
+Lean by hand: the proof                                          633   583
+  Abstract.lean                                                   70    66
+  Loops.lean                                                     194   177
+  Verdict.lean                                                   130   122
+  Equal.lean                                                     239   218
+Lean by hand: that there is a numbering (Names.lean)              29    28

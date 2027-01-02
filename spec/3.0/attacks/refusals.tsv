@@ -7,9 +7,9 @@ unsettled-type	the step	a type without open parts that stands for nothing	shadow
 fields-past-the-limit	the step	the fields of a type whose arguments have more than 1000 parts	shadowed by clone-of-an-unsettled-field, the step of the rule part in c-clone-of-many-parameters	-
 unsettled-call	the step	a call that no type argument settles	shadowed by body:TyKind::Param in i-generic-fn	-
 hidden-call	the step	a call through a trait object, for a rule that needs the code	-	again: `c-oblig-hidden-target` reaches it; the rule goes on to the function of the trait, which has no body, and refuses that as `no-target`
-open-drop-code	the step	the drop code of an open type, or of what is behind a trait object	shadowed by condition:open-parameter in c-generic-cell	-
+open-drop-code	the step	the drop code of an open type, or of what is behind a trait object	-	again: `c-generic-cell` reaches it; what the open type hides is refused as `walk-unseen`, and the parameter as `open-parameter`
 unsettled-implementation	the step	an implementation for an open type	shadowed by condition:stops-while-open, condition:token-held, condition:vector-clone, the step of the rule copy in c-brand-vec-clone	-
-hidden-implementation	the step	an implementation that a trait object hides	shadowed by body:TyKind::Dynamic in e4-endless-behind-a-trait-object	-
+hidden-implementation	the step	an implementation that a trait object hides	shadowed by body:TyKind::Dynamic, walk-unseen in e4-endless-behind-a-trait-object	-
 by-hand-in-the-library	the step	an implementation that the library wrote by hand and that is on no list	shadowed by condition:law-effect in n-eq-of-a-path	-
 walk-types	the step	what lies past 1000 types	tried by b-command-behind-many-types	-
 walk-past-the-limit	the step	what is inside a type whose arguments have more than 1000 parts	tried by e4-growing-type	-
@@ -18,3 +18,7 @@ clone-of-an-unsettled-field	copy	the fields of a construct when one is not settl
 unsettled-construct	part	a construct whose own type is not settled	-	never: the type of a definition is the definition with its own parameters, and nothing in it is left to settle
 unsettled-call-of-a-request	operations	a call that no type argument settles	-	never: the function is read without open parameters; either the compiler proved its bounds, and an implementation for each call, or nothing meets the bounds, and then the compiler puts a body without calls in its place, or stops without an answer
 unsettled-drop-of-a-request	operations	the drop code of an open type	-	never: as for a call; what ends in a body without open parameters has a type of known size, and the end of a `Box<dyn T>` is code of its own
+unsettled-table	the step	the table of a pointer to a trait object, when nothing settles what becomes the object	-	never: the compiler has accepted each conversion in a compiled body, and the step finds the implementation that converts it, and the field, as the compiler does
+open-table	the step	the functions in the table of an open type	-	again: `e4-object-of-a-parameter` reaches it; the fragment refuses the type parameter and the trait object themselves
+unsettled-constant	the step	the value of a constant that cannot be evaluated	-	never: a constant without a value is an error of the compiler, and then there is no program
+walk-unseen	the step	what is inside a type that hides it, as a trait object does, when the rule has not said what it makes of one	shadowed by data:TyKind::Param, the step of the rule calls in c-generic-cell	-

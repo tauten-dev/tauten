@@ -66,7 +66,7 @@ fn named(tcx: TyCtxt<'_>, name: &str) -> Vec<LocalDefId> {
 /// The compiled bodies to print: a name of the crate, or the full path of a function it reaches.
 pub fn bodies_named<'tcx>(tcx: TyCtxt<'tcx>, name: &str) -> Vec<&'tcx Body<'tcx>> {
     if name.contains("::") {
-        let g = Graph::new(tcx);
+        let g = Graph::new(tcx, Rules::Old);
         let found = g
             .order
             .iter()
