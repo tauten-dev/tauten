@@ -1,5 +1,6 @@
 //! What a manifest is made of: keys, each with one kind of entry. `Spec3.Ratchet.Key` and `Entry`.
-use crate::order::apart;
+use crate::bytes::{Text, compare};
+use crate::order::strongest;
 use tauten_verdict::hashes::{Hash256, Hashes, Name};
 use tauten_verdict::verdict::{Base, ClaimId, Evidence, Minimum};
 
@@ -19,7 +20,7 @@ pub enum Key {
     Tasks(ClaimId),
     /// What was shown for the claim by the run that was merged. Only a run has it, and no file.
     Shown(ClaimId),
-    /// Less is owed for the claim than the floor of its kind, or nothing.
+    /// Less is owed for the promise of this claim than the floor of its kind, or nothing.
     Waiver(ClaimId),
     Floor(ClaimKind, Tier),
     Admits(Strength),
@@ -38,13 +39,45 @@ pub enum Key {
     Relaxation(Name),
 }
 
+/// A set of engine classes, as a list that rises without a member twice. So equal sets are equal lists. Only [`Bases::of`] makes one.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Bases(Vec<Base>);
+impl Bases {
+    /// The members of this list, in whatever order and however often they are in it.
+    pub fn of(list: &[Base]) -> Bases {
+        let mut sorted: Vec<Base> = list.iter().copied().collect();
+        sorted.sort_by(|a: &Base, b: &Base| (*a as u8).cmp(&(*b as u8)));
+        let mut out: Vec<Base> = Vec::new();
+        for b in sorted {
+            if !out.contains(&b) {
+                out.push(b);
+            }
+        }
+        Bases(out)
+    }
+    pub fn list(&self) -> &[Base] { &self.0 }
+}
+/// The minimum of a promise: the judge's own, with its bases as a set. The judge keeps them as a list in any order, and two lists of one
+/// set are two minimums to its `==`. Only [`Least::of`] makes one.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Least(Minimum);
+impl Least {
+    pub fn of(minimum: Minimum) -> Least {
+        match minimum {
+            Minimum::Need { cover, bases, assumes } => Least(Minimum::Need { cover, bases: Bases::of(&bases).0, assumes }),
+            other => Least(other),
+        }
+    }
+    pub fn minimum(&self) -> &Minimum { &self.0 }
+}
+
 /// What is owed for one claim. Each of the first three is the hash of a text with everything that it refers to. `Ratchet.Promise`.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Promise {
     pub meaning: Hash256,
     pub domain: Hash256,
     pub generator: Hash256,
-    pub minimum: Minimum,
+    pub minimum: Least,
     pub bounds: Bounds,
 }
 /// How large the explored world has to be.
@@ -64,16 +97,22 @@ pub enum Amount {
 pub enum Floor {
     Waived,
     Structural,
-    Need { amount: Amount, bases: Vec<Base> },
+    Need { amount: Amount, bases: Bases },
 }
 
-/// What was shown for a claim: the strongest evidence, whole. There is some, each of it held, and none is as strong as another.
-/// `Ratchet.Shown`.
+/// What was shown for a claim: the strongest evidence, whole. There is some, each of it held, none is as strong as another, and it rises by
+/// its text. So it does not matter in which order it was shown. Only [`Shown::of`] makes one. `Ratchet.Shown`.
 #[derive(PartialEq, Eq)]
 pub struct Shown(Vec<Evidence>);
 impl Shown {
-    pub fn checked(list: Vec<Evidence>) -> Option<Shown> {
-        if apart(&list) { Some(Shown(list)) } else { None }
+    /// What is left of this list without what something else in it is as strong as. Nothing for an empty list, and for one with a refutation.
+    pub fn of(list: &[Evidence]) -> Option<Shown> {
+        if list.is_empty() || !list.iter().all(|e| matches!(e, Evidence::Held { .. })) {
+            return None;
+        }
+        let mut left = strongest(list);
+        left.sort_by(|a: &Evidence, b: &Evidence| compare(&Text::empty().evidence(a).done(), &Text::empty().evidence(b).done()));
+        Some(Shown(left))
     }
     pub fn list(&self) -> &[Evidence] { &self.0 }
 }
@@ -91,14 +130,20 @@ pub enum Entry {
     Tasks(Hashes),
     Shown(Shown),
     Floor(Floor),
-    Admits(Vec<Base>),
+    Admits(Bases),
     Seconds(u64),
     /// Of a pin, a gate, an objective and the rest: a hash that is compared for equality only.
     Fixed(Hash256),
     Budget(Hashes),
-    /// Of a waiver and of a relaxation: the hash of its content, and not of its reason.
-    Relaxation(Hash256),
+    /// It names the meaning of the promise that it is for, so it fits no later promise of the same claim with another one. Its content is a
+    /// hash, and its reason is not in it.
+    Waiver { meaning: Hash256, content: Hash256 },
+    /// As a waiver. One that is for no single promise, such as a crate that is not analysed, says so.
+    Relaxation { of: Option<Promised>, content: Hash256 },
 }
+/// A promise, by its claim and its meaning.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Promised { pub claim: ClaimId, pub meaning: Hash256 }
 
 /// A key and its entry have one kind. And a budget of nothing is no entry, as the absent one says the same.
 pub(crate) fn fits(key: &Key, entry: &Entry) -> bool {
@@ -107,7 +152,7 @@ pub(crate) fn fits(key: &Key, entry: &Entry) -> bool {
         (Key::Floor(..), Entry::Floor(_)) | (Key::Admits(_), Entry::Admits(_)) | (Key::Seconds(_), Entry::Seconds(_)) => true,
         (Key::Pin(_) | Key::Gate(_) | Key::Objective(_) | Key::Rest, Entry::Fixed(_)) => true,
         (Key::Budget(_), Entry::Budget(effects)) => !effects.list().is_empty(),
-        (Key::Waiver(_) | Key::Relaxation(_), Entry::Relaxation(_)) => true,
+        (Key::Waiver(_), Entry::Waiver { .. }) | (Key::Relaxation(_), Entry::Relaxation { .. }) => true,
         _ => false,
     }
 }

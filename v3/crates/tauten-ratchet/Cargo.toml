@@ -12,3 +12,7 @@ workspace = true
 
 [dependencies]
 tauten-verdict.workspace = true
+
+# The tests take histories through the stored form and back.
+[dev-dependencies]
+tauten-records.workspace = true

@@ -8,8 +8,23 @@
 //! ([`built_in`]) and not the empty manifest. The baseline moves through one entry, which takes a [`Green`](tauten_verdict::verdict::Green)
 //! of the judge and checks that its run and tree are those of the header. What is counted is one for each entry that is not held, after the
 //! owner's reads are taken out, and the count names each entry.
+//!
+//! **The condition of a manifest**, which every baseline keeps. One function states it. [`Stated::checked`] holds it for the files,
+//! [`Baseline::merge`] for a run, and [`Baseline::restored`] goes through the same step as a merge:
+//! - a key has one entry, of the key's kind, and a budget of nothing is not stated;
+//! - what was shown, a waiver and a relaxation for a promise are there only with that promise, and the last two name its meaning;
+//! - a promise of nothing has its waiver;
+//! - what is promised was shown. This alone is not asked of files, which cannot say what was shown.
+//!
+//! What a merge relies on beside it is no part of a manifest: the green, the files and the header are of one run and one tree, and the run was
+//! not merged before.
+//!
+//! **A value has one form.** Each collection in an entry is a set with one order, whatever order it is given in: [`Bases`], [`Least`],
+//! [`Shown`], and the judge's [`Hashes`](tauten_verdict::hashes::Hashes). So `==` is equality of what is said, in the changes, in the fit of
+//! a read and in the ids.
+//!
 //! **It is known by tests only**, and nothing of this crate is proved: `tests/histories.rs` checks the sentence on generated histories and on
-//! every history of a small world, with an order and a count of its own.
+//! every history of a small world, with an order and a count of its own. That checker has to report each ratchet that is wrong in one thing.
 //!
 //! ```
 //! # use tauten_ratchet::*;
@@ -66,7 +81,8 @@
 //! - that the `id` given to [`Baseline::restored`] is the one that the last merge left, and that there is one line: who keeps an older `id`
 //!   has the older baseline, and [`Baseline::first`] begins another line;
 //! - that the entries given to [`Stated::checked`] are those of that tree, a promise below the floor of its kind with its
-//!   [`Waiver`](Key::Waiver) among them: the crate asks for the waiver only where nothing is owed at all;
+//!   [`Waiver`](Key::Waiver) among them: the crate asks for the waiver only where nothing is owed at all. And that a relaxation which is for
+//!   a promise says so;
 //! - what the judge leaves to the world: that a run has an id of its own, and that the plan, the obligations and the records are those of it.
 //!
 //! **Known limits.** There is one baseline on one line, and nothing here knows a commit or its parents: a loss that the owner read for one
@@ -80,6 +96,5 @@ mod entry;
 mod manifest;
 mod order;
 pub use baseline::{Baseline, Count, Link, Loss, Mark, Read, Refused, Step};
-pub use entry::{Amount, Bounds, ClaimKind, Entry, Floor, Key, Promise, Shown, Strength, Tier};
+pub use entry::{Amount, Bases, Bounds, ClaimKind, Entry, Floor, Key, Least, Promise, Promised, Shown, Strength, Tier};
 pub use manifest::{Change, Flaw, Stated, built_in};
-pub use order::at_least;

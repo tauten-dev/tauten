@@ -1,6 +1,7 @@
 //! One text for each value, and its SHA-256. Two values have two texts: each choice has a number before it, each list its length.
 use crate::baseline::Step;
 use crate::entry::{Amount, Entry, Floor, Key};
+use std::cmp::Ordering;
 use tauten_verdict::coverage::{Coverage, Points};
 use tauten_verdict::hashes::Hash256;
 use tauten_verdict::verdict::{Base, ClaimId, Evidence, Minimum};
@@ -52,15 +53,11 @@ impl Text {
             Minimum::Need { cover, bases, assumes } => self.choice(2).cover(cover).bases(bases).hashes(assumes.list()),
         }
     }
-    fn evidence(self, all: &[Evidence]) -> Text {
-        let mut out = self.number(all.len() as u64);
-        for e in all {
-            out = match e {
-                Evidence::Refuted { witness } => out.choice(0).number(witness.len() as u64).bytes(witness),
-                Evidence::Held { cover, base, assumes } => out.choice(1).cover(cover).choice(*base as u8).hashes(assumes.list()),
-            };
+    pub(crate) fn evidence(self, e: &Evidence) -> Text {
+        match e {
+            Evidence::Refuted { witness } => self.choice(0).number(witness.len() as u64).bytes(witness),
+            Evidence::Held { cover, base, assumes } => self.choice(1).cover(cover).choice(*base as u8).hashes(assumes.list()),
         }
-        out
     }
     fn floor(self, f: &Floor) -> Text {
         let (amount, bases) = match f {
@@ -73,7 +70,7 @@ impl Text {
             Amount::Bound(k) => self.choice(3).number(*k),
             Amount::All => self.choice(4),
         };
-        out.bases(bases)
+        out.bases(bases.list())
     }
     pub(crate) fn key(self, key: &Key) -> Text {
         match key {
@@ -95,17 +92,25 @@ impl Text {
     fn entry(self, e: &Entry) -> Text {
         match e {
             Entry::Promise(p) => {
-                let out = self.choice(1).hash(&p.meaning).hash(&p.domain).hash(&p.generator).minimum(&p.minimum);
+                let out = self.choice(1).hash(&p.meaning).hash(&p.domain).hash(&p.generator).minimum(p.minimum.minimum());
                 out.number(p.bounds.names).number(p.bounds.commands).number(p.bounds.steps)
             }
             Entry::Tasks(names) => self.choice(2).hashes(names.list()),
-            Entry::Shown(shown) => self.choice(3).evidence(shown.list()),
+            Entry::Shown(shown) => {
+                let mut out = self.choice(3).number(shown.list().len() as u64);
+                for e in shown.list() {
+                    out = out.evidence(e);
+                }
+                out
+            }
             Entry::Floor(f) => self.choice(4).floor(f),
-            Entry::Admits(bases) => self.choice(5).bases(bases),
+            Entry::Admits(bases) => self.choice(5).bases(bases.list()),
             Entry::Seconds(n) => self.choice(6).number(*n),
             Entry::Fixed(h) => self.choice(7).hash(h),
             Entry::Budget(effects) => self.choice(8).hashes(effects.list()),
-            Entry::Relaxation(h) => self.choice(9).hash(h),
+            Entry::Waiver { meaning, content } => self.choice(9).hash(meaning).hash(content),
+            Entry::Relaxation { of: None, content } => self.choice(10).hash(content),
+            Entry::Relaxation { of: Some(p), content } => self.choice(11).claim(&p.claim).hash(&p.meaning).hash(content),
         }
     }
     /// What one merge changed. That a step was read is not in it, for it follows from the entries before and after.
@@ -122,17 +127,18 @@ impl Text {
     }
 }
 
-/// Does the text of a key come before that of another? The first byte that differs decides. There is one, for no key's text begins another's.
-pub(crate) fn before(a: &[u8], b: &[u8]) -> bool {
+/// The order of two texts: the first byte that differs decides, and then the length. Only a text is equal to itself.
+pub(crate) fn compare(a: &[u8], b: &[u8]) -> Ordering {
     let mut i = 0;
     while i < a.len() && i < b.len() {
         if a[i] != b[i] {
-            return a[i] < b[i];
+            return if a[i] < b[i] { Ordering::Less } else { Ordering::Greater };
         }
         i += 1;
     }
-    false
+    a.len().cmp(&b.len())
 }
+pub(crate) fn before(a: &[u8], b: &[u8]) -> bool { matches!(compare(a, b), Ordering::Less) }
 
 /// SHA-256 (FIPS 180-4). A word is kept in 64 bits, and [`low`] takes the sum back to 32.
 pub(crate) fn sha256(text: Text) -> Hash256 {
@@ -196,10 +202,18 @@ const K: [u64; 64] = [
 
 #[cfg(test)]
 mod tests {
-    use super::{Text, sha256};
+    use super::{Text, compare, sha256};
+    use std::cmp::Ordering;
     fn hash(text: &[u8]) -> tauten_verdict::hashes::Hash256 { sha256(Text::empty().bytes(text)) }
     fn hex(text: &[u8]) -> String {
         hash(text).0.iter().map(|b| format!("{b:02x}")).collect()
+    }
+    /// It is the order of the library, and a text is equal to itself: a sort may ask for it.
+    #[test]
+    fn two_texts_are_compared_as_lists() {
+        let all: [&[u8]; 7] = [&[], &[0], &[0, 1], &[0, 2], &[1], &[1, 0], &[2, 0]];
+        for a in all { for b in all { assert_eq!(compare(a, b), a.cmp(b)) } }
+        assert_eq!(compare(&[3], &[3]), Ordering::Equal);
     }
     /// The example of the standard, the lengths around the end of a block, and the hash of the hashes of all lengths up to 299, which
     /// Python's `hashlib` gives.

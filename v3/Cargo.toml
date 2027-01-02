@@ -27,6 +27,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.158"
 tauten-facts = { path = "crates/tauten-facts" }
 tauten-ratchet = { path = "crates/tauten-ratchet" }
+tauten-records = { path = "crates/tauten-records" }
 tauten-rules = { path = "crates/tauten-rules" }
 tauten-verdict = { path = "crates/tauten-verdict" }
 toml = "1.2.3"

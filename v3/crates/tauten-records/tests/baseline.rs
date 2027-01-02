@@ -32,17 +32,18 @@ fn merge(b: &mut Baseline, r: &Run) {
     assert!(b.merge(&r.header, &r.green, &r.files, &reads).is_ok());
 }
 fn promise(n: u8, minimum: Minimum) -> (Key, Entry) {
-    (Key::Promise(claim(n)), Entry::Promise(Promise { meaning: hash(3), domain: hash(4), generator: hash(5), minimum, bounds: Bounds { names: 6, commands: 7, steps: 8 } }))
+    (Key::Promise(claim(n)), Entry::Promise(Promise { meaning: hash(3), domain: hash(4), generator: hash(5), minimum: Least::of(minimum), bounds: Bounds { names: 6, commands: 7, steps: 8 } }))
 }
 /// Each variant of each type is in one of its two merges.
 fn full() -> Baseline {
     let all = |b: Base| Evidence::Held { cover: cover(Points::All), base: b, assumes: set(&[1, 2]) };
-    let bases = || vec![Base::Rule, Base::Sampler, Base::Explorer, Base::Replayer, Base::Verifier, Base::Kernel];
+    let bases = || vec![Base::Kernel, Base::Rule, Base::Sampler, Base::Explorer, Base::Replayer, Base::Verifier];
     let need = Minimum::Need { cover: cover(Points::Bounded { size: 2, domain: hash(1) }), bases: bases(), assumes: set(&[1, 2]) };
     let more = vec![
-        promise(1, need), promise(2, Minimum::Structural), promise(3, Minimum::Waived), (Key::Waiver(claim(3)), Entry::Relaxation(hash(1))),
+        promise(1, need), promise(2, Minimum::Structural), promise(3, Minimum::Waived), (Key::Waiver(claim(3)), Entry::Waiver { meaning: hash(3), content: hash(1) }),
         (Key::Tasks(claim(1)), Entry::Tasks(set(&[1, 2]))), (Key::Pin(hash(1)), Entry::Fixed(hash(2))), (Key::Gate(hash(1)), Entry::Fixed(hash(2))),
-        (Key::Objective(hash(1)), Entry::Fixed(hash(2))), (Key::Rest, Entry::Fixed(hash(3))), (Key::Budget(hash(1)), Entry::Budget(set(&[1, 2]))), (Key::Relaxation(hash(1)), Entry::Relaxation(hash(2))),
+        (Key::Objective(hash(1)), Entry::Fixed(hash(2))), (Key::Rest, Entry::Fixed(hash(3))), (Key::Budget(hash(1)), Entry::Budget(set(&[1, 2]))), (Key::Relaxation(hash(1)), Entry::Relaxation { of: None, content: hash(2) }),
+        (Key::Relaxation(hash(2)), Entry::Relaxation { of: Some(Promised { claim: claim(1), meaning: hash(3) }), content: hash(2) }),
     ];
     let shown = [(claim(1), all(Base::Verifier)), (claim(1), all(Base::Kernel)), (claim(2), Evidence::Held { cover: cover(Points::Sampled { n: 9, generator: hash(1), seed: u64::MAX }), base: Base::Sampler, assumes: set(&[]) }),
         (claim(2), Evidence::Held { cover: cover(Points::Replayed(set(&[1]))), base: Base::Replayer, assumes: set(&[]) })];
@@ -85,6 +86,31 @@ fn another_history_is_not_read() {
     assert!(matches!(with("\"names\":6,", ""), Err(Unreadable::Form(_))));
     assert!(matches!(with("\"steps\":[", "\"more\":1,\"steps\":["), Err(Unreadable::Form(_))));
 }
+/// #600, point 1: a value has one spelling. Another order, a member twice, or less beside more says the same and is not read.
+#[test]
+fn another_spelling_is_not_read() {
+    let b = full();
+    let good = String::from_utf8(write_baseline(&b)).unwrap();
+    let all = r#""rule","sampler","explorer","replayer","verifier","kernel""#;
+    let mut two = Baseline::first();
+    let admits = |list: &[Base]| built_in().into_iter().map(|(k, e)| if k == Key::Admits(Strength::Proved) { (k, Entry::Admits(Bases::of(list))) } else { (k, e) }).collect::<Vec<_>>();
+    merge(&mut two, &run(1, admits(&[Base::Kernel, Base::Verifier, Base::Kernel]), &[]));
+    let strength = String::from_utf8(write_baseline(&two)).unwrap();
+    let shown = |base: &str| format!(r#"{{"cover":"all","base":"{base}","assumes":["{}","{}"]}}"#, "01".repeat(32), "02".repeat(32));
+    let (one, other) = (shown("verifier"), shown("kernel"));
+    for (b, file, from, to) in [
+        (&two, &strength, r#"["verifier","kernel"]"#, r#"["kernel","verifier"]"#.to_owned()),
+        (&two, &strength, r#"["verifier","kernel"]"#, r#"["verifier","kernel","kernel"]"#.to_owned()),
+        (&b, &good, all, r#""kernel","rule","sampler","explorer","replayer","verifier""#.to_owned()),
+        (&b, &good, all, format!("\"rule\",{all}")),
+        (&b, &good, &format!("[{one},{other}]"), format!("[{other},{one}]")),
+        (&b, &good, &format!("[{one},{other}]"), format!("[{one},{one},{other}]")),
+    ] {
+        assert!(file.contains(from), "{from} is not in {file}");
+        assert!(read_baseline(file.as_bytes(), b.id()).is_ok());
+        assert_eq!(read_baseline(file.replacen(from, &to, 1).as_bytes(), b.id()).map(|_| ()), Err(Unreadable::NotAsWritten), "{to}");
+    }
+}
 /// An acknowledgement in a file is that of a loss in the count at hand, or none: not of another run with the same change.
 #[test]
 fn an_acknowledgement_is_read_for_its_count() {
@@ -108,15 +134,20 @@ fn an_acknowledgement_is_read_for_its_count() {
 #[test]
 fn the_form_of_schema_1() {
     let mut b = Baseline::first();
-    let more = vec![promise(1, Minimum::Structural), (Key::Pin(hash(1)), Entry::Fixed(hash(2)))];
+    let more = vec![promise(1, Minimum::Structural), (Key::Pin(hash(1)), Entry::Fixed(hash(2))),
+        (Key::Waiver(claim(1)), Entry::Waiver { meaning: hash(3), content: hash(4) }), (Key::Relaxation(hash(1)), Entry::Relaxation { of: Some(Promised { claim: claim(1), meaning: hash(3) }), content: hash(4) }),
+        (Key::Relaxation(hash(2)), Entry::Relaxation { of: None, content: hash(4) })];
     merge(&mut b, &run(1, built_in().into_iter().filter(|(k, _)| *k != Key::Floor(ClaimKind::EveryAnswer, Tier::D)).chain(more).collect(), &[(claim(1), Evidence::Held { cover: cover(Points::All), base: Base::Kernel, assumes: set(&[]) })]));
     let h = |n: u8| format!("{n:02x}").repeat(32);
     let c = format!("{{\"kind\":\"{}\",\"subject\":\"{}\",\"statement\":\"{}\"}}", h(1), h(2), h(1));
     let steps = [
         format!("{{\"key\":{{\"promise\":{c}}},\"after\":{{\"promise\":{{\"meaning\":\"{}\",\"domain\":\"{}\",\"generator\":\"{}\",\"minimum\":\"structural\",\"names\":6,\"commands\":7,\"steps\":8}}}},\"read\":false}}", h(3), h(4), h(5)),
         format!("{{\"key\":{{\"shown\":{c}}},\"after\":{{\"shown\":[{{\"cover\":\"all\",\"base\":\"kernel\",\"assumes\":[]}}]}},\"read\":false}}"),
+        format!("{{\"key\":{{\"waiver\":{c}}},\"after\":{{\"waiver\":{{\"meaning\":\"{}\",\"content\":\"{}\"}}}},\"read\":true}}", h(3), h(4)),
         "{\"key\":{\"floor\":[\"every_answer\",\"d\"]},\"after\":null,\"read\":true}".to_owned(),
         format!("{{\"key\":{{\"pin\":\"{}\"}},\"after\":{{\"fixed\":\"{}\"}},\"read\":false}}", h(1), h(2)),
+        format!("{{\"key\":{{\"relaxation\":\"{}\"}},\"after\":{{\"relaxation\":{{\"of\":{{\"claim\":{c},\"meaning\":\"{}\"}},\"content\":\"{}\"}}}},\"read\":true}}", h(1), h(3), h(4)),
+        format!("{{\"key\":{{\"relaxation\":\"{}\"}},\"after\":{{\"relaxation\":{{\"of\":null,\"content\":\"{}\"}}}},\"read\":true}}", h(2), h(4)),
     ];
     let text = format!("{{\"schema\":1,\"merges\":[{{\"run\":\"{}\",\"tree\":\"{}\",\"steps\":[{}]}}]}}\n", "01".repeat(16), h(1), steps.join(","));
     assert_eq!(String::from_utf8(write_baseline(&b)).unwrap(), text);

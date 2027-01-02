@@ -2,7 +2,7 @@
 use crate::wire::{Hex, Read as In, WireBase, WireClaim, WireCoverage, all_out, base_in, base_out, claim_in, claim_out, cover_in, cover_out, hash, hex, set_in, unhex};
 use crate::{SCHEMA, Unreadable};
 use serde::{Deserialize, Serialize};
-use tauten_ratchet::{Amount, Baseline, Bounds, ClaimKind, Entry, Floor, Key, Link, Loss, Promise, Shown, Step, Strength, Tier};
+use tauten_ratchet::{Amount, Baseline, Bases, Bounds, ClaimKind, Entry, Floor, Key, Least, Link, Loss, Promise, Promised, Shown, Step, Strength, Tier};
 use tauten_verdict::run::RunId;
 use tauten_verdict::verdict::{Base, Evidence, Minimum};
 
@@ -38,8 +38,12 @@ enum WireStrength { Sampled, Explored, Verified, Proved }
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum WireEntry {
     Promise { meaning: Hex, domain: Hex, generator: Hex, minimum: WireMinimum, names: u64, commands: u64, steps: u64 },
-    Tasks(Vec<Hex>), Shown(Vec<WireShown>), Floor(WireFloor), Admits(Vec<WireBase>), Seconds(u64), Fixed(Hex), Budget(Vec<Hex>), Relaxation(Hex),
+    Tasks(Vec<Hex>), Shown(Vec<WireShown>), Floor(WireFloor), Admits(Vec<WireBase>), Seconds(u64), Fixed(Hex), Budget(Vec<Hex>),
+    Waiver { meaning: Hex, content: Hex }, Relaxation { of: Option<WirePromised>, content: Hex },
 }
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WirePromised { claim: WireClaim, meaning: Hex }
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum WireMinimum { Waived, Structural, Need { cover: WireCoverage, bases: Vec<WireBase>, assumes: Vec<Hex> } }
@@ -54,7 +58,8 @@ enum WireFloor { Waived, Structural, Need { amount: WireAmount, bases: Vec<WireB
 enum WireAmount { Draws { more: u64 }, Bound(u64), All }
 
 fn bases_out(all: &[Base]) -> Vec<WireBase> { all.iter().map(|b| base_out(*b)).collect() }
-fn bases_in(all: &[WireBase]) -> Vec<Base> { all.iter().map(base_in).collect() }
+/// Of a list in another order, or with a member twice, this makes the set that it means. Then the file is not as it is written, and is refused.
+fn bases_in(all: &[WireBase]) -> Bases { Bases::of(&all.iter().map(base_in).collect::<Vec<Base>>()) }
 
 fn tier_out(t: Tier) -> WireTier { match t { Tier::A => WireTier::A, Tier::B => WireTier::B, Tier::C => WireTier::C, Tier::D => WireTier::D } }
 fn tier_in(t: &WireTier) -> Tier { match t { WireTier::A => Tier::A, WireTier::B => Tier::B, WireTier::C => Tier::C, WireTier::D => Tier::D } }
@@ -112,19 +117,19 @@ fn key_in(k: &WireKey) -> In<Key> {
         WireKey::Relaxation(n) => Key::Relaxation(hash(n)?),
     })
 }
-fn minimum_out(m: &Minimum) -> WireMinimum {
-    match m {
+fn minimum_out(m: &Least) -> WireMinimum {
+    match m.minimum() {
         Minimum::Waived => WireMinimum::Waived,
         Minimum::Structural => WireMinimum::Structural,
         Minimum::Need { cover, bases, assumes } => WireMinimum::Need { cover: cover_out(cover), bases: bases_out(bases), assumes: all_out(assumes.list()) },
     }
 }
-fn minimum_in(m: &WireMinimum) -> In<Minimum> {
-    Ok(match m {
+fn minimum_in(m: &WireMinimum) -> In<Least> {
+    Ok(Least::of(match m {
         WireMinimum::Waived => Minimum::Waived,
         WireMinimum::Structural => Minimum::Structural,
-        WireMinimum::Need { cover, bases, assumes } => Minimum::Need { cover: cover_in(cover)?, bases: bases_in(bases), assumes: set_in(assumes)? },
-    })
+        WireMinimum::Need { cover, bases, assumes } => Minimum::Need { cover: cover_in(cover)?, bases: bases_in(bases).list().to_vec(), assumes: set_in(assumes)? },
+    }))
 }
 fn floor_out(f: &Floor) -> WireFloor {
     match f {
@@ -132,7 +137,7 @@ fn floor_out(f: &Floor) -> WireFloor {
         Floor::Structural => WireFloor::Structural,
         Floor::Need { amount, bases } => {
             let amount = match amount { Amount::Draws { more } => WireAmount::Draws { more: *more }, Amount::Bound(k) => WireAmount::Bound(*k), Amount::All => WireAmount::All };
-            WireFloor::Need { amount, bases: bases_out(bases) }
+            WireFloor::Need { amount, bases: bases_out(bases.list()) }
         }
     }
 }
@@ -149,13 +154,13 @@ fn floor_in(f: &WireFloor) -> Floor {
 fn shown_out(s: &Shown) -> Vec<WireShown> {
     let one = |e: &Evidence| match e {
         Evidence::Held { cover, base, assumes } => WireShown { cover: cover_out(cover), base: base_out(*base), assumes: all_out(assumes.list()) },
-        Evidence::Refuted { .. } => unreachable!("what was shown held: `Shown::checked` takes nothing else"),
+        Evidence::Refuted { .. } => unreachable!("what was shown held: `Shown::of` takes nothing else"),
     };
     s.list().iter().map(one).collect()
 }
 fn shown_in(all: &[WireShown]) -> In<Shown> {
     let one = |s: &WireShown| Ok(Evidence::Held { cover: cover_in(&s.cover)?, base: base_in(&s.base), assumes: set_in(&s.assumes)? });
-    Shown::checked(all.iter().map(one).collect::<In<_>>()?).ok_or(Unreadable::Value("what was shown is empty, or has one thing twice"))
+    Shown::of(&all.iter().map(one).collect::<In<Vec<_>>>()?).ok_or(Unreadable::Value("what was shown is empty"))
 }
 fn entry_out(e: &Entry) -> WireEntry {
     match e {
@@ -166,11 +171,14 @@ fn entry_out(e: &Entry) -> WireEntry {
         Entry::Tasks(names) => WireEntry::Tasks(all_out(names.list())),
         Entry::Shown(s) => WireEntry::Shown(shown_out(s)),
         Entry::Floor(f) => WireEntry::Floor(floor_out(f)),
-        Entry::Admits(bases) => WireEntry::Admits(bases_out(bases)),
+        Entry::Admits(bases) => WireEntry::Admits(bases_out(bases.list())),
         Entry::Seconds(n) => WireEntry::Seconds(*n),
         Entry::Fixed(h) => WireEntry::Fixed(hex(&h.0)),
         Entry::Budget(effects) => WireEntry::Budget(all_out(effects.list())),
-        Entry::Relaxation(h) => WireEntry::Relaxation(hex(&h.0)),
+        Entry::Waiver { meaning, content } => WireEntry::Waiver { meaning: hex(&meaning.0), content: hex(&content.0) },
+        Entry::Relaxation { of, content } => {
+            WireEntry::Relaxation { of: of.as_ref().map(|p| WirePromised { claim: claim_out(&p.claim), meaning: hex(&p.meaning.0) }), content: hex(&content.0) }
+        }
     }
 }
 fn entry_in(e: &WireEntry) -> In<Entry> {
@@ -186,7 +194,11 @@ fn entry_in(e: &WireEntry) -> In<Entry> {
         WireEntry::Seconds(n) => Entry::Seconds(*n),
         WireEntry::Fixed(h) => Entry::Fixed(hash(h)?),
         WireEntry::Budget(effects) => Entry::Budget(set_in(effects)?),
-        WireEntry::Relaxation(h) => Entry::Relaxation(hash(h)?),
+        WireEntry::Waiver { meaning, content } => Entry::Waiver { meaning: hash(meaning)?, content: hash(content)? },
+        WireEntry::Relaxation { of, content } => {
+            let of = of.as_ref().map(|p| Ok(Promised { claim: claim_in(&p.claim)?, meaning: hash(&p.meaning)? })).transpose()?;
+            Entry::Relaxation { of, content: hash(content)? }
+        }
     })
 }
 

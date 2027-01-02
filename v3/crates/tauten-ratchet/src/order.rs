@@ -1,12 +1,14 @@
-//! When an entry is at least as tight as another. An order for each kind, and never the derived `==` of a whole entry.
+//! When an entry is at least as tight as another under the same key. An order for each kind, and never the derived `==` of a whole entry.
 //! `Spec3.Ratchet.AtLeast` and `Tight`.
 use crate::entry::{Amount, Entry, Floor, Promise};
 use tauten_verdict::hashes::Hash256;
 use tauten_verdict::verdict::{Base, Evidence, Minimum};
 
 /// Is `now` at least as tight as `then`? What relaxes (a waiver, a relaxation, a budget) is tighter when it is absent, and everything
-/// else is tighter when it is present. Entries of two kinds cannot be compared.
-pub fn at_least(now: &Option<Entry>, then: &Option<Entry>) -> bool {
+/// else is tighter when it is present. **The two are of one key**, and so of one kind. Over entries of several kinds it is not transitive: a
+/// time is as tight as nothing, and nothing is as tight as a relaxation. So this is not public. A caller asks
+/// [`Baseline::count`](crate::Baseline::count), which goes key by key.
+pub(crate) fn at_least(now: &Option<Entry>, then: &Option<Entry>) -> bool {
     match (now, then) {
         (None, None) => true,
         (None, Some(then)) => relaxes(then),
@@ -14,18 +16,18 @@ pub fn at_least(now: &Option<Entry>, then: &Option<Entry>) -> bool {
         (Some(now), Some(then)) => entry(now, then),
     }
 }
-fn relaxes(e: &Entry) -> bool { matches!(e, Entry::Budget(_) | Entry::Relaxation(_)) }
+fn relaxes(e: &Entry) -> bool { matches!(e, Entry::Budget(_) | Entry::Waiver { .. } | Entry::Relaxation { .. }) }
 fn entry(now: &Entry, then: &Entry) -> bool {
     match (now, then) {
         (Entry::Promise(now), Entry::Promise(then)) => promise(now, then),
         (Entry::Tasks(now), Entry::Tasks(then)) => within(then.list(), now.list()),
         (Entry::Shown(now), Entry::Shown(then)) => shown(now.list(), then.list()),
         (Entry::Floor(now), Entry::Floor(then)) => floor(now, then),
-        (Entry::Admits(now), Entry::Admits(then)) => among(now, then),
+        (Entry::Admits(now), Entry::Admits(then)) => among(now.list(), then.list()),
         (Entry::Seconds(now), Entry::Seconds(then)) => *now <= *then,
         (Entry::Fixed(now), Entry::Fixed(then)) => *now == *then,
         (Entry::Budget(now), Entry::Budget(then)) => within(now.list(), then.list()),
-        (Entry::Relaxation(now), Entry::Relaxation(then)) => *now == *then,
+        (Entry::Waiver { .. }, Entry::Waiver { .. }) | (Entry::Relaxation { .. }, Entry::Relaxation { .. }) => *now == *then,
         _ => false,
     }
 }
@@ -33,7 +35,7 @@ fn promise(now: &Promise, then: &Promise) -> bool {
     now.meaning == then.meaning
         && now.domain == then.domain
         && now.generator == then.generator
-        && minimum(&now.minimum, &then.minimum)
+        && minimum(now.minimum.minimum(), then.minimum.minimum())
         && then.bounds.names <= now.bounds.names
         && then.bounds.commands <= now.bounds.commands
         && then.bounds.steps <= now.bounds.steps
@@ -57,7 +59,7 @@ fn floor(now: &Floor, then: &Floor) -> bool {
         (Floor::Waived, _) => false,
         (_, Floor::Structural) => true,
         (Floor::Structural, _) => false,
-        (Floor::Need { amount: now, bases }, Floor::Need { amount: then, bases: b }) => amount(now, then) && among(bases, b),
+        (Floor::Need { amount: now, bases }, Floor::Need { amount: then, bases: b }) => amount(now, then) && among(bases.list(), b.list()),
     }
 }
 fn amount(now: &Amount, then: &Amount) -> bool {
@@ -79,7 +81,7 @@ fn as_strong(now: &Evidence, then: &Evidence) -> bool {
         _ => false,
     }
 }
-/// The evidence that has nothing as strong beside it, in the order in which it came. `Ratchet.strongest`.
+/// The evidence that has nothing as strong beside it. `Ratchet.strongest`.
 pub(crate) fn strongest(all: &[Evidence]) -> Vec<Evidence> {
     let mut out: Vec<Evidence> = Vec::new();
     for e in all {
@@ -96,10 +98,5 @@ pub(crate) fn strongest(all: &[Evidence]) -> Vec<Evidence> {
     }
     out
 }
-/// Is there some, did each of it hold, and is none as strong as another?
-pub(crate) fn apart(all: &[Evidence]) -> bool {
-    !all.is_empty() && all.iter().all(|e| matches!(e, Evidence::Held { .. })) && strongest(all).len() == all.len()
-}
-
 fn within(a: &[Hash256], b: &[Hash256]) -> bool { a.iter().all(|x| b.contains(x)) }
 fn among(a: &[Base], b: &[Base]) -> bool { a.iter().all(|x| b.contains(x)) }

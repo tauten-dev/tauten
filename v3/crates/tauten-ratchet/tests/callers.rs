@@ -82,7 +82,7 @@ fn a_read_fits_no_other_baseline() {
 fn the_first_merge_is_counted_against_the_built_in_policy() {
     let loose = [
         (Key::Floor(ClaimKind::Law, Tier::D), Entry::Floor(Floor::Waived)),
-        (Key::Admits(Strength::Proved), Entry::Admits(vec![Base::Rule, Base::Sampler, Base::Explorer, Base::Replayer, Base::Verifier, Base::Kernel])),
+        (Key::Admits(Strength::Proved), Entry::Admits(bases(&EVERY_BASE))),
         (Key::Seconds(Tier::D), Entry::Seconds(1_000_000)),
     ];
     let mut entries = built_in();
@@ -126,7 +126,7 @@ fn a_law_that_becomes_a_waiver_counts_four() {
     let mut b = Baseline::first();
     let laws = [law(1, two_draws()), law(2, two_draws())].concat();
     run(1, 1, with(laws.clone()), &[showed(1, &[]), showed(2, &[])]).merged(&mut b, &[]);
-    let waived = |n| vec![(Key::Promise(claim(n)), Entry::Promise(promise(Minimum::Waived))), (Key::Waiver(claim(n)), Entry::Relaxation(h(1)))];
+    let waived = |n| vec![(Key::Promise(claim(n)), Entry::Promise(promise(Minimum::Waived))), (Key::Waiver(claim(n)), waiver())];
     let one = run(2, 2, with([waived(1), law(2, two_draws())].concat()), &[showed(2, &[])]);
     let count = one.count(&b, &[]);
     assert_eq!(count.number(), 4);
@@ -163,13 +163,13 @@ fn a_promise_that_the_run_did_not_show_is_refused() {
     let good = held(draws(2), Base::Sampler, &[]);
     for shown in [vec![], vec![(claim(1), Purpose::Show, less)], vec![(claim(1), Purpose::Show, base)], vec![(claim(1), Purpose::Show, under)], vec![(claim(2), Purpose::Show, good.clone())],
         vec![(claim(1), Purpose::FreshDraw, good.clone())], vec![(claim(1), Purpose::Replay(h(1)), good)]] {
-        assert!(matches!(run(1, 1, with(law(1, two_draws())), &shown).merge(&mut b, &[]), Err(Refused::NotShown(c)) if c == claim(1)));
+        assert!(matches!(run(1, 1, with(law(1, two_draws())), &shown).merge(&mut b, &[]), Err(Refused::Flaw(Flaw::NotShown(c))) if c == claim(1)));
     }
     // What was shown is kept whole, without what something else there is as strong as, and only for what is promised.
     let proof = || held(cover(Points::All), Base::Verifier, &[1]);
     let all = [showed(1, &[2]), (claim(1), Purpose::Show, proof()), showed(1, &[]), showed(1, &[]), showed(2, &[])];
     run(1, 1, with(law(1, two_draws())), &all).merged(&mut b, &[]);
-    assert!(matches!(b.at(&Key::Shown(claim(1))), Some(Entry::Shown(s)) if *s.list() == [proof(), held(draws(2), Base::Sampler, &[])]));
+    assert!(matches!(b.at(&Key::Shown(claim(1))), Some(Entry::Shown(s)) if *s.list() == [held(draws(2), Base::Sampler, &[]), proof()]));
     assert!(b.at(&Key::Shown(claim(2))).is_none());
 }
 /// A run that was merged is not merged again, whatever it says now.
@@ -192,19 +192,84 @@ fn files_state_one_entry_for_each_key_and_nothing_shown() {
     assert!(flaw(vec![(Key::Pin(h(1)), Entry::Seconds(1))]) == Some(Flaw::AnotherKind(Key::Pin(h(1)))));
     assert!(flaw(vec![(Key::Waiver(claim(1)), Entry::Fixed(h(1)))]) == Some(Flaw::AnotherKind(Key::Waiver(claim(1)))));
     assert!(flaw(vec![(Key::Budget(h(1)), Entry::Budget(set(&[])))]) == Some(Flaw::AnotherKind(Key::Budget(h(1)))));
-    let shown = || Entry::Shown(Shown::checked(vec![held(draws(2), Base::Sampler, &[])]).expect("one thing that held"));
+    let shown = || Entry::Shown(Shown::of(&[held(draws(2), Base::Sampler, &[])]).expect("one thing that held"));
     assert!(flaw(vec![(Key::Shown(claim(1)), shown())]) == Some(Flaw::OnlyARunShows(Key::Shown(claim(1)))));
     assert!(flaw(vec![(Key::Rest, shown())]) == Some(Flaw::AnotherKind(Key::Rest)));
     // A waived promise is a new promise, which is never looser. So its waiver has to be there, which is counted.
     let waived = vec![(Key::Promise(claim(1)), Entry::Promise(promise(Minimum::Waived)))];
     assert!(flaw(waived.clone()) == Some(Flaw::NoWaiver(claim(1))));
-    let other = (Key::Waiver(claim(2)), Entry::Relaxation(h(1)));
-    assert!(flaw([waived.clone(), vec![other]].concat()) == Some(Flaw::NoWaiver(claim(1))));
-    let with_waiver = run(1, 1, with([waived, vec![(Key::Waiver(claim(1)), Entry::Relaxation(h(1)))]].concat()), &[]);
+    let other = (Key::Waiver(claim(2)), waiver());
+    assert!(flaw([waived.clone(), vec![other]].concat()).is_some());
+    let with_waiver = run(1, 1, with([waived, vec![(Key::Waiver(claim(1)), waiver())]].concat()), &[]);
     assert!(keys_of(&with_waiver.count(&Baseline::first(), &[])) == [&Key::Waiver(claim(1))]);
 
-    let (one, more) = (held(draws(2), Base::Sampler, &[]), held(draws(3), Base::Sampler, &[]));
-    for list in [vec![], vec![Evidence::Refuted { witness: vec![1] }], vec![one.clone(), more], vec![one.clone(), one]] { assert!(Shown::checked(list).is_none()) }
+    for list in [vec![], vec![Evidence::Refuted { witness: vec![1] }], vec![held(draws(2), Base::Sampler, &[]), Evidence::Refuted { witness: vec![1] }]] { assert!(Shown::of(&list).is_none()) }
+}
+/// #600, point 1: one value has one form, in whatever order and however often its members are given. So the read on one spelling fits the
+/// merge with another.
+#[test]
+fn a_read_fits_every_spelling_of_its_values() {
+    let need = |b: &[Base]| Minimum::Need { cover: draws(2), bases: b.to_vec(), assumes: set(&[]) };
+    let spelled = |b: &[Base]| {
+        let mut entries = with(vec![(Key::Promise(claim(1)), Entry::Promise(promise(need(b))))]);
+        for (k, e) in &mut entries {
+            match k {
+                Key::Admits(Strength::Verified) => *e = Entry::Admits(bases(b)),
+                Key::Floor(ClaimKind::Law, Tier::D) => *e = Entry::Floor(Floor::Need { amount: Amount::Draws { more: 1 }, bases: bases(b) }),
+                _ => {}
+            }
+        }
+        entries
+    };
+    let (one, other) = (held(draws(2), Base::Sampler, &[]), held(draws(2), Base::Kernel, &[]));
+    let arrive = |first: &Evidence, second: &Evidence| vec![(claim(1), Purpose::Show, first.clone()), (claim(1), Purpose::Show, second.clone())];
+    let mut b = Baseline::first();
+    let strict = Minimum::Need { cover: draws(2), bases: vec![Base::Kernel], assumes: set(&[]) };
+    run(1, 1, with(vec![(Key::Promise(claim(1)), Entry::Promise(promise(strict)))]), &arrive(&other, &held(cover(Points::All), Base::Kernel, &[]))).merged(&mut b, &[]);
+    let read = run(2, 2, spelled(&[Base::Sampler, Base::Kernel]), &arrive(&one, &other));
+    let reads = read.read(&b);
+    assert_eq!(reads.len(), 4); // the promise, what was shown, the floor and the strength
+    let (mut ids, mut last) = (vec![], None);
+    for (list, shown) in [(vec![Base::Sampler, Base::Kernel], arrive(&one, &other)), (vec![Base::Kernel, Base::Sampler], arrive(&other, &one)), (vec![Base::Kernel, Base::Sampler, Base::Kernel], [arrive(&other, &one), arrive(&other, &one)].concat())] {
+        let mut b = Baseline::restored(b.history().to_vec(), b.id()).unwrap_or_else(|| panic!("it is what was stored"));
+        run(2, 2, spelled(&list), &shown).merged(&mut b, &reads);
+        ids.push(b.id().0);
+        last = Some(b);
+    }
+    assert!(ids[0] == ids[1] && ids[1] == ids[2], "the id depends on the spelling");
+    // And a later run that changes nothing but the spelling has nothing to read, and no step.
+    let mut b = last.expect("there are three");
+    for (n, list, shown) in [(3, [Base::Sampler, Base::Kernel], arrive(&one, &other)), (4, [Base::Kernel, Base::Sampler], arrive(&other, &one))] {
+        run(n, 2, spelled(&list), &shown).merged(&mut b, &[]);
+        assert!(b.history().last().is_some_and(|l| l.steps.is_empty()), "a spelling is a step");
+    }
+}
+/// #600, point 3: a waiver, or a relaxation that is for a promise, does not wait for it: not before it, not after it, and not with another
+/// meaning.
+#[test]
+fn a_waiver_does_not_wait_for_its_promise() {
+    let flaw = |more: Entries| Stated::checked(h(1), with(more)).err();
+    let waived = |n: u8| (Key::Promise(claim(1)), Entry::Promise(Promise { meaning: h(n), ..promise(Minimum::Waived) }));
+    let waiver_of = |n: u8| (Key::Waiver(claim(1)), Entry::Waiver { meaning: h(n), content: h(1) });
+    let relaxed = |n: u8| (Key::Relaxation(h(1)), Entry::Relaxation { of: Some(Promised { claim: claim(1), meaning: h(n) }), content: h(1) });
+    let (no_waiver, no_relaxation) = (Some(Flaw::NoPromise(Key::Waiver(claim(1)))), Some(Flaw::NoPromise(Key::Relaxation(h(1)))));
+    // In advance, and left behind.
+    assert!(flaw(vec![waiver_of(1)]) == no_waiver && flaw(vec![relaxed(1)]) == no_relaxation);
+    assert!(flaw(vec![waived(2), waiver_of(1)]) == no_waiver && flaw(vec![waived(2), waiver_of(2), relaxed(1)]) == no_relaxation);
+    // A waived promise and its waiver are read. With another meaning both are to be read again, also where the promise was gone between.
+    let mut b = Baseline::first();
+    let steps: [(Entries, &[Key]); 4] = [
+        (vec![waived(1), waiver_of(1), relaxed(1)], &[Key::Waiver(claim(1)), Key::Relaxation(h(1))]),
+        (vec![waived(2), waiver_of(2), relaxed(2)], &[Key::Promise(claim(1)), Key::Waiver(claim(1)), Key::Relaxation(h(1))]),
+        (vec![], &[Key::Promise(claim(1))]),
+        (vec![waived(3), waiver_of(3)], &[Key::Waiver(claim(1))]),
+    ];
+    for (n, (more, keys)) in steps.into_iter().enumerate() {
+        let r = run(n as u8 + 1, 1, with(more), &[]);
+        assert!(keys_of(&r.count(&b, &[])) == keys.iter().collect::<Vec<_>>());
+        let reads = r.read(&b);
+        r.merged(&mut b, &reads);
+    }
 }
 #[test]
 fn looser_and_incomparable_are_told_apart() {

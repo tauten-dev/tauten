@@ -23,9 +23,12 @@ pub enum Fl { Waived, Structural, Need(Am, BTreeSet<u8>) }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Am { Draws(u64), Bound(u64), All }
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum E { Promise([[u8; 32]; 3], Min, [u64; 3]), Tasks(Set), Shown(BTreeSet<Ev>), Floor(Fl), Admits(BTreeSet<u8>), Seconds(u64), Fixed([u8; 32]), Budget(Set), Relaxation([u8; 32]) }
-/// The kind, and the first bytes of what it is about: the tests name things by hashes of one byte, 32 times.
-pub type K = (&'static str, u8, u8, u8);
+pub enum E { Promise([[u8; 32]; 3], Min, [u64; 3]), Tasks(Set), Shown(BTreeSet<Ev>), Floor(Fl), Admits(BTreeSet<u8>), Seconds(u64), Fixed([u8; 32]), Budget(Set), Waiver([u8; 32], [u8; 32]), Relaxation(Option<(Id, [u8; 32])>, [u8; 32]) }
+/// A claim, by its three hashes.
+pub type Id = [[u8; 32]; 3];
+/// The kind, the tier where there is one, and the whole hashes of what it is about.
+pub type K = (&'static str, u8, Id);
+pub const NONE: Id = [[0; 32]; 3];
 pub type Man = BTreeMap<K, E>;
 
 fn set(s: &Hashes) -> Set { s.list().iter().map(|h| h.0).collect() }
@@ -45,10 +48,11 @@ pub fn ev(e: &Evidence) -> Ev {
         Evidence::Refuted { .. } => panic!("a counterexample is in what was shown"),
     }
 }
-fn about(kind: &'static str, c: &ClaimId) -> K { (kind, c.kind.0[0], c.subject.0[0], c.statement.0[0]) }
+pub fn id(c: &ClaimId) -> Id { [c.kind.0, c.subject.0, c.statement.0] }
+fn about(kind: &'static str, c: &ClaimId) -> K { (kind, 0, id(c)) }
 fn tier(t: &Tier) -> u8 { match t { Tier::A => b'a', Tier::B => b'b', Tier::C => b'c', Tier::D => b'd' } }
 pub fn key(k: &Key) -> K {
-    let one = |kind, n: &Hash256| (kind, n.0[0], 0, 0);
+    let one = |kind, n: &Hash256| (kind, 0, [n.0, [0; 32], [0; 32]]);
     match k {
         Key::Promise(c) => about("promise", c),
         Key::Tasks(c) => about("tasks", c),
@@ -59,14 +63,14 @@ pub fn key(k: &Key) -> K {
                 ClaimKind::Rule => "floor rule", ClaimKind::Case => "floor case", ClaimKind::Law => "floor law", ClaimKind::Decision => "floor decision", ClaimKind::Own => "floor own",
                 ClaimKind::EveryAnswer => "floor every answer", ClaimKind::Adequate => "floor adequate", ClaimKind::World => "floor world", ClaimKind::Conforms => "floor conforms",
             };
-            (name, tier(t), 0, 0)
+            (name, tier(t), NONE)
         }
-        Key::Admits(s) => (match s { Strength::Sampled => "sampled", Strength::Explored => "explored", Strength::Verified => "verified", Strength::Proved => "proved" }, 0, 0, 0),
-        Key::Seconds(t) => ("seconds", tier(t), 0, 0),
+        Key::Admits(s) => (match s { Strength::Sampled => "sampled", Strength::Explored => "explored", Strength::Verified => "verified", Strength::Proved => "proved" }, 0, NONE),
+        Key::Seconds(t) => ("seconds", tier(t), NONE),
         Key::Pin(n) => one("pin", n),
         Key::Gate(n) => one("gate", n),
         Key::Objective(n) => one("objective", n),
-        Key::Rest => ("rest", 0, 0, 0),
+        Key::Rest => ("rest", 0, NONE),
         Key::Budget(n) => one("budget", n),
         Key::Relaxation(n) => one("relaxation", n),
     }
@@ -74,7 +78,7 @@ pub fn key(k: &Key) -> K {
 pub fn entry(e: &Entry) -> E {
     match e {
         Entry::Promise(p) => {
-            let min = match &p.minimum {
+            let min = match p.minimum.minimum() {
                 Minimum::Waived => Min::Waived,
                 Minimum::Structural => Min::Structural,
                 Minimum::Need { cover, bases: b, assumes } => Min::Need(cov(cover), bases(b), set(assumes)),
@@ -87,13 +91,14 @@ pub fn entry(e: &Entry) -> E {
         Entry::Floor(Floor::Structural) => E::Floor(Fl::Structural),
         Entry::Floor(Floor::Need { amount, bases: b }) => {
             let amount = match amount { Amount::Draws { more } => Am::Draws(more + 1), Amount::Bound(k) => Am::Bound(*k), Amount::All => Am::All };
-            E::Floor(Fl::Need(amount, bases(b)))
+            E::Floor(Fl::Need(amount, bases(b.list())))
         }
-        Entry::Admits(b) => E::Admits(bases(b)),
+        Entry::Admits(b) => E::Admits(bases(b.list())),
         Entry::Seconds(n) => E::Seconds(*n),
         Entry::Fixed(h) => E::Fixed(h.0),
         Entry::Budget(s) => E::Budget(set(s)),
-        Entry::Relaxation(h) => E::Relaxation(h.0),
+        Entry::Waiver { meaning, content } => E::Waiver(meaning.0, content.0),
+        Entry::Relaxation { of, content } => E::Relaxation(of.as_ref().map(|p| (id(&p.claim), p.meaning.0)), content.0),
     }
 }
 
@@ -122,14 +127,14 @@ fn tight(now: &E, then: &E) -> bool {
         },
         (E::Admits(now), E::Admits(then)) => now.is_subset(then),
         (E::Seconds(now), E::Seconds(then)) => now <= then,
-        (E::Fixed(now), E::Fixed(then)) | (E::Relaxation(now), E::Relaxation(then)) => now == then,
+        (E::Fixed(_), E::Fixed(_)) | (E::Waiver(..), E::Waiver(..)) | (E::Relaxation(..), E::Relaxation(..)) => now == then,
         (E::Budget(now), E::Budget(then)) => now.is_subset(then),
         _ => false,
     }
 }
-/// Absent entries included: a budget and a relaxation make something easier by being there, and nothing else does.
+/// Absent entries included: a budget, a waiver and a relaxation make something easier by being there, and nothing else does.
 pub fn held(now: Option<&E>, then: Option<&E>) -> bool {
-    let easier = |e: &E| matches!(e, E::Budget(_) | E::Relaxation(_));
+    let easier = |e: &E| matches!(e, E::Budget(_) | E::Waiver(..) | E::Relaxation(..));
     match (now, then) { (Some(now), Some(then)) => tight(now, then), (Some(now), None) => !easier(now), (None, Some(then)) => easier(then), (None, None) => true }
 }
 /// Does what was shown meet the minimum? `Judge.meets`.
@@ -137,6 +142,24 @@ pub fn met(e: &E, shown: Option<&E>) -> bool {
     let E::Promise(_, Min::Need(k, b, a), _) = e else { return true };
     let Some(E::Shown(all)) = shown else { return false };
     all.iter().any(|x| covers(&x.cover, k) && b.contains(&x.base) && x.assumes.is_subset(a))
+}
+/// What is wrong with a manifest, if something is: the condition that the top of the crate lists, over a map. `files`: nothing in it says
+/// what was shown, so that alone is not asked.
+pub fn wrong(man: &Man, files: bool) -> Option<String> {
+    let promised = |c: &Id, meaning: &[u8; 32]| matches!(man.get(&("promise", 0, *c)), Some(E::Promise(text, ..)) if text[0] == *meaning);
+    man.iter().find_map(|(k, e)| {
+        let what = match e {
+            E::Shown(_) if files => "files say what was shown",
+            E::Shown(all) if all.is_empty() || !man.contains_key(&("promise", 0, k.2)) => "shown, and not promised",
+            E::Waiver(meaning, _) if !promised(&k.2, meaning) => "a waiver without its promise",
+            E::Relaxation(Some((c, meaning)), _) if !promised(c, meaning) => "a relaxation without its promise",
+            E::Promise(_, Min::Waived, _) if !man.contains_key(&("waiver", 0, k.2)) => "waived without a waiver",
+            E::Promise(..) if !files && !met(e, man.get(&("shown", 0, k.2))) => "promised, and not shown",
+            E::Budget(effects) if effects.is_empty() => "a budget of nothing",
+            _ => return None,
+        };
+        Some(format!("{}: {what}", k.0))
+    })
 }
 /// What is left of this evidence when everything goes that something else there is as strong as.
 pub fn strongest(all: &[Ev]) -> BTreeSet<Ev> {
@@ -161,8 +184,8 @@ pub fn policy() -> Man {
         ("floor conforms", [s(), s(), need(Am::Bound(0), &[3]), need(Am::Bound(2), &[3])]),
     ];
     let mut out = Man::new();
-    for (kind, tiers) in table { for (t, f) in b"abcd".iter().zip(tiers) { out.insert((kind, *t, 0, 0), E::Floor(f)); } }
-    for (strength, b) in [("sampled", any), ("explored", explores), ("verified", all), ("proved", kernel)] { out.insert((strength, 0, 0, 0), E::Admits(b.iter().copied().collect())); }
-    for (t, n) in b"abcd".iter().zip([10, 60, 600, 3600]) { out.insert(("seconds", *t, 0, 0), E::Seconds(n)); }
+    for (kind, tiers) in table { for (t, f) in b"abcd".iter().zip(tiers) { out.insert((kind, *t, NONE), E::Floor(f)); } }
+    for (strength, b) in [("sampled", any), ("explored", explores), ("verified", all), ("proved", kernel)] { out.insert((strength, 0, NONE), E::Admits(b.iter().copied().collect())); }
+    for (t, n) in b"abcd".iter().zip([10, 60, 600, 3600]) { out.insert(("seconds", *t, NONE), E::Seconds(n)); }
     out
 }
