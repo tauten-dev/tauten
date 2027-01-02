@@ -55,7 +55,7 @@ What each ring can have:
 | 1, 2 | property tests and fuzzing of parsers; Kani for a small bit-precise function, where the project uses it |
 | 3 | one conformance suite run against both the fake and the real system; fault injection in the fake |
 | 4 and the whole | `cargo tauten check`; tests on the binary |
-| processes and crashes in any order | TLA+ or a similar tool |
+| processes and crashes in any order | an executable world under [the world rules](../objective-check/references/world-rules.md); a model checker for temporal logic (TLA+ or a similar tool) remains an option that nobody here has used |
 | real threads | loom, only for lock-free code, several locks with a condition variable, or custom `unsafe` sharing |
 
 Lean rules, the choice of route and the table of Rust that does not translate:

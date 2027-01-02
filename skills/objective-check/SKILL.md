@@ -25,9 +25,9 @@ deferred row: no check.
    It leaves out why the objective is here, known failures and earlier verdicts. These are the test
    of the check.
 2. **Choose the tool** by the objective's stated form. The tool ships and cases can be generated: a
-   test on the binary. Outside actors moving in any order, or reachable states: a small Alloy model,
-   then replay. Combinations too many to run: a model that lists the pairs, then replay. Arithmetic:
-   property tests. Real threads: loom or an injected-fault fake. A protocol of many steps:
+   test on the binary. What actors may do in one state, or which states are allowed: a small Alloy
+   model, then replay. Combinations too many to run: a model that lists the pairs, then replay. Arithmetic:
+   property tests. Real threads: loom or an injected-fault fake. The orders of steps, crashes and kills:
    [an executable reference world](#an-executable-reference-world). One check per objective,
    with one tool per outcome as the packet assigns it. The report gives Tool and Bound per outcome.
 3. **Write it** from the packet alone. For a model, the report says which came first. *Model first*: you

@@ -20,6 +20,7 @@ A design or a charter that has not been attacked by a seat that did not write it
 - **A design, as a candidate:** the other gates of [step 4](../project-flow/references/step-4-candidate.md#the-gates) have run, so that the reviewer's effort goes to what they cannot find. The draft RFC states what is to be checked and how a failure would show, any draft model or proof has been run, and the design is hard to undo.
 - **The decisions of a repair, before anything is rewritten from them** ([step 5 of the procedure](../project-flow/references/repair.md#the-procedure)): an early challenge. It does not wait for the other gates, only for the cheap checks. Ask which decision is wrong, which is missing, and what each would break in another part. It does not stand for the attack on the finished candidate. Each of the two has a NAME and two rounds of its own, and so has a challenge repeated because a decision changed.
 - **The oracle of a mechanism**, before the mechanism or its repair is merged ([below](#the-oracle-of-a-mechanism)).
+- **An executable world, before it is merged or cited:** faults are planted by somebody who did not write the world ([W6](../objective-check/references/world-rules.md#w6-faults-are-planted-in-the-repaired-protocol)).
 - **A charter:** the draft is written and the owner has not signed it. Ask whether each "Against" cell is the strongest evidence in the inventory, and whether each proposal would count its objective's named failure as a failure.
 - **A critique:** the owner asks what the project promises, what it delivers and what is missing.
 - Not for a change a test settles, and not as a habit: each round costs a long answer. The attack is still owed: for an RFC whose world delta is "none", [a second session](../project-flow/references/step-4-candidate.md#6-attack) makes it, without this exchange.
@@ -85,6 +86,7 @@ Use a fresh agent: a new session with no memory of this one. "Cannot be reached"
 2. It may run things: compile the snippets, write attack programs, run the model. It changes nothing in the document.
 3. The same limits hold: two rounds, points with evidence, each answered in one line.
 4. The document says which it was: `attacked by: a model of another maker` or `attacked by: a fresh agent of the same maker`. The second is weaker, because it shares your blind spots. When the other model is back and the owner has not yet accepted, ask it too.
+5. For an executable world and for [the oracle of a mechanism](#the-oracle-of-a-mechanism), a fresh agent of the same maker may plant the faults. The result says that the attacker was of the same maker.
 
 ## When the provider's filter stops a run
 
