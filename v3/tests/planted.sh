@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.."
 v3=$PWD copy=$PWD/target/planted
 mkdir -p "$copy/v3" && ln -sfn "$v3/../spec" "$copy/spec"
 rm -rf "$copy/v3/crates" "$copy/v3/recorded"
-tar -c --exclude=./target . | tar -x -C "$copy/v3"
+# With the time of now: with the time of the source, Cargo takes what the last fault of an earlier run left in `target` for fresh.
+tar -c --exclude=./target . | tar -x -m -C "$copy/v3"
 # The tests of the command take the reader as `cargo build` leaves it.
 run() { (cd "$copy/v3" && cargo build --workspace --release --locked && env -u TAUTEN_BLESS cargo test --workspace --release --locked --no-fail-fast) >"$copy/out.txt" 2>&1; }
 run || { tail -40 "$copy/out.txt"; echo "planted: the copy is red before anything is changed"; exit 1; }
