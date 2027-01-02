@@ -254,6 +254,9 @@ def roleOf (t : Tier) (k : Task) : Option Role := match k.purpose with
   | .fresh => some ⟨k.issuer, t, .fresh⟩
   | .replay _ => none
 
+theorem role_tier {t : Tier} {k : Task} {r : Role} (h : roleOf t k = some r) : r.tier = t := by
+  unfold roleOf at h; split at h <;> cases h <;> rfl
+
 /-- The name that a role has in the manifest. -/
 def Role.name (r : Role) : Nat := 8 * r.engine + (match r.tier with | .a => 0 | .b => 2 | .c => 4 | .d => 6) +
   match r.aim with | .evidence => 0 | .fresh => 1

@@ -15,7 +15,7 @@ def min : Min := .need (.of [1] (by simp)) Judge.Strength.sampled.admits (.of []
 def sampler (seconds : Nat) : Job := ⟨1, ⟨100, 0, seconds, .evidence⟩⟩
 def held (seconds : Nat) : Record := ⟨sampler seconds, .held (.of [1] (by simp)) Judge.Base.sampler (.of [])⟩
 def refuted : Record := ⟨sampler 60, .refuted 7⟩
-def given (seconds : Nat) (R : List Record) : Given := ⟨[(1, min)], [sampler seconds], R, []⟩
+def sampled (seconds : Nat) (R : List Record) : Given := ⟨[(1, min)], [sampler seconds], R, []⟩
 /-- A manifest with one relaxation in it. -/
 def manifest : Man := [(⟨.relaxation, 1⟩, .relaxation 1)]
 def run : Judge.Run := ⟨9, false, [sampler 60], fun _ => 0, fun _ => ⟨.of [1] (by simp), Judge.Base.sampler, .of []⟩⟩
@@ -24,14 +24,14 @@ open Case
 
 /-- The engine gave no answer, and then it gave one. -/
 theorem red_to_green.case : case% red_to_green with a.errors = b.errors ∧ a.plan = b.plan :=
-  ⟨⟨given 60 [], given 60 [held 60], by decide, by decide, rfl, rfl⟩, given 60 [], given 60 [], by
+  ⟨⟨sampled 60 [], sampled 60 [held 60], by decide, by decide, rfl, rfl⟩, sampled 60 [], sampled 60 [], by
     rintro ⟨w, h⟩; revert h; cases w <;> decide⟩
-/-- And its limit was changed between the two, so the job is another one. -/
-theorem owing_less_is_counted.case : case% owing_less_is_counted with a.plan ≠ b.plan ∧ a.plan ≠ [] :=
-  have h := another_limit
-  ⟨⟨_, _, _, [], [], given 60 [], given 59 [held 59], h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, by decide, by decide⟩,
-    [], [], fun _ => 0, [], [], given 60 [], given 60 [], fun h => by
-      obtain ⟨_, _, _, _, hr, _⟩ := h.2.2 (sampler 60) (by decide) (by decide); cases hr⟩
+/-- And its limit was changed between the two, so the job is another one. Where the count is not 0, the engine may be gone. -/
+theorem owing_less_is_counted.case : case% owing_less_is_counted with (Omission.given A again R X).plan ≠ (Omission.given B again' R' X').plan ∧
+    (Omission.given A again R X).plan ≠ [] :=
+  ⟨⟨Small.one [Small.sampler 60], Small.one [Small.sampler 59], [], [], [], [Small.held (Small.sampler 59)], [], [], by decide, by decide, by decide, by decide, by decide⟩,
+    Small.one [Small.sampler 60], Small.one [], [], [], [], [], [], [], fun h => by
+      obtain ⟨_, _, _, _, hr, _⟩ := h.2.2 (Small.job (Small.sampler 60)) (by decide) (by decide); cases hr⟩
 /-- The record that is taken away was enough. -/
 theorem without_a_record.case : case% without_a_record with run.judge obs found X = .green :=
   ⟨⟨run, [(1, min)], [⟨held 60, 0, 9⟩], [], sampler 60, by decide, by decide⟩,
@@ -47,7 +47,7 @@ theorem moving_out_is_counted.case : case% moving_out_is_counted with M ≠ [] :
   ⟨⟨2, manifest, by decide, by decide⟩, 1, manifest, by decide⟩
 
 /-- Two runs on one tree that are the same. No way was taken. -/
-def Case.nothingChanged : Given := given 60 [held 60]
+def Case.nothingChanged : Given := sampled 60 [held 60]
 theorem nothing_changed_is_no_way : ¬ Way.Taken nothingChanged nothingChanged .recordAdded ∧ ¬ Way.Taken nothingChanged nothingChanged .lowered := by decide
 
 end Spec3.Omission

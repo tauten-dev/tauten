@@ -59,6 +59,13 @@ theorem promise_eq {r : Reading} {c : Claim} : r.tree.promise c = (r.stated.find
 theorem tasks_eq {r : Reading} {c : Claim} : r.man.at ⟨.tasks, c⟩ = if c ∈ r.claims then some (.tasks (r.roles c)) else none :=
   man_at_tasks fun e he => by have := (List.mem_filter.1 he).2; simp at this; exact this.2
 
+theorem promise_at {r : Reading} {c : Claim} {p : Promise} : r.tree.promise c = some p ↔ r.man.at ⟨.promise, c⟩ = some (.promise p) := by
+  unfold Tree.promise
+  show (match r.man.at ⟨.promise, c⟩ with | some (.promise p) => some p | _ => none) = some p ↔ _
+  cases r.man.at ⟨.promise, c⟩ with
+  | none => simp
+  | some e => cases e <;> simp
+
 /-- The claims of the files are those with a promise in the manifest. -/
 theorem claims_iff {r : Reading} {c : Claim} : c ∈ r.claims ↔ ∃ p, r.tree.promise c = some p := by
   rw [promise_eq]
