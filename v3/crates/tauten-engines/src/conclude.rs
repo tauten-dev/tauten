@@ -4,7 +4,7 @@ use crate::report::{COMMIT, Report, VERSION, WORK};
 use crate::source::{Claim, Prepared};
 use std::collections::{BTreeMap, BTreeSet};
 use tauten_rules::{At, Duties, Fault, State};
-use tauten_verdict::coverage::{Asked, Coverage};
+use tauten_verdict::coverage::{Coverage, Points};
 use tauten_verdict::hashes::{Hash256, Hashes, Name};
 use tauten_verdict::verdict::{Base, ClaimId, Evidence, Found, Grant, Issuer, Job, Minimum, Obligation, Planned, Purpose, Record, RunError};
 
@@ -86,7 +86,7 @@ pub fn conclude(run: [u8; 16], units: &[Examined<'_>], more: &[Fault]) -> Conclu
                     Ok(p) => key(p),
                     Err(why) => names.name(why),
                 };
-                jobs.push(Planned { job: job.clone(), key, grant: Grant { cover: Coverage::All, base: Base::Verifier, assumes: admitted.clone() } });
+                jobs.push(Planned { job: job.clone(), key, grant: Grant { cover: every_input(), base: Base::Verifier, assumes: admitted.clone() } });
                 let shown = match (&u.prepared, &u.report) {
                     (Err(why), _) | (_, Err(why)) => Err(why.clone()),
                     (Ok(p), Ok(r)) => match p.claims.iter().find(|c| (&c.subject, &c.law) == (&subject, &statement)) {
@@ -95,7 +95,7 @@ pub fn conclude(run: [u8; 16], units: &[Examined<'_>], more: &[Fault]) -> Conclu
                     },
                 };
                 if shown.is_ok() {
-                    let evidence = Evidence::Held { cover: Coverage::All, base: Base::Verifier, assumes: listed.clone() };
+                    let evidence = Evidence::Held { cover: every_input(), base: Base::Verifier, assumes: listed.clone() };
                     found.push(Found { record: Record { job, evidence }, key, run });
                 }
                 said.push(Said { subject, law: statement, why_not: shown.err() });
@@ -122,9 +122,10 @@ fn claim(names: &mut Names, subject: &str, statement: &str) -> ClaimId {
 
 /// The default: shown for every input, by the verifier or the proof kernel.
 fn verified(assumes: Hashes) -> Minimum {
-    let cover = Asked::checked(Coverage::All).expect("every input is some input");
-    Minimum::Need { cover, bases: vec![Base::Verifier, Base::Kernel], assumes }
+    Minimum::Need { cover: every_input(), bases: vec![Base::Verifier, Base::Kernel], assumes }
 }
+
+fn every_input() -> Coverage { Coverage::checked(Points::All).expect("every input is some input") }
 
 fn none() -> Hashes { Hashes::checked(vec![]).expect("nothing is out of order in an empty list") }
 

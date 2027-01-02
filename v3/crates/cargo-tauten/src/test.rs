@@ -16,7 +16,7 @@ use tauten_engines::report::{self, Ask, Ended, Report, Wrote, arguments};
 use tauten_engines::source::{Prepared, prepare};
 use tauten_rules::{Answer, Duties};
 use tauten_verdict::run::RunId;
-use tauten_verdict::verdict::{Build, Header, Panic, Plan, Reason, Verdict, unchecked, validate, verdict};
+use tauten_verdict::verdict::{Build, Header, Panic, Plan, Reason, Verdict, unchecked, verdict};
 
 fn failed<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> Why + '_ { move |e| format!("{}: {e}", path.display()) }
 
@@ -60,14 +60,10 @@ pub fn test(options: &Test) -> Result<Answer, Why> {
 
 /// The only place where the judge is asked.
 fn judge(header: Header, c: &Concluded) -> Result<(Verdict, tauten_records::Outcome), Why> {
-    let plan = Plan { header, cache: false, jobs: c.jobs.clone() };
-    let mut valid = vec![];
-    for f in &c.found {
-        // One that is not admitted is missing, and its job is then not concluded.
-        valid.extend(validate(&plan, f.clone()).ok());
-    }
-    let verdict = verdict(&plan, &c.owed, &valid, &c.errors);
-    let outcome = tauten_records::Outcome::of(&plan.header, &verdict, &unchecked(&c.functions, &c.owed)).ok_or("the judge spoke of another run")?;
+    let plan = Plan::checked(header, false, c.jobs.clone()).ok_or("the plan has one job twice")?;
+    // A record that does not fit the plan is left out there, and its job is then not concluded.
+    let verdict = verdict(&plan, &c.owed, &c.found, &c.errors);
+    let outcome = tauten_records::Outcome::of(plan.header(), &verdict, &unchecked(&c.functions, &c.owed)).ok_or("the judge spoke of another run")?;
     Ok((verdict, outcome))
 }
 
@@ -245,7 +241,7 @@ fn said(r: &Reason, names: &Names) -> String {
     match r {
         Reason::Error(e) => format!("error: {}", names.text(&e.0)),
         Reason::NothingAskedFor => "nothing is asked for: no law is owed, or every one is waived".into(),
-        Reason::NotOfThisRun(j) => format!("a record of another run: {}", claim(&j.claim)),
+        Reason::NotOwed(j) => format!("nobody owes what this job is about: {}", claim(&j.claim)),
         Reason::NotConcluded(j) => format!("not concluded: {}", claim(&j.claim)),
         Reason::Conflict(j) => format!("two answers: {}", claim(&j.claim)),
         Reason::Refuted(c) => format!("refuted: {}", claim(c)),

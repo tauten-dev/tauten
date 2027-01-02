@@ -10,7 +10,7 @@ use tauten_engines::report::{Ended, Report, Wrote, read};
 use tauten_engines::source::{Prepared, prepare};
 use tauten_rules::{At, Duties, Owes, State};
 use tauten_verdict::run::RunId;
-use tauten_verdict::verdict::{Build, Header, Panic, Plan, Reason, Verdict, validate, verdict};
+use tauten_verdict::verdict::{Build, Header, Panic, Plan, Reason, Verdict, verdict};
 
 const RUN: [u8; 16] = [7; 16];
 
@@ -69,9 +69,9 @@ fn with_hidden(d: &Duties, p: Result<&Prepared, String>, r: Result<&Report, Stri
 fn judge(c: &Concluded) -> Verdict {
     let n = Names::default().name("x");
     let build = Build { toolchain: n, target: n, features: vec![], cfg: vec![], overflow_checks: true, panic: Panic::Unwind, profile: n, env: vec![] };
-    let plan = Plan { header: Header { schema: 1, tree: hash(b"tree"), build, run: RunId::drawn(RUN) }, cache: false, jobs: c.jobs.clone() };
-    let valid: Vec<_> = c.found.iter().filter_map(|f| validate(&plan, f.clone()).ok()).collect();
-    verdict(&plan, &c.owed, &valid, &c.errors)
+    let header = Header { schema: 1, tree: hash(b"tree"), build, run: RunId::drawn(RUN) };
+    let plan = Plan::checked(header, false, c.jobs.clone()).unwrap();
+    verdict(&plan, &c.owed, &c.found, &c.errors)
 }
 
 fn green(w: &Wrote) -> bool {
