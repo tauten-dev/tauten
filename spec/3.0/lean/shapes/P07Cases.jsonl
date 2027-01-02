@@ -21,7 +21,7 @@
 {"name":"Ratchet.Case.stated","places":1}
 {"name":"Ratchet.Case.two_marks","places":0}
 {"name":"Ratchet.Case.was","predicate":false}
-{"case":[{"of":"Ratchet.atLeast_trans","place":1}],"name":"Ratchet.atLeast_trans.case","places":0}
+{"case":[{"lacks":"has a hypothesis that could not be opened: [Spec3.Ratchet.AtLeast.match_1]","of":"Ratchet.atLeast_trans","place":1}],"name":"Ratchet.atLeast_trans.case","places":0}
 {"case":[{"of":"Ratchet.below_default_counts","place":1}],"name":"Ratchet.below_default_counts.case","places":0}
 {"denies":[{"of":["Ratchet.Case.both"],"predicate":"Ratchet.Apart"}],"name":"Ratchet.both_are_not_apart","places":0}
 {"case":[{"of":"Ratchet.compared_after_the_engines","place":1}],"name":"Ratchet.compared_after_the_engines.case","places":0}
@@ -63,7 +63,7 @@
 {"case":[{"of":"Ratchet.shown_lasts","place":1}],"name":"Ratchet.shown_lasts.case","places":0}
 {"case":[{"of":"Ratchet.shown_of","place":1}],"name":"Ratchet.shown_of.case","places":0}
 {"case":[{"of":"Ratchet.shown_of","place":2}],"name":"Ratchet.shown_of.case2","places":0}
-{"case":[{"of":"Ratchet.tight_antisymm","place":1}],"name":"Ratchet.tight_antisymm.case","places":0}
+{"case":[{"lacks":"has a hypothesis that could not be opened: [Spec3.Ratchet.Tight.match_1]","of":"Ratchet.tight_antisymm","place":1}],"name":"Ratchet.tight_antisymm.case","places":0}
 {"case":[{"of":"Ratchet.wrong_comparers_rejected","place":1}],"name":"Ratchet.wrong_comparers_rejected.case","places":0}
 {"name":"Server.Case.Breaking","predicate":true}
 {"name":"Server.Case.again","predicate":false}

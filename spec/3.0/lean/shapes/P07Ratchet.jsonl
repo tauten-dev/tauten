@@ -171,9 +171,9 @@
 {"name":"Ratchet.assumption_body_weakened","places":0}
 {"name":"Ratchet.assumption_hidden","places":0}
 {"name":"Ratchet.assumptions_change_at_zero","places":0}
-{"name":"Ratchet.atLeast_refl","places":0}
-{"deeper":1,"name":"Ratchet.atLeast_relaxes","places":1}
-{"deeper":2,"name":"Ratchet.atLeast_trans","places":1}
+{"name":"Ratchet.atLeast_refl","places":0,"shut":["Ratchet.AtLeast.match_1"]}
+{"name":"Ratchet.atLeast_relaxes","places":1}
+{"name":"Ratchet.atLeast_trans","places":1,"shut":["Ratchet.AtLeast.match_1"]}
 {"name":"Ratchet.at_none","places":1}
 {"name":"Ratchet.base","predicate":false}
 {"name":"Ratchet.base_tool_may_not_read","places":0}
@@ -209,7 +209,7 @@
 {"name":"Ratchet.countedWith","predicate":false}
 {"name":"Ratchet.counted_nodup","places":0,"shut":["List.Pairwise"]}
 {"name":"Ratchet.counted_pos","places":1}
-{"name":"Ratchet.counted_zero_iff","places":0}
+{"name":"Ratchet.counted_zero_iff","places":0,"shut":["Ratchet.Tight.match_1"]}
 {"name":"Ratchet.counts_iff","places":0}
 {"name":"Ratchet.declared","predicate":false}
 {"name":"Ratchet.delta","predicate":false}
@@ -261,7 +261,7 @@
 {"name":"Ratchet.mem_countedWith","places":1}
 {"name":"Ratchet.new_claim_below_default","places":0}
 {"name":"Ratchet.nodup_eraseDups","places":0,"shut":["List.Pairwise"]}
-{"name":"Ratchet.not_counts","places":0}
+{"name":"Ratchet.not_counts","places":0,"shut":["Ratchet.Tight.match_1"]}
 {"name":"Ratchet.not_counts_iff","places":0}
 {"name":"Ratchet.pi","predicate":false}
 {"name":"Ratchet.pin_change_alone","places":6}
@@ -288,8 +288,8 @@
 {"name":"Ratchet.strongest_apart","places":0,"shut":["List.Pairwise"]}
 {"name":"Ratchet.tight","predicate":false}
 {"name":"Ratchet.tightO","predicate":false}
-{"deeper":2,"name":"Ratchet.tight_antisymm","places":1}
-{"name":"Ratchet.tight_refl","places":0}
+{"name":"Ratchet.tight_antisymm","places":1}
+{"name":"Ratchet.tight_refl","places":0,"shut":["Ratchet.Tight.match_1"]}
 {"name":"Ratchet.toolPin","predicate":false}
 {"name":"Ratchet.unreleased_tool","places":0}
 {"name":"Ratchet.withoutAssumptions","predicate":false}

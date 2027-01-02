@@ -19,7 +19,7 @@
 {"name":"Judge.Tiers.Case.empty_red","places":0}
 {"name":"Judge.Tiers.Case.falls","predicate":false}
 {"denies":[{"of":["Judge.Tiers.Case.falls"],"predicate":"Judge.Tiers.Rising"}],"name":"Judge.Tiers.Case.falls_rejected","places":0}
-{"name":"Judge.Tiers.Case.fine","places":0}
+{"name":"Judge.Tiers.Case.fine","places":0,"shut":["Judge.Tiers.Kind.Fine.match_1"]}
 {"name":"Judge.Tiers.Case.green","places":0}
 {"name":"Judge.Tiers.Case.kind","predicate":false}
 {"name":"Judge.Tiers.Case.min","predicate":false}
@@ -27,8 +27,8 @@
 {"name":"Judge.Tiers.Case.stream","predicate":false}
 {"name":"Judge.Tiers.Case.worse","predicate":false}
 {"case":[{"of":"Judge.Tiers.clean_checkout","place":1}],"name":"Judge.Tiers.clean_checkout.case","places":0}
-{"case":[{"of":"Judge.Tiers.default_is_the_floor","place":1}],"name":"Judge.Tiers.default_is_the_floor.case","places":0}
-{"case":[{"of":"Judge.Tiers.default_tiers_nested","place":1}],"name":"Judge.Tiers.default_tiers_nested.case","places":0}
+{"case":[{"lacks":"has a hypothesis that could not be opened: [Spec3.Judge.Tiers.Kind.Of.match_1]","of":"Judge.Tiers.default_is_the_floor","place":1}],"name":"Judge.Tiers.default_is_the_floor.case","places":0}
+{"case":[{"lacks":"has a hypothesis that could not be opened: [Spec3.Judge.Tiers.Kind.Fine.match_1]","of":"Judge.Tiers.default_tiers_nested","place":1}],"name":"Judge.Tiers.default_tiers_nested.case","places":0}
 {"case":[{"of":"Judge.Tiers.every_answer_needs_all","place":1}],"name":"Judge.Tiers.every_answer_needs_all.case","places":0}
 {"case":[{"of":"Judge.Tiers.judgeAt_green","place":1}],"name":"Judge.Tiers.judgeAt_green.case","places":0}
 {"case":[{"of":"Judge.Tiers.q0","place":1}],"name":"Judge.Tiers.q0.case","places":0}

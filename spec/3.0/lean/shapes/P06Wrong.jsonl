@@ -151,7 +151,7 @@
 {"name":"Verdict.Wrong.lastRecordWins","predicate":false}
 {"denies":[{"of":["Verdict.Wrong.P","Verdict.Wrong.lastRecordWins"],"predicate":"Verdict.Wrong.Spec"}],"name":"Verdict.Wrong.lastRecordWins_rejected","places":0}
 {"name":"Verdict.Wrong.mVerified","predicate":false}
-{"name":"Verdict.Wrong.meets_iff","places":1}
+{"name":"Verdict.Wrong.meets_iff","places":1,"shut":["Verdict.Wrong.Meets.match_1"]}
 {"name":"Verdict.Wrong.not_spec","places":1}
 {"name":"Verdict.Wrong.oneIsEnough","predicate":false}
 {"denies":[{"of":["Verdict.Wrong.P","Verdict.Wrong.oneIsEnough"],"predicate":"Verdict.Wrong.Spec"}],"name":"Verdict.Wrong.oneIsEnough_rejected","places":0}

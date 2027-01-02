@@ -181,7 +181,9 @@ partial def visitAll (r : Reader) (depth : Nat) (way : Array Expr) (e : Expr) (u
         let some f := s'.getAppArgs[c.numParams + i.i]? | return ← r.shut n
         return ← visitAll r depth way (mkAppN f (e.getAppArgs.extract (i.numParams + 1) e.getAppNumArgs)) under (fuel - 1)
       else return ← r.shut n
-    let our := ours (← getEnv) n
+    -- Lean makes a function of its own for a definition by cases. It is no definition that somebody wrote, and costs no depth.
+    let made := (← isMatcher n) || isAuxRecursor (← getEnv) n || (← getConstInfo n) matches .recInfo _
+    let our := ours (← getEnv) n && !made
     if our && depth == 0 then return
     let depth := if our then depth - 1 else depth
     let fuel := if our then fuel else fuel - 1

@@ -137,9 +137,9 @@
 {"name":"Judge.Tiers.anyEngine","predicate":false}
 {"name":"Judge.Tiers.clean_checkout","places":1}
 {"name":"Judge.Tiers.defaultMin","predicate":false}
-{"deeper":1,"name":"Judge.Tiers.defaultMin_rises","places":1}
-{"deeper":1,"name":"Judge.Tiers.default_is_the_floor","places":1}
-{"deeper":1,"name":"Judge.Tiers.default_tiers_nested","places":3}
+{"name":"Judge.Tiers.defaultMin_rises","places":1}
+{"name":"Judge.Tiers.default_is_the_floor","places":1}
+{"name":"Judge.Tiers.default_tiers_nested","places":3}
 {"name":"Judge.Tiers.every_answer_by_bound","places":1}
 {"name":"Judge.Tiers.every_answer_needs_all","places":1}
 {"name":"Judge.Tiers.explores","predicate":false}

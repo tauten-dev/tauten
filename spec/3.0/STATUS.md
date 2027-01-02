@@ -653,14 +653,14 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 | 0 |
 | 4 Laws: one statement, several strengths, and adequacy | 28 | 27 | 16 | 9 | 7 | 2 |
 | 5 World as code | 22 | 20 | 8 | 8 | 7 | 1 |
-| 6 The verdict algebra | 28 | 18 | 5 | 4 | 4 | 0 |
-| 7 The ratchet | 33 | 26 | 3 | 4 | 4 | 0 |
+| 6 The verdict algebra | 28 | 16 | 4 | 4 | 4 | 0 |
+| 7 The ratchet | 33 | 25 | 2 | 4 | 4 | 0 |
 | 8 Derive and compare | 7 | 7 | 0 | 1 | 1 | 0 |
-| 9 The trusted base, and what green means | 6 | 6 | 2 | 1 | 1 | 0 |
-| 10 Nothing is opt-in | 9 | 8 | 0 | 1 | 1 | 0 |
+| 9 The trusted base, and what green means | 6 | 3 | 1 | 1 | 1 | 0 |
+| 10 Nothing is opt-in | 9 | 5 | 0 | 1 | 1 | 0 |
 | 11 tauten under itself | 6 | 6 | 0 | 1 | 1 | 0 |
-| 12 Tiers and cost | 15 | 11 | 2 | 1 | 1 | 0 |
-| all | 170 | 144 | 36 | 39 | 29 | 10 |
+| 12 Tiers and cost | 15 | 10 | 0 | 1 | 1 | 0 |
+| all | 170 | 134 | 31 | 39 | 29 | 10 |
 
 ## Sentences that say every, all, no, never, always or only
 
