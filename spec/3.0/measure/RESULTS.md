@@ -72,7 +72,7 @@ What was run: `b-verus/`, with Verus 0.2026.12.27.fb52791 (Rust 1.100.1), which 
 | is the same property shown | **yes**: 140 verified, 0 errors |
 | lines added or changed for statement and proof, in all | **230** (217 without empty lines and comments); none of them changes what runs |
 | of these, taken on trust | 24 lines: 5 axioms and the meaning of 2 functions of the library |
-| time of a run | 2.9 to 3.1 s by the verifier's count, 3.5 to 5.0 s with the start of the container (load 8 to 9) |
+| time of a run | 3.3 to 4.3 s by the verifier's count, 4.1 to 5.0 s with the start of the container (load 9 to 10) |
 | time spent, by the clock | 12 min |
 | wrong copies of the function that are refused (`controls.sh`) | 8 of 8 |
 
@@ -92,6 +92,127 @@ of the verifier lets a `Vec` grow without end; that each record is of the run is
 
 The list ends where the verifier stopped: what it says of the other adapters once these are gone was not tried.
 
+## C. Can kernels be written in the fragment?
+
+What was run: `c-fragment/`. The rules and the lists are those of `spec/3.0/attacks` and `spec/3.0/fragment` at `fc66c96`, unchanged. The
+patch to the probe (`probe.patch`) makes it ask about every function of a crate, keep every reason, and not end the compiler at a
+constant that a trait only declares. Each function is asked about by itself, with everything below it. The adopter is `gripsack`, its
+crate `crates/gripsack-kernel` at `bdd7cb3f`, 9,057 lines.
+
+"Refused" is: the body holds something that no list allows, or something that it calls does, or its signature is not of kernel shape.
+
+| Kernel | Functions | Refused | of those by hand | refused: own body / only below / only signature |
+|---|---|---|---|---|
+| adopter, as it is written (`no_std`) | 558 | 396 | 392 of 542 | 256 / 51 / 85 |
+| adopter, the same built with `std` | 558 | 115 | 111 of 542 | 63 / 26 / 22 |
+| the same without the files `convenience*` | 404 | 36 | 32 of 388 | 12 / 20 / 0 |
+| sketch batch, `kernel.rs`, `types.rs`, `decide.rs` | 92 | 38 | 11 of 39 | 3 / 8 / 0 |
+| sketch interactive, `kernel.rs` | 39 | 15 | 3 of 18 | 1 / 2 / 0 |
+| sketch publish, `kernel.rs` | 28 | 12 | 1 of 2 | 1 / 0 / 0 |
+| the sketch's `cargo-tauten`, `kernel.rs` | 98 | 76 | 49 of 59 | 24 / 15 / 10 |
+| the sketch's `cargo-tauten`, whole crate | 655 | 517 | 177 of 229 | 104 / 61 / 12 |
+
+The rest of the functions is written by a derive of the compiler, or, 238 in `cargo-tauten`, by another macro; all 238 are refused. The files `convenience*`
+hold the `Clone`, `PartialEq` and `Debug` that the adopter writes itself, so that the translator does not see a derive: 154 functions.
+
+**The two first rows are the same code.** The lists name functions as `std::vec::Vec::push`. In a crate with `#![no_std]` the compiler
+prints `alloc::vec::Vec::push`, and no list has a line for that. 281 of the 396 refusals go when the one line `#![no_std]` goes.
+
+Which list refuses, for functions written by hand (a function can be refused by several; number of functions):
+
+| | library functions | types of locals | constructs | a call that stays open | signature |
+|---|---|---|---|---|---|
+| adopter, `no_std` | 250 | 44 | 40 | 0 | 363 a type that is not listed, 4 open parameter |
+| adopter, `std` | 53 | 48 | 42 | 0 | 54 and 4 |
+| adopter, `std`, without `convenience*` | 10 | 4 | 2 | 0 | 0 |
+| sketch batch | 0 | 3 | 2 | 3 | 3 open parameter |
+| sketch interactive | 1 | 0 | 0 | 0 | 0 |
+| sketch publish | 1 | 0 | 0 | 0 | 0 |
+| `cargo-tauten`, `kernel.rs` | 16 | 4 | 15 | 5 | 28 open parameter |
+| `cargo-tauten`, whole crate | 91 | 13 | 21 | 6 | 33 open parameter, 21 not listed, 2 function pointer |
+
+Functions of the standard library that are called, by these functions or below them: on the list / not on it. None is refused by name.
+
+| | collections | strings, formatting | arithmetic | iterators | other | all |
+|---|---|---|---|---|---|---|
+| adopter, `no_std` | 3 / 13 | 4 / 13 | 1 / 0 | 1 / 3 | 0 / 14 | 9 / 43 |
+| adopter, `std` | 13 / 3 | 8 / 9 | 1 / 0 | 3 / 1 | 9 / 5 | 34 / 18 |
+| adopter, `std`, without `convenience*` | 9 / 2 | 1 / 1 | 1 / 0 | 0 / 0 | 5 / 0 | 16 / 3 |
+| sketch batch | 12 / 3 | 27 / 2 | 5 / 3 | 16 / 0 | 17 / 4 | 77 / 12 |
+| sketch interactive | 8 / 2 | 21 / 2 | 4 / 3 | 10 / 0 | 14 / 3 | 57 / 10 |
+| sketch publish | 3 / 1 | 4 / 2 | 0 / 1 | 0 / 0 | 4 / 4 | 11 / 8 |
+| `cargo-tauten`, `kernel.rs` | 24 / 27 | 32 / 13 | 7 / 9 | 29 / 19 | 40 / 24 | 132 / 92 |
+
+The most frequent refusals in the adopter's kernel, in functions written by hand, each with a line of its code:
+
+| | as written | with `std` | What is refused | A line |
+|---|---|---|---|---|
+| 1 | 182 | 0 | `<Vec as Deref>::deref` | `if blocks.len() != 1 \|\| !ordered(&blocks, out.len()) {` |
+| 2 | 82 | 0 | `Vec::push` | `out.push(b' ');` |
+| 3 | 69 | 0 | `Vec::new` | `let mut out: Vec<u8> = Vec::new();` |
+| 4 | 63 | 0 | `Formatter::write_str` | `f.write_str(match self {` |
+| 5 | 54 | 54 | a local of the type `dyn Debug` | `.field("kind", &self.kind)` |
+| 6 | 54 | 54 | `CastKind::Unsize` | `.field("key", &self.key)` |
+| 7 | 51 | 51 | `DebugStruct::field` | `.field("digest", &self.digest)` |
+| 8 | 41 | 0 | `core::cmp::impls::eq` | `(DueReason::Changed(a), DueReason::Changed(b)) => a == b,` |
+| 9 | 37 | 0 | `Vec::len` | `while i < normalized.len() {` |
+| 10 | 36 | 0 | `Formatter::write_fmt`, `Arguments::new` | `DueReason::Changed(diffs) => write!(f, "Changed({diffs:?})"),` |
+
+With `std` the next are: `Vec::extend_from_slice` 24 (`out.extend_from_slice(&style.prefix);`), `mem::discriminant` 24
+(`Mode => |a, b| core::mem::discriminant(a) == core::mem::discriminant(b),`), a closure as a function pointer 20 and the call of it 20
+(`let same: fn(&Self, &Self) -> bool = $same;`), `core::slice::index::index` 9 and a local of the type `RangeFrom<usize>` 4
+(`same_bytes(&list[start..], token)`). Without `convenience*` all that is left is `extend_from_slice`, `index`, `RangeFrom` and, 6 times in 2 functions, the
+compiler's own check of a null reference.
+
+In `cargo-tauten` the most frequent are that check (30, in 15 functions of `kernel.rs`) with its raw pointer (35, in 2), and `Option::as_ref` (9, in 7).
+
+**Row "the kernels inside the fragment" (#445).** The position is that a kernel can be written with listed functions only. No kernel measured here is. Between
+the adopter's deciding files and that stand 3 library functions, one type and one construct when they are built with `std`, and 15 library
+functions and the types in the signatures when they are not. **Row "honest programs that a rule
+refuses" (row 20).** The refusals with their reasons are above; which of them are of code that is right was not judged. Neither row states a number.
+
+## D. The budget of the first tier
+
+What was run: `d-tier/`. The reader is the probe with the patch of C, so it asks about every function of the crate by itself. It was built
+both ways, since it runs inside the compiler. An edit is one new function at the end of one file. Seconds, lowest to highest of three runs. Load 9 to 11.
+
+| | adopter's kernel (558 functions): from nothing | after an edit | `cargo-tauten` of the sketch (655) with the 5 crates below it: from nothing | after an edit |
+|---|---|---|---|---|
+| `cargo check` alone | 0.24 to 0.25 | 0.24 to 0.25 | 3.7 to 4.1 | 1.04 to 1.12 |
+| with the reader, `release` | 0.46 to 0.55 | 0.40 to 0.40 | 7.4 to 8.5 | 4.3 to 4.6 |
+| with the reader, `dev` | 0.88 to 0.88 | 0.81 to 1.03 | 12.5 to 15.0 | 9.9 to 12.4 |
+
+**Row "what each tier takes" (#458), 10 s for the first tier; row "the reader with instances".** The adopter's crate is below 10 s in every
+run. The largest example is below it in every run with the reader built for release (1.5 to 2.6 s left from nothing),
+and above it in five of six runs with the reader built for development (9.9 to 15.0 s). The second row asks for the three largest adopters; one crate of one adopter was timed.
+
+## E. Two counts on the adopter's kernel
+
+What was run: `e-counts/`, on the crate of C built with `std`. The first count uses the walk of the rule `NV`, with one change: it notes a number too, of which the
+rule says nothing.
+
+| #451: the answer is, or holds | is it, of 388 | holds one, of 388 | is it, of all 542 | holds one, of all 542 |
+|---|---|---|---|---|
+| a number | 22 | 130 | 22 | 152 |
+| a collection | 59 | 141 | 61 | 165 |
+| a type inside itself | 0 | 4 | 0 | 4 |
+| any of these, and no position at all where the rule asks for an outcome | | 92 | | 103 |
+
+388 are the functions written by hand without `convenience*`. What is inside a collection is not looked at. Of the 388, 188 can be called from outside the crate: 10 answer
+with a number, 32 with a collection.
+
+**Row "answers that hide a decision" (#451).** The position taken, if they are few, is to refuse them. The row states no number for "few"; the count is 81 of 388 that answer with one, and 92
+of 388 that hold one and show the rule no outcome.
+
+| #447 | Number |
+|---|---|
+| positions where a value comes in, by rule B with the crate taken as published | 591 |
+| of these with a bare value | **450** |
+| the most frequent: `[u8; 32]`, `u16`, `usize`, `u32`, `[u8]`, `u64` | 53, 53, 34, 33, 28, 21 |
+
+**Row "values with nothing to state" (#447).** The three examples have 1 of 8. The two counts are not of the same thing: this crate has no command, event or answer in
+the sense of 3.0, so all 591 positions are in signatures of functions that another crate can call. The row states no number.
+
 ## What did not work
 
 - A: the function as written does not translate, nor do five of the six forms between it and the one that does.
@@ -101,9 +222,15 @@ The list ends where the verifier stopped: what it says of the other adapters onc
   green with it, "0 errors". Only a control that asks for `false` showed it. The order is now proved and the control is in `controls.sh`.
 - B: the verifier itself ended twice with `panicked at vir/src/recursion.rs:707:66: no entry found for key`, at a `reveal` of a
   definition that is not hidden.
+- C: in the first run the sketch's `interactive` ended the compiler: `does not have a "mir_for_ctfe"`, at a constant that a trait declares and a type
+  parameter fills. The patch answers "no body" there. `tauten-iface` ends it in another way (`can't type-check body`) and was left out: it is the library and no kernel.
 
 ## What was not measured, and why
 
 - A: the other functions that decide (`validate`, `Run::admit`, the comparison with the base). Only the one was asked for.
 - B: the verifier on the function as written, past the four forms above.
 - A: whether the 146 lines of models agree with the standard library. Nothing in the image compares them.
+- C: the other adopters, and whether what is refused is right.
+- C, E: with the crate as written the lists do not know the paths, so E was counted on the copy built with `std`.
+- D: a run with nothing else on the machine, and a reader that asks only about what a kernel reaches.
+- D, E: the three largest adopters; one was asked for.

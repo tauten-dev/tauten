@@ -1,0 +1,24 @@
+
+adopter's kernel (built with std)
+                                     from nothing after an edit   load
+compiler, run 1                           0.245 s      0.237 s   9.63
+compiler, run 2                           0.253 s      0.250 s   9.34
+compiler, run 3                           0.238 s      0.238 s   9.34
+dev, run 1                                0.875 s      1.035 s   9.34
+dev, run 2                                0.881 s      0.820 s   9.34
+dev, run 3                                0.876 s      0.806 s   9.34
+release, run 1                            0.477 s      0.396 s   9.07
+release, run 2                            0.457 s      0.396 s   9.07
+release, run 3                            0.547 s      0.397 s   9.07
+
+cargo-tauten of the sketch, and the 5 crates of the sketch below it
+                                     from nothing after an edit   load
+compiler, run 1                           4.027 s      1.045 s   9.07
+compiler, run 2                           3.690 s      1.039 s   9.15
+compiler, run 3                           4.120 s      1.119 s   9.22
+dev, run 1                               12.477 s      9.881 s   9.28
+dev, run 2                               15.011 s     11.731 s   8.70
+dev, run 3                               15.028 s     12.417 s   10.93
+release, run 1                            7.449 s      4.318 s   11.09
+release, run 2                            8.458 s      4.575 s   10.30
+release, run 3                            8.159 s      4.499 s   10.91
