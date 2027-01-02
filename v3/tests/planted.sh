@@ -43,7 +43,7 @@ plant "the run of a record is not compared" verdict.rs 's/if RunId::drawn(found.
 plant "the base of a record is not compared" verdict.rs 's/if \*base != job.grant.base {/if false {/'
 plant "a record may say more than its job can show" verdict.rs 's/if !job.grant.cover.includes(cover) {/if false {/'
 plant "a record may hide an assumption" verdict.rs 's/if !within(job.grant.assumes.list(), assumes.list()) {/if false {/'
-plant "the verdict takes a record that is not valid" verdict.rs 's/if validate(plan, f).is_ok() {/if true {/'
+plant "the verdict takes a record that is not valid" verdict.rs 's/if matches!(validate(plan, f), Ok(())) {/if true {/'
 plant "a job may be about what nobody owes" verdict.rs 's/if !owes(owed, \&p.job.claim) {/if false {/'
 plant "two conclusions of one job pass" verdict.rs 's/if differs(records, \&p.job, first) {/if false {/'
 plant "what a fresh draw showed lasts" verdict.rs 's/if r.job.purpose == Purpose::Show {/if true {/'

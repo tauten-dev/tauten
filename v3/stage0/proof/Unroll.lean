@@ -40,7 +40,7 @@ macro_rules | `(tactic| run_it [$more,*]) => `(tactic| simp [$more,*, verdict.ve
   refuted_loop.body, shown, shown_loop, shown_loop.body, meets, admits, admits_loop, admits_loop.body, within, holds, holds_loop, holds_loop.body,
   Coverage.includes, Coverage.checked, is_empty, Hashes.checked, rising, rising_loop, rising_loop.body, Plan.checked, distinct, distinct_loop,
   distinct_loop.body, twice, twice_loop, twice_loop.body, unchecked, unchecked_loop, unchecked_loop.body, owes_nothing, owes_nothing_loop,
-  owes_nothing_loop.body, core.result.Result.is_ok, run.RunId.drawn,
+  owes_nothing_loop.body, run.RunId.drawn,
   loop_eq, turn_cont, turn_done, next_eq, push_nil, push_one, slice_iter, deref_val, Slice.len, core.slice.Slice.is_empty, alloc.vec.Vec.is_empty,
   core.cmp.PartialEq.ne.trait_default, core.cmp.PartialEq.ne.default, plan, file, byKernel, header, wide, narrow, theJob, claim, zero_one, Ne.symm zero_one, two_runs])
 /-- The definition on the same inputs. -/

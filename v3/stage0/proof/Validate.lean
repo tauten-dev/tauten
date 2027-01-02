@@ -63,10 +63,10 @@ theorem admit_eq (plan : Plan) (found : Slice Found) : ∃ rs, admit plan found 
       intro it it' x red h
       obtain ⟨r, hr, i, -⟩ := validate_eq plan x
       by_cases v : Valid plan x
-      · simp [admit_loop.body, h, hr, i.2 v, v, pushed, core.result.Result.is_ok]
+      · simp [admit_loop.body, h, hr, i.2 v, v, pushed]
       · cases r with
         | Ok u => exact absurd (i.1 rfl) v
-        | Err _ => simp [admit_loop.body, h, hr, v, pushed, core.result.Result.is_ok])
+        | Err _ => simp [admit_loop.body, h, hr, v, pushed])
     found 0 (alloc.vec.Vec.new Record) (by simp)
   exact ⟨rs, h, by simpa [admittedOf] using e⟩
 noncomputable def lastingOf (rs : List Record) : List Lasting :=

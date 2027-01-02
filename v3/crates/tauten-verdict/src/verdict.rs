@@ -341,7 +341,7 @@ pub fn verdict(plan: &Plan, owed: &[Obligation], found: &[Found], errors: &[RunE
 fn admit(plan: &Plan, found: &[Found]) -> Vec<Record> {
     let mut out = Vec::new();
     for f in found {
-        if validate(plan, f).is_ok() {
+        if matches!(validate(plan, f), Ok(())) {
             out.push(f.record.clone());
         }
     }

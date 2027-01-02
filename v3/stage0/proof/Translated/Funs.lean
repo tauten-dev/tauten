@@ -2996,7 +2996,10 @@ def verdict.admit_loop.body
   | none => ok (done out)
   | some f =>
     let r ← verdict.validate plan f
-    let b ← core.result.Result.is_ok r
+    let b ←
+      match r with
+      | core.result.Result.Ok _ => ok true
+      | core.result.Result.Err _ => ok false
     if b
     then
       let r1 ← verdict.Record.Insts.CoreCloneClone.clone f.record

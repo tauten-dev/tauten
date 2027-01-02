@@ -11,7 +11,7 @@ WRONG = {
     "HidesAnAssumption": ("verdict.rs", "        if !within(job.grant.assumes.list(), assumes.list()) {\n", "        if false {\n"),
     "ConflictPasses": ("verdict.rs", "if differs(records, &p.job, first) {", "if false {"),
     "ForgetsTheOwed": ("verdict.rs", "if !owes(owed, &p.job.claim) {", "if false {"),
-    "AdmitsAll": ("verdict.rs", "if validate(plan, f).is_ok() {", "if true {"),
+    "AdmitsAll": ("verdict.rs", "if matches!(validate(plan, f), Ok(())) {", "if true {"),
     "WrongReason": ("verdict.rs", "red.push(Reason::Refuted(o.claim.clone()));", "red.push(Reason::NotShown(o.claim.clone()));"),
     "LastsADraw": ("verdict.rs", "        if r.job.purpose == Purpose::Show {\n", "        if true {\n"),
     "UncheckedIsAll": ("verdict.rs", "        if owes_nothing(f, owed) {\n", "        if true {\n"),
