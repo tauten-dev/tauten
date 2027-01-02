@@ -20,7 +20,7 @@ R12-18	run	trace/controls.txt#  with a cache:	status 0, 1 engines started, 8 rec
 R12-19	run	trace/controls.txt#  the stale case, by tier, for the tool and for the draft:	a 0, b 1, c 1, d 1, a 0, b 1, c 1, d 1	kept	-
 R12-20	lean	Judge.Tiers.limits_of_the_running_tier	breaks	excluded by lean:Judge.Tiers.planAt_mono	5367e566c7b6cd19
 R12-21	lean	Judge.Tiers.q1_of_the_running_tier	breaks	excluded by lean:Judge.Tiers.q1_admitted	41ad66913bf544bc
-R12-22	run	trace/controls.txt#  with the limit of the job:	status 1, 1 engine killed, and it leaves: law may_publish goes_out_when_approved_and_not_blocked, no answer from the stated draw	kept	-
+R12-22	run	trace/controls.txt#  with the limit of the job:	status 1, 1 engine killed, and it leaves: law may_publish goes_out_when_approved_and_not_blocked, no answer from the stated draw at b c d	kept	-
 R12-23	run	trace/controls.txt#  with the limit of the tier:	status 0, though the key of the job says 60 seconds	kept	-
 R12-24	run	trace/controls.txt#  the run at the later tier:	status 1, at tier b: law may_publish: not shown at its minimum	kept	-
 R12-25	lean	Judge.Tiers.ledger_of_the_running_tier	breaks	excluded by lean:Judge.Tiers.verdict_and_ledger	2a892785c96e8779
