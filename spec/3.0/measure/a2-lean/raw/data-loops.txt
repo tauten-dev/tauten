@@ -1,0 +1,43 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-form v0.0.0 (/work/spec/measure/a2-lean/target/data-loops/crate)
+warning: method `of` is never used
+   --> src/verdict.rs:195:19
+    |
+194 | impl Green {
+    | ---------- method in this implementation
+195 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `verdict-form` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.34s
+  0.590 s
+charon: status 0
+[Info ] Imported: /work/spec/measure/a2-lean/target/data-loops/v.llbc
+[Info ] Generated: /work/spec/measure/a2-lean/target/data-loops/V.lean
+[Warn ] The crate contains extracted external, unknown definitions: we advise using the option -split-files to allow manually providing these definitions in separate files.
+[Info ] Total execution time: 23.299866 seconds
+  23.501 s
+aeneas -abort-on-error: status 0
+the same, in files for the proof: status 0
+without a meaning (axiom, opaque, sorry), 5624 lines:
+  axiom Array.Insts.CoreHashHash.hash
+  axiom Bool.Insts.CoreCmpPartialEqBool.ne : Bool → Bool → Result Bool
+  axiom Pair.Insts.CoreFmtDebug.fmt
+  axiom U8.Insts.CoreHashHash.hash
+  axiom U32.Insts.CoreHashHash.hash
+  axiom U64.Insts.CoreHashHash.hash
+  axiom Isize.Insts.CoreHashHash.hash
+  axiom Bool.Insts.CoreHashHash.hash
+  axiom Pair.Insts.CoreHashHash.hash
+  axiom core.option.Option.Insts.CoreFmtDebug.fmt
+  axiom core.option.Option.Insts.CoreHashHash.hash
+  axiom core.option.Option.Insts.CoreCmpPartialEqOption.eq
+  axiom core.option.Option.Insts.CoreCmpEq.assert_fields_are_eq
+  axiom Pair.Insts.CoreCmpPartialEqPair.ne
+  axiom Pair.Insts.CoreCmpPartialEqPair.eq
+  axiom alloc.vec.Vec.Insts.CoreHashHash.hash

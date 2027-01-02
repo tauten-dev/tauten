@@ -1,0 +1,10 @@
+test verdict::tests::a_cached_record_counts_where_the_tier_reads_a_cache ... ok
+test verdict::tests::a_record_says_what_its_job_assumes ... ok
+test verdict::tests::a_record_has_to_fit_its_job ... ok
+test verdict::tests::a_second_draw_is_a_job_of_its_own ... ok
+test verdict::tests::a_set_rises ... ok
+test verdict::tests::green_when_every_job_ended_and_everything_owed_is_shown ... ok
+test verdict::tests::no_run_replayed_is_no_coverage ... ok
+test verdict::tests::nothing_asked_for_is_red ... ok
+test verdict::tests::what_was_covered_and_not_how_much ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

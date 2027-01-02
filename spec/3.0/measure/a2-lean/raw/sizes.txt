@@ -1,0 +1,5 @@
+                                                                               lines  code
+Rust, the crate that translates                                                  264   211
+  of these, the function verdict, its helpers, and meets                          53    52
+  of these, the sets: Hashes, checked, rising, before, within, holds              26    23
+Lean, generated, for the function verdict alone                                 1286   949

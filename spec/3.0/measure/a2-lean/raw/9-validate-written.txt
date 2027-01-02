@@ -1,0 +1,34 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-form v0.0.0 (/work/spec/measure/a2-lean/target/9-validate-written/crate)
+warning: function `planned_job` is never used
+   --> src/verdict.rs:186:4
+    |
+186 | fn planned_job<'a>(jobs: &'a [Planned], job: &Job) -> Option<&'a Planned> {
+    |    ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `of` is never used
+   --> src/verdict.rs:195:19
+    |
+194 | impl Green {
+    | ---------- method in this implementation
+195 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+
+warning: `verdict-form` (lib) generated 2 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.31s
+  0.554 s
+charon: status 0
+[Info ] Imported: /work/spec/measure/a2-lean/target/9-validate-written/v.llbc
+[Error] Unimplemented: found an occurrence of a lifetime constraint relating
+         a higher-ranked lifetime to a free lifetime.
+Source: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2
+Compiler source: llbc/TypesAnalysis.ml, line 990
+
+Fatal error: exception Failure("Unimplemented: found an occurrence of a lifetime constraint relating\n         a higher-ranked lifetime to a free lifetime.\nSource: '/rustc/library/core/src/slice/iter/macros.rs', lines 338:12-341:46; this code is generated from a macro invocation at: '/rustc/library/core/src/slice/iter.rs', lines 140:0-148:2\nCompiler source: llbc/TypesAnalysis.ml, line 990")
+  0.632 s
+aeneas -abort-on-error: status 2
