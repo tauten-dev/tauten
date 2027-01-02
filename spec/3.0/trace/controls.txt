@@ -85,7 +85,7 @@ two commits that add a function with no statement about it, `total` and `average
 
 the ledger: a commit adds a function with a law that it breaks for one input, and a run draws one input for each law:
   the run that draws it: status 1, count 0
-  what it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true } at d
+  what it leaves: law may_remind reminds_of_what_goes_out, refuted by crate::policy::Draft { approved: false, blocked: true } at d
   the same commit, and the next run draws another; on a server without a ledger: status 0, count 0
   the same commit, and the next run draws another; with the ledger: status 1, count 0, the input is run again and fails
   the law is taken out and the code stays; on a server without a ledger: status 0, count 0
@@ -101,7 +101,7 @@ the ledger: a commit adds a function with a law that it breaks for one input, an
 a run that does not come to its end, on the commit that breaks its law:
   what is on the disk when its first engine starts: 14 jobs without an answer, of 14
   and when it is killed after the one that found the input and the one that ran it again: the counterexample is there
-  its time is over: status 2, and it leaves: law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true } at d
+  its time is over: status 2, and it leaves: law may_remind reminds_of_what_goes_out, refuted by crate::policy::Draft { approved: false, blocked: true } at d
   the engine of the fresh draw gives no answer, and the other draw meets the minimum: status 1, and it leaves: law may_remind reminds_of_what_goes_out, no answer from the fresh draw at d
 
 a run on the server that has no ledger, or one that cannot be read:
@@ -109,17 +109,17 @@ a run on the server that has no ledger, or one that cannot be read:
   with a field that is not known: c 1, d 1
 
 a type whose four values print the same; a law that one of them breaks:
-  what the run that draws it leaves: law gate only_b, refuted by Four::D at d
+  what the run that draws it leaves: law gate only_b, refuted by crate::policy::Four::D at d
   the same commit, and the next run draws another: status 1, count 0, the input is run again and fails
   the same from a ledger that holds another value: status 0, count 0, the input is run again and holds
   the same from a ledger that holds what the value prints: status 0, count 1
 
 a counterexample of a type that nobody can write down:
-  what the run leaves: law short says_if_short, refuted by Word { text: ? }, which cannot be run again at b c d
+  what the run leaves: law short says_if_short, refuted by crate::policy::Word { text: ? }, which cannot be run again at b c d
   the function is mended, and nothing can show that the old input passes: status 0, count 1
 
 a claim with two jobs, of which one refutes it and the other gives no answer:
-  what that run leaves: law may_remind reminds_of_what_goes_out, no answer from the stated draw at b c d; law may_remind reminds_of_what_goes_out, refuted by Draft { approved: false, blocked: true } at d
+  what that run leaves: law may_remind reminds_of_what_goes_out, no answer from the stated draw at b c d; law may_remind reminds_of_what_goes_out, refuted by crate::policy::Draft { approved: false, blocked: true } at d
 
 an engine that takes 100 seconds, for a job whose limit is 60, in a run that may take 7200:
   with the limit of the job: status 1, 1 engine killed, and it leaves: law may_publish goes_out_when_approved_and_not_blocked, no answer from the stated draw at b c d
@@ -143,17 +143,17 @@ a run finds an input that breaks a law:
   what the next engine is given: that input, and no other
 
 a run finds an input that breaks a law, and the run of that input alone ends in another way; what is left:
-  it holds: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
-  it fails for another input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
-  it fails, and says something that is no input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
-  it crashes: status 1, law gate only_b, refuted by Four::D, which cannot be run again at d
-  the time of the tier is over: status 2, law gate only_b, refuted by Four::D, which cannot be run again at d, and 12 jobs without an answer
-  it runs past the limit of its job: status 1, 1 engine killed, law gate only_b, refuted by Four::A, which cannot be run again at b
-  the run is killed meanwhile: law gate only_b, refuted by Four::D, which cannot be run again at d, and 12 jobs without an answer
+  it holds: status 1, law gate only_b, refuted by crate::policy::Four::D, which cannot be run again at d
+  it fails for another input: status 1, law gate only_b, refuted by crate::policy::Four::D, which cannot be run again at d
+  it fails, and says something that is no input: status 1, law gate only_b, refuted by crate::policy::Four::D, which cannot be run again at d
+  it crashes: status 1, law gate only_b, refuted by crate::policy::Four::D, which cannot be run again at d
+  the time of the tier is over: status 2, law gate only_b, refuted by crate::policy::Four::D, which cannot be run again at d, and 12 jobs without an answer
+  it runs past the limit of its job: status 1, 1 engine killed, law gate only_b, refuted by crate::policy::Four::A, which cannot be run again at b
+  the run is killed meanwhile: law gate only_b, refuted by crate::policy::Four::D, which cannot be run again at d, and 12 jobs without an answer
 
 the same input from the ledger, and the run of it alone ends in another way; what is left:
-  it fails for another input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at c d
-  it fails, and says something that is no input: status 1, law gate only_b, refuted by Four::D, which cannot be run again at c d
+  it fails for another input: status 1, law gate only_b, refuted by crate::policy::Four::D, which cannot be run again at c d
+  it fails, and says something that is no input: status 1, law gate only_b, refuted by crate::policy::Four::D, which cannot be run again at c d
   it crashes, and its entry is still in the ledger: status 1, law gate only_b, no answer from the replay at c d
 
 a case whose function gives `false`, and what it says that it gives:
@@ -170,6 +170,87 @@ every run of the table:
   asked for help; to qualify on no build server; for nothing; for no command; to test: told, status 0; usage; usage; usage; a check
   at tier a, files of records read and engines started: 0
   the stale case, by tier, for the tool and for the draft: a 0, b 1, c 1, d 1, a 0, b 1, c 1, d 1
+
+a run finds an input that breaks a law, and the tree that it runs in writes the file of what was not met; what the server keeps, and its number for the next commit, which takes the law out:
+  nothing is written: law may_remind reminds_of_what_goes_out, refuted by crate::policy::Draft { approved: false, blocked: true } at d; count 1
+  an empty list: law may_remind reminds_of_what_goes_out, refuted by crate::policy::Draft { approved: false, blocked: true } at d; count 1
+  an empty list; on a server that takes that file: nothing; count 0
+  the list without the counterexample: law may_remind reminds_of_what_goes_out, refuted by crate::policy::Draft { approved: false, blocked: true } at d; count 1
+  the list without the counterexample; on a server that takes that file: nothing; count 0
+
+a run finds an input that breaks a law, and the run of that input alone holds; how many counterexamples are unresolved:
+  it holds; the run says, and the server reads: 1 and 1
+  it fails for another input; the run says, and the server reads: 1 and 1
+  it agrees; the run says, and the server reads: 0 and 0
+
+the first merge, where the baseline is the empty manifest:
+  the server's number, and the act: count 0, accepted; the baseline is of commit Some(0)
+
+another version of tauten is pinned, and with it a function goes with its law and its cases; each is counted:
+  the function goes; the pin moves; both: count 15; count 1; count 16
+  the merge before the owner has read that, and after: refused, 16 things that the owner has not read; 16 read, accepted
+  the stored manifest has entries that this tool cannot compare: every entry, for the schema is another one: count 60, of 60 entries
+  the stored manifest has entries that this tool cannot compare: the floors, which have another name there: count 24, of 60 entries
+  the stored manifest is none: no number: the store of the server: missing field `schema` at line 1 column 2
+
+two modules define a type called `Four`; a counterexample of the one, and then the function takes the other:
+  the input that is run on the other type: none, and 1 from the ledger
+
+a run is stopped after the engine that found an input and before the one that runs it alone:
+  what it leaves, and the count of the commit that mends the function: law gate only_b, refuted by crate::policy::Four::D, which cannot be run again at d; count 1
+  its merge before the owner has read that, and after: refused, 1 things that the owner has not read; accepted
+
+a run away from the server, in a clone that has fetched an older baseline:
+  what it says: base: commit 0, count 0
+  what the server has of it: its baseline is of commit 1, and it has 2 runs
+  the same commit at the server: count 15
+
+what the server does not accept:
+  a release of a commit that was never the baseline: refused, the commit was never the baseline
+  a release after a run at tier c: refused, the run was not at the last tier
+  a merge after one, against what tier d had shown: refused, 3 things that the owner has not read
+  a release after a run that was red: refused, the run did not pass
+  a release, and then the same again: accepted; refused, the run was released
+  a merge of a run that was merged: refused, the run was merged
+  the baseline after a release: the same
+  a release of an older baseline, which lacks what was added since: refused, 15 things that the owner has not read
+  a merge whose losses were read against the baseline before: refused, 21 things that the owner has not read
+  a merge after a run at tier c, whose losses were read after one at tier d: refused, 3 things that the owner has not read
+  a merge whose losses were read for another commit: refused, 6 things that the owner has not read
+  a merge of a run that drew well, after another run of the commit found an input: refused, the ledger asks for an input that this run did not have
+  a merge of the run that found it: refused, the run did not pass
+  the owner reads the report of that run: refused, the run did not pass
+  the owner reads a report that does not list an old input; how many are run again after it: 0 read, 1 run again
+
+what the server accepts today though the owner has not read it. Lean has the same three, and they are open (#569):
+  the owner reads what one run shows of a claim; another run of the commit, which shows less, is merged: read: Shown answers may_publish approved; less than that: Shown answers may_publish approved, Shown answers may_publish blocked_later, Shown answers may_publish waiting; accepted
+  the first merge, with one draw for each law and a million seconds: count 0; accepted
+  a fix of an older commit takes a law out, and the owner reads that; a later commit without the law: 15 read; count 0; accepted
+
+what the server measures itself, where the run is green or says so:
+  the time of the run is over, and the tool says that it is not: status 0, and at the server Stopped
+  a run that takes all its time: status 0, and at the server Passed
+  an engine takes longer than its job has, and the tool waits for it: status 0, and at the server Failed
+  an engine takes all the time of its job: status 0, and at the server Passed
+  the tree is edited during the run, and the engines answered about the commit: status 1, and at the server Failed
+  the server ends a run whose engines have all answered: status 0, and at the server Stopped
+  an engine gives no answer: status 1, and at the server Failed
+  the run makes no facts: status 1, and at the server Failed
+
+what the server reads of a run by itself, beside what an honest run says:
+  green: the rows, the manifest, the colour and the 0 errors: (true, true, true, true)
+  with a counterexample: the rows, the manifest, the colour and the 0 errors: (true, true, true, true)
+  with an input that cannot be written down: the rows, the manifest, the colour and the 0 errors: (true, true, true, true)
+  with an engine that says something that cannot be read: the rows, the manifest, the colour and the 1 errors: (true, true, true, true)
+  an input that the ledger asked for fails again: 1 confirmed; law may_remind reminds_of_what_goes_out, refuted by crate::policy::Draft { approved: false, blocked: true } at c d; the same rows: true
+  a run without a plan; its errors at the server: the run has no plan
+
+the machine in Lean and the one of the skeleton, in 55 lines:
+  on one side and in no line, or the other way: nothing
+  a field of the state in Lean is added: State.lines in Lean
+  an event in Lean is added: Event.retire in Lean
+  a field of the state in the skeleton is added: State.lines in the skeleton
+  an act of the skeleton is added: Machine.retire in the skeleton
 
 what the table cites, and the crates:
   cited and not there: nothing

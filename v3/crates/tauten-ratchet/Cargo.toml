@@ -1,0 +1,18 @@
+[package]
+name = "tauten-ratchet"
+description = "The ratchet: one stored baseline on one line, what a run loosens against it, and the one entry that moves it. Pure, and it has the judge for its one dependency."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tauten-verdict.workspace = true
+
+# The tests take histories through the stored form and back.
+[dev-dependencies]
+tauten-records.workspace = true

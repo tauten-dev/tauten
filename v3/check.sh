@@ -54,6 +54,7 @@ if [ $only = no ]; then
   part "the example: laws from source to verdict" examples/check.sh
   lines[-1]+=" ($(($(date +%s) - example)) s)"
   part "control: one failing test turns this script red" tests/control.sh
+  part "the pure crates are accepted by the check of the fragment" tests/fragment.sh
   part "planted faults: a test goes red for each" tests/planted.sh
   # Started by the lines above, stage 0 follows in its own container.
   [ "${TAUTEN_STAGE0:-}" = outside ] || part "stage 0" stage0/check.sh

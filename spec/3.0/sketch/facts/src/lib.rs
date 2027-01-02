@@ -33,7 +33,14 @@ enum WirePanic { Unwind, Abort }
 /// A definition: its text without comments and without the attributes that are statements, and the names it refers to.
 /// The text of a type has that of its impls.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Data, Serialize, Deserialize)]
-pub struct Item { pub text: String, pub refers: BTreeSet<String>, pub inputs: Vec<String>, pub output: String }
+pub struct Item {
+    /// From the root of the unit: `crate::policy::Draft`.
+    pub path: String,
+    pub text: String,
+    pub refers: BTreeSet<String>,
+    pub inputs: Vec<String>,
+    pub output: String,
+}
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Data, Serialize, Deserialize)]
 pub struct Statement {
     pub role: Role,
@@ -57,6 +64,10 @@ impl UnitFacts {
             if cone.insert(name, item.text.clone()).is_none() { left.extend(item.refers.iter().cloned()); }
         }
         cone
+    }
+    /// The same with each definition under its full path, which is what it is: two modules may have one name each.
+    pub fn table<'a>(&self, roots: impl IntoIterator<Item = &'a str>) -> BTreeMap<String, String> {
+        self.cone(roots).into_iter().map(|(name, text)| (self.items[&name].path.clone(), text)).collect()
     }
     pub fn encode(&self) -> Vec<u8> { serde_json::to_vec_pretty(self).expect("facts are plain data") }
     pub fn decode(bytes: &[u8]) -> Result<UnitFacts, String> {
@@ -97,12 +108,17 @@ pub fn read(files: &BTreeMap<String, String>, build: Build) -> Result<UnitFacts,
             let held = facts.items.entry(name).or_default();
             held.text += &d.item.text;
             held.refers.extend(d.item.refers.iter().flat_map(|r| meant(r, &d.path)));
-            if !d.of_impl { (held.inputs, held.output) = (d.item.inputs.clone(), d.item.output.clone()); }
+            if !d.of_impl { (held.inputs, held.output, held.path) = (d.item.inputs.clone(), d.item.output.clone(), d.item.path.clone()); }
         }
     }
     facts.statements = stated.into_iter().map(|(path, s)| Statement { refers: s.refers.iter().flat_map(|r| meant(r, path)).collect(), ..s }).collect();
     facts.statements.sort_by(|a, b| (&a.of, a.role, &a.name).cmp(&(&b.of, b.role, &b.name)));
     Ok(facts)
+}
+/// The path of the module that a file is, up to the name of a definition in it.
+fn module(file: &str) -> String {
+    let inside = file.trim_start_matches("src/").trim_end_matches(".rs").trim_end_matches("/mod");
+    if ["lib", "main"].contains(&inside) { "crate::".into() } else { format!("crate::{}::", inside.replace('/', "::")) }
 }
 struct Definition { name: String, path: String, of_impl: bool, item: Item }
 
@@ -139,7 +155,7 @@ fn one(path: &str, mut item: syn::Item, statements: &mut Vec<Statement>) -> Resu
         let of = value("of").map(words).ok_or_else(|| format!("{name}: a statement says what it is `of`"))?;
         statements.push(Statement { role, of, name: name.clone(), gives: value("gives").map(words), refers: value("gives").map(Names::of_an_expression).unwrap_or_default() });
     }
-    let item_facts = Item { text: words(&item), refers: Names::of(&item), inputs, output };
+    let item_facts = Item { path: format!("{}{name}", module(path)), text: words(&item), refers: Names::of(&item), inputs, output };
     Ok(Some(Definition { name, path: path.into(), of_impl: matches!(item, Impl(_)), item: item_facts }))
 }
 /// The types that have a name without a definition. A product may define another thing by such a name, and then the name means that.
@@ -234,6 +250,12 @@ mod tests {
         let files = [("a.rs", "fn f() { g() } fn g() {}"), ("b.rs", "fn g() { k() } fn k() {}")].map(|(p, t)| (p.to_owned(), t.to_owned()));
         let f = read(&files.into(), build()).unwrap();
         assert_eq!(f.cone(["f"]).into_keys().collect::<Vec<_>>(), ["f", "g in a.rs"]);
+    }
+    #[test]
+    fn a_definition_is_its_full_path() {
+        let files = [("src/lib.rs", "fn f() { g() }"), ("src/a/b.rs", "fn g() { h() }"), ("src/a/mod.rs", "fn h() { k() }"), ("src/c.rs", "fn k() {}"), ("src/main.rs", "fn k() {}")].map(|(p, t)| (p.to_owned(), t.to_owned()));
+        let f = read(&files.into(), build()).unwrap();
+        assert_eq!(f.table(["f"]).into_keys().collect::<Vec<_>>(), ["crate::a::b::g", "crate::a::h", "crate::c::k", "crate::f", "crate::k"]);
     }
     #[test]
     fn a_cone_has_what_is_reached_and_nothing_else() {

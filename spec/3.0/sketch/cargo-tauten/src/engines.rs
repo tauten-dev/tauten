@@ -108,10 +108,16 @@ fn inputs_of(subject: &str, types: &[syn::Item]) -> Result<Vec<(syn::Type, bool)
         syn::FnArg::Receiver(_) => Err("a subject with a receiver".into()),
     }).collect()
 }
-/// The input that was written down, as an expression of the types that the function has now. Nothing where they do not have it.
+/// The input that was written down, if the types that the function has now have it. What the program of an engine is given for it is
+/// [`called`].
 pub fn input(subject: &str, table: &Table, written: &[u8]) -> Option<String> {
     let types = types(table);
-    witness::read(written, &inputs_of(subject, &types).ok()?, &types)
+    called(subject, table, written, &types)?;
+    String::from_utf8(written.to_vec()).ok()
+}
+/// The same as an expression in the program of an engine, where a type has its name only.
+fn called(subject: &str, table: &Table, written: &[u8], types: &[syn::Item]) -> Option<String> {
+    witness::read(written, &inputs_of(subject, types).ok()?, types, &witness::homes(table))
 }
 
 /// As many values an engine tries, when it tries them all.
@@ -233,14 +239,14 @@ fn program(input: &Input) -> Result<String, String> {
         }
         (other, _) => return Err(format!("no engine for a claim of the kind {other}")),
     };
-    let made = input.only.clone().unwrap_or(made);
+    let made = match &input.only { Some(only) => called(subject, &input.table, only.as_bytes(), &types).ok_or("an input that the types do not have")?, None => made };
     let of = inputs.iter().map(|(t, _)| t.to_token_stream().to_string()).collect::<Vec<_>>();
     // One input is itself, and several are a tuple.
     let of = if of.len() == 1 { of.concat() } else { format!("({})", of.join(", ")) };
     let (table, makers) = (input.table.values().cloned().collect::<Vec<_>>().join("\n"), draw.makers.values().cloned().collect::<String>());
     let keep = all.iter().map(|i| format!("let x{i} = ::std::mem::ManuallyDrop::new(x{i}); ")).collect::<String>();
     let y = if input.kind == "answers" { String::new() } else { format!("let y = ::std::mem::ManuallyDrop::new({call}); ") };
-    let (writers, written) = witness::writers(&inputs, &types);
+    let (writers, written) = witness::writers(&inputs, &types, &witness::homes(&input.table));
     Ok(format!("#![allow(warnings)]\n{table}\n{makers}{writers}use ::core::primitive::{{u64 as __u64, u128 as __u128}};\nfn __same<T>(_: &T, _: fn() -> T) {{}}\nfn __mix(seed: __u64, i: __u64) -> __u64 {{ let h = (seed ^ i).wrapping_mul(0x9e37_79b9_7f4a_7c15); h ^ (h >> 29) }}\nfn __made(i: __u64) -> {of} {{ {made} }}\nfn main() {{\n    for i in 0..{count}u64 {{\n        let ({names}) = __made(i); {keep}\n        {y}\n        if !({holds}) {{ print!(\"{{}}\", {written}); std::process::exit(1) }}\n    }}\n    print!(\"held\");\n}}\n"))
 }
 
@@ -257,12 +263,12 @@ mod tests {
     }
     #[test]
     fn a_written_input_is_read_back_or_not_accepted() {
-        let table = |fields: &str| Table::from([("D".into(), format!("struct D {{ {fields} }}")), ("C".into(), "enum C { Red, Mix(bool) }".into()), ("f".into(), "fn f(d: &D, c: C) {}".into())]);
+        let table = |fields: &str| Table::from([("crate::D".into(), format!("struct D {{ {fields} }}")), ("crate::m::C".into(), "enum C { Red, Mix(bool) }".into()), ("crate::f".into(), "fn f(d: &D, c: C) {}".into())]);
         let now = table("a: bool");
-        assert_eq!(input("f", &now, b"(D { a: true }, C::Mix(false))").as_deref(), Some("(D { a: true }, C::Mix(false))"));
-        assert_eq!(input("f", &now, b"(D { a: true }, C::Green)"), None);
-        assert_eq!(input("f", &table("a: bool, b: bool"), b"(D { a: true }, C::Red)"), None);
-        assert_eq!(input("f", &table("a: u64"), b"(D { a: 1u64 }, C::Red)").as_deref(), Some("(D { a: 1u64 }, C::Red)"));
+        assert_eq!(input("f", &now, b"(crate::D { a: true }, crate::m::C::Mix(false))").as_deref(), Some("(crate::D { a: true }, crate::m::C::Mix(false))"));
+        assert_eq!(input("f", &now, b"(crate::D { a: true }, crate::m::C::Green)"), None);
+        assert_eq!(input("f", &table("a: bool, b: bool"), b"(crate::D { a: true }, crate::m::C::Red)"), None);
+        assert_eq!(input("f", &table("a: u64"), b"(crate::D { a: 1u64 }, crate::m::C::Red)").as_deref(), Some("(crate::D { a: 1u64 }, crate::m::C::Red)"));
         assert_eq!(input("g", &now, b"true"), None);
     }
 }

@@ -24,7 +24,7 @@ fn main() {
     // The manifest that a run leaves, if the run wrote one.
     let mut go = |what: &str, command: &str, files: &Files, base: Option<&Vec<u8>>| {
         run += 1;
-        let kept: BTreeMap<String, Vec<u8>> = base.map(|b| ("base.json".into(), b.clone())).into_iter().collect();
+        let kept: BTreeMap<String, Vec<u8>> = base.map(|b| ("base.json".into(), sketch_cargo_tauten::files::write_base("the last release", b))).into_iter().collect();
         let mut site = Site::of(files, &kept, run);
         let inv = Invocation { args: vec!["tauten".into(), command.into()], vars: [(SERVER, "1".into())].into() };
         let status = follow::<CargoTauten, _, Nothing>(&inv, &mut site, |_, _| ()).expect("a run ends").number();

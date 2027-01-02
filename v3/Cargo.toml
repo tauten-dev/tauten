@@ -6,6 +6,7 @@ members = [
     "crates/tauten-engines",
     "crates/tauten-facts",
     "crates/tauten-reader",
+    "crates/tauten-ratchet",
     "crates/tauten-records",
     "crates/tauten-rules",
     "crates/tauten-verdict",
@@ -30,6 +31,7 @@ sha2 = "0.11.3"
 syn = { version = "3.0.15", features = ["full", "visit"] }
 tauten-engines = { path = "crates/tauten-engines" }
 tauten-facts = { path = "crates/tauten-facts" }
+tauten-ratchet = { path = "crates/tauten-ratchet" }
 tauten-records = { path = "crates/tauten-records" }
 tauten-rules = { path = "crates/tauten-rules" }
 tauten-verdict = { path = "crates/tauten-verdict" }
