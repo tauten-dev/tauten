@@ -14,10 +14,20 @@ Nothing in this charter was run unless marked [run].
 
 ## 1. The world
 
+This charter takes the shared world from
+[workstation-world](https://github.com/tauten-dev/tauten/blob/v3/docs/method/workstation-world.md); it adds or excludes: <by id, with the reason, or "nothing">.
+
 ### Entities
 | Entity | What it is | Inventory |
 |--------|------------|-----------|
 | Ring   | a session's bounded store of blocks; healthy or degraded | N12 |
+
+### What it owns
+The durable things this tool writes and owns. The authority for: <as in the brief>.
+
+| Thing | Where it lives | Lost with a machine |
+|---|---|---|
+| Ring | a file in the user's state directory | all of it; no promise covers it |
 
 ### Outside actors
 | Actor | What it can change without the tool | Inventory |
@@ -28,10 +38,15 @@ By tool, names only, each marked C (changes), O (observes) or B (both), with inv
 `reel`: exec C (V41); last, out, list, locs B, they update a counter (V42-45); status O (V46).
 Not shipped though described: 5 (inventory C2). Shipped though not described: 5 (C2).
 
+Does each belong here (rules: project-flow, belongs-here.md)? Every verb is in a row; verbs with the same answers share one.
+
+| Verb | Same crash window as <the promise>; or "no", and the seam with its format and version | Lets the tool remove, or "nothing" |
+|---|---|---|
+
 With no code: this table instead, at most 12 rows, every verb marked intended.
 
-| Intended verb | Reads | Writes | Emits | C / O / B | Serves |
-|---|---|---|---|---|---|
+| Intended verb | Reads | Writes | Emits | C / O / B | Serves | Same crash window as; or "no", and the seam | Lets the tool remove, or "nothing" |
+|---|---|---|---|---|---|---|---|
 
 ### Seams
 Only with first-party siblings that call this project or that it calls. At most 8 rows, 40 words a cell;

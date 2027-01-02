@@ -79,6 +79,8 @@ By the objective's stated form ([objectives.md](objectives.md), section 8), in t
    pair replayed.
 4. **Arithmetic, sizes, bit patterns**: property tests, or Kani for a bounded pure function.
 5. **Orderings of real threads**: loom or an injected-fault fake, not a model.
+6. **A protocol of many steps, with crashes and retries**: on trial in one project,
+   [an executable reference world](../../objective-check/SKILL.md#an-executable-reference-world).
 
 One check per objective at first, with one tool per outcome as the packet assigns it, and in it a statement for
 [each clause](#every-clause-has-a-check-or-another-ground-that-runs). No second model "for completeness".

@@ -39,7 +39,8 @@ once, on one design; steps 5 and 6 have not yet been run under these rules.
 2. No signed brief: step 1. Signed brief, no signed charter: step 2. An objective at
    `parameter signed`: step 3. A task or a counterexample that needs a verb: step 4. An accepted
    RFC: step 5. Evidence against the charter: step 6.
-3. A review or a check broke a design: [repair](references/repair.md), at whatever step.
+3. A review or a check broke a design: [repair](references/repair.md), at whatever step. After one round,
+   [measure](references/repair.md#after-one-round-measure).
 4. Check the table "What may be skipped" in the flow. A bug fix goes straight to step 5.
 5. Say which step the work is at, and why, in one sentence.
 
@@ -54,6 +55,8 @@ once, on one design; steps 5 and 6 have not yet been run under these rules.
 - **The cheapest cheat.** Put every statement that will act as a gate through the fixed
   [list of cheats](references/flow.md#the-cheapest-cheat), and keep the witness of each outcome. Flip
   [every line of a list](references/flow.md#every-line-of-a-list) that a gate reads.
+- **A measurement that decides** has [its limits written before it runs](references/measurements.md), and every number
+  is read from the raw file.
 - **Before changing a definition**, list [what is derived from it](references/repair.md#whatever-is-derived).
 - **Before a merge**, someone other than the author runs the gate on the combined tree and
   [plants faults](references/step-5-build.md#before-a-merge).
@@ -65,10 +68,12 @@ once, on one design; steps 5 and 6 have not yet been run under these rules.
    [step 1](references/step-1-decision-brief.md#the-interview), one at a time.
 2. Copy [decision-brief-template.md](references/decision-brief-template.md). Write sections 1, 2,
    3 and 5 in the owner's words, as quotations. Do your own cited research for section 4.
-3. Put what is still unanswered under "Open questions", each with a proposal.
-4. Check the form: every task has a source; no section names a verb, a command, a crate or an
+3. Ask the two questions of [does it belong here](references/belongs-here.md) that a brief answers: the one authority,
+   and what each task lets the tool remove.
+4. Put what is still unanswered under "Open questions", each with a proposal.
+5. Check the form: every task has a source; no section names a verb, a command, a crate or an
    objective; at most 400 words without section 4.
-5. **Stop.** The owner signs the whole brief. Record their words and where they were said.
+6. **Stop.** The owner signs the whole brief. Record their words and where they were said.
 
 ## Step 4: a design, or an RFC for a verb
 

@@ -234,3 +234,188 @@ the sense of 3.0, so all 591 positions are in signatures of functions that anoth
 - C, E: with the crate as written the lists do not know the paths, so E was counted on the copy built with `std`.
 - D: a run with nothing else on the machine, and a reader that asks only about what a kernel reaches.
 - D, E: the three largest adopters; one was asked for.
+
+## C2: walking the library's bodies
+
+What was run: `c2-bodies/`, on the kernels of C, in its image (`1.100.0-nightly`, 2026-09-16), the adopter at `bdd7cb3f`. The probe is the one of C with
+a second patch (`c2-bodies/probe.patch`); no list is changed. A function of the library is no longer a closed box. It is read by the rules for
+constructs, types of locals and open calls, as the product's code is, and the walk ends at a **primitive**:
+
+- it has no body, or is an intrinsic;
+- it is an `unsafe fn`, or its body calls one, reads through a raw pointer, or holds a `transmute`, a union, an `unsafe` intrinsic or assembly.
+
+`entries.tsv` is asked about primitives only. Below one the walk goes on as before, only to find code of the product. What the library runs at the end of a value
+is walked too. A closure of the library counts with the function that it is written in. The probe before this patch gives the numbers of C again, for every kernel.
+"Listed": a primitive is allowed if `entries.tsv` has its line. "Every": all primitives are allowed, those too that the list refuses by name. All counts are in
+`c2-bodies/raw/counts.txt`.
+
+**1. Is the body there?** Of 946 functions of the library that these kernels reach, by definition, directly or below: **832 have a body, 114 have none**.
+
+| Why there is none | functions |
+|---|---|
+| not generic and not inline, so the library is shipped without it | 74 |
+| an intrinsic | 32 |
+| foreign | 5 |
+| a method of a trait object | 2 |
+| a static | 1 |
+
+The ten of these that most functions of the kernels reach: `panicking::panic_nounwind_fmt` 462, `intrinsics::ctpop` 434, `alloc::__rust_dealloc` 376,
+`panicking::panic_fmt` 347, `alloc::__rust_alloc`, `__rust_alloc_zeroed` and `__rust_no_alloc_shim_is_unstable_v2` 284 each, `intrinsics::cold_path` 277,
+`raw_vec::handle_error` 275, `panicking::panic_nounwind` 271. Most lie below a primitive, where the walk does not need them.
+
+**2. Refused, before and after**
+
+| Kernel | functions | before (C) | after, listed | after, every | nothing of the library counted | primitives | deepest |
+|---|---|---|---|---|---|---|---|
+| adopter, as it is written (`no_std`) | 558 | 396 | 398 | 388 | 388 | 57 | 5 |
+| adopter, built with `std` | 558 | 115 | 231 | 109 | 109 | 57 | 5 |
+| the same without the files `convenience*` | 404 | 36 | 144 | 31 | 31 | 18 | 4 |
+| sketch batch, kernel | 92 | 38 | 55 | 34 | 28 | 91 | 8 |
+| sketch interactive, kernel | 39 | 15 | 25 | 13 | 10 | 68 | 12 |
+| sketch publish, kernel | 28 | 12 | 13 | 10 | 10 | 20 | 5 |
+| the sketch's `cargo-tauten`, `kernel.rs` | 98 | 76 | 84 | 68 | 63 | 194 | 14 |
+| the sketch's `cargo-tauten`, whole crate | 655 | 517 | 551 | 468 | 429 | 273 | 14 |
+
+The fifth column is the upper bound of way 2. The sixth counts only what is in the product's own code and signatures, so no treatment of the library goes below it.
+
+With the list as it is, more is refused than before. The list has lines for the functions that authors call, and the walk asks about those below: `Vec::push` is
+listed and is walked to `Vec::push_mut`, which is not. In the adopter's kernel built with `std`, 131 functions reach `<Vec as Drop>::drop` and
+`<RawVec as Drop>::drop`, and 89 reach `push_mut`. The rules of today ask nothing about the drop code of the library. Not walked either, the numbers under "listed"
+are 398, 202, 120, 49, 21, 10, 81 and 545; those under "every" do not change.
+
+Of the 550 functions that the walk itself reaches, 237 lie one body deep, 118 two, 58 three, 137 deeper. **Limits:** 3 functions of the whole crate `cargo-tauten` are
+refused for type arguments that grow past the limit, the same number of reasons as before; none elsewhere. The largest walk has 8,013 instances of the 20,000 allowed. The probe has no limit
+of depth.
+
+Seconds for the whole `cargo check` from nothing, three runs each, lowest to highest, load 12 to 20 (D had 9 to 11):
+
+| | adopter (558) | `cargo-tauten` (655) and the crates below it |
+|---|---|---|
+| D, `release` | 0.46 to 0.55 | 7.4 to 8.5 |
+| the probe of C again, `release` | 0.43 to 0.58 | 7.8 to 8.5 |
+| the bodies walked, `release` | 0.60 to 0.62 | 8.6 to 10.6 |
+| the probe of C again, `dev` | 1.11 to 1.44 | 17.3 to 18.7 |
+| the bodies walked, `dev` | 1.15 to 1.39 | 22.3 to 24.4 |
+
+**3. The table.** Over all kernels, without the rest of the crate `cargo-tauten`:
+
+| | lines, by printed path | by definition | paths already in `entries.tsv` | paths to add |
+|---|---|---|---|---|
+| way 1: the functions of the library that the product's code calls | 257 | 287 | 150 | 107 |
+| way 2: the primitives | **208** | 225 | 65 | **143** |
+| way 2, the drops of the library not walked | 198 | 215 | 65 | 133 |
+
+For `kernel.rs` of `cargo-tauten` alone: 224 paths, 92 to add, against 182, 123 to add. 100 of the 225 primitives are called by the product's code itself. 187 of the 287
+functions that it calls are walked through and would need no line.
+
+| Group | primitives | on the list |
+|---|---|---|
+| slices, strings and arrays | 73 | 26 |
+| formatting | 55 | 11 |
+| allocation, `Vec` and `Box` | 35 | 15 |
+| hashing and maps (all but 4 are of ordered maps) | 22 | 4 |
+| arithmetic | 12 | 4 |
+| other (iterators, `?`, a table of white space) | 10 | 4 |
+| comparison | 7 | 1 |
+| panicking machinery | 6 | 1 |
+| pointers and addresses (3 intrinsics) | 3 | 0 |
+| I/O and the system (two drops) | 2 | 0 |
+
+The groups are made by patterns over names. The ten most reached, with the functions of the kernels that reach them: `<RawVec as Drop>::drop` and `<Vec as Drop>::drop` 349 each, `<Vec as Deref>::deref` 303,
+`Vec::new` 201, `Vec::push_mut` 197, `Formatter::write_str` 143, `Vec::len` 100, `<Vec as Index>::index` 89, `Arguments::new` 86, the `eq` of two `Vec` 65.
+
+Why a function is a primitive:
+
+| | primitives |
+|---|---|
+| its own code is `unsafe` | 78 |
+| only code that the compiler inlined into it is | 84 |
+| it has no body | 58 |
+| only an assumption about a variant, which the compiler adds, as in the `from_residual` of `?` | 5 |
+
+**The library is shipped optimised**, so small functions are gone into their callers, and the callers become primitives. The 84 got theirs from 53 functions, above all
+`str::as_bytes`, `NonNull::as_ptr`, `Vec::as_ptr` and `Vec::as_slice`; 35 of the 53 are not among the primitives themselves. 3 of the 84 are primitives
+only because of the text of a panic.
+
+**4. What is refused inside the library.** 52 places (a body and a construct), and 138 functions of the kernels have at least one below them.
+
+| Construct | bodies | functions of the kernels that it blocks |
+|---|---|---|
+| a local that is a trait object | 9 | 74 |
+| a call without a known target | 2 | 53 |
+| no body (the method of a trait object) | 2 | 50 |
+| a local of the type `RangeFrom`, which `types.tsv` refuses | 2 | 39 |
+| a call that no type argument settles | 7 | 36 |
+| a local with an open type parameter | 9 | 31 |
+| `CastKind::Unsize` | 10 | 28 |
+| `BinOp::Mul` without an overflow check | 2 | 22 |
+| `BinOp::Sub`, the same | 6 | 18 |
+| an overflow check that may be another crate's | 2 | 4 |
+| the drop code of an open type | 1 | 1 |
+
+The five bodies that block most: `Formatter::write_fmt` 46, `fmt::Write::write_str` 46, `slice::index::index` 39, `hash::impls::hash` 26, `Result::expect` 22. Only 2
+functions have a refusal of this kind and no other cause besides primitives, both for `BinOp::Mul`.
+
+**5. What stays refused and is no function of the library.** Functions, in brackets those written by hand. A cause counts in the function itself or in code of the product below it, so these are
+more than in C, which counts the function itself.
+
+| | adopter, `std` | sketch batch | interactive | publish | `cargo-tauten`, `kernel.rs` | whole crate |
+|---|---|---|---|---|---|---|
+| open type parameter in the signature | 4 (4) | 15 (3) | 5 (0) | 4 (0) | 43 (28) | 261 (33) |
+| a local that is a raw pointer | 0 | 0 | 0 | 0 | 10 (10) | 10 (10) |
+| the compiler's check of a null reference | 3 (3) | 0 | 0 | 0 | 22 (22) | 36 (36) |
+| a `transmute` | 0 | 0 | 0 | 0 | 10 (10) | 10 (10) |
+| written by a macro that is no derive | 0 | 0 | 0 | 0 | 0 | 238 of 238 |
+
+Every raw pointer there is a `*const Work`, and the state of that kernel is a `Box<Work>`; the functions with a `transmute` are the same 10.
+Of its 59 functions written by hand, 45 stay refused with every primitive allowed.
+
+The compiled form of `b.number`, where `b` is a `&Box<Held>` and the build has debug assertions (`field_of_a_box` in `c2-bodies/control`):
+
+```
+_2 = no_retag copy (*_1);
+_3 = copy (_2.0: std::ptr::Unique<Held>) as *const Held (BoxDerefTransmute);
+_4 = copy _3 as *const () (PtrToPtr);
+_5 = copy _4 as usize (Transmute);
+_6 = Sub(const <Held as std::mem::SizedTypeProperties>::ALIGN, const 1_usize);
+_7 = BitAnd(copy _5, copy _6);
+_8 = Eq(copy _7, const 0_usize);
+assert(copy _8, "misaligned pointer dereference: ...") -> [success: bb1, unwind unreachable];
+   (bb1: the same for the address 0, and "null pointer dereference occurred")
+_0 = copy ((*_3).0: u32);
+```
+
+The rules of today accept this one. `&b.number` has the same form, but its last check is `assert(copy _14, "null reference produced")`, and that is refused, before and after.
+
+**6. The control** (`c2-bodies/control`)
+
+| Program | before | listed | every |
+|---|---|---|---|
+| the number that orders a hash map: `RandomState::new().hash_one(x)` | refused | **refused**, at `RandomState::new > LocalKey::with > LocalKey::try_with` | refused, but for a plain `BinOp::Add` in the hash function |
+| where a value lies: `all.subslice_range(part).is_some()` | refused | **refused**, at `subslice_range` | **accepted** |
+| `ptr::eq`, and a `HashSet` in between | refused | refused, also by the product's own locals | refused |
+| `Reverse(Reverse(a)) < Reverse(Reverse(b))`; `Option::filter`, `or`, `is_some_and` | refused | **accepted** | accepted |
+| `Option<Option<u32>> ==` | accepted | accepted | accepted |
+| `cmp::max(a, b)`, over `Ord::max` | refused | refused: the intrinsic `integer_max` has no line | accepted |
+
+So with the list as it is the first program is refused and the place is named, and the second kind is accepted. **With every primitive allowed, a program that reads an address is accepted**, and so are
+`Vec::capacity`, `VecDeque::as_slices` and `{:p}`, which `entries.tsv` refuses by name: the last columns of 2 are a bound and no mode to run in.
+
+**What the walk does not see.** The random keys come from `hashmap_random_keys`, and no refusal names it. It hangs on a constant of the library
+(`RandomState::new::KEYS`), and the constants of the library are not walked, before or now. A line that allows `try_with` and the other primitives on the way would leave only the
+`BinOp::Add` to refuse the program. With the constants walked too (`C2_CONSTS=walked`), `KEYS` is a primitive that is refused, and `hashmap_random_keys` lies unnamed below it. "Every" then goes to 388, 109, 31, 35,
+18, 10, 74 and 508, and with the list as it is the field of a `Box` is refused.
+
+### What did not work
+
+- The first count of way 1 took 117 paths as listed and not 150: it compared `core::` with `std::`. Corrected before anything was written here.
+- `subslice_range` was meant as a walk through three wrappers. The compiler has inlined them, so it ends after one.
+- `cmp::max` was meant as a program to accept. It is refused, as above.
+
+### What was not measured
+
+- The library without its optimisations. How many primitives the 84 would become is not known; the 35 functions are where the walk would go next, and not where it would end.
+- Whether a line for each primitive could be written and would be true. A line such as `try_with` speaks of a function that runs what it is given.
+- Way 1 by runs; its number is the functions that are called, and not those that an engine accepts.
+- The check after an edit, and a run with nothing else on the machine.
+- Other adopters, another toolchain, and what the shipped bodies of another target hold.

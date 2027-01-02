@@ -142,6 +142,25 @@ The empty list would not do: no item is in it.
 
 A statement with no such case is marked `open`, whatever the checker accepted.
 
+### Trusted text carries its controls
+
+Trusted text is whatever an engine believes without checking: an axiom, a specification of a library function, a
+meaning written by hand. The aim is to have none. **Each item that remains** has:
+
+1. **a control that uses that item and asks for `false`**, and fails;
+2. **a planted wrong version of the item**, which turns a named control red;
+3. where the item models code that can be run, **both run on the same inputs and compared**, as for
+   [a copy written by hand](repair.md#a-copy-written-by-hand). Some inputs are asymmetric: swapping the two arguments
+   changes the answer.
+
+**A result with trusted text and without these is not green.** It is the rule for models,
+[every fault turns a check red](../../objective-check/references/model-rules.md#every-fault-turns-a-check-red), asked
+of what the engine is told.
+
+It happened: a first set of trusted lines proved `false` while the run was green, and only a control that asked for
+`false` showed it. An outside review of 3 January 2027 then found a hole in the controls. A trusted specification that
+promised `false` for a library function passed them, because no control called that function. Hence "per item".
+
 ### 2b. The objectives asked of the design
 
 The rules above hold for both halves of gate 2. In 2a the question is whether the design's own statements are
@@ -210,7 +229,8 @@ it does to the world is real.
 - **No way around the interfaces.** Where the skeleton had to call the platform directly, or change a
   signature, write it down: that is the finding.
 - **Measure what the design costs.** Write one behaviour twice, directly and under the design, and
-  report the lines and the running time of both.
+  report the lines and the running time of both. A number that decides has
+  [its limit written first](measurements.md#the-limits-come-first-and-stay).
 - **Anything others build on** (a library, a framework, a tool for building other things) has callers in
   place of verbs: each public entry point is used, and two small real clients, unlike each other, are
   built with the designed interfaces. One client shows that the design fits that client. The tool built
@@ -344,6 +364,13 @@ the statements to press, how to plant a fault, and what is already known
 them when its runner gives it a sandbox; otherwise an implementing agent runs them as written and returns
 the raw output. Either way **its counterexamples become permanent tests**, or the next change brings the
 fault back.
+
+**The oracle of a mechanism that other parts rest on is attacked earlier, by itself**
+([how](../../second-opinion/SKILL.md#the-oracle-of-a-mechanism)).
+
+**One round of repairs, then a measurement.** Round 2 waits for
+[the numbers that could overturn the design](repair.md#after-one-round-measure). The design names them, with their
+limits, while it is being written.
 
 The attack is on the finished candidate. In a repair, a [challenge of the decisions](repair.md#the-procedure)
 comes earlier, and does not replace it.

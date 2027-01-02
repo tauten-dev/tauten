@@ -18,8 +18,9 @@ is answered by itself, are *proposed, not yet decided by the owner*.
 | Limit | Value | Check |
 |---|---|---|
 | Length, sections 1 to 5 | **1,500 words and 150 lines** | `wc -w -l` on the file without sections 6 and 7 |
-| Section 1, the world, without the Seams table | 350 words; at most 15 entity rows, 8 actors, 5 assumptions | |
+| Section 1, the world, without the Seams table, what it owns and the belonging answers | 350 words; at most 15 entity rows, 8 actors, 5 assumptions | |
 | The Seams table | 8 rows, 40 words a cell; counts toward the 1,500 words, not the 350 | |
+| What it owns, and the belonging answers | count toward the 1,500 words, not the 350 | |
 | Objectives at one sign-off | **at most 3** | |
 | Each objective | 200 words | |
 | Decisions asked at one sign-off | **at most 7** | rows in table 3a |
@@ -49,6 +50,9 @@ Status values:
 
 **Must contain** the entities, actors, verbs and assumptions that the objectives in section 2
 mention, and a count of the rest with the inventory section. Every row cites an inventory id.
+It also contains the line that takes the shared world, the durable things the tool owns, and for **every** verb its two
+answers to [does it belong here](../../project-flow/references/belongs-here.md). Those answers are judgements, and cite
+no inventory id.
 
 **Must not contain** what a verb reads, writes and emits (inventory C1); code types and line
 numbers (inventory A); the lists of unshipped or undocumented verbs (inventory C2); any fact not
@@ -233,6 +237,8 @@ The same file, with these differences.
   | Intended verb | Reads | Writes | Emits | C / O / B | Serves |
   |---|---|---|---|---|---|
   | `get` | a file, a span | nothing | the bytes of the span | O | T1, T3 |
+
+  The template adds the two columns of [does it belong here](../../project-flow/references/belongs-here.md).
 
   At most 12 verbs. A verb that serves no task of the brief is struck, or the brief is amended
   first. Every entity is `intended`.

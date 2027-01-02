@@ -52,6 +52,13 @@ then drafts the header and section 1, asks a second session what is missing from
 actor, a verb, something the tool needs from a platform), and asks the owner one question, D1: is this
 the world? It does not draft objectives before the answer.
 
+**Does it belong here.** Section 1 also lists [what the tool owns](belongs-here.md#what-it-owns), and puts every verb, new
+or existing, through the [crash-window test](belongs-here.md#the-crash-window-test) and the
+[removal test](belongs-here.md#the-removal-test). This comes before any objective or model.
+
+**The shared world.** The charter takes the facts that all the owner's tools share from
+[one page](https://github.com/tauten-dev/tauten/blob/v3/docs/method/workstation-world.md), and says what it adds or excludes.
+
 When the tool judges something (a checker, a test runner, a comparison), **the thing being judged is listed among
 those who can interfere**. Write what it can change: the output, a count, the files it leaves, the time it takes.
 Step 4 then asks [who computes each input of the verdict](step-4-candidate.md#who-computes-each-input-of-a-judgement).
@@ -131,6 +138,8 @@ misunderstanding: reword the objective before anything is signed.
 5. Status reads `signed v1 <date>`.
 6. Every disagreement and every open failure named has an issue number.
 7. The project's `AGENTS.md` names the brief, the inventory and the charter.
+8. Section 1 links the shared world and lists what the tool owns; every verb has its two answers of
+   [does it belong here](belongs-here.md).
 
 ## What good looks like
 
@@ -251,7 +260,8 @@ shipped`.
 ## When this step is skipped
 
 - Always, for work that changes no row of the charter: bug fixes, refactors, and new verbs that
-  serve a listed task and touch no objective's parameter (the RFC carries the world delta, and
+  serve a listed task and touch no objective's parameter (the verb's row of
+  [does it belong here](belongs-here.md) is answered first; the RFC carries the world delta, and
   the charter's section 1 is updated as a fact after acceptance).
 - Never for a new project, and never "for now": a project without a signed charter is at step
   2, and its RFCs cannot claim an objective as their reason.

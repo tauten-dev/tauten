@@ -1,0 +1,8 @@
+adopter-std                        release  part C, a line per call         0.535    0.581    0.430   11.95
+adopter-std                        release  the bodies are walked           0.596    0.613    0.617   11.95
+adopter-std                        dev      part C, a line per call         1.440    1.106    1.182   11.95
+adopter-std                        dev      the bodies are walked           1.319    1.392    1.150   12.03
+cargo-tauten                       release  part C, a line per call         8.459    7.991    7.812   11.95
+cargo-tauten                       release  the bodies are walked           8.646   10.034   10.614   13.42
+cargo-tauten                       dev      part C, a line per call        18.364   18.702   17.250   14.13
+cargo-tauten                       dev      the bodies are walked          22.293   24.224   24.380   19.52

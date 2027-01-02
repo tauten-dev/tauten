@@ -141,6 +141,8 @@ not the author, and:
 4. sees the gate go red for that reason each time, restores the tree, and sees it green again;
 5. keeps in the pull request each patch, and the run that went red.
 
+Trusted text that the change adds or edits has [its controls](step-4-candidate.md#trusted-text-carries-its-controls).
+
 **If the target moves, the result is void** and is made again. What is accepted is the combined tree, because that
 is what can fail. Suppose a run that fails is recorded as `FAIL`, and a reader refuses `FAIL` and a missing status.
 One package stops writing the status of a failed run: the old reader still refuses. Another reads a missing
