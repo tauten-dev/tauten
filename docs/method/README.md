@@ -23,6 +23,9 @@ check breaks a design, and how a derived thing says what it is derived from. So 
 [Measurements](../../skills/project-flow/references/measurements.md): limits that are set first and stay, and numbers
 read from the raw file.
 
+[Does it belong here](../../skills/project-flow/references/belongs-here.md) is asked in steps 1 and 2, before any model.
+[The world the owner's tools live in](workstation-world.md) is the page that every charter links. It is a draft, not signed.
+
 Why a rule is there, when it came from a review of the flow itself:
 
 - [Why the flow sorts claims by what can refute them](2027-01-01-four-grounds.md) (1 January 2027)

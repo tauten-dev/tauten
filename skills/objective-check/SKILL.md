@@ -27,7 +27,8 @@ deferred row: no check.
 2. **Choose the tool** by the objective's stated form. The tool ships and cases can be generated: a
    test on the binary. Outside actors moving in any order, or reachable states: a small Alloy model,
    then replay. Combinations too many to run: a model that lists the pairs, then replay. Arithmetic:
-   property tests. Real threads: loom or an injected-fault fake. One check per objective,
+   property tests. Real threads: loom or an injected-fault fake. A protocol of many steps:
+   [an executable reference world](#an-executable-reference-world), on trial. One check per objective,
    with one tool per outcome as the packet assigns it. The report gives Tool and Bound per outcome.
 3. **Write it** from the packet alone. For a model, the report says which came first. *Model first*: you
    have seen neither the binaries nor a probe result when you commit the first meaningful model, with its
@@ -113,6 +114,19 @@ choice is between fixing the tool and narrowing the charter; a change to the ref
 
 Invented: "while the lock is held, no photo is moved". The fault of item 1 is one step that drops the lock and moves
 a photo. If the check stays green, the statement looks away at the moment of harm.
+
+## An executable reference world
+
+**On trial in one project**, by the owner's decision of 3 January 2027. The other projects decide after the trial.
+
+A multi-step protocol (several actors, crashes, retries, more than about six steps) may be checked by an executable
+reference world in Rust with generated schedules, replayed on the built tool.
+
+- The relational model is kept small, for the questions that it answers well. [The model rules](references/model-rules.md)
+  still bind any model that is written.
+- The choice is recorded in
+  [the coverage table](../project-flow/references/step-3-objective-checks.md#every-clause-has-a-check-or-another-ground-that-runs)
+  as the ground for those clauses.
 
 ## Running Alloy
 
