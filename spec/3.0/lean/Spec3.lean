@@ -6,6 +6,7 @@ import Spec3.P02Effects
 import Spec3.P02Cases
 import Spec3.P04Evidence
 import Spec3.P04Laws
+import Spec3.P04Source
 import Spec3.P04Pool
 import Spec3.P04Cases
 import Spec3.P05Durability

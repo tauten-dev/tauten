@@ -8,6 +8,7 @@
 {"name":"Pool.law_accepts_never_raising","places":1}
 {"name":"Pool.law_determines_liveness","places":1}
 {"name":"Pool.laws_keep_promise","places":1}
+{"denies":[{"of":["Pool.keepsGeneration"],"predicate":"Pool.FreeLaws"},{"of":["Pool.wrapsAtThree"],"predicate":"Pool.FreeLaws"}],"name":"Pool.lazy_versions_rejected"}
 {"denies":[{"of":["Pool.Table","Pool.apply","Pool.live"],"predicate":"Pool.Same"}],"name":"Pool.liveness_is_not_preserved"}
 {"deeper":1,"name":"Pool.raising_meets_laws","places":3}
 {"name":"Pool.right_and_wrap_both_pass","places":2}
