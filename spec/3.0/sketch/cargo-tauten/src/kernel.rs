@@ -107,7 +107,7 @@ impl Work {
         let parts = self.parts::<R>();
         if parts.is_empty() { return Err(self.errors.iter().cloned().map(|e| (self.tier, Reason::Error(e))).collect()) }
         let (verdict, missed) = ledger::outcome(&parts, &self.errors);
-        if let (Some(header), Some(facts), true) = (&self.header, &self.facts, self.tier.has_a_ledger()) { self.failed = ledger::kept(header.run.bytes(), &self.claims, facts, missed, &self.unresolved); }
+        if let (Some(header), Some(facts)) = (&self.header, &self.facts) { self.failed = ledger::kept(header.run.bytes(), &self.claims, facts, missed, &self.unresolved); }
         verdict
     }
     /// A run before its first step, or the reading of another tool.

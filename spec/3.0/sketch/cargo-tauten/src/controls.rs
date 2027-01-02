@@ -1,7 +1,7 @@
 //! What goes wrong when one part is wrong, each beside what the skeleton does; and the changes that must not count.
 use crate::{Before, Kept, PRODUCTS, Product, Ran, before, literals::Literals, pinned, run, run_by, verb, with_base};
 use sketch_cargo_tauten::ending::{Color, Ending, finish};
-use sketch_cargo_tauten::{files, kernel::*, key, ledger::{Ack, Book, Failure, Row, What, code}, manifest::*, policy::{Amount, Floor, Policy, Tier}, server, site::*};
+use sketch_cargo_tauten::{files, kernel::*, key, ledger::{self, Ack, Book, Failure, Row, What, code}, manifest::*, policy::{Amount, Floor, Policy, Tier}, server, site::*};
 use sketch_facts::UnitFacts;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -87,6 +87,7 @@ pub fn all(runs: &[(&str, Tier, Ran)], literals: &mut Literals) -> (String, bool
     not_checked(&mut o, &befores[1].files);
     the_ledger(&mut o, &befores[1].files, literals);
     at_the_seams(&mut o, &befores[1].files, literals);
+    without_a_plan(&mut o, &befores[1].files);
     before_it_is_confirmed(&mut o, &befores[1].files, literals);
     what_a_case_names(&mut o, &befores[1].files, literals);
     statuses(&mut o, runs);
@@ -516,6 +517,37 @@ fn at_the_seams(o: &mut Out, files: &Files, literals: &mut Literals) {
     o.line("the entry is on the list of the next commit, where that is the same, and where it asks for half the draws at that tier", format!("{} and {}", parted[0], parted[1]), parted == [0, 1]);
 }
 
+/// What a run says that has no plan, and which runs leave a list for the ledger.
+fn without_a_plan(o: &mut Out, files: &Files) {
+    o.title("runs that say why they are red, and the list that they leave for the ledger:");
+    let list = |r: &Ran| if r.site.written("failed.json").is_some() { "a list" } else { "no list" };
+    let mut site = Site::of(files, &Kept::new(), 3);
+    site.faults.no_facts = true;
+    let r = run(Tier::D, site);
+    o.line("without facts there is no plan", format!("status {}, {}; {}", r.status, r.work.reasons.join("; "), list(&r)), r.status == 1 && r.work.reasons == ["no facts"] && list(&r) == "no list");
+    let mut site = Site::of(files, &Kept::new(), 3);
+    site.build = build("1.97.0");
+    let r = run(Tier::D, site);
+    o.line("the facts are of another toolchain than the policy pins", format!("status {}, {}; {}", r.status, r.work.reasons.join("; "), list(&r)), r.status == 1 && r.work.reasons.len() == 1 && list(&r) == "a list");
+    // No engine of the skeleton answers twice, so the second answer is put beside the first.
+    let mut twice = run(Tier::C, Site::of(files, &Kept::new(), 3)).work;
+    let (first, _) = twice.found[0].clone();
+    twice.found.push((Found { record: Record { evidence: Evidence::Refuted { witness: b"x".to_vec() }, ..first.record.clone() }, ..first.clone() }, false));
+    let plan = twice.plan.clone().unwrap();
+    let (verdict, missed) = ledger::outcome(&[ledger::Part { tier: Tier::C, owed: twice.owed(), records: twice.valid(&plan), plan }], &[]);
+    let conflict = verdict.is_err_and(|why| why.iter().any(|(_, r)| matches!(r, Reason::Conflict(j) if *j == first.record.job)));
+    let left: Vec<&Failure> = missed.iter().map(|m| &m.failure).collect();
+    o.line("one job with two answers that differ", format!("{}; {} things not met", if conflict { "a conflict" } else { "no conflict" }, left.len()), conflict && left == [&Failure::Refuted(b"x".to_vec()), &Failure::Unanswered(first.record.job.clone())]);
+    // The mark is for one input of one claim. Two claims that fail for one input, and one claim that fails for two.
+    let claims: Vec<ClaimId> = twice.claims.iter().take(2).map(|c| c.id.clone()).collect();
+    let of = |claim: &ClaimId, x: &[u8]| ledger::Missed { tier: Tier::C, claim: claim.clone(), asked: Minimum::Waived, failure: Failure::Refuted(x.to_vec()) };
+    let rows = ledger::kept([3; 16], &twice.claims, twice.facts.as_ref().unwrap(), vec![of(&claims[0], b"x"), of(&claims[0], b"y"), of(&claims[1], b"x")], &[(claims[0].clone(), b"x".to_vec())]);
+    let marked: Vec<bool> = rows.iter().map(|r| matches!(r.entry.what.failure, Failure::Unresolved(_))).collect();
+    o.line("of three counterexamples one is not confirmed", format!("{} of {} is unresolved", marked.iter().filter(|m| **m).count(), marked.len()), marked == [true, false, false]);
+    let lists: Vec<String> = Tier::ALL.iter().map(|t| format!("{} {}", t.letter(), list(&run(*t, Site::of(files, &Kept::new(), 3))))).collect();
+    o.line("a green run at each tier", lists.join(", "), lists == ["a no list", "b no list", "c a list", "d a list"]);
+}
+
 /// A counterexample that a run has just found, or that the ledger asks for, and a run that does not confirm it.
 fn before_it_is_confirmed(o: &mut Out, files: &Files, literals: &mut Literals) {
     let small = Small::of(files);
@@ -525,6 +557,10 @@ fn before_it_is_confirmed(o: &mut Out, files: &Files, literals: &mut Literals) {
     let found = first.work.found.iter().position(|(f, _)| matches!(f.record.evidence, Evidence::Refuted { .. })).unwrap();
     let ended = |code, out: &[u8]| Ended { code: Some(code), out: out.to_vec() };
     let is = |all: &[Row]| all.iter().any(|f| f.entry.what.failure == Failure::Unresolved(b"Four::D".to_vec())) && !all.iter().any(|f| matches!(f.entry.what.failure, Failure::Refuted(_)));
+    let second = &first.site.engines[found + 1];
+    let alone = second.contains("-> Four { Four::D }") && !first.site.engines[found].contains("-> Four { Four::D }");
+    o.title("a run finds an input that breaks a law:");
+    o.line("what the next engine is given", if alone { "that input, and no other" } else { "a search" }, alone);
     o.title("a run finds an input that breaks a law, and the run of that input alone ends in another way; what is left:");
     for (what, says) in [("it holds", ended(0, b"held")), ("it fails for another input", ended(1, b"Four::A")), ("it fails, and says something that is no input", ended(1, b"\xff?")), ("it crashes", ended(101, b""))] {
         let mut site = small.site(&four, &[], unlucky);

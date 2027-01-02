@@ -55,4 +55,4 @@ grep -E ' stops, |^in all' "$got/stops.txt"
 grep -E '^(the page|no sync)' "$got/publish.txt" | head -3
 grep -E '^(free_slot|wraps|keeps)' "$got/pool.txt"
 grep -E '^(together|wrapper types)' "$got/cost.txt"
-[ $failed -eq 0 ] && echo "sketch: every outcome is the recorded one" || { echo "sketch: FAILED" >&2; exit 1; }
+[ $failed -eq 0 ] && echo "sketch: every outcome is the recorded one. What the kernel of the skeleton does is checked by trace/check.sh, and not here" || { echo "sketch: FAILED" >&2; exit 1; }

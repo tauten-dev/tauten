@@ -80,10 +80,12 @@ pub fn hash_of(value: &impl Serialize) -> Hash256 { hash(&serde_json::to_vec(val
 
 /// The facts of a unit, from its files. Files in another order, a comment and white space change nothing.
 pub fn read(files: &BTreeMap<String, String>, build: Build) -> Result<UnitFacts, String> {
-    let (mut facts, mut found) = (UnitFacts { schema: SCHEMA, build, items: BTreeMap::new(), statements: vec![] }, vec![]);
+    let (mut facts, mut found, mut stated) = (UnitFacts { schema: SCHEMA, build, items: BTreeMap::new(), statements: vec![] }, vec![], vec![]);
     for (path, text) in files {
         let file = syn::parse_file(text).map_err(|e| format!("{path}: {e}"))?;
-        for item in file.items { found.extend(one(path, item, &mut facts.statements)?); }
+        let mut here = vec![];
+        for item in file.items { found.extend(one(path, item, &mut here)?); }
+        stated.extend(here.into_iter().map(|s| (path, s)));
     }
     let defined: BTreeSet<(String, String)> = found.iter().filter(|d| !d.of_impl).map(|d| (d.name.clone(), d.path.clone())).collect();
     let all = |name: &str| defined.iter().filter(|(n, _)| n == name).map(|(_, path)| path.clone()).collect::<Vec<_>>();
@@ -98,8 +100,7 @@ pub fn read(files: &BTreeMap<String, String>, build: Build) -> Result<UnitFacts,
             if !d.of_impl { (held.inputs, held.output) = (d.item.inputs.clone(), d.item.output.clone()); }
         }
     }
-    let at: BTreeMap<String, String> = found.iter().filter(|d| !d.of_impl).map(|d| (d.name.clone(), d.path.clone())).collect();
-    for s in &mut facts.statements { s.refers = s.refers.iter().flat_map(|r| meant(r, &at[&s.name])).collect(); }
+    facts.statements = stated.into_iter().map(|(path, s)| Statement { refers: s.refers.iter().flat_map(|r| meant(r, path)).collect(), ..s }).collect();
     facts.statements.sort_by(|a, b| (&a.of, a.role, &a.name).cmp(&(&b.of, b.role, &b.name)));
     Ok(facts)
 }
@@ -243,6 +244,10 @@ mod tests {
     fn what_a_case_gives_refers_to_its_definitions() {
         let f = facts("#[tauten::case(of = f, gives = Some(YES))] fn c() -> bool { true } const YES: bool = NO; const NO: bool = false; fn f(x: bool) -> Option<bool> { Some(x) }");
         assert_eq!(f.statements[0].refers, ["YES".to_owned()].into());
+        // Two files have a constant of this name, and a case of this name.
+        let file = |value: bool| format!("#[tauten::case(of = f, gives = YES)] fn c() -> bool {{ true }} const YES: bool = {value};");
+        let two = read(&[("a.rs".to_owned(), file(true)), ("b.rs".to_owned(), file(false))].into(), build()).unwrap();
+        assert_eq!(two.statements.iter().map(|s| s.refers.iter().cloned().collect::<String>()).collect::<Vec<_>>(), ["YES in a.rs", "YES in b.rs"]);
     }
     #[test]
     fn nothing_gives_the_name_of_a_primitive_type_to_another_thing_unseen() {

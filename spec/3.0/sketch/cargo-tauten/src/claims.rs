@@ -93,3 +93,23 @@ fn is_a_value(e: &syn::Expr) -> bool {
     }
 }
 fn squeeze(text: &str) -> String { text.split_whitespace().collect() }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn an_outcome_is_one_value() {
+        let is = |text: &str| is_a_value(&syn::parse_str(text).unwrap());
+        for one in ["A", "m::A", "true", "-1i8", "(A)", "&A", "(1, A)", "()", "[1, 2]", "Ok(A)", "S { a: 1, b: Ok(A) }", "S {}"] { assert!(is(one), "{one}"); }
+        for other in ["_", "A | B", "!A", "-A", "(_)", "&_", "(1, _)", "[1, _]", "Ok(_)", "(|x| x)(1)", "S { a: _ }", "S { a: 1, ..s }", "1..2", "m!()"] { assert!(!is(other), "{other}"); }
+    }
+    #[test]
+    fn a_case_says_what_the_function_gives() {
+        let files = crate::site::files_of("draft");
+        let policy = Policy::read(files["tauten.toml"].as_bytes()).unwrap();
+        let facts = |gives: &str| sketch_facts::read(&[("a.rs".to_owned(), format!("fn f(x: bool) -> u8 {{ 1 }} #[tauten::law(of = f)] fn l(x: &bool, y: &u8) -> bool {{ true }} #[tauten::case(of = f{gives})] fn c() -> bool {{ true }}"))].into(), crate::site::build("t")).unwrap();
+        let wrong = |gives: &str| derive(&facts(gives), &policy, crate::key::seed).1;
+        assert_eq!(wrong(", gives = 1"), []);
+        assert_eq!(wrong(""), [RunError("c: a case says what it `gives`".into())]);
+    }
+}

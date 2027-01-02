@@ -121,3 +121,52 @@ fn apart(read: &By<ToolOfTheBase, Reading>, said: &By<ToolOfTheCandidate, Manife
 pub fn across(served: &Served, stored: &By<Server, Stored>, read: &By<ToolOfTheBase, Reading>, said: &By<ToolOfTheCandidate, Manifest>) -> Comparison {
     match apart(read, said) { Some(k) => Comparison::NotComparable(format!("the two tools differ at {}", k.name())), None => count(served, stored, read) }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::site::{build, files_of};
+    fn with(from: &str, to: &str) -> Files {
+        let mut files = files_of("draft");
+        let text = files.get_mut("tauten.toml").unwrap();
+        assert_eq!(text.matches(from).count(), 1, "{from}");
+        *text = text.replace(from, to);
+        files
+    }
+    fn same() -> Files { files_of("draft") }
+    #[test]
+    fn a_policy_without_each_pin_is_refused() {
+        let why = |files: Files| pinned(&files).unwrap_err();
+        assert_eq!(pinned(&same()).unwrap().pins.len(), Pin::ALL.len());
+        assert_eq!(why(Files::new()), "no tauten.toml");
+        assert_eq!(why(with("tauten = \"3.0.0-sketch\"", "tauten = 3")), "no pin for the tool");
+        assert_eq!(why(with("toolchain = \"1.98.0\"", "")), "no pin for the toolchain");
+        assert_eq!(why(with("kernel = \"kernel-1\"", "")), "no pin for the engine kernel");
+        assert_eq!(why(with("kernel = \"kernel-1\"", "kernel = 1")), "no pin for the engine kernel");
+        assert_eq!(why(with("[engines]", "[motors]")), "no table of engines");
+        assert_eq!(why(with("[engines]", "[engines]\ntoolchain = \"1.98.0\"")), "no engine is called `toolchain`");
+    }
+    #[test]
+    fn the_tool_of_each_tree_is_a_released_one() {
+        let tree = |files: Files| checkout(files, build("1.98.0"));
+        let list = Released(vec![hash_of(&"3.0.0-sketch")]);
+        let other = || with("3.0.0-sketch", "other");
+        assert!(served(&list, &tree(same()), &tree(same())).is_ok());
+        for (base, now) in [(other(), same()), (same(), other()), (other(), other())] { assert!(served(&list, &tree(base), &tree(now)).is_err()); }
+    }
+    /// What only one tool says is a difference, whichever of them says it.
+    #[test]
+    fn two_tools_say_the_same_entries() {
+        let entry = |pin: Pin| (pin.key(), Entry::Seconds(1));
+        let (one, two): (Manifest, Manifest) = ([entry(Pin::Tool)].into(), [entry(Pin::Tool), entry(Pin::Toolchain)].into());
+        let differ = |old: &Manifest, new: &Manifest| apart(&By::made(Reading { manifest: old.clone(), listed: vec![] }), &By::made(new.clone()));
+        assert_eq!((differ(&one, &one), differ(&one, &two), differ(&two, &one)), (None, Some(Pin::Toolchain.key()), Some(Pin::Toolchain.key())));
+    }
+    /// A pin that moves beside another part of the policy, which is no pin, does not stand alone.
+    #[test]
+    fn the_rest_has_the_rest_of_the_policy_and_no_pin() {
+        let others = |files: Files| pinned(&files).unwrap().others;
+        assert_eq!(others(same()), others(with("1.98.0", "1.98.1")));
+        assert_ne!(others(same()), others(with("samples = 16", "samples = 8")));
+    }
+}
