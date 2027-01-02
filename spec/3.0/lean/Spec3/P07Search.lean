@@ -1,10 +1,14 @@
 import Spec3.P07Server
+import Spec3.P07Oracle
 import Std.Data.HashMap
 /-!
 # Page 7: the machine in a small world
 
 The same step, tried. First the world: a few commits, and engines that answer as the code is. Then the traces: on the machine as it is, and
 on machines that have one rule wrong. Last a search over all sequences of events, up to a length.
+
+The commits of this world have a history and a line. No server of `P07Server` can read them: only the wrong ones here do, which are given the
+list of commits.
 
 Three traces are named `Release.Trace`, because the table of `../trace` cites them so.
 -/
@@ -41,6 +45,10 @@ structure Work where
   rest : Man := []
   /-- what the server reads back from a counterexample that it wrote down -/
   reads : Nat → Nat := id
+  /-- can the tool that counts this commit compare that entry of a stored manifest? -/
+  compares : Ratchet.Key → Bool := fun _ => true
+  /-- what the tool of the candidate says beside the truth -/
+  lies : Man := []
 
 def covers (l : List Nat) (h : l ≠ [] := by simp) : Judge.Cov := .of l h
 def need (k : Judge.Cov := covers [1, 2]) : Min := .need k Strength.sampled.admits (.of [])
@@ -74,8 +82,8 @@ def Work.reading (w : Work) : Reading where
 /-- Any commit that is not in the list is an empty one. -/
 def world (works : List Work) : World :=
   let of (n : Nat) : Work := (works.find? (·.name == n)).getD { name := n }
-  { git := ⟨fun n => ⟨(of n).line, (of n).line == 1, (of n).behind⟩⟩, tools := ⟨[1, 2]⟩
-    read := ⟨fun n => (of n).reading⟩, says := ⟨fun n => (of n).reading.man⟩ }
+  { tools := ⟨[1, 2]⟩, read := ⟨fun n => (of n).reading⟩, comparable := ⟨fun n _ => (of n).compares⟩
+    says := ⟨fun n => (of n).lies ++ (of n).reading.man⟩ }
 
 /-- What an honest engine finds for a job on this commit. The sampler never draws 7. -/
 def answer (r : Reading) (j : Job) : Judge.Ev := match j.task.purpose, r.tree.promise j.claim with
@@ -92,7 +100,8 @@ inductive Act where
   | ev (e : Event)
   /-- every job without a record is answered by an honest engine -/
   | rest (run : Nat)
-  /-- a run of this commit that starts, is answered, completes and is published; and with the report read before that -/
+  /-- a run of this commit at tier d that starts, is answered and completes, and then the commit is merged and released; and with the report
+  read before that -/
   | whole (commit : Nat)
   | read (commit : Nat)
 
@@ -107,13 +116,13 @@ def act (w : World) (st : State) : Act → State
   | .ev e => step rules w st e
   | .rest n => play rules w st (honest w st n)
   | .whole c => let n := st.runs.length; let st := step rules w st (.start c .d)
-    play rules w (play rules w st (honest w st n)) [.complete n [], .publish n]
+    play rules w (play rules w st (honest w st n)) [.complete n [], .merge n, .release n]
   | .read c => let n := st.runs.length; let st := step rules w st (.start c .d)
-    play rules w (play rules w st (honest w st n)) [.complete n [], .acknowledge n, .publish n]
+    play rules w (play rules w st (honest w st n)) [.complete n [], .acknowledge n, .merge n, .release n]
 def script (w : World) (acts : List Act) : State := acts.foldl (act rules w) {}
 
-/-- A run of this commit that draws 7 for claim 1. It goes on. -/
-def draws (n c : Nat) : List Act := [.ev (.start c .d), .ev (.admit n ⟨⟨⟨1, sampling⟩, .refuted 7⟩, 0, n⟩)]
+/-- A run of this commit that draws 7 for claim 1. That is run again. The run goes on. -/
+def draws (n c : Nat) : List Act := [.ev (.start c .d), .ev (.admit n ⟨⟨⟨1, sampling⟩, .refuted 7⟩, 0, n⟩), .ev (.confirm n 1 7)]
 /-- The same, answered for the rest, and at its end. -/
 def red (n c : Nat) : List Act := draws n c ++ [.rest n, .ev (.complete n [])]
 
@@ -121,24 +130,26 @@ def wrong : Point := { law := 10, code := 100 }
 def mend : Point := { law := 10, code := 200 }
 def weak : Point := { law := 12, code := 100 }
 
-/-- The phase of a run, and its count against what its bases are now. -/
+/-- The phase of a run, and its count against what the baseline is now. -/
 def now (w : World) (st : State) (n : Nat) : Option (Phase × Nat) := st.runs[n]?.map fun g =>
-  (g.phase, (unread st g.commit (report rules w.toSources st n g (basesNow rules w.toSources st g.commit))).count)
+  (g.phase, (unread st g.commit (report rules w.toSources st n g)).count)
 
-
-/-- The commits of a trace. Commit 1 has no law, and is the first release. -/
+/-- The commits of a trace. Commit 1 has no law, and is merged and released first. -/
 def commit (name : Nat) (behind : List Nat) (points : List Point) (line : Nat := 1) : Work := { name, behind, line, points }
 def first : Work := commit 1 [] []
-/-- What is released on this server after these acts. -/
-def releases (works : List Work) (acts : List Act) : List Nat := (script rules (world (first :: works)) (.whole 1 :: acts)).released
-/-- The last run of this commit: its phase, and the count against what its bases are now. -/
+def after1 (works : List Work) (acts : List Act) : State := script rules (world (first :: works)) (.whole 1 :: acts)
+/-- What is released on this server after these acts, and the baselines that there were; the first one first. -/
+def releases (works : List Work) (acts : List Act) : List Nat := (after1 rules works acts).released.reverse
+def baselines (works : List Work) (acts : List Act) : List Nat :=
+  let st := after1 rules works acts; (st.merged.map st.commit).reverse
+/-- The last run of this commit: its phase, and the count against what the baseline is now. -/
 def last (works : List Work) (acts : List Act) (commit : Nat) : Option (Phase × Nat) :=
   let w := world (first :: works); let st := script rules w (.whole 1 :: acts)
   ((List.range st.runs.length).filter fun n => (st.runs[n]?).any (·.commit == commit)).getLast?.bind (now rules w st)
 
 /-! ## The ledger
 
-Each trace ends with a release on a server that has one rule wrong. The server of this page does not release. -/
+Each trace ends with a release on a server that has one rule wrong. The server of this page does not release, and it does not merge. -/
 
 /-- **A red result is forgotten.** A commit adds a law that is false at the input 7. Its first run draws 7 and is red. Its
 second run draws something else. Without a ledger it is released. Here the input 7 is run again. -/
@@ -177,7 +188,7 @@ theorem read_on_this_code :
 
 /-- **An amended commit does not leave its entries behind.** The red commit is amended, or the branch is put on a new base.
 The red commit is then no ancestor of the candidate. If only ancestors are asked, the refuted law is gone in silence. -/
-theorem amended : let server : Rules := { binds := fun s st c e => (st.runs[e.run]?).any fun g => g.commit == c || (s.git.val c).behind.contains g.commit }
+theorem amended : let server : Rules := { binds := fun _ st c e => (st.runs[e.run]?).any fun g => g.commit == c }
     let works := [commit 2 [1] [wrong], commit 3 [1] []]
     let acts := red 1 2 ++ [.whole 3]
     releases server works acts = [1, 3] ∧ releases {} works acts = [1] := by decide +kernel
@@ -185,9 +196,9 @@ theorem amended : let server : Rules := { binds := fun s st c e => (st.runs[e.ru
 /-- **An entry binds wherever the base is.** A commit is refuted. Its child does not have the function: the owner acknowledges
 that, and the child is released. The next commit brings the code back under a law that asks for less. Or the child mends the code
 and is released, and the next commit brings the refuted code back with its law. The red commit is behind the base now. If
-such entries do not bind, both are released. -/
+such entries do not bind, both are released. (Commit 2 is behind the commits 3 and 4, and that is all of the history that this trace needs.) -/
 theorem behind_the_base : let server : Rules := { binds := fun s st c e => !settled (st.acks s) (s.of c).tree e && !((st.runs[e.run]?).any fun g =>
-      (bases s.git.val st.released c).any fun b => (s.git.val b).behind.contains g.commit) }
+      (st.baseline.map st.commit).any fun b => b != 1 && g.commit == 2) }
     let works (child back : List Point) := [commit 2 [1] [wrong], commit 3 [2, 1] child, commit 4 [3, 2, 1] back]
     let acts := red 1 2 ++ [.read 3, .whole 4]
     releases server (works [] [weak]) acts = [1, 3, 4] ∧ releases {} (works [] [weak]) acts = [1, 3] ∧
@@ -277,7 +288,7 @@ asks for less at tier c. If only the promise is compared, the count is 0. -/
 theorem asked_for_less : let server : Rules := { drops := fun r x => parted r.tree x.entry }
     let works := [commit 2 [1] [{ mend with late := [300] }], commit 3 [2, 1] [{ mend with late := [300], early := some (need (covers [1])) }]]
     let show1 (n : Nat) : Act := .ev (.admit n ⟨⟨⟨1, sampling⟩, .held (covers [1]) Base.sampler (.of [])⟩, 0, n⟩)
-    let acts := [.ev (.start 2 .d), show1 1, .rest 1, .ev (.complete 1 []), .ev (.start 3 .d), show1 2, .rest 2, .ev (.complete 2 []), .ev (.publish 2)]
+    let acts := [.ev (.start 2 .d), show1 1, .rest 1, .ev (.complete 1 []), .ev (.start 3 .d), show1 2, .rest 2, .ev (.complete 2 []), .ev (.merge 2), .ev (.release 2)]
     releases server works acts = [1, 3] ∧ releases {} works acts = [1] := by decide +kernel
 
 /-- **The ordinary way out costs nothing.** The code is mended and the law stays: the witness is run and passes, and the commit is
@@ -308,104 +319,205 @@ theorem met_and_dropped : let more : Point := { claim := 2, law := 20, code := 3
       [.ev (.start 2 .d), .ev (.admit 1 ⟨⟨⟨1, sampling⟩, .held (covers [1, 2]) Base.sampler (.of [])⟩, 0, 1⟩), .ev (.stop 1), .whole 3] = [1, 3] := by
   decide +kernel
 
-/-! ## The bases -/
+/-! ## The baseline
 
-/-- **The releases behind a commit are bases too.** Line 2 has a release that never had the law. A commit that was grown from line 1,
-where the law is, takes it out and is released on line 2. Counted against the releases of its line alone it loses nothing. -/
+Each of the wrong servers here picks for itself what a commit is counted against, or moves it by something else than a merge. All but the last
+few were once the rule of this page, or a part of it. -/
+
+def behindOf (works : List Work) (c : Nat) : List Nat := ((works.find? (·.name == c)).map (·.behind)).getD []
+def lineOf (works : List Work) (c : Nat) : Nat := ((works.find? (·.name == c)).map (·.line)).getD 1
+/-- The last one that was merged of those that the commit has behind it. -/
+def lastBehind (works : List Work) (st : State) (c : Nat) : Option Nat := st.merged.find? fun m => (behindOf works c).contains (st.commit m)
+/-- The last one that was merged of its line. -/
+def lastOfLine (works : List Work) (st : State) (c : Nat) : Option Nat := st.merged.find? fun m => lineOf works (st.commit m) == lineOf works c
+/-- The last run that was green, whether its commit was merged or not. -/
+def lastGreen (st : State) (c : Nat) : Option Nat :=
+  ((List.range st.runs.length).filter fun n => (st.runs[n]?).any fun g => g.phase == .passed && g.commit != c).getLast?
+
+/-- **The line that a commit names is not asked.** Line 2 has a release that never had the law. Then line 1 adds the law. A commit that was
+grown from line 1 takes it out and names line 2. Counted against the last release of that line it loses nothing. -/
 theorem _root_.Spec3.Release.Trace.from_another_line :
-    let server : Rules := { bases := fun git all c =>
-      (all.filter fun r => (git r).line == (git c).line).filter fun r => !(all.any fun r' => (git r').behind.contains r) }
     let works := [commit 2 [1] [mend], commit 3 [1] [] 2, commit 4 [2, 1] [] 2]
-    let acts := [.whole 2, .whole 3, .read 3, .whole 4]
-    releases server works acts = [1, 2, 3, 4] ∧ releases {} works acts = [1, 2, 3] := by decide +kernel
+    let acts := [.whole 3, .whole 2, .whole 4]
+    releases { base := lastOfLine works } works acts = [1, 3, 2, 4] ∧ releases {} works acts = [1, 3, 2] := by decide +kernel
 
-/-- **The first release of a line has a base.** The commit has no release behind it. Without one it loses nothing. -/
-theorem first_of_a_line : let server : Rules := { bases := fun git all c => if all.any (fun r => (git r).line == (git c).line) then bases git all c else
-      (all.filter fun r => (git c).behind.contains r) }
-    let works := [commit 2 [1] [mend], commit 3 [] [] 2]
-    releases server works [.whole 2, .whole 3] = [1, 2, 3] ∧ releases {} works [.whole 2, .whole 3] = [1, 2] := by decide +kernel
+/-- **A commit without a history has a baseline too.** It has nothing behind it, and names a new line. Without a baseline it loses nothing. -/
+theorem first_of_a_line : let works := [commit 2 [1] [mend], commit 3 [] [] 2]
+    releases { base := fun st c => (lastOfLine works st c).or (lastBehind works st c) } works [.whole 2, .whole 3] = [1, 2, 3] ∧
+      releases {} works [.whole 2, .whole 3] = [1, 2] := by decide +kernel
 
-/-- **The releases of the line are bases too.** Two commits grew from one release. The first adds the law and is released, and
-then the other one, which never had it. Only the release behind it is asked, and the line loses the law. -/
-theorem beside_a_release : let server : Rules := { bases := fun git all c => all.filter fun r => (git c).behind.contains r }
-    let works := [commit 2 [1] [mend], commit 3 [1] []]
-    releases server works [.whole 2, .whole 3] = [1, 2, 3] ∧ releases {} works [.whole 2, .whole 3] = [1, 2] := by decide +kernel
+/-- **What a commit has behind it is not asked.** Two commits grew from one release. The first adds the law and is released, and then the other
+one, which never had it. If only what is behind it is asked, the law is gone. -/
+theorem beside_a_release : let works := [commit 2 [1] [mend], commit 3 [1] []]
+    releases { base := lastBehind works } works [.whole 2, .whole 3] = [1, 2, 3] ∧ releases {} works [.whole 2, .whole 3] = [1, 2] := by decide +kernel
 
-/-- The bases as they were: the latest release of the line, or else the latest of all, and the releases behind the commit. The last in
-the list is the one that was published last. -/
-def byTime (git : Nat → Git) (all : List Nat) (c : Nat) : List Nat :=
-  ((all.filter fun r => (git r).line == (git c).line).getLast?.or all.getLast?).toList ++ all.filter fun r => (git c).behind.contains r
+/-- **A rebuilt release moves nothing.** Commit 3 has no law, and commit 2 adds it after that. Commit 3 is built once more, unchanged, and
+is green. If the last green run is what the next commit is counted against, the law is gone. -/
+theorem rebuilt_release : let works := [commit 2 [1] [mend], commit 3 [1] [], commit 4 [] []]
+    let acts := [.whole 3, .whole 2, .whole 3, .whole 4]
+    releases { base := lastGreen } works acts = [1, 3, 2, 4] ∧ releases {} works acts = [1, 3, 2] := by decide +kernel
 
-/-- **A rebuilt release moves nothing.** Commit 2 adds the law on line 1, and commit 3 is a release of line 2 that never had it. Line 3
-begins without the law. It was counted against the release that was published last. So to release commit 3 again, unchanged, took
-the law out of what line 3 is counted against. -/
-theorem rebuilt_release : let old : Rules := { bases := byTime, once := false, basesAgain := false }
-    let works := [commit 2 [1] [mend], commit 3 [1] [] 2, commit 4 [] [] 3]
-    byTime (world works).git.val [1, 3, 2] 4 = [2] ∧ byTime (world works).git.val [1, 3, 2, 3] 4 = [3] ∧
-    (∀ released ∈ [[1, 3, 2], [1, 3, 2, 3], [3, 2, 1]], (bases (world works).git.val released 4).contains 2) ∧
-    releases old works [.whole 3, .whole 3] = [1, 3, 3] ∧ releases {} works [.whole 3, .whole 3] = [1, 3] ∧
-    releases {} works [.whole 3, .whole 2, .whole 3, .whole 4] = [1, 3, 2] := by decide +kernel
-
-/-- **The first release of all is counted against the empty manifest.** It has a relaxation. Counted against each release that there is,
+/-- **The first of all is counted against the empty manifest.** It has a relaxation. Counted against each baseline that there is,
 which is none, it loses nothing. -/
 theorem first_of_all : let relaxed : Work := { first with rest := [(⟨.relaxation, 1⟩, .relaxation 1)] }
     let w := world [relaxed]
-    ([] : List Man).all (fun b => counted b relaxed.reading.man == 0) = true ∧ (script {} w [.whole 1]).released = [] ∧
-      now {} w (script {} w [.whole 1]) 0 = some (.passed, 1) ∧ (script {} w [.read 1]).released = [1] := by decide +kernel
+    ([] : List Man).all (fun b => counted b relaxed.reading.man == 0) = true ∧ (script {} w [.whole 1]).merged = [] ∧
+      now {} w (script {} w [.whole 1]) 0 = some (.passed, 1) ∧ (script {} w [.read 1]).merged = [0] := by decide +kernel
 
-/-- **Countermodel: a base that is none.** The one release has the law, and the candidate has another. The theorem about publication took the
-manifest to compare with apart from the releases. Against the empty tree the count is 0, and against the release it is not. -/
+/-- **Countermodel: a baseline that is none.** The baseline has the law, and the candidate has another. Against the empty tree the count is 0,
+and against the baseline it is not. -/
 theorem base_apart : let works := [commit 2 [1] [mend], commit 3 [2, 1] [weak]]
     counted (commit 9 [] []).reading.man (commit 3 [2, 1] [weak]).reading.man = 0 ∧
       releases {} works [.whole 2, .whole 3] = [1, 2] ∧ last {} works [.whole 2, .whole 3] 3 = some (.passed, 1) := by decide +kernel
 
-/-- **An older commit is not released late.** Commit 2 adds the law, and is not released. Commit 3 takes it out, and is: no release had it, so
-nothing is counted. If commit 2 is released after that, a release has the law. The next one has not, and it is counted against commit 3
-alone, for that has commit 2 behind it. So the line loses the law, and no list says so. -/
-theorem older_released_late : let server : Rules := { onward := false }
-    let works := [commit 2 [1] [mend], commit 3 [2, 1] [], commit 4 [3, 2, 1] []]
+/-- **An older commit is a baseline like any other.** Commit 2 adds the law. Commit 3 takes it out, and is merged first, so nothing is
+counted. Commit 2 is merged after that, and the baseline has the law. The next one has not. Commit 3 has commit 2 behind it. So if the
+commit that no other has behind it is the one to count against, that is commit 3, and the law is gone. -/
+theorem older_released_late : let works := [commit 2 [1] [mend], commit 3 [2, 1] [], commit 4 [3, 2, 1] []]
+    let tip (st : State) (_ : Nat) := st.merged.find? fun m => !st.merged.any fun m' => (behindOf works (st.commit m')).contains (st.commit m)
     let acts := [.whole 3, .whole 2, .whole 4]
-    releases server works acts = [1, 3, 2, 4] ∧ releases {} works acts = [1, 3, 4] := by decide +kernel
+    releases { base := tip } works acts = [1, 3, 2, 4] ∧ releases {} works acts = [1, 3, 2] := by decide +kernel
 
-/-- The bases without the tips of the lines of the releases behind the commit. -/
-def withoutTheirLines (git : Nat → Git) (all : List Nat) (c : Nat) : List Nat :=
-  let line := all.filter fun r => (git r).line == (git c).line
-  let behind := tips git (all.filter (git c).behind.contains)
-  all.filter (tips git line ++ behind ++ if line.isEmpty || behind.isEmpty then tips git all else []).contains
-
-/-- **A commit that joins two lines** is counted against both, and may not take the laxer one. The last release of line 1 has the
-law, and line 2 does not. The commit has an older release of line 1 and the last one of line 2 behind it. It names line 2 and has no law. -/
-theorem joins_two_lines : let server : Rules := { bases := withoutTheirLines }
-    let works := [commit 2 [1] [] 2, commit 3 [1] [], commit 4 [1] [mend], commit 5 [3, 2, 1] [] 2]
+/-- **A commit that joins two lines** may not take the laxer one. The last release of line 1 has the law, and line 2 does not. The
+commit has an older release of line 1 and the last one of line 2 behind it. It names line 2 and has no law. -/
+theorem joins_two_lines : let works := [commit 2 [1] [] 2, commit 3 [1] [], commit 4 [1] [mend], commit 5 [3, 2, 1] [] 2]
+    let either (st : State) (c : Nat) := st.merged.find? fun m => lineOf works (st.commit m) == lineOf works c || (behindOf works c).contains (st.commit m)
     let acts := [.whole 2, .whole 3, .whole 4, .whole 5]
-    releases server works acts = [1, 2, 3, 4, 5] ∧ releases {} works acts = [1, 2, 3, 4] := by decide +kernel
+    releases { base := either } works acts = [1, 2, 3, 4, 5] ∧ releases {} works acts = [1, 2, 3, 4] := by decide +kernel
 
-/-! ## Publication -/
+/-- **It joins them for the second time.** Line 2 was joined once, and has a newer release with a new law since. -/
+theorem joins_again : let works := [commit 2 [1] [], commit 3 [2, 1] [] 2, commit 4 [2, 1] [mend], commit 5 [3, 2, 1] [] 2]
+    let acts := [.whole 2, .whole 3, .whole 4, .whole 5]
+    releases { base := lastBehind works } works acts = [1, 2, 3, 4, 5] ∧ releases {} works acts = [1, 2, 3, 4] ∧
+      last {} works acts 5 = some (.passed, 3) := by decide +kernel
 
-/-- **The bases are looked up again.** Two commits grew from one release. The run of the second began before the first, which adds the
-law, was released. -/
-theorem bases_moved : let server : Rules := { basesAgain := false }
+/-- **It grew from a commit that was never merged.** That one had the law, and the commit takes it out and names a third line. Another line
+has a release with the law. -/
+theorem from_an_unmerged_parent : let works := [commit 2 [1] [] 3, commit 3 [1] [mend], commit 4 [3, 1] [mend] 2, commit 5 [3, 1] [] 3]
+    let acts := [.whole 2, .whole 4, .whole 5]
+    releases { base := lastBehind works } works acts = [1, 2, 4, 5] ∧ releases { base := lastOfLine works } works acts = [1, 2, 4, 5] ∧
+      releases {} works acts = [1, 2, 4] ∧ last {} works acts 5 = some (.passed, 3) := by decide +kernel
+
+/-- **A green run moves nothing**, at tier c, and at tier d if nobody read its report and nothing was merged. The next commit has no law
+either. If it is counted against the last green run, the number is 0. -/
+theorem green_moves_nothing : let works := [commit 2 [1] [mend], commit 3 [2, 1] [], commit 4 [3, 2, 1] []]
+    let acts (t : Tier) : List Act := [.whole 2, .ev (.start 3 t), .rest 2, .ev (.complete 2 []), .ev (.start 4 .c), .rest 3, .ev (.complete 3 [])]
+    (∀ t ∈ [Tier.c, .d], last { base := lastGreen } works (acts t) 4 = some (.passed, 0) ∧ last {} works (acts t) 4 = some (.passed, 3)) := by
+  decide +kernel
+
+/-- **A merge moves it, and not only a release.** A law is merged after a release, and the next commit takes it out before there is another. If
+only releases are counted against, the number is 0. -/
+theorem merged_since_the_release : let works := [commit 2 [1] [mend], commit 3 [2, 1] []]
+    let acts : List Act := [.ev (.start 2 .c), .rest 1, .ev (.complete 1 []), .ev (.merge 1), .whole 3]
+    releases { base := fun st _ => st.tagged.head? } works acts = [1, 3] ∧ releases {} works acts = [1] ∧ baselines {} works acts = [1, 2] ∧
+      last {} works acts 3 = some (.passed, 3) := by decide +kernel
+
+/-- **Each entry that the tool cannot compare counts, by its name.** A commit takes fifty pins out, and brings a tool that cannot compare one
+of them with what was stored. If a manifest that cannot be read is one entry, the owner reads one line. -/
+theorem fifty_at_once : let pins := (List.range 50).map fun n => (⟨.pin, 100 + n⟩, Ratchet.Entry.fixed 1)
+    let works := [{ commit 2 [1] [] with rest := pins }, { commit 3 [2, 1] [] with compares := fun k => !decide (100 ≤ k.subject) }]
+    let server : Rules := { compares := fun can b c => if b.all fun e => can e.1 then lostKeys can b c else [toolPin] }
+    last server works [.whole 2, .whole 3] 3 = some (.passed, 1) ∧ last {} works [.whole 2, .whole 3] 3 = some (.passed, 50) := by decide +kernel
+/-- And one that it cannot compare counts where nothing was changed. -/
+theorem not_compared : let pin := (⟨.pin, 100⟩, Ratchet.Entry.fixed 1)
+    let works := [{ commit 2 [1] [] with rest := [pin] }, { commit 3 [2, 1] [] with rest := [pin], compares := fun k => k.subject != 100 }]
+    last { compares := fun _ => countedWith mark } works [.whole 2, .whole 3] 3 = some (.passed, 0) ∧
+      last {} works [.whole 2, .whole 3] 3 = some (.passed, 1) := by decide +kernel
+
+/-- **A push past the server moves nothing.** Commit 2 adds the law and is merged. Commit 3 takes it out, and is pushed to the main line
+with no run. Commit 4 grows from it and changes nothing. Its number has all that the main line lost since commit 2. -/
+theorem pushed_past_the_server : let works := [commit 2 [1] [mend], commit 3 [2, 1] [], commit 4 [3, 2, 1] []]
+    let mainLine (st : State) (c : Nat) := st.merged.find? fun m => 3 == st.commit m || (behindOf works c).contains 3 && 1 == st.commit m
+    last { base := mainLine } works [.whole 2, .whole 4] 4 = some (.passed, 0) ∧ baselines {} works [.whole 2, .whole 4] = [1, 2] ∧
+      last {} works [.whole 2, .whole 4] 4 = some (.passed, 3) := by decide +kernel
+
+/-- **Limit: a fix for an older commit reads all that came since.** Commit 2 adds a law, and is merged. A fix of commit 1 has never had it. Its
+number has the law, and the owner reads that before it is released. Then it is the baseline, and to bring the law back costs nothing. -/
+theorem fix_of_an_older_commit : let works := [commit 2 [1] [mend], commit 3 [1] [], commit 4 [2, 1] [mend]]
+    last {} works [.whole 2, .whole 3] 3 = some (.passed, 3) ∧ releases {} works [.whole 2, .read 3, .whole 4] = [1, 2, 3, 4] := by decide +kernel
+
+/-- **What was shown, at two tiers.** Engine 300 is asked at tier d only, and shows more points than the one of tier c. Commit 3 is commit 2
+with another name. Merged at tier c and run at tier d, or both at one tier, the count is 0. Merged at tier d and run at tier c it is 1: what
+was shown for the law got less, though no promise did. -/
+theorem shown_at_two_tiers : let more : Point := { mend with late := [300] }
+    let works := [commit 2 [1] [more], commit 3 [2, 1] [more]]
+    let run (n c : Nat) (t : Tier) : List Act := [.ev (.start c t)] ++
+      (if t == .d then [.ev (.admit n ⟨⟨⟨1, sampling 300⟩, .held (covers [1, 2, 3]) Base.sampler (.of [])⟩, 0, n⟩)] else []) ++
+      [.rest n, .ev (.complete n [])]
+    let count (base now : Tier) := last {} works (run 1 2 base ++ [.ev (.merge 1)] ++ run 2 3 now) 3
+    count .c .c = some (.passed, 0) ∧ count .c .d = some (.passed, 0) ∧ count .d .d = some (.passed, 0) ∧ count .d .c = some (.passed, 1) := by
+  decide +kernel
+
+/-! ### Three histories that the server accepts, and that it should not accept unread. They are open -/
+
+/-- **Open: an acknowledgement fits another run of the same commit.** The baseline shows the law without an assumption, and commit 3 shows it
+under the assumption 1. The owner reads that, and nothing is merged. Then another run of commit 3 shows less, and it is merged: one at tier d
+under the assumption 2, or one at tier c that shows nothing. For what is stored of a list is the key, and not the entry that was read. -/
+theorem read_fits_another_run :
+    let p : Point := { mend with engines := [], late := [100], early := some .structural }
+    let w0 := world [first, commit 2 [1] [p], commit 3 [2, 1] [p]]
+    let of (n : Nat) : Reading := if n == 1 then w0.of 1 else { w0.of n with
+      stated := [(1, { law 10 with min := .need (covers [1, 2]) Strength.sampled.admits (.of [1, 2]) }), (0, budget)] }
+    let w : World := { w0 with read := ⟨of⟩, says := ⟨fun n => (of n).man⟩ }
+    let shows (n c : Nat) (under : List Nat) : List Act := [.ev (.start c .d), .ev (.admit n ⟨⟨⟨1, sampling⟩, .held (covers [1, 2]) Base.sampler (.of under)⟩, 0, n⟩),
+      .rest n, .ev (.complete n [])]
+    let before := [.whole 1] ++ shows 1 2 [] ++ [.ev (.merge 1)] ++ shows 2 3 [1]
+    let after (run : List Act) := script {} w (before ++ [.ev (.acknowledge 2)] ++ run ++ [.ev (.merge 3)])
+    now {} w (script {} w before) 2 = some (.passed, 1) ∧
+      (after (shows 3 3 [2])).merged = [3, 1, 0] ∧ (after (shows 3 3 [2])).reads.length = 1 ∧
+      (after [.ev (.start 3 .c), .rest 3, .ev (.complete 3 [])]).merged = [3, 1, 0] := by decide +kernel
+
+/-- **Open: the first merge is free for the policy.** Nobody reads that its floor is waived, that a strength admits every engine, or that a tier
+may take a million seconds. None of these relaxes by being there, so against the empty manifest the count is 0. -/
+theorem first_merge_is_free : let loose : Work := { first with
+      rest := [(⟨.floor, 1⟩, .floor .waived), (⟨.admits, 1⟩, .admits (.of [0, 1, 2, 3, 4, 5])), (⟨.seconds, 1⟩, .seconds 1000000)] }
+    let st := script {} (world [loose]) [.whole 1]
+    now {} (world [loose]) st 0 = some (.passed, 0) ∧ st.merged = [0] ∧ st.reads = [] := by decide +kernel
+
+/-- **Open: what a fix of an older commit takes out stays out.** Commit 2 has fifty laws, and is merged. Commit 3 is a fix without them: 150 keys,
+which the owner reads. Commit 4 has grown from commit 2 and has lost the laws too. It is merged at a count of 0, and nobody reads more. That no
+loss is silent holds all the same, for the loss was read with commit 3. -/
+theorem lost_for_good : let laws := (List.range 50).map fun n => { mend with claim := n + 1 }
+    let works := [commit 2 [1] laws, commit 3 [1] [], commit 4 [2, 1] []]
+    let st := after1 {} works [.whole 2, .read 3, .whole 4]
+    last {} works [.whole 2, .whole 3] 3 = some (.passed, 150) ∧ st.merged = [3, 2, 1, 0] ∧ st.reads.length = 1 ∧
+      last {} works [.whole 2, .read 3, .whole 4] 4 = some (.passed, 0) := by decide +kernel
+
+/-- **A counterexample that was not run again is not known to be one.** A run finds the input 7 and is stopped before it was run again. The next
+commit has the mended code, and the input passes there. A server that writes it down as confirmed has nothing to show. Here the owner reads it. -/
+theorem stopped_before_the_replay : let server : Rules := { stores := fun _ rows => rows.map fun x => match x.entry.what.failure with
+      | .unresolved y => { x with entry := { x.entry with what := { x.entry.what with failure := .refuted y } } }
+      | _ => x }
+    let works := [commit 2 [1] [wrong], commit 3 [2, 1] [mend]]
+    let acts := [.ev (.start 2 .d), .ev (.admit 1 ⟨⟨⟨1, sampling⟩, .refuted 7⟩, 0, 1⟩), .ev (.stop 1), .whole 3]
+    releases server works acts = [1, 3] ∧ releases {} works acts = [1] ∧ last {} works acts 3 = some (.passed, 1) := by decide +kernel
+
+/-! ## Merge and release -/
+
+/-- **The baseline is looked up again.** Two commits grew from one that was merged. The run of the second began before the first, which adds
+the law, was merged. A server that counts against the baseline of that moment merges it. -/
+theorem bases_moved : let server : Rules := { base := fun st c => st.merged.find? (· < st.runs.findIdx (·.commit == c)) }
     let works := [commit 2 [1] [mend], commit 3 [1] []]
-    let acts := [.ev (.start 3 .d), .ev (.complete 1 []), .whole 2, .ev (.publish 1)]
-    releases server works acts = [1, 3, 2] ∧ releases {} works acts = [1, 2] := by decide +kernel
+    let acts := [.ev (.start 3 .d), .ev (.complete 1 []), .whole 2, .ev (.merge 1), .ev (.release 1)]
+    releases server works acts = [1, 2, 3] ∧ releases {} works acts = [1, 2] := by decide +kernel
 
 /-- **An entry that was added since the run began is looked at.** While the run of a commit goes on, another run refutes the code that
 both have. The commit has a law that asks for less. -/
 theorem _root_.Spec3.Release.Trace.entry_added :
     let server : Rules := { binds := fun _ st c e => e.run < st.runs.findIdx (·.commit == c) }
     let works := [commit 2 [1] [weak], commit 3 [1] [wrong]]
-    let acts := [.ev (.start 2 .d), .rest 1, .ev (.complete 1 [])] ++ draws 2 3 ++ [.ev (.publish 1)]
+    let acts := [.ev (.start 2 .d), .rest 1, .ev (.complete 1 [])] ++ draws 2 3 ++ [.ev (.merge 1), .ev (.release 1)]
     releases server works acts = [1, 2] ∧ releases {} works acts = [1] := by decide +kernel
 
 /-- **And only one that the run would list or run again.** Meanwhile a run of another commit has no answer for a claim that
-this candidate keeps. If every entry that binds stops a publication, that failure stops a release that it says nothing about. -/
+this candidate keeps. If every entry that binds stops a merge, that failure stops one that it says nothing about. -/
 theorem entry_about_something_else : let server : Rules := { drops := fun _ _ => true }
     let works := [commit 2 [1] [mend], commit 3 [1] [mend]]
-    let acts := [.ev (.start 2 .d), .rest 1, .ev (.complete 1 []), .ev (.start 3 .d), .ev (.stop 2), .ev (.publish 1)]
+    let acts := [.ev (.start 2 .d), .rest 1, .ev (.complete 1 []), .ev (.start 3 .d), .ev (.stop 2), .ev (.merge 1), .ev (.release 1)]
     releases server works acts = [1] ∧ releases {} works acts = [1, 2] := by decide +kernel
 
-/-- **The entry is made when the record is admitted.** A run has refuted the code and goes on. Another run begins after that, and is
-published. If entries are made when a run stops, it knows nothing of it. -/
+/-- **The entry is made when the record is admitted.** A run has refuted the code and goes on. Another run begins after that, and its
+commit is released. If entries are made when a run stops, it knows nothing of it. -/
 theorem entry_at_the_end : let server : Rules := { stores := fun g rows => if g.phase == .running then [] else rows }
     let works := [commit 2 [1] [weak], commit 3 [1] [wrong]]
     releases server works (draws 1 3 ++ [.whole 2]) = [1, 2] ∧ releases {} works (draws 1 3 ++ [.whole 2]) = [1] := by decide +kernel
@@ -417,24 +529,24 @@ theorem run_that_died : let server : Rules := { stores := fun g rows => if g.pha
     let acts := [.ev (.start 2 .d), .ev (.stop 1), .whole 3]
     releases server works acts = [1, 3] ∧ releases {} works acts = [1] := by decide +kernel
 
-/-- **The check and the publication are one step.** A run might be published. Then a record is admitted that refutes its code, and it
-may not be. A server that checks first and publishes later goes by the first answer. -/
+/-- **The check and the merge are one step.** The commit of a run might be merged. Then a record is admitted that refutes its code, and it
+may not be. A server that checks first and merges later goes by the first answer. -/
 theorem check_then_publish : let w := world [first, commit 2 [1] [weak], commit 3 [1] [wrong]]
     let checked := script {} w [.whole 1, .ev (.start 2 .d), .rest 1, .ev (.complete 1 []), .ev (.start 3 .d)]
     let later := script {} w ([.whole 1, .ev (.start 2 .d), .rest 1, .ev (.complete 1 [])] ++ draws 2 3)
-    (checked.runs[1]?).any (publishable {} w checked 1) = true ∧ (later.runs[1]?).any (publishable {} w later 1) = false := by decide +kernel
+    (checked.runs[1]?).any (mergeable {} w checked 1) = true ∧ (later.runs[1]?).any (mergeable {} w later 1) = false := by decide +kernel
 
-/-- **Only a run that came to its end and was green is published, and hears nothing after that.** A run is stopped; a run that is not
-answered is asked for its release; a commit is released twice. A server that does not look at the phase releases all three, and one
+/-- **Only a run that came to its end and was green is accepted, and hears nothing after that.** A run is stopped; a run that is not
+answered is asked for its release; a run is merged twice. A server that does not look at the phase releases the first two, and one
 that hears a stopped run completes it. -/
-theorem phases_matter : let any : Rules := { publishes := fun _ => true, hears := fun _ => true }
-    let twice : Rules := { once := false, basesAgain := false }
+theorem phases_matter : let any : Rules := { accepts := fun _ => true, hears := fun _ => true }
+    let twice : Rules := { once := false }
     let works := [commit 2 [1] [mend]]
-    let dead : List Act := [.ev (.start 2 .d), .ev (.stop 1), .rest 1, .ev (.complete 1 []), .ev (.publish 1)]
-    let early : List Act := [.ev (.start 2 .d), .ev (.publish 1)]
+    let dead : List Act := [.ev (.start 2 .d), .ev (.stop 1), .rest 1, .ev (.complete 1 []), .ev (.merge 1), .ev (.release 1)]
+    let early : List Act := [.ev (.start 2 .d), .ev (.merge 1), .ev (.release 1)]
+    let again : List Act := [.whole 2, .ev (.merge 1), .ev (.release 1)]
     releases any works dead = [1, 2] ∧ releases {} works dead = [1] ∧ releases any works early = [1, 2] ∧ releases {} works early = [1] ∧
-      releases twice works [.whole 2, .whole 2, .ev (.publish 1)] = [1, 2, 2] ∧ releases {} works [.whole 2, .whole 2, .ev (.publish 1)] = [1, 2] := by
-  decide +kernel
+      baselines twice works again = [1, 2, 2] ∧ baselines {} works again = [1, 2] ∧ releases {} works again = [1, 2] := by decide +kernel
 
 /-- **Records freeze at completion.** A run ended without an answer about the new claim. Its engine answers after that. If the record is
 admitted, the run did see the claim met, its entry is gone from the ledger, and the next commit takes the claim out. Here a record that comes
@@ -453,71 +565,79 @@ theorem still_running : let works := [commit 2 [1] [weak], commit 3 [1] [wrong],
     let acts : List Act := [.ev (.start 3 .d), .whole 2, .ev (.admit 1 ⟨⟨⟨1, sampling⟩, .refuted 7⟩, 0, 1⟩), .whole 4]
     releases {} works acts = [1, 2] := by decide +kernel
 
-/-- The comparison as it was: against the commit that the change started from, as the repository shows it. -/
-def whereItStarted (w : World) (commit : Nat) : Option Nat :=
-  (w.git.val commit).behind.head?.map fun b => counted (w.of b).man (w.of commit).man
-
-/-- **Countermodel: the repository says where a change started.** Commit 1 has no law and commit 2 adds one; both are qualified on the
-main line. The candidate has no law. Its author writes its history again, so that it seems to start from commit 1. Counted against that,
-it loses nothing. Against the last commit that qualified there is no number. With the true history the number is 3: the promise, its
-tasks, and what was shown. -/
-theorem _root_.Spec3.Release.Trace.history_rewritten : let works := [first, commit 2 [1] [mend], commit 3 [1] [], commit 4 [2, 1] []]
-    let st (c : Nat) := script {} (world works) [.whole 1, .whole 2, .ev (.start c .c), .ev (.complete 2 [])]
-    let number (c : Nat) := ((st c).runs[2]?).bind (againstMain (world works).toSources { st c with main := some 1 } 2)
-    whereItStarted (world works) 3 = some 0 ∧ number 3 = none ∧ (st 3).main = some 1 ∧ number 4 = some 3 ∧ (st 4).main = some 2 := by decide +kernel
+/-- **Countermodel: the repository says where a change started.** Commit 1 has no law and commit 2 adds one; both were merged. The
+candidate has no law. Its author writes its history again, so that it seems to start from commit 1. Counted against that, it loses nothing.
+Counted against the baseline the number is 3 with either history: the promise, its tasks, and what was shown. -/
+theorem _root_.Spec3.Release.Trace.history_rewritten : let works := [commit 2 [1] [mend], commit 3 [1] [], commit 4 [2, 1] []]
+    let server : Rules := { base := lastBehind works }
+    let acts (c : Nat) : List Act := [.whole 2, .ev (.start c .c), .ev (.complete 2 [])]
+    last server works (acts 3) 3 = some (.passed, 0) ∧ last server works (acts 4) 4 = some (.passed, 3) ∧
+    last {} works (acts 3) 3 = some (.passed, 3) ∧ last {} works (acts 4) 4 = some (.passed, 3) := by decide +kernel
 
 /-! ## The search
 
-What must never be, asked of each step that is taken. It is asked of the runs, the releases and the acknowledgements themselves: of no
-function that a rule can change. -/
+What must never be, asked of each step that is taken. It is asked of the runs, the baselines and the acknowledgements themselves: of no
+function that a rule can change. What no baseline may lose is the sentence of `P07Oracle`. -/
 
 /-- The owner read a report with this entry, of a commit in which the function had the code that failed. -/
 def wasRead (w : World) (st : State) (run : Nat) (m : Missed) (code : Option Nat) : Bool := st.reads.any fun r =>
   (w.of r.commit).code m.claim == code && r.listed.any fun e => e.run == run && e.what.claim == m.claim
 
-/-- What is wrong with a release, when it is made. -/
-def badRelease (w : World) (st : State) (n : Nat) (g : Going) : Bool :=
+/-- What the owner read about the commit of a baseline. -/
+def readAbout (st : State) : Option Nat → List (Option Nat × Ratchet.Key)
+  | none => []
+  | some n => (st.reads.filter (·.commit == st.commit n)).flatMap (·.looser)
+def history (st : State) : List (Option Nat) := st.merged.map some ++ [none]
+/-- The keys that this run loses in silence, of any baseline that there was. -/
+def silentLosses (w : World) (st : State) (n : Nat) (g : Going) : List Ratchet.Key :=
+  Oracle.allHidden (st.man w.toSources) (readAbout st) (g.man w.toSources n) [] (history st)
+
+/-- What is wrong when the commit of a run is merged or released. -/
+def badAccept (w : World) (st : State) (n : Nat) (g : Going) : Bool :=
   let r := w.of g.commit
   let R := (g.run w.toSources n).admit g.found
   let missed := st.runs.zipIdx.flatMap fun (h, q) => (h.outcome w.toSources q).2.map (h, q, ·)
-  -- it did not come to a green end at the last tier, or its commit is a release or behind one
-  (g.phase != .passed || g.tier != .d || (g.outcome w.toSources n).1 != .green || st.released.contains g.commit ||
-    st.released.any fun r => (w.git.val r).behind.contains g.commit) ||
+  let read := st.reads.filter (·.commit == g.commit)
+  -- it did not come to a green end, or the tools read two manifests
+  (g.phase != .passed || (g.outcome w.toSources n).1 != .green || w.says.val g.commit != r.man) ||
   -- a run refuted the same code under this name, and the owner did not read it
   (missed.any fun (h, q, m) => Failure.isRefuted m.failure && r.code m.claim == (w.of h.commit).code m.claim &&
     !wasRead w st q m (r.code m.claim)) ||
+  -- a run found a counterexample that nobody ran again, and the owner did not read it
+  (missed.any fun (h, q, m) => (match m.failure with | .refuted y => !h.agreed m.claim y | _ => false) &&
+    !(st.reads.any fun x => x.listed.any fun e => e.run == q && e.what.claim == m.claim)) ||
   -- an ended run did not see a claim met at its minimum, and it is neither read nor met by this run at that minimum
-  (missed.any fun (h, q, m) => h.phase != .running && !Failure.isRefuted m.failure &&
+  (missed.any fun (h, q, m) => h.phase != .running && !Failure.isRefuted m.failure && m.tier.le g.tier &&
     !(st.reads.any fun x => x.listed.any fun e => e.run == q && e.what.claim == m.claim) && !sat R (m.claim, m.asked)) ||
-  -- it is looser than a release that it has to keep up with, and the owner did not read that. Such a release is behind it or in its line, or is
-  -- any, where the line is new or nothing is behind; and no other such release has it behind. Where there is none it is the empty manifest
-  (let git := w.git.val
-    let any := !(st.released.any fun r => (git r).line == (git g.commit).line) || !st.released.any (git g.commit).behind.contains
-    let all := st.released.filter fun r => any || (git r).line == (git g.commit).line || (git g.commit).behind.contains r
-    let last := all.filter fun r => all.all fun r' => !(git r').behind.contains r
-    (if last.isEmpty then [(none, [])] else last.map fun r => (some r, st.manOf w.toSources r)).any fun (b, m) =>
-      (countedWith mark m (g.man w.toSources n)).any fun k => !st.reads.any fun x => x.commit == g.commit && x.looser.contains (b, k))
+  -- it loses something of a baseline, and the owner did not read that about this commit, against the last baseline
+  ((silentLosses w st n g).any fun k => !read.any fun x => x.looser.contains (st.merged.head?, k)) ||
+  -- the tool cannot compare an entry of the baseline, and the owner did not read its name
+  (st.man w.toSources st.merged.head?).any fun e => !w.comparable.val g.commit ((st.merged.head?.map st.commit).getD g.commit) e.1 &&
+    !read.any fun x => x.looser.contains (st.merged.head?, e.1)
 
-/-- What is wrong with a step. Beside a bad release: a run that had ended has other records or another end, or is gone; or a run has an
-end that its verdict does not give. -/
-def bad (w : World) (st st' : State) : Bool := st.runs.zipIdx.any (fun (g, n) => match st'.runs[n]? with
-  | none => true
-  | some g' => (g'.phase == .published && g.phase != .published && badRelease w st n g) ||
-    (g.phase != .running && { g' with phase := g.phase } != g) ||
-    (g.phase != .running && g'.phase != g.phase && !(g.phase == .passed && g'.phase == .published)) ||
-    (g'.phase == .passed && (g'.outcome w.toSources n).1 != .green) || (g'.phase == .failed && (g'.outcome w.toSources n).1 == .green)) ||
-  st'.runs.length < st.runs.length
+/-- What is wrong with a step: a bad merge or release; a run is merged twice, or a release is no commit that was a baseline at the last
+tier; a run that had ended is another, or is gone; a run has an end that its verdict does not give; or the number of a run hides a loss. -/
+def bad (w : World) (st st' : State) : Bool :=
+  (st'.merged != st.merged && (st'.merged.eraseDups != st'.merged || st'.merged.head?.any fun n => (st.runs[n]?).any (badAccept w st n))) ||
+  (st'.tagged != st.tagged && st'.tagged.head?.any fun n => (st.runs[n]?).any fun g => badAccept w st n g || g.tier != .d ||
+    !st.merged.any fun m => st.commit m == g.commit) ||
+  (st.runs.zipIdx.any fun (g, n) => match st'.runs[n]? with
+    | none => true
+    | some g' => (g.phase != .running && g' != g) ||
+      (g'.phase == .passed && (g'.outcome w.toSources n).1 != .green) || (g'.phase == .failed && (g'.outcome w.toSources n).1 == .green) ||
+      (g'.phase != g.phase && g'.phase == .passed && (silentLosses w st' n g').any fun k => !(report rules w.toSources st' n g').looser.any (·.2 == k)))
 
-/-- The events that are tried in a state. A new run of each commit at the last tier, up to this number of runs. For each run, whatever
-its phase: its next record, as an honest engine gives it and, where the code breaks the law, with the input 7; its end; a stop;
-its release; and an acknowledgement. An event that changes nothing is not followed. -/
-def moves (w : World) (commits : List Nat) (most : Nat) (st : State) : List Event :=
-  (if st.runs.length < most then commits.map (Event.start · .d) else []) ++
+/-- The events that are tried in a state. A new run of each commit at these tiers, up to this number of runs. For each run, whatever
+its phase: its next record, as an honest engine gives it and, where the code breaks the law, with the input 7; that this is run again;
+its end; a stop; an acknowledgement; its merge; and its release. An event that changes nothing is not followed. -/
+def moves (w : World) (tiers : List Tier) (commits : List Nat) (most : Nat) (st : State) : List Event :=
+  (if st.runs.length < most then commits.flatMap fun c => tiers.map (Event.start c) else []) ++
   (st.runs.zipIdx.flatMap fun (g, n) =>
     let next := (silent w st n).head?.toList
     (next.flatMap fun j => ((if (w.of g.commit).fails j.claim 7 && j.task.purpose == Purpose.evidence then [Judge.Ev.refuted 7] else []) ++
       [answer (w.of g.commit) j]).map fun e => Event.admit n ⟨⟨j, e⟩, 0, n⟩) ++
-    [.complete n [], .stop n, .publish n, .acknowledge n])
+    (if (g.found.any fun f => f.record.ev == .refuted 7) && g.confirmed.isEmpty then [.confirm n 1 7] else []) ++
+    [.complete n [], .stop n, .acknowledge n, .merge n, .release n])
 
 structure Searched where
   /-- how many states were reached, each counted once -/
@@ -531,13 +651,13 @@ structure Searched where
 deriving DecidableEq
 
 /-- A hash only finds a state that was seen. The states themselves are compared. -/
-def seenKey (st : State) : UInt64 := hash (st.main,
-  st.runs.map fun g => (g.commit, g.bases, g.again.length, g.found.map (·.record.ev.label == Label.refuted),
-    (match g.phase with | .running => 0 | .passed => 1 | .failed => 2 | .stopped => 3 | .published => 4)),
+def seenKey (st : State) : UInt64 := hash (st.merged, st.tagged,
+  st.runs.map fun g => (g.commit, g.tier == .d, g.again.length, g.confirmed.length, g.found.map (·.record.ev.label == Label.refuted),
+    (match g.phase with | .running => 0 | .passed => 1 | .failed => 2 | .stopped => 3)),
   st.reads.map fun r => (r.commit, r.looser.length, r.listed.map (·.run)))
 
 /-- **The search**: from this state, every sequence of at most `depth` of these events. -/
-def search (w : World) (commits : List Nat) (most : Nat) (from_ : State) (depth : Nat) : Searched := Id.run do
+def search (w : World) (tiers : List Tier) (commits : List Nat) (most : Nat) (from_ : State) (depth : Nat) : Searched := Id.run do
   let mut seen : Std.HashMap UInt64 (List State) := {}
   let mut level := [(from_, ([] : List Event))]
   seen := seen.insert (seenKey from_) [from_]
@@ -546,11 +666,11 @@ def search (w : World) (commits : List Nat) (most : Nat) (from_ : State) (depth 
   for _ in [0:depth] do
     let mut next := []
     for (st, past) in level do
-      for e in moves w commits most st do
+      for e in moves w tiers commits most st do
         let st' := step rules w st e
         if st' == st then continue
         steps := steps + 1
-        if bad w st st' then return ⟨states, steps, false, some (e :: past).reverse⟩
+        if bad rules w st st' then return ⟨states, steps, false, some (e :: past).reverse⟩
         let k := seenKey st'
         let same := seen.getD k []
         if same.contains st' then continue
@@ -560,28 +680,62 @@ def search (w : World) (commits : List Nat) (most : Nat) (from_ : State) (depth 
     level := next
   return ⟨states, steps, level.isEmpty, none⟩
 
-/-- A first release without the law; a commit that adds it with code that breaks it; and then one that takes it out, one that asks for less,
-one that mends the code, and one that begins a new line. -/
-def tried : World := world [first, commit 2 [1] [wrong], commit 3 [2, 1] [], commit 4 [1] [weak], commit 5 [2, 1] [mend], commit 6 [] [] 2]
-def one : State := script {} tried [.whole 1]
-/-! **The bounds.** With two runs beside the first release every sequence of events is tried, of any length: after 2839 states there is
-nothing new. With three runs, every sequence of six events: 18293 states. In none of these steps is anything wrong. -/
-#guard search {} tried [2, 3, 4, 5, 6] 3 one 25 == ⟨2839, 4138, true, none⟩
-#guard search {} tried [2, 3, 4, 5, 6] 4 one 6 == ⟨18293, 37306, false, none⟩
+/-- A first baseline without the law; a commit that adds it with code that breaks it; and then one that takes it out, one that asks for less,
+and one that mends the code. -/
+def triedWorks : List Work := [first, commit 2 [1] [wrong], commit 3 [2, 1] [], commit 4 [1] [weak], commit 5 [2, 1] [mend]]
+def tried : World := world triedWorks
 
-/-- Servers with one thing wrong. -/
-def wrongRules : List Rules := [
-  { stores := fun _ _ => [] },
-  { stores := fun g rows => if g.phase == .stopped then [] else rows },
-  { stores := fun g rows => if g.phase == .running then [] else rows },
-  { hears := fun _ => true },
-  { publishes := fun _ => true },
-  { once := false, basesAgain := false },
-  { onward := false },
-  { basesAgain := false },
-  { bases := fun git all c => all.filter (git c).behind.contains }]
+/-! Two small worlds for what this one cannot show. In the first, the law was never broken: each commit has it or has it not. In the second a
+commit keeps all, and the tool that counts it cannot compare one entry; and of another commit the two tools read two manifests. -/
+def kept : List Work := [first, commit 2 [1] [mend], commit 3 [2, 1] [], commit 4 [1] []]
+def unreadable : List Work := [first, { commit 2 [1] [] with rest := [(⟨.pin, 100⟩, .fixed 1)] },
+  { commit 3 [2, 1] [] with rest := [(⟨.pin, 100⟩, .fixed 1)], compares := fun k => k.subject != 100 }, { commit 4 [1] [] with lies := [(⟨.pin, 100⟩, .fixed 1)] }]
+/-- From here every search starts: the first commit is merged and released. -/
+def startOf (works : List Work) : State := script {} (world works) [.whole 1]
+/-! **The bounds.** With two runs at tier d beside the first, every sequence of events is tried in the worlds without broken code, of any length:
+after 10032 and 14412 states there is nothing new. With broken code, and with runs at either tier, every sequence of seven events. In
+none of these steps is anything wrong. -/
+#guard search {} (world kept) [.d] [2, 3, 4] 3 (startOf kept) 30 == ⟨10032, 17607, true, none⟩
+#guard search {} (world unreadable) [.d] [2, 3, 4] 3 (startOf unreadable) 30 == ⟨14412, 22976, true, none⟩
+#guard (search {} tried [.d] [2, 3, 4, 5] 3 (startOf triedWorks) 7).trace.isNone
+#guard (search {} (world kept) [.c, .d] [2, 3, 4] 3 (startOf kept) 7).trace.isNone
 
-/-! And the search can find something: on each of these servers it ends with a trace of at most nine events. -/
-#guard wrongRules.all fun rules => (search rules tried [2, 3, 4, 5, 6] 3 one 9).trace.isSome
+/-- **Servers with one thing wrong**: each field of `Rules`, and each rule that once picked what to count against. With each is the world in
+which it is looked for. -/
+def wrongRules : List (String × List Work × Rules) := [
+  ("nothing is stored", triedWorks, { stores := fun _ _ => [] }),
+  ("not of a stopped run", triedWorks, { stores := fun g rows => if g.phase == .stopped then [] else rows }),
+  ("not while the run goes on", triedWorks, { stores := fun g rows => if g.phase == .running then [] else rows }),
+  ("not run again, and written down as confirmed", triedWorks, { stores := fun _ rows => rows.map fun x => match x.entry.what.failure with
+      | .unresolved y => { x with entry := { x.entry with what := { x.entry.what with failure := .refuted y } } }
+      | _ => x }),
+  ("nothing binds", triedWorks, { binds := fun _ _ _ _ => false }),
+  ("binds its own commit", triedWorks, { binds := fun _ st c e => (st.runs[e.run]?).any fun g => g.commit == c }),
+  ("the minimum alone is compared", triedWorks, { drops := fun r x => match r.tree.promise x.entry.what.claim with
+      | some p => !x.entry.what.promise.min.le p.min
+      | none => true }),
+  ("a list of nothing", triedWorks, { drops := fun _ _ => false }),
+  ("no baseline", kept, { base := fun _ _ => none }),
+  ("the last one behind the commit", kept, { base := lastBehind kept }),
+  ("the last green run", kept, { base := lastGreen }),
+  ("the last release", kept, { base := fun st _ => st.tagged.head? }),
+  ("the first baseline", kept, { base := fun st _ => st.merged.getLast? }),
+  ("the promise is not compared", kept, { compares := fun can b c => (lostKeys can b c).filter (·.kind != .promise) }),
+  ("what cannot be compared does not count", unreadable, { compares := fun _ => countedWith mark }),
+  ("a record is heard after the end", triedWorks, { hears := fun _ => true }),
+  ("any phase", triedWorks, { accepts := fun _ => true }),
+  ("the tools need not agree", unreadable, { agree := false }),
+  ("owed inputs need not be run", triedWorks, { replayed := false }),
+  ("a run is merged twice", kept, { once := false }),
+  ("a release at any tier", kept, { lastTier := false }),
+  ("a release of any commit", triedWorks, { wasBaseline := false })]
+/-- The servers on which the search ends without a trace. -/
+def survivors (depth : Nat) : List String := wrongRules.filterMap fun (name, works, rules) =>
+  let tiers := if name == "a release at any tier" then [Tier.c, .d] else [.d]
+  if (search rules (world works) tiers ((works.map (·.name)).filter (· != 1)) 3 (startOf works) depth).trace.isSome then none else some name
+/-! And the search can find something: on each of these servers it ends with a trace of at most seven events, with two runs beside the first. One
+needs a third: a green run that is not merged, between the baseline and the run that is counted. It starts with two commits merged. -/
+#guard survivors 7 == ["the last green run"]
+#guard (search { base := lastGreen } (world kept) [.d] [3, 4] 4 (script {} (world kept) [.whole 1, .whole 2]) 5).trace.isSome
 
 end Spec3.Server.Small

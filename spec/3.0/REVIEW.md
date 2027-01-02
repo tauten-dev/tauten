@@ -33,7 +33,7 @@ starts at the top of the repository.
 | `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/sketch/closed/check.sh` | the library's own constructs, under the rule about constructs |
 | `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/attacks/reached.sh` | what the kernels of the examples use, against the lists. After `sketch/check.sh` |
 | `spec/3.0/trace/check.sh` | one claim of the tool and one of a product, through every part |
-| `spec/3.0/model/check.sh` | the relational copy of the server against the Lean text: the same cases, and the same events. `--mutants` turns one word of the copy at a time, `--search` asks the copy of all small worlds |
+| `spec/3.0/model/check.sh` | the relational copy of the server against the Lean text: the same cases, and the same events. `--mutants` turns one word of the copy at a time, `--search` asks the copy of all small worlds, `--bounded` does a part of both, as the whole check does, and `--full` all of both |
 | `spec/3.0/pages/build.sh --check` | the pages against their sources, and their words against the status of each statement |
 
 Inside the image, for a look around with Lean and the pinned compiler at hand:
@@ -64,8 +64,8 @@ it. The repairs since then were made by cause, and **nobody outside has read the
 
 | | What is new | Where | Look here first |
 |---|---|---|---|
-| A | **The server is one machine.** What is released, listed and counted is computed from its runs | wiki 7.9; `step`, `bases` and `publishable` in `lean/Spec3/P07Server.lean`; `P07Invariant.lean` | what a statement still supposes: `Honest` and `Git.Ordered`. A history of events that the small world of `P07Search.lean` is too small for |
-| B | **The bases are tips** | wiki 7.9, rows bases.* of `status/P07.tsv` | lines that join more than once; a commit that names another line than the one it grew from; a law that is lost and that no list shows |
+| A | **The server is one machine.** What is listed and counted is computed from its runs | wiki 7.9; `step`, `acceptable` and `report` in `lean/Spec3/P07Server.lean`; `P07Invariant.lean` | what a statement still supposes: `Honest` and `Sources.Keyed`. A history of events that the small worlds of `P07Search.lean` are too small for |
+| B | **One baseline, moved by one event, and no loss is silent** | wiki 7.9, rows silent-loss and baseline.* of `status/P07.tsv`; the sentence by itself in `lean/Spec3/P07Oracle.lean` | that the sentence says too little: a loss that somebody would want to read and that it allows. A way to move the baseline that is no merge. What the count reads that the candidate chooses |
 | C | **Who computed a value is in its type** | wiki 7.6; `sketch/cargo-tauten/src/server.rs`; `trace/count-inputs.tsv` | the records of the engines, which the candidate's run hands over ([#496](https://github.com/tauten-dev/tauten/issues/496)). Another value that takes that way, and that no issue names |
 | D | **Every rule about Rust asks through one step**, and refuses what does not resolve | wiki 2.10; `attacks/probe/src/step.rs`; `attacks/steps.tsv`, `attacks/refusals.tsv` | code that the compiler calls and the step does not name. One such is known ([#495](https://github.com/tauten-dev/tauten/issues/495)). And the other side: correct code that is refused |
 | E | **A counterexample is unresolved until a run agrees with it exactly** | wiki 7.8; `trace/controls.txt` | a way for the second run to end that takes the mark away |
