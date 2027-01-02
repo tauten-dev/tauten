@@ -1,9 +1,11 @@
 {"name":"Judge.Means.World.Truth","predicate":true}
-{"hypotheses":1,"name":"Judge.Means.accounting"}
-{"case":["Judge.Means.accounting"],"name":"Judge.Means.accounting.case"}
-{"hypotheses":6,"name":"Judge.Means.meaning"}
-{"case":["Judge.Means.meaning"],"name":"Judge.Means.meaning.case"}
-{"denies":[{"of":["Judge.Base","Judge.Claim","Judge.Means.saysHeld"],"predicates":["Judge.Means.World.Truth"]}],"name":"Judge.Means.says_held_rejected"}
-{"case":["Laws.g4_full"],"name":"Laws.g4_full.case"}
-{"case":["Laws.g4_repaired"],"name":"Laws.g4_repaired.case"}
-{"case":["Ratchet.r1b_shown"],"name":"Ratchet.r1b_shown.case"}
+{"name":"Judge.Means.accounting","places":4}
+{"case":[{"of":"Judge.Means.accounting","place":1}],"name":"Judge.Means.accounting.case"}
+{"name":"Judge.Means.meaning","places":1}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ r a k b a a_1 a_2 a p a, True","of":"Judge.Means.meaning","place":1}],"name":"Judge.Means.meaning.case"}
+{"name":"Judge.Means.no_more_than_was_asked","places":3}
+{"denies":[{"of":["Judge.Means.saysHeld"],"predicate":"Judge.Means.World.Truth"}],"name":"Judge.Means.says_held_rejected"}
+{"name":"Judge.Means.without_the_assumptions","places":2}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ x, True","of":"Laws.g4_full","place":1}],"name":"Laws.g4_full.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ x y y' a a, True","of":"Laws.g4_repaired","place":1}],"name":"Laws.g4_repaired.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ c s a e a, True","of":"Ratchet.r1b_shown","place":1}],"name":"Ratchet.r1b_shown.case"}

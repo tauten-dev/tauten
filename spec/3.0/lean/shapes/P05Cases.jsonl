@@ -1,20 +1,20 @@
-{"case":["Durability.calm_is_an_assumption"],"name":"Durability.calm_is_an_assumption.case"}
-{"case":["Durability.late_publishers_rejected"],"name":"Durability.late_publishers_rejected.case"}
-{"case":["Durability.publication_goal"],"name":"Durability.publication_goal.case"}
-{"case":["Durability.publish_acknowledged"],"name":"Durability.publish_acknowledged.case"}
-{"case":["Durability.publish_keeps_history"],"name":"Durability.publish_keeps_history.case"}
-{"case":["Durability.publish_meets_one_call"],"name":"Durability.publish_meets_one_call.case"}
+{"case":[{"of":"Durability.calm_is_an_assumption","place":1}],"name":"Durability.calm_is_an_assumption.case"}
+{"case":[{"of":"Durability.late_publishers_rejected","place":1}],"name":"Durability.late_publishers_rejected.case","places":2}
+{"case":[{"of":"Durability.publication_goal","place":1}],"name":"Durability.publication_goal.case"}
+{"case":[{"of":"Durability.publish_acknowledged","place":1}],"name":"Durability.publish_acknowledged.case"}
+{"case":[{"of":"Durability.publish_keeps_history","place":1}],"name":"Durability.publish_keeps_history.case"}
+{"case":[{"of":"Durability.publish_meets_one_call","place":1}],"name":"Durability.publish_meets_one_call.case"}
 {"name":"Model.Still","predicate":true}
-{"case":["Model.abstract_world"],"name":"Model.abstract_world.case"}
-{"case":["Model.assumption_is_not_empty"],"name":"Model.assumption_is_not_empty.case"}
-{"hypotheses":1,"name":"Model.atRest_round"}
-{"case":["Model.carried_finishes"],"name":"Model.carried_finishes.case"}
-{"case":["Model.carried_is_finished"],"name":"Model.carried_is_finished.case"}
-{"denies":[{"of":["Model.ignoring"],"predicates":["Model.WaitingClaims"]}],"name":"Model.ignoring_is_no_waiting_kernel"}
-{"hypotheses":1,"name":"Model.steady_step"}
-{"hypotheses":2,"name":"Model.twoTicks_asks"}
-{"hypotheses":2,"name":"Model.twoTicks_round"}
-{"case":["Model.w1"],"name":"Model.w1.case"}
-{"case":["Model.w2"],"name":"Model.w2.case"}
-{"case":["Model.w2_history"],"name":"Model.w2_history.case"}
-{"case":["Model.w3"],"name":"Model.w3.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ c a, True","of":"Model.abstract_world","place":1}],"name":"Model.abstract_world.case"}
+{"case":[{"of":"Model.assumption_is_not_empty","place":1}],"name":"Model.assumption_is_not_empty.case"}
+{"name":"Model.atRest_round","places":1}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ n a, True","of":"Model.carried_finishes","place":1}],"name":"Model.carried_finishes.case"}
+{"case":[{"of":"Model.carried_is_finished","place":1}],"name":"Model.carried_is_finished.case"}
+{"denies":[{"of":["Model.ignoring"],"predicate":"Model.WaitingClaims"}],"name":"Model.ignoring_is_no_waiting_kernel"}
+{"name":"Model.steady_step","places":1}
+{"name":"Model.twoTicks_asks","places":1}
+{"name":"Model.twoTicks_round","places":1}
+{"case":[{"of":"Model.w1","place":1}],"name":"Model.w1.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ w a, True","of":"Model.w2","place":1}],"name":"Model.w2.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ w a, True","of":"Model.w2_history","place":1}],"name":"Model.w2_history.case"}
+{"case":[{"lacks":"does not show that a hypothesis speaks of anything: ∃ s i, True","of":"Model.w3","place":1}],"name":"Model.w3.case"}

@@ -74,22 +74,28 @@ separated by `; `.
 
 | Row | Needs | `by` |
 |---|---|---|
-| `proved`, and one of its theorems has hypotheses | a case for each such theorem | `case:THEOREM` |
+| `proved`, and one of its theorems says "if" somewhere | a case for each such place | `case:THEOREM` |
 | `defined`, and one of its definitions is a predicate | a wrong implementation that one of the predicates rejects, or the word that none is a goal | `rejects:IMPLEMENTATION=THEOREM`, or `no-goal` |
 
 Lean says which rows these are: `../lean/check.sh` writes the shape of each statement to `lean/shapes/`, and nobody types it.
 
-- **A case** is a theorem stated by `theorem t.case : case% t with E`, in a module `PNNCases.lean` that imports `Shape`.
-  Lean computes its statement from `t`: all hypotheses hold in one case, and there `E` holds too; and the conclusion of `t`
-  fails in some other. `E` may use the names of the variables of `t`. It says why the case is no empty one.
-- **A rejection** is a theorem without hypotheses that says `¬ X`, alone, beside other things, or for all values, where `X`
-  is about a predicate of the row and about the named implementation: one that does nothing, always refuses, always
-  accepts, or always fails.
+- **A place** is a "for all" with a premise: before the conclusion, or inside it under `∧`, `↔`, `∀` and `∃`, and in one
+  definition of the project that the conclusion uses. A place in a definition inside that definition is not asked for;
+  `STATUS.md` counts the rows that have one.
+- **A case** is a theorem stated by `theorem t.case : case% t covering E`, or `case% t at 2 covering E` for the second
+  place, in a module `PNNCases.lean` that imports `Shape`. Lean computes its statement from `t`: all hypotheses hold in one
+  case, and there `E` holds too; and the conclusion of `t` fails in some other. Where a hypothesis is itself a "for all" or
+  an "if", the case has to have something that it speaks of, so a list without members is none. `E` may use the names of the
+  variables of `t`, and has to use one: it says what the case covers.
+- **A rejection** is a theorem without hypotheses that says `¬ G ..`, alone, beside other things, or for all values, where
+  `G` itself is a predicate of the row, and the named implementation is an argument of it: one that does nothing, always
+  refuses, always accepts, or always fails. `¬ (G .. ∧ X)` is none. An implementation inside a pair or under another
+  function gets a name of its own first.
 
-A name that does not exist, or that shows something else than the row needs, is an error. A row that is missing is
-counted in `STATUS.md`, listed by `--check --strict`, and red only there. What this does not see: a hypothesis that stands
-inside a definition or behind a "and" in the conclusion, whether `E` says enough, and whether a row that says `no-goal`
-is right.
+A name that does not exist, and a case of another theorem, are errors. A row that is missing, or whose witness shows too
+little, is counted in `STATUS.md`, listed with the reason by `--check --strict`, and red only there. What this does not see:
+a place two definitions deep, whether `E` says enough, whether a case is a usual one, which arguments the named
+implementation was given, and whether a row that says `no-goal` is right.
 
 ## `regress/PNN.tsv`
 

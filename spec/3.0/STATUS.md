@@ -599,24 +599,24 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 
 ## Rows that are not empty
 
-From `witness/`. A theorem with hypotheses says nothing where they cannot hold together, so a proved row that has any names a case: one in which they hold, and one in which the conclusion fails without them. A goal names a wrong implementation that it rejects.
+From `witness/`. A theorem with hypotheses says nothing where they cannot hold together, so a proved row that has any names a case for each place where it says "if": one in which they hold, and one in which the conclusion fails without them. The places are looked for before the conclusion, inside it, and in one definition that it uses; the fourth column counts the rows that have more of them deeper down, which nobody asks for. A goal names a wrong implementation that it rejects.
 
-| Page | proved, with hypotheses | with a case | predicates defined | rejects something | no goal |
-|---|---|---|---|---|---|
-| 0 The model: a product as a transition system | 7 | 7 | 6 | 2 | 4 |
-| 1 Facts | 4 | 4 | 2 | 0 | 2 |
-| 2 Effects and the fragment | 3 | 3 | 1 | 0 | 1 |
-| 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 |
-| 4 Laws: one statement, several strengths, and adequacy | 20 | 20 | 8 | 7 | 1 |
-| 5 World as code | 9 | 9 | 7 | 6 | 1 |
-| 6 The verdict algebra | 22 | 22 | 4 | 4 | 0 |
-| 7 The ratchet | 21 | 21 | 3 | 3 | 0 |
-| 8 Derive and compare | 6 | 6 | 1 | 1 | 0 |
-| 9 The trusted base, and what green means | 4 | 4 | 1 | 1 | 0 |
-| 10 Nothing is opt-in | 6 | 6 | 1 | 1 | 0 |
-| 11 tauten under itself | 5 | 5 | 1 | 1 | 0 |
-| 12 Tiers and cost | 12 | 12 | 1 | 1 | 0 |
-| all | 119 | 119 | 36 | 27 | 9 |
+| Page | proved, with hypotheses | with every case | more, deeper down | predicates defined | rejects something | no goal |
+|---|---|---|---|---|---|---|
+| 0 The model: a product as a transition system | 8 | 4 | 0 | 6 | 2 | 4 |
+| 1 Facts | 4 | 0 | 0 | 2 | 0 | 2 |
+| 2 Effects and the fragment | 3 | 0 | 0 | 1 | 0 | 1 |
+| 3 Constructs: invariants by construction | 0 | 0 | 0 | 0 | 0 | 0 |
+| 4 Laws: one statement, several strengths, and adequacy | 29 | 2 | 8 | 8 | 6 | 1 |
+| 5 World as code | 18 | 3 | 1 | 7 | 3 | 1 |
+| 6 The verdict algebra | 26 | 10 | 0 | 4 | 3 | 0 |
+| 7 The ratchet | 24 | 10 | 0 | 3 | 2 | 0 |
+| 8 Derive and compare | 7 | 4 | 0 | 1 | 1 | 0 |
+| 9 The trusted base, and what green means | 6 | 0 | 1 | 1 | 1 | 0 |
+| 10 Nothing is opt-in | 8 | 4 | 0 | 1 | 1 | 0 |
+| 11 tauten under itself | 6 | 0 | 0 | 1 | 1 | 0 |
+| 12 Tiers and cost | 13 | 6 | 0 | 1 | 1 | 0 |
+| all | 152 | 43 | 10 | 36 | 21 | 9 |
 
 ## Controls
 

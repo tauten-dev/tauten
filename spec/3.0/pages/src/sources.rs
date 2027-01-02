@@ -19,19 +19,28 @@ pub struct Declaration {
 #[serde(default)]
 pub struct Shape {
     pub name: String,
-    /// How many a theorem has before its conclusion.
-    pub hypotheses: usize,
-    /// The theorems for which it shows a case.
-    pub case: Vec<String>,
-    /// Each thing that a theorem without hypotheses denies: predicates of the project, and what they are denied of.
+    /// At how many places a theorem has hypotheses.
+    pub places: usize,
+    /// How many more there would be with every definition opened, and not one.
+    pub deeper: usize,
+    pub case: Vec<Case>,
+    /// Each predicate that a theorem without hypotheses denies, and what it is denied of.
     pub denies: Vec<Denied>,
     /// A definition whose value is a proposition.
     pub predicate: bool,
 }
 
+/// The place of a theorem for which another one shows a case, and what that case does not show.
+#[derive(Deserialize, Clone, Debug)]
+pub struct Case {
+    pub of: String,
+    pub place: usize,
+    pub lacks: Option<String>,
+}
+
 #[derive(Deserialize, Clone, Debug)]
 pub struct Denied {
-    pub predicates: Vec<String>,
+    pub predicate: String,
     pub of: Vec<String>,
 }
 

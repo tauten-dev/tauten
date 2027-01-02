@@ -260,8 +260,7 @@ fn a_witness_is_one_for_its_row() {
         ("case:Lamp.bright.case", "case:Lamp.other.case", "its hypotheses are those of `Lamp.other`, and the row states `Lamp.bright`"),
         ("case:Lamp.bright.case", "case:Lamp.off_exists", "it is no case"),
         ("case:Lamp.bright.case", "no-goal", "the row defines no predicate"),
-        ("Lamp.offLamp=", "Lamp.onLamp=", "`Lamp.off_lamp_rejected` does not deny it of `Lamp.onLamp`"),
-        ("=Lamp.off_lamp_rejected", "=Lamp.off_exists", "`Lamp.off_exists` denies none of `Lamp.On`"),
+        ("Lamp.offLamp=", "Lamp.nothing=", "no Lean declaration `Lamp.nothing`"),
         ("=Lamp.off_lamp_rejected", "=Lamp.nowhere", "no Lean declaration `Lamp.nowhere`"),
         ("L1\t", "L2\t", "the row has no proved statement with hypotheses"),
         ("L1\t", "L9\t", "L9: no such row in status/P01.tsv"),
@@ -284,8 +283,28 @@ fn a_row_without_a_witness_is_owed() {
     assert_eq!(report.errors, [""; 0]);
     assert_eq!(report.no_case, [
         "status/P01.tsv: On: `Lamp.On`: no wrong implementation that it rejects, and no word that it is no goal",
-        "status/P01.tsv: L1: no case in which the hypotheses of `Lamp.bright` hold together",
+        "status/P01.tsv: L1: no case in which the hypotheses hold together of `Lamp.bright`",
     ]);
+}
+
+/// A witness that shows less than it should leaves its row without one: a case that lacks something, a second place without
+/// a case, a rejection of another thing, and a theorem that is not the denial of the goal.
+#[test]
+fn a_witness_that_shows_too_little_is_owed() {
+    let shapes = "spec/3.0/lean/shapes/P01Lamp.jsonl";
+    for (n, (file, from, to, reason)) in [
+        (shapes, r#""of":"Lamp.bright","#, r#""lacks":"is empty","of":"Lamp.bright","#, "L1: no case in which the hypotheses hold together of `Lamp.bright`: `Lamp.bright.case` is empty"),
+        (shapes, r#""places":1"#, r#""places":2"#, "L1: no case in which the hypotheses hold together of `Lamp.bright` at 2 of 2"),
+        (WITNESS, "Lamp.offLamp=", "Lamp.On=", "On: `Lamp.off_lamp_rejected` does not deny it of `Lamp.On`"),
+        (WITNESS, "=Lamp.off_lamp_rejected", "=Lamp.off_exists", "On: `Lamp.off_exists` is the denial of none of `Lamp.On`, or has a hypothesis"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let t = Tree::fixture(&format!("too-little-{n}"));
+        t.edit(file, from, to);
+        assert_eq!(spec_pages::run(&t.0, true).no_case, [format!("status/P01.tsv: {reason}")]);
+    }
 }
 
 /// The faults again, on the pages of this repository: on whichever row is proved there, so that the test does not hold

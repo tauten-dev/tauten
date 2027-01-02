@@ -38,13 +38,13 @@ A label that ends in `.old`, or in a word such as `.early`, is a statement as it
 
 ## Rows that are not empty
 
-From `witness/`. A theorem with hypotheses says nothing where they cannot hold together, so a proved row that has any names a case: one in which they hold, and one in which the conclusion fails without them. A goal names a wrong implementation that it rejects.
+From `witness/`. A theorem with hypotheses says nothing where they cannot hold together, so a proved row that has any names a case for each place where it says "if": one in which they hold, and one in which the conclusion fails without them. The places are looked for before the conclusion, inside it, and in one definition that it uses; the fourth column counts the rows that have more of them deeper down, which nobody asks for. A goal names a wrong implementation that it rejects.
 
-| Page | proved, with hypotheses | with a case | predicates defined | rejects something | no goal |
-|---|---|---|---|---|---|
-| 1 Lamps | 1 | 1 | 1 | 1 | 0 |
-| 9 Trust | 0 | 0 | 0 | 0 | 0 |
-| all | 1 | 1 | 1 | 1 | 0 |
+| Page | proved, with hypotheses | with every case | more, deeper down | predicates defined | rejects something | no goal |
+|---|---|---|---|---|---|---|
+| 1 Lamps | 1 | 1 | 0 | 1 | 1 | 0 |
+| 9 Trust | 0 | 0 | 0 | 0 | 0 | 0 |
+| all | 1 | 1 | 0 | 1 | 1 | 0 |
 
 ## Controls
 

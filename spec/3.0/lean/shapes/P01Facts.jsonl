@@ -4,9 +4,11 @@
 {"name":"Facts.Program.without","predicate":true}
 {"name":"Facts.Reach","predicate":true}
 {"name":"Facts.Refers","predicate":true}
-{"hypotheses":1,"name":"Facts.cone_of_unchanged"}
+{"name":"Facts.cone_least","places":3}
+{"name":"Facts.cone_of_unchanged","places":1}
 {"name":"Facts.missingLaw","predicate":true}
-{"hypotheses":2,"name":"Facts.missingLaw_stratified"}
-{"hypotheses":3,"name":"Facts.reach_least"}
-{"hypotheses":2,"name":"Facts.reach_mono"}
-{"hypotheses":3,"name":"Facts.refers_least"}
+{"denies":[{"of":[],"predicate":"Facts.Monotone"}],"name":"Facts.missingLaw_not_monotone"}
+{"name":"Facts.missingLaw_stratified","places":1}
+{"name":"Facts.reach_least","places":1}
+{"name":"Facts.reach_mono","places":1}
+{"name":"Facts.refers_least","places":1}

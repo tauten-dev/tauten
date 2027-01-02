@@ -1,8 +1,10 @@
 {"name":"Ledger.Right","predicate":true}
-{"hypotheses":1,"name":"Ledger.book_acks"}
-{"hypotheses":1,"name":"Ledger.book_keeps"}
-{"hypotheses":7,"name":"Ledger.no_silent_drop"}
-{"hypotheses":11,"name":"Ledger.no_silent_release"}
-{"hypotheses":7,"name":"Ledger.refuted_code"}
-{"hypotheses":2,"name":"Ledger.unmet_is_kept"}
-{"hypotheses":5,"name":"Ledger.unmet_is_met"}
+{"name":"Ledger.binds_until_read","places":1}
+{"name":"Ledger.book_acks","places":1}
+{"name":"Ledger.book_keeps","places":2}
+{"name":"Ledger.no_silent_drop","places":1}
+{"name":"Ledger.no_silent_release","places":1}
+{"name":"Ledger.refuted_code","places":1}
+{"name":"Ledger.settled_iff","places":1}
+{"name":"Ledger.unmet_is_kept","places":4}
+{"name":"Ledger.unmet_is_met","places":4}
