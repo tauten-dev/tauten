@@ -34,9 +34,9 @@ pred unfit[s: State] { let p = s.from, r = s.ofRun, c = r.(p.on) |
   or tags[s] and (r.(p.tier) != TierD or c not in p.merged.(p.on)) }
 /* a run refuted the code that is accepted, under the same name, or its counterexample was not run again; and the owner did not read it */
 pred refutedUnread[s: State] { taken[s] and let p = s.from, c = s.ofRun.(p.on) | some q: Run, k: Claim, f: WithInput |
-  k -> f in Tier.(rows[p, q]) and no a: p.reads | (some x: k.(q.(a.listedRead)) | x in WithInput and x.witnessed = f.witnessed) and
-    (k.(c.code) = k.(q.(p.on).code) implies k.(a.readOf.code) = k.(c.code))
-  and (f in IsUnresolved or k.(c.code) = k.(q.(p.on).code)) }
+  k -> f in Tier.(rows[p, q]) and (f in IsUnresolved or k.(c.code) = k.(q.(p.on).code)) and
+  no a: p.reads | (some x: k.(q.(a.listedRead)) | x in WithInput and x.witnessed = f.witnessed) and
+    (k.(c.code) = k.(q.(p.on).code) implies k.(a.readOf.code) = k.(c.code)) }
 /* a run that ended did not see a claim met at a tier that this run has too, which is neither read nor met by this run, at the minimum of then */
 pred missedUnread[s: State] { taken[s] and let p = s.from, r = s.ofRun | some q: Run, t: (r.(p.tier)).upTo, k: Claim, f: Failure - WithInput |
   q.(p.phase) != Running and t -> k -> f in rows[p, q] and not sat[said[r.(p.records)], k, k.(minAt[q.(p.on), t])] and
