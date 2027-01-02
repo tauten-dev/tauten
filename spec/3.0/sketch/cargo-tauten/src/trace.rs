@@ -5,6 +5,7 @@
 //!   sketch-trace DIR   writes `trace.tsv`, `controls.txt` and `Trace.lean` there; `spec/3.0/trace/check.sh` compares
 mod cited;
 mod controls;
+mod believes;
 mod literals;
 
 use controls::replaced;
@@ -195,6 +196,8 @@ fn main() {
     std::fs::write(out.join("handovers.tsv"), &handovers.0).unwrap();
     std::fs::write(out.join("count-inputs.tsv"), &inputs.0).unwrap();
     let follows: Vec<&str> = handovers.2.iter().chain(&inputs.2).map(String::as_str).collect();
+    let (more, believed) = believes::all(&files);
+    (text, fine) = (text + &more, fine && believed);
     let (names, there) = cited::check(&follows, &STEPS.iter().map(|(_, i, d)| (*i, *d)).chain([FINISH]).collect::<Vec<_>>());
     (text, fine) = (text + &names, fine && there);
     std::fs::write(out.join("controls.txt"), text).unwrap();

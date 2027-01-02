@@ -62,13 +62,13 @@ mod then {
     }
 }
 
-struct Out { text: String, fine: bool }
+pub struct Out { pub text: String, pub fine: bool }
 impl Out {
-    fn title(&mut self, t: &str) { writeln!(self.text, "{}{t}", if self.text.is_empty() { "" } else { "\n" }).unwrap(); }
+    pub fn title(&mut self, t: &str) { writeln!(self.text, "{}{t}", if self.text.is_empty() { "" } else { "\n" }).unwrap(); }
     /// One line, and whether it is as it has to be.
-    fn line(&mut self, what: &str, got: impl std::fmt::Display, fine: bool) { self.fine &= fine; writeln!(self.text, "  {what}: {got}{}", if fine { "" } else { "  WRONG" }).unwrap(); }
+    pub fn line(&mut self, what: &str, got: impl std::fmt::Display, fine: bool) { self.fine &= fine; writeln!(self.text, "  {what}: {got}{}", if fine { "" } else { "  WRONG" }).unwrap(); }
 }
-fn count(ran: &Ran) -> String { match ran.work.compared.as_ref().unwrap() { Comparison::Counted(all) => format!("count {}", all.len() + ran.work.listed.len()), Comparison::NoBase(all) => format!("no base, {} relaxations", all.len()), Comparison::NotComparable(why) => format!("not comparable, {why}") } }
+pub fn count(ran: &Ran) -> String { match ran.work.compared.as_ref().unwrap() { Comparison::Counted(all) => format!("count {}", all.len() + ran.work.listed.len()), Comparison::NoBase(all) => format!("no base, {} relaxations", all.len()), Comparison::NotComparable(why) => format!("not comparable, {why}") } }
 fn started(ran: &Ran) -> (usize, usize) { let cached = ran.work.found.iter().filter(|(_, c)| *c).count(); (ran.work.found.len() - cached, cached) }
 fn law_key(ran: &Ran, name: &str) -> Hash256 {
     let c = ran.work.claims.iter().find(|c| c.name == name).unwrap();
@@ -293,9 +293,9 @@ fn not_checked(o: &mut Out, files: &Files) {
 }
 
 /// The one version of tauten on the list of the server.
-const RELEASED: &str = "3.0.0-sketch";
+pub const RELEASED: &str = "3.0.0-sketch";
 /// A function that is wrong for a draft that is blocked and not approved, its law, and two cases that do not show it.
-const REMINDER: &str = "
+pub const REMINDER: &str = "
 pub fn may_remind(draft: &Draft) -> bool { draft.approved != draft.blocked }
 #[tauten::law(of = may_remind)]
 pub fn reminds_of_what_goes_out(draft: &Draft, out: &bool) -> bool { *out == (draft.approved && !draft.blocked) }
@@ -386,7 +386,7 @@ fn the_ledger(o: &mut Out, files: &Files, literals: &mut Literals) {
 }
 
 /// Two inputs that print the same. Only `D` breaks the law, and no case is about it.
-const FOUR: &str = "
+pub const FOUR: &str = "
 #[derive(Clone, PartialEq)]
 pub enum Four { A, B, C, D }
 impl std::fmt::Debug for Four { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(\"A\") } }
@@ -421,29 +421,29 @@ fn word(f: &Failure) -> String {
     }
 }
 /// What was not met, each once with the tiers at which it was not.
-fn kinds(all: &[Row]) -> Vec<(&What, String)> {
+pub fn kinds(all: &[Row]) -> Vec<(&What, String)> {
     let mut each: Vec<(&What, String)> = vec![];
     for r in all { match each.iter_mut().find(|(w, _)| **w == r.entry.what) { Some((_, at)) => if !at.ends_with(r.tier.letter()) { *at += &format!(" {}", r.tier.letter()) }, None => each.push((&r.entry.what, r.tier.letter().into())) } }
     each
 }
-fn entries(all: &[Row]) -> String { if all.is_empty() { "nothing".into() } else { kinds(all).iter().map(|(w, at)| format!("{}, {} at {at}", w.claim.name(), word(&w.failure))).collect::<Vec<_>>().join("; ") } }
+pub fn entries(all: &[Row]) -> String { if all.is_empty() { "nothing".into() } else { kinds(all).iter().map(|(w, at)| format!("{}, {} at {at}", w.claim.name(), word(&w.failure))).collect::<Vec<_>>().join("; ") } }
 /// What became of the inputs that the ledger asked for.
 fn again(r: &Ran) -> String { r.work.plan.as_ref().unwrap().jobs.iter().filter(|j| matches!(j.job.purpose, Purpose::Replay(_))).filter_map(|j| r.work.found.iter().find(|(f, _)| f.record.job == j.job)).map(|(f, _)| match &f.record.evidence { Evidence::Refuted { .. } => "again and fails", Evidence::Held { .. } => "again and holds" }).collect::<Vec<_>>().join("; ") }
 fn got(r: &Ran) -> String { let a = again(r); format!("status {}, {}{}", r.status, count(r), if a.is_empty() { String::new() } else { format!(", the input is run {a}") }) }
 
 /// The draft with one draw for each law and no verifier, and the manifest of its qualification.
-struct Small { base: Files, manifest: Vec<u8> }
+pub struct Small { pub base: Files, pub manifest: Vec<u8> }
 impl Small {
-    fn of(files: &Files) -> Small {
+    pub fn of(files: &Files) -> Small {
         let base = replaced(&replaced(files, "tauten.toml", "samples = 16", "samples = 1"), "tauten.toml", "class = \"decision\"", "class = \"law\"");
         let manifest = run(Tier::D, Site::of(&base, &Kept::new(), 1)).site.written("manifest.json").unwrap().clone();
         Small { base, manifest }
     }
-    fn with(&self, more: &str) -> Files { let mut f = self.base.clone(); f.get_mut("src/policy.rs").unwrap().push_str(more); f }
-    fn kept(&self, entries: &[Row]) -> Kept { let mut k = with_base(Kept::new(), &self.manifest); k.insert("ledger.json".into(), files::write_book(&Book { entries: entries.to_vec(), acks: vec![] })); k }
-    fn site(&self, files: &Files, entries: &[Row], run: u8) -> Site { Site::of(files, &self.kept(entries), run) }
+    pub fn with(&self, more: &str) -> Files { let mut f = self.base.clone(); f.get_mut("src/policy.rs").unwrap().push_str(more); f }
+    pub fn kept(&self, entries: &[Row]) -> Kept { let mut k = with_base(Kept::new(), &self.manifest); k.insert("ledger.json".into(), files::write_book(&Book { entries: entries.to_vec(), acks: vec![] })); k }
+    pub fn site(&self, files: &Files, entries: &[Row], run: u8) -> Site { Site::of(files, &self.kept(entries), run) }
     /// The first run with this status.
-    fn by(&self, files: &Files, status: u8) -> u8 { (2..=60).find(|n| run(Tier::D, self.site(files, &[], *n)).status == status).expect("one draw in four meets the input") }
+    pub fn by(&self, files: &Files, status: u8) -> u8 { (2..=60).find(|n| run(Tier::D, self.site(files, &[], *n)).status == status).expect("one draw in four meets the input") }
 }
 
 /// Each place where one part hands a value to the next, with a value that is not the trivial one.

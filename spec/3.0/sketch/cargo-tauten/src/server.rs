@@ -86,7 +86,7 @@ pub fn served<'a>(list: &Released, base: &By<Server, Checkout>, now: &'a By<Serv
 }
 
 /// What a tool reads in the tree of the candidate, and what it makes of it. `Server.Reading`.
-pub struct Reading { pub manifest: Manifest, pub listed: Vec<What> }
+pub struct Reading { pub manifest: Manifest, pub listed: Vec<What>, pub unresolved: Vec<(tauten::design::verdict::ClaimId, Vec<u8>)> }
 impl Served<'_> {
     /// **The tool of the base reads the candidate itself**: the policy and the sources from the files, what was shown from the records, and
     /// what was parted from in the ledger. Nothing that the tool of the candidate read or derived comes in.
@@ -101,7 +101,7 @@ impl Served<'_> {
         work.plan::<Right>(run);
         let manifest = work.derived().ok_or("the tree has no manifest")?;
         work.list(&manifest);
-        Ok(By::made(Reading { manifest, listed: work.listed }))
+        Ok(By::made(Reading { manifest, listed: work.listed, unresolved: work.unresolved }))
     }
 }
 
@@ -169,7 +169,7 @@ mod tests {
         let number = |pin: Option<(Pin, &str)>| {
             let mut manifest: Manifest = pinned(&same()).unwrap().pins.into_iter().map(|(p, h)| (p.key(), Entry::Fixed(h))).collect();
             if let Some((pin, to)) = pin { manifest.insert(pin.key(), Entry::Fixed(hash_of(&to))); }
-            count(&served, &stored(None), &By::made(Reading { manifest, listed: vec![] }))
+            count(&served, &stored(None), &By::made(Reading { manifest, listed: vec![], unresolved: vec![] }))
         };
         assert_eq!(number(None), Comparison::NoBase(vec![]));
         for pin in Pin::ALL { assert_eq!(number(Some((pin, "other"))), Comparison::NotComparable(format!("the server reads another pin of the {}", pin.name()))); }
@@ -179,7 +179,7 @@ mod tests {
     fn two_tools_say_the_same_entries() {
         let entry = |pin: Pin| (pin.key(), Entry::Seconds(1));
         let (one, two): (Manifest, Manifest) = ([entry(Pin::Tool)].into(), [entry(Pin::Tool), entry(Pin::Toolchain)].into());
-        let differ = |old: &Manifest, new: &Manifest| apart(&By::made(Reading { manifest: old.clone(), listed: vec![] }), &By::made(new.clone()));
+        let differ = |old: &Manifest, new: &Manifest| apart(&By::made(Reading { manifest: old.clone(), listed: vec![], unresolved: vec![] }), &By::made(new.clone()));
         assert_eq!((differ(&one, &one), differ(&one, &two), differ(&two, &one)), (None, Some(Pin::Toolchain.key()), Some(Pin::Toolchain.key())));
     }
     /// A pin that moves beside another part of the policy, which is no pin, does not stand alone.
