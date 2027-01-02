@@ -143,6 +143,7 @@ red(594, "arrays that hold the same", "@S[r => ensures r == (w@.len() == 2 && w@
 red(594, "a parameter that holds a `&mut`", "@S[r => ensures r == (x is Some)]@\npub fn some(x: Option<&mut u32>) -> bool { x.is_some() }\n@L\npub fn l(x: u32) -> bool { let mut a = x; some(Some(&mut a)) }\n", "a unique reference below the top of a parameter", own=True)
 red(594, "a parameter with a pattern", "@S[r => ensures r == (x > y)]@\npub fn more((x, y): (u32, u32)) -> bool { x > y }\n@L\npub fn l(x: u32, y: u32) -> bool { more((x, y)) == (x > y) }\n", "NOT CONCLUDED: k::more by k::l", own=True)
 
+red(594, "a function that does not take every input", "@S[r => requires x > 2 ensures r == (x > 3)]@\npub fn f(x: u32) -> bool { x > 3 }\n@L\npub fn l(x: u32) -> bool { if x > 2 { f(x) == (x >= 4) } else { true } }\n", "that the function takes every input is not shown", own=True)
 # What looks alike is one value, or the law would seem to need the answer.
 LONG = "@S[r => ensures r == (%s@.len() > 3)]@\npub fn f(s: %s) -> bool { %s.len() > 3 }\n@L\npub fn l(x: u32) -> bool { "
 TWO = "let mut a: Vec<u32> = Vec::new(); let mut b: Vec<u32> = Vec::new(); a.push(x); b.push(x); "
@@ -185,6 +186,8 @@ SLICE = "pub fn g(w: &[u32]) -> bool { match w { [a, ..] => *a > 3, [] => false 
 green(596, "a pattern of a slice that is waived", GOOD + SLICE, waived=["k::g"])
 red(596, "`if let` with a condition", GOOD + "pub fn g(x: Option<u32>) -> bool { if let Some(y) = x && y > 3 { true } else { false } }\n@L\npub fn m(x: Option<u32>) -> bool { match x { Some(y) => g(x) == (y >= 4), None => !g(x) } }\n", "verified: k::f by k::l", "the verifier cannot read `g`, which the law leads to")
 green(596, "a `const fn` that a constant calls", "pub const fn f(x: u32) -> bool { x > 3 }\npub const Y: bool = f(7);\n" + LAW)
+green(596, "a law that leads to a function that cannot be read and is waived", "pub fn g(x: &str) -> Option<bool> { match x { \"a\" => Some(true), _ => None } }\n@S[r => ensures r == (x > 3)]@\npub fn f(x: u32) -> bool { let _ = g(\"a\"); x > 3 }\n" + LAW, "verified: k::f by k::l", "counted relaxations: 1", waived=["k::g"], own=True)
+green(595, "a type that does something at its end", "pub struct G { pub a: u32 }\nimpl Drop for G { fn drop(&mut self) { self.a = 0; } }\npub fn f(x: u32) -> bool { let _g = G { a: x }; x > 3 }\n" + LAW, own=True)
 green(596, "a static that no law leads to", GOOD + "static TABLE: [u32; 3] = [1, 2, 3];\npub fn g(n: usize) -> u32 { if n < 3 { TABLE[n] } else { 0 } }\n", "verified: k::f by k::l", own=True)
 red(596, "a static that a law leads to", "static TABLE: [u32; 3] = [1, 2, 3];\npub fn f(x: u32) -> bool { x > TABLE[2] }\n" + LAW, "NOT CONCLUDED: k::f by k::l", own=True)
 green(596, "two constants with one name", "mod a { pub const K: u32 = 3; }\nmod b { pub const K: u32 = 9; }\npub fn f(x: u32) -> bool { x > a::K && x < b::K }\n@L\npub fn l(x: u32) -> bool { f(x) == (x > 3 && x < 9) }\n")

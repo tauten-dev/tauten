@@ -231,7 +231,7 @@ awk '
   open && (/^}/ || /^pub fn .*}$/) { printf "       %-12s %2d lines of code, %d of annotation\n", name, code, own; codes += code; open = 0 }
   END {
     printf "       together     %2d lines of code, %d of annotation in %d annotations\n", codes, notes, all
-    printf "%-7s%d lines of annotation, of 6\n", notes > 6 ? "MISSED" : "met", notes
+    printf "%-7s%d lines of annotation, of 6\n", (notes > 6 ? "MISSED" : "met"), notes
     exit notes > 6
   }' "$example/$decide" || red=$((red + 1))
 awk '/^ *(\/\/|$)/ { next } /cfg_attr\(tauten_reader/ { marks++; next } { lines++ } END { printf "       the laws     %2d lines, and %d marks of one line\n", lines, marks }' "$example/$laws"

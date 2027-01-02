@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Changes tauten-rules, tauten-engines and tauten-verdict in small ways, each in a copy, and expects a test to go red for each. Which test
-# caught which is compared with recorded/planted.tsv, or written there while TAUTEN_BLESS is set.
+# caught which is compared with recorded/planted.tsv, or written there while TAUTEN_BLESS is set. What only a run of the whole command can
+# see is asked of the small kernels (examples/cases.py), of those that the pattern names.
+#   planted.sh [WORD]    only the faults that have this in their name, and nothing is compared
 set -euo pipefail
 cd "$(dirname "$0")/.."
-v3=$PWD copy=$PWD/target/planted
+only=${1:-} v3=$PWD copy=$PWD/target/planted
 mkdir -p "$copy/v3" && ln -sfn "$v3/../spec" "$copy/spec"
 rm -rf "$copy/v3/crates" "$copy/v3/recorded"
 # With the time of now: with the time of the source, Cargo takes what the last fault of an earlier run left in `target` for fresh.
@@ -13,18 +15,35 @@ run() { (cd "$copy/v3" && cargo build --workspace --release --locked && env -u T
 run || { tail -40 "$copy/out.txt"; echo "planted: the copy is red before anything is changed"; exit 1; }
 
 table=$'# fault\tthe tests that go red\n'
-plant() { # WHAT FILE SED
-  local file=$copy/v3/crates/$crate/src/$2
-  cp "$v3/crates/$crate/src/$2" "$copy/before"
+change() { # WHAT FILE SED
+  file=$copy/v3/crates/$crate/src/$2
+  cp "$file" "$copy/before"
   sed -i "$3" "$file"
   [ "$(diff "$copy/before" "$file" | grep -c '^>')" = 1 ] || { echo "planted: '$1' does not change one line"; exit 1; }
-  if run; then echo "planted: no test is red for '$1'"; exit 1; fi
-  if grep -q '^error\(\[\|: could not compile\)' "$copy/out.txt"; then cat "$copy/out.txt"; echo "planted: '$1' does not compile"; exit 1; fi
-  local red
-  red=$(sed -n 's/^test \(.*\) \.\.\. FAILED$/\1/p' "$copy/out.txt" | sort | paste -sd, | sed 's/,/, /g')
-  [ -n "$red" ] || { cat "$copy/out.txt"; echo "planted: '$1' is red without a test"; exit 1; }
-  table+="$1"$'\t'"$red"$'\n'
+}
+put_back() { # WHAT RED
+  [ -n "$2" ] || { cat "$copy/out.txt"; echo "planted: '$1' is red without a test"; exit 1; }
+  table+="$1"$'\t'"$2"$'\n'
   cp -p "$copy/before" "$file" && touch "$file"
+}
+survivors=0
+survives() { echo "planted: $2 for '$1'"; survivors=$((survivors + 1)); cp -p "$copy/before" "$file" && touch "$file"; }
+compiles() { ! grep -q '^error\(\[\|: could not compile\)' "$copy/out.txt" || { cat "$copy/out.txt"; echo "planted: '$1' does not compile"; exit 1; }; }
+names() { sort | paste -sd, | sed 's/,/, /g'; }
+plant() { # WHAT FILE SED
+  [[ $1 == *"$only"* ]] || return 0
+  change "$@"
+  if run; then survives "$1" "no test is red"; return 0; fi
+  compiles "$1"
+  put_back "$1" "$(sed -n 's/^test \(.*\) \.\.\. FAILED$/\1/p' "$copy/out.txt" | names)"
+}
+kernel() { # WHAT FILE SED PATTERN
+  [[ $1 == *"$only"* ]] || return 0
+  change "$@"
+  (cd "$copy/v3" && cargo build --workspace --release --locked) >"$copy/out.txt" 2>&1 || true
+  compiles "$1"
+  if "$copy/v3/examples/cases.py" "$4" >"$copy/out.txt" 2>&1; then survives "$1" "no kernel has another answer"; return 0; fi
+  put_back "$1" "$(sed -n 's/^RED    \(#[0-9]*\( own\)\{0,1\}: [^:]*\|stale[^:]*\): .*/\1/p' "$copy/out.txt" | tr , ' ' | names)"
 }
 crate=tauten-rules
 plant "every function is refused" judge.rs 's/accepted: own.is_empty() && below.is_empty() && signature.is_empty(),/accepted: false,/'
@@ -35,24 +54,56 @@ plant "a crate without the mark is judged" judge.rs 's/if !facts.header.kernel {
 plant "a body that the compiler does not have is passed over" judge.rs 's/Code::Missing if product => .*/Code::Missing if product => {}/'
 plant "a kernel without a function is accepted" judge.rs 's/unit.accepted = !unit.refused() \&\& !unit.functions.is_empty();/unit.accepted = !unit.refused();/'
 plant "a construct whose condition does not hold is allowed" judge.rs 's/Allowed::When => line.when.is_some_and(holds),/Allowed::When => line.when.is_some_and(holds) || true,/'
-plant "a function that answers with an enum owes nothing" owed.rs 's/if a.variants > 1 {/if false {/'
-plant "a function that no other crate can call owes a law" owed.rs 's/for (d, f) in subjects.iter().filter(|(_, f)| f.exported) {/for (d, f) in \&subjects {/'
+plant "a function that answers with an enum owes nothing" owed.rs 's/"TyKind::Adt" if t.adt.*/"TyKind::Adt" if false => return Ok(choice),/'
+plant "a function that no other crate can call owes a law" owed.rs 's/() if !f.exported \&\& !handed.contains(&d) =>/() if false =>/'
 plant "a law counts for a function that it names and does not call" owed.rs 's/\.filter(|e| e\.call)\.map/.map/'
 plant "a parameter that the function changes is no answer" owed.rs 's/let after = f.takes.iter().filter(|t| .*/let after = f.takes.iter().filter(|_| false);/'
 plant "a waiver that names nothing is passed over" owed.rs 's/() if !owes.contains(w.function.as_str()) => .*/() if !owes.contains(w.function.as_str()) => continue,/'
 plant "a missing law is not red" owed.rs 's/|| self.owes.iter().any(|o| o.state == State::OwesALaw)//'
+plant "a function that is handed on as a value owes nothing" owed.rs 's/() if !f.exported && !handed.contains(&d) =>/() if !f.exported =>/'
+plant "nobody looks at the arguments of a type" owed.rs 's/all.iter().chain(arguments)/all.iter().chain(arguments.take(0))/'
+plant "nobody looks into an array" owed.rs 's/ | "TyKind::Array" | "TyKind::Slice" => {}/ | "TyKind::Slice" => {} "TyKind::Array" => continue,/'
+plant "two laws may have one name" owed.rs 's/if laws.keys().any(|o| o != d/if laws.keys().any(|o| false \&\& o != d/'
+plant "a law is about what owes nothing too" owed.rs 's/let these = if owing.is_empty() {/let these = if true {/'
+plant "a constant may hold what is no data" judge.rs 's/facts.constants.iter().flat_map/facts.constants.iter().take(0).flat_map/'
+
+crate=tauten-reader
+plant "a method of a trait leaves no crate" unit.rs 's/exported: of_a_trait(tcx, d) || /exported: /'
+plant "a method of a type that nobody can name leaves no crate" unit.rs 's/Level::ReachableThroughImplTrait)),/Level::Reexported)),/'
 
 crate=tauten-engines
 plant "a report of another version is read" report.rs 's/^    if (said("version").as_str(), said("commit").as_str()) != (VERSION, COMMIT) {/    if said("version").is_empty() {/'
 plant "a verifier that was stopped has a report" report.rs 's/Ended::Killed => return Err.*/Ended::Killed => {}/'
 plant "of a name that is there twice the last one counts" report.rs 's/\.and_modify(|all| \*all &= success)/.and_modify(|all| *all = success)/'
-plant "what is taken on trust is not listed" report.rs 's/^            r.trusted.extend(here);/            drop(here);/'
-plant "the limit of the solver is passed over" report.rs 's/^            r.limits.extend(places());/            drop(places());/'
+plant "what is taken on trust is not listed" report.rs 's/{ r.trusted.push(message) }/{ drop(message) }/'
+plant "the limit of the solver is passed over" report.rs 's/r.limits.extend(of(true).map/r.limits.extend(of(true).take(0).map/'
 plant "a claim that the report does not name is shown" conclude.rs 's/^        None => Err(format!("the report does not name {what}")),/        None => Ok(()),/'
-plant "a function that the law leads to need not be shown" conclude.rs 's/^    for (name, at) in &c.needs {/    for (name, at) in c.needs.iter().take(0) {/'
+plant "a function that the law leads to need not be shown" conclude.rs 's/^    for (name, _) in needs().filter/    for (name, _) in needs().take(0).filter/'
 plant "the opposite of the law may be shown too" conclude.rs 's/Some(true) => Err("the opposite of the law.*/Some(true) => Ok(()),/'
 plant "nobody asks whether a law depends on the answer" conclude.rs 's/shown(c, p, r).and_then(|()| depends(c, p, u.hidden)),/shown(c, p, r),/'
-plant "a function that is hidden keeps its body" source.rs 's/if hidden.contains(need.printed.as_str()) { s.hide(at.line, open) }/if false { s.hide(at.line, open) }/'
+plant "a function that is hidden keeps its body" source.rs 's/^        if self.hidden.contains(&spot) {/        if false {/'
+
+plant "what the verifier trusts is not held against the source" conclude.rs 's/assumed.into_iter().chain(p.disagree(&r.trusted))/assumed.into_iter()/'
+plant "an assumption in a body is passed over" conclude.rs 's/= r.assumed.iter().map/= r.assumed.iter().take(0).map/'
+plant "a condition that the build sets is passed over" same.rs 's/None => return Err(format!("the build sets the condition.*/None => {}/'
+kernel "the copy for the verifier is not compared" same.rs 's/"the copy for the verifier", Text::Copy/"the copy for the verifier", Text::Source/' '#(588|589) '
+kernel "the release build is not compared" same.rs 's/Text::Source, &self.features, false/Text::Source, \&self.features, true/' '#587 '
+kernel "the build that aborts is not compared" same.rs 's/"-Cpanic=abort"/"-Cpanic=unwind"/' '#587 '
+kernel "the build for tests is not compared" same.rs 's/&\["--cfg", "test"\]/\&["-Cpanic=unwind"]/' '#587 '
+kernel "the features are not compared" same.rs 's/in self.sets(&named) {/in self.sets(\&named).into_iter().take(0) {/' '#597 .*feature'
+kernel "the compiler is not asked for the conditions of the verifier" same.rs 's/"--force-warn=unexpected_cfgs"/"--allow=unexpected_cfgs"/' '#587 '
+kernel "the crate may have the name of the library of the verifier" same.rs 's/taken.contains(&r.text)/false \&\& taken.contains(\&r.text)/' '#587 '
+kernel "a macro may ask for the target" same.rs 's/TokenTree::Ident(i) if TARGET/TokenTree::Ident(i) if false \&\& TARGET/' '#587 '
+kernel "a hidden function leaves something known behind a parameter" source.rs 's/^                (Some(name), Some(Behind::One(t))) => unknown.*/                (Some(_), Some(Behind::One(_))) => {}/' '#594 '
+kernel "two containers that are alike are not one value" source.rs 's/^        if !self.hidden.is_empty() \&\& /        if false \&\& /' '#594 '
+kernel "nobody asks whether the function takes every input" conclude.rs 's/^    for (statement, what) in c.statements.iter()/    for (statement, what) in c.statements.iter().take(1)/' 'every input'
+kernel "a function that is waived makes a law red" conclude.rs 's/is_some_and(|s| p.waived.contains(s))/is_some_and(|_| false)/' '#(595|596) '
+
+crate=cargo-tauten
+kernel "what the verifier cannot read sinks every law" test.rs 's/const WAYS: usize = 4;/const WAYS: usize = 0;/' '#(595|596) '
+plant "a kernel may have a build script" run.rs 's/\.filter(|p| p.targets.iter().any(|t| t.kind.contains(&TargetKind::CustomBuild)))/.filter(|p| p.targets.iter().any(|t| false \&\& t.kind.contains(\&TargetKind::CustomBuild)))/'
+plant "a kernel may have a source from elsewhere" run.rs 's/^        if inside.is_none_or(/        if false \&\& inside.is_none_or(/'
+kernel "the result of an older run stays" run.rs 's/Ok(m) => forget(/Ok(m) => drop(/; s/^        Ok(m) => drop(\(.*\))?,$/        Ok(m) => drop(\1),/' 'stale'
 
 # Stage 0 refutes each of these too (stage0/wrong.py); this asks whether the tests, which run what is compiled, see them without it.
 crate=tauten-verdict
@@ -71,5 +122,7 @@ plant "a plan may have a job twice" verdict.rs 's/if distinct(\&jobs) {/if true 
 plant "a coverage may have no point" coverage.rs 's/if is_empty(\&points) {/if false {/'
 plant "a set may have a member twice" hashes.rs 's/if rising(\&list) {/if true {/'
 
+[ $survivors = 0 ] || exit 1
+[ -z "$only" ] || { printf %s "$table"; exit 0; }
 [ -z "${TAUTEN_BLESS:-}" ] || printf %s "$table" >recorded/planted.tsv
 printf %s "$table" | diff recorded/planted.tsv - || { echo "planted: recorded/planted.tsv says something else"; exit 1; }

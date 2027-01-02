@@ -438,6 +438,10 @@ impl Copying<'_> {
                     _ => format!("its body cannot be a specification ({why})"),
                 };
                 self.out.silent.insert(spot.clone(), why);
+                // The verifier takes no end of a value that does not promise this, and then it has to show it.
+                if implementation.and_then(|i| i.by.as_ref()).is_some_and(|(_, name, _)| name == "Drop") {
+                    self.add(f.head, specification("opens_invariants none no_unwind"), &spot);
+                }
             }
             How::Unread => {
                 self.bare(&f.whole, &spot);
