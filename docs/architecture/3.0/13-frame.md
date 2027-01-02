@@ -108,6 +108,8 @@ Each step ends when its entry tests of [#403](https://github.com/tauten-dev/taut
 
 **An issue is in the milestone of its last row.** Some rows settle after the step that builds the thing, such as obligation.finished, tier d of budgets-hold and the three price rows of the ledger. Rule B is built in step 2, where `cargo check` begins to fail, and its open rows settle in step 3 with the constructs ([#446](https://github.com/tauten-dev/tauten/issues/446), [#447](https://github.com/tauten-dev/tauten/issues/447)). The earlier part is then a checkbox in the issue, and a step ends on its entry tests and not on those rows.
 
+**The label "verified" exists from step 4, and the check of ties from step 6.** Until step 6 a claim that rests on a text outside the Rust gets no label and is printed as "held, against" with the text named ([row 16](16-decisions.md)), or as "refuted" when there is a counterexample; a claim that rests on the Rust alone is not affected.
+
 No product moves to 3.0 before the entry tests exist and pass ([row 5](16-decisions.md)). So the last column says what a product could write after a step, and what tauten can measure on it. Until then a product writes its kernel crates in the form that 3.0 asks for, and qualifies on nothing that 3.0 says.
 
 | Step | Built | Tiers that exist after it | What the step makes possible for three products |
