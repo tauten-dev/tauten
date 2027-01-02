@@ -71,7 +71,7 @@ entries refused by name   12
 <!-- out fragment/reached.txt#reached -->
 
 ```text
-reached by a kernel       208
+reached by a kernel       214
 ```
 
 <!-- end -->
@@ -79,7 +79,7 @@ reached by a kernel       208
 <!-- out fragment/reached.txt#and not on the list -->
 
 ```text
-  and not on the list     67
+  and not on the list     71
 ```
 
 <!-- end -->
@@ -103,7 +103,7 @@ constructs allowed        78
 <!-- out fragment/reached.txt#used -->
 
 ```text
-used by a kernel          58
+used by a kernel          59
 used by a program         49
 ```
 

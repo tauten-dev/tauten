@@ -4,10 +4,14 @@ w03-Constructs:3                 taken from attacks/corpus/c-field-method/src/ma
 w03-Constructs:4                 taken from attacks/corpus/c-forged-constructor/src/main.rs#UserPort::try_new
 w03-Constructs:5                 taken from attacks/corpus/c-kept-in-a-list/src/main.rs#keep
 w03-Constructs:6                 taken from attacks/corpus/c-seen-while-open/src/main.rs#Span::shift
-w03-Constructs:7                 taken from attacks/corpus/c-closed-operation/src/main.rs#Ascending::insert
-w03-Constructs:8                 taken from attacks/corpus/c-loan-through-argument/src/main.rs#Port::lend
-w03-Constructs:9                 taken from attacks/corpus/c-oblig-destructure/src/main.rs#into_name
-w03-Constructs:10                taken from attacks/corpus/c-oblig-kept/src/main.rs#finish_last
-w03-Constructs:11                taken from attacks/corpus/c-brand-kept/src/main.rs#with_brand
-w03-Constructs:12                taken from attacks/corpus/b-command-payload/src/lib.rs#Command
-w03-Constructs:13                taken from attacks/corpus/b-named-everywhere/src/lib.rs#decode
+w03-Constructs:7                 taken from attacks/corpus/c-seen-by-a-drop/src/main.rs#impl Drop for See<'_>
+w03-Constructs:8                 taken from attacks/corpus/c-seen-by-a-drop/src/main.rs#Span::shift
+w03-Constructs:9                 taken from attacks/corpus/c-closed-operation/src/main.rs#Ascending::insert
+w03-Constructs:10                taken from attacks/corpus/c-loan-through-argument/src/main.rs#Port::lend
+w03-Constructs:11                taken from attacks/corpus/c-oblig-destructure/src/main.rs#into_name
+w03-Constructs:12                taken from attacks/corpus/c-oblig-associated-type/src/main.rs#lose
+w03-Constructs:13                taken from attacks/corpus/c-oblig-kept/src/main.rs#finish_last
+w03-Constructs:14                taken from attacks/corpus/c-oblig-empty-finisher/src/main.rs#Tx::commit
+w03-Constructs:15                taken from attacks/corpus/c-brand-kept/src/main.rs#with_brand
+w03-Constructs:16                taken from attacks/corpus/b-command-payload/src/lib.rs#Command
+w03-Constructs:17                taken from attacks/corpus/b-named-everywhere/src/lib.rs#decode
