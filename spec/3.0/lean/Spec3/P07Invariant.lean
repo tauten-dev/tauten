@@ -673,6 +673,36 @@ theorem man_of_release {w : World} {st : State} (at_ : Reachable w st) {n : Nat}
     obtain rfl := released_once at_ here here' published h.1 h.2.symm
     rw [here] at here'; cases here'; rfl
 
+/-- **What counts as read is one report, whole.** Only an acknowledgement adds to it. It is of a run that was green at the last tier, and has
+the report of that run against the bases of that moment: nothing that the owner was not shown, and nothing less. -/
+theorem what_is_read {w : World} {st : State} {e : Event} {x : Read} (new : x ∈ (step {} w st e).reads) (not : x ∉ st.reads) :
+    ∃ n g, e = .acknowledge n ∧ st.runs[n]? = some g ∧ g.phase = .passed ∧ g.tier = .d ∧ x.commit = g.commit ∧
+      x.looser = (report {} w.toSources st n g (Server.bases w.git.val st.released g.commit)).looser ∧
+      x.listed = (report {} w.toSources st n g (Server.bases w.git.val st.released g.commit)).listed.map (·.entry) := by
+  cases e with
+  | acknowledge n =>
+    simp only [step] at new; split at new
+    · rename_i g here; split at new
+      · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc
+        split at new
+        · exact absurd new not
+        · rcases List.mem_cons.1 new with rfl | h
+          · exact ⟨n, g, rfl, here, hc.1, hc.2, rfl, rfl, rfl⟩
+          · exact absurd h not
+      · exact absurd new not
+    · exact absurd new not
+  | _ => simp only [step] at new; repeat' split at new
+         all_goals exact absurd new not
+
+/-- **An error ends a run red**, whatever was shown. -/
+theorem an_error_is_red {w : World} {st : State} {n : Nat} {g : Going} {X : List Err} (here : st.runs[n]? = some g) (on : g.phase = .running)
+    (error : X ≠ []) : (step {} w st (.complete n X)).runs[n]? = some { g with errors := X, phase := .failed } := by
+  have red : (({ g with errors := X } : Going).outcome w.toSources n).1 ≠ .green := fun h => by
+    have := (judgeAt_green.1 h .a (by cases g.tier <;> decide))
+    exact error ((judge_spec _ _ _ _).1 this).noError
+  simp only [step, here, on, beq_self_eq_true, ite_true]
+  exact (at_get here).trans (by simpa [on] using red)
+
 /-! ## The main line, and who said what -/
 
 /-- **The base of the main line only moves on.** It is a run that was green, of a commit on that line; and when it moves, the last one is behind

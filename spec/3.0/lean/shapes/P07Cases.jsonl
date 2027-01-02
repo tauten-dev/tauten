@@ -50,6 +50,7 @@
 {"name":"Server.Case.reachable_play","places":1}
 {"name":"Server.Case.told","places":1}
 {"case":[{"of":"Server.against_the_last","place":1}],"name":"Server.against_the_last.case"}
+{"case":[{"of":"Server.an_error_is_red","place":1}],"name":"Server.an_error_is_red.case"}
 {"case":[{"of":"Server.bases_are_releases","place":1}],"name":"Server.bases_are_releases.case"}
 {"case":[{"of":"Server.bases_by_set","place":1}],"name":"Server.bases_by_set.case"}
 {"case":[{"of":"Server.candidates_tool_only_stops","place":1}],"name":"Server.candidates_tool_only_stops.case"}
@@ -70,3 +71,4 @@
 {"case":[{"of":"Server.released_once","place":1}],"name":"Server.released_once.case"}
 {"denies":[{"of":["Server.Case.releasedTwice","Server.Case.silence"],"predicate":"Server.Reachable"}],"name":"Server.released_twice_is_not_reachable"}
 {"case":[{"of":"Server.republishing_changes_nothing","place":1}],"name":"Server.republishing_changes_nothing.case"}
+{"case":[{"of":"Server.what_is_read","place":1}],"name":"Server.what_is_read.case"}

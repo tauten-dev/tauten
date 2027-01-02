@@ -34,3 +34,5 @@ machine.reachable	rejects:Server.Case.releasedTwice=Server.released_twice_is_not
 pin-change	case:Ratchet.pin_change_alone.case; case:Ratchet.pin_change_alone.case2; case:Ratchet.pin_change_alone.case3; case:Ratchet.pin_change_alone.case4; case:Ratchet.pin_change_alone.case5; case:Ratchet.pin_change_alone.case6
 shown.whole	case:Ratchet.shown_of.case; case:Ratchet.shown_of.case2
 ledger.until-read	case:Ledger.binds_until_read.case
+ledger.what-is-read	case:Server.what_is_read.case
+runs.error	case:Server.an_error_is_red.case

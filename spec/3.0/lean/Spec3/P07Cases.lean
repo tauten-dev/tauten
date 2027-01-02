@@ -377,6 +377,16 @@ theorem no_silent_release.case : case% no_silent_release covering (w.of g.commit
 theorem release_is_counted.case : case% release_is_counted covering bases w.git.val st.released g.commit = [2] :=
   ⟨⟨without, lost, 2, lost.run 2, may_lost, (some 2, lost.manOf without.toSources 2), by decide +kernel, ⟨.promise, 1⟩, by decide +kernel, by decide +kernel⟩,
     without, {}, 0, nobody, (none, []), ⟨.promise, 1⟩, by rintro ⟨_, h, _⟩; cases h⟩
+/-- The owner reads that the law of commit 2 is gone. -/
+def Case.shown : State := script {} without ([.whole 1, .whole 2, .ev (.start 3 .d), .rest 2, .ev (.complete 2 [])])
+theorem what_is_read.case : case% what_is_read covering x.looser ≠ [] ∧ st.reads = [] :=
+  ⟨⟨without, shown, .acknowledge 2, lost.reads.headD ⟨0, [], []⟩, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩,
+    without, {}, .stop 0, ⟨0, [], []⟩, by rintro ⟨_, _, h, _⟩; cases h⟩
+/-- Every job has its answer, and the run would be green. -/
+def Case.answered : State := script {} silence [.whole 1, .ev (.start 2 .d), .rest 1]
+theorem an_error_is_red.case : case% an_error_is_red covering (g.outcome w.toSources n).1 = .green ∧ X = [1] :=
+  ⟨⟨silence, answered, 1, answered.run 1, [1], by decide +kernel, by decide +kernel, by decide, by decide +kernel, rfl⟩,
+    silence, {}, 0, nobody, [1], by decide +kernel⟩
 theorem main_moves_on.case : case% main_moves_on covering m' ≠ m :=
   ⟨⟨silence, script {} silence [.whole 1, .ev (.start 2 .d), .rest 1], .complete 1 [], 0, 1,
       (script {} silence [.whole 1]).run 0, by decide +kernel, by decide +kernel, by decide +kernel, by decide⟩,

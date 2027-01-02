@@ -6,6 +6,7 @@
 {"name":"Server.ReadOf","predicate":true}
 {"name":"Server.Sound","predicate":true}
 {"name":"Server.against_the_last","places":1}
+{"name":"Server.an_error_is_red","places":1}
 {"name":"Server.at_get","places":1}
 {"name":"Server.at_none","places":1}
 {"name":"Server.bases_are_releases","places":1}
@@ -37,3 +38,4 @@
 {"name":"Server.step_keeps","places":1}
 {"name":"Server.step_new","places":1}
 {"name":"Server.top","places":1}
+{"name":"Server.what_is_read","places":1}
