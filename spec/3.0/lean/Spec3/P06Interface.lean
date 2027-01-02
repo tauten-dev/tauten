@@ -269,25 +269,33 @@ def sat (R : List Record) (o : Ob) : Bool :=
     | .need _ _ _ => R.any fun r => r.job.claim == o.1 && meets r.ev o.2
     | _ => true)
 
-/-- How an obligation was not met: by a counterexample, or in any other way. -/
+/-- How an obligation was not met. -/
 inductive Failure where
   | refuted (witness : Nat)
-  /-- what was shown is not enough, or a job about the claim has no conclusion, or two that differ -/
+  /-- a counterexample that the server could not run again from what was written down. The server says so when it keeps it -/
+  | unresolved (witness : Nat)
+  /-- this job about the claim has no conclusion, or two that differ -/
+  | unanswered (task : Task)
+  /-- every job has a conclusion and none is a counterexample, and what was shown is not enough -/
   | unmet
 deriving DecidableEq
 
-/-- Every required job about this claim has a conclusion, and no two that differ. -/
-def decided (J : Plan) (R : List Record) (c : Claim) : Bool := J.all fun j => j.claim != c ||
-  (R.any (fun r => decide (r.job = j)) &&
-    R.all fun r => R.all fun r' => !decide (r.job = j) || !decide (r'.job = j) || decide (r.ev = r'.ev))
+/-- The job has a conclusion, and no two that differ. -/
+def answered (R : List Record) (j : Job) : Bool := R.any (fun r => decide (r.job = j)) &&
+  R.all fun r => R.all fun r' => !decide (r.job = j) || !decide (r'.job = j) || decide (r.ev = r'.ev)
 
-/-- **What a run did not see met**: for each obligation every counterexample to its claim, or else that it was not met,
-whatever the reason. The colour of the run, its errors and its end are not asked for. -/
+/-- Every required job about this claim is answered. -/
+def decided (J : Plan) (R : List Record) (c : Claim) : Bool := J.all fun j => j.claim != c || answered R j
+
+/-- **What a run did not see met**: for each obligation every counterexample to its claim, and every job about it that is not
+answered; and where there is neither, that the minimum was not met. A counterexample hides no silent job. The colour of the
+run, its errors and its end are not asked for. -/
 def failures (obs : List Ob) (J : Plan) (R : List Record) : List (Claim × Failure) := obs.flatMap fun o =>
-  if refutes R o.1 then R.filterMap fun r => match r.ev with
+  (R.filterMap fun r => match r.ev with
     | .refuted w => if r.job.claim = o.1 then some (o.1, .refuted w) else none
-    | _ => none
-  else if sat R o && decided J R o.1 then [] else [(o.1, .unmet)]
+    | _ => none) ++
+  (J.filterMap fun j => if j.claim = o.1 && !answered R j then some (o.1, .unanswered j.task) else none) ++
+  if !refutes R o.1 && decided J R o.1 && !sat R o then [(o.1, .unmet)] else []
 
 /-- **The functions that owe nothing**, for the result to name: no claim is owed about them, or only waived ones. `about` gives
 the function of a claim. -/
@@ -321,5 +329,32 @@ inductive End where
 deriving DecidableEq
 
 def finish (inTime : Bool) (color : Color) : End := if inTime then .verdict color else .overBudget
+
+/-! ## Tiers -/
+namespace Tiers
+
+/-- `a` every build, `b` every test run, `c` before a merge, `d` qualification. -/
+inductive Tier where | a | b | c | d
+deriving DecidableEq, Repr
+
+/-- A tier and the tiers before it. -/
+def Tier.upTo : Tier → List Tier
+  | .a => [.a]
+  | .b => [.a, .b]
+  | .c => [.a, .b, .c]
+  | .d => [.a, .b, .c, .d]
+
+/-- No later than. -/
+def Tier.le (t t' : Tier) : Prop := t ∈ t'.upTo
+instance (t t' : Tier) : Decidable (t.le t') := inferInstanceAs (Decidable (t ∈ t'.upTo))
+
+/-- The claims of the tree, each at the minimum of the tier. The claims do not depend on the tier. -/
+def owedAt (m : Tier → Claim → Min) (claims : List Claim) (t : Tier) : List Ob := claims.map fun c => (c, m t c)
+
+theorem mem_owedAt {m claims t c k} : (c, k) ∈ owedAt m claims t ↔ c ∈ claims ∧ k = m t c := by
+  simp only [owedAt, List.mem_map, Prod.mk.injEq]
+  exact ⟨fun ⟨_, h, e, e'⟩ => by subst e; exact ⟨h, e'.symm⟩, fun ⟨h, e⟩ => ⟨c, h, rfl, e.symm⟩⟩
+
+end Tiers
 
 end Spec3.Judge

@@ -467,31 +467,48 @@ theorem V10 {obs J R X r r'} (hr : r ∈ R) (hr' : r' ∈ R) (same : r.job = r'.
 theorem only_waivers_is_red (c c' : Claim) (J R X) : judge [(c, .waived), (c', .waived)] J R X = .red :=
   V3 fun _ _ h => by simp at h; rcases h with h | h <;> exact h.2
 
+/-- What is satisfied at a minimum is satisfied at every lower one. -/
+theorem sat_lower {R : List Record} {c : Claim} {low high : Min} (l : low.le high = true) (h : Sat R c high) : Sat R c low := by
+  refine ⟨h.1, ?_⟩
+  cases low with
+  | waived => exact .inl rfl
+  | structural => exact .inr (.inl rfl)
+  | need k b a =>
+    rcases h.2 with h | h | ⟨r, hr, e, h⟩
+    · rw [h] at l; cases l
+    · rw [h] at l; cases l
+    · exact .inr (.inr ⟨r, hr, e, meets_iff.1 (meets_anti l (meets_iff.2 h))⟩)
+
 /-! ## What a run did not see met -/
 
-/-- Every required job about this claim has a conclusion, and no two that differ. -/
-def Decided (J : Plan) (R : List Record) (c : Claim) : Prop := ∀ j ∈ J, j.claim = c →
+/-- The job has a conclusion, and no two that differ. -/
+def Answered (R : List Record) (j : Job) : Prop :=
   (∃ r ∈ R, r.job = j) ∧ ∀ r ∈ R, ∀ r' ∈ R, r.job = j → r'.job = j → r.ev = r'.ev
 
-theorem decided_iff {J : Plan} {R : List Record} {c : Claim} : decided J R c = true ↔ Decided J R c := by
-  simp only [decided, Decided, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, Bool.and_eq_true, List.any_eq_true,
+/-- Every required job about this claim is answered. -/
+def Decided (J : Plan) (R : List Record) (c : Claim) : Prop := ∀ j ∈ J, j.claim = c → Answered R j
+
+theorem answered_iff {R : List Record} {j : Job} : answered R j = true ↔ Answered R j := by
+  simp only [answered, Answered, Bool.and_eq_true, List.any_eq_true, List.all_eq_true, Bool.or_eq_true,
     decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not]
-  refine forall_congr' fun j => forall_congr' fun _ => ?_
-  rw [Decidable.imp_iff_not_or]
-  refine or_congr Iff.rfl (and_congr Iff.rfl ?_)
+  refine and_congr Iff.rfl ?_
   refine forall_congr' fun r => forall_congr' fun _ => forall_congr' fun r' => forall_congr' fun _ => ?_
   rw [Decidable.imp_iff_not_or, Decidable.imp_iff_not_or, or_assoc]
 
+theorem decided_iff {J : Plan} {R : List Record} {c : Claim} : decided J R c = true ↔ Decided J R c := by
+  simp only [decided, Decided, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, answered_iff]
+  exact forall_congr' fun j => forall_congr' fun _ => Decidable.imp_iff_not_or.symm
+
 /-- **Nothing that was not met is left out, and nothing else is in the list.** An entry is there exactly when its claim is
-owed, and it is a counterexample that a record has; or there is none, and the claim is not satisfied or a job about it is
-not decided. -/
+owed, and it is a counterexample that a record has; or a required job about the claim that is not answered; or there is neither,
+and the claim is not satisfied. -/
 theorem failures_exact {obs : List Ob} {J : Plan} {R : List Record} {c : Claim} {f : Failure} : (c, f) ∈ failures obs J R ↔
     ∃ m, (c, m) ∈ obs ∧ ((∃ w, f = .refuted w ∧ ∃ r ∈ R, r.job.claim = c ∧ r.ev = .refuted w) ∨
-      (f = .unmet ∧ (∀ r ∈ R, ¬ r.Refutes c) ∧ ¬ (Sat R c m ∧ Decided J R c))) := by
-  simp only [failures, List.mem_flatMap, Prod.exists]
+      (∃ k, f = .unanswered k ∧ ⟨c, k⟩ ∈ J ∧ ¬ Answered R ⟨c, k⟩) ∨
+      (f = .unmet ∧ (∀ r ∈ R, ¬ r.Refutes c) ∧ Decided J R c ∧ ¬ Sat R c m)) := by
+  simp only [failures, List.mem_flatMap, Prod.exists, List.mem_append]
   constructor
-  · rintro ⟨c', m, hm, h⟩
-    split at h
+  · rintro ⟨c', m, hm, (h | h) | h⟩
     · obtain ⟨r, hr, h⟩ := List.mem_filterMap.1 h
       split at h
       · rename_i w hw
@@ -499,21 +516,30 @@ theorem failures_exact {obs : List Ob} {J : Plan} {R : List Record} {c : Claim} 
         rename_i hc
         exact ⟨m, hm, .inl ⟨w, rfl, r, hr, hc, hw⟩⟩
       · cases h
-    · rename_i hn
-      split at h
-      · cases h
+    · obtain ⟨j, hj, h⟩ := List.mem_filterMap.1 h
+      split at h <;> cases h
+      rename_i hc
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', ← Bool.not_eq_true, answered_iff] at hc
+      obtain ⟨rfl, ha⟩ := hc
+      exact ⟨m, hm, .inr (.inl ⟨j.task, rfl, hj, ha⟩)⟩
+    · split at h
       · rename_i hs
         cases List.mem_singleton.1 h
-        rw [Bool.and_eq_true, sat_iff, decided_iff] at hs
-        exact ⟨m, hm, .inr ⟨rfl, fun r hr hw => hn (refutes_iff.2 ⟨r, hr, hw⟩), hs⟩⟩
+        simp only [Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, sat_iff, decided_iff] at hs
+        exact ⟨m, hm, .inr (.inr ⟨rfl, fun r hr hw => hs.1.1 (refutes_iff.2 ⟨r, hr, hw⟩), hs.1.2, hs.2⟩)⟩
+      · cases h
   · rintro ⟨m, hm, h⟩
     refine ⟨c, m, hm, ?_⟩
-    rcases h with ⟨w, rfl, r, hr, hc, hw⟩ | ⟨rfl, hn, hs⟩
-    · rw [ite_eq_left (refutes_iff.2 ⟨r, hr, hc, w, hw⟩)]
-      exact List.mem_filterMap.2 ⟨r, hr, by simp [hw, hc]⟩
-    · rw [ite_eq_right fun h => by obtain ⟨r, hr, hw⟩ := refutes_iff.1 h; exact hn r hr hw,
-        ite_eq_right (by rw [Bool.and_eq_true, sat_iff, decided_iff]; exact hs)]
-      exact List.mem_singleton.2 rfl
+    rcases h with ⟨w, rfl, r, hr, hc, hw⟩ | ⟨k, rfl, hj, ha⟩ | ⟨rfl, hn, hd, hs⟩
+    · exact .inl (.inl (List.mem_filterMap.2 ⟨r, hr, by simp [hw, hc]⟩))
+    · refine .inl (.inr (List.mem_filterMap.2 ⟨_, hj, ?_⟩))
+      have : answered R ⟨c, k⟩ = false := by rw [← Bool.not_eq_true, answered_iff]; exact ha
+      simp [this]
+    · refine .inr ?_
+      rw [ite_eq_left]
+      · exact List.mem_singleton.2 rfl
+      simp only [Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, sat_iff, decided_iff]
+      exact ⟨⟨fun h => by obtain ⟨r, hr, hw⟩ := refutes_iff.1 h; exact hn r hr hw, hd⟩, hs⟩
 
 /-- **A green run leaves nothing.** -/
 theorem green_leaves_nothing {obs J R X} (h : judge obs J R X = .green) : failures obs J R = [] := by
@@ -522,9 +548,10 @@ theorem green_leaves_nothing {obs J R X} (h : judge obs J R X = .green) : failur
   have g := (judge_spec _ _ _ _).1 h
   obtain ⟨m, hm, hf⟩ := failures_exact.1 hf
   have hs := g.allSatisfied c m hm
-  rcases hf with ⟨w, _, r, hr, hc, hw⟩ | ⟨_, _, hn⟩
+  rcases hf with ⟨w, _, r, hr, hc, hw⟩ | ⟨k, _, hj, ha⟩ | ⟨_, _, _, hn⟩
   · exact hs.1 r hr ⟨hc, w, hw⟩
-  · exact hn ⟨hs, fun j hj _ => ⟨g.allConcluded j hj, fun r hr r' hr' e e' => g.oneConclusion r hr r' hr' (e.trans e'.symm)⟩⟩
+  · exact ha ⟨g.allConcluded _ hj, fun r hr r' hr' e e' => g.oneConclusion r hr r' hr' (e.trans e'.symm)⟩
+  · exact hn hs
 
 /-! ## What a result says of what was not checked -/
 
