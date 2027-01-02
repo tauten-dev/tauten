@@ -1,4 +1,6 @@
-import Spec3.P06Verdict
+import Spec3.P04Laws
+import Spec3.P07Ratchet
+import Shape
 /-!
 # Page 9: what green means
 
@@ -95,4 +97,84 @@ theorem no_more_than_was_asked :
 run is green. Only what the program itself owes asks for more. -/
 theorem green_without_a_check : judge [(1, .structural)] [] [] [] = .green := by decide
 
+/-! ## Cases in which the hypotheses hold, and a record that is rejected -/
+
+/-- The run above: a claim with a minimum is owed, and a job for it was planned. -/
+theorem accounting.case : case% accounting with run.plan ≠ [] ∧ ∃ c k b a, (c, .need k b a) ∈ obs :=
+  ⟨⟨run, owed, found, [], by decide, by decide, 1, point, _, _, List.mem_cons_self ..⟩,
+    ⟨run, owed, [], [], fun h => absurd h.2.1 (by decide)⟩⟩
+
+/-- The claim is owed at a point, and it is false at others. -/
+theorem meaning.case : case% meaning with ∃ p, ¬ w.holds c p := by
+  obtain ⟨green, w, truth, rows, assumed, _, other, _⟩ := no_more_than_was_asked
+  exact ⟨⟨w, run, owed, found, [], green, truth, 1, point, _, _, List.mem_cons_self .., fun b _ => rows b, fun x _ => assumed x,
+      0, show 0 ∈ (FSet.of [0]).items by decide, 1, other 1 (by decide)⟩,
+    ⟨⟨fun _ _ => False, fun _ => True, fun _ => True⟩, run, owed, found, [], 1, point, .of [], .of [], 0, id⟩⟩
+
+/-- **Wrong**: an engine that says "held, everywhere" of whatever it is asked. -/
+def saysHeld (j : Job) : Record := ⟨j, .held .all Base.sampler (.of [])⟩
+
+/-- **The truth of records rejects it** where a claim is false. -/
+theorem says_held_rejected (j : Job) : ¬ World.Truth ⟨fun _ _ => False, fun _ => True, fun _ => True⟩ (saysHeld j) :=
+  fun h => h .all _ _ rfl trivial (fun _ _ => trivial) 0 trivial
+
 end Spec3.Judge.Means
+
+/-! ## Cases for the two sentences of page 9 that rest on other pages -/
+
+namespace Spec3.Laws
+
+/-- The law allows one answer, and not the same one for every input. -/
+theorem g4_repaired.case : case% g4_repaired with ∃ x x' y, L x y ∧ ¬ L x' y :=
+  ⟨⟨Nat, Nat, fun x y => y = x + 1, fun x => some (x + 1), shape_is_functional _, fun x => ⟨_, rfl, rfl⟩, 0, 1, 1, rfl, by decide⟩,
+    ⟨Nat, Nat, fun _ _ => True, some, fun h =>
+      have e := (h.2 (fun _ => some 0)).1 fun _ => ⟨_, rfl, trivial⟩
+      nomatch congrFun e 1⟩⟩
+
+theorem g4_full.case : case% g4_full with ∃ x x' y, L x y ∧ ¬ L x' y :=
+  ⟨⟨Nat, Nat, fun x y => y = x + 1, fun x => some (x + 1), fun _ _ _ h => ⟨_, rfl, h⟩, _, fun _ => ⟨_, rfl, rfl⟩, 0, 1, 1, rfl, by decide⟩,
+    ⟨Nat, Nat, fun _ _ => True, some, fun _ => none, fun h => nomatch congrFun h 0⟩⟩
+
+end Spec3.Laws
+
+namespace Spec3.Ratchet
+open Judge.Means (run owed found point)
+
+/-- The claim that the run above checked, promised with a smaller bound and with a larger one. -/
+def promised (bound : Nat) : Promise :=
+  ⟨10, 1, 1, .need point Judge.Strength.sampled.admits (.of [7]), (bound, 0, 0)⟩
+def promises (bound : Nat) : Man := [(⟨.promise, 1⟩, .promise (promised bound))]
+
+/-- The candidate promises more than the base, and the run is green. -/
+theorem r1a.case : case% r1a with B ≠ C ∧ ∃ k b a, p.min = .need k b a := by
+  refine ⟨⟨promises 1, promises 2, by decide, owed, run.plan, run.admit found, [], ?_, by decide, 1, promised 1, rfl, by decide,
+    _, _, _, rfl⟩, ⟨[], [], owed, run.plan, [], [], 1, promised 1, fun ⟨_, h, _⟩ => nomatch h⟩⟩
+  intro c p h
+  by_cases hc : c = 1
+  · subst hc
+    obtain rfl : promised 2 = p := by injection h with h; injection h
+    exact List.mem_cons_self ..
+  · have : (promises 2).at ⟨.promise, c⟩ = none := by simp [promises, Man.at, Ne.symm hc]
+    rw [this] at h; cases h
+
+def shown (points : List Nat) (some : (Judge.FSet.of points).items ≠ []) : Judge.Ev :=
+  .held (.only (.of points) some) Judge.Base.sampler (.of [])
+def shows (e : Judge.Ev) : Man := [(⟨.shown, 1⟩, .shown (.of [e]))]
+
+/-- The base showed a claim at one point. The candidate shows it at two, and so did its run. -/
+theorem r1b_shown.case : case% r1b_shown with B ≠ C ∧ s.records ≠ [] := by
+  refine ⟨⟨shows (shown [0] (by decide)), shows (shown [0, 1] (by decide)), by decide,
+    [⟨⟨1, Judge.Means.task⟩, shown [0, 1] (by decide)⟩], ?_, 1, .of [shown [0] (by decide)], rfl,
+      shown [0] (by decide), by decide, by decide, by decide⟩,
+    ⟨[], [], [], 1, .of [shown [0] (by decide)], shown [0] (by decide), fun h => ?_⟩⟩
+  · intro c s h e he
+    by_cases hc : c = 1
+    · subst hc
+      obtain rfl : Shown.of [shown [0, 1] (by decide)] = s := by injection h with h; injection h
+      exact ⟨_, List.mem_cons_self .., rfl, (List.mem_singleton.1 ((shown_of _).1 e he)).symm⟩
+    · have : (shows (shown [0, 1] (by decide))).at ⟨.shown, c⟩ = none := by simp [shows, Man.at, Ne.symm hc]
+      rw [this] at h; cases h
+  · obtain ⟨_, hr, _⟩ := h
+    cases hr
+
+end Spec3.Ratchet
