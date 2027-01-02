@@ -254,6 +254,14 @@ fn program(input: &Input) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Not the two values of the language's type.
+    #[test]
+    fn a_product_with_its_own_bool_has_the_values_of_that() {
+        let (types, of): (Vec<syn::Item>, syn::Type) = (syn::parse_file("enum bool { Yes }").unwrap().items, syn::parse_str("bool").unwrap());
+        assert_eq!(Draw::of(&types).size(&of), Some((1, 1)));
+        assert!(Draw::of(&types).digits(&[&of]).unwrap().1.contains("__nth_bool"));
+        assert_eq!(Draw::of(&[]).size(&of), Some((2, 1)));
+    }
     #[test]
     fn a_written_input_is_read_back_or_not_accepted() {
         let table = |fields: &str| Table::from([("D".into(), format!("struct D {{ {fields} }}")), ("C".into(), "enum C { Red, Mix(bool) }".into()), ("f".into(), "fn f(d: &D, c: C) {}".into())]);

@@ -51,6 +51,9 @@ pub fn build(toolchain: &str) -> Build {
     Build { toolchain: toolchain.into(), target: "x86_64-unknown-linux-gnu".into(), features: vec![], cfg: vec![], overflow_checks: true, panic: Panic::Unwind, profile: "dev".into(), env: vec![] }
 }
 
+/// The files that the reader reads.
+pub fn sources(files: &Files) -> Files { files.iter().filter(|(path, _)| path.starts_with("src/")).map(|(p, t)| (p.clone(), t.clone())).collect() }
+
 impl Site {
     /// A checkout of these files. `kept` is what earlier runs left under `target/tauten`. Where it has no ledger, an empty one
     /// is there.
@@ -76,8 +79,8 @@ impl Site {
 
     fn read(&mut self, to: &str) -> Ended {
         if self.faults.no_facts { return Ended { code: Some(0), out: vec![] } }
-        let sources: Files = self.memory.files.iter().filter_map(|(p, b)| Some((p.strip_prefix("./").filter(|p| p.starts_with("src/"))?.to_owned(), String::from_utf8(b.clone()).ok()?))).collect();
-        match sketch_facts::read(&sources, self.build.clone()) {
+        let files: Files = self.memory.files.iter().filter_map(|(p, b)| Some((p.strip_prefix("./")?.to_owned(), String::from_utf8(b.clone()).ok()?))).collect();
+        match sketch_facts::read(&sources(&files), self.build.clone()) {
             Ok(mut facts) => {
                 if self.faults.facts_schema { facts.schema += 1; }
                 self.memory.files.insert(format!("./{to}"), facts.encode());

@@ -93,7 +93,8 @@ fn value(e: &Expr, of: &Type, types: &[Item]) -> Option<String> {
         let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(n), .. }) = e else { return None };
         let size: u128 = n.base10_parse().ok()?;
         let fits = if negative { size != 0 && size <= low.unsigned_abs() } else { size <= *high };
-        return (fits && n.suffix() == *of).then(|| format!("{}{size}{of}", if negative { "-" } else { "" }));
+        // A number of another type is written in another way, which `read` refuses.
+        return fits.then(|| format!("{}{size}{of}", if negative { "-" } else { "" }));
     } };
     let squeeze = |p: &syn::ExprPath| p.to_token_stream().to_string().replace(' ', "");
     forms.iter().find_map(|(path, fields)| {
@@ -120,13 +121,16 @@ mod tests {
             assert_eq!(read(text.as_bytes(), &of(ty), &types).as_deref(), Some(text));
         }
         // Another form of the same value, a value of another type, one that does not fit, and the texts that `Debug` had.
-        for (ty, text) in [("D", "D { n: 1i8, a: true }"), ("D", "D { a: true, n: 1 }"), ("D", "D { a: true, n: 128i8 }"), ("D", "D { a: true, n: -0i8 }"), ("C", "Red"), ("C", "C::Blue"), ("C", "C::Mix(true)"), ("Other", "?"), ("bool", "1u8")] {
+        for (ty, text) in [("D", "D { n: 1i8, a: true }"), ("D", "D { a: true, n: 1 }"), ("D", "D { a: true, n: 128i8 }"), ("D", "D { a: true, n: -0i8 }"), ("C", "Red"), ("C", "C::Blue"), ("C", "C::Mix(true)"), ("Other", "?"), ("Other", "Other"), ("bool", "1u8"), ("u8", "1u16")] {
             assert_eq!(read(text.as_bytes(), &of(ty), &types), None, "{text}");
         }
         // The right value and the right parts, and still not the one text of it.
         for text in ["D { a: true, n: 0x1i8 }", "D { a: true, n: 01i8 }", "D{a:true,n:1i8}", "D { a: true, n: 1i8, }", " D { a: true, n: 1i8 }"] {
             assert_eq!(read(text.as_bytes(), &of("D"), &types), None, "{text}");
         }
+        // The name is that of a product's type that the tool cannot write, and not of the integer.
+        assert_eq!(read(b"1u8", &of("u8"), &self::types("struct u8<T = bool>(T);")), None);
+        assert_eq!(read(b"1u8", &of("u8"), &types).as_deref(), Some("1u8"));
         let two = [of("bool"), of("C")].concat();
         assert_eq!(read(b"(true, C::Red)", &two, &types).as_deref(), Some("(true, C::Red)"));
     }

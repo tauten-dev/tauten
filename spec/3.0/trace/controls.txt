@@ -136,6 +136,7 @@ runs that say why they are red, and the list that they leave for the ledger:
   the facts are of another toolchain than the policy pins: status 1, the facts are of the toolchain 1.97.0 and the policy pins 1.98.0; a list
   one job with two answers that differ: a conflict; 2 things not met
   of three counterexamples one is not confirmed: 1 of 3 is unresolved
+  an entry of a case on the list, where it asked for what the case asks for, and where for what only another claim asks for: 0 and 1
   a green run at each tier: a no list, b no list, c a list, d a list
 
 a run finds an input that breaks a law:

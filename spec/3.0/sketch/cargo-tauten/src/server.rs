@@ -22,7 +22,7 @@ use crate::kernel::{Right, Work, tree_hash};
 use crate::ledger::{Book, What};
 use crate::manifest::{Comparison, Entry, EntryKey, Manifest, Pin, Stored, compare};
 use crate::policy::{Engine, Policy, Tier};
-use crate::{files, site::Files};
+use crate::{files, site::{Files, sources}};
 use sketch_facts::{hash, hash_of};
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
@@ -94,7 +94,7 @@ impl Served<'_> {
         let Checkout { files, build } = self.tree.get();
         let mut work = Work::new(Tier::D);
         work.policy = Some(Policy::read(files.get("tauten.toml").ok_or("no tauten.toml")?.as_bytes())?);
-        work.facts = Some(sketch_facts::read(&files.iter().filter(|(path, _)| path.starts_with("src/")).map(|(p, t)| (p.clone(), t.clone())).collect(), build.clone())?);
+        work.facts = Some(sketch_facts::read(&sources(files), build.clone())?);
         work.tree = tree_hash(&files.iter().map(|(path, text)| (path.clone(), hash(text.as_bytes()))).collect());
         work.book = book.get().clone();
         work.found = found.get().iter().map(|f| (f.clone(), false)).collect();
@@ -133,6 +133,13 @@ mod tests {
         *text = text.replace(from, to);
         files
     }
+    /// A test of the product is no part of the unit that is judged.
+    #[test]
+    fn the_sources_are_those_of_the_unit() {
+        let mut files = same();
+        files.insert("tests/more.rs".into(), "fn f() {}".into());
+        assert_eq!(sources(&files).into_keys().collect::<Vec<_>>(), same().into_keys().filter(|p| p.ends_with(".rs")).collect::<Vec<_>>());
+    }
     fn same() -> Files { files_of("draft") }
     #[test]
     fn a_policy_without_each_pin_is_refused() {
@@ -153,6 +160,19 @@ mod tests {
         let other = || with("3.0.0-sketch", "other");
         assert!(served(&list, &tree(same()), &tree(same())).is_ok());
         for (base, now) in [(other(), same()), (same(), other()), (other(), other())] { assert!(served(&list, &tree(base), &tree(now)).is_err()); }
+    }
+    /// The tool of the base and the server read one file. Were they to read two pins, there is no number.
+    #[test]
+    fn the_server_and_the_tool_of_the_base_read_the_same_pins() {
+        let tree = checkout(same(), build("1.98.0"));
+        let served = served(&Released(vec![hash_of(&"3.0.0-sketch")]), &tree, &tree).unwrap();
+        let number = |pin: Option<(Pin, &str)>| {
+            let mut manifest: Manifest = pinned(&same()).unwrap().pins.into_iter().map(|(p, h)| (p.key(), Entry::Fixed(h))).collect();
+            if let Some((pin, to)) = pin { manifest.insert(pin.key(), Entry::Fixed(hash_of(&to))); }
+            count(&served, &stored(None), &By::made(Reading { manifest, listed: vec![] }))
+        };
+        assert_eq!(number(None), Comparison::NoBase(vec![]));
+        for pin in Pin::ALL { assert_eq!(number(Some((pin, "other"))), Comparison::NotComparable(format!("the server reads another pin of the {}", pin.name()))); }
     }
     /// What only one tool says is a difference, whichever of them says it.
     #[test]

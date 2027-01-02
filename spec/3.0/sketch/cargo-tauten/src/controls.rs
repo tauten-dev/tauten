@@ -544,6 +544,12 @@ fn without_a_plan(o: &mut Out, files: &Files) {
     let rows = ledger::kept([3; 16], &twice.claims, twice.facts.as_ref().unwrap(), vec![of(&claims[0], b"x"), of(&claims[0], b"y"), of(&claims[1], b"x")], &[(claims[0].clone(), b"x".to_vec())]);
     let marked: Vec<bool> = rows.iter().map(|r| matches!(r.entry.what.failure, Failure::Unresolved(_))).collect();
     o.line("of three counterexamples one is not confirmed", format!("{} of {} is unresolved", marked.iter().filter(|m| **m).count(), marked.len()), marked == [true, false, false]);
+    // The law asks for every input at tier c, and a case for its own. An entry of the case that asked for every input has no such claim now.
+    let (facts, now) = (twice.facts.as_ref().unwrap(), twice.manifest.as_ref().unwrap());
+    let [law, case] = ["law", "case"].map(|k| twice.claims.iter().find(|c| c.id.kind == k).unwrap());
+    let listed = |asked: Minimum| Book { entries: ledger::kept([3; 16], &twice.claims, facts, vec![ledger::Missed { tier: Tier::C, claim: case.id.clone(), asked, failure: Failure::Unmet }], &[]), acks: vec![] }.listed(ledger::Tree { facts, claims: &twice.claims }, now).len();
+    let got = (listed(case.minimum(Tier::C)), listed(law.minimum(Tier::C)));
+    o.line("an entry of a case on the list, where it asked for what the case asks for, and where for what only another claim asks for", format!("{} and {}", got.0, got.1), got == (0, 1));
     let lists: Vec<String> = Tier::ALL.iter().map(|t| format!("{} {}", t.letter(), list(&run(*t, Site::of(files, &Kept::new(), 3))))).collect();
     o.line("a green run at each tier", lists.join(", "), lists == ["a no list", "b no list", "c a list", "d a list"]);
 }

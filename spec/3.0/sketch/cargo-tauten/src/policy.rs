@@ -108,3 +108,16 @@ pub fn own_tasks(kind: &Kind, tier: Tier) -> Vec<(Engine, bool)> {
 }
 /// The draws of a case: one, made by the function of the case.
 pub fn one_draw(case: Hash256) -> Coverage { Coverage::Sampled { n: 1, generator: case, seed: 0 } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn each_engine_has_a_pin_and_there_is_no_other() {
+        let text = crate::site::files_of("draft")["tauten.toml"].clone();
+        let why = |text: &str| Policy::read(text.as_bytes()).unwrap_err();
+        assert!(Policy::read(text.as_bytes()).is_ok());
+        for engine in Engine::ALL { let line = format!("{0} = \"{0}-1\"", engine.name()); assert!(text.contains(&line)); assert_eq!(why(&text.replace(&line, "")), format!("no pin for the engine `{}`", engine.name())); }
+        assert!(why(&text.replace("[engines]", "[engines]\ntauten = \"3.0.0-sketch\"")).contains("unknown variant `tauten`"));
+    }
+}
