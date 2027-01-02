@@ -14,7 +14,7 @@ a parser and a formatter described on one page are two parts if each has its own
 |---|---|
 | A bug | the failing case as a [control](#inside-a-package); a search for its siblings at the other boundaries of the same behaviour; the checks it touches, passed; its [`Escaped:` line](step-6-loop-back.md#sort-every-escaped-fault) |
 | One verb | the same; where its reads, writes or output change, an [RFC](step-4-rfcs.md) with its [selected objectives](step-4-candidate.md#which-objectives-to-ask) and its path through the real program; a seam trace if another part consumes the format |
-| A design of one part | [repair by class](step-4-candidate.md#6-attack), then the gates that the repair voided, passed |
+| A design of one part | [repair by class](step-4-candidate.md#6-attack), then the gates that the repair voided, passed; before a second round, [a measurement](#after-one-round-measure) |
 | A design of several parts | [the procedure](#the-procedure). A small one may be a single package judged by a frame that exists |
 
 Every row ends with the rule for [every merge](step-5-build.md#before-a-merge).
@@ -88,7 +88,7 @@ be done in form only; its last sentence says what that looks like and what is as
    ([second-opinion](../../second-opinion/SKILL.md#when)), because a wrong decision is copied into every part. This
    is not the [attack](step-4-candidate.md#6-attack) on the finished candidate, which is still owed. *Having been
    reviewed is not enough:* an objection is resolved, or the decisions it bears on are blocked. When a later
-   finding changes a decision, that decision is challenged again.
+   finding changes a decision, that decision is challenged again, [after a measurement](#after-one-round-measure).
 6. **Ask the charter's objectives of the repaired definitions**, with the adversary
    ([gate 2b](step-4-candidate.md#2b-the-objectives-asked-of-the-design)). It is the only check that looks between
    the parts, and done last it finds its holes after everything has been rewritten. It has found two this way: a
@@ -97,6 +97,22 @@ be done in form only; its last sentence says what that looks like and what is as
    the result holds only for the revision it ran on, and is owed for the definitions finally merged.
 7. **Cut the work order.** *All files can be given out with a decision left over:* check coverage both ways
    ([below](#the-work-order)).
+
+## After one round, measure
+
+**After one round of repairs to a design, the next step is a measurement on real code**, not another round of
+reading: an adopter's code, or the design's own deciding function, put through the real tools.
+
+1. List the numbers and answers that could overturn the design, and write their limits
+   [before they are taken](measurements.md#the-limits-come-first-and-stay).
+2. Take the cheapest first. Until they have reported, no new round of repairs or review starts.
+3. Repair from what they found. A second review gets the results with the repairs.
+
+It happened: a design was repaired on paper three times in a day, and each review found faults in what the last repair
+had added. Then four short measurements found causes that no reading had. The lists of allowed library functions went
+by a printed path, so one attribute on a crate refused
+[281 functions](https://github.com/tauten-dev/tauten/blob/16eb212/spec/3.0/measure/RESULTS.md?plain=1#L119). The translator refused the design's own
+deciding function as it was written.
 
 ## The work order
 

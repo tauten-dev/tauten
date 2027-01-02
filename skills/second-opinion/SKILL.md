@@ -5,7 +5,7 @@ description: >-
   charter, or a critique of the project itself, to a strong model of another maker, or to a fresh agent
   when none can be reached, in at most two rounds; settle every point by evidence and repair by class.
   Use after a design's drafts are written and before the owner accepts it, on the decisions of a repair
-  before anything is rewritten from them, on a charter before the owner signs it, or when the owner asks for a brainstorm between two models. Not for code review,
+  before anything is rewritten from them, on the oracle of a mechanism before other parts rest on it, on a charter before the owner signs it, or when the owner asks for a brainstorm between two models. Not for code review,
   for small changes (a second session attacks those) or for questions you can answer by a run.
 ---
 
@@ -19,6 +19,7 @@ A design or a charter that has not been attacked by a seat that did not write it
 
 - **A design, as a candidate:** the other gates of [step 4](../project-flow/references/step-4-candidate.md#the-gates) have run, so that the reviewer's effort goes to what they cannot find. The draft RFC states what is to be checked and how a failure would show, any draft model or proof has been run, and the design is hard to undo.
 - **The decisions of a repair, before anything is rewritten from them** ([step 5 of the procedure](../project-flow/references/repair.md#the-procedure)): an early challenge. It does not wait for the other gates, only for the cheap checks. Ask which decision is wrong, which is missing, and what each would break in another part. It does not stand for the attack on the finished candidate. Each of the two has a NAME and two rounds of its own, and so has a challenge repeated because a decision changed.
+- **The oracle of a mechanism**, before the mechanism or its repair is merged ([below](#the-oracle-of-a-mechanism)).
 - **A charter:** the draft is written and the owner has not signed it. Ask whether each "Against" cell is the strongest evidence in the inventory, and whether each proposal would count its objective's named failure as a failure.
 - **A critique:** the owner asks what the project promises, what it delivers and what is missing.
 - Not for a change a test settles, and not as a habit: each round costs a long answer. The attack is still owed: for an RFC whose world delta is "none", [a second session](../project-flow/references/step-4-candidate.md#6-attack) makes it, without this exchange.
@@ -44,7 +45,7 @@ A design or a charter that has not been attacked by a seat that did not write it
 4. Test each point before you believe it. A claim about the program is run against the program; a claim about a law is a planted mistake or a counterexample from a model or a proof attempt. Every counterexample that stands becomes a [permanent control](../project-flow/references/repair.md#inside-a-package).
 5. Answer each point in one line: **taken** (what changed), **refused** (why, with evidence) or **open** (what would settle it). An idea is taken, refused or parked.
 6. Repair by class (below).
-7. Round 2 goes to the same reviewer, when a point that must be fixed was repaired or is still disputed. It gets the packet at the new commit, the repairs, each disputed point with your evidence, and the classes and grounds you sorted the others under. Ask it to break the repairs: it knows what it meant, and a repair can answer the example and miss the point.
+7. Round 2 goes to the same reviewer, when a point that must be fixed was repaired or is still disputed. For a design, [a measurement](../project-flow/references/repair.md#after-one-round-measure) comes first. The reviewer gets the packet at the new commit, the repairs, each disputed point with your evidence, and the classes and grounds you sorted the others under. Ask it to break the repairs: it knows what it meant, and a repair can answer the example and miss the point.
 
 ## The packet
 
@@ -65,6 +66,16 @@ What a reviewer needs in order to run the design and not only read it. It is an 
 - Name test inputs in neutral words, as in step 2.
 
 For example, for a tool that sorts photographs: "Press here: no photograph is ever lost when two have the same name. Plant a fault: remove the line that adds a number to the second name; `check-names` must go red."
+
+## The oracle of a mechanism
+
+For a mechanism that other parts rest on. Its oracle says what "right" means, so a wrong one makes every check of the mechanism agree with the mistake.
+
+1. Write the oracle as **one paragraph that stands by itself**: what must hold, over what, and what would show it false.
+2. Send it to a model of another maker, and ask for a case that meets the paragraph and is wrong, or is right and does not meet it. It has a NAME and two rounds of its own.
+3. The answer is a claim to test, as in step 4 of [How](#how). Nothing is merged on an oracle with a point open against it.
+
+It happened: one mechanism's statement of "right" was rewritten three times in a day, each time after the other reviewer broke it in minutes.
 
 ## When the other maker's model cannot be reached
 

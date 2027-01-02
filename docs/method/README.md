@@ -19,7 +19,9 @@ Start with [the card](../../skills/project-flow/references/flow.md#the-card), on
 | [step 6](../../skills/project-flow/references/step-6-loop-back.md) | amendments to the charter; sorting every escaped fault by its ground |
 
 [Repair](../../skills/project-flow/references/repair.md) serves every step: what to do when a review or a
-check breaks a design, and how a derived thing says what it is derived from.
+check breaks a design, and how a derived thing says what it is derived from. So does
+[Measurements](../../skills/project-flow/references/measurements.md): limits that are set first and stay, and numbers
+read from the raw file.
 
 Why a rule is there, when it came from a review of the flow itself:
 
