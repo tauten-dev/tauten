@@ -1,0 +1,11 @@
+[package]
+name = "tauten-verdict"
+description = "The judge: claims, evidence, obligations, records and the verdict. Pure, no dependencies, and shown equal to its definition in Lean."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
