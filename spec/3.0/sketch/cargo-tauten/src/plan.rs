@@ -53,7 +53,7 @@ fn input(facts: &UnitFacts, policy: &Policy, claim: &Claim, engine: Engine, conf
         kind: claim.id.kind.clone(),
         args: vec![],
         gives: claim.gives.clone(),
-        table: facts.cone(claim.roots.iter().map(|(_, n)| n.as_str())),
+        table: facts.table(claim.roots.iter().map(|(_, n)| n.as_str())),
         roots: claim.roots.clone(),
         env: facts.build.env.clone(),
         unit: Unit::of(&facts.build),

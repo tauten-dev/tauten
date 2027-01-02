@@ -89,7 +89,7 @@ pub fn accepts(facts: &UnitFacts, claims: &[Claim], e: &What) -> Option<String> 
     let Failure::Refuted(witness) = &e.failure else { return None };
     let claim = claims.iter().find(|c| c.id == e.claim)?;
     if claim.id.kind != "law" && promised(claim).0 != e.promise { return None }
-    engines::input(&claim.id.subject, &facts.cone([claim.id.subject.as_str()]), witness)
+    engines::input(&claim.id.subject, &facts.table([claim.id.subject.as_str()]), witness)
 }
 
 /// What the candidate is, for the ledger.

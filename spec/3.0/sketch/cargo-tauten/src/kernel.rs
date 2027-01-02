@@ -39,6 +39,8 @@ pub trait Rules: Data {
     /// What the tool makes of the policy and of the facts, before it derives anything.
     fn policy(read: Policy) -> Policy { read }
     fn facts(read: UnitFacts) -> UnitFacts { read }
+    /// What the tool takes an engine to have said.
+    fn heard(_: &verdict::Planned, found: Found) -> Found { found }
     /// What the tool says that the manifest is.
     fn says(manifest: Manifest) -> Manifest { manifest }
     /// Does an engine have the limit of its job, and not only that of the tier?
@@ -78,6 +80,8 @@ pub struct Work {
     /// The entries of the ledger that this tree parted from. Each counts 1.
     pub listed: Vec<What>,
     pub base: Stored,
+    /// The commit of that base, as the file says it. A run away from the server has the one that was fetched.
+    pub base_of: Option<String>,
     pub manifest: Option<Manifest>,
     pub compared: Option<Comparison>,
     pub reasons: Vec<String>,
@@ -103,7 +107,7 @@ impl Work {
         self.tier.up_to().filter_map(|tier| { let plan = self.plan_at::<R>(tier)?.0; Some(Part { tier, owed: self.owed_at(tier), records: self.valid(&plan), plan }) }).collect()
     }
     /// The verdict, and the entries for the ledger with it: both are of one call of [`ledger::outcome`].
-    fn settle<R: Rules>(&mut self) -> Result<Green, Vec<(Tier, Reason)>> {
+    pub(crate) fn settle<R: Rules>(&mut self) -> Result<Green, Vec<(Tier, Reason)>> {
         let parts = self.parts::<R>();
         if parts.is_empty() { return Err(self.errors.iter().cloned().map(|e| (self.tier, Reason::Error(e))).collect()) }
         let (verdict, missed) = ledger::outcome(&parts, &self.errors);
@@ -112,7 +116,7 @@ impl Work {
     }
     /// A run before its first step, or the reading of another tool.
     pub fn new(tier: Tier) -> Work {
-        Work { tier, started: 0, late: false, tree: Hash256([0; 32]), policy: None, header: None, facts: None, claims: vec![], plan: None, inputs: vec![], found: vec![], unresolved: vec![], dropped: vec![], errors: vec![], book: Book::default(), failed: vec![], listed: vec![], base: None, manifest: None, compared: None, reasons: vec![] }
+        Work { tier, started: 0, late: false, tree: Hash256([0; 32]), policy: None, header: None, facts: None, claims: vec![], plan: None, inputs: vec![], found: vec![], unresolved: vec![], dropped: vec![], errors: vec![], book: Book::default(), failed: vec![], listed: vec![], base: None, base_of: None, manifest: None, compared: None, reasons: vec![] }
     }
     /// The claims and the plan, from the policy, the facts and the ledger.
     pub fn plan<R: Rules>(&mut self, run: RunId) {
@@ -287,7 +291,7 @@ impl<R: Rules> Kernel for CargoTauten<R> {
             }
             (Phase::Writing { job, again, left }, Input::Answer(Answer::Done)) => write(s, job, again, left),
             (Phase::Engine { job, again, .. }, Input::Answer(Answer::Started(child))) => { let limit = s.limit::<R>(job); s.wait(Phase::Engine { job, again, child: Some(child) }, limit) }
-            (Phase::Engine { job, again: false, .. }, Input::Event(Event::Ended(ended))) => match Engines::read(&jobs(&s)[job], s.run.expect("a run has started"), &ended) {
+            (Phase::Engine { job, again: false, .. }, Input::Event(Event::Ended(ended))) => match Engines::read(&jobs(&s)[job], s.run.expect("a run has started"), &ended).map(|f| R::heard(&jobs(&s)[job], f)) {
                 Ok(found) if matches!(found.record.evidence, Evidence::Refuted { .. }) => refuted::<R>(s, job, found),
                 Ok(found) => { s.work.found.push((found, false)); go_on::<R>(s, Then::After { job }) }
                 Err(unread) => { s.error(unread.0); engine::<R>(s, job + 1) }
@@ -318,7 +322,9 @@ impl<R: Rules> Kernel for CargoTauten<R> {
                 s.ask(Phase::Base, Request::Read { dir: TREE, path: below("tauten/base.json") })
             }
             (Phase::Base, Input::Answer(answer)) => {
-                s.work.base = R::base(match answer { Answer::Bytes(b) => Some(files::read_manifest(&b)), Answer::Failed(Error::NotFound) => None, _ => Some(Err("the base cannot be read".into())) });
+                let base = match answer { Answer::Bytes(b) => Some(files::read_base(&b)), Answer::Failed(Error::NotFound) => None, _ => Some(Err("the base cannot be read".into())) };
+                s.work.base_of = base.as_ref().and_then(|b| b.as_ref().ok()).map(|(commit, _)| commit.clone());
+                s.work.base = R::base(base.map(|b| b.and_then(|(_, manifest)| manifest)));
                 judge::<R>(s)
             }
             (Phase::Manifest { end }, Input::Answer(Answer::Done)) => {
@@ -397,7 +403,7 @@ fn cached<R: Rules>(s: State, job: usize) -> Next {
         None => engine::<R>(s, 0),
     }
 }
-fn engine_dir(s: &State, job: usize, again: bool) -> String { format!("{}/{job}{}", run_dir(s.run.expect("a run has started")), if again { "-again" } else { "" }) }
+pub fn engine_dir(run: RunId, job: usize, again: bool) -> String { format!("{}/{job}{}", run_dir(run), if again { "-again" } else { "" }) }
 fn engine<R: Rules>(s: State, job: usize) -> Next {
     let at = (job..jobs(&s).len()).find(|n| !s.work.found.iter().any(|(f, _)| f.record.job == jobs(&s)[*n].job));
     match at {
@@ -406,29 +412,36 @@ fn engine<R: Rules>(s: State, job: usize) -> Next {
     }
 }
 fn make(s: State, job: usize, again: bool) -> Next {
-    let path = below(&engine_dir(&s, job, again));
+    let path = below(&engine_dir(s.run.expect("a run has started"), job, again));
     s.ask(Phase::Making { job, again }, Request::CreateDir { dir: TREE, path })
 }
 fn last(s: &State) -> &Found { &s.work.found.last().expect("the engine of this job has answered").0 }
 /// The input of the last counterexample, read back from what was written down, as an expression.
 fn read_back(s: &State, job: usize) -> Option<String> {
-    let Evidence::Refuted { witness } = &last(s).record.evidence else { return None };
-    engines::input(&last(s).record.job.claim.subject, &s.work.inputs[job].table, witness)
+    read_again(last(s), &s.work.inputs[job])
+}
+pub fn read_again(found: &Found, input: &EngineInput) -> Option<String> {
+    let Evidence::Refuted { witness } = &found.record.evidence else { return None };
+    engines::input(&found.record.job.claim.subject, &input.table, witness)
 }
 /// **A counterexample is a record at once, and it is unresolved until a run agrees with it.** The one that the ledger asks for is the
 /// input of this very run, so the engine has to name that input. If it names another one, the record is still about the input that
-/// was asked for, and it is unresolved.
+/// was asked for, and it is unresolved. Gives whether the input was asked for, and whether the engine named it.
+pub fn asked(input: &EngineInput, found: &mut Found) -> (bool, bool) {
+    let (Evidence::Refuted { witness }, Some(asked)) = (&mut found.record.evidence, &input.only) else { return (false, false) };
+    let agrees = asked.as_bytes() == *witness;
+    *witness = asked.clone().into_bytes();
+    (true, agrees)
+}
 fn refuted<R: Rules>(mut s: State, job: usize, mut found: Found) -> Next {
-    let Evidence::Refuted { witness } = &mut found.record.evidence else { unreachable!("it was asked") };
-    let asked = s.work.inputs[job].only.clone().map(String::into_bytes);
-    let agrees = asked.as_ref() == Some(witness);
-    let then = match asked { Some(asked) => { *witness = asked; Then::After { job } } None => Then::Again { job } };
+    let (asked, agrees) = asked(&s.work.inputs[job], &mut found);
+    let Evidence::Refuted { witness } = &found.record.evidence else { unreachable!("it was asked") };
     if !agrees { s.work.unresolved.push((found.record.job.claim.clone(), witness.clone())); }
     s.work.found.push((found, false));
-    keep::<R>(s, then)
+    keep::<R>(s, if asked { Then::After { job } } else { Then::Again { job } })
 }
 fn write(s: State, job: usize, again: bool, mut left: Vec<(RelPath, Vec<u8>)>) -> Next {
-    let dir = engine_dir(&s, job, again);
+    let dir = engine_dir(s.run.expect("a run has started"), job, again);
     match left.pop() {
         Some((name, bytes)) => s.ask(Phase::Writing { job, again, left }, Request::Append { dir: TREE, path: below(&format!("{dir}/{}", name.get())), bytes }),
         None => s.ask(Phase::Engine { job, again, child: None }, Request::Spawn { program: ENGINE, args: vec![format!("target/{dir}")] }),
@@ -483,7 +496,7 @@ pub fn report(work: &Work, end: &Exit<Green>) -> String {
     let (qualified, started) = (if work.tier == Tier::D { "" } else { "   NOT a qualification" }, work.found.iter().filter(|(_, cached)| !cached).count());
     let compared = match &work.compared {
         Some(Comparison::NoBase(all)) => format!("no base, {} relaxations", all.len()),
-        Some(Comparison::Counted(all)) => format!("count {}", all.len() + work.listed.len()),
+        Some(Comparison::Counted(all)) => format!("{}, count {}", work.base_of.as_deref().unwrap_or_default(), all.len() + work.listed.len()),
         Some(Comparison::NotComparable(why)) => format!("not comparable: {why}"),
         None => "nothing to compare".into(),
     };

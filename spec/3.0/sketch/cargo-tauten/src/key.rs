@@ -20,7 +20,7 @@ pub struct Input {
     pub gives: Option<String>,
     /// Each definition that the claim starts from, with the part it plays.
     pub roots: Vec<(Part, String)>,
-    /// Each definition that the roots reach, with its text.
+    /// Each definition that the roots reach, by its full path, with its text.
     pub table: BTreeMap<String, String>,
     pub env: Vec<(String, Option<String>)>,
     pub unit: Unit,
@@ -60,7 +60,7 @@ pub fn seed_with_the_body(facts: &UnitFacts, kind: &str, args: &[Arg], roots: &[
 /// The key that forgets what makes the inputs. Kept as a control.
 pub fn key_without_generator(input: &Input) -> Hash256 {
     let mut of = input.clone();
-    of.roots.retain(|(part, name)| { if *part == Part::Generator { of.table.remove(name); } *part != Part::Generator });
+    of.roots.retain(|(part, name)| { if *part == Part::Generator { of.table.retain(|path, _| path.rsplit("::").next() != Some(name)); } *part != Part::Generator });
     of.config.seed = 0;
     of.key()
 }

@@ -1,12 +1,12 @@
 a `Clone` that gives another value, and a `Debug` that ends the process
   the first program: held
-  the program now:   refuted by Pair(false, true)
-  the program now:   refuted by Pair(false, true)
-  the program now:   refuted by Pair(false, true)
-  the program now:   refuted by Pair(false, true)
+  the program now:   refuted by crate::Pair(false, true)
+  the program now:   refuted by crate::Pair(false, true)
+  the program now:   refuted by crate::Pair(false, true)
+  the program now:   refuted by crate::Pair(false, true)
   the program now:   held
-  the program now:   refuted by Pair(false, true)
-  the program now:   refuted by Pair(false, true)
+  the program now:   refuted by crate::Pair(false, true)
+  the program now:   refuted by crate::Pair(false, true)
   status 1
 a case whose answer the law rejects
   the first program: held
@@ -31,43 +31,43 @@ an answer with an enum without variants in it
   the program now:   held
   status 0
 a type whose name is a word of the language
-  the program now:   refuted by r#type { r#fn: true }
-  the program now:   refuted by r#type { r#fn: true }
-  the program now:   refuted by r#type { r#fn: true }
-  the program now:   refuted by r#type { r#fn: true }
+  the program now:   refuted by crate::r#type { r#fn: true }
+  the program now:   refuted by crate::r#type { r#fn: true }
+  the program now:   refuted by crate::r#type { r#fn: true }
+  the program now:   refuted by crate::r#type { r#fn: true }
   the program now:   held
-  the program now:   refuted by r#type { r#fn: true }
-  the program now:   refuted by r#type { r#fn: true }
+  the program now:   refuted by crate::r#type { r#fn: true }
+  the program now:   refuted by crate::r#type { r#fn: true }
   status 1
 types with the names of integers
-  the program now:   refuted by (u8(true), u64)
-  the program now:   refuted by (u8(true), u64)
-  the program now:   refuted by (u8(true), u64)
-  the program now:   refuted by (u8(true), u64)
+  the program now:   refuted by (crate::u8(true), crate::u64)
+  the program now:   refuted by (crate::u8(true), crate::u64)
+  the program now:   refuted by (crate::u8(true), crate::u64)
+  the program now:   refuted by (crate::u8(true), crate::u64)
   the program now:   held
-  the program now:   refuted by (u8(true), u64)
-  the program now:   refuted by (u8(true), u64)
+  the program now:   refuted by (crate::u8(true), crate::u64)
+  the program now:   refuted by (crate::u8(true), crate::u64)
   status 1
 a value of each kind of type, as the tool writes it and reads it back
   no input: (), read back
   an enum without variants beside it: true, read back
-  a variant that holds one without variants: Answer::Is(true), read back
+  a variant that holds one without variants: crate::Answer::Is(true), read back
   a struct that holds one without variants, beside it: true, read back
-  an enum with one variant: One::Only, read back
-  a unit struct: Unit, read back
-  a struct with no fields in braces: Braces {  }, read back
-  a struct with no fields in parentheses: Parens(), read back
-  variants with no fields in braces and in parentheses: (Two::A {  }, Two::B()), read back
-  a field without a size: Tagged { mark: Mark, n: -128i8 }, read back
-  a name and a field that are words of the language: r#type { r#fn: true }, read back
-  a product with a type called `String`: String(true), read back
-  a product with its own type called `u8`, which prints as `0`: u8(true), read back
-  a product with its own type called `bool`: bool::Yes, read back
-  an enum of the product called `u8`: u8::High(true), read back
-  a field whose type is one called `u8`: Byte { of: u8 }, read back
+  an enum with one variant: crate::One::Only, read back
+  a unit struct: crate::Unit, read back
+  a struct with no fields in braces: crate::Braces {  }, read back
+  a struct with no fields in parentheses: crate::Parens(), read back
+  variants with no fields in braces and in parentheses: (crate::Two::A {  }, crate::Two::B()), read back
+  a field without a size: crate::Tagged { mark: crate::Mark, n: -128i8 }, read back
+  a name and a field that are words of the language: crate::r#type { r#fn: true }, read back
+  a product with a type called `String`: crate::String(true), read back
+  a product with its own type called `u8`, which prints as `0`: crate::u8(true), read back
+  a product with its own type called `bool`: crate::bool::Yes, read back
+  an enum of the product called `u8`: crate::u8::High(true), read back
+  a field whose type is one called `u8`: crate::Byte { of: crate::u8 }, read back
   a reference: ?, not read back
-  a reference to a reference, in a field: Far(?), not read back
-  nothing, as a field: Empty(?), not read back
+  a reference to a reference, in a field: crate::Far(?), not read back
+  nothing, as a field: crate::Empty(?), not read back
 an input with 32 parts of two values each
   the program now:   held
   the program now:   no answer: 4294967296 values, and this engine takes no more than 65536
