@@ -40,8 +40,8 @@ def showWorld (w : World) (commits : List Nat) : List String :=
     [s!"commit {n} {g.line} {truth g.main} {truth (w.says.val n == r.man)} {words g.behind}"] ++
     (r.stated.flatMap fun (c, p) => [s!"promise {n} {c} {promise p}", s!"early {n} {c} {minimum (r.min .c c)}"] ++
       ([Tier.a, .b, .c, .d].flatMap fun t => (r.asks t c).map fun k => s!"asks {n} {tier t} {c} {task k}") ++
-      (r.code c).toList.map (s!"code {n} {c} {·}") ++ inputs.flatMap fun x =>
-        (if r.accepts c x then [s!"accepts {n} {c} {x}"] else []) ++ if r.fails c x then [s!"fails {n} {c} {x}"] else []) ++
+      (r.code c).toList.map (s!"code {n} {c} {·}") ++ inputs.filterMap fun x => if r.fails c x then some s!"fails {n} {c} {x}" else none) ++
+    ((promises.map (·.1)).eraseDups.flatMap fun c => inputs.filterMap fun x => if r.accepts c x then some s!"accepts {n} {c} {x}" else none) ++
     (r.rest.map fun (k, e) => match e with
       | .fixed h => s!"fixed {n} {kind k.kind} {k.subject} {h}" | .relaxation h => s!"relaxed {n} {kind k.kind} {k.subject} {h}" | _ => "not copied") ++
     promises.flatMap fun (c, p) => inputs.filterMap fun x =>
@@ -127,6 +127,10 @@ def relaxed (k : Nat) : Man := [(⟨.relaxation, 1⟩, .relaxation k)]
 def late : Point := { mend with late := [300] }
 def two : Point := { mend with engines := [100, 101] }
 
+/-- Commits 2 and 3 owe claim 1 at one input. -/
+def asksOne (w : World) : World :=
+  [2, 3].foldl (fun w c => reread c (fun r => { r with stated := [(1, { law 12 with min := need (covers [1]) }), (0, budget)], early := fun t c => if t == .c && c == 1 then need (covers [1]) else .structural }) w) w
+
 def traces : List Trace := [
   ⟨"red_again", [commit 2 [1] [wrong]], red 1 2 ++ [.whole 2], ["stores=StoresNone"], id⟩,
   ⟨"refuted_law_removed", [commit 2 [1] [wrong], commit 3 [2, 1] []], red 1 2 ++ [.whole 3], ["stores=StoresNone", "binds=AncestorsOnly"], id⟩,
@@ -196,11 +200,13 @@ def traces : List Trace := [
   ⟨"task_moved", [commit 2 [1] [two], commit 3 [2, 1] [{ mend with late := [101] }]], [begins 2, shows 1 [1, 2], .ev (.stop 1), .whole 3], [], id⟩,
   ⟨"task_moved_after", [commit 2 [1] [two], commit 3 [2, 1] [{ mend with late := [101] }]], [.whole 2, .whole 3], [], id⟩,
   ⟨"third_line", [commit 3 [] [mend] 2, commit 4 [1] [] 3], [.whole 3, .whole 4], [], id⟩,
+  ⟨"stronger_run_not_released", [commit 2 [1] [weak], commit 3 [2, 1] [weak]], [begins 2, shows 1 [1, 2], .ev (.stop 1), begins 2, shows 2 [1], finishes 2, .ev (.publish 2),
+    begins 3, shows 3 [1], finishes 3, .ev (.publish 3)], [], asksOne⟩,
   ⟨"main_line", [commit 2 [1] [] 2, commit 3 [1] [], commit 4 [2, 1] [], commit 5 [3, 1] []], [begins 2 .c, finishes 1, begins 3 .c, finishes 2, begins 4 .c, finishes 3, begins 5 .c, finishes 4], [], id⟩,
   ⟨"shown_less", [commit 2 [1] [{ weak with early := some (need (covers [1])) }], commit 3 [2, 1] [weak]], [begins 2, shows 1 [1, 2], finishes 1, .ev (.publish 1), begins 3, shows 2 [1, 2],
     .ev (.acknowledge 2), finishes 2, .ev (.publish 2)], [], reread 2 fun r => { r with stated := [(1, { law 12 with min := need (covers [1]) }), (0, budget)] }⟩,
   ⟨"shown_less_twice", [commit 2 [1] [weak], commit 3 [2, 1] [weak]], [.whole 2, begins 3, shows 2 [1], finishes 2, .ev (.publish 2), .ev (.acknowledge 2), .ev (.publish 2)], [],
-    fun w => [2, 3].foldl (fun w c => reread c (fun r => { r with stated := [(1, { law 12 with min := need (covers [1]) }), (0, budget)], early := fun t c => if t == .c && c == 1 then need (covers [1]) else .structural }) w) w⟩]
+    asksOne⟩]
 
 /-! ## The dump -/
 instance : Inhabited State := ⟨{}⟩
@@ -265,8 +271,8 @@ def showSearch (name : String) (w : World) (commits : List Nat) (most depth stri
 
 end Spec3.Server.Dump
 open Spec3.Server.Dump Spec3.Server.Small
-/-- Of the search with two runs beside the first release, each so many steps one is printed, and none for 0. `check.sh` sets it. -/
-def defaultStride : Nat := 397
-#eval show IO Unit from do
-  IO.println ("\n".intercalate (traces.flatMap fun t => ("" :: t.servers).flatMap (showTrace t)))
-  if defaultStride > 0 then showSearch "search" tried [2, 3, 4, 5, 6] 3 25 defaultStride
+/-- `lean --run Behaviour.lean N`: all traces, and of the search with two runs beside the first release each `N`th step, or none for 0. -/
+def main (args : List String) : IO Unit := do
+  for t in traces do for server in "" :: t.servers do (showTrace t server).forM IO.println
+  let stride := (args.head?.bind (·.toNat?)).getD 0
+  if stride > 0 then showSearch "search" tried [2, 3, 4, 5, 6] 3 25 stride
