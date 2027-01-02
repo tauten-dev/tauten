@@ -11,6 +11,8 @@ const INTEGERS: [(&str, i128, u128); 12] = [
     ("i8", i8::MIN as i128, i8::MAX as u128), ("i16", i16::MIN as i128, i16::MAX as u128), ("i32", i32::MIN as i128, i32::MAX as u128), ("i64", i64::MIN as i128, i64::MAX as u128), ("isize", i64::MIN as i128, i64::MAX as u128), ("i128", i128::MIN, i128::MAX as u128),
 ];
 fn name(of: &Type) -> String { of.to_token_stream().to_string() }
+/// The name of a type as a part of the name of a function: `r#type` is a name, and `__written_r#type` is none.
+pub fn plain(name: &str) -> &str { name.strip_prefix("r#").unwrap_or(name) }
 /// The forms of a type: for each variant, or for the struct, its path and its fields.
 fn forms(of: &str, types: &[Item]) -> Option<Vec<(String, Fields)>> {
     types.iter().find_map(|i| match i {
@@ -33,8 +35,8 @@ pub fn writers(inputs: &Inputs, types: &[Item]) -> (String, String) {
     let call = |ty: &Type, of: &str| match name(ty) {
         n if n == "bool" => format!("format!(\"{{}}\", {of})"),
         n if INTEGERS.iter().any(|(i, ..)| *i == n) => format!("format!(\"{{}}{n}\", {of})"),
-        n if forms(&n, types).is_some() => format!("__written_{n}({of})"),
-        _ => "String::from(\"?\")".into(),
+        n if forms(&n, types).is_some() => format!("__written_{}({of})", plain(&n)),
+        _ => "::std::string::String::from(\"?\")".into(),
     };
     let mut functions = String::new();
     for (of, all) in types.iter().filter_map(|i| match i { Item::Struct(s) => Some(s.ident.to_string()), Item::Enum(e) => Some(e.ident.to_string()), _ => None }).filter_map(|n| Some((n.clone(), forms(&n, types)?))) {
@@ -47,7 +49,12 @@ pub fn writers(inputs: &Inputs, types: &[Item]) -> (String, String) {
             let holes = form(path, fields, &vec!["\u{1}".into(); names.len()]).replace('{', "{{").replace('}', "}}").replace('\u{1}', "{}");
             format!("{pattern} => format!({holes:?}{}),", fields.iter().zip(&names).map(|(f, n)| format!(", {}", call(&f.ty, n))).collect::<String>())
         }).collect();
-        functions += &format!("fn __written_{of}(x: &{of}) -> String {{ match x {{ {} }} }}\n", arms.join(" "));
+        functions += &if all.is_empty() {
+            // A reference to a type without values is no proof that there is none, so the match is on the value itself.
+            format!("fn __written_{}(x: &{of}) -> ::std::string::String {{ match *x {{}} }}\n", plain(&of))
+        } else {
+            format!("fn __written_{}(x: &{of}) -> ::std::string::String {{ match x {{ {} }} }}\n", plain(&of), arms.join(" "))
+        };
     }
     let whole = match inputs {
         [(ty, _)] => call(ty, "&*x0"),
@@ -105,6 +112,10 @@ mod tests {
         // Another form of the same value, a value of another type, one that does not fit, and the texts that `Debug` had.
         for (ty, text) in [("D", "D { n: 1i8, a: true }"), ("D", "D { a: true, n: 1 }"), ("D", "D { a: true, n: 128i8 }"), ("D", "D { a: true, n: -0i8 }"), ("C", "Red"), ("C", "C::Blue"), ("C", "C::Mix(true)"), ("Other", "?"), ("bool", "1u8")] {
             assert_eq!(read(text.as_bytes(), &of(ty), &types), None, "{text}");
+        }
+        // The right value and the right parts, and still not the one text of it.
+        for text in ["D { a: true, n: 0x1i8 }", "D { a: true, n: 01i8 }", "D{a:true,n:1i8}", "D { a: true, n: 1i8, }", " D { a: true, n: 1i8 }"] {
+            assert_eq!(read(text.as_bytes(), &of("D"), &types), None, "{text}");
         }
         let two = [of("bool"), of("C")].concat();
         assert_eq!(read(b"(true, C::Red)", &two, &types).as_deref(), Some("(true, C::Red)"));
