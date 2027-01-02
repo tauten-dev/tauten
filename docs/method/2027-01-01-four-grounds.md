@@ -133,6 +133,26 @@ caught by the design's own checks. They fall into five classes:
 **What is not known.** What these rules cost has not been measured, and it is not yet known whether they are worth it.
 They are one project's lessons.
 
+## What reviews of three models taught
+
+Three bounded models, each written under these skills, were put to outside reviews, on 3 January 2027. The reviews
+found the same causes. So the skill was at fault, and it is repaired before the models.
+
+| Cause | What now asks for it |
+|---|---|
+| A check with a condition passed, and nothing showed that the condition was met in a case that matters | [a conditional check names its case](../../skills/objective-check/references/model-rules.md#a-conditional-check-names-its-case) |
+| The mechanism could be broken while every check stayed green; at most a run noticed | [every fault turns a check red](../../skills/objective-check/references/model-rules.md#every-fault-turns-a-check-red) |
+| The checks stopped where the longest scenario stopped, before the harm | [search further than the longest scenario](../../skills/objective-check/references/model-rules.md#search-further-than-the-longest-scenario) |
+| The adversary, the caller or the tool could make a safety statement stop applying | [nothing under suspicion switches a safety statement off](../../skills/objective-check/references/model-rules.md#nothing-under-suspicion-switches-a-safety-statement-off) |
+| Part of an objective had no check, and a sentence stood in its place | [every clause has a check, or another ground that runs](../../skills/project-flow/references/step-3-objective-checks.md#every-clause-has-a-check-or-another-ground-that-runs) |
+| The model was right about itself, and was not what would be built | [the model and the design, field by field](../../skills/project-flow/references/step-4-candidate.md#the-model-and-the-design-field-by-field) |
+| A warning that a statement repeats the mechanism was waived | [no waiver for a restatement](../../skills/objective-check/references/model-rules.md#no-waiver-for-a-restatement) |
+| All of these could be found in a short attack, and no step asked for one before the model was called done | [ten minutes against the model](../../skills/objective-check/SKILL.md#ten-minutes-against-the-model) |
+
+**What is not known.** What the generated faults and the larger scopes cost in solver time has not been measured.
+The first wording of six of these rules was attacked, and caught two of nine findings cleanly. They were reworded
+after that, and nobody has yet attacked this wording.
+
 ## What was deliberately not done
 
 - No seventh step. The grounds run through the six that exist.

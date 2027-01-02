@@ -80,8 +80,8 @@ By the objective's stated form ([objectives.md](objectives.md), section 8), in t
 4. **Arithmetic, sizes, bit patterns**: property tests, or Kani for a bounded pure function.
 5. **Orderings of real threads**: loom or an injected-fault fake, not a model.
 
-One check per objective at first, with one tool per outcome as the packet assigns it. No second model
-"for completeness".
+One check per objective at first, with one tool per outcome as the packet assigns it, and in it a statement for
+[each clause](#every-clause-has-a-check-or-another-ground-that-runs). No second model "for completeness".
 
 ### One tool per outcome
 
@@ -103,12 +103,33 @@ on a pseudo-terminal, a geometry check on the real output). It goes to the owner
 The statement fits only the first two. The objective is three: one on interleaving, one on
 termination, one on recognition.
 
+### Every clause has a check, or another ground that runs
+
+One table per project, `docs/checks/coverage.md`. It has a row for each objective **and each clause of it**, and for
+each verb, entity, assumption and decision of the charter. The writer of a check fills the rows of its objective; the
+coordinator keeps the rest.
+
+Invented, for a mail queue. O2 reads: "a letter is delivered once, and its sender is told".
+
+| Charter row | Covered by | The model's coverage |
+|---|---|---|
+| O2, clause 1: delivered once | check `DeliveredOnce` | covered |
+| O2, clause 2: the sender is told | test on the binary `tests/sender_told.rs` | `open` |
+| Verb `recall` | `not covered`, #31 | `open` |
+
+- **A check** is named. A run is not enough, and a check on one clause does not cover the others.
+- **Another ground** is one that is executed: a probe, a path of the skeleton, a test on the binary.
+- **Anything else is `not covered`**, a finding with an issue. A sentence that says why not is not a ground.
+- **What the model has and the charter does not** is listed below the table for the owner, with proposed wording
+  ([step 6](step-6-loop-back.md)).
+
 ## The artifact
 
 ```
 models/objectives/<O-id>-<name>.als        (or tests/objectives/<O-id>_<name>.rs)
 docs/checks/<O-id>-<name>.md               the check report, at most 60 lines
-docs/checks/<O-id>-<name>/                 raw outputs: referee report, receipts, test logs
+docs/checks/<O-id>-<name>/                 raw outputs: referee report, receipts, test logs, the attack on the model
+docs/checks/coverage.md                    the charter's rows against the checks, one table for the project
 ```
 
 While counterexamples are open, a generator in another language may live under
@@ -121,8 +142,8 @@ sections: what the check says; the referee's numbers and flags (a model) or the 
 counterexamples with their replay; limits; nothing found for; changes to the check after the first
 run; what each pass rests on, with its cheapest cheat; what the check cannot say, and where that goes; the
 comparison with the held-back failures; the status proposed for the charter. Step 5 adds the
-counterexample ledger to the same file. The 60 lines include neither the ledger nor the two tables on
-premises and on what the check cannot say.
+counterexample ledger to the same file. The 60 lines do not include the
+ledger or the tables that the template marks as not counted.
 
 ### What it must contain
 
@@ -140,8 +161,10 @@ premises and on what the check cannot say.
   `unlisted premise`, and the pass is reported as resting on it.
 - For a model: each assumption with its [fate](../../objective-check/SKILL.md#the-work-in-order) (granted, a control
   that runs, or a limit) and what failed when it alone was dropped.
-- For a model: the witness runs, that each boundary case and each move of an actor is reachable in the scope used;
-  and for each set of laws the run that searched for a second mechanism or input with the same result.
+- For a model, [what its rules ask](../../objective-check/references/model-rules.md): the witness run of each check
+  with a condition; the generated faults with the check each turned red, and those that turned only runs red; the
+  scope and its time per variant; the waivers left.
+- For a model: that each boundary case and each move of an actor is reachable in the scope used; and for each set of laws the run that searched for a second mechanism or input with the same result.
 - For every assert, and for every family of a test: the outcome of each
   [cheat on the list](flow.md#the-cheapest-cheat), its witness, and an input on which the intended mechanism
   passes and the cheat fails. For a model, put the cheat in place of the mechanism: the assert, or the one it
@@ -160,8 +183,9 @@ premises and on what the check cannot say.
   to <bound>".
 - A count of passing asserts or commands as a result.
 - An expected number of counterexamples, mutants or clauses.
-- Faults the writer picked to show the check can fail. The referee removes clauses; a reviewer
-  may pick faults. A rejected cheapest cheat does not count as such a fault: it tests the wording of the
+- Faults the writer picked to show the check can fail. The writer runs all that
+  [the rule generates](../../objective-check/references/model-rules.md#every-fault-turns-a-check-red); a reviewer
+  may pick others. A rejected cheapest cheat does not count as such a fault: it tests the wording of the
   assert and is no evidence that the check is sensitive.
 - A sentence about the shipped tool drawn from the model alone. Only a replayed counterexample
   or a test says something about the binary.
@@ -187,7 +211,7 @@ that was tried.
 | | |
 |---|---|
 | Writes | An implementing agent, from the packet. |
-| Checks | A second session reads the model or test against the charter and the code: does each actor in the charter have a move in the model; does any fact forbid the attacker's move; is any assert implied by a guard alone; is any premise missing from the list; does each citation justify its restriction; does the check, with those it cites by id, reject the charter's cheats and at least one more of the reviewer's own. Then it fills "Compared with the held-back failures" and has the failure of section 2b replayed against the check as a case of its own. For a first check on a project, a model of another maker. For a test, the reviewer chooses for each consumer a stand-in that does nothing useful (`cat`, `true`) and the check is run with it; a family that still passes is reported as not checked. [Who runs the challenges](step-4-candidate.md#6-attack): the reviewer with a sandbox, otherwise an implementing agent. |
+| Checks | For a model, first [ten minutes against it](../../objective-check/SKILL.md#ten-minutes-against-the-model). Then a second session reads the model or test against the charter and the code: does each actor in the charter have a move in the model; is any premise missing from the list; does each citation justify its restriction; does the check, with those it cites by id, reject the charter's cheats and at least one more of the reviewer's own. Then it fills "Compared with the held-back failures" and has the failure of section 2b replayed against the check as a case of its own. For a first check on a project, a model of another maker. For a test, the reviewer chooses for each consumer a stand-in that does nothing useful (`cat`, `true`) and the check is run with it; a family that still passes is reported as not checked. [Who runs the challenges](step-4-candidate.md#6-attack): the reviewer with a sandbox, otherwise an implementing agent. |
 | Replays | The writer or another implementing agent, on temporary files and throwaway processes. |
 | The owner signs | Nothing, when the result is counterexamples that are bugs. The owner is asked when: the model was changed after a failing run; a counterexample is real and the choice is between fixing the tool and narrowing the charter; the referee's allow file would change. Each of these is a step 6 proposal. |
 
@@ -204,6 +228,8 @@ that was tried.
 5. The report's header lines are filled.
 6. Every pass has its premises, its witness runs and the outcome of each cheat; every item the check cannot say has a
    destination or reads `unchecked`.
+7. The objective's rows in the coverage table are filled, and every `not covered` has an issue.
+8. For a model: the output of the ten minutes against it is kept beside the report, and what it found is settled.
 
 ## What good looks like
 

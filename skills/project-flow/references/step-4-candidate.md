@@ -22,7 +22,7 @@ costs or saves has not been measured.
 | 2a | [The design's own statements in a checker](#2-the-model-is-of-the-design) | model | adds or changes a definition, a law or a decision | a few small files |
 | 2b | [The charter's objectives asked of the design's definitions](#2b-the-objectives-asked-of-the-design) | model | the same, and [the selection](#which-objectives-to-ask) finds an objective; an architecture: always | the world model, run again |
 | 3 | [Walking skeleton](#3-the-walking-skeleton) | program | adds or changes what a user or a caller can invoke | at most a day |
-| 4 | [Seam trace](#4-the-seam-trace) | model, program | has more than one part, or touches a format two parts share | one table, and [one case run through each hand-over](#one-case-through-every-hand-over) |
+| 4 | [Seam trace](#4-the-seam-trace) | model, program | has more than one part, touches a format two parts share, or has a model | one table, and [one case run through each hand-over](#one-case-through-every-hand-over); for a model, [its fields against the design](#the-model-and-the-design-field-by-field) |
 | 5 | [Cheapest cheats](flow.md#the-cheapest-cheat) | all | always; never `not applicable` | one line and one run each; and each proved statement [names its case](#a-proved-statement-names-its-case) |
 | 6 | [Marks; snippets and examples run](#5-marks-snippets-and-examples) | all | always; never `not applicable` | — |
 | 7 | [Attack](#6-attack) | all | always; never `not applicable` | by the size of the change |
@@ -103,6 +103,8 @@ assumed harmless: a list of known dangers is always missing the next one. Each o
   in the scope used, of each boundary case in which the law's condition is met: none, one, two with equal
   values where equality matters, and the largest the scope allows. A fact elsewhere in the model can
   exclude the empty case, and the law then passes without having been asked.
+  The [rules for a bounded model](../../objective-check/references/model-rules.md) hold in 2a and 2b: what a
+  witness must contain, how far to search, and which faults a check must notice.
 - **Give every mover a witness.** Each move of an adversary or of the environment has a run in which it
   happens. An actor that cannot move has not been resisted.
 - **Ask the second question.** An assert asks whether the mechanism satisfies the laws. For every set of
@@ -281,6 +283,26 @@ Invented, a tool that grades sorting programs handed in by students:
 
 The same is asked of the design's own checks, and first at
 [the world stop](step-2-world-charter.md#2b-the-world-stop).
+
+### The model and the design, field by field
+
+A model can be right about itself and not be the thing that will be built. So every guard, and every field that the
+model's gate uses, has a row: against the parameters of the design's function, the stored or sent format, and what a
+signature covers.
+
+Invented: a parcel office hands out a parcel if the code matches and the parcel was not handed out before.
+
+| Guard or field | Model | Function's parameters | Format | Signature covers it | Value supplied by | So |
+|---|---|---|---|---|---|---|
+| `code` | yes | yes | yes | yes | the sender's label | same |
+| `handedOut` | yes | yes | no | no | the caller | **finding**: a caller who says "no" gets the parcel twice |
+| `weight` | no | yes | yes | no | the tool, from its scale | **finding**: the model never asks about it |
+
+- **Who supplies the value** is asked of the design: computed by the tool or handed in by the caller, and covered by
+  a signature or not.
+- **Every difference is a finding**: in the model only, in the design only, or supplied by somebody else. A reason in
+  prose does not settle it.
+- A sibling tool that reads or writes the format has a column of its own.
 
 ## 5. Marks, snippets and examples
 

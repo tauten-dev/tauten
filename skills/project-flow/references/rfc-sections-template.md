@@ -42,7 +42,7 @@ projects); what replaces it; how a user finds out. The owner decides this sectio
 | 2a The design's statements in a checker | <file, at commit; result; scope> | |
 | 2b The objectives asked of its definitions | <world model, at commit; each objective with its result; scope> | |
 | Walking skeleton | <branch, command; verbs that could not be written; one behaviour directly and under the design: lines, time> | |
-| Seam trace | <link, or the table here; rows that differ; the case run through each hand-over; for a tool that judges, who computes each input> | |
+| Seam trace | <link, or the table here; rows that differ; the case run through each hand-over; for a tool that judges, who computes each input; for a model, its guards and fields against the design> | |
 | Cheapest cheats | <each of the list, with its witness> | never |
 | Marks; snippets compile, examples run | <the command that runs them> | never |
 | Attack | <another maker's model, or a fresh agent; rounds; taken, refused, open; the `Checked` line agrees with the rows> | never |

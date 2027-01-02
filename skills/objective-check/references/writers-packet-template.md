@@ -59,7 +59,7 @@ as an `unlisted premise`.>
 <captured output of the binary, schemas, --help, with the version they came from>
 
 ## Method
-objectives.md, sections 3, 4, 7 and 8. The referee README (models only).
+objectives.md, sections 3, 4, 7 and 8. The referee README and model-rules.md (models only).
 
 ## Held back from you
 Something was left out on purpose: why this objective is here (charter 2b), its `Cheapest cheat`
