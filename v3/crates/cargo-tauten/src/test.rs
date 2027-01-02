@@ -251,7 +251,7 @@ struct Shown {
 
 /// Each of these items is given to the verifier in the next way. No: every one of them has been tried in every way.
 fn less(given: &mut Given, blamed: Given) -> bool {
-    const WAYS: usize = 4;
+    const WAYS: usize = 5;
     let mut new = false;
     for (item, (_, why)) in blamed {
         let (times, said) = given.entry(item).or_default();
@@ -347,12 +347,22 @@ impl Verifier {
         Ok(BTreeMap::new())
     }
 
+    /// The program, stopped when the time is over; none if it is. `timeout` stops the solver too, which is a program of its own.
+    fn command(&self) -> Option<Command> {
+        let left = u64::from(self.seconds).checked_sub(self.started.elapsed().as_secs()).filter(|l| *l > 0)?;
+        let mut command = Command::new("timeout");
+        command.arg("--signal=KILL").arg(left.to_string()).arg(&self.program);
+        Some(command)
+    }
+
     /// Do the same conditions hold for the verifier as for the product?
     fn conditions(&self, root: &Path, from: &From) -> Result<Result<(), Why>, Why> {
-        let mut command = Command::new(&self.program);
+        let Some(mut command) = self.command() else { return Ok(Err("the verifier ran out of time".into())) };
         command.args(["--crate-type=lib", "--print", "cfg", &from.source]).args(from.asked.for_the_verifier());
         match command.current_dir(root).stdin(Stdio::null()).output() {
-            Err(e) => Ok(Err(format!("the verifier was not started: {}: {e}", self.program.display()))),
+            Err(e) => Ok(Err(format!("the verifier was not started: timeout: {e}"))),
+            // What `timeout` says of a program that it cannot start.
+            Ok(out) if matches!(out.status.code(), Some(126 | 127)) => Ok(Err(format!("the verifier was not started: there is no program {}", self.program.display()))),
             Ok(out) if !out.status.success() => Ok(Err(format!("the verifier cannot be given this build: {}", String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("it does not say why")))),
             Ok(out) => Ok(conditions(&from.build.cfg, &String::from_utf8_lossy(&out.stdout))),
         }
@@ -372,16 +382,11 @@ impl Verifier {
     }
 
     fn start(&self, ask: Ask, from: &From, folder: &Path) -> Result<Result<Report, Why>, Why> {
-        let left = u64::from(self.seconds).saturating_sub(self.started.elapsed().as_secs());
-        if left == 0 {
-            return Ok(report::read(&Wrote { ended: Ended::OutOfTime, out: vec![], err: vec![] }));
-        }
+        let Some(mut command) = self.command() else { return Ok(report::read(&Wrote { ended: Ended::OutOfTime, out: vec![], err: vec![] })) };
         let name = |what| folder.join(format!("{}.{what}", if ask == Ask::Trusted { "trusted" } else { "proofs" }));
         let (out, err) = (name("json"), name("messages"));
         let (to, beside) = (File::create(&out).map_err(failed(&out))?, File::create(&err).map_err(failed(&err))?);
-        // `timeout` stops the solver too, which is a program of its own.
-        let mut command = Command::new("timeout");
-        command.arg("--signal=KILL").arg(left.to_string()).arg(&self.program).args(arguments(ask, &from.source, from.value("--crate-name"), from.value("--edition"), &from.asked.for_the_verifier()));
+        command.args(arguments(ask, &from.source, from.value("--crate-name"), from.value("--edition"), &from.asked.for_the_verifier()));
         let status = command.current_dir(folder).stdin(Stdio::null()).stdout(to).stderr(beside).status();
         let ended = match status {
             Err(e) => Ended::NotStarted(format!("timeout: {e}")),

@@ -54,6 +54,8 @@ if [ -n "${TAUTEN_BLESS:-}" ]; then # what the tests of tauten-engines read
     cp "$h/proofs.json" "../recorded/locker/${h##*/}.json"
     cp "$h/proofs.messages" "../recorded/locker/${h##*/}.messages"
   done
+  cp "$dir"/target/tauten/run/*/locker-*/known/proofs.json ../recorded/locker/known.json
+  cp "$dir"/target/tauten/run/*/locker-*/known/proofs.messages ../recorded/locker/known.messages
   cp "$dir/target/tauten/result.json" ../recorded/locker/result.json
 fi
 new "without laws"
@@ -152,8 +154,8 @@ run
 says 1 'loop must have a `decreases` clause' 'verified: locker::decide::fits by'
 
 echo "-- the verifier"
-with() { # TEXT: a program in the place of the verifier; $real is the true one
-  printf '#!/usr/bin/env bash\nreal=%q\n%s\n' "$real" "$1" >"$dir/verifier" && chmod +x "$dir/verifier"
+with() { # TEXT: a program in the place of the verifier; $real is the true one, and answers which conditions hold for it
+  printf '#!/usr/bin/env bash\nreal=%q\ncase " $* " in *" --print "*) exec "$real" "$@" ;; esac\n%s\n' "$real" "$1" >"$dir/verifier" && chmod +x "$dir/verifier"
 }
 instead() { TAUTEN_VERIFIER=$dir/verifier run "$@"; }
 new "stopped in the middle"
@@ -196,7 +198,12 @@ says 1 'verdict: RED' 'counted relaxations: 1' 'contradicts itself'
 new "compiled under a condition"
 edit $decide 's/^(pub fn rest)/#[cfg(not(windows))]\n\1/'
 run
-says 1 'verdict: RED' 'a condition on the target'
+says 0 'verdict: green' 'verified: locker::decide::charge by'
+new "a verifier with a condition more"
+with '"$real" "$@"; case " $* " in *" --print "*) echo more ;; esac'
+sed -i '/^case .*exec/d' "$dir/verifier"
+instead
+says 1 'verdict: RED' 'the verifier cannot be given this build: `more` holds for the verifier and not in the build'
 
 echo "-- the time, against the 60 s of tier b"
 timed() { # WHAT
@@ -212,6 +219,12 @@ new "time"
 timed "from nothing"
 edit $decide 's/cents\.saturating_sub\(paid\)/if paid > cents { 0 } else { cents - paid }/'
 timed "after an edit of one line"
+
+new "three builds"
+printf '\n[profile.%s]\ninherits = "release"\n%s\n' ends 'panic = "abort"' small 'opt-level = "s"' >>"$dir/Cargo.toml"
+for p in release ends small; do printf '[[released]]\npackage = "locker"\nprofile = "%s"\n' $p >>"$dir/tauten.toml"; done
+timed "three builds that are released"
+says 0 'build 3 of 3: the library of `locker`, profile small' 'builds: 3' 'the library of `locker`, profile ends: green'
 
 ./cases.py --many 50 60 || red=$((red + 1))
 

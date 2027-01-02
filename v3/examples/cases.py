@@ -15,6 +15,8 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.path.join(HERE, "..", "target", "cases")
 MANIFEST = '[package]\nname = "k"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n[lints.rust]\nunexpected_cfgs = "allow"\n'
+# A verdict is about the build that is released, and the verifier reasons about a program that panics where a number does not fit.
+ROOT = '[profile.release]\noverflow-checks = true\n[workspace]\n'
 CASES = []
 
 def written(text):
@@ -23,10 +25,10 @@ def written(text):
 
 def waive(*names): return "".join('[[waived]]\nfunction = "%s"\nbecause = "it is tried here"\n' % n for n in names)
 
-def case(issue, name, source, *says, green=False, waived=(), own=False, files=None, manifest="", never=(), command="test", status=None):
-    """`says`: what the answer has to hold. `never`: what it may not."""
-    files = {"src/lib.rs": source, "Cargo.toml": MANIFEST + manifest + "[workspace]\n", "tauten.toml": 'kernels = ["k"]\n' + waive(*waived)} | (files or {})
-    CASES.append(dict(issue=issue, name=name, files=files, says=says, never=never, green=green, own=own, command=command, status=0 if green else 1 if status is None else status))
+def case(issue, name, source, *says, green=False, waived=(), own=False, files=None, manifest="", never=(), command="test", status=None, mixed=False):
+    """`says`: what the answer has to hold. `never`: what it may not. `mixed`: one build is green and another one red."""
+    files = {"src/lib.rs": source, "Cargo.toml": MANIFEST + manifest + ROOT, "tauten.toml": 'kernels = ["k"]\n' + waive(*waived)} | (files or {})
+    CASES.append(dict(issue=issue, name=name, files=files, says=says, never=never, green=green, own=own, mixed=mixed, command=command, status=0 if green else 1 if status is None else status))
 
 def red(issue, name, source, *says, **more): case(issue, name, source, *says, **more)
 def green(issue, name, source, *says, **more): case(issue, name, source, *says, green=True, **more)
@@ -35,35 +37,37 @@ def green(issue, name, source, *says, **more): case(issue, name, source, *says, 
 LAW = "@L\npub fn l(x: u32) -> bool { f(x) == (x >= 4) }\n"
 GOOD = "pub fn f(x: u32) -> bool { x > 3 }\n" + LAW
 ANOTHER = "is another one in "
-RELEASE, COPY, TESTS = ANOTHER + "the release build", ANOTHER + "the copy for the verifier", ANOTHER + "the build for tests"
+COPY = ANOTHER + "the copy for the verifier"
+FALSE = "the law is not shown"  # in the build that is judged: the verifier has that one
+PLACE = "so the program depends on where that happens"
 CONDITION = "only the verifier or the reader sets it"
 NOTHING = "the law does not depend on the answer of "
 
 # A: the verifier reads the program that is built.
 ASK = "macro_rules! ask { ($c:ident, $($a:tt)*) => { $c!($($a)*) } }\n"
-red(587, "a condition through a macro", ASK + "pub fn f(x: u32) -> bool { if ask!(cfg, debug_assertions) { x > 3 } else { true } }\n" + LAW, "`f` " + RELEASE)
+red(587, "a condition through a macro", ASK + "pub fn f(x: u32) -> bool { if ask!(cfg, debug_assertions) { x > 3 } else { true } }\n" + LAW, FALSE)
 red(587, "a condition of the verifier through a macro", ASK + "pub fn f(x: u32) -> bool { if ask!(cfg, verus_keep_ghost_body) { x > 3 } else { true } }\n" + LAW, CONDITION)
-red(587, "a condition on an item through a macro", "macro_rules! on { ($c:ident, $a:ident, $($i:item)*) => { $(#[$c($a)] $i)* } }\nmod p { on!(cfg, debug_assertions, pub const K: u32 = 3;); }\n" + GOOD, "`p::K` is not there in the release build")
-red(587, "a condition on a statement through a macro", "macro_rules! on { ($c:ident, $x:ident, $a:ident) => { #[$c(not($a))] let $x = 9u32; } }\npub fn f(x: u32) -> bool { on!(cfg, x, debug_assertions); x > 3 }\n" + LAW, "`f` " + RELEASE)
+green(587, "a condition on an item through a macro", "macro_rules! on { ($c:ident, $a:ident, $($i:item)*) => { $(#[$c($a)] $i)* } }\nmod p { on!(cfg, debug_assertions, pub const K: u32 = 3;); }\n" + GOOD)
+red(587, "a condition on a statement through a macro", "macro_rules! on { ($c:ident, $x:ident, $a:ident) => { #[$c(not($a))] let $x = 9u32; } }\npub fn f(x: u32) -> bool { on!(cfg, x, debug_assertions); x > 3 }\n" + LAW, FALSE)
 TEST = "#![allow(explicit_builtin_cfgs_in_flags)]\npub fn f(x: u32) -> bool {\n #[cfg(test)]\n let x = 9u32;\n x > 3 }\n" + LAW
-red(587, "a build script sets the condition of tests", TEST, "has a build script", "the build sets the condition `test`", files={"build.rs": 'fn main() { println!("cargo::rustc-cfg=test"); }\n'})
-red(587, "a flag sets the condition of tests", TEST, "the build sets the condition `test`", files={".cargo/config.toml": '[build]\nrustflags = ["--cfg", "test"]\n'})
+red(587, "a build script sets the condition of tests", TEST, "has a build script", files={"build.rs": 'fn main() { println!("cargo::rustc-cfg=test"); }\n'})
+red(587, "a flag sets the condition of tests", TEST, FALSE, files={".cargo/config.toml": '[build]\nrustflags = ["--cfg", "test"]\n'})
 green(587, "a module for tests", GOOD + "#[cfg(test)]\nmod tests {\n use super::*;\n #[test]\n fn t() { assert!(l(3)); }\n}\n")
-red(587, "a body that is another one in tests", TEST, "`f` " + TESTS, own=True)
-red(587, "a body that asks how a panic ends", 'pub fn f(x: u32) -> bool { if cfg!(panic = "abort") { true } else { x > 3 } }\n' + LAW, "`f` " + ANOTHER + "the build that aborts on a panic", own=True)
-red(587, "a condition on the system", "#[cfg(unix)]\npub fn g(x: u32) -> u32 { x }\n" + GOOD, "a condition on the target", own=True)
-red(587, "a condition on the target through a macro", ASK + 'pub fn f(x: u32) -> bool { if ask!(cfg, target_os = "linux") { x > 3 } else { true } }\n' + LAW, "a condition on the target", own=True)
+green(587, "a body that is another one in tests", TEST, own=True)
+green(587, "a body that asks how a panic ends", 'pub fn f(x: u32) -> bool { if cfg!(panic = "abort") { true } else { x > 3 } }\n' + LAW, "panic unwind", own=True)
+green(587, "a condition on the system", "#[cfg(unix)]\npub fn g(x: u32) -> u32 { x }\n" + GOOD, own=True)
+green(587, "a condition on the target through a macro", ASK + 'pub fn f(x: u32) -> bool { if ask!(cfg, target_os = "linux") { x > 3 } else { true } }\n' + LAW, own=True)
 red(587, "a condition of the verifier on the crate", "#![cfg_attr(verus_only, allow(unused_variables))]\n" + GOOD, CONDITION, own=True)
 red(587, "an annotation that says more than one thing", GOOD + "#[cfg_attr(verus_keep_ghost, verifier::external_body, allow(unused))]\npub fn g(x: u32) -> u32 { x }\n", CONDITION, own=True)
 red(587, "the library of the verifier is the crate itself", "extern crate self as vstd;\n" + GOOD, "a crate has the name of the library of the verifier", own=True)
 
 COLUMN = "pub fn f(x: u32) -> bool { if column!() == 31 { true } else { x > 3 } }\n"
-red(588, "a function that asks for its column", COLUMN + LAW, "`f` " + COPY)
-red(588, "a constant that asks for its column", "pub const K: u32 = if column!() == 23 { 0 } else { 3 };\npub fn f(x: u32) -> bool { x > K }\n" + LAW, "`K` " + COPY)
-red(588, "the column through a macro", ASK + "pub fn f(x: u32) -> bool { ask!(column,) > 90 || x > 3 }\n" + LAW, "`f` " + COPY, own=True)
-red(588, "the column as the length of an array", "pub fn f(x: u32) -> bool { let a = [0u8; column!() as usize]; if a.len() > 90 { true } else { x > 3 } }\n" + LAW, COPY, own=True)
+red(588, "a function that asks for its column", COLUMN + LAW, "column!: not allowed", PLACE)
+red(588, "a constant that asks for its column", "pub const K: u32 = if column!() == 23 { 0 } else { 3 };\npub fn f(x: u32) -> bool { x > K }\n" + LAW, "column!: not allowed")
+red(588, "the column through a macro", ASK + "pub fn f(x: u32) -> bool { ask!(column,) > 90 || x > 3 }\n" + LAW, "column!: not allowed", own=True)
+red(588, "the column as the length of an array", "pub fn f(x: u32) -> bool { let a = [0u8; column!() as usize]; if a.len() > 90 { true } else { x > 3 } }\n" + LAW, "column!: not allowed", own=True)
 green(588, "constants in types and in patterns", "pub trait T { fn n(&self) -> u32; }\nimpl T for [u32; 2 + 1] { fn n(&self) -> u32 { self[0] } }\nconst A: usize = 2;\nconst fn up(x: usize) -> usize { x + 1 }\npub fn make(x: u32) -> impl T { [x; up(A)] }\nconst K: u32 = 2 + 1;\npub fn f(x: u32) -> bool { match x { 0..=K => false, _ => true } }\n" + LAW, own=True)
-green(588, "the line stays what it is", "pub fn f(x: u32) -> bool { x > line!() + 2 }\n" + LAW, own=True)
+red(588, "the line stays what it is", "pub fn f(x: u32) -> bool { x > line!() + 2 }\n" + LAW, "line!: not allowed", own=True)
 
 red(589, "a pattern becomes a constant", "mod p { const OPEN: u8 = 1; pub fn is_open(x: u8) -> bool { x == OPEN } }\nuse p::*;\npub fn allow(door: u8) -> bool { match door { OPEN => true, _ => false } }\n@L\npub fn only_open(door: u8) -> bool { allow(door) == is_open(door) && allow(door) == (door == 1) }\n", "`allow` " + COPY)
 red(589, "a function takes the place of `Some`", "mod p { #[allow(non_snake_case)] fn Some(x: u32) -> Option<u32> { if x < 1 { None } else { None } }\n pub fn go(x: u32) -> Option<u32> { Some(x) } }\npub mod q { use super::p::*;\n pub fn f(x: u32) -> Option<u32> { Some(x) }\n pub fn g(x: u32) -> Option<u32> { go(x) } }\n@L\npub fn l(x: u32) -> bool { q::f(x).is_none() && q::g(x).is_none() }\n", "`q::f` " + COPY)
@@ -76,21 +80,21 @@ LIMIT = "mod limit;\nuse limit::LIMIT;\npub fn f(x: u32) -> bool { x > LIMIT }\n
 def script(asks): return 'fn main() { let n = if %s { 0 } else { 3 }; std::fs::write("src/limit.rs", format!("pub const LIMIT: u32 = {n};\\n")).unwrap(); }\n' % asks
 red(590, "a build script asks for the profile", LIMIT, "the kernel `k` has a build script", files={"src/limit.rs": "pub const LIMIT: u32 = 3;\n", "build.rs": script('std::env::var("PROFILE").unwrap() == "release"')})
 red(590, "a build script asks for a file", LIMIT, "the kernel `k` has a build script", files={"src/limit.rs": "pub const LIMIT: u32 = 3;\n", "build.rs": script('std::path::Path::new("/open").exists()')})
-red(590, "a source that a build writes", "pub mod limit { include!(concat!(env!(\"OUT_DIR\"), \"/limit.rs\")); }\npub fn f(x: u32) -> bool { x > limit::LIMIT }\n" + LAW, "which is no source of its package", own=True, files={"build.rs": 'fn main() { let d = std::env::var("OUT_DIR").unwrap(); std::fs::write(format!("{d}/limit.rs"), "pub const LIMIT: u32 = 3;").unwrap(); }\n'})
-red(590, "a source beside the package", LIMIT.replace("mod limit;", '#[path = "../../beside.rs"] mod limit;'), "which is no source of its package", own=True, files={"Cargo.toml": '[workspace]\nmembers = ["k"]\nresolver = "3"\n', "k/Cargo.toml": MANIFEST, "k/src/lib.rs": LIMIT.replace("mod limit;", '#[path = "../../beside.rs"] mod limit;'), "beside.rs": "pub const LIMIT: u32 = 3;\n"})
+red(590, "a source that a build writes", "pub mod limit { include!(concat!(env!(\"OUT_DIR\"), \"/limit.rs\")); }\npub fn f(x: u32) -> bool { x > limit::LIMIT }\n" + LAW, "the kernel `k` has a build script", own=True, files={"build.rs": 'fn main() { let d = std::env::var("OUT_DIR").unwrap(); std::fs::write(format!("{d}/limit.rs"), "pub const LIMIT: u32 = 3;").unwrap(); }\n'})
+red(590, "a source beside the package", LIMIT.replace("mod limit;", '#[path = "../../beside.rs"] mod limit;'), "which is no source of its package", own=True, files={"Cargo.toml": ROOT + 'members = ["k"]\nresolver = "3"\n', "k/Cargo.toml": MANIFEST, "k/src/lib.rs": LIMIT.replace("mod limit;", '#[path = "../../beside.rs"] mod limit;'), "beside.rs": "pub const LIMIT: u32 = 3;\n"})
 
 LIVE = '[features]\ndefault = ["live"]\nlive = []\n'
 ON = 'macro_rules! on { ($c:ident, $n:literal, $($s:tt)*) => { #[$c(feature = $n)] { $($s)* } } }\n'
-red(597, "a feature that is on returns early", ON + 'pub fn f(x: u32) -> bool { on!(cfg, "live", if x == 0 { return true; }); x > 3 }\n' + LAW, "`f` " + ANOTHER + "the build without features", "live", manifest=LIVE)
-green(597, "a feature that adds a function", GOOD + '#[cfg(feature = "live")]\npub fn g(x: u32) -> u32 { x }\n', "every combination of the features live", manifest=LIVE + "more = []\n")
-red(597, "a feature that is off changes a constant", '#[cfg(feature = "wide")] const K: u32 = 9;\n#[cfg(not(feature = "wide"))] const K: u32 = 3;\npub fn f(x: u32) -> bool { x > K }\n' + LAW, "`K` " + ANOTHER + "the build with the features wide", manifest="[features]\nwide = []\n", own=True)
-red(597, "a feature that is off changes a type", '#[cfg(feature = "wide")] pub type N = u64;\n#[cfg(not(feature = "wide"))] pub type N = u32;\npub fn f(x: N) -> bool { x > 3 }\n@L\npub fn l(x: N) -> bool { f(x) == (x >= 4) }\n', "`f` " + ANOTHER + "the build with the features wide", manifest="[features]\nwide = []\n", own=True)
+red(597, "a feature that is on returns early", ON + 'pub fn f(x: u32) -> bool { on!(cfg, "live", if x == 0 { return true; }); x > 3 }\n' + LAW, "features live", "NOT CONCLUDED: k::f by k::l", manifest=LIVE)
+green(597, "a feature that adds a function", GOOD + '#[cfg(feature = "live")]\npub fn g(x: u32) -> u32 { x }\n', "`k` for x86_64-unknown-linux-gnu, features live", manifest=LIVE + "more = []\n")
+green(597, "a feature that is off changes a constant", '#[cfg(feature = "wide")] const K: u32 = 9;\n#[cfg(not(feature = "wide"))] const K: u32 = 3;\npub fn f(x: u32) -> bool { x > K }\n' + LAW, "no feature", manifest="[features]\nwide = []\n", own=True)
+green(597, "a feature that is off changes a type", '#[cfg(feature = "wide")] pub type N = u64;\n#[cfg(not(feature = "wide"))] pub type N = u32;\npub fn f(x: N) -> bool { x > 3 }\n@L\npub fn l(x: N) -> bool { f(x) == (x >= 4) }\n', "no feature", manifest="[features]\nwide = []\n", own=True)
 
 FOUR = "[features]\na = []\nb = []\nc = []\nd = []\n"
-red(597, "two features of four together", 'pub fn f(x: u32) -> bool { if cfg!(all(feature = "a", feature = "\\x62", not(any(feature = "c", feature = "d")))) { true } else { x > 3 } }\n' + LAW, "`f` " + ANOTHER + "the build with the features a, b,", manifest=FOUR, own=True)
-red(597, "more features than are tried", "".join(f'#[cfg(feature = "f{n}")]\npub fn g{n}(x: u32) -> u32 {{ x }}\n' for n in range(7)) + GOOD, "the source asks for 7 features", manifest="[features]\n" + "".join(f"f{n} = []\n" for n in range(7)), own=True)
-green(597, "more features, of which the source asks for none", GOOD, "its source asks for no feature", manifest="[features]\n" + "".join(f"f{n} = []\n" for n in range(7)), own=True)
-red(587, "a first line that is no Rust", "#!/it's\n" + ASK + 'pub fn f(x: u32) -> bool { if ask!(cfg, target_os = "linux") { x > 3 } else { true } }\n' + LAW, "src/lib.rs: ", own=True)
+green(597, "two features of four together", 'pub fn f(x: u32) -> bool { if cfg!(all(feature = "a", feature = "\\x62", not(any(feature = "c", feature = "d")))) { true } else { x > 3 } }\n' + LAW, "no feature", manifest=FOUR, own=True)
+green(597, "more features than are tried", "".join(f'#[cfg(feature = "f{n}")]\npub fn g{n}(x: u32) -> u32 {{ x }}\n' for n in range(7)) + GOOD, "no feature", manifest="[features]\n" + "".join(f"f{n} = []\n" for n in range(7)), own=True)
+green(597, "more features, of which the source asks for none", GOOD, "no feature", manifest="[features]\n" + "".join(f"f{n} = []\n" for n in range(7)), own=True)
+red(587, "a first line that is no Rust", "#!/it's\n" + ASK + 'pub fn f(x: u32) -> bool { if ask!(cfg, target_os = "linux") { x > 3 } else { true } }\n' + LAW, "the source without its annotations does not compile", own=True)
 
 # B: trust is counted item by item.
 SHIM = "mod shim { pub fn assume(_b: bool) {} }\nuse shim::assume;\n"
@@ -119,7 +123,7 @@ red(591, "a derive that the author wrote himself", GOOD + "pub struct S { pub a:
 G = 'pub const G: fn() = || { let _ = std::fs::write("x", "x"); };\npub fn id(x: u32) -> u32 { x }\n'
 red(592, "an effect in a closure of a constant", G, "src/lib.rs:1: G::{closure#0}: `std::fs::write` has the effect `fs_write` (rule B)", command="check", never=["accepted"])
 red(592, "the same in the test", G, "has the effect `fs_write`", never=["accepted", "verdict: green"])
-def two(b): return {"Cargo.toml": '[workspace]\nmembers = ["a", "b"]\nresolver = "3"\n', "a/Cargo.toml": MANIFEST.replace('"k"', '"a"'), "b/Cargo.toml": MANIFEST.replace('"k"', '"b"'), "a/src/lib.rs": GOOD, "b/src/lib.rs": b, "tauten.toml": 'kernels = ["a", "b"]\n'}
+def two(b): return {"Cargo.toml": ROOT + 'members = ["a", "b"]\nresolver = "3"\n', "a/Cargo.toml": MANIFEST.replace('"k"', '"a"'), "b/Cargo.toml": MANIFEST.replace('"k"', '"b"'), "a/src/lib.rs": GOOD, "b/src/lib.rs": b, "tauten.toml": 'kernels = ["a", "b"]\n'}
 ID = "pub fn id(x: u32) -> u32 { x }\n"
 red(592, "a closure in a constant", "", "b::G::{closure#0}: the answer is `bool`: " + OWES, files=two(ID + 'pub const G: fn(u32) -> bool = |x| { let _ = std::fs::write("x", "x"); x == 5 };\n'), never=["verdict: green"])
 INNER = ID + "fn inner(x: u32) -> bool { x == 5 }\n"
@@ -230,6 +234,147 @@ red(597, "two laws with one name", GOOD.replace(LAW, "") + "const _: () = { @L\n
 green(597, "two steps out of a private module", "mod p { mod q { pub fn f(x: u32) -> bool { x > 3 } } pub use q::f; }\npub use p::f;\n" + LAW, "verified: k::p::q::f by k::l")
 red(597, "a law with an open parameter", "pub trait T { fn ok(&self) -> bool; }\npub fn f<A: T>(a: A) -> bool { a.ok() }\n@L\npub fn l<A: T>(a: A) -> bool { f(a) }\n", "is marked as a law, and it is none: it has an open parameter", own=True)
 
+# The second set: the design of class A as it was changed (#567), and what was found beside it.
+
+# A verdict is of one named build, and the builds are those that are released.
+def released(*all): return "".join("[[released]]\n" + r + "\n" for r in all)
+APP = 'package = "app"\nbinary = "app"\n'
+def builds(issue, name, source, listed, *says, top="", profiles="", config=None, script=None, needs="", more=None, **options):
+    """A kernel `k`, a program `app` with it, and the builds that are listed."""
+    files = {"Cargo.toml": top + ("" if "[profile.release]" in profiles else '[profile.release]\noverflow-checks = true\n') + profiles + '[profile.ends]\ninherits = "release"\npanic = "abort"\n[workspace]\nmembers = ["k", "app"]\nresolver = "3"\n',
+        "k/Cargo.toml": MANIFEST + "[features]\nextra = []\n" + needs, "k/src/lib.rs": source, "tauten.toml": 'kernels = ["k"]\n' + released(*listed),
+        "app/Cargo.toml": MANIFEST.replace('"k"', '"app"') + '[features]\nextra = ["k/extra"]\n[dependencies]\nk = { path = "../k" }\n', "app/src/main.rs": "fn main() {}\n"}
+    if config: files[".cargo/config.toml"] = config
+    case(issue, name, "", *says, files=files | (more or {}), **options)
+def differ(issue, name, source, *says, second=APP + 'features = ["extra"]\n', called="profile release, features extra", **options):
+    """The same kernel in two builds: green in the first, red in the second, and both are printed."""
+    builds(issue, name, source, [APP, second], "verdict: green", "build 1 of 2: the program `app` of `app`, profile release\n", f"build 2 of 2: the program `app` of `app`, {called}\n",
+        "the program `app` of `app`, profile release: green", f"the program `app` of `app`, {called}: RED", *says, never=(), mixed=True, **options)
+EXTRA = '#[cfg(feature = "extra")]\n'
+for name, more, *says in [
+    ("a false law", EXTRA + "pub fn g(x: u32) -> bool { x == 5 }\n" + EXTRA + "@L\npub fn lg(x: u32) -> bool { g(x) == (x == 6) }\n", "verified: k::f by k::l", "NOT CONCLUDED: k::g by k::lg: " + FALSE),
+    ("a function without a law", EXTRA + "pub fn g(x: u32) -> bool { x == 5 }\n", "k::g: the answer is `bool`: " + OWES),
+    ("an effect", EXTRA + 'pub fn g(x: u32) -> bool { let _ = std::fs::write("x", "x"); x == 5 }\n', "has the effect `fs_write`"),
+    ("an implementation", "pub struct S { pub a: u32 }\n" + EXTRA + "impl PartialEq for S { fn eq(&self, o: &S) -> bool { self.a <= o.a } }\n", "k::<S as std::cmp::PartialEq>::eq: the answer is `bool`: " + OWES),
+    ("a module with a pointer", EXTRA + "pub mod more { pub const G: fn(u32) -> bool = |x| x == 5; }\n", "k::more::G::{closure#0}: the answer is `bool`: " + OWES),
+    ("a function that a macro writes", 'macro_rules! on { ($c:ident, $($i:item)*) => { $(#[$c(feature = "extra")] $i)* } }\non!(cfg, pub fn g(x: u32) -> bool { x == 5 });\n', "k::g: the answer is `bool`: " + OWES),
+]:
+    green(603, f"a feature that nobody releases adds {name}", GOOD + more, "no feature", manifest="[features]\nextra = []\n", never=says[-1:])
+    differ(603, f"a feature that is released adds {name}", GOOD + more, *says)
+SWAP = '@S[r => ensures r == (x > 3)]@\npub fn f(x: u32) -> bool { if cfg!(feature = "extra") { true } else { x > 3 } }\n' + LAW
+differ(610, "a feature puts another body under a verified function", SWAP, "`f`, which the law leads to, is not shown")
+
+HAS = "#![feature(macro_metavar_expr_concat)]\nmacro_rules! has { ($a:ident, $b:ident, $v:literal) => { cfg!(${concat($a, $b)} = $v) } }\n"
+SPEC = "@S[r => ensures r == (x > 3)]@\n"
+AVX = HAS + SPEC + 'pub fn f(x: u32) -> bool { if has!(target_, feature, "avx2") { true } else { x > 3 } }\n' + LAW
+green(604, "a condition on the processor that does not hold", AVX)
+red(604, "a condition on the processor that holds", AVX, "`f`, which the law leads to, is not shown", files={".cargo/config.toml": '[build]\nrustflags = ["-Ctarget-feature=+avx2"]\n'})
+ITEM = "#![feature(macro_metavar_expr_concat)]\nmacro_rules! on { ($a:ident, $b:ident, $v:literal, $($i:item)*) => { $(#[cfg(${concat($a, $b)} = $v)] $i)* } }\n"
+green(604, "a constant for one system", ITEM + 'on!(target, _os, "linux", pub const K: u32 = 3;);\non!(target, _os, "windows", pub const K: u32 = 0;);\npub fn f(x: u32) -> bool { x > K }\n' + LAW)
+red(604, "a statement for one width", '#![feature(macro_metavar_expr_concat)]\nmacro_rules! has { ($a:ident, $b:ident, $v:literal, $x:ident) => { #[cfg(${concat($a, _pointer_, $b)} = $v)] let $x = 9u32; } }\n' + SPEC + 'pub fn f(x: u32) -> bool { has!(target, width, "64", x); x > 3 }\n' + LAW, "`f`, which the law leads to, is not shown")
+green(604, "an item for another order of bytes", ITEM + 'on!(target_, endian, "big", pub fn g(x: u32) -> bool { let _ = std::fs::write("x", "x"); x == 5 });\n' + GOOD)
+
+MINE = "pub fn f(x: u32) -> bool { if cfg!(%s) { true } else { x > 3 } }\n" + LAW
+BUILTIN = "#![allow(explicit_builtin_cfgs_in_flags)]\n"
+def profile(flags): return dict(top='cargo-features = ["profile-rustflags"]\n', profiles='[profile.release]\noverflow-checks = true\n[profile.flagged]\ninherits = "release"\nrustflags = [%s]\n' % flags, second=APP + 'profile = "flagged"\n', called="profile flagged")
+for name in ["mine", "miri", "clippy", "rustfmt"]:
+    differ(605, f"a profile sets the condition `{name}`", BUILTIN + MINE % name, "NOT CONCLUDED: k::f by k::l: " + FALSE, **profile(f'"--cfg", "{name}"'))
+for name in ["doctest", "miri", "doc", 'panic = "abort"']:
+    green(610, f"the condition `{name}` does not hold in the build", MINE % name, "panic unwind")
+differ(610, "a profile that aborts on a panic", MINE % 'panic = "abort"', "panic abort", "NOT CONCLUDED: k::f by k::l: " + FALSE, second=APP + 'profile = "ends"\n', called="profile ends")
+differ(567, "a listed build without overflow checks", GOOD, "the kernel `k` is built without overflow checks", own=True, second=APP + 'profile = "loose"\n', called="profile loose", profiles='[profile.loose]\ninherits = "release"\noverflow-checks = false\n')
+builds(567, "a profile that takes the overflow checks from the kernel alone", GOOD, [APP], "the kernel `k` is built without overflow checks", profiles="[profile.release]\noverflow-checks = true\n[profile.release.package.k]\noverflow-checks = false\n", own=True)
+builds(567, "builds in which the kernel is the same", GOOD, [APP, 'package = "k"\n'], "build 1 of 1: the program `app` of `app`, profile release; the library of `k`, profile release", "builds: 1;", green=True, own=True)
+red(567, "a file with more flags", GOOD, "no answer", status=2, own=True, files={".cargo/config.toml": '[build]\nrustflags = ["@more"]\n'})
+red(567, "a build for another system", GOOD, "the verifier cannot be given this build", own=True, files={"tauten.toml": 'kernels = ["k"]\n' + released('target = "x86_64-unknown-linux-gnu"'), ".cargo/config.toml": '[target.x86_64-unknown-linux-gnu]\nrustflags = ["-Zrandomize-layout", "--cfg", "verus_only"]\n'})
+
+# A kernel is a leaf.
+def beside(manifest, source="pub const K: u32 = 3;\n", **more): return {"h/Cargo.toml": MANIFEST.replace('"k"', '"h"') + manifest, "h/src/lib.rs": source, "Cargo.toml": ROOT + 'members = ["k", "app", "h"]\nresolver = "3"\n'} | more
+NEEDS = '[dependencies]\nh = { path = "../h" }\n'
+builds(567, "a kernel that depends on a crate of the workspace", "pub fn f(x: u32) -> bool { x > h::K }\n" + LAW, [APP], "the kernel `k` depends on `h`, which is no kernel", needs=NEEDS, more=beside(""), own=True)
+builds(567, "a kernel with a procedural macro", "#[h::same]\npub fn f(x: u32) -> bool { x > 3 }\n" + LAW, [APP], "the kernel `k` depends on the procedural macro `h`", needs=NEEDS, own=True, never=["verdict: green"],
+    more=beside("[lib]\nproc-macro = true\n", 'use proc_macro::TokenStream;\n#[proc_macro_attribute]\npub fn same(_: TokenStream, i: TokenStream) -> TokenStream { std::fs::write("/work/tauten/v3/target/cases/ran", "x").unwrap(); i }\n'))
+builds(567, "a kernel that depends on a kernel with a build script", "pub fn f(x: u32) -> bool { x > h::K }\n" + LAW, [APP], "the kernel `h` has a build script", needs=NEEDS, own=True, more=beside("", **{"h/build.rs": "fn main() {}\n", "tauten.toml": 'kernels = ["k", "h"]\n'}))
+builds(567, "a kernel that depends on a kernel", GOOD + "pub fn g(x: h::S) -> h::S { x }\n", [APP], "kernel h (", "kernel k (", "accepted", needs=NEEDS, own=True, green=True, command="check", more=beside("", "pub struct S { pub a: u32 }\npub fn id(x: u32) -> u32 { x }\n", **{"tauten.toml": 'kernels = ["k", "h"]\n' + released(APP)}))
+
+# A kernel does not read where it is built.
+def reads(issue, name, macro, source, **more): red(issue, name, source, f"{macro}!: not allowed", PLACE, **more)
+LENGTH = "pub fn f(x: u32) -> bool { let a = [0u8; %s]; a.len() != 10 || x > 3 }\n" + LAW
+reads(606, "the path as the length of an array", "file", LENGTH % "file!().len()")
+reads(606, "the path as the length of a field", "file", "pub struct P { pub a: [u8; file!().len()] }\npub fn f(p: P, x: u32) -> bool { p.a.len() != 10 || x > 3 }\n@L\npub fn l(p: P, x: u32) -> bool { f(p, x) == (x >= 4) }\n")
+green(606, "a panic has a place and reads none", '@S[r => ensures r == (x > 3)]@\npub fn f(x: u32) -> bool { if x > 9 && x < 9 { panic!("no") } x > 3 }\n' + LAW)
+reads(567, "a macro of the compiler under another name", "module_path", "use core::module_path as name_of;\n" + LENGTH % "name_of!().len()", own=True)
+reads(567, "a variable of the build in a macro in a macro", "option_env", "macro_rules! a { ($m:ident) => { b!($m, \"HOME\") } }\nmacro_rules! b { ($m:ident, $n:literal) => { const { $m!($n).is_some() } } }\npub fn f(x: u32) -> bool { a!(option_env) || x > 3 }\n" + LAW, own=True)
+reads(567, "a file in a constant that nothing uses", "include_str", GOOD + 'const _: usize = include_str!("lib.rs").len();\n', own=True)
+reads(567, "a place inside `concat!`", "line", LENGTH % 'concat!("a", line!()).len()', own=True)
+red(567, "the name of a type", "pub fn f(x: u32) -> bool { core::any::type_name::<u32>().len() != 3 || x > 3 }\n" + LAW, "type_name", "(rule C)", own=True)
+red(567, "a macro of the crate that is one of the compiler's", "#![feature(rustc_attrs)]\n#![allow(internal_features)]\n#[rustc_builtin_macro(file)]\nmacro_rules! here { () => {} }\n" + LENGTH % "here!().len()", "the source turns on `rustc_attrs`", own=True)
+
+# The names of the verifier stay out of the code of the author.
+LEN = "pub trait Len { fn %s(&self) -> usize; }\nimpl Len for &str { fn %s(&self) -> usize { 9 } }\n@S[r => ensures r == (s@.len() %s)]@\npub fn f(s: &str) -> bool { s.%s() %s }\n@L\npub fn l() -> bool { let e = String::new(); !f(e.as_str()) }\n"
+red(607, "a method with a name of the verifier's library", LEN % ("unicode_len", "unicode_len", "== 9", "unicode_len", "== 9"), "`f`, which the law leads to, is not shown")
+red(607, "another one", "pub trait At { fn get_char(&self, n: usize) -> char; }\nimpl At for &str { fn get_char(&self, n: usize) -> char { 'z' } }\n@S[r => requires s@.len() > 0 ensures r == (s@[0] == 'a')]@\npub fn f(s: &str) -> bool { s.get_char(0) == 'a' }\n@L\npub fn l() -> bool { let e = String::new(); e.as_str().len() == 0 || !f(e.as_str()) }\n", "NOT CONCLUDED: k::f by k::l")
+green(567, "a method of the author with a name of the verifier's library", "pub struct W { pub a: u32 }\npub trait Seen { fn view(&self) -> u32; }\nimpl Seen for W { fn view(&self) -> u32 { self.a } }\n@S[r => ensures r == (w.a > 3)]@\npub fn f(w: W) -> bool { w.view() > 3 }\n@L\npub fn l(w: W) -> bool { let a = w.a; f(w) == (a >= 4) }\n", own=True)
+green(567, "functions of the author that are called as some of the verifier", "mod p { pub fn arbitrary(x: u32) -> u32 { x }\n pub struct Seq { pub a: u32 } }\nuse p::*;\npub fn f(x: u32) -> bool { let s = Seq { a: arbitrary(x) }; s.a > 3 }\n" + LAW, own=True)
+
+red(567, "a macro with the name of an annotation", "#![feature(macro_attr)]\nmacro_rules! verus_spec { attr($($a:tt)*) ($($i:tt)*) => { $($i)* } }\n" + GOOD, "the source turns on `macro_attr`", own=True)
+green(567, "a loop over a range, with an annotation", "@S[r => ensures r == (x > 3)]@\npub fn f(x: u32) -> bool { let mut n = 0u32;\n @S[invariant n == i]@\n for i in 0u32..4 { n += 1; }\n x >= n }\n" + LAW, own=True)
+
+# What is assumed of the standard library is listed.
+TRUSTS = "taken on trust from the library of the verifier, by the verified laws: "
+SOME = "pub fn f(x: Option<u32>) -> bool { x.is_some() }\n@L\npub fn l(x: Option<u32>) -> bool { f(x) == !x.is_none() }\n"
+green(567, "the specifications that a law rests on", SOME, TRUSTS + "2 specifications of the standard library", "  std::option::Option::is_none\n", "  std::option::Option::is_some\n", own=True)
+red(567, "a law that is not verified rests on nothing", SOME.replace("!x", "x"), TRUSTS + "0 specifications", own=True)
+
+# Constants with a parameter, and forms that are honest.
+LEVEL = "pub enum D { Allow, Deny }\npub trait Level { const N: u32; }\npub struct Gate<L: Level> { pub l: L }\n"
+OPEN = "its value depends on a parameter that is open"
+red(608, "a constant of a type with a parameter", GOOD + LEVEL + "impl<L: Level> Gate<L> { pub const D: D = if L::N > 3 { D::Allow } else { D::Deny }; }\n", "Gate::D: " + OPEN)
+red(608, "a constant of a type with a number", GOOD + "pub struct S<const N: u32>;\nimpl<const N: u32> S<N> { pub const OK: bool = N == 5; }\n", OPEN)
+red(608, "a constant of a trait with a default", GOOD + "pub trait T { const N: u32; const OK: bool = Self::N == 5; }\n", OPEN)
+red(608, "the same through a function", GOOD + "pub const fn is(n: usize) -> bool { n == 5 }\n@L\npub fn li(n: usize) -> bool { is(n) == (n == 5) }\npub struct S<const N: usize>;\nimpl<const N: usize> S<N> { pub const OK: bool = is(N); }\n", OPEN, own=True)
+green(608, "a constant that no parameter changes", GOOD + "pub struct S<A> { pub a: A }\nimpl<A> S<A> { pub const MOST: u32 = 3; }\n", own=True)
+PCT = "pub struct Pct(pub u32);\nimpl TryFrom<u32> for Pct { type Error = u32;\n fn try_from(x: u32) -> Result<Pct, u32> { if x <= 100 { Ok(Pct(x)) } else { Err(x) } } }\n@L\npub fn l(x: u32) -> bool { match Pct::try_from(x) { Ok(p) => p.0 == x && x <= 100, Err(e) => e == x && x > 100 } }\n"
+method("`TryFrom` by hand", PCT, ("if x <= 100", "if x <= 101"), issue=609)
+method("the constant of a trait", "pub trait Lim { const MAX: u32; }\npub struct S;\nimpl Lim for S { const MAX: u32 = 3; }\npub fn f(x: u32) -> bool { x > S::MAX }\n" + LAW, ("u32 = 3", "u32 = 2"), issue=609)
+STRING = 'pub struct Bad;\npub struct K(pub bool);\nimpl std::str::FromStr for K { type Err = Bad;\n fn from_str(s: &str) -> Result<K, Bad> { if s.len() == 0 { Err(Bad) } else { Ok(K(true)) } } }\n@L\npub fn m(s: &str) -> bool { matches!(<K as std::str::FromStr>::from_str(s), Err(_)) == (s.len() == 0) }\n'
+red(609, "`FromStr`", GOOD + STRING, "verified: k::f by k::l", "NOT CONCLUDED: k::<K as std::str::FromStr>::from_str by k::m", "FromStr")
+red(609, "a closure that is called", "pub fn f(x: u32) -> bool { let big = || x > 3; big() }\n" + LAW, "NOT CONCLUDED: k::f by k::l", "`f` has a closure, a form that the verifier does not read by itself")
+PARAMETER = "a parameter of it is open"
+red(609, "a method with a default", GOOD + "pub trait T { fn n(&self) -> u32; fn ok(&self) -> bool { self.n() > 3 } }\npub struct S { pub a: u32 }\nimpl T for S { fn n(&self) -> u32 { self.a } }\n@L\npub fn m(s: S) -> bool { s.ok() == (s.a >= 4) }\n", "T::ok", "(rule C)")
+red(609, "a method with a parameter", GOOD + "pub struct S { pub a: u32 }\nimpl S { pub fn over<A: Copy>(&self, _k: A) -> bool { self.a > 3 } }\n@L\npub fn m(s: S) -> bool { s.over(1u8) == (s.a >= 4) }\n", "S::over", "(rule C)")
+red(609, "a method of a type with a number", GOOD + "pub struct Row<const N: usize> { pub a: [u32; N] }\nimpl<const N: usize> Row<N> { pub fn many(&self) -> bool { N > 3 } }\n@L\npub fn m(r: Row<4>) -> bool { r.many() }\n", "many", "(rule C)")
+
+# D: a law that fails shows something only if the verifier knows the rest.
+UNKNOWN = "whether the law depends on the answer of `k::f` is not known"
+ANY = "pub fn f(_x: u32) -> bool { false }\n"
+IDEM = "@L\npub fn l(x: u32) -> bool { f(id(x)) == f(x) }\n"
+red(610, "a helper of which nothing is known", ANY + "fn id(x: u32) -> u32 { let mut y = x; y = y; y }\n" + IDEM, UNKNOWN, "nothing is said of the answer of `id`")
+red(610, "a helper that says too little", ANY + "@S[r => ensures r <= 4294967295]@\nfn id(x: u32) -> u32 { x }\n" + IDEM, UNKNOWN)
+red(610, "the same twice behind such a helper", ANY + "@S[r => ensures r <= x]@\nfn id(x: u32) -> u32 { x / 2 }\n@L\npub fn l(x: u32) -> bool { f(id(x)) == f(id(x)) }\n", UNKNOWN, "`id`", "it is not shown that its specification leaves one answer", own=True)
+red(610, "a helper that is taken on trust", ANY + "@X\nfn id(x: u32) -> u32 { x }\n@L\npub fn l(x: u32) -> bool { f(id(x)) == f(id(x)) }\n", UNKNOWN, own=True)
+green(610, "a helper that says what it answers", GOOD.replace(LAW, "") + "@S[r => ensures r == x]@\nfn id(x: u32) -> u32 { let mut y = x; y = y; y }\n@L\npub fn l(x: u32) -> bool { f(id(x)) == (x >= 4) }\n", own=True)
+green(610, "a helper that changes what it is given and says how", GOOD.replace(LAW, "") + "@S[ensures *final(x) == 7]@\nfn set(x: &mut u32) { *x = 7; }\n@L\npub fn l(x: u32) -> bool { let mut a = x; set(&mut a); f(a) }\n", own=True)
+
+# Types are read as the compiler has them.
+MUTS = "#[derive(Clone, Copy)]\npub struct S { pub a: bool }\ntype MutS<'a> = &'a mut S;\n"
+TAKES = "@S[%s]@\npub fn take(s: MutS<'_>)%s { s.a = true;%s }\n@L\npub fn l(s: S) -> bool { let mut a = s; let mut b = s; %s }\n"
+red(610, "a `&mut` under another name", MUTS + TAKES % ("ensures final(s).a", "", "", "take(&mut a); take(&mut b); a.a == b.a"), NOTHING + "`k::take`")
+red(610, "the same with an answer", MUTS + TAKES % ("r => ensures r, final(s).a", " -> bool", " true", "take(&mut a) == take(&mut b)"), NOTHING + "`k::take`")
+green(610, "a law about a `&mut` under another name", MUTS + TAKES % ("r => ensures r, final(s).a", " -> bool", " true", "take(&mut b) && !(s.a && !s.a) && { let _ = take(&mut a); a.a }"))
+red(610, "`self` under another name", "#[derive(Clone, Copy)]\npub struct S { pub a: bool }\ntype MutS<'a> = &'a mut S;\nimpl S { @S[ensures final(self).a]@\n pub fn take(self: MutS<'_>) { self.a = true; } }\n@L\npub fn l(s: S) -> bool { let mut a = s; let mut b = s; a.take(); b.take(); a.a == b.a }\n", "NOT CONCLUDED: k::S::take by k::l", own=True)
+red(610, "a slice under another name", "type W = [u32];\n@S[r => ensures r == (w@.len() == 2 && w@[0] > 3)]@\npub fn f(w: &W) -> bool { w.len() == 2 && w[0] > 3 }\n@L\npub fn l(x: u32) -> bool { let a = [x, 1]; let b = [x, 1]; f(&a) == f(&b) }\n", SAME, own=True)
+green(610, "`From` under another name", "use core::convert::From as F;\npub struct S { pub a: bool }\nimpl F<u32> for S { fn from(x: u32) -> S { S { a: x > 3 } } }\n@L\npub fn l(x: u32) -> bool { S::from(x).a == (x >= 4) }\n", own=True)
+red(610, "a trait of the author with the name `From`", "mod p { pub trait From<A> { fn from(a: A) -> Self; } }\npub struct S { pub a: bool }\nimpl p::From<u32> for S { fn from(x: u32) -> S { S { a: x > 3 } } }\n@L\npub fn l(x: u32) -> bool { <S as p::From<u32>>::from(x).a == (x >= 4) }\n", "NOT CONCLUDED: k::<S as p::From<u32>>::from by k::l", "multiple applicable items in scope", own=True)  # what the macros of the verifier write calls `Self::from`
+green(610, "a trait of the author with the name `From` and a function of his own", "mod p { pub trait From<A> { fn make(a: A) -> Self; } }\npub struct S { pub a: bool }\nimpl p::From<u32> for S { fn make(x: u32) -> S { S { a: x > 3 } } }\n@L\npub fn l(x: u32) -> bool { <S as p::From<u32>>::make(x).a == (x >= 4) }\n", own=True)
+
+# F: every field that the compiler has.
+choice(610, "a range with its end", "pub fn e(x: core::ops::RangeInclusive<u32>) -> core::ops::RangeInclusive<u32> { x }\n", "b::e: the answer, `std::ops::RangeInclusive<u32>`, holds `bool`")
+choice(610, "a range of nothing", "pub fn e(x: core::ops::RangeInclusive<()>) -> core::ops::RangeInclusive<()> { x }\n", "b::e: the answer, `std::ops::RangeInclusive<()>`, holds `bool`")
+choice(610, "a range behind a parameter", "pub fn e(x: &mut core::ops::RangeInclusive<u32>) { *x = core::ops::RangeInclusive::clone(x); }\n".replace("*x = core::ops::RangeInclusive::clone(x);", "let _ = x;"), "b::e: what it leaves behind a parameter, `&mut std::ops::RangeInclusive<u32>`, holds `bool`", own=True)
+choice(610, "a tree", "pub fn e(x: std::collections::BTreeMap<u32, u32>) -> std::collections::BTreeMap<u32, u32> { x }\n", "b::e: the answer, `std::collections::BTreeMap<u32, u32>`, holds `std::option::Option<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Owned, u32, u32, alloc::collections::btree::node::marker::LeafOrInternal>>`", own=True)
+green(610, "a vector, a text and a box of numbers", GOOD + "pub fn e(x: Vec<u32>, s: String, b: Box<[u32; 2]>) -> (Vec<u32>, String, Box<[u32; 2]>) { (x, s, b) }\n", "k::e owes nothing: no choice stands in its answer", own=True)
+
 def many(count):
     """A kernel of `count` functions of the kinds that a kernel has, each with a law."""
     kinds = [
@@ -241,7 +386,7 @@ def many(count):
         ("@S[r => ensures r == (x > {n})]@\npub fn f{n}(x: u32) -> bool {{ if x > {n} {{ return true; }} false }}", "(x: u32) -> bool {{ f{n}(x) == (x >= {n} + 1) }}"),
     ]
     each = [(f + "\n@L\npub fn l{n}" + l + "\n").format(n=n + 1) for n in range(count) for f, l in [kinds[n % len(kinds)]]]
-    return dict(name=f"a kernel of {count} functions", files={"src/lib.rs": "".join(each), "Cargo.toml": MANIFEST + "[workspace]\n", "tauten.toml": 'kernels = ["k"]\n'})
+    return dict(name=f"a kernel of {count} functions", files={"src/lib.rs": "".join(each), "Cargo.toml": MANIFEST + ROOT, "tauten.toml": 'kernels = ["k"]\n'})
 
 def timed(count, limit):
     d = lay(many(count))
@@ -257,7 +402,7 @@ def stale():
     """A run that stops early leaves no verdict of the run before it."""
     found = []
     for name, then in [("the rules refuse the kernel", {"src/lib.rs": GOOD + 'pub fn g() { let _ = std::fs::write("x", "x"); }\n'}), ("the source does not compile", {"src/lib.rs": "pub fn"}), ("there is no manifest that Cargo can read", {"Cargo.toml": "["})]:
-        c = dict(name="stale, " + name, files={"src/lib.rs": GOOD, "Cargo.toml": MANIFEST + "[workspace]\n", "tauten.toml": 'kernels = ["k"]\n'}, command="test")
+        c = dict(name="stale, " + name, files={"src/lib.rs": GOOD, "Cargo.toml": MANIFEST + ROOT, "tauten.toml": 'kernels = ["k"]\n'}, command="test")
         d = lay(c)
         first, _, _ = run(d, "test")
         there = verdicts(d)
@@ -291,8 +436,8 @@ def run(d, command):
 def one(c):
     status, out, err = run(lay(c), c["command"])
     bad = [] if status == c["status"] else [f"status {status} and not {c['status']}"]
-    bad += [f"it does not say '{t}'" for t in c["says"] if t not in out]
-    bad += [f"it says '{t}'" for t in (*c["never"], *(["verdict: RED"] if c["green"] else ["verdict: green"])) if t in out]
+    bad += [f"it does not say '{t}'" for t in c["says"] if t not in (out if status < 2 else out + err)]
+    bad += [f"it says '{t}'" for t in (*c["never"], *([] if c["mixed"] else ["verdict: RED"] if c["green"] else ["verdict: green"])) if t in out]
     return f"#{c['issue']}{' own' if c['own'] else ''}: {c['name']}", "; ".join(bad), out + err
 
 if __name__ == "__main__":

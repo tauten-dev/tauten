@@ -23,7 +23,11 @@ const DIFFERENT: &[(&str, &str)] = &[
     ("s-const-cell", HOLDS),
     ("s-drop-code", HOLDS),
     ("s-lazy-lock", HOLDS),
+    ("s-type-facts", REFUSED),
 ];
+/// The sketch has `type_name` on its list. The text that it gives is the choice of the compiler and no part of a value, so the crates
+/// refuse it by name (#567): here alone something that the sketch accepts is refused.
+const REFUSED: &str = "`type_name` is refused by name";
 /// The sketch says nothing of what a constant or a static holds. The crates refuse one that holds no data, and name it beside what the
 /// sketch says: a function or a cell in it is a way out of the crate.
 const HOLDS: &str = "a constant or a static of it holds no data";
@@ -142,7 +146,8 @@ fn every_program_gets_the_recorded_answer() {
     }
     fs::copy(from.join("Cargo.toml"), dir.join("Cargo.toml")).unwrap();
     let names: Vec<String> = ids.iter().map(|i| format!("{i:?}")).collect();
-    fs::write(dir.join("tauten.toml"), format!("kernels = [{}]\n", names.join(", "))).unwrap();
+    // The recorded answers are about the build for development, so that one is listed.
+    fs::write(dir.join("tauten.toml"), format!("kernels = [{}]\n[[released]]\nprofile = \"dev\"\n", names.join(", "))).unwrap();
 
     let ran = check(&dir);
     assert_eq!(ran.code, 1, "{}", ran.err);
@@ -155,7 +160,8 @@ fn every_program_gets_the_recorded_answer() {
         let now = said(r, unit.unwrap_or_else(|| panic!("no unit of {}", r.id)));
         // What is explained is an addition, and nothing of the recorded answer is missing.
         let same = now == r.answer;
-        assert!(same || contains(&now, &r.answer), "{}: {now}", r.id);
+        let refused = DIFFERENT.contains(&(r.id.as_str(), REFUSED)) && (r.answer.as_str(), now.as_str()) == ("{}", "{unknown}");
+        assert!(same || refused || contains(&now, &r.answer), "{}: {now}", r.id);
         table += &format!("{}\t{}:{}\t{}\t{}\t{}\n", r.id, r.rule, r.subject, r.answer, now, if same { "same" } else { "DIFFERENT" });
         if !same {
             different.push(r.id.as_str());

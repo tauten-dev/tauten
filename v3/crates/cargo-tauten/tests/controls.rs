@@ -1,20 +1,21 @@
 //! Small workspaces, each with one thing in it, and what the command says of them. Each refusal stands beside a twin that is
 //! accepted, so that neither a command that accepts everything nor one that refuses everything passes.
 mod common;
-use common::{check, directory, last, write};
+use common::{CHECKED, check, check_with, directory, last, write};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tauten_rules::{Answer, Cause, Judged, Rule};
 
 fn manifest(name: &str, more: &str) -> String { format!("[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n{more}") }
 
-/// A workspace with a kernel `k` and a crate `h` that is none.
-fn workspace(name: &str, kernel: &str, helpers: &str) -> std::path::PathBuf {
+/// A workspace with a kernel `k` and a crate `h` that is none, on which `k` depends if it names it.
+fn workspace(name: &str, kernel: &str, helpers: &str) -> PathBuf {
     let dir = directory(name);
+    let needs = if kernel.contains("h::") { "[dependencies]\nh = { path = \"../h\" }\n" } else { "" };
     write(&dir, &[
-        ("Cargo.toml", "[workspace]\nresolver = \"3\"\nmembers = [\"k\", \"h\"]\n"),
+        ("Cargo.toml", &format!("{CHECKED}[workspace]\nresolver = \"3\"\nmembers = [\"k\", \"h\"]\n")),
         ("tauten.toml", "kernels = [\"k\"]\n"),
-        ("k/Cargo.toml", &manifest("k", "[dependencies]\nh = { path = \"../h\" }\n")),
+        ("k/Cargo.toml", &manifest("k", needs)),
         ("k/src/lib.rs", kernel),
         ("h/Cargo.toml", &manifest("h", "")),
         ("h/src/lib.rs", helpers),
@@ -172,6 +173,9 @@ fn each_way_to_an_effect_is_refused_where_it_stands() {
     // The crate that is no kernel has a function of the same kind, and nothing is said of it.
     assert!(ran.functions().all(|f| last(&f.definition) != "free" && last(&f.definition) != "first"), "{}", ran.out);
     assert!(ran.out.contains("not marked as kernels, and not judged: h\n"), "{}", ran.out);
+    // And that there is such a crate is a fault of its own, by the units of Cargo and by what the compiler linked.
+    let faults = ran.faults().join("\n");
+    assert!(faults.contains("the kernel `k` depends on `h`, which is no kernel") && faults.contains("the kernel `k` has the crate `h` in its program"), "{faults}");
 }
 
 #[test]
@@ -249,41 +253,100 @@ pub fn sorts(mut v: Vec<u32>) -> Vec<u32> { v.sort_by(|a, b| b.cmp(a)); v }
     for name in ["room", "turned", "holds", "place"] { assert!(!accepted(name), "{name}") }
 }
 
-/// The one difference that is left is in the code and not in the names: the compiler checks a borrow out of a `Box` only where the
-/// program has a handler for panics, and a library with `no_std` has none while it is compiled. Its check is on no list (#556).
+/// The one difference that is left is in the code and not in the names: with `debug-assertions` the compiler checks a borrow out of a
+/// `Box`, but only where the program has a handler for panics, and a library with `no_std` has none while it is compiled. Its check is on no list (#556).
 #[test]
 fn the_compiler_checks_a_box_only_where_there_is_a_handler_for_panics() {
     let text = "#![attribute]\nextern crate alloc;\npub fn borrows(b: &alloc::boxed::Box<(u32, u32)>) -> u32 { let r = &(**b).1; *r }\n";
-    let twin = |name, attribute| answers(&workspace(name, &text.replace("attribute", attribute), ""));
+    let twin = |name, attribute| {
+        let dir = workspace(name, &text.replace("attribute", attribute), "");
+        write(&dir, &[("tauten.toml", "kernels = [\"k\"]\n[[released]]\nprofile = \"dev\"\n")]);
+        answers(&dir)
+    };
     assert_eq!(twin("box-without-std", "no_std"), [("borrows".into(), true, vec![])]);
     assert_eq!(twin("box-with-std", "allow(unused_extern_crates)"), [("borrows".into(), false, vec![(Rule::C, Cause::Construct, 3)])]);
 }
 
 #[test]
-fn without_the_facts_of_this_run_there_is_no_answer() {
+fn every_run_reads_the_kernels_again() {
     let dir = workspace("facts", "pub fn g(n: u32) -> u32 { n }\n", "");
-    assert_eq!(check(&dir).code, 0);
-    let files = || fs::read_dir(dir.join("target/tauten/facts")).unwrap().map(|e| e.unwrap().path());
-    let file = files().find(|p| p.file_name().unwrap().to_str().unwrap().starts_with("k-")).unwrap();
+    let first = check(&dir);
+    assert_eq!(first.code, 0, "{}{}", first.out, first.err);
+    let file = fs::read_dir(dir.join("target/tauten/builds/0/facts")).unwrap().map(|e| e.unwrap().path()).find(|p| p.extension().unwrap() == "facts").unwrap();
     let whole = fs::read(&file).unwrap();
-
-    // Cargo takes the crate for fresh, so nobody writes the facts again.
-    let mut old = whole.clone();
-    old[8..12].copy_from_slice(&(tauten_facts::FORMAT - 1).to_le_bytes());
-    fs::write(&file, old).unwrap();
-    let ran = check(&dir);
-    assert!(ran.code == 2 && ran.result.is_none() && ran.err.contains(&format!("the facts are of format {}", tauten_facts::FORMAT - 1)), "{}{}", ran.out, ran.err);
-
     fs::write(&file, &whole[..whole.len() / 2]).unwrap();
+    fs::write(file.with_file_name("another.facts"), &whole).unwrap();
     let ran = check(&dir);
-    assert!(ran.code == 2 && ran.result.is_none(), "{}{}", ran.out, ran.err);
+    assert!(ran.code == 0 && fs::read(&file).unwrap() == whole && !file.with_file_name("another.facts").exists(), "{}{}", ran.out, ran.err);
+    assert_eq!(first.builds, ran.builds);
+}
 
-    fs::remove_file(&file).unwrap();
+fn released(all: &[&str]) -> String { all.iter().map(|r| format!("[[released]]\n{r}\n")).collect() }
+
+/// A kernel in which each build has a function of its own.
+const TWO: &str = "pub fn g(n: u32) -> u32 { n }\n#[cfg(feature = \"more\")]\npub fn writes() { let _ = std::fs::write(\"x\", \"x\"); }\n";
+
+fn with_a_program(name: &str) -> PathBuf {
+    let dir = directory(name);
+    write(&dir, &[
+        ("Cargo.toml", &format!("{CHECKED}[profile.quick]\ninherits = \"release\"\noverflow-checks = false\n[workspace]\nresolver = \"3\"\nmembers = [\"k\", \"app\"]\n")),
+        ("tauten.toml", "kernels = [\"k\"]\n"),
+        ("k/Cargo.toml", &manifest("k", "[features]\nmore = []\n")),
+        ("k/src/lib.rs", TWO),
+        ("app/Cargo.toml", &manifest("app", "[features]\nmore = [\"k/more\"]\n[dependencies]\nk = { path = \"../k\" }\n")),
+        // What is no kernel is not compiled, so that it cannot is not seen.
+        ("app/src/main.rs", "fn main() { nothing of this is Rust }\n"),
+    ]);
+    dir
+}
+
+#[test]
+fn each_build_that_is_released_is_judged_as_itself() {
+    let dir = with_a_program("released");
     let ran = check(&dir);
-    assert!(ran.code == 2 && ran.result.is_none() && ran.err.contains("the facts of `k`"), "{}{}", ran.out, ran.err);
+    assert_eq!((ran.code, ran.builds.len()), (0, 1), "{}{}", ran.out, ran.err);
+    assert_eq!(ran.builds[0].0, ["the program `app` of `app`, profile release"]);
+    let plain = ran.builds[0].1.clone();
 
-    fs::write(&file, whole).unwrap();
-    assert_eq!(check(&dir).code, 0);
+    let all = released(&["package = \"app\"\nbinary = \"app\"", "package = \"app\"\nbinary = \"app\"\nfeatures = [\"more\"]", "package = \"k\""]);
+    write(&dir, &[("tauten.toml", &format!("kernels = [\"k\"]\n{all}"))]);
+    let ran = check(&dir);
+    assert_eq!(ran.code, 1, "{}{}", ran.out, ran.err);
+    let builds: Vec<_> = ran.builds.iter().map(|b| (b.0.len(), b.1 == plain, b.2.clone())).collect();
+    // The library by itself is compiled as it is for the program, so the two are one build.
+    assert_eq!(builds, [(2, true, Answer::Accepted), (1, false, Answer::Refused)], "{}", ran.out);
+    assert!(ran.out.contains("build 2 of 2: the program `app` of `app`, profile release, features more\n  kernels: `k` for ") && ran.out.contains(", features more, overflow checks on, panic unwind"), "{}", ran.out);
+}
+
+#[test]
+fn a_build_that_nobody_can_judge_is_refused() {
+    let dir = with_a_program("unfit");
+    let judge = |released: &str| {
+        write(&dir, &[("tauten.toml", &format!("kernels = [\"k\"]\n{released}"))]);
+        check(&dir)
+    };
+    let ran = judge(&released(&["package = \"app\"\nbinary = \"app\"\nprofile = \"quick\""]));
+    assert!(ran.code == 1 && ran.faults().iter().any(|f| f.contains("the kernel `k` is built without overflow checks")), "{}{}", ran.out, ran.err);
+    for (released, why) in [("package = \"q\"", "which the workspace has not"), ("package = \"app\"\nbinary = \"q\"", "has no program `q`"), ("binary = \"app\"", "and not its package"), ("package = \"k\"\nflags = 1", "unknown field")] {
+        let ran = judge(&format!("[[released]]\n{released}\n"));
+        assert!(ran.code == 2 && ran.result.is_none() && ran.err.contains(why), "{}{}", ran.out, ran.err);
+    }
+    // A kernel that is in nothing that is released.
+    write(&dir, &[("app/Cargo.toml", &manifest("app", ""))]);
+    let ran = judge("");
+    assert!(ran.code == 1 && ran.faults().iter().any(|f| f.contains("the kernel `k` is a part of no artifact that is released")), "{}{}", ran.out, ran.err);
+}
+
+#[test]
+fn nothing_stands_between_cargo_and_the_compiler() {
+    let dir = workspace("between", "pub fn g(n: u32) -> u32 { n }\n", "");
+    let ran = check_with(&dir, &[("RUSTC_WRAPPER", "env")]);
+    assert!(ran.code == 1 && ran.faults().iter().any(|f| f.contains("the build goes through `RUSTC_WRAPPER`")), "{}{}", ran.out, ran.err);
+    for key in ["rustc-wrapper", "rustc-workspace-wrapper"] {
+        write(&dir, &[(".cargo/config.toml", &format!("[build]\n{key} = \"env\"\n"))]);
+        let ran = check(&dir);
+        assert!(ran.code != 0 && (ran.code == 2 || ran.faults().iter().any(|f| f.contains(&format!("the build goes through `build.{key}`")))), "{}{}", ran.out, ran.err);
+    }
 }
 
 #[test]

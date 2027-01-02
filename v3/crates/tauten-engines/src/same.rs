@@ -157,14 +157,15 @@ fn texts<'a>(rows: &[&'a Row]) -> Vec<&'a str> {
 
 /// What no comparison can find. What tauten writes into the copy calls the library of the verifier by its name. A condition that has its
 /// own feature of the language may be asked of the compiler itself, as its version, and the verifier has another compiler. And with
-/// `rustc_attrs` a macro of the product can be one of the compiler's own, which the table of expansions then names as the product's.
+/// `rustc_attrs` a macro of the product can be one of the compiler's own, which the table of expansions then names as the product's. With
+/// `macro_attr` one could take the place of `verus_spec`, which the macros of the verifier write without a path.
 pub fn unasked(made: &Made) -> Option<String> {
     let taken = ["vstd", "verus_builtin", "verus_builtin_macros"].map(|n| format!("extern crate {n}"));
     if let Some(r) = made.rows.iter().find(|r| taken.contains(&r.text)) {
         return Some(format!("{}: a crate has the name of the library of the verifier", r.at));
     }
-    let f = made.features.iter().find(|f| f.starts_with("cfg_") || ["fmt_debug", "rustc_attrs"].contains(&f.as_str()))?;
-    Some(format!("the source turns on `{f}`, with which it can ask the compiler for what is not compared"))
+    let f = made.features.iter().find(|f| f.starts_with("cfg_") || ["fmt_debug", "rustc_attrs", "macro_attr", "macro_derive"].contains(&f.as_str()))?;
+    Some(format!("the source turns on `{f}`, with which the verifier could judge another program than the one that is built, and no comparison finds it"))
 }
 
 /// The uses of a condition of the verifier or the reader that the messages of the compiler name.

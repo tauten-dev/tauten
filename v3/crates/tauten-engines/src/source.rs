@@ -73,6 +73,8 @@ pub struct Prepared {
     pub waived: BTreeSet<Spot>,
     /// More copies, in which functions have no body. Each function that a law is about is hidden in one of them.
     pub hidden: Vec<Hidden>,
+    /// The functions with a closure, of which the verifier knows nothing by itself.
+    pub closes: BTreeSet<Spot>,
     /// The functions whose body is their specification, so that it gives one answer for one input, and it is known which.
     pub told: BTreeSet<Spot>,
     /// The items of `unread`.
@@ -300,7 +302,7 @@ fn copy(root: &str, files: &BTreeMap<String, String>, duties: &Duties, given: &G
         obstacles.push(Obstacle { at: At { file: root.to_owned(), line: 1 }, why: "the compiler did not read the root of the crate".into() });
     }
     let mut p = Prepared {
-        files: BTreeMap::new(), claims: vec![], trusted: BTreeMap::new(), silent: BTreeMap::new(), unread: BTreeMap::new(), waived: BTreeSet::new(), hidden: vec![], told: BTreeSet::new(), untold: BTreeSet::new(), areas: vec![],
+        files: BTreeMap::new(), claims: vec![], trusted: BTreeMap::new(), silent: BTreeMap::new(), unread: BTreeMap::new(), waived: BTreeSet::new(), hidden: vec![], told: BTreeSet::new(), closes: BTreeSet::new(), untold: BTreeSet::new(), areas: vec![],
     };
     let needs: BTreeMap<&Spot, &Need> = duties.laws.iter().flat_map(|l| &l.needs).filter_map(|n| Some((n.spot.as_ref()?, n))).collect();
     let laws: BTreeMap<&Spot, &Law> = duties.laws.iter().filter_map(|l| Some((l.spot.as_ref()?, l))).collect();
@@ -320,7 +322,7 @@ fn copy(root: &str, files: &BTreeMap<String, String>, duties: &Duties, given: &G
                 continue;
             }
         };
-        let mut f = Copying { path, text, w: &w, duties, given, needs: &needs, laws: &laws, shapes: &shapes, totals: &totals, hidden, open, edits: vec![], alike: BTreeSet::new(), out: &mut p, annotated: &mut annotated };
+        let mut f = Copying { path, text, w: &w, duties, given, needs: &needs, laws: &laws, shapes: &shapes, totals: &totals, hidden, open, gone: BTreeSet::new(), edits: vec![], alike: BTreeSet::new(), out: &mut p, annotated: &mut annotated };
         f.all();
         let edits = std::mem::take(&mut f.edits);
         let (new, areas) = edited(path, text, &w, edits);
@@ -360,6 +362,8 @@ struct Copying<'a> {
     totals: &'a BTreeMap<&'a Spot, String>,
     hidden: &'a BTreeSet<&'a Spot>,
     open: bool,
+    /// The implementations that the verifier is not given.
+    gone: BTreeSet<usize>,
     edits: Vec<Edit>,
     /// The modules that have [`ALIKE`].
     alike: BTreeSet<String>,
@@ -372,6 +376,8 @@ fn attribute(what: &str) -> String { format!("#[cfg_attr({VERIFIER}, {what})] ")
 fn item(what: &str) -> String { format!(" #[cfg({VERIFIER})] ::vstd::prelude::verus! {{ {what} }} ") }
 fn specification(what: &str) -> String { attribute(&format!("::vstd::prelude::verus_spec({what})")) }
 
+/// So many ways there are for a function in the implementation of a trait, without the one that takes the whole of it away.
+const IN_AN_IMPLEMENTATION: usize = 3;
 /// What the verifier is given of a function that a law leads to. With each refusal the next one.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum How {
@@ -422,6 +428,16 @@ impl Copying<'_> {
             }
         }
         needed.extend(w.constants.iter().filter(|c| self.needs.contains_key(&self.spot(&c.name))).filter_map(|c| c.within));
+        // One of a trait that the verifier does not have goes as a whole, when nothing less has helped.
+        for f in &w.functions {
+            if let Place::Implementation(n) = f.place
+                && w.implementations[n].by.is_some()
+                && self.refused(&self.spot(&f.name)).0 > IN_AN_IMPLEMENTATION
+            {
+                needed.remove(&n);
+                self.gone.insert(n);
+            }
+        }
         for (n, i) in w.implementations.iter().enumerate() {
             self.implementation(i, needed.contains(&n));
         }
@@ -535,6 +551,18 @@ impl Copying<'_> {
             }
             return;
         };
+        if matches!(f.place, Place::Implementation(n) if self.gone.contains(&n)) {
+            self.bare(&f.whole, &spot);
+            self.out.unread.insert(spot.clone(), why);
+            self.out.untold.insert(spot.clone());
+            if need.waived {
+                self.out.waived.insert(spot);
+            }
+            return;
+        }
+        if f.closes {
+            self.out.closes.insert(spot.clone());
+        }
         if !of_a_trait {
             self.open(&f.opened, &spot);
         }

@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use tauten_engines::conclude::{Concluded, Examined, conclude};
 use tauten_engines::names::{Names, hash};
 use tauten_engines::report::{Ended, Report, Wrote, joined, read};
-use tauten_engines::same::{asked, on_the_target};
-use tauten_engines::source::{Given, Prepared, bare, blamed, prepare};
+use tauten_engines::same::{Text, asked, conditions, reported};
+use tauten_engines::source::{Given, Prepared, bare, blamed, known, prepare};
 use tauten_rules::{Duties, Owes, State};
 use tauten_verdict::run::RunId;
 use tauten_verdict::verdict::{Build, Header, Panic, Plan, Reason, Verdict, verdict};
@@ -23,7 +23,7 @@ fn files() -> BTreeMap<String, String> {
 
 fn duties() -> Duties {
     let all: Value = serde_json::from_slice(&fs::read(v3().join("recorded/locker/result.json")).unwrap()).unwrap();
-    serde_json::from_value(all["owed"][0].clone()).unwrap()
+    serde_json::from_value(all["builds"][0]["owed"][0].clone()).unwrap()
 }
 
 fn wrote() -> Wrote {
@@ -65,12 +65,19 @@ fn hidden() -> Vec<Wrote> {
 
 fn copies() -> Prepared { prepare("src/lib.rs", &files(), &duties(), &Given::new()).unwrap() }
 
+/// What the laws lead to themselves, and what the verifier says of each.
+fn led() -> BTreeMap<String, Result<(), String>> {
+    let (d, file) = (duties(), |name| fs::read(v3().join("recorded/locker").join(name)).unwrap());
+    let k = known("src/lib.rs", &files(), &d, &Given::new(), &copies(), &BTreeMap::new()).unwrap().unwrap();
+    k.answers(&read(&Wrote { ended: Ended::Status(0), out: file("known.json"), err: file("known.messages") }))
+}
+
 fn concluded(d: &Duties, p: Result<&Prepared, String>, r: Result<&Report, String>) -> Concluded {
     with_hidden(d, p, r, &hidden().iter().map(read).collect::<Vec<_>>())
 }
 
 fn with_hidden(d: &Duties, p: Result<&Prepared, String>, r: Result<&Report, String>, hidden: &[Result<Report, String>]) -> Concluded {
-    conclude(RUN, &[Examined { duties: d, prepared: p, report: r, hidden }], &[])
+    conclude(RUN, &[Examined { duties: d, prepared: p, report: r, hidden, known: &led() }], &[])
 }
 
 fn judge(c: &Concluded) -> Verdict {
@@ -264,7 +271,7 @@ fn the_copy_has_the_lines_of_the_source() {
 
 #[test]
 fn only_an_annotation_is_taken_away_before_the_compiler_is_asked() {
-    let of = |line: &str| bare(&BTreeMap::from([("a.rs".to_owned(), line.to_owned())]), false).unwrap()["a.rs"].clone();
+    let of = |line: &str| bare(&BTreeMap::from([("a.rs".to_owned(), line.to_owned())])).unwrap()["a.rs"].clone();
     for line in [
         "#[cfg_attr(tauten_reader, tauten::law)] fn f() {}",
         "#[cfg_attr(verus_keep_ghost, verus_spec(ensures true))] fn f() {}",
@@ -292,37 +299,121 @@ fn only_an_annotation_is_taken_away_before_the_compiler_is_asked() {
     }
 }
 
-#[test]
-fn an_argument_that_could_change_the_program_is_named() {
-    let of = |more: &str| asked(&format!("rustc --crate-name k --edition=2024 src/lib.rs -C debuginfo=2 -Cincremental=x --check-cfg cfg(feature,values()) {more}").split_whitespace().map(str::to_owned).collect::<Vec<_>>());
-    assert!(of("").is_ok() && of("--warn=unused").is_ok());
-    for (more, why) in [("--cfg test", "`test`"), ("--cfg=verus_only", "`verus_only`"), ("-C target-cpu=native", "`-C target-cpu=native`"), ("-Zmir-opt-level=4", "`-Z mir-opt-level=4`"), ("--new x", "`--new x`")] {
-        assert!(of(more).unwrap_err().contains(why), "{more}");
-    }
-    assert_eq!(of("--cfg feature=\"a\"").unwrap().features, ["a"]);
+/// What Cargo hands over for a library, in its order.
+fn by_cargo(more: &str) -> Vec<String> {
+    let all = "rustc --crate-name k --edition=2024 k/src/lib.rs --error-format=json --crate-type lib --emit=dep-info,metadata,link -C opt-level=3 -C embed-bitcode=no -C overflow-checks=on --check-cfg cfg(feature,values()) -C metadata=1 -C extra-filename=-2 --out-dir /t/deps -C strip=debuginfo";
+    format!("{all} {more}").split_whitespace().map(str::to_owned).collect()
 }
 
 #[test]
-fn every_combination_of_the_features_in_the_source_is_compared() {
-    let asked = |known: &[&str]| asked(&["rustc".to_owned(), "--check-cfg".into(), format!("cfg(feature, values({}))", known.iter().map(|k| format!("{k:?}")).collect::<Vec<_>>().join(", "))]).unwrap();
-    let ways = |known: &[&str], text: &str| asked(known).ways(&BTreeMap::from([("a.rs".to_owned(), text.to_owned())])).map(|w| w.len());
-    let none = ways(&[], "").unwrap();
-    assert_eq!(ways(&["a", "b", "c"], "m!(\"a\", r#\"b\"#)"), Ok(none + 3));
-    assert_eq!(ways(&["a", "b", "c"], "m!(\"\\x61\")"), Ok(none + 1));
-    let many = ["a", "b", "c", "d", "e", "f", "g"];
-    let text = |n: usize| format!("m!({})", many[..n].iter().map(|m| format!("{m:?}")).collect::<Vec<_>>().join(", "));
-    assert_eq!(ways(&many, &text(6)), Ok(none + 63));
-    assert!(ways(&many, &text(7)).unwrap_err().contains("7 features"));
+fn each_text_is_compiled_as_cargo_asks_for_it() {
+    let all = asked(&by_cargo("--cfg feature=\"a\" -Ctarget-cpu=native --extern h=/t/h.rmeta")).unwrap();
+    assert_eq!((all.value("--crate-name"), all.value("--edition"), all.code("extra-filename"), all.code("target-cpu"), all.root()), (Some("k"), Some("2024"), Some("-2"), Some("native"), Some("k/src/lib.rs")));
+    let ways = all.ways();
+    assert_eq!(ways.iter().map(|w| w.text).collect::<Vec<_>>(), [Text::Source, Text::Bare, Text::Copy]);
+    for w in ways.iter().chain([&all.base()]) {
+        let line = w.arguments.join(" ");
+        for kept in ["-C overflow-checks=on", "-C opt-level=3", "--cfg feature=\"a\"", "-C target-cpu=native", "--extern h=/t/h.rmeta", "k/src/lib.rs"] {
+            assert!(line.contains(kept), "{}: {line}", w.name);
+        }
+        assert!(!line.contains("--out-dir") && !line.contains("link,") && !line.contains("dep-info"), "{}: {line}", w.name);
+    }
+    // The conditions go to the verifier, and each flag of which nobody knows that it changes no meaning. Names and places do not.
+    assert_eq!(all.for_the_verifier().join(" "), "-C opt-level=3 -C overflow-checks=on --cfg feature=\"a\" -C target-cpu=native");
+    assert_eq!(asked(&by_cargo("--new x -Zsomething")).unwrap().for_the_verifier()[4..], ["--new", "x", "-Z", "something"]);
+    assert!(asked(&by_cargo("@more")).unwrap_err().contains("`@more`"));
 }
 
 #[test]
-fn a_condition_on_the_target_is_found_in_every_macro() {
-    let of = |line: &str| on_the_target(&BTreeMap::from([("a.rs".to_owned(), format!("fn f() {{}}\n{line}"))]));
-    for line in ["#[cfg(target_os = \"linux\")] fn g() {}", "fn g() -> bool { ask!(cfg, not(r#target_pointer_width = \"64\")) }"] {
-        assert!(of(line).unwrap().starts_with("a.rs:2: "), "{line}");
+fn the_verifier_has_the_conditions_of_the_build_and_its_own() {
+    let build = ["panic=\"abort\"", "unix"].map(str::to_owned);
+    let says = |printed: &str| conditions(&build, printed);
+    assert_eq!(says("unix\nverus_only\npanic=\"abort\"\nverus_keep_ghost\nverus_keep_ghost_body\n"), Ok(()));
+    assert!(says("unix\npanic=\"unwind\"\n").unwrap_err().contains("`panic=\"abort\"` holds in the build and not for the verifier, and `panic=\"unwind\"` the other way round"));
+    assert!(says("").unwrap_err().contains("holds in the build and not for the verifier"));
+    assert!(says("unix\npanic=\"abort\"\nnew").unwrap_err().contains("`new` holds for the verifier and not in the build"));
+}
+
+#[test]
+fn only_the_conditions_of_the_verifier_and_the_reader_are_reported() {
+    let of = |name: &str| reported(&serde_json::json!({"code": {"code": "unexpected_cfgs"}, "message": format!("unexpected `cfg` condition name: `{name}`"), "spans": []}).to_string());
+    for name in ["verus_keep_ghost", "verus_keep_ghost_body", "verus_only", "tauten_reader"] {
+        assert_eq!(of(name).len(), 1, "{name}");
     }
-    assert!(of("fn g() { it's }").unwrap().starts_with("a.rs: "), "what cannot be read has no answer");
-    assert_eq!(of("// target_os\nfn target_found() { let s = \"target_os\"; }"), None);
+    for name in ["doctest", "miri", "target_os", "mine"] {
+        assert!(of(name).is_empty(), "{name}");
+    }
+}
+
+fn copy_of(text: &str) -> String {
+    prepare("src/lib.rs", &BTreeMap::from([("src/lib.rs".to_owned(), text.to_owned())]), &Duties { laws: vec![], owes: vec![], ..duties() }, &Given::new()).unwrap().files["src/lib.rs"].clone()
+}
+
+#[test]
+fn the_names_of_the_verifier_are_known_in_its_expressions_only() {
+    let spec = |s: &str| copy_of(&format!("#[cfg_attr(verus_keep_ghost, verus_spec({s}))]\npub fn f(x: u32) -> bool {{ x > 3 }}\n"));
+    let wrapped = |s: &str| {
+        let text = spec(s);
+        text.split("use ::vstd::prelude::*; (").skip(1).map(|p| p[..p.find(") })").unwrap()].to_owned()).collect::<Vec<_>>()
+    };
+    for (s, parts) in [
+        ("r => ensures r == (x > 3)", vec!["r == (x > 3)"]),
+        ("r => requires x < 9, x > 1 ensures r, x == x,", vec!["x < 9", "x > 1", "r", "x == x"]),
+        ("ensures forall|a: u32, b: u32| a < b ==> b > a, true", vec!["forall|a: u32, b: u32| a < b ==> b > a", "true"]),
+        ("ensures x as int < 3, f::<u32, u8>(x) || x == 1, true", vec!["x as int < 3", "f::<u32, u8>(x) || x == 1", "true"]),
+        ("ensures g(|a: Map<u32, u8>, b| a == b), true no_unwind", vec!["g(|a: Map<u32, u8>, b| a == b)", "true"]),
+        ("ensures w@[0] is Some, Seq::<(u8, u8)>::empty() == s@ decreases x, 1", vec!["w@[0] is Some", "Seq::<(u8, u8)>::empty() == s@", "x", "1"]),
+        ("ensures x@ < y, a || b, |||a |||b, true", vec!["x@ < y", "a || b", "|||a |||b", "true"]),
+        ("no_unwind", vec![]),
+    ] {
+        assert_eq!(wrapped(s), parts, "{s}: {}", spec(s));
+    }
+    // Nowhere else in a module of the author.
+    let text = copies().files["src/decide.rs"].clone() + &copies().files["src/laws.rs"];
+    for (n, _) in text.match_indices("use ::vstd::prelude::*") {
+        assert!(text[..n].ends_with("({ #[allow(unused_imports)] "), "{}", &text[n - 60..n + 30]);
+    }
+    assert!(text.contains("::vstd::prelude::verus_spec(") && !text.contains(" verus_spec("));
+}
+
+#[test]
+fn a_law_that_fails_shows_nothing_if_what_else_it_leads_to_is_not_known() {
+    let (d, p, r) = (duties(), copies(), read(&wrote()).unwrap());
+    let all = led();
+    assert!(all.len() == 2 && all.values().all(Result::is_ok), "{all:?}");
+    let hidden: Vec<_> = hidden().iter().map(read).collect();
+    let with = |known: &BTreeMap<String, Result<(), String>>| conclude(RUN, &[Examined { duties: &d, prepared: Ok(&p), report: Ok(&r), hidden: &hidden, known }], &[]);
+    assert!(matches!(judge(&with(&all)), Verdict::Green(_)));
+    for source in all.keys() {
+        let mut less = all.clone();
+        less.insert(source.clone(), Err("two answers".into()));
+        let c = with(&less);
+        assert!(matches!(judge(&c), Verdict::Red(_)), "{source}");
+        let said: Vec<_> = c.said.iter().filter_map(|s| s.why_not.as_ref()).collect();
+        assert!(said.len() == 1 && said[0].contains("whether the law depends on the answer of") && said[0].contains("two answers"), "{said:?}");
+        less.remove(source);
+        assert!(matches!(judge(&with(&less)), Verdict::Red(_)), "{source}");
+    }
+    // A function that has neither a twin nor a question that could be asked.
+    let mut d2 = duties();
+    d2.laws[0].led.push(tauten_rules::Led { printed: "x".into(), spot: None, source: None, unique: vec![] });
+    let p2 = prepare("src/lib.rs", &files(), &d2, &Given::new()).unwrap();
+    let c = conclude(RUN, &[Examined { duties: &d2, prepared: Ok(&p2), report: Ok(&r), hidden: &hidden, known: &all }], &[]);
+    assert!(c.said.iter().any(|s| s.why_not.as_ref().is_some_and(|w| w.contains("which has no name that a source can write"))));
+}
+
+#[test]
+fn what_is_assumed_of_the_standard_library_is_listed_for_what_is_verified() {
+    let (d, p, r) = (duties(), copies(), read(&wrote()).unwrap());
+    let c = concluded(&d, Ok(&p), Ok(&r));
+    assert_eq!(c.library.iter().map(String::as_str).collect::<Vec<_>>(), ["<std::option::Option<T> as std::cmp::PartialEq>::eq", "core::slice::len"]);
+    // In the plan too, each for the claim that rests on it.
+    let of = |law: &str| c.jobs.iter().find(|j| c.names.text(&j.job.claim.statement) == law).unwrap().grant.assumes.list().iter().map(|a| c.names.text(a).to_owned()).collect::<Vec<_>>();
+    assert_eq!(of("locker::laws::none_before_takes_it"), ["specified by the verifier's library: `core::slice::len`"]);
+    assert!(of("locker::laws::fits_by_width").is_empty());
+    // And none for a law that is not.
+    let c = concluded(&d, Ok(&p), Err("stopped".into()));
+    assert!(c.library.is_empty());
 }
 
 #[test]
@@ -416,8 +507,8 @@ fn nothing_is_known_of_a_hidden_function() {
         let line = text.lines().find(|l| l.contains(&format!("pub fn {f}("))).unwrap();
         // The verifier does not look into it, and the one thing that it hears is a name of which nothing is said.
         let head = &line[..line.find(&format!("pub fn {f}(")).unwrap()];
-        assert!(head.contains("verifier::external_body") && head.matches("ensures").count() == 1 && head.contains(&format!("ensures tauten_answer == tauten_any_{f}(")), "{f}: {line}");
-        assert!(text.contains(&format!("uninterp spec fn tauten_any_{f}(")) && text.contains(&format!("{{ tauten_any_{f}(")), "{f}: {text}");
+        assert!(head.contains("verifier::external_body") && head.matches("ensures").count() == 1 && head.contains(&format!("(tauten_answer == tauten_any_{f}(")), "{f}: {line}");
+        assert!(text.contains(&format!("uninterp spec fn tauten_any_{f}(")) && text.contains(&format!("; tauten_any_{f}(")), "{f}: {text}");
         // The laws are where they were.
         assert_eq!(h.files["src/laws.rs"].lines().count(), files()["src/laws.rs"].lines().count());
         assert_eq!(text.lines().count(), files()["src/decide.rs"].lines().count());

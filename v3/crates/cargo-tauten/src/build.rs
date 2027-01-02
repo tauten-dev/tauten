@@ -18,7 +18,8 @@ use tauten_rules::Fault;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Released {
-    pub package: String,
+    /// Without it, every program and library of the workspace, built together: then Cargo joins what each of them wants of a kernel.
+    pub package: Option<String>,
     /// One of its programs. Without it, its library.
     pub binary: Option<String>,
     #[serde(default = "release")]
@@ -48,34 +49,37 @@ pub fn artifacts(listed: &[Released], metadata: &Metadata) -> Result<Vec<Artifac
     let bins = |p: &Package| p.targets.iter().filter(|t| t.kind.contains(&TargetKind::Bin)).map(|t| t.name.clone()).collect::<Vec<_>>();
     if listed.is_empty() {
         let programs = members.iter().flat_map(|p| bins(p).into_iter().map(|b| (p.name.to_string(), b)));
-        let mut all: Vec<Artifact> = programs.map(|(package, b)| artifact(&Released { package, binary: Some(b), profile: release(), target: None, features: vec![], default_features: true })).collect();
+        let mut all: Vec<Artifact> = programs.map(|(package, b)| artifact(&Released { package: Some(package), binary: Some(b), ..everything() })).collect();
         if all.is_empty() {
-            all.push(Artifact { name: "the libraries of the workspace, profile release".into(), arguments: ["--workspace", "--lib", "--profile", "release"].map(str::to_owned).to_vec() });
+            all.push(artifact(&everything()));
         }
         return Ok(all);
     }
     for r in listed {
-        let Some(p) = members.iter().find(|p| p.name.as_str() == r.package) else {
-            return Err(format!("tauten.toml: `released` names the package `{}`, which the workspace has not", r.package));
+        let Some(name) = &r.package else {
+            if let Some(b) = &r.binary {
+                return Err(format!("tauten.toml: `released` names the program `{b}` and not its package"));
+            }
+            continue;
+        };
+        let Some(p) = members.iter().find(|p| p.name.as_str() == name) else {
+            return Err(format!("tauten.toml: `released` names the package `{name}`, which the workspace has not"));
         };
         if let Some(b) = r.binary.as_ref().filter(|b| !bins(p).contains(b)) {
-            return Err(format!("tauten.toml: the package `{}` has no program `{b}`", r.package));
+            return Err(format!("tauten.toml: the package `{name}` has no program `{b}`"));
         }
     }
     Ok(listed.iter().map(artifact).collect())
 }
 
+/// What `cargo build --release` builds.
+fn everything() -> Released { Released { package: None, binary: None, profile: release(), target: None, features: vec![], default_features: true } }
+
 fn artifact(r: &Released) -> Artifact {
-    let mut arguments = vec!["--package".to_owned(), r.package.clone()];
-    let mut name = match &r.binary {
-        Some(b) => {
-            arguments.extend(["--bin".to_owned(), b.clone()]);
-            format!("the program `{b}` of `{}`", r.package)
-        }
-        None => {
-            arguments.push("--lib".into());
-            format!("the library of `{}`", r.package)
-        }
+    let (mut arguments, mut name) = match (&r.package, &r.binary) {
+        (None, _) => (vec!["--workspace".to_owned()], "the whole workspace".to_owned()),
+        (Some(p), Some(b)) => (vec!["--package".to_owned(), p.clone(), "--bin".into(), b.clone()], format!("the program `{b}` of `{p}`")),
+        (Some(p), None) => (vec!["--package".to_owned(), p.clone(), "--lib".into()], format!("the library of `{p}`")),
     };
     arguments.extend(["--profile".to_owned(), r.profile.clone()]);
     name += &format!(", profile {}", r.profile);

@@ -235,6 +235,9 @@ fn saying(c: &Claim, p: &Prepared, r: &Report, name: &str) -> String {
         Some(m) if name == c.printed => format!(" ({})", m.text),
         _ => String::new(),
     };
+    for (name, _) in c.needs.iter().filter(|(_, s)| s.as_ref().is_some_and(|s| p.closes.contains(s))) {
+        text += &format!("; `{name}` has a closure, a form that the verifier does not read by itself: of its answer nothing is known. Write it as a function");
+    }
     for (name, why) in c.needs.iter().filter_map(|(n, s)| Some((n, p.silent.get(s.as_ref()?)?))) {
         text += &format!("; nothing is said of the answer of `{name}`: {why}. Write what it answers above it, `#[cfg_attr(verus_keep_ghost, verus_spec(answer => ensures ..))]`");
     }

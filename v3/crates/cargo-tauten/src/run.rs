@@ -196,8 +196,6 @@ pub fn read(options: &Check) -> Result<Read, Why> {
     for (artifacts, made) in together(all.into_iter().filter(|(_, m)| !some || !m.inside.is_empty()).collect()) {
         let (mut units, mut owed, mut from, mut facts) = (vec![], vec![], vec![], vec![]);
         let mut manifest = made.faults;
-        // Something in the manifests kept the compiler from a kernel, and that is said.
-        let unread = made.kernels.is_empty() && !manifest.is_empty();
         for k in made.kernels {
             let (unit, duties, one, read) = judged(root, k, &id, &lists, &waived, &members, &mut manifest)?;
             units.push(unit);
@@ -208,13 +206,18 @@ pub fn read(options: &Check) -> Result<Read, Why> {
         let facts: Vec<&Facts> = facts.iter().collect();
         manifest.extend(tauten_rules::not_a_leaf(&facts));
         manifest.extend(facts.iter().flat_map(|f| tauten_rules::not_judged(f)));
-        let effects = if unread { Answer::Refused } else { tauten_rules::answer(&made.inside, &units) };
+        let effects = tauten_rules::answer(&made.inside, &units);
         builds.push(One { artifacts: artifacts.into_iter().map(|a| a.name).collect(), hash: made.hash, answer: effects.clone(), effects, kernels: units, owed, from, manifest });
     }
     let duties: Vec<&Duties> = builds.iter().flat_map(|b| &b.owed).collect();
     general.extend(tauten_rules::unused(&waived, &duties));
     for b in &mut builds {
         b.manifest.extend(general.iter().cloned());
+        // Something in the manifests kept the compiler from a kernel, and that is said.
+        if b.kernels.is_empty() && !b.manifest.is_empty() {
+            b.effects = Answer::Refused;
+            b.answer = Answer::Refused;
+        }
         let missing = b.owed.iter().any(Duties::refused) || !b.manifest.is_empty();
         if missing && b.effects == Answer::Accepted {
             b.answer = Answer::Refused;

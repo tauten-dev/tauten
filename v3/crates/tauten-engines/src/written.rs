@@ -55,6 +55,8 @@ pub struct Function {
     pub body: Bytes,
     /// Has it a `for`? The verifier writes an attribute of its own on each, without the path.
     pub counts: bool,
+    /// Has it a closure?
+    pub closes: bool,
     /// Why its body is no specification, if the text shows that it is none.
     pub winding: Option<&'static str>,
 }
@@ -197,7 +199,8 @@ impl Walk<'_> {
             },
             rest: sig.ident.span().byte_range().end..whole.end,
             body: block.brace_token.span.open().byte_range().start..block.brace_token.span.close().byte_range().end,
-            counts: counts(block),
+            counts: inside(block).0,
+            closes: inside(block).1,
             winding: body.0,
             whole,
         };
@@ -350,15 +353,20 @@ impl<'ast> Visit<'ast> for Walk<'_> {
     }
 }
 
-fn counts(block: &Block) -> bool {
-    struct Counts(bool);
-    impl<'ast> Visit<'ast> for Counts {
-        fn visit_expr_for_loop(&mut self, _: &'ast syn::ExprForLoop) { self.0 = true; }
+/// Is there a `for` in it, and a closure?
+fn inside(block: &Block) -> (bool, bool) {
+    struct Inside(bool, bool);
+    impl<'ast> Visit<'ast> for Inside {
+        fn visit_expr(&mut self, e: &'ast Expr) {
+            self.0 |= matches!(e, Expr::ForLoop(_));
+            self.1 |= matches!(e, Expr::Closure(_));
+            syn::visit::visit_expr(self, e);
+        }
         fn visit_item(&mut self, _: &'ast Item) {}
     }
-    let mut c = Counts(false);
-    c.visit_block(block);
-    c.0
+    let mut i = Inside(false, false);
+    i.visit_block(block);
+    (i.0, i.1)
 }
 
 /// What a body has that keeps it from being a specification. A function inside it is one of its own.

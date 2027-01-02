@@ -1,10 +1,10 @@
 //! Which functions of a kernel owe a law, what counts as one, and what a waiver does.
 mod common;
-use common::{Ran, check, directory, write};
+use common::{CHECKED, Ran, check, directory, write};
 use std::path::{Path, PathBuf};
 use tauten_rules::{Answer, State};
 
-const MANIFEST: &str = "[package]\nname = \"k\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[workspace]\n[lints.rust]\nunexpected_cfgs = { level = \"warn\", check-cfg = [\"cfg(tauten_reader)\"] }\n";
+const MANIFEST: &str = "[package]\nname = \"k\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[profile.release]\noverflow-checks = true\n[workspace]\n[lints.rust]\nunexpected_cfgs = { level = \"warn\", check-cfg = [\"cfg(tauten_reader)\"] }\n";
 
 fn kernel(name: &str, text: &str) -> PathBuf {
     let dir = directory(name);
@@ -129,7 +129,7 @@ fn a_kernel_has_no_source_that_its_package_does_not_have() {
     write(&dir, &[("build.rs", "fn main() {}\n")]);
     let ran = check(&dir);
     assert!(ran.code == 1 && ran.faults().iter().any(|f| f.contains("`k` has a build script")), "{:?}", ran.faults());
-    write(&dir2, &[("Cargo.toml", "[workspace]\nmembers = [\"k\"]\n"), ("k/Cargo.toml", &MANIFEST.replace("[workspace]\n", "")), ("tauten.toml", "kernels = [\"k\"]\n"), ("k/src/lib.rs", "#[path = \"../../more.rs\"] pub mod more;\n"), ("more.rs", "pub fn n(n: u32) -> u32 { n }\n")]);
+    write(&dir2, &[("Cargo.toml", &format!("{CHECKED}[workspace]\nmembers = [\"k\"]\n")), ("k/Cargo.toml", &MANIFEST.replace("[profile.release]\noverflow-checks = true\n[workspace]\n", "")), ("tauten.toml", "kernels = [\"k\"]\n"), ("k/src/lib.rs", "#[path = \"../../more.rs\"] pub mod more;\n"), ("more.rs", "pub fn n(n: u32) -> u32 { n }\n")]);
     let ran = check(&dir2);
     assert!(ran.code == 1 && ran.faults().iter().any(|f| f.contains("no source of its package")), "{:?}", ran.faults());
 }

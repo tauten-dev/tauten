@@ -15,7 +15,12 @@ pub struct Ran {
     /// What each unit owes, and what is wrong in the manifest.
     pub owed: Vec<Duties>,
     pub manifest: Vec<Fault>,
+    /// Of each build that was judged the artifacts, the hash and the answer. What is above is that of all of them.
+    pub builds: Vec<(Vec<String>, String, Answer)>,
 }
+
+/// What a workspace has to say for a kernel in it to be judged.
+pub const CHECKED: &str = "[profile.release]\noverflow-checks = true\n";
 
 impl Ran {
     pub fn functions(&self) -> impl Iterator<Item = &Judged> {
@@ -67,16 +72,21 @@ pub fn check_with(dir: &Path, variables: &[(&str, &str)]) -> Ran {
         command.env_remove(name);
     }
     let out = command.args(["tauten", "check", "--offline"]).envs(variables.iter().copied()).current_dir(dir).output().unwrap();
-    let (mut owed, mut manifest) = (vec![], vec![]);
+    let (mut owed, mut manifest, mut builds) = (vec![], vec![], vec![]);
     let result = fs::read_to_string(dir.join("target/tauten/result.json")).ok().map(|text| {
         let all: BTreeMap<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
-        assert_eq!(all["format"], 3);
-        owed = serde_json::from_value(all["owed"].clone()).unwrap();
-        manifest = serde_json::from_value(all["manifest"].clone()).unwrap();
-        (serde_json::from_value(all["answer"].clone()).unwrap(), serde_json::from_value(all["kernels"].clone()).unwrap())
+        assert_eq!(all["format"], 4);
+        let mut kernels: Vec<Unit> = vec![];
+        for b in all["builds"].as_array().unwrap() {
+            kernels.extend(serde_json::from_value::<Vec<Unit>>(b["kernels"].clone()).unwrap());
+            owed.extend(serde_json::from_value::<Vec<Duties>>(b["owed"].clone()).unwrap());
+            manifest.extend(serde_json::from_value::<Vec<Fault>>(b["manifest"].clone()).unwrap());
+            builds.push((serde_json::from_value(b["artifacts"].clone()).unwrap(), b["hash"].as_str().unwrap().to_owned(), serde_json::from_value(b["answer"].clone()).unwrap()));
+        }
+        (serde_json::from_value(all["answer"].clone()).unwrap(), kernels)
     });
     let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
-    Ran { code: out.status.code().unwrap(), out: text(&out.stdout), err: text(&out.stderr), result, owed, manifest }
+    Ran { code: out.status.code().unwrap(), out: text(&out.stdout), err: text(&out.stderr), result, owed, manifest, builds }
 }
 
 /// What the reader prints when it is called by hand.
