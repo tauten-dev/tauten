@@ -56,6 +56,38 @@ fn owns<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>, t: DefId) -> bool {
     false
 }
 
+/// Does something of this type hand out a T that its name does not show: an implementation with an associated type that
+/// owns one, as an iterator of them has, or a trait object that says so? Then a function that is given it can have a T.
+fn hands_out<'tcx>(tcx: TyCtxt<'tcx>, env: TypingEnv<'tcx>, ty: Ty<'tcx>, t: DefId) -> bool {
+    let of_impls = |p: Ty<'tcx>, a: DefId| {
+        tcx.all_local_trait_impls(()).iter().flat_map(|(tr, all)| all.iter().map(move |i| (*tr, i.to_def_id()))).any(|(tr, i)| {
+            let header = tcx.impl_trait_ref(i).instantiate_identity().skip_norm_wip();
+            if header.self_ty().ty_adt_def().is_none_or(|b| b.did() != a) {
+                return false;
+            }
+            // The other arguments of the trait are those of the implementation, where it has them filled in.
+            let args = tcx.mk_args_from_iter(std::iter::once(p.into()).chain(header.args.iter().skip(1)));
+            tcx.associated_items(tr).in_definition_order().filter(|x| x.is_type() && tcx.generics_of(x.def_id).own_params.is_empty()).any(|x| {
+                let out = Ty::new_projection(tcx, ty::IsRigid::No, x.def_id, args);
+                args.has_param() || settled(tcx, env, out).is_some_and(|o| owns(tcx, o, t))
+            })
+        })
+    };
+    ty.walk().filter_map(|a| a.as_type()).any(|p| match p.kind() {
+        TyKind::Adt(a, _) => of_impls(p, a.did()),
+        TyKind::Dynamic(bounds, _) => {
+            let outs = bounds.projection_bounds().filter_map(|b| tcx.instantiate_bound_regions_with_erased(b).term.as_type());
+            outs.into_iter().any(|o| owns(tcx, o, t))
+        }
+        _ => false,
+    })
+}
+
+/// The type with every associated type replaced by what it stands for, as far as the arguments say.
+fn settled<'tcx>(tcx: TyCtxt<'tcx>, env: TypingEnv<'tcx>, ty: Ty<'tcx>) -> Option<Ty<'tcx>> {
+    tcx.try_normalize_erasing_regions(env, ty::Unnormalized::new_wip(ty)).ok()
+}
+
 /// A finisher takes one T by value, gives none back, and holds no other.
 fn finisher<'tcx>(tcx: TyCtxt<'tcx>, d: DefId, body: &Body<'tcx>, t: DefId) -> bool {
     let first = Local::from_usize(1);
@@ -100,9 +132,28 @@ struct Walk<'tcx> {
     todo: Vec<(Instance<'tcx>, TypingEnv<'tcx>)>,
 }
 
-/// `finished:T:a,b`: is every T moved on until it is moved into `a` or `b`?
-pub fn kept(tcx: TyCtxt<'_>, name: &str, finishers: &[&str]) -> Answer {
+/// Is `law` a law about the answer of a finisher of T: a function of what the finisher takes and returns, by reference, to
+/// `bool`? A finisher that returns nothing has no answer, and no law can say what it did.
+fn about_the_answer(tcx: TyCtxt<'_>, t: DefId, finisher: &str, law: &str) -> bool {
+    let finishers = crate::rules::named(tcx, finisher).into_iter().map(|d| d.to_def_id()).filter(|d| owner(tcx, *d) == Some(t));
+    let signatures: Vec<_> = finishers.map(|d| crate::rules::signature(tcx, d)).collect();
+    let [finisher] = &signatures[..] else { return false };
+    let asked: Vec<_> = crate::rules::named(tcx, law).into_iter().map(|d| crate::rules::signature(tcx, d.to_def_id())).collect();
+    let [law] = &asked[..] else { return false };
+    let (answer, of) = law.split_last().unwrap();
+    let same = of.iter().zip(finisher).all(|(a, b)| a.builtin_deref(true) == Some(*b));
+    answer.is_bool() && !finisher.last().unwrap().is_unit() && of.len() == finisher.len() && same
+}
+
+/// `finished:T:a,b`: is every T moved on until it is moved into `a` or `b`? `a=l`: and the law `l` says what `a` does. That
+/// any other finisher finishes what it takes is assumed, and the answer names it.
+pub fn kept(tcx: TyCtxt<'_>, name: &str, listed: &[&str]) -> Answer {
     let t = adt_named(tcx, name);
+    let parts = |f: &&'_ str| f.split_once('=').map_or(((*f).to_owned(), None), |(f, l)| (f.to_owned(), Some(l.to_owned())));
+    let listed: Vec<(String, Option<String>)> = listed.iter().map(parts).collect();
+    let finishers: Vec<&str> = listed.iter().map(|(f, _)| f.as_str()).collect();
+    let has_a_law = |(f, l): &&(String, Option<String>)| l.as_ref().is_some_and(|l| about_the_answer(tcx, t, f, l)) && stands("finisher-law");
+    let assumed: Vec<&str> = listed.iter().filter(|f| !has_a_law(f)).map(|(f, _)| f.as_str()).collect();
     let mut w = Walk { tcx, t, found: Findings::default(), todo: vec![] };
     if tcx.adt_destructor(t).is_none() {
         w.found.refuse("drop-code", format!("{name} has no `Drop`, so the compiler does not say where a value ends"));
@@ -151,7 +202,12 @@ pub fn kept(tcx: TyCtxt<'_>, name: &str, finishers: &[&str]) -> Answer {
         let body = i.instantiate_mir_and_normalize_erasing_regions(tcx, env, body);
         w.body(&who, env, &body);
     }
-    w.found.answer("nothing is lost", "can be lost")
+    let holds = match assumed.len() {
+        0 => "nothing is lost".to_owned(),
+        _ if !stands("finisher-assumed") => "nothing is lost".to_owned(),
+        n => format!("nothing is lost, and {n} assumed to finish: {}", assumed.join(", ")),
+    };
+    w.found.answer(&holds, "can be lost")
 }
 
 impl<'tcx> Walk<'tcx> {
@@ -238,21 +294,26 @@ impl<'tcx> Walk<'tcx> {
         let TyKind::FnDef(d, a) = c.const_.ty().kind() else { return };
         let a: GenericArgsRef<'tcx> = tcx.erase_and_anonymize_regions(tcx.instantiate_bound_regions_with_erased(*a));
         let generic = a.types().any(|t| self.owns(t));
+        // What a generic function holds shows only when its arguments are filled in, and it may hold it in a function that
+        // it calls. So each instance is read, whether an argument owns something or not.
+        let open = !generic && !a.has_param() && a.non_erasable_generics().next().is_some() && stands("in-instances");
         let sig = tcx.instantiate_bound_regions_with_erased(tcx.fn_sig(*d).instantiate(tcx, a).skip_norm_wip());
-        if !generic && !sig.inputs().iter().any(|t| self.owns(*t)) {
-            return;
-        }
+        let given = generic || sig.inputs().iter().any(|t| self.owns(*t));
+        let hidden = || !given && a.types().any(|t| hands_out(tcx, env, t, self.t)) && stands("handed-out");
         if matches!(tcx.def_kind(*d), DefKind::Ctor(..)) {
             return;
         }
         match Instance::try_resolve(tcx, env, *d, a) {
-            Ok(Some(i)) if matches!(i.def, InstanceKind::Shim(_)) => self.todo.push((i, env)),
+            Ok(Some(i)) if matches!(i.def, InstanceKind::Shim(_)) && (given || open) => self.todo.push((i, env)),
             Ok(Some(i)) if !matches!(i.def, InstanceKind::Virtual(..)) => {
                 if !is_std(tcx, i.def_id()) {
                     // A body of this crate without open parameters was read as it is written.
-                    if generic || !i.def_id().is_local() {
+                    if generic || open || (given && !i.def_id().is_local()) {
                         self.todo.push((i, env));
                     }
+                    return;
+                }
+                if !given && !hidden() {
                     return;
                 }
                 let name = path(tcx, i.def_id());
@@ -261,7 +322,8 @@ impl<'tcx> Walk<'tcx> {
                     self.found.refuse_line("library", &name, format!("{who}: no line of owned.tsv allows {name}"));
                 }
             }
-            _ => self.found.refuse("no-target", format!("{who}: a call of {} that nothing settles", path(tcx, *d))),
+            _ if given => self.found.refuse("no-target", format!("{who}: a call of {} that nothing settles", path(tcx, *d))),
+            _ => {}
         }
     }
 }

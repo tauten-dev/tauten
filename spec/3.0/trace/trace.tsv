@@ -94,7 +94,7 @@ tool	stale	a	record	none, and no file of records was read	sketch/iface/src/desig
 tool	stale	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
 tool	stale	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Ledger.kept
 tool	stale	a	manifest	the promise is another one; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
-tool	stale	a	comparison	count 4: 4 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	stale	a	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
 tool	stale	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
 tool	stale	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
 tool	stale	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
@@ -104,7 +104,7 @@ tool	stale	b	record	sampler: held on 16 draws, made in this run	sketch/iface/src
 tool	stale	b	verdict	red, status 1: case finish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
 tool	stale	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Ledger.kept
 tool	stale	b	manifest	the promise is another one; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
-tool	stale	b	comparison	count 4: 4 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	stale	b	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
 tool	stale	b	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
 tool	stale	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
 tool	stale	c	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
@@ -114,7 +114,7 @@ tool	stale	c	record	sampler: held on 16 draws, made in this run; kernel: held on
 tool	stale	c	verdict	red, status 1: case finish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
 tool	stale	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Ledger.kept
 tool	stale	c	manifest	the promise is another one; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
-tool	stale	c	comparison	count 4: 4 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	stale	c	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
 tool	stale	c	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
 tool	stale	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
 tool	stale	d	obligation	all inputs by kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
@@ -124,7 +124,7 @@ tool	stale	d	record	sampler: held on 16 draws, made in this run; kernel: held on
 tool	stale	d	verdict	red, status 1: case finish: a counterexample; answers finish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
 tool	stale	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Ledger.kept
 tool	stale	d	manifest	the promise is another one; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
-tool	stale	d	comparison	count 7: 4 promise, 3 shown	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+tool	stale	d	comparison	count 10: 7 promise, 3 shown	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
 tool	stale	d	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
 tool	no-base	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
 tool	no-base	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
@@ -294,7 +294,7 @@ draft	stale	a	record	none, and no file of records was read	sketch/iface/src/desi
 draft	stale	a	verdict	green, status 0	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
 draft	stale	a	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Ledger.kept
 draft	stale	a	manifest	the promise is another one; 0 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
-draft	stale	a	comparison	count 4: 4 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	stale	a	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
 draft	stale	a	end	status 0	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
 draft	stale	b	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
 draft	stale	b	obligation	16 draws by sampler or explorer or verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
@@ -304,7 +304,7 @@ draft	stale	b	record	sampler: held on 16 draws, made in this run	sketch/iface/sr
 draft	stale	b	verdict	red, status 1: case may_publish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
 draft	stale	b	ledger	no ledger	sketch/cargo-tauten/src/ledger.rs#kept	Ledger.kept
 draft	stale	b	manifest	the promise is another one; 1 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
-draft	stale	b	comparison	count 4: 4 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	stale	b	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
 draft	stale	b	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
 draft	stale	c	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
 draft	stale	c	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
@@ -314,7 +314,7 @@ draft	stale	c	record	sampler: held on 16 draws, made in this run; verifier: held
 draft	stale	c	verdict	red, status 1: case may_publish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
 draft	stale	c	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Ledger.kept
 draft	stale	c	manifest	the promise is another one; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
-draft	stale	c	comparison	count 4: 4 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	stale	c	comparison	count 7: 7 promise	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
 draft	stale	c	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
 draft	stale	d	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
 draft	stale	d	obligation	all inputs by verifier or kernel	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin
@@ -324,7 +324,7 @@ draft	stale	d	record	sampler: held on 16 draws, made in this run; verifier: held
 draft	stale	d	verdict	red, status 1: case may_publish: a counterexample; answers may_publish: a counterexample	sketch/iface/src/design/verdict.rs#verdict	Judge.judge
 draft	stale	d	ledger	nothing is kept	sketch/cargo-tauten/src/ledger.rs#kept	Ledger.kept
 draft	stale	d	manifest	the promise is another one; 2 shown	sketch/cargo-tauten/src/manifest.rs#manifest	Ratchet.Entry
-draft	stale	d	comparison	count 7: 4 promise, 3 shown	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
+draft	stale	d	comparison	count 10: 7 promise, 3 shown	sketch/cargo-tauten/src/manifest.rs#compare	Ratchet.counted
 draft	stale	d	end	status 1	sketch/cargo-tauten/src/ending.rs#finish	Judge.finish
 draft	no-base	a	facts	1 law, 3 cases	sketch/facts/src/lib.rs#read	Judge.Key.Cone
 draft	no-base	a	obligation	structural	sketch/cargo-tauten/src/policy.rs#default_min	Judge.Tiers.defaultMin

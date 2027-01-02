@@ -1,4 +1,4 @@
-# The conditions of page 3, as the new rules in probe/src/rules/{constructs,obligations,boundary} ask them. `refuses`: the program
+# The conditions of page 3, and of the form of a law on page 4, as the new rules in probe/src/rules ask them. `refuses`: the program
 # is refused when it holds. `allows`: without it, more would be refused. The last column is written by conditions.sh: a program
 # whose answer changes when this condition alone is turned round; or the other conditions that refuse the same program, with
 # which it changes; or `-` for neither.
@@ -19,6 +19,7 @@ open-parameter	C	refuses	the type has a parameter, and what fills it can be anyt
 predicate	C	refuses	the predicate does more than compute	tried by c-predicate-with-a-counter
 stops-while-open	C	refuses	after the first change, something can panic, or has another effect	tried by c-unwind-mid-change
 seen-while-open	C	refuses	after the first change, a call is given the value	tried by c-seen-while-open
+dropped-while-open	C	refuses	after the first change, drop code runs that can see the value	tried by c-seen-by-a-drop
 own-closure	C	refuses	a closure inside one of the functions makes the change	tried by c-opened-by-a-closure
 loan-returned	C	refuses	a function that borrows a part with `&mut` returns something that can carry the loan	tried by c-loan-returned
 loan-in-argument	C	refuses	such a function has a parameter that can carry the loan away	tried by c-loan-through-argument
@@ -30,16 +31,20 @@ token-held	brand	refuses	the vector does not hold the token it was made from	tri
 one-token	brand	refuses	the scope can make more than one token	tried by c-brand-two-tokens
 every-lifetime	brand	refuses	the caller of the scope can choose the lifetime	tried by c-brand-one-lifetime
 drop-code	obligations	refuses	the type has no `Drop`	tried by c-oblig-copy-fields
-dropped	obligations	refuses	a place can still hold a value when it ends	tried by c-oblig-generic-sink
+dropped	obligations	refuses	a place can still hold a value when it ends	tried by c-oblig-associated-type
 dropped-by-panic	obligations	refuses	a place can still hold a value when a panic passes	tried by c-oblig-exit
 abort	obligations	refuses	a panic ends the program, and a function that has a value can panic	shadowed by drop-code in c-oblig-panic-abort
 erased	obligations	refuses	a value becomes a trait object	tried by c-oblig-erased
 static	obligations	refuses	a static can hold a value	tried by c-oblig-static
-library	obligations	refuses	a value goes to a function of the standard library that `owned.tsv` does not allow	tried by c-oblig-into-raw
+library	obligations	refuses	a value goes to a function of the standard library that `owned.tsv` does not allow	tried by c-oblig-counted-away
 no-target	obligations	refuses	a value goes to a function that is not known, or has no body	shadowed by dropped in c-oblig-hidden-target
 coroutine	obligations	refuses	an async body holds a value	shadowed by dropped-by-panic in c-oblig-async
 finisher	obligations	refuses	a finisher does not take one value, or has another one	tried by c-oblig-two-in-a-finisher
-in-finisher	obligations	allows	inside a finisher the value may end	tried by c-oblig-kept
+in-finisher	obligations	allows	inside a finisher the value may end	tried by c-oblig-each-in-turn
+finisher-assumed	obligations	refuses	a finisher has no law about its answer: then that it finishes is an assumption with its name, and is counted	tried by c-oblig-each-in-turn
+finisher-law	obligations	allows	a finisher with a law about its answer needs no assumption	tried by c-oblig-finisher-with-a-law
+in-instances	obligations	refuses	with its type arguments filled in, a generic function holds a value	tried by c-oblig-associated-type
+handed-out	obligations	refuses	a function of the standard library is given an iterator of values, or something else that hands them out, and `owned.tsv` does not allow it	tried by c-oblig-counted-away
 command	B	refuses	the payload of a command is bare	tried by b-command-payload
 event	B	refuses	the payload of an event is bare	tried by b-event-payload
 answer	B	refuses	the answer of a capability that the product wrote is bare	tried by b-answer-payload
@@ -49,3 +54,5 @@ standard-trait	B	allows	the functions of `Debug`, `Hash` and the like are no ent
 generated	B	allows	the functions that the macro of the library writes are no entry points	tried by b-generated-methods
 library-type	B	allows	the types of the library count as named	tried by b-named-everywhere
 refined-type	B	allows	a refined type is named	tried by b-named-everywhere
+eq-of-another-type	form of a law	refuses	the `==` of a law compares the answer with a value of another type	tried by n-eq-of-another-type
+eq-of-values	form of a law	refuses	that `==` is of a float, or is written by hand for the answer or a part of it	tried by n-eq-written-for-a-part

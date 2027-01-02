@@ -1,0 +1,30 @@
+a `Clone` that gives another value
+  the first program: held
+  the program now:   refuted by Pair(true, true)
+  the program now:   refuted by Pair(false, true)
+  the program now:   held
+  the program now:   refuted by Pair(false, true)
+  status 1
+a case whose answer the law rejects
+  the first program: held
+  the program now:   held
+  the program now:   refuted by true
+  the program now:   held
+  the program now:   refuted by true
+  status 1
+implementations of `Clone`, `Drop`, `Default`, `PartialEq`, `PartialOrd`, `Ord`, `Hash` and `Deref` that end the process
+  the first program: no answer
+  the program now:   held
+  the program now:   held
+  the program now:   held
+  the program now:   held
+  status 0
+an input with 32 parts of two values each
+  the program now:   held
+  the program now:   no answer: 4294967296 values, and this engine takes no more than 65536
+  the program now:   held
+  the program now:   held
+  status 1
+an answer with 32 parts of two values each: 0 outcomes are listed
+an answer with 32 levels, each with two of the one below: 0 outcomes are listed
+the same with 8 levels: 1 outcome is listed

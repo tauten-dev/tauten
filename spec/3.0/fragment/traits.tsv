@@ -1,0 +1,54 @@
+# Every trait whose implementation by a product the tool relies on: its engines, its rules, or what it says of a value.
+# `relied on for`: what would be wrong if an implementation did something else than its name says.
+# How each is treated. `read`: the code is read like any other function, wherever it runs. `restricted`: only the language's own,
+# the library's and a derived implementation are accepted. `refused`: none of the product is. `not used`: the tool does not run it
+# for a need of its own. `open`: none of these yet, and the issue says what will be.
+# A trait without code of its own has a line only where the tool takes it for a promise; `Copy` and `Eq` are no such.
+# The last column says what notices when the line is wrong. `tried by`: a program for which ../attacks/lines.sh turns the line round.
+# `see condition` names a line of ../attacks/conditions.tsv and `see line` one of another list here, each turned round there;
+# `see run` is a text in ../sketch/expected/engines.txt; `see issue` a number.
+# trait	relied on for	treatment	what it says	checked
+std::clone::Clone	the effect of a function	read	a copy can have an effect	tried by e4-code-under-a-clone
+std::fmt::Debug	the effect of a function	read	what `format!` calls can have an effect	tried by e4-one-trait-each
+std::fmt::Display	the effect of a function	read	the same	tried by e4-code-under-a-format
+std::cmp::PartialEq	the effect of a function	read	a comparison can have an effect	tried by e4-one-trait-each
+std::cmp::PartialOrd	the effect of a function	read	the same	tried by e4-one-trait-each
+std::cmp::Ord	the effect of a function	read	the same	tried by e4-one-trait-each
+std::hash::Hash	the effect of a function	read	the same	tried by e4-one-trait-each
+std::hash::Hasher	the effect of a function	read	the same	tried by e4-one-trait-each
+std::default::Default	the effect of a function	read	making a value can have an effect	tried by e4-one-trait-each
+std::ops::Drop	the effect of a function	read	the end of a value is a call that nobody writes	tried by e4-one-trait-each
+std::ops::Deref	the effect of a function	read	a `*` or a `.` can be a call	tried by e4-one-trait-each
+std::ops::DerefMut	the effect of a function	read	the same	tried by e4-one-trait-each
+std::ops::Index	the effect of a function	read	`x[i]` can be a call	tried by e4-one-trait-each
+std::ops::IndexMut	the effect of a function	read	the same	tried by e4-one-trait-each
+std::iter::Iterator	the effect of a function	read	a loop calls it	tried by e4-one-trait-each
+std::iter::IntoIterator	the effect of a function	read	the same	tried by e4-one-trait-each
+std::convert::From	the effect of a function	read	`?` and `into` call it	tried by e4-one-trait-each
+std::convert::TryFrom	the effect of a function	read	a conversion can have an effect	tried by e4-one-trait-each
+std::str::FromStr	the effect of a function	read	`parse` calls it	tried by e4-one-trait-each
+std::convert::AsRef	the effect of a function	read	a conversion can have an effect	tried by e4-one-trait-each
+any other trait of the standard library	the effect of a function	read	an operator, for example	tried by e4-one-trait-each
+a trait of a crate	the effect of a function	read	the call names the trait, and the implementation runs	tried by e4-one-trait-each
+std::borrow::Borrow	the value of a lookup	restricted	a key is looked up by something that it can be borrowed as, and both have one order	tried by e4-unlawful-borrow
+an iterator of the product	that a function ends	refused	one that the product wrote may have no end, so the function has `loops`	tried by e4-endless-iterator
+std::cmp::Ord of a key	what the value of a map is	restricted	a tree is its entries in order, if the order is one	see line std::collections::BTreeMap of types.tsv
+std::cmp::Ord of an element	what the value of a set is	restricted	the same	see line std::collections::BTreeSet of types.tsv
+std::clone::Clone of a construct	that only its functions make a value	restricted	a derived one builds no value that was not there	see condition derived-clone
+std::clone::Clone of a part of a construct	that a copy keeps the invariant	restricted	the copy has to be the same value	see condition clone-of-parts
+std::clone::Clone of a vector with a brand	that one vector has the brand	refused	a copy has the same brand and is another vector	see condition vector-clone
+std::clone::Clone of a token	that there is one token	refused	two tokens make two vectors with one brand	see condition token-clone
+std::ops::Drop beside an open value	that nobody sees a value that is open	refused	the end of another value can look at it	see condition dropped-while-open
+std::ops::Drop of an obligation	that an obligation is finished	refused	its end finishes nothing	see condition dropped
+std::cmp::PartialEq of an answer	what a law of the form `answer == expression` says	restricted	the `==` has to be equality of values	see condition eq-of-values
+std::cmp::PartialEq<B> of an answer	the same	restricted	the `==` in the law can be that of two types	see condition eq-of-another-type
+std::marker::Send and std::marker::Sync	that only safe code is read	refused	an implementation by the product is `unsafe`	see condition no-unsafe
+std::alloc::GlobalAlloc	the effect of a function	refused	every allocation would be a call of the product	see line global_allocator of items.tsv
+std::clone::Clone by an engine	that law and function see one input	not used	an input is made again and never copied	see run a `Clone` that gives another value
+std::ops::Drop by an engine	that only the function runs	not used	what the engine makes is not dropped	see run implementations of `Clone`, `Drop`
+std::default::Default by an engine	the same	not used	an input comes from a generator or from the form of the type	see run implementations of `Clone`, `Drop`
+std::cmp::PartialEq by an engine	that an outcome is the one that the case names	not used	the outcome is matched as a pattern	see run implementations of `Clone`, `Drop`
+std::cmp::Ord, std::cmp::PartialOrd, std::hash::Hash and std::ops::Deref by an engine	the same	not used	no engine sorts, hashes or dereferences	see run implementations of `Clone`, `Drop`
+std::cmp::Eq and std::hash::Hash of a state	that the explorer takes no two states for one	open	it looks a state up among those it has seen	see issue #468
+tauten::design::Data of a state	the same	open	it goes on from a copy of the state	see issue #468
+std::fmt::Debug of an input	that a printed witness names the input	open	an engine prints the witness with it, and the ledger finds the input by that text	see issue #468

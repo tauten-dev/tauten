@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Does each condition of page 3 matter? As lines.sh does for the lists of page 2: asks the probe to turn round every line of
-# conditions.tsv and owned.tsv that a program of c, b or s meets, one at a time, without building anything again, and compares
+# Does each condition of page 3 matter, and of the form of a law on page 4? As lines.sh does for the lists of page 2: asks the probe to turn round every line of
+# conditions.tsv and owned.tsv that a program of c, b, n or s meets, one at a time, without building anything again, and compares
 # what follows with their last columns. The words `tried by` and `shadowed by` are those of lines.sh.
 #   ATTACKS_IMAGE=<image with the toolchain> ./conditions.sh [--bless]      compare, or write the columns
 # run.sh calls it without --bless. It also compares the counts with the row `conditions.tried` of ../status/P03.tsv.
@@ -17,8 +17,8 @@ mkdir -p target/runs
 work=$(mktemp -d "$here/target/runs/conditions-XXXXXX")
 mkdir "$work/programs"
 (cd probe && nice -n 10 cargo build --locked --offline)
-# The programs whose question is one of page 3.
-mapfile -t programs < <(grep -hP '\t(lib:)?(closed|brand|finished|boundary):' attacks.d/{c,b,s}.tsv | cut -f1)
+# The programs whose question is one of page 3, or is about the form of a law (page 4).
+mapfile -t programs < <(grep -hP '\t(lib:)?(closed|brand|finished|boundary|form):' attacks.d/{c,b,n,s}.tsv | cut -f1)
 
 ask() { # the programs and the options of Cargo
   if ! ATTACKS_LINES=1 ATTACKS_RULES=new ATTACKS_TABLES=$here/attacks.d ATTACKS_CATALOG=$here/catalog.tsv \

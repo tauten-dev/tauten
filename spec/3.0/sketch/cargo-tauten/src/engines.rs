@@ -34,7 +34,13 @@ type Table = BTreeMap<String, String>;
 fn types(table: &Table) -> Vec<syn::Item> { table.values().filter_map(|t| syn::parse_file(t).ok()).flat_map(|f| f.items).collect() }
 
 /// Every value of a type, each as an expression; nothing for a type that has too many, or that is not in the table.
-pub fn outcomes(of: &str, table: &Table) -> Vec<String> { syn::parse_str(of).ok().and_then(|t| values(&t, &types(table))).unwrap_or_default() }
+pub fn outcomes(of: &str, table: &Table) -> Vec<String> {
+    let types = types(table);
+    let few = |t: &syn::Type| Draw::of(&types).size(t).is_some_and(|(count, parts)| count <= LISTED && parts <= PARTS);
+    syn::parse_str(of).ok().filter(few).and_then(|t| values(&t, &types)).unwrap_or_default()
+}
+/// A type with more values than this has no list of outcomes.
+const LISTED: u128 = 1 << 12;
 fn values(of: &syn::Type, types: &[syn::Item]) -> Option<Vec<String>> {
     let name = of.to_token_stream().to_string();
     if name == "bool" { return Some(vec!["false".into(), "true".into()]) }
@@ -62,11 +68,12 @@ fn inputs_of(subject: &str, types: &[syn::Item]) -> Result<Vec<(syn::Type, bool)
         syn::FnArg::Receiver(_) => Err("a subject with a receiver".into()),
     }).collect()
 }
-/// Every input of a function, each as an expression.
+/// Every input of a function, each as an expression. Nothing for one with more than `MOST` of them.
 fn every(inputs: &[(syn::Type, bool)], types: &[syn::Item]) -> Result<Vec<String>, String> {
+    Draw::of(types).inputs(inputs, MOST)?;
     let mut all = vec![String::new()];
     for (ty, _) in inputs {
-        let each = values(ty, types).ok_or("a type with too many values to try")?;
+        let each = values(ty, types).ok_or("a type that this engine cannot make")?;
         all = all.iter().flat_map(|b| each.iter().map(move |v| if b.is_empty() { v.clone() } else { format!("{b}, {v}") })).collect();
     }
     Ok(all.into_iter().map(|v| if inputs.len() == 1 { v } else { format!("({v})") }).collect())
@@ -79,40 +86,131 @@ pub fn input(subject: &str, table: &Table, printed: &[u8]) -> Option<String> {
     every(&inputs_of(subject, &types).ok()?, &types).ok()?.into_iter().find(|e| bare(e).as_bytes() == printed)
 }
 
+/// As many values an engine tries, when it tries them all.
+const MOST: u128 = 1 << 16;
+/// A draw is a number of 64 bits, so a type with more values than that needs a generator.
+const DRAWN: u128 = 1 << 64;
+/// And no value has more parts than this.
+const PARTS: u64 = 1 << 16;
+
+/// The values of a type by their number, in the order of [`values`]: how many there are, and for each named type a function
+/// that makes the value with a given number. A type is looked at once, however often it stands in another.
+struct Draw<'a> { types: &'a [syn::Item], known: BTreeMap<String, Option<(u128, u64)>>, makers: BTreeMap<String, String> }
+impl<'a> Draw<'a> {
+    fn of(types: &'a [syn::Item]) -> Self { Draw { types, known: BTreeMap::new(), makers: BTreeMap::new() } }
+    /// How many values a type has, and the most parts of one. `None` for a type that it cannot make.
+    fn size(&mut self, of: &syn::Type) -> Option<(u128, u64)> {
+        let name = of.to_token_stream().to_string();
+        if name == "bool" { return Some((2, 1)) }
+        if let Some(known) = self.known.get(&name) { return *known }
+        // A type inside itself is met here again, while it is being looked at.
+        self.known.insert(name.clone(), None);
+        let (size, make) = match self.types.iter().find(|i| matches!(i, syn::Item::Struct(syn::ItemStruct { ident, .. }) | syn::Item::Enum(syn::ItemEnum { ident, .. }) if *ident == name))? {
+            syn::Item::Struct(s) => self.fields(&s.fields, &name)?,
+            syn::Item::Enum(e) => {
+                let (mut all, mut parts, mut arms) = (0u128, 0, String::new());
+                for v in &e.variants {
+                    let ((count, size), make) = self.fields(&v.fields, &format!("{name}::{}", v.ident))?;
+                    arms += &format!("if n < {count} {{ return {{ {make} }} }} n -= {count}; ");
+                    (all, parts) = (all.checked_add(count)?, parts.max(size));
+                }
+                ((all, parts), format!("{arms}unreachable!()"))
+            }
+            _ => return None,
+        };
+        self.makers.insert(name.clone(), format!("fn __nth_{name}(mut n: u128) -> {name} {{ {make} }}\n"));
+        self.known.insert(name, Some(size));
+        Some(size)
+    }
+    fn fields(&mut self, fields: &syn::Fields, path: &str) -> Option<((u128, u64), String)> {
+        let of: Vec<&syn::Type> = fields.iter().map(|f| &f.ty).collect();
+        let (size, digits) = self.digits(&of)?;
+        let each = fields.iter().enumerate().map(|(at, f)| format!("{}v{at}", f.ident.as_ref().map_or(String::new(), |i| format!("{i}: ")))).collect::<Vec<_>>().join(", ");
+        Some((size, digits + &match fields { syn::Fields::Named(_) => format!("{path} {{ {each} }}"), syn::Fields::Unnamed(_) => format!("{path}({each})"), syn::Fields::Unit => path.into() }))
+    }
+    /// The number of a product is a number with a digit for each part, and the last part is the last digit.
+    fn digits(&mut self, of: &[&syn::Type]) -> Option<((u128, u64), String)> {
+        let (mut all, mut parts, mut text) = (1u128, 1u64, String::new());
+        for (at, ty) in of.iter().enumerate().rev() {
+            let (count, size) = self.size(ty)?;
+            (all, parts) = (all.checked_mul(count)?, parts.saturating_add(size));
+            let name = ty.to_token_stream().to_string();
+            let value = if name == "bool" { format!("n % {count} == 1") } else { format!("__nth_{name}(n % {count})") };
+            text += &format!("let v{at} = {value}; n /= {count}; ");
+        }
+        Some(((all, parts), text))
+    }
+    /// The number of inputs of a function and the function that makes them, if there are no more than `most`.
+    fn inputs(&mut self, inputs: &[(syn::Type, bool)], most: u128) -> Result<(u128, String), String> {
+        let of: Vec<&syn::Type> = inputs.iter().map(|(ty, _)| ty).collect();
+        let ((count, parts), digits) = self.digits(&of).ok_or("a type that this engine cannot make")?;
+        self.few(count, parts, most)?;
+        let all = (0..of.len()).map(|at| format!("v{at}")).collect::<Vec<_>>().join(", ");
+        Ok((count, digits + &if of.len() == 1 { all } else { format!("({all})") }))
+    }
+    fn few(&self, count: u128, parts: u64, most: u128) -> Result<(), String> {
+        if count == 0 { return Err("a type without a value".into()) }
+        if count > most { return Err(format!("{count} values, and this engine takes no more than {most}")) }
+        if parts > PARTS { return Err(format!("a value with more than {PARTS} parts")) }
+        Ok(())
+    }
+}
+
+/// The program of one job. It calls the function, the laws and what makes an input, and no other code of the product: not its
+/// `Clone`, since the copy may be another value than the one that is printed and given to the law. An input is made, and lent
+/// to the function and to the laws; an argument that the function takes for itself is made once more.
 fn program(input: &Input) -> Result<String, String> {
     let part = |part: Part| input.roots.iter().filter(move |(p, _)| *p == part).map(|(_, n)| n.as_str());
     let types = types(&input.table);
     let subject = part(Part::Subject).next().ok_or("no subject")?;
     let signature = types.iter().find_map(|i| match i { syn::Item::Fn(f) if f.sig.ident == subject => Some(&f.sig), _ => None }).ok_or("the subject is not in the table")?;
     let inputs = inputs_of(subject, &types)?;
-    let list = |each: &dyn Fn(usize) -> String| (0..inputs.len()).map(each).collect::<Vec<_>>().join(", ");
-    let value = |i: usize| if inputs.len() == 1 { "x".to_owned() } else { format!("x.{i}") };
-    let call = format!("{subject}({})", list(&|i| format!("{}{}.clone()", if inputs[i].1 { "&" } else { "" }, value(i))));
-    let law = |law: &str, out: &str| format!("{law}({}, &{out})", list(&|i| format!("&{}", value(i))));
+    let mut draw = Draw::of(&types);
+    let all: Vec<usize> = (0..inputs.len()).collect();
+    let list = |each: &dyn Fn(usize) -> String| all.iter().map(|i| each(*i)).collect::<Vec<_>>().join(", ");
+    let names = list(&|i| format!("x{i}"));
+    // The others of the second making are not dropped: that would run code of the product as well.
+    let again = |i: usize| format!("{{ let ({names}) = __made(i); {} x{i} }}", all.iter().filter(|o| **o != i).map(|o| format!("::std::mem::forget(x{o});")).collect::<String>());
+    let call = format!("{subject}({})", list(&|i| if inputs[i].1 { format!("&*x{i}") } else { again(i) }));
+    let law = |law: &str| format!("{law}({}, &*y)", list(&|i| format!("&*x{i}")));
     let given = input.gives.clone().unwrap_or_else(|| "_".into());
-    let every = || every(&inputs, &types).map(|all| format!("vec![{}]", all.join(", ")));
-    let (from, holds) = match (input.kind.as_str(), input.engine.0) {
+    let case = || Ok::<_, String>(format!("{}()", part(Part::Case).next().ok_or("no case")?));
+    // How many inputs, the one with the number `i`, and what has to hold of it and the answer `y`.
+    let (count, made, holds) = match (input.kind.as_str(), input.engine.0) {
         ("law", engine) => {
-            let holds = law(part(Part::Law).next().ok_or("no law")?, &call);
             let config = &input.config;
-            let from = match (engine, part(Part::Generator).next()) {
-                (Engine::Sampler, Some(g)) => format!("(0..{}u64).map(|i| {g}(mix({}, i))).collect::<Vec<_>>()", config.samples, config.seed),
-                (Engine::Sampler, None) => format!("{{ let all = {}; (0..{}u64).map(|i| all[mix({}, i) as usize % all.len()].clone()).collect::<Vec<_>>() }}", every()?, config.samples, config.seed),
-                _ => every()?,
+            let (count, made) = match (engine, part(Part::Generator).next()) {
+                _ if input.only.is_some() => (1, String::new()),
+                (Engine::Sampler, Some(g)) => (config.samples.into(), format!("{g}(__mix({}, i))", config.seed)),
+                (Engine::Sampler, None) => {
+                    let (values, make) = draw.inputs(&inputs, DRAWN)?;
+                    (config.samples.into(), format!("let mut n = __mix({}, i) as u128 % {values}; {make}", config.seed))
+                }
+                _ => { let (values, make) = draw.inputs(&inputs, MOST)?; (values, format!("let mut n = i as u128; {make}")) }
             };
-            (from, holds)
+            (count, made, law(part(Part::Law).next().ok_or("no law")?))
         }
-        ("case", _) => (format!("vec![{}()]", part(Part::Case).next().ok_or("no case")?), format!("matches!({call}, {given})")),
+        // An outcome that the laws reject is none that the function may give: each of them is asked about this very answer.
+        ("case", _) => (1, case()?, part(Part::Law).fold(format!("matches!(*y, {given})"), |all, l| format!("{all} && {}", law(l)))),
         ("answers", _) => {
-            let output = match &signature.output { syn::ReturnType::Type(_, t) => values(t, &types), syn::ReturnType::Default => None }.ok_or("an output with too many values to try")?;
-            let allowed = part(Part::Law).map(|l| law(l, "y")).collect::<Vec<_>>().join(" && ");
-            (format!("vec![{}()]", part(Part::Case).next().ok_or("no case")?), format!("vec![{}].into_iter().all(|y| !({allowed}) || matches!(y, {given}))", output.join(", ")))
+            let syn::ReturnType::Type(_, of) = &signature.output else { return Err("no output".into()) };
+            let ((values, parts), make) = draw.digits(&[of]).ok_or("a type that this engine cannot make")?;
+            draw.few(values, parts, MOST)?;
+            let allowed = part(Part::Law).map(law).collect::<Vec<_>>().join(" && ");
+            let holds = format!("(0..{values}u128).all(|mut n| {{ let y = ::std::mem::ManuallyDrop::new({{ {make} v0 }}); !({allowed}) || matches!(*y, {given}) }})");
+            (1, case()?, holds)
         }
         (other, _) => return Err(format!("no engine for a claim of the kind {other}")),
     };
-    let from = input.only.as_ref().map_or(from, |x| format!("vec![{x}]"));
-    let table = input.table.values().cloned().collect::<Vec<_>>().join("\n");
-    Ok(format!("#![allow(warnings)]\n{table}\nfn mix(seed: u64, i: u64) -> u64 {{ let h = (seed ^ i).wrapping_mul(0x9e37_79b9_7f4a_7c15); h ^ (h >> 29) }}\nfn main() {{\n    for x in {from} {{\n        if !({holds}) {{ print!(\"{{x:?}}\"); std::process::exit(1) }}\n    }}\n    print!(\"held\");\n}}\n"))
+    let made = input.only.clone().unwrap_or(made);
+    let of = inputs.iter().map(|(t, _)| t.to_token_stream().to_string()).collect::<Vec<_>>();
+    // One input is itself, and several are a tuple.
+    let of = if of.len() == 1 { of.concat() } else { format!("({})", of.join(", ")) };
+    let (table, makers) = (input.table.values().cloned().collect::<Vec<_>>().join("\n"), draw.makers.values().cloned().collect::<String>());
+    let keep = all.iter().map(|i| format!("let x{i} = ::std::mem::ManuallyDrop::new(x{i}); ")).collect::<String>();
+    let y = if input.kind == "answers" { String::new() } else { format!("let y = ::std::mem::ManuallyDrop::new({call}); ") };
+    let shown = format!("({})", list(&|i| format!("&*x{i}")));
+    Ok(format!("#![allow(warnings)]\n{table}\n{makers}fn __mix(seed: u64, i: u64) -> u64 {{ let h = (seed ^ i).wrapping_mul(0x9e37_79b9_7f4a_7c15); h ^ (h >> 29) }}\nfn __made(i: u64) -> {of} {{ {made} }}\nfn main() {{\n    for i in 0..{count}u64 {{\n        let ({names}) = __made(i); {keep}\n        {y}\n        if !({holds}) {{ print!(\"{{:?}}\", {shown}); std::process::exit(1) }}\n    }}\n    print!(\"held\");\n}}\n"))
 }
 
 #[cfg(test)]

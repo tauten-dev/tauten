@@ -53,7 +53,7 @@ later: the same answers from another body, `qualify`:
 later: the law no longer speaks of blocked drafts, `qualify`:
   verdict: green   tier: d
   claims: 5 owed; engines started 7, records from the cache 0, dropped 0
-  base: count 10
+  base: count 12
   functions that owe nothing, 16: blocked_later, crashes, decision, files, first_attempt, main, name, nothing_goes_out_unapproved, only_what_may_go_out, page, parse, program, published, site, start, yes
   status 0
 

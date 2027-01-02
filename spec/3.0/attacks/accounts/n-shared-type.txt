@@ -1,0 +1,4 @@
+query   decision:answer
+answer  not a decision
+        return type: D32<'_>
+        outcome classes: none

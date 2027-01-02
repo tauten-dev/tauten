@@ -92,7 +92,7 @@ impl Site {
 }
 
 /// Compiles a program with the pinned compiler and runs it, in a directory of its own. The same text is compiled once.
-fn run(program: &str) -> Ended {
+pub fn run(program: &str) -> Ended {
     static BUILT: Mutex<Option<HashMap<String, PathBuf>>> = Mutex::new(None);
     let mut built = BUILT.lock().unwrap();
     let built = built.get_or_insert_default();

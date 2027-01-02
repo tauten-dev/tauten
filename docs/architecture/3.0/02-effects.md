@@ -39,7 +39,9 @@ Decisions, with reasons:
 
 `attacks/run.sh` compares the first two with the pinned compiler and fails when the compiler has a variant without a line, or a line has no variant. A control removes one line, and the comparison has to notice.
 
-The last columns of the first, second and fourth list say which program checks a line. `attacks/lines.sh` writes them, and `attacks/run.sh` compares them in every run. The probe turns the lines round while it compiles a program, so nothing is built again for a line. These are the counts; the two answers of a type count as two lines:
+Beside them stands `spec/3.0/fragment/traits.tsv`: every trait whose implementation by a product the tool relies on, and how each is treated. A line that is checked elsewhere names the condition, the line, the run or the row that does it, and `attacks/lines.sh` is red when that is not there.
+
+The last columns of the first, second and fourth list, and of the table of traits, say which program checks a line. `attacks/lines.sh` writes them, and `attacks/run.sh` compares them in every run. The probe turns the lines round while it compiles a program, so nothing is built again for a line. These are the counts; the two answers of a type count as two lines:
 
 <!-- out fragment/lines.txt -->
 
@@ -47,6 +49,7 @@ The last columns of the first, second and fourth list say which program checks a
 constructs: 58 tried, 28 shadowed, 36 untried
 types: 77 tried, 4 shadowed, 23 untried
 items: 7 tried, 0 shadowed, 5 untried
+traits: 24 tried, 0 shadowed, 0 untried, 20 checked elsewhere
 entries: 54 of 184 used by a program
 ```
 
@@ -68,7 +71,7 @@ entries refused by name   12
 <!-- out fragment/reached.txt#reached -->
 
 ```text
-reached by a kernel       208
+reached by a kernel       214
 ```
 
 <!-- end -->
@@ -76,7 +79,7 @@ reached by a kernel       208
 <!-- out fragment/reached.txt#and not on the list -->
 
 ```text
-  and not on the list     67
+  and not on the list     71
 ```
 
 <!-- end -->
@@ -100,7 +103,7 @@ constructs allowed        78
 <!-- out fragment/reached.txt#used -->
 
 ```text
-used by a kernel          58
+used by a kernel          59
 used by a program         49
 ```
 

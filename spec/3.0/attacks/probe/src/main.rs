@@ -94,6 +94,16 @@ impl rustc_driver::Callbacks for Probe {
     }
 }
 
+/// An answer is there within this time, or the build is red: a rule that does not come to an end is a wrong rule.
+fn limit() {
+    let seconds = if env::var_os("ATTACKS_LINES").is_some() { 600 } else { 60 };
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(seconds));
+        eprintln!("the rules gave no answer about {} in {seconds} seconds", env::var("CARGO_PKG_NAME").unwrap_or_default());
+        std::process::exit(2);
+    });
+}
+
 struct Plain;
 impl rustc_driver::Callbacks for Plain {}
 
@@ -150,7 +160,10 @@ fn main() -> ExitCode {
     args.push(String::from_utf8(sysroot.stdout).unwrap().trim().to_owned());
     args.push("-Zalways-encode-mir".to_owned());
     rustc_driver::catch_with_exit_code(|| match probe {
-        Some(mut probe) => rustc_driver::run_compiler(&args, &mut probe),
+        Some(mut probe) => {
+            limit();
+            rustc_driver::run_compiler(&args, &mut probe)
+        }
         None => rustc_driver::run_compiler(&args, &mut Plain),
     })
 }
