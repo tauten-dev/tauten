@@ -14,9 +14,14 @@ workspace() { # DIR PLACE-OF-THE-CRATES
 check() { (cd "$1" && "$v3/target/release/cargo-tauten" tauten check --offline --locked); }
 
 workspace "$own/good" "$v3/crates"
-check "$own/good" >"$own/good.txt" 2>&1 || { tail -40 "$own/good.txt"; echo "fragment: not accepted"; exit 1; }
+# The command also asks for a law for each function that owes one. These crates have none yet (#535), so it ends with 1, and nothing but
+# that may be the reason. How many there are is printed.
+status=0
+check "$own/good" >"$own/good.txt" 2>&1 || status=$?
+if [ $status -gt 1 ] || grep '(rule ' "$own/good.txt" | grep -qv 'OWES A LAW (rule L)$'; then tail -40 "$own/good.txt"; echo "fragment: not accepted"; exit 1; fi
 grep '^kernel ' "$own/good.txt"
 [ "$(grep -cE '^kernel tauten-(ratchet|verdict) .*, 0 refused; 0 items refused$' "$own/good.txt")" = 2 ] || { cat "$own/good.txt"; echo "fragment: not both crates, or something is refused"; exit 1; }
+echo "owed, and not asked here: $(grep -c 'OWES A LAW (rule L)$' "$own/good.txt") functions without a law"
 
 for c in tauten-ratchet tauten-records tauten-verdict; do
   mkdir -p "$own/copy/$c/src"

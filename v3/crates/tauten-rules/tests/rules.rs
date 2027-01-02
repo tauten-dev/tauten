@@ -15,6 +15,7 @@ fn clean() -> Facts {
             unit: "p-1".into(),
             toolchain: lists().toolchain().into(),
             reader: "r".into(),
+            build: Build { target: "here".into(), cfg: vec!["unix".into()], overflow_checks: true, panic: "unwind".into() },
             environment: vec![],
             beside: vec![],
         },
@@ -24,11 +25,15 @@ fn clean() -> Facts {
             Crate { name: "core".into(), id: 8, came_with_the_compiler: true },
         ],
         defs: vec![Def { krate: CrateId(0), path: "f".into(), printed: "f".into() }],
-        types: vec![Type { kind: "TyKind::Bool".into(), printed: "bool".into(), adt: None, unique: false, parts: Some(Parts::Are(vec![])) }],
+        types: vec![Type { kind: "TyKind::Bool".into(), printed: "bool".into(), source: "bool".into(), adt: None, unique: false, parts: Some(Parts::Are(vec![])) }],
         constructs: vec![],
         given: vec![],
         bodies: vec![body(def)],
-        functions: vec![Function { body: BodyId(0), at: place, derived: false, open: false, takes: vec![], returns: TypeId(0) }],
+        functions: vec![Function { body: BodyId(0), at: place, derived: false, exported: true, marked: false, open: false, takes: vec![], returns: TypeId(0) }],
+        constants: vec![],
+        direct: vec![],
+        implementations: vec![],
+        written: vec![],
         items: vec![],
     }
 }
@@ -124,7 +129,7 @@ fn an_overflow_check_that_two_crates_share_is_refused_where_their_options_may_di
     let mut f = clean();
     f.defs.push(Def { krate: CrateId(1), path: "g".into(), printed: "g".into() });
     f.bodies.push(Body { shared_check: true, ..body(DefId(1)) });
-    f.bodies[0].next.push(Edge { to: BodyId(1), at: Place { file: FileId(0), line: 2 } });
+    f.bodies[0].next.push(Edge { to: BodyId(1), at: Place { file: FileId(0), line: 2 }, call: true });
     assert!(only(&f).accepted);
     f.header.beside = vec![CrateId(0)];
     assert_eq!(causes(&f), [Cause::SharedCheck]);
@@ -138,6 +143,51 @@ fn an_item_refuses_the_unit_and_not_its_functions() {
         let u = unit(&f);
         assert!(!u.accepted && u.refused() && u.functions[0].accepted, "{u:?}");
     }
+}
+
+#[test]
+fn a_build_in_which_a_check_has_no_effect_is_not_judged() {
+    let said = |change: fn(&mut Build)| {
+        let mut f = clean();
+        change(&mut f.header.build);
+        tauten_rules::not_judged(&f).len()
+    };
+    assert_eq!(said(|_| {}), 0);
+    assert_eq!(said(|b| b.panic = "abort".into()), 0);
+    assert_eq!(said(|b| b.overflow_checks = false), 1);
+    assert_eq!(said(|b| b.panic = "immediate-abort".into()), 1);
+}
+
+#[test]
+fn a_crate_in_the_program_of_a_kernel_is_a_kernel_of_the_same_run() {
+    let mut f = clean();
+    f.crates.push(Crate { name: "q".into(), id: 9, came_with_the_compiler: false });
+    f.header.beside = vec![CrateId(2)];
+    let mut q = clean();
+    q.crates[0] = Crate { name: "q".into(), id: 9, came_with_the_compiler: false };
+    assert!(tauten_rules::not_a_leaf(&[&f, &q]).is_empty());
+    // The name does not do: another crate with it has another identity.
+    q.crates[0].id = 10;
+    for all in [vec![&f], vec![&f, &q]] {
+        let found = tauten_rules::not_a_leaf(&all);
+        assert!(found.len() == 1 && found[0].text.contains("the crate `q` in its program"), "{found:?}");
+    }
+}
+
+#[test]
+fn what_nobody_looked_into_owes_a_law() {
+    let adt = |fields| Adt { def: DefId(1), union: false, cell: false, variants: 1, arguments: vec![], fields, order: None };
+    let owes = |fields: Option<Vec<TypeId>>| {
+        let mut f = clean();
+        f.defs.push(Def { krate: CrateId(1), path: "S".into(), printed: "S".into() });
+        f.types.push(Type { kind: "TyKind::Uint".into(), printed: "u32".into(), source: "u32".into(), ..f.types[0].clone() });
+        f.types.push(Type { kind: "TyKind::Adt".into(), printed: "S".into(), source: "S".into(), adt: Some(adt(fields)), ..f.types[0].clone() });
+        f.functions[0].returns = TypeId(2);
+        tauten_rules::duties(&f, &[]).owes.len()
+    };
+    assert_eq!(owes(Some(vec![TypeId(1)])), 0);
+    assert_eq!(owes(Some(vec![TypeId(1), TypeId(0)])), 1);
+    assert_eq!(owes(None), 1);
 }
 
 #[test]

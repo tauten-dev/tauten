@@ -1,0 +1,16 @@
+[package]
+name = "locker"
+description = "An example of a kernel under laws: the decisions of a wall of parcel lockers."
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Nobody else sets these two conditions: the reader of tauten sets the first, the verifier the second.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(tauten_reader)", "cfg(verus_keep_ghost)"] }
+
+# A verdict is about the build that is released, and the verifier reasons about a program that panics where a number does not fit.
+[profile.release]
+overflow-checks = true
+
+[workspace]

@@ -68,7 +68,7 @@ alloc::vec::{impl#1}::pop	listed	-	no	std::vec::Vec::pop	the place afterwards is
 alloc::vec::{impl#21}::extend	listed	-	yes	<std::vec::Vec<T, A> as std::iter::Extend<T>>::extend	goes through the iterator in order; the iterator, the closure and the collection that is built are edges
 alloc::vec::{impl#28}::default	listed	-	no	<std::vec::Vec<T> as std::default::Default>::default	builds a fixed value, or puts its argument in a box
 alloc::vec::{impl#44}::push	listed	-	no	std::vec::Vec::push	the place afterwards is a function of what it was and of the arguments; when the memory moves, no value shows it
-core::any::type_name	listed	-	no	std::any::type_name	ends its argument, or a constant of the instance
+core::any::type_name	refused	-	no	std::any::type_name	one type, two answers: the text is the choice of the compiler, and no part of the value
 core::array::equality::{impl#0}::eq	listed	-	no	std::array::equality::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
 core::array::equality::{impl#1}::eq	listed	-	no	std::array::equality::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
 core::array::equality::{impl#2}::eq	listed	-	no	std::array::equality::eq	compares numbers, characters or parts in order; the comparison of an element is an edge
