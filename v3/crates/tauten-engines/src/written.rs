@@ -3,7 +3,7 @@ use proc_macro2::{Span, TokenStream, TokenTree};
 use std::ops::{Range, RangeInclusive};
 use syn::spanned::Spanned;
 use syn::visit::Visit;
-use syn::{Attribute, Block, Expr, File, FnArg, ImplItemConst, ImplItemFn, Item, ItemConst, ItemEnum, ItemFn, ItemImpl, ItemMod, ItemStruct, ItemTrait, ItemUnion, Pat, ReceiverKind, Signature, TraitItemFn, Type, Visibility};
+use syn::{Attribute, Block, Expr, File, FnArg, ImplItemConst, ImplItemFn, Item, ItemConst, ItemEnum, ItemFn, ItemImpl, ItemMod, ItemStatic, ItemStruct, ItemTrait, ItemUnion, Pat, ReceiverKind, Signature, TraitItemFn, Type, Visibility};
 
 /// The condition of compilation under which the verifier compiles, and nobody else. An annotation stands below it.
 pub const VERIFIER: &str = "verus_keep_ghost";
@@ -291,6 +291,10 @@ impl<'ast> Visit<'ast> for Walk<'_> {
     fn visit_item_const(&mut self, c: &'ast ItemConst) {
         self.constant(&c.ident, &c.vis, c.const_token.span(), c.span());
         syn::visit::visit_item_const(self, c);
+    }
+    fn visit_item_static(&mut self, c: &'ast ItemStatic) {
+        self.constant(&c.ident, &c.vis, c.static_token.span(), c.span());
+        syn::visit::visit_item_static(self, c);
     }
     fn visit_impl_item_const(&mut self, c: &'ast ImplItemConst) {
         self.constant(&c.ident, &c.vis, c.const_token.span(), c.span());

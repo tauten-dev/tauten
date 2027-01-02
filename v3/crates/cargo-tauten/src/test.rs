@@ -15,7 +15,7 @@ use tauten_engines::conclude::{Concluded, Examined, conclude};
 use tauten_engines::names::{Names, hash_of_all, hex};
 use tauten_engines::report::{self, Ask, Ended, Report, Wrote, arguments};
 use tauten_engines::same::{self, Asked, Text, Way, asked, differs, unasked};
-use tauten_engines::source::{Given, Prepared, bare, blamed, prepare};
+use tauten_engines::source::{Given, Hidden, Prepared, bare, blamed, prepare};
 use tauten_facts::{Made, told};
 use tauten_rules::{Answer, Duties};
 use tauten_verdict::run::RunId;
@@ -47,7 +47,7 @@ pub fn test(options: &Test) -> Result<Answer, Why> {
                     Ok(p) => one_program(&read, &asked, &files, p, &folder)?,
                     Err(_) => Ok(()),
                 };
-                compared.extend(asked.compared());
+                compared.extend(asked.compared(&files));
                 match same {
                     Ok(()) => shown,
                     Err(why) => (Err(why), shown.1, vec![]),
@@ -158,7 +158,10 @@ fn one_program(read: &Read, asked: &Asked, files: &Files, p: &Prepared, folder: 
     if let Some(why) = unasked(&base) {
         return Ok(Err(why));
     }
-    let ways = asked.ways();
+    let ways = match asked.ways(files) {
+        Ok(ways) => ways,
+        Err(why) => return Ok(Err(why)),
+    };
     let one = |n: usize| -> Result<Option<Why>, Why> {
         let way = &ways[n];
         let (made, messages) = made(read, way, &at(way.text), &folder.join(format!("{n}.made")))?;
@@ -243,6 +246,14 @@ fn less(given: &mut Given, blamed: Given) -> bool {
     new
 }
 
+/// Of which function beside the hidden ones less is known in this copy than in the one with every body.
+fn others(h: &Hidden, duties: &Duties, before: &Given, after: &Given) -> Option<Why> {
+    let about = duties.laws.iter().flat_map(|l| &l.about).filter(|a| h.subjects.contains_key(&format!("{}::{}", duties.package, a.name)));
+    let own: Vec<_> = about.filter_map(|a| a.spot.as_ref()).collect();
+    let more = after.iter().find(|(spot, (times, _))| !own.contains(spot) && before.get(*spot).is_none_or(|(t, _)| t != times));
+    more.map(|(spot, (_, why))| format!("without its body the verifier cannot read what stands in {} either: {why}", spot.file))
+}
+
 struct Verifier {
     program: PathBuf,
     /// For all units together, from `started`.
@@ -275,6 +286,7 @@ impl Verifier {
         // Each copy by itself: what one of them cannot say of a function, another one may.
         let one = |n: usize| -> Result<Result<Report, Why>, Why> {
             let (mut given, mut again) = (given.clone(), None);
+            let before = given.clone();
             loop {
                 let p: &Prepared = again.as_ref().unwrap_or(&p);
                 let folder = folder.join(format!("hidden-{n}"));
@@ -286,7 +298,8 @@ impl Verifier {
                 };
                 match new {
                     Some(new) => again = Some(new),
-                    None => return Ok(report),
+                    // A law may fail here because less is known of another function. Then it does not show that it needs this one.
+                    None => return Ok(report.and_then(|r| others(&p.hidden[n], duties, &before, &given).map_or(Ok(r), Err))),
                 }
             }
         };

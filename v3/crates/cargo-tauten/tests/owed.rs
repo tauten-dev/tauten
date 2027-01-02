@@ -85,6 +85,8 @@ fn whatever_leaves_the_crate_owes_a_law() {
     let hidden = "pub trait T { fn ok(&self) -> bool; }\nstruct H(u32);\nimpl T for H { fn ok(&self) -> bool { self.0 == 5 } }\n";
     assert_eq!(owing("opaque", &format!("{hidden}pub fn make(a: u32) -> impl T {{ H(a) }}\n")), ["<H as T>::ok"]);
     assert_eq!(owing("trait", "mod p { pub trait T { fn ok(&self) -> bool; } }\nimpl p::T for u32 { fn ok(&self) -> bool { *self == 5 } }\n"), ["<impl p::T for u32>::ok"]);
+    // A type that nobody can name, and whoever gets one can call its methods.
+    assert_eq!(owing("unnamed", "mod p { pub struct H(pub u32); impl H { pub fn ok(&self) -> bool { self.0 == 5 } } }\npub fn make(a: u32) -> p::H { p::H(a) }\n"), ["p::H::ok"]);
     // As a value: in a constant, a field, an array, and an argument. A closure of a function is a part of it.
     let inner = "fn inner(n: u32) -> bool { n == 5 }\n";
     for (n, out) in ["pub const G: fn(u32) -> bool = inner;", "pub struct O { pub f: fn(u32) -> bool }\npub static G: O = O { f: inner };", "pub const G: [fn(u32) -> bool; 1] = [inner];", "pub fn f(n: Option<u32>) -> u32 { n.map(inner).map_or(0, |_| 1) }"].iter().enumerate() {

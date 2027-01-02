@@ -82,9 +82,15 @@ red(590, "a source beside the package", LIMIT.replace("mod limit;", '#[path = ".
 LIVE = '[features]\ndefault = ["live"]\nlive = []\n'
 ON = 'macro_rules! on { ($c:ident, $n:literal, $($s:tt)*) => { #[$c(feature = $n)] { $($s)* } } }\n'
 red(597, "a feature that is on returns early", ON + 'pub fn f(x: u32) -> bool { on!(cfg, "live", if x == 0 { return true; }); x > 3 }\n' + LAW, "`f` " + ANOTHER + "the build without features", "live", manifest=LIVE)
-green(597, "a feature that adds a function", GOOD + '#[cfg(feature = "live")]\npub fn g(x: u32) -> u32 { x }\n', "features, none, each alone, all, and all but one: default, live, more", manifest=LIVE + "more = []\n")
-red(597, "a feature that is off changes a constant", '#[cfg(feature = "wide")] const K: u32 = 9;\n#[cfg(not(feature = "wide"))] const K: u32 = 3;\npub fn f(x: u32) -> bool { x > K }\n' + LAW, "`K` " + ANOTHER + "the build with every feature", manifest="[features]\nwide = []\n", own=True)
-red(597, "a feature that is off changes a type", '#[cfg(feature = "wide")] pub type N = u64;\n#[cfg(not(feature = "wide"))] pub type N = u32;\npub fn f(x: N) -> bool { x > 3 }\n@L\npub fn l(x: N) -> bool { f(x) == (x >= 4) }\n', "`f` " + ANOTHER + "the build with every feature", manifest="[features]\nwide = []\n", own=True)
+green(597, "a feature that adds a function", GOOD + '#[cfg(feature = "live")]\npub fn g(x: u32) -> u32 { x }\n', "every combination of the features live", manifest=LIVE + "more = []\n")
+red(597, "a feature that is off changes a constant", '#[cfg(feature = "wide")] const K: u32 = 9;\n#[cfg(not(feature = "wide"))] const K: u32 = 3;\npub fn f(x: u32) -> bool { x > K }\n' + LAW, "`K` " + ANOTHER + "the build with the features wide", manifest="[features]\nwide = []\n", own=True)
+red(597, "a feature that is off changes a type", '#[cfg(feature = "wide")] pub type N = u64;\n#[cfg(not(feature = "wide"))] pub type N = u32;\npub fn f(x: N) -> bool { x > 3 }\n@L\npub fn l(x: N) -> bool { f(x) == (x >= 4) }\n', "`f` " + ANOTHER + "the build with the features wide", manifest="[features]\nwide = []\n", own=True)
+
+FOUR = "[features]\na = []\nb = []\nc = []\nd = []\n"
+red(597, "two features of four together", 'pub fn f(x: u32) -> bool { if cfg!(all(feature = "a", feature = "\\x62", not(any(feature = "c", feature = "d")))) { true } else { x > 3 } }\n' + LAW, "`f` " + ANOTHER + "the build with the features a, b,", manifest=FOUR, own=True)
+red(597, "more features than are tried", "".join(f'#[cfg(feature = "f{n}")]\npub fn g{n}(x: u32) -> u32 {{ x }}\n' for n in range(7)) + GOOD, "the source asks for 7 features", manifest="[features]\n" + "".join(f"f{n} = []\n" for n in range(7)), own=True)
+green(597, "more features, of which the source asks for none", GOOD, "its source asks for no feature", manifest="[features]\n" + "".join(f"f{n} = []\n" for n in range(7)), own=True)
+red(587, "a first line that is no Rust", "#!/it's\n" + ASK + 'pub fn f(x: u32) -> bool { if ask!(cfg, target_os = "linux") { x > 3 } else { true } }\n' + LAW, "src/lib.rs: ", own=True)
 
 # B: trust is counted item by item.
 SHIM = "mod shim { pub fn assume(_b: bool) {} }\nuse shim::assume;\n"
@@ -166,6 +172,8 @@ SLICE = "pub fn g(w: &[u32]) -> bool { match w { [a, ..] => *a > 3, [] => false 
 green(596, "a pattern of a slice that is waived", GOOD + SLICE, waived=["k::g"])
 red(596, "`if let` with a condition", GOOD + "pub fn g(x: Option<u32>) -> bool { if let Some(y) = x && y > 3 { true } else { false } }\n@L\npub fn m(x: Option<u32>) -> bool { match x { Some(y) => g(x) == (y >= 4), None => !g(x) } }\n", "verified: k::f by k::l", "the verifier cannot read `g`, which the law leads to")
 green(596, "a `const fn` that a constant calls", "pub const fn f(x: u32) -> bool { x > 3 }\npub const Y: bool = f(7);\n" + LAW)
+green(596, "a static that no law leads to", GOOD + "static TABLE: [u32; 3] = [1, 2, 3];\npub fn g(n: usize) -> u32 { if n < 3 { TABLE[n] } else { 0 } }\n", "verified: k::f by k::l", own=True)
+red(596, "a static that a law leads to", "static TABLE: [u32; 3] = [1, 2, 3];\npub fn f(x: u32) -> bool { x > TABLE[2] }\n" + LAW, "NOT CONCLUDED: k::f by k::l", own=True)
 green(596, "two constants with one name", "mod a { pub const K: u32 = 3; }\nmod b { pub const K: u32 = 9; }\npub fn f(x: u32) -> bool { x > a::K && x < b::K }\n@L\npub fn l(x: u32) -> bool { f(x) == (x > 3 && x < 9) }\n")
 def asks(name, head, spec, source, law, **more):
     """Without a specification the answer asks for one and leaves the other law alone, with it the law is shown."""

@@ -6,7 +6,7 @@
 //! annotations, and the copy for the verifier. The overflow checks are on in each, since without them the compiled form is another
 //! one; a function that the verifier has shown overflows nowhere.
 use proc_macro2::{TokenStream, TokenTree};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use tauten_facts::{Made, Row};
 
 /// The conditions that the verifier sets and the compiler of the product does not. `examples/check.sh` asks both programs.
@@ -103,8 +103,8 @@ fn features(check: &str) -> Vec<String> {
     values.split('"').skip(1).step_by(2).map(str::to_owned).collect()
 }
 
-/// More features than this are not tried one by one.
-const MANY: usize = 8;
+/// Of so many features every combination is tried. With more the answer is red, since a program could hide in one that nobody tried.
+const MANY: usize = 6;
 
 impl Asked {
     fn way(&self, name: &str, text: Text, features: &[String], checks: bool, more: &[&str], beside: Beside) -> Way {
@@ -120,8 +120,12 @@ impl Asked {
     /// The program that Cargo builds and that the rules judged; every other way is held against this one.
     pub fn base(&self) -> Way { self.way("what Cargo builds", Text::Source, &self.features, true, &READ, Beside::Nothing) }
 
-    /// The other ways.
-    pub fn ways(&self) -> Vec<Way> {
+    /// The other ways. `files`: the source, which has the name of each feature that it asks for.
+    pub fn ways(&self, files: &BTreeMap<String, String>) -> Result<Vec<Way>, String> {
+        let named = self.named(files);
+        if named.len() > MANY {
+            return Err(format!("the source asks for {} features ({}), and only of {MANY} every combination is compared", named.len(), named.join(", ")));
+        }
         // The compiler reports each use of a condition that it was told to expect with no value, after every macro is expanded, and also
         // one that is not asked because another one decides. Nobody can silence it from the source.
         let names: Vec<String> = OF_THE_VERIFIER.iter().chain([&OF_THE_READER, &"unix", &"windows"]).map(|n| format!("--check-cfg=cfg({n}, values())")).collect();
@@ -135,35 +139,46 @@ impl Asked {
             self.way("the build that aborts on a panic", Text::Source, &self.features, true, &[&READ[..], &["-Cpanic=abort"]].concat(), Beside::Nothing),
             self.way("the build for tests", Text::Untested, &self.features, true, &[&READ[..], &["--cfg", "test"]].concat(), Beside::More),
         ];
-        for (name, features) in self.sets() {
+        for (name, features) in self.sets(&named) {
             all.push(self.way(&name, Text::Source, &features, true, &READ, Beside::Either));
         }
-        all
+        Ok(all)
     }
 
-    fn sets(&self) -> Vec<(String, Vec<String>)> {
-        let (own, mut sets) = (self.sorted(&self.features), vec![]);
-        let mut add = |name: String, set: Vec<String>| if set != own && !sets.iter().any(|(_, s)| *s == set) { sets.push((name, set)) };
-        add("the build without features".into(), vec![]);
-        add("the build with every feature".into(), self.known.clone());
-        if self.known.len() <= MANY {
-            for f in &self.known {
-                add(format!("the build with the feature `{f}` only"), vec![f.clone()]);
-                add(format!("the build with every feature but `{f}`"), self.known.iter().filter(|o| *o != f).cloned().collect());
+    /// Every combination of the features that the source names. What it does not name cannot change it.
+    fn sets(&self, named: &[String]) -> Vec<(String, Vec<String>)> {
+        let own: Vec<String> = named.iter().filter(|f| self.features.contains(f)).cloned().collect();
+        let all = (0..1_u32 << named.len()).map(|n| named.iter().enumerate().filter(|(i, _)| n & (1 << i) != 0).map(|(_, f)| f.clone()).collect::<Vec<_>>());
+        all.filter(|set| *set != own).map(|set| {
+            let name = if set.is_empty() { "the build without features".to_owned() } else { format!("the build with the features {}", set.join(", ")) };
+            (name, set)
+        }).collect()
+    }
+
+    /// The features whose names stand somewhere in the source as a text, whatever macro puts them into a condition.
+    fn named(&self, files: &BTreeMap<String, String>) -> Vec<String> {
+        fn find(tokens: TokenStream, all: &mut BTreeSet<String>) {
+            for t in tokens {
+                match t {
+                    TokenTree::Group(g) => find(g.stream(), all),
+                    TokenTree::Literal(l) => all.extend(syn::parse_str::<syn::LitStr>(&l.to_string()).ok().map(|l| l.value())),
+                    _ => {}
+                }
             }
         }
-        sets
+        let mut texts = BTreeSet::new();
+        files.values().filter_map(|text| text.parse().ok()).for_each(|t| find(t, &mut texts));
+        self.known.iter().filter(|k| texts.contains(*k)).cloned().collect()
     }
-    fn sorted(&self, all: &[String]) -> Vec<String> { self.known.iter().filter(|k| all.contains(k)).cloned().collect() }
 
     /// For the reader: what was compared, and what was not.
-    pub fn compared(&self) -> [String; 2] {
-        let features = match self.known.len() {
-            0 => "it has no features".to_owned(),
-            n if n <= MANY => format!("features, none, each alone, all, and all but one: {}", self.known.join(", ")),
-            _ => format!("features, none and all: {}", self.known.join(", ")),
+    pub fn compared(&self, files: &BTreeMap<String, String>) -> [String; 2] {
+        let features = match (self.known.is_empty(), self.named(files)) {
+            (true, _) => "it has no features".to_owned(),
+            (false, named) if named.is_empty() => "its source asks for no feature".to_owned(),
+            (false, named) => format!("every combination of the features {}", named.join(", ")),
         };
-        [format!("one program for the compiler: the build for development, for release, for tests and one that aborts on a panic, and the copy for the verifier; {features}"), "not compared: other sets of features, another target (a condition on it is refused), and what the names mean that the library of the verifier brings into its copy".to_owned()]
+        [format!("one program for the compiler: the build for development, for release, for tests and one that aborts on a panic, and the copy for the verifier; {features}"), "not compared: another target (a condition on it is refused), and what the names mean that the library of the verifier brings into its copy".to_owned()]
     }
 }
 impl Way {
@@ -226,8 +241,11 @@ pub fn on_the_target(files: &BTreeMap<String, String>) -> Option<String> {
             _ => None,
         })
     }
-    let line = |text: &String| text.parse().ok().and_then(find);
-    files.iter().find_map(|(path, text)| line(text).map(|n| format!("{path}:{n}: {ON_THE_TARGET}")))
+    files.iter().find_map(|(path, text)| match text.parse() {
+        Ok(tokens) => find(tokens).map(|n| format!("{path}:{n}: {ON_THE_TARGET}")),
+        // As a first line `#!/it's`, which the compiler passes over.
+        Err(_) => Some(format!("{path}: it cannot be taken apart into words, so nobody can tell what it has a condition on")),
+    })
 }
 
 /// The message and its notes.

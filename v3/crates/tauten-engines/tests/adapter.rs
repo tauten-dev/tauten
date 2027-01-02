@@ -303,11 +303,25 @@ fn an_argument_that_could_change_the_program_is_named() {
 }
 
 #[test]
+fn every_combination_of_the_features_in_the_source_is_compared() {
+    let asked = |known: &[&str]| asked(&["rustc".to_owned(), "--check-cfg".into(), format!("cfg(feature, values({}))", known.iter().map(|k| format!("{k:?}")).collect::<Vec<_>>().join(", "))]).unwrap();
+    let ways = |known: &[&str], text: &str| asked(known).ways(&BTreeMap::from([("a.rs".to_owned(), text.to_owned())])).map(|w| w.len());
+    let none = ways(&[], "").unwrap();
+    assert_eq!(ways(&["a", "b", "c"], "m!(\"a\", r#\"b\"#)"), Ok(none + 3));
+    assert_eq!(ways(&["a", "b", "c"], "m!(\"\\x61\")"), Ok(none + 1));
+    let many = ["a", "b", "c", "d", "e", "f", "g"];
+    let text = |n: usize| format!("m!({})", many[..n].iter().map(|m| format!("{m:?}")).collect::<Vec<_>>().join(", "));
+    assert_eq!(ways(&many, &text(6)), Ok(none + 63));
+    assert!(ways(&many, &text(7)).unwrap_err().contains("7 features"));
+}
+
+#[test]
 fn a_condition_on_the_target_is_found_in_every_macro() {
     let of = |line: &str| on_the_target(&BTreeMap::from([("a.rs".to_owned(), format!("fn f() {{}}\n{line}"))]));
     for line in ["#[cfg(target_os = \"linux\")] fn g() {}", "fn g() -> bool { ask!(cfg, not(r#target_pointer_width = \"64\")) }"] {
         assert!(of(line).unwrap().starts_with("a.rs:2: "), "{line}");
     }
+    assert!(of("fn g() { it's }").unwrap().starts_with("a.rs: "), "what cannot be read has no answer");
     assert_eq!(of("// target_os\nfn target_found() { let s = \"target_os\"; }"), None);
 }
 
