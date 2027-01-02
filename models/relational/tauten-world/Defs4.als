@@ -94,8 +94,17 @@ fun lostShown[c, b: Claim -> Promise, cs, bs: Claim -> Ev]: set Claim {
   { k: b.Promise | no k.c or some e: k.bs | no f: k.cs | evLe[e, f] } }
 fun lostFixed[c, b: univ -> Hash]: set univ { { x: b.Hash | x.c != x.b } }
 fun newRelaxations[c, b: univ -> Hash]: set univ { { x: c.Hash | x.c != x.b } }
+fun lost[cp, bp: Claim -> Promise, ct, bt: Claim -> Task, cr, br: Claim -> Task -> Ev, cf, bf, cx, bx: Claim -> Hash]: Kind -> Claim {
+  KPromise -> lostPromises[cp, bp] + KTasks -> lostTasks[cp, bp, ct, bt] + KShown -> lostShown[cp, bp, lasting[cr], lasting[br]]
+  + KFixed -> lostFixed[cf, bf] + KRelaxation -> newRelaxations[cx, bx]
+}
 
 /* P07Ledger `parted`, `settled`. `w` is the witness of a refutation; no `w` is an entry that was not met. */
 pred parted[cp: lone Promise, ct: set Task, accepts: set Point, ep: one Promise, et: set Task, w: lone Point] {
   no cp or not promiseAtLeast[cp, ep] or et not in ct or w not in accepts }
+pred settled[ack, ackCode, candidateCode, entryCode: set univ] { some ack and settledBy[ackCode, candidateCode, entryCode] }
+pred onList[isSettled: set univ, cp: lone Promise, ct: set Task, accepts: set Point, ep: one Promise, et: set Task, w: lone Point, passesOld: set univ] {
+  no isSettled and parted[cp, ct, accepts, ep, et, w] and not (some w and some passesOld) }
+/* `replays`, for one entry */
+pred replayed[isSettled: set univ, cp: lone Promise, accepts: set Point, w: lone Point] { no isSettled and some cp and some w and w in accepts }
 pred settledBy[ackCode, candidateCode, entryCode: set univ] { candidateCode = entryCode implies ackCode = entryCode }
