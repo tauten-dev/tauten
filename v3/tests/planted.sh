@@ -51,6 +51,8 @@ plant "the limit of the solver is passed over" report.rs 's/^            r.limit
 plant "a claim that the report does not name is shown" conclude.rs 's/^        None => Err(format!("the report does not name {what}")),/        None => Ok(()),/'
 plant "a function that the law leads to need not be shown" conclude.rs 's/^    for (name, at) in &c.needs {/    for (name, at) in c.needs.iter().take(0) {/'
 plant "the opposite of the law may be shown too" conclude.rs 's/Some(true) => Err("the opposite of the law.*/Some(true) => Ok(()),/'
+plant "nobody asks whether a law depends on the answer" conclude.rs 's/shown(c, p, r).and_then(|()| depends(c, p, u.hidden)),/shown(c, p, r),/'
+plant "a function that is hidden keeps its body" source.rs 's/if hidden.contains(need.printed.as_str()) { s.hide(at.line, open) }/if false { s.hide(at.line, open) }/'
 
 # Stage 0 refutes each of these too (stage0/wrong.py); this asks whether the tests, which run what is compiled, see them without it.
 crate=tauten-verdict

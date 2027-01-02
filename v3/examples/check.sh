@@ -3,6 +3,7 @@
 # the toolchain with the verifier beside it; TAUTEN_VERIFIER names the program.
 #   1  no law, a law, a waiver, a law that calls something else
 #   2  wrong copies of each function: its law has to refuse each. A law that refuses none is named, and this is red
+#      and laws that do not depend on the answer: each is red
 #   3  the verifier stopped, late, of another version, without a report, with one name missing; and what it takes on trust
 #   4  the time, and how much is written for the verifier
 set -uo pipefail
@@ -42,12 +43,16 @@ now() { date +%s%N; }
 echo "-- what is owed"
 new "as it is"
 run
-says 0 'verdict: green' 'counted relaxations: 0' '5 functions owe a law: 5 have one, 0 waived, 0 without' 'not checked: whether a law says anything' \
+says 0 'verdict: green' 'counted relaxations: 0' '5 functions owe a law: 5 have one, 0 waived, 0 without' 'not checked: how much of the answer a law fixes' \
   'verified: locker::decide::fits by' 'verified: locker::decide::charge by' 'verified: locker::decide::may_open by' \
   'verified: locker::decide::next by' 'verified: locker::decide::first_free by'
 if [ -n "${TAUTEN_BLESS:-}" ]; then # what the tests of tauten-engines read
   cp "$dir"/target/tauten/run/*/locker-*/trusted.json ../recorded/locker/report.json
   cp "$dir"/target/tauten/run/*/locker-*/trusted.messages ../recorded/locker/messages
+  for h in "$dir"/target/tauten/run/*/locker-*/hidden-*; do
+    cp "$h/proofs.json" "../recorded/locker/${h##*/}.json"
+    cp "$h/proofs.messages" "../recorded/locker/${h##*/}.messages"
+  done
   cp "$dir/target/tauten/result.json" ../recorded/locker/result.json
 fi
 new "without laws"
@@ -115,12 +120,30 @@ for law in $(sed -n 's/^pub fn \([a-z_]*\)(.*/\1/p' "$example/$laws"); do
   echo "       $law refuses $n wrong copies"
   [ "$n" -gt 0 ] || { echo "RED    no wrong copy fails the law $law"; red=$((red + 1)); }
 done
-# What this tool cannot do: a law that says nothing is verified, and only a wrong copy shows that it says nothing.
-new "a law that says nothing over a wrong copy"
-edit $laws 's/== \(width\(parcel\) <= width\(locker\)\)/|| !fits(parcel, locker)/'
-edit $decide 's/=> true/=> false/'
+
+echo "-- a law that says nothing of the answer"
+nothing() { # WHAT BODY: of the law of `fits`
+  new "$1"
+  edit $laws "s/\{ fits\(parcel, locker\) == \(width\(parcel\) <= width\(locker\)\) \}/{ $2 }/"
+  run
+  says 1 'verdict: RED' 'by locker::laws::fits_by_width: the law does not depend on the answer of `locker::decide::fits`' 'verified: locker::decide::charge by'
+}
+nothing "it calls and answers true" 'fits(parcel, locker); true'
+nothing "it ignores the answer" 'let _ = fits(parcel, locker); true'
+nothing "it says something of the input only" 'let _ = fits(parcel, locker); width(parcel) >= 10 \&\& width(locker) <= 50'
+nothing "true of each answer" 'fits(parcel, locker) || !fits(parcel, locker)'
+nothing "the same twice" 'fits(parcel, locker) == fits(parcel, locker)'
+nothing "about two and depends on one" 'let _ = fits(parcel, locker); crate::decide::charge(15).is_none()'
+new "the law is true and calls nothing"
+edit $laws 's/\{ fits\(parcel, locker\) == \(width\(parcel\) <= width\(locker\)\) \}/{ true }/' 's/ fits,//'
 run
-says 1 'verified: locker::decide::fits by locker::laws::fits_by_width'
+says 1 'verdict: RED' 'the law `laws::fits_by_width` calls no function of this crate' 'not shown: `locker::decide::fits` by no law'
+new "a law about a function that changes its parameter"
+printf '%s\n' '#[cfg_attr(verus_keep_ghost, verus_spec(done => ensures done == !old(l).taken, final(l).taken))]' \
+  'pub fn take(l: &mut Locker) -> bool { let free = !l.taken; l.taken = true; free }' >>"$dir/$decide"
+printf '%s\n' '#[cfg_attr(tauten_reader, tauten::law)]' 'pub fn taken_once(l: Locker) -> bool { let mut l = l; crate::decide::take(&mut l); !crate::decide::take(&mut l) }' >>"$dir/$laws"
+run
+says 0 'verdict: green' 'verified: locker::decide::take by'
 
 new "a loop without annotations"
 edit $decide '/^ *#\[cfg_attr\(verus_keep_ghost/,/\)\]$/d'

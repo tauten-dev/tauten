@@ -21,6 +21,8 @@ the limit of the solver is passed over	a_solver_at_its_limit_has_shown_nothing
 a claim that the report does not name is shown	every_name_that_a_claim_needs_has_to_be_there_and_shown
 a function that the law leads to need not be shown	every_name_that_a_claim_needs_has_to_be_there_and_shown
 the opposite of the law may be shown too	every_name_that_a_claim_needs_has_to_be_there_and_shown
+nobody asks whether a law depends on the answer	a_law_that_holds_of_every_answer_is_red
+a function that is hidden keeps its body	a_hidden_function_has_no_body_and_no_annotation
 the key of a record is not compared	a_record_has_to_fit_its_job, the_crate_is_its_definition
 the run of a record is not compared	a_cached_record_counts_where_the_tier_reads_a_cache, a_record_has_to_fit_its_job, the_crate_is_its_definition
 the base of a record is not compared	a_record_has_to_fit_its_job, the_crate_is_its_definition

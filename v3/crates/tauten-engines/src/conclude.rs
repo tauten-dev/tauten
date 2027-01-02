@@ -15,6 +15,8 @@ pub struct Examined<'a> {
     pub prepared: Result<&'a Prepared, String>,
     /// Or not read. `trusted` of this report is what the verifier listed.
     pub report: Result<&'a Report, String>,
+    /// One for each of [`Prepared::hidden`], in its order.
+    pub hidden: &'a [Result<Report, String>],
 }
 
 /// What is said of one claim, for the reader.
@@ -42,7 +44,7 @@ pub struct Concluded {
 
 /// What the verifier was given, as one hash: a record is about this input and no other.
 pub fn key(p: &Prepared) -> Hash256 {
-    let files = p.files.iter().flat_map(|(path, text)| [path.as_bytes(), text.as_bytes()]);
+    let files = p.files.iter().chain(p.hidden.iter().flat_map(|h| &h.files)).flat_map(|(path, text)| [path.as_bytes(), text.as_bytes()]);
     hash_of_all([VERSION, COMMIT, WORK].map(str::as_bytes).into_iter().chain(files))
 }
 
@@ -88,7 +90,7 @@ pub fn conclude(run: [u8; 16], units: &[Examined<'_>], more: &[Fault]) -> Conclu
                 let shown = match (&u.prepared, &u.report) {
                     (Err(why), _) | (_, Err(why)) => Err(why.clone()),
                     (Ok(p), Ok(r)) => match p.claims.iter().find(|c| (&c.subject, &c.law) == (&subject, &statement)) {
-                        Some(c) => shown(c, p, r),
+                        Some(c) => shown(c, p, r).and_then(|()| depends(c, p, u.hidden)),
                         None => Err("the verifier was not asked about it".into()),
                     },
                 };
@@ -136,7 +138,7 @@ fn shown(c: &Claim, p: &Prepared, r: &Report) -> Result<(), String> {
     if r.shown.is_empty() {
         return Err(format!("the verifier came to no function: {}", r.messages.first().map_or("it does not say why", String::as_str)));
     }
-    if let Some(at) = r.limits.iter().find(|at| at.file == c.file && c.lines.contains(&at.line)) {
+    if let Some(at) = limit(c, r) {
         return Err(format!("the solver reached its limit at {at}"));
     }
     let named = |name: &str, what: &str| match r.shown.get(name) {
@@ -158,6 +160,23 @@ fn shown(c: &Claim, p: &Prepared, r: &Report) -> Result<(), String> {
         None => Err("the report does not name the opposite of the law".into()),
     }
 }
+
+/// Does the law fail when nothing is known of the answer of its function? If it holds then too, it says nothing about it.
+fn depends(c: &Claim, p: &Prepared, hidden: &[Result<Report, String>]) -> Result<(), String> {
+    let mut tried = p.hidden.iter().zip(hidden).filter(|(h, _)| h.subjects.contains(&c.subject)).map(|(_, r)| r);
+    let what = format!("whether the law depends on the answer of `{}` is not known", c.subject);
+    let r = tried.next().ok_or_else(|| format!("{what}: nobody tried"))?.as_ref().map_err(|why| format!("{what}: {why}"))?;
+    if let Some(at) = limit(c, r) {
+        return Err(format!("{what}: the solver reached its limit at {at}"));
+    }
+    match r.shown.get(&c.printed) {
+        Some(false) => Ok(()),
+        Some(true) => Err(format!("the law does not depend on the answer of `{}`", c.subject)),
+        None => Err(format!("{what}: {}", r.messages.first().map_or("the report does not name the law", String::as_str))),
+    }
+}
+
+fn limit<'a>(c: &Claim, r: &'a Report) -> Option<&'a At> { r.limits.iter().find(|at| at.file == c.file && c.lines.contains(&at.line)) }
 
 /// The first message in the lines of the law, and the functions of which the law knows nothing.
 fn saying(c: &Claim, p: &Prepared, r: &Report, name: &str) -> String {

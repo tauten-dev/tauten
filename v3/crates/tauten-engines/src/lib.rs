@@ -9,6 +9,9 @@
 //!   fail: if both are shown, the lines that the verifier takes on trust contradict each other, and nothing is shown;
 //! - the body of a function that a law leads to, without a loop, an early return or a `&mut` parameter, is its own
 //!   specification. One with any of them has a `verus_spec` in the source, below `cfg_attr(verus_keep_ghost, ..)`, which the verifier has to show of the body;
+//! - in more copies the functions that laws are about have no body: nothing is known but that the same input gives the same answer.
+//!   Each law has to fail there. One that holds says nothing about its function. It also fails
+//!   where the verifier cannot decide it, so a law that says nothing in a way too hard for the verifier is not found by this;
 //! - for each law and each function that it is about, one statement with the id of the claim: the law takes every input and
 //!   answers `true`, and the function takes every input.
 //!

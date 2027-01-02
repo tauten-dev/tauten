@@ -50,7 +50,21 @@ fn message(text: &str, place: Option<(&str, u32)>) -> Vec<u8> {
     all
 }
 
-fn concluded(d: &Duties, p: Result<&Prepared, String>, r: Result<&Report, String>) -> Concluded { conclude(RUN, &[Examined { duties: d, prepared: p, report: r }], &[]) }
+/// What it wrote for each copy with hidden functions.
+fn hidden() -> Vec<Wrote> {
+    let file = |name| fs::read(v3().join("recorded/locker").join(name)).unwrap();
+    (0..copies().hidden.len()).map(|n| Wrote { ended: Ended::Status(1), out: file(format!("hidden-{n}.json")), err: file(format!("hidden-{n}.messages")) }).collect()
+}
+
+fn copies() -> Prepared { prepare("src/lib.rs", &files(), &duties()).unwrap() }
+
+fn concluded(d: &Duties, p: Result<&Prepared, String>, r: Result<&Report, String>) -> Concluded {
+    with_hidden(d, p, r, &hidden().iter().map(read).collect::<Vec<_>>())
+}
+
+fn with_hidden(d: &Duties, p: Result<&Prepared, String>, r: Result<&Report, String>, hidden: &[Result<Report, String>]) -> Concluded {
+    conclude(RUN, &[Examined { duties: d, prepared: p, report: r, hidden }], &[])
+}
 
 fn judge(c: &Concluded) -> Verdict {
     let n = Names::default().name("x");
@@ -247,4 +261,64 @@ fn a_loop_without_a_specification_is_named() {
     let c = concluded(&d, Ok(&p), Ok(&r));
     let said: Vec<_> = c.said.iter().filter_map(|s| s.why_not.as_ref()).collect();
     assert!(said.len() == 1 && said[0].contains("nothing is said of the answer of decide::charge"), "{said:?}");
+}
+
+/// Of each law, what is said when `change` is done to the reports about hidden functions.
+fn when_hidden(change: impl Fn(&str, &mut Result<Report, String>)) -> Vec<String> {
+    let (d, p, r) = (duties(), copies(), read(&wrote()).unwrap());
+    let all = p.claims.iter().map(|c| {
+        let mut reports: Vec<_> = hidden().iter().map(read).collect();
+        reports.iter_mut().for_each(|r| change(&c.printed, r));
+        let c2 = with_hidden(&d, Ok(&p), Ok(&r), &reports);
+        assert!(matches!(judge(&c2), Verdict::Red(_)), "{}", c.printed);
+        c2.said.into_iter().find(|s| s.law == c.law).unwrap().why_not.unwrap()
+    });
+    all.collect()
+}
+
+#[test]
+fn a_law_that_holds_of_every_answer_is_red() {
+    let all = when_hidden(|law, r| {
+        r.as_mut().unwrap().shown.insert(law.to_owned(), true);
+    });
+    assert!(all.len() == 5 && all.iter().all(|w| w.contains("does not depend on the answer of `locker::decide::")), "{all:?}");
+    // And nobody knows it if the law is not named, the solver stopped at its limit, or there is no report.
+    for all in [
+        when_hidden(|law, r| {
+            r.as_mut().unwrap().shown.remove(law);
+        }),
+        when_hidden(|law, r| {
+            let d = duties();
+            r.as_mut().unwrap().limits.insert(d.laws.iter().find(|l| l.printed == law).unwrap().at.clone());
+        }),
+        when_hidden(|_, r| *r = Err("stopped".into())),
+    ] {
+        assert!(all.iter().all(|w| w.contains("is not known")), "{all:?}");
+    }
+    let (d, p, r) = (duties(), copies(), read(&wrote()).unwrap());
+    assert!(matches!(judge(&with_hidden(&d, Ok(&p), Ok(&r), &[])), Verdict::Red(_)));
+}
+
+#[test]
+fn a_hidden_function_has_no_body_and_no_annotation() {
+    let p = copies();
+    // The law of `first_free` leads to `fits` too, so the two are not hidden together.
+    let of = |f: &str| p.hidden.iter().filter(|h| h.subjects.contains(&format!("locker::decide::{f}"))).collect::<Vec<_>>();
+    assert!(p.hidden.len() == 2 && !of("fits")[0].subjects.contains("locker::decide::first_free"), "{:?}", p.hidden.iter().map(|h| &h.subjects).collect::<Vec<_>>());
+    for (f, body) in [
+        ("fits", "(Size::Small, _) => true"),
+        ("charge", "days > LAST_DAY"),
+        ("may_open", "given == code"),
+        ("next", "(Door::Shut, Event::Unlocked)"),
+        ("first_free", "wall[i].taken"),
+        ("first_free", "matches Some(i)"),
+    ] {
+        let [h] = of(f)[..] else { panic!("{f} is hidden in {} copies", of(f).len()) };
+        let text = &h.files["src/decide.rs"];
+        assert!(p.files["src/decide.rs"].contains(body) && !text.contains(body), "{f}: {text}");
+        assert!(text.contains(&format!("#[verifier::when_used_as_spec(tauten_any_{f})] pub fn {f}(")), "{f}: {text}");
+        // The laws are where they were.
+        assert_eq!(h.files["src/laws.rs"].lines().count(), files()["src/laws.rs"].lines().count());
+        assert_eq!(text.lines().count(), files()["src/decide.rs"].lines().count());
+    }
 }

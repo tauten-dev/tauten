@@ -42,10 +42,14 @@ pub fn test(options: &Test) -> Result<Answer, Why> {
             Ok(p) => verifier.report(p, from, &folder)?,
             Err(why) => Err(why.clone()),
         };
-        units.push((duties, prepared, report));
+        let hidden = match (&prepared, &report) {
+            (Ok(p), Ok(_)) => verifier.hidden(p, from, &folder)?,
+            _ => vec![],
+        };
+        units.push((duties, prepared, report, hidden));
     }
     let seconds = verifier.started.elapsed().as_secs_f64();
-    let examined: Vec<Examined<'_>> = units.iter().map(|(duties, p, r)| Examined { duties, prepared: p.as_ref().map_err(Clone::clone), report: r.as_ref().map_err(Clone::clone) }).collect();
+    let examined: Vec<Examined<'_>> = units.iter().map(|(duties, p, r, hidden)| Examined { hidden, duties, prepared: p.as_ref().map_err(Clone::clone), report: r.as_ref().map_err(Clone::clone) }).collect();
     let concluded = conclude(id, &examined, &read.manifest);
     let header = header(&read, RunId::drawn(id))?;
     let (verdict, outcome) = judge(header, &concluded)?;
@@ -121,6 +125,16 @@ fn sources(list: &str) -> Vec<String> {
     names.map(|n| n.replace("\\ ", " ")).collect()
 }
 
+fn write(files: &BTreeMap<String, String>, folder: &Path) -> Result<(), Why> {
+    for (path, text) in files {
+        let file = folder.join(path);
+        let above = file.parent().unwrap_or(folder);
+        fs::create_dir_all(above).map_err(failed(above))?;
+        fs::write(&file, text).map_err(failed(&file))?;
+    }
+    Ok(())
+}
+
 struct Verifier {
     program: PathBuf,
     /// For all units together, from `started`.
@@ -131,12 +145,7 @@ struct Verifier {
 impl Verifier {
     /// The first error is one of this program; the second says why there is no report.
     fn report(&self, p: &Prepared, from: &From, folder: &Path) -> Result<Result<Report, Why>, Why> {
-        for (path, text) in &p.files {
-            let file = folder.join(path);
-            let above = file.parent().unwrap_or(folder);
-            fs::create_dir_all(above).map_err(failed(above))?;
-            fs::write(&file, text).map_err(failed(&file))?;
-        }
+        write(&p.files, folder)?;
         let trusted = match self.start(Ask::Trusted, from, folder)? {
             // Nothing is taken on trust: then this run has shown everything as well.
             Ok(all) if all.trusted.is_empty() => return Ok(Ok(all)),
@@ -144,6 +153,17 @@ impl Verifier {
             Err(why) => return Ok(Err(why)),
         };
         Ok(self.start(Ask::Proofs, from, folder)?.map(|r| Report { trusted, ..r }))
+    }
+
+    /// The laws again, over functions without a body.
+    fn hidden(&self, p: &Prepared, from: &From, folder: &Path) -> Result<Vec<Result<Report, Why>>, Why> {
+        let mut all = vec![];
+        for (n, h) in p.hidden.iter().enumerate() {
+            let folder = folder.join(format!("hidden-{n}"));
+            write(&h.files, &folder)?;
+            all.push(self.start(Ask::Proofs, from, &folder)?);
+        }
+        Ok(all)
     }
 
     fn start(&self, ask: Ask, from: &From, folder: &Path) -> Result<Result<Report, Why>, Why> {
@@ -207,7 +227,7 @@ fn print(c: &Concluded, v: &Verdict, outcome: &tauten_records::Outcome, verifier
         writeln!(out, "  {}", c.names.text(f))?;
     }
     writeln!(out, "time: {all:.1} s, of these {verifier:.1} s with the verifier")?;
-    writeln!(out, "not checked: whether a law says anything of the answer, and whether the laws say enough")?;
+    writeln!(out, "not checked: how much of the answer a law fixes")?;
     match v {
         Verdict::Green(_) => writeln!(out, "verdict: green")?,
         Verdict::Red(reasons) => {

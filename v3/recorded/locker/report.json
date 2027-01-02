@@ -1,658 +1,6 @@
 {
   "func-details": {
-    "vstd::std_specs::num::u32_specs_tmp::impl&%0::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::TRIES": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%12::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::extension_uninterp%impl&%17%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%19::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Size::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::tauten_claims::claim_946127924d4bbbbe1fc241433631ba45": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::returns_clause_autospec%fits": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%0::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_update_len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::tauten_claims::claim_365ac9e0da4661b0a80bdf0e7de3c277": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::rest": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::extension_uninterp%impl&%13%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::array::equality::extension_uninterp%impl&%5%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::clone::impls::impl&%10::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Denied::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::impl&%27::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::array::impl&%1::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%15::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::default%extension_impl%impl&%10%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::pervasive::strictly_cloned": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::charge": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_update_different": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "alloc::boxed::impl&%18::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::axiom_array_decreases_to_seq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_update_same": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%26::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::next": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::axiom_array_ext_equal": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::returns_clause_autospec%may_open": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::tauten_claims::claim_b7376b0ffc459972ae4ef577cc8fa2c1": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::num::isize_specs_tmp::impl&%0::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::extension_uninterp%impl&%5%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%27::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "alloc::rc::impl&%45::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::array_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%12::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::extension_uninterp%impl&%16%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::fits": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::SliceAdditionalSpecFns::spec_index": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%17::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::clone::impls::impl&%16::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "verus_builtin::impl&%15::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::impl&%0::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::clone::Clone::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::tauten_claims::claim_a987300c251899c449fc6feeed794ed9": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::option::impl&%1::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::option::OptionAdditionalFns::arrow_0": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%27::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::LAST_DAY": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::array::equality::impl&%3::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Size::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::clone_clause_autoderived%": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "verus_builtin::impl&%17::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::impl&%2::spec_index": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::first_free": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%16::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "alloc::rc::impl&%35::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::View::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::lemma_slice_index_decreases": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%21::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::impl&%0::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::axiom_slice_ext_equal": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::impl&%21::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::extension_uninterp%impl&%5%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::raw_ptr::impl&%3::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_ext_equal_deep": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Locker::assert_fields_are_eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::width": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::axiom_spec_len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::array::equality::extension_uninterp%impl&%6%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::slice::impl&%0::len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%1::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::option::spec_unwrap": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%15::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::Seq::update": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Locker::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::DeepView::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::num::usize_specs_tmp::impl&%0::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::raw_ptr::ptrs_mut_eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::array::impl&%2::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::raw_ptr::view_reverse_for_eq_sized": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%33::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::tauten_not_a_day_more_costs_a_day": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::Eq::assert_fields_are_eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::array::impl&%2::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::ArrayAdditionalSpecFns::spec_index": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "alloc::sync::impl&%55::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Event::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%7::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::array::impl&%4::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::array::equality::extension_uninterp%impl&%6%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::option::is_none": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::clone::impls::impl&%22::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::returns_clause_autospec%width": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::impl&%2::spec_index": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Door::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%18::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::extension_uninterp%impl&%0%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::axiom_spec_slice_update": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::function::axiom_fn_mut_call_ensures": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "verus_builtin::extension_uninterp%impl&%36%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::a_day_more_costs_a_day": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::array::impl&%20::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Denied::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::clone::impls::impl&%42::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::num::isize_specs_tmp::impl&%0::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::ptr::mut_ptr::extension_uninterp%impl&%7%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%51::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::PartialEqSpec::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%2::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%18::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%14::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%18::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::array::equality::impl&%1::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::lemma_array_index_decreases": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Door::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::impl&%1::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::tauten_claims::claim_50bb6112b21f0be8aff45a7d287424b7": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%5::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::CENTS_A_DAY": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::returns_clause_autospec%next": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::axiom_array_has_resolved": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::array::equality::extension_uninterp%impl&%5%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::contrib::exec_spec::result::impl&%3::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::array::impl&%1::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::Seq::new": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_new_len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::Seq::len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%2::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::tauten_not_fits_by_width": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%15::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%48::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Event::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::returns_clause_autospec%takes": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::array::impl&%3::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%21::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::extension_uninterp%impl&%4%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::option::impl&%6::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::num::u32_specs_tmp::impl&%0::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::extension_uninterp%impl&%10%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::pervasive::cloned": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::extension_uninterp%impl&%0%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::three_tries": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::default%extension_impl%impl&%4%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::array::impl&%0::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::PartialEqSpec::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%45::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::the_door_keeps_shut": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::ptr::const_ptr::extension_uninterp%impl&%7%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::num::impl&%8::saturating_sub": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::axiom_slice_has_resolved": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::clone::impls::impl&%6::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::default%extension_impl%impl&%22%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::Denied::assert_fields_are_eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::spec_slice_len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::option::is_some": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_ext_equal": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::extension_uninterp%impl&%13%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::raw_ptr::ptrs_mut_eq_sized": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::FREE_DAYS": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::default%extension_impl%impl&%16%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::extension_uninterp%impl&%22%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::lemma_array_index": {
+    "vstd::std_specs::array::impl&%0::eq_spec": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -660,7 +8,7 @@
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::function::axiom_fn_mut_call_requires": {
+    "vstd::array::array_view": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -668,11 +16,15 @@
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "verus_builtin::extension_uninterp%impl&%27%%%eq_spec": {
+    "vstd::seq::lemma_seq_ext_equal_deep": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::view::impl&%32::view": {
+    "vstd::contrib::exec_spec::result::impl&%3::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::default%extension_impl%impl&%22%%%obeys_eq_spec": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -680,47 +32,7 @@
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::contrib::exec_spec::result::impl&%3::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%6::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::array::equality::impl&%4::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%6::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::may_open": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::ptr::mut_ptr::extension_uninterp%impl&%7%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::option::impl&%17::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::function::axiom_fn_mut_call_opens_invariants": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::raw_ptr::view_reverse_for_eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::slice::impl&%9::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::impl&%2::spec_index": {
+    "alloc::sync::impl&%55::eq": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -728,167 +40,15 @@
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "core::cmp::impls::impl&%9::eq": {
+    "vstd::std_specs::option::OptionAdditionalFns::arrow_0": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "locker::decide::default%extension_impl%impl&%28%%%obeys_eq_spec": {
+    "locker::laws::the_door_keeps_shut": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "locker::laws::tauten_not_the_door_keeps_shut": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%4::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::fits_by_width": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::extension_uninterp%impl&%28%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%2::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::option::impl&%1::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::array::impl&%3::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%21::obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::decide::returns_clause_autospec%charge": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::extension_uninterp%impl&%17%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::PartialEq::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::tauten_not_none_before_takes_it": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::axiom_slice_decreases_to_seq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::cmp::impl&%24::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::option::impl&%0::arrow_0": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::ptr::mut_ptr::impl&%7::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::ptr::const_ptr::extension_uninterp%impl&%7%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::tauten_not_three_tries": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "locker::laws::none_before_takes_it": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_index_decreases": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::extension_uninterp%impl&%18%%%obeys_eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::spec_slice_update": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%49::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "alloc::boxed::impl&%15::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%3::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::ptr::const_ptr::impl&%7::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_new_index": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%52::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::array::impl&%0::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::extension_uninterp%impl&%18%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%44::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::cmp::impls::impl&%19::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::array::impl&%4::eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%53::deep_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%6::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::result::impl&%5::clone": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "verus_builtin::extension_uninterp%impl&%36%%%eq_spec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::array::equality::impl&%2::eq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "core::slice::cmp::impl&%0::eq": {
+    "vstd::array::impl&%2::spec_index": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -896,47 +56,119 @@
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "locker::laws::takes": {
+    "vstd::view::impl&%27::deep_view": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "core::slice::impl&%0::returns_clause_autospec%len": {
+    "core::clone::impls::impl&%22::clone": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::view::impl&%50::view": {
+    "core::array::impl&%20::clone": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::std_specs::num::usize_specs_tmp::impl&%0::eq_spec": {
+    "core::cmp::PartialEq::eq": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::raw_ptr::impl&%2::view": {
+    "vstd::view::impl&%19::deep_view": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::std_specs::cmp::impl&%24::obeys_eq_spec": {
+    "core::clone::Clone::clone": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::slice::impl&%1::deep_view": {
+    "vstd::std_specs::cmp::impl&%15::obeys_eq_spec": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::std_specs::cmp::impl&%27::eq_spec": {
+    "verus_builtin::impl&%17::clone": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::view::impl&%20::view": {
+    "vstd::std_specs::option::is_none": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::seq::Seq::index": {
+    "locker::decide::first_free": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::slice::axiom_spec_slice_index": {
+    "vstd::raw_ptr::impl&%3::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%16::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::extension_uninterp%impl&%18%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::clone::impls::impl&%16::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_index_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "alloc::boxed::impl&%18::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::CENTS_A_DAY": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%17::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "verus_builtin::extension_uninterp%impl&%27%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::option::spec_unwrap": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::TRIES": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Denied::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Event::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::View::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::view_reverse_for_eq_sized": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%51::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Door::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::ArrayAdditionalSpecFns::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::array::equality::extension_uninterp%impl&%6%%%obeys_eq_spec": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -944,11 +176,779 @@
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
+    "vstd::std_specs::array::impl&%2::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::extension_uninterp%impl&%10%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::impl&%21::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_ext_equal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::default%extension_impl%impl&%4%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::fits": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::DeepView::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%20::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::returns_clause_autospec%may_open": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::array::equality::impl&%2::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%27::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%26::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::array::equality::extension_uninterp%impl&%5%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%2::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::impl&%1::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::impl&%1::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Locker::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_new_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::ptr::const_ptr::extension_uninterp%impl&%7%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%48::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::clone_clause_autoderived%": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::num::u32_specs_tmp::impl&%0::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_update_different": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::pervasive::strictly_cloned": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::returns_clause_autospec%charge": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::option::impl&%1::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::impl&%19::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::clone::impls::impl&%42::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::takes": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::returns_clause_autospec%fits": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Size::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::FREE_DAYS": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::result::impl&%5::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
     "verus_builtin::extension_uninterp%impl&%27%%%obeys_eq_spec": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
+    "vstd::std_specs::cmp::PartialEqSpec::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%14::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%6::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%18::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::array::impl&%3::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::tauten_not_the_door_keeps_shut": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%2::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Door::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%15::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::tauten_not_fits_by_width": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%21::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "verus_builtin::extension_uninterp%impl&%36%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%33::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "alloc::rc::impl&%35::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::extension_uninterp%impl&%22%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::none_before_takes_it": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_slice_ext_equal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%5::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::lemma_slice_index_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::num::usize_specs_tmp::impl&%0::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%3::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%32::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::array::impl&%3::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%7::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::function::axiom_fn_mut_call_opens_invariants": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::spec_slice_update": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::clone::impls::impl&%6::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::num::isize_specs_tmp::impl&%0::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::extension_uninterp%impl&%4%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::slice::impl&%0::returns_clause_autospec%len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%0::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%6::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_slice_has_resolved": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::slice::impl&%0::len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_slice_decreases_to_seq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::returns_clause_autospec%takes": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::view_reverse_for_eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::slice::cmp::impl&%0::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::impl&%2::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::function::axiom_fn_mut_call_requires": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::tauten_claims::claim_a987300c251899c449fc6feeed794ed9": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::update": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::extension_uninterp%impl&%17%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::default%extension_impl%impl&%10%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_ext_equal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::extension_uninterp%impl&%13%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%27::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::tauten_claims::claim_b7376b0ffc459972ae4ef577cc8fa2c1": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::returns_clause_autospec%next": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::default%extension_impl%impl&%16%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::slice::impl&%9::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::option::is_some": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::tauten_not_a_day_more_costs_a_day": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "verus_builtin::impl&%15::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::charge": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%12::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%18::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::SliceAdditionalSpecFns::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_new_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::tauten_claims::claim_946127924d4bbbbe1fc241433631ba45": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::ptrs_mut_eq_sized": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::extension_uninterp%impl&%28%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%53::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::lemma_array_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::extension_uninterp%impl&%13%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::impl&%9::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::ptr::const_ptr::impl&%7::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::array::equality::impl&%4::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::extension_uninterp%impl&%17%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::array::impl&%0::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%21::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::function::axiom_fn_mut_call_ensures": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::impl&%2::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%4::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::impl&%2::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::returns_clause_autospec%width": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%15::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_update_same": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Event::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%6::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::option::impl&%1::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::tauten_not_none_before_takes_it": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Denied::assert_fields_are_eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::tauten_claims::claim_50bb6112b21f0be8aff45a7d287424b7": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_decreases_to_seq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::array::impl&%2::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_spec_slice_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::ptr::const_ptr::extension_uninterp%impl&%7%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::ptr::mut_ptr::extension_uninterp%impl&%7%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::PartialEqSpec::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::fits_by_width": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::option::impl&%0::arrow_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::impl&%0::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%1::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::option::impl&%6::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::LAST_DAY": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::extension_uninterp%impl&%0%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::extension_uninterp%impl&%5%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Denied::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Locker::assert_fields_are_eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%2::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::extension_uninterp%impl&%18%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::Eq::assert_fields_are_eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::num::usize_specs_tmp::impl&%0::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_update_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::tauten_not_three_tries": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::num::isize_specs_tmp::impl&%0::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::array::equality::extension_uninterp%impl&%5%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%45::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::array::equality::impl&%1::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::three_tries": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::Size::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::impl&%0::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::new": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "alloc::boxed::impl&%15::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_has_resolved": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%21::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::clone::impls::impl&%10::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::next": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "verus_builtin::extension_uninterp%impl&%36%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::num::impl&%8::saturating_sub": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::tauten_claims::claim_365ac9e0da4661b0a80bdf0e7de3c277": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%24::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::array::equality::impl&%3::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%24::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::extension_uninterp%impl&%0%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%44::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::array::impl&%1::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
     "vstd::array::array_len_matches_n": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::impl&%27::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::rest": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_spec_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::lemma_array_index_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::contrib::exec_spec::result::impl&%3::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%50::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::ptr::mut_ptr::extension_uninterp%impl&%7%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::array::equality::extension_uninterp%impl&%6%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::ptrs_mut_eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::extension_uninterp%impl&%16%%%eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::num::u32_specs_tmp::impl&%0::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%49::deep_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%12::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::array::impl&%4::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::option::impl&%17::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::default%extension_impl%impl&%28%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::width": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_spec_slice_update": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "alloc::rc::impl&%45::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%52::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::decide::may_open": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "locker::laws::a_day_more_costs_a_day": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::array::impl&%4::eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::spec_slice_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::pervasive::cloned": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::cmp::impls::extension_uninterp%impl&%5%%%obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::cmp::impl&%18::obeys_eq_spec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::ptr::mut_ptr::impl&%7::eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::array::impl&%1::obeys_eq_spec": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     }
@@ -967,131 +967,95 @@
       "version": "0.2026.12.27.fb52791"
     },
     "num-threads": 3,
-    "total": 754,
-    "estimated-cpu-time": 933,
+    "total": 790,
+    "estimated-cpu-time": 1037,
     "rust": {
-      "total": 55,
+      "total": 56,
       "init-and-types": 25,
       "trait-conflicts": 30,
       "compile": 0
     },
     "verification": {
-      "total": 522,
+      "total": 546,
       "vir": {
-        "total": 350,
+        "total": 339,
         "hir": 0,
-        "import": 231,
-        "rust-to-vir": 47
+        "import": 226,
+        "rust-to-vir": 41
       }
     },
-    "total-verify": 333,
+    "total-verify": 434,
     "total-verify-module-times": [
       {
-        "module": "decide",
-        "time": 140
+        "module": "laws",
+        "time": 175
       },
       {
-        "module": "laws",
-        "time": 133
+        "module": "decide",
+        "time": 168
       },
       {
         "module": "tauten_claims",
-        "time": 58
+        "time": 90
       }
     ],
     "air": {
-      "total": 176,
+      "total": 188,
       "module-times": [
         {
           "module": "laws",
-          "time": 77
+          "time": 88
         },
         {
           "module": "decide",
-          "time": 66
+          "time": 68
         },
         {
           "module": "tauten_claims",
-          "time": 31
+          "time": 32
         }
       ]
     },
     "smt": {
-      "total": 56,
-      "smt-init": 6,
+      "total": 59,
+      "smt-init": 7,
       "rlimit-init": 4401,
       "smt-init-module-times": [
         {
           "module": "decide",
           "time": 3,
-          "time-micros": 3007,
+          "time-micros": 3191,
           "rlimit": 1618
         },
         {
           "module": "laws",
           "time": 3,
-          "time-micros": 3003,
+          "time-micros": 3086,
           "rlimit": 2399
         },
         {
           "module": "tauten_claims",
           "time": 0,
-          "time-micros": 721,
+          "time-micros": 734,
           "rlimit": 384
         }
       ],
-      "smt-run": 50,
+      "smt-run": 52,
       "rlimit-run": 274316,
       "smt-run-module-times": [
         {
           "module": "laws",
-          "time": 25,
-          "time-micros": 25885,
+          "time": 26,
+          "time-micros": 26658,
           "rlimit": 144351,
           "function-breakdown": [
             {
-              "function": "locker::laws::takes",
-              "def-path": "laws::takes",
-              "mode:": "exec",
-              "time": 1,
-              "time-micros": 1556,
-              "rlimit": 7634,
-              "success": true
-            },
-            {
-              "function": "locker::laws::tauten_not_none_before_takes_it",
-              "def-path": "laws::tauten_not_none_before_takes_it",
-              "mode:": "exec",
-              "time": 4,
-              "time-micros": 4531,
-              "rlimit": 17993,
-              "success": false
-            },
-            {
-              "function": "locker::laws::tauten_not_a_day_more_costs_a_day",
-              "def-path": "laws::tauten_not_a_day_more_costs_a_day",
+              "function": "locker::laws::a_day_more_costs_a_day",
+              "def-path": "laws::a_day_more_costs_a_day",
               "mode:": "exec",
               "time": 2,
-              "time-micros": 2061,
-              "rlimit": 5539,
-              "success": false
-            },
-            {
-              "function": "locker::laws::fits_by_width",
-              "def-path": "laws::fits_by_width",
-              "mode:": "exec",
-              "time": 1,
-              "time-micros": 1323,
-              "rlimit": 4832,
-              "success": true
-            },
-            {
-              "function": "locker::laws::width",
-              "def-path": "laws::width",
-              "mode:": "exec",
-              "time": 0,
-              "time-micros": 170,
-              "rlimit": 2,
+              "time-micros": 2726,
+              "rlimit": 23688,
               "success": true
             },
             {
@@ -1099,44 +1063,26 @@
               "def-path": "laws::the_door_keeps_shut",
               "mode:": "exec",
               "time": 0,
-              "time-micros": 848,
+              "time-micros": 910,
               "rlimit": 4703,
-              "success": true
-            },
-            {
-              "function": "locker::laws::tauten_not_the_door_keeps_shut",
-              "def-path": "laws::tauten_not_the_door_keeps_shut",
-              "mode:": "exec",
-              "time": 1,
-              "time-micros": 1367,
-              "rlimit": 4419,
-              "success": false
-            },
-            {
-              "function": "locker::laws::a_day_more_costs_a_day",
-              "def-path": "laws::a_day_more_costs_a_day",
-              "mode:": "exec",
-              "time": 2,
-              "time-micros": 2613,
-              "rlimit": 23688,
               "success": true
             },
             {
               "function": "locker::laws::tauten_not_fits_by_width",
               "def-path": "laws::tauten_not_fits_by_width",
               "mode:": "exec",
-              "time": 1,
-              "time-micros": 1483,
+              "time": 2,
+              "time-micros": 2285,
               "rlimit": 3944,
               "success": false
             },
             {
-              "function": "locker::laws::three_tries",
-              "def-path": "laws::three_tries",
+              "function": "locker::laws::width",
+              "def-path": "laws::width",
               "mode:": "exec",
-              "time": 1,
-              "time-micros": 1469,
-              "rlimit": 12512,
+              "time": 0,
+              "time-micros": 164,
+              "rlimit": 2,
               "success": true
             },
             {
@@ -1144,7 +1090,7 @@
               "def-path": "laws::tauten_not_three_tries",
               "mode:": "exec",
               "time": 2,
-              "time-micros": 2253,
+              "time-micros": 2375,
               "rlimit": 13063,
               "success": false
             },
@@ -1153,25 +1099,133 @@
               "def-path": "laws::none_before_takes_it",
               "mode:": "exec",
               "time": 6,
-              "time-micros": 6205,
+              "time-micros": 6527,
               "rlimit": 46022,
+              "success": true
+            },
+            {
+              "function": "locker::laws::three_tries",
+              "def-path": "laws::three_tries",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1502,
+              "rlimit": 12512,
+              "success": true
+            },
+            {
+              "function": "locker::laws::tauten_not_the_door_keeps_shut",
+              "def-path": "laws::tauten_not_the_door_keeps_shut",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1425,
+              "rlimit": 4419,
+              "success": false
+            },
+            {
+              "function": "locker::laws::takes",
+              "def-path": "laws::takes",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1538,
+              "rlimit": 7634,
+              "success": true
+            },
+            {
+              "function": "locker::laws::tauten_not_none_before_takes_it",
+              "def-path": "laws::tauten_not_none_before_takes_it",
+              "mode:": "exec",
+              "time": 3,
+              "time-micros": 3595,
+              "rlimit": 17993,
+              "success": false
+            },
+            {
+              "function": "locker::laws::tauten_not_a_day_more_costs_a_day",
+              "def-path": "laws::tauten_not_a_day_more_costs_a_day",
+              "mode:": "exec",
+              "time": 2,
+              "time-micros": 2316,
+              "rlimit": 5539,
+              "success": false
+            },
+            {
+              "function": "locker::laws::fits_by_width",
+              "def-path": "laws::fits_by_width",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1289,
+              "rlimit": 4832,
               "success": true
             }
           ]
         },
         {
           "module": "decide",
-          "time": 21,
-          "time-micros": 21492,
+          "time": 22,
+          "time-micros": 22569,
           "rlimit": 116835,
           "function-breakdown": [
             {
-              "function": "locker::decide::Denied::clone",
-              "def-path": "<decide::Denied as std::clone::Clone>::clone",
+              "function": "locker::decide::LAST_DAY",
+              "def-path": "decide::LAST_DAY",
+              "mode:": "spec",
+              "time": 0,
+              "time-micros": 192,
+              "rlimit": 2,
+              "success": true
+            },
+            {
+              "function": "locker::decide::Event::clone",
+              "def-path": "<decide::Event as std::clone::Clone>::clone",
               "mode:": "exec",
               "time": 0,
-              "time-micros": 149,
+              "time-micros": 163,
               "rlimit": 38,
+              "success": true
+            },
+            {
+              "function": "locker::decide::Door::eq",
+              "def-path": "<decide::Door as std::cmp::PartialEq>::eq",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1057,
+              "rlimit": 5656,
+              "success": true
+            },
+            {
+              "function": "locker::decide::Locker::eq",
+              "def-path": "<decide::Locker as std::cmp::PartialEq>::eq",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1406,
+              "rlimit": 5836,
+              "success": true
+            },
+            {
+              "function": "locker::decide::CENTS_A_DAY",
+              "def-path": "decide::CENTS_A_DAY",
+              "mode:": "spec",
+              "time": 0,
+              "time-micros": 226,
+              "rlimit": 2,
+              "success": true
+            },
+            {
+              "function": "locker::decide::Size::clone",
+              "def-path": "<decide::Size as std::clone::Clone>::clone",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 169,
+              "rlimit": 38,
+              "success": true
+            },
+            {
+              "function": "locker::decide::TRIES",
+              "def-path": "decide::TRIES",
+              "mode:": "spec",
+              "time": 0,
+              "time-micros": 213,
+              "rlimit": 2,
               "success": true
             },
             {
@@ -1179,43 +1233,7 @@
               "def-path": "<decide::Locker as std::cmp::Eq>::assert_fields_are_eq",
               "mode:": "exec",
               "time": 0,
-              "time-micros": 142,
-              "rlimit": 2,
-              "success": true
-            },
-            {
-              "function": "locker::decide::Denied::assert_fields_are_eq",
-              "def-path": "<decide::Denied as std::cmp::Eq>::assert_fields_are_eq",
-              "mode:": "exec",
-              "time": 0,
-              "time-micros": 174,
-              "rlimit": 2,
-              "success": true
-            },
-            {
-              "function": "locker::decide::next",
-              "def-path": "decide::next",
-              "mode:": "exec",
-              "time": 0,
-              "time-micros": 150,
-              "rlimit": 2,
-              "success": true
-            },
-            {
-              "function": "locker::decide::first_free",
-              "def-path": "decide::first_free",
-              "mode:": "exec",
-              "time": 9,
-              "time-micros": 9474,
-              "rlimit": 65048,
-              "success": true
-            },
-            {
-              "function": "locker::decide::LAST_DAY",
-              "def-path": "decide::LAST_DAY",
-              "mode:": "spec",
-              "time": 0,
-              "time-micros": 133,
+              "time-micros": 159,
               "rlimit": 2,
               "success": true
             },
@@ -1224,53 +1242,62 @@
               "def-path": "<decide::Denied as std::cmp::PartialEq>::eq",
               "mode:": "exec",
               "time": 1,
-              "time-micros": 1163,
+              "time-micros": 1258,
               "rlimit": 5841,
               "success": true
             },
             {
-              "function": "locker::decide::Event::clone",
-              "def-path": "<decide::Event as std::clone::Clone>::clone",
+              "function": "locker::decide::Door::clone",
+              "def-path": "<decide::Door as std::clone::Clone>::clone",
               "mode:": "exec",
               "time": 0,
-              "time-micros": 170,
+              "time-micros": 162,
               "rlimit": 38,
               "success": true
             },
             {
-              "function": "locker::decide::Locker::eq",
-              "def-path": "<decide::Locker as std::cmp::PartialEq>::eq",
-              "mode:": "exec",
-              "time": 1,
-              "time-micros": 1208,
-              "rlimit": 5836,
-              "success": true
-            },
-            {
-              "function": "locker::decide::Size::clone",
-              "def-path": "<decide::Size as std::clone::Clone>::clone",
+              "function": "locker::decide::fits",
+              "def-path": "decide::fits",
               "mode:": "exec",
               "time": 0,
-              "time-micros": 157,
-              "rlimit": 38,
-              "success": true
-            },
-            {
-              "function": "locker::decide::may_open",
-              "def-path": "decide::may_open",
-              "mode:": "exec",
-              "time": 1,
-              "time-micros": 1550,
-              "rlimit": 9793,
-              "success": true
-            },
-            {
-              "function": "locker::decide::rest",
-              "def-path": "decide::rest",
-              "mode:": "exec",
-              "time": 0,
-              "time-micros": 149,
+              "time-micros": 161,
               "rlimit": 2,
+              "success": true
+            },
+            {
+              "function": "locker::decide::next",
+              "def-path": "decide::next",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 161,
+              "rlimit": 2,
+              "success": true
+            },
+            {
+              "function": "locker::decide::first_free",
+              "def-path": "decide::first_free",
+              "mode:": "exec",
+              "time": 9,
+              "time-micros": 9096,
+              "rlimit": 65048,
+              "success": true
+            },
+            {
+              "function": "locker::decide::Denied::assert_fields_are_eq",
+              "def-path": "<decide::Denied as std::cmp::Eq>::assert_fields_are_eq",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 152,
+              "rlimit": 2,
+              "success": true
+            },
+            {
+              "function": "locker::decide::Size::eq",
+              "def-path": "<decide::Size as std::cmp::PartialEq>::eq",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1984,
+              "rlimit": 5911,
               "success": true
             },
             {
@@ -1278,16 +1305,25 @@
               "def-path": "<decide::Locker as std::clone::Clone>::clone",
               "mode:": "exec",
               "time": 0,
-              "time-micros": 238,
+              "time-micros": 183,
               "rlimit": 38,
               "success": true
             },
             {
-              "function": "locker::decide::CENTS_A_DAY",
-              "def-path": "decide::CENTS_A_DAY",
-              "mode:": "spec",
+              "function": "locker::decide::Denied::clone",
+              "def-path": "<decide::Denied as std::clone::Clone>::clone",
+              "mode:": "exec",
               "time": 0,
-              "time-micros": 134,
+              "time-micros": 179,
+              "rlimit": 38,
+              "success": true
+            },
+            {
+              "function": "locker::decide::rest",
+              "def-path": "decide::rest",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 153,
               "rlimit": 2,
               "success": true
             },
@@ -1296,8 +1332,17 @@
               "def-path": "decide::charge",
               "mode:": "exec",
               "time": 2,
-              "time-micros": 2225,
+              "time-micros": 2574,
               "rlimit": 12766,
+              "success": true
+            },
+            {
+              "function": "locker::decide::may_open",
+              "def-path": "decide::may_open",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1694,
+              "rlimit": 9793,
               "success": true
             },
             {
@@ -1305,17 +1350,8 @@
               "def-path": "decide::FREE_DAYS",
               "mode:": "spec",
               "time": 0,
-              "time-micros": 135,
+              "time-micros": 157,
               "rlimit": 2,
-              "success": true
-            },
-            {
-              "function": "locker::decide::Door::clone",
-              "def-path": "<decide::Door as std::clone::Clone>::clone",
-              "mode:": "exec",
-              "time": 0,
-              "time-micros": 153,
-              "rlimit": 38,
               "success": true
             },
             {
@@ -1323,44 +1359,8 @@
               "def-path": "<decide::Event as std::cmp::PartialEq>::eq",
               "mode:": "exec",
               "time": 1,
-              "time-micros": 1196,
+              "time-micros": 1060,
               "rlimit": 5776,
-              "success": true
-            },
-            {
-              "function": "locker::decide::TRIES",
-              "def-path": "decide::TRIES",
-              "mode:": "spec",
-              "time": 0,
-              "time-micros": 160,
-              "rlimit": 2,
-              "success": true
-            },
-            {
-              "function": "locker::decide::Door::eq",
-              "def-path": "<decide::Door as std::cmp::PartialEq>::eq",
-              "mode:": "exec",
-              "time": 1,
-              "time-micros": 1093,
-              "rlimit": 5656,
-              "success": true
-            },
-            {
-              "function": "locker::decide::Size::eq",
-              "def-path": "<decide::Size as std::cmp::PartialEq>::eq",
-              "mode:": "exec",
-              "time": 1,
-              "time-micros": 1374,
-              "rlimit": 5911,
-              "success": true
-            },
-            {
-              "function": "locker::decide::fits",
-              "def-path": "decide::fits",
-              "mode:": "exec",
-              "time": 0,
-              "time-micros": 152,
-              "rlimit": 2,
               "success": true
             }
           ]
@@ -1368,34 +1368,16 @@
         {
           "module": "tauten_claims",
           "time": 3,
-          "time-micros": 3169,
+          "time-micros": 3511,
           "rlimit": 13130,
           "function-breakdown": [
-            {
-              "function": "locker::tauten_claims::claim_946127924d4bbbbe1fc241433631ba45",
-              "def-path": "tauten_claims::claim_946127924d4bbbbe1fc241433631ba45",
-              "mode:": "proof",
-              "time": 0,
-              "time-micros": 608,
-              "rlimit": 2588,
-              "success": true
-            },
             {
               "function": "locker::tauten_claims::claim_a987300c251899c449fc6feeed794ed9",
               "def-path": "tauten_claims::claim_a987300c251899c449fc6feeed794ed9",
               "mode:": "proof",
               "time": 0,
-              "time-micros": 574,
+              "time-micros": 570,
               "rlimit": 2608,
-              "success": true
-            },
-            {
-              "function": "locker::tauten_claims::claim_50bb6112b21f0be8aff45a7d287424b7",
-              "def-path": "tauten_claims::claim_50bb6112b21f0be8aff45a7d287424b7",
-              "mode:": "proof",
-              "time": 0,
-              "time-micros": 678,
-              "rlimit": 2572,
               "success": true
             },
             {
@@ -1403,7 +1385,7 @@
               "def-path": "tauten_claims::claim_b7376b0ffc459972ae4ef577cc8fa2c1",
               "mode:": "proof",
               "time": 0,
-              "time-micros": 760,
+              "time-micros": 971,
               "rlimit": 2774,
               "success": true
             },
@@ -1412,7 +1394,25 @@
               "def-path": "tauten_claims::claim_365ac9e0da4661b0a80bdf0e7de3c277",
               "mode:": "proof",
               "time": 0,
-              "time-micros": 547,
+              "time-micros": 615,
+              "rlimit": 2588,
+              "success": true
+            },
+            {
+              "function": "locker::tauten_claims::claim_50bb6112b21f0be8aff45a7d287424b7",
+              "def-path": "tauten_claims::claim_50bb6112b21f0be8aff45a7d287424b7",
+              "mode:": "proof",
+              "time": 0,
+              "time-micros": 648,
+              "rlimit": 2572,
+              "success": true
+            },
+            {
+              "function": "locker::tauten_claims::claim_946127924d4bbbbe1fc241433631ba45",
+              "def-path": "tauten_claims::claim_946127924d4bbbbe1fc241433631ba45",
+              "mode:": "proof",
+              "time": 0,
+              "time-micros": 706,
               "rlimit": 2588,
               "success": true
             }
