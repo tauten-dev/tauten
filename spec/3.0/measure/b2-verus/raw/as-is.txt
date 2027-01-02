@@ -1,0 +1,7 @@
+the crate alone:
+error: loop must have a `decreases` clause
+  --> target/form/lib.rs:24:5
+   |
+--
+error: aborting due to 1 previous error
+

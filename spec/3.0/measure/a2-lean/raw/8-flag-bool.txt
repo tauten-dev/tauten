@@ -1,0 +1,33 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-form v0.0.0 (/work/spec/measure/a2-lean/target/8-flag-bool/crate)
+warning: method `of` is never used
+   --> src/verdict.rs:195:19
+    |
+194 | impl Green {
+    | ---------- method in this implementation
+195 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `planned` is never used
+   --> src/verdict.rs:230:4
+    |
+230 | fn planned(jobs: &[Planned], r: &ValidRecord) -> bool {
+    |    ^^^^^^^
+
+warning: `verdict-form` (lib) generated 2 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.23s
+  0.479 s
+charon: status 0
+[Info ] Imported: /work/spec/measure/a2-lean/target/8-flag-bool/v.llbc
+[Error] Could not match the contexts
+Source: 'src/verdict.rs', lines 213:8-213:97
+Compiler source: interp/InterpJoin.ml, line 1571
+
+Fatal error: exception Failure("Could not match the contexts\nSource: 'src/verdict.rs', lines 213:8-213:97\nCompiler source: interp/InterpJoin.ml, line 1571")
+  3.676 s
+aeneas -abort-on-error: status 2

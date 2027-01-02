@@ -1,0 +1,6 @@
+[Info ] Imported: verdict_2_loops.llbc
+[Info ] Generated: abort/Verdict2Loops.lean
+[Warn ] The crate contains extracted external, unknown definitions: we advise using the option -split-files to allow manually providing these definitions in separate files.
+[Info ] Total execution time: 9.952308 seconds
+aeneas -abort-on-error: status 0
+14
