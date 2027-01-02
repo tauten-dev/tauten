@@ -239,7 +239,7 @@ def cut(trees, limit):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dump"); ap.add_argument("--out", required=True); ap.add_argument("--part", default="0/1")
-    ap.add_argument("--atoms", type=int, default=210); ap.add_argument("--show", type=int, default=1); ap.add_argument("--mutants", action="store_true")
+    ap.add_argument("--atoms", type=int, default=210); ap.add_argument("--show", type=int, default=1); ap.add_argument("--mutants", type=int, metavar="N", help="each Nth of mutants.py")
     a = ap.parse_args()
     trees = read(a.dump)
     if not trees or any(len(t[3]) < 3 for t in trees): print("no answer from Lean"); return 2
@@ -249,7 +249,7 @@ def main():
     if a.mutants:
         from mutants import SERVER
         missed = 0
-        for x, y in SERVER:
+        for x, y in SERVER[::a.mutants]:
             if x not in model: sys.exit(f"not in the model: {x}")
             texts = ((f"Mutant{i}", b.text(model.replace(x, y, 1))) for i, b in enumerate(batches))
             at = next((i for i, fields in enumerate(run(texts, a.out)) if fields["differs"]), None)
