@@ -5,8 +5,8 @@ use tauten_verdict::coverage::{Coverage, Points};
 use tauten_verdict::hashes::{Hash256, Hashes};
 use tauten_verdict::verdict::{Base, ClaimId, Evidence, Found, Issuer, Job, Purpose, Reason, Record, RunError};
 
-type Hex = String;
-type Read<T> = Result<T, Unreadable>;
+pub type Hex = String;
+pub type Read<T> = Result<T, Unreadable>;
 
 #[derive(Deserialize)]
 struct Head { schema: u32 }
@@ -24,7 +24,7 @@ enum WireVerdict { Green, Red(Vec<WireReason>) }
 enum WireReason { Error(Hex), NothingAskedFor, NotOwed(WireJob), NotConcluded(WireJob), Conflict(WireJob), Refuted(WireClaim), NotShown(WireClaim) }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct WireClaim { kind: Hex, subject: Hex, statement: Hex }
+pub struct WireClaim { kind: Hex, subject: Hex, statement: Hex }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireJob { claim: WireClaim, issuer: WireIssuer, draw: u32, configuration: Hex, purpose: WirePurpose }
@@ -39,10 +39,10 @@ enum WirePurpose { Show, FreshDraw, Replay(Hex) }
 enum WireEvidence { Refuted { witness: Vec<u8> }, Held { cover: WireCoverage, base: WireBase, assumes: Vec<Hex> } }
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
-enum WireCoverage { Sampled { n: u64, generator: Hex, seed: u64 }, Bounded { size: u64, domain: Hex }, Replayed(Vec<Hex>), All }
+pub enum WireCoverage { Sampled { n: u64, generator: Hex, seed: u64 }, Bounded { size: u64, domain: Hex }, Replayed(Vec<Hex>), All }
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum WireBase { Rule, Sampler, Explorer, Replayer, Verifier, Kernel }
+pub enum WireBase { Rule, Sampler, Explorer, Replayer, Verifier, Kernel }
 
 pub fn write(file: &impl Serialize) -> Vec<u8> {
     let mut out = serde_json::to_vec(file).expect("these shapes have text for keys, and nothing else that JSON refuses");
@@ -57,18 +57,18 @@ pub fn read<T: DeserializeOwned>(bytes: &[u8]) -> Read<T> {
     serde_json::from_slice(bytes).map_err(form)
 }
 
-fn hex(bytes: &[u8]) -> Hex { bytes.iter().map(|b| format!("{b:02x}")).collect() }
-fn unhex<const N: usize>(s: &str) -> Read<[u8; N]> {
+pub fn hex(bytes: &[u8]) -> Hex { bytes.iter().map(|b| format!("{b:02x}")).collect() }
+pub fn unhex<const N: usize>(s: &str) -> Read<[u8; N]> {
     let digits: Option<Vec<u8>> = s.as_bytes().chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect();
     digits.and_then(|d| d.try_into().ok()).ok_or(Unreadable::Value("a hash that is none"))
 }
-fn hash(s: &str) -> Read<Hash256> { unhex(s).map(Hash256) }
-fn all_out(list: &[Hash256]) -> Vec<Hex> { list.iter().map(|h| hex(&h.0)).collect() }
+pub fn hash(s: &str) -> Read<Hash256> { unhex(s).map(Hash256) }
+pub fn all_out(list: &[Hash256]) -> Vec<Hex> { list.iter().map(|h| hex(&h.0)).collect() }
 fn all_in(list: &[Hex]) -> Read<Vec<Hash256>> { list.iter().map(|h| hash(h)).collect() }
-fn set_in(list: &[Hex]) -> Read<Hashes> { Hashes::checked(all_in(list)?).ok_or(Unreadable::Value("a set that does not rise")) }
+pub fn set_in(list: &[Hex]) -> Read<Hashes> { Hashes::checked(all_in(list)?).ok_or(Unreadable::Value("a set that does not rise")) }
 
-fn claim_out(c: &ClaimId) -> WireClaim { WireClaim { kind: hex(&c.kind.0), subject: hex(&c.subject.0), statement: hex(&c.statement.0) } }
-fn claim_in(c: &WireClaim) -> Read<ClaimId> { Ok(ClaimId { kind: hash(&c.kind)?, subject: hash(&c.subject)?, statement: hash(&c.statement)? }) }
+pub fn claim_out(c: &ClaimId) -> WireClaim { WireClaim { kind: hex(&c.kind.0), subject: hex(&c.subject.0), statement: hex(&c.statement.0) } }
+pub fn claim_in(c: &WireClaim) -> Read<ClaimId> { Ok(ClaimId { kind: hash(&c.kind)?, subject: hash(&c.subject)?, statement: hash(&c.statement)? }) }
 fn job_out(j: &Job) -> WireJob {
     let issuer = match j.issuer { Issuer::Engine(digest) => WireIssuer::Engine(hex(&digest.0)), Issuer::Tool => WireIssuer::Tool };
     let purpose = match j.purpose { Purpose::Show => WirePurpose::Show, Purpose::FreshDraw => WirePurpose::FreshDraw, Purpose::Replay(of) => WirePurpose::Replay(hex(&of.0)) };
@@ -79,7 +79,7 @@ fn job_in(j: &WireJob) -> Read<Job> {
     let purpose = match &j.purpose { WirePurpose::Show => Purpose::Show, WirePurpose::FreshDraw => Purpose::FreshDraw, WirePurpose::Replay(of) => Purpose::Replay(hash(of)?) };
     Ok(Job { claim: claim_in(&j.claim)?, issuer, draw: j.draw, configuration: hash(&j.configuration)?, purpose })
 }
-fn cover_out(c: &Coverage) -> WireCoverage {
+pub fn cover_out(c: &Coverage) -> WireCoverage {
     match c.points() {
         Points::Sampled { n, generator, seed } => WireCoverage::Sampled { n: *n, generator: hex(&generator.0), seed: *seed },
         Points::Bounded { size, domain } => WireCoverage::Bounded { size: *size, domain: hex(&domain.0) },
@@ -87,7 +87,7 @@ fn cover_out(c: &Coverage) -> WireCoverage {
         Points::All => WireCoverage::All,
     }
 }
-fn cover_in(c: &WireCoverage) -> Read<Coverage> {
+pub fn cover_in(c: &WireCoverage) -> Read<Coverage> {
     let points = match c {
         WireCoverage::Sampled { n, generator, seed } => Points::Sampled { n: *n, generator: hash(generator)?, seed: *seed },
         WireCoverage::Bounded { size, domain } => Points::Bounded { size: *size, domain: hash(domain)? },
@@ -96,10 +96,10 @@ fn cover_in(c: &WireCoverage) -> Read<Coverage> {
     };
     Coverage::checked(points).ok_or(Unreadable::Value("a coverage of nothing"))
 }
-fn base_out(b: Base) -> WireBase {
+pub fn base_out(b: Base) -> WireBase {
     match b { Base::Rule => WireBase::Rule, Base::Sampler => WireBase::Sampler, Base::Explorer => WireBase::Explorer, Base::Replayer => WireBase::Replayer, Base::Verifier => WireBase::Verifier, Base::Kernel => WireBase::Kernel }
 }
-fn base_in(b: &WireBase) -> Base {
+pub fn base_in(b: &WireBase) -> Base {
     match b { WireBase::Rule => Base::Rule, WireBase::Sampler => Base::Sampler, WireBase::Explorer => Base::Explorer, WireBase::Replayer => Base::Replayer, WireBase::Verifier => Base::Verifier, WireBase::Kernel => Base::Kernel }
 }
 fn reason_out(r: &Reason) -> WireReason {

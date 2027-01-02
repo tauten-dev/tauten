@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Changes tauten-rules and tauten-verdict in small ways, each in a copy, and expects a test to go red for each. Which test caught which is compared with
+# Changes tauten-rules, tauten-verdict and tauten-ratchet in small ways, each in a copy, and expects a test to go red for each. Which test caught which is compared with
 # recorded/planted.tsv, or written there while TAUTEN_BLESS is set.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,7 +9,8 @@ rm -rf "$copy/v3/crates" "$copy/v3/recorded"
 # With the time of now: with the time of the source, Cargo takes what the last fault of an earlier run left in `target` for fresh.
 tar -c --exclude=./target . | tar -x -m -C "$copy/v3"
 # The tests of the command take the reader as `cargo build` leaves it.
-run() { (cd "$copy/v3" && cargo build --workspace --release --locked && env -u TAUTEN_BLESS cargo test --workspace --release --locked --no-fail-fast) >"$copy/out.txt" 2>&1; }
+tested=(--workspace)
+run() { (cd "$copy/v3" && cargo build --workspace --release --locked && env -u TAUTEN_BLESS cargo test "${tested[@]}" --release --locked --no-fail-fast) >"$copy/out.txt" 2>&1; }
 run || { tail -40 "$copy/out.txt"; echo "planted: the copy is red before anything is changed"; exit 1; }
 
 table=$'# fault\tthe tests that go red\n'
@@ -26,6 +27,8 @@ plant() { # WHAT FILE SED
   table+="$1"$'\t'"$red"$'\n'
   cp -p "$copy/before" "$file" && touch "$file"
 }
+# Each of the two has its own tests. Those of the ratchet play long histories, and are left to its own faults.
+tested=(--workspace --exclude tauten-ratchet)
 crate=tauten-rules
 plant "every function is refused" judge.rs 's/accepted: own.is_empty() && below.is_empty() && signature.is_empty(),/accepted: false,/'
 plant "what stands below a function does not refuse it" judge.rs 's/accepted: own.is_empty() && below.is_empty() && /accepted: own.is_empty() \&\& /'
@@ -52,6 +55,40 @@ plant "a minimum is met with any base" verdict.rs 's/cover.includes(wanted) \&\&
 plant "a plan may have a job twice" verdict.rs 's/if distinct(\&jobs) {/if true {/'
 plant "a coverage may have no point" coverage.rs 's/if is_empty(\&points) {/if false {/'
 plant "a set may have a member twice" hashes.rs 's/if rising(\&list) {/if true {/'
+
+tested=(-p tauten-ratchet -p tauten-records)
+crate=tauten-ratchet
+plant "a read fits another baseline and another run" baseline.rs 's/any(|r| r.0 == loss)/any(|r| r.0.change == loss.change)/'
+plant "a read fits another value" baseline.rs 's/any(|r| r.0 == loss)/any(|r| r.0.baseline == loss.baseline \&\& r.0.run == loss.run \&\& r.0.change.key == loss.change.key)/'
+plant "a read fits another run of its baseline" baseline.rs 's/any(|r| r.0 == loss)/any(|r| r.0.baseline == loss.baseline \&\& r.0.change == loss.change)/'
+plant "what is unread is merged" baseline.rs 's/if count.number() > 0 {/if false {/'
+plant "a green of another run is taken" baseline.rs 's/if green.run() != header.run {/if false {/'
+plant "a green of another tree is taken" baseline.rs 's/if green.tree() != header.tree || /if /'
+plant "the files of another tree are taken" baseline.rs 's/ || stated.tree != header.tree {/ {/'
+plant "a run is merged twice" baseline.rs 's/if self.has(&header.run) {/if false {/'
+plant "a promise is taken that the run did not show" baseline.rs 's/match next.unmet() {/match None {/'
+plant "the first baseline is empty" baseline.rs 's/Manifest::of(built_in())/Manifest::of(Vec::new())/'
+plant "what was shown for another claim is taken" baseline.rs 's/filter(|l| \*l.claim() == \*claim)/filter(|_| true)/'
+plant "an id forgets the merges before" baseline.rs 's/choice(1).hash(&self.id)/choice(1)/'
+plant "an id does not name its run" baseline.rs 's/.bytes(&link.run.bytes())//'
+plant "a history is read with any id" baseline.rs 's/if made.id == id {/if true {/'
+plant "a made-up link is read" baseline.rs 's/ \&\& written(&changes(&self.entries, &next)) == link.steps;/;/'
+plant "what cannot be compared is called looser" baseline.rs 's/else { Mark::Incomparable }/else { Mark::Looser }/'
+plant "a new budget is no relaxation" order.rs 's/matches!(e, Entry::Budget(_) | Entry::Relaxation(_))/matches!(e, Entry::Relaxation(_))/'
+plant "what is gone is not counted" order.rs 's/(None, Some(then)) => relaxes(then),/(None, Some(_)) => true,/'
+plant "a minimum may allow a further assumption" order.rs 's/cover.includes(c) \&\& among(bases, b) \&\& within(assumes.list(), a.list())/cover.includes(c) \&\& among(bases, b)/'
+plant "a minimum may admit a further base" order.rs 's/cover.includes(c) \&\& among(bases, b) \&\& within/cover.includes(c) \&\& within/'
+plant "what was shown may rest on another base" order.rs 's/cover.includes(c) \&\& \*base == \*b \&\& /cover.includes(c) \&\& /'
+plant "a task may go" order.rs 's/within(then.list(), now.list())/within(now.list(), then.list())/'
+plant "a bound may shrink" order.rs 's/\&\& then.bounds.commands <= now.bounds.commands/\&\& true/'
+plant "a floor may ask for fewer draws" order.rs 's/Amount::Draws { more: then }) => \*then <= \*now,/Amount::Draws { more: then }) => *now <= *then,/'
+plant "a time may only stay" order.rs 's/=> \*now <= \*then,$/=> *now == *then,/'
+plant "a key may be there twice" manifest.rs 's/if items\[i - 1\].text == items\[i\].text {/if false {/'
+plant "the files may say what was shown" manifest.rs 's/find(|(key, _)| matches!(key, Key::Shown(_)))/find(|_| false)/'
+plant "a waived promise needs no waiver" manifest.rs 's/\&\& p.minimum == Minimum::Waived/\&\& false/'
+plant "the built-in policy lets a verifier prove" manifest.rs 's/Strength::Proved => vec!\[Base::Kernel\],/Strength::Proved => vec![Base::Verifier, Base::Kernel],/'
+plant "an entry may be of another kind" manifest.rs 's/if !fits(&key, &entry) {/if false {/'
+plant "the seed is not in an id" bytes.rs 's/.hash(generator).number(\*seed)/.hash(generator)/'
 
 [ -z "${TAUTEN_BLESS:-}" ] || printf %s "$table" >recorded/planted.tsv
 printf %s "$table" | diff recorded/planted.tsv - || { echo "planted: recorded/planted.tsv says something else"; exit 1; }

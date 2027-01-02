@@ -363,6 +363,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauten-ratchet"
+version = "3.0.0-dev"
+dependencies = [
+ "tauten-verdict",
+]
+
+[[package]]
 name = "tauten-reader"
 version = "3.0.0-dev"
 dependencies = [
@@ -375,6 +382,7 @@ version = "3.0.0-dev"
 dependencies = [
  "serde",
  "serde_json",
+ "tauten-ratchet",
  "tauten-verdict",
 ]
 
