@@ -24,6 +24,8 @@ pub struct Site {
 pub struct Faults {
     /// The engine with this number, from 0, ends without an answer.
     pub silent: Option<usize>,
+    /// The engine with this number, from 0, is not run and ends with this.
+    pub says: Option<(usize, Ended)>,
     /// The reader writes no file, or the facts of another schema.
     pub no_facts: bool,
     pub facts_schema: bool,
@@ -87,8 +89,10 @@ impl Site {
     fn engine(&mut self, dir: &str) -> Ended {
         let program = String::from_utf8(self.memory.files[&format!("./{dir}/main.rs")].clone()).unwrap();
         let silent = self.faults.silent == Some(self.engines.len());
+        let says = self.faults.says.take_if(|(n, _)| *n == self.engines.len());
         self.engines.push(program.clone());
         self.left.push(self.written("failed.json").cloned().unwrap_or_default());
+        if let Some((_, ended)) = says { return ended }
         if silent { Ended { code: None, out: vec![] } } else { run(&program) }
     }
 }

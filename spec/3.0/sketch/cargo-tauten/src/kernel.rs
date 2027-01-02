@@ -36,6 +36,9 @@ pub trait Rules: Data {
     fn cache(tier: Tier) -> bool { tier.reads_a_cache() }
     fn finish(in_time: bool, color: Color) -> Ending { finish(in_time, color) }
     fn base(read: Stored) -> Stored { read }
+    /// What the tool makes of the policy and of the facts, before it derives anything.
+    fn policy(read: Policy) -> Policy { read }
+    fn facts(read: UnitFacts) -> UnitFacts { read }
     /// What the tool says that the manifest is.
     fn says(manifest: Manifest) -> Manifest { manifest }
     /// Does an engine have the limit of its job, and not only that of the tier?
@@ -211,7 +214,7 @@ impl<R: Rules> Kernel for CargoTauten<R> {
             (Phase::Ready, Input::Unopened { slot, .. }) => s.complain(&format!("{}: not found", slot.0)),
             (Phase::Clock, Input::Answer(Answer::Time(now))) => { s.work.started = now; s.ask(Phase::Policy, Request::Read { dir: TREE, path: text!(RelPath, "tauten.toml") }) }
             (Phase::Policy, Input::Answer(Answer::Bytes(b))) => match Policy::read(&b) {
-                Ok(policy) => { s.work.policy = Some(policy); tree::<R>(s, true, vec![RelPath::root()], vec![], BTreeMap::new()) }
+                Ok(policy) => { s.work.policy = Some(R::policy(policy)); tree::<R>(s, true, vec![RelPath::root()], vec![], BTreeMap::new()) }
                 Err(why) => s.complain(&format!("tauten.toml: {why}")),
             },
             (Phase::Tree { before, mut dirs, mut files, got, reading: None }, Input::Answer(Answer::Entries(entries))) => {
@@ -238,7 +241,7 @@ impl<R: Rules> Kernel for CargoTauten<R> {
                 s.ask(Phase::Facts, Request::Read { dir: TREE, path })
             }
             (Phase::Facts, Input::Answer(answer)) => {
-                match answer { Answer::Bytes(b) => match UnitFacts::decode(&b) { Ok(facts) => s.work.facts = Some(facts), Err(why) => s.error(why) }, _ => s.error("no facts".into()) }
+                match answer { Answer::Bytes(b) => match UnitFacts::decode(&b) { Ok(facts) => s.work.facts = Some(R::facts(facts)), Err(why) => s.error(why) }, _ => s.error("no facts".into()) }
                 if s.work.tier.has_a_ledger() { s.ask(Phase::Ledger, Request::Read { dir: TREE, path: below("tauten/ledger.json") }) } else { planned::<R>(s) }
             }
             (Phase::Ledger, Input::Answer(answer)) => {

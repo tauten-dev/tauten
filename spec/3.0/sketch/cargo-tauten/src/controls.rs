@@ -1,10 +1,11 @@
 //! What goes wrong when one part is wrong, each beside what the skeleton does; and the changes that must not count.
 use crate::{Before, Kept, PRODUCTS, Product, Ran, before, literals::Literals, pinned, run, run_by, verb, with_base};
 use sketch_cargo_tauten::ending::{Color, Ending, finish};
-use sketch_cargo_tauten::{files, kernel::*, key, ledger::{Ack, Book, Failed, Failure, code}, manifest::*, policy::{Amount, Floor, Tier}, site::*};
+use sketch_cargo_tauten::{files, kernel::*, key, ledger::{Ack, Book, Failed, Failure, code}, manifest::*, policy::{Amount, Floor, Policy, Tier}, site::*};
+use sketch_facts::UnitFacts;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use tauten::design::{Data, End, Invocation, Kernel, Start, verdict::*};
+use tauten::design::{Data, End, Ended, Invocation, Kernel, Start, verdict::*};
 
 pub fn replaced(files: &Files, file: &str, from: &str, to: &str) -> Files {
     let mut files = files.clone();
@@ -31,8 +32,16 @@ wrong! {
     /// It says that the floors ask for the sixteen draws of the base.
     SaysOldFloors { fn says(m: Manifest) -> Manifest { m.into_iter().map(|(k, e)| (k, match e { Entry::Floor(Floor::Need { amount: Amount::Draws(8), bases }) => Entry::Floor(Floor::Need { amount: Amount::Draws(16), bases }), e => e })).collect() } }
     HidesAssumptions { fn says(m: Manifest) -> Manifest { without_assumptions(&m) } }
+    /// It reads eight draws in the policy and says sixteen to itself.
+    ReadsOldSamples { fn policy(p: Policy) -> Policy { Policy { samples: 16, ..p } } }
+    /// It reads a law in the source that allows everything, and the law of before is what it takes for it.
+    ReadsOldLaw { fn facts(mut f: UnitFacts) -> UnitFacts { for i in f.items.values_mut() { i.text = i.text.replace(&words("{ *out || !*out || draft.approved }"), &words(LAW)); } f } }
     NeverLate { fn finish(_: bool, color: Color) -> Ending { finish(true, color) } }
 }
+
+/// The body of the draft's law, and a text with the spaces that the reader writes.
+const LAW: &str = "{ match (draft.approved, draft.blocked) { (true, false) => *out, (false, _) | (true, true) => !*out, } }";
+fn words(text: &str) -> String { quote::ToTokens::to_token_stream(&syn::parse_str::<syn::Block>(text).expect("Rust")).to_string() }
 
 /// The two functions of the verdict as they stood before they were brought in line, on the types of now.
 mod then {
@@ -78,6 +87,8 @@ pub fn all(runs: &[(&str, Tier, Ran)], literals: &mut Literals) -> (String, bool
     not_checked(&mut o, &befores[1].files);
     the_ledger(&mut o, &befores[1].files, literals);
     at_the_seams(&mut o, &befores[1].files, literals);
+    before_it_is_confirmed(&mut o, &befores[1].files, literals);
+    what_a_case_names(&mut o, &befores[1].files, literals);
     statuses(&mut o, runs);
     (o.text, o.fine)
 }
@@ -493,6 +504,64 @@ fn at_the_seams(o: &mut Out, files: &Files, literals: &mut Literals) {
     let alone = matches!(verdict(plan, &r.work.owed(), &r.work.valid(plan), &[]), Verdict::Green(_));
     o.line("the later tier on its own records", if alone { "green" } else { "red" }, alone && changed == 1);
     o.line("the run at the later tier", format!("status {}, {}", r.status, r.work.reasons.join("; ")), r.status == 1 && r.work.reasons.len() == 1);
+    o.line("what it leaves", entries(&r.work.failed), r.work.failed.len() == 1 && r.work.failed[0].what.failure == Failure::Unmet && r.work.failed[0].what.claim.kind == "law");
+}
+
+/// A counterexample that a run has just found, or that the ledger asks for, and a run that does not confirm it.
+fn before_it_is_confirmed(o: &mut Out, files: &Files, literals: &mut Literals) {
+    let small = Small::of(files);
+    let four = small.with(FOUR);
+    let (unlucky, lucky) = (small.by(&four, 1), small.by(&four, 0));
+    let first = run(Tier::D, small.site(&four, &[], unlucky));
+    let found = first.work.found.iter().position(|(f, _)| matches!(f.record.evidence, Evidence::Refuted { .. })).unwrap();
+    let ended = |code, out: &[u8]| Ended { code: Some(code), out: out.to_vec() };
+    let is = |all: &[Failed]| all.iter().any(|f| f.what.failure == Failure::Unresolved(b"Four::D".to_vec())) && !all.iter().any(|f| matches!(f.what.failure, Failure::Refuted(_)));
+    o.title("a run finds an input that breaks a law, and the run of that input alone ends in another way; what is left:");
+    for (what, says) in [("it holds", ended(0, b"held")), ("it fails for another input", ended(1, b"Four::A")), ("it fails, and says something that is no input", ended(1, b"\xff?")), ("it crashes", ended(101, b""))] {
+        let mut site = small.site(&four, &[], unlucky);
+        site.faults.says = Some((found + 1, says));
+        let r = run(Tier::D, site);
+        literals.run(&format!("not confirmed: {what}"), &r);
+        o.line(what, format!("status {}, {}", r.status, entries(&r.work.failed)), r.status == 1 && is(&r.work.failed));
+    }
+    // The tier has no more time than the job.
+    let mut site = small.site(&replaced(&four, "tauten.toml", "d = 7200", "d = 60"), &[], unlucky);
+    site.faults.slow = Some((found + 1, 100));
+    let r = run(Tier::D, site);
+    literals.run("not confirmed: the time of the tier is over", &r);
+    o.line("the time of the tier is over", format!("status {}, {}", r.status, entries(&r.work.failed)), r.status == 2 && is(&r.work.failed));
+    let left = files::read_book(&first.site.left[found + 1]).unwrap().entries;
+    o.line("the run is killed meanwhile", entries(&left), is(&left));
+
+    o.title("the same input from the ledger, and the run of it alone ends in another way; what is left:");
+    let replay = { let r = run(Tier::D, small.site(&four, &first.work.failed, lucky)); r.work.found.iter().position(|(f, _)| matches!(f.record.job.purpose, Purpose::Replay(_))).unwrap() };
+    for (what, says) in [("it fails for another input", ended(1, b"Four::A")), ("it fails, and says something that is no input", ended(1, b"\xff?"))] {
+        let mut site = small.site(&four, &first.work.failed, lucky);
+        site.faults.says = Some((replay, says));
+        let r = run(Tier::D, site);
+        literals.run(&format!("a replay that does not agree: {what}"), &r);
+        o.line(what, format!("status {}, {}", r.status, entries(&r.work.failed)), r.status == 1 && is(&r.work.failed));
+    }
+}
+
+/// The third case of the draft says what the function gives by a name.
+fn what_a_case_names(o: &mut Out, files: &Files, literals: &mut Literals) {
+    o.title("a case whose function gives `false`, and what it says that it gives:");
+    let gives = |text: &str, more: &str| { let mut f = replaced(files, "src/policy.rs", "gives = false)]\npub fn blocked_later", &format!("gives = {text})]\npub fn blocked_later")); f.get_mut("src/policy.rs").unwrap().push_str(more); f };
+    for (what, files, status, why) in [
+        ("a constant that is `true`", gives("YES", "\nconst YES: bool = true;\n"), 1, "case may_publish: a counterexample"),
+        ("a constant that is `false`", gives("NO", "\nconst NO: bool = false;\n"), 0, ""),
+        ("a name that nothing has", gives("anything", ""), 1, "binds"),
+        ("a name that a function has", gives("waiting", ""), 1, "binds"),
+        ("everything", gives("_", ""), 1, "binds"),
+    ] {
+        let r = run(Tier::D, Site::of(&files, &Kept::new(), 3));
+        literals.run(&format!("what a case names: {what}"), &r);
+        o.line(what, format!("status {}{}", r.status, if r.work.reasons.is_empty() { String::new() } else { format!(", {}", r.work.reasons.join("; ")) }), r.status == status && r.work.reasons.join("; ").contains(why));
+    }
+    let key = |value: &str| { let r = run(Tier::B, Site::of(&gives("NO", &format!("\nconst NO: bool = {value};\n")), &Kept::new(), 3)); let id = r.work.claims.iter().find(|c| c.id.kind == "case" && c.id.statement == "blocked_later").unwrap().id.clone(); r.work.plan.as_ref().unwrap().jobs.iter().find(|j| j.job.claim == id).unwrap().key };
+    let same = key("false") == key("!true");
+    o.line("the key of the case, when the text of the constant changes", if same { "the same" } else { "another" }, !same);
 }
 
 /// A table of which each line is a run, or a definition that Lean states.
@@ -597,6 +666,10 @@ pub fn count_inputs(files: &Files) -> (String, bool, Vec<String>) {
     let r = run(Tier::D, Site::of(&own, &on(&bytes), 3));
     t.line(&["the version of tauten that is run", "the server, from its own list of released versions", "is one that was never released", &count(&r)], &server(files, &own, &r, &none, &stored), "no number: a pinned tauten is no released version", "Ratchet.unreleased_tool");
 
+    let named = replaced(&own, "tauten.toml", "[engines]", &format!("[engines]\ntauten = \"{RELEASED}\""));
+    let r = run(Tier::D, Site::of(&named, &on(&bytes), 3));
+    t.line(&["the version of tauten that is run", "the server, from its own list of released versions", "is one that was never released, beside an engine called `tauten`", &r.work.compared.as_ref().map_or("nothing".into(), |_| count(&r))], &server(files, &named, &r, &none, &stored), "no number: no engine is called `tauten`", "Ratchet.unreleased_tool");
+
     let fewer = replaced(files, "tauten.toml", "samples = 16", "samples = 8");
     let r = run_by::<SaysOldFloors>(Tier::D, Site::of(&fewer, &on(&bytes), 3));
     let got = server(files, &fewer, &r, &none, &stored);
@@ -604,6 +677,12 @@ pub fn count_inputs(files: &Files) -> (String, bool, Vec<String>) {
     let cells = ["what the tree promises, and its policy", "the tool of the base, and the one of the candidate has to agree", "says that the floors are those of the base", &count(&r)];
     t.line(&cells, &got, "no number: the two tools differ at Floor decision b", "Ratchet.across");
     t.line(&[cells[0], cells[1], "says what is there", &count(&honest)], &server(files, &fewer, &honest, &none, &stored), &count(&honest), "Ratchet.across");
+
+    let r = run_by::<ReadsOldSamples>(Tier::D, Site::of(&fewer, &on(&bytes), 3));
+    t.line(&[cells[0], cells[1], "reads the policy as it was", &count(&r)], &server(files, &fewer, &r, &none, &stored), "no number: the two tools differ at Floor decision b", "Ratchet.across");
+    let lax = { let mut f = files.clone(); let p = f.get_mut("src/policy.rs").unwrap(); let from = p.find("-> bool {\n    match (draft.approved").unwrap() + 8; let to = from + p[from..].find("\n}").unwrap() + 2; p.replace_range(from..to, "{ *out || !*out || draft.approved }"); f };
+    let r = run_by::<ReadsOldLaw>(Tier::D, Site::of(&lax, &on(&bytes), 3));
+    t.line(&[cells[0], cells[1], "takes a law for the one that it was", &count(&r)], server(files, &lax, &r, &none, &stored).split(" law ").next().unwrap(), "no number: the two tools differ at Promise", "Ratchet.across");
 
     let bare = without_assumptions(&manifest);
     let kept = files::write_manifest(&bare);
