@@ -1,0 +1,54 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-form v0.0.0 (/work/spec/measure/a2-lean/target/data-sketch/crate)
+warning: method `of` is never used
+   --> src/verdict.rs:195:19
+    |
+194 | impl Green {
+    | ---------- method in this implementation
+195 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `verdict-form` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.35s
+charon: status 0
+  0.588 s
+[Info ] Imported: /work/spec/measure/a2-lean/target/data-sketch/v.llbc
+[Warn ] When retrieving the builtin information for trait decl 'core::iter::traits::iterator::Iterator', could not find the information for item 'map'. The model defined in the Lean library seems to be missing the corresponding field.
+Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 42:0-42:24
+Compiler source: extract/Extract.ml, line 2867
+
+[Warn ] When retrieving the builtin information for trait decl 'core::iter::traits::iterator::Iterator', could not find the information for item 'collect'. The model defined in the Lean library seems to be missing the corresponding field.
+Source: '/rustc/library/core/src/iter/traits/iterator.rs', lines 42:0-42:24
+Compiler source: extract/Extract.ml, line 2867
+
+[Info ] Generated: /work/spec/measure/a2-lean/target/data-sketch/V.lean
+[Warn ] The crate contains extracted external, unknown definitions: we advise using the option -split-files to allow manually providing these definitions in separate files.
+[Info ] Total execution time: 23.469412 seconds
+aeneas -abort-on-error: status 0
+  23.660 s
+the same, in files for the proof: status 0
+without a meaning (axiom, opaque, sorry), 5781 lines:
+  axiom Array.Insts.CoreHashHash.hash
+  axiom Bool.Insts.CoreCmpPartialEqBool.ne : Bool → Bool → Result Bool
+  axiom Pair.Insts.CoreFmtDebug.fmt
+  axiom U8.Insts.CoreHashHash.hash
+  axiom U32.Insts.CoreHashHash.hash
+  axiom U64.Insts.CoreHashHash.hash
+  axiom Isize.Insts.CoreHashHash.hash
+  axiom Bool.Insts.CoreHashHash.hash
+  axiom Pair.Insts.CoreHashHash.hash
+  axiom core.iter.traits.iterator.Iterator.map.default
+  axiom core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next
+  axiom core.option.Option.Insts.CoreFmtDebug.fmt
+  axiom core.option.Option.Insts.CoreHashHash.hash
+  axiom core.option.Option.Insts.CoreCmpPartialEqOption.eq
+  axiom core.option.Option.Insts.CoreCmpEq.assert_fields_are_eq
+  axiom core.option.Option.as_ref {T : Type _} : Option T → Result (Option T)
+  axiom Pair.Insts.CoreCmpPartialEqPair.ne
+  axiom Pair.Insts.CoreCmpPartialEqPair.eq
+  axiom alloc.vec.Vec.Insts.CoreHashHash.hash

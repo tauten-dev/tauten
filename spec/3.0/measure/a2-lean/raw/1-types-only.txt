@@ -1,0 +1,32 @@
+warning: `cargo miri setup` failed for target `x86_64-unknown-linux-gnu`; falling back to rustc's default sysroot: Preparing a sysroot for Miri (target: x86_64-unknown-linux-gnu)... fatal error: failed to build sysroot: failed to create target directory
+
+Caused by:
+    Permission denied (os error 13)
+   Compiling verdict-form v0.0.0 (/work/spec/measure/a2-lean/target/1-types-only/crate)
+warning: method `of` is never used
+   --> src/verdict.rs:183:19
+    |
+182 | impl Green {
+    | ---------- method in this implementation
+183 |     pub(super) fn of(&self) -> RunId { self.run }
+    |                   ^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `verdict-form` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.23s
+  0.450 s
+charon: status 0
+[Info ] Imported: /work/spec/measure/a2-lean/target/1-types-only/v.llbc
+[Info ] Generated: /work/spec/measure/a2-lean/target/1-types-only/V.lean
+[Warn ] The crate contains extracted external, unknown definitions: we advise using the option -split-files to allow manually providing these definitions in separate files.
+[Info ] Total execution time: 10.027458 seconds
+  10.203 s
+aeneas -abort-on-error: status 0
+the same, in files for the proof: status 0
+without a meaning (axiom, opaque, sorry) in V.lean, 1285 lines:
+  axiom Pair.Insts.CoreCmpPartialEqPair.eq
+  axiom SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter
+file: Funs.lean
+file: FunsExternal_Template.lean
+file: Types.lean
