@@ -4,7 +4,7 @@ This is for somebody who did not write the design and can run commands. Reading 
 is a file that runs: a wrong implementation that a statement accepts, a program that a rule lets through, or a run that
 ends otherwise than a page says.
 
-**The commit.** Review `ce0f50257d4e2566a6b4b9514d876b8e072756c0`, a commit of the branch `docs/v3-architecture`, in a work tree of its
+**The commit.** Review `3a81b0f310ff21b65a16a253afef9d5dd18e2058`, a commit of the branch `docs/v3-architecture`, in a work tree of its
 own (`git worktree add --detach DIR COMMIT`), and give the hash with every finding. The pull request that changes the spec moves
 this pin. If the request for a review names a later commit, take that one. The pages, the sources and the outputs belong together
 at one commit only.
@@ -19,7 +19,7 @@ at one commit only.
 ## Run it
 
 Needed: Docker with the image `ghcr.io/tauten-dev/tauten-lean:v2.11.1`, Rust as `rust-toolchain.toml` names it, and the
-crates of the lock files in Cargo's registry. The first run fetches them (`cargo fetch` in `sketch/` and `pages/`).
+crates of the lock files in Cargo's registry. `model/check.sh` also needs Python and Alloy 6.2.0. The first run fetches them (`cargo fetch` in `sketch/` and `pages/`).
 After that no part needs a network, and the containers have none. Nothing here pulls an image. Every command below
 starts at the top of the repository.
 
@@ -33,6 +33,7 @@ starts at the top of the repository.
 | `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/sketch/closed/check.sh` | the library's own constructs, under the rule about constructs |
 | `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/attacks/reached.sh` | what the kernels of the examples use, against the lists. After `sketch/check.sh` |
 | `spec/3.0/trace/check.sh` | one claim of the tool and one of a product, through every part |
+| `spec/3.0/model/check.sh` | the relational copy of the server against the Lean text: the same cases, and the same events. `--mutants` turns one word of the copy at a time, `--search` asks the copy of all small worlds |
 | `spec/3.0/pages/build.sh --check` | the pages against their sources, and their words against the status of each statement |
 
 Inside the image, for a look around with Lean and the pinned compiler at hand:
