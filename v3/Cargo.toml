@@ -1,0 +1,26 @@
+# The crates of 3.0, in a workspace of their own beside those of 2.x (docs/architecture/3.0/13-frame.md). `v3/check.sh` checks them.
+[workspace]
+resolver = "3"
+members = [
+    "crates/tauten-facts",
+]
+
+[workspace.package]
+version = "3.0.0-dev"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/tauten-dev/tauten"
+publish = false
+
+[workspace.dependencies]
+postcard = { version = "1.2.0", default-features = false, features = ["use-std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+# The reader is shipped built for release (docs/architecture/3.0/16-decisions.md, row 5 of the measurements).
+[profile.release]
+overflow-checks = true
+debug = "line-tables-only"
