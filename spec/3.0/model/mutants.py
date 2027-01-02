@@ -16,7 +16,7 @@ SERVER = [
  ("no q: order/prevs[r] |", "no q: none & order/prevs[r] |"), (" and k.(e.code) = k.(d.code) }", " }"), ("k.(e.promise) = k.(d.promise) and", ""), (" and no listed[s, c]\n", "\n"),
  ("ToolPin.(s.ofCommit.fixed) in Served and ", ""), ("in p.rules.hears", "in Running"), ("s.found.claim -> s.found.task in planAt[c, r.(p.again), t] and ", ""), (" and some s.rightKey", ""),
  (" and evLe[s.found.ev, Grant.most]", ""), ("some s.rightRun or t = TierC and", "some s.rightRun and"), ("some s.rightRun or t = TierC", "t = TierC"), ("t = TierC and s.found.task.purpose = Evidence", "t = TierC"),
- ("s.op = o and s.ofRun.(s.from.phase) = Running", "s.op = o and s.ofRun.(s.from.phase) != Published"),
+ ("s.op = o and s.ofRun.(s.from.phase) = Running", "s.op = o and some s.ofRun.(s.from.phase)"),
  ("s.op = Acknowledge and s.ofRun.(s.from.phase) = Passed", "s.op = Acknowledge and s.ofRun.(s.from.phase) in Passed + Failed"), ("h = (greenRun[s.from, s.ofRun, s.errors]", "h = (greenRun[s.from, s.ofRun, none]"),
  ("fresh[s] -> replays[s.from, s.ofCommit]", "fresh[s] -> (none -> none)"), ("(f in IsRefuted iff k -> f.witnessed in agreed[s, r])", "f in IsRefuted"),
  ("(f in IsRefuted iff k -> f.witnessed in agreed[s, r])", "f in IsUnresolved"), ("agreed[s: State, r: Run]: Claim -> Point { r.(s.confirmed) +", "agreed[s: State, r: Run]: Claim -> Point {"),

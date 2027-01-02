@@ -28,7 +28,7 @@ mkdir -p "$out"
 if [ "${1:-}" = --search ]; then
   mkdir -p "$out/asked"; cp Defs.als Server.als "$out/asked"
   sed -E "/^No_/s/exactly 9 State/exactly ${STATES:-9} State/" Search.als >"$out/asked/Search.als"
-  nice -n 10 ../../../tools/alloy-referee/alloy-capped exec -f -t none -c '*' -o "$out/search" "$out/asked/Search.als" 2>&1 | grep -E '^[0-9]+\. ' | tee "$out/search.txt"
+  nice -n 10 ../../../tools/alloy-referee/alloy-capped exec -f -s glucose -t none -c '*' -o "$out/search" "$out/asked/Search.als" 2>&1 | grep -E '^[0-9]+\. ' | tee "$out/search.txt"
   commands=$(grep -cE '^[A-Za-z_]+: (check|run) ' Search.als)
   right=$(grep -cE '^[0-9]+\. (check .* UNSAT|run .*[^N]SAT) *$' "$out/search.txt" || true)
   echo "model: $right of $commands commands answer as they have to: none found for a check, an instance for each server with one thing wrong; ${STATES:-9} states"

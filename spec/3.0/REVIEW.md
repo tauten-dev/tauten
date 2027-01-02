@@ -33,7 +33,7 @@ starts at the top of the repository.
 | `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/sketch/closed/check.sh` | the library's own constructs, under the rule about constructs |
 | `ATTACKS_IMAGE=ghcr.io/tauten-dev/tauten-lean:v2.11.1 spec/3.0/attacks/reached.sh` | what the kernels of the examples use, against the lists. After `sketch/check.sh` |
 | `spec/3.0/trace/check.sh` | one claim of the tool and one of a product, through every part |
-| `spec/3.0/model/check.sh` | the relational copy of the server against the Lean text: the same cases, and the same events. `--mutants` turns one word of the copy at a time, `--search` asks the copy of all small worlds |
+| `spec/3.0/model/check.sh` | the relational copy of the server against the Lean text: the same cases, and the same events. `--mutants` turns one word of the copy at a time, `--search` asks the copy of all small worlds, `--bounded` does a part of both, as the whole check does, and `--full` all of both |
 | `spec/3.0/pages/build.sh --check` | the pages against their sources, and their words against the status of each statement |
 
 Inside the image, for a look around with Lean and the pinned compiler at hand:

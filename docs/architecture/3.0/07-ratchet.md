@@ -134,7 +134,7 @@ Tier a for writing the manifest. The comparison is two file reads and a merge of
 
 ## Limits
 
-The baseline is the empty manifest before the first merge. There is one line for each repository, so a fix of an older commit is counted against all that came since. A rename is a claim lost and a claim gained. A fix without a test can be lost at a count of 0. The count does not weigh. The server has to be honest and keep its store. Refuted code that gets a new name is not followed. Wiki page, 7.8, 7.9 and 7.11.
+The baseline is the empty manifest before the first merge. There is one line for each repository, so a fix that stands on an older commit is counted against all that came since. A rename is a claim lost and a claim gained. A fix without a test can be lost at a count of 0. The count does not weigh. The server has to be honest and keep its store. Refuted code that gets a new name is not followed. Wiki page, 7.8, 7.9 and 7.11.
 
 ## If the author does not use it
 
