@@ -555,12 +555,12 @@ From `witness/`. A theorem with hypotheses says nothing where they cannot hold t
 | 5 World as code | 9 | 9 | 7 | 6 | 1 |
 | 6 The verdict algebra | 22 | 0 | 4 | 0 | 0 |
 | 7 The ratchet | 17 | 0 | 3 | 0 | 0 |
-| 8 Derive and compare | 6 | 0 | 1 | 0 | 0 |
-| 9 The trusted base, and what green means | 4 | 0 | 1 | 0 | 0 |
+| 8 Derive and compare | 6 | 6 | 1 | 1 | 0 |
+| 9 The trusted base, and what green means | 4 | 4 | 1 | 1 | 0 |
 | 10 Nothing is opt-in | 6 | 0 | 1 | 0 | 0 |
-| 11 tauten under itself | 5 | 0 | 1 | 0 | 0 |
+| 11 tauten under itself | 5 | 5 | 1 | 1 | 0 |
 | 12 Tiers and cost | 11 | 0 | 1 | 0 | 0 |
-| all | 112 | 16 | 35 | 8 | 5 |
+| all | 112 | 31 | 35 | 11 | 5 |
 
 ## Controls
 
@@ -588,13 +588,20 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | Theorem | Axioms | In a row of the tables above |
 |---|---|---|
 | `Bootstrap.agreement_keeps_errors` | none | agreement-keeps-errors |
+| `Bootstrap.agreement_keeps_errors.case` | none | - |
 | `Bootstrap.blind_tool_agrees` | none | B3-not-blind.old |
+| `Bootstrap.blind_tool_is_right` | none | - |
 | `Bootstrap.listed_gives_nothing` | none | S.listed |
 | `Bootstrap.one_sided_is_listed` | Classical.choice, Quot.sound, propext | S.one-sided |
+| `Bootstrap.one_sided_is_listed.case` | Classical.choice, Quot.sound, propext | - |
 | `Bootstrap.s_false_on_adopters` | none | S.old |
 | `Bootstrap.s_one_source` | none | S.one-source.old |
+| `Bootstrap.s_one_source.case` | none | - |
 | `Bootstrap.s_over_union` | none | S.union |
+| `Bootstrap.s_over_union.case` | none | - |
 | `Bootstrap.s_repaired` | none | S |
+| `Bootstrap.s_repaired.case` | Classical.choice, Quot.sound, propext | - |
+| `Bootstrap.wrong_tools_rejected` | none | - |
 | `Cache.closure_table_sound` | propext | - |
 | `Cache.default_tiers_not_nested` | Classical.choice, Quot.sound, propext | default-tiers.old |
 | `Cache.q1_false_as_written` | Quot.sound, propext | Q1.old |
@@ -606,18 +613,25 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Cache.tiers_with_their_own_records` | Classical.choice, Quot.sound, propext | later-green-earlier-green.old |
 | `Cache.wrong_keys_rejected` | none | - |
 | `Derive.chosen_parting` | none | parting-by-the-author |
+| `Derive.constant_ties_rejected` | none | - |
 | `Derive.coordinated_tie` | propext | tie.both-sides |
+| `Derive.coordinated_tie.case` | none | - |
 | `Derive.copies_generate_each_other` | none | generated.old |
 | `Derive.d` | none | D.old |
+| `Derive.d.case` | none | - |
 | `Derive.generated_in_order` | Quot.sound, propext | generated |
+| `Derive.generated_in_order.case` | Quot.sound, propext | - |
 | `Derive.label_ignores_the_text` | Classical.choice, Quot.sound, propext | word.evidence-alone |
 | `Derive.label_means_tied` | Quot.sound, propext | word.tied |
+| `Derive.label_means_tied.case` | Quot.sound, propext | - |
 | `Derive.parting_shows_reader` | propext | tie.readers |
+| `Derive.parting_shows_reader.case` | none | - |
 | `Derive.saved_copies` | Classical.choice, Quot.sound, propext | tied.by-partings |
 | `Derive.statement_from_the_function` | Quot.sound | statement-apart |
 | `Derive.tie_exact` | propext | tie.exact |
 | `Derive.tie_to_itself` | Classical.choice, Quot.sound, propext | tied.old |
 | `Derive.two_sided_tie` | none | tie.one-parting-each |
+| `Derive.two_sided_tie.case` | none | - |
 | `Derive.untied_is_named` | Quot.sound, propext | word.named |
 | `Derive.wrong_reader_observed` | none | tie.wrong-reader |
 | `Durability.Published.quiescent` | propext | - |
@@ -741,9 +755,12 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Judge.Key.unsound` | none | - |
 | `Judge.Key.wrong_keys_rejected` | Quot.sound, propext | key-wrong |
 | `Judge.Means.accounting` | Classical.choice, Quot.sound, propext | G.accounting |
+| `Judge.Means.accounting.case` | Quot.sound, propext | - |
 | `Judge.Means.green_without_a_check` | Quot.sound, propext | G.nothing-checked |
 | `Judge.Means.meaning` | Classical.choice, Quot.sound, propext | G.meaning |
+| `Judge.Means.meaning.case` | Quot.sound, propext | - |
 | `Judge.Means.no_more_than_was_asked` | Quot.sound, propext | G.no-more |
+| `Judge.Means.says_held_rejected` | Quot.sound, propext | - |
 | `Judge.Means.without_the_assumptions` | Quot.sound, propext | G.assumptions-needed, G.old |
 | `Judge.Tiers.clean_checkout` | Classical.choice, Quot.sound, propext | clean-checkout |
 | `Judge.Tiers.defaultMin_rises` | Quot.sound, propext | - |
@@ -877,7 +894,9 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Laws.every_type_has_a_position` | Classical.choice, Quot.sound, propext | positions.whole |
 | `Laws.examples_by_role` | Quot.sound, propext | levels.roles |
 | `Laws.g4_full` | Quot.sound | G.determined |
+| `Laws.g4_full.case` | none | - |
 | `Laws.g4_repaired` | Classical.choice, Quot.sound, propext | shape-determines, G.determined |
+| `Laws.g4_repaired.case` | none | - |
 | `Laws.head_classes_miss_the_answer` | propext | NV.by-head |
 | `Laws.lawFalse_passes_written_nv` | none | - |
 | `Laws.lawTwoPoints_needs_determination` | Classical.choice, Quot.sound, propext | laws.wrong |
@@ -1116,8 +1135,10 @@ Everything that was ever shown against a statement or a program, from `regress/`
 | `Ratchet.policy_zero` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r1_what_holds` | Classical.choice, Quot.sound, propext | R1.part.old |
 | `Ratchet.r1a` | Classical.choice, Quot.sound, propext | R1a, G.count |
+| `Ratchet.r1a.case` | Quot.sound, propext | - |
 | `Ratchet.r1a_policy` | Classical.choice, Quot.sound, propext | R1a.policy |
 | `Ratchet.r1b_shown` | Classical.choice, Quot.sound, propext | R1b, G.count |
+| `Ratchet.r1b_shown.case` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.r2` | Classical.choice, Quot.sound, propext | R2 |
 | `Ratchet.r2_transitive` | Classical.choice, Quot.sound, propext | - |
 | `Ratchet.rest_counts` | Classical.choice, Quot.sound, propext | rest |

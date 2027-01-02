@@ -1,4 +1,5 @@
 import Spec3.P06Interface
+import Shape
 /-!
 # Page 8: generated, tied, not tied
 
@@ -202,5 +203,44 @@ theorem label_ignores_the_text : ∃ e : Judge.Ev, ∀ under : List Source, e.la
       simp only [printed] at hw
       split at hw <;> simp_all [Judge.Ev.label]
     · have := label_means_tied hw hr s hs; rw [ht] at this; cases this
+
+/-! ## Cases in which the hypotheses hold, and ties that are rejected -/
+
+/-- Two files: the first says what the Rust says, the second one more than the first. They differ in a file nobody generates. -/
+theorem generated_in_order.case : case% generated_in_order with 1 < files.length ∧ ∃ k, t.file k ≠ t'.file k :=
+  ⟨⟨[1, 2], id, fun d r before => if d = 1 then r else (before 1).getD 0 + 1, ⟨5, fun k => if k = 1 then 5 else if k = 2 then 6 else 0⟩,
+      ⟨5, fun k => if k = 1 then 5 else if k = 2 then 6 else 9⟩, rfl, by decide, by decide, 1, by decide, by decide, 0, by decide⟩,
+    ⟨[1], id, fun _ _ _ => 0, ⟨0, fun _ => 0⟩, ⟨0, fun _ => 1⟩, 1, by decide⟩⟩
+
+/-- The tie that says whether the file has what the Rust says. -/
+def says : Tree → Bool := fun t => t.rust == t.file 0
+
+theorem d.case : case% d with (part t).rust ≠ t.rust :=
+  ⟨⟨says, fun t => { t with rust := t.rust + 1 }, ⟨3, fun _ => 3⟩, ⟨by decide, by decide⟩, by decide⟩,
+    ⟨fun _ => true, id, ⟨3, fun _ => 3⟩, by decide⟩⟩
+
+theorem two_sided_tie.case : case% two_sided_tie with ∃ f, check { t with file := f } = false :=
+  ⟨⟨says, ⟨3, fun _ => 3⟩, 4, by decide, by decide, fun _ => 4, by decide⟩, ⟨fun _ => true, ⟨3, fun _ => 3⟩, 4, by rintro ⟨_, _, _, h⟩; exact h rfl⟩⟩
+
+theorem coordinated_tie.case : case% coordinated_tie with r ≠ r' ∧ f ≠ f' :=
+  ⟨⟨Nat, Nat, tie id id, 1, 2, 1, 2, ⟨rfl, rfl, rfl, rfl⟩, by decide, by decide⟩,
+    ⟨Nat, Nat, fun _ _ => true, 0, 0, 0, 0, fun h => h ⟨fun _ => true, fun _ => true, fun _ _ => rfl⟩⟩⟩
+
+theorem parting_shows_reader.case : case% parting_shows_reader with tie reads says r' f = false ∧ tie reads says r f' = false :=
+  ⟨⟨Nat, Nat, Nat, inferInstance, id, id, 1, 2, 1, 2, rfl, rfl, rfl⟩,
+    ⟨Nat, Nat, Nat, inferInstance, fun _ => 0, fun _ => 1, 0, 0, 0, 0, fun h => h.1 rfl rfl⟩⟩
+
+theorem label_means_tied.case : case% label_means_tied with under ≠ [] :=
+  ⟨⟨.held .all Judge.Base.verifier (.of []), [⟨7, true⟩], .verified, by decide, by decide, _, List.mem_cons_self .., by decide⟩,
+    ⟨.refuted 0, [⟨7, false⟩], .refuted, ⟨7, false⟩, by decide⟩⟩
+
+/-- **Wrong**: ties that pass everything, and nothing. -/
+def alwaysPasses {Rust File : Type} : Check Rust File := fun _ _ => true
+def neverPasses {Rust File : Type} : Check Rust File := fun _ _ => false
+
+/-- **The observations reject both**, whatever was parted. -/
+theorem constant_ties_rejected {Rust File : Type} (r r' : Rust) (f f' : File) :
+    ¬ Observed alwaysPasses r r' f f' ∧ ¬ Observed neverPasses r r' f f' :=
+  ⟨fun h => (nomatch h.seesRust), fun h => (nomatch h.passes)⟩
 
 end Spec3.Derive

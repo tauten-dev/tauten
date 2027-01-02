@@ -1,9 +1,16 @@
 {"name":"Derive.Generated","predicate":true}
 {"name":"Derive.Observed","predicate":true}
 {"name":"Derive.Tied","predicate":true}
+{"denies":[{"of":["Derive.alwaysPasses"],"predicates":["Derive.Observed"]},{"of":["Derive.neverPasses"],"predicates":["Derive.Observed"]}],"name":"Derive.constant_ties_rejected"}
 {"hypotheses":1,"name":"Derive.coordinated_tie"}
+{"case":["Derive.coordinated_tie"],"name":"Derive.coordinated_tie.case"}
 {"hypotheses":1,"name":"Derive.d"}
+{"case":["Derive.d"],"name":"Derive.d.case"}
 {"hypotheses":4,"name":"Derive.generated_in_order"}
+{"case":["Derive.generated_in_order"],"name":"Derive.generated_in_order.case"}
 {"hypotheses":3,"name":"Derive.label_means_tied"}
+{"case":["Derive.label_means_tied"],"name":"Derive.label_means_tied.case"}
 {"hypotheses":1,"name":"Derive.parting_shows_reader"}
+{"case":["Derive.parting_shows_reader"],"name":"Derive.parting_shows_reader.case"}
 {"hypotheses":2,"name":"Derive.two_sided_tie"}
+{"case":["Derive.two_sided_tie"],"name":"Derive.two_sided_tie.case"}

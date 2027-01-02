@@ -4,7 +4,13 @@
 {"name":"Bootstrap.Correct","predicate":true}
 {"name":"Bootstrap.CorrectOnCommon","predicate":true}
 {"hypotheses":3,"name":"Bootstrap.agreement_keeps_errors"}
+{"case":["Bootstrap.agreement_keeps_errors"],"name":"Bootstrap.agreement_keeps_errors.case"}
 {"hypotheses":2,"name":"Bootstrap.one_sided_is_listed"}
+{"case":["Bootstrap.one_sided_is_listed"],"name":"Bootstrap.one_sided_is_listed.case"}
 {"hypotheses":2,"name":"Bootstrap.s_one_source"}
+{"case":["Bootstrap.s_one_source"],"name":"Bootstrap.s_one_source.case"}
 {"hypotheses":2,"name":"Bootstrap.s_over_union"}
+{"case":["Bootstrap.s_over_union"],"name":"Bootstrap.s_over_union.case"}
 {"hypotheses":4,"name":"Bootstrap.s_repaired"}
+{"case":["Bootstrap.s_repaired"],"name":"Bootstrap.s_repaired.case"}
+{"denies":[{"of":["Bootstrap.always"],"predicates":["Bootstrap.Correct"]},{"of":["Bootstrap.always","Bootstrap.blind"],"predicates":["Bootstrap.AgreeBut"]}],"name":"Bootstrap.wrong_tools_rejected"}

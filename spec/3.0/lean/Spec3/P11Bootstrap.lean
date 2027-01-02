@@ -1,3 +1,4 @@
+import Shape
 /-!
 # Page 11, section 11.3: Theorem S
 
@@ -73,5 +74,53 @@ theorem s_over_union {truth} {T T' : Tool Src Claim Ev} {s} (h : Correct truth T
 theorem agreement_keeps_errors {truth} {T T' : Tool Src Claim Ev} {s c e} (ha : AgreeAll T T' s)
     (he : T s c = some e) (hw : e ≠ truth s c) : ¬ Correct truth T' s :=
   fun h => hw (h c e (by rw [← ha c]; exact he))
+
+/-! ## Cases in which the hypotheses hold, and tools that are rejected -/
+
+/-- Knows every claim, and always says the same. -/
+def always (answer : Bool) : Tool Unit Nat Bool := fun _ _ => some answer
+/-- Knows claim 0 only, and says yes. -/
+def knowsOne : Tool Unit Nat Bool := fun _ c => if c = 0 then some true else none
+/-- **Wrong**: knows no claim. -/
+def blind : Tool Unit Nat Bool := fun _ _ => none
+abbrev yes : Unit → Nat → Bool := fun _ _ => true
+
+theorem s_one_source.case : case% s_one_source with ∃ c, (T s c).isSome ∧ (T' s c).isSome :=
+  ⟨⟨_, _, _, yes, always true, knowsOne, (), fun _ _ h => by cases h; rfl,
+      fun c e e' h h' => by cases h; unfold knowsOne at h'; split at h' <;> cases h'; rfl, 0, rfl, rfl⟩,
+    ⟨_, _, _, yes, always false, always false, (), fun h => nomatch h 0 false false rfl rfl⟩⟩
+
+/-- The two differ on another claim, and that is listed. -/
+theorem s_repaired.case : case% s_repaired with ∃ c, T s c ≠ T' s c :=
+  ⟨⟨_, _, _, yes, always true, knowsOne, [()], fun _ c => c ≠ 0, fun _ _ c h => by
+      obtain rfl : c = 0 := Classical.byContradiction h
+      rfl, (), List.mem_cons_self .., 0, fun h => h rfl, rfl, 1, by decide⟩,
+    ⟨_, _, _, yes, always true, blind, [], fun _ _ => False, (), 0, by decide⟩⟩
+
+theorem one_sided_is_listed.case : case% one_sided_is_listed with ∃ c, ¬ listed c :=
+  ⟨⟨_, _, _, fun c => c ≠ 0, always true, knowsOne, (), 1, fun c h => by
+      obtain rfl : c = 0 := Classical.byContradiction h
+      rfl, by decide, 0, fun h => h rfl⟩,
+    ⟨_, _, _, fun _ => False, always true, blind, (), 0, id⟩⟩
+
+theorem s_over_union.case : case% s_over_union with (∃ c, (T s c).isSome) ∧ ∃ c, T s c = none :=
+  ⟨⟨_, _, _, yes, knowsOne, knowsOne, (), fun c e h => by unfold knowsOne at h; split at h <;> cases h; rfl, fun _ => rfl,
+      ⟨0, rfl⟩, 1, rfl⟩,
+    ⟨_, _, _, yes, always true, always false, (), fun h => nomatch h.1 0 false rfl⟩⟩
+
+/-- It is right about other claims. -/
+theorem agreement_keeps_errors.case : case% agreement_keeps_errors with ∃ c, T s c = some (truth s c) :=
+  ⟨⟨_, _, _, fun _ c => c == 0, always true, always true, (), 1, true, fun _ => rfl, rfl, by decide, 0, rfl⟩,
+    ⟨_, _, _, yes, always true, always true, (), 0, true, fun h => h fun _ _ h => by cases h; rfl⟩⟩
+
+/-- **Being right rejects** a tool that says yes to everything, where a claim is false. **Agreement rejects** one that
+knows nothing, unless every difference is listed. -/
+theorem wrong_tools_rejected : ¬ Correct (fun _ c => c == 0) (always true) () ∧
+    ¬ AgreeBut (fun _ => False) (always true) blind () :=
+  ⟨fun h => (nomatch h 1 true rfl), fun h => (nomatch h 0 id)⟩
+
+/-- **Control: being right accepts the tool that knows nothing.** So it is no goal by itself, and what is said of a new
+tool says beside it that it still knows the claim. -/
+theorem blind_tool_is_right (truth : Unit → Nat → Bool) : Correct truth blind () := fun _ _ h => nomatch h
 
 end Spec3.Bootstrap
